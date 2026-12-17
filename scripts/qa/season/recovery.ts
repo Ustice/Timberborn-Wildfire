@@ -28,6 +28,16 @@ export async function withPrivateFixture(script: string, mode: string, input: st
   }
 }
 
+const playerTrials = new Set([
+  "plant-surfaces", "bell-review", "bell-backup", "bell-spread", "tank", "heat-view",
+  "factory-day", "cooling", "warehouse", "shaft", "warden-shift",
+]);
+
+export function packagedSoap(previous: string, mode: string) {
+  return mode === "chain" || mode === "supply" ||
+    (mode === "paid" && ["chain", "supply"].includes(readFileSync(join(previous, "soap"), "utf8")));
+}
+
 export async function watchRecovery(previous: string, source: string, seal: string, marker: string,
     mode: string, finishDay: number, audit: string, prepare?: (probe: string) => void) {
   if (checksum(source) !== seal || JSON.parse(readFileSync(join(layout.mod, "manifest.json"), "utf8")).Id !== "JasonKleinberg.Wildfire")
@@ -42,10 +52,10 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   if (checksum(copy) !== seal) throw new Error("Copy changed");
   writeFileSync(join(path, marker), mode);
   writeFileSync(join(path, "season"), String(finishDay));
+  const soapChain = marker === "soap" && packagedSoap(previous, mode);
   const surfaces = marker === "platform" && (mode === "scorch" || mode === "scorch-finished");
   const survey = marker === "collect-ash" && ["survey", "survey-return", "berries", "pair", "pair-outbound", "pair-pending"].includes(mode);
-  if (surfaces || survey || marker === "plant-surfaces" || marker === "bell-review" || marker === "bell-backup" || marker === "bell-spread" || marker === "tank"
-      || marker === "heat-view" || marker === "factory-day" || marker === "cooling" || marker === "warehouse" || marker === "shaft" || marker === "warden-shift") stagePlayerObserver(path, "season");
+  if (soapChain || surfaces || survey || playerTrials.has(marker)) stagePlayerObserver(path, "season");
   else stageResponse(path, "season");
   prepare?.(join(path, "probe"));
   const bundle = "ComputeShaders/wildfire_compute_mac";

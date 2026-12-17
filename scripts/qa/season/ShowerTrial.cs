@@ -28,7 +28,7 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
 #if WILDFIRE_SOAP_TRACE
     private int visits, pictures;
 #endif
-    private bool batch, reload, paid, photographed, chain;
+    private bool batch, paid, photographed, chain;
     private Manufactory mill;
     private bool milled, gathered;
     private FertileAshOutput flag;
@@ -40,18 +40,20 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
     {
         var mode = File.ReadAllText(Path.Combine(GroveDrill.Directory, "soap"));
         chain = mode == "chain";
-        batch = chain || mode is "batch" or "paid" or "mill";
-        reload = mode == "paid";
+        batch = chain || mode is "batch" or "paid" or "mill" or "supply";
+        paid = mode == "paid";
         if (chain)
         {
             district.ThinPineStand();
             district.Prepare("prepared");
         }
-        if (batch && !reload || mode is "visit" or "workshop" or "field") district.AddShower();
+        bool setup = mode is "chain" or "batch" or "mill" or "workshop" or "field";
+        if (setup || mode == "visit") district.AddShower();
+        if (setup) district.AddHerbalist();
         dish = entities.Entities.Select(e => e.GetComponent<SoapDish>()).Single(d => d);
         visit = dish.GetComponent<ShowerVisit>();
-        int expected = mode == "resume" ? 1 : 0;
-        if (!dish.Inventory.Enabled || (!reload && dish.Inventory.AmountInStock(SoapDish.Id) != expected))
+        int expected = mode switch { "resume" => 1, "paid" => 3, _ => 0 };
+        if (!dish.Inventory.Enabled || dish.Inventory.AmountInStock(SoapDish.Id) != expected)
             throw new InvalidDataException("Unexpected dish state");
         if (mode == "visit") dish.Inventory.GiveExisting(new GoodAmount(SoapDish.Id, 1));
         else PrepareWorkshop(district, mode);
@@ -74,11 +76,10 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
 
     private void PrepareWorkshop(DistrictWatch district, string mode)
     {
-        if (batch && !reload || mode is "workshop" or "field") district.AddHerbalist();
         workshop = entities.Entities.Select(e => e.GetComponent<Manufactory>())
             .Single(m => m && m.GetComponent<ManufactorySpec>().ProductionRecipeIds.Contains(SoapDish.Id));
-        if (reload) return;
-        if (mode == "gathered") { stage = Stage.Stocked; return; }
+        if (paid) return;
+        if (mode is "gathered" or "supply") { stage = Stage.Stocked; return; }
         if (mode == "resume") { stage = Stage.Delivered; return; }
         if (mode == "transit") { stage = Stage.Carried; return; }
         if (!batch && mode is not ("workshop" or "field")) throw new InvalidDataException(mode);
@@ -119,7 +120,7 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
 
     private bool ObserveBatch(Action<string> checkpoint, SpeedManager speed, Action quit)
     {
-        if (!reload)
+        if (!paid)
         {
             if (mill && !milled && mill.Inventory.AmountInStock("WildfireSunflowerOil") > 0)
             { checkpoint("milled"); milled = true; }
@@ -132,7 +133,7 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
             { checkpoint("made"); stage = Stage.Produced; }
             else if (stage == Stage.Produced && dish.Inventory.AmountInStock(SoapDish.Id) > 0)
             { checkpoint("delivered"); stage = Stage.Delivered; }
-            else if (!paid && visit.Soapy)
+            else if (visit.Soapy)
             { checkpoint("paid"); paid = true; }
         }
         // A visitor who enters nearly wet may finish in two ticks. Capture the

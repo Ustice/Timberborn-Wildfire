@@ -1,28 +1,23 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { layout } from "../forest/launch";
 import { checksum, requireArchivedProbe } from "../forest/session";
-import { watchRecovery } from "./recovery";
-import { validateTimberbornModArtifact } from "../../release-package-validation";
+import { packagedSoap, watchRecovery } from "./recovery";
 
-// Run an uninstrumented local package plus the season observer in a disposable probe.
-function stagePackage(probe: string) {
-  if (mode === "chain") writeFileSync(join(dirname(probe), "pond"), "crossing");
-  const dir = Bun.env.WILDFIRE_QA_PACKAGE;
-  if (!dir) throw new Error("Use a freshly built private package for chain");
-  const { files } = validateTimberbornModArtifact(dir, "Wildfire");
-  const receipt: Record<string, string> = {};
-  for (const file of files) {
-    if (file.startsWith("Scripts/") && !/^Scripts\/Wildfire\.(Core|Timberborn)\.(dll|pdb)$/.test(file))
-      throw new Error("Unexpected script in package");
-    const input = join(dir, file);
-    receipt[file] = checksum(input);
-    if (mode === "paid" && checksum(join(previous, "probe", file)) !== receipt[file])
-      throw new Error("Restart with the same package");
-    copyFileSync(input, join(probe, file));
-    if (checksum(join(probe, file)) !== receipt[file]) throw new Error("Package copy changed");
+function checkChain(probe: string) {
+  const folder = dirname(probe);
+  if (mode === "chain") {
+    writeFileSync(join(folder, "pond"), "crossing", { flag: "wx" });
+    return;
   }
-  writeFileSync(join(dirname(probe), "soap-package.json"), JSON.stringify(receipt));
+  if (!packagedSoap(previous, mode)) return;
+  // Older archives used a separate receipt for shower trials.
+  const receipt = "player-package.json";
+  const prior = existsSync(join(previous, receipt)) ? receipt : "soap-package.json";
+  const read = (file: string): unknown => JSON.parse(readFileSync(file, "utf8"));
+  if (!isDeepStrictEqual(read(join(previous, prior)), read(join(folder, receipt))))
+    throw new Error("Restart with the same package");
 }
 
 function stageSoap(probe: string) {
@@ -55,9 +50,9 @@ function stageSoap(probe: string) {
 const parent = Bun.argv[2];
 const mode = Bun.argv[3] ?? "check";
 const fromField = mode === "field" || mode === "gathered";
-const batch = ["batch", "paid", "mill", "chain"].includes(mode);
+const batch = ["batch", "paid", "mill", "chain", "supply"].includes(mode);
 if (!batch && !fromField && !["visit", "check", "workshop", "resume", "transit"].includes(mode))
-  throw new Error("Expected chain, mill, batch, paid, check, visit, workshop, field, gathered, transit or resume");
+  throw new Error("Expected chain, supply, mill, batch, paid, check, visit, workshop, field, gathered, transit or resume");
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "")) throw new Error("Expected the archived standby trial");
 if (mode === "chain" && !/^[0-9a-f]{64}$/.test(Bun.env.WILDFIRE_GROVE_SHADER_SHA256 ?? ""))
   throw new Error("Pin the packaged compute bundle");
@@ -67,8 +62,12 @@ if (fromField && (Bun.env.WildfireStageTrace !== "true" || Bun.env.WildfireVerif
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 function startingSave() {
+  if (mode === "supply") {
+    if (readFileSync(join(previous, "soap"), "utf8") !== "chain") throw new Error("Restart from the full soap chain");
+    return ["milled.timber", checksum(join(previous, "milled.timber"))] as const;
+  }
   if (mode === "paid") {
-    if (!["batch", "mill", "chain"].includes(readFileSync(join(previous, "soap"), "utf8"))) throw new Error("Restart from a paid wash");
+    if (!["batch", "mill", "chain", "supply"].includes(readFileSync(join(previous, "soap"), "utf8"))) throw new Error("Restart from a paid wash");
     return ["paid.timber", checksum(join(previous, "paid.timber"))] as const;
   }
   if (mode === "gathered") {
@@ -80,6 +79,6 @@ function startingSave() {
   return ["opening.timber", "8ca7fb47544175f1838c11c927b41e27dc777aa78eb5224828ae623589fa78ea"] as const;
 }
 const [file, seal] = startingSave();
-const packaged = mode === "chain" || (mode === "paid" && readFileSync(join(previous, "soap"), "utf8") === "chain");
+
 await watchRecovery(previous, join(previous, file), seal, "soap", mode, 81, "soap.py",
-  packaged ? stagePackage : batch ? undefined : stageSoap);
+  batch ? checkChain : stageSoap);

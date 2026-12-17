@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { validateTimberbornModArtifact } from "../../release-package-validation";
 import { root } from "../forest/launch";
@@ -26,12 +26,14 @@ export function stagePlayerObserver(path: string, trial: "season" | "warden" | "
   }
   const build = join(path, "build");
   const result = Bun.spawnSync(["dotnet", "build", join(root, "scripts/qa", trial, observer + ".csproj"),
-    "--nologo", "-c", "Release", "-p:ForestDrill=" + path, "-p:PlayerPackage=" + probe, "-o", build],
+    "--nologo", "-c", "Release", "-p:WildfireReleasePackage=true", "-p:ForestDrill=" + path, "-p:PlayerPackage=" + probe, "-o", build],
     { stdout: "inherit", stderr: "inherit" });
   if (!result.success) throw new Error("Packaged observer build failed");
   for (const name of ["Wildfire.Core.dll", "Wildfire.Timberborn.dll"]) {
     if (checksum(join(build, name)) !== hashes["Scripts/" + name])
       throw new Error("Observer compiled with an unexpected assembly");
+    // The exact packaged DLL already lives in the archived probe.
+    unlinkSync(join(build, name));
   }
   copyFileSync(join(build, observer + ".dll"), join(probe, "Scripts", observer + ".dll"));
   writeFileSync(join(path, "player-package.json"), JSON.stringify(hashes), { flag: "wx" });

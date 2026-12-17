@@ -572,7 +572,7 @@ Run `python3 -B scripts/qa/season/smoke_route.py CLEAR DRIFT DRIFT_RESUME LIGHT 
 
 ### Standing timber in a settlement
 
-Use the same pinned standby ID and compute and effects overrides as for the soap chain. Pin `WILDFIRE_GROVE_SHADER_SHA256` for the first run and leave verbose step records enabled. The observer adds no buildings, goods, forced ignition, weather or worker orders.
+Use the same pinned standby ID as for the soap chain. For this instrumented run, point the compute and effects overrides at the private ComputeShaders folder. Pin `WILDFIRE_GROVE_SHADER_SHA256` for the first run and leave verbose step records enabled. The observer adds no buildings, goods, forced ignition, weather or worker orders.
 
 ```sh
 bun scripts/qa/season/timber.ts STANDBY_ID
@@ -583,14 +583,18 @@ Use `wood-1` through `wood-4` instead of `end` to reload an earlier checkpoint w
 
 ### Folktails soap and Clean Fur
 
-Use the pinned private day 80 standby copy. For the full loop, first build a fresh private Mac package with `bun scripts/package-release.ts`. Set `WILDFIRE_QA_PACKAGE` to the unpacked Wildfire directory and `WILDFIRE_GROVE_SHADER_SHA256` to the pinned SHA-256 of its `ComputeShaders/wildfire_compute_mac`. The private launcher also needs local shader sources for staging. Point `WILDFIRE_QA_COMPUTE` and `WILDFIRE_QA_EFFECTS` to that ComputeShaders directory.
+Use the pinned private day 80 standby copy. Set `WILDFIRE_QA_PACKAGE` to the verified, extracted Wildfire folder. Set `WILDFIRE_GROVE_SHADER_SHA256` to the expected SHA-256 of its `ComputeShaders/wildfire_compute_mac`. Unset `WILDFIRE_QA_COMPUTE` and `WILDFIRE_QA_EFFECTS`. All four launches use the same package plus a private observer compiled against the packaged assemblies.
 
 ```sh
 bun scripts/qa/season/soap.ts STANDBY_ID chain
+bun scripts/qa/season/soap.ts CHAIN_ID supply
 bun scripts/qa/season/soap.ts CHAIN_ID paid
+bun scripts/qa/season/soap.ts SUPPLY_ID paid
 ```
 
-The fixture clears five pines around the earlier ignition site and leaves the native drought roll enabled. The chain starts with a private crossing basin, a high-priority Fire Bell and 13 participating workplaces. It adds finished workshops, wheel, paths, a shower and one sunflower seed. It places ten band-five ash units on four road cells at the flag. Native workers have to collect the ash, press the oil, haul the goods and run the Herbalist while responding to the drought fire. Check inventories, in-transit goods, field amounts, workshop waste, visitor identity and both needs. Inspect `suds.png` locally. The second trial reloads the first paid visit. Use exactly the same package. The probe contains the package files plus SeasonObserver.dll. Neither trial publishes the artifact.
+The chain clears five pines and leaves the native drought roll enabled. It adds a crossing basin, a high-priority Fire Bell with 13 participating workplaces, finished workshops, a wheel, paths, a Shower and one sunflower seed. The observer places ten band-five ash units on four road cells near the flag. Workers must gather, press oil, haul goods and make soap while responding to the fire.
+
+The supply replay resumes `milled.timber` without adding any goods or buildings. It requires a gatherer partway through a deposit and a separate worker carrying ash with space reserved at the Herbalist. If the schedule changes, check the saved jobs before attributing a missing checkpoint to a reload bug. Follow the ash into production and check that the workshop retains the badwater. Each paid replay starts during that run’s first soapy visit. Verify the same resident keeps Clean Fur without spending another bar. Inspect `suds.png` locally.
 
 For shorter instrumented checks use `mill` to start with gathered ash, `batch` to start with ash and pressed oil, or `paid` on either result. Run `bun scripts/qa/season/soap.ts STANDBY_ID` with the original standby shader for the paused registration check.
 

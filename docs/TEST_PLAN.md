@@ -171,17 +171,6 @@ On the idle QA Mac run `python3 -B scripts/qa/season/airflow.py <extracted-Wildf
 
 Run `bun scripts/qa/season/heat-sensor.ts <archived-trial> <mode>` with the matching private save and compute bundle. Use `fresh` for the drought fire at tick 16420, `legacy` for the same cliff with two older sensors, and `resume` for the upgraded pair with different settings. Check exposed heat (7) and heat including solid ground (14) against the saved terrain and fire field. At a threshold of 10, verify opposite signals, switching via the native panel, copying settings, cutaway independence, and restoration before the fire advances. Inspect `combined.png` for a clear instrument header and an untinted toolbar with the heat view active.
 
-### Folktails shower experiment
-
-Only the disposable season probe stages the new goods, recipes and Shower decoration. Keep the normal launch, lock and restoration checks. Run `bun scripts/qa/season/soap.ts <archived-trial> <mode>` with a matching private save and compute bundle. The pinned day 80 opening supports the first three modes.
-
-- `check` verifies existing recipes and applies a mock Clean Fur effect while paused.
-- `visit` puts one bar in a riverside Shower. Confirm two different residents get Wet Fur. Only the first gains Clean Fur. Review the two pictures for bubbles and their removal.
-- `workshop` starts an empty Shower beside a high-priority Herbalist with one oil and one contaminated ash. Audit physical goods in the workshop, on the carrier, in the dish and after use. The first visit has already started at delivery. Keep the bar for the next visitor.
-- `transit` and `resume` start from the pinned workshop run’s carrying and delivery saves respectively. Check the carrier’s destination when present, restored wash decision, visitor identity and final stock. Compare outcomes rather than expecting the next visitor or arrival tick to be identical.
-
-Use `python3 -B scripts/qa/season/soap.py <trial-directory> <source-save>` to audit the archive again. Keep all saves and runtime logs private. Sunflower oil production, contaminated ash recovery and a reload during a paid wash still need native coverage.
-
 ## Focused regression boundaries
 
 - In **Plan a burn**, hover over a grove, turn the camera and drag across wet and dry trees. Verify the orange targets, violet links, skipped counts and wind in the panel. Cancel, then leave the tool. No highlight or order should remain. Recheck after removing a connection, with the cutaway lowered and over a large forest. Compare the [native panel checks](../scripts/qa/native/BurnMapBench.cs) and the [Lakes replay](../scripts/qa/season/README.md#compare-a-break-in-the-lakes-grove).
@@ -360,6 +349,34 @@ used the extracted kit with a private observer on macOS Experimental
 These checks cover this Mac package only. The stable game branch and
 Windows remain unverified. A tester should keep the original save
 before upgrading, especially when a harvest has been interrupted.
+
+### Folktails soap through two reloads
+
+Use the [day 80 soap chain](../scripts/qa/season/README.md#folktails-soap-and-clean-fur)
+with the extracted Mac playtest. Run `chain`, then `supply` from its oil
+checkpoint. Run `paid` from each of those trials. Check the packaged files,
+ash on the ground, worker progress, cargo and delivery reservations before
+looking at the final inventory. The observer places the initial ash, seed
+and buildings. Native workers do the gathering, production and delivery.
+
+On 0.1.0.2 (`fd58717c7dda`, macOS Experimental 1.1.2.9), the save at
+fire step 16337 had five units of band-five ash on the ground, one at the
+flag and four on a carrier headed for the Herbalist. Another beaver had
+started gathering. Both jobs, the pressed oil and the full fire and air
+fields matched on paused reload. Both runs delivered all ten ash at 16415,
+made four bars and one badwater at 16451 and stocked the Shower at 16456.
+
+The first paid visitor changed after the supply reload. The wash began at 16481
+in the uninterrupted run and 16495 in the continuation. At the delivery
+checkpoint the resumed colony also had a newly replanted carrot where
+the other plot was empty. Compare conservation and job continuity across
+runs. For each mid-wash reload, check the identity of that run’s visitor.
+Both visits finished with three bars, one badwater and a single Clean Fur
+benefit. Both mid-wash reloads lost one native tick to clock rounding.
+
+Use `python3 -B scripts/qa/season/soap.py TRIAL_DIRECTORY SOURCE_SAVE` to
+audit a private archive again. Keep saves and logs local. The older
+single-bar experiments use a different recipe.
 
 ### Waterfalls cooling after reload
 

@@ -1,4 +1,4 @@
-"""Distinguish the paused need check from autonomous visits to the same shower."""
+"""Track field ash through production, delivery and use, including mid-job reloads."""
 from pathlib import Path
 import json
 import re
@@ -14,7 +14,7 @@ def audit(folder, source):
     log = (folder/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
     mode = (folder/"soap").read_text()
-    if mode in ("batch", "mill", "chain", "paid"):
+    if mode in ("batch", "mill", "chain", "supply", "paid"):
         return audit_batch(folder, source, log, mode)
     if mode in ("workshop", "resume", "transit", "field", "gathered"):
         if mode == "gathered":
@@ -178,25 +178,54 @@ def audit_supply(folder, mode, log):
 
 
 def audit_package(folder, log):
-    check_player(folder, "soap-package.json")
+    check_player(folder, "player-package.json" if (folder/"player-package.json").exists() else "soap-package.json")
     require(not re.search(r"^SHOWER (enter|exit|restored|wet)", log, re.M), "Private visit trace enabled")
+
+
+def field_balance(file, stock):
+    air = Reading(file).air
+    deposits = {}
+    for i, maximum in ((8978, 1), (9028, 3), (9078, 3), (9128, 3)):
+        units, band = (air[i] >> 9) & 7, (air[i] >> 12) & 7
+        require(units <= maximum and band == (5 if units else 0), "Contamination changed at " + file.stem)
+        deposits[i] = units
+    require(sum(deposits.values()) + sum(n for _, _, good, n in stock if good == "ContaminatedAsh") == 10,
+            "Lost or duplicated field material at " + file.stem)
+    return deposits
 
 
 def audit_collection(folder, flag):
     for name in ("gathered", "milled", "received"):
         file = folder/(name+".timber")
-        air = Reading(file).air
-        remaining = 0
-        for i, maximum in ((8978, 1), (9028, 3), (9078, 3), (9128, 3)):
-            units, band = (air[i] >> 9) & 7, (air[i] >> 12) & 7
-            require(units <= maximum and band == (5 if units else 0), "Contamination changed at " + name)
-            remaining += units
         stock = soap_stock(world(file)[1])
-        require(remaining + sum(n for _, _, good, n in stock if good == "ContaminatedAsh") == 10,
-                "Lost or duplicated field material at " + name)
+        deposits = field_balance(file, stock)
         if name == "gathered":
-            require(remaining == 9 and (flag, "Inventory:Wildfire.FertileAshOutput", "ContaminatedAsh", 1)
+            require(sum(deposits.values()) == 9 and (flag, "Inventory:Wildfire.FertileAshOutput", "ContaminatedAsh", 1)
                     in stock, "Expected first pickup at gatherer")
+
+
+def active_supply(file, herbalist):
+    """An ash gatherer is mid-job while another resident carries ash to the Herbalist."""
+    rows = world(file)[1]
+    stock = soap_stock(rows)
+    deposits = field_balance(file, stock)
+    flag = at(rows, "GathererFlag.Folktails", 29, 32, 3)["Id"]
+    worker, = [key for key, e in rows.items() if "Wildfire.AshHarvestExecutor" in e["Components"]]
+    work = rows[worker]["Components"]
+    job = work["Wildfire.AshHarvestExecutor"]
+    require(work["BehaviorManager"]["RunningExecutorId"] == "AshHarvestExecutor" and
+            job["Phase"] == 2 and job["Hours"] > 0 and job["Workplace"] == flag and
+            job["AshContamination"] == 5 and deposits.get(job["Cell"], 0) > 0,
+            "Expected a partly harvested contaminated deposit")
+    carrier, = [key for key, kind, good, _ in stock if kind == "GoodCarrier" and good == "ContaminatedAsh"]
+    courier = rows[carrier]["Components"]
+    reservation = courier["GoodReserver"]["CapacityReservation"]
+    cargo = courier["GoodCarrier"]["CarriedGood"]
+    require(carrier != worker and reservation["Inventory"] == herbalist + ":Manufactory" and
+            reservation["GoodAmount"] == cargo["GoodAmount"], "Missing ash delivery reservation")
+    mill, = [key for key, e in rows.items() if e["Template"] == "Gristmill.Folktails"]
+    require((mill, "Inventory:Manufactory", "WildfireSunflowerOil", 1) in stock, "Oil not ready")
+    return worker, job, carrier, cargo, reservation, stock, deposits
 
 
 def audit_batch(folder, source, log, mode):
@@ -219,10 +248,22 @@ def audit_batch(folder, source, log, mode):
         return Counter({g["Good"]: g["Amount"] for g in
                         building.get("Inventory:Manufactory", {}).get("Storage", {}).get("Goods", [])})
 
-    packaged = mode == "chain" or (folder/"soap-package.json").exists()
+    packaged = mode in ("chain", "supply") or (folder/"soap-package.json").exists() or (folder/"player-package.json").exists()
     if packaged:
         audit_package(folder, log)
-    if mode in ("batch", "mill", "chain"):
+    if packaged and mode in ("paid", "supply"):
+        previous = Reading(source)
+        for name in ("opening", "supplied"):
+            current = Reading(folder/(name+".timber"))
+            require((previous.seed, previous.tick, previous.phase, previous.cells, previous.air) ==
+                    (current.seed, current.tick, current.phase, current.cells, current.air),
+                    "Fire or airborne material changed on reload")
+    if mode == "supply":
+        reference = active_supply(source, herbalist)
+        for name in ("opening", "supplied"):
+            require(active_supply(folder/(name+".timber"), herbalist) == reference,
+                    "Ash work or deliveries changed on reload")
+    elif mode in ("batch", "mill", "chain"):
         flag = at(supplied, "GathererFlag.Folktails", 29, 32, 3)
         oil = (herbalist, "Inventory:Manufactory", "WildfireSunflowerOil", 1)
         starting = [(flag["Id"], "Inventory:Wildfire.FertileAshOutput", "ContaminatedAsh", 10)]
@@ -240,7 +281,10 @@ def audit_batch(folder, source, log, mode):
             starting.append(oil)
         require(soap_stock(supplied) == sorted(starting), "Unexpected starting supplies")
         require(workshop(supplied)["Water"] == workshop(supplied)["Badwater"] == 0, "Unexpected workshop liquid")
+    if mode != "paid":
         received = read("received")
+        if mode == "supply":
+            field_balance(folder/"received.timber", soap_stock(received))
         require(workshop(received)["ContaminatedAsh"] == 10, "Missing ash delivery")
         if mode == "batch":
             require(oil in soap_stock(received), "Lost supplied oil")

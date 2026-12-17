@@ -43,6 +43,17 @@ A Grease Factory can turn contaminated ash and water into **Firefighting foam**.
 
 In [two trials with five burning oaks](qa/settlement-season.md#december-15--what-does-one-foam-cartridge-buy), all five trees survived to dawn both times. One Warden drew five units of water from the station. The other used four and a cartridge. Producing the cartridge costs water too. The plain trial included a smoke detour, so the difference in travel time cannot tell us how much faster foam makes the crew.
 
+## What to do with ash
+
+Select a **Gatherer Flag** and choose which kind of ash to prioritize. Use **Find fertile ash** or **Find contaminated ash** to visit a loose deposit. Click again if the first one is out of reach. Both kinds share 20 spaces at the flag. If those fill up, set a warehouse to accept the ash and check that haulers can reach it.
+
+**Fertile ash** helps growing plants. Use **Fertilize with ash** over crops or trees and check the nearby farmhouse or forester for pending deliveries. Fertile ash already under a living plant stays there.
+
+**Contaminated ash** can pollute soil and water. Collect it before flooding the area if you want to use it. Each faction can process ten units with one water. Leave room for one badwater at the workshop.
+
+- **Folktails** also need sunflower oil. Press one seed at a powered Gristmill, then select **Soap** at the Herbalist. A batch fills the Shower’s four-bar dish. Look for bubbles and **Clean Fur** (+1 wellbeing). A bar delivered during a wash waits for the next eligible visitor. An empty dish still gives Wet Fur.
+- **Iron Teeth** can select **Firefighting foam** at a powered Grease Factory. One batch makes four cartridges. Check that a Warden station has water too. Foam lets a Warden spray twice on one fill.
+
 ## Protect a warehouse with a floodgate
 
 Either faction can try this. Give the water a short, clear route to the floor you want to protect. On level ground, try a small reservoir across the road from a warehouse. Face its floodgate toward the entrance. Give the water somewhere to drain so it won't leave the district flooded.
