@@ -22,7 +22,7 @@ using Wildfire.Timberborn.Runtime;
 namespace Wildfire.Research;
 
 // Use the already working gatherer in the grove colony. Leave its staff and access unchanged.
-public sealed class AshWatch(EntityRegistry entities, TemplateNameMapper templates,
+public sealed partial class AshWatch(EntityRegistry entities, EntityService service, TemplateNameMapper templates,
     CameraService camera, EntitySelectionService selection, AshHarvestFragment panel) : IUnloadableSingleton
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "collect-ash"));

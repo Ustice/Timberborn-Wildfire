@@ -29,7 +29,7 @@ export async function withPrivateFixture(script: string, mode: string, input: st
 }
 
 const playerTrials = new Set([
-  "plant-surfaces", "bell-review", "bell-backup", "bell-spread", "tank", "heat-view",
+  "ash-loss", "plant-surfaces", "bell-review", "bell-backup", "bell-spread", "tank", "heat-view",
   "factory-day", "cooling", "warehouse", "shaft", "warden-shift",
 ]);
 
@@ -61,7 +61,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   const bundle = "ComputeShaders/wildfire_compute_mac";
   // Fresh comparison runs can use a new, explicitly pinned shader against
   // the same archived input. Continuations retain the parent shader.
-  const comparison = surfaces || (survey && ["survey", "berries", "pair"].includes(mode)) || (marker === "crop" && (mode === "plots" || mode === "plots-control")) ||
+  const comparison = marker === "ash-loss" || surfaces || (survey && ["survey", "berries", "pair"].includes(mode)) || (marker === "crop" && (mode === "plots" || mode === "plots-control")) ||
     (marker === "heat-view" && mode === "air") ||
     marker === "factory-day" || marker === "bell-review" || marker === "bell-backup" || (marker === "bell-spread" && mode === "seeded") ||
     (marker === "tank" && mode === "start") ||

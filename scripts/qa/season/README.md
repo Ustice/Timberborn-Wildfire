@@ -919,3 +919,23 @@ pending checkpoints for trips to a single remaining unit. Count actual
 loss from the field against native hands and inventory. Reload each
 checkpoint with the pair archive ID and `pair-outbound` or `pair-pending`
 on the same package.
+
+### Demolish a flag before the gatherer returns
+
+Use the extracted Mac package and pin its compute bundle as for the
+survey. Use the original survey with carrying save hash `a6383e95a0f8`.
+
+```sh
+bun scripts/qa/season/ash-loss.ts SURVEY_ID keep
+bun scripts/qa/season/ash-loss.ts SURVEY_ID remove
+bun scripts/qa/season/ash-loss.ts OLD_STRANDED_ID reload
+bun scripts/qa/season/ash-loss.ts RECOVERY_ID pile
+```
+
+The first two use the same one-unit return walk. The second deletes
+only the reserved flag through the native entity service. `reload` uses
+the retained 0.1.0.2 removal trial with the worker holding unreserved
+cargo. The old game clears their hands on load. The observer must find
+the unit before attempting a paused save. Use the successful recovery
+or removal trial for `pile`. Confirm the pile identity, grade and count
+survive and all field ash remains unchanged. Keep every archive private.
