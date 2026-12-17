@@ -973,6 +973,8 @@ bun scripts/qa/season/bakery.ts FACTORY_DAY_ID full
 bun scripts/qa/season/bakery.ts FACTORY_DAY_ID paused
 bun scripts/qa/season/bakery.ts WORKING_ID dry
 bun scripts/qa/season/bakery.ts WORKING_ID water
+bun scripts/qa/season/bakery.ts WATER_ID recovery
+bun scripts/qa/season/bakery.ts RECOVERY_ID production
 ```
 
 The first three runs reach a known successful settlement roll. The
@@ -986,3 +988,11 @@ on the first flame. Only the water trial adds one unit of clean native
 water beside the fire five steps later. This measures water contact
 and the survival of the original building. It does not time a brigade
 or charge a tank. Keep the copies and traces private.
+
+Recovery starts from the rescued Bakery. Both district warehouses are
+full, so the observer frees 400 slots in each on the disposable copy.
+It checks the disabled player order and sets the Bakery to very high
+workplace priority in this short-staffed district. It waits for native hauling before
+requesting a rebuild through the selected panel. Compare the paused saves
+on either side of the order. Production reloads the empty construction
+site and waits for ordinary builders and the first bread.

@@ -24,7 +24,7 @@ namespace Wildfire.Research;
 // Optional UI pass on the pinned Folktails settlement. Freeze the fire clock
 // while testing whether the player can suppress a warning by pausing work.
 public sealed partial class SparkWatch(EntityRegistry entities, EntitySelectionService selection,
-    CameraService camera, FireConditionFragment panel, ILoc loc, IWaterService liquid)
+    CameraService camera, FireConditionFragment panel, ILoc loc, IWaterService liquid, StructureRecoveryFragment recovery)
 {
     private bool active = File.Exists(Path.Combine(GroveDrill.Directory, "spark-watch"));
     private int frame;

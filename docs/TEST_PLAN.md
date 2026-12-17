@@ -789,3 +789,34 @@ The final candidate repeated the wet restart from its own first-flame
 save. It matched the prototype at water contact, extinction and the
 last checkpoint. Its uninterrupted dry run also reached burnout on the
 original tile at age 22.
+
+### Can the district reopen the Bakery?
+
+The water trial continued on macOS Experimental with the rescued Bakery
+still holding 33 wheat flour and 184 bread. With both warehouses full,
+0.1.0.5 still had 29 flour and 170 bread in the workshop 380 steps later.
+The old panel offered no reconstruction.
+
+In the first rebuild trial, the observer made room for 400 units in
+each full warehouse on a separate copy. The button stayed disabled
+while the Bakery still had goods. Native hauling cleared its inventory
+in 20 steps. The observer invoked the panel order and compared saves
+while paused. Exactly one building changed identity. Its orientation,
+flip, Bread recipe and staffing settings survived. The furnace lost its
+remaining charge. The replacement received no stock or construction
+credit. No unrelated entity or packed fire field changed.
+
+On reload the empty order survived. By step 222 of this restart ordinary
+builders had finished the workshop for 10 gears, 15 logs and 15 planks.
+It was still short a worker during the next shift. Rebuilding restores a
+workplace, and the district still needs someone to run it.
+
+The first watch timed out after 900 steps without observing bread.
+In the repeat with the final candidate (`f3040c5e9860` and 0.1.0.5
+bundles), the observer set very high workplace priority on the damaged
+Bakery before ordering reconstruction. Native hauling again emptied it
+in 20 steps. The preference survived replacement, saving and reloading.
+Builders finished at step 221 after reload. By step 261 the Bakery held
+five bread and had started the next batch. The observer assigned no
+individual workers. Grill and Smelter coverage is limited to native
+blueprints and shared guard tests.

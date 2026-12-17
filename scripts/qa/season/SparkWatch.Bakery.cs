@@ -23,11 +23,24 @@ public sealed partial class SparkWatch
         {
             bakery = File.ReadAllText(BakeryPath);
             save("opening");
+            if (bakery is "recovery" or "production")
+            {
+                Select("Bakery.Folktails", 49, 42);
+                deadline = Time.unscaledTime + 420;
+                return;
+            }
             deadline = Time.unscaledTime + 120;
             speed.ChangeSpeed(1);
             return;
         }
         if (Time.unscaledTime > deadline) throw new TimeoutException("Bakery trial stalled");
+        if (bakery is "recovery" or "production")
+        {
+            if (bakery == "recovery") RecoverBakery(save, speed, revision);
+            else ResumeBakery(save, speed, revision);
+            if (checkpointed) { playerClock.Finish(); quit(); }
+            return;
+        }
         bool resumed = bakery is "dry" or "water";
         if (!checkpointed)
         {
