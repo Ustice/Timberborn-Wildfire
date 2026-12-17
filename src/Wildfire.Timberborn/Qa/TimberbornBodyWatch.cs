@@ -14,9 +14,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal bool Dirty => !Accepted.Matches(_changes);
         internal ChangeSignal.Stamp Observe() => _changes.Observe();
 
-        internal BodyWatch(CapturedNativeBody facts)
+        private readonly ChangeInbox<Guid>? _inbox;
+        private readonly Guid _id;
+
+        internal BodyWatch(CapturedNativeBody facts, ChangeInbox<Guid>? inbox = null)
         {
             Facts = facts;
+            _id = facts.Body.EntityId;
+            _inbox = inbox;
             Accepted = Observe();
             foreach (var role in facts.Inventories)
             {
@@ -39,8 +44,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             }
         }
 
-        private void Changed(object sender, EventArgs args) => _changes.Notify();
-        private void Stock(object sender, InventoryStockChangedEventArgs args) => _changes.Notify();
+        private void Changed(object sender, EventArgs args) => Notify();
+        private void Stock(object sender, InventoryStockChangedEventArgs args) => Notify();
+
+        private void Notify()
+        {
+            _changes.Notify();
+            _inbox?.Notify(_id);
+        }
 
         public void Dispose()
         {

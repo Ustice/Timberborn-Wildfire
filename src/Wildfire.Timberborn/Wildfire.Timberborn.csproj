@@ -24,7 +24,9 @@
     <DefineConstants Condition="'$(WildfireAuditFieldDeltas)' == 'true' And '$(WildfireVerifyProjection)' != 'true' And
         ('$(ForestDrill)' != '' Or ('$(WildfireLocalTrace)' != '' And Exists('$(WildfireLocalTrace)/local-trace') And Exists('$(WildfireLocalTrace)/local-source')))">$(DefineConstants);WILDFIRE_AUDIT_FIELD_DELTAS</DefineConstants>
     <DefineConstants Condition="'$(WildfireStreamPlants)' == 'true' And '$(ForestDrill)' != '' And '$(WildfireObserveChanges)' != 'true' And ('$(WildfireStageTrace)' == 'true' Or '$(WildfireVerifyProjection)' == 'true' Or '$(WildfireFrameTrace)' == 'true')">$(DefineConstants);WILDFIRE_STREAM_PLANTS</DefineConstants>
-    <DefineConstants Condition="'$(WildfireObserveChanges)' == 'true' And '$(ForestDrill)' != '' And '$(WildfireStageTrace)' == 'true'">$(DefineConstants);WILDFIRE_OBSERVE_CHANGES</DefineConstants>
+    <DefineConstants Condition="'$(WildfireObserveChanges)' == 'true' And
+        (('$(ForestDrill)' != '' And '$(WildfireStageTrace)' == 'true') Or
+         ('$(WildfireLocalTrace)' != '' And Exists('$(WildfireLocalTrace)/local-trace') And Exists('$(WildfireLocalTrace)/local-source')))">$(DefineConstants);WILDFIRE_OBSERVE_CHANGES</DefineConstants>
     <DefineConstants Condition="'$(WildfireDamageWorker)' == 'true' And
         (('$(ForestDrill)' != '' And ('$(WildfireStageTrace)' == 'true' Or '$(WildfireVerifyProjection)' == 'true')) Or
          ('$(WildfireLocalTrace)' != '' And Exists('$(WildfireLocalTrace)/local-trace')))">$(DefineConstants);WILDFIRE_DAMAGE_WORKER</DefineConstants>

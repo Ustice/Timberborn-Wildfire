@@ -25,6 +25,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     internal TimberbornOwnedLifecycleRead ReadLifecycleDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
     {
+#if WILDFIRE_OBSERVE_CHANGES
+        _changes.Sample(_entities);
+#endif
         var read = ReadWorldDuringScope(grid, historicalIds, observeLifecycle: true);
         var validated = read.FinishMatched is not null && _guard is NativeResourceCoordinator { DispatchCapture: not null }
             ? read : null;

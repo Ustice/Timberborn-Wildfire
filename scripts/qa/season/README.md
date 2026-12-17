@@ -276,9 +276,22 @@ A reused layout may still require a local change. Count the steps with changes s
 
 ### Check whether native events cover the settlement read
 
-On an isolated copy of the ordinary midgame replay, enable `WildfireObserveChanges=true WildfireStageTrace=true`. Leave the worker and projection verification off. Use `python3 -B scripts/qa/season/changes.py TRIAL 711`. The listener is compiled only for a drill with tracing. Do not use this run for performance measurements.
+On an isolated copy of the ordinary midgame replay, enable `WildfireObserveChanges=true WildfireStageTrace=true`. Leave the worker and projection verification off. Use `python3 -B scripts/qa/season/changes.py TRIAL 711`. An isolated `wildfire local-trace` baseline can also enable `WildfireObserveChanges=true`. Supply the actual number of observations to the checker. Keep this extra instrumentation out of player timing comparisons.
 
 The first read attaches listeners. On subsequent observations the probe counts stable IDs, arrivals and departures separately. A retained ID is dirty when any watched event fired since the previous read. A material or lifecycle difference takes priority over growth alone. Counts represent body-intervals, not distinct entities or numbers of events. The full read stays authoritative. Coinciding events cannot establish that every change to an object has a matching notification. In particular, establishment of a new entity, silent growth, component replacement, water and terrain require independent coverage.
+
+Before each authoritative walk, the probe drains the same `ChangeInbox` used for terrain edits, with entity IDs as keys instead of coordinates. Each instance has one consumer. Callbacks only mark keys. Readers must resolve current objects on the settled game thread and keep a full recovery path if a batch fails. No Unity references go into the inbox.
+
+The probe also polls growth on previously short trees that have no pending event. `crossings` counts changed fuel heights. An unresolved clock adds an `unbound` candidate for inspection. `uncovered` counts retained material changes outside this combined shortlist. The separate revision counters still measure what callbacks alone missed. Arrivals and removals require independent membership tracking. Keep the full checks for fractional growth, silent resets, owner and component identity, save data and all other state.
+
+Two private 390-tick Folktails runs at 3× each produced 233 follow-up intervals.
+
+| Settlement | Changed retained readings | Missed by events | Combined candidates | Uncovered | Median growth polls per interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Plains opening | 45 | 33 | 46 | 0 | 1,426 |
+| Established district | 349 | 6 | 358 | 0 | 458 |
+
+All 39 extra detections were tree height changes. Fractional growth alone changed 222,152 times. The preliminary sampling took a median 2.97 and 0.65 ms respectively, before reading the candidates or checking membership. These measurements do not establish a net speedup or guarantee coverage of other colonies.
 
 ### Isolate the cost of measurement
 

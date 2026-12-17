@@ -21,3 +21,17 @@ class ChangeTests(unittest.TestCase):
                               ("silent_growth=1", "silent_growth=-1")]:
             with self.subTest(before=before, after=after), self.assertRaises(ValueError):
                 summarize(trace().replace(before, after), 2)
+
+    def test_shortlist_covers_a_silent_crossing_but_exposes_other_misses(self):
+        initial, later = trace().splitlines()
+        log = (initial + " queued=0 polled=0 crossings=0 unbound=0 candidates=0 uncovered=0 sample_us=2\n" +
+               later + " queued=2 polled=3 crossings=1 unbound=1 candidates=4 uncovered=0 sample_us=8")
+        result = summarize(log, 2)
+        self.assertEqual((result["missed"], result["uncovered"], result["sample_us"]), (1, 0, 8))
+        self.assertEqual(summarize(log.replace("uncovered=0 sample_us=8", "uncovered=1 sample_us=8"), 2)
+                         ["uncovered_intervals"], 1)
+        for before, after in [("polled=3", "polled=5"), ("polled=3", "polled=1"),
+                              ("candidates=4", "candidates=3"), ("sample_us=2", ""),
+                              ("uncovered=0", "uncovered=3")]:
+            with self.subTest(before=before, after=after), self.assertRaises(ValueError):
+                summarize(log.replace(before, after), 2)
