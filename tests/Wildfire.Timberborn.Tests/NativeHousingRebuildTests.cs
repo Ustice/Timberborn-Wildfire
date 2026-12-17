@@ -64,6 +64,8 @@ public sealed class NativeHousingRebuildTests
             using var water = new NativeShorelineWaterFixture(native);
             var blocker = policy.GetMethod("StorageBlocker", BindingFlags.NonPublic | BindingFlags.Static)!;
             Assert.Equal("Inside", blocker.Invoke(null, [water.Bucket(), entrance]));
+            var workshop = policy.GetMethod("WorkshopBlocker", BindingFlags.NonPublic | BindingFlags.Static)!;
+            Assert.Equal("Inside", workshop.Invoke(null, [water.Bucket(), entrance]));
         }
         var refusal = Assert.Throws<TargetInvocationException>(Prepare).InnerException!;
         Assert.Equal("Wildfire.Recovery.Occupied", refusal.GetType()

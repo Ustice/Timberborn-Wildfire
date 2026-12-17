@@ -12,6 +12,7 @@ export function notes(version: string, previous: string) {
     version === "0.1.0.3" ? "Fixes a reload failure when a gatherer was carrying ash and the flag was demolished. If no safe storage is available, look for a recovered goods pile near the worker." : "",
     version === "0.1.0.4" ? "Gatherers now check the warehouse filter again on the way back. If you switch the warehouse to another good, they look for another destination or leave a recovered goods pile." : "",
     version === "0.1.0.5" ? "A Bakery spark now leaves time to fight the fire. Wheat flour can explode when an already burning tile runs out of fuel. Check the stock warning and get water to the burning floor." : "",
+    version === "0.1.0.6" ? "Rebuild a damaged Smelter, Bakery or Grill once it cools. Make room in storage so haulers can clear it. Builders need the full construction cost. Your recipe and workplace settings carry over." : "",
     "[Install and test](" + links + "/docs/release/playtest.txt) · [Firefighting guide](" + links + "/docs/firefighting.md) · [Compare with " + previous + "](" + github + "/compare/" + previous + "..." + version + ")",
     "[Report an issue](" + github + "/issues/new) with the ZIP filename, game branch and faction. Keep saves and logs private.",
   ].filter(Boolean).join("\n\n");

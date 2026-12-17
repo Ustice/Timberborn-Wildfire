@@ -9,6 +9,7 @@ using Timberborn.RecoverableGoodSystem;
 using Timberborn.Stockpiles;
 using Timberborn.TerrainPhysics;
 using Timberborn.TemplateSystem;
+using Timberborn.Workshops;
 using UnityEngine;
 
 namespace Wildfire.Timberborn.FireSafety;
@@ -25,10 +26,11 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         ConstructionFactory construction, ITerrainPhysicsService physics)
     { _entities = entities; _service = service; _construction = construction; _physics = physics; }
 
-    private enum Family { Unsupported, HaulingPost, Storage, Housing, Platform, Shaft }
+    private enum Family { Unsupported, HaulingPost, Storage, Housing, Platform, Shaft, Workshop }
 
     private static Family Classify(string template) => template switch
     {
+        "Bakery.Folktails" or "Grill.Folktails" or "Smelter.Folktails" or "Smelter.IronTeeth" => Family.Workshop,
         "HaulingPost.Folktails" or "HaulingPost.IronTeeth" => Family.HaulingPost,
         "SmallWarehouse.Folktails" or "MediumWarehouse.Folktails" or "LargeWarehouse.Folktails" or
         "SmallWarehouse.IronTeeth" or "MediumWarehouse.IronTeeth" or "LargeWarehouse.IronTeeth" or
@@ -46,6 +48,7 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
 
     internal static bool Supports(string template) => Classify(template) != Family.Unsupported;
     internal static bool IsStorage(string template) => Classify(template) == Family.Storage;
+    internal static bool IsWorkshop(string template) => Classify(template) == Family.Workshop;
     internal static bool IsHousing(string template) => Classify(template) == Family.Housing;
     internal static bool IsSinglePlatform(string template) => Classify(template) == Family.Platform;
     internal static bool IsPowerShaft(string template) => Classify(template) == Family.Shaft;
@@ -85,6 +88,7 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
 
     private static Action<BlockObject> CaptureSettings(BlockObject source) => Classify(source.GetComponent<TemplateSpec>().TemplateName) switch
     {
+        Family.Workshop => TimberbornRebuildWorkshopSettings.Capture(source).ApplyTo,
         Family.HaulingPost => TimberbornRebuildWorkplaceSettings.Capture(source).ApplyTo,
         Family.Storage => TimberbornRebuildStorageSettings.Capture(source).ApplyTo,
         Family.Housing => CaptureHousingPause(source),
@@ -116,12 +120,14 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
     private void RequireEmptyStandalone(BlockObject block)
     {
         var family = Classify(block.GetComponent<TemplateSpec>().TemplateName);
-        if (family == Family.Storage)
+        if (family is Family.Workshop or Family.Storage)
         {
-            var stock = block.GetComponent<Stockpile>()?.Inventory;
-            var reason = StorageBlocker(stock, block.GetComponent<Enterable>());
+            var entrance = block.GetComponent<Enterable>();
+            var reason = family == Family.Workshop
+                ? WorkshopBlocker(block.GetComponent<Manufactory>()?.Inventory, entrance)
+                : StorageBlocker(block.GetComponent<Stockpile>()?.Inventory, entrance);
             if (reason is not null)
-                throw new TimberbornStructureRebuildRefusal(reason, "Storage cannot be replaced while in use.");
+                throw new TimberbornStructureRebuildRefusal(reason, "Building cannot be replaced while in use.");
         }
         if (family == Family.Housing)
         {
@@ -145,12 +151,18 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
             throw new TimberbornStructureRebuildRefusal("Dependents", "Owned reconstruction of structural dependents requires separate accounting.");
     }
 
-    // An empty tank can still own the destination of a hauler's trip.
+    internal static string? WorkshopBlocker(Inventory? stock, Enterable? entrance) =>
+        entrance is null ? "Unsupported" : InventoryBlocker(stock, entrance, "ClearWorkshop");
+
+    internal static string? StorageBlocker(Inventory? stock, Enterable? entrance) =>
+        InventoryBlocker(stock, entrance, "StoredGoods");
+
+    // An empty building can still own the destination of a hauler's trip.
     // Do not retire its native identity until both goods and claims are gone.
-    internal static string? StorageBlocker(Inventory? stock, Enterable? entrance)
+    private static string? InventoryBlocker(Inventory? stock, Enterable? entrance, string stocked)
     {
         if (stock is null) return "Unsupported";
-        if (!stock.IsEmpty) return "StoredGoods";
+        if (!stock.IsEmpty) return stocked;
         if (stock.ReservedCapacity().Count > 0) return "Incoming";
         if (entrance is { NumberOfEnterersInside: > 0 }) return "Inside";
         return null;

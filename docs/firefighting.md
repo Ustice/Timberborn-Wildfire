@@ -84,4 +84,10 @@ Try building a parallel path that joins the road on both sides of a narrow cross
 
 The pine and oak trials used different terrain and fires, so their results cannot rank the factions.
 
+## Getting a workshop running again
+
+Select a damaged Smelter, Bakery or Grill. Wait for the fire to cool and make room in nearby storage for both ingredients and finished goods. A full bread warehouse can keep even a cold Bakery closed. Let haulers clear the workshop and check for anything built on top.
+
+**Rebuild from scratch** removes the old workshop immediately. Check the price and path access first. Builders must deliver the full cost again. The new workshop keeps the recipe and workplace settings. It loses the unfinished batch and fuel already in use.
+
 For a small comparison of your own, follow the [private playtest instructions](release/playtest.txt) on a separate save. Change one thing at a time and count surviving trees at dawn.

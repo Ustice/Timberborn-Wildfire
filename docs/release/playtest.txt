@@ -121,6 +121,11 @@ If a home is damaged, wait for it to cool and check the cost and capacity.
 with nothing built on top. Save under a new name while builders are still
 delivering logs. Does the same order continue after reloading?
 
+Try a damaged Smelter, or a Folktails Bakery or Grill. Make room in nearby
+storage for ingredients, logs and products. Does the rebuild button become
+available once the workshop is cool and empty? Check its recipe and worker
+settings after rebuilding. The unfinished batch and fuel in use are lost.
+
 Feedback
 
 Report problems at https://github.com/Ustice/Timberborn-Wildfire/issues

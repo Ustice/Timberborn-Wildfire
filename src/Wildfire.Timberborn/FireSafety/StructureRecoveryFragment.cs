@@ -13,6 +13,7 @@ using Timberborn.EntitySystem;
 using Timberborn.Localization;
 using Timberborn.Stockpiles;
 using Timberborn.TemplateSystem;
+using Timberborn.Workshops;
 using UnityEngine.UIElements;
 
 namespace Wildfire.Timberborn.FireSafety;
@@ -32,6 +33,7 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     private OwnedStructureFireStatus? _status;
     private bool _supported;
     private Stockpile? _storage;
+    private Manufactory? _workshop;
     private Dwelling? _home;
     private Enterable? _entrance;
     private string? _blocker;
@@ -64,10 +66,13 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
         var template = _status is null ? string.Empty : entity.GetComponent<TemplateSpec>().TemplateName;
         bool storage = TimberbornOwnedStructureRebuildApi.IsStorage(template);
         bool housing = TimberbornOwnedStructureRebuildApi.IsHousing(template);
+        bool workshop = TimberbornOwnedStructureRebuildApi.IsWorkshop(template);
+        _workshop = workshop ? entity.GetComponent<Manufactory>() : null;
         _storage = storage ? entity.GetComponent<Stockpile>() : null;
         _home = housing ? entity.GetComponent<Dwelling>() : null;
-        _entrance = storage || housing ? entity.GetComponent<Enterable>() : null;
+        _entrance = storage || housing || workshop ? entity.GetComponent<Enterable>() : null;
         _supported = TimberbornOwnedStructureRebuildApi.Supports(template) &&
+            (!workshop || (_workshop is not null && _entrance is not null)) &&
             (!storage || _storage is not null) && (!housing || (_home is not null && _entrance is not null));
         _blocker = null;
         _result.text = "";
@@ -98,6 +103,7 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
             string name = item.Amount == 1 ? "DisplayName" : "PluralDisplayName";
             return $"{item.Amount} {_loc.T($"Good.{item.ResourceId}.{name}")}";
         }));
+        if (_workshop is not null) return _loc.T("Wildfire.Recovery.Workshop", text);
         if (_storage is not null) return _loc.T("Wildfire.Recovery.Storage", text);
         if (_home is not null) return _loc.T("Wildfire.Recovery.Housing", text, _home.MaxBeavers);
         if (TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template)) return _loc.T("Wildfire.Recovery.Platform", text);
@@ -110,6 +116,7 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
         _entity = null;
         _status = null;
         _storage = null;
+        _workshop = null;
         _home = null;
         _entrance = null;
         _root.style.display = DisplayStyle.None;
@@ -138,6 +145,8 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     // checked under the native transaction guard when the player confirms.
     private string? CurrentBlocker()
     {
+        if (_workshop is not null)
+            return TimberbornOwnedStructureRebuildApi.WorkshopBlocker(_workshop.Inventory, _entrance);
         if (_storage is not null)
             return TimberbornOwnedStructureRebuildApi.StorageBlocker(_storage.Inventory, _entrance);
         if (_home is not null && _entrance is not null && !TimberbornOwnedStructureRebuildApi.Vacant(_home, _entrance))
