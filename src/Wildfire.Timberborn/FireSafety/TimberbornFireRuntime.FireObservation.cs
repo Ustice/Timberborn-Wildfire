@@ -102,11 +102,10 @@ public sealed partial class TimberbornFireRuntime
             if (!FieldWorldReady() || !ReferenceEquals(system, _fireSystem) || revision != _resources.FieldRevision ||
                 !ReferenceEquals(cellsReader, _observedCellsReader) || !ReferenceEquals(transportReader, _observedTransportReader))
                 return false;
+            RefreshAshGrowthField(system, observed);
             _fireObservation = observed;
             _fireObservedSystem = system;
             _fireObservedRevision = revision;
-            _ashGrowthField = null;
-            _ashGrowthObservation = null;
         }
         if (_fireObservation is null) return false;
         field = _fireObservation;

@@ -49,6 +49,27 @@ public sealed class NativeAshGrowthReadinessTests
     }
 
     [Fact]
+    public void OnlyPublishedTransportCanReuseRequestsAcrossRevisionsOfTheSameWorld()
+    {
+        var f = new Fixture();
+        f.PublishTransport();
+        var initial = f.Read()!;
+        Assert.Single(f.Requests(initial));
+        f.Cells[0] = 3; // Fuel changed without moving ash.
+        f.Revise();
+        Assert.Same(initial, f.Read());
+        Assert.Equal(2, f.Reads);
+        f.ReplaceSystem();
+        var replacement = f.Read()!;
+        Assert.NotSame(initial, replacement);
+        f.Transport[0] = 0;
+        f.PublishTransport();
+        f.Revise();
+        Assert.Empty(f.Requests(f.Read()!));
+        Assert.Single(f.Requests(replacement));
+    }
+
+    [Fact]
     public void RequestsUseCurrentTransportAndReuseOneImmutableDerivationPerRevision()
     {
         var f = new Fixture();
@@ -240,11 +261,14 @@ public sealed class NativeAshGrowthReadinessTests
             ReplaceSystem(); ReplaceReaders();
         }
         internal void ReplaceSystem() => Set(Runtime, "_fireSystem", New("Runtime.TimberbornFireSystem", new TimberbornIncompleteDispatchTests.Simulator()));
+        private IReadOnlyList<uint>? _published;
+        internal void PublishTransport() => _published = (IReadOnlyList<uint>)Activator.CreateInstance(
+            typeof(PublishedPlane<uint>), Flags, null, [Transport.ToArray(), false], null)!;
         internal void ReplaceReaders()
         {
             Set(Runtime, "_observedCellsReader", Proxy("Simulation.ITimberbornCellFieldReader", (_, _) => Cells));
             Set(Runtime, "_observedTransportReader", Proxy("Simulation.ITimberbornTransportFieldReader", (_, _) =>
-            { Reads++; OnTransport?.Invoke(); return Transport; }));
+            { Reads++; OnTransport?.Invoke(); return _published ?? Transport; }));
         }
         internal object? Read() => Resources.GetType().GetMethod("CaptureAtRest")!.MakeGenericMethod(typeof(object))
             .Invoke(Resources, [(Func<object?>)(() => Call(Runtime, "ReadAshGrowthObservation"))]);
