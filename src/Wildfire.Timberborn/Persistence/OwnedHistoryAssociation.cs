@@ -29,6 +29,8 @@ internal sealed class OwnedHistoryAssociation
         internal bool Has(Guid id) => Array.BinarySearch(_ids, id) >= 0;
     }
 
+    internal static bool IsPublishedOrder(IReadOnlyList<Guid> ids) => ids is OrderedIds;
+
     internal static Predicate<Guid> OwnerLookup(IReadOnlyList<Guid> ids) =>
         ids is OrderedIds ordered ? ordered.Has : new HashSet<Guid>(ids).Contains;
 

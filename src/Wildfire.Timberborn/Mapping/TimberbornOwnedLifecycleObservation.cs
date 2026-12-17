@@ -49,35 +49,67 @@ internal sealed class TimberbornOwnedLifecycleObservation
         return new(current, presence);
     }
 
-    // Only the guarded read has already resolved each live body against
-    // the registry. Query every other identity afresh, even after a match.
+    // A guarded capture just verified every body against the native registry.
+    // Only an immutable pair of identity lists can share the result of their
+    // merge. An owner missing from the current bodies always needs a live query.
+    private sealed record PresencePlan(IReadOnlyList<Guid> Ids, IReadOnlyList<TimberbornInitialMaterialBody> Bodies,
+        KeyValuePair<Guid, TimberbornOwnedBodyPresence>[] Rows, int[] Other)
+    {
+        internal TimberbornOwnedConsequenceSnapshot? VerifiedHistory { get; set; }
+    }
+
+    private readonly PresencePlan? _plan;
+
+    private TimberbornOwnedLifecycleObservation(TimberbornOwnedRestoreObservation current, PresencePlan plan)
+    {
+        Current = current;
+        _plan = plan;
+        _presence = plan.Rows;
+    }
+
     internal sealed class VerifiedPresence
     {
-        private KeyValuePair<Guid, TimberbornOwnedBodyPresence>[] _last =
-            Array.Empty<KeyValuePair<Guid, TimberbornOwnedBodyPresence>>();
+        private PresencePlan? _last;
 
         internal TimberbornOwnedLifecycleObservation Capture(TimberbornOwnedRestoreObservation current,
             IReadOnlyList<Guid> ids, Func<Guid, TimberbornOwnedBodyPresence> observeOther)
         {
             var bodies = current.CurrentWorld.Bodies;
-            var rows = ids.Count == _last.Length ? _last : new KeyValuePair<Guid, TimberbornOwnedBodyPresence>[ids.Count];
+            if (_last is { } plan && ReferenceEquals(ids, plan.Ids) && ReferenceEquals(bodies, plan.Bodies))
+            {
+                var updated = plan.Rows;
+                foreach (int i in plan.Other)
+                {
+                    var value = observeOther(ids[i]);
+                    if (value == updated[i].Value) continue;
+                    if (ReferenceEquals(updated, plan.Rows))
+                        updated = (KeyValuePair<Guid, TimberbornOwnedBodyPresence>[])plan.Rows.Clone();
+                    updated[i] = new(ids[i], value);
+                }
+                if (ReferenceEquals(updated, plan.Rows)) return new(current, plan);
+                var changed = new TimberbornOwnedLifecycleObservation(current, updated);
+                _last = new(ids, bodies, updated, plan.Other);
+                return changed;
+            }
+
+            var rows = new KeyValuePair<Guid, TimberbornOwnedBodyPresence>[ids.Count];
+            List<int>? other = null;
             int next = 0;
             for (int i = 0; i < ids.Count; i++)
             {
                 var id = ids[i];
-                // An out-of-order input may require an extra registry query.
                 while (next < bodies.Count && bodies[next].EntityId.CompareTo(id) < 0) next++;
-                var value = next < bodies.Count && bodies[next].EntityId == id
-                    ? TimberbornOwnedBodyPresence.Live : observeOther(id);
-                if (ReferenceEquals(rows, _last))
+                if (next < bodies.Count && bodies[next].EntityId == id)
+                    rows[i] = new(id, TimberbornOwnedBodyPresence.Live);
+                else
                 {
-                    if (rows[i].Key == id && rows[i].Value == value) continue;
-                    rows = (KeyValuePair<Guid, TimberbornOwnedBodyPresence>[])_last.Clone();
+                    (other ??= new()).Add(i);
+                    rows[i] = new(id, observeOther(id));
                 }
-                rows[i] = new(id, value);
             }
             var observation = new TimberbornOwnedLifecycleObservation(current, rows);
-            _last = rows;
+            _last = OwnedHistoryAssociation.IsPublishedOrder(ids)
+                ? new(ids, bodies, rows, other?.ToArray() ?? Array.Empty<int>()) : null;
             return observation;
         }
     }
@@ -127,8 +159,18 @@ internal sealed class TimberbornOwnedLifecycleObservation
     // The history supplied to a read predates any births in that read. On reuse compare
     // the freshly observed presence with the committed history, never the old input keys.
     // Both lists are unique and sorted. Only a membership rebuild may admit or retire bodies.
-    internal void RequireSameMembership(TimberbornOwnedConsequenceSnapshot history) =>
+    internal void RequireSameMembership(TimberbornOwnedConsequenceSnapshot history)
+    {
+        var plan = _plan;
+        if (plan is null || !ReferenceEquals(Current.RetainedBodies, plan.Bodies))
+        {
+            ValidateMembership(history, null);
+            return;
+        }
+        if (ReferenceEquals(plan.VerifiedHistory, history)) return;
         ValidateMembership(history, null);
+        plan.VerifiedHistory = history;
+    }
 
     internal (bool Changed, IReadOnlyList<int> Arrivals) FindMembershipChanges(TimberbornOwnedConsequenceSnapshot history)
     {
