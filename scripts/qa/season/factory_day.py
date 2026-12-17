@@ -36,7 +36,7 @@ def building_warnings(log, origin, mode="day", locale=PLAYER_TEXT):
             if mode == "paper-isolated":
                 coverage = "Disconnected"
             elif mode in BELL_MODES:
-                coverage = "Unstaffed"
+                coverage = "AwaitingKeeper" if "Wildfire.BuildingFire.AwaitingKeeper" in messages else "Unstaffed"
             expected = messages["Wildfire.BuildingFire." + coverage]
             require(tick == 1 and cell == origin and f'message="{expected}"' in line,
                     "Opening warning lost the building or its coverage")

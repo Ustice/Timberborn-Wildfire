@@ -8,6 +8,7 @@ const highlights = new Map([
   ["0.1.0.6", "Rebuild a damaged Smelter, Bakery or Grill once it cools. Make room in storage so haulers can clear it. Builders need the full construction cost. Your recipe and workplace settings carry over."],
   ["0.1.0.7", "Look for the yellow brigade buckets with a dark zigzag. Select a beaver to tell the keeper from a volunteer and follow a bucket from pickup to return. The Fire Bell now distinguishes a heat closure from a missing keeper."],
   ["0.1.0.8", "Gatherers collect loose ash without a flag priority. Pick a grade to restrict ash pickups or prioritize a plant to put ordinary gathering first. Fertile ash stays beneath living plants."],
+  ["0.1.0.30", "Fire warnings now explain when a bell is closed, has no keeper, or is waiting for its keeper. We also shortened a pause during tree growth. Try Plains at each speed before the first fire."],
   ["0.1.0.29", "On large maps, Wildfire now compares water levels and checks standing trees in parallel. Try a new Folktails settlement on Plains at each speed. If you notice skipping, tell us whether it starts before the first fire."],
   ["0.1.0.28", "Select a Fire Bell to see its volunteers. An outlined bucket is empty and a blue bucket holds water. Show volunteer now centers the camera on the visible beaver, even after a reload."],
   ["0.1.0.27", "Wildfire can skip a second map scan after trees grow while no fires are active. Try a fresh Folktails settlement on Plains at each speed and report any pauses before the first fire."],

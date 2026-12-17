@@ -77,10 +77,13 @@ class DistrictWarnings(unittest.TestCase):
         first = alert(1, 20)
         disconnected = first.replace("Beyond response range.", "Fire response needs a path to the district.")
         self.assertEqual(1, building_warnings(disconnected, 20, "paper-isolated"))
-        unstaffed = first.replace("Building on fire. Beyond response range.", "Building caught fire while no one was on watch.")
-        self.assertEqual(1, building_warnings(unstaffed, 20, "paper-staff"))
+        awaiting = first.replace("Building on fire. Beyond response range.", "Building caught fire before the keeper reached the Fire Bell.")
+        self.assertEqual(1, building_warnings(awaiting, 20, "paper-staff"))
+        vacant = awaiting.replace("before the keeper reached", "with no keeper assigned to")
         with self.assertRaisesRegex(ValueError, "Opening"):
-            building_warnings(unstaffed, 20, "paper-isolated")
+            building_warnings(vacant, 20, "paper-staff")
+        with self.assertRaisesRegex(ValueError, "Opening"):
+            building_warnings(awaiting, 20, "paper-isolated")
         self.assertEqual(3, building_warnings(first + alert(15, 33) + alert(31, 20), 20))
         with self.assertRaisesRegex(ValueError, "Repeated"):
             building_warnings(first + alert(30, 20 + 128*128), 20)

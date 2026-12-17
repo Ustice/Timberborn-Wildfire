@@ -790,6 +790,10 @@ the keeper and volunteers. The observer saves the setup before ignition.
 - `paper-isolated` enables the same workplaces but places the bell at a different
   entrance. Verify the panel and first alert explain the missing district link.
 
+In both connected trials the first warning should say the fire began before
+the keeper reached the bell. Check that the keeper arrives after the warning.
+The disconnected trial should still explain the missing path.
+
 Use `district_weather.py` on the first two runs from the same kit. Compare
 the first throw with the first change in the active field, then check peak,
 cumulative and remaining burning tiles. The observer checks tank and bucket

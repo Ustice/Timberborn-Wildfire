@@ -9,6 +9,8 @@ using Timberborn.InventorySystem;
 using Timberborn.GameDistricts;
 using Timberborn.Navigation;
 using Timberborn.WorkSystem;
+using Timberborn.StatusSystem;
+using Wildfire.Timberborn.FireSafety;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireBell;
@@ -35,6 +37,9 @@ internal static class BurnRangeBench
             var local = Empty<DistrictBuilding>();
             Set(local, "<District>k__BackingField", district);
             var bellRange = new FireBellRange(null, null, coverage);
+            var status = Empty<OwnedStructureFireStatus>();
+            Set(status, "_danger", StatusToggle.CreatePriorityStatus("Hot", "Hot"));
+            Set(status, "_damage", StatusToggle.CreatePriorityStatus("Damage", "Damage"));
             var bellPause = Empty<PausableBuilding>();
             var bellJobs = Empty<Workplace>();
             var bellAccess = Empty<Accessible>();
@@ -47,7 +52,7 @@ internal static class BurnRangeBench
             bell.Returns = Empty<Inventory>();
             var validator = Empty<Emptiable>();
             BindWithLookups(bellHost, new[] { typeof(IInventoryValidator) }, local, gate, bell, bellRange,
-                bellPause, bellJobs, bellEntity, Empty<BlockObject>(), Empty<BuildingAccessible>(), new global::Timberborn.TemplateSystem.TemplateSpec { TemplateName = "Wildfire.FireBell.Folktails" }, validator,
+                status, bellPause, bellJobs, bellEntity, Empty<BlockObject>(), Empty<BuildingAccessible>(), new global::Timberborn.TemplateSystem.TemplateSpec { TemplateName = "Wildfire.FireBell.Folktails" }, validator,
                 bell.Returns, new Inventories());
             validator.EnableComponent();
             ConfigureStorage(bell.Returns, Goods("Water"), StorableGood.CreateGiveableAndTakeable("Water"),
@@ -96,9 +101,9 @@ internal static class BurnRangeBench
             stationRange.OnEnterFinishedState();
             Require(Outside() == 1, "Overlapping ranges double counted or ignored elevation");
             Require(Review() == covered with { InRangeWithoutStaff = 3 }, "Empty stations looked staffed");
-            Require(Alert(1) == "Wildfire.FireAlert.Unstaffed" && Alert(2) == "Wildfire.FireAlert.Outside",
+            Require(Alert(1) == "Wildfire.FireAlert.NoKeeper" && Alert(2) == "Wildfire.FireAlert.Outside",
                 "Fire warning missed vertical range or staffing");
-            Require(coverage.AlertKey(grid, sites[1].Cell, true) == "Wildfire.BuildingFire.Unstaffed" &&
+            Require(coverage.AlertKey(grid, sites[1].Cell, true) == "Wildfire.BuildingFire.NoKeeper" &&
                 coverage.AlertKey(grid, sites[2].Cell, true) == "Wildfire.BuildingFire.Outside",
                 "Building fire warning lost vertical range or staffing");
             Set(local, "<District>k__BackingField", (DistrictCenter)null);
@@ -117,7 +122,7 @@ internal static class BurnRangeBench
                 "An empty station looked supplied or lost its on-duty worker");
             supply.GiveExisting(WardenEquipment.Bucket);
             Require(Review() == covered with { InRangeWithoutStaff = 1 }, "On-shift Warden missed shared edge");
-            Require(Alert(1) == "Wildfire.FireAlert.Warden" && Alert(0) == "Wildfire.FireAlert.Unstaffed",
+            Require(Alert(1) == "Wildfire.FireAlert.Warden" && Alert(0) == "Wildfire.FireAlert.NoKeeper",
                 "An unstaffed bell hid the overlapping Warden");
             supply.TakeExisting(WardenEquipment.Bucket);
             pack.GiveExisting(WardenEquipment.Bucket);
@@ -125,6 +130,12 @@ internal static class BurnRangeBench
                 "A loaded Warden needed a second water at the station");
             pack.TakeExisting(WardenEquipment.Bucket);
             keepers.Add(Assign(keeperHost, bellJobs, gate));
+            var entryKeeper = keepers[0].GetComponent<Enterer>();
+            Set(entryKeeper, "<CurrentBuilding>k__BackingField", null);
+            Require(Alert(0) == "Wildfire.FireAlert.AwaitingKeeper" && Review().InRangeWithoutStaff == 1 &&
+                coverage.AlertKey(grid, sites[0].Cell, true) == "Wildfire.BuildingFire.AwaitingKeeper",
+                "An assigned keeper away from the bell looked vacant or ready");
+            Set(entryKeeper, "<CurrentBuilding>k__BackingField", gate);
             var donor = new FireBrigadeWorkplace(roster);
             var membership = Empty<DistrictBuilding>();
             var stores = Empty<DistrictInventoryRegistry>();
@@ -173,7 +184,14 @@ internal static class BurnRangeBench
             Require(Alert(0) == "Wildfire.FireAlert.Keeper", "Fire warning missed the keeper");
             keepers.Clear();
             Set(bellPause, "<Paused>k__BackingField", true);
-            Require(Outside() == 2, "Paused bell counted");
+            Require(Outside() == 2 && Alert(0) == "Wildfire.FireAlert.BellClosed", "Paused bell counted");
+            status.Apply(true, true);
+            Require(Outside() == 2 && Alert(0) == "Wildfire.FireAlert.BellHot" &&
+                coverage.AlertKey(grid, sites[0].Cell, true) == "Wildfire.BuildingFire.BellHot" &&
+                Alert(1) != "Wildfire.FireAlert.BellHot", "A hot bell missed its closure or hid an open Warden");
+            status.Apply(true, false);
+            Require(Alert(0) == "Wildfire.FireAlert.BellDamaged", "A cooled bell missed its repair");
+            status.Apply(false, false);
             accesses.Clear();
             Require(Outside() == 4, "Stale Warden access");
             accesses.Add(new Vector3(36.5f, 2, 4.5f));

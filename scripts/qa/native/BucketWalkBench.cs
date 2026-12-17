@@ -249,7 +249,12 @@ internal sealed partial class BucketWalkBench : IDisposable
         Set(shift, "_workingHoursManager", hours);
         Set(shift, "_ignoreWorkingHours", false);
         Set(clock, "_ticksPassedToday", 512);
-        Require(!bell.HasKeeper && bell.KeeperIssue == BellStandby.OffDuty, "Shift ended inside the bell");
+        var coverage = new FireResponseCoverage();
+        coverage.Bells.Add(bell);
+        Require(!bell.HasKeeper && bell.KeeperIssue == BellStandby.OffDuty &&
+            coverage.AlertKey(ResponseBoard.Grid, fire) == "Wildfire.FireAlert.KeeperOffDuty" &&
+            coverage.AlertKey(ResponseBoard.Grid, fire, true) == "Wildfire.BuildingFire.KeeperOffDuty",
+            "Shift ended inside the bell");
         Set(entry, "<CurrentBuilding>k__BackingField", null);
         Set(clock, "_ticksPassedToday", 511);
         Require(bell.KeeperIssue == BellStandby.AwaitingKeeper, "On shift away from the bell");

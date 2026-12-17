@@ -4,6 +4,7 @@ using Timberborn.SingletonSystem;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireBell;
+using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.FireResponse;
 
@@ -20,15 +21,19 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
     }
 
     private readonly record struct Range(Vector3 Access, int Radius, Watch Duty);
-    private enum Watch { Outside, Disconnected, Unstaffed, NoBrigade, NoBucketStorage, NoWater, Keeper, Warden }
+    private enum Watch
+    {
+        Outside, BellClosed, BellDamaged, BellHot, Disconnected, Unstaffed, NoKeeper,
+        KeeperOffDuty, AwaitingKeeper, NoBrigade, NoBucketStorage, NoWater, Keeper, Warden
+    }
 
-    // Read open entrances once per review or visible warning. A station in
+    // Read entrances once per review or visible warning. A station in
     // the proposed ignition set cannot protect its own planned burn.
-    private List<Range> OpenRanges(HashSet<Guid>? targets)
+    private List<Range> ResponseRanges(HashSet<Guid>? targets)
     {
         var ranges = new List<Range>(Bells.Count + Wardens.Count);
         foreach (var bell in Bells)
-            if (bell && bell.Operational && bell.Access.Accesses.Count > 0 &&
+            if (bell && bell.Finished && (targets is null || bell.Operational) && bell.Access.Accesses.Count > 0 &&
                 targets?.Contains(bell.GetComponent<EntityComponent>().EntityId) != true)
                 ranges.Add(new(bell.Access.Accesses[0], FireBellStation.ResponseRange,
                     BellWatch(bell)));
@@ -42,8 +47,21 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
 
     private static Watch BellWatch(FireBellStation bell)
     {
+        // A closed bell can explain a warning but never covers a planned burn.
+        if (!bell.Operational)
+        {
+            var status = bell.GetComponent<OwnedStructureFireStatus>();
+            if (status is { Dangerous: true }) return Watch.BellHot;
+            return status is { Damaged: true } ? Watch.BellDamaged : Watch.BellClosed;
+        }
         if (!ResponseWorkplace.HasDistrict(bell.Workplace)) return Watch.Disconnected;
-        if (!bell.HasKeeper) return Watch.Unstaffed;
+        if (bell.KeeperIssue is { } issue)
+            return issue switch
+            {
+                BellStandby.OffDuty => Watch.KeeperOffDuty,
+                BellStandby.AwaitingKeeper => Watch.AwaitingKeeper,
+                _ => Watch.NoKeeper
+            };
         if (!bell.Mobilization.Participants(bell).Any()) return Watch.NoBrigade;
         // Tank settings can change while the game and the bell roster are paused.
         return FireBellMobilization.HasBucketStorage(bell) ? Watch.Keeper : Watch.NoBucketStorage;
@@ -74,7 +92,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
         return watch;
     }
 
-    internal string AlertKey(FireGrid grid, int cell, bool building = false) => WatchAt(grid, cell, OpenRanges(null)) switch
+    internal string AlertKey(FireGrid grid, int cell, bool building = false) => WatchAt(grid, cell, ResponseRanges(null)) switch
     {
         Watch.Keeper => building ? "Wildfire.BuildingFire.Keeper" : "Wildfire.FireAlert.Keeper",
         Watch.Warden => building ? "Wildfire.BuildingFire.Warden" : "Wildfire.FireAlert.Warden",
@@ -82,6 +100,12 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
         Watch.NoBucketStorage => building ? "Wildfire.BuildingFire.NoBucketStorage" : "Wildfire.FireAlert.NoBucketStorage",
         Watch.NoWater => building ? "Wildfire.BuildingFire.NoWater" : "Wildfire.FireAlert.NoWater",
         Watch.Disconnected => building ? "Wildfire.BuildingFire.Disconnected" : "Wildfire.FireAlert.Disconnected",
+        Watch.BellClosed => building ? "Wildfire.BuildingFire.BellClosed" : "Wildfire.FireAlert.BellClosed",
+        Watch.BellDamaged => building ? "Wildfire.BuildingFire.BellDamaged" : "Wildfire.FireAlert.BellDamaged",
+        Watch.BellHot => building ? "Wildfire.BuildingFire.BellHot" : "Wildfire.FireAlert.BellHot",
+        Watch.NoKeeper => building ? "Wildfire.BuildingFire.NoKeeper" : "Wildfire.FireAlert.NoKeeper",
+        Watch.KeeperOffDuty => building ? "Wildfire.BuildingFire.KeeperOffDuty" : "Wildfire.FireAlert.KeeperOffDuty",
+        Watch.AwaitingKeeper => building ? "Wildfire.BuildingFire.AwaitingKeeper" : "Wildfire.FireAlert.AwaitingKeeper",
         Watch.Unstaffed => building ? "Wildfire.BuildingFire.Unstaffed" : "Wildfire.FireAlert.Unstaffed",
         _ => building ? "Wildfire.BuildingFire.Outside" : "Wildfire.FireAlert.Outside"
     };
@@ -89,7 +113,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
     internal PlannedBurn Review(FireGrid grid, PlannedBurn plan)
     {
         List<Range> ranges = plan.Sites.Length == 0 || Bells.Count + Wardens.Count == 0
-            ? new() : OpenRanges(plan.Sites.Select(site => site.Owner).ToHashSet());
+            ? new() : ResponseRanges(plan.Sites.Select(site => site.Owner).ToHashSet());
         int outside = 0, unstaffed = 0, noWater = 0, noBrigade = 0, disconnected = 0, noStorage = 0;
         foreach (var site in plan.Sites)
         {
@@ -97,7 +121,10 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
             {
                 case Watch.Outside: outside++; break;
                 case Watch.Disconnected: disconnected++; break;
-                case Watch.Unstaffed: unstaffed++; break;
+                case Watch.Unstaffed:
+                case Watch.NoKeeper:
+                case Watch.KeeperOffDuty:
+                case Watch.AwaitingKeeper: unstaffed++; break;
                 case Watch.NoWater: noWater++; break;
                 case Watch.NoBrigade: noBrigade++; break;
                 case Watch.NoBucketStorage: noStorage++; break;
