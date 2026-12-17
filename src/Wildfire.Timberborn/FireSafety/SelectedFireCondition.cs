@@ -7,7 +7,9 @@ internal struct SelectedFireCondition
 {
     public int Fuel { get; private set; }
     public int Capacity { get; private set; }
-    private bool _water, _wetBase, _hot, _burningBase, _burningAbove, _baseFuel, _upperMaterial, _upperFuel;
+    private bool _wetBase, _dryBase, _hot, _burningBase, _burningAbove;
+    private bool _upperMaterial, _upperFuel, _wetAbove;
+    private bool PartlyWet => _wetBase && _dryBase;
 
     public void Include(ushort cell, ushort definition, bool above)
     {
@@ -18,18 +20,18 @@ internal struct SelectedFireCondition
         Fuel += fuel;
         bool wet = PackedCell.Water(cell) > 0;
         bool burning = PackedCell.HasBurningFuel(cell);
-        _water |= wet;
         _hot |= PackedCell.Heat(cell) > 0;
         if (above)
         {
             _upperMaterial = true;
             _upperFuel |= fuel > 0;
+            _wetAbove |= fuel > 0 && wet;
             _burningAbove |= burning;
         }
         else
         {
-            _baseFuel |= fuel > 0;
-            _wetBase |= wet;
+            _dryBase |= fuel > 0 && !wet;
+            _wetBase |= fuel > 0 && wet;
             _burningBase |= burning;
         }
     }
@@ -53,14 +55,17 @@ internal struct SelectedFireCondition
     {
         if (Capacity == 0 || Fuel > Capacity) return null;
         if (_burningBase) return "Wildfire.Condition.Burning";
+        if (_burningAbove && PartlyWet) return "Wildfire.Condition.AbovePartlyWet";
         if (_burningAbove) return _wetBase ? "Wildfire.Condition.AboveWet" : "Wildfire.Condition.Above";
         if (_hot) return "Wildfire.Condition.Hot";
         if (Fuel == 0) return "Wildfire.Condition.Spent";
-        if (!_baseFuel && _upperFuel) return "Wildfire.Condition.BaseSpent";
+        if (!_dryBase && !_wetBase && _upperFuel) return "Wildfire.Condition.BaseSpent";
+        if (PartlyWet)
+            return _upperMaterial && !_upperFuel ? "Wildfire.Condition.PartlyWetRemains" : "Wildfire.Condition.PartlyWet";
         if (_upperMaterial && !_upperFuel)
             return _wetBase ? "Wildfire.Condition.WetRemains" : "Wildfire.Condition.Remains";
         if (_wetBase) return "Wildfire.Condition.Wet";
-        if (_water) return "Wildfire.Condition.Damp";
+        if (_wetAbove) return "Wildfire.Condition.Damp";
         if (Fuel < Capacity) return "Wildfire.Condition.Scorched";
         return plant ? "Wildfire.Condition.Dry" : null;
     }

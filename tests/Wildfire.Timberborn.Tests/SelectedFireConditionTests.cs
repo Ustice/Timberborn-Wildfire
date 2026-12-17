@@ -81,6 +81,34 @@ public sealed class SelectedFireConditionTests
     }
 
     [Fact]
+    public void APartlyFloodedWorkshopCanStillThrowSparksAtItsDryTile()
+    {
+        var reading = new SelectedFireCondition();
+        reading.Include(PackedCell.SetWater(Pine, 1), Pine, false);
+        reading.Include(Pine, Pine, false);
+        Assert.Equal("Wildfire.Condition.PartlyWet", reading.StatusKey(false));
+        Assert.Equal("Wildfire.Spark.Workshop", reading.SparkKey(
+            new NaturalIgnitionCandidate(7, NaturalIgnitionKind.FireUsingBuilding, Pine, 0, true)));
+        reading.Include(PackedCell.SetFuel(Pine, 0), Pine, true);
+        Assert.Equal("Wildfire.Condition.PartlyWetRemains", reading.StatusKey(false));
+        reading.Include(PackedCell.Pack(4, 8, 3, 0, 1, 1), Pine, true);
+        Assert.Equal("Wildfire.Condition.AbovePartlyWet", reading.StatusKey(false));
+    }
+
+    [Fact]
+    public void WaterOnSpentCellsCannotMakeTheRemainingFuelLookWet()
+    {
+        var reading = new SelectedFireCondition();
+        var spent = PackedCell.Pack(0, 0, 3, 3, 1, 0);
+        reading.Include(Pine, Pine, false);
+        reading.Include(spent, Pine, false);
+        Assert.Equal("Wildfire.Condition.Scorched", reading.StatusKey(false));
+        reading.Include(spent, Pine, true);
+        reading.Include(Pine, Pine, true);
+        Assert.Equal("Wildfire.Condition.Scorched", reading.StatusKey(false));
+    }
+
+    [Fact]
     public void DryUndamagedBuildingsDoNotGetAPermanentRow()
     {
         var reading = new SelectedFireCondition();
