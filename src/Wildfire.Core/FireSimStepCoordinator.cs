@@ -130,7 +130,7 @@ public sealed partial class FireSimStepCoordinator
             var receipt = transfer.Receipt;
             if (cold is not null) ApplyMaterial(cold.Field, receipt, stationary: true);
             _material.Commit(batch, receipt);
-            if (cold is not null) CompleteColdEdit(cold, receipt.Cells);
+            if (cold is not null) CompleteColdEdit(cold, receipt.Cells, receipt.Accepted ? batch : null);
             commit(receipt);
             if (commitInput is not null)
             {

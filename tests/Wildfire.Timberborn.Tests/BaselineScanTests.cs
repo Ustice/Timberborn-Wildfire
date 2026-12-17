@@ -176,7 +176,74 @@ public sealed class BaselineScanTests
         });
     }
 
-    private sealed class Backend(FireGrid grid, FireSimMaterialIdentity[]? owners = null) : IFireSimRestBackend
+    [Theory]
+    [InlineData("accepted", true)]
+    [InlineData("rejected", false)]
+    [InlineData("other-batch", false)]
+    [InlineData("other-field", false)]
+    [InlineData("different-registry", false)]
+    [InlineData("new-desired", false)]
+    [InlineData("wrong-material", false)]
+    public void OnlyThePlannedColdTransferCanCompleteTheWholeScan(string scenario, bool accelerated)
+    {
+        // The water cell is deliberately outside the first ordinary slice.
+        var grid = new FireGrid(65537, 1, 1);
+        const int last = 65536;
+        var water = FireSimBaselineDefinition.Water;
+        var source = new WaterBackend(grid, scenario == "rejected");
+        var coordinator = new FireSimStepCoordinator(grid.CellCount, 1);
+        var scan = new TimberbornBaselineScan();
+        TimberbornNativeMaterialRegistry MakeRegistry() => new(new TimberbornMaterialBaseline(grid, [new(last, water)]));
+        var registry = scenario == "wrong-material" ? new TimberbornNativeMaterialRegistry(grid, []) : MakeRegistry();
+        FireSimMaterialHandoffBatch Batch() => new(1, [FireSimMaterialHandoffRequest.SetBaseline(last, default, water)]);
+        var batch = Batch();
+        coordinator.StageSettledField(source, 5);
+        var before = coordinator.PlanSettledField(source, _ => coordinator.PlanningSequence!);
+        scan.ExpectHandoff(before, registry, batch);
+        if (scenario == "other-field")
+        {
+            coordinator.StageSettledField(source, 5);
+            coordinator.PlanSettledField(source, _ => true);
+        }
+        if (scenario == "different-registry") registry = MakeRegistry();
+        if (scenario == "new-desired") registry.Reconcile([], []);
+        var step = coordinator.TryHandoffMaterial(source, scenario == "other-batch" ? Batch() : batch,
+            receipt => Assert.Equal(scenario != "rejected", receipt.Accepted));
+        Assert.NotNull(step);
+        coordinator.StageSettledField(source, 5);
+        var read = coordinator.PeekSettledMaterial(source, out var cells, out var companion, out var targets, out var slots);
+        scan.Advance(read!, registry, cells, companion, targets, slots);
+        coordinator.PlanSettledField(source, snapshot =>
+        {
+            Assert.Equal(accelerated, scan.FullyMatched(snapshot, registry));
+            Assert.Equal(accelerated ? grid.CellCount : last, scan.CheckedPrefix(snapshot, registry));
+            var full = TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, registry, null);
+            Assert.Equal(full, TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, registry, scan));
+            Assert.Equal(scenario is "wrong-material" or "rejected", full.Contains(last));
+            return true;
+        });
+    }
+
+    private sealed class WaterBackend(FireGrid grid, bool rejected) : Backend(grid),
+        IFireSimColdEditBackend, IFireSimMaterialHandoffBackend
+    {
+        public int MaterialHandoffCapacity => 1;
+        public void CompleteColdEdit(uint tick, int count, int materials) { }
+        public void PrepareMaterialHandoff(FireSimMaterialHandoffBatch batch, int count) { }
+        public uint[] ReadMaterialHandoffHeader() => rejected ? [1, 2, 1, 0] : [1, 1, 1, uint.MaxValue];
+        public uint[] ReadMaterialHandoffReceipts(int count)
+        {
+            var water = FireSimBaselineDefinition.Water;
+            uint cell = (uint)(SnapshotGrid.CellCount - 1);
+            return rejected ? [cell, 0, 0, 0, 0, 0, 0, 0, 0, 2] :
+                [cell, 0, 0, 0, 0, 0, 0, water.PackedMaterial, water.CompanionMaterial, 1];
+        }
+        void IFireSimStepBackend.ResetDeltaCounter(uint tick) { }
+        void IFireSimStepBackend.ApplyExternalChanges(uint tick, FireSimChange[] changes) { }
+        CellDelta[] IFireSimStepBackend.ReadDeltas(uint tick) => [];
+    }
+
+    private class Backend(FireGrid grid, FireSimMaterialIdentity[]? owners = null) : IFireSimRestBackend
     {
         internal int Reads { get; private set; }
         public FireGrid SnapshotGrid => grid;

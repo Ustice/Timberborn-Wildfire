@@ -133,6 +133,10 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         // A new layout has not yet seen a stationary step with its new bindings.
         _nativeLayout = new(observation.Current.CurrentWorld, observation.Current, prepared, reuse ? sequence : null, prepared.Registry.DesiredCells,
             prepared.Handoff?.Token ?? simulation.MaterialAuthority.LastAttemptToken);
+        // The complete plan covers every difference from the desired layout.
+        // A later read still needs proof the GPU applied exactly this transition.
+        if (sequence is not null && prepared.Handoff is { } batch && Simulator is TimberbornComputeFireSimulator gpu)
+            gpu.BaselineScan.ExpectHandoff(sequence, prepared.Registry, batch);
         if (TimberbornStepLog.Enabled)
         {
             double ms = 1000d / Stopwatch.Frequency;

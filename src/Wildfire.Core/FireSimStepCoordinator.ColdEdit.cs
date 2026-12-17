@@ -26,7 +26,8 @@ public sealed partial class FireSimStepCoordinator
         }
     }
 
-    private void CompleteColdEdit(ColdEdit edit, IReadOnlyList<FireSimMaterialCellReceipt> materials)
+    private void CompleteColdEdit(ColdEdit edit, IReadOnlyList<FireSimMaterialCellReceipt> materials,
+        FireSimMaterialHandoffBatch? accepted = null)
     {
         edit.Backend.CompleteColdEdit(CurrentTick, edit.Expected.Length, materials.Count);
         if (_changes.Count != 0) return;
@@ -38,6 +39,6 @@ public sealed partial class FireSimStepCoordinator
             foreach (var cell in materials) _editedPages.Add(StationaryCells.PageIndex(cell.CellIndex));
         }
         var snapshot = edit.Field with { Tick = CurrentTick, MaterialAuthority = _material.BorrowAuthority() };
-        _restResult = new(edit.Backend, snapshot, edit.Previous.AfterColdEdit());
+        _restResult = new(edit.Backend, snapshot, edit.Previous.AfterColdEdit(accepted));
     }
 }

@@ -17,9 +17,22 @@ public sealed partial class FireSimStepCoordinator
         // Wetness and material edits break the fuel proof but leave air and
         // landed ash untouched. Keep only the first identity, never a chain.
         internal StationarySequence() => TransportOrigin = this;
-        private StationarySequence(StationarySequence prior) => TransportOrigin = prior.TransportOrigin;
+        private StationarySequence(StationarySequence prior, FireSimMaterialHandoffBatch? accepted)
+        {
+            TransportOrigin = prior.TransportOrigin;
+            // Never keep a chain of prior sequences or a large list of requests alive.
+            if (accepted is null) return;
+            _before = new(prior);
+            _accepted = new(accepted);
+        }
         private StationarySequence TransportOrigin { get; }
-        internal StationarySequence AfterColdEdit() => new(this);
+        private readonly WeakReference<StationarySequence>? _before;
+        private readonly WeakReference<FireSimMaterialHandoffBatch>? _accepted;
+        internal StationarySequence AfterColdEdit(FireSimMaterialHandoffBatch? accepted) => new(this, accepted);
+
+        internal bool Applied(StationarySequence before, FireSimMaterialHandoffBatch batch) =>
+            _before is not null && _before.TryGetTarget(out var prior) && ReferenceEquals(before, prior) &&
+            _accepted is not null && _accepted.TryGetTarget(out var actual) && ReferenceEquals(batch, actual);
 
         /// <summary>Only transport words are guaranteed to match across cold edits.</summary>
         public bool SharesTransportWith(StationarySequence? previous) =>
@@ -156,6 +169,11 @@ public sealed partial class FireSimStepCoordinator
             _source = new(source);
             _sequence = sequence;
         }
+
+        /// <summary>The exact batch was accepted against this prior stationary field.
+        /// Only uninterrupted rests may separate that edit from this read.</summary>
+        public bool AppliedWhileCold(StationarySequence before, FireSimMaterialHandoffBatch batch) =>
+            _sequence?.Applied(before, batch) == true;
 
         /// <summary>Only an uninterrupted rest preserves all four material planes
         /// across publications. This does not establish the identity of a plan.</summary>

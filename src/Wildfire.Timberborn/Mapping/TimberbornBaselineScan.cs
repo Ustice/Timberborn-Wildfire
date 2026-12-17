@@ -20,19 +20,43 @@ internal sealed class TimberbornBaselineScan
     internal long CheckedCells { get; private set; }
 #endif
 
+    private sealed record PendingHandoff(FireSimStepCoordinator.StationarySequence Before,
+        TimberbornNativeMaterialRegistry Registry, FireSimMaterialHandoffBatch Batch)
+    {
+        private readonly IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> _desired = Registry.DesiredCells;
+
+        internal bool Matches(FireSimStepCoordinator.SettledMaterialRead read, TimberbornNativeMaterialRegistry registry) =>
+            ReferenceEquals(registry, Registry) && ReferenceEquals(_desired, registry.DesiredCells) &&
+            read.AppliedWhileCold(Before, Batch);
+    }
+
+    private PendingHandoff? _pending;
+
+    // Only the guarded whole-world planner can offer this proof. Bound even
+    // the sparse check to one update. Large transfers take the usual slices.
+    internal void ExpectHandoff(FireSimStepCoordinator.StationarySequence before,
+        TimberbornNativeMaterialRegistry registry, FireSimMaterialHandoffBatch batch) =>
+        _pending = batch.Requests.Count <= OwnersPerUpdate ? new(before, registry, batch) : null;
+
     internal void Advance(FireSimStepCoordinator.SettledMaterialRead read,
         TimberbornNativeMaterialRegistry registry, ReadOnlySpan<ushort> cells,
         ReadOnlySpan<uint> companion, ReadOnlySpan<uint> targets, ReadOnlySpan<uint> slots)
     {
+        var handoff = _pending;
+        _pending = null;
         if (!read.SharesPlanesWith(_read) || !SameLayout(registry))
         {
+            bool matched = handoff is not null && handoff.Matches(read, registry) &&
+                RequestsMatch(handoff.Batch, registry, cells, companion, targets, slots);
+#if WILDFIRE_AUDIT_FIELD_DELTAS
+            if (matched) AuditHandoff(registry, cells, companion, targets, slots);
+#endif
             _registry = registry;
             _desired = registry.DesiredCells;
             _owners?.Dispose();
-            _owners = _desired.GetEnumerator();
-            _ownersMatch = false;
-            _through = 0;
-            _stopped = false;
+            _owners = matched ? null : _desired.GetEnumerator();
+            _ownersMatch = _stopped = matched;
+            _through = matched ? cells.Length : 0;
         }
         // Progress belongs to the planes and registry. Permission to use it
         // belongs only to the exact snapshot observed on this update.
@@ -63,6 +87,40 @@ internal sealed class TimberbornBaselineScan
 #if WILDFIRE_STAGE_TRACE
         CheckedCells += _through - start + (_through < end ? 1 : 0);
 #endif
+    }
+
+#if WILDFIRE_AUDIT_FIELD_DELTAS
+    private void AuditHandoff(TimberbornNativeMaterialRegistry registry, ReadOnlySpan<ushort> cells,
+        ReadOnlySpan<uint> companion, ReadOnlySpan<uint> targets, ReadOnlySpan<uint> slots)
+    {
+        for (int i = 0; i < cells.Length; i++)
+            if (RequiresBaselineChange(registry, cells, companion, targets, i))
+                throw new InvalidOperationException("Cold material baseline differs from full scan.");
+        using var owners = registry.DesiredCells.GetEnumerator();
+        bool? match;
+        do { match = CheckOwners(owners, targets, slots); } while (match is null);
+        if (!match.Value) throw new InvalidOperationException("Cold material owner differs from full scan.");
+        AuditedHandoffs++;
+    }
+
+    internal int AuditedHandoffs { get; private set; }
+#endif
+
+    // Only the transfer cells could have changed owner or static material.
+    // Wetness from the same step never participates in a baseline comparison.
+    private static bool RequestsMatch(FireSimMaterialHandoffBatch plan, TimberbornNativeMaterialRegistry registry,
+        ReadOnlySpan<ushort> cells, ReadOnlySpan<uint> companion, ReadOnlySpan<uint> targets, ReadOnlySpan<uint> slots)
+    {
+        foreach (var request in plan.Requests)
+        {
+            int i = request.CellIndex;
+            if (registry.DesiredCells.TryGetValue(i, out var entry) && entry.Owner is { } owner)
+            {
+                if (targets[i] != owner.TargetId || slots[i] != owner.SlotId) return false;
+            }
+            else if (RequiresBaselineChange(registry, cells, companion, targets, i)) return false;
+        }
+        return true;
     }
 
     // The dense pass detects old owners that should disappear. This pass

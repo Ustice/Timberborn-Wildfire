@@ -62,7 +62,8 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         var original = step.PlanSettledField(backend, _ => step.PlanningSequence);
         step.RegisterChange(new(0, SetWater: 3));
         int commits = 0;
-        var result = step.TryHandoffMaterial(backend, RemoveWetTree(), receipt =>
+        var batch = RemoveWetTree();
+        var result = step.TryHandoffMaterial(backend, batch, receipt =>
         {
             Assert.True(receipt.Accepted);
             commits++;
@@ -74,6 +75,9 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.True(step.TryObserveSettledField(backend, out var after, out _));
         Assert.Equal(source.Cells[0], before[0]);
         Assert.Equal(exposed, after[0]);
+        var settled = step.PeekSettledMaterial(backend, out _, out _, out _, out _);
+        Assert.True(settled!.AppliedWhileCold(original!, batch));
+        Assert.False(settled.AppliedWhileCold(original!, RemoveWetTree()));
         step.PlanSettledField(backend, state =>
         {
             Assert.NotNull(step.PlanningSequence);
@@ -89,6 +93,38 @@ public sealed partial class FireSimSnapshotCoordinatorTests
             FireSimSnapshotValidation.ValidateAndClone(state);
             return 0;
         });
+        Assert.Equal(1, backend.Captures);
+    }
+
+    [Fact]
+    public void AnAcceptedBatchSurvivesUninterruptedRestButNotAnotherColdEdit()
+    {
+        var source = Quiet();
+        var step = new FireSimStepCoordinator(source, 2);
+        var water = FireSimBaselineDefinition.Water;
+        var backend = new MaterialBackend(source)
+        {
+            FailingStage = "simulate",
+            Receipts = [0, 2, 21, source.Cells[0], 0, 0, 0, water.PackedMaterial, water.CompanionMaterial, 1]
+        };
+        var batch = RemoveWetTree();
+        step.StageSettledField(backend, 1);
+        var before = step.PlanSettledField(backend, _ => step.PlanningSequence!);
+        step.TryHandoffMaterial(backend, batch, receipt => Assert.True(receipt.Accepted));
+        step.StageSettledField(backend, 1);
+        step.PlanSettledField(backend, state => state.Tick);
+        step.Tick(backend);
+        step.StageSettledField(backend, 1);
+        var rested = step.PeekSettledMaterial(backend, out _, out _, out _, out _);
+        Assert.True(rested!.AppliedWhileCold(before, batch));
+
+        ushort cell = step.PlanSettledField(backend, state => state.Cells[0]);
+        step.RegisterChange(new(0, SetWater: 3));
+        backend.Deltas = [new(0, cell, PackedCell.SetWater(cell, 3), 0, 0)];
+        step.Tick(backend);
+        step.StageSettledField(backend, 1);
+        var changed = step.PeekSettledMaterial(backend, out _, out _, out _, out _);
+        Assert.False(changed!.AppliedWhileCold(before, batch));
         Assert.Equal(1, backend.Captures);
     }
 
@@ -126,11 +162,13 @@ public sealed partial class FireSimSnapshotCoordinatorTests
             Receipts = [1, 0, 0, source.Cells[1], 0, 0, 0, source.Cells[1] | water.PackedMaterial, water.CompanionMaterial, 1]
         };
         step.StageSettledField(backend, 1);
-        step.PlanSettledField(backend, s => s.Tick);
+        var planned = step.PlanSettledField(backend, _ => step.PlanningSequence!);
         step.TryHandoffMaterial(backend, batch, _ => step.RegisterChange(new(0, Ignite: true)));
         Assert.Equal((5u, 0, 1), Assert.Single(backend.Edits));
         step.StageSettledField(backend, 1);
         Assert.Equal(2, backend.Captures);
+        var replacement = step.PeekSettledMaterial(backend, out _, out _, out _, out _);
+        Assert.False(replacement?.AppliedWhileCold(planned, batch) == true);
         Assert.True(Assert.Single(step.PlanSettledField(backend, s => s.PendingChanges)).Ignite);
     }
 
