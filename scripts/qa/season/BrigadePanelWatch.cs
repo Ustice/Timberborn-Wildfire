@@ -39,7 +39,9 @@ public sealed class BrigadePanelWatch(EntityRegistry entities, EntitySelectionSe
         var cargo = root.Q<Label>("GoodCarrierFragment");
         var label = root.Q<Label>("WildfireBrigadeDuty");
         string duty = label == null || label.parent.resolvedStyle.display == DisplayStyle.None ? "hidden" : label.text;
-        Debug.Log($"BRIGADE {tag} phase={selected.Phase} cargo={cargo?.text} duty={duty}");
+        string freight = cargo.resolvedStyle.visibility == Visibility.Hidden &&
+            cargo.resolvedStyle.position == Position.Absolute ? "hidden" : cargo.text;
+        Debug.Log($"BRIGADE {tag} phase={selected.Phase} cargo={freight} duty={duty}");
         FrameWatch.Screenshot(FileAt($"duty-{tag}.png"));
     }
 

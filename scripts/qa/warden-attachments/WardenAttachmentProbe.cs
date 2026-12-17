@@ -33,7 +33,7 @@ public static class WardenAttachmentProbe
             var loader = new AssetLoader(new IAssetProvider[] { provider });
             var names = new[] { "WardenHelmet.IronTeeth", "WardenTank.IronTeeth", "WardenWand.IronTeeth", "WardenHose.IronTeeth",
                 "BrigadeBucket.Folktails", "BrigadeWater.Folktails" };
-            var triangles = new[] { 1812, 3868, 88, 252, 3076, 92 };
+            var triangles = new[] { 1812, 3868, 88, 252, 3220, 92 };
             old = new GameObject[names.Length];
             for (var i = 0; i < names.Length; i++)
             {
@@ -81,7 +81,7 @@ public static class WardenAttachmentProbe
             foreach (var go in imports) UnityEngine.Object.Destroy(go);
             materials.Dispose();
             SessionState.SetBool(Pending, false);
-            Debug.Log("WILDFIRE_WARDEN_ATTACHMENT_PROBE_PASS wrappers=6 native_import_triangles=9188 reset_destroyed=6 unrelated_shadowed=0 native_atlas_tested=false character_fit_tested=false");
+            Debug.Log("WILDFIRE_WARDEN_ATTACHMENT_PROBE_PASS wrappers=6 native_import_triangles=9332 reset_destroyed=6 unrelated_shadowed=0 native_atlas_tested=false character_fit_tested=false");
             EditorApplication.Exit(0);
         }
         catch (Exception e) { Fail(e); }
@@ -92,7 +92,7 @@ public static class WardenAttachmentProbe
     {
         readonly Dictionary<string, Material> cache = new Dictionary<string, Material>();
         readonly HashSet<string> allowed = new HashSet<string> { "BaseMetal.IronTeeth", "BaseWood_DarkBrown.IronTeeth", "Details.IronTeeth", "Plaster_Orange.IronTeeth",
-            "Plaster_White.Folktails", "BaseMetal.Folktails", "BaseWood_LightBrown.Folktails", "Water" };
+            "BaseWood_Yellow.Folktails", "BaseWood_Brown.Folktails", "BaseMetal.Folktails", "BaseWood_LightBrown.Folktails", "Water" };
         public Material GetMaterial(string name)
         {
             Require(allowed.Contains(name), "unexpected material: " + name);

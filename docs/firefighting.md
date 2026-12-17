@@ -19,6 +19,10 @@ Once the bakery catches, get water to the burning floor. Wheat flour burns immed
 
 ## Folktails
 
+The keeper stays at the bell to call volunteers. Look for **yellow buckets with a dark zigzag** on workers leaving their regular jobs. Select one to see whether they are fetching water, delivering it or bringing an unused bucket back. Their workplace stays the same.
+
+If **unsafe heat** closes the bell, adding workers will not get it ringing again. Check Heat view and consider a second bell beyond the same fire's reach. Once the first bell cools, check for damage and make sure its keeper has returned.
+
 Walk the route in your head from a workplace to a clean bank, then from the bank to the trees. A bell beside the forest can still leave a volunteer with a long walk. Try opening a path to a nearer stretch of river that will stay deep enough through drought. A pond beside a side road can do two jobs. It can supply the water and give volunteers a way around smoke on the main road.
 
 - **The bell is quiet.** A keeper can be assigned but off duty. The bell needs someone inside during their working hours. Check the panel for a blocked entrance or a keeper who has yet to arrive. Select nearby staffed workplaces in the same district and enable **Allow fire brigade duty** at the ones that can spare workers.

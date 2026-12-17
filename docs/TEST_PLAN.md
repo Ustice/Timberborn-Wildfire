@@ -146,6 +146,12 @@ When rebuilding the effects bundle, Unity now runs the smoothing and indirect dr
 
 On Mac Experimental build 26732583, the private `ac174f9b` package (ZIP prefix `cc5ab50bf947`) showed 60 burning columns at full height. At level 5 there were zero burning columns, 102 hot columns and 42 smoky columns. Packed cells and transport matched the preceding renderer at steps 16420 and 16432. The package contains the same 82 player files used in the trial. The observer is excluded.
 
+### Selected volunteer and keeper
+
+Use the [brigade replay](../scripts/qa/season/README.md#selected-brigade-workers) to compare a paused reload and a live return. Inspect the bucket stripe and water surface on an unselected worker too. After release, the ordinary cargo line must be back in its original position. Check a real hauler carrying goods and a former Warden returning a tank separately. Neither should show a brigade bucket for that job.
+
+Check the bell while paused. With no assigned worker it should report a vacancy or a missing path. An assigned worker still outside during working hours should show the arrival message. A heat or damage closure should take precedence over staffing until it clears.
+
 ### Fire Bell drinking water
 
 Use a copied Folktails settlement with a staffed bell, two participating workplaces, one public tank and an isolated fire. Leave unrelated consumers running and distinguish their stock changes from brigade trips.

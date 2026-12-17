@@ -122,7 +122,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         {
             var station = _bell!;
             _tankBackup.SetValueWithoutNotify(station.AllowTankWater);
-            var closure = Closure(station.Finished, station.Operational, _fire?.Dangerous == true, _fire?.Damaged == true);
+            var closure = BrigadePanel.Closure(station.Finished, station.Operational, _fire?.Dangerous == true, _fire?.Damaged == true);
             var state = closure is null
                 ? new BellState(null, station.Workplace.NumberOfAssignedWorkers, station.Workplace.MaxWorkers,
                     station.ParticipatingWorkplaces, _mobilization.Observe(station))
@@ -139,12 +139,6 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         _volunteers.SetValueWithoutNotify(_donor!.Volunteers);
         _status.text = _loc.T(_donor.Volunteers ? "Wildfire.FireBell.Volunteering" : "Wildfire.FireBell.Protected");
     }
-
-    internal static string? Closure(bool finished, bool operational, bool hot, bool damaged) =>
-        !finished ? "Wildfire.FireBell.Construction" :
-        hot ? "Wildfire.FireBell.Hot" :
-        damaged ? "Wildfire.FireBell.Damaged" :
-        !operational ? "Wildfire.FireBell.Paused" : null;
 
     private string Describe(BellState state)
     {

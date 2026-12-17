@@ -1,4 +1,5 @@
 using Timberborn.BaseComponentSystem;
+using Timberborn.Carrying;
 using Timberborn.EntityPanelSystem;
 using Timberborn.Localization;
 using Timberborn.WorkSystem;
@@ -18,6 +19,11 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
     private Label _label = null!;
     private BorrowedDutyExecutor? _duty;
     private Worker? _worker;
+    private GoodCarrier? _carrier;
+    private Label? _freight;
+    private StyleEnum<Visibility> _visibility;
+    private StyleEnum<Position> _position;
+    private bool _collapsed;
     private string? _shown;
 
     public VisualElement InitializeFragment()
@@ -32,6 +38,9 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
 
     public void ShowFragment(BaseComponent entity)
     {
+        RestoreFreight();
+        _carrier = entity.GetComponent<GoodCarrier>();
+        _freight = _carrier ? _root.parent?.Q<Label>("GoodCarrierFragment") : null;
         _duty = entity.GetComponent<BorrowedDutyExecutor>();
         _worker = entity.GetComponent<Worker>();
         UpdateFragment();
@@ -39,6 +48,9 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
 
     public void ClearFragment()
     {
+        RestoreFreight();
+        _freight = null;
+        _carrier = null;
         _worker = null;
         _duty = null;
         _shown = null;
@@ -50,10 +62,34 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
     {
         if (_duty is null && _worker is null) return;
         var key = CurrentDuty();
+        if (key is null || _carrier is null || !_carrier || _carrier.IsCarrying) RestoreFreight();
+        else HideEmptyFreight();
         if (key == _shown) return;
         _shown = key;
         _root.style.display = key is null ? DisplayStyle.None : DisplayStyle.Flex;
         _label.text = key is null ? "" : _loc.T(key);
+    }
+
+    // The native cargo fragment sets display every frame, including while
+    // contaminated. Leave that rule intact and take only its empty label
+    // out of the layout. An unfamiliar panel keeps both rows.
+    private void HideEmptyFreight()
+    {
+        if (_freight is null || _collapsed) return;
+        var style = _freight.style;
+        _visibility = style.visibility;
+        _position = style.position;
+        style.visibility = Visibility.Hidden;
+        style.position = Position.Absolute;
+        _collapsed = true;
+    }
+
+    private void RestoreFreight()
+    {
+        if (_freight is null || !_collapsed) return;
+        _freight.style.visibility = _visibility;
+        _freight.style.position = _position;
+        _collapsed = false;
     }
 
     private string? CurrentDuty()
@@ -61,18 +97,10 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
         if (_duty is { } duty && duty)
         {
             if (duty.CarriesBucket && duty.NativeExecutionOwned)
-                return BucketMessage(duty.Phase, duty.WaterStock == 1);
+                return BrigadePanel.BucketMessage(duty.Phase, duty.WaterStock == 1);
             if (duty.HasPendingBucket) return "Wildfire.Brigade.Holding";
         }
         return _worker is { } worker && worker && worker.Employed && worker.Workplace &&
             worker.Workplace.GetComponent<FireBellStation>() ? "Wildfire.Brigade.Keeper" : null;
     }
-
-    internal static string? BucketMessage(BorrowedDutyPhase phase, bool full) => phase switch
-    {
-        BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit when !full => "Wildfire.Brigade.Fetch",
-        BorrowedDutyPhase.ApproachingFire or BorrowedDutyPhase.AwaitingApplication when full => "Wildfire.Brigade.Deliver",
-        BorrowedDutyPhase.Returning => full ? "Wildfire.Brigade.ReturnWater" : "Wildfire.Brigade.Return",
-        _ => null
-    };
 }

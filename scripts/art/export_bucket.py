@@ -33,12 +33,12 @@ def mark_pail():
             faces.append((a, b, b + 1, a + 1))
     mesh.from_pydata(vertices, [], faces)
     bpy.context.scene.collection.objects.link(bpy.data.objects.new(mesh.name, mesh))
-    mesh.materials.append(bpy.data.materials.new('Plaster_Orange.IronTeeth'))
-    mesh.materials.append(bpy.data.materials.new('Plaster_White.Folktails'))
+    mesh.materials.append(bpy.data.materials.new('BaseWood_Yellow.Folktails'))
+    mesh.materials.append(bpy.data.materials.new('BaseWood_Brown.Folktails'))
     uv = mesh.uv_layers.new(name='NativeAtlas')
     for face in mesh.polygons:
         face.material_index = int(face.index % 3 == 1)
-        for i, coords in zip(face.loop_indices, ((.12, .75), (.22, .75), (.22, .85), (.12, .85))):
+        for i, coords in zip(face.loop_indices, ((.529, .56), (.547, .56), (.547, .59), (.529, .59))):
             uv.data[i].uv = coords
     bpy.context.view_layer.update()
     band = model_pb2.Model()

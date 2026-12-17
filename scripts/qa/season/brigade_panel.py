@@ -40,7 +40,8 @@ def audit(folder, source):
     ]
     for tag, phase, text in expected:
         duty = "hidden" if mode == "before" else text
-        require(f"BRIGADE {tag} phase={phase} cargo=Carrying: nothing duty={duty}" in log.splitlines(),
+        cargo = "Carrying: nothing" if duty == "hidden" else "hidden"
+        require(f"BRIGADE {tag} phase={phase} cargo={cargo} duty={duty}" in log.splitlines(),
                 f"Unexpected {tag} display")
         require((folder / f"duty-{tag}.png").stat().st_size > 0, f"Missing {tag} panel")
     print("Brigade panel", mode, "verified keeper, fetching, loaded, unused water return and release")

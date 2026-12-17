@@ -20,9 +20,9 @@ waits for Unity's deferred destruction and verifies old wrappers are destroyed
 while imported clones survive. This uses Unity's actual GameObject/Destroy and
 Timberborn's actual `TimbermeshDescription`, not substitute native types.
 
-The native `TimbermeshImporter` creates 9,188 triangles across the four Warden
-meshes (6,020), the Folktails pail (3,076) and its water (92). The isolated
-material repository allows seven native names and reuses one temporary test
+The native `TimbermeshImporter` creates 9,332 triangles across the four Warden
+meshes (6,020), the Folktails pail (3,220) and its water (92). The isolated
+material repository allows nine native names and reuses one temporary test
 material per name. Game atlas loading, fit and movement need separate live
 checks. See the [helmet fit report](../../../docs/qa/warden-helmet-native-fit.md)
 and [volunteer bucket trial](../bell/README.md).
