@@ -86,4 +86,11 @@ if (!existsSync(copy) || checksum(copy) !== seal || checksum(source) !== seal) t
 const log = readFileSync(join(path, "game.log"), "utf8");
 if (!log.includes("BASELINE complete") || /BASELINE failed|Exception:|^wildfire_\w+_failed /m.test(log))
   throw new Error("Recorder did not finish cleanly");
+if (trial === "local-trace" && Bun.env.WildfireAuditFieldDeltas?.toLowerCase() === "true") {
+  const ticks = (event: string) => Array.from(log.matchAll(new RegExp("^wildfire_field_" + event + " tick=(\\d+)", "gm")), m => m[1]);
+  const published = ticks("published");
+  if (!published.length || published.join() !== ticks("updates_verified").join())
+    throw new Error("Incomplete field audit");
+  console.log("Verified GPU planes and public observations on " + published.length + " steps");
+}
 console.log(log.match(/^BASELINE complete.*$/m)?.[0]);

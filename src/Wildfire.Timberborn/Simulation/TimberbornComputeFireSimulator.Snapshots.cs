@@ -267,6 +267,14 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
             !targets.SequenceEqual(gpu.TargetIds) || !slots.SequenceEqual(gpu.SlotIds) ||
             !_step.SettledTransport(this, _step.CurrentTick).SequenceEqual(gpu.TransportFields))
             throw new InvalidOperationException("Settled step differs from the five GPU planes.");
+        // Compare the immutable views too. A correct planning workspace alone
+        // cannot prove that every changed page reached presentation.
+        if (!_step.TryObserveSettledField(this, out var observed, out var air) ||
+            observed.Count != gpu.Cells.Length || air.Count != gpu.TransportFields.Length)
+            throw new InvalidOperationException("Published field is missing or has different dimensions.");
+        for (int i = 0; i < observed.Count; i++)
+            if (observed[i] != gpu.Cells[i] || air[i] != gpu.TransportFields[i])
+                throw new InvalidOperationException($"Published field differs from GPU cell {i}.");
         _logSink.Info($"wildfire_field_updates_verified tick={_step.CurrentTick}");
 #endif
         return hot;
