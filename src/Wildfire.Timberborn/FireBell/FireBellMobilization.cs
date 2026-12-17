@@ -93,9 +93,19 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         // A pour can put out the last flame before the next search for volunteers.
         bool burning = activity.Returning == FireBellStation.BrigadeLimit &&
             bell.AlarmCell >= 0 && _field.Ready && _field.CanSuppress(bell.AlarmCell);
-        var standby = bell.Standby == BellStandby.NoKeeper && bell.Operational &&
-            !ResponseWorkplace.HasDistrict(bell.Workplace) ? BellStandby.Disconnected : bell.Standby;
+        var standby = CurrentStandby(bell.Standby, bell.KeeperIssue, ResponseWorkplace.HasDistrict(bell.Workplace));
         return new(activity, standby, PendingCount(bell), burning) { FetchingTank = fetchingTank };
+    }
+
+    // A change of staff can happen while the dispatch survey is paused.
+    // Never show an old arrival message next to a vacant post.
+    internal static BellStandby CurrentStandby(BellStandby survey, BellStandby? keeperIssue, bool connected)
+    {
+        if (survey is BellStandby.Error or BellStandby.Unavailable) return survey;
+        if (!connected) return BellStandby.Disconnected;
+        if (keeperIssue.HasValue) return keeperIssue.Value;
+        return survey is BellStandby.NoKeeper or BellStandby.AwaitingKeeper or BellStandby.OffDuty
+            ? BellStandby.Rechecking : survey;
     }
 
     internal static string Describe(BrigadeReport report, ILoc loc)

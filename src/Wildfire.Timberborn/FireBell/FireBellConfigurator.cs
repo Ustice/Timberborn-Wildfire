@@ -16,6 +16,7 @@ public sealed class FireBellConfigurator : Configurator
         Bind<FireBellRoster>().AsSingleton();
         Bind<FireBellMobilization>().AsSingleton();
         Bind<FireBrigadeWorkplace>().AsTransient();
+        Bind<BrigadeDutyFragment>().AsSingleton();
         Bind<FireBellPreparationFragment>().AsSingleton();
         MultiBind<TemplateModule>().ToProvider<Module>().AsSingleton();
         MultiBind<EntityPanelModule>().ToProvider<Panel>().AsSingleton();
@@ -38,11 +39,19 @@ public sealed class FireBellConfigurator : Configurator
     private sealed class Panel : IProvider<EntityPanelModule>
     {
         private readonly FireBellPreparationFragment _fragment;
-        public Panel(FireBellPreparationFragment fragment) => _fragment = fragment;
+        private readonly BrigadeDutyFragment _duty;
+
+        public Panel(FireBellPreparationFragment fragment, BrigadeDutyFragment duty)
+        {
+            _fragment = fragment;
+            _duty = duty;
+        }
+
         public EntityPanelModule Get()
         {
             EntityPanelModule.Builder builder = new();
             builder.AddMiddleFragment(_fragment, 0);
+            builder.AddBottomFragment(_duty);
             return builder.Build();
         }
     }

@@ -1,0 +1,80 @@
+using System;
+using System.IO;
+using System.Reflection;
+using Timberborn.CameraSystem;
+using Timberborn.EntitySystem;
+using Timberborn.SelectionSystem;
+using Timberborn.TimeSystem;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Wildfire.Timberborn.FireBell;
+
+namespace Wildfire.Research;
+
+// Reopen an actual three-worker response. Only selection, camera and speed change.
+public sealed class BrigadePanelWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera)
+{
+    private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
+    public bool Active { get; } = File.Exists(FileAt("brigade-panel"));
+    private int frame;
+    private BorrowedDutyExecutor selected;
+    private float deadline;
+    private bool returning;
+    private BorrowedDutyPhase last;
+    private int settled;
+
+    private void Select(string id)
+    {
+        var entity = entities.GetEntity(Guid.Parse(id));
+        selected = entity.GetComponent<BorrowedDutyExecutor>();
+        selection.Select(entity);
+        camera.RestoreState(new CameraState(entity.GameObject.transform.position, -3f, 3, 38));
+    }
+
+    private void Check(string tag, FireBellPreparationFragment fragment)
+    {
+        var section = (VisualElement)typeof(FireBellPreparationFragment)
+            .GetField("_root", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(fragment);
+        var root = section.panel.visualTree;
+        var cargo = root.Q<Label>("GoodCarrierFragment");
+        var label = root.Q<Label>("WildfireBrigadeDuty");
+        string duty = label == null || label.parent.resolvedStyle.display == DisplayStyle.None ? "hidden" : label.text;
+        Debug.Log($"BRIGADE {tag} phase={selected.Phase} cargo={cargo?.text} duty={duty}");
+        FrameWatch.Screenshot(FileAt($"duty-{tag}.png"));
+    }
+
+    public void Observe(Action<string> save, SpeedManager speed, Action quit, long revision, FireBellPreparationFragment panel)
+    {
+        switch (++frame)
+        {
+            case 1:
+                deadline = Time.unscaledTime + 120;
+                save("opening");
+                Select("96302ec6-7c0e-4511-9a95-a77365ade10c");
+                break;
+            case 17: Check("keeper", panel); break;
+            case 23: Select("80f91d47-7469-491f-a133-3396f26d106f"); break;
+            case 40: Check("fetch", panel); break;
+            case 46: Select("447cfe69-2f49-4b6e-b971-7ca167fc32b2"); break;
+            case 63: Check("loaded", panel); break;
+            case 70: speed.ChangeSpeed(1); break;
+        }
+        if (frame <= 70) return;
+        if (Time.unscaledTime > deadline || revision > 100) throw new TimeoutException("Volunteer did not complete a trip");
+        var phase = selected.Phase;
+        if (phase != last) { last = phase; settled = 0; }
+        if (++settled != 3) return;
+        if (phase == BorrowedDutyPhase.Returning && !returning)
+        {
+            save("return");
+            returning = true;
+            Check("return", panel);
+            speed.ChangeSpeed(1);
+        }
+
+        if (phase != BorrowedDutyPhase.Idle || !returning) return;
+        save("end");
+        Check("idle", panel);
+        quit();
+    }
+}

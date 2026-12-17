@@ -1,0 +1,50 @@
+"""Match selected workers' panel text to actual saved brigade equipment."""
+from pathlib import Path
+import sys
+
+from bell_resume import crew
+from check import check_archive, check_package, digest, require
+from district import world
+
+
+def audit(folder, source):
+    check_archive(folder)
+    check_package(folder, "SeasonObserver")
+    require(digest(source) == digest(folder / "copy" / (folder.name + ".timber")), "Wrong source")
+    mode = (folder / "brigade-panel").read_text()
+    require(mode in ("before", "after"), "Unknown replay")
+    trips, _, _, staff, _ = crew(folder / "opening.timber")
+    require(trips == crew(source)[0], "Active buckets changed on reload")
+    require(staff == ["96302ec6-7c0e-4511-9a95-a77365ade10c"], "Wrong keeper")
+    require(trips["80f91d477469491fa1333396f26d106f"][0]["Phase"] == 4, "Wrong fetching worker")
+    actor = "447cfe69-2f49-4b6e-b971-7ca167fc32b2"
+    require(trips[actor.replace("-", "")][0]["Phase"] == 6, "Missing saved delivery")
+    for name in ("return", "end"):
+        entities = world(folder / (name + ".timber"))["Entities"]
+        c = next(e["Components"] for e in entities if e["Id"] == actor)
+        goods = c.get("Inventory:Wildfire.WardenEquipment", {}).get("Storage", {}).get("Goods", [])
+        trip = c.get("Wildfire.BorrowedDutyExecutor", {})
+        if name == "return":
+            require(trip.get("Phase") == 3 and trip.get("ReturnOnly") and goods == [{"Good": "Water", "Amount": 1}],
+                    "Expected a cancelled delivery with one unused bucket")
+        else:
+            require(not goods and not trip.get("Phase"), "Equipment still in use after release")
+    log = (folder / "game.log").read_text()
+    require("Exception:" not in log and "wildfire_brigade_bucket status=unavailable" not in log, "Runtime failure")
+    expected = [
+        ("keeper", "Idle", "Bell keeper · Calls volunteers from the bell."),
+        ("fetch", "FetchingWater", "Fire brigade · Fetching water with an empty bucket."),
+        ("loaded", "ApproachingFire", "Fire brigade · Delivering 1 bucket of water."),
+        ("return", "Returning", "Fire brigade · Returning 1 unused bucket of water."),
+        ("idle", "Idle", "hidden"),
+    ]
+    for tag, phase, text in expected:
+        duty = "hidden" if mode == "before" else text
+        require(f"BRIGADE {tag} phase={phase} cargo=Carrying: nothing duty={duty}" in log.splitlines(),
+                f"Unexpected {tag} display")
+        require((folder / f"duty-{tag}.png").stat().st_size > 0, f"Missing {tag} panel")
+    print("Brigade panel", mode, "verified keeper, fetching, loaded, unused water return and release")
+
+
+if __name__ == "__main__":
+    audit(*map(Path, sys.argv[1:]))

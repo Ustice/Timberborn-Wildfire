@@ -27,6 +27,7 @@ public sealed class SeasonConfiguration : Configurator
         Bind<WarehouseGate>().AsSingleton();
         Bind<PlantSurfaceWatch>().AsSingleton();
         Bind<BellReviewWatch>().AsSingleton();
+        Bind<BrigadePanelWatch>().AsSingleton();
         Bind<WardenShiftWatch>().AsSingleton();
         Bind<WardenRouteWatch>().AsSingleton();
         Bind<SmokeSpeedWatch>().AsSingleton();
@@ -48,7 +49,7 @@ public sealed class SeasonConfiguration : Configurator
 // The optional planned burn is confined to explicitly marked private copies.
 public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparationFragment bellPanel, GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, WarehouseGate gate, OrchardWatch orchard, GroveBurn burn,
-    SparkWatch sparks, PlatformWatch platform, ShaftWatch shaft, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
+    BrigadePanelWatch brigade, SparkWatch sparks, PlatformWatch platform, ShaftWatch shaft, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
     ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, PlayerClock playerClock, PlantSurfaceWatch surfaces, BellReviewWatch consent, WardenShiftWatch shift, HarvestCollision harvest) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
@@ -86,6 +87,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 if (frame < 600 && day == 0) return;
                 throw new InvalidDataException("Fire field unavailable");
             }
+            if (brigade.Active) { brigade.Observe(Checkpoint, speed, Quit, field.Revision, bellPanel); return; }
             if (sparks.BakeryTrial) { sparks.ObserveBakery(Checkpoint, speed, Quit, field.Revision, playerClock); return; }
             if (ash.DestinationTest) { ash.ObserveDestination(Checkpoint, speed, Quit, field.Revision); return; }
             if (harvest.Active) { harvest.Observe(Checkpoint, Quit); return; }

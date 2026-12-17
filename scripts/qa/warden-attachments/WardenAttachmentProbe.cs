@@ -92,7 +92,7 @@ public static class WardenAttachmentProbe
     {
         readonly Dictionary<string, Material> cache = new Dictionary<string, Material>();
         readonly HashSet<string> allowed = new HashSet<string> { "BaseMetal.IronTeeth", "BaseWood_DarkBrown.IronTeeth", "Details.IronTeeth", "Plaster_Orange.IronTeeth",
-            "BaseMetal.Folktails", "BaseWood_LightBrown.Folktails", "Water" };
+            "Plaster_White.Folktails", "BaseMetal.Folktails", "BaseWood_LightBrown.Folktails", "Water" };
         public Material GetMaterial(string name)
         {
             Require(allowed.Contains(name), "unexpected material: " + name);

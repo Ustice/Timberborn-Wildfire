@@ -15,11 +15,12 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     private Label _status = null!;
     private Toggle _volunteers = null!, _tankBackup = null!;
     private Label _tankHelp = null!;
-    private readonly record struct BellState(bool Finished, bool Operational, int Keepers, int Capacity,
+    private readonly record struct BellState(string? Closure, int Keepers, int Capacity,
         int Participants, BrigadeReport Response);
 
     private BellState? _displayed;
     private FireBellStation? _bell;
+    private OwnedStructureFireStatus? _fire;
     private FireBrigadeWorkplace? _donor;
 
     private readonly FireBellMobilization _mobilization;
@@ -91,6 +92,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     {
         _displayed = null;
         _bell = entity.GetComponent<FireBellStation>();
+        _fire = _bell ? entity.GetComponent<OwnedStructureFireStatus>() : null;
         _donor = entity.GetComponent<FireBrigadeWorkplace>();
         UpdateFragment();
     }
@@ -98,6 +100,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     public void ClearFragment()
     {
         _bell = null;
+        _fire = null;
         _donor = null;
         _fires.Refresh();
         _locator.Show(null);
@@ -119,13 +122,13 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         {
             var station = _bell!;
             _tankBackup.SetValueWithoutNotify(station.AllowTankWater);
-            bool operating = station.Operational;
-            var state = operating
-                ? new BellState(true, true, station.Workplace.NumberOfAssignedWorkers, station.Workplace.MaxWorkers,
+            var closure = Closure(station.Finished, station.Operational, _fire?.Dangerous == true, _fire?.Damaged == true);
+            var state = closure is null
+                ? new BellState(null, station.Workplace.NumberOfAssignedWorkers, station.Workplace.MaxWorkers,
                     station.ParticipatingWorkplaces, _mobilization.Observe(station))
-                : new BellState(station.Finished, false, 0, 0, 0, default);
+                : new BellState(closure, 0, 0, 0, default);
             var report = state.Response;
-            _locator.Show(operating && report.Standby == BellStandby.NoApproach &&
+            _locator.Show(closure is null && report.Standby == BellStandby.NoApproach &&
                 report.Crew == default && report.Pending == 0 ? station.Obstruction : null);
             if (_displayed == state) return;
             _status.text = Describe(state);
@@ -137,10 +140,15 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         _status.text = _loc.T(_donor.Volunteers ? "Wildfire.FireBell.Volunteering" : "Wildfire.FireBell.Protected");
     }
 
+    internal static string? Closure(bool finished, bool operational, bool hot, bool damaged) =>
+        !finished ? "Wildfire.FireBell.Construction" :
+        hot ? "Wildfire.FireBell.Hot" :
+        damaged ? "Wildfire.FireBell.Damaged" :
+        !operational ? "Wildfire.FireBell.Paused" : null;
+
     private string Describe(BellState state)
     {
-        string status = !state.Finished ? _loc.T("Wildfire.FireBell.Construction") :
-            !state.Operational ? _loc.T("Wildfire.FireBell.Paused") :
+        string status = state.Closure is { } key ? _loc.T(key) :
             _loc.T("Wildfire.FireBell.Keepers", state.Keepers, state.Capacity) +
             "\n" + FireBellMobilization.Describe(state.Response, _loc) +
             "\n" + _loc.T("Wildfire.FireBell.Participants", state.Participants);

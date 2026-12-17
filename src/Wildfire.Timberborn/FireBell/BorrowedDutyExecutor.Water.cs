@@ -27,6 +27,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         ? (_waterTrip?.Source ?? (_deliveryOnLoad?.Pickup as SavedIntake)?.Source)?.Coordinate : null;
     internal Guid? WaterSourceId => _waterTrip?.Source?.Entity.EntityId;
     internal bool ReturnAssigned => _returnBehavior is not null && _returnBehavior.ReturnAssigned;
+    internal bool HasPendingBucket => RetainedWater && !_returnBehavior.ReturningTank;
     internal bool RetainedWater => ReturnAssigned && WaterStock > 0;
 
     internal bool CanReceiveWaterOffer(Workplace donor) =>
