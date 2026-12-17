@@ -14,6 +14,7 @@ using Timberborn.TemplateSystem;
 using Timberborn.Stockpiles;
 using Timberborn.TimeSystem;
 using Timberborn.Workshops;
+using Timberborn.WaterSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Timberborn.FireSafety;
@@ -22,8 +23,8 @@ namespace Wildfire.Research;
 
 // Optional UI pass on the pinned Folktails settlement. Freeze the fire clock
 // while testing whether the player can suppress a warning by pausing work.
-public sealed class SparkWatch(EntityRegistry entities, EntitySelectionService selection,
-    CameraService camera, FireConditionFragment panel, ILoc loc)
+public sealed partial class SparkWatch(EntityRegistry entities, EntitySelectionService selection,
+    CameraService camera, FireConditionFragment panel, ILoc loc, IWaterService liquid)
 {
     private bool active = File.Exists(Path.Combine(GroveDrill.Directory, "spark-watch"));
     private int frame;

@@ -959,3 +959,30 @@ save hash `def773d90512`. Use that archive for each of these trials.
 
 All of these tests count ash across every inventory, carrier and field
 cell. Only the warehouse experiments alter the food supply.
+
+### Bakery accident and response
+
+Use an extracted Mac playtest with the matching compute digest and
+English localization. Start from the day 452 Folktails factory opening
+with digest `a5ace7e2251d`. The runner verifies a temporary copy in
+which only the fire tick advances. The calendar and seed stay fixed.
+
+```sh
+bun scripts/qa/season/bakery.ts FACTORY_DAY_ID working
+bun scripts/qa/season/bakery.ts FACTORY_DAY_ID full
+bun scripts/qa/season/bakery.ts FACTORY_DAY_ID paused
+bun scripts/qa/season/bakery.ts WORKING_ID dry
+bun scripts/qa/season/bakery.ts WORKING_ID water
+```
+
+The first three runs reach a known successful settlement roll. The
+observer makes room for one batch of bread except in the full control.
+Check the selected warning before the roll and the camera and named
+notification afterwards. The controls should still allow an accident
+elsewhere in the settlement.
+
+Use the same working trial for both restarts. They reopen the checkpoint
+on the first flame. Only the water trial adds one unit of clean native
+water beside the fire five steps later. This measures water contact
+and the survival of the original building. It does not time a brigade
+or charge a tank. Keep the copies and traces private.

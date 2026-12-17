@@ -86,6 +86,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 if (frame < 600 && day == 0) return;
                 throw new InvalidDataException("Fire field unavailable");
             }
+            if (sparks.BakeryTrial) { sparks.ObserveBakery(Checkpoint, speed, Quit, field.Revision, playerClock); return; }
             if (ash.DestinationTest) { ash.ObserveDestination(Checkpoint, speed, Quit, field.Revision); return; }
             if (harvest.Active) { harvest.Observe(Checkpoint, Quit); return; }
             if (surfaces.Active) { surfaces.Observe(Checkpoint, Quit); return; }

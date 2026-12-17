@@ -27,7 +27,7 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
         if (!File.Exists(Path.Combine(GroveDrill.Directory, "player-package.json"))) return;
         if (File.Exists(Path.Combine(GroveDrill.Directory, "factory-day")) ||
             File.Exists(Path.Combine(GroveDrill.Directory, "warehouse"))) windSamples = new(512);
-        if (windSamples != null ||
+        if (windSamples != null || File.Exists(Path.Combine(GroveDrill.Directory, "bakery")) ||
             File.Exists(Path.Combine(GroveDrill.Directory, "cooling")) ||
             File.Exists(Path.Combine(GroveDrill.Directory, "warden-shift"))) cooling = new CoolingWatch(field);
         observingPost = File.Exists(Path.Combine(GroveDrill.Directory, "waterfalls-post"));

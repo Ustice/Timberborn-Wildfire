@@ -752,3 +752,40 @@ the unit through a paused save and recovery. With the filter unchanged,
 the empty warehouse received it. With 106 kohlrabis still inside, the
 warehouse could not accept ash and the gatherer left a pile. All four
 trials preserved every field cell’s ash quantity and grade.
+
+### Industrial spark at the Bakery
+
+[Reproduction and controls](../scripts/qa/season/README.md#bakery-accident-and-response)
+use a private day 452 Folktails district on Mac Experimental 1.1.2.9.
+We advanced only the saved Wildfire clock to four steps before a known
+winning roll. The normal player package sampled 64 of 2,019 sources at
+step 21,600. The roll was 0 against 1/64 in temperate weather. This
+isolates a successful accident. It cannot establish its frequency.
+
+On 0.1.0.4, making room for five loaves allowed production at the
+staffed Bakery. It caught fire at (48, 40, 5). Losing the first flour
+triggered a blast. The first save with a flame already lacked the Bakery
+and two paths. Pausing that same workshop kept it out of the draw.
+
+The candidate (`55f43c7d37ac`, 0.1.0.4 bundles) kept the original
+Bakery through the first flame. Flour dropped from 38 to 37. The alert
+named the Bakery and focused on that tile. The stock panel explained
+the risk before ignition. Paused and full-output controls reported an
+idle workshop. In both controls the same roll started a fire at a dead
+pine instead. Pausing prevents a local accident, and other sources in
+the settlement remain eligible.
+
+In two restarts from the same first flame on the initial prototype
+(`999c77a8d32b`), the unattended fire exhausted the first tile at age
+22 and the Bakery was gone by age 32. In the other restart the observer
+added one unit of native water at (48, 41, 5) at age 5. The next step
+was still dry. At age 7 water reached the fire and put it out. The same
+Bakery remained at age 32 with 33 flour, two fuel bands on the original
+tile and no further fire. No blast fired in the wet trial. This proves
+that the outcome can change through native water, without establishing
+a fixed response window or a volunteer travel time.
+
+The final candidate repeated the wet restart from its own first-flame
+save. It matched the prototype at water contact, extinction and the
+last checkpoint. Its uninterrupted dry run also reached burnout on the
+original tile at age 22.
