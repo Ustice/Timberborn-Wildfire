@@ -559,13 +559,11 @@ public static class TimberbornEntityComponentCells
                 field.Name.Contains("leftover", StringComparison.OrdinalIgnoreCase) &&
                 typeof(GameObject).IsAssignableFrom(field.FieldType));
 
-    internal static bool HasActiveLeftoverModel(BlockObject blockObject)
-    {
-        if (!blockObject.TryGetComponent(out Cuttable cuttable))
-        {
-            return false;
-        }
+    internal static bool HasActiveLeftoverModel(BlockObject blockObject) =>
+        blockObject.TryGetComponent(out Cuttable cuttable) && HasActiveCuttableLeftover(cuttable);
 
+    internal static bool HasActiveCuttableLeftover(Cuttable cuttable)
+    {
         // A harvest can swap the model or change its active flag at any tick.
         var type = cuttable.GetType();
         if (type == typeof(Cuttable) && ReadLeftover is not null)

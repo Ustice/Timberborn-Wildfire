@@ -136,13 +136,19 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // No admission history is consulted for an ordinary finished body. Reuse
         // its classification only within the same synchronous native read.
         internal bool Ordinary => Reason is null && Intake is null;
+        internal bool Finished => Entity.Initialized && !Entity.Deleted && Entity &&
+            Block.Positioned && !Block.IsPreview && Block.IsFinished;
+
         internal bool StillBound(EntityComponent entity) =>
-            Ordinary && ReferenceEquals(entity, Entity) &&
-            entity.EntityId == Id && entity.Initialized && !entity.Deleted && entity &&
-            entity.TryGetComponent<BlockObject>(out var block) && ReferenceEquals(block, Block) &&
-            ReferenceEquals(block.GetComponent<EntityComponent>(), entity) &&
-            block.Positioned && !block.IsPreview && block.IsFinished &&
+            Ordinary && ReferenceEquals(entity, Entity) && Finished && SameOwner() &&
             entity.GetComponent<NaturalWaterIntakeSpec>() is null;
+
+        internal bool Registered(EntityRegistry registry) =>
+            ReferenceEquals(registry.GetEntity(Id), Entity) && SameOwner();
+
+        private bool SameOwner() => Entity.EntityId == Id &&
+            Entity.TryGetComponent<BlockObject>(out var current) && ReferenceEquals(current, Block) &&
+            ReferenceEquals(Block.GetComponent<EntityComponent>(), Entity);
 
         internal bool Matches(EntityRegistry registry) => Matches(registry, out _);
 
@@ -150,9 +156,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             CheckedBodies? prefix = null, string? savedName = null)
         {
             specId = null;
-            return ReferenceEquals(registry.GetEntity(Id), Entity) && Entity.EntityId == Id &&
-                Entity.TryGetComponent<BlockObject>(out var current) && ReferenceEquals(current, Block) &&
-                ReferenceEquals(Block.GetComponent<EntityComponent>(), Entity) &&
+            return Registered(registry) &&
                 Exclusion(Entity, Block, out specId, prefix?.ConfirmName(this, savedName)) == Reason &&
                 ReferenceEquals(Entity.GetComponent<NaturalWaterIntakeSpec>(), Intake);
         }
@@ -222,6 +226,25 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 !TimberbornMaterialName.MatchesTemplate(name, template.TemplateName)) return null;
             ConfirmedNames++;
             return name;
+        }
+
+        // Only a fully matched plant can prove absence of an intake and
+        // reuse the cuttable binding. A miss goes through normal admission
+        // before it can authorize any refresh or change of ownership.
+        internal bool MatchesStandingPlant(TimberbornInitialWorldProjectionProvider provider, BodyCheck check)
+        {
+            var identity = check.Identity;
+            if (!identity.Ordinary || check.Facts.Plant is not { Template: { } template } plant ||
+                !identity.Registered(provider._entities) || !identity.Finished) return false;
+            if (!provider.MatchesBody(check.Entity, check.Block, check.Facts, check.Facts.Body.SpecId) ||
+                !template.Matches(plant))
+                return false;
+#if WILDFIRE_VERIFY_PROJECTION
+            if (!identity.Matches(provider._entities, out var name) || name != check.Facts.Body.SpecId)
+                throw new InvalidOperationException("Matched plant differs from independent native admission.");
+#endif
+            ConfirmedNames++;
+            return true;
         }
 
         // These readings belong only to a complete, verified walk of the
@@ -307,6 +330,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             var check = projection.Bodies[i];
             var prior = check.Facts;
+#if !WILDFIRE_STREAM_PLANTS
+            // The separate notification experiment must still visit each subscription.
+            if (prefix is not null && prefix.MatchesStandingPlant(this, check))
+            {
+                prefix.Record(null);
+                continue;
+            }
+#endif
             // Only a guarded update can borrow the exact instance spelling.
             // Restore, independent audits and new entities read Unity directly.
             if (!check.Identity.Matches(_entities, out var specId, prefix, prior.Body.SpecId)) return null;
