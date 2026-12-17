@@ -5,6 +5,14 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class WardenPresentationTests
 {
+    [Theory]
+    [InlineData(false, false, "TankEmpty")]
+    [InlineData(false, true, "TankEmpty")]
+    [InlineData(true, false, "TankWater")]
+    [InlineData(true, true, "TankFoam")]
+    public void OnlyLoadedWaterCanSupplyTheSelectedWardensSprayer(bool loaded, bool primed, string expected) =>
+        Assert.Equal("Wildfire.Warden." + expected, WardenStationPresentation.TankKey(loaded, primed));
+
     private static readonly WardenStationViewState Ready = new(false, true, true, true, 1, false,
         WardenPhase.Idle, WardenResponseReason.None) { WaterAvailable = true };
 

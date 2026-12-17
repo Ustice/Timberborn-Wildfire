@@ -220,6 +220,17 @@ def audit(folder, source):
         require(phases and phases[0] == ("0", "True", "Idle") and
                 any(hours == "True" and phase in launch for _, hours, phase in phases) and
                 sprays == [str(root)], "Expected one daytime response and one paid spray on the reviewed oak")
+    if (folder/"warden-tank").exists():
+        current = "Wildfire.Warden.TankWater" in loc
+        samples = re.findall(r"^SHIFT_TANK phase=(\w+) loaded=(\w+) cargo=(.*?) duty=(.*)$", log, re.M)
+        expected = []
+        for phase, key in [("Approaching", "TankWater"), ("Returning", "TankEmpty"), ("Idle", None)]:
+            visible = current and key is not None
+            expected.append((phase, str(phase == "Approaching"), "hidden" if visible else "Carrying: nothing",
+                             loc["Wildfire.Warden." + key] if visible else "hidden"))
+            require((folder/f"tank-{phase}.png").stat().st_size > 0, "Missing selected Warden")
+        require(samples == expected, "Warden tank display differs from the paid water trip")
+        print("Selected Warden tank display", "verified" if current else "absent in earlier package")
     # Day trials predating the water warning did not record pack transfers.
     if delayed or mode == "empty" or (mode == "day" and "Wildfire.Burn.NoWater" in loc):
         extinguished = next((tick for tick, row in steps.items()

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using Timberborn.BlockSystem;
 using Timberborn.CameraSystem;
+using Timberborn.CharacterModelSystem;
 using Timberborn.CoreUI;
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
@@ -28,6 +29,10 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
     private readonly string trial = File.Exists(Marker) ? File.ReadAllText(Marker) : null;
     private string mode => trial == "idle" ? "standby" : trial;
     private bool sawFlames;
+    private readonly bool followTank = File.Exists(Path.Combine(GroveDrill.Directory, "warden-tank"));
+    private VisualElement tankPanel;
+    private int tankStage;
+    private int settled;
 
     private static T Member<T>(object owner, string name) =>
         (T)owner.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(owner);
@@ -98,6 +103,7 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
                     Debug.Log($"SHIFT_WATER age={field.Revision-start} stock={stock} loaded={loaded}");
                 water = (stock, loaded);
             }
+            if (followTank && focused) InspectTank(phase);
             if (field.Revision - start < 60) return;
             speed.ChangeSpeed(0);
             if (speed.CurrentSpeed != 0) return;
@@ -162,6 +168,39 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
             dispatches.Finish();
             quit();
         }
+    }
+
+    // Follow one real trip without changing the worker's job or its timing.
+    private void InspectTank(WardenPhase phase)
+    {
+        if (tankStage == 4)
+        {
+            if (++settled == 6) selection.Select(station.GetComponent<BlockObject>());
+            return;
+        }
+        if (tankStage == 0)
+        {
+            if (phase != WardenPhase.Approaching) return;
+            tankPanel = showFire.panel.visualTree;
+            selection.Select(worker.GetComponent<EntityComponent>());
+            tankStage++;
+            return;
+        }
+        var expected = tankStage switch { 1 => WardenPhase.Approaching, 2 => WardenPhase.Returning, _ => WardenPhase.Idle };
+        if (phase != expected) return;
+        if (++settled == 1)
+            camera.RestoreState(new CameraState(worker.GetComponent<CharacterModel>().Position, -3f, 4, 38));
+        if (settled < 5) return;
+        var duty = tankPanel.Q<Label>("WildfireBrigadeDuty");
+        var cargo = tankPanel.Q<Label>("GoodCarrierFragment");
+        string label = duty.parent.resolvedStyle.display == DisplayStyle.Flex ? duty.text : "hidden";
+        string freight = cargo.resolvedStyle.visibility == Visibility.Hidden &&
+            cargo.resolvedStyle.position == Position.Absolute ? "hidden" : cargo.text;
+        bool loaded = worker.GetComponent<WardenEquipment>().Loaded;
+        Debug.Log($"SHIFT_TANK phase={phase} loaded={loaded} cargo={freight} duty={label}");
+        Capture($"tank-{phase}");
+        settled = 0;
+        tankStage++;
     }
 
     private void Inspect(bool offDuty)

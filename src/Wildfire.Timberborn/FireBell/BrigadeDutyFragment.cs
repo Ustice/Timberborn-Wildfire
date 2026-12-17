@@ -5,11 +5,12 @@ using Timberborn.Localization;
 using Timberborn.WorkSystem;
 using UnityEngine.UIElements;
 using Wildfire.Timberborn.FireSafety;
+using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.FireBell;
 
-// The native carrying line describes freight. A brigade bucket belongs to the
-// worker's equipment inventory, even when their normal job is hauling.
+// Both brigade buckets and Warden tanks use the worker's equipment
+// inventory. The native carrying line only describes ordinary freight.
 public sealed class BrigadeDutyFragment : IEntityPanelFragment
 {
     private readonly ILoc _loc;
@@ -25,6 +26,7 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
     private Label _label = null!;
     private BorrowedDutyExecutor? _duty;
     private Worker? _worker;
+    private WardenExecutor? _warden;
     private GoodCarrier? _carrier;
     private Label? _freight;
     private StyleEnum<Visibility> _visibility;
@@ -49,6 +51,7 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
         _freight = _carrier ? _root.parent?.Q<Label>("GoodCarrierFragment") : null;
         _duty = entity.GetComponent<BorrowedDutyExecutor>();
         _worker = entity.GetComponent<Worker>();
+        _warden = entity.GetComponent<WardenExecutor>();
         UpdateFragment();
     }
 
@@ -59,6 +62,7 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
         _freight = null;
         _carrier = null;
         _worker = null;
+        _warden = null;
         _duty = null;
         _shown = null;
         _root.style.display = DisplayStyle.None;
@@ -67,7 +71,7 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
 
     public void UpdateFragment()
     {
-        if (_duty is null && _worker is null) return;
+        if (_duty is null && _worker is null && _warden is null) return;
         var key = RefreshDuty();
         if (key is null || _carrier is null || !_carrier || _carrier.IsCarrying) RestoreFreight();
         else HideEmptyFreight();
@@ -109,6 +113,8 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
             if (duty.HasPendingBucket) return "Wildfire.Brigade.Holding";
         }
         else _markers.Clear();
+        if (_warden is { } warden && warden && warden.WornTank is { } tank && tank)
+            return WardenStationPresentation.TankKey(tank.Loaded, tank.Primed);
         return _worker is { } worker && worker && worker.Employed && worker.Workplace &&
             worker.Workplace.GetComponent<FireBellStation>() ? "Wildfire.Brigade.Keeper" : null;
     }

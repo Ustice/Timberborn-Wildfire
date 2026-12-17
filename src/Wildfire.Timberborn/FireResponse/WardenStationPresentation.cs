@@ -12,6 +12,12 @@ public readonly record struct WardenStationViewState(bool UnsafeResourceState, b
 
 public static class WardenStationPresentation
 {
+    // Foam buys the first application without consuming the water. The
+    // second application still needs the original unit in the tank.
+    internal static string TankKey(bool loaded, bool primed) =>
+        !loaded ? "Wildfire.Warden.TankEmpty" :
+        primed ? "Wildfire.Warden.TankFoam" : "Wildfire.Warden.TankWater";
+
     internal static float GaugeHeight(int units) =>
         .72f * Math.Clamp(units, 0, WardenStation.WaterCapacity) / WardenStation.WaterCapacity;
 

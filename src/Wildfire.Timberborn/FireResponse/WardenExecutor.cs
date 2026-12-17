@@ -60,6 +60,8 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         ((Phase != WardenPhase.Idle && _behaviorManager && _behaviorManager.IsRunningExecutor<WardenExecutor>()) ||
          (_returnBehavior && _returnBehavior.WearingTank));
 
+    internal WardenEquipment? WornTank => WearingGear ? _equipment : null;
+
     internal bool Detouring => _route.Via.HasValue;
     // Only this trip's successful inventory commit can launch a visual stream.
     // A saved return has no pending water application to replay.
