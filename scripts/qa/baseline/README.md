@@ -282,3 +282,24 @@ An independent full projection run checked 115 dispatches including shutdown.
 It verified 111 reused layouts, four membership changes and 15 patches.
 The audit also compared the paired body and inventory arrays with separately
 sorted captures.
+
+### Removals and replacements in a working district
+
+A private 790-tick Folktails replay at 3× alternated the 0.1.0.36 and revised
+plant checks in ABBA order for changes that broke the registry prefix.
+The revised checks stop at the first different entity. Each measured frame
+contained one dispatch. Excluding the initial dispatch left 14 earlier and
+16 revised samples. No collection occurred in those frames.
+
+| Median time | Earlier | Revised |
+| --- | ---: | ---: |
+| Native body capture | 13.37 ms | 11.69 ms |
+| Entire capture | 17.22 ms | 14.61 ms |
+| Simulation advance | 34.11 ms | 31.89 ms |
+| Frame | 50.51 ms | 50.08 ms |
+
+The two groups encountered different changes. Eleven earlier and ten revised
+frames still reached 50 ms. The cheaper capture does not resolve skipping.
+An independent 195-tick projection audit of this district checked 117
+dispatches, including 20 rebuilt projections. The normal player build has
+neither the timing switch nor the independent audit.
