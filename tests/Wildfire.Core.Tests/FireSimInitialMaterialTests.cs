@@ -11,15 +11,15 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         public int Completed { get; private set; }
         public bool FailAfterFirstCell { get; init; }
 
-        public void UploadInitialMaterial(FireSimMaterialHandoffBatch batch)
+        public void UploadInitialMaterial(IReadOnlyList<FireSimMaterialCellReceipt> cells)
         {
-            foreach (var request in batch.Requests)
+            foreach (var cell in cells)
             {
-                int index = request.CellIndex;
-                _device.Cells[index] = checked((ushort)request.PackedMaterial);
-                _device.CompanionFields[index] = request.CompanionMaterial;
-                _device.TargetIds[index] = request.Incoming.TargetId;
-                _device.SlotIds[index] = request.Incoming.SlotId;
+                int index = cell.CellIndex;
+                _device.Cells[index] = checked((ushort)cell.AppliedCell);
+                _device.CompanionFields[index] = cell.AppliedCompanion;
+                _device.TargetIds[index] = cell.Applied.TargetId;
+                _device.SlotIds[index] = cell.Applied.SlotId;
                 Uploaded++;
                 if (FailAfterFirstCell) throw new InvalidOperationException("Interrupted upload");
             }
@@ -39,12 +39,18 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         FireSimMaterialHandoffRequest.Fresh(index, default, new(7, slot),
             new(WildfireMaterialClass.Tree, 7, WildfireAshQuality.Fertile, WildfireContaminationBehavior.None, 6, 2, 1));
 
-    [Fact]
-    public void NewSlotsOnBareSoilAndAirMatchThePublishedFieldAndIndependentSave()
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 2)]
+    [InlineData(2, 3)]
+    [InlineData(3, 1)]
+    public void NewSlotsOnBareSoilAndAirMatchThePublishedFieldAndIndependentSave(int soilWater, int airWater)
     {
         var source = LargeQuietField();
         source.CompanionFields[0] = FireSimBaselineDefinition.OpenSoil.CompanionMaterial;
         int last = source.Grid.CellCount - 1;
+        source.Cells[0] = PackedCell.SetWater(0, soilWater);
+        source.Cells[last] = PackedCell.SetWater(0, airWater);
         var step = new FireSimStepCoordinator(source, 2);
         var backend = new UploadBackend(source) { FailingStage = "read" };
         var batch = new FireSimMaterialHandoffBatch(1, [NewTree(last, 2), NewTree(0)]);
@@ -60,9 +66,14 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.True(receipt!.Accepted);
         Assert.Equal(FireSimBaselineDefinition.OpenSoil.CompanionMaterial, receipt.Cells[0].PriorCompanion);
         Assert.Equal(0u, receipt.Cells[1].PriorCompanion);
-        Assert.Equal(0, prior[last]);
+        Assert.Equal(PackedCell.SetWater(0, soilWater), prior[0]);
+        Assert.Equal(PackedCell.SetWater(0, airWater), prior[last]);
+        Assert.Equal((uint)prior[0], receipt.Cells[0].PriorCell);
+        Assert.Equal((uint)prior[last], receipt.Cells[1].PriorCell);
         step.StageSettledField(backend, 1);
         Assert.True(step.TryObserveSettledField(backend, out var after, out _));
+        Assert.Equal(soilWater, PackedCell.Water(after[0]));
+        Assert.Equal(airWater, PackedCell.Water(after[last]));
         Assert.Equal(6, PackedCell.Fuel(after[0]));
         Assert.Equal(6, PackedCell.Fuel(after[last]));
         Assert.Equal(0, after[1]);
@@ -93,7 +104,9 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     }
 
     [Theory]
-    [InlineData("wet")]
+    [InlineData("fuel")]
+    [InlineData("solid")]
+    [InlineData("contamination")]
     [InlineData("river")]
     [InlineData("heat")]
     [InlineData("queued")]
@@ -104,7 +117,10 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     public void OneIneligibleCellOrInputKeepsTheWholeTransactionOnTheShader(string reason)
     {
         var source = LargeQuietField();
-        if (reason == "wet") source.Cells[1] = PackedCell.SetWater(0, 1);
+        if (reason == "fuel") source.Cells[1] = PackedCell.SetFuel(0, 1);
+        if (reason == "solid") source.Cells[1] = (ushort)FireSimBaselineDefinition.SolidTerrain.PackedMaterial;
+        if (reason == "contamination") source.CompanionFields[1] =
+            (WildfireMaterialFieldState.Empty with { SoilContamination = 1 }).Pack();
         if (reason == "river") source.CompanionFields[1] = FireSimBaselineDefinition.Badwater.CompanionMaterial;
         if (reason == "heat") source.Cells[1] = PackedCell.SetHeat(0, 1);
         var step = new FireSimStepCoordinator(source, 2);

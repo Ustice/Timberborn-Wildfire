@@ -24,14 +24,14 @@ public sealed partial class FireSimStepCoordinator
 
         // Session admission already checked the identities, history and
         // capacity. Require a bare baseline on every plane as well. There
-        // can be no outgoing slot, ambient data to merge or ash to move.
+        // can be no outgoing slot or ash to move. Only wetness may persist.
         private bool IsFirstUpload(FireSimSnapshot field)
         {
             foreach (var request in Batch.Requests)
             {
                 int i = request.CellIndex;
                 if (request.Mode != FireSimMaterialHandoffMode.Fresh || request.Expected.IsOwned ||
-                    field.Cells[i] != 0 || field.TransportFields[i] != 0 ||
+                    PackedCell.SetWater(field.Cells[i], 0) != 0 || field.TransportFields[i] != 0 ||
                     field.TargetIds[i] != 0 || field.SlotIds[i] != 0) return false;
                 uint prior = field.CompanionFields[i];
                 if (prior != FireSimBaselineDefinition.Empty.CompanionMaterial &&
@@ -42,13 +42,14 @@ public sealed partial class FireSimStepCoordinator
 
         private void Initialize(IFireSimInitialMaterialWriter writer, FireSimSnapshot field)
         {
-            writer.UploadInitialMaterial(Batch);
-            _receipt = FireSimMaterialHandoffProtocol.InitialReceipt(Batch, field);
+            var plan = FireSimMaterialHandoffProtocol.PlanInitialUpload(Batch, field);
+            writer.UploadInitialMaterial(plan.Cells);
+            _receipt = plan;
         }
     }
 
     // Both receipt paths already checked the material masks, transfer sources,
-    // transaction status and identities. Its prior values must now match
+    // transaction status and identities. Prior values must now match
     // the settled planes including any wetness edits earlier in this batch.
     internal static void ApplyMaterial(FireSimSnapshot field, FireSimMaterialHandoffReceipt receipt, bool stationary)
     {

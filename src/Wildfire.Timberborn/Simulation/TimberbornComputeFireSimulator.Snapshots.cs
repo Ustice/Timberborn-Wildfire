@@ -92,24 +92,24 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     // compute path and enable partial uploads only on the tested player.
     int IFireSimInitialMaterialWriter.InitializationLimit => Application.platform == RuntimePlatform.OSXPlayer ? 4 : 0;
 
-    void IFireSimInitialMaterialWriter.UploadInitialMaterial(FireSimMaterialHandoffBatch batch)
+    void IFireSimInitialMaterialWriter.UploadInitialMaterial(IReadOnlyList<FireSimMaterialCellReceipt> cells)
     {
         _step.InvalidateSettledField();
         var word = new uint[1];
-        foreach (var request in batch.Requests)
+        foreach (var cell in cells)
         {
-            int index = request.CellIndex;
-            word[0] = request.PackedMaterial;
+            int index = cell.CellIndex;
+            word[0] = cell.AppliedCell;
             _readCells.SetData(word, 0, index, 1);
-            word[0] = request.CompanionMaterial;
+            word[0] = cell.AppliedCompanion;
             _materialFields.SetData(word, 0, index, 1);
-            word[0] = request.Incoming.TargetId;
+            word[0] = cell.Applied.TargetId;
             _materialTargetIds.SetData(word, 0, index, 1);
-            word[0] = request.Incoming.SlotId;
+            word[0] = cell.Applied.SlotId;
             _materialHandoff!.Slots.SetData(word, 0, index, 1);
         }
 #if WILDFIRE_STAGE_TRACE
-        _logSink.Info($"wildfire_initial_upload tick={_step.CurrentTick + 1} count={batch.Requests.Count}");
+        _logSink.Info($"wildfire_initial_upload tick={_step.CurrentTick + 1} count={cells.Count} wet={cells.Count(cell => cell.PriorCell != 0)}");
 #endif
     }
 
