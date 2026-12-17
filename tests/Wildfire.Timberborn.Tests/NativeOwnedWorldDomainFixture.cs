@@ -38,6 +38,8 @@ internal sealed class NativeOwnedWorldDomainFixture
     internal bool ReusedSurfaceIndices => (bool)Get(_owned, "ReusedSurfaceIndices");
     internal float[] MoistureReadings(object capture) =>
         Values(capture, "SoilSurfaces").Select(surface => (float)Get(surface, "Moisture")).ToArray();
+    internal float[] WaterDepths(object capture) =>
+        Values(capture, "WaterColumns").Select(column => (float)Get(column, "Depth")).ToArray();
     internal bool ComparedVoxelImage => (bool)Get(_owned, "ComparedVoxelImage");
     internal void VerifyCachedTerrain(object capture) => Call(_owned, "VerifyCachedTerrain", capture);
     internal void RequireUnchanged(object capture) => Call(_owned, "RequireUnchanged", capture);

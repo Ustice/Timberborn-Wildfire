@@ -120,5 +120,5 @@ public sealed partial class TimberbornInitialEnvironmentCapture
     // It still receives flood contact and contamination through the field updates.
     private bool IsSoil(int cell) => _soil.Contains(cell);
 
-    private static bool NonnegativeFinite(float value) => value >= 0 && !float.IsInfinity(value) && !float.IsNaN(value);
+    private static bool NonnegativeFinite(float value) => value >= 0 && value <= float.MaxValue;
 }

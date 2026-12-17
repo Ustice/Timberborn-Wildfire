@@ -52,6 +52,49 @@ public sealed class NativeOwnedWorldDomainTests
     }
 
     [Fact]
+    public void LiveRefreshKeepsBothWaterLayersIndependentAndAuditsTheNativeRead()
+    {
+        var f = new NativeOwnedWorldDomainFixture();
+        f.TrackTerrain(true);
+        var grid = f.Grid("WorldGrid");
+        var first = f.CaptureRaw(grid);
+        f.VerifyCachedTerrain(first);
+        f.Terrain.SetWaterDepth(4, 0);
+        f.Terrain.SetWaterDepth(13, .625f);
+        var changed = f.CaptureRaw(grid);
+        Assert.Equal([.25f, 1.5f], f.WaterDepths(first));
+        Assert.Equal([0, .625f], f.WaterDepths(changed));
+        f.RequireUnchanged(changed);
+
+        f.Terrain.ClearWaterSlot(4);
+        var crater = f.CaptureRaw(grid);
+        Assert.Equal([.625f], f.WaterDepths(crater));
+        f.RequireUnchanged(crater);
+        Assert.Throws<TargetInvocationException>(() => f.RequireUnchanged(changed));
+        f.Terrain.SetWaterDepth(4, .001f);
+        Assert.IsType<ArgumentException>(Assert.Throws<TargetInvocationException>(() => f.CaptureRaw(grid)).InnerException);
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    [InlineData(-.01f)]
+    public void StableSitesStillRejectInvalidLiveReadings(float invalid)
+    {
+        var f = new NativeOwnedWorldDomainFixture();
+        f.TrackTerrain(true);
+        var grid = f.Grid("WorldGrid");
+        var first = f.CaptureRaw(grid);
+        f.VerifyCachedTerrain(first);
+        f.Terrain.SetWaterDepth(13, invalid);
+        Assert.IsType<ArgumentException>(Assert.Throws<TargetInvocationException>(() => f.CaptureRaw(grid)).InnerException);
+        f.Terrain.SetWaterDepth(13, .5f);
+        f.VerifyCachedTerrain(f.CaptureRaw(grid));
+        f.Terrain.Moisture[4] = invalid;
+        Assert.IsType<ArgumentException>(Assert.Throws<TargetInvocationException>(() => f.CaptureRaw(grid)).InnerException);
+    }
+
+    [Fact]
     public void VerifiedTerrainReusesOnlyTheSameSolidAndRejectsSilentEditsEvenAfterFailure()
     {
         var f = new NativeOwnedWorldDomainFixture();

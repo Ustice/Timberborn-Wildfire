@@ -21,7 +21,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
     // different moisture from both the ground below and the crown above.
     internal float SoilMoistureAt(int cell) => _soil.MoistureAt(cell);
 
-    private sealed class SoilField : Field<TimberbornSurfaceSoilSample>
+    private sealed partial class SoilField : Field<TimberbornSurfaceSoilSample>
     {
         private readonly record struct Reading(float Moisture, float Contamination);
         private readonly int[] _cells;
@@ -103,7 +103,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
         }
     }
 
-    private sealed class WaterField : Field<TimberbornWaterColumnSample>
+    private sealed partial class WaterField : Field<TimberbornWaterColumnSample>
     {
         private readonly record struct Site(int X, int Y, int Floor, int Ceiling);
         private readonly record struct Reading(float Depth, float Contamination, float Overflow);

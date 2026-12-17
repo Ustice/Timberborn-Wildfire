@@ -115,6 +115,23 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         var refreshed = TryRefreshTerrain(grid, domain);
         var solid = refreshed ?? new List<uint>(area);
         if (refreshed is null) TerrainColumnsRead = area;
+        ReusedSurfaceIndices = _soilLayout?.MatchOrBegin(solid, _indices, _columns) == true;
+        if (ReusedSurfaceIndices && _soilLayout is { } layout &&
+            _lastTerrain is { } prior && ReferenceEquals(prior.Solid, solid) &&
+            prior.Capture.RefreshLiveFields(layout.Surfaces, _moisture, _contamination, _indices, _water) is { } direct)
+        {
+            if (ReadSettledDomain(grid) != domain) throw Changed();
+            ReusedSoilGeometry = ReusedWaterGeometry = true;
+#if WILDFIRE_VERIFY_PROJECTION
+            var rawSoil = new List<TimberbornSurfaceSoilSample>();
+            var rawWater = new List<TimberbornWaterColumnSample>();
+            Read(grid, domain, solid, null, rawSoil.Add, rawWater.Add);
+            VerifyEnvironment(direct, rawSoil, rawWater);
+#endif
+            _lastTerrain = (direct, solid);
+            _reads.Add(direct, new(domain, solid, direct.NativeSoilOrder, direct.WaterColumns));
+            return direct;
+        }
         var soil = _availableSoil ?? new List<TimberbornSurfaceSoilSample>(area);
         var water = _availableWater ?? new List<TimberbornWaterColumnSample>(area);
         _availableSoil = null;
@@ -204,8 +221,8 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         Action<TimberbornSurfaceSoilSample> soil, Action<TimberbornWaterColumnSample> water,
         NativeSoilLayout? layout = null)
     {
-        bool reuse = layout is not null && layout.MatchOrBegin(terrain, _indices, _columns);
-        if (layout is not null) ReusedSurfaceIndices = reuse;
+        // An independent audit always walks the current native columns.
+        bool reuse = layout is not null && ReusedSurfaceIndices;
         if (reuse)
         {
             foreach (var (cell, index) in layout!.Surfaces)
@@ -355,17 +372,20 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         new("Native environment changed during initial world capture; no projection was published.");
 
     private sealed record NativeRead(TimberbornWorldDomain? Domain, List<uint> Solid,
-        List<TimberbornSurfaceSoilSample> Soil, List<TimberbornWaterColumnSample> Water);
+        IReadOnlyList<TimberbornSurfaceSoilSample> Soil, IReadOnlyList<TimberbornWaterColumnSample> Water);
 
     // Only release after the projection's final raw-order reread. The normalized
     // capture owns separate, immutable copies and may live for many more steps.
     internal void ReleaseRead(TimberbornInitialEnvironmentCapture capture)
     {
         if (!_reads.TryGetValue(capture, out var read) || !_reads.Remove(capture)) return;
-        read.Soil.Clear();
-        read.Water.Clear();
-        _availableSoil = read.Soil;
-        _availableWater = read.Water;
+        if (read.Soil is List<TimberbornSurfaceSoilSample> soil && read.Water is List<TimberbornWaterColumnSample> water)
+        {
+            soil.Clear();
+            water.Clear();
+            _availableSoil = soil;
+            _availableWater = water;
+        }
     }
 
     private TimberbornSurfaceSoilSample ReadSurface(int cell, int horizontal, Vector3Int surface)
