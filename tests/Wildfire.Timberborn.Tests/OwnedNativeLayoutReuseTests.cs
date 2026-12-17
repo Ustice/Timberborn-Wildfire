@@ -250,8 +250,10 @@ public sealed partial class OwnedWorldAdvancementTests
     public void UnchangedLayoutReusesCanonicalServicesButPreservesEachStepsMaterialAndDamage()
     {
         using var f = new Fixture();
+        var loaded = f.Session.Registry;
         f.LifecycleStep();
-        AssertLifecycleProfile("layout_change=FirstRead ", f.Session.LastLifecycleProfile);
+        Assert.Same(loaded, f.Session.Registry);
+        AssertLifecycleProfile("layout_change=None ", f.Session.LastLifecycleProfile);
         var registry = f.Session.Registry; var consumer = f.Session.Consumer;
         f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4)], new Dictionary<Guid, float> { [A] = .5f });
         f.Session.Simulator.RegisterChange(new(3, SetFuel: 5));
@@ -345,13 +347,39 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
-    public void ReusedLayoutStillRejectsLateNativeMovementBeforeAnyDispatchOrPublication()
+    public void RestoredLayoutStillReconcilesPendingMovementBeforeTheFirstStep()
     {
-        using var f = new Fixture(); f.LifecycleStep();
+        using var f = new Fixture();
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 5));
+        f.LifecycleStep();
+        var saved = f.Save();
+        f.Current = Observe(move: true);
+        using var restored = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareCompleteRestore(saved,
+            snapshot => new(snapshot), (_, _) => f.Current, f.Effects, f.Guard);
+        var registry = restored.Registry;
+        restored.Simulator.MaterialHandoffCapacity = 0;
+        Assert.Null(restored.AdvanceNativeWorld(f.CaptureLifecycle));
+        Assert.Equal(0, restored.Simulator.Simulations);
+        restored.Simulator.MaterialHandoffCapacity = Grid.CellCount;
+        Assert.Equal(2u, restored.AdvanceNativeWorld(f.CaptureLifecycle)!.Value.Step.Tick);
+        Assert.Same(registry, restored.Registry);
+        Assert.Equal(1, restored.Simulator.Uploads);
+        var result = restored.Simulator.CaptureSnapshot();
+        Assert.Equal(5, PackedCell.Fuel(result.Cells[5]));
+        Assert.Equal(0u, result.TargetIds[3]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReusedLayoutStillRejectsLateNativeMovementBeforeAnyDispatchOrPublication(bool advanced)
+    {
+        using var f = new Fixture();
+        if (advanced) f.LifecycleStep();
         var before = TimberbornWildfirePersistenceCodec.Encode(f.Save()); var registry = f.Session.Registry;
         f.AfterCapture = () => f.Current = Observe(move: true);
         Assert.Throws<ArgumentException>(() => f.LifecycleStep());
-        Assert.Same(registry, f.Session.Registry); Assert.Equal(1, f.Session.Simulator.Simulations);
+        Assert.Same(registry, f.Session.Registry); Assert.Equal(advanced ? 1 : 0, f.Session.Simulator.Simulations);
         Assert.Equal(before, TimberbornWildfirePersistenceCodec.Encode(f.Save()));
         f.AfterCapture = null; f.LifecycleStep();
         Assert.NotSame(registry, f.Session.Registry);

@@ -147,7 +147,7 @@ The last replay paired 4,658 plant checks per step at the median, up from 4,338.
 
 ## First update
 
-Run two short trials to isolate loading from the first scheduled fire step. Each stops at 30 native ticks. The second compiles an extra check into the disposable build. It prepares the layout before publishing a new fire world, rejects any requested material edits and leaves the normal first step responsible for reading the live colony. Neither trial requests an ignition. Check both the added load work and intervals after the first step before considering any change to normal builds.
+Run two short trials to isolate loading from the first scheduled fire step. Each stops at 30 native ticks. The cold build disables reuse of the initial layout. The prime run uses normal loading. Both must read the live colony and plan the first material handoff without relying on a prior field scan or stationary step. Use the same quiet opening for both runs. A membership change that forces a full rebuild invalidates this comparison. Neither trial requests an ignition.
 
     bun scripts/qa/baseline/play.ts wildfire cold
     bun scripts/qa/baseline/play.ts wildfire prime

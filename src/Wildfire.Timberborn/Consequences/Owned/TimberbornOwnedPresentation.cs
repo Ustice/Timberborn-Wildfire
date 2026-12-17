@@ -13,7 +13,6 @@ public sealed partial class TimberbornOwnedDeltaConsumer
     public IReadOnlyList<OwnedPresentationResult> RehydratePresentation(ITimberbornOwnedPresentationApi presentation)
     {
         if (presentation is null) throw new ArgumentNullException(nameof(presentation));
-        _planningHistory = null;
         var history = CaptureHistory();
         var owners = history.Owners.ToDictionary(owner => owner.EntityId);
         _consuming = true;
@@ -24,6 +23,9 @@ public sealed partial class TimberbornOwnedDeltaConsumer
                 .Select(progress =>
                 {
                     var owner = owners[progress.EntityId];
+                    // Keep the checked load history if nothing needs replay.
+                    // Invalidate it before the first callback, including on failure.
+                    _planningHistory = null;
                     var result = presentation.Rehydrate(progress.EntityId, owner.Family, progress.DesiredPresentation);
                     if (!Enum.IsDefined(typeof(OwnedPresentationResult), result)) throw new InvalidOperationException("Invalid presentation receipt.");
                     if (owner.Family == NativeBurnTargetFamily.Tree) _trees.RecordRehydratedPresentation(owner, result);

@@ -182,7 +182,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             // A membership or harvest change says nothing about the riverbed.
             // Check the field independently before carrying forward its material.
             var baseline = _nativeLayout is { } prior && ReferenceEquals(prior.World.Registry, Registry) &&
-                environment.SameMaterialBaseline(prior.Observation.CurrentWorld.Environment)
+                environment.SameMaterialBaseline(prior.Capture.Environment)
                 ? Registry.Baseline : TimberbornMaterialBaseline.FromEnvironment(environment);
             var next = Registry.Rebuild(baseline, projections);
 #if WILDFIRE_VERIFY_PROJECTION

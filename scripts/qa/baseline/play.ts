@@ -41,7 +41,7 @@ if (trace) writeFileSync(join(path, "local-trace"), "trial");
 if (watch) writeFileSync(join(path, "watch-members"), "trial");
 if (slices) writeFileSync(join(path, "slices"), "512");
 if (startup) writeFileSync(join(path, "startup"), startup);
-if (startup === "prime") writeFileSync(join(path, "prime-layout"), "trial");
+if (startup === "cold") writeFileSync(join(path, "cold-layout"), "trial");
 function build(project: string, ...flags: string[]) {
   const result = Bun.spawnSync(["dotnet", "build", project, "--nologo", "-c", "Release",
     "-o", join(path, "build"), ...flags], { stdout: "inherit", stderr: "inherit" });
@@ -74,7 +74,7 @@ if (mode === "control") {
     "-p:WildfireLocalTrace=" + (trace ? path : ""),
     "-p:WildfireWatchTrial=" + (watch ? path : ""),
     "-p:WildfireRegistryTrial=" + (slices ? path : ""),
-    "-p:WildfireStartupTrial=" + (startup === "prime" ? path : ""));
+    "-p:WildfireStartupTrial=" + (startup === "cold" ? path : ""));
   stageWildfire(path);
 }
 renameSync(join(path, "build/FrameRecorder.dll"), join(probe, "Scripts/FrameRecorder.dll"));

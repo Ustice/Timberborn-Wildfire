@@ -267,19 +267,21 @@ class FrameTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rebuild_counts(rows, log.replace("reread_ms=1 ", "reread_ms=-1 "))
 
-    def test_startup_preparation_must_run_once_before_gameplay(self):
+    def test_startup_reuses_only_the_layout_and_still_reconciles(self):
         from startup import opening
         rows = [Interval(60, i-1, i, 0) for i in range(1, 31)]
-        marker = "wildfire_initial_layout_prepared elapsed_ms=175.2\n"
-        log = (marker + "wildfire_owned_runtime_initialized origin=new_world tick=0 width=128\n"
+        log = ("wildfire_owned_runtime_initialized origin=new_world tick=0 width=128\n"
                "Load time: 9800ms (scene index: 2)\nBASELINE start display\n"
-               "wildfire_owned_runtime_profile tick=1 layout_change=Membership plan_ms=23\n"
+               "wildfire_owned_runtime_profile tick=1 layout_change=None layout_reused=True "
+               "stationary_reconciled=False scanned_reconciled=False plan_ms=23\n"
                "wildfire_timberborn_step_profile tick=1 dispatch_ms=99 delivery_ms=18\n"
                "wildfire_timberborn_followup_profile tick=1 beavers_ms=12\n")
         self.assertEqual(opening(rows, log, True)["remaining"]["n"], 17)
-        cold = log.replace(marker, "").replace("Membership", "FirstRead")
-        self.assertEqual(opening(rows, cold, False)["preparationMs"], 0)
-        for invalid in [log + marker, log.replace(marker, "") + marker, cold, marker + cold]:
+        cold = log.replace("None", "FirstRead").replace("layout_reused=True", "layout_reused=False")
+        self.assertEqual(opening(rows, cold, False)["layout"], "FirstRead")
+        for invalid in [cold, log.replace("None", "Membership"), log.replace("True", "False"),
+                        log.replace("scanned_reconciled=False", "scanned_reconciled=True"),
+                        log.replace("stationary_reconciled=False", "stationary_reconciled=True")]:
             with self.assertRaises(ValueError):
                 opening(rows, invalid, True)
 

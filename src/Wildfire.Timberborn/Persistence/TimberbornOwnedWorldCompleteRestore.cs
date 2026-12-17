@@ -58,7 +58,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 final.RequireSupported(ids);
                 FireSimSnapshotInspection.RequireUnchanged(simulation,
                     FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot()));
-                return new TimberbornOwnedWorldSession<TSimulator>(simulator, registry, damage, consumer, guard, effects, TimberbornDesiredWorldCapability.CompleteStaged);
+                var session = new TimberbornOwnedWorldSession<TSimulator>(simulator, registry, damage, consumer, guard, effects, TimberbornDesiredWorldCapability.CompleteStaged);
+                session.RememberLoadedLayout(observation.CurrentWorld, history, observation, projection);
+                return session;
             }
             catch
             {

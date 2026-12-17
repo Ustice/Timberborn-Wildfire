@@ -73,7 +73,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             var layout when !ReferenceEquals(layout.World.Registry, Registry) ||
                 !ReferenceEquals(layout.World.Damage, Damage) || !ReferenceEquals(layout.World.Consumer, Consumer)
                 => MaterialLayoutChange.Session,
-            var layout => layout.Observation.CompareLayout(observation.Current, updates)
+            var layout => layout.CompareLayout(observation.Current, updates)
         };
         if (change == MaterialLayoutChange.None &&
             !association.DetachedHarvests(observation.Current)
@@ -127,7 +127,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             TimberbornFloodContact.Append(flood, observation.Current.CurrentWorld.Environment, simulation, prepared.Handoff);
         MarkStage("verify");
         // A new layout has not yet seen a stationary step with its new bindings.
-        _nativeLayout = new(observation.Current, prepared, reuse ? sequence : null, prepared.Registry.DesiredCells,
+        _nativeLayout = new(observation.Current.CurrentWorld, observation.Current, prepared, reuse ? sequence : null, prepared.Registry.DesiredCells,
             prepared.Handoff?.Token ?? simulation.MaterialAuthority.LastAttemptToken);
         if (TimberbornStepLog.Enabled)
         {
@@ -181,10 +181,35 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         Consumer = prepared.Consumer;
     }
 
-    private sealed record NativeLayout(TimberbornOwnedRestoreObservation Observation, PreparedWorld World,
-        FireSimStepCoordinator.StationarySequence? Sequence,
-        IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> Desired, uint ExpectedToken)
+    // Loading established the desired material, not its agreement with the simulator.
+    // Leave both proofs empty so the first step must plan the actual handoff.
+    private void RememberLoadedLayout(TimberbornInitialWorldCapture capture, TimberbornOwnedConsequenceSnapshot history,
+        TimberbornOwnedRestoreObservation? restored = null, TimberbornOwnedRemnantValidation.Plan? projection = null)
     {
+        var world = new PreparedWorld(Registry, Damage, Consumer, null,
+            projection?.DetachedHarvests ?? Array.Empty<Guid>(), projection?.FreshHarvests ?? Array.Empty<Guid>(),
+            new OwnedHistoryAssociation(history, Registry.CaptureBindings()));
+        _nativeLayout = new(capture, restored, world, null, Registry.DesiredCells, null);
+    }
+
+    private sealed record NativeLayout(TimberbornInitialWorldCapture Capture,
+        TimberbornOwnedRestoreObservation? Observation, PreparedWorld World,
+        FireSimStepCoordinator.StationarySequence? Sequence,
+        IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> Desired, uint? ExpectedToken)
+    {
+        internal MaterialLayoutChange CompareLayout(TimberbornOwnedRestoreObservation current, MaterialLayoutUpdates updates)
+        {
+            if (Observation is not null) return Observation.CompareLayout(current, updates);
+
+            // No lifecycle state was assumed at formation. Only standing material
+            // uses the ordinary body projection. ReuseNativeLayout still checks
+            // all live support, membership and fresh-activation evidence.
+            var change = Capture.CompareLayout(current.CurrentWorld, updates);
+            if (change != MaterialLayoutChange.None) return change;
+            return current.States.Any(state => state.Exclusion is not null)
+                ? MaterialLayoutChange.Lifecycle : MaterialLayoutChange.None;
+        }
+
         internal bool Matches(OwnedHistoryAssociation association) =>
             ReferenceEquals(World.Association, association) && ReferenceEquals(Desired, World.Registry.DesiredCells);
 

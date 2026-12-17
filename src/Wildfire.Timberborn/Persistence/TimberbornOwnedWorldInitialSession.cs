@@ -6,26 +6,6 @@ namespace Wildfire.Timberborn.Persistence;
 public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     where TSimulator : class, IGpuFireSimulator, IFireSimSnapshotSimulator, IDisposable
 {
-#if WILDFIRE_PRIME_LAYOUT
-    // Disposable timing trial only. Run a full initial read and recheck while
-    // loading. Never advance the clock, accept a material edit, or authorize
-    // reuse without the ordinary settled read on the first real step.
-    internal void PrimeInitialLayout(Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleRead> capture)
-    {
-        RequireUsable();
-        if (_nativeLayout is not null) throw new InvalidOperationException("Initial layout already prepared.");
-        _operationActive = true;
-        try
-        {
-            var prepared = _guard.CaptureAtRest(() => PrepareNativeLifecycle(capture));
-            if (prepared.Handoff is not null)
-                throw new InvalidOperationException("Initial layout requested a material change before the first tick.");
-            Publish(prepared);
-        }
-        finally { _operationActive = false; }
-    }
-#endif
-
     /// <summary>Stage a genuinely new fire world. Never use this entry as fallback after failed restore.</summary>
     internal static TimberbornOwnedWorldSession<TSimulator> PrepareInitial(FireGrid grid,
         Func<FireGrid, TimberbornInitialWorldCapture> captureDuringScope,
@@ -56,7 +36,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             var initial = TimberbornInitialSimulationAssembly.Build(registry, environment, plan);
             var bindings = registry.CaptureBindings();
             var consequences = TimberbornWildfirePersistenceCodec.CaptureConsequences(damage);
-            var history = consumer.CopyHistoryDuringCapture();
+            var history = consumer.CopyStagedHistoryDuringCapture();
             history.ValidateAssociation(initial, bindings, consequences);
             _ = new TimberbornOwnedMaterialSnapshot(initial, bindings, history);
             TSimulator? simulator = null;
@@ -76,7 +56,14 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 if (!capture.SameReadings(final)) throw new ArgumentException("Native world changed during initial staging; no session was published.");
                 FireSimSnapshotInspection.RequireUnchanged(initial,
                     FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot()));
-                return new TimberbornOwnedWorldSession<TSimulator>(simulator, registry, damage, consumer, guard, effects, TimberbornDesiredWorldCapability.CompleteStaged);
+                var session = new TimberbornOwnedWorldSession<TSimulator>(simulator, registry, damage, consumer, guard, effects, TimberbornDesiredWorldCapability.CompleteStaged);
+#if !WILDFIRE_COLD_LAYOUT
+                // Initial accounting has no independent lifecycle observations.
+                // A cut tree needs generation and remnant checks on its first read.
+                if (!capture.Bodies.Any(body => body.IsHarvestedTree))
+                    session.RememberLoadedLayout(capture, history);
+#endif
+                return session;
             }
             catch
             {

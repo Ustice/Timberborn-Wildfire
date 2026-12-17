@@ -13,7 +13,7 @@
     <DefineConstants Condition="'$(_RecorderSlices)' == 'true' Or '$(_AuditSlices)' == 'true'">$(DefineConstants);WILDFIRE_SLICE_REGISTRY</DefineConstants>
     <DefineConstants Condition="('$(_RecorderSlices)' == 'true' And Exists('$(WildfireRegistryTrial)/paired-ticks')) Or
         ('$(_AuditSlices)' == 'true' And '$(WildfirePairedTicks)' == 'true' And Exists('$(ForestDrill)/factory'))">$(DefineConstants);WILDFIRE_PAIRED_TICKS</DefineConstants>
-    <DefineConstants Condition="'$(WildfireStartupTrial)' != '' And Exists('$(WildfireStartupTrial)/prime-layout')">$(DefineConstants);WILDFIRE_PRIME_LAYOUT</DefineConstants>
+    <DefineConstants Condition="'$(WildfireStartupTrial)' != '' And Exists('$(WildfireStartupTrial)/cold-layout')">$(DefineConstants);WILDFIRE_COLD_LAYOUT</DefineConstants>
     <DefineConstants Condition="'$(WildfireDevelopmentQa)' == 'true'">$(DefineConstants);WILDFIRE_DEVELOPMENT_QA</DefineConstants>
     <DefineConstants Condition="'$(ForestDrill)' != '' And Exists('$(ForestDrill)/warden-haze')">$(DefineConstants);WILDFIRE_WARDEN_HAZE</DefineConstants>
     <DefineConstants Condition="'$(ForestDrill)' != '' And Exists('$(ForestDrill)/follow-warden')">$(DefineConstants);WILDFIRE_WARDEN_RECOVERY_TRACE</DefineConstants>

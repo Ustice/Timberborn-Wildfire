@@ -240,7 +240,7 @@ test("packaging ignores QA markers and switches inherited from a playtest shell"
   const trial = mkdtempSync(join(tmpdir(), "wildfire-build-markers-"));
   temporaryDirectories.push(trial);
   for (const marker of ["soap", "warden-haze", "local-trace", "local-source", "slices",
-    "paired-ticks", "watch-members", "baseline", "season-clock", "prime-layout"]) {
+    "paired-ticks", "watch-members", "baseline", "season-clock", "cold-layout"]) {
     writeFileSync(join(trial, marker), "");
   }
 
