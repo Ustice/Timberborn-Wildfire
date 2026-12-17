@@ -38,6 +38,36 @@ public sealed class NativeYieldCaptureTests
         Assert.False(Matches());
     }
 
+    [Theory]
+    [InlineData("Cuttable", "_cuttable")]
+    [InlineData("Gatherable", "_gatherable")]
+    public void ManagedPlantReadChecksLiveAmountAndRoleWithoutAUnityOwner(string family, string field)
+    {
+        using var native = new NativePartialYieldFixture(family);
+        var provider = native.ModType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider");
+        const BindingFlags methods = BindingFlags.Static | BindingFlags.NonPublic;
+        var capture = provider.GetMethod("CaptureNamedYield", methods)!;
+        var role = Enum.Parse(capture.GetParameters()[1].ParameterType, family);
+        var saved = Array.CreateInstance(capture.ReturnType, 1);
+        saved.SetValue(capture.Invoke(null, [native.Yielder, role, false]), 0);
+        var named = Array.CreateInstance(native.YielderType, 1);
+        named.SetValue(native.Yielder, 0);
+        var correction = native.Correction(native.Yielder);
+        var plant = correction.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(correction)!;
+        var compare = provider.GetMethod("SameYieldValues", methods)!;
+        // No component cache is installed. Component lookup here would fail.
+        bool Matches() => (bool)compare.Invoke(null, [saved, named,
+            family == "Cuttable" ? plant : null, family == "Gatherable" ? plant : null])!;
+
+        Assert.True(Matches());
+        native.Decrease(1);
+        Assert.False(Matches());
+        native.YielderType.GetMethod("ResetYield")!.Invoke(native.Yielder, null);
+        Assert.True(Matches());
+        plant.GetType().GetProperty("Yielder")!.SetValue(plant, native.NewYielder(family));
+        Assert.False(Matches());
+    }
+
     [Fact]
     public void PlantOwnershipChecksReboundComponentsAndExpiresAfterTheRead()
     {

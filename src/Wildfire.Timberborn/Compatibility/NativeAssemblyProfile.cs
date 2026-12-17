@@ -8,7 +8,7 @@ internal enum NativeBuild { Unknown, Legacy, Steam1129 }
 // subset must match a single reviewed release, including shared dependencies.
 internal static class NativeAssemblyProfile
 {
-    internal readonly record struct Library(string Name, string Legacy, string Steam1129);
+    internal readonly record struct Library(string Name, string? Legacy, string Steam1129);
 
     internal static NativeBuild Identify(string directory, params Library[] dependencies)
     {
@@ -51,6 +51,9 @@ internal static class NativeAssemblyProfile
     internal static readonly Library CharacterMovementSystem = new("CharacterMovementSystem",
         "e39989352ceaaa6571ae403d06d5ab73ca60d627ffd35ae015b3c83e747a5aa4",
         "7779309a073f26c6b4f7197c34c23ba3f27c6d72dc126d868451808b1238a5a3");
+
+    internal static readonly Library Common = new("Common", null,
+        "f12db0ee8cb728d09c76d0df7c96175a76b9ef6468ef59e5206085ae37687caf");
 
     internal static readonly Library Cutting = new("Cutting",
         "cd57d0a80d5964130228ad5df79bab15aeb94c527a9cef26ae893b85083fdbcd",

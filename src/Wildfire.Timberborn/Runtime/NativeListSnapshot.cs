@@ -32,13 +32,14 @@ internal sealed class NativeListSnapshot<T> where T : class
 #if WILDFIRE_VERIFY_PROJECTION
         if (!SameReferences(current))
             throw new InvalidOperationException("Native list changed without a revision.");
-        VerifiedHits++;
+        Interlocked.Increment(ref _verifiedHits);
 #endif
         return true;
     }
 
 #if WILDFIRE_VERIFY_PROJECTION
-    internal static long VerifiedHits { get; private set; }
+    private static long _verifiedHits;
+    internal static long VerifiedHits => Interlocked.Read(ref _verifiedHits);
 #endif
 
     private bool SameReferences(ReadOnlyList<T> current)

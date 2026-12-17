@@ -88,24 +88,29 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return _lastObservation;
         }
 
+        // Includes Unity object validity and lookups that can populate the component cache.
+        internal bool MatchesLinks(EntityComponent entity, CapturedNativeBody captured)
+        {
+            if (!Components.Matches(entity.AllComponents)) return false;
+            var owner = NativeComponentOwner.Group(entity);
+            if (!SameYieldOwners(owner, Yielders)) return false;
+            if (Stack is null) return true;
+            var binding = captured.Inventories[0];
+            var inventory = binding.Inventory;
+            return Stack && inventory && owner.Owns(Stack) && ReferenceEquals(Stack.Inventory, inventory) &&
+                owner.Owns(inventory) && binding.Declaration.ComponentName == inventory.ComponentName;
+        }
+
+        internal bool MatchesAmounts(CapturedNativeBody captured) =>
+            SameYieldValues(captured.Body.Yields, Yielders, Links.Cut, Gather) &&
+            SameInventoryMaterialReadings(captured.Body.Inventories, captured.Inventories);
+
         internal bool Matches(EntityComponent entity, CapturedNativeBody captured,
             TimberbornInitialWorldProjectionProvider provider)
         {
+            if (!MatchesLinks(entity, captured) || !MatchesAmounts(captured)) return false;
             var body = captured.Body;
-            if (!Components.Matches(entity.AllComponents)) return false;
-            var owner = NativeComponentOwner.Group(entity);
-            if (Stack is not null)
-            {
-                var binding = captured.Inventories[0];
-                var inventory = binding.Inventory;
-                if (!Stack || !inventory || !owner.Owns(Stack) ||
-                    !ReferenceEquals(Stack.Inventory, inventory) ||
-                    !owner.Owns(inventory) ||
-                    binding.Declaration.ComponentName != inventory.ComponentName) return false;
-            }
             var cut = Links.Cut;
-            if (!MatchYielders(owner, body.Yields, Yielders, cut, Gather) ||
-                !SameInventoryMaterialReadings(body.Inventories, captured.Inventories)) return false;
             bool harvested = body.Shape == TimberbornInitialBodyShape.Tree && cut is not null && cut.CanShowLeftoverModel && cut.Yielder.IsYieldRemoved &&
                 provider._plants.ObserveHarvest(entity, body) && ReadDeathState(entity, body.Shape) == true;
             return body.IsHarvestedTree == harvested;

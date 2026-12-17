@@ -29,6 +29,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         long componentChecks = NativeListSnapshot<object>.VerifiedHits;
         long memberChecks = NativeListSnapshot<EntityComponent>.VerifiedHits;
 #endif
+        _checkedTogether = 0;
+        _plantDuration = 0;
         _reusedBodyCaptures = 0;
         _freshBodyCaptures = 0;
         var projection = _lastProjection;
@@ -112,7 +114,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (TimberbornStepLog.Enabled)
             {
                 double ms = 1000d / Stopwatch.Frequency;
-                LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_voxel_image={pure && _environment.ComparedVoxelImage} native_surface_indices={_environment.ReusedSurfaceIndices} native_soil_geometry_reused={_environment.ReusedSoilGeometry} native_water_geometry_reused={_environment.ReusedWaterGeometry} native_field_worker_ms={_environment.FieldWorkerTicks * ms:F3} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_rechecked_bodies={prefix?.Rechecked ?? 0} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
+                LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_voxel_image={pure && _environment.ComparedVoxelImage} native_surface_indices={_environment.ReusedSurfaceIndices} native_soil_geometry_reused={_environment.ReusedSoilGeometry} native_water_geometry_reused={_environment.ReusedWaterGeometry} native_field_worker_ms={_environment.FieldWorkerTicks * ms:F3} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_rechecked_bodies={prefix?.Rechecked ?? 0} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} plant_parallel={_checkedTogether} plant_worker_ms={_plantDuration * ms:F3} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
 #if WILDFIRE_VERIFY_PROJECTION
                 LastCaptureProfile += $" checked_component_lists={NativeListSnapshot<object>.VerifiedHits - componentChecks} checked_entity_lists={NativeListSnapshot<EntityComponent>.VerifiedHits - memberChecks}";
 #endif
@@ -151,7 +153,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal bool Registered(EntityRegistry registry) =>
             ReferenceEquals(registry.GetEntity(Id), Entity) && SameOwner();
 
-        private bool SameOwner() => Entity.EntityId == Id &&
+        internal bool SameOwner() => Entity.EntityId == Id &&
             Entity.TryGetComponent<BlockObject>(out var current) && ReferenceEquals(current, Block) &&
             ReferenceEquals(Block.GetComponent<EntityComponent>(), Entity);
 
@@ -236,7 +238,19 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // Only a fully matched plant can prove absence of an intake and
         // reuse the cuttable binding. A miss goes through normal admission
         // before it can authorize any refresh or change of ownership.
-        internal bool MatchesStandingPlant(TimberbornInitialWorldProjectionProvider provider, BodyCheck check)
+        internal bool MatchesStandingPlant(TimberbornInitialWorldProjectionProvider provider, BodyCheck check,
+            bool parallelMatch = false)
+        {
+#if WILDFIRE_VERIFY_PROJECTION
+            if (parallelMatch && !MatchesSerially(provider, check))
+                throw new InvalidOperationException("Parallel plant comparison differs from the complete native reading.");
+#endif
+            if (!parallelMatch && !MatchesSerially(provider, check)) return false;
+            ConfirmedNames++;
+            return true;
+        }
+
+        private static bool MatchesSerially(TimberbornInitialWorldProjectionProvider provider, BodyCheck check)
         {
             var identity = check.Identity;
             if (!identity.Ordinary || check.Facts.Plant is not { Template: { } template } plant ||
@@ -248,7 +262,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (!identity.Matches(provider._entities, out var name) || name != check.Facts.Body.SpecId)
                 throw new InvalidOperationException("Matched plant differs from independent native admission.");
 #endif
-            ConfirmedNames++;
             return true;
         }
 
@@ -336,6 +349,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         foreach (var check in projection.Checks)
             if (!check()) return null;
 
+        var plantChecks = prefix is null ? null : CheckPlantBindings(projection);
         BodyCheck[]? checks = null;
         List<TimberbornInitialWorldCapture.BodyRefresh>? changes = null;
         // Walk related native objects together. Refreshes still address the
@@ -346,7 +360,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var prior = check.Facts;
 #if !WILDFIRE_STREAM_PLANTS
             // The separate notification experiment must still visit each subscription.
-            if (prefix is not null && prefix.MatchesStandingPlant(this, check))
+            if (prefix is not null && prefix.MatchesStandingPlant(this, check, plantChecks?.Accepted(i) == true))
             {
                 prefix.Record(null);
                 continue;

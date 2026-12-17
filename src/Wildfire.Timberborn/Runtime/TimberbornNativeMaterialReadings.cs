@@ -34,12 +34,24 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private static bool MatchYielders(NativeComponentOwner owner, IReadOnlyList<TimberbornNamedYieldMaterial> saved,
         IReadOnlyList<Yielder> named, Cuttable? cuttable, Gatherable? gatherable)
     {
+        return SameYieldOwners(owner, named) && SameYieldValues(saved, named, cuttable, gatherable);
+    }
+
+    private static bool SameYieldOwners(NativeComponentOwner owner, IReadOnlyList<Yielder> named)
+    {
+        for (int i = 0; i < named.Count; i++)
+            if (!owner.Owns(named[i])) return false;
+        return true;
+    }
+
+    private static bool SameYieldValues(IReadOnlyList<TimberbornNamedYieldMaterial> saved,
+        IReadOnlyList<Yielder> named, Cuttable? cuttable, Gatherable? gatherable)
+    {
         if (named.Count != saved.Count) return false;
         bool foundCuttable = cuttable is null, foundGatherable = gatherable is null;
         for (int index = 0; index < named.Count; index++)
         {
             var yielder = named[index];
-            if (!owner.Owns(yielder)) return false;
             bool cut = ReferenceEquals(cuttable?.Yielder, yielder);
             bool gather = ReferenceEquals(gatherable?.Yielder, yielder);
             foundCuttable |= cut;
