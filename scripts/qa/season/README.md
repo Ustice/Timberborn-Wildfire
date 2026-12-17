@@ -906,6 +906,15 @@ The neighboring damaged shafts should still be exhausted.
 
 ### Find and collect ash at the Gatherer Flag
 
+For the no-priority comparison run `bun scripts/qa/season/ash.ts GROVE ordinary-before`
+on 0.1.0.7 and `bun scripts/qa/season/ash.ts GROVE ordinary` on the updated
+package. Use the same unedited day 218 save, with the player folder in
+`WILDFIRE_QA_PACKAGE` and its compute digest in `WILDFIRE_GROVE_SHADER_SHA256`.
+Compare settled ash cells, native berry production and receipts at the flag.
+One kohlrabi tile may become bare before the first return. Run
+`bun scripts/qa/season/ash.ts ORDINARY_TRIAL ordinary-return` with the
+same updated package to reload the worker mid-delivery.
+
 With a pinned player package, run `bun scripts/qa/season/ash.ts GROVE survey`
 and `bun scripts/qa/season/ash.ts GROVE berries` against the same unedited
 Iron Teeth day 218 archive. The first gives the flag fertile ash priority.

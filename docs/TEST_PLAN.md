@@ -710,6 +710,15 @@ and phase matched. The unavailable contaminated priority instead let
 the same flag produce three berries. All three left its output inventory
 before dawn. The flag retained its priority.
 
+With no priority, the public 0.1.0.7 control produced three berries and
+collected no ash. The automatic gathering trial on the same day produced
+three berries and collected two fertile units. The first came from bare
+ground. A farmer harvested the kohlrabi at the second site before the
+first delivery, leaving another unit loose. The other 38 stayed in the
+field. Reloading the first carrier restored the job and capacity reservation,
+delivered one unit and left the field unchanged. Farm timing can change
+the second opportunity. Compare the actual sites and receipts.
+
 ### Two flags with overlapping work areas
 
 On the same Iron Teeth save the `pair` observation runs for 96 fire steps.

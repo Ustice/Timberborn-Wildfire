@@ -104,9 +104,10 @@ After the smoke clears
 
 Select a nearby Gatherer Flag. If you see “Find fertile ash”, click it
 to locate the nearest loose deposit. If it’s on an unreachable ledge,
-click again to see the next site. Set the gathering priority to “Fertile
-ash” and watch the trip back to the flag. Living plants keep their own
-fertilizer.
+click again to see the next site. Leave priority unset and watch the
+gatherer bring back loose ash alongside ordinary plant work. Try a
+specific ash priority to limit pickups to that grade. Living plants
+keep their own fertile ash until harvest.
 
 Once you have fertile ash in storage, choose “Fertilize with ash” and
 mark a growing crop within a farmhouse’s work area. Can you tell when

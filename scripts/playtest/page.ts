@@ -14,6 +14,7 @@ export function notes(version: string, previous: string) {
     version === "0.1.0.5" ? "A Bakery spark now leaves time to fight the fire. Wheat flour can explode when an already burning tile runs out of fuel. Check the stock warning and get water to the burning floor." : "",
     version === "0.1.0.6" ? "Rebuild a damaged Smelter, Bakery or Grill once it cools. Make room in storage so haulers can clear it. Builders need the full construction cost. Your recipe and workplace settings carry over." : "",
     version === "0.1.0.7" ? "Look for the yellow brigade buckets with a dark zigzag. Select a beaver to tell the keeper from a volunteer and follow a bucket from pickup to return. The Fire Bell now distinguishes a heat closure from a missing keeper." : "",
+    version === "0.1.0.8" ? "Gatherers collect loose ash without a flag priority. Pick a grade to restrict ash pickups or prioritize a plant to put ordinary gathering first. Fertile ash stays beneath living plants." : "",
     "[Install and test](" + links + "/docs/release/playtest.txt) · [Firefighting guide](" + links + "/docs/firefighting.md) · [Compare with " + previous + "](" + github + "/compare/" + previous + "..." + version + ")",
     "[Report an issue](" + github + "/issues/new) with the ZIP filename, game branch and faction. Keep saves and logs private.",
   ].filter(Boolean).join("\n\n");
