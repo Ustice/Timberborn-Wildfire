@@ -8,6 +8,7 @@ using Timberborn.TimeSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Timberborn.FireBell;
+using Wildfire.Timberborn.FireResponse.Presentation;
 
 namespace Wildfire.Research;
 
@@ -57,6 +58,49 @@ public sealed class BrigadePanelWatch(EntityRegistry entities, EntitySelectionSe
             cargo.resolvedStyle.position == Position.Absolute ? "hidden" : cargo.text;
         Debug.Log($"BRIGADE {tag} phase={selected.Phase} cargo={freight} duty={duty}");
         FrameWatch.Screenshot(FileAt($"duty-{tag}.png"));
+    }
+
+    public bool WatchDelivery { get; private set; } = File.Exists(FileAt("delivery-panel"));
+
+    // Follow the first real shore trip without changing the worker's assignment.
+    public void FollowDelivery(FireBellPreparationFragment panel, SpeedManager speed, long revision)
+    {
+        if (revision > 60) throw new TimeoutException("No complete warehouse delivery");
+        if (!selected)
+        {
+            foreach (var entity in entities.Entities)
+            {
+                if (entity.GetComponent<BorrowedDutyExecutor>()?.Phase != BorrowedDutyPhase.FetchingWater) continue;
+                Select(entity.EntityId.ToString());
+                speed.ChangeSpeed(1);
+                break;
+            }
+            return;
+        }
+
+        // Wait for LateUpdate and the panel refresh after a state transition.
+        var phase = selected.Phase;
+        if (phase != last) { last = phase; settled = 0; }
+        if (++settled != 3) return;
+        string tag = phase switch
+        {
+            BorrowedDutyPhase.FetchingWater => "fetch",
+            BorrowedDutyPhase.ApproachingFire => "loaded",
+            BorrowedDutyPhase.Returning => "empty",
+            BorrowedDutyPhase.Idle => "idle",
+            _ => null
+        };
+        if (tag == null) return;
+        if (selection.SelectedObject?.GetComponent<BorrowedDutyExecutor>() != selected)
+            throw new InvalidDataException("Lost the selected volunteer");
+        var bucket = selected.GetComponent<BrigadeBucketPresentation>();
+        var view = typeof(BrigadeBucketPresentation).GetField("_shown", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(bucket);
+        Debug.Log($"DELIVERY {tag} actor={selected.EntityId:N} view={view}");
+        camera.RestoreState(new CameraState(selected.GameObject.transform.position, -3f, 3, 38));
+        Check(tag, panel);
+        if (phase != BorrowedDutyPhase.Idle) return;
+        WatchDelivery = false;
+        speed.ChangeSpeed(3);
     }
 
     public void Observe(Action<string> save, SpeedManager speed, Action quit, long revision, FireBellPreparationFragment panel)

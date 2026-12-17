@@ -1,5 +1,6 @@
 """Match selected workers' panel text to actual saved brigade equipment."""
 from pathlib import Path
+import re
 import sys
 
 from bell_resume import crew
@@ -41,13 +42,38 @@ def audit(folder, source):
         ("return", "Returning", "Fire brigade · Returning 1 unused bucket of water."),
         ("idle", "Idle", "hidden"),
     ]
+    check_panels(folder, log, expected, mode == "before")
+    print("Brigade panel", mode, "verified keeper, fetching, loaded, unused water return and release")
+
+
+def check_panels(folder, log, expected, legacy=False):
     for tag, phase, text in expected:
-        duty = "hidden" if mode == "before" else text
+        duty = "hidden" if legacy else text
         cargo = "Carrying: nothing" if duty == "hidden" else "hidden"
         require(f"BRIGADE {tag} phase={phase} cargo={cargo} duty={duty}" in log.splitlines(),
                 f"Unexpected {tag} display")
         require((folder / f"duty-{tag}.png").stat().st_size > 0, f"Missing {tag} panel")
-    print("Brigade panel", mode, "verified keeper, fetching, loaded, unused water return and release")
+
+
+def check_delivery(folder, log, rows):
+    views = re.findall(r"^DELIVERY (\w+) actor=([0-9a-f]{32}) view=(\w+)$", log, re.M)
+    require([v[0] for v in views] == ["fetch", "loaded", "empty", "idle"] and
+            [v[2] for v in views] == ["Empty", "Full", "Empty", "Hidden"] and
+            len({v[1] for v in views}) == 1, "Bucket display did not follow one volunteer")
+    actor = views[0][1]
+    # The warehouse audit independently checks each application against the paid water ledger.
+    trip = [row for row in rows if row[1] == actor]
+    require(trip and trip[0][2] == "FetchingWater", "Missing collection")
+    idle = next((i for i, row in enumerate(trip) if row[2] == "Idle"), None)
+    require(idle and any(r[2:4] == ("Returning", "False") and r[6] != "-" for r in trip[:idle]),
+            "Selected volunteer never threw the bucket")
+    check_panels(folder, log, [
+        ("fetch", "FetchingWater", "Fire brigade · Fetching water with an empty bucket."),
+        ("loaded", "ApproachingFire", "Fire brigade · Delivering 1 bucket of water."),
+        ("empty", "Returning", "Fire brigade · Returning with an empty bucket."),
+        ("idle", "Idle", "hidden"),
+    ])
+    print("Selected volunteer delivered water, returned empty and left brigade duty")
 
 
 if __name__ == "__main__":

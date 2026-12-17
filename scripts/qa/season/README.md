@@ -859,6 +859,14 @@ The full-storage regression uses `paper-bank`. Confirm actual stock of
 shore pickups and a matching disposition for every bucket. A filled
 pond alone does not establish that a worker used it.
 
+Use `paper-bank-panel` to select the first volunteer who fetches water.
+The observer changes to normal speed for that trip and resumes 3× after
+release. Check the four `duty-*.png` screenshots alongside the panel
+text, bucket state, water ledger and application receipt for that worker.
+This variant exercises a successful throw. The `brigade-panel.ts find`
+replay covers a cancelled delivery after reload. Use ordinary `paper-bank`
+for timing comparisons because the panel run moves the camera.
+
 ### Warehouse floodgate
 
 With the same pinned kit and original day 452 archive, use the warehouse

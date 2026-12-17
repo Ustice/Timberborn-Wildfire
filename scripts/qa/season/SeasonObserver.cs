@@ -267,6 +267,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             if (incident != null) burn.Observe(start + field.Revision, incident.NextPine);
             gate.SaveIfFlowing();
             district.Observe(start + field.Revision);
+            if (brigade.WatchDelivery) brigade.FollowDelivery(bellPanel, speed, field.Revision);
             if (watchFoam) district.ObserveFoam(SaveAndResume);
             bellWatch?.Observe(bellPanel, start + field.Revision - 16320, clock.DayProgress, speed.CurrentSpeed);
             // A single frame at 3× can cross midnight and finish an extra game tick.

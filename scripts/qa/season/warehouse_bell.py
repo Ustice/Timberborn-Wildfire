@@ -139,6 +139,9 @@ def audit_bell(folder, log, mode, start, end, final):
     rows = duties(log)
     pours = water_trips(rows, closing, ignition=0)
     check_buckets(flow, rows, pours)
+    if (folder / "delivery-panel").exists():
+        from brigade_panel import check_delivery
+        check_delivery(folder, log, rows)
     if mode == "paper-staff" or mode in BASIN_MODES:
         require(pours, "No paid response in the staffed district")
     else:
