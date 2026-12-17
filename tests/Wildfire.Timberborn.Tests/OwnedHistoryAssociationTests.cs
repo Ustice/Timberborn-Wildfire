@@ -115,6 +115,35 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void CapturedDamageCannotSurviveARewindOrAPartialReindex()
+    {
+        using var f = new Fixture([ThreeCellTree()]);
+        for (int cell = 3; cell <= 5; cell++) f.Session.Simulator.RegisterChange(new(cell, SetFuel: 0));
+        f.LifecycleStep();
+        var material = f.Save().OwnedMaterial!;
+        var simulation = material.CaptureSimulation();
+        var index = new OwnedHistoryAssociation(material.History!, material.Bindings);
+        var reader = new TimberbornDamageReadings();
+        var captured = reader.Capture(f.Session.Damage);
+        var burned = Assert.Single(captured.BurnDamageStates);
+        Assert.True(burned.LastDamagedTick > 0);
+        index.Validate(simulation, captured);
+        index.Validate(simulation, reader.Capture(f.Session.Damage));
+        Assert.Throws<ArgumentException>(() => index.Validate(simulation with { Tick = burned.LastDamagedTick - 1 }, captured));
+        index.Validate(simulation, captured);
+        Assert.Empty(index.DetachedHarvests(ObserveTreeRemnant()));
+
+        // The same independent wrapper can expose new or invalid rows later.
+        var rows = new[] { burned };
+        var independent = new TimberbornConsequencePersistenceSnapshot(rows);
+        index.Validate(simulation, independent);
+        rows[0] = burned with { DamageTaken = -1 };
+        Assert.Throws<ArgumentException>(() => index.Validate(simulation, independent));
+        index.Validate(simulation, captured);
+        Assert.Empty(index.DetachedHarvests(ObserveTreeRemnant()));
+    }
+
+    [Fact]
     public void NewOwnerIndexIsReadyOnTheNextStepButDoesNotProveStationarity()
     {
         using var f = new Fixture();

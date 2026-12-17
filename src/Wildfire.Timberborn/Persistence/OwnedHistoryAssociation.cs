@@ -16,6 +16,8 @@ internal sealed class OwnedHistoryAssociation
     private readonly List<FireSimMaterialIdentity> _creditSlots = new();
     private readonly int _retainedCount;
     private readonly int[] _damage;
+    private TimberbornConsequencePersistenceSnapshot? _indexedDamage;
+    private uint _validatedTick;
     internal IReadOnlyList<Guid> Ids { get; }
 
     // Only the association publishes this array, in the immutable history’s
@@ -134,7 +136,6 @@ internal sealed class OwnedHistoryAssociation
     }
 
     // The caller consumes this index synchronously, before the next validation.
-    // Refill the damage table even when the immutable owner and progress rows match.
     internal HashSet<Guid> DetachedHarvests(TimberbornOwnedRestoreObservation observation) =>
         TimberbornOwnedRemnantValidation.CaptureDetachedHarvests(observation, _history,
             index => _damage[index]);
@@ -147,10 +148,24 @@ internal sealed class OwnedHistoryAssociation
                 throw new ArgumentException("Harvest stock credit requires a previously activated stock generation.");
         if (_unownedTargets.Count != 0 && known.Any(slot => _unownedTargets.Contains(slot.TargetId)))
             throw new ArgumentException("Known material origin has no canonical consequence history.");
+        // The live reader checks every value, including last-hit ticks. An
+        // unchanged table stays valid as time advances. Independent inputs
+        // can change in place and a failed rebuild may overwrite part of it.
+        if (_indexedDamage is not null && ReferenceEquals(damage, _indexedDamage) && simulation.Tick >= _validatedTick) return;
+        _indexedDamage = null;
+        IndexDamage(simulation.Tick, damage.BurnDamageStates);
+        if (TimberbornDamageReadings.IsCaptured(damage))
+        {
+            _indexedDamage = damage;
+            _validatedTick = simulation.Tick;
+        }
+    }
+
+    private void IndexDamage(uint tick, IReadOnlyList<TimberbornBurnDamagePersistenceEntry> rows)
+    {
         // Every valid damage amount is nonnegative. A second occurrence
         // cannot replace the first and a failed validation can be retried.
         Array.Fill(_damage, -1);
-        var rows = damage.BurnDamageStates;
         if (rows.Count != _retainedCount)
             throw new ArgumentException("Complete body history requires exactly one damage record per retained owner.");
         int next = 0;
@@ -160,7 +175,7 @@ internal sealed class OwnedHistoryAssociation
             var entry = rows[row];
             int i = FindOwner(entry.TargetKey);
             if (i < 0 || _damage[i] >= 0 || entry.DamageTaken < 0 ||
-                entry.DamageTaken > _history.Owners[i].Profile!.Capacity || entry.LastDamagedTick > simulation.Tick)
+                entry.DamageTaken > _history.Owners[i].Profile!.Capacity || entry.LastDamagedTick > tick)
                 throw new ArgumentException("Complete body history has duplicate, extra, out-of-range, or future damage.");
             _damage[i] = entry.DamageTaken;
         }

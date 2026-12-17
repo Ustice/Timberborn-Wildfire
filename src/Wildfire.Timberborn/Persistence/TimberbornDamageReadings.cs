@@ -1,9 +1,21 @@
+using System.Collections.ObjectModel;
+
 namespace Wildfire.Timberborn.Persistence;
 
 /// <summary>Immutable damage rows from the last lifecycle read. Check every
 /// current value, including the tick, even when the service itself is reused.</summary>
 internal sealed class TimberbornDamageReadings
 {
+    // Independent snapshots may wrap a mutable array. Only this reader owns
+    // the backing array and copies it before changing even a single row.
+    private sealed class CapturedRows : ReadOnlyCollection<TimberbornBurnDamagePersistenceEntry>
+    {
+        internal CapturedRows(TimberbornBurnDamagePersistenceEntry[] rows) : base(rows) { }
+    }
+
+    internal static bool IsCaptured(TimberbornConsequencePersistenceSnapshot snapshot) =>
+        snapshot.BurnDamageStates is CapturedRows;
+
     private TimberbornBurnDamagePersistenceEntry[] _rows = Array.Empty<TimberbornBurnDamagePersistenceEntry>();
     private TimberbornConsequencePersistenceSnapshot? _snapshot;
 
@@ -29,6 +41,6 @@ internal sealed class TimberbornDamageReadings
         }
         if (_snapshot is not null && ReferenceEquals(next, _rows)) return _snapshot;
         _rows = next;
-        return _snapshot = new(Array.AsReadOnly(next));
+        return _snapshot = new(new CapturedRows(next));
     }
 }

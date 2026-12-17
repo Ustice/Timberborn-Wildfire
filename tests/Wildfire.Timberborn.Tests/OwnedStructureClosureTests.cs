@@ -105,6 +105,19 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void ClosureRejectsLostTreeAccountingEvenWhenAllBuildingsStillMatch()
+    {
+        using var f = new Fixture([ClosureBuilding(A, 3), Tree(B, 4)]);
+        var api = new ClosureApi();
+        f.Session.SynchronizeStructureClosure(api);
+        Assert.Equal(new(A, false, false), Assert.Single(api.Requests));
+        var tree = new TimberbornBurnDamageTargetKey(TimberbornBurnDamageIdentity.ForEntity(B, NativeBurnTargetFamily.Tree));
+        Assert.True(f.Session.Damage.RemoveTarget(tree));
+        Assert.Throws<InvalidOperationException>(() => f.Session.SynchronizeStructureClosure(api));
+        Assert.Equal(1, api.Calls);
+    }
+
+    [Fact]
     public void ClosureRejectsRetiredOwnerReappearingBeforePublication()
     {
         using var f = new Fixture([Tree(A, 3), Building(B, 4)]);

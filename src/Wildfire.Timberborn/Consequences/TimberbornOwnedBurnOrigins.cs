@@ -107,7 +107,16 @@ internal sealed class TimberbornOwnedBurnOrigins
         {
             var id = pair.Key;
             var binding = pair.Value;
-            var state = ValidateBodyState(binding, damage);
+            // A matched registration already establishes which owners have a
+            // damage entry. Only buildings and stockpiles consume its value here.
+            // Recheck the association each time because a presence callback can
+            // replace the damage map. Every owner still needs live presence.
+            bool structure = binding.Family is NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Stockpile;
+            bool registered = _restoredOwners is { } owners && damage.HasRestoredAccounting(owners);
+            var state = structure || !registered ? ValidateBodyState(binding, damage) : null;
+#if WILDFIRE_VERIFY_PROJECTION
+            if (!structure && registered) ValidateBodyState(binding, damage);
+#endif
             if (binding.Retention == OwnedBodyRetention.RetiredNativeOwner)
             {
                 if (bodies.ObservePresence(id) != TimberbornOwnedBodyPresence.Absent)
@@ -116,8 +125,7 @@ internal sealed class TimberbornOwnedBurnOrigins
             }
             if (witnessed && bodies.ObservePresence(id) != TimberbornOwnedBodyPresence.Live)
                 throw new InvalidOperationException("Retained owner disappeared before closure.");
-            if (binding.Family is not (NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Stockpile))
-                continue;
+            if (!structure) continue;
             if (recheck) state = ValidateBodyState(binding, damage);
             if (state is null) throw new InvalidOperationException("Retained structure lost its canonical damage state.");
             if (ordered && result.Count > 0 && result[^1].EntityId.CompareTo(id) > 0) ordered = false;
