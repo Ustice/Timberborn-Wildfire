@@ -59,7 +59,8 @@ public sealed class AshDepositMarker
         if (_pin.parent == null)
         {
             _layout.AddAbsoluteItem(_pin);
-            _pin.parent.parent.Insert(0, _pin);
+            // Leave the pin in the native overlay if the layout has no outer layer.
+            _pin.parent?.parent?.Insert(0, _pin);
         }
         _camera.MoveTargetTo(target);
         Track();
