@@ -4,6 +4,7 @@ using System.Linq;
 using Timberborn.BlockSystem;
 using Timberborn.Carrying;
 using Timberborn.InventorySystem;
+using Timberborn.Goods;
 using Timberborn.TimeSystem;
 using UnityEngine;
 using Wildfire.Timberborn.Ash;
@@ -17,6 +18,8 @@ public sealed partial class AshWatch
     private AshHarvestExecutor returning;
     private float until;
     private string test;
+    private Inventory alternative;
+    private bool withdrawn;
 
     public void ObserveDestination(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
     {
@@ -35,25 +38,75 @@ public sealed partial class AshWatch
             if (!returning.GetComponent<GoodCarrier>().IsCarrying)
                 throw new InvalidDataException("Missing ash before first work tick");
             checkpoint("opening");
-            if (test == "remove")
+            if (test is "remove" or "redirect" or "blocked" or "withdraw")
             {
-                var reservation = returning.GetComponent<GoodReserver>().CapacityReservation;
-                var inventory = reservation.Inventory;
-                if (!inventory || inventory.GetComponent<BlockObject>().Coordinates != new Vector3Int(59, 65, 16)
-                    || inventory.GetComponent<FertileAshOutput>().Inventory != inventory
-                    || reservation.GoodAmount.GoodId != "FertileAsh" || reservation.GoodAmount.Amount != 1)
-                    throw new InvalidDataException("Wrong reserved flag");
-                service.Delete(inventory.GetComponent<BlockObject>());
+                RemoveFlag();
+                checkpoint("deleted");
             }
             until = Time.unscaledTime + 45;
             speed.ChangeSpeed(1);
             return;
         }
         if (Time.unscaledTime > until) throw new InvalidDataException("Destination test stalled");
-        if (test == "keep" ? returning.Phase != AshHarvestPhase.Idle : revision < 5) return;
+        if (test == "withdraw" && !withdrawn)
+        {
+            if (revision < 3) return;
+            WithdrawFilter(checkpoint);
+            speed.ChangeSpeed(1);
+            return;
+        }
+        if (test is "keep" or "redirect" ? returning.Phase != AshHarvestPhase.Idle : revision < (withdrawn ? 10 : 5))
+            return;
         ReportCargo();
         checkpoint("after");
         quit();
+    }
+
+    private void RemoveFlag()
+    {
+        var reservation = returning.GetComponent<GoodReserver>().CapacityReservation;
+        var inventory = reservation.Inventory;
+        if (!inventory || inventory.GetComponent<BlockObject>().Coordinates != new Vector3Int(59, 65, 16)
+            || inventory.GetComponent<FertileAshOutput>().Inventory != inventory
+            || reservation.GoodAmount.GoodId is not ("FertileAsh" or "ContaminatedAsh") || reservation.GoodAmount.Amount != 1)
+            throw new InvalidDataException("Wrong reserved flag");
+        if (test != "remove") OpenWarehouse(reservation.GoodAmount.GoodId);
+        service.Delete(inventory.GetComponent<BlockObject>());
+    }
+
+    private void OpenWarehouse(string goodId)
+    {
+        var store = entities.Entities.Select(e => e.GetComponent<BlockObject>())
+            .Single(b => b && b.Positioned && !b.IsPreview && b.IsFinished
+                && b.Coordinates == new Vector3Int(61, 69, 16) && b.GetComponent<SingleGoodAllower>());
+        var filter = store.GetComponent<SingleGoodAllower>();
+        if (filter.AllowedGood != "Kohlrabi") throw new InvalidDataException("Wrong warehouse");
+        var stock = store.GetComponentsAllocating<Inventory>().Single(i => i.ComponentName == "Stockpile");
+        bool clear = test != "blocked";
+        if (clear)
+        {
+            if (stock.UnreservedAmountInStock("Kohlrabi") != 106)
+                throw new InvalidDataException("Expected 106 available kohlrabis");
+            stock.TakeConsumed(new GoodAmount("Kohlrabi", 106));
+        }
+        alternative = stock;
+        filter.Allow(goodId);
+        if (stock.HasUnreservedCapacity(goodId) != clear)
+            throw new InvalidDataException("Wrong warehouse capacity");
+    }
+
+    private void WithdrawFilter(Action<string> checkpoint)
+    {
+        var reserver = returning.GetComponent<GoodReserver>();
+        var reservation = reserver.CapacityReservation;
+        if (!reserver.HasReservedCapacity || reservation.Inventory != alternative)
+            throw new InvalidDataException("Missing reservation at alternate warehouse");
+        checkpoint("rerouted");
+        alternative.GetComponent<SingleGoodAllower>().Allow("Kohlrabi");
+        var goodId = reservation.GoodAmount.GoodId;
+        Debug.Log($"ASH filter reserved={reserver.HasReservedCapacity} limit={alternative.LimitedAmount(goodId)}");
+        checkpoint("withdrawn");
+        withdrawn = true;
     }
 
     private void ReportCargo()

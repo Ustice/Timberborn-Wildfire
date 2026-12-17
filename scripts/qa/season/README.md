@@ -939,3 +939,23 @@ cargo. The old game clears their hands on load. The observer must find
 the unit before attempting a paused save. Use the successful recovery
 or removal trial for `pile`. Confirm the pile identity, grade and count
 survive and all field ash remains unchanged. Keep every archive private.
+
+For a contaminated load, use the day 217 cleanup archive with carrying
+save hash `def773d90512`. Use that archive for each of these trials.
+
+- `remove` saves the instant the flag disappears. Run `immediate` on
+  that trial to load before any new work tick. Only the obsolete flag
+  reference may disappear from the job.
+- `blocked` changes a nearby warehouse filter to the carried grade.
+  Its 106 kohlrabis still prevent storage. Expect a pile.
+- `redirect` first consumes those vegetables on the private copy.
+  Expect the carrier to deliver to the cleared warehouse.
+- `withdraw` starts like `redirect`. At revision 3 the observer checks
+  the new reservation and switches the filter back to kohlrabi.
+  The live carrier must abandon the invalid reservation and set down
+  one unit. Use `resume` on this run to reload at the filter change.
+  Check that the native reservation clears and the ash stays in hand
+  through the paused save. Use `pile` to check the final deposit.
+
+All of these tests count ash across every inventory, carrier and field
+cell. Only the warehouse experiments alter the food supply.

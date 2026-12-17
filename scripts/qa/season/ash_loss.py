@@ -24,6 +24,23 @@ def stock(rows):
     return result
 
 
+def check_warehouse(rows, store_id, worker, expected, allowed):
+    store = rows[store_id]["Components"]
+    require(store["SingleGoodAllower"]["AllowedGood"] == allowed, "Wrong warehouse filter")
+    seat = rows[worker]["Components"]["GoodReserver"]["CapacityReservation"]
+    require(seat["Inventory"] == store_id + ":Stockpile" and
+            seat["GoodAmount"] == {"Good": expected, "Amount": 1}, "Expected one reservation at the warehouse")
+
+
+def check_withdrawal(folder, start, before, store_id, worker, expected, log):
+    require("ASH filter reserved=True limit=0" in log, "Did not reproduce stale reservation")
+    for step, allowed in (("rerouted", expected), ("withdrawn", "Kohlrabi")):
+        file = folder/(step + ".timber")
+        rows = world(file)[1]
+        check_warehouse(rows, store_id, worker, expected, allowed)
+        require(same_ash(start, Reading(file, 128)) and stock(rows) == stock(before), "Filter changed ash")
+
+
 def audit(folder, source):
     check_archive(folder)
     check_player(folder)
@@ -38,33 +55,67 @@ def audit(folder, source):
     require(same_ash(start, Reading(opening, 128)) and stock(before) == stock(restored), "Reload changed ash")
     if mode == "pile":
         (_, template, component, good, units), = stock(restored)
-        require((template, component, good, units) == ("RecoveredGoodStack", "Inventory:GoodStack", "FertileAsh", 1),
+        require((template, component, units) == ("RecoveredGoodStack", "Inventory:GoodStack", 1),
                 "Missing loose unit")
-        print("Pile and one fertile ash survived reload")
+        print("Pile and one", good, "survived reload")
         return
 
     worker, = [k for k, e in before.items() if "Wildfire.AshHarvestExecutor" in e["Components"]]
-    require(stock(before) == [(worker, "BeaverAdult", "GoodCarrier", "FertileAsh", 1)], "Wrong initial cargo")
-    for name in ("GoodCarrier", "GoodReserver", "Wildfire.AshHarvestExecutor"):
-        require(before[worker]["Components"].get(name) == restored[worker]["Components"].get(name), "Changed " + name)
+    job = before[worker]["Components"]["Wildfire.AshHarvestExecutor"]
+    expected = "ContaminatedAsh" if job.get("AshContamination", 0) else "FertileAsh"
+    require(stock(before) == [(worker, "BeaverAdult", "GoodCarrier", expected, 1)], "Wrong initial cargo")
+    # A same-frame demolition save can still name the vanished flag.
+    # Native reference loading drops just that obsolete identity.
+    loaded_job = job.copy()
+    if mode == "immediate" and "Workplace" in job:
+        require(job["Workplace"] not in before, "Destination still exists")
+        del loaded_job["Workplace"]
+    require(loaded_job == restored[worker]["Components"]["Wildfire.AshHarvestExecutor"], "Changed harvest state")
+    source_worker, loaded_worker = before[worker]["Components"], restored[worker]["Components"]
+    require(source_worker["GoodCarrier"] == loaded_worker["GoodCarrier"], "Changed native hands")
+    if mode == "resume":
+        store = at(before, "MediumWarehouse.IronTeeth", 61, 69, 16)
+        check_warehouse(before, store["Id"], worker, expected, "Kohlrabi")
+        require("GoodReserver" not in loaded_worker, "Kept invalid reservation")
+    else:
+        require(source_worker.get("GoodReserver") == loaded_worker.get("GoodReserver"), "Changed reservation")
     file = folder/"after.timber"
     final = world(file)[1]
     settled = final[worker]["Components"]
     require(same_ash(start, Reading(file, 128)) and "Wildfire.AshHarvestExecutor" not in settled and
-            "FertileAsh" not in str(settled.get("GoodReserver")), "Unfinished work or changed field")
+            "Ash" not in str(settled.get("GoodReserver")), "Unfinished work or changed field")
     (target, template, kind, good, amount), = stock(final)
-    require((good, amount) == ("FertileAsh", 1), "Wrong ash deposit")
+    require((good, amount) == (expected, 1), "Wrong ash deposit")
+    if mode in ("remove", "redirect", "blocked", "withdraw"):
+        flag = at(before, "GathererFlag.IronTeeth", 59, 65, 16)
+        deleted = folder/"deleted.timber"
+        rows = world(deleted)[1]
+        snap = Reading(deleted, 128)
+        require(flag["Id"] not in rows and flag["Id"] not in final, "Flag still present")
+        require((snap.tick, snap.time) == (start.tick, start.time) and same_ash(start, snap) and
+                stock(rows) == stock(before), "Destruction changed time or ash")
+    if mode in ("blocked", "redirect", "withdraw"):
+        store = at(before, "MediumWarehouse.IronTeeth", 61, 69, 16)
+        previous = store["Components"]
+        opened = rows[store["Id"]]["Components"]
+        food = [{"Good": "Kohlrabi", "Amount": 106}]
+        require(previous["Inventory:Stockpile"]["Storage"]["Goods"] == food and
+                opened["SingleGoodAllower"]["AllowedGood"] == expected, "Wrong warehouse filter or initial stock")
+        goods = opened.get("Inventory:Stockpile", {}).get("Storage", {}).get("Goods", [])
+        require(goods == (food if mode == "blocked" else []), "Unexpected warehouse contents")
+        if mode == "withdraw":
+            check_withdrawal(folder, start, before, store["Id"], worker, expected, log)
     if mode == "keep":
         flag = at(before, "GathererFlag.IronTeeth", 59, 65, 16)
         require(target == flag["Id"] and kind == "Inventory:Wildfire.FertileAshOutput", "Missed ordinary delivery")
+    elif mode == "redirect":
+        require(target == store["Id"] and kind == "Inventory:Stockpile", "Missed alternative storage")
     else:
         require(template == "RecoveredGoodStack" and kind == "Inventory:GoodStack", "Missing pile")
-        if mode == "remove":
-            require(at(before, "GathererFlag.IronTeeth", 59, 65, 16)["Id"] not in final, "Flag still present")
-        else:
-            require(before[worker]["Components"]["Wildfire.AshHarvestExecutor"]["Phase"] == 5 and
+        if mode in ("reload", "immediate"):
+            require(job["Phase"] == (5 if mode == "reload" else 4) and
                     "Emptying hands due to failed reservation." in log, "Expected a stranded native carrier")
-    print(mode, "verified. One fertile ash at", template, "and no change to field ash.")
+    print(mode, "verified. One", good, "at", template, "and no change to field ash.")
 
 
 if __name__ == "__main__":
