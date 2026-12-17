@@ -35,6 +35,9 @@ internal sealed class NativeOwnedWorldDomainFixture
     }
     internal object CaptureRaw(FireGrid grid) => Call(_owned, "Capture", grid)!;
     internal void TrackTerrain(bool enabled) => Call(_owned, "TrackTerrain", enabled);
+    internal bool ReusedSurfaceIndices => (bool)Get(_owned, "ReusedSurfaceIndices");
+    internal float[] MoistureReadings(object capture) =>
+        Values(capture, "SoilSurfaces").Select(surface => (float)Get(surface, "Moisture")).ToArray();
     internal bool ComparedVoxelImage => (bool)Get(_owned, "ComparedVoxelImage");
     internal void VerifyCachedTerrain(object capture) => Call(_owned, "VerifyCachedTerrain", capture);
     internal void RequireUnchanged(object capture) => Call(_owned, "RequireUnchanged", capture);

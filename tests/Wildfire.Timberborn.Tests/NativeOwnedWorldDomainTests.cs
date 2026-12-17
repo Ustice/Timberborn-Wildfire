@@ -25,6 +25,33 @@ public sealed class NativeOwnedWorldDomainTests
     }
 
     [Fact]
+    public void ReusedSurfaceIndicesStillReadLiveMoistureAndNoticeUnannouncedColumnChanges()
+    {
+        var f = new NativeOwnedWorldDomainFixture();
+        f.TrackTerrain(true);
+        var grid = f.Grid("WorldGrid");
+        var first = f.CaptureRaw(grid);
+        f.VerifyCachedTerrain(first);
+        Assert.False(f.ReusedSurfaceIndices);
+        f.Terrain.Moisture[13] = 0.125f;
+        var next = f.CaptureRaw(grid);
+        Assert.True(f.ReusedSurfaceIndices);
+        Assert.Equal([4f, .125f], f.MoistureReadings(next));
+        Assert.Equal([4f, 12f], f.MoistureReadings(first));
+        f.RequireUnchanged(next);
+        f.AlterColumnCount(1);
+        var lower = f.CaptureRaw(grid);
+        Assert.False(f.ReusedSurfaceIndices);
+        Assert.Equal([4f], f.MoistureReadings(lower));
+        f.VerifyCachedTerrain(lower);
+        f.AlterColumnCount(2);
+        var both = f.CaptureRaw(grid);
+        f.VerifyCachedTerrain(both);
+        f.AlterColumn(3, 3);
+        Assert.IsType<InvalidOperationException>(Assert.Throws<TargetInvocationException>(() => f.CaptureRaw(grid)).InnerException);
+    }
+
+    [Fact]
     public void VerifiedTerrainReusesOnlyTheSameSolidAndRejectsSilentEditsEvenAfterFailure()
     {
         var f = new NativeOwnedWorldDomainFixture();
