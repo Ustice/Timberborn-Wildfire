@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using Timberborn.CameraSystem;
+using Timberborn.CharacterModelSystem;
 using Timberborn.EntitySystem;
 using Timberborn.SelectionSystem;
 using Timberborn.TimeSystem;
@@ -17,7 +18,8 @@ public sealed class BrigadePanelWatch(EntityRegistry entities, EntitySelectionSe
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("brigade-panel"));
-    private bool Find => File.ReadAllText(FileAt("brigade-panel")) == "find";
+    private readonly string mode = File.Exists(FileAt("brigade-panel")) ? File.ReadAllText(FileAt("brigade-panel")) : "";
+    private bool Find => mode is "find" or "markers";
     private const string Delivery = "447cfe69-2f49-4b6e-b971-7ca167fc32b2";
     private int frame;
     private BorrowedDutyExecutor selected;
@@ -31,7 +33,7 @@ public sealed class BrigadePanelWatch(EntityRegistry entities, EntitySelectionSe
         var entity = entities.GetEntity(Guid.Parse(id));
         selected = entity.GetComponent<BorrowedDutyExecutor>();
         selection.Select(entity);
-        camera.RestoreState(new CameraState(entity.GameObject.transform.position, -3f, 3, 38));
+        camera.RestoreState(new CameraState(selected ? selected.GetComponent<CharacterModel>().Position : entity.GameObject.transform.position, -3f, 3, 38));
     }
 
     private static VisualElement Section(FireBellPreparationFragment fragment) =>
@@ -48,9 +50,42 @@ public sealed class BrigadePanelWatch(EntityRegistry entities, EntitySelectionSe
         button.SendEvent(click);
     }
 
+    private static void Markers(string tag, FireBellPreparationFragment fragment)
+    {
+        var root = Section(fragment).panel.visualTree;
+        var centers = new System.Collections.Generic.List<Vector2>(3);
+        int empty = 0, full = 0;
+        foreach (var name in new[] { "WildfireBucketEmpty", "WildfireBucketFull" })
+        {
+            foreach (var pin in root.Query<VisualElement>(name).ToList())
+            {
+                if (pin.pickingMode != PickingMode.Ignore) throw new InvalidDataException("Bucket blocks selection");
+                if (name == "WildfireBucketFull") full++;
+                else empty++;
+                if (pin.resolvedStyle.display != DisplayStyle.Flex || pin.worldBound.width <= 0) continue;
+                foreach (var previous in centers)
+                    if (Vector2.Distance(previous, pin.worldBound.center) < 34)
+                        throw new InvalidDataException("Overlapping volunteer icons");
+                centers.Add(pin.worldBound.center);
+            }
+        }
+        Debug.Log($"BRIGADE_PINS {tag} empty={empty} full={full} visible={centers.Count}");
+    }
+
     private void Check(string tag, FireBellPreparationFragment fragment)
     {
         var root = Section(fragment).panel.visualTree;
+        Markers(tag, fragment);
+        var model = selected.GetComponent<CharacterModel>().Position;
+        var view = Camera.main.WorldToViewportPoint(model + Vector3.up * .72f);
+        var pin = root.Q("WildfireBucketEmpty") ?? root.Q("WildfireBucketFull");
+        if (pin != null)
+        {
+            var size = pin.parent.contentRect.size;
+            var target = new Vector2(view.x * size.x, (1 - view.y) * size.y);
+            var tip = new Vector2(pin.worldBound.center.x, pin.worldBound.yMax);
+            Debug.Log(FormattableString.Invariant($"PIN_TARGET {tag} distance={Vector2.Distance(tip, target):F3} root_offset={Vector3.Distance(model, selected.GameObject.transform.position):F3}"));
+        }
         var cargo = root.Q<Label>("GoodCarrierFragment");
         var label = root.Q<Label>("WildfireBrigadeDuty");
         string duty = label == null || label.parent.resolvedStyle.display == DisplayStyle.None ? "hidden" : label.text;
@@ -78,9 +113,15 @@ public sealed class BrigadePanelWatch(EntityRegistry entities, EntitySelectionSe
             return;
         }
 
-        // Wait for LateUpdate and the panel refresh after a state transition.
+        // Recenter at the transition, then wait for the camera, LateUpdate
+        // and the panel before reading the actual on-screen position.
         var phase = selected.Phase;
-        if (phase != last) { last = phase; settled = 0; }
+        if (phase != last)
+        {
+            last = phase;
+            settled = 0;
+            camera.RestoreState(new CameraState(selected.GetComponent<CharacterModel>().Position, -3f, 3, 38));
+        }
         if (++settled != 3) return;
         string tag = phase switch
         {
@@ -96,7 +137,6 @@ public sealed class BrigadePanelWatch(EntityRegistry entities, EntitySelectionSe
         var bucket = selected.GetComponent<BrigadeBucketPresentation>();
         var view = typeof(BrigadeBucketPresentation).GetField("_shown", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(bucket);
         Debug.Log($"DELIVERY {tag} actor={selected.EntityId:N} view={view}");
-        camera.RestoreState(new CameraState(selected.GameObject.transform.position, -3f, 3, 38));
         Check(tag, panel);
         if (phase != BorrowedDutyPhase.Idle) return;
         WatchDelivery = false;
@@ -116,14 +156,21 @@ public sealed class BrigadePanelWatch(EntityRegistry entities, EntitySelectionSe
             case 23: Select("80f91d47-7469-491f-a133-3396f26d106f"); break;
             case 40: Check("fetch", panel); break;
             case 46: Select(Find ? "c0648602-40e4-47c3-a1e4-a1929238ce75" : Delivery); break;
-            case 63 when Find: FrameWatch.Screenshot(FileAt("duty-bell.png")); break;
+            case 48 when mode == "markers":
+                camera.RestoreState(new CameraState(new Vector3(35, 4, 26), -2.8f, 8, 50));
+                break;
+            case 63 when Find:
+                Markers("bell", panel);
+                FrameWatch.Screenshot(FileAt("duty-bell.png"));
+                break;
             case 67 when Find: FindVolunteer(panel); break;
             case 89:
                 if (Find)
                 {
                     selected = selection.SelectedObject?.GetComponent<BorrowedDutyExecutor>();
                     if (!selected || selected.EntityId != Guid.Parse(Delivery) ||
-                        Vector3.Distance(camera.Target, selected.GameObject.transform.position) > .1f)
+                        Vector3.Distance(camera.Target, mode == "markers"
+                            ? selected.GetComponent<CharacterModel>().Position : selected.GameObject.transform.position) > .1f)
                         throw new InvalidDataException("Expected selection and camera on the loaded volunteer");
                     Debug.Log($"BRIGADE found={selected.EntityId}");
                 }

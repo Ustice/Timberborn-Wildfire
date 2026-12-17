@@ -5,13 +5,13 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 import { markFieldAudit, watchRecovery, withPrivateFixture } from "./recovery";
 
 const [parent, requested = "start", ...extra] = Bun.argv.slice(2);
-const panel = requested === "paper-bank-panel";
+const panel = requested === "paper-bank-panel" || requested === "paper-bank-markers";
 const mode = panel ? "paper-bank" : requested;
 const districtDay = ["day", "day-held", "paper", "paper-held", "paper-isolated", "paper-watch", "paper-staff",
   "paper-pond", "paper-bank", "paper-ready", "paper-room", "paper-dry", "paper-closed", "paper-gate", "paper-sill", "paper-flow"];
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length ||
     !["start", "resume", "hold", "hold-live", "hold-resume", "follow", ...districtDay].includes(mode))
-  throw new Error(`Expected a private midgame trial and start, resume, hold, hold-live, hold-resume, follow, paper-bank-panel or one of ${districtDay.join(", ")}`);
+  throw new Error(`Expected a private midgame trial and start, resume, hold, hold-live, hold-resume, follow, paper-bank-panel, paper-bank-markers or one of ${districtDay.join(", ")}`);
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 const seal = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b";
@@ -40,7 +40,7 @@ if (districtDay.includes(mode)) {
     throw new Error("Expected a pinned player package without contact overrides");
   const day = (source: string) =>
     watchRecovery(previous, source, checksum(source), "factory-day", mode, 453, "factory_day.py", probe => {
-      if (panel) writeFileSync(join(dirname(probe), "delivery-panel"), "1");
+      if (panel) writeFileSync(join(dirname(probe), "delivery-panel"), requested === "paper-bank-markers" ? "markers" : "1");
     });
   if (mode === "day-held") await withPrivateFixture("factory.py", "hold", copy, day);
   else if (mode.startsWith("paper-")) await withPrivateFixture("factory.py", "hold-day", copy, day);

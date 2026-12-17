@@ -13,7 +13,7 @@ def audit(folder, source):
     check_package(folder, "SeasonObserver")
     require(digest(source) == digest(folder / "copy" / (folder.name + ".timber")), "Wrong source")
     mode = (folder / "brigade-panel").read_text()
-    require(mode in ("before", "after", "find"), "Unknown replay")
+    require(mode in ("before", "after", "find", "markers"), "Unknown replay")
     trips, _, _, staff, _ = crew(folder / "opening.timber")
     require(trips == crew(source)[0], "Active buckets changed on reload")
     require(staff == ["96302ec6-7c0e-4511-9a95-a77365ade10c"], "Wrong keeper")
@@ -32,9 +32,12 @@ def audit(folder, source):
             require(not goods and not trip.get("Phase"), "Equipment still in use after release")
     log = (folder / "game.log").read_text()
     require("Exception:" not in log and "wildfire_brigade_bucket status=unavailable" not in log, "Runtime failure")
-    if mode == "find":
+    if mode in ("find", "markers"):
         require(f"BRIGADE found={actor}" in log.splitlines(), "Bell did not select the loaded volunteer")
         require((folder / "duty-bell.png").stat().st_size > 0, "Missing bell panel")
+    if mode == "markers":
+        check_markers(log, {"keeper": (0, 0), "fetch": (1, 0), "bell": (2, 1),
+                            "loaded": (0, 1), "return": (0, 1), "idle": (0, 0)})
     expected = [
         ("keeper", "Idle", "Bell keeper · Calls volunteers from the bell."),
         ("fetch", "FetchingWater", "Fire brigade · Fetching water with an empty bucket."),
@@ -44,6 +47,17 @@ def audit(folder, source):
     ]
     check_panels(folder, log, expected, mode == "before")
     print("Brigade panel", mode, "verified keeper, fetching, loaded, unused water return and release")
+
+
+def check_markers(log, expected):
+    observed = re.findall(r"^BRIGADE_PINS (\w+) empty=(\d+) full=(\d+) visible=(\d+)$", log, re.M)
+    require([(tag, int(e), int(f), int(n)) for tag, e, f, n in observed] ==
+            [(tag, e, f, e + f) for tag, (e, f) in expected.items()], "Wrong volunteer markers")
+    for tag, counts in expected.items():
+        if sum(counts) != 1:
+            continue
+        distance = re.search(rf"^PIN_TARGET {tag} distance=([0-9.]+) ", log, re.M)
+        require(distance and float(distance[1]) <= 5, f"Marker missed the visible {tag} worker")
 
 
 def check_panels(folder, log, expected, legacy=False):
@@ -56,6 +70,8 @@ def check_panels(folder, log, expected, legacy=False):
 
 
 def check_delivery(folder, log, rows):
+    if (folder / "delivery-panel").read_text() == "markers":
+        check_markers(log, {"fetch": (1, 0), "loaded": (0, 1), "empty": (1, 0), "idle": (0, 0)})
     views = re.findall(r"^DELIVERY (\w+) actor=([0-9a-f]{32}) view=(\w+)$", log, re.M)
     require([v[0] for v in views] == ["fetch", "loaded", "empty", "idle"] and
             [v[2] for v in views] == ["Empty", "Full", "Empty", "Hidden"] and

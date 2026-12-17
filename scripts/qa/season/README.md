@@ -211,7 +211,7 @@ With that bridge in place, use `WILDFIRE_DISTRICT_POND=crossing` for a basin jus
 
 #### Selected brigade workers
 
-With the private day 80 crossing archived, set `WILDFIRE_QA_BRANCH=experimental`, `WILDFIRE_QA_PACKAGE` to the extracted player folder and `WILDFIRE_GROVE_SHADER_SHA256` to the compute bundle digest. Run `bun scripts/qa/season/brigade-panel.ts before` against 0.1.0.6 and repeat with `after` against the updated kit. The observer selects the keeper and two volunteers in a paused copy, then follows the loaded volunteer through an unused water return. The audit compares the UI with the saved jobs and equipment. Inspect the five private screenshots for wrapping, bucket markings and restoration of the cargo row. Use `find` to select the loaded worker via the Fire Bell instead. Check the sixth screenshot for the button. The observer verifies the selected worker and camera position before resuming time. This cancellation case does not prove a successful throw.
+With the private day 80 crossing archived, set `WILDFIRE_QA_BRANCH=experimental`, `WILDFIRE_QA_PACKAGE` to the extracted player folder and `WILDFIRE_GROVE_SHADER_SHA256` to the compute bundle digest. Run `bun scripts/qa/season/brigade-panel.ts before` against 0.1.0.6 and repeat with `after` against the updated kit. The observer selects the keeper and two volunteers in a paused copy, then follows the loaded volunteer through an unused water return. The audit compares the UI with the saved jobs and equipment. Inspect the five private screenshots for wrapping, bucket markings and restoration of the cargo row. Use `markers` to select the loaded worker via the Fire Bell. The observer verifies two empty pails and one full pail, separation on shared paths, click transparency and the camera target on the visible model. Look at the sixth screenshot for the overlapping pair at the bank. Check the selected worker marker at pickup and return, and its absence on the keeper and after release. Use `find` for older builds that centered the camera on the entity root. This cancellation case does not prove a successful throw.
 
 Run `bun scripts/qa/season/bell-resume.ts CROSSING_TRIAL` on the completed wet crossing with its matching compute bundle. This uses a copy of the step-10 save with one volunteer walking to the pond, one waiting for water and one carrying a bucket. On the original bundle that worker is ready to throw. On the gradual heat build the worker is still approaching the pine. In the latter case both the uninterrupted run and restart must contain the fire with one paid throw and no further flames through dawn. The observer leaves all assignments intact. It compares the actual saved trips, goods, return destinations and intake ownership on loading, follows the original bucket through consumption and checks the field on every paid throw through dawn. Worker timing may differ on replay.
 
@@ -859,11 +859,14 @@ The full-storage regression uses `paper-bank`. Confirm actual stock of
 shore pickups and a matching disposition for every bucket. A filled
 pond alone does not establish that a worker used it.
 
-Use `paper-bank-panel` to select the first volunteer who fetches water.
+Use `paper-bank-markers` to select the first volunteer who fetches water.
+The audit checks the visible bucket at pickup, delivery and empty return
+against the worker's actual model, then checks that the marker disappears.
+For a pre-marker build use `paper-bank-panel` to check only the panel and rig.
 The observer changes to normal speed for that trip and resumes 3× after
 release. Check the four `duty-*.png` screenshots alongside the panel
 text, bucket state, water ledger and application receipt for that worker.
-This variant exercises a successful throw. The `brigade-panel.ts find`
+This variant exercises a successful throw. The `brigade-panel.ts markers`
 replay covers a cancelled delivery after reload. Use ordinary `paper-bank`
 for timing comparisons because the panel run moves the camera.
 

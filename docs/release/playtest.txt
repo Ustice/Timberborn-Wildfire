@@ -55,9 +55,10 @@ workers a short path to a clean shore with a little over 0.2 m of water.
 
 Try this without a tank. The bell can hold three unused buckets. If it
 fills up, let the district use the water or add a tank set to Water.
-During the fire, select a volunteer carrying a yellow bucket with a dark
-zigzag. Can you tell when the beaver fills it, throws the water or brings
-it back? If the bell closes for unsafe heat, check Heat view.
+During the fire, select the bell. Look for bucket markers above the
+volunteers. Blue means the bucket holds water. Click “Show volunteer”
+to find a runner. Can you tell when they fill the bucket, throw the
+water or bring it back? If unsafe heat closes the bell, check Heat view.
 
 For a second trial, fill a nearby tank with Water. Enable “Allow tank
 water as backup” on the bell.

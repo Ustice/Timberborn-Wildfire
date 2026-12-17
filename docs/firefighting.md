@@ -19,7 +19,9 @@ Once the bakery catches, get water to the burning floor. Wheat flour burns immed
 
 ## Folktails
 
-The keeper stays at the bell to call volunteers. Look for **yellow buckets with a dark zigzag** on workers leaving their regular jobs. Select one to see whether they are fetching water, delivering it or bringing an unused bucket back. Their workplace stays the same.
+The keeper stays at the bell to call volunteers. Select the **Fire Bell** to see bucket markers above its runners. An empty outline means the bucket is empty. A blue fill means the worker has water. If two volunteers share a path, their markers spread apart.
+
+Click **Show volunteer** to find a runner even in smoke. The panel tells you whether the beaver is fetching water, delivering it or bringing an unused bucket back. Their regular workplace stays the same. When you deselect the crew, look for **yellow buckets with a dark zigzag**.
 
 If **unsafe heat** closes the bell, adding workers will not get it ringing again. Check Heat view and consider a second bell beyond the same fire's reach. Once the first bell cools, check for damage and make sure its keeper has returned.
 
