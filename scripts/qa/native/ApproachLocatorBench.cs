@@ -39,6 +39,7 @@ internal static class ApproachLocatorBench
             ["Wildfire.FireBell.Participants"] = "Participants {0}",
             ["Wildfire.FireBell.Returns"] = "Returns {0}/{1}",
             ["Wildfire.FireBell.Coverage"] = "Range {0} crew {1}",
+            ["Wildfire.FireBell.ShowVolunteer"] = "Show volunteer",
             ["Wildfire.ShowFire.One"] = "Show fire · 1 tile burning",
             ["Wildfire.ShowFire.Many"] = "Show fire · {0} tiles burning",
             ["Wildfire.Route.TaintedSmoke"] = "Tainted {0}",
@@ -160,7 +161,7 @@ internal static class ApproachLocatorBench
             new NativeResourceCoordinator());
         var host = new GameObject("Bell panel");
         var keeper = new GameObject("Bell keeper");
-        var fragment = new FireBellPreparationFragment(loc, crew, field, camera, targets);
+        var fragment = new FireBellPreparationFragment(loc, crew, field, camera, targets, null);
         var panel = fragment.InitializeFragment();
         root.Add(panel);
         try
@@ -215,6 +216,8 @@ internal static class ApproachLocatorBench
             staff.Add(worker);
             Set(entry, "<CurrentBuilding>k__BackingField", gate);
             Expect("Keepers 1/1\nNeed safe path");
+            Require(panel.Q<Button>("WildfireShowVolunteer").style.display == DisplayStyle.None,
+                "A staffed bell with no active crew offered a volunteer");
             var fire = panel.Q<Button>("WildfireShowFire");
             Require(fire.style.display == DisplayStyle.Flex && fire.text == "Show fire · 1 tile burning", "No local fire at bell");
             using var focus = EventBase<NavigationSubmitEvent>.GetPooled();

@@ -29,16 +29,19 @@ public sealed class BrigadePanelTests
     }
 
     [Theory]
-    [InlineData(BorrowedDutyPhase.FetchingWater, false, "Fetch")]
-    [InlineData(BorrowedDutyPhase.AwaitingCredit, false, "Fetch")]
-    [InlineData(BorrowedDutyPhase.ApproachingFire, true, "Deliver")]
-    [InlineData(BorrowedDutyPhase.AwaitingApplication, true, "Deliver")]
-    [InlineData(BorrowedDutyPhase.Returning, true, "ReturnWater")]
-    [InlineData(BorrowedDutyPhase.Returning, false, "Return")]
-    [InlineData(BorrowedDutyPhase.Idle, false, null)]
-    [InlineData(BorrowedDutyPhase.ApproachingFire, false, null)]
-    public void OnlyReportWaterActuallyInEquipment(BorrowedDutyPhase phase, bool full, string? state)
+    [InlineData(BorrowedDutyPhase.FetchingWater, 0, "Fetch")]
+    [InlineData(BorrowedDutyPhase.AwaitingCredit, 0, "Fetch")]
+    [InlineData(BorrowedDutyPhase.ApproachingFire, 1, "Deliver")]
+    [InlineData(BorrowedDutyPhase.AwaitingApplication, 1, "Deliver")]
+    [InlineData(BorrowedDutyPhase.Returning, 1, "ReturnWater")]
+    [InlineData(BorrowedDutyPhase.Returning, 0, "Return")]
+    [InlineData(BorrowedDutyPhase.Idle, 0, null)]
+    [InlineData(BorrowedDutyPhase.ApproachingFire, 0, null)]
+    [InlineData(BorrowedDutyPhase.Returning, null, null)]
+    [InlineData(BorrowedDutyPhase.Returning, 2, null)]
+    [InlineData(BorrowedDutyPhase.FetchingWater, 1, null)]
+    public void OnlyReportWaterActuallyInEquipment(BorrowedDutyPhase phase, int? water, string? state)
     {
-        Assert.Equal(state is null ? null : "Wildfire.Brigade." + state, BrigadePanel.BucketMessage(phase, full));
+        Assert.Equal(state is null ? null : "Wildfire.Brigade." + state, BrigadePanel.Duty(phase, water).Message());
     }
 }

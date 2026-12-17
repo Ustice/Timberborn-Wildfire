@@ -1,5 +1,8 @@
 namespace Wildfire.Timberborn.FireBell;
 
+// Higher values take precedence when inspecting one of several runners.
+internal enum BucketDuty { None, Return, ReturnWater, Fetch, Deliver }
+
 internal static class BrigadePanel
 {
     internal static string? Closure(bool finished, bool operational, bool hot, bool damaged) =>
@@ -19,11 +22,21 @@ internal static class BrigadePanel
             ? BellStandby.Rechecking : survey;
     }
 
-    internal static string? BucketMessage(BorrowedDutyPhase phase, bool full) => phase switch
+    internal static BucketDuty Duty(BorrowedDutyPhase phase, int? water) => (phase, water) switch
     {
-        BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit when !full => "Wildfire.Brigade.Fetch",
-        BorrowedDutyPhase.ApproachingFire or BorrowedDutyPhase.AwaitingApplication when full => "Wildfire.Brigade.Deliver",
-        BorrowedDutyPhase.Returning => full ? "Wildfire.Brigade.ReturnWater" : "Wildfire.Brigade.Return",
+        (BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit, 0) => BucketDuty.Fetch,
+        (BorrowedDutyPhase.ApproachingFire or BorrowedDutyPhase.AwaitingApplication, 1) => BucketDuty.Deliver,
+        (BorrowedDutyPhase.Returning, 1) => BucketDuty.ReturnWater,
+        (BorrowedDutyPhase.Returning, 0) => BucketDuty.Return,
+        _ => BucketDuty.None
+    };
+
+    internal static string? Message(this BucketDuty duty) => duty switch
+    {
+        BucketDuty.Fetch => "Wildfire.Brigade.Fetch",
+        BucketDuty.Deliver => "Wildfire.Brigade.Deliver",
+        BucketDuty.ReturnWater => "Wildfire.Brigade.ReturnWater",
+        BucketDuty.Return => "Wildfire.Brigade.Return",
         _ => null
     };
 }

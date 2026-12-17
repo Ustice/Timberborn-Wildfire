@@ -96,8 +96,7 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
     {
         if (_duty is { } duty && duty)
         {
-            if (duty.CarriesBucket && duty.NativeExecutionOwned)
-                return BrigadePanel.BucketMessage(duty.Phase, duty.WaterStock == 1);
+            if (duty.CurrentBucketDuty.Message() is { } message) return message;
             if (duty.HasPendingBucket) return "Wildfire.Brigade.Holding";
         }
         return _worker is { } worker && worker && worker.Employed && worker.Workplace &&

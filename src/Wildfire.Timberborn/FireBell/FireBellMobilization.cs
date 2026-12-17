@@ -78,6 +78,24 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
 
     public string Describe(FireBellStation bell, ILoc loc) => Describe(Observe(bell), loc);
 
+    // A pending offer is not a worker. Resolve again on click because the
+    // previous runner can finish or leave the crew between panel updates.
+    internal BorrowedDutyExecutor? FindVolunteer(FireBellStation bell)
+    {
+        BorrowedDutyExecutor? best = null;
+        var priority = BucketDuty.None;
+        foreach (var (actor, station) in _active)
+        {
+            if (!ReferenceEquals(station, bell) || !actor) continue;
+            var duty = actor.CurrentBucketDuty;
+            if (duty <= priority) continue;
+            best = actor;
+            priority = duty;
+            if (priority == BucketDuty.Deliver) break;
+        }
+        return best;
+    }
+
     internal BrigadeReport Observe(FireBellStation bell)
     {
         var activity = new BrigadeActivity();

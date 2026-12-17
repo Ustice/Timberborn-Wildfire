@@ -12,7 +12,7 @@ def audit(folder, source):
     check_package(folder, "SeasonObserver")
     require(digest(source) == digest(folder / "copy" / (folder.name + ".timber")), "Wrong source")
     mode = (folder / "brigade-panel").read_text()
-    require(mode in ("before", "after"), "Unknown replay")
+    require(mode in ("before", "after", "find"), "Unknown replay")
     trips, _, _, staff, _ = crew(folder / "opening.timber")
     require(trips == crew(source)[0], "Active buckets changed on reload")
     require(staff == ["96302ec6-7c0e-4511-9a95-a77365ade10c"], "Wrong keeper")
@@ -31,6 +31,9 @@ def audit(folder, source):
             require(not goods and not trip.get("Phase"), "Equipment still in use after release")
     log = (folder / "game.log").read_text()
     require("Exception:" not in log and "wildfire_brigade_bucket status=unavailable" not in log, "Runtime failure")
+    if mode == "find":
+        require(f"BRIGADE found={actor}" in log.splitlines(), "Bell did not select the loaded volunteer")
+        require((folder / "duty-bell.png").stat().st_size > 0, "Missing bell panel")
     expected = [
         ("keeper", "Idle", "Bell keeper · Calls volunteers from the bell."),
         ("fetch", "FetchingWater", "Fire brigade · Fetching water with an empty bucket."),

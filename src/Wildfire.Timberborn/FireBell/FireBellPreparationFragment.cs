@@ -1,4 +1,6 @@
 using Timberborn.CameraSystem;
+using Timberborn.SelectionSystem;
+using Timberborn.EntitySystem;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.FireResponse;
 using Timberborn.BaseComponentSystem;
@@ -25,17 +27,20 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
 
     private readonly FireBellMobilization _mobilization;
     private readonly CameraService _camera;
+    private readonly EntitySelectionService _selection;
+    private Button _showVolunteer = null!;
     private readonly FireSafetyField _field;
     private readonly WardenTargetSelector _targets;
     private ApproachLocator _locator = null!;
     private ResponseFireLocator _fires = null!;
 
     public FireBellPreparationFragment(ILoc loc, FireBellMobilization mobilization, FireSafetyField field, CameraService camera,
-        WardenTargetSelector targets)
+        WardenTargetSelector targets, EntitySelectionService selection)
     {
         _loc = loc;
         _mobilization = mobilization;
         _camera = camera;
+        _selection = selection;
         _field = field;
         _targets = targets;
     }
@@ -53,6 +58,9 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         _fires = new(_loc, _targets, () => _bell is { Finished: true } post && post && post.Access.Accesses.Count > 0
             ? post.Access.Accesses[0] : null, FireBellStation.ResponseRange, point => _camera.MoveTargetTo(point));
         _root.Add(_fires.Button);
+        _showVolunteer = FirePanel.ActionButton(_loc.T("Wildfire.FireBell.ShowVolunteer"), ShowVolunteer);
+        _showVolunteer.name = "WildfireShowVolunteer";
+        _root.Add(_showVolunteer);
         _locator = new(_loc, _field, point => _camera.MoveTargetTo(point));
         _root.Add(_locator.Button);
         _volunteers = AddToggle("Wildfire.FireBell.Volunteers");
@@ -69,6 +77,16 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         _root.Add(_tankHelp);
         ClearFragment();
         return _root;
+    }
+
+    private void ShowVolunteer()
+    {
+        if (_bell is not { Finished: true } bell || !bell || _mobilization.FindVolunteer(bell) is not { } actor) return;
+        var entity = actor.GetComponent<EntityComponent>();
+        if (!entity || entity.Deleted) return;
+        var position = entity.GameObject.transform.position;
+        _selection.Select(entity);
+        _camera.MoveTargetTo(position);
     }
 
     private Toggle AddToggle(string key)
@@ -115,9 +133,11 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         _root.style.display = DisplayStyle.Flex;
         _fires.Refresh();
         _volunteers.style.display = donor ? DisplayStyle.Flex : DisplayStyle.None;
-        bool tankControl = bell && _bell!.Finished;
-        _tankBackup.style.display = tankControl ? DisplayStyle.Flex : DisplayStyle.None;
-        _tankHelp.style.display = tankControl ? DisplayStyle.Flex : DisplayStyle.None;
+        bool finishedBell = bell && _bell!.Finished;
+        _tankBackup.style.display = finishedBell ? DisplayStyle.Flex : DisplayStyle.None;
+        _tankHelp.style.display = finishedBell ? DisplayStyle.Flex : DisplayStyle.None;
+        _showVolunteer.style.display = finishedBell && _mobilization.FindVolunteer(_bell!) is not null
+            ? DisplayStyle.Flex : DisplayStyle.None;
         if (bell)
         {
             var station = _bell!;
