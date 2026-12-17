@@ -32,6 +32,16 @@ class MembershipTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "families"):
                 membership([opening, dict(change, member_changes=wrong)])
 
+    def test_quiet_intervals_can_change_several_existing_objects(self):
+        quiet = dict(NEXT, refreshed_plants=3, refreshed_buildings=1)
+        arrival = dict(quiet, member_created=1)
+        report = membership([FIRST, quiet, arrival, dict(quiet, refreshed_plants=0)])["withoutLifetimeEvents"]
+        self.assertEqual(report, {"intervals": 2, "plants": {"intervals": 1, "rows": 3},
+                                  "buildings": {"intervals": 2, "rows": 2}})
+        for bad in [NEXT, dict(quiet, refreshed_plants=9), dict(quiet, refreshed_buildings=-1)]:
+            with self.assertRaisesRegex(ValueError, "refresh counts"):
+                membership([FIRST, quiet, bad])
+
     def test_changes_can_all_be_silent(self):
         result = membership([FIRST, dict(NEXT, member_removed=2, missed_removed=2, member_count=6,
                                           native_projection_reused="False")])

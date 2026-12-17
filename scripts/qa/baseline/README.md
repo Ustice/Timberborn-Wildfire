@@ -198,6 +198,24 @@ The comparison rejects missing counters, impossible totals, another seed in the 
 
 For a separate independent audit use `WildfireStreamPlants=true WildfireVerifyProjection=true` with a season or factory trial. Each shortcut checks against a fresh reading. `rechecked_streamed_plants` counts hits during the second pass alone. The ordinary plant counter also includes visits during a first pass that subsequently failed. Do not add those counts to estimate distinct plants.
 
+### What a lifetime listener misses
+
+`membership.withoutLifetimeEvents` counts intervals after the opening with
+zero entity creation or deletion events. Each reported family shows how
+many of these intervals still refreshed existing material and the total
+number of rows refreshed. A row can recur in multiple intervals. Omitted
+families lack instrumentation in older runs. Full rebuilds can change
+other rows, so these counts are a lower bound on outstanding work.
+
+| Recorded opening | Intervals | Added / removed owners | Missed lifetime events for those changes | Quiet intervals | Quiet plant refreshes | Quiet building refreshes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fresh Plains | 563 | 14 / 0 | 0 | 548 | 85 in 79 intervals | 0 |
+| Established district | 710 | 42 / 42 | 0 | 647 | 5 in 5 intervals | 102 in 95 intervals |
+
+Use lifetime events as evidence about membership. Test growth, stock and
+placement separately against full reads before depending on notifications
+for those facts. Neither run proves coverage on other saves.
+
 ## Reading native lists
 
 For the ordinary clock, run `bun scripts/qa/baseline/play.ts wildfire` without trial flags. Under `fuel.costs.all`, the `bodies` timer covers live object projection including identity and history checks. The `environment` timer measures field capture outside body checks. When present, `fieldWorker` measures the water and soil work that can overlap those checks. Serial reads report zero worker time. Do not add worker time to the frame total. All three measurements fall inside `capture`, which includes the recheck. Separate medians are not additive. Older logs without either detailed timer still work.
@@ -249,3 +267,18 @@ Six of the nine membership changes still took at least 50 ms on screen.
 An independent projection run compared 20 observations including four
 patches with full native reads. It forced full membership validation even
 when the identity order matched.
+
+### A new plant in an established projection
+
+A 940-tick Plains trace at 3× alternated the 0.1.0.35 and revised paths in
+ABBA order across membership changes. Twelve trees and two crops appeared.
+Each group had seven single-dispatch frames. Median native capture fell
+from 16.99 to 14.79 ms. This includes the extra time staging tree readings
+on the first visit. Median frame time was 50.82 and 49.72 ms respectively.
+Four original and one revised frame took at least 50 ms. These are different
+events in a small sample, so use the regular speed sweep to assess skipping.
+
+An independent full projection run checked 115 dispatches including shutdown.
+It verified 111 reused layouts, four membership changes and 15 patches.
+The audit also compared the paired body and inventory arrays with separately
+sorted captures.

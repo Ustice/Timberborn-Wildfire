@@ -268,6 +268,22 @@ def preparation(plans):
     return totals
 
 
+def quiet_refreshes(plans):
+    """Count actual material refreshes that a create/delete-only listener would miss."""
+    intervals = plans[1:]  # The opening snapshot establishes the listener's baseline.
+    quiet = [row for row in intervals if not int(row["member_created"]) and not int(row["member_deleted"])]
+    result = {"intervals": len(quiet)}
+    for family in ("plants", "buildings", "piles"):
+        key = "refreshed_" + family
+        if not any(key in row for row in intervals):
+            continue  # Older probes did not report every family.
+        require(all(0 <= int(row.get(key, -1)) <= int(row["member_count"]) for row in intervals),
+                "Incomplete or invalid refresh counts for " + family)
+        counts = [int(row[key]) for row in quiet]
+        result[family] = {"intervals": sum(n > 0 for n in counts), "rows": sum(counts)}
+    return result
+
+
 def membership(plans):
     """Distinguish native lifetime events from changes in admitted fire owners."""
     stats = defaultdict(int)
@@ -316,7 +332,7 @@ def membership(plans):
     require(before is not None, "No membership readings")
     if grouped:
         stats["families"] = dict(families)
-    return dict(stats, closing=before)
+    return dict(stats, closing=before, withoutLifetimeEvents=quiet_refreshes(plans))
 
 
 def stage_report(rows, plans, samples):
