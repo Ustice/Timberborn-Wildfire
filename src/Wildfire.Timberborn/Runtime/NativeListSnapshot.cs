@@ -42,15 +42,15 @@ internal sealed class NativeListSnapshot<T> where T : class
     internal static long VerifiedHits => Interlocked.Read(ref _verifiedHits);
 #endif
 
-    internal bool IsStrictPrefixOf(ReadOnlyList<T> current) =>
-        Items.Length < current.Count && SameReferences(current);
-
-    private bool SameReferences(ReadOnlyList<T> current)
+    internal int CommonPrefixLength(ReadOnlyList<T> current)
     {
-        for (int i = 0; i < Items.Length; i++)
-            if (!ReferenceEquals(Items[i], current[i])) return false;
-        return true;
+        int limit = Math.Min(Items.Length, current.Count);
+        int index = 0;
+        while (index < limit && ReferenceEquals(Items[index], current[index])) index++;
+        return index;
     }
+
+    private bool SameReferences(ReadOnlyList<T> current) => CommonPrefixLength(current) == Items.Length;
 
     // Private layout is optional. Probe the closed generic type once. The
     // source identity matters even when two equal-sized lists share a version.

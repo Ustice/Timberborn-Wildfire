@@ -31,24 +31,27 @@ public sealed class ComponentIdentityTests
     }
 
     [Fact]
-    public void AppendRequiresEveryPriorReferenceAtItsOriginalIndex()
+    public void PartialWalkStopsBeforeAReplacementReorderingOrRemoval()
     {
         var first = new Component(1);
         var second = new Component(1);
         var items = new List<Component> { first, second };
         var view = items.AsReadOnlyList();
         var snapshot = new NativeListSnapshot<Component>(view);
-        Assert.False(snapshot.IsStrictPrefixOf(view));
+        Assert.Equal(2, snapshot.CommonPrefixLength(view));
         items.Add(new Component(2));
-        Assert.True(snapshot.IsStrictPrefixOf(view));
+        Assert.Equal(2, snapshot.CommonPrefixLength(view));
         Assert.False(snapshot.Matches(view));
         items[1] = new Component(1);
-        Assert.False(snapshot.IsStrictPrefixOf(view));
+        Assert.Equal(1, snapshot.CommonPrefixLength(view));
         items[1] = second;
+        items.RemoveRange(1, 2);
+        Assert.Equal(1, snapshot.CommonPrefixLength(view));
+        items.Add(second);
         items.Reverse(0, 2);
-        Assert.False(snapshot.IsStrictPrefixOf(view));
+        Assert.Equal(0, snapshot.CommonPrefixLength(view));
         items.RemoveRange(0, 2);
-        Assert.False(snapshot.IsStrictPrefixOf(view));
+        Assert.Equal(0, snapshot.CommonPrefixLength(view));
     }
 
     [Fact]

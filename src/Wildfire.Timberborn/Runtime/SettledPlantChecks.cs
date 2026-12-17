@@ -36,14 +36,17 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         check.Identity.Ordinary && !check.Facts.Body.IsHarvestedTree &&
         check.Facts.Plant is { Template: not null } plant ? plant : null;
 
-    private PlantChecks? CheckPlantBindings(NativeProjection projection, PlantReadToken pairing, bool rebuilding = false)
+    private PlantChecks? CheckPlantBindings(NativeProjection projection, PlantReadToken pairing, int? retainedPrefix = null)
     {
 #if WILDFIRE_STREAM_PLANTS
         return null;
 #else
-        int count = projection.Bodies.Length;
-        if (count < 4096 || !CanCheckPlants.Value) return null;
-        var result = new PlantChecks(new bool[count], new PlantMatch[count]);
+        int size = projection.Bodies.Length;
+        int count = retainedPrefix ?? size;
+        if (size < 4096 || count < size / 2 || !CanCheckPlants.Value) return null;
+        // Both readers stop before the first changed entity. The array is
+        // indexed by the prior Guid order, including holes in that order.
+        var result = new PlantChecks(new bool[size], new PlantMatch[size]);
         int ReadRange(int start, int end)
         {
             int inspected = 0;
@@ -61,8 +64,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         void ReadLive()
         {
-            foreach (var index in projection.ReadOrder)
+            for (int i = 0; i < count; i++)
             {
+                int index = projection.ReadOrder[i];
                 var check = projection.Bodies[index];
                 if (StandingPlant(check) is not { } plant) continue;
                 bool tree = CanCheckTree(check, plant);
@@ -70,9 +74,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 if (tree)
                 {
                     // A growth refresh can retain the old world's equivalent
-                    // declarations. An append rebuild publishes the checked
+                    // declarations. A membership rebuild publishes the checked
                     // body's own declarations, even if its sorted slot moves.
-                    var declarations = rebuilding ? check.Facts.Declarations : projection.World.InventoryDeclarations!.Bodies[index];
+                    var declarations = retainedPrefix.HasValue ? check.Facts.Declarations : projection.World.InventoryDeclarations!.Bodies[index];
                     if (!plant.TryStageStandingTree(check.Facts.Body, declarations, pairing)) continue;
                 }
                 else if (!MatchesTreeHeight(check.Entity, check.Facts)) continue;

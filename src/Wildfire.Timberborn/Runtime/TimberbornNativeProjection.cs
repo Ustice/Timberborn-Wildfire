@@ -215,13 +215,20 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private bool[]? _resolved;
         private PlantChecks? _priorPlants;
 
-        internal void CheckBeforeAppend(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection)
+        internal void CheckBeforeRebuild(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection)
         {
-            if (projection.Entities.IsStrictPrefixOf(provider._entities.Entities))
-                _priorPlants = provider.CheckPlantBindings(projection, Pairing, rebuilding: true);
+            // Only visit entities still present at the same positions. The
+            // registry also contains beavers, exclusions and other non-bodies.
+            // Translate the verified prefix into material slots in native order.
+            var previous = projection.Entities;
+            int limit = previous.CommonPrefixLength(provider._entities.Entities);
+            int count = 0;
+            for (int i = 0; i < limit && count < _order.Length; i++)
+                if (ReferenceEquals(previous.Items[i], _bodies[_order[count]].Entity)) count++;
+            _priorPlants = provider.CheckPlantBindings(projection, Pairing, count);
         }
 
-        // Plant results are keyed by the old Guid order. An appended tree can
+        // Plant results are keyed by the old Guid order. A new tree can
         // sort anywhere in the rebuilt projection. Resolve by native slot first.
         internal bool MatchedTree(BodyCheck check) =>
             _priorPlants is not null && Resolved(check) &&
@@ -376,8 +383,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         refreshed = 0;
         if (!SameMembers(projection))
         {
-            // Still rebuild membership and admit every addition independently.
-            prefix?.CheckBeforeAppend(this, projection);
+            // Still rebuild membership and admit every changed slot independently.
+            prefix?.CheckBeforeRebuild(this, projection);
             return null;
         }
         foreach (var check in projection.Checks)
