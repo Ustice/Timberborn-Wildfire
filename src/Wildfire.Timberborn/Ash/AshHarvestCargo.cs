@@ -22,6 +22,45 @@ internal sealed class AshHarvestCargo
     internal bool HasAnyReservation => _reserver.CapacityReservation.Inventory is not null || _reserver.StockReservation.Inventory is not null;
     internal bool HasExactReservation => _reserver.HasReservedCapacity && IsUnit(_reserver.CapacityReservation.GoodAmount);
     internal bool IsOwnedUnit => _carrier.IsCarrying && _carrier.CarriedGood.Type == CarriedGoodType.Uncountable && IsUnit(_carrier.CarriedGood.GoodAmount);
+    // Observe an actual native load, never reconstruct goods from phase.
+    // A carrier with no surviving destination is normally emptied by
+    // GoodCarrierCapacityReserver.PostLoadEntity, even on a paused load.
+    private bool _loadedUnit;
+    private bool _observing;
+    internal void BeginLoad()
+    {
+        _observing = true;
+        _loadedUnit = IsOwnedUnit;
+        _carrier.CarriedGoodsChanged += Observe;
+    }
+    private void Observe(object sender, CarriedGoodsChangedEventArgs args)
+    {
+        if (!args.CarriedGood.IsEmpty) _loadedUnit = IsOwnedUnit;
+    }
+
+    internal void CompleteLoad(bool alive)
+    {
+        if (!_observing) return;
+        _observing = false;
+        _carrier.CarriedGoodsChanged -= Observe;
+        bool restore = alive && _loadedUnit && _cycle.HasCargo && Empty && !HasAnyReservation;
+        _loadedUnit = false;
+        if (restore) _resources.TransferInventory(() => TimberbornInventoryMutations.CarryHarvest(_carrier, Unit));
+    }
+
+    internal void SetDown(Action<GoodAmount> place)
+    {
+        Validate();
+        if (!IsOwnedUnit || HasAnyReservation)
+            throw new InvalidOperationException("Only loose, unreserved ash can be set down.");
+        _resources.TransferInventory(() =>
+        {
+            place(_carrier.CarriedGood.GoodAmount);
+            _carrier.EmptyHands();
+            _cycle.Finish();
+        });
+    }
+
     internal void Validate()
     {
         _cycle.ValidateCargo(_carrier.IsCarrying, IsOwnedUnit, _carrier.CarriedGood.GoodAmount.Amount);

@@ -123,7 +123,7 @@ public sealed class TimberbornFireWalkTests
     {
         var f = new Fixture();
         var type = f.Mod.GetType("Wildfire.Timberborn." + name)!;
-        var executor = Activator.CreateInstance(type, new object?[5])!;
+        var executor = Activator.CreateInstance(type, new object?[type.GetConstructors().Single().GetParameters().Length])!;
         type.GetField(walkField, Flags)!.SetValue(executor, f.Helper);
         object Key(string name) => type.GetField(name, Flags)!.GetValue(null)!;
         object phaseKey = Key("PhaseKey"), hoursKey = Key("HoursKey");

@@ -35,6 +35,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private readonly NativeResourceCoordinator _resources;
     private readonly ReferenceSerializer _references;
     private readonly INavigationService _navigation;
+    private readonly AshHarvestRecovery _recovery;
     private readonly AshHarvestCycle _cycle = new();
     private AshHarvestCargo _cargo = null!;
     private TimberbornFireWalk _ownedWalk = null!;
@@ -60,8 +61,8 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     public string StatusKey { get; private set; } = "Wildfire.Ash.Ready";
 
     public AshHarvestExecutor(TimberbornFireRuntime runtime, FireSafetyField field,
-        NativeResourceCoordinator resources, ReferenceSerializer references, INavigationService navigation)
-    { _runtime = runtime; _field = field; _resources = resources; _references = references; _navigation = navigation; }
+        NativeResourceCoordinator resources, ReferenceSerializer references, INavigationService navigation, AshHarvestRecovery recovery)
+    { _runtime = runtime; _field = field; _resources = resources; _references = references; _navigation = navigation; _recovery = recovery; }
 
     public void Awake()
     {
@@ -125,6 +126,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         }
         if (_restored)
         {
+            CompleteCargoLoad();
             _restored = false;
             _cargo.Validate();
             _ownedWalk.Stop();
@@ -140,8 +142,13 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
             if (!_replan && _cycle.WaitingForStorage) return ExecutorStatus.Running;
             if (Phase == AshHarvestPhase.HoldingForDeposit || _replan || !LiveDestination)
             {
+                bool retried = Phase == AshHarvestPhase.HoldingForDeposit;
                 _replan = false;
-                if (!PlanReturn()) return Hold("Wildfire.Ash.Holding");
+                if (!PlanReturn())
+                {
+                    if (retried || _needs.AnyNeedIsInCriticalState()) _recovery.Request(this);
+                    return Hold("Wildfire.Ash.Holding");
+                }
             }
             return WalkAndDeposit(hours);
         }
@@ -323,8 +330,27 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         _ownedWalk.Stop(); _cycle.Hold(); StatusKey = reason;
         return ExecutorStatus.Running;
     }
+    internal void CompleteCargoLoad()
+    {
+        if (_restored && _cycle.HasCargo) _cargo.CompleteLoad(!_mortal.Dead && !_mortal.ShouldDie);
+    }
+
+    internal bool CanSetDownAsh => Phase == AshHarvestPhase.HoldingForDeposit &&
+        !_mortal.Dead && !_mortal.ShouldDie && !_resources.IsIndeterminate && !_cargo.HasAnyReservation &&
+        _behavior.IsRunningExecutor<AshHarvestExecutor>() && _cargo.IsOwnedUnit;
+
+    internal void TrySetDownAsh(NativeAshPile pile)
+    {
+        var place = pile.At(Transform.position);
+        if (place == null) return;
+        _cargo.SetDown(place);
+        _ownedWalk.ReleasePause();
+        StatusKey = "Wildfire.Ash.Ready";
+    }
+
     public void DeleteEntity()
     {
+        if (_restored && _cycle.HasCargo) _cargo.CompleteLoad(false);
         if (Phase != AshHarvestPhase.Idle && !_resources.IsIndeterminate)
         {
             _resources.TransferInventory(_cargo.ReleaseReservation);
@@ -350,6 +376,11 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         _cycle.SelectGrade(state.Has(GradeKey) ? state.Get(GradeKey) : 0);
         _cell = state.Get(CellKey); _target = state.Get(TargetKey);
         _restored = Phase != AshHarvestPhase.Idle;
-        // Carrier/reservation entities may load later. Validate and touch movement only on the first owned Tick.
+        if (_cycle.HasCargo)
+        {
+            _cargo.BeginLoad();
+            _recovery.ObserveLoad(this);
+        }
+        // Movement waits for the first owned tick.
     }
 }

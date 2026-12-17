@@ -181,13 +181,15 @@ internal sealed class NativeReservationFixture : IDisposable
         Resources = Activator.CreateInstance(_mod.GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!)!;
     }
 
-    internal object CreateAshCargo(int contamination = 0)
+    internal object CreateAshCargo(int contamination = 0) => CreateAshCargo(out _, out _, contamination);
+    internal object CreateAshCargo(out object carrier, out object cycle, int contamination)
     {
         var carrying = _native.LoadNative("Timberborn.Carrying");
-        var cycle = Activator.CreateInstance(_mod.GetType("Wildfire.Timberborn.Ash.AshHarvestCycle")!)!;
+        carrier = Make(carrying.GetType("Timberborn.Carrying.GoodCarrier")!);
+        cycle = Activator.CreateInstance(_mod.GetType("Wildfire.Timberborn.Ash.AshHarvestCycle")!)!;
         Call(cycle, "SelectGrade", contamination);
         return Activator.CreateInstance(_mod.GetType("Wildfire.Timberborn.Ash.AshHarvestCargo")!, Flags, null,
-            new[] { Make(carrying.GetType("Timberborn.Carrying.GoodCarrier")!), Reserver, Resources, cycle }, null)!;
+            new[] { carrier, Reserver, Resources, cycle }, null)!;
     }
     internal void Reserve(bool capacity)
     {

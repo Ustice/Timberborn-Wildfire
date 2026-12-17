@@ -25,7 +25,8 @@ public sealed class AshHarvestNativeJobTests
         Field(workerType, "_behaviorManager").SetValue(worker, manager);
         var behaviorType = mod.GetType("Wildfire.Timberborn.Ash.AshHarvestBehavior")!;
         var behavior = RuntimeHelpers.GetUninitializedObject(behaviorType);
-        var executor = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.AshHarvestExecutor")!, new object?[5])!;
+        var executorType = mod.GetType("Wildfire.Timberborn.Ash.AshHarvestExecutor")!;
+        var executor = Activator.CreateInstance(executorType, new object?[executorType.GetConstructors().Single().GetParameters().Length])!;
         var workplaceBehavior = RuntimeHelpers.GetUninitializedObject(mod.GetType("Wildfire.Timberborn.Ash.TimberbornFertileAshFieldWorkplaceBehavior")!);
         var decision = behaviorType.GetMethod("Own", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(behavior, [executor])!;
         var decisionType = decision.GetType();

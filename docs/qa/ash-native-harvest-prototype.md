@@ -1,6 +1,6 @@
 # Native ash harvest prototype
 
-This is source/managed evidence for issue 83, not a game acceptance claim. The receipt shader contract is separately proven in [ash collection receipts](../reference/ash-collection-receipts.md). No game deployment or live save was performed for this worker rewrite.
+For issue 83, see the [destination loss trials](../TEST_PLAN.md#losing-the-flag-during-an-ash-delivery). The receipt shader contract is separately proven in [ash collection receipts](../reference/ash-collection-receipts.md).
 
 ## Implemented ownership
 
@@ -10,11 +10,28 @@ Native reservation ownership is read from raw GoodReserver references; its HasRe
 
 The simulator callback, carrier mutation, phase change, and producer rotation share the same synchronous resource/save guard. `AwaitingReceipt` is never serialized. An indeterminate step or native mutation freezes further resource dispatch and rejects saving until a real saved world is loaded. On the first owned executor tick after resource poison, both wardens and harvesters disable their late mover through RejectRoute before returning Running. Repeated poisoned ticks preserve the installed path, perform no private stop or inventory retry, and never reenable movement. Mortality still precedes the poison branch. Notification delivery runs separately. Wardens and ash alternate committed producer kinds; capacity rejection advances only the ordinary batch and spends neither resource.
 
-Return uses the native capacity reservation as the destination authority. It rechecks current access, actual arrival, safe position, exact reservation quantity, and actual carried type/quantity before `UnreserveCapacity → GiveProduced → EmptyHands → Idle`, all under the shared guard. A removed or unusable destination triggers the original gatherer then native closest district inventory lookup, each with safe-route admission. If the closest choice fails, it tries other currently eligible district inventories rather than treating that one failure as proof that no deposit is possible. No suitable result leaves the worker holding its native cargo, with a visible panel reason. No implicit CarryRoot handoff occurs.
+Return uses the native capacity reservation as the destination authority. It rechecks current access, actual arrival, safe position, exact reservation quantity, and actual carried type/quantity before `UnreserveCapacity → GiveProduced → EmptyHands → Idle`, all under the shared guard. A removed or unusable destination triggers the original gatherer then native closest district inventory lookup, each with safe-route admission. If the closest choice fails, it tries other currently eligible district inventories rather than treating that one failure as proof that no deposit is possible. If no suitable destination exists, the worker holds the cargo while retrying. A second failed search or a critical need requests a loose pile. No implicit CarryRoot handoff occurs.
 
 The active Behavior reference lives on the beaver (`AshHarvestBehavior`), not the gatherer. `Decision.TransferNow` preserves that reference even when native WorkerRoot wraps its workplace decision. `ReleaseWhenFinished` does not return to a deleted workplace. The registered `AshHarvestExecutor` is saved/restored by BehaviorManager exactly once; it is not a second IPersistentEntity. Load only deserializes. Native carrier/reservation validation and owned movement restart wait until the first manager-owned Tick after all entities load.
 
 Ordinary death wins before restored-cargo validation. It releases the owned reservation when resource state is safe and yields native mortality without a refund or production event. Native death/deletion may intentionally lose carried goods. It does not create an indeterminate transaction merely because a worker died. A poisoned resource state remains unsafe to save even when mortality proceeds.
+
+## When storage disappears
+
+In Experimental 1.1.2.9 the native `GoodCarrierCapacityReserver` can empty
+unreserved hands during entity post-load. The worker observes the actual
+one-unit load of the right grade. On the first update or owned tick a
+living worker can recover that unit once if its hands and reservations
+are now empty. An executor phase alone cannot authorize recovery. Native
+singleton post-load ran too early in the copied colony.
+
+After failed routing the worker keeps the goods until a frame update.
+The update checks ownership again and uses the game's recovered stack
+finder and factory or adds to a pile underfoot. It verifies a one-unit
+increase before clearing the carrier inside the shared save guard. A
+missing placement API leaves the unit with the worker. The game’s
+deferred demolition queue would leave a save window between removing
+the unit and creating the pile.
 
 ## Installed native evidence
 
@@ -43,7 +60,7 @@ Mixed-producer scheduling tests prove water/ash alternation, stale preferred wor
 Open prototype/release gaps:
 
 - Live travel, save/reload in each phase, actual capacity availability, output counting, UI rendering, and game-native event order remain unverified.
-- A living critically hungry worker unable to find storage retains cargo and executor ownership. Safe loose-good recovery is still a release blocker; it must not silently discard cargo.
+- If the native placement search cannot find a valid pile site, the worker still holds the unit and retries. Test completely blocked terrain and the contaminated grade separately.
 - The fallback now tries other active district inventories if the native closest choice cannot be used. It snapshots candidates, orders alternatives by straight-line distance, rechecks current district membership/capacity/native validator/blocking, then uses native reachability plus the existing safe-route and guarded reservation/walk. Full native suite956 passes and installed picker IL confirms these admission contracts; a focused native null-assignment fixture also proves fallback declines before navigation after district assignment is lost (removing the entry guard reproduces a null-reference failure). The actual farther-safe destination scenario and callback-driven reassignment still require live validation. This is not a shortest-safe-path guarantee.
 - Risk thresholds, four-hour outbound/return timeout, 16-cell collection radius, and 0.1-hour harvest duration are provisional.
 - No dedicated harvest animation is added. Shared whole-grid observation performance is unmeasured.

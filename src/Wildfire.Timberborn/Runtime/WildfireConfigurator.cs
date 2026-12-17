@@ -61,6 +61,7 @@ public sealed class WildfireConfigurator : Configurator
         MultiBind<TemplateModule>().ToProvider<SoapDishModule>().AsSingleton();
         Bind<ShowerService>().AsSingleton();
         Bind<SoapDishFragment>().AsSingleton();
+        Bind<AshHarvestRecovery>().AsSingleton();
         Bind<AshHarvestExecutor>().AsTransient();
         Bind<FertileAshOutput>().AsTransient();
         Bind<FertileAshOutputInitializer>().AsSingleton();

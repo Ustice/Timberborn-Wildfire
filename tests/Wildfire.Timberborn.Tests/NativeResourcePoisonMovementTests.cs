@@ -35,7 +35,7 @@ public sealed class NativeResourcePoisonMovementTests
             new object[] { (Action)(() => throw new InvalidOperationException("uncertain native mutation")) }));
         bool warden = kind == "Warden";
         var executorType = mod.GetType($"Wildfire.Timberborn.{(warden ? "FireResponse" : "Ash")}.{kind}Executor")!;
-        var executor = Activator.CreateInstance(executorType, new object?[5])!;
+        var executor = Activator.CreateInstance(executorType, new object?[executorType.GetConstructors().Single().GetParameters().Length])!;
         Field(executorType, warden ? "_delivery" : "_resources").SetValue(executor, resources);
         // Exercise the real new adapter's pause delegation. Field/route dependencies stay absent:
         // poison must not query navigation or touch the existing native destination.

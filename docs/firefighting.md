@@ -47,6 +47,8 @@ In [two trials with five burning oaks](qa/settlement-season.md#december-15--what
 
 Select a **Gatherer Flag** and choose which kind of ash to prioritize. Use **Find fertile ash** or **Find contaminated ash** to visit a loose deposit. Click again if the first one is out of reach. Both kinds share 20 spaces at the flag. If those fill up, set a warehouse to accept the ash and check that haulers can reach it.
 
+If you demolish a flag while a gatherer is carrying ash, the worker tries another safe destination. If that fails, look for a recovered goods pile near the worker. Free up storage so the district can collect it.
+
 **Fertile ash** helps growing plants. Use **Fertilize with ash** over crops or trees and check the nearby farmhouse or forester for pending deliveries. Fertile ash already under a living plant stays there.
 
 **Contaminated ash** can pollute soil and water. Collect it before flooding the area if you want to use it. Each faction can process ten units with one water. Leave room for one badwater at the workshop.

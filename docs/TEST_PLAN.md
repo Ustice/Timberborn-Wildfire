@@ -716,3 +716,19 @@ on different deposits at the same time. The two flags held one and three
 units respectively, with 36 left in the field. The earlier save fails
 the new check on the outbound checkpoint. This comparison demonstrates
 one avoided trip. Harvest totals also depend on planting and travel.
+
+### Losing the flag during an ash delivery
+
+[Reproduction and controls](../scripts/qa/season/README.md#demolish-a-flag-before-the-gatherer-returns)
+use an Iron Teeth day 218 copy on macOS Experimental 1.1.2.9. Removing
+the destination on 0.1.0.2 left one unit of fertile ash in native hands
+without a reservation. Reloading that save emptied the hands before the
+first work tick. The job still expected the unit and saving failed.
+
+The local candidate with adapter hash `b4938372964b` used the 0.1.0.2
+bundles. With the flag standing, one unit reached its inventory. With
+the flag removed, one unit reached a native recovered goods pile. The
+same candidate recovered the stranded 0.1.0.2 save, preserved the unit
+in a paused save and put it down by the fifth fire step. The pile and
+its unit survived another reload. No trial charged the ash field twice.
+These checks cover fertile ash and a valid pile site.
