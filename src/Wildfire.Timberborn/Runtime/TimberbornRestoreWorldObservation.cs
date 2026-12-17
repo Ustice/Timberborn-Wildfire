@@ -83,7 +83,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (check.Facts.Plant is { } plant && (!validated.Mixed || check.MatchedAtCapture))
             {
                 if (validated.Pairing is { } token) return plant.PairedState(token);
-                if (validated.Walk?.MatchedTree(check) == true) return plant.ReadStandingTree(declarations);
+                if (validated.Walk is { } walk && walk.MatchedTree(check)) return plant.PairedState(walk.Pairing);
                 return plant.ReadState(check.Entity, body, declarations, check.Reason);
             }
             if (check.Facts.Simple is { } simple && (!validated.Mixed || check.MatchedAtCapture))

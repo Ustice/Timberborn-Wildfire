@@ -36,7 +36,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         check.Identity.Ordinary && !check.Facts.Body.IsHarvestedTree &&
         check.Facts.Plant is { Template: not null } plant ? plant : null;
 
-    private PlantChecks? CheckPlantBindings(NativeProjection projection, PlantReadToken? pairing)
+    private PlantChecks? CheckPlantBindings(NativeProjection projection, PlantReadToken pairing, bool rebuilding = false)
     {
 #if WILDFIRE_STREAM_PLANTS
         return null;
@@ -67,11 +67,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 if (StandingPlant(check) is not { } plant) continue;
                 bool tree = CanCheckTree(check, plant);
                 if (!LivePlantMatches(check, plant, tree)) continue;
-                // A rebuilt membership has its own declaration order. Only stage
-                // readings for a walk that can retain this one.
-                if (tree && pairing is not null)
+                if (tree)
                 {
-                    var declarations = projection.World.InventoryDeclarations!.Bodies[index];
+                    // A growth refresh can retain the old world's equivalent
+                    // declarations. An append rebuild publishes the checked
+                    // body's own declarations, even if its sorted slot moves.
+                    var declarations = rebuilding ? check.Facts.Declarations : projection.World.InventoryDeclarations!.Bodies[index];
                     if (!plant.TryStageStandingTree(check.Facts.Body, declarations, pairing)) continue;
                 }
                 else if (!MatchesTreeHeight(check.Entity, check.Facts)) continue;

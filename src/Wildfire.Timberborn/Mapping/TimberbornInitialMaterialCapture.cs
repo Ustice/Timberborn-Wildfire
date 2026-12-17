@@ -330,10 +330,24 @@ public sealed class TimberbornInitialWorldCapture
     public TimberbornInitialWorldCapture(FireGrid grid, IEnumerable<TimberbornInitialMaterialBody> bodies,
         IEnumerable<TimberbornInitialExcludedEntity> excluded, IEnumerable<TimberbornInitialWaterSource> waterSources,
         TimberbornInitialEnvironmentCapture environment)
+        : this(grid, excluded, waterSources, environment, NativeFieldOrder.ByIdentity(bodies, static body => body.EntityId), null) { }
+
+    // The native reader has already ordered the complete checks once. Project
+    // directly into private arrays and verify every owner at its final slot.
+    internal static TimberbornInitialWorldCapture FromOrdered<T>(T[] checks,
+        Converter<T, TimberbornInitialMaterialBody> body, Converter<T, TimberbornBodyInventoryDeclarations> declarations,
+        IEnumerable<TimberbornInitialExcludedEntity> excluded, IEnumerable<TimberbornInitialWaterSource> waterSources,
+        TimberbornInitialEnvironmentCapture environment) =>
+        new(environment.Grid, excluded, waterSources, environment, Array.ConvertAll(checks, body),
+            TimberbornInventoryDeclarationCapture.FromOrdered(checks, declarations));
+
+    private TimberbornInitialWorldCapture(FireGrid grid, IEnumerable<TimberbornInitialExcludedEntity> excluded,
+        IEnumerable<TimberbornInitialWaterSource> waterSources, TimberbornInitialEnvironmentCapture environment,
+        TimberbornInitialMaterialBody[] bodies, TimberbornInventoryDeclarationCapture? declarations)
     {
         Environment = environment ?? throw new ArgumentNullException(nameof(environment));
         if (environment.Grid != grid) throw new ArgumentException("Body and environmental captures must share a grid.");
-        var captured = NativeFieldOrder.ByIdentity(bodies, static body => body.EntityId);
+        InventoryDeclarations = declarations;
         var omitted = NativeFieldOrder.ByIdentity(excluded, static entity => entity.EntityId);
         var water = NativeFieldOrder.ByIdentity(waterSources, static source => source.EntityId);
         // Only the much smaller exclusion and source sets need a cross-list
@@ -346,10 +360,12 @@ public sealed class TimberbornInitialWorldCapture
             if (!reserved.Add(source.EntityId)) throw Duplicate();
             CheckSlots(source.Footprint);
         }
-        for (int i = 0; i < captured.Length; i++)
+        for (int i = 0; i < bodies.Length; i++)
         {
-            var body = captured[i];
-            if ((i > 0 && captured[i - 1].EntityId == body.EntityId) || reserved.Contains(body.EntityId))
+            var body = bodies[i];
+            if (declarations is not null && declarations.Bodies[i].EntityId != body.EntityId)
+                throw new ArgumentException("Native declarations and bodies must have the same owners in the same order.");
+            if ((i > 0 && bodies[i - 1].EntityId == body.EntityId) || reserved.Contains(body.EntityId))
                 throw Duplicate();
             CheckSlots(body.Footprint);
         }
@@ -360,7 +376,7 @@ public sealed class TimberbornInitialWorldCapture
                 if (slots[i].CellIndex >= grid.CellCount)
                     throw new ArgumentOutOfRangeException(nameof(bodies), "A native footprint is outside the complete grid.");
         }
-        Grid = grid; Bodies = Array.AsReadOnly(captured); Excluded = Array.AsReadOnly(omitted); WaterSources = Array.AsReadOnly(water);
+        Grid = grid; Bodies = Array.AsReadOnly(bodies); Excluded = Array.AsReadOnly(omitted); WaterSources = Array.AsReadOnly(water);
     }
     public TimberbornInitialWorldCapture(FireGrid grid, IEnumerable<TimberbornInitialMaterialBody> bodies,
         IEnumerable<TimberbornInitialExcludedEntity> excluded, IEnumerable<TimberbornInitialWaterSource> waterSources,

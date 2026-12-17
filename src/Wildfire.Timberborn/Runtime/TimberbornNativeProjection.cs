@@ -218,7 +218,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal void CheckBeforeAppend(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection)
         {
             if (projection.Entities.IsStrictPrefixOf(provider._entities.Entities))
-                _priorPlants = provider.CheckPlantBindings(projection, pairing: null);
+                _priorPlants = provider.CheckPlantBindings(projection, Pairing, rebuilding: true);
         }
 
         // Plant results are keyed by the old Guid order. An appended tree can
@@ -445,8 +445,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     {
         internal NativeProjection Project(TimberbornInitialEnvironmentCapture environment)
         {
-            var world = new TimberbornInitialWorldCapture(environment.Grid, Ordered.Select(check => check.Facts.Body),
+            var world = TimberbornInitialWorldCapture.FromOrdered(Ordered, static check => check.Facts.Body,
+                static check => check.Facts.Declarations, Excluded, WaterSources, environment);
+#if WILDFIRE_VERIFY_PROJECTION
+            var independent = new TimberbornInitialWorldCapture(environment.Grid, Ordered.Select(check => check.Facts.Body),
                 Excluded, WaterSources, environment, new(Ordered.Select(check => check.Facts.Declarations)));
+            if (!world.SameReadings(independent))
+                throw new InvalidOperationException("Ordered native projection differs from independent capture.");
+#endif
             return new(world, Membership, History, Checks, Ordered, ReadOrder, Reusable);
         }
     }

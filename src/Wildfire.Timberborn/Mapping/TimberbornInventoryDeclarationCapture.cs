@@ -21,11 +21,16 @@ public sealed class TimberbornBodyInventoryDeclarations
 public sealed class TimberbornInventoryDeclarationCapture
 {
     public TimberbornInventoryDeclarationCapture(IEnumerable<TimberbornBodyInventoryDeclarations> bodies)
+        : this(NativeFieldOrder.ByIdentity(bodies, static body => body.EntityId)) { }
+
+    internal static TimberbornInventoryDeclarationCapture FromOrdered<T>(T[] rows,
+        Converter<T, TimberbornBodyInventoryDeclarations> read) => new(Array.ConvertAll(rows, read));
+
+    private TimberbornInventoryDeclarationCapture(TimberbornBodyInventoryDeclarations[] copied)
     {
-        var copied = NativeFieldOrder.ByIdentity(bodies, static body => body.EntityId);
         for (int i = 1; i < copied.Length; i++)
-            if (copied[i - 1].EntityId == copied[i].EntityId)
-                throw new ArgumentException("Duplicate inventory declaration owner.", nameof(bodies));
+            if (copied[i - 1].EntityId.CompareTo(copied[i].EntityId) >= 0)
+                throw new ArgumentException("Expected unique inventory declaration owners in Guid order.");
         Bodies = Array.AsReadOnly(copied);
     }
     public IReadOnlyList<TimberbornBodyInventoryDeclarations> Bodies { get; }

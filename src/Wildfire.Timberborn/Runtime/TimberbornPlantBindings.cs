@@ -99,9 +99,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return true;
         }
 
-        internal TimberbornRetainedBodyObservation ReadStandingTree(TimberbornBodyInventoryDeclarations declarations) =>
-            ObserveStandingTree(declarations, Growth?.GrowthProgress, null);
-
         private TimberbornRetainedBodyObservation ObserveStandingTree(
             TimberbornBodyInventoryDeclarations declarations, float? growth, PlantReadToken? token) =>
             Publish(new NativePlantState(null, Life!.IsDead, Tree: true, growth,
