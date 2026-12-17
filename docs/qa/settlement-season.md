@@ -2546,3 +2546,16 @@ In the damaged save all three platforms had overrides on the finished and uncove
 In an unstaffed 100-beaver Folktails district, we introduced one spark at a factory and left the settlement running until dawn. The player build (`1822a04d6f0f`) reported coverage and missed the fact that a building caught fire. Its building reports still expected the legacy damage path. The new package (`856155b9c376`) followed the live owner of each ignition and warned “Building on fire. Beyond response range.” The camera targeted the factory on step 1 in both trials.
 
 Both trials lost two factories and made all 250 dispatches. The last fueled flame appeared at 14 and 35 respectively. The last heat appeared at 38 and 44. Both had at least 60 clear steps before dawn. The openings had the same seed, wind, clock and material cells, but the active fields first differed on step 3. The forecast was due to change later. These results show eventual cooling, not identical spread or a change to the tuning. Keep the two archives for investigation of native destruction and recovered stock.
+
+### December 17 · Can a nearby pond save the paper district?
+
+We ran the [warehouse water supply comparison](../../scripts/qa/season/README.md#warehouse-water-supply) with the extracted 0.1.0.31 Mac package on Experimental 1.1.2.9. Both copies of the working Folktails district started with 100 residents, the same Fire Bell and workplace permissions, tank backup enabled and 1,159 water in the large tank. The prepared basin cost four units before equalizing tank stock. At step 3 it held 0.799 m of water. Both runs had two safe banks, identical opening fire and air, and matching wind for all 250 steps.
+
+| Supply | Water applied on steps | Peak burning cells | Burning cells at dawn | Damage records at dawn |
+| --- | --- | ---: | ---: | ---: |
+| Empty basin, tank backup | 20, 39, 56, 88 | 166 | 6 | 104 |
+| Filled basin, tank backup | 15, 18 | 2 | 0 | 1 |
+
+The first difference in active cells came on step 15 with the first shore throw. The second throw ended the fire inside the warehouse footprint. The tank runner put out the original cell on step 20, but the fire spread beyond the warehouse footprint on step 27 and the origin caught again on step 33. The fifth tank bucket went back unused. The warehouse itself survived both times.
+
+These two runs show why the first few steps matter. The bell allows one backup runner at a time and multiple shore volunteers. The comparison includes both travel time and crew size. This pair cannot isolate the benefit of an earlier arrival. Count physical fills, throws and returns to measure water use while other workers move tank stock.
