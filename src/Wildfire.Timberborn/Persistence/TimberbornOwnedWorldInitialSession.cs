@@ -36,9 +36,21 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             var initial = TimberbornInitialSimulationAssembly.Build(registry, environment, plan);
             var bindings = registry.CaptureBindings();
             var consequences = TimberbornWildfirePersistenceCodec.CaptureConsequences(damage);
-            var history = consumer.CopyStagedHistoryDuringCapture();
+            var history = consumer.CopyHistoryDuringCapture();
             history.ValidateAssociation(initial, bindings, consequences);
             _ = new TimberbornOwnedMaterialSnapshot(initial, bindings, history);
+#if !WILDFIRE_COLD_LAYOUT
+            // Publish the same sealed damage profiles used by complete restore.
+            // General registrations have mutable descriptors and would require
+            // another full accounting comparison on every unchanged tick.
+            bool rememberLayout = !capture.Bodies.Any(body => body.IsHarvestedTree);
+            if (rememberLayout)
+            {
+                damage = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(grid, history,
+                    consequences, capture.Bodies, inventories);
+                consumer = TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, damage, effects, guard, history);
+            }
+#endif
             TSimulator? simulator = null;
             try
             {
@@ -60,8 +72,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 #if !WILDFIRE_COLD_LAYOUT
                 // Initial accounting has no independent lifecycle observations.
                 // A cut tree needs generation and remnant checks on its first read.
-                if (!capture.Bodies.Any(body => body.IsHarvestedTree))
-                    session.RememberLoadedLayout(capture, history);
+                if (rememberLayout) session.RememberLoadedLayout(capture, history);
 #endif
                 return session;
             }

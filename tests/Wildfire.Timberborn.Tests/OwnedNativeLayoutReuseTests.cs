@@ -251,6 +251,8 @@ public sealed partial class OwnedWorldAdvancementTests
     {
         using var f = new Fixture();
         var loaded = f.Session.Registry;
+        var history = f.Guard.CaptureAtRest(f.Session.Consumer.CopyHistoryForLifecycleDuringCapture);
+        Assert.True(f.Session.Damage.HasRestoredAccounting(history.Owners));
         f.LifecycleStep();
         Assert.Same(loaded, f.Session.Registry);
         AssertLifecycleProfile("layout_change=None ", f.Session.LastLifecycleProfile);
