@@ -201,7 +201,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
     private bool PrepareTrip(FireBellStation bell, Volunteer volunteer, ref BellStandby standby)
     {
         var (donor, actor, origin, target) = volunteer;
-        var storage = actor.FindReturnInventory(origin);
+        var storage = actor.FindReturnInventory(origin, bell);
         if (storage is null)
         {
             if (standby != BellStandby.NoShore) standby = BellStandby.NoStorage;
@@ -232,6 +232,8 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
     {
         var district = bell.GetComponent<DistrictBuilding>()?.District;
         if (district is null) return false;
+        if (bell.Returns && bell.Returns.Enabled && bell.Returns.HasUnreservedCapacity(WardenEquipment.Bucket) &&
+            bell.GetComponent<IInventoryValidator>() is { ValidInventory: true }) return true;
         var registry = district.GetComponent<DistrictInventoryRegistry>();
         foreach (var tank in registry.ActiveInventoriesWithCapacity(WardenEquipment.WaterId))
             if (tank && tank.Enabled && tank.HasUnreservedCapacity(WardenEquipment.Bucket))

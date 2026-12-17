@@ -16,7 +16,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     private Toggle _volunteers = null!, _tankBackup = null!;
     private Label _tankHelp = null!;
     private readonly record struct BellState(string? Closure, int Keepers, int Capacity,
-        int Participants, BrigadeReport Response);
+        int Participants, BrigadeReport Response, int? Returns);
 
     private BellState? _displayed;
     private FireBellStation? _bell;
@@ -123,10 +123,11 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
             var station = _bell!;
             _tankBackup.SetValueWithoutNotify(station.AllowTankWater);
             var closure = BrigadePanel.Closure(station.Finished, station.Operational, _fire?.Dangerous == true, _fire?.Damaged == true);
+            int? returns = station.Finished ? station.Returns.AmountInStock(WardenEquipment.WaterId) : null;
             var state = closure is null
                 ? new BellState(null, station.Workplace.NumberOfAssignedWorkers, station.Workplace.MaxWorkers,
-                    station.ParticipatingWorkplaces, _mobilization.Observe(station))
-                : new BellState(closure, 0, 0, 0, default);
+                    station.ParticipatingWorkplaces, _mobilization.Observe(station), returns)
+                : new BellState(closure, 0, 0, 0, default, returns);
             var report = state.Response;
             _locator.Show(closure is null && report.Standby == BellStandby.NoApproach &&
                 report.Crew == default && report.Pending == 0 ? station.Obstruction : null);
@@ -146,6 +147,8 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
             _loc.T("Wildfire.FireBell.Keepers", state.Keepers, state.Capacity) +
             "\n" + FireBellMobilization.Describe(state.Response, _loc) +
             "\n" + _loc.T("Wildfire.FireBell.Participants", state.Participants);
+        if (state.Returns is { } water)
+            status += "\n" + _loc.T("Wildfire.FireBell.Returns", water, FireBellStation.BrigadeLimit);
         return status + "\n" + _loc.T("Wildfire.FireBell.Coverage", FireBellStation.ResponseRange, FireBellStation.BrigadeLimit);
     }
 }

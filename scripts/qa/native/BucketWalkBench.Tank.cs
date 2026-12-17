@@ -81,8 +81,12 @@ internal sealed partial class BucketWalkBench
             Require(BorrowedDutyExecutor.CanHoldReturns(tank), "Full water tank did not accept future returns");
             filter.Disallow();
             Require(!crews.TryOffer(workplace, actor) && !actor.HasReservations &&
-                actor.FindReturnInventory(actor.ResponseOrigin) == null && !FireBellMobilization.HasBucketStorage(bell),
+                actor.FindReturnInventory(actor.ResponseOrigin, bell) == null && !FireBellMobilization.HasBucketStorage(bell),
                 "An obsolete water filter authorized the shore trip");
+            bell.Returns.TakeExisting(WardenEquipment.Bucket);
+            Require(actor.FindReturnInventory(actor.ResponseOrigin, bell) == bell.Returns &&
+                FireBellMobilization.HasBucketStorage(bell), "Free bell space did not restore a return route");
+            bell.Returns.GiveExisting(WardenEquipment.Bucket);
             Require(tank.AmountInStock("Water") == 30, "Changing filters moved water");
             filter.Allow("Water");
         }
@@ -95,7 +99,7 @@ internal sealed partial class BucketWalkBench
             // Now test an open tank just above the reserve floor. A stock
             // reservation should affect only the backup offer.
             tank.TakeExisting(new GoodAmount("Water", 14));
-            Require(actor.FindReturnInventory(actor.ResponseOrigin) == tank, "Return space missing");
+            Require(actor.FindReturnInventory(actor.ResponseOrigin, bell) == tank, "Return space missing");
             tank.ReserveStock(WardenEquipment.Bucket);
             Set(crews, "_nextRefresh", 0f);
             crews.UpdateSingleton();

@@ -33,7 +33,7 @@ public sealed partial class BorrowedDutyExecutor
         var owners = new Dictionary<Vector3, Inventory>();
         IEnumerable<Vector3> Entrances()
         {
-            foreach (var (store, point) in WaterStores(origin, previous))
+            foreach (var (store, point) in RecoveryStores(origin, previous))
                 if (_resources.WaterReturns.HasRoom(store) && owners.TryAdd(point, store)) yield return point;
         }
 
@@ -46,11 +46,16 @@ public sealed partial class BorrowedDutyExecutor
 
     // A prospective volunteer has no cargo. Keep this frequent admission
     // check direct-only and reserve the bypass search for actual returns.
-    internal Inventory? FindReturnInventory(Vector3 origin)
+    internal Inventory? FindReturnInventory(Vector3 origin, FireBellStation bell)
     {
         if (!_citizen.HasAssignedDistrict) return null;
-        foreach (var (store, point) in WaterStores(origin, null))
+        foreach (var (store, point) in DistrictStores(origin, null))
             if (_field.SafeRoute(origin, point)) return store;
+
+        // A new trip can rely on its own bell without a district tank.
+        if (UsableReturnInventory(bell.Returns, requireCapacity: true))
+            foreach (var point in ReturnAccesses(bell.Returns))
+                if (_field.SafeRoute(origin, point)) return bell.Returns;
 
         // A full district tank can be a destination for a future return.
         // This is only a plan. The recovery job still needs real free space
@@ -73,11 +78,26 @@ public sealed partial class BorrowedDutyExecutor
          CanHoldReturns(store) && UsableReturnInventory(store, requireCapacity: false) &&
          DistrictWaterStock().Contains(store));
 
-    private IEnumerable<(Inventory Store, Vector3 Point)> WaterStores(Vector3 origin, Inventory? previous)
+    private IEnumerable<(Inventory Store, Vector3 Point)> RecoveryStores(Vector3 origin, Inventory? previous)
     {
         if (previous is not null && UsableReturnInventory(previous, requireCapacity: true))
             foreach (var point in ReturnAccesses(previous)) yield return (previous, point);
 
+        foreach (var destination in DistrictStores(origin, previous)) yield return destination;
+
+        // A stranded bucket may use another surviving bell in this district.
+        // A former Warden still needs ordinary district storage for the pack.
+        if (_returnBehavior.ReturningTank) yield break;
+        foreach (var bell in _roster.Bells.Snapshot)
+        {
+            if (!bell || ReferenceEquals(bell.Returns, previous) ||
+                !UsableReturnInventory(bell.Returns, requireCapacity: true)) continue;
+            foreach (var point in ReturnAccesses(bell.Returns)) yield return (bell.Returns, point);
+        }
+    }
+
+    private IEnumerable<(Inventory Store, Vector3 Point)> DistrictStores(Vector3 origin, Inventory? previous)
+    {
         var registry = _citizen.AssignedDistrict.GetComponent<DistrictInventoryRegistry>();
         var alternatives = new List<Inventory>();
         foreach (var store in registry.ActiveInventoriesWithCapacity(WardenEquipment.WaterId))
@@ -128,6 +148,10 @@ public sealed partial class BorrowedDutyExecutor
             !ReferenceEquals(building.District, _citizen.AssignedDistrict) ||
             inventory.GetComponent<IInventoryValidator>() is not { ValidInventory: true } ||
             inventory.GetComponent<BlockableObject>() is not { IsUnblocked: true }) return false;
+        // The rack deliberately has no public input, so it cannot appear in
+        // ActiveInventoriesWithCapacity. Require the exact live inventory.
+        if (inventory.GetComponent<FireBellStation>() is { } bell && ReferenceEquals(inventory, bell.Returns))
+            return bell.Operational && (!requireCapacity || inventory.HasUnreservedCapacity(WardenEquipment.Bucket));
         return !requireCapacity || inventory.HasUnreservedCapacity(WardenEquipment.Bucket) &&
             _citizen.AssignedDistrict.GetComponent<DistrictInventoryRegistry>()
                 .ActiveInventoriesWithCapacity(WardenEquipment.WaterId).Contains(inventory);

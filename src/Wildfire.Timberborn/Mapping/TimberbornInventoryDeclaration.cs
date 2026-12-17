@@ -1,7 +1,7 @@
 namespace Wildfire.Timberborn.Mapping;
 
 // Declared native capability, independent of physical stock and admitted material/effect roles.
-public enum TimberbornNativeInventoryRole { Stockpile, SimpleOutput, GoodStack, Manufactory, RecoveredGoodStack, WardenStation = 5, FertileAshOutput = 6, ConstructionSite = 7, BreedingPod = 8, SoapDish = 9, GoodConsumingBuilding = 10 }
+public enum TimberbornNativeInventoryRole { Stockpile, SimpleOutput, GoodStack, Manufactory, RecoveredGoodStack, WardenStation = 5, FertileAshOutput = 6, ConstructionSite = 7, BreedingPod = 8, SoapDish = 9, GoodConsumingBuilding = 10, BucketReturns = 11 }
 
 public sealed record TimberbornInventoryDeclaration
 {
@@ -17,7 +17,7 @@ public sealed record TimberbornInventoryDeclaration
         TimberbornNativeInventoryRole.SimpleOutput or TimberbornNativeInventoryRole.FertileAshOutput or
         TimberbornNativeInventoryRole.Manufactory or TimberbornNativeInventoryRole.WardenStation or
         TimberbornNativeInventoryRole.ConstructionSite or TimberbornNativeInventoryRole.BreedingPod or
-        TimberbornNativeInventoryRole.SoapDish or TimberbornNativeInventoryRole.GoodConsumingBuilding;
+        TimberbornNativeInventoryRole.BucketReturns or TimberbornNativeInventoryRole.SoapDish or TimberbornNativeInventoryRole.GoodConsumingBuilding;
 
     // Native retains paid building costs here after completion. They belong to structural
     // accounting, not an additional stored-good material or ordinary stock withdrawal.

@@ -3,6 +3,7 @@ using Timberborn.Buildings;
 using Timberborn.Common;
 using Timberborn.Goods;
 using Timberborn.EntitySystem;
+using Timberborn.Emptying;
 using Timberborn.EnterableSystem;
 using Timberborn.InventorySystem;
 using Timberborn.GameDistricts;
@@ -43,7 +44,15 @@ internal static class BurnRangeBench
             var gate = Empty<Enterable>();
             var keepers = new List<Worker>();
             Set(bellJobs, "_assignedWorkers", keepers);
-            Bind(bellHost, local, gate, bell, bellRange, bellPause, bellJobs, bellEntity, Empty<BlockObject>(), Empty<BuildingAccessible>());
+            bell.Returns = Empty<Inventory>();
+            var validator = Empty<Emptiable>();
+            BindWithLookups(bellHost, new[] { typeof(IInventoryValidator) }, local, gate, bell, bellRange,
+                bellPause, bellJobs, bellEntity, Empty<BlockObject>(), Empty<BuildingAccessible>(), new global::Timberborn.TemplateSystem.TemplateSpec { TemplateName = "Wildfire.FireBell.Folktails" }, validator,
+                bell.Returns, new Inventories());
+            validator.EnableComponent();
+            ConfigureStorage(bell.Returns, Goods("Water"), StorableGood.CreateGiveableAndTakeable("Water"),
+                "Wildfire.BucketReturns", FireBellStation.BrigadeLimit);
+            Set(bell.Returns, "<PublicOutput>k__BackingField", true);
             Set(bellAccess, "_accesses", new List<Vector3> { new(0.5f, 2, 4.5f) });
             Set(bell, "<Access>k__BackingField", bellAccess);
             Set(bell, "<Workplace>k__BackingField", bellJobs);
@@ -132,6 +141,19 @@ internal static class BurnRangeBench
             Set(membership, "<District>k__BackingField", Empty<DistrictCenter>());
             Require(Alert(0) == "Wildfire.FireBell.NoParticipation", "A neighboring district supplied the brigade");
             Set(membership, "<District>k__BackingField", district);
+            stores.Add(bell.Returns);
+            Require(Review() == covered with { SitesWithoutWardenWater = 1 } &&
+                Alert(0) == "Wildfire.FireAlert.Keeper" &&
+                !stores.ActiveInventoriesWithCapacity("Water").Contains(bell.Returns),
+                "Shore crew required a tank or haulers could supply the bell");
+            Set(validator, "<IsMarkedForEmptying>k__BackingField", true);
+            Require(Alert(0) == "Wildfire.FireAlert.NoBucketStorage", "Bell accepted returns while emptying");
+            Set(validator, "<IsMarkedForEmptying>k__BackingField", false);
+            bell.Returns.GiveExisting(new GoodAmount("Water", FireBellStation.BrigadeLimit));
+            bell.AllowTankWater = true;
+            Require(stores.ActiveInventoriesWithStock("Water").Contains(bell.Returns) &&
+                !BorrowedDutyExecutor.HasSpareWater(bell.Returns, 0), "Bell became a backup tank");
+            bell.AllowTankWater = false;
             Require(Review() == covered with { SitesWithoutBucketStorage = 1, SitesWithoutWardenWater = 2 } &&
                 Alert(0) == "Wildfire.FireAlert.NoBucketStorage" &&
                 coverage.AlertKey(grid, sites[0].Cell, true) == "Wildfire.BuildingFire.NoBucketStorage",

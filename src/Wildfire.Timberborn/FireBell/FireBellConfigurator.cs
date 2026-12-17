@@ -2,6 +2,8 @@ using Bindito.Core;
 using Timberborn.EntityPanelSystem;
 using Timberborn.TemplateInstantiation;
 using Timberborn.WorkSystem;
+using Timberborn.InventorySystem;
+using Timberborn.Emptying;
 
 namespace Wildfire.Timberborn.FireBell;
 
@@ -11,6 +13,7 @@ public sealed class FireBellConfigurator : Configurator
     protected override void Configure()
     {
         Bind<FireBellStation>().AsTransient();
+        Bind<FireBellReturnsInitializer>().AsSingleton();
         Bind<FireBellRange>().AsTransient();
         Bind<BellPresentation>().AsTransient();
         Bind<FireBellRoster>().AsSingleton();
@@ -24,10 +27,17 @@ public sealed class FireBellConfigurator : Configurator
 
     private sealed class Module : IProvider<TemplateModule>
     {
+        private readonly FireBellReturnsInitializer _returns;
+        public Module(FireBellReturnsInitializer returns) => _returns = returns;
+
         public TemplateModule Get()
         {
             TemplateModule.Builder builder = new();
             builder.AddDecorator<WildfireFireBellSpec, FireBellStation>();
+            builder.AddDedicatedDecorator<FireBellStation, Inventory>(_returns);
+            builder.AddDecorator<FireBellStation, Emptiable>();
+            builder.AddDecorator<FireBellStation, EmptyInventoriesWorkplaceBehavior>();
+            builder.AddDecorator<FireBellStation, RemoveUnwantedStockWorkplaceBehavior>();
             builder.AddDecorator<FireBellStation, FireBellRange>();
             builder.AddDecorator<FireBellStation, BellPresentation>();
             builder.AddDecorator<FireBellStation, WaitInsideIdlyWorkplaceBehavior>();

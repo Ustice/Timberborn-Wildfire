@@ -28,7 +28,10 @@ public sealed class NativeBuildingRangeTests
     {
         using var f = new Fixture();
         var providerType = f.Mod.GetType($"Wildfire.Timberborn.{configurator}+Module")!;
-        var provider = Activator.CreateInstance(providerType, Instance, null, Array.Empty<object>(), null)!;
+        object[] dependencies = building == "FireBell"
+            ? [Activator.CreateInstance(f.Mod.GetType("Wildfire.Timberborn.FireBell.FireBellReturnsInitializer")!, new object?[1])!]
+            : [];
+        var provider = Activator.CreateInstance(providerType, Instance, null, dependencies, null)!;
         var nativeUi = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.RangedEffectBuildingUI", "RangedEffectBuildingUIConfigurator"));
         var modules = Array.CreateInstance(f.T("Timberborn.TemplateInstantiation", "TemplateModule"), 2);
         modules.SetValue(providerType.GetMethod("Get")!.Invoke(provider, null), 0);

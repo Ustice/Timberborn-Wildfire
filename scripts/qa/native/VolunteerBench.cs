@@ -31,7 +31,7 @@ internal sealed class VolunteerBench : IDisposable
     {
         var worker = Empty<Worker>();
         var resources = new NativeResourceCoordinator();
-        actor = new BorrowedDutyExecutor(new BorrowedDutyFixture(), null, resources, null, null);
+        actor = new BorrowedDutyExecutor(new BorrowedDutyFixture(), null, resources, null, null, new FireBellRoster());
         var owner = Empty<EntityComponent>();
         SetState(owner, "_entityState", "Initialized");
         var citizen = Empty<Citizen>();

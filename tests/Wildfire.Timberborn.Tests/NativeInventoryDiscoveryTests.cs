@@ -87,6 +87,22 @@ public sealed class NativeInventoryDiscoveryTests
     }
 
     [Fact]
+    public void ReturnedBucketsAreOrdinaryPhysicalStockSeparateFromBellConstruction()
+    {
+        using var f = new Fixture();
+        const string name = "Wildfire.BucketReturns";
+        f.Native.InitializeNamedInventory(name);
+        var site = f.InventoryNamed("ConstructionSite");
+        var result = f.Validate([f.Inventory, site],
+            [("ConstructionSite", site), ("BucketReturns", f.Inventory)]);
+        Assert.Equal(new[] { "ConstructionSite", name }, f.Names(result));
+        var returns = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.BucketReturns, name);
+        Assert.False(returns.IsConstructionStock);
+        TimberbornInventoryDeclarationCapture.RequireMaterialSupport(TimberbornInitialBodyShape.Structure,
+            [new(TimberbornNativeInventoryRole.ConstructionSite, "ConstructionSite"), returns]);
+    }
+
+    [Fact]
     public void GathererFruitAndSimulatedAshHaveSeparateDeclaredOutputs()
     {
         using var f = new Fixture();

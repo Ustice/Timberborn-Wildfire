@@ -50,7 +50,7 @@ public sealed class BorrowedDutyQaNativeTests
         var fixtureType = mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyFixture")!;
         var fixture = Activator.CreateInstance(fixtureType)!;
         var executorType = mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyExecutor")!;
-        var executor = Activator.CreateInstance(executorType, new object?[5])!;
+        var executor = Activator.CreateInstance(executorType, new object?[6])!;
         var progress = Field(executorType, "_progress").GetValue(executor)!;
         progress.GetType().GetMethod("Restore")!.Invoke(progress, new object[] { 3, .5f, false });
         var id = Guid.NewGuid();

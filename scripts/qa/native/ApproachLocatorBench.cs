@@ -1,4 +1,5 @@
 using Timberborn.CameraSystem;
+using Timberborn.InventorySystem;
 using Timberborn.EnterableSystem;
 using Timberborn.GameDistricts;
 using Timberborn.StatusSystem;
@@ -36,6 +37,7 @@ internal static class ApproachLocatorBench
             ["Wildfire.FireBell.AwaitingKeeper"] = "On the way",
             ["Wildfire.FireBell.NoShore"] = "Need water",
             ["Wildfire.FireBell.Participants"] = "Participants {0}",
+            ["Wildfire.FireBell.Returns"] = "Returns {0}/{1}",
             ["Wildfire.FireBell.Coverage"] = "Range {0} crew {1}",
             ["Wildfire.ShowFire.One"] = "Show fire · 1 tile burning",
             ["Wildfire.ShowFire.Many"] = "Show fire · {0} tiles burning",
@@ -170,8 +172,10 @@ internal static class ApproachLocatorBench
             Set(status, "_damage", StatusToggle.CreatePriorityStatus("Damage", "Damage"));
             var gate = Empty<Enterable>();
             var district = Empty<DistrictBuilding>();
+            station.Returns = Empty<Inventory>();
             BindWithLookups(host, new[] { typeof(FireBrigadeWorkplace) }, station, workplace, Empty<PausableBuilding>(),
-                status, gate, district);
+                status, gate, district, station.Returns, new Inventories(), Empty<global::Timberborn.EntitySystem.EntityComponent>());
+            ConfigureStorage(station.Returns, Goods("Water"), "Water", "Wildfire.BucketReturns", FireBellStation.BrigadeLimit);
             Set(district, "<District>k__BackingField", Empty<DistrictCenter>());
             var worker = Empty<Worker>();
             var entry = Empty<Enterer>();
@@ -196,6 +200,9 @@ internal static class ApproachLocatorBench
                 Require(panel.Query<Label>().ToList().Any(l => l.text.Contains(text)), "Missing bell state: " + text);
             }
             Expect("Keepers 0/1\nVacant");
+            Expect("Returns 0/3");
+            station.Returns.GiveExisting(WardenEquipment.Bucket);
+            Expect("Returns 1/3");
             staff.Add(worker);
             Expect("Keepers 1/1\nOn the way");
             staff.Clear();

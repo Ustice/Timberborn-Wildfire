@@ -34,6 +34,7 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
     private static readonly PropertyKey<Vector3> PointKey = new("Point");
     private static readonly PropertyKey<Vector3> DestinationKey = new("Destination");
     private readonly BorrowedDutyFixture _fixture;
+    private readonly FireBellRoster _roster;
     private readonly FireSafetyField _field;
     private readonly NativeResourceCoordinator _resources;
     private readonly ReferenceSerializer _references;
@@ -61,8 +62,8 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
     private EntityComponent _entity = null!;
     public Guid EntityId => _entity.EntityId;
     public BorrowedDutyExecutor(BorrowedDutyFixture fixture, FireSafetyField field, NativeResourceCoordinator resources,
-        ReferenceSerializer references, INavigationService navigation)
-    { _fixture = fixture; _field = field; _resources = resources; _references = references; _navigation = navigation; }
+        ReferenceSerializer references, INavigationService navigation, FireBellRoster roster)
+    { _roster = roster; _fixture = fixture; _field = field; _resources = resources; _references = references; _navigation = navigation; }
     public void Awake()
     {
         _entity = GetComponent<EntityComponent>();

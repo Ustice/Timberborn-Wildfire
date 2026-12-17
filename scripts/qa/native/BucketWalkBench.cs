@@ -4,6 +4,9 @@ using Timberborn.Persistence;
 using System.Runtime.Serialization;
 using Timberborn.BehaviorSystem;
 using Timberborn.Buildings;
+using Timberborn.Emptying;
+using Timberborn.BlockingSystem;
+using Timberborn.Goods;
 using Timberborn.Carrying;
 using Timberborn.Characters;
 using Timberborn.CharacterNavigation;
@@ -98,7 +101,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         var list = Empty<Needs>();
         var navigator = Empty<Navigator>();
         var walk = new WalkToPositionExecutor(new PositionDestinationFactory(navigation, null));
-        actor = new BorrowedDutyExecutor(new BorrowedDutyFixture(), field, resources, references, navigation);
+        actor = new BorrowedDutyExecutor(new BorrowedDutyFixture(), field, resources, references, navigation, bell.Mobilization.Roster);
         recovery = new BorrowedDutyBehavior(resources, references, null);
         host.transform.position = new Vector3(4.5f, 1, .5f);
         rig = WalkRig.Dry(host, out speed, owner, actor, recovery, manager, bucket, equipment, new Inventories(),
@@ -193,8 +196,20 @@ internal sealed partial class BucketWalkBench : IDisposable
         var post = Empty<Workplace>();
         var gate = Empty<Enterable>();
         var coverage = Empty<DistrictBuilding>();
-        Bind(tower, station, new TemplateSpec { TemplateName = "Bell" }, post, Empty<PausableBuilding>(),
-            coverage, gate, bell, access);
+        var validator = Empty<Emptiable>();
+        bell.Returns = Empty<Inventory>();
+        BindWithLookups(tower, new[] { typeof(IInventoryValidator) }, station, new TemplateSpec { TemplateName = "Bell" },
+            post, Empty<PausableBuilding>(), coverage, gate, bell, access, validator,
+            new BlockableObject(), bell.Returns, new Inventories());
+        Set(access, "_accessibleValidators", new List<IAccessibleValidator>());
+        access.EnableComponent();
+        validator.EnableComponent();
+        ConfigureStorage(bell.Returns, Goods("Water"), StorableGood.CreateGiveableAndTakeable("Water"),
+            "Wildfire.BucketReturns", FireBellStation.BrigadeLimit);
+        Set(bell.Returns, "<PublicOutput>k__BackingField", true);
+        // Keep the tank-specific fixtures dependent on tank availability.
+        bell.Returns.GiveExisting(new GoodAmount("Water", FireBellStation.BrigadeLimit));
+        bell.Returns.Disable();
         Set(coverage, "<District>k__BackingField", district);
         var attendant = Empty<Worker>();
         var entry = Empty<Enterer>();

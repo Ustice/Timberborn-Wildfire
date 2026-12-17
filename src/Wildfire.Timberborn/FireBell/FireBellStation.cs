@@ -7,6 +7,7 @@ using Timberborn.BlockSystem;
 using Timberborn.BlueprintSystem;
 using Timberborn.Buildings;
 using Timberborn.Navigation;
+using Timberborn.InventorySystem;
 using Timberborn.WorkSystem;
 using Timberborn.EnterableSystem;
 using Wildfire.Timberborn.FireResponse;
@@ -34,6 +35,7 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
     internal BlockedApproach? Obstruction { get; set; }
     public Workplace Workplace { get; private set; } = null!;
     public Accessible Access { get; private set; } = null!;
+    public Inventory Returns { get; internal set; } = null!;
     public bool Finished { get; private set; }
     public bool Operational => Finished && ResponseWorkplace.Available(Workplace);
     public bool HasKeeper => KeeperIssue is null;
@@ -76,6 +78,7 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
     internal int ParticipatingWorkplaces { get; set; }
     public void OnEnterFinishedState()
     {
+        Returns.Enable();
         Finished = true;
         Mobilization.Roster.Bells.Register(GetComponent<EntityComponent>().EntityId, this);
     }
@@ -83,6 +86,7 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
     public void OnExitFinishedState()
     {
         Finished = false;
+        Returns.Disable();
         Mobilization.Roster.Bells.Remove(GetComponent<EntityComponent>().EntityId, this);
     }
 }

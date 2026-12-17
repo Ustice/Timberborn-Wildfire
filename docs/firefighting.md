@@ -9,7 +9,7 @@ In the Mac playtest, **Folktails benefit from a short trip to the bank. Iron Tee
 | Water | Clean shore first, optional tank backup | The station holds up to 20 units of clean water |
 | Main cost | Volunteers leave their regular jobs | The district supplies the station and can also make foam |
 
-On the development branch, **Plan a burn** checks the watch before you light the fire. If nobody is on watch, check that a path connects the entrance to a District Center, then check staffing and hours. A keeper needs at least one workplace in the same district to allow brigade duty. If the review warns about unused buckets, set a connected tank to **Water**. A full tank still works. Clearing its filter stops it accepting returns even before the haulers empty it. An on-duty Warden needs water at the station or in the pack. The review flags those shortages separately. Even with those checks clear, smoke can still block a route.
+On the development branch, **Plan a burn** checks the watch before you light the fire. If nobody is on watch, check that a path connects the entrance to a District Center, then check staffing and hours. A keeper needs at least one workplace in the same district to allow brigade duty. If the review warns about unused buckets, make room at the bell or set a connected tank to **Water**. A full tank still works. Clearing its filter stops it accepting returns even before the haulers empty it. An on-duty Warden needs water at the station or in the pack. The review flags those shortages separately. Even with those checks clear, smoke can still block a route.
 
 ## Protecting a bakery
 
@@ -26,10 +26,10 @@ If **unsafe heat** closes the bell, adding workers will not get it ringing again
 Walk the route in your head from a workplace to a clean bank, then from the bank to the trees. A bell beside the forest can still leave a volunteer with a long walk. Try opening a path to a nearer stretch of river that will stay deep enough through drought. A pond beside a side road can do two jobs. It can supply the water and give volunteers a way around smoke on the main road.
 
 - **The bell is quiet.** A keeper can be assigned but off duty. The bell needs someone inside during their working hours. Check the panel for a blocked entrance or a keeper who has yet to arrive. Select nearby staffed workplaces in the same district and enable **Allow fire brigade duty** at the ones that can spare workers.
-- **The alarm sounds but nobody leaves.** Check for available workers and a reachable water tank. On the development branch, a full tank can still serve as a return destination. If a volunteer brings back an unused bucket, it stays in their equipment until there is room to put it away. You can leave drinking water backup off and still use the shore.
+- **The alarm sounds but nobody leaves.** Check for available workers and a safe return route. The Fire Bell can hold up to three unused buckets, so volunteers can work from shore without a tank. If the bell fills, the district can use the returned water or you can add a tank set to **Water**. Leave drinking water backup off to keep tank water in reserve.
 - **Volunteers cannot fill a bucket.** Check the path to the bank and keep a little over 0.2 m of clean water in the pickup tile.
 
-**Keep a tank set to Water during the alarm.** A volunteer at the bank can turn back empty if the destination stops accepting returns. In [one crossing test](../scripts/qa/season/README.md#closing-the-last-tank-during-an-alarm), briefly clearing the filters delayed the first throw from step 12 to step 28. The fire spread through six more dead pines. Neither run used drinking water.
+Select the bell to see how much returned water it holds. Volunteers prefer a reachable store with space. If a return destination closes before pickup, a volunteer may turn back empty and try again. After pickup, a volunteer keeps any unused water until a safe place to put it away becomes available.
 
 ### When the river dries up
 

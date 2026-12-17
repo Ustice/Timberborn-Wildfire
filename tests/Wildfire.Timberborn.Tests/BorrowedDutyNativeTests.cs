@@ -25,7 +25,7 @@ public sealed class BorrowedDutyNativeTests
         var behaviorType = mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyBehavior")!;
         var behavior = RuntimeHelpers.GetUninitializedObject(behaviorType);
         var executorType = mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyExecutor")!;
-        var executor = Activator.CreateInstance(executorType, new object?[5])!;
+        var executor = Activator.CreateInstance(executorType, new object?[6])!;
         var decision = behaviorType.GetMethod("Own", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(behavior, new[] { executor })!;
         var decisionType = decision.GetType();
         var wrapped = decisionType.GetMethod("TransferNow")!.Invoke(null, new[] { nativeJob, decision })!;
