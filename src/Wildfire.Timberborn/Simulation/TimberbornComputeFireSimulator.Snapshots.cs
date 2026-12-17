@@ -14,6 +14,8 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
     private uint[]? _cellWords;
 #if WILDFIRE_STAGE_TRACE
     private int _planeReads;
+    private long _scanDuration;
+    internal double ScanMilliseconds => _scanDuration * (1000d / System.Diagnostics.Stopwatch.Frequency);
 #endif
 #if WILDFIRE_VERIFY_PROJECTION || WILDFIRE_AUDIT_FIELD_DELTAS
     private FireSimSnapshotBuffers? _auditReadback;
@@ -119,8 +121,14 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
 
     internal void PrepareBaseline(TimberbornNativeMaterialRegistry registry)
     {
+#if WILDFIRE_STAGE_TRACE
+        long scanStart = System.Diagnostics.Stopwatch.GetTimestamp();
+#endif
         if (_step.PeekSettledMaterial(this, out var cells, out var companion, out var targets, out var slots) is { } read)
             BaselineScan.Advance(read, registry, cells, companion, targets, slots);
+#if WILDFIRE_STAGE_TRACE
+        _scanDuration += System.Diagnostics.Stopwatch.GetTimestamp() - scanStart;
+#endif
 #if WILDFIRE_SLICE_REGISTRY
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         if (registry.PrepareCopy(512) != 0)

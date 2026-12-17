@@ -30,7 +30,12 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             else if (before && prior != next) taint++;
             else other++;
         }
-        return FormattableString.Invariant($" scan_prefix={prefix} water_enter={enter} water_leave={leave} water_class_changed={taint} other_baseline={other} owner_requests={owners}");
+        var scan = "";
+#if WILDFIRE_STAGE_TRACE
+        if (Simulator is TimberbornComputeFireSimulator measured)
+            scan = FormattableString.Invariant($" frame_scan_cells={measured.BaselineScan.CheckedCells} frame_scan_ms={measured.ScanMilliseconds:F3}");
+#endif
+        return FormattableString.Invariant($"{scan} scan_prefix={prefix} water_enter={enter} water_leave={leave} water_class_changed={taint} other_baseline={other} owner_requests={owners}");
     }
 #endif
 

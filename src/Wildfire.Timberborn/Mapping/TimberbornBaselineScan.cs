@@ -16,14 +16,16 @@ internal sealed class TimberbornBaselineScan
     private IReadOnlyDictionary<int, TimberbornResolvedMaterialCell>? _desired;
     private int _through;
     private bool _stopped;
+#if WILDFIRE_STAGE_TRACE
+    internal long CheckedCells { get; private set; }
+#endif
 
     internal void Advance(FireSimStepCoordinator.SettledMaterialRead read,
         TimberbornNativeMaterialRegistry registry, ReadOnlySpan<ushort> cells,
         ReadOnlySpan<uint> companion, ReadOnlySpan<uint> targets, ReadOnlySpan<uint> slots)
     {
-        if (!ReferenceEquals(read, _read) || !SameLayout(registry))
+        if (!read.SharesPlanesWith(_read) || !SameLayout(registry))
         {
-            _read = read;
             _registry = registry;
             _desired = registry.DesiredCells;
             _owners?.Dispose();
@@ -32,6 +34,9 @@ internal sealed class TimberbornBaselineScan
             _through = 0;
             _stopped = false;
         }
+        // Progress belongs to the planes and registry. Permission to use it
+        // belongs only to the exact snapshot observed on this update.
+        _read = read;
         if (_owners is { } pending)
         {
             bool? matched = CheckOwners(pending, targets, slots);
@@ -44,14 +49,20 @@ internal sealed class TimberbornBaselineScan
         }
         if (_stopped) return;
         int end = _through + Math.Min(CellsPerUpdate, cells.Length - _through);
+#if WILDFIRE_STAGE_TRACE
+        int start = _through;
+#endif
         for (; _through < end; _through++)
         {
             if (!RequiresBaselineChange(registry, cells, companion, targets, _through)) continue;
             // The synchronous pass must include the first potential removal.
             _stopped = true;
-            return;
+            break;
         }
-        _stopped = _through == cells.Length;
+        _stopped |= _through == cells.Length;
+#if WILDFIRE_STAGE_TRACE
+        CheckedCells += _through - start + (_through < end ? 1 : 0);
+#endif
     }
 
     // The dense pass detects old owners that should disappear. This pass

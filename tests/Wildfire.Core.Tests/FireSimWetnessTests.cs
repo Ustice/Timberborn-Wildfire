@@ -24,6 +24,7 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         using var subscription = step.Subscribe(listener);
         step.StageSettledField(backend, 1);
         Assert.True(step.TryObserveSettledField(backend, out var original, out var air));
+        var before = step.PeekSettledMaterial(backend, out _, out _, out _);
         var key = step.PlanSettledField(backend, _ => step.PlanningSequence);
         step.RegisterChange(new(1, SetWater: 1));
         step.RegisterChange(new(0, SetWater: 3));
@@ -39,6 +40,9 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.Equal(2, backend.Applied.Length);
         Assert.Empty(step.StageSettledField(backend, 1));
         Assert.True(step.TryObserveSettledField(backend, out var flooded, out var unchangedAir));
+        var changed = step.PeekSettledMaterial(backend, out _, out _, out _);
+        Assert.NotNull(before);
+        Assert.False(changed!.SharesPlanesWith(before));
         Assert.NotSame(original, flooded);
         Assert.Equal(source.Cells, original);
         Assert.Equal([wet, dry], flooded);
@@ -54,6 +58,9 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.Equal(6u, Assert.Single(backend.Rested));
         step.StageSettledField(backend, 1);
         Assert.True(step.TryObserveSettledField(backend, out var resting, out var restingAir));
+        var later = step.PeekSettledMaterial(backend, out _, out _, out _);
+        Assert.True(later!.SharesPlanesWith(changed));
+        Assert.False(later.SharesPlanesWith(before));
         Assert.Same(flooded, resting);
         Assert.Same(air, restingAir);
         Assert.Equal(1, backend.Captures);

@@ -87,6 +87,17 @@ Two further diagnostic replays used the same Plains opening, requested speed 1 a
 
 The combined run had 118 rests. All 144 step frames still exceeded 50 ms. The longest took 333 ms and the run included one collection. Native body checks remained expensive at 22.22 ms median. Completion callbacks include construction safety and other listeners. These runs show lower typical cost and no clear improvement in the longest stalls. They do not measure the cost of fighting a fire.
 
+### Material scans between steps
+
+Two more speed 1 replays of the same opening measured the CPU work spread over rendered frames. The diagnostic `frameScan` counters accumulate from initialization through the last accepted plan. Time includes owner checks and calls that have no cells left to visit. The cell count covers only the dense pass.
+
+| Scan policy | Dense cells checked | Cumulative scan time (ms) | Step frame median (ms) |
+| --- | ---: | ---: | ---: |
+| Restart at each publication | 309,460,992 | 4,062 | 67.40 |
+| Carry across uninterrupted rest | 51,707,904 | 657 | 66.84 |
+
+These totals cover 240 native ticks and 144 fire steps with no ignitions in each run. The saving is mostly between steps. The mod still spends time reading native entities and reconciling the world on step frames.
+
 ## First update
 
 Run two short trials to isolate loading from the first scheduled fire step. Each stops at 30 native ticks. The second compiles an extra check into the disposable build. It prepares the layout before publishing a new fire world, rejects any requested material edits and leaves the normal first step responsible for reading the live colony. Neither trial requests an ignition. Check both the added load work and intervals after the first step before considering any change to normal builds.

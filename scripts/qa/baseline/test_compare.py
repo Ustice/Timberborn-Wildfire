@@ -163,6 +163,19 @@ class FrameTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rebuild_counts(rows, log.replace("tick=1", "tick=2"))
 
+    def test_frame_scan_uses_the_last_cumulative_reading_in_the_trial(self):
+        rows = [Interval(65, 0, 2, 0), Interval(80, 2, 4, 0)]
+        log = "\n".join(
+            f"wildfire_owned_runtime_profile tick={t} layout_reused=True "
+            f"capture_ms=1 reread_ms=0 membership_ms=1 plan_ms=3 frame_scan_cells={cells} frame_scan_ms={ms}\n"
+            f"wildfire_timberborn_delta_consumer_completed tick={t} started_burning=0"
+            for t, cells, ms in [(1, 65536, 1), (2, 65536, 1.125), (3, 80000, 2)])
+        self.assertEqual(rebuild_counts(rows, log)["frameScan"], dict(cells=65536, elapsedMs=1.125))
+        for replacement in ("0 frame_scan_ms=2", "65536 frame_scan_ms=nan", "65536 frame_scan_ms=.5", "65536"):
+            bad = log.replace("65536 frame_scan_ms=1.125", replacement)
+            with self.assertRaises(ValueError):
+                rebuild_counts(rows, bad)
+
     def test_stage_medians_cover_exactly_the_accepted_steps(self):
         rows = [Interval(65, 0, 2, 0), Interval(119, 2, 4, 1)]
         log = "\n".join(

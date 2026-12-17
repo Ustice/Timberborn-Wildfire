@@ -132,13 +132,25 @@ public sealed partial class FireSimStepCoordinator
         companion = current?.CompanionFields;
         targets = current?.TargetIds;
         slots = current?.SlotIds;
-        return current is null ? null : _materialRead ??= new(current);
+        return current is null ? null : _materialRead ??= new(current, _stationary);
     }
 
     public sealed class SettledMaterialRead
     {
         private readonly WeakReference<FireSimSnapshot> _source;
-        internal SettledMaterialRead(FireSimSnapshot source) => _source = new(source);
+        private readonly StationarySequence? _sequence;
+
+        internal SettledMaterialRead(FireSimSnapshot source, StationarySequence? sequence)
+        {
+            _source = new(source);
+            _sequence = sequence;
+        }
+
+        /// <summary>Only an uninterrupted rest preserves all four material planes
+        /// across publications. This does not establish the identity of a plan.</summary>
+        public bool SharesPlanesWith(SettledMaterialRead? previous) =>
+            ReferenceEquals(this, previous) ||
+            _sequence is not null && ReferenceEquals(_sequence, previous?._sequence);
 
         public bool Matches(FireSimSnapshot snapshot) =>
             _source.TryGetTarget(out var previous) && ReferenceEquals(previous, snapshot);

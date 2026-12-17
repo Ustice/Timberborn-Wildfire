@@ -87,8 +87,10 @@ public sealed class BaselineScanTests
         });
     }
 
-    [Fact]
-    public void OwnerSlicesRequireEverySlotOfTheSameSettledReadAndLayout()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OwnerSlicesRequireEverySlotOfTheSamePlanesAndLayout(bool restBetweenSlices)
     {
         const int count = 1025;
         var grid = new FireGrid(count, 1, 1);
@@ -106,6 +108,12 @@ public sealed class BaselineScanTests
             coordinator.StageSettledField(backend, 5);
             for (int i = 0; i < slices; i++)
             {
+                if (restBetweenSlices && i > 0)
+                {
+                    coordinator.PlanSettledField(backend, snapshot => snapshot.Tick);
+                    coordinator.Tick(backend);
+                    coordinator.StageSettledField(backend, 5);
+                }
                 var read = coordinator.PeekSettledMaterial(backend, out var cells, out var companion, out var targets, out var slots);
                 scan.Advance(read!, registry, cells, companion, targets, slots);
             }
@@ -128,7 +136,47 @@ public sealed class BaselineScanTests
         Check(3, false);
     }
 
-    private sealed class Backend(FireGrid grid, FireSimMaterialIdentity[]? owners = null) : IFireSimSnapshotBackend
+    [Theory]
+    [InlineData("rest", 65537)]
+    [InlineData("new-capture", 65536)]
+    [InlineData("new-registry", 65536)]
+    [InlineData("new-desired", 65536)]
+    public void OnlyUnchangedPlanesAndLayoutCanFinishThePreviousSlice(string change, int expected)
+    {
+        var grid = new FireGrid(65537, 1, 1);
+        var registry = new TimberbornNativeMaterialRegistry(grid, []);
+        var source = new Backend(grid);
+        var coordinator = new FireSimStepCoordinator(grid.CellCount, 1);
+        var scan = new TimberbornBaselineScan();
+        FireSimStepCoordinator.SettledMaterialRead Advance()
+        {
+            var read = coordinator.PeekSettledMaterial(source, out var cells, out var companion, out var targets, out var slots);
+            scan.Advance(read!, registry, cells, companion, targets, slots);
+            return read!;
+        }
+
+        coordinator.StageSettledField(source, 5);
+        var first = Advance();
+        Assert.Equal(65536, coordinator.PlanSettledField(source, s => scan.CheckedPrefix(s, registry)));
+        coordinator.Tick(source);
+        coordinator.StageSettledField(source, 5);
+        if (change == "new-capture") coordinator.StageSettledField(source, 5);
+        if (change == "new-registry") registry = new(grid, []);
+        if (change == "new-desired") registry.Reconcile([], []);
+        var next = Advance();
+        Assert.NotSame(first, next);
+        coordinator.PlanSettledField(source, snapshot =>
+        {
+            Assert.False(first.Matches(snapshot));
+            Assert.True(next.Matches(snapshot));
+            Assert.Equal(expected, scan.CheckedPrefix(snapshot, registry));
+            Assert.Equal(expected == grid.CellCount, scan.FullyMatched(snapshot, registry));
+            Assert.False(scan.FullyMatched(snapshot with { }, registry));
+            return true;
+        });
+    }
+
+    private sealed class Backend(FireGrid grid, FireSimMaterialIdentity[]? owners = null) : IFireSimRestBackend
     {
         internal int Reads { get; private set; }
         public FireGrid SnapshotGrid => grid;
@@ -142,6 +190,7 @@ public sealed class BaselineScanTests
                 owners?.Select(owner => owner.TargetId).ToArray() ?? new uint[n],
                 owners?.Select(owner => owner.SlotId).ToArray() ?? new uint[n]);
         }
+        public void CompleteRest(uint tick) { }
         public void ResetDeltaCounter(uint tick) => throw new NotSupportedException();
         public void ApplyExternalChanges(uint tick, FireSimChange[] changes) => throw new NotSupportedException();
         public void Simulate(uint tick) => throw new NotSupportedException();

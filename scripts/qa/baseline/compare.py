@@ -322,6 +322,17 @@ def stage_report(rows, plans, samples):
     return dict(stageMedianMs=times, medianNetHeapKiB=heap)
 
 
+def frame_scan(plans):
+    """Rendered frames can run between steps. Counters start with the simulator."""
+    cells, elapsed = 0, 0.0
+    for plan in plans:
+        current = int(plan.get("frame_scan_cells", -1))
+        ms = float(plan.get("frame_scan_ms", -1))
+        require(current >= cells and math.isfinite(ms) and ms >= elapsed, "Invalid cumulative material scan")
+        cells, elapsed = current, ms
+    return dict(cells=cells, elapsedMs=elapsed)
+
+
 def rebuild_counts(rows, log):
     """Join accepted plans only when a single step can explain the interval."""
     end = rows[-1].step
@@ -335,6 +346,8 @@ def rebuild_counts(rows, log):
     plans = events("wildfire_owned_runtime_profile")
     changes = events("wildfire_timberborn_delta_consumer_completed")
     result = dict(ignitions=sum(int(s["started_burning"]) for s in changes), costs={})
+    if any("frame_scan_cells" in p or "frame_scan_ms" in p for p in plans):
+        result["frameScan"] = frame_scan(plans)
     exposure = "wildfire_timberborn_beaver_field_exposure_sampled"
     if exposure + " " in log:
         samples = events(exposure)
