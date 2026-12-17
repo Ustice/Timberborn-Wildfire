@@ -228,3 +228,24 @@ On Experimental 1.1.2.9 a private 900-tick Plains run at speed 3 alternated comp
 These events involved different plants in one run. Frame times include outside work and display scheduling. The shorter internal times support keeping the change. The remaining slow frames still warrant testing with the normal player package.
 
 A full projection audit checked 117 dispatches, including three membership changes and 15 plant refreshes, without taking the local growth shortcut. The separate field audit checked 181 settled updates and compared all 17 local growth plans against complete rebuilds. Both runs used the same fresh Plains opening.
+
+### Rechecking native ownership on Plains
+
+A private trace alternated the 0.1.0.34 owner check and the declaration-based
+check in ABBA order over 420 native ticks at 3×. The fresh Folktails opening
+used the same compute and effects bundles. The table excludes startup and
+uses single-dispatch frames. Update time sums dispatch and follow-up work
+on the game thread. It excludes drawing and waiting for the next frame.
+
+| Type | Original / revised frames | Median update time | Median frame time |
+| --- | ---: | ---: | ---: |
+| Steady | 105 / 106 | 18.52 → 16.84 ms | 33.12 → 33.29 ms |
+| Tree growth | 16 / 11 | 21.45 → 19.89 ms | 32.84 → 33.10 ms |
+
+The identity merge and membership check together took a median 1.99 ms
+on steady updates and under 0.01 ms with reuse. The two groups experienced
+different events. The saving did not translate into a shorter median frame.
+Six of the nine membership changes still took at least 50 ms on screen.
+An independent projection run compared 20 observations including four
+patches with full native reads. It forced full membership validation even
+when the identity order matched.
