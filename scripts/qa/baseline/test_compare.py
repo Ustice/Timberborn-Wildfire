@@ -242,6 +242,12 @@ class FrameTests(unittest.TestCase):
         costs = rebuild_counts(rows, log)["costs"]["all"]
         self.assertEqual(costs["reuse"]["medianMs"], dict(capture=23, plan=5, bodies=15, environment=5))
         self.assertEqual(costs["rebuild"]["medianMs"]["bodies"], 14)
+        parallel = log.replace("native_environment_ms=5", "native_environment_ms=5 native_field_worker_ms=8")
+        measured = rebuild_counts(rows, parallel)["costs"]["all"]["reuse"]["medianMs"]
+        self.assertEqual(measured, dict(capture=23, plan=5, bodies=15, environment=5, fieldWorker=8))
+        for bad in ["", "native_field_worker_ms=-1", "native_field_worker_ms=21"]:
+            with self.assertRaises(ValueError):
+                rebuild_counts(rows, parallel.replace("native_field_worker_ms=8", bad, 1))
         for bad in ["", "native_bodies_ms=16", "native_bodies_ms=nan", "native_bodies_ms=-1"]:
             with self.assertRaises(ValueError):
                 rebuild_counts(rows, log.replace("native_bodies_ms=14", bad))

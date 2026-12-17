@@ -35,6 +35,8 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
     private readonly IThreadSafeColumnTerrainMap _columns;
     private readonly ISoilMoistureService _moisture;
     private readonly bool _indexedSoil;
+    private readonly bool _canOverlap;
+    internal long FieldWorkerTicks { get; private set; }
     private readonly ISoilContaminationService _contamination;
     private readonly IThreadSafeWaterMap _water;
     private readonly ITickableSingletonService _ticks;
@@ -69,6 +71,11 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
             && contamination.GetType() == typeof(ISoilContaminationService).Assembly.GetType("Timberborn.SoilContaminationSystem.SoilContaminationService");
         _water = water ?? throw new ArgumentNullException(nameof(water));
         _ticks = ticks ?? throw new ArgumentNullException(nameof(ticks));
+        _canOverlap = ownedMapSize is not null && _indexedSoil && Environment.ProcessorCount > 1 &&
+            indices.GetType() == typeof(MapIndexService)
+            && ticks.GetType() == typeof(ITickableSingletonService).Assembly.GetType("Timberborn.TickSystem.TickableSingletonService")
+            && water.GetType() == typeof(IThreadSafeWaterMap).Assembly.GetType("Timberborn.WaterSystem.ThreadSafeWaterMap")
+            && SettledFieldWorker.SupportsInstalledBuild();
     }
 
     internal void TrackTerrain(bool enabled)
@@ -108,7 +115,35 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         return result;
     }
 
-    public TimberbornInitialEnvironmentCapture Capture(FireGrid grid)
+    public TimberbornInitialEnvironmentCapture Capture(FireGrid grid) => CaptureAlongside(grid, null);
+
+    // The callback stays on the owner thread and runs exactly once, even
+    // when the fast reader finds a changed water site and falls back.
+    internal TimberbornInitialEnvironmentCapture CaptureAlongside(FireGrid grid, Action? checkBodies)
+    {
+        FieldWorkerTicks = 0;
+        var capture = ReadEnvironment(grid, ref checkBodies);
+        checkBodies?.Invoke();
+        return capture;
+    }
+
+    private TimberbornInitialEnvironmentCapture? RefreshFields(TimberbornInitialEnvironmentCapture previous,
+        NativeSoilLayout layout, ref Action? checkBodies)
+    {
+        TimberbornInitialEnvironmentCapture? Read() =>
+            previous.RefreshLiveFields(layout.Surfaces, _moisture, _contamination, _indices, _water);
+        if (checkBodies is null || !_canOverlap) return Read();
+
+        // Stock moisture and contamination read settled arrays by index.
+        // The water map exposes read-only columns. Nothing can advance the
+        // next native tick or mutate the surface list before this join.
+        var result = SettledFieldWorker.ReadAlongside(Read, checkBodies, out long duration);
+        checkBodies = null;
+        FieldWorkerTicks = duration;
+        return result;
+    }
+
+    private TimberbornInitialEnvironmentCapture ReadEnvironment(FireGrid grid, ref Action? checkBodies)
     {
         var domain = ReadSettledDomain(grid);
         int area = grid.Width * grid.Height;
@@ -118,7 +153,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         ReusedSurfaceIndices = _soilLayout?.MatchOrBegin(solid, _indices, _columns) == true;
         if (ReusedSurfaceIndices && _soilLayout is { } layout &&
             _lastTerrain is { } prior && ReferenceEquals(prior.Solid, solid) &&
-            prior.Capture.RefreshLiveFields(layout.Surfaces, _moisture, _contamination, _indices, _water) is { } direct)
+            RefreshFields(prior.Capture, layout, ref checkBodies) is { } direct)
         {
             if (ReadSettledDomain(grid) != domain) throw Changed();
             ReusedSoilGeometry = ReusedWaterGeometry = true;

@@ -127,6 +127,12 @@ These totals cover 240 native ticks and 144 fire steps with no ignitions in each
 
 A third replay also suspended the fire renderer. The diagnostic recorded one `wildfire_visuals_idle` and no resumption through 240 ticks. The step frame median remained 66.84 ms. Frames without native ticks stayed near the display interval in both runs. Skipping two full-grid shader dispatches on a quiet map reduces submitted work. This comparison shows no measurable gain in typical frame time on this Mac.
 
+### Overlapping field and body reads
+
+A 240-tick Plains diagnostic run with 144 fire steps put the median worker time at 5.39 ms. Field time outside the body checks fell from 6.58 to 0.97 ms compared with the earlier serial run. Median body time was 22.19 and 22.12 ms respectively. Median advancement fell from 39.37 to 33.60 ms, but the step frame median went from 66.68 to 61.71 ms and the number of frames reaching 50 ms increased from 114 to 134. These are separate runs on the same opening. They support an overlap saving inside capture and do not establish smoother play.
+
+On Steam Experimental 1.1.2.9 a separate 30-tick verification run with the assembly check enabled used the serial path for the first fire step and the field worker for the next 17. Each result passed an independent complete comparison. Keep this run out of frame timing.
+
 ### Checking retained bodies and bushes
 
 Three diagnostic replays of the same opening used 240 native ticks, 144 fire steps and no ignitions. Times are medians in milliseconds.
@@ -178,7 +184,7 @@ For a separate independent audit use `WildfireStreamPlants=true WildfireVerifyPr
 
 ## Reading native lists
 
-For the ordinary clock, run `bun scripts/qa/baseline/play.ts wildfire` without trial flags. Under `fuel.costs.all`, the `bodies` timer covers live object projection including identity and history checks. The `environment` timer covers initial terrain, soil and liquid capture. Both are nested inside `capture`, which includes the recheck. Separate medians are not additive. Older logs without either detailed timer still work.
+For the ordinary clock, run `bun scripts/qa/baseline/play.ts wildfire` without trial flags. Under `fuel.costs.all`, the `bodies` timer covers live object projection including identity and history checks. The `environment` timer measures field capture outside body checks. When present, `fieldWorker` measures the water and soil work that can overlap those checks. Serial reads report zero worker time. Do not add worker time to the frame total. All three measurements fall inside `capture`, which includes the recheck. Separate medians are not additive. Older logs without either detailed timer still work.
 
 For the independent correctness run, launch the season or factory observer with `WildfireVerifyProjection=true`. Each matching list revision is checked against a full ordered reference walk. The final counts include all verified hits within completed dispatches, including repeated reads during auditing. Zero hits are possible on runtimes that cannot access the list revision. An unchanged list says nothing about mutable fields on its members.
 

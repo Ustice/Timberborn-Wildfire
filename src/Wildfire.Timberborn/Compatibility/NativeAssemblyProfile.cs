@@ -104,6 +104,10 @@ internal static class NativeAssemblyProfile
         "dca062222ef4b6334faddd79aa5cc94528e98cf9df1ed86c5781f08837bda97c",
         "d2f435245791e529b127ad3be122edc0929874b93856828234d39758c2f1aa65");
 
+    // Only the Steam 1.1.2.9 indexed moisture getter has been reviewed.
+    internal static readonly Library SoilMoistureSystem = new("SoilMoistureSystem", string.Empty,
+        "91bf035450b70c4a6ce76739018ef759832dc683e77a73d2c0af95eafd6036a3");
+
     internal static readonly Library TemplateInstantiation = new("TemplateInstantiation",
         "259c6e6e6337675c45e480e33eaf8f08e687c70f2d43d0d3af68ee43dfaf4336",
         "3ada735898ae056e93658cfbd994073a113a9f31b4225d62441901a378d04aab");

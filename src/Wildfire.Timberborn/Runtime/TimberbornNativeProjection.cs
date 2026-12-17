@@ -29,8 +29,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         long componentChecks = NativeListSnapshot<object>.VerifiedHits;
         long memberChecks = NativeListSnapshot<EntityComponent>.VerifiedHits;
 #endif
-        var environment = _environment.Capture(grid);
-        long environmentAt = Stopwatch.GetTimestamp();
         _reusedBodyCaptures = 0;
         _freshBodyCaptures = 0;
         var projection = _lastProjection;
@@ -47,8 +45,20 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // Only water intakes and tree remnants need historical membership.
         // Reuse the published ordering instead of indexing the entire settlement.
         var wasOwned = OwnedHistoryAssociation.OwnerLookup(historicalIds);
-        projection = projection is not null && projection.World.Grid == grid && projection.History.Matches(wasOwned)
-            ? ValidateProjection(projection, allowRefresh: true, out refreshed, prefix) : null;
+        long checkedTicks = 0;
+        void CheckBodies()
+        {
+            long before = Stopwatch.GetTimestamp();
+            projection = projection is not null && established && projection.History.Matches(wasOwned)
+                ? ValidateProjection(projection, allowRefresh: true, out refreshed, prefix) : null;
+            checkedTicks = Stopwatch.GetTimestamp() - before;
+        }
+
+        var environment = _environment.CaptureAlongside(grid, prefix is not null ? CheckBodies : null);
+        if (prefix is null) CheckBodies();
+        // Charge only non-overlapping field time to the environment. The
+        // separate worker measurement is nested in the capture interval.
+        long environmentAt = Stopwatch.GetTimestamp() - checkedTicks;
         bool reused = projection is not null;
         if (!reused) _reusedBodyCaptures = _freshBodyCaptures = refreshed = 0;
         var current = projection ?? CaptureProjection(environment, wasOwned, prefix);
@@ -95,7 +105,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (TimberbornStepLog.Enabled)
             {
                 double ms = 1000d / Stopwatch.Frequency;
-                LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_voxel_image={pure && _environment.ComparedVoxelImage} native_surface_indices={_environment.ReusedSurfaceIndices} native_soil_geometry_reused={_environment.ReusedSoilGeometry} native_water_geometry_reused={_environment.ReusedWaterGeometry} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_rechecked_bodies={prefix?.Rechecked ?? 0} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
+                LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_voxel_image={pure && _environment.ComparedVoxelImage} native_surface_indices={_environment.ReusedSurfaceIndices} native_soil_geometry_reused={_environment.ReusedSoilGeometry} native_water_geometry_reused={_environment.ReusedWaterGeometry} native_field_worker_ms={_environment.FieldWorkerTicks * ms:F3} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_rechecked_bodies={prefix?.Rechecked ?? 0} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
 #if WILDFIRE_VERIFY_PROJECTION
                 LastCaptureProfile += $" checked_component_lists={NativeListSnapshot<object>.VerifiedHits - componentChecks} checked_entity_lists={NativeListSnapshot<EntityComponent>.VerifiedHits - memberChecks}";
 #endif

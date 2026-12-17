@@ -224,6 +224,12 @@ def layout_costs(group):
             require(sum(duration(p[k]) for k in inner) <= duration(p["capture_ms"]) + .002,
                     "Inner capture timers exceed capture time")
         stages_by_name.update(bodies=(inner[0],), environment=(inner[1],))
+    worker = "native_field_worker_ms"
+    if any(worker in p for _, p in group):
+        for _, p in group:
+            require(worker in p and duration(p[worker]) <= duration(p["capture_ms"]) + .001,
+                    "Missing field worker time or worker outside capture")
+        stages_by_name["fieldWorker"] = (worker,)
     for kind, flag in (("rebuild", "False"), ("reuse", "True")):
         selected = [(r, plan) for r, plan in group if plan["layout_reused"] == flag]
         if not selected:
