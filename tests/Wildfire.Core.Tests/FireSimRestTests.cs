@@ -32,6 +32,90 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.Throws<NotSupportedException>(() => ((IList<ushort>)burning)[0] = 0);
     }
 
+    private static FireSimSnapshot LargeQuietField()
+    {
+        var grid = new FireGrid(257, 257, 1);
+        int count = grid.CellCount;
+        return Quiet() with
+        {
+            Grid = grid, Cells = new ushort[count], TransportFields = new uint[count],
+            CompanionFields = new uint[count], TargetIds = new uint[count], SlotIds = new uint[count],
+            MaterialAuthority = new(0, [], [])
+        };
+    }
+
+    [Fact]
+    public void SkippedObservationsAccumulateAllWetPagesUntilAnIndependentRead()
+    {
+        var source = LargeQuietField();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new WetnessBackend(source) { FailingStage = "simulate" };
+        step.StageSettledField(backend, 5);
+        Assert.True(step.TryObserveSettledField(backend, out var empty, out var air));
+        ushort wet = PackedCell.SetWater(0, 2);
+        foreach (int index in new[] { 4095, 4096, source.Cells.Length - 1 })
+        {
+            step.PlanSettledField(backend, s => s.Tick);
+            step.RegisterChange(new(index, SetWater: 2));
+            backend.Deltas = [new(index, 0, wet)];
+            step.Tick(backend);
+            step.StageSettledField(backend, 5);
+        }
+        Assert.True(step.TryObserveSettledField(backend, out var flooded, out var sameAir));
+        Assert.Same(air, sameAir);
+        Assert.Equal(0, empty[4095] | empty[4096] | empty[^1]);
+        Assert.Equal(wet, flooded[4095]);
+        Assert.Equal(wet, flooded[4096]);
+        Assert.Equal(wet, flooded[^1]);
+        Assert.Equal(1, backend.Captures);
+
+        step.InvalidateSettledField();
+        source.Cells[8193] = wet;
+        step.StageSettledField(backend, 5);
+        Assert.True(step.TryObserveSettledField(backend, out var fresh, out _));
+        Assert.Equal(source.Cells, fresh);
+        Assert.Equal(0, flooded[8193]);
+    }
+
+    [Fact]
+    public void LargeObservationsKeepPriorGrowthAndExposeTheNextIgnitionAcrossPageBoundaries()
+    {
+        var source = LargeQuietField();
+        var grid = source.Grid;
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new Backend(source);
+        IReadOnlyList<ushort> Observe()
+        {
+            step.StageSettledField(backend, 5);
+            Assert.True(step.TryObserveSettledField(backend, out var cells, out _));
+            return cells;
+        }
+
+        var empty = Observe();
+        ushort fuel = PackedCell.SetFuel(0, 3);
+        source.Cells[4095] = source.Cells[4096] = source.Cells[^1] = fuel;
+        var grown = Observe();
+        Assert.Equal(source.Cells, grown);
+        Assert.Same(grown, Observe());
+        source.Cells[4096] = PackedCell.SetHeat(PackedCell.SetBurningLevel(fuel, 2), 7);
+        var fire = Observe();
+        source.Cells[4096] = 0;
+        var spent = Observe();
+
+        Assert.Equal(grid.CellCount, empty.Count);
+        Assert.Equal(0, empty[4095] | empty[4096] | empty[^1]);
+        Assert.Equal(fuel, grown[4096]);
+        Assert.Equal(-1, PackedCell.FindBurningFuel(grown));
+        Assert.Equal(4096, PackedCell.FindBurningFuel(fire));
+        Assert.Equal(source.Cells, spent);
+        var columns = new FieldColumns();
+        columns.SampleHeat(grid, fire, 0, (_, _, _) => false);
+        Assert.Equal(7, columns.Peak);
+        columns.SampleHeat(grid, spent, 0, (_, _, _) => false);
+        Assert.Empty(columns.Readings);
+        Assert.Equal(0, columns.Peak);
+    }
+
     [Fact]
     public void RestAdvancesTimeAndNotifiesListenersWithoutTouchingGpuPlanes()
     {
@@ -155,6 +239,7 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         step.Tick(backend);
         var second = Plan();
         Assert.NotSame(first, second);
+        Assert.False(second.SharesTransportWith(first));
         step.Tick(backend);
         step.CaptureSnapshot(backend);
         var third = Plan();

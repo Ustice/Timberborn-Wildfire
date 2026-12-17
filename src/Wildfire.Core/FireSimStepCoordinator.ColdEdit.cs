@@ -12,10 +12,11 @@ public sealed partial class FireSimStepCoordinator
         if (handoff is not null && !FireSimRest.PreservesAsh(prior.Snapshot, handoff)) return null;
         var expected = queued.Changes.Length == 0 ? Array.Empty<CellDelta>() :
             FireSimRest.PredictWetness(prior.Snapshot, queued.Changes);
-        return expected is null ? null : new(writer, prior.Snapshot, expected);
+        return expected is null ? null : new(writer, prior.Snapshot, expected, prior.Sequence);
     }
 
-    private sealed record ColdEdit(IFireSimColdEditBackend Backend, FireSimSnapshot Field, CellDelta[] Expected)
+    private sealed record ColdEdit(IFireSimColdEditBackend Backend, FireSimSnapshot Field, CellDelta[] Expected,
+        StationarySequence Previous)
     {
         internal void AcceptWetness(CellDelta[] actual)
         {
@@ -25,11 +26,18 @@ public sealed partial class FireSimStepCoordinator
         }
     }
 
-    private void CompleteColdEdit(ColdEdit edit, int materials)
+    private void CompleteColdEdit(ColdEdit edit, IReadOnlyList<FireSimMaterialCellReceipt> materials)
     {
-        edit.Backend.CompleteColdEdit(CurrentTick, edit.Expected.Length, materials);
+        edit.Backend.CompleteColdEdit(CurrentTick, edit.Expected.Length, materials.Count);
         if (_changes.Count != 0) return;
+        // These receipts name every possible write since the prior rest.
+        // Observers can skip ticks, so accumulate pages until the next read.
+        if (_observedCells is StationaryCells && edit.Previous.SharesTransportWith(_observedSequence))
+        {
+            foreach (var delta in edit.Expected) _editedPages.Add(StationaryCells.PageIndex(delta.CellIndex));
+            foreach (var cell in materials) _editedPages.Add(StationaryCells.PageIndex(cell.CellIndex));
+        }
         var snapshot = edit.Field with { Tick = CurrentTick, MaterialAuthority = _material.BorrowAuthority() };
-        _restResult = new(edit.Backend, snapshot, new StationarySequence());
+        _restResult = new(edit.Backend, snapshot, edit.Previous.AfterColdEdit());
     }
 }

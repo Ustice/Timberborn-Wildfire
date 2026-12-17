@@ -51,6 +51,7 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         {
             Assert.NotNull(step.PlanningSequence);
             Assert.NotSame(key, step.PlanningSequence);
+            Assert.True(step.PlanningSequence.SharesTransportWith(key));
             FireSimSnapshotInspection.RequireUnchanged(source with { Tick = 5, Cells = [wet, dry] }, state);
             return 0;
         });

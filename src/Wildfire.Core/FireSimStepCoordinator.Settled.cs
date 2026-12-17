@@ -14,7 +14,16 @@ public sealed partial class FireSimStepCoordinator
     /// completed rest. No references to the reusable grid arrays escape.</summary>
     public sealed class StationarySequence
     {
-        internal StationarySequence() { }
+        // Wetness and material edits break the fuel proof but leave air and
+        // landed ash untouched. Keep only the first identity, never a chain.
+        internal StationarySequence() => TransportOrigin = this;
+        private StationarySequence(StationarySequence prior) => TransportOrigin = prior.TransportOrigin;
+        private StationarySequence TransportOrigin { get; }
+        internal StationarySequence AfterColdEdit() => new(this);
+
+        /// <summary>Only transport words are guaranteed to match across cold edits.</summary>
+        public bool SharesTransportWith(StationarySequence? previous) =>
+            ReferenceEquals(TransportOrigin, previous?.TransportOrigin);
     }
 
     public StationarySequence? PlanningSequence { get; private set; }
@@ -39,8 +48,10 @@ public sealed partial class FireSimStepCoordinator
     private RestingField? _restPlan;
     private RestingField? _restResult;
     private StationarySequence? _stationary;
-    private readonly ObservationPlane<ushort> _observedCells = new();
-    private readonly ObservationPlane<uint> _observedTransport = new();
+    private readonly HashSet<int> _editedPages = new();
+    private StationarySequence? _observedSequence;
+    private IReadOnlyList<ushort>? _observedCells;
+    private PublishedPlane<uint>? _observedTransport;
 
     /// <summary>Invalidate before any out-of-band change to buffers or parameters.</summary>
     public void InvalidateSettledField()
@@ -166,34 +177,40 @@ public sealed partial class FireSimStepCoordinator
             transport = Array.Empty<uint>();
             return false;
         }
-        cells = _observedCells.Observe(_settled!.Cells, _stationary);
-        transport = _observedTransport.Observe(_settled.TransportFields, _stationary);
+        var field = _settled!;
+        bool stationary = _stationary is not null;
+        bool sameTransport = _stationary?.SharesTransportWith(_observedSequence) == true;
+        var nextCells = sameTransport && ReferenceEquals(_stationary, _observedSequence)
+            ? _observedCells!
+            : ObserveCells(field.Cells, stationary, sameTransport);
+        var nextTransport = sameTransport || Matches(field.TransportFields, _observedTransport)
+            ? _observedTransport!
+            : new PublishedPlane<uint>((uint[])field.TransportFields.Clone(), stationary);
+
+        _editedPages.Clear();
+        _observedSequence = _stationary;
+        cells = _observedCells = nextCells;
+        transport = _observedTransport = nextTransport;
         return true;
     }
 
-    // A quiet colony often has the same smoke and ash even when a plant's fuel
-    // changes. Only replace a published plane when one of its bits changes.
-    private sealed class ObservationPlane<T> where T : unmanaged
+    private IReadOnlyList<ushort> ObserveCells(ushort[] source, bool stationary, bool sameTransport)
     {
-        private T[] _last = Array.Empty<T>();
-        private IReadOnlyList<T> _view = Array.Empty<T>();
-
-        private StationarySequence? _publishedSequence;
-
-        public IReadOnlyList<T> Observe(T[] source, StationarySequence? sequence)
+        if (_observedCells is StationaryCells pages)
         {
-            // Only a completed rest can carry the same sequence across ticks.
-            // Even a cold water edit starts a new one. Active fields have no key.
-            if (sequence is not null && ReferenceEquals(sequence, _publishedSequence)) return _view;
-            if (!MemoryMarshal.AsBytes(source.AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(_last.AsSpan())))
-            {
-                _last = (T[])source.Clone();
-                _view = new PublishedPlane<T>(_last, sequence is not null);
-            }
-            _publishedSequence = sequence;
-            return _view;
+            if (sameTransport) return pages.Update(source, _editedPages);
+            if (pages.Matches(source)) return pages;
         }
+        if (_observedCells is PublishedPlane<ushort> plane && Matches(source, plane)) return plane;
+        // Keep active scans contiguous. On large, still maps a single tree
+        // can change one layer without forcing a fresh copy of every cell.
+        return stationary && source.Length >= 65536
+            ? new StationaryCells(source)
+            : new PublishedPlane<ushort>((ushort[])source.Clone(), stationary);
     }
+
+    private static bool Matches<T>(T[] source, PublishedPlane<T>? previous) where T : unmanaged =>
+        previous is not null && MemoryMarshal.AsBytes(previous.Span).SequenceEqual(MemoryMarshal.AsBytes(source.AsSpan()));
 
     private bool Ready(IFireSimSnapshotBackend backend) =>
         _settled is not null && ReferenceEquals(backend, _settledBackend) && CurrentTick == _settled.Tick &&

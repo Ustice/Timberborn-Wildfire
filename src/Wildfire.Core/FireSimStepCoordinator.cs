@@ -130,7 +130,7 @@ public sealed partial class FireSimStepCoordinator
             var receipt = transfer.Receipt;
             if (cold is not null) ApplyMaterial(cold.Field, receipt, stationary: true);
             _material.Commit(batch, receipt);
-            if (cold is not null) CompleteColdEdit(cold, receipt.Cells.Count);
+            if (cold is not null) CompleteColdEdit(cold, receipt.Cells);
             commit(receipt);
             if (commitInput is not null)
             {
@@ -231,7 +231,7 @@ public sealed partial class FireSimStepCoordinator
                 deltas = backend.ReadDeltas(dispatchTick);
                 cold.AcceptWetness(deltas);
                 // A material edit publishes only after checking the handoff receipt.
-                if (commitInput is null) CompleteColdEdit(cold, 0);
+                if (commitInput is null) CompleteColdEdit(cold, Array.Empty<FireSimMaterialCellReceipt>());
             }
             else if (rest is null)
             {

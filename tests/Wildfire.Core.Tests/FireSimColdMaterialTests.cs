@@ -17,6 +17,33 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         [FireSimMaterialHandoffRequest.SetBaseline(0, new(2, 21), FireSimBaselineDefinition.Water)]);
 
     [Fact]
+    public void RemovingOneTreeUpdatesAPreviouslyPublishedLargeFieldWithoutAWetnessCommand()
+    {
+        var tree = Quiet();
+        var source = LargeQuietField() with { MaterialAuthority = tree.MaterialAuthority };
+        tree.Cells.CopyTo(source.Cells, 0);
+        tree.TargetIds.CopyTo(source.TargetIds, 0);
+        tree.SlotIds.CopyTo(source.SlotIds, 0);
+        var water = FireSimBaselineDefinition.Water;
+        var backend = new MaterialBackend(source)
+        {
+            FailingStage = "simulate",
+            Receipts = [0, 2, 21, tree.Cells[0], 0, 0, 0, water.PackedMaterial, water.CompanionMaterial, 1]
+        };
+        var step = new FireSimStepCoordinator(source, 2);
+        step.StageSettledField(backend, 1);
+        Assert.True(step.TryObserveSettledField(backend, out var before, out var air));
+        step.PlanSettledField(backend, s => s.Tick);
+        step.TryHandoffMaterial(backend, RemoveWetTree(), receipt => Assert.True(receipt.Accepted));
+        Assert.Equal((5u, 0, 1), Assert.Single(backend.Edits));
+        step.StageSettledField(backend, 1);
+        Assert.True(step.TryObserveSettledField(backend, out var after, out var sameAir));
+        Assert.Same(air, sameAir);
+        Assert.Equal(tree.Cells[0], before[0]);
+        Assert.Equal((ushort)water.PackedMaterial, after[0]);
+    }
+
+    [Fact]
     public void FloodBeforeTreeRemovalArchivesWetFuelAndCarriesNewAuthorityIntoNextPlan()
     {
         var source = Quiet();
@@ -31,7 +58,8 @@ public sealed partial class FireSimSnapshotCoordinatorTests
             Receipts = [0, 2, 21, soaked, 0, 0, 0, exposed, water.CompanionMaterial, 1]
         };
         step.StageSettledField(backend, 1);
-        step.PlanSettledField(backend, s => s.Tick);
+        Assert.True(step.TryObserveSettledField(backend, out var before, out _));
+        var original = step.PlanSettledField(backend, _ => step.PlanningSequence);
         step.RegisterChange(new(0, SetWater: 3));
         int commits = 0;
         var result = step.TryHandoffMaterial(backend, RemoveWetTree(), receipt =>
@@ -43,8 +71,14 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.Equal(backend.Deltas[0], Assert.Single(result!.Value.Deltas));
         Assert.Equal((5u, 1, 1), Assert.Single(backend.Edits));
         Assert.Empty(step.StageSettledField(backend, 1));
+        Assert.True(step.TryObserveSettledField(backend, out var after, out _));
+        Assert.Equal(source.Cells[0], before[0]);
+        Assert.Equal(exposed, after[0]);
         step.PlanSettledField(backend, state =>
         {
+            Assert.NotNull(step.PlanningSequence);
+            Assert.NotSame(original, step.PlanningSequence);
+            Assert.True(step.PlanningSequence.SharesTransportWith(original));
             Assert.Equal(5u, state.Tick);
             Assert.Equal(2u, state.MaterialAuthority.LastAttemptToken);
             Assert.Equal(soaked, state.MaterialAuthority.Archives.Single(a => a.Identity.TargetId == 2).PackedCell);

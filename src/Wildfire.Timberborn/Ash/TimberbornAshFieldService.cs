@@ -165,11 +165,11 @@ public sealed class TimberbornAshFieldService
     internal TimberbornAshFieldSummary SyncSettledTransport(uint tick, ReadOnlySpan<uint> transportFields,
         int dayNumber, FireSimStepCoordinator.StationarySequence? sequence = null)
     {
-        // A completed rest preserves the entire transport plane, even for
+        // Rest and checked cold edits preserve the transport plane, even for
         // contaminated ash. Ticks and pending decay dates still advance.
         _next.Clear();
         int newAshCells = 0;
-        if (sequence is not null && ReferenceEquals(sequence, _indexedSequence))
+        if (sequence?.SharesTransportWith(_indexedSequence) == true)
         {
             foreach (var entry in _entries.Values)
                 _next.Add(entry with { UpdatedTick = tick, UpdatedDayNumber = DecayDay(entry) });

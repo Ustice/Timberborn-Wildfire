@@ -30,6 +30,7 @@ public sealed class FieldColumns
     public void SampleHeat(FireGrid grid, IReadOnlyList<ushort> cells, int top, Func<int, int, int, bool> buried)
     {
         int end = Begin(grid, cells.Count, top);
+        if (cells is StationaryCells or PublishedPlane<ushort> { FromStationarySnapshot: true }) return;
         var plane = Contiguous(cells);
         int i = 0;
         if (!plane.IsEmpty)

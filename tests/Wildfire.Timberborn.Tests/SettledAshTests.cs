@@ -25,7 +25,7 @@ public sealed class SettledAshTests
     }
 
     [Fact]
-    public void RestAndRecoveryMatchFullSyncIncludingAgesAndWashout()
+    public void RestFloodAndRecoveryMatchFullSyncIncludingAgesAndWashout()
     {
         var backend = new LandedAsh([Ash(3), 0, Ash()]);
         var step = new FireSimStepCoordinator(3, 1);
@@ -33,7 +33,7 @@ public sealed class SettledAshTests
         var reference = new TimberbornAshFieldService();
         var published = model.Entries;
 
-        void Compare(int day)
+        void Compare(int day, bool flood = false)
         {
             step.StageSettledField(backend, 5);
             uint tick = step.CurrentTick;
@@ -45,11 +45,12 @@ public sealed class SettledAshTests
             Assert.Equal(reference.WashoutCandidates, model.WashoutCandidates);
             Assert.Equal(reference.Entries.ToArray(), published.ToArray());
             step.PlanSettledField(backend, snapshot => snapshot.Tick);
+            if (flood) step.RegisterChange(new(0, SetWater: 2));
             step.Tick(backend);
         }
 
         Compare(3);
-        Compare(4);
+        Compare(4, flood: true);
         Assert.Equal(1, reference.ApplyDayDecay(1, 18).DecayedAshCellCount);
         Assert.Equal(1, model.ApplyDayDecay(1, 18).DecayedAshCellCount);
         Compare(18);
@@ -80,8 +81,10 @@ public sealed class SettledAshTests
         Assert.Equal(20, published[0].CreatedDayNumber);
     }
 
-    private sealed class LandedAsh(uint[] words) : IFireSimRestBackend
+    private sealed class LandedAsh(uint[] words) : IFireSimColdEditBackend
     {
+        private ushort _first = PackedCell.SetTerrain(0, 1);
+        private CellDelta _change;
         public uint[] Words => words;
         public FireGrid SnapshotGrid => new(words.Length, 1, 1);
         public FireSimParameters SnapshotParameters => FireSimParameters.Default;
@@ -90,14 +93,20 @@ public sealed class SettledAshTests
         {
             var result = FireSimSnapshotBuffers.Allocate(words.Length);
             Array.Fill(result.Cells, PackedCell.SetTerrain(0, 1));
+            result.Cells[0] = _first;
             words.CopyTo(result.TransportFields, 0);
             return result;
         }
         public void CompleteRest(uint tick) { }
-        public void ResetDeltaCounter(uint tick) => throw new NotSupportedException();
-        public void ApplyExternalChanges(uint tick, FireSimChange[] changes) => throw new NotSupportedException();
+        public void CompleteColdEdit(uint tick, int count, int materials) => _first = _change.NewCell;
+        public void ResetDeltaCounter(uint tick) { }
+        public void ApplyExternalChanges(uint tick, FireSimChange[] changes)
+        {
+            var change = Assert.Single(changes);
+            _change = new(change.CellIndex, _first, PackedCell.SetWater(_first, change.SetWater!.Value));
+        }
         public void Simulate(uint tick) => throw new NotSupportedException();
-        public CellDelta[] ReadDeltas(uint tick) => throw new NotSupportedException();
+        public CellDelta[] ReadDeltas(uint tick) => [_change];
         public void SwapBuffers(uint tick) => throw new NotSupportedException();
     }
 }
