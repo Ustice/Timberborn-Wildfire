@@ -133,7 +133,8 @@ internal sealed class TimberbornOwnedRestoreObservation
         if (change == MaterialLayoutChange.None && CanCarrySupport(other))
         {
 #if WILDFIRE_VERIFY_PROJECTION
-            other.ValidateSupport();
+            other.ValidateWorld();
+            other.ValidateBodies();
 #endif
             other._supported = true;
             return MaterialLayoutChange.None;
@@ -194,17 +195,20 @@ internal sealed class TimberbornOwnedRestoreObservation
         if (_supported) return;
         // Only the live constructor pairs every state with its exact world
         // declaration. Independent restore observations require the full checks.
-        bool incremental = previous is { _supported: true } &&
-            ReferenceEquals(RetainedBodies, CurrentWorld.Bodies) &&
-            ReferenceEquals(InventoryDeclarations, CurrentWorld.InventoryDeclarations);
-        ValidateSupport(incremental ? previous : null);
+        ValidateWorld();
+        if (previous is { _supported: true } && ReferenceEquals(RetainedBodies, CurrentWorld.Bodies) &&
+            ReferenceEquals(InventoryDeclarations, CurrentWorld.InventoryDeclarations))
+        {
+            ValidateChangedBodies(previous);
 #if WILDFIRE_VERIFY_PROJECTION
-        if (incremental) ValidateSupport();
+            ValidateBodies();
 #endif
+        }
+        else ValidateBodies();
         _supported = true;
     }
 
-    private void ValidateSupport(TimberbornOwnedRestoreObservation? previous = null)
+    private void ValidateWorld()
     {
         if (CurrentWorld.Environment.OwnedDomain is null)
             throw new NotSupportedException("Complete restore requires explicit native total-world domain evidence.");
@@ -217,10 +221,7 @@ internal sealed class TimberbornOwnedRestoreObservation
         // becoming unfinished still fails exact membership/state validation; it cannot disappear
         // from saved accounting as if repair were a new building.
         if (CurrentWorld.Excluded.Any(entity => entity.Reason is not (TimberbornInitialCaptureExclusion.PendingConstruction or
-                TimberbornInitialCaptureExclusion.EmptyTreeRemnant)) ||
-            States.Where((state, index) => state.Exclusion is not null &&
-                !(state.Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover && state.IsDead == true &&
-                  state.SupportsRetainedTreeMaterial && RetainedBodies[index].Shape == TimberbornInitialBodyShape.Tree)).Any())
+                TimberbornInitialCaptureExclusion.EmptyTreeRemnant)))
             throw new NotSupportedException("Excluded or terminal native body state needs an explicit material lifecycle decision.");
         if (!ReferenceEquals(RetainedBodies, CurrentWorld.Bodies) &&
             !RetainedBodies.Zip(CurrentWorld.Bodies, (a, b) => a.SameReadings(b)).All(equal => equal))
@@ -228,49 +229,68 @@ internal sealed class TimberbornOwnedRestoreObservation
         if (!ReferenceEquals(InventoryDeclarations, CurrentWorld.InventoryDeclarations) &&
             !InventoryDeclarations.SameReadings(CurrentWorld.InventoryDeclarations))
             throw new ArgumentException("Full-world and retained inventory declarations differ.");
-        if (previous is null) InventoryDeclarations.RequireSupportedMaterialBodies(RetainedBodies);
+    }
+
+    private void ValidateBodies()
+    {
+        InventoryDeclarations.RequireSupportedMaterialBodies(RetainedBodies);
+        for (int i = 0; i < RetainedBodies.Count; i++)
+            ValidateBody(RetainedBodies[i], States[i]);
+    }
+
+    private void ValidateChangedBodies(TimberbornOwnedRestoreObservation previous)
+    {
+        // Both sets are sorted by identity. Advance past retired bodies,
+        // leaving the prior cursor in place for a new arrival.
+        var old = previous.RetainedBodies;
         int prior = 0;
-        for (int index = 0; index < RetainedBodies.Count; index++)
+        for (int i = 0; i < RetainedBodies.Count; i++)
         {
-            var body = RetainedBodies[index];
-            var state = States[index];
-            if (previous is not null)
+            var body = RetainedBodies[i];
+            var state = States[i];
+            while (prior < old.Count && !ReferenceEquals(body, old[prior]) &&
+                old[prior].EntityId.CompareTo(body.EntityId) < 0) prior++;
+            if (prior < old.Count && ReferenceEquals(body, old[prior]))
             {
-                // An arrival can precede any existing row. A retained object
-                // still needs the same declarations and lifecycle evidence.
-                var old = previous.RetainedBodies;
-                while (prior < old.Count && old[prior].EntityId.CompareTo(body.EntityId) < 0) prior++;
-                if (prior < old.Count && ReferenceEquals(body, old[prior]) &&
-                    (ReferenceEquals(state, previous.States[prior]) || state.SameMaterialReadings(previous.States[prior])))
-                    continue;
-                TimberbornInventoryDeclarationCapture.RequireSupportedMaterialBody(body, state.Inventories);
+                var verified = previous.States[prior++];
+                if (ReferenceEquals(state, verified) || state.SameMaterialReadings(verified)) continue;
             }
-            if (body.Shape == TimberbornInitialBodyShape.Tree && !body.BodyProfile.Known)
-            {
-                TimberbornPassiveMaterialPolicy.RequireInertContents(body);
-                continue; // An inert unknown tree retains zero material even when its native yield is disabled or dead.
-            }
-            if (body.Family == NativeBurnTargetFamily.Passive)
-            {
-                TimberbornPassiveMaterialPolicy.RequireInert(body);
-                if (state.IsDead == true) throw new NotSupportedException("Terminal passive body needs explicit native lifecycle admission.");
-                continue; // Disabled inert yields do not hide a burnable quantity or authorize a native effect.
-            }
-            if (body.Shape is TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation &&
-                state.IsDead == false && body.BodyProfile.Known &&
-                body.YieldFacts.Classified)
-                continue; // A living physical plant survives unavailable harvest. Preserve saved material; never reconstruct its quantity.
-            if (body.Shape is TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation &&
-                state.IsDead == true && state.SupportsRetainedFieldPlantMaterial)
-                continue; // Standing plant. Retain exact saved material until removal, even if harvest is disabled.
-            // Disabled inventories still contain physical Stock; logistics eligibility belongs to
-            // the mutation sink. Disabled Yielder publicly reports zero and needs separate evidence.
-            if ((state.IsDead == true || !body.YieldFacts.Enabled) &&
-                (body.Shape != TimberbornInitialBodyShape.Tree || !state.SupportsRetainedTreeMaterial))
-                throw new NotSupportedException($"Native body {body.SpecId} ({body.EntityId}) has dead={state.IsDead} " +
-                    $"disabled_yields={string.Join(",", body.Yields.Where(yield => !yield.YieldEnabled).Select(yield => yield.ComponentName))} " +
-                    $"without supported retained material evidence (tree={state.SupportsRetainedTreeMaterial}).");
+            TimberbornInventoryDeclarationCapture.RequireSupportedMaterialBody(body, state.Inventories);
+            ValidateBody(body, state);
         }
+    }
+
+    private static void ValidateBody(TimberbornInitialMaterialBody body, TimberbornRetainedBodyObservation state)
+    {
+        if (state.Exclusion is not null &&
+            !(state.Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover && state.IsDead == true &&
+              state.SupportsRetainedTreeMaterial && body.Shape == TimberbornInitialBodyShape.Tree))
+            throw new NotSupportedException("Excluded or terminal native body state needs an explicit material lifecycle decision.");
+        if (body.Shape == TimberbornInitialBodyShape.Tree && !body.BodyProfile.Known)
+        {
+            TimberbornPassiveMaterialPolicy.RequireInertContents(body);
+            return; // An inert unknown tree retains zero material even when its native yield is disabled or dead.
+        }
+        if (body.Family == NativeBurnTargetFamily.Passive)
+        {
+            TimberbornPassiveMaterialPolicy.RequireInert(body);
+            if (state.IsDead == true) throw new NotSupportedException("Terminal passive body needs explicit native lifecycle admission.");
+            return; // Disabled inert yields do not hide a burnable quantity or authorize a native effect.
+        }
+        if (body.Shape is TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation &&
+            state.IsDead == false && body.BodyProfile.Known &&
+            body.YieldFacts.Classified)
+            return; // A living physical plant survives unavailable harvest. Preserve saved material; never reconstruct its quantity.
+        if (body.Shape is TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation &&
+            state.IsDead == true && state.SupportsRetainedFieldPlantMaterial)
+            return; // Standing plant. Retain exact saved material until removal, even if harvest is disabled.
+        // Disabled inventories still contain physical Stock; logistics eligibility belongs to
+        // the mutation sink. Disabled Yielder publicly reports zero and needs separate evidence.
+        if ((state.IsDead == true || !body.YieldFacts.Enabled) &&
+            (body.Shape != TimberbornInitialBodyShape.Tree || !state.SupportsRetainedTreeMaterial))
+            throw new NotSupportedException($"Native body {body.SpecId} ({body.EntityId}) has dead={state.IsDead} " +
+                $"disabled_yields={string.Join(",", body.Yields.Where(yield => !yield.YieldEnabled).Select(yield => yield.ComponentName))} " +
+                $"without supported retained material evidence (tree={state.SupportsRetainedTreeMaterial}).");
     }
 
     internal IReadOnlyCollection<Guid> CaptureFreshEligibleOwners(IReadOnlyList<Guid> requiredIds)

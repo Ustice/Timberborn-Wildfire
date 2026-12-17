@@ -105,11 +105,15 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 observation.Current, membership.FreshEligibleOwners, requireExistingBindings: false, checkStagedHistory: finishMatched is not null);
         bool compared = false;
 #if WILDFIRE_VERIFY_PROJECTION
-        if (reuse)
-        {
+        compared = reuse;
+#elif WILDFIRE_AUDIT_FIELD_DELTAS
+        // Full projection audits can prevent the field from resting between
+        // dispatches. Check the single-tree shortcut when it actually runs.
+        compared = grew;
+#endif
+#if WILDFIRE_VERIFY_PROJECTION || WILDFIRE_AUDIT_FIELD_DELTAS
+        if (compared)
             CheckAgainstFullRebuild(prepared, new(simulation, bindings, previous, previousDamage), observation);
-            compared = true;
-        }
 #endif
         MarkStage("plan");
         long plannedAt = Stopwatch.GetTimestamp();
@@ -167,12 +171,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         // Either the field rested or both passes of the exact scan matched.
         // A prior handoff may now have completed. Never submit it twice.
         // Eligibility cannot introduce a request without a changed cell.
-        if (previousMatched && !updates.Any)
-        {
-            observation.Current.RequireSupportedCurrentWorld();
-            return previous.Handoff is null ? previous : previous with { Handoff = null };
-        }
         observation.Current.RequireSupportedCurrentWorld();
+        if (previousMatched && !updates.Any)
+            return previous.Handoff is null ? previous : previous with { Handoff = null };
         var registry = updates.Any ? Registry.WithUpdates(updates, observation.Current.CurrentWorld.Environment) : Registry;
         FireSimMaterialHandoffBatch? batch = null;
         if (previousMatched && updates.Any && Simulator is TimberbornComputeFireSimulator compute &&

@@ -1,4 +1,4 @@
-#if WILDFIRE_VERIFY_PROJECTION
+#if WILDFIRE_VERIFY_PROJECTION || WILDFIRE_AUDIT_FIELD_DELTAS
 using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Persistence;

@@ -35,7 +35,7 @@ The local comparison runs for 240 native ticks at speed 1. It checks identical s
 
 For a separate diagnostic run, use `bun scripts/qa/baseline/play.ts wildfire local-trace`. This records stage times, net heap changes, and the families entering or leaving the observed set. It compares native create and delete notifications to the two settled observations. It leaves plant streaming disabled. The report includes median stage times for all steps and net managed heap changes for single-step intervals without a reported collection. The heap estimate is process-wide, can be negative, and does not count allocations. Keep these measurements separate from normal runs because tracing adds work.
 
-Use `WildfireAuditFieldDeltas=true bun scripts/qa/baseline/play.ts wildfire local-trace` to check each settled field and both immutable views against a fresh read of all five GPU planes. This keeps the normal rest and cold edit paths active. The cumulative `audited_handoffs` count on `wildfire_field_updates_verified` records how many cold transfers the scanner checked against a complete scan. A zero count leaves that optimization untested. Use the resulting frames only for correctness checks.
+Use `WildfireAuditFieldDeltas=true bun scripts/qa/baseline/play.ts wildfire local-trace` to check each settled field and both immutable views against a fresh read of all five GPU planes. This keeps the normal rest and cold edit paths active. The cumulative `audited_handoffs` count on `wildfire_field_updates_verified` records how many cold transfers the scanner checked against a complete scan. A zero count leaves that optimization untested. When a single growing tree qualifies for a local plan, the same run compares its bindings, fuel, contributors and handoff requests with a full rebuild. Check for both `tree_growth_planned=True` and `layout_compared=True` on the same step. A slow full projection audit can leave no settled intervals for that shortcut. Use the resulting frames only for correctness checks.
 
 To audit the same settlement against fresh projections, run `bun scripts/qa/baseline/play.ts wildfire local-verify`. This checks 30 native ticks at speed 1 and requires independently verified layout reuse. It includes extra native reads and GPU synchronization. Never use its frames for a performance comparison.
 
@@ -213,3 +213,18 @@ On macOS Experimental 1.1.2.9, the 0.1.0.31 package still recorded 16 of 172 sch
 Two private 600-tick trials at 3× alternated the prior and candidate paths in a repeating ABBA sequence. We compared single-step frames after startup that retained the projection and layout. Reusing just the growth value reduced median body checks from 9.74 to 9.07 ms. Staging the matching tree observation during the visit reduced them from 9.53 to 8.19 ms in the second trial (174 prior, 172 candidate). Median frame times in that trial were 33.14 and 33.17 ms. New arrivals still produced long frames. This measures a reduction in body-check cost. It does not establish smoother motion.
 
 For the independent check use the same opening with `wildfire local-verify`. A private run extended to 72 ticks verified 43 dispatches, 179,990 matched tree readings and seven plant refreshes. To stress fallback separately, after the managed workers joined we temporarily rejected every eighth body index with an accepted tree and cleared its pairing by making an unpaired read. The serial path restored 13,832 readings across 26 audited dispatches. Neither alternating paths nor forced misses are enabled in the player build.
+
+### Rechecking support when plants change
+
+On Experimental 1.1.2.9 a private 900-tick Plains run at speed 3 alternated complete and incremental checks in repeating ABBA order, with independent counters for updates and membership changes. Both paths looked up the changed tree. The complete path also rebuilt the settlement eligibility list and checked the tree against it. Compare the sum of membership and planning time because the incremental check happens earlier in the step.
+
+| Single-step frames after startup | Frames | Median membership + planning | Median frame | Frames ≥50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Tree growth, full | 32 | 7.21 ms | 49.82 ms | 16 |
+| Tree growth, incremental | 32 | 4.54 ms | 42.06 ms | 2 |
+| Membership change, full | 8 | 19.60 ms | 66.83 ms | 8 |
+| Membership change, incremental | 10 | 17.56 ms | 60.19 ms | 9 |
+
+These events involved different plants in one run. Frame times include outside work and display scheduling. The shorter internal times support keeping the change. The remaining slow frames still warrant testing with the normal player package.
+
+A full projection audit checked 117 dispatches, including three membership changes and 15 plant refreshes, without taking the local growth shortcut. The separate field audit checked 181 settled updates and compared all 17 local growth plans against complete rebuilds. Both runs used the same fresh Plains opening.
