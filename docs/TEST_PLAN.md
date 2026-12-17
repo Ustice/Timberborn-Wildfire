@@ -674,6 +674,15 @@ wetting. Repeat the [gate comparison](../scripts/qa/season/README.md#warehouse-f
 after changes. Check when heat and flame disappear separately from the
 first positive depth. The volumes depend on the road and terrain.
 
+On 0.1.0.34 the same 0.40 m release left the fire burning in 0.0031 m
+of water at step 7. It went out in 0.0447 m at step 8 and no damage
+remained at dawn. The 0.20 m release again stopped at the road and
+left 106 damage records. A separate 0.90 m release reached 0.0912 m
+at step 7 and extinguished the flame then. Reloading the last case
+from step 6 reproduced the sensor, gate signals and active field
+through all 244 remaining steps. The observer supplied the initial
+fire and pond. Native water transport determined the depth at the fire.
+
 ### Reopen the warehouse district
 
 Use the [warehouse follow-up](../scripts/qa/season/README.md#following-the-same-warehouse-district-through-recovery)

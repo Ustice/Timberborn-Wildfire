@@ -55,7 +55,11 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   const soapChain = marker === "soap" && packagedSoap(previous, mode);
   const surfaces = marker === "platform" && (mode === "scorch" || mode === "scorch-finished");
   const survey = marker === "collect-ash" && ["ordinary", "ordinary-before", "ordinary-return", "survey", "survey-return", "berries", "pair", "pair-outbound", "pair-pending"].includes(mode);
-  if (soapChain || surfaces || survey || playerTrials.has(marker)) stagePlayerObserver(path, "season");
+  const sparkPanel = marker === "factory" && mode === "hold" && Bun.env.WILDFIRE_SPARK_WATCH === "1" &&
+    Bun.env.WILDFIRE_QA_PACKAGE;
+  if (sparkPanel && !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)
+    throw new Error("Pin the player compute bundle for the spark panel check");
+  if (soapChain || surfaces || survey || sparkPanel || playerTrials.has(marker)) stagePlayerObserver(path, "season");
   else stageResponse(path, "season");
   prepare?.(join(path, "probe"));
   const bundle = "ComputeShaders/wildfire_compute_mac";

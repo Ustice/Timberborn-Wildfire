@@ -222,6 +222,18 @@ public sealed partial class SparkWatch(EntityRegistry entities, EntitySelectionS
             case 133: Capture("resumed", "Idle"); break;
             case 136:
                 Output("Bread", 5);
+                Select("Lodge.Folktails", 90, 60);
+                break;
+            case 148:
+                Capture("mixed");
+                var status = Read<Label>("_label");
+                if (Read<VisualElement>("_panel").resolvedStyle.display != DisplayStyle.Flex ||
+                    status.resolvedStyle.display != DisplayStyle.Flex ||
+                    status.text != loc.T("Wildfire.Condition.PartlyWet") || status.text.Contains("Wildfire.Condition."))
+                    throw new InvalidDataException("Expected a visible partly wet floor warning");
+                Debug.Log($"SPARK floor {status.text}");
+                break;
+            case 151:
                 selection.Unselect();
                 Debug.Log("SPARK complete");
                 active = false;

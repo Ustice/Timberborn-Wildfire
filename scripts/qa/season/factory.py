@@ -148,6 +148,9 @@ def audit(folder, source):
         r"SEASON failed|Exception:|Shader error|indeterminate operation|^wildfire_\w+_failed ", log, re.M),
         "Incomplete or unsafe watch")
     mode = (folder/"factory").read_text()
+    if (folder/"spark-watch").exists():
+        require(mode == "hold" and "SPARK complete" in log and "SPARK floor " in log and
+                (folder/"spark-mixed.png").is_file(), "Missing partly wet lodge inspection")
     resume = mode.endswith("resume")
     follow = mode == "follow"
     blasts = firework_blasts(log) if follow else []
