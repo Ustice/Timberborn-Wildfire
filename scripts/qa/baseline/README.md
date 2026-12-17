@@ -63,6 +63,17 @@ All 172 intervals due for a fire step exceeded 50 ms with Wildfire. The median w
 
 A separate normal-speed diagnostic replay of the same opening had zero ignitions. All 144 fire-step frames took at least 50 ms, including 139 with a reused layout. Median dispatch time was 66.28 ms within a median step frame of 117.16 ms. Native environment reads took 19.70 ms, body checks 19.19 ms and terrain verification 10.16 ms. These are individual medians. The remaining frame time includes work outside the dispatch timer and cannot be assigned to a specific subsystem from this trace.
 
+### Quiet field in the Mac packages
+
+These paired Plains openings each covered 96 native ticks per speed at 1920×1080 with vertical sync. The recorder measured 172 frames containing scheduled fire steps, including startup. The control median for the corresponding ticks was 24.41 ms.
+
+| Playtest | Step median (ms) | Step p95 (ms) | Steps ≥50 ms | Steps ≥100 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 0.1.0.11 | 66.61 | 92.92 | 160 | 6 |
+| 0.1.0.12 | 66.77 | 109.60 | 171 | 15 |
+
+The median across all frames was about 16.7 ms at each speed in both builds. Neither run had a recorded collection. The later build did less background scanning and stopped submitting empty effects, but the step stalls persisted and the slowest frames were more frequent in this run. Repeat alternating builds before attributing the difference to a specific change.
+
 ### Checking the terrain and ash changes
 
 For the same 240-tick diagnostic replay at normal speed, the terrain and soil indices were reusable on 143 of 144 steps. The first step established both comparisons. A second change allowed native crop growth to reuse the clean ash requests while the published transport plane remained identical.

@@ -97,17 +97,19 @@ def audit(folder, source):
     check_archive(folder)
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Source changed")
     mode = (folder/"warden-shift").read_text()
-    if mode == "idle":
-        proof = (folder/"game.log").read_text()
-        transitions = re.findall(r"^SHIFT_RENDER (sleeping|flames=[1-9]\d*)$", proof, re.M)
-        require(len(transitions) == 2 and transitions[0] == "sleeping" and transitions[1].startswith("flames="),
+    log = (folder/"game.log").read_text()
+    idle = mode == "idle"
+    waited = 0
+    if idle:
+        transitions = re.findall(r"^SHIFT_RENDER (sleeping=[1-9]\d*|flames=[1-9]\d*)$", log, re.M)
+        require(len(transitions) == 2 and transitions[0].startswith("sleeping=") and transitions[1].startswith("flames="),
                 "Missing idle renderer or live flame draw")
+        waited = int(transitions[0].split("=")[1])
         print("Renderer", *transitions)
         mode = "standby"
     delayed = mode in ("standby", "resume")
     daytime = mode in ("day", "empty") or delayed
     require(daytime or mode in ("watch", "night"), "Unknown trial")
-    log = (folder/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
     with (folder/"probe"/"Localizations"/"enUS.csv").open() as file:
         loc = {r[0]: r[1] for r in csv.reader(file) if len(r) >= 2}
@@ -138,7 +140,7 @@ def audit(folder, source):
                 "A crew or pack changed while preparing the shortage")
         require((before.tick, before.time, before.cells, before.air) ==
                 (opening.tick, opening.time, opening.cells, opening.air), "Shortage changed the field")
-    elif delayed:
+    elif delayed and not idle:
         if mode == "standby":
             before = Reading(folder/"before-alarm.timber", 128)
         saved = world(before.path)
@@ -173,16 +175,31 @@ def audit(folder, source):
         print("Same Warden and five water. Coverage warning changed at shift end. Cancel preserved the world.")
         return
 
+    alarm = before.tick + waited
+    if idle:
+        # The recorder includes landed ash. Its amount can decline during
+        # ordinary work even while fire, smoke and contamination stay fixed.
+        prior = projection(before)
+        for tick in range(before.tick+1, alarm+1):
+            current = steps[tick]
+            require(current.keys() == prior.keys(), "Active footprint changed before the idle alarm")
+            for index, (cell, air) in current.items():
+                old_cell, old_air = prior[index]
+                require(cell == old_cell and not cell & 0xe0f0 and not air & 0x1ff and
+                        (air ^ old_air) & ~0x600 == 0 and air <= old_air,
+                        "Unexpected heat, plume or deposit change before the idle alarm")
+            prior = current
+
     # Validate the chosen oak independently of the panel or executor log.
     root = 65 + 128*(56 + 128*16)
-    require(before.cells[root] == 0x110f and steps[before.tick+1][root][0] >> 13, "Expected the dry oak to catch")
+    require(before.cells[root] == 0x110f and steps[alarm+1][root][0] >> 13, "Expected the dry oak to catch")
     # Older player kits only showed the generic fire message.
     if "Wildfire.FireAlert.Warden" in loc:
         key = "Wildfire.FireAlert.Warden" if daytime else "Wildfire.FireAlert.Unstaffed"
         if mode == "empty":
             key = "Wildfire.FireAlert.NoWater"
         warning = [line for line in log.splitlines() if line.startswith("wildfire_timberborn_player_fire_alert_updated ")
-                   and f" tick={before.tick+1} " in line and " notification_sent=true " in line]
+                   and f" tick={alarm+1} " in line and " notification_sent=true " in line]
         require(len(warning) == 1 and f" focus_cell_index={root} " in warning[0] and
                 f'message="{loc[key]}"' in warning[0], "Wrong watch or location in the ignition warning")
     if "Wildfire.ShowFire.One" in loc:
@@ -191,7 +208,7 @@ def audit(folder, source):
         age, position, label = focus[0]
         point = tuple(float(axis) for axis in position.split(","))
         require(label == loc["Wildfire.ShowFire.One"] and point == (65.5, 16, 56.5) and
-                steps[before.tick+int(age)][root][0] >> 13, "Fire button missed the burning oak")
+                steps[alarm+int(age)][root][0] >> 13, "Fire button missed the burning oak")
         require(re.findall(r"^SHIFT_END visible=(\w+)$", log, re.M) == [str(mode == "night")],
                 "Unexpected visibility after response")
     phases = re.findall(r"^SHIFT_RUN age=(\d+) hours=(\w+) phase=(\w+)$", log, re.M)
@@ -206,12 +223,12 @@ def audit(folder, source):
     # Day trials predating the water warning did not record pack transfers.
     if delayed or mode == "empty" or (mode == "day" and "Wildfire.Burn.NoWater" in loc):
         extinguished = next((tick for tick, row in steps.items()
-                             if tick > before.tick and not row.get(root, (0, 0))[0] >> 13), None)
+                             if tick > alarm and not row.get(root, (0, 0))[0] >> 13), None)
         require(extinguished is not None, "Reviewed oak never went out")
-        check_spray(log, saved, end, extinguished-before.tick)
+        check_spray(log, saved, end, extinguished-alarm)
         if mode == "resume" and digest(folder/"player-package.json") == digest(source.parent/"player-package.json"):
             check_restart(source.parent, log, steps, end)
-    history = [summarize(row)["fire"] for tick, row in steps.items() if tick > before.tick]
+    history = [summarize(row)["fire"] for tick, row in steps.items() if tick > alarm]
     require(len(history) >= 60 and any(history), "Did not follow the fire")
     print(mode, "sprays", len(sprays), "peak flames", max(history), "after", len(history), "steps", history[-1],
           "oak fuel left", end.cells[root] & 15)

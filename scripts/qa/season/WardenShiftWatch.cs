@@ -110,6 +110,14 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
         {
             // Allow ordinary daytime work before the same oak review.
             case 5 when mode == "standby": speed.ChangeSpeed(1); break;
+            // Unity delta time is zero while paused. Let the normal clock
+            // run until the restored field fades. An independent save here
+            // would invalidate the settled read before we trigger the alarm.
+            case 6 when trial == "idle":
+                if (!Working) throw new InvalidDataException("Renderer still busy at shift end");
+                if (!Member<bool>(Renderer, "_suspended")) { frame--; break; }
+                speed.ChangeSpeed(0);
+                break;
             case 6 when mode == "standby":
                 if (field.Revision - opening < 12) { frame--; break; }
                 speed.ChangeSpeed(0);
@@ -120,11 +128,11 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
                 station.Inventory.TakeExisting(new GoodAmount(WardenEquipment.WaterId, 5));
                 checkpoint("empty-station");
                 break;
-            case 14 when mode == "standby": checkpoint("before-alarm"); break;
-            case 19 when trial == "idle":
-                if (!Member<bool>(Renderer, "_suspended")) { frame--; break; }
-                Debug.Log("SHIFT_RENDER sleeping");
+            case 14 when trial == "idle":
+                if (!Member<bool>(Renderer, "_suspended")) throw new InvalidDataException("Lost idle renderer");
+                Debug.Log($"SHIFT_RENDER sleeping={field.Revision - opening}");
                 break;
+            case 14 when mode == "standby": checkpoint("before-alarm"); break;
             case 20: Inspect(false); break;
             case 35: Capture("day"); break;
             case 40: Decide(mode is "day" or "standby" or "resume" or "empty"); break;
