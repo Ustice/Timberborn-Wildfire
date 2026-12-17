@@ -23,7 +23,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             entity.GetComponents(_yielders);
             if (_yielders.Count > 1)
                 _yielders.Sort(static (a, b) => StringComparer.Ordinal.Compare(a.ComponentName, b.ComponentName));
-            return MatchYielders(entity, saved, _yielders, entity.GetComponent<Cuttable>(), entity.GetComponent<Gatherable>());
+            return MatchYielders(new(entity), saved, _yielders, entity.GetComponent<Cuttable>(), entity.GetComponent<Gatherable>());
         }
         finally { _yielders.Clear(); }
     }
@@ -31,7 +31,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private static Yielder[] OrderedYielders(NativeListSnapshot<object> components) =>
         components.Items.OfType<Yielder>().OrderBy(y => y.ComponentName, StringComparer.Ordinal).ToArray();
 
-    private static bool MatchYielders(EntityComponent entity, IReadOnlyList<TimberbornNamedYieldMaterial> saved,
+    private static bool MatchYielders(NativeComponentOwner owner, IReadOnlyList<TimberbornNamedYieldMaterial> saved,
         IReadOnlyList<Yielder> named, Cuttable? cuttable, Gatherable? gatherable)
     {
         if (named.Count != saved.Count) return false;
@@ -39,7 +39,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         for (int index = 0; index < named.Count; index++)
         {
             var yielder = named[index];
-            if (!ReferenceEquals(yielder.GetComponent<EntityComponent>(), entity)) return false;
+            if (!owner.Owns(yielder)) return false;
             bool cut = ReferenceEquals(cuttable?.Yielder, yielder);
             bool gather = ReferenceEquals(gatherable?.Yielder, yielder);
             foundCuttable |= cut;

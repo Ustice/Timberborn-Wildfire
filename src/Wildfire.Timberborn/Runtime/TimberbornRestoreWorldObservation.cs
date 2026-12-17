@@ -132,25 +132,25 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     {
         if (shape is not (TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation) ||
             !entity.TryGetComponent<Growable>(out var growable)) return null;
-        return CurrentGrowth(entity, growable);
+        return CurrentGrowth(new(entity), growable);
     }
 
-    private static float? CurrentGrowth(EntityComponent entity, Growable? growable)
+    private static float? CurrentGrowth(NativeComponentOwner owner, Growable? growable)
     {
         if (growable is null) return null;
-        if (!ReferenceEquals(growable.GetComponent<EntityComponent>(), entity))
+        if (!owner.Owns(growable))
             throw new InvalidOperationException("Native initial growth belongs to another body.");
         return growable.GrowthProgress;
     }
 
     private static bool? ReadDeathState(EntityComponent entity, TimberbornInitialBodyShape shape) =>
-        CurrentDeath(entity, shape, entity.GetComponent<LivingNaturalResource>());
+        CurrentDeath(new(entity), shape, entity.GetComponent<LivingNaturalResource>());
 
-    private static bool? CurrentDeath(EntityComponent entity, TimberbornInitialBodyShape shape, LivingNaturalResource? living)
+    private static bool? CurrentDeath(NativeComponentOwner owner, TimberbornInitialBodyShape shape, LivingNaturalResource? living)
     {
         if (living is not null)
         {
-            if (!ReferenceEquals(living.GetComponent<EntityComponent>(), entity))
+            if (!owner.Owns(living))
                 throw new InvalidOperationException("Native lifecycle belongs to another body.");
             return living.IsDead;
         }

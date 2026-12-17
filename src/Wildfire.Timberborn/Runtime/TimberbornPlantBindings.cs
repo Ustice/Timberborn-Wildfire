@@ -73,15 +73,16 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             TimberbornBodyInventoryDeclarations declarations, TimberbornInitialCaptureExclusion? exclusion,
             PlantReadToken? token = null)
         {
+            var owner = NativeComponentOwner.Group(entity);
             var cut = Links.Cut;
             bool supported = !HasDeathRemoval && (body.Shape == TimberbornInitialBodyShape.Vegetation
                 ? TimberbornPlantEvidence.HasBushYield(entity, body, Gather)
-                : Links.Supports(entity));
+                : Links.Supports(owner));
             bool tree = supported && body.Shape == TimberbornInitialBodyShape.Tree;
             bool harvested = tree && Stack is not null && cut is not null && cut.CanShowLeftoverModel && cut.Yielder.IsYieldRemoved;
             bool empty = harvested && Stack!.Inventory.IsEmpty && !body.Inventories.Any(value => value.Stock.Count != 0);
-            var state = new NativePlantState(exclusion, CurrentDeath(entity, body.Shape, Life), tree,
-                CurrentGrowth(entity, Growth), supported && !tree, empty, harvested);
+            var state = new NativePlantState(exclusion, CurrentDeath(owner, body.Shape, Life), tree,
+                CurrentGrowth(owner, Growth), supported && !tree, empty, harvested);
             _lastObservation = state.Observe(declarations, _lastObservation);
             _paired = token;
             return _lastObservation;
@@ -92,17 +93,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             var body = captured.Body;
             if (!Components.Matches(entity.AllComponents)) return false;
+            var owner = NativeComponentOwner.Group(entity);
             if (Stack is not null)
             {
                 var binding = captured.Inventories[0];
                 var inventory = binding.Inventory;
-                if (!Stack || !inventory || !ReferenceEquals(Stack.GetComponent<EntityComponent>(), entity) ||
+                if (!Stack || !inventory || !owner.Owns(Stack) ||
                     !ReferenceEquals(Stack.Inventory, inventory) ||
-                    !ReferenceEquals(inventory.GetComponent<EntityComponent>(), entity) ||
+                    !owner.Owns(inventory) ||
                     binding.Declaration.ComponentName != inventory.ComponentName) return false;
             }
             var cut = Links.Cut;
-            if (!MatchYielders(entity, body.Yields, Yielders, cut, Gather) ||
+            if (!MatchYielders(owner, body.Yields, Yielders, cut, Gather) ||
                 !SameInventoryMaterialReadings(body.Inventories, captured.Inventories)) return false;
             bool harvested = body.Shape == TimberbornInitialBodyShape.Tree && cut is not null && cut.CanShowLeftoverModel && cut.Yielder.IsYieldRemoved &&
                 provider._plants.ObserveHarvest(entity, body) && ReadDeathState(entity, body.Shape) == true;

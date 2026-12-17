@@ -36,7 +36,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // This branch never covers growing plants, cuttings or harvest stock.
         internal TimberbornRetainedBodyObservation ReadState(BodyCheck check, TimberbornBodyInventoryDeclarations declarations)
         {
-            var death = CurrentDeath(check.Entity, check.Facts.Body.Shape, Life);
+            var death = CurrentDeath(new(check.Entity), check.Facts.Body.Shape, Life);
             var state = new NativePlantState(check.Reason, death, false, null, false, false, false);
             return _lastObservation = state.Observe(declarations, _lastObservation);
         }
@@ -46,7 +46,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var body = captured.Body;
             if (!Components.Matches(entity.AllComponents) || !MatchesConstruction(entity, body))
                 return false;
-            if (Yielders.Length != 0 && !MatchYielders(entity, body.Yields, Yielders, null, null)) return false;
+            if (Yielders.Length != 0 && !MatchYielders(new(entity), body.Yields, Yielders, null, null)) return false;
             if (Site is null) return true;
 
             // A site can rebind or change its inventory without changing components.

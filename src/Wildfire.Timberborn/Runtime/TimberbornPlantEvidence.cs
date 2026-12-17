@@ -23,16 +23,16 @@ internal sealed class TimberbornPlantEvidence
             !entity.TryGetComponent<TreeComponent>(out var tree) ||
             !entity.TryGetComponent<Cuttable>(out var cuttable) || cuttable.RemoveOnCut)
             return null;
-        return ReadTree(entity, tree, cuttable);
+        return ReadTree(new(entity), tree, cuttable);
     }
 
-    private static Yielder? ReadTree(EntityComponent entity, TreeComponent tree, Cuttable cuttable)
+    private static Yielder? ReadTree(NativeComponentOwner owner, TreeComponent tree, Cuttable cuttable)
     {
         var yielder = cuttable.Yielder;
         if (yielder is null || !ReferenceEquals(cuttable.YielderSpec, yielder.YielderSpec) ||
-            !ReferenceEquals(tree.GetComponent<EntityComponent>(), entity) ||
-            !ReferenceEquals(cuttable.GetComponent<EntityComponent>(), entity) ||
-            !ReferenceEquals(yielder.GetComponent<EntityComponent>(), entity))
+            !owner.Owns(tree) ||
+            !owner.Owns(cuttable) ||
+            !owner.Owns(yielder))
             return null;
         return yielder;
     }
@@ -61,17 +61,17 @@ internal sealed class TimberbornPlantEvidence
             !entity.TryGetComponent<Crop>(out var crop) ||
             !entity.TryGetComponent<Cuttable>(out var cuttable) || !cuttable.RemoveOnCut)
             return null;
-        return ReadCrop(entity, crop, cuttable);
+        return ReadCrop(new(entity), crop, cuttable);
     }
 
-    private static Yielder? ReadCrop(EntityComponent entity, Crop crop, Cuttable cuttable)
+    private static Yielder? ReadCrop(NativeComponentOwner owner, Crop crop, Cuttable cuttable)
     {
         var yielder = cuttable.Yielder;
         if (yielder is null || !ReferenceEquals(crop.Yielder, yielder) ||
             !ReferenceEquals(cuttable.YielderSpec, yielder.YielderSpec) ||
-            !ReferenceEquals(crop.GetComponent<EntityComponent>(), entity) ||
-            !ReferenceEquals(cuttable.GetComponent<EntityComponent>(), entity) ||
-            !ReferenceEquals(yielder.GetComponent<EntityComponent>(), entity))
+            !owner.Owns(crop) ||
+            !owner.Owns(cuttable) ||
+            !owner.Owns(yielder))
             return null;
         return yielder;
     }
@@ -80,13 +80,13 @@ internal sealed class TimberbornPlantEvidence
     // verifying the live named yields. Never cache the current role links.
     internal readonly record struct YieldLinks(TreeComponent? Tree, Crop? Crop, Cuttable? Cut, string? ExpectedName)
     {
-        internal bool Supports(EntityComponent entity)
+        internal bool Supports(NativeComponentOwner owner)
         {
             if (Cut is null || ExpectedName is null) return false;
             var yielder = Cut.RemoveOnCut switch
             {
-                true when Crop is not null => ReadCrop(entity, Crop, Cut),
-                false when Tree is not null => ReadTree(entity, Tree, Cut),
+                true when Crop is not null => ReadCrop(owner, Crop, Cut),
+                false when Tree is not null => ReadTree(owner, Tree, Cut),
                 _ => null
             };
             return yielder is not null && ExpectedName == yielder.ComponentName;

@@ -182,7 +182,7 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
             _links ??= _evidence.GetType().GetMethod("BindYield",
                 BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Entity, _body])!;
             return (bool)_links.GetType().GetMethod("Supports",
-                BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_links, [Entity])!;
+                BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_links, [Native.GroupOwner(Entity)])!;
         }
         internal bool Observe() => Read("SupportsTree");
         internal bool ObserveEmptyRemnant() => Read("ObserveEmpty");

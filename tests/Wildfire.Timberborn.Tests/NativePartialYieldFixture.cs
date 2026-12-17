@@ -24,6 +24,8 @@ internal sealed class NativePartialYieldFixture : IDisposable
     }
     // Unity ships a different JToken.WriteTo overload than the xUnit host.
     internal void UseGameJson() => _native.LoadNative("Newtonsoft.Json");
+    internal object GroupOwner(object entity) => ModType("Wildfire.Timberborn.Runtime.NativeComponentOwner")
+        .GetMethod("Group", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [entity])!;
     internal Type ModType(string name) => _native.LoadMod().GetType(name)!;
     internal Type Type(string assembly, string name) => _native.LoadNative(assembly).GetType(name)!;
     internal void InitializePlantYield(object yielder, object spec, string good, int count)

@@ -160,7 +160,7 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
             _links ??= _evidence.GetType().GetMethod("BindYield",
                 BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Entity, _body])!;
             return (bool)_links.GetType().GetMethod("Supports",
-                BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_links, [Entity])!;
+                BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_links, [Native.GroupOwner(Entity)])!;
         }
         internal bool Observe() => Read("SupportsCrop");
         private bool Read(string name) => (bool)_evidence.GetType().GetMethod(name,

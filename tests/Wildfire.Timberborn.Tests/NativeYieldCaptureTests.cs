@@ -12,17 +12,8 @@ public sealed class NativeYieldCaptureTests
         var provider = native.ModType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider");
         var entityType = native.Type("Timberborn.EntitySystem", "Timberborn.EntitySystem.EntityComponent");
         var entity = RuntimeHelpers.GetUninitializedObject(entityType);
-        const string assembly = "Timberborn.BaseComponentSystem";
-        var cache = RuntimeHelpers.GetUninitializedObject(native.Type(assembly, assembly + ".ComponentCache"));
-        var components = new List<object> { entity, native.Yielder };
-        NativePartialYieldFixture.Set(cache, "_components", components);
-        var map = Activator.CreateInstance(native.Type(assembly, assembly + ".TypeIndexMap"))!;
-        var indexes = (System.Collections.IDictionary)map.GetType().GetField("_typeIndex", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(map)!;
-        indexes.Add(entityType, 0);
-        NativePartialYieldFixture.Set(cache, "_typeIndexMap", map);
-        native.YielderType.BaseType!.GetField("_componentCache", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(native.Yielder, cache);
-
+        var (cache, components) = Cache(native, entity);
+        Bind(native, native.Yielder, cache);
         const BindingFlags methods = BindingFlags.Static | BindingFlags.NonPublic;
         var capture = provider.GetMethod("CaptureNamedYield", methods)!;
         var role = Enum.Parse(capture.GetParameters()[1].ParameterType, "Unclassified");
@@ -31,7 +22,9 @@ public sealed class NativeYieldCaptureTests
         var yielders = Array.CreateInstance(native.YielderType, 1);
         yielders.SetValue(native.Yielder, 0);
         var compare = provider.GetMethod("MatchYielders", methods)!;
-        bool Matches() => (bool)compare.Invoke(null, [entity, saved, yielders, null, null])!;
+        var owner = Activator.CreateInstance(compare.GetParameters()[0].ParameterType,
+            BindingFlags.NonPublic | BindingFlags.Instance, null, [entity], null)!;
+        bool Matches() => (bool)compare.Invoke(null, [owner, saved, yielders, null, null])!;
 
         Assert.True(Matches());
         native.Decrease(1);
@@ -43,6 +36,49 @@ public sealed class NativeYieldCaptureTests
         native.EnabledField.SetValue(native.Yielder, true);
         components[0] = RuntimeHelpers.GetUninitializedObject(entityType);
         Assert.False(Matches());
+    }
+
+    [Fact]
+    public void PlantOwnershipChecksReboundComponentsAndExpiresAfterTheRead()
+    {
+        using var native = new NativePartialYieldFixture("Cuttable");
+        var entityType = native.Type("Timberborn.EntitySystem", "Timberborn.EntitySystem.EntityComponent");
+        var entity = RuntimeHelpers.GetUninitializedObject(entityType);
+        var other = RuntimeHelpers.GetUninitializedObject(entityType);
+        var (cache, components) = Cache(native, entity);
+        Bind(native, entity, cache);
+        Bind(native, native.Yielder, cache);
+
+        var current = native.GroupOwner(entity);
+        var owns = current.GetType().GetMethod("Owns", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        bool Matches(object owner) => (bool)owns.Invoke(owner, [native.Yielder])!;
+
+        Assert.True(Matches(current));
+        Bind(native, native.Yielder, Cache(native, other).Cache);
+        Assert.False(Matches(current));
+        Bind(native, native.Yielder, Cache(native, entity).Cache);
+        Assert.True(Matches(current));
+
+        Bind(native, native.Yielder, cache);
+        components[0] = other;
+        Assert.False(Matches(native.GroupOwner(entity)));
+    }
+
+    private static void Bind(NativePartialYieldFixture native, object component, object cache) =>
+        native.YielderType.BaseType!.GetField("_componentCache", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(component, cache);
+
+    private static (object Cache, List<object> Components) Cache(NativePartialYieldFixture native, object entity)
+    {
+        const string assembly = "Timberborn.BaseComponentSystem";
+        var cache = RuntimeHelpers.GetUninitializedObject(native.Type(assembly, assembly + ".ComponentCache"));
+        var components = new List<object> { entity, native.Yielder };
+        NativePartialYieldFixture.Set(cache, "_components", components);
+        var map = Activator.CreateInstance(native.Type(assembly, assembly + ".TypeIndexMap"))!;
+        var indexes = (System.Collections.IDictionary)map.GetType().GetField("_typeIndex", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(map)!;
+        indexes.Add(entity.GetType(), 0);
+        NativePartialYieldFixture.Set(cache, "_typeIndexMap", map);
+        return (cache, components);
     }
 
     [Theory]
