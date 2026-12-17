@@ -23,6 +23,11 @@ public sealed partial class OwnedWorldAdvancementTests
             reading.RequireSameMembership(history);
             Assert.False(reading.FindMembershipChanges(history).Changed);
         }
+        var complete = LiveReading(world);
+        var partial = new TimberbornOwnedRestoreObservation(world, complete.RetainedBodies.Take(1), complete.States.Take(1));
+        var restored = reader.Capture(partial, ids, _ => throw new InvalidOperationException());
+        Assert.Throws<NotSupportedException>(() => restored.RequireSameMembership(history));
+
         var other = ObserveBodies([Tree(A, 3), Tree(C, 4)]).CurrentWorld;
         var changed = reader.Capture(LiveReading(other), ids, id =>
         {
@@ -53,6 +58,30 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Throws<NotSupportedException>(() => returned.FindMembershipChanges(saved.History!));
         Assert.True(absent.SameReadings(Read(TimberbornOwnedBodyPresence.Absent)));
         Assert.Equal([B, B, B, B, B], calls);
+    }
+
+    [Fact]
+    public void AValidatedRetirementCannotCoverReappearanceOrAnOlderHistory()
+    {
+        using var f = new Fixture();
+        f.Step();
+        var before = f.Save().OwnedMaterial!.History!;
+        f.Native.Live.Remove(A);
+        f.Current = ObserveBodies([Tree(B, 4)]);
+        Assert.NotNull(f.LifecycleStep());
+        var saved = f.Save().OwnedMaterial!;
+        var retired = saved.History!;
+        var ids = new OwnedHistoryAssociation(retired, saved.Bindings).Ids;
+        var reader = new TimberbornOwnedLifecycleObservation.VerifiedPresence();
+        TimberbornOwnedLifecycleObservation Read(TimberbornOwnedBodyPresence value) =>
+            reader.Capture(LiveReading(f.Current.CurrentWorld), ids, id => { Assert.Equal(A, id); return value; });
+        Read(TimberbornOwnedBodyPresence.Absent).RequireSameMembership(retired);
+        var same = Read(TimberbornOwnedBodyPresence.Absent);
+        same.RequireSameMembership(retired);
+        Assert.Throws<NotSupportedException>(() => same.RequireSameMembership(before));
+        var returned = Read(TimberbornOwnedBodyPresence.Live);
+        Assert.Throws<NotSupportedException>(() => returned.RequireSameMembership(retired));
+        same.RequireSameMembership(retired);
     }
 
     [Fact]
