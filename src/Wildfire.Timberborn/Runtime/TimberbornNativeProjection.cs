@@ -171,6 +171,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private sealed record BodyCheck(BlockIdentity Identity, CapturedNativeBody Facts, bool UnownedRemnant, bool MatchedAtCapture, int NativeIndex)
     {
+        internal NativeComponentOwner PlantCache { get; } = Facts.Plant is null ? default :
+            NativeComponentOwner.AtAdmission(Identity.Entity, Identity.Block);
         internal EntityComponent Entity => Identity.Entity;
         internal BlockObject Block => Identity.Block;
         internal TimberbornInitialCaptureExclusion? Reason => Identity.Reason;

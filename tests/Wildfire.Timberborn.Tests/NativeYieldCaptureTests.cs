@@ -105,6 +105,40 @@ public sealed class NativeYieldCaptureTests
         Assert.False(Matches(native.GroupOwner(entity)));
     }
 
+    [Fact]
+    public void PlantAdmissionRequiresTheOriginalCacheOnBothComponents()
+    {
+        using var native = new NativePartialYieldFixture("Cuttable");
+        var entity = RuntimeHelpers.GetUninitializedObject(native.Type("Timberborn.EntitySystem", "Timberborn.EntitySystem.EntityComponent"));
+        var block = RuntimeHelpers.GetUninitializedObject(native.Type("Timberborn.BlockSystem", "Timberborn.BlockSystem.BlockObject"));
+        var first = Cache(native, entity).Cache;
+        var next = Cache(native, entity).Cache;
+        Bind(native, entity, first);
+        Bind(native, block, first);
+
+        var type = native.ModType("Wildfire.Timberborn.Runtime.NativeComponentOwner");
+        const BindingFlags statics = BindingFlags.Static | BindingFlags.NonPublic;
+        var capture = type.GetMethod("AtAdmission", statics)!;
+        var owns = type.GetMethod("Owns", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        bool Bound(object stamp, object component) => (bool)owns.Invoke(stamp, [component])!;
+        bool supported = type.GetField("Cache", statics)!.GetValue(null) is not null;
+        var admitted = capture.Invoke(null, [entity, block])!;
+        Assert.Equal(supported, Bound(admitted, entity));
+        Assert.Equal(supported, Bound(admitted, block));
+
+        Bind(native, block, next);
+        Assert.False(Bound(admitted, block));
+        var split = capture.Invoke(null, [entity, block])!;
+        Assert.False(Bound(split, entity));
+        Assert.False(Bound(split, block));
+
+        // Even rebinding both to a single new cache needs fresh admission.
+        Bind(native, entity, next);
+        Assert.False(Bound(admitted, entity));
+        Assert.False(Bound(admitted, block));
+        Assert.Equal(supported, Bound(capture.Invoke(null, [entity, block])!, entity));
+    }
+
     private static void Bind(NativePartialYieldFixture native, object component, object cache) =>
         native.YielderType.BaseType!.GetField("_componentCache", BindingFlags.Instance | BindingFlags.NonPublic)!
             .SetValue(component, cache);

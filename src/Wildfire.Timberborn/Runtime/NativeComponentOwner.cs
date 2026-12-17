@@ -5,8 +5,8 @@ using Timberborn.EntitySystem;
 
 namespace Wildfire.Timberborn.Runtime;
 
-// Within a single plant reading, components attached to the exact same native
-// cache resolve the same EntityComponent. Never retain this proof between reads.
+// Group resolves an owner for one synchronous reading. SharedCacheOnly
+// compares cache identity only. It cannot establish ownership by itself.
 internal readonly struct NativeComponentOwner
 {
     private static readonly Func<BaseComponent, object>? Cache = CreateReader();
@@ -23,6 +23,14 @@ internal readonly struct NativeComponentOwner
 
     internal static NativeComponentOwner SharedCacheOnly(EntityComponent entity) =>
         new(Cache?.Invoke(entity));
+
+    // Called after resolving both directions at admission. A later read
+    // must still match the full component list and both cache references.
+    internal static NativeComponentOwner AtAdmission(EntityComponent entity, BaseComponent block)
+    {
+        var cache = SharedCacheOnly(entity);
+        return cache.Owns(block) ? cache : default;
+    }
 
     internal static NativeComponentOwner Group(EntityComponent entity) =>
         Cache?.Invoke(entity) is { } cache && ReferenceEquals(entity.GetComponent<EntityComponent>(), entity)

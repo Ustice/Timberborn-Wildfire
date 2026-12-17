@@ -93,11 +93,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private static bool TreeLinksMatch(BodyCheck check, PlantBindings plant)
     {
-        // On the reviewed build all BaseComponents in one cache resolve the
-        // same entity and use one GameObject for Unity validity. SameOwner
-        // checks the block and entity in both directions on the game thread.
-        var owner = NativeComponentOwner.SharedCacheOnly(check.Entity);
-        if (!owner.Owns(check.Block) || !owner.Owns(plant.Life!) ||
+        var owner = check.PlantCache;
+        if (!owner.Owns(plant.Life!) ||
             plant.Growth is { } growth && !owner.Owns(growth) ||
             !plant.Links.Supports(owner) || !SameYieldOwners(owner, plant.Yielders)) return false;
         if (plant.Stack is not { } stack) return true;
@@ -122,7 +119,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private static bool LivePlantMatches(BodyCheck check, PlantBindings plant, bool tree)
     {
         var facts = check.Facts;
-        return check.Identity.SameOwner() && check.Identity.Finished &&
+        // The native type index is populated from the ordered component list.
+        // With the same list (checked by the worker) and the original shared
+        // cache on both components, both lookups still resolve the same pair.
+        bool bound = tree
+            ? check.Entity.EntityId == check.Identity.Id &&
+                check.PlantCache.Owns(check.Entity) && check.PlantCache.Owns(check.Block)
+            : check.Identity.SameOwner();
+        return bound && check.Identity.Finished &&
             facts.Geometry.MatchesPlacement(check.Block.Blocks, check.Block.Placement) &&
             (tree || plant.MatchesLinks(check.Entity, facts)) && MatchesTreeHeight(check.Entity, facts) &&
             plant.Template!.Matches(plant);
