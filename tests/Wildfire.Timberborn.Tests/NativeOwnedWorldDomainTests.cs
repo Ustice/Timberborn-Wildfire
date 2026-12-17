@@ -95,6 +95,28 @@ public sealed class NativeOwnedWorldDomainTests
     }
 
     [Fact]
+    public void FullLoadReadsStayIndependentAndFirstTickChecksTheAuditedImage()
+    {
+        var f = new NativeOwnedWorldDomainFixture();
+        var grid = f.Grid("WorldGrid");
+        f.TrackTerrain(true);
+        f.RequireUnchanged(f.CaptureFullTerrain(grid));
+        f.Terrain.SolidVoxels[22] = true;
+        var final = f.CaptureFullTerrain(grid);
+        Assert.False(f.ReusedSurfaceIndices);
+        f.RequireUnchanged(final);
+        var first = f.CaptureRaw(grid);
+        Assert.True(f.ReusedSurfaceIndices);
+        f.VerifyCachedTerrain(first);
+        Assert.True(f.ComparedVoxelImage);
+        f.Terrain.SolidVoxels[22] = false;
+        Assert.IsType<InvalidOperationException>(Assert.Throws<TargetInvocationException>(() => f.VerifyCachedTerrain(first)).InnerException);
+        var corrected = f.CaptureRaw(grid);
+        Assert.False(f.ReusedSurfaceIndices);
+        f.RequireUnchanged(corrected);
+    }
+
+    [Fact]
     public void VerifiedTerrainReusesOnlyTheSameSolidAndRejectsSilentEditsEvenAfterFailure()
     {
         var f = new NativeOwnedWorldDomainFixture();

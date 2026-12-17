@@ -42,6 +42,9 @@ public sealed partial class TimberbornFireRuntime
         _initializingGrid = grid;
         try
         {
+            // Both load reads still walk the full map. Start listening before
+            // them so edits between the final audit and first tick are visible.
+            dependencies.Capture.TrackTerrain(true);
             owned = saved is null
                 ? TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareInitial(grid, dependencies.Capture.CaptureDuringScope,
                     world => TimberbornNativeInitialAccounting.ComposeNew(world, factory.CurrentPreset.Parameters),
@@ -90,7 +93,6 @@ public sealed partial class TimberbornFireRuntime
             _explosiveInfrastructureHeatPulseSink = heat; _storedGoodContaminationPulseSink = contamination;
             _gameUpdateId = 0; _nativeBoundaryUpdates.Clear(); _changedNativeEntities.Clear(); _vacatedTreeCells.Clear();
             _persistence.ReleaseRestoredSnapshot();
-            dependencies.Capture.TrackTerrain(true);
             _logSink.Info($"wildfire_owned_runtime_initialized origin={(saved is null ? "new_world" : "saved_world")} tick={system.LastTick} width={grid.Width} height={grid.Height} depth={grid.Depth} owners={session.Damage.States.Count}");
         }
         catch (Exception failure)

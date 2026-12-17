@@ -89,8 +89,14 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         _terrainVerified = false;
     }
 
-    // Only the running session opts in. Initial load, restore, and standalone reads
-    // always start from the complete native map. Never mutate a previous snapshot.
+    // Formation, restore and independent save reads always walk every column.
+    // Their final audit can still provide the baseline for the next live tick.
+    internal TimberbornInitialEnvironmentCapture CaptureFullTerrain(FireGrid grid)
+    {
+        _terrainVerified = false;
+        return Capture(grid);
+    }
+
     private List<uint>? TryRefreshTerrain(FireGrid grid, TimberbornWorldDomain? domain)
     {
         bool verified = _terrainVerified;
@@ -394,6 +400,10 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         _terrainVerified = false;
         int solid = 0, soil = 0, water = 0;
         var domain = ReadSettledDomain(captured.Grid);
+        // Stage the raw image before comparing all packed words. No image
+        // can authorize reuse until soil and water have also been checked.
+        if (_voxels is not null)
+            _verifiedVoxels?.MatchesOrStage(_voxels, before.Solid, _indices.Stride, _indices.VerticalStride);
         Read(captured.Grid, domain, before.Solid,
             word => { if (solid >= before.Solid.Count || before.Solid[solid++] != word) throw Changed(); },
             sample => { if (soil >= before.Soil.Count || before.Soil[soil++] != sample) throw Changed(); },
@@ -401,6 +411,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         if (domain != before.Domain || solid != before.Solid.Count || soil != before.Soil.Count || water != before.Water.Count)
             throw Changed();
         _terrainVerified = _lastTerrain is { } latest && ReferenceEquals(latest.Capture, captured);
+        if (_terrainVerified) _verifiedVoxels?.Confirm(before.Solid);
     }
 
     private static InvalidOperationException Changed() =>

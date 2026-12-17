@@ -33,6 +33,7 @@ internal sealed class NativeOwnedWorldDomainFixture
         var value = Get(ReadDomain(), name);
         return new((int)Get(value, "Width"), (int)Get(value, "Height"), (int)Get(value, "Depth"));
     }
+    internal object CaptureFullTerrain(FireGrid grid) => Call(_owned, "CaptureFullTerrain", grid);
     internal object CaptureRaw(FireGrid grid) => Call(_owned, "Capture", grid)!;
     internal void TrackTerrain(bool enabled) => Call(_owned, "TrackTerrain", enabled);
     internal bool ReusedSurfaceIndices => (bool)Get(_owned, "ReusedSurfaceIndices");

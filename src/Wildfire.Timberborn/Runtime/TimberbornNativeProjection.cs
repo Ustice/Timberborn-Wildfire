@@ -54,7 +54,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             checkedTicks = Stopwatch.GetTimestamp() - before;
         }
 
-        var environment = _environment.CaptureAlongside(grid, prefix is not null ? CheckBodies : null);
+        var environment = observeLifecycle
+            ? _environment.CaptureAlongside(grid, prefix is not null ? CheckBodies : null)
+            : _environment.CaptureFullTerrain(grid);
         if (prefix is null) CheckBodies();
         // Charge only non-overlapping field time to the environment. The
         // separate worker measurement is nested in the capture interval.
