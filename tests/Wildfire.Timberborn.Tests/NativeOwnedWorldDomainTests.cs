@@ -52,6 +52,33 @@ public sealed class NativeOwnedWorldDomainTests
     }
 
     [Fact]
+    public void DryReadingsStillCarryContaminationAndPreserveTheSmallestFilm()
+    {
+        var f = new NativeOwnedWorldDomainFixture();
+        var grid = f.Grid("WorldGrid");
+        f.TrackTerrain(true);
+        f.RequireUnchanged(f.CaptureFullTerrain(grid));
+        foreach (int slot in new[] { 4, 13 })
+        {
+            f.Terrain.Moisture[slot] = 0;
+            f.Terrain.SetWaterDepth(slot, 0);
+        }
+        f.RequireUnchanged(f.CaptureRaw(grid));
+        var dry = f.CaptureRaw(grid);
+        Assert.True(f.ReusedSurfaceIndices);
+        // The upper soil and water slots still have independent contamination.
+        f.RequireUnchanged(dry);
+        f.Terrain.SetWaterDepth(4, float.Epsilon);
+        f.Terrain.Moisture[4] = float.Epsilon;
+        var film = f.CaptureRaw(grid);
+        f.RequireUnchanged(film);
+        Assert.Equal([float.Epsilon, 0f], f.WaterDepths(film));
+        Assert.Equal([float.Epsilon, 0f], f.MoistureReadings(film));
+        Assert.Equal([0f, 0f], f.WaterDepths(dry));
+        Assert.Equal([0f, 0f], f.MoistureReadings(dry));
+    }
+
+    [Fact]
     public void LiveRefreshKeepsBothWaterLayersIndependentAndAuditsTheNativeRead()
     {
         var f = new NativeOwnedWorldDomainFixture();

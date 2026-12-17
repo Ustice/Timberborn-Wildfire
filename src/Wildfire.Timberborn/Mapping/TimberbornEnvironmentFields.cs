@@ -26,14 +26,14 @@ public sealed partial class TimberbornInitialEnvironmentCapture
         private readonly record struct Reading(float Moisture, float Contamination);
         private readonly int[] _cells;
         private readonly int[]? _slots;
-        private readonly Reading[] _values;
+        private readonly FieldReadings<Reading> _values;
 
         internal SoilField(CapturedTerrain terrain, IEnumerable<TimberbornSurfaceSoilSample> samples, SoilField? previous)
         {
             var rows = samples as List<TimberbornSurfaceSoilSample>;
             if (rows != null && previous?._slots is { } slots && rows.Count == slots.Length)
             {
-                _values = new Reading[rows.Count];
+                _values = new(rows.Count);
                 int i = 0;
                 for (; i < rows.Count; i++)
                 {
@@ -54,7 +54,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
             int stride = grid.Width * grid.Height;
             var sorted = NativeFieldOrder.Soil(grid, samples, out _slots);
             _cells = new int[sorted.Length];
-            _values ??= new Reading[sorted.Length];
+            _values ??= new(sorted.Length);
             for (int i = 0; i < sorted.Length; i++)
             {
                 int cell = sorted[i].CellIndex;
@@ -108,13 +108,13 @@ public sealed partial class TimberbornInitialEnvironmentCapture
         private readonly record struct Site(int X, int Y, int Floor, int Ceiling);
         private readonly record struct Reading(float Depth, float Contamination, float Overflow);
         private readonly Site[] _sites;
-        private readonly Reading[] _values;
+        private readonly FieldReadings<Reading> _values;
 
         internal WaterField(FireGrid grid, IEnumerable<TimberbornWaterColumnSample> samples, WaterField? previous)
         {
             if (previous != null && samples is List<TimberbornWaterColumnSample> rows && rows.Count == previous.Count)
             {
-                _values = new Reading[rows.Count];
+                _values = new(rows.Count);
                 int i = 0;
                 for (; i < rows.Count; i++)
                 {
@@ -132,7 +132,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
 
             var sorted = NativeFieldOrder.Water(samples);
             _sites = new Site[sorted.Length];
-            _values ??= new Reading[sorted.Length];
+            _values ??= new(sorted.Length);
             for (int i = 0; i < sorted.Length; i++)
             {
                 var row = sorted[i];
@@ -166,7 +166,9 @@ public sealed partial class TimberbornInitialEnvironmentCapture
 
         internal bool TryReadWet(ref int index, out TimberbornWaterColumnSample column)
         {
-            while (index < Count && _values[index].Depth == 0) index++;
+            index = _values.NextStored(index);
+            while (index < Count && _values[index].Depth == 0)
+                index = _values.NextStored(index + 1);
             if (index < Count)
             {
                 column = this[index++];
