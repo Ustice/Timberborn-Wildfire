@@ -22,25 +22,38 @@ public sealed partial class TimberbornInitialEnvironmentCapture
     private TimberbornInitialEnvironmentCapture(FireGrid grid, IEnumerable<int> solidVoxelIndices,
         IEnumerable<TimberbornSurfaceSoilSample> soilSurfaces, IEnumerable<TimberbornWaterColumnSample> waterColumns,
         TimberbornWorldDomain? ownedDomain)
-        : this(new IndexedTerrain(grid, ownedDomain, solidVoxelIndices), soilSurfaces, waterColumns, null) { }
+        : this(new IndexedTerrain(grid, ownedDomain, solidVoxelIndices), soilSurfaces, waterColumns) { }
 
     private readonly CapturedTerrain _terrain;
     private readonly SoilField _soil;
     private readonly WaterField _water;
+    // Tokens identify exactly one pair of immutable captures. Keeping the
+    // preceding capture itself would chain every water and soil image.
+    private readonly object _sample = new();
+    private readonly object? _matchedSample;
 
     // The provider checks terrain separately. Each field must also match its own
     // complete set of sites before it can reuse a previous coordinate array.
     internal TimberbornInitialEnvironmentCapture RefreshFields(
         IEnumerable<TimberbornSurfaceSoilSample> soil, IEnumerable<TimberbornWaterColumnSample> water) =>
-        new(_terrain, soil, water, this);
+        new(this, new SoilField(_terrain, soil, _soil), new WaterField(Grid, water, _water));
 
     private TimberbornInitialEnvironmentCapture(CapturedTerrain terrain,
-        IEnumerable<TimberbornSurfaceSoilSample> soilSurfaces, IEnumerable<TimberbornWaterColumnSample> waterColumns,
-        TimberbornInitialEnvironmentCapture? previous)
+        IEnumerable<TimberbornSurfaceSoilSample> soilSurfaces, IEnumerable<TimberbornWaterColumnSample> waterColumns)
     {
         _terrain = terrain;
-        _soil = new(terrain, soilSurfaces, previous?._soil);
-        _water = new(terrain.Grid, waterColumns, previous?._water);
+        _soil = new(terrain, soilSurfaces, null);
+        _water = new(terrain.Grid, waterColumns, null);
+    }
+
+    private TimberbornInitialEnvironmentCapture(TimberbornInitialEnvironmentCapture previous, SoilField soil, WaterField water)
+    {
+        _terrain = previous._terrain;
+        _soil = soil;
+        _water = water;
+        // Live refresh runs alongside body checks on supported builds.
+        // Only a successful full comparison can spare the planner this walk.
+        if (previous.CompareMaterialBaseline(this)) _matchedSample = previous._sample;
     }
 
     internal bool SharesSoilGeometry(TimberbornInitialEnvironmentCapture other) => _soil.SharesGeometry(other._soil);
@@ -48,7 +61,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
 
     internal static TimberbornInitialEnvironmentCapture FromColumns(TimberbornWorldDomain domain,
         List<uint> words, List<TimberbornSurfaceSoilSample> soil, List<TimberbornWaterColumnSample> water) =>
-        new(new ColumnTerrain(domain, words), soil, water, null);
+        new(new ColumnTerrain(domain, words), soil, water);
 
     internal void WriteSolids(Span<byte> destination, byte code) => _terrain.WriteSolids(destination, code);
 
@@ -83,6 +96,17 @@ public sealed partial class TimberbornInitialEnvironmentCapture
     // Reconciliation owns static material only. Fractional liquid movement within the same
     // occupied voxels and ambient soil fields do not change that material baseline.
     internal bool SameMaterialBaseline(TimberbornInitialEnvironmentCapture other)
+    {
+        if (!ReferenceEquals(_matchedSample, other._sample) && !ReferenceEquals(other._matchedSample, _sample))
+            return CompareMaterialBaseline(other);
+#if WILDFIRE_VERIFY_PROJECTION
+        if (!CompareMaterialBaseline(other))
+            throw new InvalidOperationException("Paired field comparison differs from the live baseline.");
+#endif
+        return true;
+    }
+
+    private bool CompareMaterialBaseline(TimberbornInitialEnvironmentCapture other)
     {
         if (Grid != other.Grid || OwnedDomain != other.OwnedDomain || !SameTerrain(other) ||
             !_soil.SameCells(other._soil)) return false;

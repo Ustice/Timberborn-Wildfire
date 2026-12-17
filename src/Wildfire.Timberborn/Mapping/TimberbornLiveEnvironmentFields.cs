@@ -19,14 +19,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
         var liquid = _water.Refresh(Grid, indices, water);
         if (liquid is null) return null;
         var soil = _soil.Refresh(surfaces, moisture, contamination);
-        return soil is null ? null : new(_terrain, soil, liquid);
-    }
-
-    private TimberbornInitialEnvironmentCapture(CapturedTerrain terrain, SoilField soil, WaterField water)
-    {
-        _terrain = terrain;
-        _soil = soil;
-        _water = water;
+        return soil is null ? null : new(this, soil, liquid);
     }
 
     internal IReadOnlyList<TimberbornSurfaceSoilSample> NativeSoilOrder => new SoilOrder(_soil);

@@ -496,6 +496,16 @@ public sealed class OwnedMaterialBaselineReuseTests
             [new(0, 0, 1, 4, depth, contamination, 0)]);
         var before = Capture(beforeDepth, beforeContamination); var after = Capture(afterDepth, afterContamination);
         Assert.Equal(same, before.SameMaterialBaseline(after));
+        var refreshed = before.RefreshFields([], after.WaterColumns);
+        Assert.Equal(same, before.SameMaterialBaseline(refreshed));
+        Assert.Equal(same, refreshed.SameMaterialBaseline(before));
+        Assert.True(after.SameReadings(refreshed));
+        // A second refresh matches its parent, even if that parent no
+        // longer matches the original layer count or contamination.
+        var next = refreshed.RefreshFields([], refreshed.WaterColumns);
+        Assert.True(next.SameMaterialBaseline(refreshed));
+        Assert.Equal(same, next.SameMaterialBaseline(before));
+        Assert.Equal(same, before.SameMaterialBaseline(next));
         if (same)
         {
             var a = TimberbornInitialEnvironmentProjection.Project(before).MaterialBaseline;
