@@ -4,6 +4,10 @@ using System.Linq;
 using Bindito.Core;
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
+using Timberborn.InventorySystem;
+using Timberborn.BlockingSystem;
+using Timberborn.DeconstructionSystem;
+using Timberborn.RecoveredGoodSystem;
 using Timberborn.Cutting;
 using Timberborn.CameraSystem;
 using Timberborn.CharacterModelSystem;
@@ -30,7 +34,7 @@ public sealed class ObserveBellConfiguration : Configurator
 }
 
 public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
-    EntityRegistry entities, Ticker ticker, GameSaver saver, FireBellMobilization response, ILoc loc,
+    EntityRegistry entities, EntityService service, Ticker ticker, GameSaver saver, FireBellMobilization response, ILoc loc,
     ToolGroupService groups, CameraService camera, EntitySelectionService selection) : IUpdatableSingleton
 {
     private int frames;
@@ -45,6 +49,7 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
     private bool gear;
     private AlarmReview tower;
     private BellPourReview pour;
+    private bool salvage;
     private bool pauseLoaded;
     private bool savingReturn;
     private int duration = 25;
@@ -65,8 +70,26 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
             {
                 bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
                 ResponseIcon.Verify(bell, "FireBell");
+                var returns = bell.Returns;
+                if (!returns.Enabled || returns.PublicInput || !returns.PublicOutput ||
+                    returns.Capacity != FireBellStation.BrigadeLimit ||
+                    bell.GetComponent<IInventoryValidator>() is not { ValidInventory: true } ||
+                    bell.GetComponent<BlockableObject>() is not { IsUnblocked: true })
+                    throw new InvalidDataException("Missing or blocked bucket return store");
                 donor = entities.Entities.Select(e => e.GetComponent<FireBrigadeWorkplace>()).Single(d => d && d.Volunteers);
                 var mode = File.ReadAllText(FileAt("bell"));
+                if (mode == "salvage")
+                {
+                    var block = bell.GetComponent<BlockObject>();
+                    if (block.Coordinates != new Vector3Int(16,18,4) || !block.Positioned || block.IsPreview ||
+                        !bell.GetEnabledComponent<Deconstructible>() || returns.AmountInStock("Water") != 1 ||
+                        RecoveredWater() != 0)
+                        throw new InvalidDataException("Unexpected salvage fixture");
+                    salvage = true;
+                    service.Delete(block);
+                    speed.ChangeSpeed(1);
+                    return;
+                }
                 pauseLoaded = mode == "pause";
                 if (mode == "resume")
                     duration = int.Parse(File.ReadAllText(FileAt("remaining")));
@@ -93,6 +116,21 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
                 revision = field.Revision;
                 Observe();
                 speed.ChangeSpeed(2);
+                return;
+            }
+            if (salvage)
+            {
+                if (frames > 600) throw new InvalidDataException("Missing recovered water");
+                if (RecoveredWater() == 0) return;
+                speed.ChangeSpeed(0);
+                if (speed.CurrentSpeed != 0) return;
+                ticker.FinishFullTick();
+                if (RecoveredWater() != 1 || entities.Entities.Any(e => e.GetComponent<FireBellStation>()))
+                    throw new InvalidDataException("Expected one recovered water and no bell");
+                Export("after.timber");
+                Debug.Log("BELL finished salvage=1");
+                finished = true;
+                Application.Quit();
                 return;
             }
             Observe();
@@ -131,6 +169,9 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
         finished = true;
         Application.Quit();
     }
+
+    private int RecoveredWater() => entities.Entities.Select(e => e.GetComponent<RecoveredGoodStack>())
+        .Where(stack => stack && stack.Enabled).Sum(stack => stack.Inventory.AmountInStock("Water"));
 
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
 

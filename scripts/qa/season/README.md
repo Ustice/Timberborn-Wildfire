@@ -462,8 +462,9 @@ On a paused copy, review a second tree while all workplaces are protected. Cance
 
 Run `bun scripts/qa/season/bell-review.ts STANDBY_ID storage` with the
 same package and parent. The forester permits brigade duty throughout.
-Clear all four Water filters while the first review is open and confirm
-it. No order should be queued. Reopen the same review four times.
+While the first review is open, the observer moves three existing water
+from the least full tank into the bell on the paused copy. With no more
+room at the bell, clear all four Water filters and confirm the review. No order should be queued. Reopen the same review four times.
 
 | Tank settings | Warn about unused buckets |
 | --- | --- |
@@ -474,7 +475,7 @@ it. No order should be queued. Reopen the same review four times.
 
 Confirm the final review. The birch should catch and the fire alert
 should identify the storage problem. All paused saves should agree
-on the same keeper, fire field, clock and 111 stored water.
+on the same keeper, fire field, clock and 111 stored water across tanks and bell.
 
 On Mac Experimental 1.1.2.9 the previous build queued the stale order.
 The native tank still listed Water as a possible input even after the

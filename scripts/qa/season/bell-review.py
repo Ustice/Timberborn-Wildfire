@@ -22,7 +22,9 @@ def check_tanks(entities, station, storage):
         amounts.append(good["Amount"])
         if tank.get("SingleGoodAllower", {}).get("AllowedGood") == "Water":
             destinations.append(good["Amount"])
-    require(sorted(amounts) == [23, 28, 30, 30], "Review moved water")
+    returned = station["Components"].get("Inventory:Wildfire.BucketReturns", {}).get("Storage", {}).get("Goods", [])
+    require(returned == ([] if storage == "opening" else [{"Good": "Water", "Amount": 3}]), "Wrong bell stock")
+    require(sorted(amounts) == [23 if storage == "opening" else 20, 28, 30, 30], "Review moved water")
     expected = {"opening": [23, 28, 30, 30], "full": [30]}.get(storage, [])
     require(sorted(destinations) == expected, "Wrong water filters")
     require(station["Components"]["Wildfire.FireBell"]["AllowTankWater"] == (storage == "backup"),

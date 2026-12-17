@@ -36,7 +36,7 @@ public sealed class GroveDrill(GameSceneLoader scene,GameSaveRepository files) :
 #elif WARDEN_DRILL
     private static bool ValidTrial() => File.ReadAllText(Path.Combine(Directory, "warden")) is "pause" or "observe" or "recall" or "empty";
 #elif BELL_DRILL
-    private static bool ValidTrial() => File.ReadAllText(Path.Combine(Directory, "bell")) is "pause" or "observe" or "resume";
+    private static bool ValidTrial() => File.ReadAllText(Path.Combine(Directory, "bell")) is "pause" or "observe" or "resume" or "salvage";
 #else
     private static bool ValidTrial() => GroveTrial.HasOneDrillMode(Directory);
 #endif

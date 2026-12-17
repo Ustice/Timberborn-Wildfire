@@ -1,4 +1,5 @@
-"""Postpone a single weather roll on the pinned disposable save, preserving all other bytes."""
+"""Prepare a verified disposable fixture with steady wind and optionally no tanks."""
+import json
 from copy import copy as clone
 import sys
 from zipfile import ZipFile
@@ -6,6 +7,7 @@ from zipfile import ZipFile
 
 SCHEDULES = {
     "bell": (b"3.09769225", b"4.0"),
+    "shore": (b"3.09769225", b"4.0"),
     "owned": (b"5.895225", b"7.0"),
     "district": (b"80.24241", b"81.25"),
 }
@@ -19,6 +21,14 @@ def prepared(source, name, fixture="bell"):
     field = b'"NextWindChangeTime":%s}'
     if data.count(field % before) != 1:
         raise ValueError("Unexpected wind schedule")
+    if fixture == "shore":
+        entities = json.loads(data)["Entities"]
+        for size in ("Small", "Medium"):
+            tank, = [e for e in entities if e["Template"] == size + "Tank.Folktails"]
+            encoded = json.dumps(tank, separators=(",", ":")).encode() + b","
+            if data.count(encoded) != 1 or data.count(tank["Id"].encode()) != 1:
+                raise ValueError("Cannot remove a referenced tank")
+            data = data.replace(encoded, b"")
     return data.replace(field % before, field % after)
 
 
@@ -37,4 +47,4 @@ if __name__ == "__main__":
         with ZipFile(copy) as result:
             if result.namelist() != source.namelist() or any(
                     result.read(name) != prepared(source, name, fixture) for name in source.namelist()):
-                raise ValueError("Expected only the delayed wind change")
+                raise ValueError("Unexpected changes to the fixture")

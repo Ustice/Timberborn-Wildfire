@@ -5,14 +5,17 @@ import { stageResponse } from "../field/response";
 import { checksum } from "../forest/session";
 
 const [command = "observe", id, ...extra] = Bun.argv.slice(2);
-const mode = command === "steady" ? "pause" : command;
-if (extra.length || (mode === "resume" ? !/^QA-Wildfire-[a-f0-9]{32}$/.test(id ?? "")
+const shore = command === "shore" || command === "shore-fire";
+const modes = new Map([["steady", "pause"], ["shore", "pause"], ["shore-fire", "observe"]]);
+const mode = modes.get(command) ?? command;
+const replay = mode === "resume" || mode === "salvage";
+if (extra.length || (replay ? !/^QA-Wildfire-[a-f0-9]{32}$/.test(id ?? "")
     : id !== undefined || (mode !== "observe" && mode !== "pause")))
-  throw new Error("Expected observe, pause, steady or resume QA-Wildfire-…");
+  throw new Error("Expected observe, pause, steady, shore, shore-fire, resume or salvage QA-Wildfire-…");
 const film = Bun.env.WILDFIRE_POUR_FILM === "1";
 if (film && mode !== "observe") throw new Error("Film the ordinary delivery with observe");
 const tower = Bun.env.WILDFIRE_BELL_CAMERA === "1";
-if (tower && (film || Bun.env.WILDFIRE_GEAR_REVIEW === "1" || mode === "resume"))
+if (tower && (film || Bun.env.WILDFIRE_GEAR_REVIEW === "1" || replay))
   throw new Error("Use observe or pause with only the bell camera");
 const name = newTrial();
 const path = join(layout.runs, name);
@@ -27,10 +30,10 @@ function audit(folder: string, control?: string) {
   if (!result.success) throw new Error("Bell response did not match the native save");
 }
 
-function steady(operation: "verify" | "create", file: string) {
-  const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "wind.py"), operation, original, file],
+function steady(operation: "verify" | "create", file: string, shore: boolean) {
+  const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "wind.py"), operation, original, file, shore ? "shore" : "bell"],
     { stdout: "inherit", stderr: "inherit" });
-  if (!result.success) throw new Error("Expected only the postponed weather roll");
+  if (!result.success) throw new Error("Invalid steady fixture");
 }
 
 const control = id ? join(layout.runs, id) : undefined;
@@ -42,7 +45,7 @@ if (control) {
       readFileSync(join(control, "bell"), "utf8") !== "pause")
     throw new Error("Expected a completed pause trial from the pinned settlement");
   const start = join(control, "copy", id + ".timber");
-  if (existsSync(join(control, "steady"))) steady("verify", start);
+  if (existsSync(join(control, "steady"))) steady("verify", start, existsSync(join(control, "shore")));
   else if (checksum(start) !== expected) throw new Error("Unexpected trial input");
   audit(control);
   const log = readFileSync(join(control, "game.log"), "utf8");
@@ -50,7 +53,8 @@ if (control) {
   if (entries.length !== 1 || /Exception:|Shader error|BELL failed/.test(log)) throw new Error("Missing clean return");
   remaining -= Number(entries[0]![1]);
   if (!(remaining > 0 && remaining < 25)) throw new Error("Invalid remaining time");
-  source = join(control, "return.timber");
+  if (mode === "salvage" && !existsSync(join(control, "shore"))) throw new Error("Expected a shore trial");
+  source = join(control, mode === "salvage" ? "after.timber" : "return.timber");
   digest = checksum(source);
 }
 mkdirSync(path);
@@ -58,8 +62,9 @@ console.log("Trial", path);
 mkdirSync(join(path, "copy"));
 const copy = join(path, "copy", name + ".timber");
 if (control) writeFileSync(join(path, "remaining"), String(remaining));
-if (command === "steady") {
-  steady("create", copy);
+if (command === "steady" || shore) {
+  steady("create", copy, shore);
+  if (shore) writeFileSync(join(path, "shore"), "1");
   writeFileSync(join(path, "steady"), "4");
 } else {
   copyFileSync(source, copy);

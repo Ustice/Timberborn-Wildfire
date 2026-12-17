@@ -36,7 +36,16 @@ def tanks(entities):
     return result
 
 
-def check_checkpoint(folder, original, flag, worker, medium, log):
+def rack(entities):
+    bell, = [e for e in entities.values() if e["Template"] == "Wildfire.FireBell.Folktails"]
+    c = bell["Components"]
+    require(not c.get("Wildfire.FireBell", {}).get("AllowTankWater"), "Unexpected backup permission")
+    goods = c.get("Inventory:Wildfire.BucketReturns", {}).get("Storage", {}).get("Goods", [])
+    require(goods in ([], [{"Good": "Water", "Amount": 1}]), "Unexpected bucket returns")
+    return bell["Id"] + ":Wildfire.BucketReturns", len(goods)
+
+
+def check_checkpoint(folder, original, flag, worker, destination, log):
     saved, tick, _ = world(folder / "return.timber")
     require(841 < tick < 866 and log.splitlines().count(f"BELL saved return at {tick - 841}") == 1, "Wrong return checkpoint")
     require(saved[flag]["Components"]["PausableBuilding"]["Paused"], "Flag resumed before save")
@@ -44,14 +53,24 @@ def check_checkpoint(folder, original, flag, worker, medium, log):
     task = c["Wildfire.BorrowedDutyExecutor"]
     binding = c["Wildfire.BorrowedReturn"]
     require(task["ReturnOnly"] and not task["WaterSortie"] and task["Phase"] == 3, "Wrong return intent")
-    require(binding["Assigned"] and binding["Destination"] == task["ReturnInventory"] == medium + ":Stockpile",
-            "Lost tank assignment")
+    require(binding["Assigned"] and binding["Destination"] == task["ReturnInventory"] == destination,
+            "Lost return assignment")
     require(c["Inventory:Wildfire.WardenEquipment"]["Storage"]["Goods"] == [{"Good": "Water", "Amount": 1}]
-            and tanks(saved) == tanks(original), "Expected one bucket before deposit")
+            and tanks(saved) == tanks(original) and rack(saved) == rack(original), "Expected one bucket before deposit")
 
 
 def check(folder, control=None):
     mode = (folder / "bell").read_text()
+    if mode == "salvage":
+        require(control and (control / "shore").exists(), "Expected a tank-free control")
+        require((control / "after.timber").read_bytes() == (folder / "copy" / (folder.name + ".timber")).read_bytes(),
+                "Wrong demolition input")
+        require((folder / "game.log").read_text().splitlines().count("BELL finished salvage=1") == 1, "Salvage failed")
+        final, _, _ = world(folder / "after.timber")
+        require(not tanks(final) and not any(e["Template"] == "Wildfire.FireBell.Folktails" for e in final.values()),
+                "Unexpected storage after demolition")
+        print("Reloaded bell recovered one water on demolition")
+        return
     resume = mode == "resume"
     require(mode in ("observe", "pause", "resume") and resume == (control is not None), "Wrong control")
     paused = mode != "observe"
@@ -118,29 +137,37 @@ def check(folder, control=None):
                 "Original work did not resume")
         require(tree == [6920, 4872, 4872], "Expected a wet, cool pine with all fuel intact")
     stock = tanks(original)
-    require(sorted(stock.values()) == [18, 279], "Wrong opening stock")
-    (medium,) = [k for k in stock if original[k]["Template"] == "MediumTank.Folktails"]
+    shore = (source / "shore").exists()
+    bell, returned = rack(original)
+    require(returned == 0, "Bell already supplied")
+    if shore:
+        require(not stock, "Expected a tank-free trial")
+        destination = bell
+    else:
+        require(sorted(stock.values()) == [18, 279], "Wrong opening stock")
+        medium, = [k for k in stock if original[k]["Template"] == "MediumTank.Folktails"]
+        destination = medium + ":Stockpile"
+        stock[medium] += int(paused)
     if mode == "pause":
-        check_checkpoint(folder, original, flag, worker, medium, log)
+        check_checkpoint(folder, original, flag, worker, destination, log)
     if resume:
-        compare_resume(folder, source, worker, medium)
-    stock[medium] += int(paused)
-    require(tanks(final) == stock, "Wrong water balance")
+        compare_resume(folder, source, worker)
+    require(tanks(final) == stock and rack(final) == (bell, int(shore and paused)), "Wrong water balance")
     require(not any(e["Components"].get("Inventory:Wildfire.WardenEquipment", {}).get("Storage", {}).get("Goods")
                     for e in final.values()), "Water remains in equipment")
     (intake,) = [e["Components"] for e in final.values() if e["Template"] == "Wildfire.NaturalWaterIntake"]
     require(not intake["Wildfire.NaturalWaterOwnership"]["Tainted"], "Tainted intake")
-    print(mode, "verified at tick", end, "tank", stock[medium], "pine fuel", tree[0] & 15,
+    print(mode, "verified at tick", end, "tanks", sum(stock.values()), "bell", rack(final)[1], "pine fuel", tree[0] & 15,
           "burning", tree[0] >> 13, "source", intake["BlockObject"]["Coordinates"])
 
 
-def compare_resume(folder, source, worker, medium):
+def compare_resume(folder, source, worker):
     checkpoint = source / "return.timber"
     require(checkpoint.read_bytes() == (folder / "copy" / (folder.name + ".timber")).read_bytes(), "Wrong restart")
 
     end, _, _ = world(source / "after.timber")
     restarted, _, _ = world(folder / "after.timber")
-    require(tanks(end) == tanks(restarted) and tanks(end)[medium] == 280, "Different deposits")
+    require(tanks(end) == tanks(restarted) and rack(end) == rack(restarted), "Different deposits")
     require(end[worker]["Components"]["Wildfire.BorrowedReturn"] ==
             restarted[worker]["Components"]["Wildfire.BorrowedReturn"], "Recovery binding differs")
 

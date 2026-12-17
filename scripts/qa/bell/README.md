@@ -76,3 +76,24 @@ In the December 12 Mac trials the bell came to rest after the volunteer
 extinguished the pine. Pausing the donor flag left the fire burning, the
 water returned and the bell still swinging after the volunteer went idle.
 The keeper stayed at work in both cases. Audio is still open.
+
+## Shore brigade without tanks
+
+Use the same pinned settlement and bundles as above. The launcher removes only
+the two unreferenced tanks from a disposable copy and postpones one wind roll.
+Run each command with the game closed. Keep the ID printed by the second run.
+
+```sh
+bun scripts/qa/bell/play.ts shore-fire
+bun scripts/qa/bell/play.ts shore
+bun scripts/qa/bell/play.ts resume SHORE_ID
+bun scripts/qa/bell/play.ts salvage SHORE_ID
+```
+
+On Mac Experimental 1.1.2.9 the first volunteer put out the pine at step 10
+and resumed work at step 12. Pausing the workplace after pickup instead left
+one Water on the worker at save time. Both uninterrupted and restored returns
+ended at tick 866 with one Water in the bell, none on the worker, the same
+intake credit and identical fire and transport fields. The last run loads
+the stocked bell and deletes it through the native entity service on the
+copy. Exactly one Water appeared in recovered goods.

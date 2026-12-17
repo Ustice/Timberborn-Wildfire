@@ -5,6 +5,7 @@ using Timberborn.BlockSystem;
 using Timberborn.CoreUI;
 using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
+using Timberborn.Goods;
 using Timberborn.Stockpiles;
 using System.Reflection;
 using Timberborn.SelectionSystem;
@@ -89,6 +90,14 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
                 break;
             case 20: Review(); break;
             case 30:
+                // Close the bell fallback too. Move existing water on this paused
+                // copy so that opening the last tank is the only available route.
+                var supply = tanks.Last().GetComponent<Stockpile>().Inventory;
+                var water = new GoodAmount("Water", FireBellStation.BrigadeLimit);
+                if (!supply.HasUnreservedStock(water) || !bell.Returns.IsEmpty)
+                    throw new InvalidDataException("Missing water for the full bell fixture");
+                supply.TakeExisting(water);
+                bell.Returns.GiveExisting(water);
                 foreach (var tank in tanks) tank.Disallow();
                 dialog.OnUIConfirmed();
                 break;
