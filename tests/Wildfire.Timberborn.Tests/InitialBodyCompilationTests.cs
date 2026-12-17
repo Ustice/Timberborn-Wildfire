@@ -13,6 +13,23 @@ public sealed class InitialBodyCompilationTests
     private static readonly FireGrid Grid = new(2, 1, 1);
 
     [Fact]
+    public void FirstPlantingKeepsTheLoadedTreeProjectionAndItsResolvedCell()
+    {
+        var mature = Tree(A, 0, 3);
+        var initial = Compile([mature], [Choice(A, YieldUse.Actual)]);
+        var source = new TimberbornNativeMaterialRegistry(Grid, []);
+        source.Reconcile(initial.Projections, []);
+        var before = source.ResolveCell(0);
+        var seedling = Tree(B, 1, 0, false);
+        var next = source.Rebuild(source.Baseline, [mature.Material, seedling.Material]);
+
+        Assert.Same(initial.Projections[0], mature.Material);
+        Assert.Same(before, next.ResolveCell(0));
+        Assert.True(next.HasEntityBinding(B));
+        Assert.False(source.HasEntityBinding(B));
+    }
+
+    [Fact]
     public void ConstructionStockCannotBeCountedAgainAsStoredGoods()
     {
         var site = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.ConstructionSite, "ConstructionSite");
