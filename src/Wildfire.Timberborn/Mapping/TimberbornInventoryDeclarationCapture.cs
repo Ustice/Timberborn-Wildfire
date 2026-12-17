@@ -92,6 +92,7 @@ public sealed class TimberbornInventoryDeclarationCapture
             throw new NotSupportedException($"Declared inventory composition has no supported material route: {gap}.");
     }
 
-    internal bool SameReadings(TimberbornInventoryDeclarationCapture other) => Bodies.Count == other.Bodies.Count &&
+    internal bool SameReadings(TimberbornInventoryDeclarationCapture other) => ReferenceEquals(this, other) ||
+        Bodies.Count == other.Bodies.Count &&
         Bodies.Zip(other.Bodies, (a, b) => a.EntityId == b.EntityId && a.Declarations.SequenceEqual(b.Declarations)).All(equal => equal);
 }

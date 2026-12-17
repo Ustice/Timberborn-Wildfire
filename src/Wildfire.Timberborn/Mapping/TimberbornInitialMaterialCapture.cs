@@ -424,9 +424,17 @@ public sealed class TimberbornInitialWorldCapture
         return Environment.SameMaterialBaseline(other.Environment) ? MaterialLayoutChange.None : MaterialLayoutChange.Environment;
     }
 
+    // WithEnvironment is the only path that keeps all four immutable
+    // collections. A refreshed stock or a new capture replaces the body list.
+    internal bool SharesBodyCapture(TimberbornInitialWorldCapture other) =>
+        ReferenceEquals(Bodies, other.Bodies) && ReferenceEquals(Excluded, other.Excluded) &&
+        ReferenceEquals(WaterSources, other.WaterSources) &&
+        ReferenceEquals(InventoryDeclarations, other.InventoryDeclarations);
+
     private MaterialLayoutChange CompareBodies(TimberbornInitialWorldCapture other, bool exactStock, MaterialLayoutUpdates? updates)
     {
         if (Grid != other.Grid || Bodies.Count != other.Bodies.Count) return MaterialLayoutChange.Membership;
+        if (SharesBodyCapture(other)) return MaterialLayoutChange.None;
         for (int i = 0; i < Bodies.Count; i++)
         {
             var change = Bodies[i].CompareLayout(other.Bodies[i], exactStock);

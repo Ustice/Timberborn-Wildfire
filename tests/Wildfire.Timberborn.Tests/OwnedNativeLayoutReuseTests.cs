@@ -13,6 +13,27 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void RetainedMaterialStillNeedsLiveSupportAfterDeathEvenIfTheWorldIsShared()
+    {
+        var initial = ObserveBodies([Tree(A, 3)]).CurrentWorld;
+        var next = initial.WithEnvironment(initial.Environment);
+        Assert.True(initial.SharesBodyCapture(next));
+        Assert.False(initial.SharesBodyCapture(ObserveBodies([Tree(A, 3)]).CurrentWorld));
+        static TimberbornOwnedRestoreObservation Read(TimberbornInitialWorldCapture world, float growth, bool dead) =>
+            new(world, (_, roles) => new(roles, null, dead, !dead, growth, false, false, false));
+        var previous = Read(initial, .8f, false);
+        previous.RequireSupportedCurrentWorld();
+        var grown = Read(next, .9f, false);
+        Assert.Equal(MaterialLayoutChange.None, previous.CompareLayout(grown, new()));
+        Assert.False(previous.SameReadings(grown));
+        grown.RequireSupportedCurrentWorld();
+        var unsupported = Read(next, .9f, true);
+        Assert.Equal(MaterialLayoutChange.None, grown.CompareLayout(unsupported, new()));
+        Assert.Throws<NotSupportedException>(unsupported.RequireSupportedCurrentWorld);
+        Assert.Throws<NotSupportedException>(unsupported.RequireSupportedCurrentWorld);
+    }
+
+    [Fact]
     public void OnlyVerifiedLiveIdsCanSkipTheSecondRegistryLookup()
     {
         var world = ObserveBodies([Tree(A, 3), Tree(C, 4)], excluded:

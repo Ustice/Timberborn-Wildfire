@@ -130,6 +130,14 @@ internal sealed class TimberbornOwnedRestoreObservation
         var change = CurrentWorld.CompareLayout(other.CurrentWorld, updates);
         if (change == MaterialLayoutChange.Environment) updates.RefreshBaseline = true;
         else if (change != MaterialLayoutChange.None) return change;
+        if (change == MaterialLayoutChange.None && CanCarrySupport(other))
+        {
+#if WILDFIRE_VERIFY_PROJECTION
+            other.ValidateSupport();
+#endif
+            other._supported = true;
+            return MaterialLayoutChange.None;
+        }
         // Live lifecycle captures share the world's validated body list. Restore can instead
         // carry independent retained bodies, in which case their observations also have to match.
         if (!ReferenceEquals(RetainedBodies, CurrentWorld.Bodies) ||
@@ -162,7 +170,31 @@ internal sealed class TimberbornOwnedRestoreObservation
             throw new ArgumentException("Restore requires exact saved retained native membership.");
     }
 
+    // Successful support validation is a property of the immutable body and
+    // lifecycle evidence. It never authorizes a new owner or a fresh yield.
+    private bool _supported;
+
+    private bool CanCarrySupport(TimberbornOwnedRestoreObservation other)
+    {
+        if (!_supported || !CurrentWorld.SharesBodyCapture(other.CurrentWorld) ||
+            !ReferenceEquals(RetainedBodies, other.RetainedBodies) ||
+            !ReferenceEquals(InventoryDeclarations, other.InventoryDeclarations)) return false;
+        // Growth changes eligibility, which is always recomputed. Death or a
+        // remnant transition must be checked even if the layout can be reused.
+        for (int i = 0; i < States.Count; i++)
+            if (!ReferenceEquals(States[i], other.States[i]) && !States[i].SameMaterialReadings(other.States[i]))
+                return false;
+        return true;
+    }
+
     internal void RequireSupportedCurrentWorld()
+    {
+        if (_supported) return;
+        ValidateSupport();
+        _supported = true;
+    }
+
+    private void ValidateSupport()
     {
         if (CurrentWorld.Environment.OwnedDomain is null)
             throw new NotSupportedException("Complete restore requires explicit native total-world domain evidence.");
