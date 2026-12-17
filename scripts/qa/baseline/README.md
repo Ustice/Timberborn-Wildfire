@@ -63,6 +63,18 @@ All 172 intervals due for a fire step exceeded 50 ms with Wildfire. The median w
 
 A separate normal-speed diagnostic replay of the same opening had zero ignitions. All 144 fire-step frames took at least 50 ms, including 139 with a reused layout. Median dispatch time was 66.28 ms within a median step frame of 117.16 ms. Native environment reads took 19.70 ms, body checks 19.19 ms and terrain verification 10.16 ms. These are individual medians. The remaining frame time includes work outside the dispatch timer and cannot be assigned to a specific subsystem from this trace.
 
+### Checking the terrain and ash changes
+
+For the same 240-tick diagnostic replay at normal speed, the terrain and soil indices were reusable on 143 of 144 steps. The first step established both comparisons. A second change allowed native crop growth to reuse the clean ash requests while the published transport plane remained identical.
+
+| Diagnostic build | Environment median (ms) | Terrain check median (ms) | Step frame median (ms) | Step frames ≥100 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 19.70 | 10.16 | 117.16 | 140 |
+| Terrain and soil | 11.42 | 0.74 | 100.70 | 102 |
+| Terrain, soil and ash | 11.43 | 0.75 | 80.83 | 10 |
+
+Each row represents one uninterrupted replay. The final run still had 144 step frames ≥50 ms, including six that rebuilt the layout. Native body checks took a median 20.48 ms. Compare the packaged version separately before attributing any change to player builds.
+
 ## First update
 
 Run two short trials to isolate loading from the first scheduled fire step. Each stops at 30 native ticks. The second compiles an extra check into the disposable build. It prepares the layout before publishing a new fire world, rejects any requested material edits and leaves the normal first step responsible for reading the live colony. Neither trial requests an ignition. Check both the added load work and intervals after the first step before considering any change to normal builds.
