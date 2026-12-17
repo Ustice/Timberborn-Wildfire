@@ -118,6 +118,18 @@ def day_profile(rows):
     return [summarize(group) for group in hours]
 
 
+def verify_control(probe):
+    expected = {"manifest.json", "Scripts/FrameRecorder.dll"}
+    files = set()
+    for path in probe.rglob("*"):
+        require(not path.is_symlink(), "No links allowed in the control")
+        if path.is_dir():
+            continue
+        require(path.is_file(), "Unexpected control entry")
+        files.add(path.relative_to(probe).as_posix())
+    require(files == expected, "Control must contain only the recorder")
+
+
 def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False):
     require(not (folder / "local-verify").exists(), "Projection audit cannot provide frame timings")
     verify = Path(__file__).resolve().parents[1] / "season/verify-archive.ts"
@@ -129,8 +141,7 @@ def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False):
     probe = folder / "probe"
     assemblies = {p.name for p in (probe / "Scripts").iterdir()}
     if mode == "control":
-        require(assemblies == {"FrameRecorder.dll"} and {p.name for p in probe.iterdir()} ==
-                {"manifest.json", "Scripts"}, "Control must contain only the recorder")
+        verify_control(probe)
     else:
         require(assemblies == {"FrameRecorder.dll", "Wildfire.Core.dll", "Wildfire.Timberborn.dll"},
                 "Unexpected Wildfire build")
@@ -409,6 +420,17 @@ def verify_player_run(before, log, steps):
             "Unexpected fire during the pre-ignition sample")
 
 
+def long_frames(rows):
+    # Count a frame spanning several steps once. Keep the exact elapsed
+    # time here, since summarize rounds seconds for display.
+    elapsed = sum(row.ms for row in rows)
+    slow = [row for row in rows if row.ms >= 50]
+    return dict(perSecond=round(1000 * len(slow) / elapsed, 2),
+                elapsedPercent=round(100 * sum(row.ms for row in slow) / elapsed, 2),
+                scheduled=sum(row.opportunities > 0 for row in slow),
+                withCollection=sum(row.collections > 0 for row in slow))
+
+
 def speed_groups(rows):
     # Speed changes after the frame containing each boundary tick.
     groups = [[], [], []]
@@ -416,7 +438,8 @@ def speed_groups(rows):
         groups[row.first // 96].append(row)
     for speed, group in enumerate(groups, 1):
         require(group and group[-1].last == speed * 96, "Speed transition crossed multiple ticks")
-    return [dict(speed=speed, over25=sum(r.ms >= 25 for r in group), **summarize(group))
+    return [dict(speed=speed, over25=sum(r.ms >= 25 for r in group), longFrames=long_frames(group),
+                 **summarize(group))
             for speed, group in enumerate(groups, 1)]
 
 

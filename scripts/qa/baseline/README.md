@@ -1,6 +1,6 @@
 # Settlement frame comparison
 
-Compare two uninterrupted replays from the same disposable copy source. The control contains one recorder assembly and its manifest in the local Wildfire slot. There are no Wildfire libraries, blueprints or bundles in that probe. The treatment uses the same recorder source and the standard game adapter with development command access disabled. Each recorder build embeds the location of its own disposable copy. No Harmony patches are required.
+Compare two uninterrupted replays from the same disposable copy source. The control contains one recorder assembly and its manifest in the local Wildfire slot. It keeps empty top-level folders because Documents can recreate them during staging. The audit checks the entire tree and rejects links and every file except the recorder and manifest. The treatment uses the same recorder source and the standard game adapter with development command access disabled. Each recorder build embeds the location of its own disposable copy. No Harmony patches are required.
 
 This is a local Mac harness. It uses the shared QA lock, normal Steam launch and the pinned Folktails save at day 452. The optional Hats, Camera Bookmarks and Wildfire Asset Preview flags must already exist on this machine. The harness journals their initial values, disables them while holding the lock and restores the values before returning the original mod. The archive check rejects any extra enabled mod. The launcher never sends a command to an existing Timberborn process. Keep saves, logs and traces private.
 
@@ -64,6 +64,20 @@ One paired run of 0.1.0.8 on an M2 Pro at 1920×1080 with VSync, 13 residents an
 All 172 intervals due for a fire step exceeded 50 ms with Wildfire. The median was 116.38 ms against 24.41 ms at those same ticks in the control. One collection was recorded, during a 365.71 ms interval. The roughly 16.7 ms median at each speed conceals the recurring stalls. Use the paired tick counts, p99 and slow frames to check fixes. Repeat on other hardware before generalizing.
 
 A separate normal-speed diagnostic replay of the same opening had zero ignitions. All 144 fire-step frames took at least 50 ms, including 139 with a reused layout. Median dispatch time was 66.28 ms within a median step frame of 117.16 ms. Native environment reads took 19.70 ms, body checks 19.19 ms and terrain verification 10.16 ms. These are individual medians. The remaining frame time includes work outside the dispatch timer and cannot be assigned to a specific subsystem from this trace.
+
+### Frequency of long frames on a quiet opening
+
+For each speed, `longFrames` counts intervals of at least 50 ms. `perSecond` measures how often they occur. `elapsedPercent` is the share of total time spent in those intervals, including the first 50 ms. `scheduled` counts intervals containing at least one scheduled fire step, using the equivalent clock ticks in the control. `withCollection` counts intervals with a recorded collection. These counts can overlap.
+
+On Experimental 1.1.2.9 the 0.1.0.14 Mac package and a fresh recorder-only control each ran 288 ticks from the same paused Easy Folktails opening on Plains. The mod ran first. Both used 1920×1080 with vertical sync and a fixed camera. No fires were reported.
+
+| Speed | Control ≥50 ms | Wildfire ≥50 ms | Wildfire ≥50 ms per second | Share of elapsed time | Coincided with fire steps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 | 54 | 0.95 | 6.83% | 53 |
+| 2 | 0 | 49 | 1.70 | 11.20% | 49 |
+| 3 | 0 | 43 | 2.24 | 14.61% | 43 |
+
+Across 172 matched ticks due for a fire step, the median interval was 65.48 ms with Wildfire and 17.56 ms in the control. All 172 took longer with Wildfire. The median of paired differences was 39.14 ms. Only one of the 146 long frames coincided with a collection. This locates the recurring pauses in the schedule but cannot distinguish native capture, planning, GPU work and frame pacing. The ordinary median frame at each speed was about 16.7 ms on both sides.
 
 ### Quiet field in the Mac packages
 

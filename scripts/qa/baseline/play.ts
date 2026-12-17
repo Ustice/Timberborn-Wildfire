@@ -1,5 +1,5 @@
 import { isolateRecorder } from "./isolate";
-import { cpSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { stageWildfire } from "../field/response";
 import { layout, launch, newTrial, root } from "../forest/launch";
@@ -50,6 +50,11 @@ function build(project: string, ...flags: string[]) {
 build(join(import.meta.dir, "FrameRecorder.csproj"), "-p:ForestDrill=" + path);
 const probe = join(path, "probe");
 if (mode === "control") {
+  // Documents can recreate directories from the previous installation.
+  // Stage their empty roots so sync produces recognizable numbered mirrors.
+  mkdirSync(probe);
+  for (const item of readdirSync(layout.mod, { withFileTypes: true }))
+    if (item.isDirectory()) mkdirSync(join(probe, item.name));
   mkdirSync(join(probe, "Scripts"), { recursive: true });
   // Keep the local mod slot, with no Wildfire content or gameplay assemblies.
   writeFileSync(join(probe, "manifest.json"), JSON.stringify({ ...manifest,

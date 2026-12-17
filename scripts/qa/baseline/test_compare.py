@@ -11,6 +11,27 @@ def trace(points):
 
 
 class FrameTests(unittest.TestCase):
+    def test_control_accepts_empty_roots_but_no_other_content(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from compare import verify_control
+        with TemporaryDirectory() as directory:
+            probe = Path(directory)
+            (probe / "Scripts").mkdir()
+            (probe / "manifest.json").touch()
+            (probe / "Scripts/FrameRecorder.dll").touch()
+            extra = probe / "Goods/Water"
+            extra.mkdir(parents=True)
+            verify_control(probe)
+            file = extra / "water.json"
+            file.touch()
+            with self.assertRaisesRegex(ValueError, "only the recorder"):
+                verify_control(probe)
+            file.unlink()
+            file.symlink_to(probe / "Scripts")
+            with self.assertRaisesRegex(ValueError, "No links"):
+                verify_control(probe)
+
     def test_projection_audit_cannot_be_used_as_a_frame_baseline(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
@@ -32,6 +53,12 @@ class FrameTests(unittest.TestCase):
                 verify_player_run(ready, invalid, 172)
         with self.assertRaisesRegex(ValueError, "Unexpected fire"):
             verify_player_run(ready + "wildfire_timberborn_player_fire_alert_updated fire_started=1", log, 172)
+
+    def test_long_frames_measure_frequency_and_wall_time_separately(self):
+        from compare import long_frames
+        rows = [Interval(50, 0, 0, 0), Interval(100, 0, 5, 2), Interval(30, 5, 6, 1), Interval(20, 6, 7, 0)]
+        self.assertEqual(long_frames(rows), dict(perSecond=10, elapsedPercent=75, scheduled=1, withCollection=1))
+        self.assertEqual(long_frames(rows[2:]), dict(perSecond=0, elapsedPercent=0, scheduled=0, withCollection=0))
 
     def test_speed_boundary_frame_belongs_to_the_old_speed(self):
         from compare import speed_groups
