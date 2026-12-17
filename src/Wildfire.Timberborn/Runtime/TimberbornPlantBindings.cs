@@ -83,6 +83,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             bool empty = harvested && Stack!.Inventory.IsEmpty && !body.Inventories.Any(value => value.Stock.Count != 0);
             var state = new NativePlantState(exclusion, CurrentDeath(owner, body.Shape, Life), tree,
                 CurrentGrowth(owner, Growth), supported && !tree, empty, harvested);
+            return Publish(state, declarations, token);
+        }
+
+        // Only for a matched tree with checked lifecycle and yield owners,
+        // no death removal and no harvest remnant. Read the clock here.
+        internal void ReadStandingTree(TimberbornBodyInventoryDeclarations declarations, PlantReadToken token) =>
+            Publish(new NativePlantState(null, Life!.IsDead, Tree: true, Growth?.GrowthProgress,
+                FieldPlant: false, Empty: false, Harvested: false), declarations, token);
+
+        private TimberbornRetainedBodyObservation Publish(NativePlantState state,
+            TimberbornBodyInventoryDeclarations declarations, PlantReadToken? token)
+        {
             _lastObservation = state.Observe(declarations, _lastObservation);
             _paired = token;
             return _lastObservation;

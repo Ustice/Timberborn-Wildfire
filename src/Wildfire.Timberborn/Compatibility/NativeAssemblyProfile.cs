@@ -75,6 +75,9 @@ internal static class NativeAssemblyProfile
         "18a2514e0984bfb4105e2deb918b149b6cacf20b379caef0366df22587e8da7b",
         "5594543a706a6bf4c760344cec1a557bac687c3b08f22320b2992e644bf4dda1");
 
+    internal static readonly Library GoodStackSystem = new("GoodStackSystem", null,
+        "c766d10fc8f6f3cfef6906781ef3a9214fb3f0b4a47cfea8ef0eb358eb4b1d28");
+
     internal static readonly Library InventorySystem = new("InventorySystem",
         "ba109660d20d82d88c8348965957a4c2fdb3d172a8e60033a2afd794b9d12f8f",
         "f1ad8303b75f9da7506f984b8d9caa1af58da1389fb2277e6e2819568d87d4e3");

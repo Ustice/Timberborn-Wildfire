@@ -83,10 +83,21 @@ public sealed class NativeYieldCaptureTests
         var owns = current.GetType().GetMethod("Owns", BindingFlags.NonPublic | BindingFlags.Instance)!;
         bool Matches(object owner) => (bool)owns.Invoke(owner, [native.Yielder])!;
 
+        var ownerType = current.GetType();
+        var worker = ownerType.GetMethod("SharedCacheOnly", BindingFlags.NonPublic | BindingFlags.Static)!
+            .Invoke(null, [entity])!;
+        // The private reader is absent on unreviewed builds. A worker must
+        // decline even a valid link there, leaving it to the serial check.
+        var canRead = ownerType.GetField("Cache", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null) is not null;
+        Assert.Equal(canRead, Matches(worker));
         Assert.True(Matches(current));
         Bind(native, native.Yielder, Cache(native, other).Cache);
+        Assert.False(Matches(worker));
         Assert.False(Matches(current));
+        // Same resolved entity, different cache. Only the serial reader
+        // may follow the link, since resolving it may change native state.
         Bind(native, native.Yielder, Cache(native, entity).Cache);
+        Assert.False(Matches(worker));
         Assert.True(Matches(current));
 
         Bind(native, native.Yielder, cache);

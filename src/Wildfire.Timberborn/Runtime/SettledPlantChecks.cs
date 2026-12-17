@@ -9,9 +9,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private int _checkedTogether;
     private long _plantDuration;
 
-    private sealed record PlantChecks(bool[] Managed, bool[] Live)
+    private enum PlantMatch : byte { None, Plant, StandingTree }
+
+    private sealed record PlantChecks(bool[] Managed, PlantMatch[] Live)
     {
-        internal bool Accepted(int index) => Managed[index] && Live[index];
+        internal PlantMatch Accepted(int index) => Managed[index] ? Live[index] : PlantMatch.None;
     }
 
     private static readonly Lazy<bool> CanCheckPlants = new(() =>
@@ -21,7 +23,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var directory = Path.GetDirectoryName(typeof(EntityRegistry).Assembly.Location);
             return !string.IsNullOrEmpty(directory) &&
                 Identify(directory!, Common, EntitySystem, BaseComponentSystem, Gathering, Cutting,
-                    Goods, InventorySystem, Yielding) == NativeBuild.Steam1129;
+                    Goods, GoodStackSystem, InventorySystem, Yielding) == NativeBuild.Steam1129;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
             or System.Security.Cryptography.CryptographicException)
@@ -41,35 +43,71 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 #else
         int count = projection.Bodies.Length;
         if (count < 4096 || !CanCheckPlants.Value) return null;
-        // Both arrays are new for this walk. Only after joining both reads
-        // can a match be used, at the same index in this exact projection.
-        var result = new PlantChecks(new bool[count], new bool[count]);
-        _checkedTogether = SettledFieldWorker.ReadAlongside(() =>
+        var result = new PlantChecks(new bool[count], new PlantMatch[count]);
+        int ReadRange(int start, int end)
         {
             int inspected = 0;
-            foreach (var index in projection.ReadOrder)
+            for (int i = start; i < end; i++)
             {
+                int index = projection.ReadOrder[i];
                 var check = projection.Bodies[index];
                 if (StandingPlant(check) is not { } plant) continue;
-                result.Managed[index] = ManagedPlantMatches(check, plant);
+                result.Managed[index] = ManagedPlantMatches(check, plant) &&
+                    (!CanCheckTree(check, plant) || TreeLinksMatch(check, plant));
                 inspected++;
             }
             return inspected;
-        }, () =>
+        }
+
+        void ReadLive()
         {
             foreach (var index in projection.ReadOrder)
             {
                 var check = projection.Bodies[index];
                 if (StandingPlant(check) is not { } plant) continue;
-                result.Live[index] = LivePlantMatches(check, plant);
+                bool tree = CanCheckTree(check, plant);
+                if (LivePlantMatches(check, plant, tree))
+                    result.Live[index] = tree ? PlantMatch.StandingTree : PlantMatch.Plant;
             }
-        }, out _plantDuration);
+        }
+
+        // Launch both ranges from the game thread. Each writes disjoint
+        // indices. Both joins must complete even if a live check throws.
+        int split = count / 2;
+        int second = 0;
+        long other = 0;
+        int first = SettledFieldWorker.ReadAlongside(() => ReadRange(0, split),
+            () => second = SettledFieldWorker.ReadAlongside(() => ReadRange(split, count),
+                ReadLive, out other), out _plantDuration);
+        _plantDuration = Math.Max(_plantDuration, other);
+        _checkedTogether = first + second;
         return result;
 #endif
     }
 
-    // The plant worker reads managed dictionaries, component lists, named
-    // yields and stock only. It cannot use Unity truthiness, component lookup
+    // Only immutable bindings choose the path. A changed native link or
+    // harvest forces the complete serial check after both readers join.
+    private static bool CanCheckTree(BodyCheck check, PlantBindings plant) =>
+        check.Facts.Body.Shape == TimberbornInitialBodyShape.Tree && !plant.HasDeathRemoval && plant.Life is not null &&
+        plant.Links is { Tree: not null, Cut: not null, ExpectedName: not null };
+
+    private static bool TreeLinksMatch(BodyCheck check, PlantBindings plant)
+    {
+        // On the reviewed build all BaseComponents in one cache resolve the
+        // same entity and use one GameObject for Unity validity. SameOwner
+        // checks the block and entity in both directions on the game thread.
+        var owner = NativeComponentOwner.SharedCacheOnly(check.Entity);
+        if (!owner.Owns(check.Block) || !owner.Owns(plant.Life!) ||
+            plant.Growth is { } growth && !owner.Owns(growth) ||
+            !plant.Links.Supports(owner) || !SameYieldOwners(owner, plant.Yielders)) return false;
+        if (plant.Stack is not { } stack) return true;
+        var binding = check.Facts.Inventories[0];
+        return owner.Owns(stack) && ReferenceEquals(stack.Inventory, binding.Inventory) &&
+            owner.Owns(binding.Inventory) && binding.Declaration.ComponentName == binding.Inventory.ComponentName;
+    }
+
+    // Workers read managed dictionaries, cache references, component lists,
+    // named yields and stock. They cannot use Unity truthiness, component lookup
     // (may populate a cache), a model, or the native clock.
     private bool ManagedPlantMatches(BodyCheck check, PlantBindings plant)
     {
@@ -81,12 +119,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             plant.Links.Cut?.CanShowLeftoverModel != true;
     }
 
-    private static bool LivePlantMatches(BodyCheck check, PlantBindings plant)
+    private static bool LivePlantMatches(BodyCheck check, PlantBindings plant, bool tree)
     {
         var facts = check.Facts;
         return check.Identity.SameOwner() && check.Identity.Finished &&
             facts.Geometry.MatchesPlacement(check.Block.Blocks, check.Block.Placement) &&
-            plant.MatchesLinks(check.Entity, facts) && MatchesTreeHeight(check.Entity, facts) &&
+            (tree || plant.MatchesLinks(check.Entity, facts)) && MatchesTreeHeight(check.Entity, facts) &&
             plant.Template!.Matches(plant);
     }
 }

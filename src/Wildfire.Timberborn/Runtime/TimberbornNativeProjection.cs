@@ -114,7 +114,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (TimberbornStepLog.Enabled)
             {
                 double ms = 1000d / Stopwatch.Frequency;
-                LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_voxel_image={pure && _environment.ComparedVoxelImage} native_surface_indices={_environment.ReusedSurfaceIndices} native_soil_geometry_reused={_environment.ReusedSoilGeometry} native_water_geometry_reused={_environment.ReusedWaterGeometry} native_field_worker_ms={_environment.FieldWorkerTicks * ms:F3} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_rechecked_bodies={prefix?.Rechecked ?? 0} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} plant_parallel={_checkedTogether} plant_worker_ms={_plantDuration * ms:F3} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
+                LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_voxel_image={pure && _environment.ComparedVoxelImage} native_surface_indices={_environment.ReusedSurfaceIndices} native_soil_geometry_reused={_environment.ReusedSoilGeometry} native_water_geometry_reused={_environment.ReusedWaterGeometry} native_field_worker_ms={_environment.FieldWorkerTicks * ms:F3} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_rechecked_bodies={prefix?.Rechecked ?? 0} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} plant_parallel={_checkedTogether} plant_worker_ms={_plantDuration * ms:F3} checked_trees={prefix?.CheckedTrees ?? 0} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
 #if WILDFIRE_VERIFY_PROJECTION
                 LastCaptureProfile += $" checked_component_lists={NativeListSnapshot<object>.VerifiedHits - componentChecks} checked_entity_lists={NativeListSnapshot<EntityComponent>.VerifiedHits - memberChecks}";
 #endif
@@ -224,6 +224,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal int Retained { get; private set; }
         internal int Rechecked { get; private set; }
         internal int PairedPlants { get; private set; }
+        internal int CheckedTrees { get; private set; }
         internal int ConfirmedNames { get; private set; }
 
         internal string? ConfirmName(BlockIdentity identity, string? name)
@@ -278,14 +279,20 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             _bodies = projection.Bodies;
         }
 
-        internal void Record(BodyCheck[]? refreshed)
+        internal void Record(BodyCheck[]? refreshed, PlantMatch match = PlantMatch.None)
         {
             if (refreshed is not null) _bodies = refreshed;
             int index = _order[_count++];
             var check = _bodies[index];
             var facts = check.Facts;
             if (facts.Plant is not { } plant) return;
-            plant.ReadState(check.Entity, facts.Body, _declarations.Bodies[index], check.Reason, Pairing);
+            var declarations = _declarations.Bodies[index];
+            if (match == PlantMatch.StandingTree)
+            {
+                plant.ReadStandingTree(declarations, Pairing);
+                CheckedTrees++;
+            }
+            else plant.ReadState(check.Entity, facts.Body, declarations, check.Reason, Pairing);
             PairedPlants++;
         }
 
@@ -360,9 +367,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var prior = check.Facts;
 #if !WILDFIRE_STREAM_PLANTS
             // The separate notification experiment must still visit each subscription.
-            if (prefix is not null && prefix.MatchesStandingPlant(this, check, plantChecks?.Accepted(i) == true))
+            var match = plantChecks?.Accepted(i) ?? PlantMatch.None;
+            if (prefix is not null && prefix.MatchesStandingPlant(this, check, match != PlantMatch.None))
             {
-                prefix.Record(null);
+                prefix.Record(null, match);
                 continue;
             }
 #endif

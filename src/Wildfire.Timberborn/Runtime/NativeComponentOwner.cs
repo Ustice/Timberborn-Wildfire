@@ -10,12 +10,19 @@ namespace Wildfire.Timberborn.Runtime;
 internal readonly struct NativeComponentOwner
 {
     private static readonly Func<BaseComponent, object>? Cache = CreateReader();
-    private readonly EntityComponent _entity;
+    private readonly EntityComponent? _entity;
     private readonly object? _cache;
 
     internal NativeComponentOwner(EntityComponent entity) => (_entity, _cache) = (entity, null);
 
     private NativeComponentOwner(EntityComponent entity, object cache) => (_entity, _cache) = (entity, cache);
+
+    // A worker can compare the current cache references, never resolve a
+    // component. The game thread must independently confirm the live owner.
+    private NativeComponentOwner(object? cache) => (_entity, _cache) = (null, cache);
+
+    internal static NativeComponentOwner SharedCacheOnly(EntityComponent entity) =>
+        new(Cache?.Invoke(entity));
 
     internal static NativeComponentOwner Group(EntityComponent entity) =>
         Cache?.Invoke(entity) is { } cache && ReferenceEquals(entity.GetComponent<EntityComponent>(), entity)
@@ -23,7 +30,9 @@ internal readonly struct NativeComponentOwner
 
     internal bool Owns(BaseComponent component)
     {
-        if (_cache is null || !ReferenceEquals(Cache!(component), _cache))
+        bool shared = _cache is not null && ReferenceEquals(Cache!(component), _cache);
+        if (_entity is null) return shared;
+        if (!shared)
             return ReferenceEquals(component.GetComponent<EntityComponent>(), _entity);
 #if WILDFIRE_VERIFY_PROJECTION
         if (!ReferenceEquals(component.GetComponent<EntityComponent>(), _entity))
