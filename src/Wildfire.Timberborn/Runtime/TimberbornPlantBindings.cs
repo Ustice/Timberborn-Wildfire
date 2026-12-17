@@ -86,11 +86,25 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return Publish(state, declarations, token);
         }
 
-        // Only for a matched tree with checked lifecycle and yield owners,
-        // no death removal and no harvest remnant. Read the clock here.
-        internal TimberbornRetainedBodyObservation ReadStandingTree(
-            TimberbornBodyInventoryDeclarations declarations, PlantReadToken? token = null) =>
-            Publish(new NativePlantState(null, Life!.IsDead, Tree: true, Growth?.GrowthProgress,
+        // One clock reading governs both the fuel height and exact lifecycle
+        // progress. Only the game thread touches the clock or observation cache.
+        // The token cannot escape until every managed check has joined. On a
+        // miss Record replaces this candidate or the walk loses its token.
+        internal bool TryStageStandingTree(TimberbornInitialMaterialBody body,
+            TimberbornBodyInventoryDeclarations declarations, PlantReadToken token)
+        {
+            float? growth = Growth?.GrowthProgress;
+            if (!body.MatchesFuelHeight(growth)) return false;
+            ObserveStandingTree(declarations, growth, token);
+            return true;
+        }
+
+        internal TimberbornRetainedBodyObservation ReadStandingTree(TimberbornBodyInventoryDeclarations declarations) =>
+            ObserveStandingTree(declarations, Growth?.GrowthProgress, null);
+
+        private TimberbornRetainedBodyObservation ObserveStandingTree(
+            TimberbornBodyInventoryDeclarations declarations, float? growth, PlantReadToken? token) =>
+            Publish(new NativePlantState(null, Life!.IsDead, Tree: true, growth,
                 FieldPlant: false, Empty: false, Harvested: false), declarations, token);
 
         private TimberbornRetainedBodyObservation Publish(NativePlantState state,

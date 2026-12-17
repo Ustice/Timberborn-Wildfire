@@ -74,7 +74,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         var body = captured.Body;
         if (body.Shape != TimberbornInitialBodyShape.Tree || body.IsHarvestedTree) return true;
         var growth = captured.Plant is { } plant ? plant.Growth?.GrowthProgress : ReadInitialGrowth(entity, body.Shape);
-        return body.FuelHeight == body.HeightAt(growth);
+        return body.MatchesFuelHeight(growth);
     }
 
     private sealed record CapturedNativeBody(NativeFootprintKey Geometry,

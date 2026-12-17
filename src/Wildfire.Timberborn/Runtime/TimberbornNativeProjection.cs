@@ -218,7 +218,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal void CheckBeforeAppend(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection)
         {
             if (projection.Entities.IsStrictPrefixOf(provider._entities.Entities))
-                _priorPlants = provider.CheckPlantBindings(projection);
+                _priorPlants = provider.CheckPlantBindings(projection, pairing: null);
         }
 
         // Plant results are keyed by the old Guid order. An appended tree can
@@ -299,16 +299,17 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             if (refreshed is not null) _bodies = refreshed;
             int index = _order[_count++];
+            if (match == PlantMatch.StandingTree)
+            {
+                // Both readers matched. Keep the staged observation.
+                CheckedTrees++;
+                PairedPlants++;
+                return;
+            }
             var check = _bodies[index];
             var facts = check.Facts;
             if (facts.Plant is not { } plant) return;
-            var declarations = _declarations.Bodies[index];
-            if (match == PlantMatch.StandingTree)
-            {
-                plant.ReadStandingTree(declarations, Pairing);
-                CheckedTrees++;
-            }
-            else plant.ReadState(check.Entity, facts.Body, declarations, check.Reason, Pairing);
+            plant.ReadState(check.Entity, facts.Body, _declarations.Bodies[index], check.Reason, Pairing);
             PairedPlants++;
         }
 
@@ -382,7 +383,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         foreach (var check in projection.Checks)
             if (!check()) return null;
 
-        var plantChecks = prefix is null ? null : CheckPlantBindings(projection);
+        var plantChecks = prefix is null ? null : CheckPlantBindings(projection, prefix.Pairing);
         BodyCheck[]? checks = null;
         List<TimberbornInitialWorldCapture.BodyRefresh>? changes = null;
         // Walk related native objects together. Refreshes still address the

@@ -160,7 +160,9 @@ public sealed class TimberbornInitialMaterialBody
     // band contributes fuel. Never include a live growth fraction in identity.
     internal int? FuelHeight { get; }
 
-    internal int? HeightAt(float? growth)
+    internal bool MatchesFuelHeight(float? growth) => FuelHeight == HeightAt(growth);
+
+    private int? HeightAt(float? growth)
     {
         if (growth is null || Shape != TimberbornInitialBodyShape.Tree || IsHarvestedTree ||
             !BodyProfile.Known || Footprint.Count <= 1) return null;

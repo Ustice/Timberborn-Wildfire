@@ -45,6 +45,11 @@ public sealed class GrowingTreeFuelTests
     public void OnlyCrossingALayerBoundaryRequiresNewMaterial()
     {
         var seedling = Pine(.002f);
+        Assert.True(seedling.MatchesFuelHeight(.30f));
+        Assert.False(seedling.MatchesFuelHeight(.36f));
+        Assert.False(seedling.MatchesFuelHeight(null));
+        Assert.False(Pine(1).MatchesFuelHeight(.66f));
+        Assert.True(Pine(.7f).MatchesFuelHeight(null));
         Assert.True(seedling.SameReadings(Pine(.30f)));
         Assert.False(seedling.SameReadings(Pine(.36f)));
         Assert.True(Pine(.7f).SameReadings(Pine(1)));

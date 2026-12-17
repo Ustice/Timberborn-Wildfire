@@ -36,7 +36,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         check.Identity.Ordinary && !check.Facts.Body.IsHarvestedTree &&
         check.Facts.Plant is { Template: not null } plant ? plant : null;
 
-    private PlantChecks? CheckPlantBindings(NativeProjection projection)
+    private PlantChecks? CheckPlantBindings(NativeProjection projection, PlantReadToken? pairing)
     {
 #if WILDFIRE_STREAM_PLANTS
         return null;
@@ -66,8 +66,16 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 var check = projection.Bodies[index];
                 if (StandingPlant(check) is not { } plant) continue;
                 bool tree = CanCheckTree(check, plant);
-                if (LivePlantMatches(check, plant, tree))
-                    result.Live[index] = tree ? PlantMatch.StandingTree : PlantMatch.Plant;
+                if (!LivePlantMatches(check, plant, tree)) continue;
+                // A rebuilt membership has its own declaration order. Only stage
+                // readings for a walk that can retain this one.
+                if (tree && pairing is not null)
+                {
+                    var declarations = projection.World.InventoryDeclarations!.Bodies[index];
+                    if (!plant.TryStageStandingTree(check.Facts.Body, declarations, pairing)) continue;
+                }
+                else if (!MatchesTreeHeight(check.Entity, check.Facts)) continue;
+                result.Live[index] = tree ? PlantMatch.StandingTree : PlantMatch.Plant;
             }
         }
 
@@ -128,7 +136,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             : check.Identity.SameOwner();
         return bound && check.Identity.Finished &&
             facts.Geometry.MatchesPlacement(check.Block.Blocks, check.Block.Placement) &&
-            (tree || plant.MatchesLinks(check.Entity, facts)) && MatchesTreeHeight(check.Entity, facts) &&
-            plant.Template!.Matches(plant);
+            (tree || plant.MatchesLinks(check.Entity, facts)) && plant.Template!.Matches(plant);
     }
 }
