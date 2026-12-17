@@ -1,5 +1,6 @@
 """Follow a single industrial spark through the next dawn in a working district."""
 from pathlib import Path
+import csv
 import re
 import sys
 
@@ -12,10 +13,13 @@ from warehouse_gate import audit_gate, GATE_MODES
 
 FACTORY = 34 + 128 * (24 + 128 * 9)
 PAPER = 92 + 128 * (73 + 128 * 5)
+PLAYER_TEXT = Path(__file__).resolve().parents[3] / "src/Wildfire.Timberborn/Data/Localizations/enUS.csv"
 
 
-
-def building_warnings(log, origin, mode="day"):
+def building_warnings(log, origin, mode="day", locale=PLAYER_TEXT):
+    # An archived notification uses the wording of its own player package.
+    with locale.open() as file:
+        messages = {row[0]: row[1] for row in csv.reader(file) if len(row) >= 2}
     sent = []
     for line in log.splitlines():
         if not line.startswith("wildfire_timberborn_player_fire_alert_updated ") or "notification_sent=true" not in line:
@@ -28,12 +32,13 @@ def building_warnings(log, origin, mode="day"):
         require(not any(tick - t < 30 and abs(x - px) <= 12 and abs(y - py) <= 12
                         for t, px, py in sent), "Repeated building alert in the same district")
         if not sent:
-            coverage = "Beyond response range."
+            coverage = "Outside"
             if mode == "paper-isolated":
-                coverage = "Fire response needs a path to the district."
+                coverage = "Disconnected"
             elif mode in BELL_MODES:
-                coverage = "Nobody is on watch."
-            require(tick == 1 and cell == origin and f'message="Building on fire. {coverage}"' in line,
+                coverage = "Unstaffed"
+            expected = messages["Wildfire.BuildingFire." + coverage]
+            require(tick == 1 and cell == origin and f'message="{expected}"' in line,
                     "Opening warning lost the building or its coverage")
         sent.append((tick, x, y))
     require(sent, "No building warning at ignition")
@@ -57,7 +62,7 @@ def audit(folder, source):
     start, end = [Reading(folder/name, 128) for name in ("opening.timber", "end.timber")]
     require(start.time == 452*768+351 and start.tick == 0 and not projection(start)
             and end.time == 453*768 and start.seed == end.seed != 0, "Wrong colony clock or active opening")
-    print("Building warnings", building_warnings(log, origin, mode))
+    print("Building warnings", building_warnings(log, origin, mode, folder / "probe/Localizations/enUS.csv"))
     initial = read_world(start.path)
     wind = initial["Singletons"]["WindService"]
     forecast = 453.25 if gate or bell or mode == "paper-held" else 452.5132
