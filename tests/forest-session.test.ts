@@ -217,15 +217,16 @@ test("the restore journal remembers a public trial without touching Experimental
   expect(readFileSync(join(layout.saves, name, "player"), "utf8")).toBe("keep");
 });
 
-test("only empty mirror trees can be moved aside before the game starts", () => {
+test("only empty mirror trees can be moved aside before the game starts", async () => {
   const { layout, run, before } = setup();
   mkdirSync(join(run, "probe", "Buildings", "FireResponse", "Inner"), { recursive: true });
   install(layout, name);
-  expect(preservePrelaunchMirrors(layout, name)).toBe(false);
+  const noWait = async () => { throw new Error("unexpected wait"); };
+  expect(await preservePrelaunchMirrors(layout, name, noWait)).toBe(false);
   const extra = join("Buildings", "FireResponse 2", "Inner");
   mkdirSync(join(layout.mod, extra), { recursive: true });
   expect(() => requireStaged(layout, name)).toThrow();
-  expect(preservePrelaunchMirrors(layout, name)).toBe(true);
+  expect(await preservePrelaunchMirrors(layout, name, noWait)).toBe(true);
   expect(existsSync(join(run, "sync-before-launch", extra))).toBe(true);
   requireStaged(layout, name);
   restore(layout, name);
@@ -233,7 +234,7 @@ test("only empty mirror trees can be moved aside before the game starts", () => 
   requireArchivedProbe(run);
 });
 
-test("preflight leaves every directory in place on unrelated drift or mirrored file content", () => {
+test("preflight leaves every directory in place on unrelated drift or mirrored file content", async () => {
   for (const drift of ["changed manifest", "extra file", "different tree"]) {
     const { layout, run } = setup();
     mkdirSync(join(run, "probe", "Scripts"));
@@ -244,8 +245,32 @@ test("preflight leaves every directory in place on unrelated drift or mirrored f
     if (drift === "different tree") mkdirSync(join(extra, "Unknown"));
     if (drift === "changed manifest") writeFileSync(join(layout.mod, "manifest.json"), "new");
     const before = inventory(layout.mod);
-    expect(() => preservePrelaunchMirrors(layout, name)).toThrow();
+    let waits = 0;
+    await expect(preservePrelaunchMirrors(layout, name, async () => { waits++; })).rejects.toThrow("installation changed");
+    expect(waits).toBe(6);
     expect(inventory(layout.mod)).toBe(before);
     expect(existsSync(join(run, "sync-before-launch"))).toBe(false);
   }
+});
+
+test("wait for Documents to settle without moving any unverified files", async () => {
+  const { layout, run, before } = setup();
+  mkdirSync(join(run, "probe", "Scripts"));
+  install(layout, name);
+  const extra = join(layout.mod, "Scripts 2");
+  mkdirSync(extra);
+  const file = join(extra, "temporary.dll");
+  writeFileSync(file, "syncing");
+  let waits = 0;
+  const archived = await preservePrelaunchMirrors(layout, name, async () => {
+    expect(readFileSync(file, "utf8")).toBe("syncing");
+    expect(existsSync(join(run, "sync-before-launch"))).toBe(false);
+    if (++waits === 2) rmSync(file);
+  });
+  expect(waits).toBe(2);
+  expect(archived).toBe(true);
+  requireStaged(layout, name);
+  restore(layout, name);
+  expect(inventory(layout.mod)).toBe(before);
+  requireArchivedProbe(run);
 });

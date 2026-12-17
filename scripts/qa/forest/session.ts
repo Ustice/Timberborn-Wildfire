@@ -32,6 +32,8 @@ function originalCopy(backup: string, relative: string, name: string, siblings: 
   return lstatSync(previous, { throwIfNoEntry: false })?.isFile() && checksum(file) === checksum(previous);
 }
 
+class PendingMirror extends Error {}
+
 function digestTree(folder: string, backup?: string, emptyMirrors?: string[]) {
   if (!lstatSync(folder).isDirectory()) throw new Error("Expected a local directory at " + folder);
   const digest = createHash("sha256");
@@ -47,7 +49,7 @@ function digestTree(folder: string, backup?: string, emptyMirrors?: string[]) {
           emptyMirrors?.push(key);
           continue;
         }
-        if (!backup) throw new Error("Unexpected content in a numbered directory");
+        if (!backup) throw new PendingMirror();
         // Documents can resurrect a complete directory of the old installation.
         // Compare exact relative paths and bytes, with no nested exceptions.
         const original = join(backup, relative, name.slice(0, -2));
@@ -129,18 +131,34 @@ export function install(layout: Layout, name: string, start: TrialStart = "copy"
   }
 }
 
-// Only before launch, while the game is closed. Documents can recreate
-// empty copies of old folders several seconds after the initial swap.
-// Preserve them separately. Never apply the recovery exception for files.
-export function preservePrelaunchMirrors(layout: Layout, name: string) {
+// A synchronized Documents folder can temporarily differ from the
+// staged package before settling to just empty numbered directories.
+// Wait only before launch. Never retry a partial move or accept drift.
+function preflight(layout: Layout, name: string) {
   const p = locations(layout, name);
   const journal = readJournal(p.record, name);
   if (journal.pid !== process.pid || inventory(p.backup) !== journal.original)
     throw new Error("Cannot verify ownership of the staged trial");
-  if (inventory(layout.mod) === journal.staged) return false;
   const mirrors: string[] = [];
-  if (digestTree(layout.mod, undefined, mirrors) !== journal.staged || !mirrors.length)
-    throw new Error("Trial installation changed before launch");
+  try {
+    if (inventory(layout.mod) === journal.staged) return mirrors;
+    if (digestTree(layout.mod, undefined, mirrors) === journal.staged && mirrors.length) return mirrors;
+  } catch (error) {
+    // A file can disappear between readdir and lstat during synchronization.
+    if (!(error instanceof PendingMirror || (error instanceof Error && "code" in error && error.code === "ENOENT"))) throw error;
+  }
+  return null;
+}
+
+export async function preservePrelaunchMirrors(layout: Layout, name: string, waitWhileIdle: () => Promise<void>) {
+  const p = locations(layout, name);
+  let mirrors = preflight(layout, name);
+  for (let retry = 0; !mirrors && retry < 6; retry++) {
+    await waitWhileIdle();
+    mirrors = preflight(layout, name);
+  }
+  if (!mirrors) throw new Error("Trial installation changed before launch");
+  if (!mirrors.length) return false;
   const archive = join(p.dir, "sync-before-launch");
   mkdirSync(archive);
   for (const key of mirrors) {

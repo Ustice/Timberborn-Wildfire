@@ -55,10 +55,13 @@ export async function launch(name: string, instructions: string, setup?: () => (
     // Timberborn enumerates the mod. Reject later drift even if recovery succeeds.
     await Bun.sleep(12000);
     requireIdle();
-    if (preservePrelaunchMirrors(layout, name)) {
-      console.warn("Archived empty Documents mirrors before launch. Rechecking the full installation.");
+    const waitWhileIdle = async () => {
       await Bun.sleep(2500);
       requireIdle();
+    };
+    if (await preservePrelaunchMirrors(layout, name, waitWhileIdle)) {
+      console.warn("Archived empty Documents mirrors before launch. Rechecking the full installation.");
+      await waitWhileIdle();
     }
     requireStaged(layout, name);
     undo = setup?.();
