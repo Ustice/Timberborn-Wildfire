@@ -80,7 +80,8 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
 
     // A pending offer is not a worker. Resolve again on click because the
     // previous runner can finish or leave the crew between panel updates.
-    internal BorrowedDutyExecutor? FindVolunteer(FireBellStation bell)
+    internal BorrowedDutyExecutor? FindVolunteer(FireBellStation bell,
+        List<(BorrowedDutyExecutor Actor, BucketDuty Duty)>? crew = null)
     {
         BorrowedDutyExecutor? best = null;
         var priority = BucketDuty.None;
@@ -88,10 +89,11 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         {
             if (!ReferenceEquals(station, bell) || !actor) continue;
             var duty = actor.CurrentBucketDuty;
+            if (duty != BucketDuty.None) crew?.Add((actor, duty));
             if (duty <= priority) continue;
             best = actor;
             priority = duty;
-            if (priority == BucketDuty.Deliver) break;
+            if (crew is null && priority == BucketDuty.Deliver) break;
         }
         return best;
     }

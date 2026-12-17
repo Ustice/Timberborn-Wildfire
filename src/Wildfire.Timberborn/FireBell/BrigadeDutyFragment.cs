@@ -13,7 +13,13 @@ namespace Wildfire.Timberborn.FireBell;
 public sealed class BrigadeDutyFragment : IEntityPanelFragment
 {
     private readonly ILoc _loc;
-    public BrigadeDutyFragment(ILoc loc) => _loc = loc;
+    private readonly BrigadeMarkers _markers;
+
+    public BrigadeDutyFragment(ILoc loc, BrigadeMarkers markers)
+    {
+        _loc = loc;
+        _markers = markers;
+    }
 
     private VisualElement _root = null!;
     private Label _label = null!;
@@ -38,7 +44,7 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
 
     public void ShowFragment(BaseComponent entity)
     {
-        RestoreFreight();
+        ClearFragment();
         _carrier = entity.GetComponent<GoodCarrier>();
         _freight = _carrier ? _root.parent?.Q<Label>("GoodCarrierFragment") : null;
         _duty = entity.GetComponent<BorrowedDutyExecutor>();
@@ -48,6 +54,7 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
 
     public void ClearFragment()
     {
+        _markers.Clear();
         RestoreFreight();
         _freight = null;
         _carrier = null;
@@ -96,9 +103,12 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
     {
         if (_duty is { } duty && duty)
         {
-            if (duty.CurrentBucketDuty.Message() is { } message) return message;
+            var bucket = duty.CurrentBucketDuty;
+            _markers.Track(duty, bucket);
+            if (bucket.Message() is { } message) return message;
             if (duty.HasPendingBucket) return "Wildfire.Brigade.Holding";
         }
+        else _markers.Clear();
         return _worker is { } worker && worker && worker.Employed && worker.Workplace &&
             worker.Workplace.GetComponent<FireBellStation>() ? "Wildfire.Brigade.Keeper" : null;
     }

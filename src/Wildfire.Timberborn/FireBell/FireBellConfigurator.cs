@@ -19,6 +19,7 @@ public sealed class FireBellConfigurator : Configurator
         Bind<FireBellRoster>().AsSingleton();
         Bind<FireBellMobilization>().AsSingleton();
         Bind<FireBrigadeWorkplace>().AsTransient();
+        Bind<BrigadeMarkers>().AsTransient();
         Bind<BrigadeDutyFragment>().AsSingleton();
         Bind<FireBellPreparationFragment>().AsSingleton();
         MultiBind<TemplateModule>().ToProvider<Module>().AsSingleton();

@@ -1,3 +1,4 @@
+using Timberborn.CharacterModelSystem;
 using Timberborn.CameraSystem;
 using Timberborn.SelectionSystem;
 using Timberborn.EntitySystem;
@@ -13,6 +14,7 @@ namespace Wildfire.Timberborn.FireBell;
 public sealed class FireBellPreparationFragment : IEntityPanelFragment
 {
     private readonly ILoc _loc;
+    private readonly BrigadeMarkers _markers;
     private VisualElement _root = null!;
     private Label _status = null!;
     private Toggle _volunteers = null!, _tankBackup = null!;
@@ -35,9 +37,10 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     private ResponseFireLocator _fires = null!;
 
     public FireBellPreparationFragment(ILoc loc, FireBellMobilization mobilization, FireSafetyField field, CameraService camera,
-        WardenTargetSelector targets, EntitySelectionService selection)
+        WardenTargetSelector targets, EntitySelectionService selection, BrigadeMarkers markers)
     {
         _loc = loc;
+        _markers = markers;
         _mobilization = mobilization;
         _camera = camera;
         _selection = selection;
@@ -84,7 +87,9 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         if (_bell is not { Finished: true } bell || !bell || _mobilization.FindVolunteer(bell) is not { } actor) return;
         var entity = actor.GetComponent<EntityComponent>();
         if (!entity || entity.Deleted) return;
-        var position = entity.GameObject.transform.position;
+        // On stairs and immediately after reload the route can be several tiles
+        // ahead of the animated beaver. Use Timberborn's own camera target.
+        var position = actor.GetComponent<CharacterModel>().CameraTargetPosition;
         _selection.Select(entity);
         _camera.MoveTargetTo(position);
     }
@@ -117,6 +122,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
 
     public void ClearFragment()
     {
+        _markers.Clear();
         _bell = null;
         _fire = null;
         _donor = null;
@@ -136,7 +142,8 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         bool finishedBell = bell && _bell!.Finished;
         _tankBackup.style.display = finishedBell ? DisplayStyle.Flex : DisplayStyle.None;
         _tankHelp.style.display = finishedBell ? DisplayStyle.Flex : DisplayStyle.None;
-        _showVolunteer.style.display = finishedBell && _mobilization.FindVolunteer(_bell!) is not null
+        if (!finishedBell) _markers.Clear();
+        _showVolunteer.style.display = finishedBell && _markers.Track(_mobilization, _bell!)
             ? DisplayStyle.Flex : DisplayStyle.None;
         if (bell)
         {
