@@ -4,7 +4,7 @@ import { requireArchivedProbe } from "../forest/session";
 import { watchRecovery } from "./recovery";
 
 const [parent, mode = "watch", ...extra] = Bun.argv.slice(2);
-const modes = ["watch", "day", "night", "standby", "resume", "empty"];
+const modes = ["watch", "day", "night", "idle", "standby", "resume", "empty"];
 if (extra.length || !modes.includes(mode)) throw new Error("Expected " + modes.join(", "));
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "")) throw new Error("Expected archived Warden trial");
 const previous = join(layout.runs, parent);

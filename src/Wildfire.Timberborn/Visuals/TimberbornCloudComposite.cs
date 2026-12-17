@@ -32,6 +32,8 @@ internal sealed class TimberbornCloudComposite : ScriptableRenderPass, IDisposab
         RenderPipelineManager.beginCameraRendering += Enqueue;
     }
 
+    internal void Suspend() => _camera = null;
+
     public void Update(float intensity)
     {
         _smoke.SetFloat("_OpacityLimit", Mathf.Clamp01(.78f * intensity));

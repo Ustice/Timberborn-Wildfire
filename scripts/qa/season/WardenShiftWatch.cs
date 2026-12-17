@@ -15,16 +15,24 @@ using Timberborn.WorkSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Timberborn.FireResponse;
+using Wildfire.Timberborn.Runtime;
 using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Research;
 
 // Use the district clock and normal assignments. Only the shortage trial changes stock.
 public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
-    SpeedManager speed, IDayNightCycle clock, GroveBurn burn, WardenStationFragment panel, ILoc loc, FireSafetyField field, PlayerClock dispatches)
+    SpeedManager speed, IDayNightCycle clock, GroveBurn burn, WardenStationFragment panel, ILoc loc, FireSafetyField field, PlayerClock dispatches, TimberbornFireRuntime runtime)
 {
     private static readonly string Marker = Path.Combine(GroveDrill.Directory, "warden-shift");
-    private readonly string mode = File.Exists(Marker) ? File.ReadAllText(Marker) : null;
+    private readonly string trial = File.Exists(Marker) ? File.ReadAllText(Marker) : null;
+    private string mode => trial == "idle" ? "standby" : trial;
+    private bool sawFlames;
+
+    private static T Member<T>(object owner, string name) =>
+        (T)owner.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(owner);
+
+    private object Renderer => Member<object>(runtime, "_gpuIndirectRenderer");
     public bool Active => mode != null;
     private long? ignition;
     private long opening;
@@ -58,6 +66,16 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
             throw new InvalidDataException("Missed shift change");
         if (ignition is long start)
         {
+            if (trial == "idle" && !sawFlames && field.Revision >= start + 2)
+            {
+                var renderer = Renderer;
+                var args = new uint[4];
+                Member<ComputeBuffer>(renderer, "_flameArgsBuffer").GetData(args);
+                if (Member<bool>(renderer, "_suspended") || args[1] == 0)
+                    throw new InvalidDataException("Oak ignition did not wake the flame draw");
+                Debug.Log($"SHIFT_RENDER flames={args[1]}");
+                sawFlames = true;
+            }
             if (!focused && field.Revision > start && showFire?.panel != null &&
                 showFire.resolvedStyle.display == DisplayStyle.Flex && showFire.worldBound.width > 0)
             {
@@ -103,6 +121,10 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
                 checkpoint("empty-station");
                 break;
             case 14 when mode == "standby": checkpoint("before-alarm"); break;
+            case 19 when trial == "idle":
+                if (!Member<bool>(Renderer, "_suspended")) { frame--; break; }
+                Debug.Log("SHIFT_RENDER sleeping");
+                break;
             case 20: Inspect(false); break;
             case 35: Capture("day"); break;
             case 40: Decide(mode is "day" or "standby" or "resume" or "empty"); break;

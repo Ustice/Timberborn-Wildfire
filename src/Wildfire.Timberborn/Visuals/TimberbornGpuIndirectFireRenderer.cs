@@ -100,6 +100,8 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     private bool           _disposed;
     private float          _appliedVisualIntensity = -1f;
     private TimberbornCloudComposite? _cloudComposite;
+    private readonly FireVisualActivity _activity = new(Math.Min(FireDownSpeed, Math.Min(SmokeDownSpeed, SteamDownSpeed)));
+    private bool _suspended;
     private StumpFlameAnchors? _stumps;
     private TimberbornRuntimeBurnedTextureDeriver? _burnedTextures;
 
@@ -229,11 +231,27 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         }
 
         Scorch?.Advance();
+        float elapsed = Time.deltaTime;
+        if (!_activity.ShouldRender(_simulator.HasStationaryField(), _flashes.Count > 0, elapsed))
+        {
+            if (!_suspended)
+            {
+                _cloudComposite!.Suspend();
+                _suspended = true;
+                _logSink.StepInfo("wildfire_visuals_idle");
+            }
+            return;
+        }
+        if (_suspended)
+        {
+            _suspended = false;
+            _logSink.StepInfo("wildfire_visuals_resumed");
+        }
 
         // The atmospheric buffer swaps each simulation tick; re-bind before the smoothing dispatch.
         ComputeBuffer atmosphericBuffer = _simulator.CurrentTransportFieldsBuffer;
         _smoothingShader!.SetBuffer(_smoothingKernel, "_AtmosphericFields", atmosphericBuffer);
-        _smoothingShader.SetFloat("_DeltaTime", Time.deltaTime);
+        _smoothingShader.SetFloat("_DeltaTime", elapsed);
         int layers = Math.Clamp(maxVisibleLevel, -1, _grid.Depth - 1) + 1;
         _smoothingShader.SetInt("_VisibleCellCount", layers * _grid.Width * _grid.Height);
 
@@ -296,6 +314,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
             .ToArray();
 
         _smoothedFieldsBuffer!.SetData(smoothedFields);
+        _activity.MarkActive();
         _logSink.Info(
             "wildfire_timberborn_gpu_indirect_renderer_seeded " +
             $"tick={tick} " +

@@ -98,6 +98,8 @@ Two more speed 1 replays of the same opening measured the CPU work spread over r
 
 These totals cover 240 native ticks and 144 fire steps with no ignitions in each run. The saving is mostly between steps. The mod still spends time reading native entities and reconciling the world on step frames.
 
+A third replay also suspended the fire renderer. The diagnostic recorded one `wildfire_visuals_idle` and no resumption through 240 ticks. The step frame median remained 66.84 ms. Frames without native ticks stayed near the display interval in both runs. Skipping two full-grid shader dispatches on a quiet map reduces submitted work. This comparison shows no measurable gain in typical frame time on this Mac.
+
 ## First update
 
 Run two short trials to isolate loading from the first scheduled fire step. Each stops at 30 native ticks. The second compiles an extra check into the disposable build. It prepares the layout before publishing a new fire world, rejects any requested material edits and leaves the normal first step responsible for reading the live colony. Neither trial requests an ignition. Check both the added load work and intervals after the first step before considering any change to normal builds.

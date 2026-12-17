@@ -97,6 +97,13 @@ def audit(folder, source):
     check_archive(folder)
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Source changed")
     mode = (folder/"warden-shift").read_text()
+    if mode == "idle":
+        proof = (folder/"game.log").read_text()
+        transitions = re.findall(r"^SHIFT_RENDER (sleeping|flames=[1-9]\d*)$", proof, re.M)
+        require(len(transitions) == 2 and transitions[0] == "sleeping" and transitions[1].startswith("flames="),
+                "Missing idle renderer or live flame draw")
+        print("Renderer", *transitions)
+        mode = "standby"
     delayed = mode in ("standby", "resume")
     daytime = mode in ("day", "empty") or delayed
     require(daytime or mode in ("watch", "night"), "Unknown trial")
