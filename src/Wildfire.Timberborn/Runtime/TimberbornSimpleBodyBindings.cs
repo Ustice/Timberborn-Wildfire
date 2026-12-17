@@ -1,25 +1,44 @@
 using Timberborn.ConstructionSites;
+using Timberborn.Cutting;
 using Timberborn.EntitySystem;
+using Timberborn.Gathering;
+using Timberborn.NaturalResourcesLifecycle;
+using Timberborn.Yielding;
 
 namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornInitialWorldProjectionProvider
 {
-    // Paths, platforms and other simple bodies have no yields and at most a
-    // construction inventory. The original capture rejected unknown or aliased
-    // roles. An unchanged component list proves those roles are still absent.
-    private sealed record SimpleBodyBindings(NativeListSnapshot<object> Components, ConstructionSite? Site)
+    // Paths, platforms and ruins have at most a construction inventory.
+    // The list can establish the absence of other roles but the remaining
+    // yield of a scavenged ruin must be read again on every visit.
+    private sealed record SimpleBodyBindings(NativeListSnapshot<object> Components, ConstructionSite? Site,
+        Yielder[] Yielders, LivingNaturalResource? Life)
     {
         internal static SimpleBodyBindings? Observe(EntityComponent entity, TimberbornInitialMaterialBody body,
             IReadOnlyList<TimberbornDeclaredInventory> inventories)
         {
-            if (body.Shape is TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop ||
-                body.Yields.Count != 0 || inventories.Count > 1 ||
+            if (body.Shape is TimberbornInitialBodyShape.Tree or TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation ||
+                inventories.Count > 1 ||
                 inventories.Count == 1 && inventories[0].Declaration.Role != TimberbornNativeInventoryRole.ConstructionSite)
                 return null;
             var site = entity.GetComponent<ConstructionSite>();
             if ((site is null) != (inventories.Count == 0)) return null;
-            return new(new(entity.AllComponents), site);
+            var components = new NativeListSnapshot<object>(entity.AllComponents);
+            if (components.Items.Any(c => c is Cuttable or Gatherable)) return null;
+            var yielders = OrderedYielders(components);
+            if (yielders.Length != body.Yields.Count) return null;
+            return new(components, site, yielders, entity.GetComponent<LivingNaturalResource>());
+        }
+
+        private TimberbornRetainedBodyObservation? _lastObservation;
+
+        // This branch never covers growing plants, cuttings or harvest stock.
+        internal TimberbornRetainedBodyObservation ReadState(BodyCheck check, TimberbornBodyInventoryDeclarations declarations)
+        {
+            var death = CurrentDeath(check.Entity, check.Facts.Body.Shape, Life);
+            var state = new NativePlantState(check.Reason, death, false, null, false, false, false);
+            return _lastObservation = state.Observe(declarations, _lastObservation);
         }
 
         internal bool Matches(EntityComponent entity, CapturedNativeBody captured)
@@ -27,6 +46,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var body = captured.Body;
             if (!Components.Matches(entity.AllComponents) || !MatchesConstruction(entity, body))
                 return false;
+            if (Yielders.Length != 0 && !MatchYielders(entity, body.Yields, Yielders, null, null)) return false;
             if (Site is null) return true;
 
             // A site can rebind or change its inventory without changing components.

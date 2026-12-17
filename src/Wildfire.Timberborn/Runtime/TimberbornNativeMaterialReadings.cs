@@ -28,6 +28,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         finally { _yielders.Clear(); }
     }
 
+    private static Yielder[] OrderedYielders(NativeListSnapshot<object> components) =>
+        components.Items.OfType<Yielder>().OrderBy(y => y.ComponentName, StringComparer.Ordinal).ToArray();
+
     private static bool MatchYielders(EntityComponent entity, IReadOnlyList<TimberbornNamedYieldMaterial> saved,
         IReadOnlyList<Yielder> named, Cuttable? cuttable, Gatherable? gatherable)
     {

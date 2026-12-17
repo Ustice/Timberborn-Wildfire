@@ -34,7 +34,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var components = new NativeListSnapshot<object>(entity.AllComponents);
             // Only the identities and canonical order are reusable. Every live
             // amount, spec, role link and component name must still match.
-            var yielders = components.Items.OfType<Yielder>().OrderBy(yielder => yielder.ComponentName, StringComparer.Ordinal).ToArray();
+            var yielders = OrderedYielders(components);
             if (yielders.Length != body.Yields.Count) return null;
             return new(components, stack, TimberbornNativeYieldRemovalPolicy.ContainsRemoval(components.Items),
                 yielders, TimberbornPlantEvidence.BindYield(entity, body), entity.GetComponent<Gatherable>(),

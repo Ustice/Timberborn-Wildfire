@@ -83,6 +83,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (check.Facts.Plant is { } plant && (!validated.Mixed || check.MatchedAtCapture))
                 return validated.Pairing is { } token ? plant.PairedState(token) :
                     plant.ReadState(check.Entity, body, declarations, check.Reason);
+            if (check.Facts.Simple is { } simple && (!validated.Mixed || check.MatchedAtCapture))
+                return simple.ReadState(check, declarations);
             return ReadState(check.Entity, body, declarations, check.Reason);
         }
 
