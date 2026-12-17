@@ -24,6 +24,31 @@ public sealed class NativeOwnedWorldDomainTests
         Assert.Equal(6, changed.Grid("TerrainGrid").Depth); Assert.Equal(8, changed.Grid("WorldGrid").Depth);
     }
 
+    [Fact]
+    public void VerifiedTerrainReusesOnlyTheSameSolidAndRejectsSilentEditsEvenAfterFailure()
+    {
+        var f = new NativeOwnedWorldDomainFixture();
+        var grid = f.Grid("WorldGrid");
+        f.TrackTerrain(true);
+        var initial = f.CaptureRaw(grid);
+        f.VerifyCachedTerrain(initial);
+        Assert.False(f.ComparedVoxelImage);
+        var next = f.CaptureRaw(grid);
+        f.VerifyCachedTerrain(next);
+        Assert.True(f.ComparedVoxelImage);
+        f.Terrain.SolidVoxels[22] = true; // buried edit with no height event
+        for (int i = 0; i < 2; i++)
+            Assert.IsType<InvalidOperationException>(Assert.Throws<TargetInvocationException>(() => f.VerifyCachedTerrain(next)).InnerException);
+        var corrected = f.CaptureRaw(grid);
+        f.VerifyCachedTerrain(corrected);
+        Assert.False(f.ComparedVoxelImage);
+        f.VerifyCachedTerrain(corrected);
+        Assert.True(f.ComparedVoxelImage);
+        f.TrackTerrain(false);
+        f.VerifyCachedTerrain(corrected);
+        Assert.False(f.ComparedVoxelImage);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(2)]

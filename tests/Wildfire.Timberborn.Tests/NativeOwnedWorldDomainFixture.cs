@@ -34,6 +34,8 @@ internal sealed class NativeOwnedWorldDomainFixture
         return new((int)Get(value, "Width"), (int)Get(value, "Height"), (int)Get(value, "Depth"));
     }
     internal object CaptureRaw(FireGrid grid) => Call(_owned, "Capture", grid)!;
+    internal void TrackTerrain(bool enabled) => Call(_owned, "TrackTerrain", enabled);
+    internal bool ComparedVoxelImage => (bool)Get(_owned, "ComparedVoxelImage");
     internal void VerifyCachedTerrain(object capture) => Call(_owned, "VerifyCachedTerrain", capture);
     internal void RequireUnchanged(object capture) => Call(_owned, "RequireUnchanged", capture);
     internal TimberbornInitialEnvironmentCapture Capture(FireGrid grid)

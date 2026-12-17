@@ -20,6 +20,8 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
     private List<TimberbornSurfaceSoilSample>? _availableSoil;
     private List<TimberbornWaterColumnSample>? _availableWater;
     private bool _terrainVerified;
+    private VerifiedTerrainVoxels? _verifiedVoxels;
+    internal bool ComparedVoxelImage { get; private set; }
     internal bool ReusedSoilGeometry { get; private set; }
     internal bool ReusedWaterGeometry { get; private set; }
     internal int TerrainColumnsRead { get; private set; }
@@ -71,6 +73,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
     {
         _changes?.Dispose();
         _changes = enabled ? new(_terrain) : null;
+        _verifiedVoxels = enabled && _voxels is not null ? new() : null;
         _terrainVerified = false;
     }
 
@@ -276,6 +279,16 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         var grid = captured.Grid;
         if (!_reads.TryGetValue(captured, out var before) || _lastTerrain is not { } latest ||
             !ReferenceEquals(latest.Capture, captured) || ReadSettledDomain(grid) != before.Domain) throw Changed();
+        ComparedVoxelImage = _voxels is not null && _verifiedVoxels is not null &&
+            _verifiedVoxels.MatchesOrStage(_voxels, before.Solid, _indices.Stride, _indices.VerticalStride);
+        if (!ComparedVoxelImage) VerifyTerrainWords(grid, before);
+        if (ReadSettledDomain(grid) != before.Domain) throw Changed();
+        _verifiedVoxels?.Confirm(before.Solid);
+        _terrainVerified = true;
+    }
+
+    private void VerifyTerrainWords(FireGrid grid, NativeRead before)
+    {
         int depth = before.Domain?.TerrainGrid.Depth ?? grid.Depth;
         int offset = 0;
         for (int y = 0; y < grid.Height; y++)
@@ -285,8 +298,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
             for (int z = 0; z < depth; z += TerrainColumnBits.Width)
                 if (ReadWord(horizontal, z, depth) != before.Solid[offset++]) throw Changed();
         }
-        if (offset != before.Solid.Count || ReadSettledDomain(grid) != before.Domain) throw Changed();
-        _terrainVerified = true;
+        if (offset != before.Solid.Count) throw Changed();
     }
 
     public void RequireUnchanged(TimberbornInitialEnvironmentCapture captured)
