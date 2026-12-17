@@ -23,7 +23,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var directory = Path.GetDirectoryName(typeof(EntityRegistry).Assembly.Location);
             return !string.IsNullOrEmpty(directory) &&
                 Identify(directory!, Common, EntitySystem, BaseComponentSystem, Gathering, Cutting,
-                    Goods, GoodStackSystem, InventorySystem, Yielding) == NativeBuild.Steam1129;
+                    Goods, GoodStackSystem, InventorySystem, Yielding, BlockSystem, PlacementValues) == NativeBuild.Steam1129;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
             or System.Security.Cryptography.CryptographicException)
@@ -55,7 +55,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 int index = projection.ReadOrder[i];
                 var check = projection.Bodies[index];
                 if (StandingPlant(check) is not { } plant) continue;
-                result.Managed[index] = ManagedPlantMatches(check, plant) && ManagedLinksMatch(check, plant);
+                result.Managed[index] = ManagedPlantMatches(check, plant) && ManagedLinksMatch(check, plant) &&
+                    ManagedPlacementMatches(check);
                 inspected++;
             }
             return inspected;
@@ -131,16 +132,21 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             plant.Links.Cut?.CanShowLeftoverModel != true;
     }
 
+    // The worker already checked the ordered component list behind the
+    // native type index. The same cache on the original pair preserves
+    // both lookup directions. Placement reads only coordinates, orientation
+    // and flip. The Blocks getter can fill a cache and stays on the game thread.
+    private static bool ManagedPlacementMatches(BodyCheck check)
+    {
+        return check.Entity.EntityId == check.Identity.Id && check.PlantCache.Owns(check.Entity) &&
+            check.PlantCache.Owns(check.Block) && check.Facts.Geometry.Placement.Equals(check.Block.Placement);
+    }
+
     private static bool LivePlantMatches(BodyCheck check, PlantBindings plant, bool tree)
     {
         var facts = check.Facts;
-        // The native type index is populated from the ordered component list.
-        // With the same list (checked by the worker) and the original shared
-        // cache on both components, both lookups still resolve the same pair.
         if (!tree && plant.Stack is { } stack && (!stack || !facts.Inventories[0].Inventory)) return false;
-        return check.Entity.EntityId == check.Identity.Id &&
-            check.PlantCache.Owns(check.Entity) && check.PlantCache.Owns(check.Block) &&
-            check.Identity.Finished && facts.Geometry.MatchesPlacement(check.Block.Blocks, check.Block.Placement) &&
+        return check.Identity.Finished && ReferenceEquals(facts.Geometry.Blocks, check.Block.Blocks) &&
             plant.Template!.Matches(plant);
     }
 }

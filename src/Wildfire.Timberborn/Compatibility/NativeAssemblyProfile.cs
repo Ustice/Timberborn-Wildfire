@@ -55,6 +55,9 @@ internal static class NativeAssemblyProfile
     internal static readonly Library Common = new("Common", null,
         "f12db0ee8cb728d09c76d0df7c96175a76b9ef6468ef59e5206085ae37687caf");
 
+    internal static readonly Library PlacementValues = new("Coordinates", null,
+        "1b628c4745604a073f94cf2ef8b3dbf80601964f99c2fcc43626371c8015ca65");
+
     internal static readonly Library Cutting = new("Cutting",
         "cd57d0a80d5964130228ad5df79bab15aeb94c527a9cef26ae893b85083fdbcd",
         "306ca956a05c981a866821f9683c672658798e3ed95afc8537bb991f9439b780");

@@ -321,3 +321,24 @@ path accepted a median of 1,041 of 1,045 field candidates.
 This saved capture time without a measurable change to typical frame time.
 A separate 195-tick verification run checked 118 projections against serial
 reads, including 20 rebuilds. Both runs used private diagnostic builds.
+
+### Plant placement on a fresh map
+
+On macOS Experimental 1.1.2.9 a fresh Plains Easy Folktails opening ran for
+520 native ticks at 3×. A private build alternated the 0.1.0.38 and revised
+placement checks in ABBA order. Of 156 dispatches per setting, 151 earlier
+and 153 revised frames contained a single dispatch after startup with a
+reused projection and layout. Neither group recorded a collection.
+
+| Median time | Earlier | Revised |
+| --- | ---: | ---: |
+| Slower plant worker | 4.23 ms | 4.55 ms |
+| Native body capture | 8.22 ms | 7.50 ms |
+| Entire capture | 10.56 ms | 9.89 ms |
+| Frame | 41.18 ms | 40.62 ms |
+
+Worker time overlaps the game thread. Both paths still missed the
+16.7 ms frame budget. A separate audit of a developed Folktails district
+compared the revised checks with full serial readings over 196 native ticks.
+It verified 119 dispatches including shutdown, with 99 reused layouts and
+26 patches. The timing switch and audit stay out of the playtest.
