@@ -14,6 +14,14 @@ public readonly record struct TimberbornStoredGoodBurnConsequence(
     int Water)
 {
     public bool ShouldBurnStoredGoods => BurnBudget > 0;
+    private bool BurnedThrough { get; init; } = false;
+
+    // A bakery can be the source of its own first spark. Flour burns
+    // immediately, but only the final loss on an already burning tile can
+    // cause a blast. Both states come from the same committed transition.
+    internal bool TriggersBlast(TimberbornStoredGoodHazardStack stack) =>
+        stack.Explosive && stack.Amount > 0 &&
+        (stack.ResourceId != TimberbornResourceFuelProfile.WheatFlour || BurnedThrough);
 
     public static TimberbornStoredGoodBurnConsequence FromDecision(
         uint tick,
@@ -25,7 +33,10 @@ public readonly record struct TimberbornStoredGoodBurnConsequence(
             Math.Max(0, decision.OldFuel - decision.NewFuel),
             decision.NewFuel,
             decision.NewHeat,
-            decision.NewWater);
+            decision.NewWater)
+        {
+            BurnedThrough = decision.WasBurning && decision.FuelDepleted
+        };
     }
 }
 
@@ -257,19 +268,20 @@ public sealed class TimberbornStoredGoodHazardConsequenceSink : ITimberbornStore
 
         TimberbornExplosiveInfrastructureConsequenceSettings settings = _settingsProvider();
         TimberbornExplosiveInfrastructureTarget blastTarget = CreateBlastTarget(target, consequence);
+        bool blast = stacks.Any(consequence.TriggersBlast);
         int explosiveGoodCount = stacks
             .Where(static stack => stack.Explosive)
             .Sum(static stack => stack.Amount);
         int contaminatedGoodCount = stacks
             .Where(static stack => stack.Contaminated)
             .Sum(static stack => stack.Amount);
-        TimberbornNativeBlastRadiusResult nativeBlastResult = explosiveGoodCount > 0
+        TimberbornNativeBlastRadiusResult nativeBlastResult = blast
             ? _nativeBlastRadiusApi.TriggerBlastRadius(BlastCenter(consequence.CellIndex), settings.PulseRadius)
             : new TimberbornNativeBlastRadiusResult(AffectedTileCount: 0);
-        if (explosiveGoodCount > 0)
+        if (blast)
         {
 #if WILDFIRE_STAGE_TRACE
-            foreach (var stack in stacks.Where(stack => stack.Explosive))
+            foreach (var stack in stacks.Where(consequence.TriggersBlast))
                 Debug.Log($"wildfire_stored_blast tick={consequence.Tick} cell={consequence.CellIndex} good={stack.ResourceId} amount={stack.Amount}");
 #endif
             _heatPulseSink.EnqueueHeatPulse(blastTarget, settings.PulseHeat, settings.PulseRadius);
@@ -280,7 +292,7 @@ public sealed class TimberbornStoredGoodHazardConsequenceSink : ITimberbornStore
 
         return new TimberbornStoredGoodHazardConsequenceResult(
             ExplosiveGoodCount: explosiveGoodCount,
-            ExplosiveBlastTriggeredCount: explosiveGoodCount > 0 ? 1 : 0,
+            ExplosiveBlastTriggeredCount: blast ? 1 : 0,
             NativeBlastAffectedTileCount: nativeBlastResult.AffectedTileCount,
             ContaminatedGoodCount: contaminatedGoodCount,
             ContaminationPulseCellCount: contaminationPulseCellCount);

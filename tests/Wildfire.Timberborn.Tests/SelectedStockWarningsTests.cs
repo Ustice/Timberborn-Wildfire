@@ -19,12 +19,12 @@ public sealed class SelectedStockWarningsTests
     [InlineData("Badwater", "Wildfire.Stock.Contaminated")]
     [InlineData("Fireworks", "Wildfire.Stock.Explosive")]
     [InlineData("Explosives", "Wildfire.Stock.Explosive")]
-    [InlineData("WheatFlour", "Wildfire.Stock.Explosive")]
+    [InlineData("WheatFlour", "Wildfire.Stock.Flour")]
     public void UsesCurrentFuelProfilesInsteadOfTemplateNames(string good, string? expected)
     {
         var profile = TimberbornResourceFuelCatalog.Default.Lookup(good);
         Assert.Equal(expected, SelectedStockWarnings.WarningKey(profile));
-        Assert.Equal(expected == "Wildfire.Stock.Explosive", TimberbornMaterialPart.StoredGood(good).ExplosiveStock);
+        Assert.Equal(expected is "Wildfire.Stock.Explosive" or "Wildfire.Stock.Flour", TimberbornMaterialPart.StoredGood(good).ExplosiveStock);
     }
 
     [Theory]

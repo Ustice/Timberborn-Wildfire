@@ -11,6 +11,12 @@ In the Mac playtest, **Folktails benefit from a short trip to the bank. Iron Tee
 
 On the development branch, **Plan a burn** checks the watch before you light the fire. If nobody is on watch, check that a path connects the entrance to a District Center, then check staffing and hours. A keeper needs at least one workplace in the same district to allow brigade duty. If the review warns about unused buckets, set a connected tank to **Water**. A full tank still works. Clearing its filter stops it accepting returns even before the haulers empty it. An on-duty Warden needs water at the station or in the pack. The review flags those shortages separately. Even with those checks clear, smoke can still block a route.
 
+## Protecting a bakery
+
+Check **Heat → Workshops** for a dry, working Bakery. Pause it to prevent a spark there. A full output inventory also stops production, but a hauler can make room for a new batch at any time.
+
+Once the bakery catches, get water to the burning floor. Wheat flour burns immediately and can explode if the fire uses up the fuel on a burning tile. The same risk follows flour into a warehouse or a pile of recovered goods. Explosives and fireworks can explode as soon as they burn.
+
 ## Folktails
 
 Walk the route in your head from a workplace to a clean bank, then from the bank to the trees. A bell beside the forest can still leave a volunteer with a long walk. Try opening a path to a nearer stretch of river that will stay deep enough through drought. A pond beside a side road can do two jobs. It can supply the water and give volunteers a way around smoke on the main road.

@@ -57,6 +57,7 @@ internal sealed class SelectedStockWarnings
     internal static string? WarningKey(TimberbornResourceFuelProfile good, bool tank = false) => good switch
     {
         { Known: false } => null,
+        { CanExplode: true, ResourceId: TimberbornResourceFuelProfile.WheatFlour } => "Wildfire.Stock.Flour",
         { CanExplode: true } => "Wildfire.Stock.Explosive",
         { Contaminated: true } => "Wildfire.Stock.Contaminated",
         _ when tank && TankContents.Flares(good.ResourceId) => "Wildfire.Stock.OilTank",

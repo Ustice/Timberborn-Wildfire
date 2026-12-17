@@ -12,6 +12,9 @@ public readonly record struct TimberbornResourceFuelProfile(
     bool Contaminated,
     bool Known)
 {
+    // Flour can burn before it explodes. Both the warning and the native
+    // inventory effect use the same good ID, including in a salvage pile.
+    internal const string WheatFlour = "WheatFlour";
     internal bool CanExplode => Known && Explosive && FuelValue > 0;
 }
 

@@ -244,6 +244,7 @@ Wildfire.Burn.Changed,Conditions changed. Select the area again to review the bu
 Wildfire.Burn.Queued,Sparks planned for the next fire step: {0}. A wind change will cancel them.,
 Wildfire.Burn.WindChanged,The wind changed before ignition. Sparks cancelled: {0}. Review the burn again.,
 Wildfire.Burn.Started,Ignition points now burning: {0}.,
+Wildfire.Stock.Flour,{0} {1} · Can explode when a burning tile runs out of fuel,
 Wildfire.Stock.Explosive,{0} {1} · May explode in a fire,
 Wildfire.Stock.Contaminated,{0} {1} · Fire can spread contamination,
 Wildfire.Stock.OilTank,{0} {1} · A tank fire can spread heat to nearby tiles,
