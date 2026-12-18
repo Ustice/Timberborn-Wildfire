@@ -121,10 +121,14 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         // handoff are still just plans. The only native adapter queried by consumer
         // staging is body liveness. Restrict that lookup to the sealed registry reader.
         // No resource callback, GPU submission or world write occurs until after Finish.
-        if (finishMatched is not null)
-            finishMatched();
+        var environment = observation.Current.CurrentWorld.Environment;
+        if (finishMatched is not null && flood is not null && Environment.ProcessorCount > 1)
+        {
+            TimberbornFloodContact.AppendAlongside(flood, environment, simulation, prepared.Handoff, finishMatched);
+            flood = null; // Already planned for this dispatch.
+        }
         else
-            read.ValidateUnchanged();
+            (finishMatched ?? read.ValidateUnchanged)();
         MarkStage("reread");
         long rereadAt = Stopwatch.GetTimestamp();
         if (!guarded)
@@ -132,9 +136,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             if (Simulator is IFireSimSnapshotInspector inspector) inspector.RequireUnchanged(simulation);
             else FireSimSnapshotInspection.RequireUnchanged(simulation, Simulator.CaptureSnapshot());
         }
-        // Read liquid again on reused layouts. Saving never submits water.
         if (flood is not null)
-            TimberbornFloodContact.Append(flood, observation.Current.CurrentWorld.Environment, simulation, prepared.Handoff);
+            TimberbornFloodContact.Append(flood, environment, simulation, prepared.Handoff);
         MarkStage("verify");
         // A new layout has not yet seen a stationary step with its new bindings.
         _nativeLayout = new(observation.Current.CurrentWorld, observation.Current, prepared, reuse ? sequence : null, prepared.Registry.DesiredCells,

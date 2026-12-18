@@ -6,6 +6,27 @@ namespace Wildfire.Timberborn.Mapping;
 /// <summary>Project live water and soil moisture onto the material that will face this fire step.</summary>
 internal static class TimberbornFloodContact
 {
+    // Only the locked simulation snapshot, copied environment and immutable
+    // handoff reach the worker. The game thread finishes native validation.
+    // Neither failure can publish a partial list or outlive the borrowed field.
+    internal static void AppendAlongside(List<FireSimChange> changes, TimberbornInitialEnvironmentCapture environment,
+        FireSimSnapshot simulation, FireSimMaterialHandoffBatch? handoff, Action validate)
+    {
+        List<FireSimChange> Plan()
+        {
+            var contacts = new List<FireSimChange>();
+            Append(contacts, environment, simulation, handoff);
+            return contacts;
+        }
+
+        var planned = SettledFieldWorker.ReadAlongside(Plan, validate, out _);
+#if WILDFIRE_VERIFY_PROJECTION
+        if (!planned.SequenceEqual(Plan()))
+            throw new InvalidOperationException("Concurrent moisture exchange differs from the serial projection.");
+#endif
+        changes.AddRange(planned);
+    }
+
     public static void Append(List<FireSimChange> changes, TimberbornInitialEnvironmentCapture environment,
         FireSimSnapshot simulation, FireSimMaterialHandoffBatch? handoff, int dryingSeconds = NativeFireClock.DryingSeconds)
     {

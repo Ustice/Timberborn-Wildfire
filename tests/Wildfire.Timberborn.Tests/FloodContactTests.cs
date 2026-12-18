@@ -50,6 +50,20 @@ public sealed class FloodContactTests
         Assert.Equal(new FireSimChange[] { new(2, SetWater: 2), new(3, SetWater: 1) }, changes);
     }
 
+    [Fact]
+    public void FailedNativeValidationDiscardsWaterPlan()
+    {
+        var capture = new TimberbornInitialEnvironmentCapture(new(1, 1, 1), [], [], [new(0, 0, 0, 1, 1, 0, 0)]);
+        var sim = Snapshot(capture.Grid, [Fuel], [1]);
+        List<FireSimChange> changes = [];
+        Assert.Throws<InvalidOperationException>(() =>
+            TimberbornFloodContact.AppendAlongside(changes, capture, sim, null,
+                () => throw new InvalidOperationException("Terrain changed")));
+        Assert.Empty(changes);
+        TimberbornFloodContact.AppendAlongside(changes, capture, sim, null, () => { });
+        Assert.Equal(new FireSimChange(0, SetWater: 3), Assert.Single(changes));
+    }
+
     [Theory]
     [InlineData(0, 0, false)]
     [InlineData(7, 3, false)]
@@ -66,6 +80,17 @@ public sealed class FloodContactTests
                 new(WildfireMaterialClass.Tree, 8, WildfireAshQuality.Fertile, WildfireContaminationBehavior.None, 8, 3, 1))]);
         List<FireSimChange> changes = [];
         TimberbornFloodContact.Append(changes, capture, sim, handoff);
+        var concurrent = new List<FireSimChange>();
+        int caller = Environment.CurrentManagedThreadId;
+        int checks = 0;
+        TimberbornFloodContact.AppendAlongside(concurrent, capture, sim, handoff, () =>
+        {
+            Assert.Equal(caller, Environment.CurrentManagedThreadId);
+            Assert.Empty(concurrent);
+            checks++;
+        });
+        Assert.Equal(1, checks);
+        Assert.Equal(changes, concurrent);
         Assert.Equal(wetMoved ? new[] { 1, 2 } : new[] { 2 }, changes.Select(c => c.CellIndex));
     }
 
