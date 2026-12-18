@@ -9,8 +9,7 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
     {
         var changes = observation.FindMembershipChanges(previous);
         var arrivals = changes.Arrivals;
-        var definitions = previous.NativeDefinitions;
-        if (definitions?.HasInventoryDeclarations != true)
+        if (previous.NativeDefinitions?.HasInventoryDeclarations != true)
             throw new NotSupportedException("Native membership updates require complete original definition evidence.");
         // Harvest, placement or stock changes can need a new registry without
         // changing membership. Staging still checks every definition and slot.
@@ -37,33 +36,10 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
             Array.Empty<TimberbornInitialWaterSource>(), world.Environment, inventories);
         var compiled = TimberbornInitialBodyCompiler.Compile(initial, added.Select(TimberbornNativeInitialAccounting.Select));
         var newDamage = compiled.CreateDamage(world.Grid);
-        var retired = new HashSet<string>(StringComparer.Ordinal);
-        if (!changes.HasRetirements && added.Length == 1)
-        {
-            var historyWithArrival = new TimberbornOwnedConsequenceSnapshot(previous,
-                NewOwner(added[0]), Witness(added[0]));
-            return new(historyWithArrival, UpdateDamage(previousDamage, newDamage, retired), eligible);
-        }
-
-        var owners = new OwnedConsequenceOwner[previous.Owners.Count + added.Length];
-        for (int i = 0; i < previous.Owners.Count; i++)
-        {
-            var owner = previous.Owners[i];
-            if (owner.Retention == OwnedBodyRetention.RetainedBody &&
-                observation.PresenceAt(i, owner.EntityId) == TimberbornOwnedBodyPresence.Absent)
-            {
-                retired.Add(owner.TargetKey.StableId);
-                owner = new(owner.EntityId, owner.Family, OwnedBodyRetention.RetiredNativeOwner, null);
-            }
-            owners[i] = owner;
-        }
-        for (int i = 0; i < added.Length; i++)
-            owners[previous.Owners.Count + i] = NewOwner(added[i]);
-        var natural = previous.Natural.Concat(added.Where(body => body.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)
-            .Select(body => new OwnedNaturalProgress(body.EntityId, 0, false, false, false, OwnedCharredPresentation.None)));
-        var witnesses = added.Length == 0 ? definitions : OwnedNativeDefinitionSet.WithInventoryDeclarations(
-            definitions.Definitions.Concat(added.Select(Witness)));
-        var history = new TimberbornOwnedConsequenceSnapshot(owners, natural, previous.StorageCredits, witnesses);
+        var owners = Array.ConvertAll(added, NewOwner);
+        var witnesses = Array.ConvertAll(added, Witness);
+        var history = new TimberbornOwnedConsequenceSnapshot(previous, owners, witnesses, changes.Retirements);
+        var retired = new HashSet<string>(changes.Retirements.Select(i => previous.Owners[i].TargetKey.StableId), StringComparer.Ordinal);
         var damage = UpdateDamage(previousDamage, newDamage, retired);
         return new(history, damage, eligible);
 

@@ -181,52 +181,52 @@ internal sealed class TimberbornOwnedLifecycleObservation
         if (_plan is not null) _plan.VerifiedHistory = history;
     }
 
-    internal readonly record struct MembershipChanges(bool HasRetirements, IReadOnlyList<int> Arrivals)
+    internal sealed class MembershipChanges
     {
-        internal bool Changed => HasRetirements || Arrivals.Count != 0;
+        internal List<int> Arrivals { get; } = new();
+        internal List<int> Retirements { get; } = new();
+        internal bool Changed => Arrivals.Count != 0 || Retirements.Count != 0;
     }
 
     internal MembershipChanges FindMembershipChanges(TimberbornOwnedConsequenceSnapshot history)
     {
-        var arrivals = new List<int>();
-        bool retired = ValidateMembership(history, arrivals);
-        return new(retired, arrivals.AsReadOnly());
+        var changes = new MembershipChanges();
+        ValidateMembership(history, changes);
+        return changes;
     }
 
-    // Returns whether any retained owner retired. A missing destination forbids changes. Otherwise collect indexes in the
-    // current observation while matching the historical identities, including gaps.
-    private bool ValidateMembership(TimberbornOwnedConsequenceSnapshot history, List<int>? arrivals)
+    // A missing destination forbids changes. Record arrivals by current index
+    // and retirements by prior index while both sequences are in Guid order.
+    private void ValidateMembership(TimberbornOwnedConsequenceSnapshot history, MembershipChanges? changes)
     {
         if (_presence.Length != history.Owners.Count)
             throw new ArgumentException("Every historical owner requires current native presence evidence.");
         var bodies = Current.RetainedBodies;
         int index = 0;
-        bool retired = false;
         for (int i = 0; i < history.Owners.Count; i++)
         {
             var owner = history.Owners[i];
             var presence = PresenceAt(i, owner.EntityId);
-            while (arrivals is not null && index < bodies.Count && bodies[index].EntityId.CompareTo(owner.EntityId) < 0)
-                arrivals.Add(index++);
+            while (changes is not null && index < bodies.Count && bodies[index].EntityId.CompareTo(owner.EntityId) < 0)
+                changes.Arrivals.Add(index++);
             bool observed = index < bodies.Count && bodies[index].EntityId == owner.EntityId;
             bool retained = owner.Retention == OwnedBodyRetention.RetainedBody;
             if (!retained && presence != TimberbornOwnedBodyPresence.Absent)
                 throw new NotSupportedException("A retired native identity cannot reappear.");
             if (presence != (observed ? TimberbornOwnedBodyPresence.Live : TimberbornOwnedBodyPresence.Absent))
                 throw new NotSupportedException("Native owner is neither completely observed nor confirmed absent; lifecycle admission is incomplete.");
-            if (arrivals is null && retained != observed)
+            if (changes is null && retained != observed)
                 throw new NotSupportedException("Reusing a material layout requires unchanged native membership.");
             if (observed) index++;
-            else if (retained) retired = true;
+            else if (retained) changes!.Retirements.Add(i);
         }
-        if (arrivals is null)
+        if (changes is null)
         {
             if (index != bodies.Count)
                 throw new NotSupportedException("Reusing a material layout cannot admit new bodies.");
-            return false;
+            return;
         }
-        while (index < bodies.Count) arrivals.Add(index++);
-        return retired;
+        while (index < bodies.Count) changes.Arrivals.Add(index++);
     }
 
     internal bool SameReadings(TimberbornOwnedLifecycleObservation other) => Current.SameReadings(other.Current) && SamePresence(other);

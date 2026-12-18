@@ -39,4 +39,37 @@ public sealed partial class OwnedWorldAdvancementTests
         f.AssertCompleteRestore(f.Save());
         Assert.Equal(bytes, TimberbornWildfirePersistenceCodec.Encode(before));
     }
+
+    [Fact]
+    public void RetirementAlonePreservesEvidenceAndRejectsStaleOrRepeatedPositions()
+    {
+        using var f = new Fixture();
+        var history = f.Save().OwnedMaterial!.History!;
+        var retired = new TimberbornOwnedConsequenceSnapshot(history, [], [], [0, 1]);
+        Assert.Same(history.NativeDefinitions, retired.NativeDefinitions);
+        Assert.Same(history.Natural, retired.Natural);
+        Assert.All(history.Owners, o => Assert.Equal(OwnedBodyRetention.RetainedBody, o.Retention));
+        Assert.All(retired.Owners, o => Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, o.Retention));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(retired, [], [], [0]));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(history, [], [], [0, 0]));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(history, [], [], [1, 0]));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(history, [], [], [2]));
+    }
+
+    [Fact]
+    public void BatchAdmissionRejectsUnorderedOrDuplicateOwnersAndMissingProof()
+    {
+        using var f = new Fixture();
+        var history = f.Save().OwnedMaterial!.History!;
+        var empty = new TimberbornOwnedConsequenceSnapshot([], [], [], OwnedNativeDefinitionSet.WithInventoryDeclarations([]));
+        var a = history.Owners[0];
+        var b = history.Owners[1];
+        var wa = history.NativeDefinitions!.Get(A);
+        var wb = history.NativeDefinitions.Get(B);
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(empty, [b, a], [wb, wa], []));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(empty, [a, a], [wa, wa], []));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(empty, [a, b], [wa], []));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(empty, [a, b], [wa, wa], []));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(empty, [a, b], [wa, wb], [0]));
+    }
 }

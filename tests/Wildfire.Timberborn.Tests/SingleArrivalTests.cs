@@ -66,16 +66,16 @@ public sealed partial class OwnedWorldAdvancementTests
         var owner = history.Owners[0];
         var witness = history.NativeDefinitions!.Get(A);
         var empty = new TimberbornOwnedConsequenceSnapshot([], [], [], OwnedNativeDefinitionSet.WithInventoryDeclarations([]));
-        var retained = new TimberbornOwnedConsequenceSnapshot(empty, owner, witness);
+        var retained = new TimberbornOwnedConsequenceSnapshot(empty, [owner], [witness], []);
         var retired = new OwnedConsequenceOwner(A, owner.Family, OwnedBodyRetention.RetiredNativeOwner, null);
         var afterRetirement = new TimberbornOwnedConsequenceSnapshot([retired], retained.Natural, [], retained.NativeDefinitions);
-        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(retained, owner, witness));
-        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(afterRetirement, owner, witness));
-        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(empty, retired, witness));
-        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(empty, owner, history.NativeDefinitions.Get(B)));
-        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(empty, owner,
-            OwnedNativeDefinitionWitness.Capture(Tree(A, 3))));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(retained, [owner], [witness], []));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(afterRetirement, [owner], [witness], []));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(empty, [retired], [witness], []));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(empty, [owner], [history.NativeDefinitions.Get(B)], []));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(empty, [owner],
+            [OwnedNativeDefinitionWitness.Capture(Tree(A, 3))], []));
         var legacy = new TimberbornOwnedConsequenceSnapshot([], [], [], new OwnedNativeDefinitionSet([]));
-        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(legacy, owner, witness));
+        Assert.Throws<ArgumentException>(() => new TimberbornOwnedConsequenceSnapshot(legacy, [owner], [witness], []));
     }
 }

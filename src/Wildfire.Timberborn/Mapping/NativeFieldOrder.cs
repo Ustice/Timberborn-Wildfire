@@ -31,16 +31,28 @@ internal static class NativeFieldOrder
         return -1;
     }
 
-    // Only for immutable snapshots already known to have unique, ordered keys.
-    // Copy references in bulk, leaving earlier snapshots and their readers intact.
-    internal static IReadOnlyList<T> InsertUnique<T>(IReadOnlyList<T> ordered, T row, Func<T, Guid> id)
+    // History is already canonical. Copy each unchanged run once, searching
+    // only the unconsumed suffix for the next arrival. A retirement may
+    // replace a row in the result, so even an empty insertion gets a copy.
+    internal static T[] InsertUnique<T>(T[] history, IReadOnlyList<T> arrivals, Func<T, Guid> key)
     {
-        var copy = new List<T>(ordered.Count + 1);
-        copy.AddRange(ordered);
-        int index = copy.BinarySearch(row, Comparer<T>.Create((a, b) => id(a).CompareTo(id(b))));
-        if (index >= 0) throw new ArgumentException("A native arrival cannot reuse a historical identity.");
-        copy.Insert(~index, row);
-        return copy.AsReadOnly();
+        var result = new T[history.Length + arrivals.Count];
+        var comparer = Comparer<T>.Create((a, b) => key(a).CompareTo(key(b)));
+        int start = 0;
+        for (int i = 0; i < arrivals.Count; i++)
+        {
+            var arrival = arrivals[i];
+            if (i != 0 && comparer.Compare(arrivals[i - 1], arrival) >= 0)
+                throw new ArgumentException("Native arrivals must be unique and in identity order.");
+            int match = Array.BinarySearch(history, start, history.Length - start, arrival, comparer);
+            if (match >= 0) throw new ArgumentException("A native arrival cannot reuse a historical identity.");
+            int end = ~match;
+            Array.Copy(history, start, result, start + i, end - start);
+            result[end + i] = arrival;
+            start = end;
+        }
+        Array.Copy(history, start, result, start + arrivals.Count, history.Length - start);
+        return result;
     }
 
     // Capture already sorts the bindings once. The model still owns a private

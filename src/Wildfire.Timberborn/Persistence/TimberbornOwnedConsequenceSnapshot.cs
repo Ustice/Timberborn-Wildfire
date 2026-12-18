@@ -111,6 +111,9 @@ public sealed class OwnedStorageCredit
 
 public sealed class TimberbornOwnedConsequenceSnapshot
 {
+    private readonly OwnedConsequenceOwner[] _owners;
+    private readonly OwnedNaturalProgress[] _natural;
+
     public IReadOnlyList<OwnedConsequenceOwner> Owners { get; }
     internal IEnumerable<KeyValuePair<Guid, OwnedBodyRetention>> Retention =>
         Owners.Select(static owner => new KeyValuePair<Guid, OwnedBodyRetention>(owner.EntityId, owner.Retention));
@@ -127,6 +130,8 @@ public sealed class TimberbornOwnedConsequenceSnapshot
         RequireProgress(all, progress);
         var fractions = credits.OrderBy(item => item.EntityId).ThenBy(item => item.ResourceId, StringComparer.Ordinal).ToArray();
         RequireCredits(all, fractions, nativeDefinitions);
+        _owners = all;
+        _natural = progress;
         Owners = Array.AsReadOnly(all);
         Natural = Array.AsReadOnly(progress);
         StorageCredits = Array.AsReadOnly(fractions);
@@ -134,21 +139,45 @@ public sealed class TimberbornOwnedConsequenceSnapshot
         NativeDefinitions = nativeDefinitions;
     }
 
-    // The immutable prior snapshot already accounts for every historical identity,
-    // including retired owners. A single new owner cannot alter any prior credit.
+    // Only new owners need witnesses and initial progress. Retirement preserves
+    // identity, family, credits and natural history, including for harvested crops.
     internal TimberbornOwnedConsequenceSnapshot(TimberbornOwnedConsequenceSnapshot previous,
-        OwnedConsequenceOwner arrival, OwnedNativeDefinitionWitness witness)
+        IReadOnlyList<OwnedConsequenceOwner> arrivals, IReadOnlyList<OwnedNativeDefinitionWitness> witnesses,
+        IReadOnlyList<int> retirements)
     {
-        if (previous.NativeDefinitions is null || arrival.Retention != OwnedBodyRetention.RetainedBody ||
-            arrival.EntityId != witness.EntityId || arrival.Family != witness.Family || arrival.Profile!.SpecId != witness.SpecId)
-            throw new ArgumentException("A new live owner must match its native definition.");
-        Owners = NativeFieldOrder.InsertUnique(previous.Owners, arrival, static o => o.EntityId);
-        NativeDefinitions = new(previous.NativeDefinitions, witness);
-        Natural = arrival.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop
-            ? NativeFieldOrder.InsertUnique(previous.Natural,
-                new OwnedNaturalProgress(arrival.EntityId, 0, false, false, false, OwnedCharredPresentation.None),
-                static p => p.EntityId)
-            : previous.Natural;
+        if (previous.NativeDefinitions?.HasInventoryDeclarations != true || arrivals.Count != witnesses.Count)
+            throw new ArgumentException("Membership changes need complete native definitions.");
+        var progress = new List<OwnedNaturalProgress>();
+        for (int i = 0; i < arrivals.Count; i++)
+        {
+            var arrival = arrivals[i];
+            var witness = witnesses[i];
+            if (arrival.Retention != OwnedBodyRetention.RetainedBody || arrival.EntityId != witness.EntityId ||
+                arrival.Family != witness.Family || arrival.Profile!.SpecId != witness.SpecId)
+                throw new ArgumentException("A new live owner must match its native definition.");
+            if (arrival.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)
+                progress.Add(new(arrival.EntityId, 0, false, false, false, OwnedCharredPresentation.None));
+        }
+
+        _owners = NativeFieldOrder.InsertUnique(previous._owners, arrivals, static o => o.EntityId);
+        // Retirement positions are from the prior snapshot. An arrival
+        // before a retiring body moves its position forward by one.
+        int inserted = 0, last = -1;
+        foreach (int index in retirements)
+        {
+            if (index <= last || index >= previous._owners.Length ||
+                previous._owners[index].Retention != OwnedBodyRetention.RetainedBody)
+                throw new ArgumentException("Retirements must identify live prior owners in identity order.");
+            var owner = previous._owners[index];
+            while (inserted < arrivals.Count && arrivals[inserted].EntityId.CompareTo(owner.EntityId) < 0) inserted++;
+            _owners[index + inserted] = new(owner.EntityId, owner.Family, OwnedBodyRetention.RetiredNativeOwner, null);
+            last = index;
+        }
+        Owners = Array.AsReadOnly(_owners);
+        NativeDefinitions = arrivals.Count == 0 ? previous.NativeDefinitions : new(previous.NativeDefinitions, witnesses);
+        _natural = progress.Count == 0 ? previous._natural :
+            NativeFieldOrder.InsertUnique(previous._natural, progress, static p => p.EntityId);
+        Natural = progress.Count == 0 ? previous.Natural : Array.AsReadOnly(_natural);
         StorageCredits = previous.StorageCredits;
     }
 

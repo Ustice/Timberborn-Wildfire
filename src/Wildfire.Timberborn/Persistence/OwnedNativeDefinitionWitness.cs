@@ -136,6 +136,8 @@ public sealed class OwnedNativeDefinitionWitness
 /// <summary>Legacy evidence covers retained owners; inventory-complete evidence keeps every original owner, including retired.</summary>
 public sealed class OwnedNativeDefinitionSet
 {
+    private readonly OwnedNativeDefinitionWitness[] _definitions;
+
     public OwnedNativeDefinitionSet(IEnumerable<OwnedNativeDefinitionWitness> definitions) : this(definitions, false) { }
     public static OwnedNativeDefinitionSet WithInventoryDeclarations(IEnumerable<OwnedNativeDefinitionWitness> definitions) => new(definitions, true);
     private OwnedNativeDefinitionSet(IEnumerable<OwnedNativeDefinitionWitness> definitions, bool hasInventoryDeclarations)
@@ -150,14 +152,16 @@ public sealed class OwnedNativeDefinitionSet
             if ((witness.InventoryDeclarations is not null) != hasInventoryDeclarations)
                 throw new ArgumentException("Native witness set cannot mix or discard inventory declaration evidence.");
         }
+        _definitions = values;
         Definitions = Array.AsReadOnly(values);
         HasInventoryDeclarations = hasInventoryDeclarations;
     }
-    internal OwnedNativeDefinitionSet(OwnedNativeDefinitionSet previous, OwnedNativeDefinitionWitness arrival)
+    internal OwnedNativeDefinitionSet(OwnedNativeDefinitionSet previous, IReadOnlyList<OwnedNativeDefinitionWitness> arrivals)
     {
-        if (!previous.HasInventoryDeclarations || arrival.InventoryDeclarations is null)
+        if (!previous.HasInventoryDeclarations || arrivals.Any(a => a.InventoryDeclarations is null))
             throw new ArgumentException("Adding an owner requires complete inventory evidence.");
-        Definitions = NativeFieldOrder.InsertUnique(previous.Definitions, arrival, static d => d.EntityId);
+        _definitions = NativeFieldOrder.InsertUnique(previous._definitions, arrivals, static d => d.EntityId);
+        Definitions = Array.AsReadOnly(_definitions);
         HasInventoryDeclarations = true;
     }
 
