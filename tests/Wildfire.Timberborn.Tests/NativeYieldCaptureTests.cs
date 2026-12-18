@@ -170,9 +170,19 @@ public sealed class NativeYieldCaptureTests
         object Read() => capture.Invoke(null, [native.Yielder, role, false])!;
         bool Matches(object saved) => (bool)compare.Invoke(null, [saved, native.Yielder, role, false])!;
         var ripe = Read();
+        int notifications = 0;
+        EventHandler count = (_, _) => notifications++;
+        native.YielderType.GetEvent("YieldAdded")!.AddEventHandler(native.Yielder, count);
+        native.YielderType.GetEvent("YieldDecreased")!.AddEventHandler(native.Yielder, count);
+        // The next debit raises a notification. Check the silent interval first.
         native.YielderType.GetMethod("RemoveRemainingYield")!.Invoke(native.Yielder, null);
+        Assert.Equal(0, notifications);
+        Assert.False(Matches(ripe));
+        var empty = Read();
         native.Decrease(1);
+        Assert.Equal(1, notifications);
         Assert.Equal(-1, native.Current);
+        Assert.True(Matches(empty));
         Assert.False(Matches(ripe));
         var depleted = Read();
         Assert.Equal(0, depleted.GetType().GetProperty("ActualAmount")!.GetValue(depleted));

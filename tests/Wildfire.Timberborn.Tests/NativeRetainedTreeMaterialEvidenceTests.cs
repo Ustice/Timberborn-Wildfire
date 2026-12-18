@@ -16,10 +16,13 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
         int events = 0;
         f.Native.YielderType.GetEvent("YieldAdded")!.AddEventHandler(f.Yielder, (EventHandler)((_, _) => events++));
         f.Native.YielderType.GetEvent("YieldDecreased")!.AddEventHandler(f.Yielder, (EventHandler)((_, _) => events++));
-        f.Native.EnabledField.SetValue(f.Yielder, false);
+        f.Native.YielderType.GetMethod("Disable")!.Invoke(f.Yielder, null);
         Assert.Equal(0, f.Native.Quantity(f.Yielder));
         Assert.True(f.Observe());
         Assert.Equal(2, f.Native.RawQuantity(f.Yielder));
+        f.Native.YielderType.GetMethod("Enable")!.Invoke(f.Yielder, null);
+        Assert.Equal(2, f.Native.Quantity(f.Yielder));
+        Assert.True(f.Observe());
         Assert.Equal(0, events);
     }
 
