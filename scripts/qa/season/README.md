@@ -896,6 +896,8 @@ text, bucket state, water ledger and application receipt for that worker.
 This variant exercises a successful throw. The `brigade-panel.ts markers`
 replay covers a cancelled delivery after reload. Use ordinary `paper-bank`
 for timing comparisons because the panel run moves the camera.
+[Check the rendered pails](../bell/README.md#check-the-actual-bucket-drawings)
+from the archived frames as a separate visual comparison.
 
 ### Warehouse floodgate
 

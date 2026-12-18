@@ -168,3 +168,28 @@ same beaver's panel showed the keeper role.
 The pin follows selection. It does not put a former runner back on the
 crew or force a carrying animation during another job. The audit checks
 the saved owner, return intent, water balance, visible pin and deposit.
+
+### Check the actual bucket drawings
+
+The optional screenshot comparison uses FFmpeg to read the private
+1920×1080 PNGs at the Mac reference UI scale. Pass the folder from the
+matching trial. Run the normal save, actor and panel checks separately.
+
+```sh
+python3 -B scripts/qa/season/bucket_pixels.py delivery PAPER_BANK_MARKERS_FOLDER
+python3 -B scripts/qa/season/bucket_pixels.py cancel RESERVE_FOLDER
+python3 -B scripts/qa/season/bucket_pixels.py held REMOVE_OR_HELD_FOLDER
+```
+
+The comparison groups the solid gold, blue and dark pixels of each
+marker. It checks the size and the center of the pail to distinguish a
+filled bucket from an empty outline. Changes to the palette, UI scale
+or renderer may need a new reference. The frames alone cannot establish
+worker identity, water payment or how the animation looks in motion.
+
+The archived 0.1.0.41 delivery showed empty, full, empty and then no
+bucket. On 0.1.0.31 a cancelled delivery kept its blue fill on the
+return trip. The bell view showed two distinct empty buckets and one
+full bucket. Neither the keeper nor the released volunteer had a pin.
+The missing marker in the 0.1.0.42 held-water case failed this check.
+Both development captures for the 0.1.0.45 fix passed.
