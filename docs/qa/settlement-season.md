@@ -2650,3 +2650,57 @@ Two independent Metal replays produced identical results across all
 1,188 repeated-source cases. The original ten-step study reproduced
 all previous measurements across its 1,155 cases on this same package.
 See the [test plan](../TEST_PLAN.md) for the replay command.
+
+### December 18 · Can a volunteer finish the crossing?
+
+We took the foot and head layers of the same repeated plumes from Mac
+Experimental 0.1.0.53 and gave them to the [volunteer executor](../../scripts/qa/native/BucketWalkBench.Street.cs)
+in a second Unity session. The recorded street had no heat or flames.
+Timberborn supplied a flat navigation graph and the walker. We supplied
+a single lane with no detour, a full bucket at one end, a throwing stop
+at the other and a fixed burning target just beyond the lane. Each throw
+needed an application receipt and an empty bucket afterward.
+
+The first departure sees the field just after the first emission. We
+advanced the field three times per five native ticks. For each of the
+32 sample seeds we tested 15 possible departure ticks from each end,
+then reversed the source. Fan directions in the table are relative to
+the source, so a push toward the closer junction pairs NearLow with
+FarLow on the reversed street. Each row has 1,920 opportunities per
+smoke type. These are paired scenarios on one street. They share the
+same underlying plumes.
+
+| Treatment | Clean throws | Toxic closed at start | Toxic interrupted | Toxic throws | Toxic smoke reached worker |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Off or water alone | 356 | 1,588 | 188 | 144 | 94 |
+| Low fan toward closer junction | 1,920 | 764 | 689 | 467 | 333 |
+| Low fan toward farther junction | 1,920 | 712 | 858 | 350 | 502 |
+| High fan toward closer junction | 664 | 1,528 | 156 | 236 | 0 |
+| High fan toward farther junction | 496 | 1,588 | 188 | 144 | 30 |
+| Mist with emission | 1,688 | 712 | 702 | 506 | 326 |
+| Mist one step later | 496 | 960 | 572 | 388 | 286 |
+
+The final column overlaps interruptions. A new field made the worker's
+current tile unsafe at least once. We checked the worker before and
+after movement on each tick. No move from a safe tile ended on an unsafe
+tile. Every interrupted worker retained the paid water. Neither injuries
+nor the trip back to storage were simulated here.
+
+The gentle fan always allowed a throw through clean smoke in this layout.
+For toxic smoke, pushing toward the farther junction admitted 52 more
+departures than pushing toward the closer one, yet delivered 117 fewer
+buckets. The stronger push toward the closer junction limited exposure
+by keeping most departures closed. Check both admissions and deliveries
+before choosing fan strength.
+
+Mist in the emission step produced 1,192 more clean throws than mist one
+step later. The extra time mattered less for toxic smoke. Starting a
+staffed tower before a burn is worth testing alongside sensor control.
+These runs omit staffing, control latency, water payment and power. The
+same Folktails worker tested both interventions to isolate smoke movement.
+The results cannot compare faction strength.
+
+Two runs reproduced the complete field scores, the two recorded transport
+layers and all 35,640 departure outcomes byte for byte. This includes the
+archive seed, which is held out of the table. The field scores also matched
+the earlier 0.1.0.52 study. See the [replay instructions](../TEST_PLAN.md#smoke-control-experiment).
