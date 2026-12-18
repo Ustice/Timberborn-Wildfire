@@ -161,8 +161,10 @@ internal sealed class TimberbornOwnedRestoreObservation
         }
         for (int i = 0; i < States.Count; i++)
         {
-            if (!States[i].SameLayout(other.States[i], RetainedBodies[i].Shape)) return MaterialLayoutChange.Lifecycle;
-            if (updates.Plants != 0 && States[i].Exclusion is not null && updates.MaterialChanges.Any(body => body.EntityId == States[i].EntityId))
+            var state = _states[i];
+            if (!ReferenceEquals(state, other._states[i]) && !state.SameLayout(other._states[i], RetainedBodies[i].Shape))
+                return MaterialLayoutChange.Lifecycle;
+            if (updates.Plants != 0 && state.Exclusion is not null && updates.MaterialChanges.Any(body => body.EntityId == state.EntityId))
                 return MaterialLayoutChange.Harvest;
         }
         return MaterialLayoutChange.None;
@@ -252,6 +254,14 @@ internal sealed class TimberbornOwnedRestoreObservation
 
     private void ValidateChangedBodies(TimberbornOwnedRestoreObservation previous)
     {
+        // A body refresh proves the owner order, never the state. Inspect
+        // every lifecycle reading, including plants outside the edited slots.
+        if (ReferenceEquals(previous.RetainedBodies, previous.CurrentWorld.Bodies) &&
+            CurrentWorld.TryGetRefresh(previous.CurrentWorld, out var slots))
+        {
+            ValidateRefreshedBodies(previous._states, slots);
+            return;
+        }
         // Both sets are sorted by identity. Advance past retired bodies,
         // leaving the prior cursor in place for a new arrival.
         var old = previous.RetainedBodies;
@@ -267,6 +277,20 @@ internal sealed class TimberbornOwnedRestoreObservation
                 var verified = previous.States[prior++];
                 if (ReferenceEquals(state, verified) || state.SameMaterialReadings(verified)) continue;
             }
+            TimberbornInventoryDeclarationCapture.RequireSupportedMaterialBody(body, state.Inventories);
+            ValidateBody(body, state);
+        }
+    }
+
+    private void ValidateRefreshedBodies(TimberbornRetainedBodyObservation[] previous, ReadOnlySpan<int> slots)
+    {
+        int next = 0;
+        for (int i = 0; i < _states.Length; i++)
+        {
+            var state = _states[i];
+            if (next < slots.Length && slots[next] == i) next++;
+            else if (ReferenceEquals(state, previous[i]) || state.SameMaterialReadings(previous[i])) continue;
+            var body = CurrentWorld.BodyRows[i];
             TimberbornInventoryDeclarationCapture.RequireSupportedMaterialBody(body, state.Inventories);
             ValidateBody(body, state);
         }

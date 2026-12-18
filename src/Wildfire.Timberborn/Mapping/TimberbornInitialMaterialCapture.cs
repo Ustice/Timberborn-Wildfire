@@ -377,6 +377,7 @@ public sealed class TimberbornInitialWorldCapture
                 if (slots[i].CellIndex >= grid.CellCount)
                     throw new ArgumentOutOfRangeException(nameof(bodies), "A native footprint is outside the complete grid.");
         }
+        _bodyVersion = new();
         _bodies = bodies;
         Grid = grid; Bodies = Array.AsReadOnly(bodies); Excluded = Array.AsReadOnly(omitted); WaterSources = Array.AsReadOnly(water);
     }
@@ -399,25 +400,45 @@ public sealed class TimberbornInitialWorldCapture
     internal TimberbornInitialWorldCapture? RefreshBodies(IReadOnlyList<BodyRefresh> changes)
     {
         if (InventoryDeclarations is null) return null;
+        if (changes.Count == 0) return this;
+        var bodies = (TimberbornInitialMaterialBody[])_bodies.Clone();
+        var slots = new int[changes.Count];
         int previous = -1;
-        foreach (var change in changes)
+        for (int n = 0; n < slots.Length; n++)
         {
+            var change = changes[n];
             int i = change.Index;
             if (i <= previous || i >= Bodies.Count) return null;
             var roles = InventoryDeclarations.Bodies[i];
             if (roles.EntityId != change.Roles.EntityId || !roles.Declarations.SequenceEqual(change.Roles.Declarations) ||
-                Bodies[i].CompareLayout(change.Body, exactStock: false) is not (MaterialLayoutChange.None or MaterialLayoutChange.MaterialContents))
+                _bodies[i].CompareLayout(change.Body, exactStock: false) is not (MaterialLayoutChange.None or MaterialLayoutChange.MaterialContents))
                 return null;
+            slots[n] = i;
             previous = i;
+            bodies[i] = change.Body;
         }
-        var bodies = (TimberbornInitialMaterialBody[])_bodies.Clone();
-        foreach (var change in changes) bodies[change.Index] = change.Body;
-        return new(this, Environment, bodies);
+        return new(this, Environment, (bodies, slots));
+    }
+
+    // One transition only. The token cannot keep an earlier body array or
+    // its history alive. Environment-only readings share the same transition.
+    private readonly object _bodyVersion;
+    private readonly object? _previousVersion;
+    private readonly int[]? _refreshedSlots;
+
+    internal bool TryGetRefresh(TimberbornInitialWorldCapture previous, out ReadOnlySpan<int> slots)
+    {
+        slots = ReferenceEquals(_previousVersion, previous._bodyVersion) ? _refreshedSlots : default;
+        return !slots.IsEmpty;
     }
 
     private TimberbornInitialWorldCapture(TimberbornInitialWorldCapture verified, TimberbornInitialEnvironmentCapture environment,
-        TimberbornInitialMaterialBody[]? bodies = null)
+        (TimberbornInitialMaterialBody[] Bodies, int[] Slots)? edit = null)
     {
+        _bodyVersion = edit is null ? verified._bodyVersion : new object();
+        _previousVersion = edit is null ? verified._previousVersion : verified._bodyVersion;
+        _refreshedSlots = edit?.Slots ?? verified._refreshedSlots;
+        var bodies = edit?.Bodies;
         if (environment.Grid != verified.Grid) throw new ArgumentException("Native projection grid changed.");
         Grid = verified.Grid;
         _bodies = bodies ?? verified._bodies;
@@ -460,13 +481,20 @@ public sealed class TimberbornInitialWorldCapture
     {
         if (Grid != other.Grid || Bodies.Count != other.Bodies.Count) return MaterialLayoutChange.Membership;
         if (SharesBodyCapture(other)) return MaterialLayoutChange.None;
-        for (int i = 0; i < Bodies.Count; i++)
+        // Only the immediately preceding capture supplied the checked
+        // baseline. An independent capture or a gap compares every owner.
+        ReadOnlySpan<int> slots = default;
+        bool direct = !exactStock && other.TryGetRefresh(this, out slots);
+        int count = direct ? slots.Length : _bodies.Length;
+        for (int n = 0; n < count; n++)
         {
-            var change = Bodies[i].CompareLayout(other.Bodies[i], exactStock);
+            int i = direct ? slots[n] : n;
+            var change = _bodies[i].CompareLayout(other._bodies[i], exactStock);
             if (change == MaterialLayoutChange.MaterialContents && updates is not null)
-                updates.RefreshMaterial(other.Bodies[i]);
+                updates.RefreshMaterial(other._bodies[i]);
             else if (change != MaterialLayoutChange.None) return change;
         }
+        if (direct) return MaterialLayoutChange.None;
         if (!Excluded.SequenceEqual(other.Excluded)) return MaterialLayoutChange.Exclusion;
         if (WaterSources.Count != other.WaterSources.Count) return MaterialLayoutChange.Sources;
         for (int i = 0; i < WaterSources.Count; i++)
