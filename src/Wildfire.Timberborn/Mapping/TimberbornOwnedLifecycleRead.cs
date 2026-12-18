@@ -2,6 +2,9 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Mapping;
 
+internal delegate TimberbornOwnedLifecycleRead NativeLifecycleReader(
+    FireGrid grid, IReadOnlyList<Guid> historicalIds, TimberbornFloodContact? preview);
+
 /// <summary>
 /// One native read and its final validation, held only inside a synchronous guarded
 /// staging operation. The session must validate before publishing or dispatching.

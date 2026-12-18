@@ -22,7 +22,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         _environment.TrackTerrain(enabled);
     }
 
-    private NativeWorldRead ReadWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds, bool observeLifecycle)
+    private NativeWorldRead ReadWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds, bool observeLifecycle,
+        TimberbornFloodContact? preview = null)
     {
         long started = Stopwatch.GetTimestamp();
 #if WILDFIRE_VERIFY_PROJECTION
@@ -63,7 +64,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
 
         var environment = observeLifecycle
-            ? _environment.CaptureAlongside(grid, prefix is not null ? CheckBodies : null)
+            ? _environment.CaptureAlongside(grid, prefix is not null ? CheckBodies : null, preview)
             : _environment.CaptureFullTerrain(grid);
         if (prefix is null) CheckBodies();
         // Charge only non-overlapping field time to the environment. The

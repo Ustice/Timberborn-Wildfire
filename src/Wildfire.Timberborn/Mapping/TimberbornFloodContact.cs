@@ -4,27 +4,45 @@ using Wildfire.Timberborn.Runtime;
 namespace Wildfire.Timberborn.Mapping;
 
 /// <summary>Project live water and soil moisture onto the material that will face this fire step.</summary>
-internal static class TimberbornFloodContact
+internal sealed class TimberbornFloodContact
 {
-    // Only the locked simulation snapshot, copied environment and immutable
-    // handoff reach the worker. The game thread finishes native validation.
-    // Neither failure can publish a partial list or outlive the borrowed field.
-    internal static void AppendAlongside(List<FireSimChange> changes, TimberbornInitialEnvironmentCapture environment,
-        FireSimSnapshot simulation, FireSimMaterialHandoffBatch? handoff, Action validate)
-    {
-        List<FireSimChange> Plan()
-        {
-            var contacts = new List<FireSimChange>();
-            Append(contacts, environment, simulation, handoff);
-            return contacts;
-        }
+    private readonly FireSimSnapshot _simulation;
+    private (TimberbornInitialEnvironmentCapture Field, List<FireSimChange> Changes)? _preview;
 
-        var planned = SettledFieldWorker.ReadAlongside(Plan, validate, out _);
+    internal TimberbornFloodContact(FireSimSnapshot simulation) => _simulation = simulation;
+
+    // A single settled dispatch owns this plan. The field worker can finish
+    // the common case while the game thread is still checking fuel owners.
+    internal void Prepare(TimberbornInitialEnvironmentCapture field) =>
+        _preview = (field, Plan(field, null));
+
+    // The worker has joined. If a body grew, moved or changed its material,
+    // recompute with the actual handoff alongside final validation. Neither
+    // path exposes commands until the game thread accepts the native read.
+    internal void AppendValidated(List<FireSimChange> changes, TimberbornInitialEnvironmentCapture field,
+        FireSimMaterialHandoffBatch? handoff, Action validate)
+    {
+        var preview = _preview;
+        _preview = null;
+        List<FireSimChange> planned;
+        if (handoff is null && preview is { } ready && ReferenceEquals(ready.Field, field))
+        {
+            validate();
+            planned = ready.Changes;
+        }
+        else planned = SettledFieldWorker.ReadAlongside(() => Plan(field, handoff), validate, out _);
 #if WILDFIRE_VERIFY_PROJECTION
-        if (!planned.SequenceEqual(Plan()))
+        if (!planned.SequenceEqual(Plan(field, handoff)))
             throw new InvalidOperationException("Concurrent moisture exchange differs from the serial projection.");
 #endif
         changes.AddRange(planned);
+    }
+
+    private List<FireSimChange> Plan(TimberbornInitialEnvironmentCapture field, FireSimMaterialHandoffBatch? handoff)
+    {
+        var contacts = new List<FireSimChange>();
+        Append(contacts, field, _simulation, handoff);
+        return contacts;
     }
 
     public static void Append(List<FireSimChange> changes, TimberbornInitialEnvironmentCapture environment,

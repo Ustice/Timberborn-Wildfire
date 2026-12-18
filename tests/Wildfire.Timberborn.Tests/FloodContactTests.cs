@@ -57,10 +57,36 @@ public sealed class FloodContactTests
         var sim = Snapshot(capture.Grid, [Fuel], [1]);
         List<FireSimChange> changes = [];
         Assert.Throws<InvalidOperationException>(() =>
-            TimberbornFloodContact.AppendAlongside(changes, capture, sim, null,
+            new TimberbornFloodContact(sim).AppendValidated(changes, capture, null,
                 () => throw new InvalidOperationException("Terrain changed")));
         Assert.Empty(changes);
-        TimberbornFloodContact.AppendAlongside(changes, capture, sim, null, () => { });
+        new TimberbornFloodContact(sim).AppendValidated(changes, capture, null, () => { });
+        Assert.Equal(new FireSimChange(0, SetWater: 3), Assert.Single(changes));
+    }
+
+    [Fact]
+    public void EarlyContactsWaitForValidationAndRequireTheIdenticalWaterField()
+    {
+        var wet = new TimberbornInitialEnvironmentCapture(new(1, 1, 1), [], [], [new(0, 0, 0, 1, 1, 0, 0)]);
+        var dry = wet.RefreshFields([], [new(0, 0, 0, 1, 0, 0, 0)]);
+        var plan = new TimberbornFloodContact(Snapshot(wet.Grid, [Fuel], [1]));
+        List<FireSimChange> changes = [];
+        plan.Prepare(wet);
+        Assert.Throws<InvalidOperationException>(() => plan.AppendValidated(changes, wet, null,
+            () => throw new InvalidOperationException("Terrain changed")));
+        Assert.Empty(changes);
+
+        plan.Prepare(wet);
+        plan.AppendValidated(changes, dry, null, () => Assert.Empty(changes));
+        Assert.Empty(changes);
+        plan.Prepare(wet);
+        var checkedField = false;
+        plan.AppendValidated(changes, wet, null, () =>
+        {
+            Assert.Empty(changes);
+            checkedField = true;
+        });
+        Assert.True(checkedField);
         Assert.Equal(new FireSimChange(0, SetWater: 3), Assert.Single(changes));
     }
 
@@ -83,7 +109,9 @@ public sealed class FloodContactTests
         var concurrent = new List<FireSimChange>();
         int caller = Environment.CurrentManagedThreadId;
         int checks = 0;
-        TimberbornFloodContact.AppendAlongside(concurrent, capture, sim, handoff, () =>
+        var plan = new TimberbornFloodContact(sim);
+        plan.Prepare(capture);
+        plan.AppendValidated(concurrent, capture, handoff, () =>
         {
             Assert.Equal(caller, Environment.CurrentManagedThreadId);
             Assert.Empty(concurrent);

@@ -464,7 +464,7 @@ public sealed partial class OwnedWorldAdvancementTests
         var registry = f.Session.Registry; var before = TimberbornWildfirePersistenceCodec.Encode(f.Save());
         f.Water.Pending = true; int validations = 0; bool fail = true;
         void Step() => f.Resources.ExcludeSavesDuringDispatch(() => f.Session.AdvanceRuntimeNativeWorld(f.Resources,
-            (_, ids) => new TimberbornOwnedLifecycleRead(f.ObserveLifecycle(ids), () =>
+            (_, ids, _) => new TimberbornOwnedLifecycleRead(f.ObserveLifecycle(ids), () =>
             {
                 validations++;
                 Assert.Throws<InvalidOperationException>(() => f.Save());
@@ -484,7 +484,7 @@ public sealed partial class OwnedWorldAdvancementTests
         using var f = new RuntimeFixture(); f.Step(); f.Water.Pending = true;
         var registry = f.Session.Registry;
         Assert.Throws<ArgumentException>(() => f.Resources.ExcludeSavesDuringDispatch(() =>
-            f.Session.AdvanceRuntimeNativeWorld(f.Resources, (_, ids) => new TimberbornOwnedLifecycleRead(f.ObserveLifecycle(ids),
+            f.Session.AdvanceRuntimeNativeWorld(f.Resources, (_, ids, _) => new TimberbornOwnedLifecycleRead(f.ObserveLifecycle(ids),
                 () => f.Session.Simulator.RegisterChange(new(3, SetHeat: 4))))));
         Assert.Same(registry, f.Session.Registry); Assert.Equal(0, f.Water.Commits); Assert.Equal(1, f.Session.Simulator.Simulations);
         Assert.False(f.Resources.IsIndeterminate);

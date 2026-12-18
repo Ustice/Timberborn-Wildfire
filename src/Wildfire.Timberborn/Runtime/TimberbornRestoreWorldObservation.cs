@@ -23,12 +23,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return ObserveLifecycle(world, historicalIds);
     }
 
-    internal TimberbornOwnedLifecycleRead ReadLifecycleDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
+    internal TimberbornOwnedLifecycleRead ReadLifecycleDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds,
+        TimberbornFloodContact? preview)
     {
 #if WILDFIRE_OBSERVE_CHANGES
         _changes.Sample(_entities);
 #endif
-        var read = ReadWorldDuringScope(grid, historicalIds, observeLifecycle: true);
+        var read = ReadWorldDuringScope(grid, historicalIds, observeLifecycle: true, preview);
         var validated = read.FinishMatched is not null && _guard is NativeResourceCoordinator { DispatchCapture: not null }
             ? read : null;
         var observation = ObserveLifecycle(read.World, historicalIds, validated);

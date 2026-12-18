@@ -14,10 +14,10 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 
     private PreparedWorld PrepareNativeLifecycle(
         Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleObservation> capture) =>
-        PrepareNativeLifecycle((grid, ids) => TimberbornOwnedLifecycleRead.CaptureRepeated(capture, grid, ids));
+        PrepareNativeLifecycle((grid, ids, _) => TimberbornOwnedLifecycleRead.CaptureRepeated(capture, grid, ids));
 
     private PreparedWorld PrepareNativeLifecycle(
-        Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleRead> capture,
+        NativeLifecycleReader capture,
         List<FireSimChange>? flood = null)
     {
         long started = Stopwatch.GetTimestamp();
@@ -32,7 +32,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     }
 
     private PreparedWorld PlanNativeLifecycle(FireSimSnapshot simulation,
-        Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleRead> capture,
+        NativeLifecycleReader capture,
         List<FireSimChange>? flood, long started, int collections, bool guarded)
     {
 #if WILDFIRE_SLICE_REGISTRY
@@ -62,7 +62,15 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 #endif
         MarkStage("association");
         long savedAt = Stopwatch.GetTimestamp();
-        var read = capture(simulation.Grid, association.Ids) ?? throw new InvalidOperationException("No complete native lifecycle read returned.");
+        var nativePlan = guarded && Simulator is TimberbornComputeFireSimulator &&
+            _effects.Bodies is TimberbornOwnedBodyLiveness;
+        var moisture = nativePlan && flood is not null && Environment.ProcessorCount > 1
+            ? new TimberbornFloodContact(simulation) : null;
+        // Speculate only behind a large body walk. Skip the preview after
+        // a handoff so repeated material changes do not double the work.
+        var preview = moisture is not null && _nativeLayout is { World.Handoff: null } priorLayout &&
+            SettledFieldWorker.CanReadEntities(priorLayout.Capture.Bodies.Count) ? moisture : null;
+        var read = capture(simulation.Grid, association.Ids, preview) ?? throw new InvalidOperationException("No complete native lifecycle read returned.");
         var observation = read.Observation;
         MarkStage("capture");
         long capturedAt = Stopwatch.GetTimestamp();
@@ -93,8 +101,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         bool scanned = !unchanged && sameLayout && guarded && Simulator is TimberbornComputeFireSimulator compute &&
             _nativeLayout!.ExpectedToken == simulation.MaterialAuthority.LastAttemptToken &&
             compute.BaselineScan.FullyMatched(simulation, Registry);
-        var finishMatched = guarded && Simulator is TimberbornComputeFireSimulator &&
-            _effects.Bodies is TimberbornOwnedBodyLiveness ? read.FinishPurePlan : null;
+        var finishMatched = nativePlan ? read.FinishPurePlan : null;
 #if WILDFIRE_DAMAGE_WORKER
         _damageDuration = _damageOverlap = 0;
 #endif
@@ -122,9 +129,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         // staging is body liveness. Restrict that lookup to the sealed registry reader.
         // No resource callback, GPU submission or world write occurs until after Finish.
         var environment = observation.Current.CurrentWorld.Environment;
-        if (finishMatched is not null && flood is not null && Environment.ProcessorCount > 1)
+        if (finishMatched is not null && flood is not null && moisture is not null)
         {
-            TimberbornFloodContact.AppendAlongside(flood, environment, simulation, prepared.Handoff, finishMatched);
+            moisture.AppendValidated(flood, environment, prepared.Handoff, finishMatched);
             flood = null; // Already planned for this dispatch.
         }
         else

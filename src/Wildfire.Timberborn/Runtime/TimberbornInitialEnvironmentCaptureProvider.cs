@@ -121,20 +121,21 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         return result;
     }
 
-    public TimberbornInitialEnvironmentCapture Capture(FireGrid grid) => CaptureAlongside(grid, null);
+    public TimberbornInitialEnvironmentCapture Capture(FireGrid grid) => CaptureAlongside(grid, null, null);
 
     // The callback stays on the owner thread and runs exactly once, even
     // when the fast reader finds a changed water site and falls back.
-    internal TimberbornInitialEnvironmentCapture CaptureAlongside(FireGrid grid, Action? checkBodies)
+    internal TimberbornInitialEnvironmentCapture CaptureAlongside(FireGrid grid, Action? checkBodies,
+        TimberbornFloodContact? preview)
     {
         FieldWorkerTicks = 0;
-        var capture = ReadEnvironment(grid, ref checkBodies);
+        var capture = ReadEnvironment(grid, ref checkBodies, preview);
         checkBodies?.Invoke();
         return capture;
     }
 
     private TimberbornInitialEnvironmentCapture? RefreshFields(TimberbornInitialEnvironmentCapture previous,
-        NativeSoilLayout layout, ref Action? checkBodies)
+        NativeSoilLayout layout, ref Action? checkBodies, TimberbornFloodContact? preview)
     {
         TimberbornInitialEnvironmentCapture? Read() =>
             previous.RefreshLiveFields(layout.Surfaces, _moisture, _contamination, _indices, _water, _reviewedFields);
@@ -143,13 +144,20 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         // Stock moisture and contamination read settled arrays by index.
         // The water map exposes read-only columns. Nothing can advance the
         // next native tick or mutate the surface list before this join.
-        var result = SettledFieldWorker.ReadAlongside(Read, checkBodies, out long duration);
+        TimberbornInitialEnvironmentCapture? ReadAndPlan()
+        {
+            var environment = Read();
+            if (environment is not null) preview?.Prepare(environment);
+            return environment;
+        }
+        var result = SettledFieldWorker.ReadAlongside(ReadAndPlan, checkBodies, out long duration);
         checkBodies = null;
         FieldWorkerTicks = duration;
         return result;
     }
 
-    private TimberbornInitialEnvironmentCapture ReadEnvironment(FireGrid grid, ref Action? checkBodies)
+    private TimberbornInitialEnvironmentCapture ReadEnvironment(FireGrid grid, ref Action? checkBodies,
+        TimberbornFloodContact? preview)
     {
         var domain = ReadSettledDomain(grid);
         int area = grid.Width * grid.Height;
@@ -159,7 +167,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         ReusedSurfaceIndices = _soilLayout?.MatchOrBegin(solid, _indices, _columns) == true;
         if (ReusedSurfaceIndices && _soilLayout is { } layout &&
             _lastTerrain is { } prior && ReferenceEquals(prior.Solid, solid) &&
-            RefreshFields(prior.Capture, layout, ref checkBodies) is { } direct)
+            RefreshFields(prior.Capture, layout, ref checkBodies, preview) is { } direct)
         {
             if (ReadSettledDomain(grid) != domain) throw Changed();
             ReusedSoilGeometry = ReusedWaterGeometry = true;
