@@ -111,20 +111,20 @@ internal sealed partial class BucketWalkBench
             tank.TakeExisting(new GoodAmount("Water", 14));
             CheckStorageTarget();
             Require(actor.FindReturnInventory(actor.ResponseOrigin, bell) == tank, "Return space missing");
-            Require(FireBellMobilization.CountBackupTanks(bell) == 1, "Open 16/30 tank missed");
+            Require(BackupTanks.Survey(bell)?.Available == 1, "Open 16/30 tank missed");
             var closure = new global::Wildfire.Timberborn.FireSafety.ConstructionFireBlock(tank.GetComponent<BlockableObject>());
             closure.SetBlocked(true);
-            Require(FireBellMobilization.CountBackupTanks(bell) == 0, "Heat-closed tank counted as available");
+            Require(BackupTanks.Survey(bell)?.Available == 0, "Heat-closed tank counted as available");
             Require(actor.FindReturnInventory(actor.ResponseOrigin, bell) == null &&
                 !FireBellMobilization.HasBucketStorage(bell), "Closed tank still counted for bucket storage");
             closure.SetBlocked(false);
             tank.ReserveStock(WardenEquipment.Bucket);
-            Require(FireBellMobilization.CountBackupTanks(bell) == 0, "Reserved drinking water counted twice");
+            Require(BackupTanks.Survey(bell)?.Available == 0, "Reserved drinking water counted twice");
             Set(crews, "_nextRefresh", 0f);
             crews.UpdateSingleton();
             whileReserved = crews.Observe(bell);
             tank.UnreserveStock(WardenEquipment.Bucket);
-            Require(FireBellMobilization.CountBackupTanks(bell) == 1, "Released reserve was not reflected");
+            Require(BackupTanks.Survey(bell)?.Available == 1, "Released reserve was not reflected");
             Set(crews, "_nextRefresh", 0f);
             crews.UpdateSingleton();
             Require(crews.TryOffer(workplace, actor), $"No offer after opening space: {bell.Standby}");

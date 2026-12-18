@@ -19,9 +19,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     private VisualElement _root = null!;
     private Label _status = null!;
     private Toggle _volunteers = null!, _tankBackup = null!;
-    private Label _tankHelp = null!;
-    private int? _tankCount;
-    private float _nextTankCheck;
+    private BackupTankPanel _backup = null!;
     private readonly record struct BellState(string? Closure, int Keepers, int Capacity,
         BrigadeStaffing Staffing, BrigadeReport Response, int? Returns);
 
@@ -80,9 +78,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
             _bell.AllowTankWater = change.newValue;
             UpdateFragment();
         });
-        _tankHelp = new Label(_loc.T("Wildfire.FireBell.TankHelp")) { name = "WildfireTankHelp" };
-        _tankHelp.style.whiteSpace = WhiteSpace.Normal;
-        _root.Add(_tankHelp);
+        _backup = new(_root, _loc, point => _camera.MoveTargetTo(point));
         ClearFragment();
         return _root;
     }
@@ -121,7 +117,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     {
         _bank.Show(null);
         _displayed = null;
-        _nextTankCheck = 0;
+        _backup.Reset();
         _bell = entity.GetComponent<FireBellStation>();
         _fire = _bell ? entity.GetComponent<OwnedStructureFireStatus>() : null;
         _donor = entity.GetComponent<FireBrigadeWorkplace>();
@@ -131,6 +127,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     public void ClearFragment()
     {
         _markers.Clear();
+        _backup.Reset();
         _bank.Show(null);
         _bell = null;
         _fire = null;
@@ -150,7 +147,6 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         _volunteers.style.display = donor ? DisplayStyle.Flex : DisplayStyle.None;
         bool finishedBell = bell && _bell!.Finished;
         _tankBackup.style.display = finishedBell ? DisplayStyle.Flex : DisplayStyle.None;
-        _tankHelp.style.display = finishedBell ? DisplayStyle.Flex : DisplayStyle.None;
         _bank.Show(finishedBell ? _bell : null);
         if (!finishedBell) _markers.Clear();
         _showVolunteer.style.display = finishedBell && _markers.Track(_mobilization, _bell!)
@@ -160,7 +156,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
             var station = _bell!;
             _tankBackup.SetValueWithoutNotify(station.AllowTankWater);
             var closure = BrigadePanel.Closure(station.Finished, station.Operational, _fire?.Dangerous == true, _fire?.Damaged == true);
-            RefreshTankHelp(station, closure is null && station.AllowTankWater);
+            _backup.Show(finishedBell ? station : null, closure is null);
             int? returns = station.Finished ? station.Returns.AmountInStock(WardenEquipment.WaterId) : null;
             var state = closure is null
                 ? new BellState(null, station.Workplace.NumberOfAssignedWorkers, station.Workplace.MaxWorkers,
@@ -177,24 +173,6 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         _locator.Show(null);
         _volunteers.SetValueWithoutNotify(_donor!.Volunteers);
         _status.text = _loc.T(_donor.Volunteers ? "Wildfire.FireBell.Volunteering" : "Wildfire.FireBell.Protected");
-    }
-
-    private void RefreshTankHelp(FireBellStation station, bool enabled)
-    {
-        // Only the selected bell polls the district. Reservations and closures
-        // can change without any change to the brigade or the physical stock.
-        float now = UnityEngine.Time.unscaledTime;
-        if (enabled && now < _nextTankCheck) return;
-        _nextTankCheck = enabled ? now + .5f : 0;
-        var count = enabled ? FireBellMobilization.CountBackupTanks(station) : null;
-        if (_tankCount == count) return;
-        _tankCount = count;
-        _tankHelp.text = count switch
-        {
-            null => _loc.T("Wildfire.FireBell.TankHelp"),
-            0 => _loc.T("Wildfire.FireBell.NoTankSurplus"),
-            _ => _loc.T("Wildfire.FireBell.TankSurplus", count.Value) + "\n" + _loc.T("Wildfire.FireBell.TankHelp")
-        };
     }
 
     private string Describe(BellState state)

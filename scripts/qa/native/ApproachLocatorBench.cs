@@ -30,8 +30,9 @@ internal static class ApproachLocatorBench
             ["Wildfire.FireBell.AllowTank"] = "Use backup",
             ["Wildfire.FireBell.TankHelp"] = "Keep half",
             ["Wildfire.FireBell.TankSurplus"] = "Spare tanks {0}",
-            ["Wildfire.FireBell.ShowHotTank"] = "Hot tank {0}/{1}",
-            ["Wildfire.FireBell.ShowDamagedTank"] = "Damaged tank {0}/{1}",
+            ["Wildfire.FireBell.TankHot"] = "Hot tank",
+            ["Wildfire.FireBell.TankDamaged"] = "Damaged tank",
+            ["Wildfire.FireBell.ShowClosedTank"] = "Closed {0}/{1}",
             ["Wildfire.FireBell.NoTankSurplus"] = "No spare water",
             ["Wildfire.FireBell.Volunteers"] = "Volunteers",
             ["Wildfire.Brigade.Keeper"] = "Keeper at post",
@@ -345,7 +346,7 @@ internal static class ApproachLocatorBench
             block.SetBlocked(true);
             status.Apply(true, true);
             fragment.ShowFragment(station);
-            Require(button != null && button.style.display == DisplayStyle.Flex && button.text == "Hot tank 26/30",
+            Require(button != null && button.style.display == DisplayStyle.Flex && button.text == "Closed 26/30" && help.text == "Hot tank",
                 $"Heat-closed 26/30 tank not explained. Supply text {help.text}");
             Click();
             Require(camera.Target == target, "Missed closed tank");
@@ -357,7 +358,13 @@ internal static class ApproachLocatorBench
             bell.Apply(false, false);
             status.Apply(true, false);
             fragment.ShowFragment(station);
-            Require(button.text == "Damaged tank 26/30", "Tank still blamed heat after cooling");
+            Require(help.text == "Damaged tank" && button.text == "Closed 26/30", "Tank still blamed heat after cooling");
+            tank.ReserveStock(new global::Timberborn.Goods.GoodAmount("Water", 11));
+            fragment.ShowFragment(station);
+            Require(button.style.display == DisplayStyle.None && help.text == "No spare water",
+                "Blamed damage despite insufficient unreserved water");
+            tank.UnreserveStock(new global::Timberborn.Goods.GoodAmount("Water", 11));
+            fragment.ShowFragment(station);
             policy.value = false;
             Require(button.style.display == DisplayStyle.None, "Revoking backup kept a tank suggestion");
             policy.value = true;

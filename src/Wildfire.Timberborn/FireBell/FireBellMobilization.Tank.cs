@@ -1,25 +1,9 @@
-using Timberborn.GameDistricts;
 using Timberborn.InventorySystem;
-using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.FireBell;
 
 public sealed partial class FireBellMobilization
 {
-    // The selected bell reports district stock, never a promised trip. Only
-    // dispatch checks distance, both legs of the route and competing offers.
-    internal static int? CountBackupTanks(FireBellStation bell)
-    {
-        var district = bell.GetComponent<DistrictBuilding>()?.District;
-        if (district is null) return null;
-        var registry = district.GetComponent<DistrictInventoryRegistry>();
-        int count = 0;
-        foreach (var tank in registry.ActiveInventoriesWithStock(WardenEquipment.WaterId))
-            if (BorrowedDutyExecutor.HasSpareWater(tank, 0) && BorrowedDutyExecutor.OpenInDistrict(tank, district))
-                count++;
-        return count;
-    }
-
     // Only after this bell's entire volunteer search found no shore trip.
     // Permit one backup runner, never a second wave while that crew is out.
     private BellStandby TryOfferBackup(FireBellStation bell, List<Volunteer> waiting)
