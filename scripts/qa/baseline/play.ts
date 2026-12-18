@@ -9,14 +9,15 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 const [mode, trial, ...extra] = Bun.argv.slice(2);
 const verify = mode === "wildfire" && trial === "local-verify";
 const trace = mode === "wildfire" && (trial === "local-trace" || verify);
-const sweep = trial === "speeds";
+const budget = mode === "control" && trial === "budget";
+const sweep = trial === "speeds" || budget;
 const local = trial === "local" || trace || sweep;
 const slices = trial === "slices" || trial === "paired";
 const watch = trial === "watch";
 const startup = local || slices || watch ? undefined : trial;
 if ((mode !== "control" && mode !== "wildfire") || extra.length ||
     (trial !== undefined && !local && (mode !== "wildfire" || !["cold", "prime", "slices", "paired", "watch"].includes(trial))))
-  throw new Error("Expected control speeds, wildfire speeds, control, control local, wildfire local, wildfire local-trace, wildfire local-verify, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
+  throw new Error("Expected control budget, control speeds, wildfire speeds, control, control local, wildfire local, wildfire local-trace, wildfire local-verify, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
 const name = newTrial();
 const path = join(layout.runs, name);
 const source = local ? Bun.env.WILDFIRE_BASELINE_SOURCE : join(layout.saves, "Wildfire testing", "2026-05-03 09h47m, Day 23-18.autosave.timber");
@@ -33,6 +34,7 @@ copyFileSync(source, copy);
 if (checksum(copy) !== seal) throw new Error("Copy changed");
 writeFileSync(join(path, "season"), "454");
 writeFileSync(join(path, "baseline"), mode);
+if (budget) writeFileSync(join(path, "tick-budget"), "1");
 if (sweep) writeFileSync(join(path, "speed-sweep"), "96");
 if (local) writeFileSync(join(path, "local-source"), seal);
 if (trial === "paired") writeFileSync(join(path, "paired-ticks"), "1200");

@@ -35,7 +35,14 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
     private int _frames, _count, _ticks;
     private bool _done;
 
-    public void Tick() => _ticks++;
+    private readonly TickBudget _budget = File.Exists(Path.Combine(GroveDrill.Directory, "tick-budget"))
+        ? new TickBudget() : null;
+
+    public void Tick()
+    {
+        _ticks++;
+        if (_budget is not null && _count > 0 && !_done) _budget.Measure(_ticks);
+    }
 
     public void UpdateSingleton()
     {
@@ -74,6 +81,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
             _done = true;
             speed.ChangeSpeed(0);
             Write();
+            _budget?.Write();
             Debug.Log($"BASELINE complete ticks={_ticks} frames={_count}");
         }
         catch (Exception e)

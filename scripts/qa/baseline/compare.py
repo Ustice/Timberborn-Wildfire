@@ -130,7 +130,9 @@ def verify_control(probe):
     require(files == expected, "Control must contain only the recorder")
 
 
-def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False):
+def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False, budget=False):
+    require((folder / "tick-budget").exists() == (folder / "budget.tsv").exists() == budget,
+            "Synthetic delays cannot be mixed with ordinary frame recordings")
     require(not (folder / "local-verify").exists(), "Projection audit cannot provide frame timings")
     verify = Path(__file__).resolve().parents[1] / "season/verify-archive.ts"
     subprocess.run(["bun", str(verify), str(folder)], check=True)
