@@ -29,7 +29,19 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         ? (_waterTrip?.Source ?? (_deliveryOnLoad?.Pickup as SavedIntake)?.Source)?.Coordinate : null;
     internal Guid? WaterSourceId => _waterTrip?.Source?.Entity.EntityId;
     internal bool ReturnAssigned => _returnBehavior is not null && _returnBehavior.ReturnAssigned;
-    internal bool HasPendingBucket => RetainedWater && !_returnBehavior.ReturningTank;
+    // A bucket can outlive its bell and its active trip. Only the selected
+    // worker shows it while waiting. Never add a waiting worker to a crew.
+    internal BucketDuty SelectedBucketDuty
+    {
+        get
+        {
+            var active = CurrentBucketDuty;
+            if (active != BucketDuty.None) return active;
+            return ReturnAssigned && !_returnBehavior.ReturningTank && WaterStock == 1
+                ? BucketDuty.Holding : BucketDuty.None;
+        }
+    }
+
     internal bool RetainedWater => ReturnAssigned && WaterStock > 0;
 
     internal bool CanReceiveWaterOffer(Workplace donor) =>

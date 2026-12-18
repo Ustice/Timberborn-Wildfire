@@ -153,3 +153,18 @@ unchanged intake credit and identical fire and transport values across all
 165,000 cells. Separately, removing the empty bell at step 9 left the same
 worker holding the Water at step 15. After a restart, a replacement placed
 at step 21 received that Water by step 29. The worker became its keeper.
+
+### A selected volunteer with nowhere to return water
+
+Check `held.png` from both `remove` and `held`. The camera follows the
+volunteer while paused. With the only bell gone, the worker can leave the
+brigade and still have one Water in equipment. In an archived 0.1.0.42
+reload the panel described the water but the visible beaver had no bucket
+marker. The development replay showed one blue bucket after demolition
+and again on reload. The panel explained how to make room for the return.
+At step 30 the replacement held one Water, the marker was gone and the
+same beaver's panel showed the keeper role.
+
+The pin follows selection. It does not put a former runner back on the
+crew or force a carrying animation during another job. The audit checks
+the saved owner, return intent, water balance, visible pin and deposit.

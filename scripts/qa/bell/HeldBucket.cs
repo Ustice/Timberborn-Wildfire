@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Timberborn.BlockSystem;
+using Timberborn.CameraSystem;
+using Timberborn.CharacterModelSystem;
 using Timberborn.Coordinates;
 using Timberborn.EntitySystem;
 using Timberborn.WorkSystem;
@@ -18,6 +20,7 @@ public sealed partial class BellObserver
     private enum Recovery { None, Remove, Reload, Replaced }
     private Recovery recovery;
     private bool sawReturn;
+    private int heldFrames;
 
     // A runner has already paid for a bucket. Remove its only return store
     // before arrival, then follow the same beaver in a second process.
@@ -49,12 +52,21 @@ public sealed partial class BellObserver
         if (field.Revision - revision < 6) return;
         speed.ChangeSpeed(0);
         if (speed.CurrentSpeed != 0) return;
-        ticker.FinishFullTick();
+        if (++heldFrames == 1)
+        {
+            ticker.FinishFullTick();
+            var feet = actor.GetComponent<CharacterModel>().Position;
+            camera.RestoreState(new CameraState(feet + Vector3.up * .36f, -6.8f, 0, 26));
+        }
+        if (heldFrames < 12) return;
+        if (heldFrames == 12) ScreenCapture.CaptureScreenshot(FileAt("held.png"));
+        if (heldFrames < 16) return;
         if (actor.Phase != BorrowedDutyPhase.Idle || actor.NativeExecutionOwned ||
             entities.Entities.Any(e => e.GetComponent<FireBellStation>()))
             throw new InvalidDataException("Volunteer still returning to the deleted bell");
         var label = DutyLabel(out var visible);
         if (!visible) throw new InvalidDataException("Missing volunteer status after demolition");
+        InspectHeldPin("waiting");
         var id = actor.GetComponent<EntityComponent>().EntityId;
         if (recovery == Recovery.Remove)
         {
@@ -68,10 +80,23 @@ public sealed partial class BellObserver
         speed.ChangeSpeed(2);
     }
 
+    private void InspectHeldPin(string phase)
+    {
+        var tree = Section().panel.visualTree;
+        var model = actor.GetComponent<CharacterModel>();
+        var full = tree.Query<VisualElement>("WildfireBucketFull").ToList();
+        var empty = tree.Query<VisualElement>("WildfireBucketEmpty").ToList();
+        int visible = full.Count(pin => pin.resolvedStyle.display == DisplayStyle.Flex &&
+            pin.worldBound.width > 0 && pin.pickingMode == PickingMode.Ignore);
+        Debug.Log($"BELL pin={phase} model={model.Model.gameObject.activeInHierarchy} full={full.Count} empty={empty.Count} visible={visible}");
+    }
+
+    private VisualElement Section() => (VisualElement)typeof(BrigadeDutyFragment)
+        .GetField("_root", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(panel);
+
     private string DutyLabel(out bool visible)
     {
-        var section = (VisualElement)typeof(BrigadeDutyFragment)
-            .GetField("_root", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(panel);
+        var section = Section();
         var label = section.Q<Label>("WildfireBrigadeDuty");
         if (selection.SelectedObject?.GetComponent<BorrowedDutyExecutor>() != actor || section.panel == null)
             throw new InvalidDataException("Lost volunteer selection");
@@ -119,6 +144,7 @@ public sealed partial class BellObserver
             ? visible && label == loc.T("Wildfire.Brigade.Keeper")
             : !visible && string.IsNullOrEmpty(label);
         if (!correctRole) return;
+        InspectHeldPin("deposited");
         Debug.Log($"BELL deposited keeper={keeper} visible={visible} label={label}");
         ticker.FinishFullTick();
         if (!sawReturn || actor.NativeExecutionOwned || actor.Phase != BorrowedDutyPhase.Idle ||

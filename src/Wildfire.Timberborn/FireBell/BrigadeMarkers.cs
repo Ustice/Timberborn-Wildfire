@@ -71,7 +71,7 @@ public sealed class BrigadeMarkers
             if (point.z <= 0 || point.x is < 0 or > 1 || point.y is < 0 or > 1) continue;
             if (count == positions.Length || Pin(count).parent is not { } parent) break;
             var size = parent.contentRect.size;
-            positions[count++] = new(point.x * size.x, (1 - point.y) * size.y, duty is BucketDuty.Deliver or BucketDuty.ReturnWater);
+            positions[count++] = new(point.x * size.x, (1 - point.y) * size.y, duty.Full());
         }
         _crew.Clear();
         Trim(count);

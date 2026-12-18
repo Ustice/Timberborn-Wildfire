@@ -1,7 +1,7 @@
 namespace Wildfire.Timberborn.FireBell;
 
 // Higher values take precedence when inspecting one of several runners.
-internal enum BucketDuty { None, Return, ReturnWater, Fetch, Deliver }
+internal enum BucketDuty { None, Holding, Return, ReturnWater, Fetch, Deliver }
 
 internal static class BrigadePanel
 {
@@ -31,8 +31,12 @@ internal static class BrigadePanel
         _ => BucketDuty.None
     };
 
+    internal static bool Full(this BucketDuty duty) =>
+        duty is BucketDuty.Deliver or BucketDuty.ReturnWater or BucketDuty.Holding;
+
     internal static string? Message(this BucketDuty duty) => duty switch
     {
+        BucketDuty.Holding => "Wildfire.Brigade.Holding",
         BucketDuty.Fetch => "Wildfire.Brigade.Fetch",
         BucketDuty.Deliver => "Wildfire.Brigade.Deliver",
         BucketDuty.ReturnWater => "Wildfire.Brigade.ReturnWater",

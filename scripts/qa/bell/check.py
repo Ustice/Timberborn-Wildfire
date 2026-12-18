@@ -110,7 +110,15 @@ def check_held(folder, control, remove):
             "Volunteer lost return intent or saved a deleted destination")
     lines = (folder / "game.log").read_text().splitlines()
     prefix = "BELL finished" if remove else "BELL"
-    require(lines.count(f"{prefix} held={worker} label=Fire brigade · Holding 1 bucket of water for return.") == 1,
+    published = (folder / "player-package.json").exists()
+    version = json.loads((folder / "probe/manifest.json").read_text())["Version"]
+    legacy = published and tuple(map(int, version.split("."))) <= (0, 1, 0, 44)
+    holding = ("Fire brigade · Holding 1 bucket of water for return." if legacy else
+               "Fire brigade · Holding 1 bucket of water. Keep a path open to a Fire Bell or water tank with space.")
+    if not legacy:
+        require(lines.count("BELL pin=waiting model=True full=1 empty=0 visible=1") == 1,
+                "Expected one visible blue bucket on the selected volunteer")
+    require(lines.count(f"{prefix} held={worker} label={holding}") == 1,
             "Missing selected volunteer or incorrect holding status")
     require(intakes(before) == intakes(after), "Intake changed while holding a bucket")
     print("Volunteer kept one bucket without an active trip or destination", start, end)
@@ -125,6 +133,9 @@ def check_held(folder, control, remove):
             lines.count(f"BELL returning={worker} label=Fire brigade · Returning 1 unused bucket of water.") == 1 and
             lines.count(f"BELL finished restored={worker} water=1") == 1, "Missing autonomous bucket return")
     actor = final[worker]["Components"]
+    if not legacy:
+        require(sum(line.startswith("BELL pin=deposited ") and line.endswith(" full=0 empty=0 visible=0")
+                    for line in lines) == 1, "Bucket marker survived deposit")
     keeper = actor.get("Worker", {}).get("Workplace") == bell
     label = "Bell keeper · Calls volunteers from the bell." if keeper else ""
     require(lines.count(f"BELL deposited keeper={keeper} visible={keeper} label={label}") == 1,

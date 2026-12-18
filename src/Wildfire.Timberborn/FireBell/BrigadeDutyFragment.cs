@@ -107,10 +107,9 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
     {
         if (_duty is { } duty && duty)
         {
-            var bucket = duty.CurrentBucketDuty;
+            var bucket = duty.SelectedBucketDuty;
             _markers.Track(duty, bucket);
             if (bucket.Message() is { } message) return message;
-            if (duty.HasPendingBucket) return "Wildfire.Brigade.Holding";
         }
         else _markers.Clear();
         if (_warden is { } warden && warden && warden.WornTank is { } tank && tank)

@@ -28,6 +28,14 @@ public sealed class BrigadePanelTests
         Assert.Equal(BellStandby.Error, BrigadePanel.CurrentStandby(BellStandby.Error, vacant, true));
     }
 
+    [Fact]
+    public void AWaitingBucketStaysBlueWithoutAnActiveTrip()
+    {
+        Assert.Equal("Wildfire.Brigade.Holding", BucketDuty.Holding.Message());
+        Assert.True(BucketDuty.Holding.Full());
+        Assert.Equal(BucketDuty.None, BrigadePanel.Duty(BorrowedDutyPhase.Idle, 1));
+    }
+
     [Theory]
     [InlineData(BorrowedDutyPhase.FetchingWater, 0, "Fetch")]
     [InlineData(BorrowedDutyPhase.AwaitingCredit, 0, "Fetch")]
