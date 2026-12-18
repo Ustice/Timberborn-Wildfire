@@ -166,7 +166,7 @@ internal static class ApproachLocatorBench
         var spec = typeof(CameraService).Assembly.GetType("Timberborn.CameraSystem.CameraServiceSpec", true);
         Set(camera, "_cameraServiceSpec", Activator.CreateInstance(spec, true));
         var targets = new WardenTargetSelector(field);
-        var crew = new FireBellMobilization(null, field, targets, null, null,
+        var crew = new FireBellMobilization(new FireBellRoster(), field, targets, null, null,
             new NativeResourceCoordinator());
         var host = new GameObject("Bell panel");
         var keeper = new GameObject("Bell keeper");
@@ -216,6 +216,7 @@ internal static class ApproachLocatorBench
             }
             Expect("Keepers 0/1\nVacant");
             Expect("Returns 0/3");
+            Expect("Participants 0");
             station.Returns.GiveExisting(WardenEquipment.Bucket);
             Expect("Returns 1/3");
             staff.Add(worker);
