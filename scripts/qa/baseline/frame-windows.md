@@ -82,3 +82,101 @@ It excludes reading native data, checking that it is still valid and
 applying any effects. The standard [budget comparison](budget.py)
 now includes Unity peaks for each speed and target when both recordings
 have the new clock. Its spread mode uses 2 ms slices.
+
+## What can fit in a quiet step?
+
+These are private diagnostic builds on the same fresh opening at 3×.
+They retain the regular game and fire clocks. All shortcuts described
+here were removed before pushing. A step with a short frame can leave
+much more work for the following step.
+
+### Moving growth to the two existing plant readers
+
+On this stock installation we checked the concrete growth timer and
+day cycle for 4,186 trees at startup. We alternated the normal and
+worker versions in ABBA order for 360 native ticks. Both versions
+checked Unity object validity on the game thread and joined before
+allowing other work to change the colony. The worker version also
+read the clock and death flag and staged the tree observation.
+
+After the first eight steps we found 69 adjacent pairs with reused
+projection and layout, no plant refresh, no growth plan and no
+collection. The median paired change in dispatch time was **+0.845 ms**.
+Only 11 pairs got faster. All 103 normal and 104 worker windows reached
+25 ms. We kept the growth clock on the game thread.
+
+### Removing stages to measure the limit
+
+In 600 native ticks we tried a shorter path on alternate fire steps
+after eight warmup steps. We required the same registered entities,
+a previously reconciled stationary field and no queued simulation inputs.
+Each successful trial kept the simulation step and published its field.
+All three omitted the native material check. We rotated through the
+three variants and then reversed their order.
+
+| Work retained on the short path | Steps | Median dispatch | Unity ≥25 ms |
+| --- | ---: | ---: | ---: |
+| Full soil and water capture, moisture exchange and owner checks for workplace closure | 44 | 7.52 ms | 40 |
+| Owner checks for workplace closure | 43 | 2.58 ms | 17 |
+| Field publication alone within the closure pass | 40 | 0.38 ms | 1 |
+
+The first variant consumed the terrain cache without confirming it.
+All 43 measurable following steps reread 65,536 columns and reached
+50 ms. Only two of the 83 steps following the other variants reached
+50 ms. One collection occurred in the run. The ordinary steps include
+fallbacks and this extra work, so they cannot serve as an independent
+control.
+
+Two earlier prototypes also exposed dependencies. Requesting a planning
+snapshot twice consumed the settled field on the first request and forced
+a fresh GPU read on the second. Omitting the entire closure pass left
+ash without a settled transport field. Keep one planning callback and
+publish the field even when no workplaces need to close.
+
+### Reading water at occupied cells
+
+A second reader checked water depth at the heights occupied by registered
+fuel. Only the cells due for passive drying needed soil. It used the
+native padded column stride, clipped each reading to its floor and
+ceiling, and preserved water command order before appending passive
+exchanges. The normal reader supplied every input to the game.
+
+On Plains, 195 of 240 steps qualified for a comparison with the previous
+layout. All 195 produced **empty** moisture lists. Even then the normal
+reader found 29 material handoffs, including 25 single plant growth
+plans. Stable membership and matching moisture alone cannot authorize
+skipping the material check.
+
+We then replayed the established 100-resident district through a
+badtide. This time we sampled after the complete plan, using the
+prior registry with the live water and soil. For every step we compared
+the ordered commands to the actual plan and, when ownership changed,
+to a second plan without the change. All 711 comparisons matched on
+both readings. There were 540 commands on 159 steps, including 172
+commands on 56 steps with a handoff. Median time for the extra reader
+was 0.53 ms. The three independent save checks passed. This covers
+ordinary flood contact and drying in one district. It leaves pending
+water deliveries, replacement at a wet cell and changes to the
+unowned water baseline unproven.
+
+### Cost with live moisture and field publication
+
+A final 360-tick Plains run used the occupied-cell reader in place of
+the material walk and full environment capture on selected quiet steps.
+We kept field publication and omitted owner checks when no target was
+hot. The same eligibility rules applied. We tried steps 1 and 6 in
+each group of eight after warmup so that each had ordinary neighbors.
+No collection occurred.
+
+| Relative fire step | Steps | Median dispatch | Median peak Unity interval | Unity ≥25 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Preceding | 45 | 9.80 ms | 33.37 ms | 45 |
+| Short | 45 | 1.84 ms | 17.28 ms | 10 |
+| Following | 45 | 10.12 ms | 33.39 ms | 45 |
+
+None of the 45 following steps rescanned terrain columns. One reached
+97 ms. Selection favored settled steps, and this experiment omitted
+real checks. These measurements establish a useful time target only.
+A candidate for players still needs to detect growth, harvest, inventory
+and placement changes, maintain exposed water and terrain, and prove
+that workplace access stays correct when a building changes.
