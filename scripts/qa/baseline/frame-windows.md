@@ -571,3 +571,24 @@ time fell from 5.63 to 3.10 ms. The median paired saving was 2.43 ms
 and all 60 pairs were faster. These timings cover membership planning
 alone. Both versions ran during the trial, so the frame times cannot
 tell us whether players see fewer pauses.
+
+### Rechecking workplace access
+
+On the dense Iron Teeth save, a private prototype compared fresh lookups
+with verified building and blocker references on every request. All
+379,236 comparisons agreed over 44 passes. The initial fill took 16.65 ms
+against 6.27 ms for fresh lookups. Later reads benefited from going
+second, so we timed the final implementation with one path per step.
+
+A 180-tick replay at 3× on Mac Experimental 1.1.2.9 alternated the paths
+in groups of four. We paired steps 9–104 by clock phase as above. Each
+optimized pass reused 8,619 links. Median closure time fell from 12.26
+to 9.22 ms and was lower in all 48 pairs. Complete dispatch was faster
+in 33 pairs, with a median paired saving of 2.24 ms.
+
+Both arms still had a frame of at least 50 ms in every period. The
+optimized arm had a 444 ms frame. Step 40 recorded a collection and
+spent 320 ms rechecking native bodies and 11 ms on closure. Including
+that step, mean dispatch rose from 77.76 to 79.44 ms. This shows a
+repeatable saving in closure checks but does not establish fewer
+visible pauses or any benefit on a fresh map.
