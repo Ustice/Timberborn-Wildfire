@@ -46,13 +46,24 @@ internal sealed partial class BucketWalkBench
         var original = ready.GetComponent<FireBrigadeWorkplace>();
         original.OnExitFinishedState();
         var busy = new List<BorrowedDutyExecutor>();
-        var buildings = new List<GameObject>();
+        var objects = new List<GameObject>();
+        Worker Working(Workplace workplace)
+        {
+            var resident = new GameObject("Busy employee");
+            objects.Add(resident);
+            var (runner, _, _, _) = StaffRunner(resident, Entity(null), Empty<Inventory>(), workplace, navigation);
+            busy.Add(runner);
+            Set(runner.GetComponent<BehaviorManager>(), "_runningExecutor", runner.GetComponent<WalkToPositionExecutor>());
+            if (workplace == ready) resident.transform.position += Vector3.right;
+            return runner.GetComponent<Worker>();
+        }
+        const int shops = 5;
         try
         {
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < shops - 1; i++)
             {
                 var shop = new GameObject("Busy workshop");
-                buildings.Add(shop);
+                objects.Add(shop);
                 var district = Empty<DistrictBuilding>();
                 var jobs = Empty<Workplace>();
                 var donor = new FireBrigadeWorkplace(crews.Roster);
@@ -63,13 +74,10 @@ internal sealed partial class BucketWalkBench
                 donor.SetVolunteers(true);
                 donor.OnEnterFinishedState();
                 jobs.EnableComponent();
-                var resident = new GameObject("Busy employee");
-                buildings.Add(resident);
-                var (runner, _, _, _) = StaffRunner(resident, Entity(null), Empty<Inventory>(), jobs, navigation);
-                busy.Add(runner);
-                Set(jobs, "_assignedWorkers", new List<Worker> { runner.GetComponent<Worker>() });
-                Set(runner.GetComponent<BehaviorManager>(), "_runningExecutor", runner.GetComponent<WalkToPositionExecutor>());
+                Set(jobs, "_assignedWorkers", new List<Worker> { Working(jobs) });
             }
+            if (tank != null)
+                Set(ready, "_assignedWorkers", new List<Worker> { Working(ready), actor.GetComponent<Worker>() });
             original.OnEnterFinishedState();
             bell.AllowTankWater = tank != null;
             void Survey(long revision)
@@ -79,15 +87,23 @@ internal sealed partial class BucketWalkBench
                 crews.UpdateSingleton();
                 var report = crews.Observe(bell);
                 Debug.Log($"BENCH rotation revision={revision} tank={tank != null} staffed={bell.Staffing.Staffed} pending={report.Pending} ready={crews.IsArmedAt(ready)}");
-                Require(bell.Staffing.Staffed == busy.Count + 1 && report.Pending == calls &&
+                Require(bell.Staffing.Staffed == shops && report.Pending == calls &&
                     report.Standby != BellStandby.Error, "Unexpected available water or crew limit");
             }
             Survey(1);
             Require(!crews.IsArmedAt(ready), "Expected busy workplaces first");
             Survey(1);
             Require(!crews.IsArmedAt(ready), "Rotated calls while paused");
-            for (int i = 2; i <= busy.Count + 1 && !crews.IsArmedAt(ready); i++) Survey(i);
-            Require(crews.TryOffer(ready, actor), "Busy workplaces monopolized every bucket call");
+            for (int i = 2; i <= shops && !crews.IsArmedAt(ready); i++) Survey(i);
+            Require(crews.IsArmedAt(ready), "Busy workplaces monopolized every bucket call");
+            if (tank != null)
+            {
+                // This call was surveyed for the busy colleague a tile away.
+                // The next time around the ready employee needs a fresh route.
+                Require(!crews.TryOffer(ready, actor) && tank.AmountInStock("Water") == 30, "Inherited an unsurveyed tank trip");
+                for (int i = shops + 1; i <= shops * 2; i++) Survey(i);
+            }
+            Require(crews.TryOffer(ready, actor), "Never surveyed the ready employee's departure");
             Require(!actor.HasReservations && bucket.IsEmpty && crews.Observe(bell).Pending == calls - 1,
                 "Calling the next workplace changed water or exceeded the limit");
             foreach (var runner in busy)
@@ -97,7 +113,8 @@ internal sealed partial class BucketWalkBench
         finally
         {
             foreach (var runner in busy) runner.DeleteEntity();
-            foreach (var item in buildings) UnityEngine.Object.DestroyImmediate(item);
+            Set(ready, "_assignedWorkers", new List<Worker> { actor.GetComponent<Worker>() });
+            foreach (var item in objects) UnityEngine.Object.DestroyImmediate(item);
         }
     }
 }
