@@ -136,7 +136,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         // from the refill point, even if the worker starts across the fire.
         var entrance = station.Access.Accesses[0];
         var start = _equipment.Loaded ? _navigator.CurrentAccessOrPosition() : entrance;
-        var dispatch = _targets.FindTarget(start, entrance, _approaches);
+        var dispatch = _targets.FindTarget(start, entrance, _approaches ??= new());
         if (dispatch.Reason != WardenResponseReason.None)
         {
             station.Obstruction = dispatch.Obstruction;

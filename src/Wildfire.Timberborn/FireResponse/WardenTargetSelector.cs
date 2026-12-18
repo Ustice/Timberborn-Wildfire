@@ -46,14 +46,14 @@ public sealed class WardenTargetSelector
 
     // The bank is chosen later. The volunteer's current position constrains
     // duty range but is not the start of the final walk.
-    internal VolunteerAim? FindVolunteerAim(Vector3 start, Vector3 bell, int range)
+    internal VolunteerAim? FindVolunteerAim(Vector3 start, Vector3 bell, int range, FireTargetSearch? search = null)
     {
         if (!_field.TryObserve(out var field)) return null;
         RefreshFireTargets(field);
         if (_burning.Count == 0) return null;
         _approachDistances.Clear();
         VolunteerAim? fallback = null;
-        foreach (var fire in Nearby(start, bell, range))
+        foreach (var fire in Nearby(start, bell, range, search))
         foreach (var stop in WorkingPositions(fire.Position))
         {
             if (!InRange(stop, start, range)) continue;
@@ -76,7 +76,7 @@ public sealed class WardenTargetSelector
         var reason = WardenResponseReason.OutOfRange;
         (Vector3 Fire, WardenDispatch Dispatch)? fallback = null;
         BlockedStop? obstructed = null;
-        foreach (var fire in Nearby(start, station, ResponseRange))
+        foreach (var fire in Nearby(start, station, ResponseRange, history?.Search))
         {
             // Cell centers are spaced one unit apart. Squared distance up to
             // three includes cells sharing a face, edge or corner.
@@ -227,9 +227,14 @@ public sealed class WardenTargetSelector
     private static bool InRange(Vector3 point, Vector3 origin, int range) =>
         (point - origin).sqrMagnitude <= range * range;
 
-    private IEnumerable<(int Index, Vector3 Position)> Nearby(Vector3 start, Vector3 station, int range) =>
-        _burning.Where(item => InRange(item.Position, station, range))
-            .OrderBy(item => (item.Position - start).sqrMagnitude).Take(32);
+    private IEnumerable<(int Index, Vector3 Position)> Nearby(Vector3 start, Vector3 station, int range,
+        FireTargetSearch? search = null)
+    {
+        var ordered = _burning.Where(item => InRange(item.Position, station, range))
+            .OrderBy(item => (item.Position - start).sqrMagnitude);
+        return search is null ? ordered.Take(FireTargetSearch.Limit)
+            : search.Survey(ordered, start, station, _field.Revision);
+    }
 
     internal bool TryCenter(int cellIndex, out Vector3 center)
     {
@@ -325,6 +330,7 @@ public sealed class WardenTargetSelector
 // These transient hints never reserve a fire or change the shared field.
 internal sealed class WardenApproaches
 {
+    internal FireTargetSearch Search { get; } = new();
     private const int RetryAfter = 16;
     private readonly Queue<(Vector3 Position, long Until)> _failed = new();
     private (int Cell, long Until)? _lastSpray;

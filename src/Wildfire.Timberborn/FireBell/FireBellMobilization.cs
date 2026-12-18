@@ -216,7 +216,8 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
                     continue;
                 }
                 nearby = true;
-                var aim = _targets.FindVolunteerAim(origin, anchor, FireBellStation.ResponseRange);
+                var aim = _targets.FindVolunteerAim(origin, anchor, FireBellStation.ResponseRange,
+                    bell.TargetSearch(actor.EntityId));
                 if (aim is not { } target)
                 {
                     if (standby == BellStandby.NoVolunteer) standby = BellStandby.NoApproach;

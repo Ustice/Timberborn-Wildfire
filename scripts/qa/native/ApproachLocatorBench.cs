@@ -142,13 +142,14 @@ internal static class ApproachLocatorBench
         var field = board.Field(resources, new TerrainRoutes(new(9, 9, 5)).Connect(lane));
         var targets = new WardenTargetSelector(field);
         var history = new WardenApproaches();
+        var search = new FireTargetSearch();
         for (long revision = 0; revision <= 1; revision++)
         {
             Set(resources, "<FieldRevision>k__BackingField", revision);
             for (int i = 0; i < 2; i++)
             {
                 var warden = targets.FindTarget(start, start, history);
-                var volunteer = targets.FindVolunteerAim(start, start, 16);
+                var volunteer = targets.FindVolunteerAim(start, start, 16, search);
                 Debug.Log($"BENCH frontage rev={revision} pass={i} warden={warden.Reason} volunteer={volunteer?.CellIndex} far={far}");
                 if (revision == 0)
                     Require(warden.Reason == WardenResponseReason.NoSafeFire && volunteer == null,

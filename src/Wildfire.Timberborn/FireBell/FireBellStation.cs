@@ -76,6 +76,16 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
     // banks and tank entrances, even when both work at the same shop.
     private Dictionary<(Guid Worker, bool Tank), VolunteerRoutes>? _searches;
 
+    private Dictionary<Guid, FireTargetSearch>? _targets;
+
+    internal FireTargetSearch TargetSearch(Guid worker)
+    {
+        _targets ??= new();
+        if (!_targets.TryGetValue(worker, out var search))
+            _targets.Add(worker, search = new());
+        return search;
+    }
+
     internal VolunteerRoutes Routes(Guid worker, VolunteerAim target, bool tank)
     {
         if (!target.Obstruction.HasValue)
@@ -112,7 +122,11 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
 
     internal void BeginSurvey()
     {
-        if (AlarmCell < 0) _searches = null;
+        if (AlarmCell < 0)
+        {
+            _targets = null;
+            _searches = null;
+        }
         _staffing = null;
         AlarmCell = -1;
         Obstruction = null;
@@ -127,6 +141,7 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
 
     public void OnExitFinishedState()
     {
+        _targets = null;
         _searches = null;
         Finished = false;
         Returns.Disable();

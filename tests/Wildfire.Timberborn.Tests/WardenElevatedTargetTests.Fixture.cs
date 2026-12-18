@@ -70,7 +70,7 @@ public sealed partial class WardenElevatedTargetTests
         }
         internal object? VolunteerAim(int range, float startZ = .5f) =>
             _selector.GetType().GetMethod("FindVolunteerAim", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .Invoke(_selector, [Vector(4.5f, 1, startZ), Vector(4.5f, 1, 2.5f), range]);
+                .Invoke(_selector, [Vector(4.5f, 1, startZ), Vector(4.5f, 1, 2.5f), range, null]);
 
         internal object? VolunteerApproach(int range, float startZ = .5f)
         {
