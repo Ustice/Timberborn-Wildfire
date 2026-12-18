@@ -15,7 +15,12 @@ namespace Wildfire.Research;
 [Context("Game")]
 public sealed class RecorderConfiguration : Configurator
 {
-    protected override void Configure() => Bind<FrameRecorder>().AsSingleton();
+    protected override void Configure()
+    {
+        if (File.Exists(Path.Combine(GroveDrill.Directory, "tick-phases")))
+            Bind<TickPhases>().AsSingleton();
+        Bind<FrameRecorder>().AsSingleton();
+    }
 }
 
 // Compiled without a reference to either Wildfire DLL. Identical game clock in both arms.
@@ -26,6 +31,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
         new (int, long, int, int, bool, int)[60000];
     private const int Segment = 96;
     private readonly bool _sweep = File.Exists(Path.Combine(GroveDrill.Directory, "speed-sweep"));
+    internal TickPhases Phases { private get; set; }
     private int _requested;
     private readonly bool _local = File.Exists(Path.Combine(GroveDrill.Directory, "local-source"));
     private readonly int _end = File.Exists(Path.Combine(GroveDrill.Directory, "startup")) ||
@@ -41,6 +47,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
     public void Tick()
     {
         _ticks++;
+        Phases?.Late(_ticks);
         if (_budget is not null && _count > 0 && !_done) _budget.Measure(_ticks);
     }
 
@@ -52,6 +59,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
             if (++_frames < 90) { speed.ChangeSpeed(0); return; }
             _budget?.Continue();
             var now = Stopwatch.GetTimestamp();
+            Phases?.FinishFrame();
             int absolute = checked(clock.DayNumber * 768 + (int)Math.Round(clock.DayProgress * 768));
             if (_local && _count == 0) _origin = absolute;
             int time = absolute - _origin;
@@ -83,6 +91,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
             speed.ChangeSpeed(0);
             Write();
             _budget?.Write();
+            Phases?.Write(_ticks);
             Debug.Log($"BASELINE complete ticks={_ticks} frames={_count}");
         }
         catch (Exception e)

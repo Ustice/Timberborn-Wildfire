@@ -521,3 +521,48 @@ those intervals contained a recorded collection. These are single runs
 and the timing shift appears on ticks without a scheduled fire step.
 Repeat the same package before attributing this variation to a change in
 the projection reader.
+
+### Where does the extra time fall in the native tick?
+
+Use the same save, package and settings as the three-speed comparison.
+Run the two arms close together and reverse their order on a repeat.
+
+```sh
+bun scripts/qa/baseline/play.ts control phases
+bun scripts/qa/baseline/play.ts wildfire phases
+python3 -B scripts/qa/baseline/phases.py CONTROL_TRIAL WILDFIRE_TRIAL
+```
+
+These runs add one observer to both arms. It samples the regular singleton
+pass, the recorder's late tick and the callback that would schedule parallel
+work. It launches no jobs. The next update reads Timberborn's
+`Ticker.LengthOfLastTickInSeconds` for the enclosing bucket pass. Each
+of the 288 native ticks must fall in a separate update interval with
+ordered timestamps. The bucket duration must fit inside that interval
+and be long enough to contain all three callbacks.
+
+`phases.paired` reports the median of Wildfire minus control at matching
+native ticks, grouped by speed and whether a fire step was due. Compare
+`total` (the update interval), `buckets` (native tick processing) and
+`regularToScheduling` (the span between observer callbacks). These times
+overlap. The observer does not time Wildfire exclusively. Its position
+relative to other late singletons can vary with registration order.
+
+With 0.1.0.43 on the same Plains opening, all 172 scheduled intervals
+reached 25 ms with Wildfire and none did in the recorder-only control.
+The table shows median paired differences in milliseconds.
+
+| Speed | Scheduled ticks | Update interval | Native buckets | Regular to scheduling | Regular to scheduling on other ticks |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1× | 57 | +16.92 | +16.00 | +14.28 | +0.23 |
+| 2× | 58 | +16.88 | +13.84 | +14.05 | +0.16 |
+| 3× | 57 | +16.84 | +12.89 | +13.51 | +0.09 |
+
+The 116 other ticks had a median paired update difference of +0.30 ms.
+An earlier pair in reverse order, before adding the native bucket timer,
+gave −0.48 ms on those ticks and +8.66 ms on scheduled ticks. In that
+pair even the control reached 25 ms on 67 scheduled ticks. The earlier
++7.20 ms between steps did not repeat. The recurring cost inside the
+singleton pass on scheduled ticks did. Focus on the work done during
+the late tick, including any wait for workers, before attributing the
+skips to display pacing.

@@ -1,0 +1,76 @@
+"""Place native singleton callbacks inside separately measured update intervals."""
+import argparse
+import json
+from pathlib import Path
+from statistics import median
+
+from compare import compare_local, intervals, require
+
+
+def measure(trace, stamps):
+    header, *rows = trace.splitlines()
+    frames = intervals(trace, end=288, local=True)
+    frequency = int(header.split()[1])
+    times = [int(row.split()[1]) for row in rows]
+    # The native timer rounds through TimeSpan (100 ns).
+    tolerance = max(1, (frequency + 9_999_999) // 10_000_000)
+
+    def ms(duration):
+        return duration * 1000 / frequency
+
+    samples = iter(stamps.splitlines())
+    result = []
+    for frame, start, end in zip(frames, times, times[1:]):
+        if not frame.ticks:
+            continue
+        require(frame.ticks == 1, "Multiple native ticks in one update")
+        sample = next(samples, None)
+        require(sample, "Missing singleton stamps")
+        tick, regular, late, schedule, native = map(int, sample.split())
+        require(tick == frame.last, "Mismatched singleton tick")
+        require(start <= regular <= late <= schedule <= end, "Stamps outside native tick or out of order")
+
+        require(0 < native <= end - start + tolerance and schedule - regular <= native + tolerance,
+                "Native bucket duration does not enclose the singleton pass")
+
+        result.append(dict(speed=1 + frame.first // 96, due=bool(frame.opportunities), total=frame.ms,
+                           before=ms(regular - start), regularToLate=ms(late - regular),
+                           lateToScheduling=ms(schedule - late), after=ms(end - schedule),
+                           regularToScheduling=ms(schedule - regular), buckets=ms(native)))
+    require(next(samples, None) is None, "Extra singleton stamps")
+    return result
+
+
+def read(folder):
+    require((folder / "tick-phases").read_text() == "1", "Expected tick phase recording")
+    return measure((folder / "native.tsv").read_text(), (folder / "phases.tsv").read_text())
+
+
+def differences(control, wildfire):
+    # Both traces must have exactly one sample per native tick, in order.
+    require(len(control) == len(wildfire) == 288, "Expected complete speed sweeps")
+    return [dict(speed=a["speed"], due=a["due"], **{
+        key: b[key] - a[key] for key in a if key not in ("speed", "due")
+    }) for a, b in zip(control, wildfire)]
+
+
+def summarize(rows):
+    result = []
+    for speed in (1, 2, 3):
+        for due in (False, True):
+            group = [r for r in rows if r["speed"] == speed and r["due"] == due]
+            medians = {key: round(median(r[key] for r in group), 3) for key in group[0]
+                       if key not in ("speed", "due")}
+            result.append(dict(speed=speed, due=due, count=len(group), mediansMs=medians))
+    return result
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("control", type=Path)
+    parser.add_argument("wildfire", type=Path)
+    args = parser.parse_args()
+    summary = compare_local(args.control, args.wildfire)
+    a, b = read(args.control), read(args.wildfire)
+    summary["phases"] = dict(control=summarize(a), wildfire=summarize(b), paired=summarize(differences(a, b)))
+    print(json.dumps(summary, indent=2))

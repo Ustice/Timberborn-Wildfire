@@ -10,14 +10,14 @@ const [mode, trial, ...extra] = Bun.argv.slice(2);
 const verify = mode === "wildfire" && trial === "local-verify";
 const trace = mode === "wildfire" && (trial === "local-trace" || verify);
 const budget = mode === "control" && (trial === "budget" || trial === "spread");
-const sweep = trial === "speeds" || budget;
+const sweep = trial === "speeds" || trial === "phases" || budget;
 const local = trial === "local" || trace || sweep;
 const slices = trial === "slices" || trial === "paired";
 const watch = trial === "watch";
 const startup = local || slices || watch ? undefined : trial;
 if ((mode !== "control" && mode !== "wildfire") || extra.length ||
     (trial !== undefined && !local && (mode !== "wildfire" || !["cold", "prime", "slices", "paired", "watch"].includes(trial))))
-  throw new Error("Expected control spread, control budget, control speeds, wildfire speeds, control, control local, wildfire local, wildfire local-trace, wildfire local-verify, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
+  throw new Error("Expected control spread, control budget, control speeds, wildfire speeds, control phases, wildfire phases, control, control local, wildfire local, wildfire local-trace, wildfire local-verify, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
 const name = newTrial();
 const path = join(layout.runs, name);
 const source = local ? Bun.env.WILDFIRE_BASELINE_SOURCE : join(layout.saves, "Wildfire testing", "2026-05-03 09h47m, Day 23-18.autosave.timber");
@@ -36,6 +36,7 @@ writeFileSync(join(path, "season"), "454");
 writeFileSync(join(path, "baseline"), mode);
 if (budget) writeFileSync(join(path, "tick-budget"), trial === "spread" ? "spread" : "1");
 if (sweep) writeFileSync(join(path, "speed-sweep"), "96");
+if (trial === "phases") writeFileSync(join(path, "tick-phases"), "1");
 if (local) writeFileSync(join(path, "local-source"), seal);
 if (trial === "paired") writeFileSync(join(path, "paired-ticks"), "1200");
 if (verify) writeFileSync(join(path, "local-verify"), "trial");
@@ -88,6 +89,8 @@ if (!existsSync(copy) || checksum(copy) !== seal || checksum(source) !== seal) t
 const log = readFileSync(join(path, "game.log"), "utf8");
 if (!log.includes("BASELINE complete") || /BASELINE failed|Exception:|^wildfire_\w+_failed /m.test(log))
   throw new Error("Recorder did not finish cleanly");
+if (trial === "phases" && !existsSync(join(path, "phases.tsv")))
+  throw new Error("Native tick phase recording is missing");
 if (trial === "local-trace" && Bun.env.WildfireAuditFieldDeltas?.toLowerCase() === "true") {
   const ticks = (event: string) => Array.from(log.matchAll(new RegExp("^wildfire_field_" + event + " tick=(\\d+)", "gm")), m => m[1]);
   const published = ticks("published");

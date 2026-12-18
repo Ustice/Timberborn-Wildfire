@@ -1,0 +1,63 @@
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from compare import compare_local
+from phases import differences, measure, summarize
+
+
+class PhaseTests(unittest.TestCase):
+    def setUp(self):
+        rows = ["frequency\t1000", "0\t0\t0\t0\t1\t0"]
+        self.samples = []
+        for i in range(288):
+            tick, begin = i + 1, i * 40
+            rows.extend([f"{2*i+1} {begin+10} {i} {i} 1 0",
+                         f"{2*i+2} {begin+40} {tick} {tick} 1 0"])
+            self.samples.append(f"{tick} {begin+14} {begin+17} {begin+27} 15")
+        self.trace = "\n".join(rows).replace(" ", "\t")
+
+    def test_anchors_the_singleton_pass_to_its_enclosing_frame(self):
+        rows = measure(self.trace, "\n".join(self.samples))
+        self.assertEqual(rows[0], dict(speed=1, due=False, before=4, regularToLate=3,
+                                       lateToScheduling=10, after=13, regularToScheduling=13, total=30, buckets=15))
+        self.assertEqual([sum(x["due"] for x in rows if x["speed"] == speed) for speed in range(1, 4)],
+                         [57, 58, 57])
+
+    def test_rejects_stamps_from_another_frame_or_callback_order(self):
+        for wrong in ("1 2 15 31", "1 11 16 41", "1 11 16 15", "1 15 12 16", "2 11 12 13"):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(ValueError, "Stamps outside|Mismatched"):
+                measure(self.trace, "\n".join([wrong + " 15", *self.samples[1:]]))
+
+    def test_rejects_a_timer_that_cannot_cover_the_recorded_callbacks(self):
+        for duration in (0, 2, 35):
+            with self.assertRaisesRegex(ValueError, "bucket duration"):
+                measure(self.trace, "\n".join([f"1 14 17 27 {duration}", *self.samples[1:]]))
+
+    def test_rejects_missing_and_repeated_ticks(self):
+        for samples in (self.samples[:-1], self.samples + [self.samples[-1]]):
+            with self.assertRaisesRegex(ValueError, "Missing|Extra"):
+                measure(self.trace, "\n".join(samples))
+
+    def test_cannot_pair_phase_recording_with_plain_sweep(self):
+        with TemporaryDirectory() as root:
+            control, mod = Path(root) / "control", Path(root) / "mod"
+            for folder in (control, mod):
+                folder.mkdir()
+                (folder / "local-source").write_text("b" * 64)
+                (folder / "speed-sweep").write_text("96")
+            (control / "tick-phases").touch()
+            (control / "phases.tsv").touch()
+            with self.assertRaisesRegex(ValueError, "Mixed or incomplete"):
+                compare_local(control, mod)
+
+    def test_paired_medians_subtract_before_grouping(self):
+        control = measure(self.trace, "\n".join(self.samples))
+        mod = [r.copy() for r in control]
+        opening = [i for i, row in enumerate(control) if row["speed"] == 1 and not row["due"]]
+        for i, index in enumerate(opening):
+            control[index]["total"] = i
+            mod[index]["total"] = i + 3 if i < 20 else 0
+        paired = summarize(differences(control, mod))
+        self.assertEqual(paired[0]["mediansMs"]["total"], 3)
+        self.assertEqual(paired[1]["mediansMs"]["total"], 0)

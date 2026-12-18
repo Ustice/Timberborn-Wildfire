@@ -481,6 +481,9 @@ def compare_local(control, wildfire):
             "Different local sources")
     sweep = (control / "speed-sweep").exists()
     require(sweep == (wildfire / "speed-sweep").exists(), "Mixed speed protocols")
+    phases = (control / "tick-phases").exists()
+    require(phases == (wildfire / "tick-phases").exists() == (control / "phases.tsv").exists()
+            == (wildfire / "phases.tsv").exists() and (sweep or not phases), "Mixed or incomplete phase recordings")
     end = 288 if sweep else 240
     settings, a = audit(control, "control", end, local_source=seal, sweep=sweep)
     other, b = audit(wildfire, "wildfire", end, local_source=seal, sweep=sweep)
