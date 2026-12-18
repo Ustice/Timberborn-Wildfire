@@ -1,17 +1,35 @@
 """Compare alternating four-step trials, including retries and frames between fire steps."""
 import argparse
+import base64
 import json
 import math
 import re
+import struct
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from statistics import median
 
-from compare import audit, require
+from compare import FireClock, audit, require
 from frame_windows import read
 
 
-def dispatches(log, ticks, frames):
+def saved_clock(path):
+    """Read the owned snapshot header only. The archive audit still pins the complete file."""
+    with zipfile.ZipFile(path) as archive:
+        runtime = json.loads(archive.read("world.json"))["Singletons"]["WildfireRuntime"]
+    phase = runtime["FirePhaseTicks"]
+    require(type(phase) is int and 0 <= phase < 10_000_000, "Invalid saved phase")
+    header = re.match(r"WF\t2\r?\nOWNED\t([a-zA-Z0-9/+]{32})", runtime["Snapshot"])
+    require(header, "Expected a saved owned simulation")
+    envelope, version, _, _, _, step = struct.unpack("<6I", base64.b64decode(header[1], validate=True))
+    require((envelope, version) == (4, 1), "Unknown saved clock format")
+    # Native ticks add three whole units. A sub-unit remainder can never
+    # move a dispatch across a tick boundary at the standard cadence.
+    return FireClock(step, phase // 2_000_000)
+
+
+def dispatches(log, ticks, frames, fire=FireClock()):
     require(log.count("BASELINE local origin=") == 1 and
             re.search(rf"^BASELINE complete ticks={ticks} frames={frames}$", log, re.M)
             and "BASELINE failed" not in log, "Incomplete baseline")
@@ -20,10 +38,10 @@ def dispatches(log, ticks, frames):
         if line.startswith("wildfire_timberborn_step_profile "):
             fields = dict(pair.split("=", 1) for pair in line.split()[1:] if "=" in pair)
             duration = float(fields["dispatch_ms"])
-            require(int(fields["tick"]) == len(values) + 1 and math.isfinite(duration) and duration >= 0,
+            require(int(fields["tick"]) == fire.saved_step + len(values) + 1 and math.isfinite(duration) and duration >= 0,
                     "Discontinuous step or invalid dispatch time")
             values.append(duration)
-    require(len(values) == ticks * 3 // 5, "Expected a dispatch on every scheduled step")
+    require(len(values) == fire.steps(ticks), "Expected a dispatch on every scheduled step")
     return values
 
 
@@ -56,10 +74,10 @@ def paired(pairs):
                 innerOnlyOver25=sum(b.peak >= 25 > a.peak for a, b in pairs))
 
 
-def compare(windows, durations, warmup=8):
+def compare(windows, durations, warmup=8, fire=FireClock()):
     require(warmup >= 0 and warmup % 4 == 0, "Warmup must end on a four-step boundary")
     for tick, window in enumerate(windows, 1):
-        due = tick * 3 // 5 != (tick - 1) * 3 // 5
+        due = fire.steps(tick) != fire.steps(tick - 1)
         require(window.tick == tick and window.due == due, "Unexpected tick placement")
     starts = [i for i, window in enumerate(windows) if window.due]
     # Every third step gets just one native tick. Use whole groups of
@@ -91,13 +109,14 @@ def compare(windows, durations, warmup=8):
 
 
 
-def report(folder, ticks, warmup):
+def report(folder, ticks, warmup, resume=False):
     require((folder / "local-trace").exists(), "Expected a single-speed timing trial")
     source = (folder / "local-source").read_text()
     require(re.fullmatch("[0-9a-f]{64}", source), "Invalid opening checksum")
-    (display, version), gaps = audit(folder, "wildfire", ticks, local_source=source)
+    fire = saved_clock(folder / "copy" / (folder.name + ".timber")) if resume else FireClock()
+    (display, version), gaps = audit(folder, "wildfire", ticks, local_source=source, fire=fire)
     log = (folder / "game.log").read_text()
-    result = compare(read(folder, ticks), dispatches(log, ticks, len(gaps) + 1), warmup)
+    result = compare(read(folder, ticks, fire), dispatches(log, ticks, len(gaps) + 1, fire), warmup, fire)
     return dict(display=display, version=version, collectionsInRecording=sum(gap.collections for gap in gaps), **result)
 
 
@@ -106,5 +125,6 @@ if __name__ == "__main__":
     parser.add_argument("trial", type=Path)
     parser.add_argument("ticks", type=int)
     parser.add_argument("--warmup", type=int, default=8)
+    parser.add_argument("--resume", action="store_true", help="Use the recorded settlement’s saved Wildfire clock")
     args = parser.parse_args()
-    print(json.dumps(report(args.trial, args.ticks, args.warmup), indent=2))
+    print(json.dumps(report(args.trial, args.ticks, args.warmup, args.resume), indent=2))

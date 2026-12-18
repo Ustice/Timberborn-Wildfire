@@ -24,12 +24,27 @@ def require(condition, message):
 
 
 @dataclass(frozen=True)
+class FireClock:
+    # Count steps relative to the start of this recording. Saved step numbers
+    # only enter when matching the log. One phase unit is 0.2 game seconds.
+    saved_step: int = 0
+    phase: int = 0
+
+    def steps(self, tick, period=5):
+        return (tick * 3 + self.phase) // period
+
+    def due_tick(self, step, period=5):
+        return (step * period - self.phase + 2) // 3
+
+
+@dataclass(frozen=True)
 class Interval:
     ms: float
     first: int
     last: int
     collections: int
     period: int = 5  # native ticks per three fire steps
+    fire: FireClock = FireClock()
 
     @property
     def ticks(self):
@@ -37,14 +52,14 @@ class Interval:
 
     @property
     def step(self):
-        return self.last * 3 // self.period
+        return self.fire.steps(self.last, self.period)
 
     @property
     def opportunities(self):
-        return self.step - self.first * 3 // self.period
+        return self.step - self.fire.steps(self.first, self.period)
 
 
-def intervals(trace, end=END, period=5, *, local=False):
+def intervals(trace, end=END, period=5, *, local=False, fire=FireClock()):
     require(period in (5, 6), "Unknown fire cadence")
     header, *lines = trace.splitlines()
     label, rate = header.split("\t")
@@ -61,7 +76,7 @@ def intervals(trace, end=END, period=5, *, local=False):
         count, stamp, tick, clock, _, gc = current
         require(count == previous[0] + 1 and stamp > previous[1] and tick >= previous[2]
                 and clock >= previous[3] and gc >= previous[5], "Frame or tick discontinuity")
-        result.append(Interval((stamp - previous[1]) * 1000 / frequency, previous[2], tick, gc - previous[5], period))
+        result.append(Interval((stamp - previous[1]) * 1000 / frequency, previous[2], tick, gc - previous[5], period, fire))
     return result
 
 
@@ -130,7 +145,10 @@ def verify_control(probe):
     require(files == expected, "Control must contain only the recorder")
 
 
-def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False, budget=False):
+def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False, budget=False, fire=FireClock()):
+    if fire != FireClock():
+        require(mode == "wildfire" and local_source and not sweep and not budget and period == 5 and
+                (folder / "local-trace").exists(), "Saved clocks require an individual diagnostic replay")
     require((folder / "tick-budget").exists() == (folder / "budget.tsv").exists() == budget,
             "Synthetic delays cannot be mixed with ordinary frame recordings")
     require(not (folder / "local-verify").exists(), "Projection audit cannot provide frame timings")
@@ -157,7 +175,7 @@ def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False, bu
             "Native trial failed")
     display = re.findall(r"^BASELINE start (.+)$", before, re.M)
     require(len(display) == 1, "Missing display settings")
-    rows = intervals((folder / "native.tsv").read_text(), end, period, local=local_source is not None)
+    rows = intervals((folder / "native.tsv").read_text(), end, period, local=local_source is not None, fire=fire)
     require(f"BASELINE complete ticks={rows[-1].last} frames={len(rows)+1}" in log, "Incomplete capture")
     if mode == "control":
         require(not re.search("^wildfire_", log, re.M), "Wildfire ran during control")
@@ -170,7 +188,7 @@ def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False, bu
         require((folder / "paired-ticks").exists() == (period == 6), "Unmatched trial cadence")
         cadence = re.findall(r"^wildfire_timberborn_cadence_configured interval_ms=(\d+)$", before, re.M)
         require(cadence == [str(200 * period)], "Unexpected dispatcher interval")
-        require(steps == [((i*period+2)//3, i) for i in range(1, rows[-1].step + 1)],
+        require(steps == [(fire.due_tick(i, period), fire.saved_step + i) for i in range(1, rows[-1].step + 1)],
                 "Missing or misaligned Wildfire step")
         verify_dispatches(rows, before)
     version = re.findall(r"^Starting game version (.+)$", before, re.M)
@@ -201,7 +219,8 @@ def verify_dispatches(rows, log):
     """The dispatch timer must fit inside the interval the native clock assigned it."""
     times = [(int(t), float(ms)) for t, ms in re.findall(
         r"^wildfire_timberborn_dispatch_completed tick=(\d+) .*?elapsed_ms=([0-9.]+)", log, re.M)]
-    require([t for t, _ in times] == list(range(1, rows[-1].step + 1)), "Missing dispatch timings")
+    first = rows[-1].fire.saved_step + 1
+    require([t for t, _ in times] == list(range(first, first + rows[-1].step)), "Missing dispatch timings")
     for row in rows:
         window = times[row.step - row.opportunities:row.step]
         require(sum(ms for _, ms in window) <= row.ms + .0005 * len(window),

@@ -7,7 +7,7 @@ from math import floor, isfinite
 from pathlib import Path
 from statistics import median
 
-from compare import intervals, require
+from compare import FireClock, intervals, require
 
 
 @dataclass(frozen=True)
@@ -18,8 +18,8 @@ class Window:
     frames: tuple[float, ...]
 
 
-def measure(trace, unity, end):
-    gaps = intervals(trace, end=end, local=True)
+def measure(trace, unity, end, fire=FireClock()):
+    gaps = intervals(trace, end=end, local=True, fire=fire)
     samples = [tuple(map(int, row.split())) for row in unity.splitlines()]
     require(len(samples) == len(gaps) + 1, "Missing or extra Unity frames")
     native = trace.splitlines()[1:]
@@ -45,8 +45,8 @@ def measure(trace, unity, end):
     return result
 
 
-def read(folder, end):
-    return measure((folder / "native.tsv").read_text(), (folder / "unity.tsv").read_text(), end)
+def read(folder, end, fire=FireClock()):
+    return measure((folder / "native.tsv").read_text(), (folder / "unity.tsv").read_text(), end, fire)
 
 
 def summary(windows):

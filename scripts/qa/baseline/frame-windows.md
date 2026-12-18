@@ -231,6 +231,14 @@ the intervening tick has no Wildfire dispatch. The dispatch timer
 excludes subsequent delivery. Unity peaks cover the whole interval.
 The collection count covers the entire recording.
 
+For a trace starting from a saved Wildfire incident, add `--resume`.
+Use a local trial counter starting at one for the first dispatch after
+loading, even when the settlement has already run thousands of fire
+steps. The tool reads the saved simulation tick and partial fire interval
+from the pinned copy. It checks each native update and each logged fire
+step against that clock before comparing the complete periods. The
+ordinary control and speed sweeps still require pre-Wildfire openings.
+
 ### Testing a cheaper check for changes
 
 On Mac Experimental 1.1.2.9 at 3×, we replayed the same 13-resident

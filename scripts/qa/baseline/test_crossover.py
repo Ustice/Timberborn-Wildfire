@@ -1,6 +1,13 @@
+import base64
+import json
+import struct
 import unittest
+import zipfile
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from crossover import compare, dispatches
+from compare import FireClock, Interval, verify_dispatches
+from crossover import compare, dispatches, saved_clock
 from frame_windows import Window
 
 
@@ -53,6 +60,44 @@ class CrossoverTests(unittest.TestCase):
         for windows, warmup in [(rows[:20], 0), (rows, 1), (rows[1:], 0)]:
             with self.subTest(warmup=warmup, ticks=len(windows)), self.assertRaises(ValueError):
                 compare(windows, [1] * 24, warmup)
+
+    def test_reload_uses_saved_step_and_phase_for_both_frame_and_dispatch_checks(self):
+        header = base64.b64encode(struct.pack("<6I", 4, 1, 100, 50, 33, 91)).decode()
+        runtime = {"Snapshot": "WF\t2\nOWNED\t" + header, "FirePhaseTicks": 4_000_001}
+        with TemporaryDirectory() as directory:
+            save = Path(directory) / "copy.timber"
+            with zipfile.ZipFile(save, "w") as archive:
+                archive.writestr("world.json", json.dumps({"Singletons": {"WildfireRuntime": runtime}}))
+            fire = saved_clock(save)
+        self.assertEqual(fire, FireClock(91, 2))
+        self.assertEqual([fire.due_tick(i) for i in range(1, 4)], [1, 3, 5])
+        rows = [Interval(ms, i, i+1, 0, fire=fire) for i, ms in enumerate([8, 2, 7])]
+        self.assertEqual([r.opportunities for r in rows], [1, 0, 1])
+        log = ("BASELINE local origin=7 speed=3\n"
+               "wildfire_timberborn_dispatch_completed tick=92 elapsed_ms=8\n"
+               "wildfire_timberborn_step_profile tick=92 dispatch_ms=7\n"
+               "wildfire_timberborn_dispatch_completed tick=93 elapsed_ms=6\n"
+               "wildfire_timberborn_step_profile tick=93 dispatch_ms=5\n"
+               "BASELINE complete ticks=3 frames=4\n")
+        self.assertEqual(dispatches(log, 3, 4, fire), [7, 5])
+        verify_dispatches(rows, log)
+        with self.assertRaises(ValueError):
+            dispatches(log, 3, 4)
+        with self.assertRaises(ValueError):
+            verify_dispatches(rows, log.replace("tick=92", "tick=91"))
+        with self.assertRaises(ValueError):
+            verify_dispatches(rows, log.replace("elapsed_ms=6", "elapsed_ms=8"))
+
+    def test_crossover_preserves_the_saved_clock_phase_for_each_arm(self):
+        for phase in range(5):
+            fire = FireClock(120, phase)
+            due = {fire.due_tick(i) for i in range(1, 16)}
+            rows = [Window(t, t in due, (16,), (16,)) for t in range(1, 26)]
+            result = compare(rows, [1] * 15, 0, fire)
+            self.assertEqual((result["outer"]["nativeTicks"], result["inner"]["nativeTicks"]), (10, 10))
+            if phase:
+                with self.assertRaises(ValueError):
+                    compare(rows, [1] * 15, 0)
 
     def test_requires_consecutive_finite_dispatches_and_matching_endpoints(self):
         log = ("BASELINE local origin=896 speed=3\n"
