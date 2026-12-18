@@ -202,3 +202,12 @@ layout puts them at 16, 53 and 90. The layout tests cover both sides,
 a distant worker and a selected beaver before the overlay has a width.
 These coordinates describe the layout. Check the rendered frame for
 obstruction by other panels separately.
+
+On Mac 0.1.0.46 a paused camera pan placed a fetching volunteer at
+0.29% of the viewport width. The pin stopped at the left edge and the
+image check still recognized the complete empty bucket. The three-worker
+bell view separately showed two empty buckets and one full bucket.
+Cancellation kept the full bucket visible until return. The keeper and
+released volunteer had no marker. In the shore delivery trial the same
+volunteer showed empty, full, empty and then no pin. The brigade made
+two shore throws and drew no tank water during that trial.

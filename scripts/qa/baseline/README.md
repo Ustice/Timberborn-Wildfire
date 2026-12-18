@@ -600,3 +600,36 @@ inventory declarations and checking who is present. It falls within
 capture, which falls within dispatch. These times exclude display pacing.
 An independent 30-tick replay of the revised build verified all 18
 dispatches against full observations, including four patches.
+
+### Separating worker waits from simulation time
+
+On the fresh Plains Easy Folktails opening without a fire, the recorder
+and extracted Mac 0.1.0.46 each recorded 288 native ticks. Of the 172
+intervals with a scheduled fire step, 2 reached 25 ms in the control
+and all 172 did with Wildfire. The median paired difference on the
+116 intervening ticks was +0.25 ms. Each row shows median scheduled
+intervals and the paired change between singleton callbacks.
+
+| Speed | Ticks | Recorder (ms) | Wildfire (ms) | Regular to scheduling difference (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 1× | 57 | 16.46 | 33.40 | +12.44 |
+| 2× | 58 | 16.49 | 33.36 | +11.58 |
+| 3× | 57 | 16.50 | 33.35 | +11.38 |
+
+A separate instrumented 1× replay at the same revision timed the game
+thread immediately around each final wait in `SettledFieldWorker`.
+We summed the five waits per dispatch for water and soil, two plant
+ranges, moisture planning and owner validation. Worker execution runs
+alongside other checks. Adding the full worker times would double-count
+that overlap.
+
+Of 144 dispatches, we excluded eight for startup. The 109 steady steps
+used the same criteria as the retained body comparison. Median dispatch
+was 12.49 ms, including 8.88 ms in capture. Median summed wait was
+0.41 ms. This does not measure CPU contention.
+
+Ten of the other 27 dispatches took at least 25 ms. Seven added one
+tree, two added one crop, and one refreshed two plants. None recorded
+a collection during planning. Track single additions separately from
+steady capture when testing changes. These are dispatch times from a
+development trace and cannot be paired to the public build's frames.
