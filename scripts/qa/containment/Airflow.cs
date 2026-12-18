@@ -10,8 +10,7 @@ namespace Wildfire.Research;
 internal static class Airflow
 {
     private const int Length = 8;
-    private const int Steps = 10;
-    private enum Method { Off, NearLow, FarLow, NearHigh, FarHigh, Water, Mist }
+    private enum Method { Off, NearLow, FarLow, NearHigh, FarHigh, Water, Mist, WaterLate, MistLate }
 
     // Six road tiles with an open space at each end, sampled at head height.
     private readonly struct Street(bool hot)
@@ -34,38 +33,53 @@ internal static class Airflow
         var paths = File.ReadLines(FileAt("paths")).Select(int.Parse)
             .Select(i => field.Grid.FromIndex(i)).Select(c => new WalkPoint(c.X, c.Y, c.Z)).ToArray();
         var seeds = new[] { field.Seed }.Concat(File.ReadLines(FileAt("airflow-seeds")).Select(uint.Parse)).ToArray();
+        bool repeated = File.Exists(FileAt("repeat-smoke"));
         output.WriteLine("seed,scenario,method,moved,dose,unsafeAir,blocked,clearSteps,near,far,tainted," +
-            "taintedEnds,allClear,networkBlocked,flameSteps,wetBands,captured,ash,taintedAsh,heat");
+            "taintedEnds,allClear,networkBlocked,flameSteps,wetBands,captured,ash,taintedAsh,heat,emitted,longest");
         foreach (string scenario in new[] { "hot", "clean", "toxic", "cleanReverse", "toxicReverse" })
         {
+            if (repeated && scenario == "hot") continue;
             var road = new Street(scenario == "hot");
             var start = FireSimSnapshotValidation.ValidateAndClone(field);
             for (int j = 0; j < Length; j++)
                 if (PackedCell.Terrain(start.Cells[road.Head(j)]) != 0)
                     throw new InvalidDataException("Blocked street.");
-            if (scenario != "hot")
+            int source = scenario.EndsWith("Reverse", StringComparison.Ordinal) ? 5 : 2;
+            byte grade = scenario.StartsWith("toxic", StringComparison.Ordinal) ? (byte)7 : (byte)0;
+            if (!repeated && scenario != "hot")
             {
                 // A controlled puff on another, cold street in the same save.
-                int cell = road.Head(scenario.EndsWith("Reverse", StringComparison.Ordinal) ? 5 : 2);
+                int cell = road.Head(source);
                 var air = WildfireTransportFieldState.Unpack(start.TransportFields[cell]);
                 if (air.Smoke != 0) throw new InvalidDataException("Expected clear air.");
-                start.TransportFields[cell] = (air with
-                {
-                    Smoke = 7, SmokeContamination = (byte)(scenario.StartsWith("toxic", StringComparison.Ordinal) ? 7 : 0)
-                }).Pack();
+                start.TransportFields[cell] = (air with { Smoke = 7, SmokeContamination = grade }).Pack();
             }
             foreach (uint seed in seeds)
             foreach (Method method in Enum.GetValues(typeof(Method)))
             {
-                var score = Replay(shader, wind, start with { Seed = seed }, road, method, paths);
+                if (!repeated && method is Method.MistLate or Method.WaterLate) continue;
+                var score = Replay(shader, wind, start with { Seed = seed }, road, method, paths,
+                    repeated ? new Plume(source, grade) : null);
                 output.WriteLine($"{seed},{scenario},{method},{score}");
             }
             output.Flush();
         }
     }
 
+    private sealed class Plume(int source, byte grade)
+    {
+        internal void Emit(Span<WildfireTransportFieldState> heads, Score score)
+        {
+            var cloud = heads[source];
+            if (cloud.Smoke > 3 || cloud.Smoke != 0 && cloud.SmokeContamination != grade)
+                throw new InvalidDataException("Cannot supply the same smoke dose to every method.");
+            heads[source] = cloud with { Smoke = (byte)(cloud.Smoke + 4), SmokeContamination = grade };
+            score.Emitted += 4;
+        }
+    }
+
     private static Score Replay(ComputeShader shader, ITimberbornWindProvider wind,
-        FireSimSnapshot start, Street road, Method method, WalkPoint[] paths)
+        FireSimSnapshot start, Street road, Method method, WalkPoint[] paths, Plume plume)
     {
         var clone = UnityEngine.Object.Instantiate(shader);
         try
@@ -75,20 +89,15 @@ internal static class Airflow
             IReadOnlyList<ushort> cells = start.Cells;
             IReadOnlyList<uint> air = start.TransportFields;
             int flames = start.Cells.Count(cell => PackedCell.BurningLevel(cell) > 0);
-            int flow = method switch
-            {
-                Method.NearLow => -2,
-                Method.FarLow => 2,
-                Method.NearHigh => -7,
-                Method.FarHigh => 7,
-                _ => 0
-            };
             var score = new Score();
-            for (int age = 1; age <= Steps; age++)
+            var treatment = new Treatment(road, method, plume, score);
+            int steps = plume is null ? 10 : 12;
+            for (int age = 1; age <= steps; age++)
             {
-                if (flow != 0) score.Moved += Push(road, cells, air, flow, sim.RegisterChange);
-                if ((method is Method.Mist or Method.Water) && (age - 1) % 3 == 0)
-                    Mist(road, cells, air, sim.RegisterChange, score, method == Method.Mist);
+                // Registering an edit invalidates the settled views. Finish
+                // every read before handing the batch to the simulator.
+                var changes = treatment.Plan(age, cells, air);
+                foreach (var change in changes) sim.RegisterChange(change);
                 var result = sim.Tick();
                 if (result.Tick != start.Tick + age) throw new InvalidDataException("Missing step.");
                 foreach (var change in result.Deltas)
@@ -111,91 +120,122 @@ internal static class Airflow
         finally { UnityEngine.Object.DestroyImmediate(clone); }
     }
 
-    // Walk back from the outlet. A parcel may travel at most one tile per
-    // pulse. Stop the jet at an obstruction and leave unlike grades unmixed.
-    private static int Push(Street road, IReadOnlyList<ushort> cells, IReadOnlyList<uint> air,
-        int flow, Action<FireSimChange> send)
+    private sealed class Treatment(Street road, Method method, Plume plume, Score score)
     {
-        Span<int> density = stackalloc int[Length];
-        Span<int> taint = stackalloc int[Length];
-        int mass = 0, pollution = 0;
-        for (int j = 0; j < Length; j++)
+        private readonly List<FireSimChange> _edits = new(2 * Length);
+
+        private int Flow => method switch
         {
-            var gas = WildfireTransportFieldState.Unpack(air[road.Head(j)]);
-            density[j] = gas.Smoke;
-            taint[j] = gas.SmokeContamination;
-            mass += density[j];
-            pollution += density[j] * taint[j];
+            Method.NearLow => -2,
+            Method.FarLow => 2,
+            Method.NearHigh => -7,
+            Method.FarHigh => 7,
+            _ => 0
+        };
+        private int SprayPhase => method switch
+        {
+            Method.Water or Method.Mist => 0,
+            Method.WaterLate or Method.MistLate => 1,
+            _ => -1
+        };
+
+        // Resolve the source and the intervention together. Only one final
+        // change may be submitted per cell, even if a fan empties the source.
+        internal List<FireSimChange> Plan(int age, IReadOnlyList<ushort> cells, IReadOnlyList<uint> air)
+        {
+            _edits.Clear();
+            int phase = (age - 1) % 3;
+            bool emit = phase == 0 && plume is not null;
+            bool wet = phase == SprayPhase;
+            if (!emit && Flow == 0 && !wet) return _edits;
+            Span<WildfireTransportFieldState> heads = stackalloc WildfireTransportFieldState[Length];
+            for (int j = 0; j < Length; j++)
+                heads[j] = WildfireTransportFieldState.Unpack(air[road.Head(j)]);
+            if (emit) plume.Emit(heads, score);
+            if (Flow != 0) score.Moved += Push(cells, heads);
+            for (int j = 0; j < Length; j++)
+            {
+                int i = road.Head(j);
+                bool spray = wet && j > 0 && j < Length - 1;
+                if (spray) heads[j] = Mist(road.Road(j), i, heads[j], cells, air);
+                var before = WildfireTransportFieldState.Unpack(air[i]);
+                var after = heads[j];
+                if (before.Smoke != after.Smoke || before.SmokeContamination != after.SmokeContamination)
+                    _edits.Add(new(i, SetSmoke: after.Smoke, SetSmokeContamination: after.SmokeContamination,
+                        AddWater: spray ? (byte)1 : null));
+                else if (spray) _edits.Add(new(i, AddWater: 1));
+            }
+            return _edits;
         }
 
-        int step = Math.Sign(flow);
-        int start = step > 0 ? 1 : Length - 2;
-        int last = step > 0 ? Length - 1 : 0;
-        int end = start, moved = 0;
-        while (end != last && PackedCell.Terrain(cells[road.Head(end)]) == 0) end += step;
-        for (int dst = end; dst != start; dst -= step)
+        // Work back from the outlet so a parcel travels at most one tile.
+        private int Push(IReadOnlyList<ushort> cells, Span<WildfireTransportFieldState> heads)
         {
-            if (PackedCell.Terrain(cells[road.Head(dst)]) != 0) continue;
-            int src = dst - step;
-            if (density[dst] != 0 && taint[src] != taint[dst]) continue;
-            int amount = Math.Min(Math.Abs(flow), Math.Min(7 - density[dst], density[src]));
-            if (amount == 0) continue;
-            moved += amount;
-            density[dst] += amount;
-            density[src] -= amount;
-            taint[dst] = taint[src];
-            if (density[src] == 0) taint[src] = 0;
+            var before = Totals(heads);
+            int step = Math.Sign(Flow);
+            int start = step > 0 ? 1 : Length - 2;
+            int last = step > 0 ? Length - 1 : 0;
+            int end = start, moved = 0;
+            while (end != last && PackedCell.Terrain(cells[road.Head(end)]) == 0) end += step;
+            for (int dst = end; dst != start; dst -= step)
+            {
+                if (PackedCell.Terrain(cells[road.Head(dst)]) != 0) continue;
+                int src = dst - step;
+                var inlet = heads[src];
+                var outlet = heads[dst];
+                if (outlet.Smoke != 0 && inlet.SmokeContamination != outlet.SmokeContamination) continue;
+                int amount = Math.Min(Math.Abs(Flow), Math.Min(7 - outlet.Smoke, inlet.Smoke));
+                if (amount == 0) continue;
+                moved += amount;
+                heads[dst] = outlet with { Smoke = (byte)(outlet.Smoke + amount), SmokeContamination = inlet.SmokeContamination };
+                heads[src] = inlet with { Smoke = (byte)(inlet.Smoke - amount),
+                    SmokeContamination = amount == inlet.Smoke ? (byte)0 : inlet.SmokeContamination };
+            }
+            if (Totals(heads) != before) throw new InvalidDataException("Unbalanced fan pulse.");
+            return moved;
         }
-        for (int j = 0; j < Length; j++)
-        {
-            int i = road.Head(j);
-            var gas = WildfireTransportFieldState.Unpack(air[i]);
-            mass -= density[j];
-            pollution -= density[j] * taint[j];
-            if (gas.Smoke != density[j] || gas.SmokeContamination != taint[j])
-                send(new FireSimChange(i, SetSmoke: (byte)density[j], SetSmokeContamination: (byte)taint[j]));
-        }
-        if (mass != 0 || pollution != 0) throw new InvalidDataException("Unbalanced fan pulse.");
-        return moved;
-    }
 
-    // Hypothetical mist pulse. Wet both levels, and precipitate two density
-    // bands into one ash unit only if the landing surface can keep its grade.
-    // Water payment and staffing are deliberately outside this field study.
-    private static void Mist(Street road, IReadOnlyList<ushort> cells, IReadOnlyList<uint> air,
-        Action<FireSimChange> send, Score score, bool precipitate)
-    {
-        for (int j = 1; j < Length - 1; j++)
+        private static (int, int) Totals(ReadOnlySpan<WildfireTransportFieldState> heads)
         {
-            int lower = road.Road(j), upper = road.Head(j);
+            int mass = 0, pollution = 0;
+            foreach (var gas in heads)
+            {
+                mass += gas.Smoke;
+                pollution += gas.Smoke * gas.SmokeContamination;
+            }
+            return (mass, pollution);
+        }
+
+        // Hypothetical mist pulse. Preserve grade and stop collecting on a full
+        // surface. Water payment and staffing remain outside this field study.
+        private WildfireTransportFieldState Mist(int lower, int upper, WildfireTransportFieldState cloud,
+            IReadOnlyList<ushort> cells, IReadOnlyList<uint> air)
+        {
             if (PackedCell.Terrain(cells[lower]) == 0 || PackedCell.Terrain(cells[upper]) != 0)
                 throw new InvalidDataException("Expected a path with open air above it.");
             var floor = WildfireTransportFieldState.Unpack(air[lower]);
-            var cloud = WildfireTransportFieldState.Unpack(air[upper]);
-            bool capture = precipitate && cloud.Smoke >= 2 && floor.Ash < 3 &&
-                (floor.Ash == 0 || floor.AshContamination == cloud.SmokeContamination);
             if (PackedCell.Water(cells[lower]) < 3) score.WetBands++;
             if (PackedCell.Water(cells[upper]) < 3) score.WetBands++;
-            if (!capture)
+            if (method is not (Method.Mist or Method.MistLate) || cloud.Smoke < 2 || floor.Ash >= 3 ||
+                floor.Ash != 0 && floor.AshContamination != cloud.SmokeContamination)
             {
-                send(new FireSimChange(lower, AddWater: 1));
-                send(new FireSimChange(upper, AddWater: 1));
-                continue;
+                _edits.Add(new(lower, AddWater: 1));
+                return cloud;
             }
             score.Captured++;
-            send(new FireSimChange(lower, AddWater: 1, AddAsh: 1, SetAshContamination: cloud.SmokeContamination));
-            send(new FireSimChange(upper, AddWater: 1, SetSmoke: (byte)(cloud.Smoke - 2),
-                SetSmokeContamination: cloud.Smoke == 2 ? (byte)0 : cloud.SmokeContamination));
+            _edits.Add(new(lower, AddWater: 1, AddAsh: 1, SetAshContamination: cloud.SmokeContamination));
+            return cloud with { Smoke = (byte)(cloud.Smoke - 2),
+                SmokeContamination = cloud.Smoke == 2 ? (byte)0 : cloud.SmokeContamination };
         }
     }
 
     private sealed class Score
     {
-        public int Moved, FlameSteps, WetBands, Captured, Heat;
+        public int Moved, FlameSteps, WetBands, Captured, Heat, Emitted;
         private int _ash, _taintedAsh;
         private int _dose, _unsafeAir, _blocked, _clearSteps, _near, _far, _tainted, _taintedEnds;
 
-        private int _allClear, _networkBlocked;
+        private int _allClear, _networkBlocked, _run, _longest;
 
         internal void Observe(Street road, WalkHazards field, IReadOnlyList<uint> air, WalkPoint[] paths)
         {
@@ -228,11 +268,13 @@ internal static class Airflow
             }
             if (clear) _clearSteps++;
             if (clear && endsClear) _allClear++;
+            _run = clear && endsClear ? _run + 1 : 0;
+            _longest = Math.Max(_run, _longest);
         }
 
         public override string ToString() =>
             $"{Moved},{_dose},{_unsafeAir},{_blocked},{_clearSteps},{_near},{_far},{_tainted}," +
             $"{_taintedEnds},{_allClear},{_networkBlocked},{FlameSteps}," +
-            $"{WetBands},{Captured},{_ash},{_taintedAsh},{Heat}";
+            $"{WetBands},{Captured},{_ash},{_taintedAsh},{Heat},{Emitted},{_longest}";
     }
 }

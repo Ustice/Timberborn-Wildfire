@@ -21,3 +21,16 @@ class AirflowTest(unittest.TestCase):
             compare([*rows[:-1], dict(rows[-1], allClear=10, near=1)], [7])
         with self.assertRaisesRegex(ValueError, "exposure"):
             compare([*rows[:-1], dict(rows[-1], networkBlocked=0, far=1)], [7])
+
+    def test_repeated_smoke_requires_equal_emissions_and_a_possible_clear_run(self):
+        rows = [dict(scenario=case, seed=seed, method=method, moved=0, ash=0, taintedAsh=0, wetBands=0,
+                     captured=0, blocked=3, clearSteps=9, near=0, far=0, unsafeAir=3, tainted=0,
+                     taintedEnds=0, networkBlocked=3, allClear=9, longest=3, emitted=16)
+                for case in ("clean", "toxic", "cleanReverse", "toxicReverse") for seed in (RECORDED, 7)
+                for method in (*METHODS, "WaterLate", "MistLate")]
+        paired = compare(rows, [7], repeated=True)
+        self.assertEqual(paired["toxicReverse", 7, "MistLate"]["longest"], 3)
+        for changed, message in [({"emitted": 15}, "dose"), ({"longest": 2}, "interval"),
+                                 ({"longest": 10}, "interval"), ({"moved": 4}, "Unpowered")]:
+            with self.subTest(changed), self.assertRaisesRegex(ValueError, message):
+                compare(rows[:-1] + [dict(rows[-1], **changed)], [7], repeated=True)

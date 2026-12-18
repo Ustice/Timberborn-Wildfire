@@ -2607,3 +2607,46 @@ The active fields first differed on step 8. The deeper release peaked at just 0.
 Each run also matched its corresponding 0.1.0.34 archive on the opening clock, seed, packed fields, wind and all 250 subsequent active field observations. The comparison covers the observed cells. Native inventories and water depths can still differ.
 
 We reloaded the smaller release at dawn. The paused save preserved the Wildfire state, component records and native goods. Over the following 461 fire steps the last flames appeared at 16, smoke at 20 and heat at 24. At the next dawn 818 cells still held ash. All 106 damage records persisted with 284 damage units, and the final marker check found no paths marked for repair.
+
+### December 18 · Repeated smoke on a street
+
+A fan that opens a road for two steps at a time may leave a bucket brigade
+stranded. We measured the longest continuous opening alongside total clear
+time. The test used the extracted 0.1.0.52 Mac package, Metal and the cold
+street from [the first comparison](#december-15--where-the-smoke-goes).
+These interventions exist only in the replay.
+
+We injected four density bands at head height on steps 1, 4, 7 and 10.
+A fan ran every step. Mist or water alone ran four times, either together
+with the source or one step later. Each run covered 12 steps. The table
+uses the first source position, 32 seeds and 384 post-step observations
+per column. A clear step requires all eight path positions, including both
+junctions, to pass the normal risk check. The last two columns give the
+median of each run's longest uninterrupted clear stretch in steps.
+
+| Intervention | Clean clear steps | Toxic clear steps | Clean longest | Toxic longest |
+| --- | ---: | ---: | ---: | ---: |
+| Off or water alone at either timing | 212 | 78 | 2 | 2 |
+| Low fan toward the closer junction | 384 | 266 | 12 | 2 |
+| High fan toward the closer junction | 266 | 78 | 2 | 2 |
+| Mist with each emission | 355 | 218 | 9 | 2 |
+| Mist one step later | 258 | 179 | 2 | 2 |
+
+The high fan cleared the middle of the toxic street for 241 steps but
+exposed the outlet for 163. With the source at the opposite end and the
+fan also reversed, we counted 19 more blocked path observations across
+the 188-tile network than with the fan off. A direction preview needs to
+include the outlet.
+
+With toxic smoke, both mist timings left 96 units of contaminated ash on
+the street across 32 runs, compared with 32 without mist. Spraying early
+helped clean smoke much more than spraying late. Early mist acts in the
+same input batch as the source, so a sensor that reacts after smoke appears
+cannot assume that result. Test a staffed tower that can start before the
+plume arrives. This replay measures field conditions only. It does not
+establish travel time, water consumption, power cost or labor.
+
+Two independent Metal replays produced identical results across all
+1,188 repeated-source cases. The original ten-step study reproduced
+all previous measurements across its 1,155 cases on this same package.
+See the [test plan](../TEST_PLAN.md) for the replay command.

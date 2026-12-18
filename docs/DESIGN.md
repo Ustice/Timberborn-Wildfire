@@ -107,6 +107,8 @@ Faction direction for future playtests. Folktails emphasize prevention. Iron Tee
 
 The [first street comparison](qa/settlement-season.md#december-15--where-the-smoke-goes) favors showing the outlet in the fan placement preview. A short, strong push can transfer the entire hazard to a junction. Try aiming across a road toward an unoccupied tile and compare the risk along the whole route. Mist needs a visible fallout footprint, particularly near farms. These are experimental designs.
 
+With [repeated smoke](qa/settlement-season.md#december-18--repeated-smoke-on-a-street), a gentle fan kept a clean-smoke street open throughout the trial. With contaminated smoke the median longest opening was just two fire steps. Show where the air goes and test whether a volunteer can finish the walk. For mist, compare preventive operation with waiting for an Air Quality Sensor. One step of delay shortened the median clean-smoke opening from nine steps to two in this experiment.
+
 Compare the same ignition and weather with the same preparation budget. Record heat before ignition, viable access routes, work interrupted, water, power, fallout and structural losses. Keep automation player-built through the existing sensors and logic.
 
 ### Explosions and stored goods
