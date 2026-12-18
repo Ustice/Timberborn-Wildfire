@@ -26,12 +26,12 @@ public sealed partial class TimberbornNativeMaterialRegistry
 
     private sealed class RegistryCopy
     {
-        private Dictionary<Guid, Entry>.Enumerator _entries;
-        private Dictionary<int, TimberbornResolvedMaterialCell>.Enumerator _cells;
+        private IEnumerator<KeyValuePair<Guid, Entry>> _entries;
+        private IEnumerator<KeyValuePair<int, TimberbornResolvedMaterialCell>> _cells;
         private readonly int _entryCount;
         private readonly int _cellCount;
-        internal Dictionary<Guid, Entry> Entries { get; }
-        internal Dictionary<int, TimberbornResolvedMaterialCell> Cells { get; }
+        internal MaterialPages<Guid, Entry> Entries { get; }
+        internal MaterialPages<int, TimberbornResolvedMaterialCell> Cells { get; }
         internal int Count => Entries.Count + Cells.Count;
 
         internal RegistryCopy(TimberbornNativeMaterialRegistry source)
@@ -40,9 +40,8 @@ public sealed partial class TimberbornNativeMaterialRegistry
             _cells = source._cells.GetEnumerator();
             _entryCount = source._entries.Count;
             _cellCount = source._cells.Count;
-            // Leave room for a few arrivals without resizing at the boundary.
-            Entries = new(_entryCount + 8);
-            Cells = new(_cellCount + 8);
+            Entries = new();
+            Cells = new();
         }
 
         internal int Advance(int budget)

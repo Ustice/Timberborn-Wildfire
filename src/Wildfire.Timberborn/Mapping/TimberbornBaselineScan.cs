@@ -13,7 +13,7 @@ internal sealed class TimberbornBaselineScan
     private bool _ownersMatch;
     private FireSimStepCoordinator.SettledMaterialRead? _read;
     private TimberbornNativeMaterialRegistry? _registry;
-    private IReadOnlyDictionary<int, TimberbornResolvedMaterialCell>? _desired;
+    private MaterialPages<int, TimberbornResolvedMaterialCell>? _desired;
     private int _through;
     private bool _stopped;
 #if WILDFIRE_STAGE_TRACE
@@ -150,6 +150,16 @@ internal sealed class TimberbornBaselineScan
     internal int AvailablePrefix(FireSimSnapshot snapshot) =>
         _registry is null ? 0 : CheckedPrefix(snapshot, _registry);
 
+    // An unfinished or failed owner pass proves nothing about the sparse
+    // scan. Even a complete pass is valid only for these exact planes.
+    internal IEnumerable<KeyValuePair<int, TimberbornResolvedMaterialCell>> OwnersToCheck(
+        FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry current)
+    {
+        if (!_ownersMatch || _read?.Matches(snapshot) != true || _registry is null ||
+            _registry.Grid != current.Grid || !SameLayout(_registry)) return current.DesiredCells;
+        return current.DesiredCells.Unshared(_desired);
+    }
+
     // The read is exact even when the guarded native capture builds a different
     // registry. Every checked cell either matched its old static baseline or was
     // covered by a desired owner. Recheck both kinds of exceptions. New owners
@@ -173,7 +183,7 @@ internal sealed class TimberbornBaselineScan
 
         if (!ReferenceEquals(_desired, current.DesiredCells))
         {
-            foreach (var pair in _registry.DesiredCells)
+            foreach (var pair in _registry.DesiredCells.Unshared(current.DesiredCells))
             {
                 int i = pair.Key;
                 // Changed baselines were checked above, including removals.
