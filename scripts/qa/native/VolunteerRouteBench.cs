@@ -41,6 +41,13 @@ internal static class VolunteerRouteBench
         Require(pick.Pickup == bank && pick.Approach == At(6, 4) && routes.Obstruction == null &&
             field.SafeRoute(home, bank) && field.SafeRoute(bank, pick.Approach) && !field.SafeRoute(home, pick.Approach),
             "Rejected a safe trip via water");
+        // Four nearer water tiles occupied by structures precede the only
+        // usable intake. The same safe side road must still reach the fire.
+        var crowded = new[] { 1, 2, 4, 5 }
+            .Select(x => (new Vector3Int(x, 3, 1), At(x, 4))).Concat(options);
+        bool Usable(Vector3Int input, Vector3 _) => input.y == 7;
+        Require(routes.Plan(field, home, start.Value, crowded).Any(trip => Usable(trip.Input, trip.Pickup)),
+            "Occupied water used up the preview before the open bank");
         Smoke(board, 5, 5, true);
         Require(!routes.Plan(field, home, start.Value, options).Any() &&
             routes.Obstruction?.Inspect(field) is { X: 5, Y: 5, Z: 2 }, "Missing the actual second-leg hazard");
