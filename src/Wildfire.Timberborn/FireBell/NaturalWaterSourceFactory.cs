@@ -41,9 +41,11 @@ internal sealed class NaturalWaterSourceFactory
 
     private Blueprint IntakeBlueprint => _specs.GetSingleSpec<NaturalWaterIntakeSpec>().Blueprint;
 
+    internal bool CanUseBank(Vector3Int input, Vector3 bank) => CheckSite(input, bank, out _);
+
     // An existing intake occupies its own tile. A refused owner still
     // blocks replacement until the game removes it.
-    internal bool CanUseBank(Vector3Int input, Vector3 bank, out TimberbornNaturalWaterSource? existing)
+    private bool CheckSite(Vector3Int input, Vector3 bank, out TimberbornNaturalWaterSource? existing)
     {
         existing = _boundary.IntakeAt(input);
         if (existing is not null) return IsUsable(existing, bank);
@@ -54,7 +56,7 @@ internal sealed class NaturalWaterSourceFactory
     internal bool TryGetOrCreate(Vector3Int inputCoordinate, Vector3 shorelinePoint, out TimberbornNaturalWaterSource source)
     {
         source = null!;
-        if (!CanUseBank(inputCoordinate, shorelinePoint, out var existing)) return false;
+        if (!CheckSite(inputCoordinate, shorelinePoint, out var existing)) return false;
         source = existing ?? CreateOwnedIntake(IntakeBlueprint, inputCoordinate, shorelinePoint);
         return true;
     }

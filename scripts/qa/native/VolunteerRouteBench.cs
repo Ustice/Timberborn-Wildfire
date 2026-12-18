@@ -45,8 +45,11 @@ internal static class VolunteerRouteBench
         // usable intake. The same safe side road must still reach the fire.
         var crowded = new[] { 1, 2, 4, 5 }
             .Select(x => (new Vector3Int(x, 3, 1), At(x, 4))).Concat(options);
+        int inspected = 0;
+        _ = routes.Plan(field, home, start.Value, crowded, (_, _) => { inspected++; return true; }).ToArray();
+        Require(inspected == 4, $"Inspected {inspected} sites with a blocked preview");
         bool Usable(Vector3Int input, Vector3 _) => input.y == 7;
-        Require(routes.Plan(field, home, start.Value, crowded).Any(trip => Usable(trip.Input, trip.Pickup)),
+        Require(routes.Plan(field, home, start.Value, crowded, Usable).Single().Pickup == bank,
             "Occupied water used up the preview before the open bank");
         Smoke(board, 5, 5, true);
         Require(!routes.Plan(field, home, start.Value, options).Any() &&
@@ -83,6 +86,11 @@ internal static class VolunteerRouteBench
         var pick = routes.Plan(field, home, target, new[] { west }).Single();
         Require(pick.Approach == bank && routes.Obstruction == null && WardenTargetSelector.InReach(target.Center, bank),
             "Missing the safer throw from the west");
+        var occupied = (new Vector3Int(4, 5, 1), bank);
+        var alternate = routes.Plan(field, home, target, new[] { occupied, west },
+            (input, _) => input == west.Item1).Single();
+        Require(alternate.Input == west.Item1 && alternate.Approach == bank,
+            "A blocked intake hid an available one at the same throwing position");
         var east = (new Vector3Int(8, 5, 1), At(8, 4));
         var preferred = routes.Plan(field, home, target, new[] { west, east }).First();
         Require(preferred.Input == east.Item1 && preferred.Approach == target.Approach && routes.Obstruction == null,

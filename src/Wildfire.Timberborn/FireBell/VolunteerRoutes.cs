@@ -16,7 +16,7 @@ internal sealed class VolunteerRoutes
 
     internal IEnumerable<(T Input, Vector3 Pickup, Vector3 Approach)> Plan<T>(
         FireSafetyField field, Vector3 origin, VolunteerAim target,
-        IEnumerable<(T Input, Vector3 Pickup)> banks)
+        IEnumerable<(T Input, Vector3 Pickup)> banks, Func<T, Vector3, bool>? canUse = null)
     {
         Obstruction = target.Obstruction;
         (T Input, Vector3 Pickup)? blocked = null;
@@ -32,13 +32,11 @@ internal sealed class VolunteerRoutes
             return distance;
         }
 
-        // With no clear preview, bound the extra work at a long waterfront.
-        // The ranker measures each footing once, in lower-bound order.
-        int checks = 0;
-        double? Fetch(Vector3 shore) => target.Obstruction.HasValue && ++checks > BlockedPreviewLimit
-            ? null : field.SafeDistance(origin, shore);
-
-        foreach (var bank in Rank(banks, origin, target.Approach, target.Center, Fetch, Delivery))
+        // If smoke blocked the initial preview, limit the extra pathfinding
+        // to four distinct footings that actually have a usable supply.
+        int limit = target.Obstruction.HasValue ? BlockedPreviewLimit : int.MaxValue;
+        foreach (var bank in Rank(banks, origin, target.Approach, target.Center,
+            shore => field.SafeDistance(origin, shore), Delivery, canUse, limit))
         {
             Obstruction = null;
             yield return (bank.Input, bank.Pickup, target.Approach);
@@ -54,7 +52,8 @@ internal sealed class VolunteerRoutes
 
     internal static IEnumerable<(T Input, Vector3 Pickup)> Rank<T>(
         IEnumerable<(T Input, Vector3 Pickup)> candidates, Vector3 origin, Vector3 approach,
-        Vector3 fire, Func<Vector3, double?> fetchDistance, Func<(T Input, Vector3 Pickup), double?> deliveryDistance)
+        Vector3 fire, Func<Vector3, double?> fetchDistance, Func<(T Input, Vector3 Pickup), double?> deliveryDistance,
+        Func<T, Vector3, bool>? canUse = null, int limit = int.MaxValue)
     {
         var start = FireSafetyField.Point(origin);
         var end = FireSafetyField.Point(approach);
@@ -65,7 +64,14 @@ internal sealed class VolunteerRoutes
         double? Measure((T Input, Vector3 Pickup) candidate)
         {
             var shore = candidate.Pickup;
-            if (distances.TryGetValue(shore, out var cached)) return cached;
+            bool measured = distances.TryGetValue(shore, out var cached);
+            if (measured && !cached.HasValue) return null;
+            if (!measured && distances.Count >= limit) return null;
+            // A path belongs to a footing. Permission to draw water belongs
+            // to the individual column, even when two share that path.
+            // Tank offers have already checked the inventory at each door.
+            if (canUse is not null && !canUse(candidate.Input, shore)) return null;
+            if (measured) return cached;
             var fetch = fetchDistance(shore);
             // Keep a safe fallback walk in case the worker stops short or the
             // target changes. A throw from the bank needs no second walk.
