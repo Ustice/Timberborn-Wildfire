@@ -39,6 +39,13 @@ internal sealed class ResponseBoard : IGpuFireSimulator, ITimberbornCellFieldRea
 
     internal FireSafetyField Field(NativeResourceCoordinator resources, INavigationService navigation = null)
     {
+        navigation ??= (INavigationService)FormatterServices.GetUninitializedObject(typeof(INavigationService).Assembly
+            .GetType("Timberborn.Navigation.NavigationService", true));
+        return new FireSafetyField(Runtime(resources), navigation);
+    }
+
+    internal TimberbornFireRuntime Runtime(NativeResourceCoordinator resources)
+    {
         var runtime = Empty<TimberbornFireRuntime>();
         var init = new TimberbornRuntimeInitialization();
         init.Load();
@@ -49,8 +56,6 @@ internal sealed class ResponseBoard : IGpuFireSimulator, ITimberbornCellFieldRea
         Set(runtime, "_fireSystem", new TimberbornFireSystem(this));
         Set(runtime, "_observedCellsReader", this);
         Set(runtime, "_observedTransportReader", this);
-        navigation ??= (INavigationService)FormatterServices.GetUninitializedObject(typeof(INavigationService).Assembly
-            .GetType("Timberborn.Navigation.NavigationService", true));
-        return new FireSafetyField(runtime, navigation);
+        return runtime;
     }
 }
