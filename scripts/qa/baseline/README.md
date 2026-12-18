@@ -634,6 +634,20 @@ a collection during planning. Track single additions separately from
 steady capture when testing changes. These are dispatch times from a
 development trace and cannot be paired to the public build's frames.
 
+For the same 109 steady dispatches we measured the time outside capture
+by subtracting each step’s `capture_ms` from its `dispatch_ms` before
+taking the median. The remainder was 3.48 ms (90th percentile 5.89 ms).
+Only 21 of 109 remainders fit a 3 ms target. Inside capture, the interval
+from starting body checks through joining the field reader took 6.85 ms
+at the median. The water and soil job took 6.00 ms and the body checks
+took 6.77 ms with the plant waits included. These overlap.
+
+Subtracting just that shared interval left a median 5.43 ms of dispatch
+work. None of the 109 remainders fit 3 ms. These are timings from the
+original run. Moving the reads could change contention and other costs.
+A scheduling experiment should measure the rest of the dispatch too,
+including the final checks and publication of closures.
+
 ### Staging newly arrived plants
 
 In a private 3× Plains comparison, 900 native ticks gave 540 dispatches.

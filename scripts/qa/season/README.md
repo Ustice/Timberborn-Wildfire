@@ -774,6 +774,16 @@ the building, changes employment or removes water. Compare the panel with
 native blocking and the independently recorded field. Watch through cooling
 and the return to duty. Keep the saves, captures and logs private.
 
+On Mac Experimental 1.1.2.9 the peak heat inside the station fell from
+10 to 7, 5 and then 3. The native blocker dismissed the Warden for the
+first three steps while the workplace stayed enabled. With 0.1.0.47 the
+post still reported itself operational and suggested checking employment
+priority. With 0.1.0.48 the panel explained the heat closure, cleared it
+at step four and showed the same Warden back on watch. The station kept
+five water. All 20 sampled fields matched across builds. This test added
+heat directly. The separate Unity coverage check exercises persistent
+damage, a blocked bell and an overlapping staffed post.
+
 ### Two sprays from one Warden tank
 
 Set `WILDFIRE_WARDEN_FOAM=1` on a fresh `iron.ts stocked-standard PARENT_ID` with the pinned shader and no artificial smoke. The private observer checks that the Grease Factory still offers Grease and adds one finished cartridge to the empty station. Normal jobs deliver the water. The auditor checks the first wet cell, the equipment and station before and between shots, a bubble capture, the distinct applications and the refill at dawn. The instant between shots can be brief. Finishing a native tick to save can move the worker from retargeting to the next approach.
