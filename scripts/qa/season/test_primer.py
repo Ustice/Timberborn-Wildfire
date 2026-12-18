@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 
 from foam import check_trip
 from grove import SITES
-from primer import paired_arm, schedules, spray_stops, trial
+from primer import paired_arm, same_build, schedules, spray_stops, station_draws, trial
 
 
 class PrimerTest(unittest.TestCase):
@@ -64,6 +64,51 @@ class PrimerTest(unittest.TestCase):
             schedules([(14, SITES[0]), *foam[1:]], water)
         with self.assertRaisesRegex(ValueError, "oak targets"):
             schedules([*foam[:-1], foam[0]], water)
+
+    def test_reignition_keeps_the_refill_in_the_full_water_replay_only(self):
+        foam = list(zip((8, 10, 20, 30, 42), SITES))
+        water = list(zip((8, 18, 28, 38, 49, 66), (SITES[0], SITES[1], SITES[0], *SITES[2:])))
+        plans = schedules(foam, water)
+        self.assertEqual(plans["four"], water[:4])
+        self.assertEqual(plans["water"], water)
+        with self.assertRaisesRegex(ValueError, "oak targets"):
+            schedules(foam, [*water[:2], (28, SITES[1]), *water[3:]])
+        with self.assertRaisesRegex(ValueError, "oak targets"):
+            schedules(foam, water[:5])
+
+    def test_sixth_tank_requires_an_empty_station_then_refill_then_pickup(self):
+        ticks = [605, 615, 625, 635, 646, 663]
+        rows = [f"WARDEN tick={t} staff=1 stock={stock} fetching=False phase=Returning "
+                "loaded=False reason=Applied status=Responding"
+                for t, stock in zip(ticks, (4, 3, 2, 1, 0, 4))]
+        rows[5:5] = [
+            "WARDEN tick=650 staff=1 stock=0 fetching=True phase=Idle loaded=False reason=NoWater status=Fetching",
+            "WARDEN tick=657 staff=1 stock=5 fetching=False phase=Fetching loaded=False reason=None status=Responding",
+            "WARDEN tick=657 staff=1 stock=4 fetching=False phase=Approaching loaded=True reason=None status=Responding",
+        ]
+        station_draws("\n".join(rows), ticks)
+        for index in (5, 6, 7):
+            with self.assertRaisesRegex(ValueError, "mid-fire refill"):
+                station_draws("\n".join(rows[:index] + rows[index+1:]), ticks)
+        with self.assertRaisesRegex(ValueError, "station draw"):
+            station_draws("\n".join(rows[:-1]), ticks)
+        with self.assertRaisesRegex(ValueError, "mid-fire refill"):
+            station_draws("\n".join(rows).replace("tick=657", "tick=664"), ticks)
+
+    def test_replay_requires_the_same_assemblies_and_shader(self):
+        with TemporaryDirectory() as directory:
+            left, right = Path(directory) / "probe", Path(directory) / "replay"
+            files = ["Scripts/Wildfire.Core.dll", "Scripts/Wildfire.Timberborn.dll", "ComputeShaders/wildfire_compute_mac"]
+            for folder in (left, right):
+                for file in files:
+                    (folder / file).parent.mkdir(parents=True, exist_ok=True)
+                    (folder / file).write_bytes(b"original")
+            same_build(left, right)
+            for file in files:
+                (right / file).write_bytes(b"different")
+                with self.assertRaisesRegex(ValueError, "Different gameplay builds"):
+                    same_build(left, right)
+                (right / file).write_bytes(b"original")
 
     def test_matched_trips_exclude_haze_and_extra_nozzle_checkpoints(self):
         with TemporaryDirectory() as directory:

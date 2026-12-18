@@ -8,7 +8,7 @@ from check import Reading, check_archive, check_player, digest, require
 from containment import hot, hot_frames, prepare, run, summarize
 from delivery import apply_frame
 from district import world
-from foam import active, charges, check_trip, committed_ticks, verify_impacts
+from foam import active, charges, check_trip, complete, trip_ticks, verify_impacts
 from grove import SITES, reserve
 from incident import wind
 
@@ -47,6 +47,11 @@ def package(folder):
     return check_player(folder) if (folder / "player-package.json").exists() else None
 
 
+def same_build(left, right):
+    for file in ("Scripts/Wildfire.Core.dll", "Scripts/Wildfire.Timberborn.dll", "ComputeShaders/wildfire_compute_mac"):
+        require(digest(left / file) == digest(right / file), f"Different gameplay builds at {file}")
+
+
 def matched_plan(parent, log):
     primed = paired_arm(parent, log)
     package(parent)
@@ -70,16 +75,50 @@ def spray_stops(log, ticks, sites):
     return positions
 
 
+def approach_save(parent):
+    # Older pairs reached the fire later and only saved at age ten.
+    early = parent / "approach.timber"
+    return early if early.exists() else parent / "fire-607.timber"
+
+
+def station_draws(log, spent):
+    rows = re.findall(r"^WARDEN tick=(\d+) staff=1 stock=(\d+) fetching=(\w+) phase=(\w+) "
+                      r"loaded=(\w+) reason=(\w+) ", log, re.M)
+    applied = [(int(t), int(stock)) for t, stock, fetching, phase, loaded, reason in rows
+               if (fetching, phase, loaded, reason) == ("False", "Returning", "False", "Applied")]
+    require(len(spent) in (4, 5, 6) and applied == list(zip(spent, (4, 3, 2, 1, 0, 4))),
+            "Unmatched station draw")
+    if len(spent) == 6:
+        # Prove the extra tank came from a real delivery while the fire was live.
+        refill = [state for t, *state in rows if spent[4] < int(t) < spent[5]]
+        require(refill[:3] == [
+            ["0", "True", "Idle", "False", "NoWater"],
+            ["5", "False", "Fetching", "False", "None"],
+            ["4", "False", "Approaching", "True", "None"],
+        ], "Missing mid-fire refill")
+
+
 def recorded_plan(parent, primed, log, *, matched):
     start = parent / "fire-597.timber"
     require(reserve(start, 5) == 5 and charges(start) == (int(primed), []), "Unexpected initial water or foam")
-    actor, target = active(parent / "fire-607.timber", primed)
+    before = approach_save(parent)
+    early = before.name == "approach.timber"
+    require(matched or not early, "Unexpected early save")
+    ticks = trip_ticks(parent, log)
+    step = 600 if early else 607
+    require(ticks and step < ticks[0] and Reading(before, 128).tick == step, "Missing pre-spray checkpoint")
+    require(ticks == sorted(ticks), "Discharges out of order")
+    actor, target = active(before, primed)
+    require(reserve(before, 5) == 4, "Expected one loaded tank")
     # The historical plain trial added smoke to a private safety reader for eight steps.
     # This affects routing, not the simulator. Never treat it as a clean travel control.
     haze = re.findall(r"^WARDEN_HAZE revision=(\d+) cell=(\d+) target=(\d+)", log, re.M)
     require(haze == ([] if primed or matched else [("83", "286272", "269248")]), "Unexpected safety observation")
-    ticks = committed_ticks(log)
-    sites = check_trip(log, actor, target, SITES, primed=primed)
+    # Plain water can need a sixth shot if the first oak reignites.
+    # verify_impacts requires a fresh flame and a wet quench on both visits.
+    repeat = early and not primed and len(ticks) == 6
+    targets = (*SITES, target) if repeat else SITES
+    sites = check_trip(log, actor, target, targets, primed=primed, ticks=ticks)
     verify_impacts(parent, log, ticks, sites)
     if primed:
         positions = spray_stops(log, ticks[:2], sites[:2])
@@ -89,18 +128,19 @@ def recorded_plan(parent, primed, log, *, matched):
         require(START < ticks[0] and ticks[-1] <= START + HORIZON, "Spray outside measured window")
     else:
         require(ticks == expected, "Changed Warden schedule")
-    rows = re.findall(r"^WARDEN tick=(\d+) staff=1 stock=(\d+) fetching=False phase=Returning loaded=False reason=Applied ", log, re.M)
-    spent = ticks[1:] if primed else ticks
-    require([(int(t), int(stock)) for t, stock in rows] == list(zip(spent, range(4, -1, -1))),
-            "Unmatched station draw")
+    station_draws(log, ticks[1:] if primed else ticks)
+    if early:
+        complete(parent)
     return actor, [(t - START, cell) for t, cell in zip(ticks, sites)]
 
 
 def schedules(foam, water):
-    require(len(foam) == len(water) == 5 and foam[0] == water[0], "Different opening spray")
-    require(all(sorted(site for _, site in plan) == sorted(SITES) for plan in (foam, water)),
+    require(len(foam) == 5 and len(water) in (5, 6) and foam[0] == water[0], "Different opening spray")
+    water_sites = [*SITES, water[0][1]] if len(water) == 6 else SITES
+    require(sorted(site for _, site in foam) == sorted(SITES) and
+            sorted(site for _, site in water) == sorted(water_sites),
             "Different oak targets")
-    # Withhold only the fifth plain tank. No change to previous targets or timing.
+    # Cap plain water at four tanks. No change to previous targets or timing.
     # For an equal-water comparison independent of travel, remove just the
     # follow-up. The first impact applies the same water input with either nozzle.
     return {"foam": foam, "water": water, "four": water[:4], "omit": foam[:1] + foam[2:]}
@@ -130,8 +170,7 @@ def trial(primed, plain):
         require(world(primed / "copy" / (primed.name + ".timber")) == world(plain / "copy" / (plain.name + ".timber")),
                 "Different starting settlements")
         require(package(primed) == package(plain), "Different player packages")
-        for file in ("Scripts/Wildfire.Core.dll", "Scripts/Wildfire.Timberborn.dll", "ComputeShaders/wildfire_compute_mac"):
-            require(digest(primed / "probe" / file) == digest(plain / "probe" / file), "Different gameplay builds")
+        same_build(primed / "probe", plain / "probe")
     actor, foam = read(primed, True)
     other_actor, water = read(plain, False)
     require(actor == other_actor, "Changed Warden")
@@ -148,13 +187,16 @@ def trial(primed, plain):
         require(all(wind(parent / f"fire-{t}.timber") == weather for t in (597, 607, 637, 697)),
                 "Wind changed during the comparison")
         require(living_oaks(first) == trees == living_oaks(parent / "end.timber"), "Oak identity or survival changed")
-    before = [Reading(parent / "fire-607.timber", 128) for parent in (primed, plain)]
+    paths = [approach_save(parent) for parent in (primed, plain)]
+    before = [Reading(path, 128) for path in paths]
     require(before[0].air == before[1].air and before[0].cells == before[1].cells,
             "Safety test changed the simulated field before the opening spray")
     plans = schedules(foam, water)
     if matched:
-        require(approach(primed / "fire-607.timber", actor) == approach(plain / "fire-607.timber", actor),
-                "Changed loaded approach at step 607")
+        a, b = before
+        require((a.tick, a.phase, a.time, a.seed) == (b.tick, b.phase, b.time, b.seed)
+                and all(wind(path) == weather for path in paths), "Different approach clocks or weather")
+        require(approach(paths[0], actor) == approach(paths[1], actor), "Changed loaded approach")
         for name in ("foam", "water"):
             print(name, "observed shot ages", [age for age, _ in plans[name]])
     else:
@@ -167,14 +209,16 @@ def compare_live(folder, name, parent):
     ticks = [int(t) for t in re.findall(r"^INCIDENT tick=(\d+) ", (parent / "game.log").read_text(), re.M)]
     observed = [t for t in ticks if START <= t <= START + HORIZON]
     expected = list(range(START, START + HORIZON + 1))
-    require(observed in (expected, [t for t in expected if t != 638]),
-            "Unexpected gaps in the two recorded controls")
+    historical_gap = not (parent / "warden-pair").exists() and observed == [t for t in expected if t != 638]
+    require(observed == expected or historical_gap, "Unexpected gaps in the two recorded controls")
     cells = [0] * (128 * 128 * 33)
     with (parent / "fire-cells.bin").open("rb") as stream:
         for tick in ticks:
             if tick > START + HORIZON:
                 break
             apply_frame(stream, cells, tick)
+            if tick == 600 and (parent / "approach.timber").exists():
+                require(Reading(parent / "approach.timber", 128).cells == tuple(cells), "Changed approach")
             if tick in (597, 607, 637, 697):
                 require(Reading(parent / f"fire-{tick}.timber", 128).cells == tuple(cells), "Changed checkpoint")
             if tick > START:
@@ -188,7 +232,7 @@ def verify_controls(folder, primed, plain, plans):
     water = compare_live(folder, "water", plain)
     four = dict(hot_frames(folder / "hot-four.txt", HORIZON))
     omit = dict(hot_frames(folder / "hot-omit.txt", HORIZON))
-    for a, b, change in [(foam, water, plans["foam"][1]), (water, four, plans["water"][-1]),
+    for a, b, change in [(foam, water, plans["foam"][1]), (water, four, plans["water"][4]),
                          (foam, omit, plans["foam"][1])]:
         age, cell = change
         require(all(a[i] == b[i] for i in range(1, age)), "Diverged before the extra shot")
@@ -201,6 +245,8 @@ def main():
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
     case = trial(args.primed, args.plain)
+    if package(args.primed) is not None:
+        same_build(args.primed / "probe", args.package)
     folder = Path(tempfile.mkdtemp(prefix="wildfire-primer-"))
     print("Private working directory", folder, flush=True)
     prepare(folder, "primer", case)

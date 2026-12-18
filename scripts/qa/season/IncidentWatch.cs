@@ -31,8 +31,8 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
     private bool catchSpread = File.Exists(Path.Combine(GroveDrill.Directory, "bell-spread"));
     private readonly bool paired = File.Exists(Path.Combine(GroveDrill.Directory, "repeat-grove"));
     // At 3x a single rendered frame can hide the field just before a spray.
-    private readonly bool measureSprays = File.Exists(Path.Combine(GroveDrill.Directory, "warden-pair"))
-        || File.Exists(Path.Combine(GroveDrill.Directory, "warden-foam"))
+    private readonly bool wardenPair = File.Exists(Path.Combine(GroveDrill.Directory, "warden-pair"));
+    private readonly bool measureSprays = File.Exists(Path.Combine(GroveDrill.Directory, "warden-foam"))
         || File.Exists(Path.Combine(GroveDrill.Directory, "foam-reload"));
 
     internal static FireFieldObservation ReadField(FireSafetyField field)
@@ -100,8 +100,14 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         if ((groveBurn || watch) && speed.CurrentSpeed == 3 &&
             age is >= 36 and < 40 or >= 96 and < 100 or >= 196 and < 200 or >= 346 and < 350)
             speed.ChangeSpeed(1);
-        int normalSpeedSteps = paired || watch || measureSprays ? 100 : 20;
+        int normalSpeedSteps = paired || watch || wardenPair || measureSprays ? 100 : 20;
         bool checkpoint = age is 0 or 10 or 40 or 100 or 200 or 350;
+        // The Warden can land the first hit before the regular age-10 save.
+        if (wardenPair && age == 3)
+        {
+            save("approach");
+            speed.ChangeSpeed(1);
+        }
         if (checkpoint)
         {
             save($"fire-{tick}");
