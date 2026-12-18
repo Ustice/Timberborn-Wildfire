@@ -4,8 +4,6 @@ using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.Gathering;
 using Timberborn.GoodStackSystem;
 using Timberborn.Yielding;
-using Timberborn.TemplateSystem;
-using Wildfire.Timberborn.FireBell;
 
 namespace Wildfire.Timberborn.Runtime;
 
@@ -15,29 +13,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // retain the projection, native objects or other plants after the walk.
     private sealed class PlantReadToken { }
 
-    // Name classification is stable for this spelling. It can be used only
-    // after matching the entire component list and the live template name.
-    private sealed record PlantTemplate(TemplateSpec Spec, string Name, bool Tree)
-    {
-        internal bool Matches(PlantBindings plant) => Spec.TemplateName == Name &&
-            (!Tree || plant.Links.Cut is not { } cut || !TimberbornEntityComponentCells.HasActiveCuttableLeftover(cut));
-
-        internal static PlantTemplate? Observe(EntityComponent entity, string name)
-        {
-            if (!entity.TryGetComponent<TemplateSpec>(out var spec) ||
-                !TimberbornMaterialName.MatchesTemplate(name, spec.TemplateName) ||
-                entity.GetComponent<NaturalWaterIntakeSpec>() is not null) return null;
-            var facts = TimberbornMaterialName.Read(name);
-            return facts.WaterSource ? null : new(spec, spec.TemplateName, facts.Tree);
-        }
-    }
-
     // A tree, crop or bush with only a harvest stack cannot acquire another component
     // type while every reference in the original component list is unchanged.
     // Keep mutable stock, role bindings, harvest status and yields live.
     private sealed record PlantBindings(NativeListSnapshot<object> Components, GoodStack? Stack, bool HasDeathRemoval,
         Yielder[] Yielders, TimberbornPlantEvidence.YieldLinks Links, Gatherable? Gather,
-        Growable? Growth, LivingNaturalResource? Life, PlantTemplate? Template)
+        Growable? Growth, LivingNaturalResource? Life, BodyTemplate? Template)
     {
         internal static PlantBindings? Observe(EntityComponent entity, TimberbornInitialMaterialBody body,
             IReadOnlyList<TimberbornDeclaredInventory> inventories)
@@ -57,7 +38,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (yielders.Length != body.Yields.Count) return null;
             return new(components, stack, TimberbornNativeYieldRemovalPolicy.ContainsRemoval(components.Items),
                 yielders, TimberbornPlantEvidence.BindYield(entity, body), entity.GetComponent<Gatherable>(),
-                entity.GetComponent<Growable>(), entity.GetComponent<LivingNaturalResource>(), PlantTemplate.Observe(entity, body.SpecId));
+                entity.GetComponent<Growable>(), entity.GetComponent<LivingNaturalResource>(), BodyTemplate.Observe(entity, body.SpecId));
         }
 
         private PlantObservationCache _observations;

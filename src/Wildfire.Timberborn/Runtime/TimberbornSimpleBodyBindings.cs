@@ -1,3 +1,4 @@
+using Timberborn.Buildings;
 using Timberborn.ConstructionSites;
 using Timberborn.Cutting;
 using Timberborn.EntitySystem;
@@ -13,7 +14,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // The list can establish the absence of other roles but the remaining
     // yield of a scavenged ruin must be read again on every visit.
     private sealed record SimpleBodyBindings(NativeListSnapshot<object> Components, ConstructionSite? Site,
-        Yielder[] Yielders, LivingNaturalResource? Life)
+        Yielder[] Yielders, LivingNaturalResource? Life, BodyTemplate? Template)
     {
         internal static SimpleBodyBindings? Observe(EntityComponent entity, TimberbornInitialMaterialBody body,
             IReadOnlyList<TimberbornDeclaredInventory> inventories)
@@ -28,7 +29,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (components.Items.Any(c => c is Cuttable or Gatherable)) return null;
             var yielders = OrderedYielders(components);
             if (yielders.Length != body.Yields.Count) return null;
-            return new(components, site, yielders, entity.GetComponent<LivingNaturalResource>());
+            // The worker may reuse negative component lookups only while the
+            // whole list matches. Sites, buildings and their costs stay serial.
+            var template = site is null && body.ConstructionResources is null && inventories.Count == 0 &&
+                body.Inventories.Count == 0 && !body.IsHarvestedTree && entity.GetComponent<Building>() is null
+                ? BodyTemplate.Observe(entity, body.SpecId) : null;
+            return new(components, site, yielders, entity.GetComponent<LivingNaturalResource>(),
+                template is { Tree: false } ? template : null);
         }
 
         private TimberbornRetainedBodyObservation? _lastObservation;

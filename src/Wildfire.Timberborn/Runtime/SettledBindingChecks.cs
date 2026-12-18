@@ -1,22 +1,45 @@
+using Timberborn.EntitySystem;
+using Timberborn.TemplateSystem;
+using Wildfire.Timberborn.FireBell;
+
 namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornInitialWorldProjectionProvider
 {
+    // Name classification is stable for this spelling. It can be used only
+    // after matching the entire component list and the live template name.
+    private sealed record BodyTemplate(TemplateSpec Spec, string Name, bool Tree)
+    {
+        internal bool MatchesName => Spec.TemplateName == Name;
+
+        internal bool Matches(PlantBindings plant) => MatchesName &&
+            (!Tree || plant.Links.Cut is not { } cut || !TimberbornEntityComponentCells.HasActiveCuttableLeftover(cut));
+
+        internal static BodyTemplate? Observe(EntityComponent entity, string name)
+        {
+            if (!entity.TryGetComponent<TemplateSpec>(out var spec) ||
+                !TimberbornMaterialName.MatchesTemplate(name, spec.TemplateName) ||
+                entity.GetComponent<NaturalWaterIntakeSpec>() is not null) return null;
+            var facts = TimberbornMaterialName.Read(name);
+            return facts.WaterSource ? null : new(spec, spec.TemplateName, facts.Tree);
+        }
+    }
+
     private int _checkedTogether;
     private long _plantDuration;
 
-    private enum PlantMatch : byte { None, Plant, StandingTree }
+    private enum BindingMatch : byte { None, Plant, StandingTree, Simple }
 
-    private sealed record PlantChecks(bool[] Managed, PlantMatch[] Live, NativeRegistryRevision Registry)
+    private sealed record BindingChecks(bool[] Managed, BindingMatch[] Live, NativeRegistryRevision Registry)
     {
-        internal PlantMatch Accepted(int index) => Managed[index] ? Live[index] : PlantMatch.None;
+        internal BindingMatch Accepted(int index) => Managed[index] ? Live[index] : BindingMatch.None;
     }
 
     private static PlantBindings? StandingPlant(BodyCheck check) =>
         check.Identity.Ordinary && !check.Facts.Body.IsHarvestedTree &&
         check.Facts.Plant is { Template: not null } plant ? plant : null;
 
-    private PlantChecks? CheckPlantBindings(NativeProjection projection, PlantReadToken pairing, int? retainedPrefix = null)
+    private BindingChecks? CheckBindings(NativeProjection projection, PlantReadToken pairing, int? retainedPrefix = null)
     {
 #if WILDFIRE_STREAM_PLANTS
         return null;
@@ -28,7 +51,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // indexed by the prior Guid order, including holes in that order.
         var registry = NativeRegistryRevision.Capture(_entities);
         bool registered = registry.Matches(projection.CheckedRegistry);
-        var result = new PlantChecks(new bool[size], new PlantMatch[size], registry);
+        var result = new BindingChecks(new bool[size], new BindingMatch[size], registry);
         int ReadRange(int start, int end)
         {
             int inspected = 0;
@@ -36,9 +59,16 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             {
                 int index = projection.ReadOrder[i];
                 var check = projection.Bodies[index];
+                if (check.Facts.Simple is { Template: not null } simple && check.Identity.Ordinary)
+                {
+                    result.Managed[index] = ManagedBindingMatches(check, simple.Components, registered) &&
+                        MatchYielders(check.OwnerCache, check.Facts.Body.Yields, simple.Yielders, null, null);
+                    continue;
+                }
                 if (StandingPlant(check) is not { } plant) continue;
-                result.Managed[index] = ManagedPlantMatches(check, plant, registered) && ManagedLinksMatch(check, plant) &&
-                    ManagedPlacementMatches(check);
+                result.Managed[index] = ManagedBindingMatches(check, plant.Components, registered) &&
+                    plant.MatchesAmounts(check.Facts) && plant.Links.Cut?.CanShowLeftoverModel != true &&
+                    ManagedLinksMatch(check, plant);
                 inspected++;
             }
             return inspected;
@@ -51,6 +81,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             {
                 int index = projection.ReadOrder[i];
                 var check = projection.Bodies[index];
+                if (check.Facts.Simple is { Template: { } template } && check.Identity.Ordinary)
+                {
+                    if (LiveBlockMatches(check) && template.MatchesName) result.Live[index] = BindingMatch.Simple;
+                    continue;
+                }
                 if (StandingPlant(check) is not { } plant) continue;
                 bool tree = CanCheckTree(check, plant);
                 if (!LivePlantMatches(check, plant, tree)) continue;
@@ -63,7 +98,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     if (!plant.TryStageStandingTree(check.Facts.Body, declarations, pairing)) continue;
                 }
                 else if (!MatchesTreeHeight(check.Entity, check.Facts)) continue;
-                result.Live[index] = tree ? PlantMatch.StandingTree : PlantMatch.Plant;
+                result.Live[index] = tree ? BindingMatch.StandingTree : BindingMatch.Plant;
             }
         }
 
@@ -91,7 +126,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // Only the tree path also stages lifecycle state before the workers join.
     private static bool ManagedLinksMatch(BodyCheck check, PlantBindings plant)
     {
-        var owner = check.PlantCache;
+        var owner = check.OwnerCache;
         if (CanCheckTree(check, plant) &&
             (!owner.Owns(plant.Life!) || plant.Growth is { } growth && !owner.Owns(growth) ||
              !plant.Links.Supports(owner))) return false;
@@ -105,31 +140,23 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // Workers read managed dictionaries, cache references, component lists,
     // named yields and stock. They cannot use Unity truthiness, component lookup
     // (may populate a cache), a model, or the native clock.
-    private bool ManagedPlantMatches(BodyCheck check, PlantBindings plant, bool registered)
+    private bool ManagedBindingMatches(BodyCheck check, NativeListSnapshot<object> components, bool registered)
     {
-        var facts = check.Facts;
-        return (registered || ReferenceEquals(_entities.GetEntity(check.Identity.Id), check.Entity)) &&
-            check.Entity.EntityId == facts.Body.EntityId &&
-            plant.Components.Matches(check.Entity.AllComponents) &&
-            plant.MatchesAmounts(facts) &&
-            plant.Links.Cut?.CanShowLeftoverModel != true;
+        var entity = check.Entity;
+        return (registered || ReferenceEquals(_entities.GetEntity(check.Identity.Id), entity)) &&
+            entity.EntityId == check.Facts.Body.EntityId && entity.EntityId == check.Identity.Id &&
+            components.Matches(entity.AllComponents) && check.OwnerCache.Owns(entity) &&
+            check.OwnerCache.Owns(check.Block) && check.Facts.Geometry.Placement.Equals(check.Block.Placement);
     }
 
-    // The worker already checked the ordered component list behind the
-    // native type index. The same cache on the original pair preserves
-    // both lookup directions. Placement reads only coordinates, orientation
-    // and flip. The Blocks getter can fill a cache and stays on the game thread.
-    private static bool ManagedPlacementMatches(BodyCheck check)
-    {
-        return check.Entity.EntityId == check.Identity.Id && check.PlantCache.Owns(check.Entity) &&
-            check.PlantCache.Owns(check.Block) && check.Facts.Geometry.Placement.Equals(check.Block.Placement);
-    }
+    // Reading Blocks can fill a cache. Leave that and Unity validity on the game thread.
+    private static bool LiveBlockMatches(BodyCheck check) =>
+        check.Identity.Finished && ReferenceEquals(check.Facts.Geometry.Blocks, check.Block.Blocks);
 
     private static bool LivePlantMatches(BodyCheck check, PlantBindings plant, bool tree)
     {
         var facts = check.Facts;
         if (!tree && plant.Stack is { } stack && (!stack || !facts.Inventories[0].Inventory)) return false;
-        return check.Identity.Finished && ReferenceEquals(facts.Geometry.Blocks, check.Block.Blocks) &&
-            plant.Template!.Matches(plant);
+        return LiveBlockMatches(check) && plant.Template!.Matches(plant);
     }
 }
