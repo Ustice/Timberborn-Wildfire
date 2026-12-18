@@ -63,6 +63,7 @@ internal static class ApproachLocatorBench
         });
 
         CheckBurningTiles(root, loc);
+        CheckFrontage();
         var graph = new TerrainRoutes(new(9, 9, 5));
         var start = new Vector3(.5f, 1, 4.5f);
         var lane = Enumerable.Range(0, 7).Select(x => start + Vector3.right * x).ToArray();
@@ -122,6 +123,41 @@ internal static class ApproachLocatorBench
             "Blamed smoke for a missing path");
         button.RemoveFromHierarchy();
         Debug.Log("BENCH route locator both crews, head and foot focus, hazard change, clearing and burnout");
+    }
+
+    // A high shelf burn above a single eastbound lane. Its 32
+    // nearest flames have no throwing position. Only the far end is low
+    // enough for a worker on the lane to reach.
+    private static void CheckFrontage()
+    {
+        var board = new ResponseBoard();
+        var grid = ResponseBoard.Grid;
+        var resources = new NativeResourceCoordinator();
+        var start = new Vector3(.5f, 1, 4.5f);
+        var lane = Enumerable.Range(0, 7).Select(x => start + Vector3.right * x);
+        ushort flame = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+        for (int i = 0; i < 32; i++) board.Cells[grid.ToIndex(i / 8, i % 8, 4)] = flame;
+        int far = grid.ToIndex(8, 4, 3);
+        board.Cells[far] = flame;
+        var field = board.Field(resources, new TerrainRoutes(new(9, 9, 5)).Connect(lane));
+        var targets = new WardenTargetSelector(field);
+        var history = new WardenApproaches();
+        for (long revision = 0; revision <= 1; revision++)
+        {
+            Set(resources, "<FieldRevision>k__BackingField", revision);
+            for (int i = 0; i < 2; i++)
+            {
+                var warden = targets.FindTarget(start, start, history);
+                var volunteer = targets.FindVolunteerAim(start, start, 16);
+                Debug.Log($"BENCH frontage rev={revision} pass={i} warden={warden.Reason} volunteer={volunteer?.CellIndex} far={far}");
+                if (revision == 0)
+                    Require(warden.Reason == WardenResponseReason.NoSafeFire && volunteer == null,
+                        "A repeat survey skipped the search limit");
+                else
+                    Require(warden.Reason == WardenResponseReason.None && warden.Target.CellIndex == far &&
+                        volunteer?.CellIndex == far, "Near cliffs hid a reachable flame from the next survey");
+            }
+        }
     }
 
     private static void CheckBurningTiles(VisualElement root, ILoc loc)
