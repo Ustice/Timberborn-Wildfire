@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- When a delivery changes only the quantity of a good, Wildfire can reuse the storage building’s fuel definition through harvests and replanting. It still tracks the exact stock.
+
 - Wildfire spends less time checking whether buildings need to close for heat or damage. The biggest savings appear in dense settlements. Short pauses can still occur.
 
 - Wildfire spends less time updating fire and damage records when farmers harvest and replant several crops at once. Large settlements can still pause briefly.

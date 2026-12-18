@@ -858,6 +858,15 @@ five water. All 20 sampled fields matched across builds. This test added
 heat directly. The separate Unity coverage check exercises persistent
 damage, a blocked bell and an overlapping staffed post.
 
+We repeated the heat trial with the downloaded 0.1.0.71 Mac package.
+The panel reported closure for steps 1–3. At step 4 the station opened,
+briefly showed a vacant post, then took back the same worker. The five
+water stayed in storage. On a separate copy with the station emptied,
+district workers supplied it by step 14. The selected Warden showed
+one spray on approach, an empty tank after spraying at step 20 and
+ordinary cargo again at step 24. The station held five water again
+at step 31. At step 60 the oak had 13 fuel left and no flame.
+
 ### Two sprays from one Warden tank
 
 Set `WILDFIRE_WARDEN_FOAM=1` on a fresh `iron.ts stocked-standard PARENT_ID` with the pinned shader and no artificial smoke. The private observer checks that the Grease Factory still offers Grease and adds one finished cartridge to the empty station. Normal jobs deliver the water. The auditor checks the first wet cell, the equipment and station before and between shots, a bubble capture, the distinct applications and the refill at dawn. The instant between shots can be brief. Finishing a native tick to save can move the worker from retargeting to the next approach.

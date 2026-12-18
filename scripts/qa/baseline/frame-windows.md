@@ -594,3 +594,38 @@ repeatable saving in closure checks but does not establish fewer
 visible pauses or any benefit on a fresh map.
 
 [Compare paired frame windows by added processing time](phase-cost.md)
+
+### Deliveries during harvest and flooding
+
+We ran the dense Iron Teeth settlement for 180 native ticks at 3× on
+Mac Experimental 1.1.2.9. On alternate arms of the paired comparison,
+a stock change could keep its previous material definition when the
+declarations, goods and placement still matched. The registry also
+skipped a search for piles exposing water when every occupied cell
+had a selected owner. Both arms read the new quantities and updated
+the water map.
+
+Across steps 9–104 the candidate reused 602 stock definitions and
+avoided 1,093,279 cell visits. None of these steps had an exposed
+pile. The registry tests separately move a covering building off
+scrap and flood the cell before or after the move.
+
+In 40 pairs both steps changed membership. Median registry time
+fell from 5.74 to 4.44 ms. It fell in 38 pairs. The median time for capture
+rose by 1.13 ms. Across capture, projection and registry together, the
+median paired saving was 0.65 ms and the median paired decrease
+in process heap growth was about 623 kB. Heap readings include
+work on other threads.
+
+Across all 48 pairs dispatch was faster in 27, with a median paired
+saving of 0.88 ms. Both arms had a median peak interval of 117 ms
+and at least one interval of 50 ms or longer in every period.
+The candidate included a 461 ms frame during a collection. Mean
+dispatch rose from 75.77 to 81.51 ms. This measured a saving in
+registry work. It did not show smoother play.
+
+A separate verification replay completed 18 fire steps, including 15
+with changes to the set of owners. It compared cached definitions with
+fresh compilations, checked the exposed cell count against the resolved
+map and compared staged material with a full rebuild. The verification
+work is excluded from the timings.
