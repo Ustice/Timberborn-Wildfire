@@ -71,13 +71,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // progress. Only the game thread touches the clock or observation cache.
         // The token cannot escape until every managed check has joined. On a
         // miss Record replaces this candidate or the walk loses its token.
-        internal bool TryStageStandingTree(TimberbornInitialMaterialBody body,
+        internal TimberbornRetainedBodyObservation? StageStandingTree(TimberbornInitialMaterialBody body,
             TimberbornBodyInventoryDeclarations declarations, PlantReadToken token)
         {
             if (!_observations.TryObserveStandingTree(body, declarations, Growth?.GrowthProgress, Life!.IsDead))
-                return false;
+                return null;
             _paired = token;
-            return true;
+            return _observations.Current;
         }
 
         // Includes Unity object validity and lookups that can populate the component cache.

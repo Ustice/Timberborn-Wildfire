@@ -18,6 +18,8 @@ internal sealed class LifecycleReadings
 
     internal void Record(int slot, TimberbornRetainedBodyObservation reading) => Rows[slot] = reading;
 
+    internal void Forget(int slot) => Array.Clear(Rows, slot, 1);
+
     internal TimberbornRetainedBodyObservation[] Take(TimberbornInventoryDeclarationCapture order)
     {
         if (!ReferenceEquals(_order, order))

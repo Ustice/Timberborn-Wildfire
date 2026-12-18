@@ -229,7 +229,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             int count = 0;
             for (int i = 0; i < limit && count < _order.Length; i++)
                 if (ReferenceEquals(previous.Items[i], _bodies[_order[count]].Entity)) count++;
-            _priorBindings = provider.CheckBindings(projection, Pairing, count);
+            _priorBindings = provider.CheckBindings(projection, this, count);
         }
 
         // Binding results are keyed by the old Guid order. A new tree can
@@ -321,21 +321,25 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             if (refreshed is not null) _bodies = refreshed;
             int index = _order[_count++];
+            // Live checks wrote the candidate while reading the clock.
+            // Only a matching managed check authorizes keeping that row.
+            if (match == BindingMatch.StandingTree)
+            {
+                CheckedTrees++;
+                PairedPlants++;
+                return;
+            }
             var check = _bodies[index];
             var facts = check.Facts;
             if (facts.Plant is { } plant)
             {
-                // A speculative tree reading is eligible only after both
-                // readers agreed. A miss takes a fresh reading instead.
-                var state = match == BindingMatch.StandingTree
-                    ? plant.PairedState(Pairing)
-                    : plant.ReadState(check.Entity, facts.Body, _declarations.Rows[index], check.Reason);
-                Readings.Record(index, state);
+                Readings.Record(index, plant.ReadState(check.Entity, facts.Body, _declarations.Rows[index], check.Reason));
                 PairedPlants++;
-                if (match == BindingMatch.StandingTree) CheckedTrees++;
             }
             else if (match == BindingMatch.Simple && facts.Simple is { Life: null } simple)
                 Readings.Record(index, simple.ReadState(check, _declarations.Rows[index]));
+            else if (match == BindingMatch.None)
+                _readings?.Forget(index);
         }
 
         internal void Discard() => _count = 0;
@@ -408,7 +412,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         foreach (var check in projection.Checks)
             if (!check()) return null;
 
-        var bindings = prefix is null ? null : CheckBindings(projection, prefix.Pairing);
+        var bindings = prefix is null ? null : CheckBindings(projection, prefix);
         BodyCheck[]? checks = null;
         List<TimberbornInitialWorldCapture.BodyRefresh>? changes = null;
         // Walk related native objects together. Refreshes still address the

@@ -144,7 +144,10 @@ public sealed class NativeLifecycleReadTests
 
         var staged = new LifecycleReadings(roles);
         var second = Read(roles.Bodies[1]);
+        // A late change removed a tentative reading for the other slot.
+        staged.Record(0, second);
         staged.Record(1, second);
+        staged.Forget(0);
         var filled = new List<int>();
         var observation = new TimberbornOwnedRestoreObservation(world, staged, (index, body, row) =>
         {
