@@ -1,4 +1,5 @@
 // Synthetic components only. Never install a mod, start the game or open player saves.
+import { requireIdle } from "../forest/mac-session";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -11,12 +12,9 @@ const support = join(homedir(), "Library/Application Support");
 const managed = Bun.env.TIMBERBORN_MANAGED ?? join(support, "Steam/steamapps/common/Timberborn/Timberborn.app/Contents/Resources/Data/Managed");
 const lock = join(support, "Timberborn/WildfireQA/locks/build-deploy.lock");
 
-function requireIdle() {
+function requireAvailable() {
   if (existsSync(lock)) throw new Error("Shared QA lock is held");
-  for (const name of ["Timberborn", "Unity"]) {
-    const result = Bun.spawnSync(["pgrep", "-x", name]);
-    if (result.exitCode !== 1) throw new Error("Cannot establish an idle session for " + name);
-  }
+  requireIdle();
 }
 
 function run(command: string[], env: Record<string, string> = {}) {
@@ -25,7 +23,7 @@ function run(command: string[], env: Record<string, string> = {}) {
 }
 
 if (process.platform !== "darwin") throw new Error("The local QA session check requires macOS");
-requireIdle();
+requireAvailable();
 const source = Bun.env.WILDFIRE_QA_PACKAGE;
 if (source !== undefined && !source.trim()) throw new Error("Expected an extracted Wildfire folder");
 const player = source ? resolve(source) : "";
@@ -48,7 +46,7 @@ if (player) {
   }
 }
 for (const phase of ["save", "load", "verify"]) {
-  requireIdle();
+  requireAvailable();
   const log = join(output, phase + ".log");
   const scorch = phase === "save" ? player : "";
   run([editor, "-batchmode", ...(scorch ? [] : ["-nographics"]), "-quit", "-projectPath", project, "-executeMethod",

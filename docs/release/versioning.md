@@ -8,7 +8,9 @@ the Mac mini runs `bun run playtest:publish` after pushing changes and
 retries on its scheduled checks. This uses the existing local checkout,
 licensed Unity, installed Experimental game and GitHub CLI. It never
 pulls or runs a pull request from GitHub. A sleeping or busy Mac can
-delay an update. Several pushes can resolve to one tested download.
+delay an update. Mac package preparation and Unity checks defer while
+a Mac application from a Steam library is running. Several pushes can
+resolve to one tested download.
 
 - The local branch must be clean and match the tip of `codex/wildfire-next`
   on Ustice/Timberborn-Wildfire. The push CI for that exact commit must

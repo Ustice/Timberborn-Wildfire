@@ -2,6 +2,12 @@
 
 [Tool guide and evidence limits](TOOLS.md)
 
+The Mac launcher checks for Timberborn, Unity and running Mac apps in
+Steam libraries before staging and again before launch. Steam itself can
+stay open. These checks cannot tell whether someone is using a different
+app. Leave the computer alone if the owner is using it. Restoration still
+works while another Steam game is open once Timberborn and Unity close.
+
 After staging, the Mac launcher waits 12 seconds for Documents sync.
 While Timberborn is closed it can move empty numbered directory mirrors
 to `sync-before-launch` in the private trial folder. It first verifies

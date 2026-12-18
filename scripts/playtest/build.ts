@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { layout, requireIdle } from "../qa/forest/launch";
+import { layout } from "../qa/forest/launch";
+import { requireIdle } from "../qa/forest/mac-session";
 import { installedBuild } from "../qa/forest/steam";
 import { steamBuild, zipName } from "./channel";
 

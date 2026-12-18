@@ -1,3 +1,4 @@
+import { requireIdle, running } from "./mac-session";
 import { installedBuild, checkStartup, saveDirectory } from "./steam";
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -17,18 +18,6 @@ export const layout = {
   runs: join(root, "artifacts/grove/drills"),
 };
 const log = join(library, "Logs/Mechanistry/Timberborn/Player.log");
-
-function running(app: string) {
-  const result = Bun.spawnSync(["/usr/bin/pgrep", "-x", app]);
-  if (result.exitCode === 1) return false;
-  if (!result.success) throw new Error("Could not check " + app);
-  return true;
-}
-
-export function requireIdle() {
-  if (process.platform !== "darwin") throw new Error("This fixture currently requires the Mac development setup");
-  if (running("Timberborn") || running("Unity")) throw new Error("A game or editor is already running");
-}
 
 export function newTrial() {
   requireIdle();
@@ -64,6 +53,7 @@ export async function launch(name: string, instructions: string, setup?: () => (
       await waitWhileIdle();
     }
     requireStaged(layout, name);
+    requireIdle();
     undo = setup?.();
     const launch = Bun.spawnSync(["/usr/bin/open", "steam://rungameid/1062090"]);
     if (!launch.success) throw new Error("Steam launch failed");

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { hasSteamApp } from "../scripts/qa/forest/mac-session";
 import { checkStartup, installedBuild } from "../scripts/qa/forest/steam";
 
 const stable = `"AppState"
@@ -61,4 +62,17 @@ test("a complete Mac startup needs all ten distinct passing checks with the corr
     opening.replace(/^wildfire_timberborn_compatibility_probe_summary.*$/m, ""),
     opening + "\n" + results[0],
   ]) expect(() => checkStartup(invalid, target)).toThrow("compatibility");
+});
+
+test("Mac trials defer to Steam applications without mistaking the client for a game", () => {
+  const client = "/Applications/Steam.app/Contents/MacOS/steam_osx";
+  const host = "/Users/test/Library/Application Support/Steam/steamapps/common";
+  expect(hasSteamApp(client + "\n" + host + "/Some game/Readme.txt")).toBe(false);
+  expect(hasSteamApp(client + "\n" + host + "/Some game/Game.app/Contents/MacOS/Game")).toBe(true);
+  expect(hasSteamApp("/Volumes/Games/SteamApps/Common/Title/Title.app/Contents/MacOS/Title")).toBe(true);
+});
+
+test("a game that exits before reporting its mods cannot count as a tested build", () => {
+  expect(() => checkStartup("Starting game version 1.1.2.9", target)).toThrow("did not report a Wildfire version");
+  expect(() => checkStartup("", target)).toThrow("game version");
 });

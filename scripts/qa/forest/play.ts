@@ -1,6 +1,7 @@
 // One Mac development fixture. The launcher owns the QA lock until the game exits.
+import { requireGameAndEditorClosed } from "./mac-session";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { layout, launch, newTrial, requireIdle, root } from "./launch";
+import { layout, launch, newTrial, root } from "./launch";
 import { join } from "node:path";
 import { checksum, restore } from "./session";
 import { backupAudit, dispatched, type Drill, freshStart, instructions, interactive, isChallenge, markers, twoFlags } from "./drill";
@@ -158,7 +159,7 @@ async function play(drill: Drill) {
   }
 }
 
-requireIdle();
+requireGameAndEditorClosed();
 const [command = "240", id, ...extra] = Bun.argv.slice(2);
 if (command === "restore" && id && !extra.length) restore(layout, id);
 else if (command === "resume-return" && id && !extra.length)

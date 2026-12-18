@@ -68,7 +68,8 @@ export function checkStartup(log: string, target: string) {
   if (failed) throw new Error("Game assembly failed to load before the gameplay check");
   const version = log.match(/^Starting game version (\S+)/m)?.[1];
   const mod = log.match(/^- Wildfire \(v([^)]*)\)\r?$/m)?.[1];
-  if (!version || !mod) throw new Error("Missing game or Wildfire version");
+  if (!version) throw new Error("Timberborn did not report its game version");
+  if (!mod) throw new Error("Timberborn " + version + " started but did not report a Wildfire version");
   const session = worldSession(log.replaceAll("\r\n", "\n"), target).split("\n");
   const probes = checkCompatibility(session);
   if (!session.some(line => line.startsWith("wildfire_timberborn_runtime_ready ") &&
