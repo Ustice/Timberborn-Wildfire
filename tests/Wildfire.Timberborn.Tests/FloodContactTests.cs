@@ -79,7 +79,6 @@ public sealed class FloodContactTests
         var growth = new FireSimMaterialHandoffBatch(1, [
             FireSimMaterialHandoffRequest.Fresh(2, default, new(1, 2), tree),
             FireSimMaterialHandoffRequest.Fresh(3, default, new(2, 2), tree)]);
-        Assert.True(TimberbornFloodContact.ShouldPrepareAfter(growth));
         var plan = new TimberbornFloodContact(sim);
         plan.Prepare(field);
         List<FireSimChange> actual = [];
@@ -98,10 +97,43 @@ public sealed class FloodContactTests
         var plan = new TimberbornFloodContact(sim);
         plan.Prepare(field);
         var removal = new FireSimMaterialHandoffBatch(1, [FireSimMaterialHandoffRequest.Remove(0, new(1, 1), false)]);
-        Assert.False(TimberbornFloodContact.ShouldPrepareAfter(removal));
         List<FireSimChange> changes = [];
         plan.AppendValidated(changes, field, removal, () => { });
         Assert.Empty(changes);
+    }
+
+    [Theory]
+    [InlineData(0f)]
+    [InlineData(.05f)]
+    public void TransfersReplaceOnlyTheirOwnCommandsAndKeepTheSerialOrder(float arrivalDepth)
+    {
+        var grid = new FireGrid(10, 10, 1);
+        var field = new TimberbornInitialEnvironmentCapture(grid, [], [], [
+            new(2, 0, 0, 1, .1f, 0, 0), new(4, 0, 0, 1, arrivalDepth, 0, 0),
+            new(7, 0, 0, 1, .05f, 0, 0), new(8, 0, 0, 1, .01f, 0, 0)]);
+        var cells = new ushort[grid.CellCount];
+        var owners = new uint[grid.CellCount];
+        foreach (int i in new[] { 0, 2, 7, 8, 48, 96 })
+        {
+            cells[i] = PackedCell.SetWater(Fuel, 1);
+            owners[i] = (uint)i + 1;
+        }
+        var sim = Snapshot(grid, cells, owners) with { PendingChanges = [new(8, AddWater: 1)] };
+        var moves = new FireSimMaterialHandoffBatch(1, [
+            FireSimMaterialHandoffRequest.Remove(7, new(8, 1), false),
+            FireSimMaterialHandoffRequest.RestoreCaptured(4, default, new(8, 1), 7),
+            FireSimMaterialHandoffRequest.Remove(48, new(49, 1), false)]);
+        var plan = new TimberbornFloodContact(sim);
+        plan.Prepare(field);
+        List<FireSimChange> changes = [new(7, AddWater: 1)];
+        plan.AppendValidated(changes, field, moves, () => Assert.Single(changes));
+        List<FireSimChange> expected = [new(7, AddWater: 1), new(2, SetWater: 3)];
+        if (arrivalDepth > 0) expected.Add(new(4, SetWater: 2));
+        expected.AddRange([new(8, AddWater: 1), new(0, SetWater: 0), new(96, SetWater: 0)]);
+        Assert.Equal(expected, changes);
+        List<FireSimChange> serial = [];
+        TimberbornFloodContact.Append(serial, field, sim, moves);
+        Assert.Equal(serial, changes.Skip(1));
     }
 
     [Fact]

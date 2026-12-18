@@ -66,11 +66,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             _effects.Bodies is TimberbornOwnedBodyLiveness;
         var moisture = nativePlan && flood is not null && Environment.ProcessorCount > 1
             ? new TimberbornFloodContact(simulation) : null;
-        // Repeated changes to existing owners would invalidate each preview.
-        // A rising river or a growing tree can change previously unowned cells
-        // for many steps without affecting wetting or drying of existing fuel.
+        // The field worker can plan against the current snapshot before we
+        // know which owners moved. Reconcile transfers after the body walk.
         var preview = moisture is not null && _nativeLayout is { } priorLayout &&
-            TimberbornFloodContact.ShouldPrepareAfter(priorLayout.World.Handoff) &&
             SettledFieldWorker.CanReadEntities(priorLayout.Capture.Bodies.Count) ? moisture : null;
         var read = capture(simulation.Grid, association.Ids, preview) ?? throw new InvalidOperationException("No complete native lifecycle read returned.");
         var observation = read.Observation;
