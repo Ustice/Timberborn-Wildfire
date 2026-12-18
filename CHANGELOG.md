@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Folktails can start a shore trip when their Fire Bell is full if another open bell in the district can take the water back. Burn reviews exclude tanks and bells selected for ignition when checking bucket storage.
+
 - Select a Fire Bell and choose **Find a nearby bank** to check for a bucket pickup before a fire. A blue water marker shows where a volunteer can stand.
 - Fire Bells show how many participating workplaces have staff on shift. Fire alerts and burn reviews flag missing crews. If the last staffed workplace pauses during a review, review the burn again before lighting it.
 - Reduced the time spent reading water and checking soil and terrain changes on the Mac Experimental build. Regular frame skips still occur before the first fire.
