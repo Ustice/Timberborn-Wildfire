@@ -827,3 +827,45 @@ dispatches including shutdown. All 39 matched fresh native reads. The
 worker supplied early commands on 25 steps. Seven steps refreshed a
 plant. The audit compared the ordered water commands against a serial
 calculation before allowing the game to apply them.
+
+### When a single plant joins the settlement
+
+Three separate 3× replays began from the same pre-fire Plains opening.
+Each comparison alternated one change in groups of four as new plants
+appeared. The game grew different trees and crops at different times.
+Each row reports medians in milliseconds within one run, including the
+first occurrence of each path. No collection was recorded in these
+samples. A is the earlier code for that row and B includes the change.
+
+| Change | Order | Plants A / B | Stage A → B | Whole dispatch A → B | Frame A → B |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Insert the new owner into validated history | ABBA | 11 / 10 | 1.54 → 0.09 | 31.31 → 29.32 | 55.99 → 50.09 |
+| Use the live registry's proof of no harvested slots | BAAB | 10 / 9 | 1.94 → 0.68 | 29.17 → 28.70 | 49.98 → 50.20 |
+| Check fuel ownership alongside field comparison | ABBA | 9 / 9 | 2.68 → 1.44 | 28.31 → 27.01 | 50.05 → 49.97 |
+
+The first run covered 940 native ticks. The timed history work includes
+accounting profiles and definition witnesses. The whole membership
+check fell from 4.58 to 3.11 ms. The second run covered 850 ticks. Its
+stage includes remnant checks and projection. All those registries were
+version 1. In the second comparison all three crops landed in B.
+
+The third run covered 940 ticks. The stage includes checking owner
+permissions and finding changed cells. Other work overlaps this stage.
+The larger handoff interval, including the owner index, went from 4.61
+to 4.47 ms. All three crops landed in A. After the last addition a
+317 ms interval with a collection contained no native tick. The next
+interval contained two steps. Neither interval entered the table.
+
+The comparisons support shorter internal work. They cannot establish
+a combined saving by adding the columns, and the median frame on a
+plant addition was still about 50 ms. These changes do not resolve
+the more frequent skips between additions.
+
+A separate verification build covered 202 native ticks and 121 fire
+steps. The five single arrivals matched the full accounting rebuild
+on every owner, definition, natural progress row and credit. The audit
+checked the other 116 observations against independent native captures.
+It also repeated the version check with a full slot scan 122 times and
+compared worker results against serial checks 237 times, including the
+reference plans. Those counts include multiple checks of the same
+world. Keep this run out of performance comparisons.
