@@ -50,14 +50,59 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
     }
 
     internal (NaturalWaterSourceFactory Sources, NaturalWaterSourceShore Shore) Supply(
-        EntityRegistry registry, INavigationService navigation)
+        EntityRegistry registry, INavigationService navigation) => Supply(registry, navigation, WalkRig.EmptyBlocks());
+
+    private (NaturalWaterSourceFactory Sources, NaturalWaterSourceShore Shore) Supply(
+        EntityRegistry registry, INavigationService navigation, IBlockService blocks)
     {
         registry.AddEntity(entity);
-        var blocks = WalkRig.EmptyBlocks();
         var map = column.Terrain;
         var shore = new NaturalWaterSourceShore(map.Ground, map.Water, navigation, map.Size, boundary, blocks, map.Indices);
         var sources = new NaturalWaterSourceFactory(null, null, registry, null, shore, resources, null, boundary, null, blocks);
         return (sources, shore);
+    }
+
+    // A dry bank can still face a water tile that will reject an intake.
+    // Use one real BlockService cell and keep the bank and depth unchanged.
+    private static void SurveyBank()
+    {
+        using var pond = new WaterBench(.5f, 0);
+        var blocks = WalkRig.EmptyBlocks();
+        var point = pond.coordinate;
+        var array = blocks.GetType().GetField("_blocks", Private).GetValue(blocks);
+        var cells = (Array)array.GetType().GetField("_values", Private).GetValue(array);
+        var cell = cells.GetValue(point.x, point.y, point.z);
+        SetState(cell, "_blockOccupations", "Bottom");
+        cells.SetValue(cell, point.x, point.y, point.z);
+        Require(blocks.AnyObjectAt(point), "Water tile was not occupied");
+
+        var nav = new FlatNavigation();
+        var supply = pond.Supply(new EntityRegistry(), nav, blocks);
+        var field = new ResponseBoard().Field(pond.resources, nav);
+        var crews = new FireBellMobilization(new FireBellRoster(), field, new WardenTargetSelector(field),
+            supply.Sources, supply.Shore, pond.resources);
+        var bell = new FireBellStation(crews);
+        var access = Empty<Accessible>();
+        Set(access, "_accesses", new List<Vector3> { new(1.5f, 1, .5f) });
+        Set(bell, "<Access>k__BackingField", access);
+
+        Vector3? Survey()
+        {
+            Require(crews.TrySurveyBank(bell, out var bank), "No supply reading");
+            return bank;
+        }
+
+        var owner = pond.source;
+        var working = Survey();
+        Require(working.HasValue && supply.Sources.IsUsable(owner, working.Value), "Missed a working intake");
+        owner.Refuse();
+        var refused = Survey();
+        Require(!supply.Sources.TryGetOrCreate(point, working.Value, out _), "Reused a refused intake");
+        owner.DeleteEntity();
+        var occupied = Survey();
+        Debug.Log($"BENCH bank survey working={working} refused={refused} occupied={occupied}");
+        Require(!refused.HasValue && !occupied.HasValue && pond.RemainingWater == .5f &&
+            pond.boundary.IntakeAt(point) == null, "Bank locator offered an unusable intake or changed supply");
     }
 
     private WaterBench(Guid id, float depth, Vector3Int? location = null)
@@ -168,6 +213,7 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
         string first = Path.Combine(directory, "source.json"), second = Path.Combine(directory, "shared.json");
         if (phase == "save")
         {
+            SurveyBank();
             ShortColumn();
             using var original = new WaterBench(Guid.NewGuid(), 1f);
             original.boundary.PostLoad();
