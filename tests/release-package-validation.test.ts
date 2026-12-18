@@ -298,7 +298,12 @@ test("Workshop preflight uses private draft copy and keeps login details out of 
   // Only our temporary checkout is visible to the command lookup.
   function run(...args: string[]) {
     const result = Bun.spawnSync([process.execPath, script, "--skip-preview", ...args], {
-      cwd: root, env: { PATH: root, HOME: root, TMPDIR: root, STEAM_USER: "fixture-user", STEAM_PASSWORD: "fixture-secret" },
+      cwd: root,
+      env: {
+        PATH: root, HOME: root, TMPDIR: root, STEAM_USER: "fixture-user", STEAM_PASSWORD: "fixture-secret",
+        // The isolated validator must expect the same manifest as stagePackage().
+        WILDFIRE_PLAYTEST_BUILD: process.env.WILDFIRE_PLAYTEST_BUILD,
+      },
     });
     if (result.exitCode === null) throw new Error(`Workshop preflight interrupted by ${result.signalCode}`);
     expect(result.stdout.toString() + result.stderr.toString()).not.toMatch(/fixture-(user|secret)/);
