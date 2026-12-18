@@ -131,6 +131,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         // staging is body liveness. Restrict that lookup to the sealed registry reader.
         // No resource callback, GPU submission or world write occurs until after Finish.
         var environment = observation.Current.CurrentWorld.Environment;
+#if WILDFIRE_OBSERVE_CHANGES
+        var observedFlood = flood;
+#endif
         if (finishMatched is not null && flood is not null && moisture is not null)
         {
             moisture.AppendValidated(flood, environment, prepared.Handoff, finishMatched);
@@ -147,6 +150,11 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         }
         if (flood is not null)
             TimberbornFloodContact.Append(flood, environment, simulation, prepared.Handoff);
+#if WILDFIRE_OBSERVE_CHANGES
+        if (observedFlood is not null && capture.Target is TimberbornInitialWorldProjectionProvider provider)
+            provider.WaterProbe.Compare(environment, simulation, prepared.Handoff, Registry.Baseline,
+                prepared.Registry.Baseline, observedFlood);
+#endif
         MarkStage("verify");
         // A new layout has not yet seen a stationary step with its new bindings.
         _nativeLayout = new(observation.Current.CurrentWorld, observation.Current, prepared, reuse ? sequence : null, prepared.Registry.DesiredCells,

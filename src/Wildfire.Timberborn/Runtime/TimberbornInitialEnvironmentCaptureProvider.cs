@@ -12,7 +12,7 @@ using Wildfire.Core;
 namespace Wildfire.Timberborn.Runtime;
 
 /// <summary>Read on the native thread after service load/snapshot completion. Never forces a native tick.</summary>
-public sealed class TimberbornInitialEnvironmentCaptureProvider
+public sealed partial class TimberbornInitialEnvironmentCaptureProvider
 {
     private readonly ConditionalWeakTable<TimberbornInitialEnvironmentCapture, NativeRead> _reads = new();
     private (TimberbornInitialEnvironmentCapture Capture, List<uint> Solid)? _lastTerrain;
