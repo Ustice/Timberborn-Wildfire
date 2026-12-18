@@ -99,27 +99,21 @@ internal sealed class TimberbornOwnedRestoreObservation
     // continues to use the independent constructor above.
     internal TimberbornOwnedRestoreObservation(TimberbornInitialWorldCapture world,
         Func<TimberbornInitialMaterialBody, TimberbornBodyInventoryDeclarations, TimberbornRetainedBodyObservation> observe)
-        : this(world, null, (_, body, roles) => observe(body, roles)) { }
-
-    // A successful walk already knows many of the answers in Guid order.
-    // Take the array once, fill its holes, and apply exactly the same checks
-    // to both kinds of reading before exposing the immutable observation.
-    internal TimberbornOwnedRestoreObservation(TimberbornInitialWorldCapture world, LifecycleReadings? staged,
-        Func<int, TimberbornInitialMaterialBody, TimberbornBodyInventoryDeclarations, TimberbornRetainedBodyObservation> observe)
     {
         CurrentWorld = world;
         RetainedBodies = world.Bodies;
         InventoryDeclarations = world.InventoryDeclarations ?? throw new ArgumentException("Missing native inventories.");
-        var states = staged?.Take(InventoryDeclarations) ?? new TimberbornRetainedBodyObservation[RetainedBodies.Count];
+        var states = new TimberbornRetainedBodyObservation[RetainedBodies.Count];
         var bodies = world.BodyRows;
         var roles = InventoryDeclarations.Rows;
         for (int i = 0; i < states.Length; i++)
         {
             var body = bodies[i];
             var declarations = roles[i];
-            var state = states[i] ??= observe(i, body, declarations);
+            var state = observe(body, declarations);
             if (state.EntityId != body.EntityId || !ReferenceEquals(state.Inventories, declarations.Declarations))
                 throw new InvalidOperationException("Lifecycle readings must use this body's verified declarations.");
+            states[i] = state;
         }
         _states = states;
         States = Array.AsReadOnly(_states);

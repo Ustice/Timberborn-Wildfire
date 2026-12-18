@@ -68,15 +68,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         _environment.RequireSettled(world.Grid);
         // Lifecycle captures already contain every current body. Restore alone needs
         // the separate path which resolves retained identities missing from admission.
-        var current = validated is null
-            ? new TimberbornOwnedRestoreObservation(world, ReadRetainedState)
-            : new TimberbornOwnedRestoreObservation(world, validated.Readings, ReadValidated);
+        int index = 0;
+        var current = new TimberbornOwnedRestoreObservation(world, validated is null ? ReadRetainedState : ReadValidated);
 
-        TimberbornRetainedBodyObservation ReadValidated(int slot, TimberbornInitialMaterialBody body,
-            TimberbornBodyInventoryDeclarations declarations)
+        TimberbornRetainedBodyObservation ReadValidated(TimberbornInitialMaterialBody body, TimberbornBodyInventoryDeclarations declarations)
         {
             // Both sets are sorted by the native identity. A changed member
             // list can still contain plants verified against all prior facts.
+            int slot = index++;
             var check = validated!.Bodies[slot];
             if (!ReferenceEquals(check.Facts.Body, body))
                 throw new InvalidOperationException("Native body checks are out of order.");
@@ -87,6 +86,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 throw new InvalidOperationException("Body identity differs from the native registry.");
             if (check.Facts.Plant is { } plant && (!validated.Mixed || check.MatchedAtCapture))
             {
+                if (validated.Pairing is { } token) return plant.PairedState(token);
                 if (validated.Walk is { } walk && walk.MatchedTree(check)) return plant.PairedState(walk.Pairing);
                 return plant.ReadState(check.Entity, body, declarations, check.Reason);
             }

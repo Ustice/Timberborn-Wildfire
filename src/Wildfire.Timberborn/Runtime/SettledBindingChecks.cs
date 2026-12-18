@@ -39,7 +39,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         check.Identity.Ordinary && !check.Facts.Body.IsHarvestedTree &&
         check.Facts.Plant is { Template: not null } plant ? plant : null;
 
-    private BindingChecks? CheckBindings(NativeProjection projection, CheckedBodies walk, int? retainedPrefix = null)
+    private BindingChecks? CheckBindings(NativeProjection projection, PlantReadToken pairing, int? retainedPrefix = null)
     {
 #if WILDFIRE_STREAM_PLANTS
         return null;
@@ -51,7 +51,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // indexed by the prior Guid order, including holes in that order.
         var registry = NativeRegistryRevision.Capture(_entities);
         bool registered = registry.Matches(projection.CheckedRegistry);
-        var staging = retainedPrefix.HasValue ? null : walk.Readings;
         var result = new BindingChecks(new bool[size], new BindingMatch[size], registry);
         int ReadRange(int start, int end)
         {
@@ -97,9 +96,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     // declarations. A membership rebuild publishes the checked
                     // body's own declarations, even if its sorted slot moves.
                     var declarations = retainedPrefix.HasValue ? check.Facts.Declarations : roles[index];
-                    var state = plant.StageStandingTree(check.Facts.Body, declarations, walk.Pairing);
-                    if (state is null) continue;
-                    staging?.Record(index, state);
+                    if (!plant.TryStageStandingTree(check.Facts.Body, declarations, pairing)) continue;
                 }
                 else if (!MatchesTreeHeight(check.Entity, check.Facts)) continue;
                 result.Live[index] = tree ? BindingMatch.StandingTree : BindingMatch.Plant;

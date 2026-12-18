@@ -88,7 +88,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             throw new InvalidOperationException("Reused native projection differs from a full capture.");
 #endif
         return new(world, () => Finish(false), reused || mixed ? () => Finish(true) : null,
-            current.Bodies, mixed, mixed ? prefix : null, reused ? prefix?.Readings : null);
+            current.Bodies, mixed, mixed ? prefix : null, reused ? prefix?.Pairing : null);
 
         void Finish(bool pure)
         {
@@ -131,7 +131,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     }
 
     private sealed record NativeWorldRead(TimberbornInitialWorldCapture World, Action ValidateUnchanged, Action? FinishMatched,
-        BodyCheck[] Bodies, bool Mixed, CheckedBodies? Walk, LifecycleReadings? Readings);
+        BodyCheck[] Bodies, bool Mixed, CheckedBodies? Walk, PlantReadToken? Pairing);
 
     private sealed record NativeProjection(TimberbornInitialWorldCapture World, NativeListSnapshot<EntityComponent> Entities,
         NativeAdmissionHistory History, List<Func<bool>> Checks, BodyCheck[] Bodies, int[] ReadOrder, bool Reusable)
@@ -229,7 +229,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             int count = 0;
             for (int i = 0; i < limit && count < _order.Length; i++)
                 if (ReferenceEquals(previous.Items[i], _bodies[_order[count]].Entity)) count++;
-            _priorBindings = provider.CheckBindings(projection, this, count);
+            _priorBindings = provider.CheckBindings(projection, Pairing, count);
         }
 
         // Binding results are keyed by the old Guid order. A new tree can
@@ -301,12 +301,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return true;
         }
 
+        // These readings belong only to a complete, verified walk of the
+        // prior layout. Any fallback uses its own newly established ordering.
         internal PlantReadToken Pairing { get; } = new();
-
-        // Only publish rows from a complete walk. A fallback uses the
-        // native slot checks above and assembles a fresh Guid order.
-        private LifecycleReadings? _readings;
-        internal LifecycleReadings Readings => _readings ??= new(_declarations);
 
         internal CheckedBodies(NativeProjection projection)
         {
@@ -321,25 +318,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             if (refreshed is not null) _bodies = refreshed;
             int index = _order[_count++];
-            // Live checks wrote the candidate while reading the clock.
-            // Only a matching managed check authorizes keeping that row.
             if (match == BindingMatch.StandingTree)
             {
+                // Both readers matched. Keep the staged observation.
                 CheckedTrees++;
                 PairedPlants++;
                 return;
             }
             var check = _bodies[index];
             var facts = check.Facts;
-            if (facts.Plant is { } plant)
-            {
-                Readings.Record(index, plant.ReadState(check.Entity, facts.Body, _declarations.Rows[index], check.Reason));
-                PairedPlants++;
-            }
-            else if (match == BindingMatch.Simple && facts.Simple is { Life: null } simple)
-                Readings.Record(index, simple.ReadState(check, _declarations.Rows[index]));
-            else if (match == BindingMatch.None)
-                _readings?.Forget(index);
+            if (facts.Plant is not { } plant) return;
+            plant.ReadState(check.Entity, facts.Body, _declarations.Rows[index], check.Reason, Pairing);
+            PairedPlants++;
         }
 
         internal void Discard() => _count = 0;
@@ -412,7 +402,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         foreach (var check in projection.Checks)
             if (!check()) return null;
 
-        var bindings = prefix is null ? null : CheckBindings(projection, prefix);
+        var bindings = prefix is null ? null : CheckBindings(projection, prefix.Pairing);
         BodyCheck[]? checks = null;
         List<TimberbornInitialWorldCapture.BodyRefresh>? changes = null;
         // Walk related native objects together. Refreshes still address the

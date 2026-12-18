@@ -51,7 +51,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // Called only after Matches succeeds in this synchronous dispatch.
         // The entire component list, including death-removal specs, matched.
         internal TimberbornRetainedBodyObservation ReadState(EntityComponent entity, TimberbornInitialMaterialBody body,
-            TimberbornBodyInventoryDeclarations declarations, TimberbornInitialCaptureExclusion? exclusion)
+            TimberbornBodyInventoryDeclarations declarations, TimberbornInitialCaptureExclusion? exclusion,
+            PlantReadToken? token = null)
         {
             var owner = NativeComponentOwner.Group(entity);
             var cut = Links.Cut;
@@ -63,21 +64,22 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             bool empty = harvested && Stack!.Inventory.IsEmpty && !body.Inventories.Any(value => value.Stock.Count != 0);
             var state = new NativePlantState(exclusion, CurrentDeath(owner, body.Shape, Life), tree,
                 CurrentGrowth(owner, Growth), supported && !tree, empty, harvested);
-            _paired = null;
-            return _observations.Observe(state, declarations);
+            var observation = _observations.Observe(state, declarations);
+            _paired = token;
+            return observation;
         }
 
         // One clock reading governs both the fuel height and exact lifecycle
         // progress. Only the game thread touches the clock or observation cache.
         // The token cannot escape until every managed check has joined. On a
         // miss Record replaces this candidate or the walk loses its token.
-        internal TimberbornRetainedBodyObservation? StageStandingTree(TimberbornInitialMaterialBody body,
+        internal bool TryStageStandingTree(TimberbornInitialMaterialBody body,
             TimberbornBodyInventoryDeclarations declarations, PlantReadToken token)
         {
             if (!_observations.TryObserveStandingTree(body, declarations, Growth?.GrowthProgress, Life!.IsDead))
-                return null;
+                return false;
             _paired = token;
-            return _observations.Current;
+            return true;
         }
 
         // Includes Unity object validity and lookups that can populate the component cache.

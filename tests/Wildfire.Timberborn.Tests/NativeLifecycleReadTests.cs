@@ -130,60 +130,6 @@ public sealed class NativeLifecycleReadTests
             .Invoke(guard, [(Func<object>)Observe])!));
     }
 
-    [Fact]
-    public void CompleteWalkFillsOnlyUnobservedSlotsAndSealsTheArrayBeforeCallbacks()
-    {
-        var grid = new FireGrid(2, 1, 1);
-        var trees = Enumerable.Range(0, 2).Select(i => new TimberbornInitialMaterialBody(
-            Guid.NewGuid(), "Pine", TimberbornInitialBodyShape.Tree, [new(new(0, 0, 0), i)], [], [], null)).ToArray();
-        var roles = new TimberbornInventoryDeclarationCapture(trees.Select(tree =>
-            new TimberbornBodyInventoryDeclarations(tree.EntityId, [])));
-        var world = new TimberbornInitialWorldCapture(grid, trees, [], [], new(grid, [], [], []), roles);
-        static TimberbornRetainedBodyObservation Read(TimberbornBodyInventoryDeclarations row) =>
-            new(row, null, false, true, .5f, false, false, false);
-
-        var staged = new LifecycleReadings(roles);
-        var second = Read(roles.Bodies[1]);
-        // A late change removed a tentative reading for the other slot.
-        staged.Record(0, second);
-        staged.Record(1, second);
-        staged.Forget(0);
-        var filled = new List<int>();
-        var observation = new TimberbornOwnedRestoreObservation(world, staged, (index, body, row) =>
-        {
-            filled.Add(index);
-            Assert.Equal(body.EntityId, row.EntityId);
-            Assert.Throws<InvalidOperationException>(() => staged.Record(1, second));
-            return Read(row);
-        });
-        Assert.Equal([0], filled);
-        Assert.Same(second, observation.States[1]);
-        Assert.True(observation.SameReadings(new(world, (_, row) => Read(row))));
-        Assert.Throws<InvalidOperationException>(() => staged.Take(roles));
-    }
-
-    [Fact]
-    public void StagedRowsCannotMoveToAnotherOwnerOrUseEquivalentButUnverifiedDeclarations()
-    {
-        var grid = new FireGrid(1, 1, 1);
-        var tree = new TimberbornInitialMaterialBody(Guid.NewGuid(), "Pine", TimberbornInitialBodyShape.Tree,
-            [new(new(0, 0, 0), 0)], [], [], null);
-        var stack = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.GoodStack, "Fruit");
-        var roles = new TimberbornInventoryDeclarationCapture([new(tree.EntityId, [stack])]);
-        var world = new TimberbornInitialWorldCapture(grid, [tree], [], [], new(grid, [], [], []), roles);
-        void Check(LifecycleReadings staged) =>
-            Assert.Throws<InvalidOperationException>(() => new TimberbornOwnedRestoreObservation(world, staged,
-                (_, _, _) => throw new Xunit.Sdk.XunitException("Unexpected fallback")));
-
-        Check(new LifecycleReadings(new(roles.Bodies)));
-        foreach (var id in new[] { Guid.NewGuid(), tree.EntityId })
-        {
-            var rows = new LifecycleReadings(roles);
-            rows.Record(0, new(new TimberbornBodyInventoryDeclarations(id, [stack]), null, false, true, .5f, false, false, false));
-            Check(rows);
-        }
-    }
-
     [Theory]
     [InlineData("unchanged")]
     [InlineData("water")]
