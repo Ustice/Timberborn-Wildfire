@@ -3,6 +3,8 @@ namespace Wildfire.Timberborn.FireResponse;
 public readonly record struct WardenStationViewState(bool UnsafeResourceState, bool Finished, bool Operational,
     bool ResponseEnabled, int AssignedWorkers, bool Restocking, WardenPhase Phase, WardenResponseReason Reason)
 {
+    internal bool Hot { get; init; } = false;
+    internal bool Damaged { get; init; } = false;
     internal bool Disconnected { get; init; } = false;
     internal bool OffDuty { get; init; } = false;
     internal bool WaterAvailable { get; init; } = false;
@@ -25,6 +27,8 @@ public static class WardenStationPresentation
     {
         if (state.UnsafeResourceState) return "Wildfire.Resources.Recovery";
         if (!state.Finished) return "Wildfire.Warden.Construction";
+        if (state.Hot) return "Wildfire.Warden.Hot";
+        if (state.Damaged) return "Wildfire.Warden.Damaged";
         // Returning remains useful information even after pausing the station or disabling fire.
         if (state.Phase == WardenPhase.Returning)
             return state.Detouring ? "Wildfire.Warden.ReturnDetour" : "Wildfire.Warden.Returning";

@@ -37,7 +37,7 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
     public Accessible Access { get; private set; } = null!;
     public Inventory Returns { get; internal set; } = null!;
     public bool Finished { get; private set; }
-    public bool Operational => Finished && ResponseWorkplace.Available(Workplace);
+    public bool Operational => Finished && ResponseWorkplace.PostAvailable(Workplace);
     public bool HasKeeper => KeeperIssue is null;
 
     // Some workers ignore district hours. Use the same eligibility check

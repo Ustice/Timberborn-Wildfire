@@ -42,7 +42,7 @@ internal sealed class SprayBench : IDisposable
         var access = Empty<Accessible>();
         var supply = Empty<Inventory>();
         var station = new WardenStation();
-        Bind(building, workplace, Empty<PausableBuilding>(), station, access, supply, new Inventories());
+        Bind(building, workplace, new global::Timberborn.BlockingSystem.BlockableObject(), Empty<PausableBuilding>(), station, access, supply, new Inventories());
         Set(access, "_accesses", new List<Vector3> { new(1.5f, 1, 1.5f) });
         Set(station, "<Access>k__BackingField", access);
         Set(station, "<Workplace>k__BackingField", workplace);

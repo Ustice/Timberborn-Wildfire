@@ -70,7 +70,7 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     public void Load(IEntityLoader loader) =>
         SetReserveTarget(loader.TryGetComponent(Key, out var state) && state.Has(TargetKey) ? state.Get(TargetKey) : 1);
 
-    public bool Operational => _finished && ResponseWorkplace.Available(Workplace) && Inventory.Enabled;
+    public bool Operational => _finished && ResponseWorkplace.PostAvailable(Workplace) && Inventory.Enabled;
     public string Status { get; private set; } = "Waiting for construction";
 
     public void InitializeInventory(Inventory inventory) => Inventory = inventory;

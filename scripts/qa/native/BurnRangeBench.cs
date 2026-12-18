@@ -77,7 +77,11 @@ internal static class BurnRangeBench
             Set(entry, "_accesses", accesses);
             var stationDistrict = Empty<DistrictBuilding>();
             Set(stationDistrict, "<District>k__BackingField", district);
-            Bind(stationHost, station, stationRange, stationDistrict, Empty<PausableBuilding>(), jobs, Empty<EntityComponent>(),
+            var stationBlock = new BlockableObject();
+            var stationFire = Empty<OwnedStructureFireStatus>();
+            Set(stationFire, "_danger", StatusToggle.CreatePriorityStatus("Hot", "Hot"));
+            Set(stationFire, "_damage", StatusToggle.CreatePriorityStatus("Damage", "Damage"));
+            Bind(stationHost, stationBlock, stationFire, station, stationRange, stationDistrict, Empty<PausableBuilding>(), jobs, Empty<EntityComponent>(),
                 supply, new Inventories(), Empty<BlockObject>(), Empty<BuildingAccessible>());
             Set(station, "<Access>k__BackingField", entry);
             Set(station, "<Workplace>k__BackingField", jobs);
@@ -191,9 +195,24 @@ internal static class BurnRangeBench
             supply.GiveExisting(WardenEquipment.Bucket);
             Require(Review() == covered, "Keeper at the bell overlooked");
             Require(Alert(0) == "Wildfire.FireAlert.Keeper", "Fire warning missed the keeper");
+            var closure = new ConstructionFireBlock(stationBlock);
+            closure.SetBlocked(true);
+            stationFire.Apply(false, true);
+            Require(jobs.Enabled && !station.Operational && Outside() == 2 &&
+                Alert(3) == "Wildfire.FireAlert.StationHot" && Alert(1) == "Wildfire.FireAlert.Keeper" &&
+                coverage.AlertKey(grid, sites[3].Cell, true) == "Wildfire.BuildingFire.StationHot",
+                "A blocked station with an enabled workplace offered protection or hid the keeper");
+            stationFire.Apply(true, false);
+            Require(Alert(3) == "Wildfire.FireAlert.StationDamaged", "Station damage mistaken for a staffing issue");
+            closure.SetBlocked(false);
+            stationFire.Apply(false, false);
+            Require(station.Operational && Review() == covered, "Reopened station lost coverage");
             keepers.Clear();
             Set(bellPause, "<Paused>k__BackingField", true);
             Require(Outside() == 2 && Alert(0) == "Wildfire.FireAlert.BellClosed", "Paused bell counted");
+            Set(bellPause, "<Paused>k__BackingField", false);
+            var bellClosure = new ConstructionFireBlock(bell.GetComponent<BlockableObject>());
+            bellClosure.SetBlocked(true);
             status.Apply(true, true);
             Require(Outside() == 2 && Alert(0) == "Wildfire.FireAlert.BellHot" &&
                 coverage.AlertKey(grid, sites[0].Cell, true) == "Wildfire.BuildingFire.BellHot" &&
@@ -201,6 +220,8 @@ internal static class BurnRangeBench
             status.Apply(true, false);
             Require(Alert(0) == "Wildfire.FireAlert.BellDamaged", "A cooled bell missed its repair");
             status.Apply(false, false);
+            bellClosure.SetBlocked(false);
+            Set(bellPause, "<Paused>k__BackingField", true);
             accesses.Clear();
             Require(Outside() == 4, "Stale Warden access");
             accesses.Add(new Vector3(36.5f, 2, 4.5f));

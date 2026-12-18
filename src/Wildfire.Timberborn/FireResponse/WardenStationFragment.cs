@@ -92,10 +92,13 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         var executor = worker?.GetComponent<WardenExecutor>();
         var equipment = worker?.GetComponent<WardenEquipment>();
         var supply = _station.IncomingSupply;
+        var fire = _station.GetComponent<OwnedStructureFireStatus>();
         var state = new WardenStationViewState(_delivery.IsIndeterminate, _station.Finished,
             _station.Operational, _field.ResponseEnabled, workplace.NumberOfAssignedWorkers,
             supply is not null, executor?.Phase ?? WardenPhase.Idle,
             executor?.ResponseReason ?? WardenResponseReason.None) {
+                Hot = fire?.Dangerous == true,
+                Damaged = fire?.Damaged == true,
                 Disconnected = !ResponseWorkplace.HasDistrict(workplace),
                 OffDuty = _station.WardenOnShift is null,
                 Detouring = executor?.Detouring == true,

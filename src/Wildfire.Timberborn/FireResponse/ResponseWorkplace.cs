@@ -1,3 +1,4 @@
+using Timberborn.BlockingSystem;
 using Timberborn.Buildings;
 using Timberborn.GameDistricts;
 using Timberborn.WorkSystem;
@@ -10,6 +11,11 @@ internal static class ResponseWorkplace
     // Use actual membership for player feedback, never the placement preview.
     internal static bool HasDistrict(Workplace workplace) =>
         workplace.GetComponent<DistrictBuilding>()?.District != null;
+
+    // A fire block can dismiss the crew without disabling the Workplace.
+    // Both response posts have a native blocker. Donor jobs have their own rules.
+    internal static bool PostAvailable(Workplace workplace) =>
+        Available(workplace) && workplace.GetComponent<BlockableObject>().IsUnblocked;
 
     // Enabled can remain true after pausing, including on the first tick
     // after a reload. A workplace without a pause control can still serve.

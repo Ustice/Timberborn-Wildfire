@@ -187,7 +187,7 @@ internal static class ApproachLocatorBench
             var type = typeof(Inventory).Assembly.GetType("Timberborn.InventorySystem.InventoryRegistry", true);
             Set(stores, "_publicInventoryRegistry", Activator.CreateInstance(type, new List<string> { "Water" }.AsReadOnlyList()));
             station.Returns = Empty<Inventory>();
-            BindWithLookups(host, new[] { typeof(FireBrigadeWorkplace) }, station, workplace, Empty<PausableBuilding>(),
+            BindWithLookups(host, new[] { typeof(FireBrigadeWorkplace) }, station, workplace, new global::Timberborn.BlockingSystem.BlockableObject(), Empty<PausableBuilding>(),
                 status, gate, district, center, stores, station.Returns, new Inventories(), Empty<global::Timberborn.EntitySystem.EntityComponent>());
             ConfigureStorage(station.Returns, Goods("Water"), "Water", "Wildfire.BucketReturns", FireBellStation.BrigadeLimit);
             Set(district, "<District>k__BackingField", center);

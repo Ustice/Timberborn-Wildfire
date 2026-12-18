@@ -23,7 +23,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
     private readonly record struct Range(Vector3 Access, int Radius, Watch Duty);
     private enum Watch
     {
-        Outside, BellClosed, BellDamaged, BellHot, Disconnected, Unstaffed, NoKeeper,
+        Outside, BellClosed, BellDamaged, BellHot, StationDamaged, StationHot, Disconnected, Unstaffed, NoKeeper,
         KeeperOffDuty, AwaitingKeeper, NoBrigade, NoBucketStorage, NoWater, Keeper, Warden
     }
 
@@ -38,10 +38,22 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
                 ranges.Add(new(bell.Access.Accesses[0], FireBellStation.ResponseRange,
                     BellWatch(bell)));
         foreach (var station in Wardens)
-            if (station && station.Operational && station.Access.Accesses.Count > 0 &&
-                targets?.Contains(station.GetComponent<EntityComponent>().EntityId) != true)
-                ranges.Add(new(station.Access.Accesses[0], WardenTargetSelector.ResponseRange,
-                    WardenWatch(station)));
+        {
+            if (!station || !station.Finished || station.Access.Accesses.Count == 0 ||
+                targets?.Contains(station.GetComponent<EntityComponent>().EntityId) == true) continue;
+            Watch duty;
+            if (station.Operational) duty = WardenWatch(station);
+            else
+            {
+                // A closed post explains a fire alert but offers no burn coverage.
+                if (targets is not null) continue;
+                var fire = station.GetComponent<OwnedStructureFireStatus>();
+                if (fire is { Dangerous: true }) duty = Watch.StationHot;
+                else if (fire is { Damaged: true }) duty = Watch.StationDamaged;
+                else continue;
+            }
+            ranges.Add(new(station.Access.Accesses[0], WardenTargetSelector.ResponseRange, duty));
+        }
         return ranges;
     }
 
@@ -100,6 +112,8 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
         Watch.NoBucketStorage => building ? "Wildfire.BuildingFire.NoBucketStorage" : "Wildfire.FireAlert.NoBucketStorage",
         Watch.NoWater => building ? "Wildfire.BuildingFire.NoWater" : "Wildfire.FireAlert.NoWater",
         Watch.Disconnected => building ? "Wildfire.BuildingFire.Disconnected" : "Wildfire.FireAlert.Disconnected",
+        Watch.StationHot => building ? "Wildfire.BuildingFire.StationHot" : "Wildfire.FireAlert.StationHot",
+        Watch.StationDamaged => building ? "Wildfire.BuildingFire.StationDamaged" : "Wildfire.FireAlert.StationDamaged",
         Watch.BellClosed => building ? "Wildfire.BuildingFire.BellClosed" : "Wildfire.FireAlert.BellClosed",
         Watch.BellDamaged => building ? "Wildfire.BuildingFire.BellDamaged" : "Wildfire.FireAlert.BellDamaged",
         Watch.BellHot => building ? "Wildfire.BuildingFire.BellHot" : "Wildfire.FireAlert.BellHot",

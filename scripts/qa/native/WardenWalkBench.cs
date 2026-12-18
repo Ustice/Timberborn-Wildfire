@@ -64,7 +64,7 @@ internal sealed class WardenWalkBench : IDisposable
         actor = new WardenExecutor(field, new WardenTargetSelector(field), resources, references, navigation);
         var workplace = Empty<Workplace>();
         var access = Empty<Accessible>();
-        Bind(building, post, new TemplateSpec { TemplateName = "Post" }, workplace, Empty<PausableBuilding>(), station, access, supply, new Inventories());
+        Bind(building, post, new TemplateSpec { TemplateName = "Post" }, workplace, new global::Timberborn.BlockingSystem.BlockableObject(), Empty<PausableBuilding>(), station, access, supply, new Inventories());
         Set(access, "_accesses", new List<Vector3> { Door });
         Set(station, "<Access>k__BackingField", access);
         Set(station, "<Workplace>k__BackingField", workplace);

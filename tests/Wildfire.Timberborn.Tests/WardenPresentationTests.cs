@@ -102,6 +102,17 @@ public sealed class WardenPresentationTests
     }
 
     [Fact]
+    public void FireClosureExplainsAnEmptyPostUntilTheStationReopens()
+    {
+        var vacant = Ready with { AssignedWorkers = 0 };
+        var hot = vacant with { Hot = true, Operational = false };
+        Assert.Equal("Wildfire.Warden.Hot", WardenStationPresentation.StatusKey(hot));
+        Assert.Equal("Wildfire.Warden.Hot", WardenStationPresentation.StatusKey(hot with { Damaged = true }));
+        Assert.Equal("Wildfire.Warden.Damaged", WardenStationPresentation.StatusKey(hot with { Hot = false, Damaged = true }));
+        Assert.Equal("Wildfire.Warden.NoWorker", WardenStationPresentation.StatusKey(vacant));
+    }
+
+    [Fact]
     public void NoWorkerDoesNotShowThePreviousWorkersResponse()
     {
         Assert.Equal("Wildfire.Warden.NoWorker", WardenStationPresentation.StatusKey(
