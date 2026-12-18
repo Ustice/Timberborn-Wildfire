@@ -794,3 +794,36 @@ pairs this saved a median 0.31 ms in the live pass and 0.28 ms in the
 whole dispatch. Of 104 scheduled intervals per path after startup,
 103 reached 25 ms with inline observations and 104 with the transfer.
 Neither trial showed smoother frame delivery. We removed the prototype.
+
+### Overlapping water commands with body checks
+
+On the same pre-fire Plains opening at 3× we compared planning after
+capture with planning directly on the field worker. Each 360-tick trial
+alternated in groups of four. The prototype tried early planning on every
+eligible read. In the second trial we reversed the order and used the
+release rule, which waits one step after a material handoff. The field
+worker now includes the cost of preparing the commands. Do not add
+its time to the capture that already includes it.
+
+| Order (A is later planning) | Adjacent steady pairs | Median final validation saving (ms) | Median dispatch saving (ms) | Dispatch faster in (pairs) |
+| --- | ---: | ---: | ---: | ---: |
+| ABBA | 74 | 0.93 | 0.84 | 52 |
+| BAAB | 71 | 0.91 | 0.64 | 49 |
+
+Final validation includes any moisture planning still outstanding
+(`reread_ms`). Moving that work earlier can
+increase capture time. The dispatch column includes both costs.
+
+In the second run the game used early commands in 73 of 108 assigned
+steps. Its median steady dispatch was 10.49 ms against 11.17 ms.
+Frame delivery remained the issue. After the first eight steps in that
+run, 104 of 104 scheduled intervals with earlier planning reached 25 ms
+against 103 of 104 with later planning. Four and three respectively
+reached 50 ms. This measures a saving inside dispatch on this map.
+It does not demonstrate smoother motion.
+
+A separate projection audit finished 62 native ticks and checked 39
+dispatches including shutdown. All 39 matched fresh native reads. The
+worker supplied early commands on 25 steps. Seven steps refreshed a
+plant. The audit compared the ordered water commands against a serial
+calculation before allowing the game to apply them.

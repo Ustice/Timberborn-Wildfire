@@ -82,6 +82,10 @@ public sealed class NativeLifecycleReadTests
         else Assert.Throws<InvalidOperationException>(Verify);
     }
 
+    private static object ReadLifecycle(object provider) =>
+        provider.GetType().GetMethod("ReadLifecycleDuringScope", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(provider, [new FireGrid(1, 1, 6), Array.Empty<Guid>(), null])!;
+
     [Fact]
     public void ShortNativeCheckRequiresAProjectionMatchAndTheSameDispatchCapture()
     {
@@ -93,10 +97,9 @@ public sealed class NativeLifecycleReadTests
         var provider = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider")!,
             registry, environment.NativeProvider, guard)!;
         const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
-        var capture = provider.GetType().GetMethod("ReadLifecycleDuringScope", members)!;
         var dispatch = guard.GetType().GetMethod("ExcludeSavesDuringDispatch", members)!;
         var read = guard.GetType().GetMethod("CaptureDuringDispatch", members)!.MakeGenericMethod(typeof(object));
-        object Observe() => capture.Invoke(provider, [new FireGrid(1, 1, 6), Array.Empty<Guid>()])!;
+        object Observe() => ReadLifecycle(provider);
         Action? Short(object state) => (Action?)state.GetType().GetProperty("FinishPurePlan", members)!.GetValue(state);
         Action? escaped = null;
         Action run = () =>
@@ -142,10 +145,9 @@ public sealed class NativeLifecycleReadTests
         var guard = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!)!;
         var provider = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider")!,
             registry, environment.NativeProvider, guard)!;
-        var capture = provider.GetType().GetMethod("ReadLifecycleDuringScope", BindingFlags.Instance | BindingFlags.NonPublic)!;
         Func<object> scope = () =>
         {
-            var read = capture.Invoke(provider, [new FireGrid(1, 1, 6), Array.Empty<Guid>()])!;
+            var read = ReadLifecycle(provider);
             switch (change)
             {
                 case "water": environment.SetWaterDepth(13, 2); break;
