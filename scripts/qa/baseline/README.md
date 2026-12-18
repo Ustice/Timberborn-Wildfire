@@ -869,3 +869,36 @@ It also repeated the version check with a full slot scan 122 times and
 compared worker results against serial checks 237 times, including the
 reference plans. Those counts include multiple checks of the same
 world. Keep this run out of performance comparisons.
+
+### Temporary storage for water and soil
+
+On a fresh pre-fire Plains Easy Folktails start at 3×, a 95-tick probe
+found thousands of changed readings on both fields. Reusing the preceding step’s
+water or soil would miss changes even when the sites stay the same.
+
+Two private 360-tick replays each alternated the combined layout and
+a candidate in ABBA order. Each arm kept its own sizing history. Each
+run had 216 dispatches. Exclude the first eight, intervals without a
+single step, changed projections or layouts, plant refreshes and growth
+handoffs. No collections were recorded. Values below are medians.
+
+| Candidate | Combined / candidate steps | New array payload (bytes) | Net capture heap (bytes) | Dispatch (ms) | Frame (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Separate contamination and overflow from levels | 87 / 89 | 411,496 → 338,032 | 536,576 → 475,136 | 10.10 → 9.99 | 33.38 → 33.35 |
+| Also reuse occupied block offsets | 87 / 88 | 411,496 → 207,072 | 487,424 → 286,720 | 10.73 → 10.61 | 33.42 → 33.40 |
+
+Payload counts the elements of newly allocated reading and offset arrays
+at their storage widths. It excludes headers, previously shared arrays
+and other game data. Net heap change spans all threads. In the second
+run both measures fell in all 73 complete adjacent pairs. Even then, 85
+of 88 candidate intervals reached 25 ms. These results establish lower
+temporary storage on this opening. They cannot establish fewer collections
+or smoother motion. New floods, widespread badwater and dense fields can
+change how much storage either layout needs.
+
+A verification build without the comparison switch ran for 103 native
+ticks. All 63 dispatches including shutdown reused soil and water sites.
+The independent reader checked the ordered soil and water samples and
+terrain voxels on every refresh. The run included a membership change
+but no transition between wet and dry cells. Tests cover draining,
+flooding, signed zeros and independent expansion of shared layouts.

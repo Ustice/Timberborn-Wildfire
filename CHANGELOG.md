@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Wildfire uses less temporary memory when it checks water and soil on maps like Plains. Brief skips still occur before the first fire.
+
 - Wildfire spends less time updating the fuel map when a single tree or crop appears. Brief pauses can still occur as plants spread.
 
 - On large maps, Wildfire can prepare water and soil effects while it checks plants and buildings. This reduces the time spent on some simulation steps. Brief skips can still occur before the first fire.
