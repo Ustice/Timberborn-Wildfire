@@ -25,6 +25,8 @@ Click **Show volunteer** to find a runner even in smoke. The panel tells you whe
 
 If **unsafe heat** closes the bell, adding workers will not get it ringing again. Check Heat view and consider a second bell beyond the same fire's reach. Once the first bell cools, check for damage and make sure its keeper has returned.
 
+Choose **Find a nearby bank** to mark a pickup within 16 tiles of the bell. A path can serve as the dry bank. Leave the neighboring water tile open so volunteers can draw from it. If the bell reports a blocked pickup, check for a structure in the water. Try again after clearing a tile or opening a different bank.
+
 Walk the route in your head from a workplace to a clean bank, then from the bank to the trees. A bell beside the forest can still leave a volunteer with a long walk. Try opening a path to a nearer stretch of river that will stay deep enough through drought. A pond beside a side road can do two jobs. It can supply the water and give volunteers a way around smoke on the main road.
 
 - **The bell is quiet.** A keeper can be assigned but off duty. The bell needs someone inside during their working hours. Check the panel for a blocked entrance or a keeper who has yet to arrive. Select nearby staffed workplaces in the same district and enable **Allow fire brigade duty** at the ones that can spare workers.
