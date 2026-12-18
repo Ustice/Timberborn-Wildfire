@@ -342,3 +342,29 @@ Worker time overlaps the game thread. Both paths still missed the
 compared the revised checks with full serial readings over 196 native ticks.
 It verified 119 dispatches including shutdown, with 99 reused layouts and
 26 patches. The timing switch and audit stay out of the playtest.
+
+### Moisture commands and workplace safety
+
+Two private builds on macOS Experimental 1.1.2.9 alternated serial and
+concurrent work in ABBA order on a fresh Plains Easy Folktails map. Each
+ran for 520 native ticks at 3× with 156 dispatches per setting. The table
+uses frames with one dispatch, a reused layout and a reused projection
+after startup. Neither run recorded a collection.
+
+| Work under test | Serial / concurrent samples | Median stage, ms | Median dispatch, ms | Median frame, ms |
+| --- | ---: | ---: | ---: | ---: |
+| Final checks and moisture commands | 151 / 152 | 2.29 / 1.19 | 15.85 / 14.84 | 33.46 / 33.47 |
+| Workplace safety after dispatch | 153 / 149 | 2.21 / 1.32 | 14.97 / 13.97 | 33.47 / 33.45 |
+
+The second build already ran moisture planning concurrently. Compare
+settings within a row. For the first row add each step's `reread_ms`
+and `verify_ms` before taking the median because the worker finishes
+during the native checks. The second row uses `closure_ms`. Both changes
+reduced elapsed time on the dispatch path. The typical frame still missed
+the 16.7 ms deadline.
+
+A separate projection audit ran the combined changes in a developed
+day 452 Folktails district for 196 native ticks. All 117 dispatches
+matched the serial moisture commands and live owner checks. The replay
+included 70 moisture commands, 23 fuel handoffs and up to seven retired
+owners. These measurements used private diagnostics.
