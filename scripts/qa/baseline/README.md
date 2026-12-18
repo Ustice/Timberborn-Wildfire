@@ -463,3 +463,20 @@ The spread run had 30, 9 and 0. The identical 2 ms condition also
 varied between runs. These timings suggest testing short slices of
 independent work. They do not establish that a native reading remains
 valid until the next tick or that splitting real dispatches is safe.
+
+### Can a tree reading from an earlier frame be reused?
+
+A private diagnostic build sampled standing trees in short passes between
+dispatches on the same Plains opening at 3×. The game thread read
+liveness, template and leftover status, death, growth progress and fuel
+height agreement. It checked elapsed time every 32 bodies and yielded
+after roughly 1.4 ms. The normal settled walk still read every tree and
+alone supplied gameplay. This experiment added work to measure staleness.
+
+Across 520 native ticks and 312 dispatches, all 1,307,540 earlier readings
+had a settled comparison. The median dispatch used three preview passes
+totaling 3.21 ms. No sampled liveness, template or death checks changed.
+Growth progress changed 132,462 times. In 39 dispatches a total of 43
+trees changed whether their growth matched their recorded fuel height.
+Even a tree that keeps its identity and survives the whole interval
+can add a layer of fuel. Keep the growth clock check at the settled tick.
