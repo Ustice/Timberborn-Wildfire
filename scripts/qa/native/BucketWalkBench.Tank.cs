@@ -1,6 +1,5 @@
 using Timberborn.BehaviorSystem;
 using Timberborn.BlockingSystem;
-using Timberborn.Common;
 using Timberborn.Emptying;
 using Timberborn.EntitySystem;
 using Timberborn.GameDistricts;
@@ -54,8 +53,6 @@ internal sealed partial class BucketWalkBench
         Set(tank, "<PublicOutput>k__BackingField", true);
         if (saved != null) tank.Load(new EntityLoader(saved));
         else tank.GiveExisting(new GoodAmount("Water", 30));
-        var type = typeof(Inventory).Assembly.GetType("Timberborn.InventorySystem.InventoryRegistry", true);
-        Set(stores, "_publicInventoryRegistry", Activator.CreateInstance(type, new List<string> { "Water" }.AsReadOnlyList()));
         stores.Add(tank);
         Require(stores.ActiveInventoriesWithStock("Water").Contains(tank), "Tank invisible in district");
     }
@@ -84,7 +81,6 @@ internal sealed partial class BucketWalkBench
             Require(!crews.TryOffer(workplace, actor) && !actor.HasReservations &&
                 actor.FindReturnInventory(actor.ResponseOrigin, bell) == null && !FireBellMobilization.HasBucketStorage(bell),
                 "An obsolete water filter authorized the shore trip");
-            CheckSpareBell(workplace);
             bell.Returns.TakeExisting(WardenEquipment.Bucket);
             Require(actor.FindReturnInventory(actor.ResponseOrigin, bell) == bell.Returns &&
                 FireBellMobilization.HasBucketStorage(bell), "Free bell space did not restore a return route");
@@ -170,7 +166,7 @@ internal sealed partial class BucketWalkBench
     private static void CompareSupplies(string directory, float depth, bool useTank, float contamination = 0)
     {
         using var pond = new WaterBench(depth, contamination);
-        using var worker = new BucketWalkBench(pond: pond);
+        using var worker = new BucketWalkBench(backup: true, pond: pond);
         using var ledger = new BellWaterLedger();
         Require(worker.offeredShoreWhenFull == !useTank,
             "Full tank changed a shore offer or supplied a bucket without permission");
@@ -206,7 +202,7 @@ internal sealed partial class BucketWalkBench
     private static void CancelAtBank(bool requested)
     {
         using var pond = new WaterBench(.5f, 0);
-        using var worker = new BucketWalkBench(pond: pond);
+        using var worker = new BucketWalkBench(backup: true, pond: pond);
         worker.bell.AllowTankWater = false;
         worker.ReachSupply();
         Require(worker.actor.Phase == BorrowedDutyPhase.AwaitingCredit, "No worker at bank");
@@ -224,7 +220,7 @@ internal sealed partial class BucketWalkBench
     private static void CancelAtFullTank()
     {
         using var pond = new WaterBench(.5f, 0);
-        using var worker = new BucketWalkBench(pond: pond);
+        using var worker = new BucketWalkBench(backup: true, pond: pond);
         worker.tank.GiveExisting(new GoodAmount("Water", 14));
         worker.bell.AllowTankWater = false;
         worker.ReachSupply();
@@ -236,7 +232,7 @@ internal sealed partial class BucketWalkBench
         worker.actor.RequestCancel();
         Require(worker.actor.Tick(.01f) == ExecutorStatus.Success && worker.actor.Phase == BorrowedDutyPhase.Idle &&
             worker.actor.RetainedWater && worker.recovery.RecoveryReady && worker.recovery.ReturnDestination == worker.tank &&
-            !worker.actor.HasReservations && !worker.actor.TryRecoverWater() &&
+            !worker.actor.HasReservations && !worker.TryResumeReturn() &&
             worker.bucket.AmountInStock("Water") == 1 && worker.tank.AmountInStock("Water") == 30,
             "Cancellation at a full tank lost a bucket, occupied a worker or forced a deposit");
         Debug.Log("BENCH cancelled shore trip retained one bucket without overfilling a full tank");

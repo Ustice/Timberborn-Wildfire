@@ -7,6 +7,7 @@ using Timberborn.Buildings;
 using Timberborn.Emptying;
 using Timberborn.BlockingSystem;
 using Timberborn.Goods;
+using Timberborn.Common;
 using Timberborn.Carrying;
 using Timberborn.Characters;
 using Timberborn.CharacterNavigation;
@@ -65,7 +66,7 @@ internal sealed partial class BucketWalkBench : IDisposable
     private BucketWalkBench(SerializedWorld saved = null, INavigationService corridor = null,
         bool backup = false, WaterBench pond = null)
     {
-        bool withTank = backup || pond != null;
+        bool withSupply = backup || pond != null;
         if (backup && pond == null)
             pond = dryShore = new WaterBench(0, 0);
         var resources = pond?.Resources ?? new NativeResourceCoordinator();
@@ -84,10 +85,13 @@ internal sealed partial class BucketWalkBench : IDisposable
         station = Entity(Record("Bell"));
         var district = Empty<DistrictCenter>();
         var inventories = Empty<DistrictInventoryRegistry>();
-        StaffDistrict(registry, district, workplace, depot, inventories);
-        if (withTank)
+        StaffDistrict(registry, district, workplace, depot, inventories, withSupply ? Record("Bell") : null);
+        if (withSupply)
         {
-            SetupTank(registry, district, inventories, Record("Tank"));
+            var type = typeof(Inventory).Assembly.GetType("Timberborn.InventorySystem.InventoryRegistry", true);
+            Set(inventories, "_publicInventoryRegistry", Activator.CreateInstance(type, new List<string> { "Water" }.AsReadOnlyList()));
+            if (backup) SetupTank(registry, district, inventories, Record("Tank"));
+            else SetupSpareBell(registry, district, Record("Spare"));
             if (saved != null) bell.Load(new EntityLoader(Record("Bell")));
         }
 
@@ -102,7 +106,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         var navigator = Empty<Navigator>();
         var walk = new WalkToPositionExecutor(new PositionDestinationFactory(navigation, null));
         actor = new BorrowedDutyExecutor(new BorrowedDutyFixture(), field, resources, references, navigation, bell.Mobilization.Roster);
-        recovery = new BorrowedDutyBehavior(resources, references, null);
+        recovery = new BorrowedDutyBehavior(resources, references, Clock());
         host.transform.position = new Vector3(4.5f, 1, .5f);
         rig = WalkRig.Dry(host, out speed, owner, actor, recovery, manager, bucket, equipment, new Inventories(),
             worker, character, mortal, needs, hours, navigator, walk, Empty<GoodCarrier>(), Empty<GoodReserver>(),
@@ -127,7 +131,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         recovery.PrepareRecovery();
         Require(recovery.RecoveryPrepared, recovery.UnsupportedReason ?? "Missing recovery");
         board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
-        if (withTank)
+        if (withSupply)
         {
             Set(workplace, "_assignedWorkers", new List<Worker> { worker });
             approach = new WardenTargetSelector(field).FindVolunteerAim(host.transform.position,
@@ -145,7 +149,8 @@ internal sealed partial class BucketWalkBench : IDisposable
             Require(selector.TryFindTarget(origin, bell.Access.Accesses[0], out var warden) && warden == new WardenTarget(fire, approach),
                 "Warden could not use the corner");
         }
-        if (withTank && saved == null) DispatchTank(workplace, dryShore == null);
+        if (saved == null && spare != null) DispatchSpare(workplace);
+        else if (saved == null && backup) DispatchTank(workplace, dryShore == null);
         else if (saved == null)
         {
             recovery.BindReturn(depot);
@@ -168,8 +173,8 @@ internal sealed partial class BucketWalkBench : IDisposable
             bucket.Load(loader);
             recovery.Load(loader);
             actor.Load(loader);
-            Require(actor.ElapsedHours == spot.Get(Hours) && actor.Rejoining &&
-                recovery.ReturnDestination == (withTank ? tank : depot) &&
+            Require(actor.ElapsedHours == spot.Get(Hours) && (actor.Rejoining || actor.Phase == BorrowedDutyPhase.Returning) &&
+                recovery.ReturnDestination == (spare?.Returns ?? tank ?? depot) &&
                 bucket.AmountInStock("Water") == (actor.Phase == BorrowedDutyPhase.FetchingWater ? 0 : 1), "Lost time, trip, return depot or cargo");
             actor.PostInitializeEntity();
         }
@@ -181,7 +186,8 @@ internal sealed partial class BucketWalkBench : IDisposable
         };
     }
 
-    private void StaffDistrict(EntityRegistry registry, DistrictCenter district, Workplace workplace, Inventory depot, DistrictInventoryRegistry inventories)
+    private void StaffDistrict(EntityRegistry registry, DistrictCenter district, Workplace workplace, Inventory depot,
+        DistrictInventoryRegistry inventories, SerializedEntity saved)
     {
         var service = Empty<DistrictBuilding>();
         var donor = new FireBrigadeWorkplace(bell.Mobilization.Roster);
@@ -208,7 +214,8 @@ internal sealed partial class BucketWalkBench : IDisposable
             "Wildfire.BucketReturns", FireBellStation.BrigadeLimit);
         Set(bell.Returns, "<PublicOutput>k__BackingField", true);
         // Keep the tank-specific fixtures dependent on tank availability.
-        bell.Returns.GiveExisting(new GoodAmount("Water", FireBellStation.BrigadeLimit));
+        if (saved != null) bell.Returns.Load(new EntityLoader(saved));
+        else bell.Returns.GiveExisting(new GoodAmount("Water", FireBellStation.BrigadeLimit));
         bell.Returns.Disable();
         Set(coverage, "<District>k__BackingField", district);
         var attendant = Empty<Worker>();
@@ -232,14 +239,20 @@ internal sealed partial class BucketWalkBench : IDisposable
         workplace.EnableComponent();
     }
 
-    internal static object EndKeeperShift(WorkerWorkingHours shift)
+    private static IDayNightCycle Clock()
     {
         var time = typeof(IDayNightCycle).Assembly;
         var clock = FormatterServices.GetUninitializedObject(time.GetType("Timberborn.TimeSystem.DayNightCycle", true));
         var spec = FormatterServices.GetUninitializedObject(time.GetType("Timberborn.TimeSystem.DayNightCycleSpec", true));
         Set(spec, "<ConfiguredDayLengthInTicks>k__BackingField", 768);
         Set(clock, "_dayNightCycleSpec", spec);
-        var hours = new WorkingHoursManager(null, (IDayNightCycle)clock, null);
+        return (IDayNightCycle)clock;
+    }
+
+    internal static object EndKeeperShift(WorkerWorkingHours shift)
+    {
+        var clock = Clock();
+        var hours = new WorkingHoursManager(null, clock, null);
         Set(hours, "_workedPartOfDay", 16f / 24);
         Set(hours, "<EndHours>k__BackingField", 16f);
         Set(shift, "_workingHoursManager", hours);
@@ -326,14 +339,18 @@ internal sealed partial class BucketWalkBench : IDisposable
         actor.Save(saver);
         var post = new SerializedEntity(station.EntityId, "Bell");
         var work = new SerializedEntity(site.EntityId, "Workplace");
-        if (tank == null) WriteWorld(path, worker, work, post);
-        else
+        var store = spare?.Returns ?? tank;
+        if (store == null)
         {
-            var stock = new SerializedEntity(tank.GetComponent<EntityComponent>().EntityId, "Tank");
-            bell.Save(new EntitySaver(post));
-            tank.Save(new EntitySaver(stock));
-            WriteWorld(path, worker, work, post, stock);
+            WriteWorld(path, worker, work, post);
+            return;
         }
+        var stock = new SerializedEntity(store.GetComponent<EntityComponent>().EntityId, spare != null ? "Spare" : "Tank");
+        var bellSaver = new EntitySaver(post);
+        bell.Save(bellSaver);
+        bell.Returns.Save(bellSaver);
+        store.Save(new EntitySaver(stock));
+        WriteWorld(path, worker, work, post, stock);
     }
 
     // An isolated ledge has an outer stop. The only connected position
@@ -359,6 +376,7 @@ internal sealed partial class BucketWalkBench : IDisposable
     internal static void Run(string phase, string directory)
     {
         TankTrip(phase, directory);
+        OverflowTrip(phase, directory);
         string moving = Path.Combine(directory, "bucket-moving.json");
         string first = Path.Combine(directory, "bucket-bend.json");
         string again = Path.Combine(directory, "bucket-again.json");
@@ -444,6 +462,8 @@ internal sealed partial class BucketWalkBench : IDisposable
     {
         actor.DeleteEntity();
         dryShore?.Dispose();
+        if (spare is { Finished: true }) spare.OnExitFinishedState();
+        if (spareHost) UnityEngine.Object.DestroyImmediate(spareHost);
         if (tankHost) UnityEngine.Object.DestroyImmediate(tankHost);
         UnityEngine.Object.DestroyImmediate(host);
         UnityEngine.Object.DestroyImmediate(building);

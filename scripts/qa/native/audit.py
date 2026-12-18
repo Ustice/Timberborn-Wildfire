@@ -105,6 +105,30 @@ def audit_tank_pickup(folder):
     print('One volunteer moved a single water from the saved tank and cleared the pickup plan.')
 
 
+def audit_overflow(folder):
+    def check(name, returning):
+        entities = json.loads((folder / f'overflow-{name}.json').read_text())['Entities']
+        worker, donor, bell, spare = entities
+        assert [e['Template'] for e in entities] == ['Bucket', 'Workplace', 'Bell', 'Spare']
+        assert bell['Components']['Wildfire.FireBell']['AllowTankWater'] is False
+        for entity, key, amount in [(worker, 'WardenEquipment', 1), (bell, 'BucketReturns', 3), (spare, 'BucketReturns', 2)]:
+            stock = entity['Components']['Inventory:Wildfire.' + key]['Storage']['Goods']
+            assert stock == [{'Good': 'Water', 'Amount': amount}]
+        components = worker['Components']
+        recovery = components['Wildfire.BorrowedReturn']
+        assert recovery['Assigned'] and recovery['Destination'] == spare['Id'] + ':Wildfire.BucketReturns'
+        task = components['Wildfire.BorrowedDutyExecutor']
+        assert task['ReturnOnly'] == returning and task['WaterSortie'] != returning
+        if returning:
+            assert task['ReturnInventory'] == recovery['Destination']
+        else:
+            assert task['Bell'] == bell['Id'] and task['Donor'] == donor['Id']
+        return [e['Id'] for e in entities]
+
+    assert check('loaded', False) == check('returning', True)
+    print('A paid shore bucket kept its second bell destination through recall and reload.')
+
+
 def audit_bypass(folder):
     def checkpoint(name):
         return json.loads((folder / f'bucket-{name}.json').read_text())['Entities']
@@ -276,6 +300,7 @@ if __name__=='__main__':
     audit_water(Path(sys.argv[1]))
     audit_bypass(Path(sys.argv[1]))
     audit_tank_pickup(Path(sys.argv[1]))
+    audit_overflow(Path(sys.argv[1]))
     audit_supply_choice(Path(sys.argv[1]))
     audit_warden(Path(sys.argv[1]))
     audit_storage(Path(sys.argv[1]))
