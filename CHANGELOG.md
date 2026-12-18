@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- A Fire Bell keeps trying other participating workplaces if the first ones are busy. This also helps when a shallow bank has only one bucket left or the brigade needs a tank trip.
+
 - A free coworker can answer a Fire Bell while the first volunteer finishes a job. If the only available volunteers are more than 16 tiles away, the bell suggests enabling brigade duty closer by.
 
 - **Find a nearby bank** skips water tiles that cannot supply a bucket. If the bank is safe but the pickup is blocked, the Fire Bell explains what to clear. Volunteers can still find a way around smoke when the closest water tiles are occupied.
