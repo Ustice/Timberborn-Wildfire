@@ -269,7 +269,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             if (incident != null) burn.Observe(start + field.Revision, incident.NextPine);
             gate.SaveIfFlowing();
             district.Observe(start + field.Revision);
-            if (watchWarehousePanel) WarehouseBell.ObservePanel(bellPanel, field.Revision);
+            if (watchWarehousePanel) WarehouseBell.ObservePanel(bellPanel, field.Revision, camera);
             if (brigade.WatchDelivery) brigade.FollowDelivery(bellPanel, speed, field.Revision);
             if (watchFoam) district.ObserveFoam(SaveAndResume);
             bellWatch?.Observe(bellPanel, start + field.Revision - 16320, clock.DayProgress, speed.CurrentSpeed);

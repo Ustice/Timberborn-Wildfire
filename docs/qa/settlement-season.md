@@ -2560,6 +2560,22 @@ The first difference in active cells came on step 15 with the first shore throw.
 
 These two runs show why the first few steps matter. The bell allows one backup runner at a time and multiple shore volunteers. The comparison includes both travel time and crew size. This pair cannot isolate the benefit of an earlier arrival. Count physical fills, throws and returns to measure water use while other workers move tank stock.
 
+**December 18 follow-up with the 0.1.0.51 Mac candidate.** In the same
+[paired runs](../../scripts/qa/season/README.md#warehouse-water-supply)
+we submitted **Find a nearby bank** at step 3. The dry basin had two dry
+standing places but no water. The camera stayed put and the panel explained
+the depth needed. The prepared pond had 0.799 m of water. The camera
+marked its east bank, while the first volunteer fetched water on the west
+bank. The marker cleared during play. Both choices made sense given the
+different starting points.
+
+The first difference in fire, heat and smoke appeared at the first pond
+throw on step 15. The second pond throw ended the fire at step 18. The
+dry district used five tank buckets starting at step 20. Heat closed its
+bell at step 96. At dawn we counted one damaged building or stockpile with
+the pond and 104 without it. These runs measure the entire response to this
+one fire, including the single-runner limit on backup water.
+
 ### December 17 · Can one foam cartridge prevent a mid-fire refill?
 
 We used two copies of a day 216 Iron Teeth settlement on macOS Experimental 1.1.2.9 with the extracted 0.1.0.41 player package. The [paired Warden trial](../../scripts/qa/season/README.md#compare-water-timing-across-random-seeds) lit the same five dry oaks at step 597. The station had five water in each copy. We supplied one finished foam cartridge to one station. Both Wardens had the same identity, loaded approach at step 600, opening target and first hit. The fire and air fields matched at ignition and on approach. Neither route had an artificial smoke hazard.

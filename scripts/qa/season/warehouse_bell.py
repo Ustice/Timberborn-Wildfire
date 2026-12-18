@@ -9,7 +9,7 @@ from check import Reading, require
 from cooling import projection
 from district import duties, water_trips
 from factory import read_world
-from warehouse_panel import check_panel, check_reserve
+from warehouse_panel import availability, check_panel, check_reserve, check_survey
 
 BASIN_MODES = ("paper-pond", "paper-bank", "paper-ready", "paper-room", "paper-dry")
 BELL_MODES = ("paper-isolated", "paper-watch", "paper-staff", *BASIN_MODES)
@@ -43,11 +43,14 @@ def verify_setup(entities, log, mode):
                 and e["Components"]["BlockObject"]["Coordinates"] == {"X": 83, "Y": 67, "Z": 5}]
     require(hauling["Workplace"]["DesiredWorkers"] == 4, "No job freed for keeper")
     links = re.findall(r"^BELL_LINK tick=(\d+) district=(\w+) instant=\w+ operational=(\w+)", log, re.M)
-    if mode in ("paper-watch", "paper-staff") and re.search(r"^BELL_LINK .* hot=", log, re.M):
-        check_panel(log, permit)
-    else:
-        # Archived recordings and the other fixtures have no paired panel evidence.
+    if isolated or not re.search(r"^BELL_LINK .* hot=", log, re.M):
+        # Archived recordings cannot establish the cause of a closure.
         require(links == [("0", str(not isolated), "True")], "Unexpected change in district membership")
+    elif mode in ("paper-watch", "paper-staff") or "BANK_SURVEY " in log:
+        check_panel(log, permit, prepared=mode == "paper-room")
+    else:
+        # A valid link can stay intact through a heat closure without the panel selected.
+        availability(log)
     staffed = re.search(r"^DISTRICT tick=(\d+) staff=1 keeper=True ", log, re.M)
     if isolated:
         require(not staffed and "status=Link the Fire Bell entrance to a District Center with a path." in log,
@@ -128,6 +131,8 @@ def audit_bell(folder, log, mode, start, end, final):
     require((setup.time, setup.tick, setup.phase, setup.seed) == (start.time, start.tick, start.phase, start.seed)
             and not projection(setup), "Bell setup changed the opening clock or introduced a fire")
     equipped = read_world(setup.path)
+    if (folder / "bank-survey").exists():
+        check_survey(log, mode)
     if mode in BASIN_MODES:
         check_basin(read_world(start.path), equipped, log, mode)
     entities = equipped["Entities"]

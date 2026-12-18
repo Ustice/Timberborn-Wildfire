@@ -924,6 +924,15 @@ for the effect of a nearby bank, `paper-ready` with `paper-room` for the
 effect of tank space and `paper-pond` with `paper-bank` for permission.
 Use `district_weather.py` with two runs from the same package.
 
+Use `paper-dry-survey` and `paper-room-survey` for the selected Fire Bell.
+At step 3, after the water has settled, the observer submits the actual
+**Find a nearby bank** button. Compare the two `district-006.png` images.
+The dry trial should leave the camera in place and explain how to prepare a
+bank. With water the camera should move to one of two dry neighbors of the
+pond and show a blue pin. The message and marker should disappear. Check
+actual worker intake visits and water receipts independently. The camera
+chooses a bank near the bell, while volunteers route from their workplaces.
+
 The full-storage regression uses `paper-bank`. Confirm actual stock of
 1200 at the first departure, zero tank debits for the crew, observed
 shore pickups and a matching disposition for every bucket. A filled

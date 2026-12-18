@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from warehouse_panel import check_panel, check_reserve
+from warehouse_panel import check_panel, check_reserve, check_survey
 
 WATCH = """BELL_LINK tick=0 district=True instant=True operational=True hot=False damage=False door=one
 WAREHOUSE_PANEL tick=0 text=Keepers assigned: 0/1. / No keeper assigned.
@@ -40,3 +40,18 @@ class WarehousePanelTests(TestCase):
         with self.assertRaisesRegex(ValueError, "reserve"):
             check_reserve(log, [bell], 0)
         check_reserve(log, [bell], 1)
+
+    def test_water_camera_target_must_be_a_dry_bank_with_a_marker(self):
+        log = ("BANK_SURVEY tick=3 moved=True target=96.50,5.00,68.50 icon=True "
+               "text=Volunteers still need a safe route\nBANK_CLEARED tick=18\n")
+        check_survey(log, "paper-room")
+        for old, new in (("icon=True", "icon=False"), ("96.50", "95.50"), ("BANK_CLEARED", "STALE")):
+            with self.subTest(change=new), self.assertRaises(ValueError):
+                check_survey(log.replace(old, new), "paper-room")
+
+    def test_dry_basin_gives_guidance_in_place(self):
+        log = ("BANK_SURVEY tick=3 moved=False target=92.00,5.00,73.00 icon=False "
+               "text=No pickup within 16 tiles. Keep more than 0.2 m.\nBANK_CLEARED tick=19\n")
+        check_survey(log, "paper-dry")
+        with self.assertRaisesRegex(ValueError, "Empty basin"):
+            check_survey(log.replace("moved=False", "moved=True"), "paper-dry")

@@ -72,7 +72,8 @@ internal static class WarehouseBell
         return ledger;
     }
 
-    internal static bool WatchPanel(string mode) => mode is "paper-staff" or "paper-watch";
+    private static readonly bool Survey = File.Exists(Path.Combine(GroveDrill.Directory, "bank-survey"));
+    internal static bool WatchPanel(string mode) => Survey || mode is "paper-staff" or "paper-watch";
 
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
     private static readonly FieldInfo Status = typeof(FireBellPreparationFragment).GetField("_status", Private);
@@ -80,10 +81,33 @@ internal static class WarehouseBell
     private static readonly PropertyInfo Damaged = typeof(OwnedStructureFireStatus).GetProperty("Damaged", Private);
     private static string lastText;
 
-    internal static void ObservePanel(FireBellPreparationFragment panel, long tick)
+    private static bool surveyed, cleared;
+    internal static void ObservePanel(FireBellPreparationFragment panel, long tick, global::Timberborn.CameraSystem.CameraService camera)
     {
-        if (Status.GetValue(panel) is not Label { panel: not null } label ||
-            string.IsNullOrEmpty(label.text) || lastText == label.text) return;
+        if (Status.GetValue(panel) is not Label { panel: not null } label || string.IsNullOrEmpty(label.text)) return;
+        if (Survey && !cleared && tick >= 3)
+        {
+            var root = label.panel.visualTree;
+            var result = root.Q<Label>("WildfireBankResult");
+            if (!surveyed)
+            {
+                surveyed = true;
+                var button = root.Q<Button>("WildfireCheckBank");
+                if (button?.panel == null || button.worldBound.width <= 0) throw new InvalidDataException("Missing bank button");
+                var before = camera.Target;
+                using var click = EventBase<NavigationSubmitEvent>.GetPooled();
+                click.target = button;
+                button.SendEvent(click);
+                var pin = root.Q<VisualElement>("WildfireBankLocator");
+                Debug.Log(System.FormattableString.Invariant($"BANK_SURVEY tick={tick} moved={before != camera.Target} target={camera.Target.x:F2},{camera.Target.y:F2},{camera.Target.z:F2} icon={pin?.Q<Image>()?.sprite != null} text={result.text}"));
+            }
+            else if (result.style.display == DisplayStyle.None && root.Q<VisualElement>("WildfireBankLocator") == null)
+            {
+                Debug.Log($"BANK_CLEARED tick={tick}");
+                cleared = true;
+            }
+        }
+        if (lastText == label.text) return;
         lastText = label.text;
         Debug.Log($"WAREHOUSE_PANEL tick={tick} text=" + label.text.Replace("\n", " / "));
     }
