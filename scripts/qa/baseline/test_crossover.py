@@ -26,6 +26,21 @@ class CrossoverTests(unittest.TestCase):
         self.assertEqual((outer["medianDispatchMs"], outer["meanDispatchMs"]), (2, 7))
         self.assertEqual((outer["periodsOver25"], outer["framesOver25"], outer["framesOver50"]), (1, 2, 1))
         self.assertEqual((inner["framesOver25"], inner["maxMs"]), (1, 30))
+        self.assertEqual((outer["dispatchFramesOver25"], inner["dispatchFramesOver25"]), (0, 1))
+
+    def test_matches_same_phase_six_steps_apart_in_both_directions(self):
+        rows = trace(25)
+        # Steps 1 and 7 have the same phase. Their two spikes cancel.
+        # Step 8 (outer) and step 3 (inner) each have a smooth partner.
+        due = [i for i, row in enumerate(rows) if row.due]
+        for step in (1, 7, 8, 3):
+            i = due[step - 1]
+            rows[i] = Window(i + 1, True, (16,), (16, 25))
+        costs = [1, 20, 40, 4, 50, 60, 10, 2, 3, 40, 5, 60, 99, 99, 99]
+        # Outer minus inner = -9, -18, -37, -36, 45, 0.
+        self.assertEqual(compare(rows, costs, 0)["paired"],
+                         dict(pairs=6, medianOuterMinusInnerMs=-13.5, outerFaster=4, innerFaster=1,
+                              outerOnlyOver25=1, innerOnlyOver25=1))
 
     def test_keeps_native_phase_balanced_after_warmup(self):
         result = compare(trace(359), [10] * 216)

@@ -315,3 +315,44 @@ Full verification runs are unsuitable for timing comparisons.
 The native yield and owned ruin tests cover rebinding, changes during
 planning, save and restore, and rejection of depletion, disabled yields,
 different declarations and non-inert goods from the new shortcut.
+
+### Do faster readers actually prevent skips?
+
+In each twelve-step block, `crossover.py` pairs the first six steps
+with the last six. Six fire steps span ten game ticks, so the paired
+steps have the same tick spacing and opposite assignments. Each arm
+runs first in three pairs. The game continues between readings, so a
+harvest or growth change can still affect only one of them.
+
+`paired.medianOuterMinusInnerMs` measures dispatch time within pairs.
+A negative value favors the outer arm. `dispatchFramesOver25` counts
+long intervals starting on the scheduled Unity frame. The paired
+threshold counts use the whole period through the frame preceding the
+next scheduled tick, including any intervening tick. A pair with a
+long interval in both periods contributes to neither exclusive count.
+
+These Mac Experimental runs used the same Plains opening at 3× before
+ignition, with 102 pairs per run and no collections. The outer arm
+tried the change. Each of the last three runs compared against the
+ordinary two plant readers with water and soil together.
+
+| Change | Median paired dispatch difference | Faster pairs | ≥25 ms only with change | ≥25 ms only without |
+| --- | ---: | ---: | ---: | ---: |
+| Include simple objects in the plant readers | −1.233 ms | 71 | 1 | 1 |
+| Read water and soil separately in parallel | −0.235 ms | 56 | 0 | 3 |
+| Split water and soil and add a third plant reader | −0.662 ms | 63 | 2 | 4 |
+| Also cache the kind of live check and expected block geometry | −0.748 ms | 59 | 3 | 2 |
+
+The first change shipped in 0.1.0.66. We discarded the other three.
+In the third run the median time of the slower plant reader fell from
+4.63 to 3.50 ms and the field worker fell from 4.73 to 3.58 ms.
+Live game-thread checks alone still took 4.05 ms, before finishing
+the material walk and applying results. The median peak Unity interval
+remained about 33.4 ms in both arms of all four runs. Extra workers
+alone have little room to improve this part of the frame.
+
+In a separate sweep with the downloaded 0.1.0.66 kit and no stage
+tracing, 39, 49 and 53 of 57 scheduled windows at 1×, 2× and 3×
+respectively reached 25 ms. The recorder alone had zero at each speed.
+These counts exclude speed boundaries. The two runs had different
+background loads and neither clock measures monitor presentation.

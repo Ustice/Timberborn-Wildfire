@@ -3,6 +3,7 @@ import argparse
 import json
 import math
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from statistics import median
 
@@ -26,6 +27,35 @@ def dispatches(log, ticks, frames):
     return values
 
 
+@dataclass(frozen=True)
+class Period:
+    cost: float
+    ticks: int
+    frames: tuple[float, ...]
+
+    @property
+    def peak(self):
+        return max(self.frames)
+
+
+def phase_pairs(rows):
+    # Six steps span ten native ticks. This preserves the three-step clock
+    # phase and reverses the ABBA arm. In each complete block both arms
+    # go first three times. Never select on cost or successful reuse.
+    for start in range(0, len(rows), 12):
+        for i in range(start, start + 6):
+            a, b = rows[i], rows[i + 6]
+            yield (a, b) if i % 4 in (0, 3) else (b, a)
+
+
+def paired(pairs):
+    differences = [outer.cost - inner.cost for outer, inner in pairs]
+    return dict(pairs=len(differences), medianOuterMinusInnerMs=round(median(differences), 3),
+                outerFaster=sum(d < 0 for d in differences), innerFaster=sum(d > 0 for d in differences),
+                outerOnlyOver25=sum(a.peak >= 25 > b.peak for a, b in pairs),
+                innerOnlyOver25=sum(b.peak >= 25 > a.peak for a, b in pairs))
+
+
 def compare(windows, durations, warmup=8):
     require(warmup >= 0 and warmup % 4 == 0, "Warmup must end on a four-step boundary")
     for tick, window in enumerate(windows, 1):
@@ -39,22 +69,26 @@ def compare(windows, durations, warmup=8):
     require(count > 0, "No complete crossover")
     stop = warmup + count
     require(len(durations) >= stop, "Missing dispatch times")
-    groups = {"outer": [], "inner": []}
+    rows = []
     for i in range(warmup, stop):
         period = windows[starts[i]:starts[i + 1]]
-        groups["outer" if i % 4 in (0, 3) else "inner"].append((durations[i], period))
+        rows.append(Period(durations[i], len(period), tuple(t for window in period for t in window.frames)))
 
-    def stats(rows):
-        costs = [cost for cost, _ in rows]
-        peaks = [max(t for window in period for t in window.frames) for _, period in rows]
-        frames = [t for _, period in rows for window in period for t in window.frames]
-        return dict(steps=len(rows), nativeTicks=sum(len(period) for _, period in rows),
+    def stats(group):
+        costs = [row.cost for row in group]
+        peaks = [row.peak for row in group]
+        frames = [t for row in group for t in row.frames]
+        return dict(steps=len(group), nativeTicks=sum(row.ticks for row in group),
+                    dispatchFramesOver25=sum(row.frames[0] >= 25 for row in group),
                     medianDispatchMs=round(median(costs), 3), meanDispatchMs=round(sum(costs) / len(costs), 3),
                     medianPeakMs=round(median(peaks), 3), periodsOver25=sum(t >= 25 for t in peaks),
                     periodsOver50=sum(t >= 50 for t in peaks), framesOver25=sum(t >= 25 for t in frames),
                     framesOver50=sum(t >= 50 for t in frames), maxMs=round(max(peaks), 3))
 
-    return dict(firstStep=warmup + 1, lastStep=stop, **{name: stats(rows) for name, rows in groups.items()})
+    pairs = list(phase_pairs(rows))
+    outer, inner = zip(*pairs)
+    return dict(firstStep=warmup + 1, lastStep=stop, outer=stats(outer), inner=stats(inner), paired=paired(pairs))
+
 
 
 def report(folder, ticks, warmup):
