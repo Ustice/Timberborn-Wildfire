@@ -1,3 +1,4 @@
+using Timberborn.EntitySystem;
 using System.Diagnostics;
 using Timberborn.SoilMoistureSystem;
 using Wildfire.Timberborn.Compatibility;
@@ -9,16 +10,26 @@ namespace Wildfire.Timberborn.Runtime;
 // caller's guard, including when validation on the main thread fails.
 internal static class SettledFieldWorker
 {
+    // Plant and closure readers both use the registry's managed dictionary.
+    // Require the same reviewed assemblies before sharing a settled read.
+    internal static bool CanReadEntities(int count) =>
+        count >= 4096 && Environment.ProcessorCount > 1 && ReviewedEntities.Value;
+
+    private static readonly Lazy<bool> ReviewedEntities = new(() => Reviewed(typeof(EntityRegistry),
+        Common, EntitySystem, BaseComponentSystem, Gathering, Cutting, Goods,
+        GoodStackSystem, InventorySystem, Yielding, BlockSystem, PlacementValues));
+
     // The soil interfaces do not promise concurrent reads. Only the reviewed
     // services' indexed array getters qualify. Unrecognized builds stay serial.
-    internal static bool SupportsInstalledBuild()
+    internal static bool SupportsInstalledBuild() => Reviewed(typeof(ISoilMoistureService),
+        SoilMoistureSystem, SoilContaminationSystem, MapIndexSystem, WaterSystem, TickSystem);
+
+    private static bool Reviewed(Type service, params Library[] libraries)
     {
         try
         {
-            var directory = Path.GetDirectoryName(typeof(ISoilMoistureService).Assembly.Location);
-            return !string.IsNullOrEmpty(directory) &&
-                Identify(directory!, SoilMoistureSystem, SoilContaminationSystem, MapIndexSystem, WaterSystem, TickSystem)
-                    == NativeBuild.Steam1129;
+            var directory = Path.GetDirectoryName(service.Assembly.Location);
+            return !string.IsNullOrEmpty(directory) && Identify(directory!, libraries) == NativeBuild.Steam1129;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
             or System.Security.Cryptography.CryptographicException)

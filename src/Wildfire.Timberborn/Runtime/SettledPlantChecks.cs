@@ -1,7 +1,3 @@
-using Timberborn.EntitySystem;
-using Wildfire.Timberborn.Compatibility;
-using static Wildfire.Timberborn.Compatibility.NativeAssemblyProfile;
-
 namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornInitialWorldProjectionProvider
@@ -16,22 +12,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal PlantMatch Accepted(int index) => Managed[index] ? Live[index] : PlantMatch.None;
     }
 
-    private static readonly Lazy<bool> CanCheckPlants = new(() =>
-    {
-        try
-        {
-            var directory = Path.GetDirectoryName(typeof(EntityRegistry).Assembly.Location);
-            return !string.IsNullOrEmpty(directory) &&
-                Identify(directory!, Common, EntitySystem, BaseComponentSystem, Gathering, Cutting,
-                    Goods, GoodStackSystem, InventorySystem, Yielding, BlockSystem, PlacementValues) == NativeBuild.Steam1129;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException
-            or System.Security.Cryptography.CryptographicException)
-        {
-            return false;
-        }
-    });
-
     private static PlantBindings? StandingPlant(BodyCheck check) =>
         check.Identity.Ordinary && !check.Facts.Body.IsHarvestedTree &&
         check.Facts.Plant is { Template: not null } plant ? plant : null;
@@ -43,7 +23,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 #else
         int size = projection.Bodies.Length;
         int count = retainedPrefix ?? size;
-        if (size < 4096 || count < size / 2 || !CanCheckPlants.Value) return null;
+        if (count < size / 2 || !SettledFieldWorker.CanReadEntities(size)) return null;
         // Both readers stop before the first changed entity. The array is
         // indexed by the prior Guid order, including holes in that order.
         var result = new PlantChecks(new bool[size], new PlantMatch[size]);

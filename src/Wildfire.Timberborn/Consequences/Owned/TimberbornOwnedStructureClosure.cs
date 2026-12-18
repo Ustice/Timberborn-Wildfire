@@ -1,3 +1,5 @@
+using Wildfire.Timberborn.Resources;
+
 namespace Wildfire.Timberborn.Consequences;
 
 public readonly record struct TimberbornOwnedStructureClosure(Guid EntityId, bool Damaged, bool Dangerous)
@@ -19,7 +21,11 @@ public sealed partial class TimberbornOwnedDeltaConsumer
     {
         if (_consuming) throw new InvalidOperationException("Cannot capture closures during delivery.");
         _consuming = true;
-        try { _origins.CaptureClosures(_damage, _bodies, _nativeDefinitions is not null, dangerous, closures); }
+        try
+        {
+            bool settled = _guard is NativeResourceCoordinator { DispatchCapture: not null };
+            _origins.CaptureClosures(_damage, _bodies, _nativeDefinitions is not null, dangerous, closures, settled);
+        }
         finally { _consuming = false; }
     }
 }

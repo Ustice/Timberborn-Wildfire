@@ -96,12 +96,16 @@ internal sealed class TimberbornOwnedBurnOrigins
     // and serialized definitions belong to lifecycle and save capture.
     internal void CaptureClosures(
         TimberbornBurnDamageService damage, ITimberbornOwnedBodyLiveness bodies,
-        bool witnessed, HashSet<uint> dangerous, List<TimberbornOwnedStructureClosure> result)
+        bool witnessed, HashSet<uint> dangerous, List<TimberbornOwnedStructureClosure> result, bool settled)
     {
         if (result.Count != 0) throw new InvalidOperationException("Closure buffer must start empty.");
         // The native presence check only reads the registry. An independent
         // reader may call back into damage, so reread after that callback.
         bool recheck = witnessed && bodies is not TimberbornOwnedBodyLiveness;
+        // Registration and retirement invalidate this exact list. With custom
+        // readers, preserve the original order of callbacks and damage checks.
+        bool checkedAll = settled && witnessed && bodies is TimberbornOwnedBodyLiveness native &&
+            _restoredOwners is { } snapshot && damage.HasRestoredAccounting(snapshot) && native.TryCheckRegistered(snapshot);
         bool ordered = true;
         foreach (var pair in _bindings)
         {
@@ -119,11 +123,11 @@ internal sealed class TimberbornOwnedBurnOrigins
 #endif
             if (binding.Retention == OwnedBodyRetention.RetiredNativeOwner)
             {
-                if (bodies.ObservePresence(id) != TimberbornOwnedBodyPresence.Absent)
+                if (!checkedAll && bodies.ObservePresence(id) != TimberbornOwnedBodyPresence.Absent)
                     throw new InvalidOperationException("Retired owner is still present during closure.");
                 continue;
             }
-            if (witnessed && bodies.ObservePresence(id) != TimberbornOwnedBodyPresence.Live)
+            if (witnessed && !checkedAll && bodies.ObservePresence(id) != TimberbornOwnedBodyPresence.Live)
                 throw new InvalidOperationException("Retained owner disappeared before closure.");
             if (!structure) continue;
             if (recheck) state = ValidateBodyState(binding, damage);
