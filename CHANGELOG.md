@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- When workers move goods or harvest plants, Wildfire can compare just the affected fuel records. It still checks each plant for changes such as death. Brief skips remain under investigation.
+
 - Wildfire can keep its moisture calculations when a tree grows a new layer above the waterline. Rising water still wets newly submerged branches.
 
 - Wildfire now checks ruins alongside plants on large maps. When scavengers collect scrap, only the affected ruins need a fresh reading. Brief skips can still occur before the first fire.

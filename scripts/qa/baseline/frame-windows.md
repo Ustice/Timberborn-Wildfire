@@ -385,3 +385,68 @@ On this trace, 111 of the accepted previews would previously have been
 rejected or skipped because of the current or preceding transfer.
 The independent comparison adds work. Use these counts for correctness
 and coverage only. The timing trial did not show smoother playback.
+
+### Testing which changes need live growth readings
+
+We repeated the event audit with an independent clock reader on Mac
+Experimental 1.1.2.9. The private build read each previously short tree
+without a queued event twice, alternating the order in groups of four.
+One reader looked up the entity and its growth component each time.
+The other kept the component link, checking registry revision, entity
+identity and liveness, component membership and shared owner cache.
+Both read current growth. Each step required identical fractions and
+identical sets of candidate IDs before the ordinary settlement check.
+Neither reader directed gameplay.
+
+| Observations after startup | Plains at 3× | Established district through a badtide |
+| --- | ---: | ---: |
+| Intervals | 233 | 710 |
+| Owners arriving / leaving | 11 / 0 | 43 / 43 |
+| Inventory changes | 0 | 1,061 |
+| Yield changes | 12 | 194 |
+| Harvest transitions | 0 | 24 |
+| Lifecycle changes | 0 | 25 |
+| Fuel height changes | 33 | 15 |
+| Changes missed by notifications alone | 33 | 15 |
+| Changes missed after polling short trees | 0 | 0 |
+| Growth readings compared | 332,363 | 328,205 |
+| Median first pass, lookup | 3.774 ms | 0.726 ms |
+| Median first pass, retained link | 2.523 ms | 0.507 ms |
+
+Each retained body contributes its first material difference per interval.
+All 48 silent changes were height transitions. Neither run exercised a
+placement change on a retained body. A tree already at full fuel height
+could still reset without a notification. Keep the live checks.
+
+The second pass benefited from the first. On Plains, the linked reader
+was faster on 117 of 117 turns when it ran second and only 6 of 116 when
+it ran first. The timing rows above use only the first reader on each
+turn and exclude listener setup. They measure candidate selection alone.
+The comparison included extra diagnostics and background work, so these
+numbers cannot establish frame savings.
+
+### Rechecking deliveries and harvesting
+
+Inventory changes accounted for 1,061 of 1,319 retained changes during
+the badtide trial. The full walk already knows which bodies it replaced.
+We carried those positions into the next layout comparison and kept a
+live check on every owner's lifecycle state. This does not depend on
+a notification arriving.
+
+In a separate 390-tick replay at 3× in an established district, 139
+steps could use the immediate predecessor. They replaced 303 readings.
+Of those, 32 required material updates across 27 steps. A private build
+compared both layout decisions, baseline refreshes and ordered material
+updates on each step and ran both support checks. All agreed.
+
+| Median time on eligible steps | Previous | Incremental |
+| --- | ---: | ---: |
+| Layout comparison | 0.745 ms | 0.196 ms |
+| Support validation | 0.822 ms | 0.019 ms |
+| Both, measured per step | 1.581 ms | 0.215 ms |
+
+We alternated which method ran first in ABBA order. The combined
+time fell in all 139 pairs. The median paired saving was 1.357 ms.
+Both measurements exclude the initial walk, constructing the changed
+bodies and the rest of the dispatch. The run does not measure a change
+in the number of visible skips.
