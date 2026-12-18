@@ -129,9 +129,16 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         var ground = reading.Ground.GetValueOrDefault();
         bool nearby = ground.Fertile + ground.Tainted > 0;
         bool selected = priority != WildfireAshQuality.None;
-        bool visible = selected || stock > 0 || reserved > 0 || nearby || ground.Protected > 0;
-        _root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
-        if (!visible) return;
+        bool collecting = selected || stock > 0 || reserved > 0 || nearby;
+        _root.style.display = collecting || ground.Protected > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        if (!collecting)
+        {
+            // Fertilizer alone needs one explanation, without a storage
+            // warning or a locator for a tile that cannot be harvested.
+            _clean.style.display = _tainted.style.display = _info.style.display = DisplayStyle.None;
+            if (ground.Protected > 0) _status.text = _loc.T("Wildfire.Ash.Protected", ground.Protected);
+            return;
+        }
 
         _status.text = _loc.T("Wildfire.Ash.Stored", stock, FertileAshOutput.Capacity) + "\n" +
             _loc.T("Wildfire.Ash.Grades", reading.Fertile, reading.Tainted);

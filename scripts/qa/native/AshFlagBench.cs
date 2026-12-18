@@ -112,7 +112,7 @@ internal static class AshFlagBench
         bool Visible(VisualElement element) => element.style.display != DisplayStyle.None;
         string Text() => string.Join(" ", view.Query<Label>().ToList().Where(Visible).Select(x => x.text));
         Debug.Log($"BENCH ash protected visible={Visible(view)} text={Text()}");
-        Require(Visible(view) && Text().Contains("Protected 2") && !view.Query<Button>().ToList().Any(Visible),
+        Require(Visible(view) && Text() == "Protected 2" && !view.Query<Button>().ToList().Any(Visible),
             "The flag hid the only ash or offered to harvest fertilizer");
 
         string Refresh()
@@ -140,12 +140,32 @@ internal static class AshFlagBench
         var reserver = Empty<GoodReserver>();
         Bind(worker, hands, reserver);
         var cargo = new AshHarvestCargo(hands, reserver, resources, cycle);
+        // Ash on a crop can change grade. Cleanup is still possible.
+        board.Air[loose] = 0;
+        ash.SyncFromTransportFields(3, board.Air);
+        Require(Refresh() == "Protected 2" && !view.Query<Button>().ToList().Any(Visible),
+            "Kept a loose deposit after it washed out");
+        board.Air[bed] = (clean with { AshContamination = 4 }).Pack();
+        ash.SyncFromTransportFields(4, board.Air);
+        Require(Refresh().Contains("Automatic") && !Text().Contains("Protected") &&
+            view.Query<Button>().ToList().Single(Visible).text == "Clean up 2", "Protected contaminated ash");
+        cycle.SelectGrade(4);
+        Require(cargo.TryReserve(store, cycle.Begin) && Refresh().Contains("Reserved 1"), "Missing cleanup trip");
+        cycle.Arrived(true);
+        cycle.Advance(.1f);
+        cargo.Receive(0);
+        Require(!Refresh().Contains("Reserved") && store.IsEmpty && !hands.IsCarrying, "Phantom cleanup receipt");
+
+        cycle.SelectGrade(0);
+        board.Air[bed] = 0;
+        board.Air[loose] = (clean with { Ash = 1 }).Pack();
+        ash.SyncFromTransportFields(5, board.Air);
         Require(cargo.TryReserve(store, cycle.Begin), "No ash reservation");
         cycle.Arrived(true);
         cycle.Advance(.1f);
         cargo.Receive(1);
-        board.Air[bed] = board.Air[loose] = 0;
-        ash.SyncFromTransportFields(3, board.Air);
+        board.Air[loose] = 0;
+        ash.SyncFromTransportFields(6, board.Air);
         var carrying = Refresh();
         Debug.Log("BENCH ash incoming " + carrying);
         Require(carrying.Contains("Stock 0/20") && carrying.Contains("Reserved 1") && cargo.IsOwnedUnit &&
