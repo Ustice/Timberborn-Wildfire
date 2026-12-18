@@ -213,6 +213,15 @@ With that bridge in place, use `WILDFIRE_DISTRICT_POND=crossing` for a basin jus
 
 With the private day 80 crossing archived, set `WILDFIRE_QA_BRANCH=experimental`, `WILDFIRE_QA_PACKAGE` to the extracted player folder and `WILDFIRE_GROVE_SHADER_SHA256` to the compute bundle digest. Run `bun scripts/qa/season/brigade-panel.ts before` against 0.1.0.6 and repeat with `after` against the updated kit. The observer selects the keeper and two volunteers in a paused copy, then follows the loaded volunteer through an unused water return. The audit compares the UI with the saved jobs and equipment. Inspect the five private screenshots for wrapping, bucket markings and restoration of the cargo row. Use `markers` to select the loaded worker via the Fire Bell. The observer verifies two empty pails and one full pail, separation on shared paths, click transparency and the camera target on the visible model. Look at the sixth screenshot for the overlapping pair at the bank. Check the selected worker marker at pickup and return, and its absence on the keeper and after release. Use `find` for older builds that centered the camera on the entity root. This cancellation case does not prove a successful throw.
 
+For a selected worker the observer measures the marker against the model
+when the main camera renders the screenshot. The earlier panel callback
+could read both positions before the worker moved. On Mac 0.1.0.60 that
+check passed while the return screenshot showed the pin over another
+beaver. The render check measured a gap of 137 UI units on the same
+replay. Projecting after character movement reduced it to 1.87 units,
+within the five-unit tolerance. This replay keeps the worker away from
+the screen edge at each checkpoint, where clamping would also shift a pin.
+
 Use `reserve` in place of `markers` to check the tank count on the same paused
 copy. The trial enables tank backup, checks all four open district tanks and
 turns backup off again before following the loaded volunteer. Check the bell

@@ -7,11 +7,12 @@ using Wildfire.Timberborn.FireResponse;
 using Timberborn.BaseComponentSystem;
 using Timberborn.EntityPanelSystem;
 using Timberborn.Localization;
+using Timberborn.SingletonSystem;
 using UnityEngine.UIElements;
 
 namespace Wildfire.Timberborn.FireBell;
 
-public sealed class FireBellPreparationFragment : IEntityPanelFragment
+public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpdatableSingleton
 {
     private readonly ILoc _loc;
     private readonly BrigadeMarkers _markers;
@@ -136,6 +137,8 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         _locator.Show(null);
         _root.style.display = DisplayStyle.None;
     }
+
+    public void LateUpdateSingleton() => _markers.Project();
 
     public void UpdateFragment()
     {

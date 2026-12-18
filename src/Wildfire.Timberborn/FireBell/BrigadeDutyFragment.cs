@@ -2,6 +2,7 @@ using Timberborn.BaseComponentSystem;
 using Timberborn.Carrying;
 using Timberborn.EntityPanelSystem;
 using Timberborn.Localization;
+using Timberborn.SingletonSystem;
 using Timberborn.WorkSystem;
 using UnityEngine.UIElements;
 using Wildfire.Timberborn.FireSafety;
@@ -11,7 +12,7 @@ namespace Wildfire.Timberborn.FireBell;
 
 // Both brigade buckets and Warden tanks use the worker's equipment
 // inventory. The native carrying line only describes ordinary freight.
-public sealed class BrigadeDutyFragment : IEntityPanelFragment
+public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSingleton
 {
     private readonly ILoc _loc;
     private readonly BrigadeMarkers _markers;
@@ -68,6 +69,8 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
         _root.style.display = DisplayStyle.None;
         _label.text = "";
     }
+
+    public void LateUpdateSingleton() => _markers.Project();
 
     public void UpdateFragment()
     {

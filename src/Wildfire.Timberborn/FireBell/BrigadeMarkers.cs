@@ -23,19 +23,21 @@ public sealed class BrigadeMarkers
 
     internal bool Track(FireBellMobilization mobilization, FireBellStation bell)
     {
-        var best = mobilization.FindVolunteer(bell, _crew);
-        ShowCrew();
-        return best is not null;
+        _crew.Clear();
+        return mobilization.FindVolunteer(bell, _crew) is not null;
     }
 
     internal void Track(BorrowedDutyExecutor actor, BucketDuty duty)
     {
-        if (duty == BucketDuty.None) { Clear(); return; }
-        _crew.Add((actor, duty));
-        ShowCrew();
+        _crew.Clear();
+        if (duty != BucketDuty.None) _crew.Add((actor, duty));
     }
 
-    internal void Clear() => Trim(0);
+    internal void Clear()
+    {
+        _crew.Clear();
+        Trim(0);
+    }
 
     private void Trim(int count)
     {
@@ -55,14 +57,17 @@ public sealed class BrigadeMarkers
         return pin;
     }
 
-    private void ShowCrew()
+    // The panel chooses the crew. Timberborn finishes moving the visible
+    // models later in the same frame, before the late singleton pass.
+    internal void Project()
     {
-        if (_crew.Count == 0) { Clear(); return; }
+        if (_crew.Count == 0) { Trim(0); return; }
         var camera = Camera.main;
         int count = 0;
         Span<BucketPinLayout> positions = stackalloc BucketPinLayout[FireBellStation.BrigadeLimit];
         foreach (var (actor, duty) in _crew)
         {
+            if (!actor) continue;
             var model = actor.GetComponent<CharacterModel>();
             if (!model || !model.Model || !model.Model.gameObject.activeInHierarchy || !camera) continue;
             var feet = model.Position;
@@ -73,7 +78,6 @@ public sealed class BrigadeMarkers
             var size = parent.contentRect.size;
             positions[count++] = new(point.x * size.x, (1 - point.y) * size.y, duty.Full());
         }
-        _crew.Clear();
         Trim(count);
         Span<float> centers = stackalloc float[count];
         if (count == 0) return;
