@@ -316,7 +316,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var check = _bodies[index];
             var facts = check.Facts;
             if (facts.Plant is not { } plant) return;
-            plant.ReadState(check.Entity, facts.Body, _declarations.Bodies[index], check.Reason, Pairing);
+            plant.ReadState(check.Entity, facts.Body, _declarations.Rows[index], check.Reason, Pairing);
             PairedPlants++;
         }
 

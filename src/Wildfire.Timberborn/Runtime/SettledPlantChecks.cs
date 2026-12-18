@@ -44,6 +44,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         void ReadLive()
         {
+            var roles = projection.World.InventoryDeclarations!.Rows;
             for (int i = 0; i < count; i++)
             {
                 int index = projection.ReadOrder[i];
@@ -56,7 +57,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     // A growth refresh can retain the old world's equivalent
                     // declarations. A membership rebuild publishes the checked
                     // body's own declarations, even if its sorted slot moves.
-                    var declarations = retainedPrefix.HasValue ? check.Facts.Declarations : projection.World.InventoryDeclarations!.Bodies[index];
+                    var declarations = retainedPrefix.HasValue ? check.Facts.Declarations : roles[index];
                     if (!plant.TryStageStandingTree(check.Facts.Body, declarations, pairing)) continue;
                 }
                 else if (!MatchesTreeHeight(check.Entity, check.Facts)) continue;

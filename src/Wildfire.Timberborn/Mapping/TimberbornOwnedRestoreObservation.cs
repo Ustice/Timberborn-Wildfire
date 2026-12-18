@@ -104,11 +104,14 @@ internal sealed class TimberbornOwnedRestoreObservation
         RetainedBodies = world.Bodies;
         InventoryDeclarations = world.InventoryDeclarations ?? throw new ArgumentException("Missing native inventories.");
         var states = new TimberbornRetainedBodyObservation[RetainedBodies.Count];
+        var bodies = world.BodyRows;
+        var roles = InventoryDeclarations.Rows;
         for (int i = 0; i < states.Length; i++)
         {
-            var declarations = InventoryDeclarations.Bodies[i];
-            var state = observe(RetainedBodies[i], declarations);
-            if (state.EntityId != RetainedBodies[i].EntityId || !ReferenceEquals(state.Inventories, declarations.Declarations))
+            var body = bodies[i];
+            var declarations = roles[i];
+            var state = observe(body, declarations);
+            if (state.EntityId != body.EntityId || !ReferenceEquals(state.Inventories, declarations.Declarations))
                 throw new InvalidOperationException("Lifecycle readings must use this body's verified declarations.");
             states[i] = state;
         }

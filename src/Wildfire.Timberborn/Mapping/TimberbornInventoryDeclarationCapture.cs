@@ -31,8 +31,11 @@ public sealed class TimberbornInventoryDeclarationCapture
         for (int i = 1; i < copied.Length; i++)
             if (copied[i - 1].EntityId.CompareTo(copied[i].EntityId) >= 0)
                 throw new ArgumentException("Expected unique inventory declaration owners in Guid order.");
+        _rows = copied;
         Bodies = Array.AsReadOnly(copied);
     }
+    private readonly TimberbornBodyInventoryDeclarations[] _rows;
+    internal ReadOnlySpan<TimberbornBodyInventoryDeclarations> Rows => _rows;
     public IReadOnlyList<TimberbornBodyInventoryDeclarations> Bodies { get; }
     internal IReadOnlyList<TimberbornInventoryDeclaration> Get(Guid id) =>
         NativeFieldOrder.Find(Bodies, id, static body => body.EntityId)?.Declarations ??

@@ -376,6 +376,7 @@ public sealed class TimberbornInitialWorldCapture
                 if (slots[i].CellIndex >= grid.CellCount)
                     throw new ArgumentOutOfRangeException(nameof(bodies), "A native footprint is outside the complete grid.");
         }
+        _bodies = bodies;
         Grid = grid; Bodies = Array.AsReadOnly(bodies); Excluded = Array.AsReadOnly(omitted); WaterSources = Array.AsReadOnly(water);
     }
     public TimberbornInitialWorldCapture(FireGrid grid, IEnumerable<TimberbornInitialMaterialBody> bodies,
@@ -408,17 +409,18 @@ public sealed class TimberbornInitialWorldCapture
                 return null;
             previous = i;
         }
-        var bodies = Bodies.ToArray();
+        var bodies = (TimberbornInitialMaterialBody[])_bodies.Clone();
         foreach (var change in changes) bodies[change.Index] = change.Body;
-        return new(this, Environment, Array.AsReadOnly(bodies));
+        return new(this, Environment, bodies);
     }
 
     private TimberbornInitialWorldCapture(TimberbornInitialWorldCapture verified, TimberbornInitialEnvironmentCapture environment,
-        IReadOnlyList<TimberbornInitialMaterialBody>? bodies = null)
+        TimberbornInitialMaterialBody[]? bodies = null)
     {
         if (environment.Grid != verified.Grid) throw new ArgumentException("Native projection grid changed.");
         Grid = verified.Grid;
-        Bodies = bodies ?? verified.Bodies;
+        _bodies = bodies ?? verified._bodies;
+        Bodies = bodies is null ? verified.Bodies : Array.AsReadOnly(bodies);
         Excluded = verified.Excluded;
         WaterSources = verified.WaterSources;
         InventoryDeclarations = verified.InventoryDeclarations;
@@ -428,6 +430,10 @@ public sealed class TimberbornInitialWorldCapture
     /// <summary>Null means unavailable historical/prototype evidence; it never means every owner had no inventories.</summary>
     public TimberbornInventoryDeclarationCapture? InventoryDeclarations { get; }
     public FireGrid Grid { get; }
+    // The lifecycle reader walks the same private array as the public collection.
+    // A field-only refresh shares both views. A body change replaces both.
+    private readonly TimberbornInitialMaterialBody[] _bodies;
+    internal ReadOnlySpan<TimberbornInitialMaterialBody> BodyRows => _bodies;
     public IReadOnlyList<TimberbornInitialMaterialBody> Bodies { get; }
     public IReadOnlyList<TimberbornInitialExcludedEntity> Excluded { get; }
     public IReadOnlyList<TimberbornInitialWaterSource> WaterSources { get; }
