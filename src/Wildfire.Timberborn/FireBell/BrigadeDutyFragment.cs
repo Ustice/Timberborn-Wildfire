@@ -115,7 +115,20 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment
         else _markers.Clear();
         if (_warden is { } warden && warden && warden.WornTank is { } tank && tank)
             return WardenStationPresentation.TankKey(tank.Loaded, tank.Primed);
-        return _worker is { } worker && worker && worker.Employed && worker.Workplace &&
-            worker.Workplace.GetComponent<FireBellStation>() ? "Wildfire.Brigade.Keeper" : null;
+        if (_worker is not { } worker || !worker || !worker.Employed || !worker.Workplace) return null;
+        var bell = worker.Workplace.GetComponent<FireBellStation>();
+        if (!bell) return null;
+
+        var fire = bell.GetComponent<OwnedStructureFireStatus>();
+        if (fire?.Dangerous == true) return "Wildfire.Brigade.KeeperHot";
+        if (fire?.Damaged == true) return "Wildfire.Brigade.KeeperDamaged";
+        if (!bell.Operational) return "Wildfire.Brigade.KeeperPaused";
+        if (!ResponseWorkplace.HasDistrict(bell.Workplace)) return "Wildfire.Brigade.KeeperDisconnected";
+        return bell.KeeperIssueFor(worker) switch
+        {
+            BellStandby.OffDuty => "Wildfire.Brigade.KeeperOffDuty",
+            BellStandby.AwaitingKeeper => "Wildfire.Brigade.KeeperAway",
+            _ => "Wildfire.Brigade.Keeper"
+        };
     }
 }

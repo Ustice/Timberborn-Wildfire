@@ -232,12 +232,8 @@ internal sealed partial class BucketWalkBench : IDisposable
         workplace.EnableComponent();
     }
 
-    private void CheckKeeperShift()
+    internal static object EndKeeperShift(WorkerWorkingHours shift)
     {
-        var worker = bell.Workplace.AssignedWorkers.Single();
-        var shift = worker.GetComponent<WorkerWorkingHours>();
-        var entry = worker.GetComponent<Enterer>();
-        var gate = entry.CurrentBuilding;
         var time = typeof(IDayNightCycle).Assembly;
         var clock = FormatterServices.GetUninitializedObject(time.GetType("Timberborn.TimeSystem.DayNightCycle", true));
         var spec = FormatterServices.GetUninitializedObject(time.GetType("Timberborn.TimeSystem.DayNightCycleSpec", true));
@@ -249,6 +245,16 @@ internal sealed partial class BucketWalkBench : IDisposable
         Set(shift, "_workingHoursManager", hours);
         Set(shift, "_ignoreWorkingHours", false);
         Set(clock, "_ticksPassedToday", 512);
+        return clock;
+    }
+
+    private void CheckKeeperShift()
+    {
+        var worker = bell.Workplace.AssignedWorkers.Single();
+        var shift = worker.GetComponent<WorkerWorkingHours>();
+        var entry = worker.GetComponent<Enterer>();
+        var gate = entry.CurrentBuilding;
+        var clock = EndKeeperShift(shift);
         var coverage = new FireResponseCoverage();
         coverage.Bells.Add(bell);
         Require(!bell.HasKeeper && bell.KeeperIssue == BellStandby.OffDuty &&

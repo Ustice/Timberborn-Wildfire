@@ -8,6 +8,7 @@ const highlights = new Map([
   ["0.1.0.6", "Rebuild a damaged Smelter, Bakery or Grill once it cools. Make room in storage so haulers can clear it. Builders need the full construction cost. Your recipe and workplace settings carry over."],
   ["0.1.0.7", "Look for the yellow brigade buckets with a dark zigzag. Select a beaver to tell the keeper from a volunteer and follow a bucket from pickup to return. The Fire Bell now distinguishes a heat closure from a missing keeper."],
   ["0.1.0.8", "Gatherers collect loose ash without a flag priority. Pick a grade to restrict ash pickups or prioritize a plant to put ordinary gathering first. Fertile ash stays beneath living plants."],
+  ["0.1.0.42", "Select a Fire Bell keeper to check whether they’ve reached the bell, gone off duty or lost access to the post. Volunteers still carry the buckets."],
   ["0.1.0.41", "On Mac, Wildfire prepares more code while the first settlement loads. Large fires also use less temporary memory for effects and alerts. Check for a pause when you first unpause and for any skipping that repeats afterward."],
   ["0.1.0.40", "Wildfire now prepares water changes while checking the settlement. Large maps also share more building and plant checks across CPU cores. Watch for pauses before the first fire and when flooding a firebreak."],
   ["0.1.0.39", "Wildfire now checks plant locations in parallel on large maps. Try a fresh Plains settlement at each speed and watch for brief pauses before the first fire."],

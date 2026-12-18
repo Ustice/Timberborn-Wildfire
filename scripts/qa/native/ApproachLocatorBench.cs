@@ -31,6 +31,13 @@ internal static class ApproachLocatorBench
             ["Wildfire.FireBell.TankHelp"] = "Keep half",
             ["Wildfire.FireBell.NoTankSurplus"] = "No spare water",
             ["Wildfire.FireBell.Volunteers"] = "Volunteers",
+            ["Wildfire.Brigade.Keeper"] = "Keeper at post",
+            ["Wildfire.Brigade.KeeperAway"] = "Keeper away",
+            ["Wildfire.Brigade.KeeperDisconnected"] = "Keeper disconnected",
+            ["Wildfire.Brigade.KeeperPaused"] = "Keeper paused",
+            ["Wildfire.Brigade.KeeperOffDuty"] = "Keeper off duty",
+            ["Wildfire.Brigade.KeeperHot"] = "Keeper heat",
+            ["Wildfire.Brigade.KeeperDamaged"] = "Keeper damage",
             ["Wildfire.FireBell.Keepers"] = "Keepers {0}/{1}",
             ["Wildfire.FireBell.NoApproach"] = "Need safe path",
             ["Wildfire.FireBell.Hot"] = "Unsafe heat",
@@ -187,7 +194,8 @@ internal static class ApproachLocatorBench
             var worker = Empty<Worker>();
             var entry = Empty<Enterer>();
             var shift = Empty<WorkerWorkingHours>();
-            Bind(keeper, worker, entry, shift);
+            BindWithLookups(keeper, new[] { typeof(global::Timberborn.Carrying.GoodCarrier),
+                typeof(BorrowedDutyExecutor), typeof(WardenExecutor) }, worker, entry, shift);
             Set(shift, "_ignoreWorkingHours", true);
             Set(worker, "<Workplace>k__BackingField", workplace);
             worker.EnableComponent();
@@ -212,16 +220,42 @@ internal static class ApproachLocatorBench
             Expect("Returns 1/3");
             staff.Add(worker);
             Expect("Keepers 1/1\nOn the way");
-            staff.Clear();
+            var duty = new BrigadeDutyFragment(loc, new BrigadeMarkers(null, null));
+            var selected = duty.InitializeFragment();
+            root.Add(selected);
+            duty.ShowFragment(worker);
+            void ExpectKeeper(string text)
+            {
+                duty.UpdateFragment();
+                var actual = selected.Q<Label>("WildfireBrigadeDuty").text;
+                Require(actual == text, $"Expected {text}, saw {actual}");
+            }
+            ExpectKeeper("Keeper away");
+            Set(district, "<District>k__BackingField", null);
+            ExpectKeeper("Keeper disconnected");
+            Set(district, "<District>k__BackingField", center);
+            workplace.DisableComponent();
+            ExpectKeeper("Keeper paused");
+            workplace.EnableComponent();
             status.Apply(true, true);
             Expect("Unsafe heat");
+            ExpectKeeper("Keeper heat");
             status.Apply(true, false);
             Expect("Fire damage");
+            ExpectKeeper("Keeper damage");
+            staff.Clear();
             status.Apply(false, false);
             Expect("Keepers 0/1\nVacant");
             staff.Add(worker);
             Set(entry, "<CurrentBuilding>k__BackingField", gate);
             Expect("Keepers 1/1\nNeed safe path");
+            ExpectKeeper("Keeper at post");
+            BucketWalkBench.EndKeeperShift(shift);
+            ExpectKeeper("Keeper off duty");
+            Set(shift, "_ignoreWorkingHours", true);
+            ExpectKeeper("Keeper at post");
+            duty.ClearFragment();
+            selected.RemoveFromHierarchy();
             Require(panel.Q<Button>("WildfireShowVolunteer").style.display == DisplayStyle.None,
                 "A staffed bell with no active crew offered a volunteer");
             var fire = panel.Q<Button>("WildfireShowFire");

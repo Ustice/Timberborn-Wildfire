@@ -51,17 +51,21 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
             foreach (var worker in Workplace.AssignedWorkers)
             {
                 if (!worker.Employed || !ReferenceEquals(worker.Workplace, Workplace)) continue;
-                if (!worker.GetComponent<WorkerWorkingHours>().AreWorkingHours)
-                {
-                    if (issue == BellStandby.NoKeeper) issue = BellStandby.OffDuty;
-                    continue;
-                }
-                if (ReferenceEquals(worker.GetComponent<Enterer>().CurrentBuilding, GetComponent<Enterable>()))
-                    return null;
-                issue = BellStandby.AwaitingKeeper;
+                var current = KeeperIssueFor(worker);
+                if (current is null) return null;
+                if (issue != BellStandby.AwaitingKeeper) issue = current.Value;
             }
             return issue;
         }
+    }
+
+    // Assignment alone does not mean a worker has arrived. The selected
+    // keeper and the station use the same shift and entrance observations.
+    internal BellStandby? KeeperIssueFor(Worker worker)
+    {
+        if (!worker.GetComponent<WorkerWorkingHours>().AreWorkingHours) return BellStandby.OffDuty;
+        return ReferenceEquals(worker.GetComponent<Enterer>().CurrentBuilding, GetComponent<Enterable>())
+            ? null : BellStandby.AwaitingKeeper;
     }
 
     internal BellStandby Standby { get; set; }
