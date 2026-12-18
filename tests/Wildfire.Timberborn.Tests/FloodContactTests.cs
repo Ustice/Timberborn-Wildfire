@@ -82,6 +82,7 @@ public sealed class FloodContactTests
         var plan = new TimberbornFloodContact(sim);
         plan.Prepare(field);
         List<FireSimChange> actual = [];
+        Assert.True(TimberbornFloodContact.ShouldPrepareAfter(growth));
         plan.AppendValidated(actual, field, growth, () => Assert.Empty(actual));
         List<FireSimChange> expected = [new(0, SetWater: 3)];
         if (reachesCrown) expected.Add(new(2, SetWater: 2));
@@ -98,6 +99,7 @@ public sealed class FloodContactTests
         plan.Prepare(field);
         var removal = new FireSimMaterialHandoffBatch(1, [FireSimMaterialHandoffRequest.Remove(0, new(1, 1), false)]);
         List<FireSimChange> changes = [];
+        Assert.False(TimberbornFloodContact.ShouldPrepareAfter(removal));
         plan.AppendValidated(changes, field, removal, () => { });
         Assert.Empty(changes);
     }

@@ -16,23 +16,18 @@ internal sealed class TimberbornFloodContact
     internal void Prepare(TimberbornInitialEnvironmentCapture field) =>
         _preview = (field, Plan(field, null));
 
-    // Each transfer replaces the decision for exactly one destination. A
-    // departure leaves no fuel. Dry incoming fuel skips passive exchange
-    // until the next rotation. Either way discard the old owner's command.
-    // Flooded arrivals need the full plan with the actual incoming fuel.
-    private bool TryReconcilePreview(TimberbornInitialEnvironmentCapture field,
-        FireSimMaterialHandoffBatch? handoff, List<FireSimChange> preview)
+    // This only schedules work. PreservesPreview checks the actual snapshot.
+    internal static bool ShouldPrepareAfter(FireSimMaterialHandoffBatch? previous) =>
+        previous is null || previous.Requests.All(static request => !request.Expected.IsOwned);
+
+    // An unowned cell had no wetting or drying command in the preview.
+    // New material skips passive exchange on arrival, but can get flooded.
+    private bool PreservesPreview(TimberbornInitialEnvironmentCapture field, FireSimMaterialHandoffBatch? handoff)
     {
         if (handoff is null) return true;
-        HashSet<int>? replaced = null;
         foreach (var request in handoff.Requests)
-        {
-            int cell = request.CellIndex;
-            if (request.Incoming.IsOwned && field.HasLiquidAt(cell)) return false;
-            if (preview.Count != 0 && _simulation.TargetIds[cell] != 0)
-                (replaced ??= new()).Add(cell);
-        }
-        if (replaced is not null) preview.RemoveAll(change => replaced.Contains(change.CellIndex));
+            if (_simulation.TargetIds[request.CellIndex] != 0 ||
+                request.Incoming.IsOwned && field.HasLiquidAt(request.CellIndex)) return false;
         return true;
     }
 
@@ -43,8 +38,7 @@ internal sealed class TimberbornFloodContact
         var preview = _preview;
         _preview = null;
         List<FireSimChange> planned;
-        if (preview is { } ready && ReferenceEquals(ready.Field, field) &&
-            TryReconcilePreview(field, handoff, ready.Changes))
+        if (preview is { } ready && ReferenceEquals(ready.Field, field) && PreservesPreview(field, handoff))
         {
             validate();
             planned = ready.Changes;
