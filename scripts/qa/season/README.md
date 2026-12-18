@@ -562,6 +562,41 @@ For builds with the narrow gap warning, the audit also follows touching fuel fro
 
 With the watch-aware fire warnings, each ignition also has to send one warning focused on the reviewed oak at its first burning step. The daytime alert must name the Warden on duty. The nighttime alert must say that nobody is on watch. Both messages describe the same in-range location.
 
+#### Scavenging while the Warden responds
+
+A private observer extended the day 216 `tank` trial on Mac Experimental
+0.1.0.66. The change under test lets a standing ruin keep its material
+layout when only the remaining scrap amount changes. Emptying the column
+must still remove its owner.
+
+On separate paused copies, leave the existing staff and jobs alone.
+Make room at the full Scavenger Flag before the first tick. In the first
+copy take six scrap out of storage and leave the last unit at (47, 64, 16).
+In the second, move fourteen from the flag back to that column by restoring
+its original native yield of fifteen. Both runs still withhold the five
+station water from the ordinary supply trial. Make no stock or yield
+changes from the observer after starting the clock.
+
+In each run the Warden sprayed at step 20 and the scavenger took one
+scrap at step 36. Save on the first frame after the yield decrease,
+when the worker is carrying one scrap and has a matching capacity
+reservation at the flag. Continue to step 60 and replay the same interval
+from the pickup save without a second ignition.
+
+| Initial yield | Final yield | Flag at pickup | Flag after delivery |
+| ---: | ---: | ---: | ---: |
+| 1 | Column gone | 14 | 15 |
+| 15 | 14 | 6 | 7 |
+
+Both reloads matched all 24 remaining active field records, final clock,
+damage ledger and owned grid, including slot and owner assignments.
+Compare the grid against its uninterrupted counterpart at each checkpoint.
+At pickup the native column can already be gone while the last completed
+fire step still names it. Check removal after the next reconciliation.
+Check the specific cargo and reservation on reload and count scrap on
+delivery. The worker can already be carrying another good by the end.
+These are gameplay checks. The player kit does not report layout reuse.
+
 ### Two fires in one workday
 
 Use the clean `STOCK_DAWN` parent with `bun scripts/qa/season/iron.ts two-standard PARENT_ID` and then `five-standard` against that same parent. Supply the same Mac bundle and its SHA-256 as in the wind comparison. The private observer splits the five oaks into two orders 40 normal fire steps apart. It sets the reserve from the station panel. The rest of the day runs through the native scheduler. Run `python3 -B scripts/qa/season/repeat.py compare TWO_FOLDER FIVE_FOLDER PARENT_FOLDER/end.timber` to check the source, bundle, dispatches, both plans, first ignition fields, trace at saves, water applications and refills. This fixture requires a clear step before each order and one committed spray per oak.
