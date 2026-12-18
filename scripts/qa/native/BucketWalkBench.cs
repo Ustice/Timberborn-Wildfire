@@ -45,6 +45,7 @@ internal sealed partial class BucketWalkBench : IDisposable
     private readonly GameObject keeper = new("Keeper");
     private readonly ResponseBoard board = new();
     private readonly FireSafetyField field;
+    private readonly NativeResourceCoordinator resources;
     private readonly WalkRig rig;
     private readonly WalkerSpeedManager speed;
     private readonly BorrowedDutyExecutor actor;
@@ -63,14 +64,21 @@ internal sealed partial class BucketWalkBench : IDisposable
     private static readonly PropertyKey<float> Hours = new("Hours");
     private readonly EntityComponent owner, site, station;
 
-    private BucketWalkBench(SerializedWorld saved = null, INavigationService corridor = null,
+    private sealed class Lane(INavigationService navigation, int fireRow, Vector3? stop = null)
+    {
+        internal INavigationService Navigation { get; } = navigation;
+        internal int FireRow { get; } = fireRow;
+        internal Vector3? Stop { get; } = stop;
+    }
+
+    private BucketWalkBench(SerializedWorld saved = null, Lane lane = null,
         bool backup = false, WaterBench pond = null)
     {
         bool withSupply = backup || pond != null;
         if (backup && pond == null)
             pond = dryShore = new WaterBench(0, 0);
-        var resources = pond?.Resources ?? new NativeResourceCoordinator();
-        var navigation = corridor ?? new FlatNavigation();
+        resources = pond?.Resources ?? new NativeResourceCoordinator();
+        var navigation = lane?.Navigation ?? new FlatNavigation();
         var registry = new EntityRegistry();
         references = new ReferenceSerializer(registry);
         field = board.Field(resources, navigation);
@@ -130,6 +138,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         recovery.PostInitializeEntity();
         recovery.PrepareRecovery();
         Require(recovery.RecoveryPrepared, recovery.UnsupportedReason ?? "Missing recovery");
+        if (lane != null) fire = ResponseBoard.Grid.ToIndex(4, lane.FireRow, 3);
         board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
         if (withSupply)
         {
@@ -137,7 +146,8 @@ internal sealed partial class BucketWalkBench : IDisposable
             approach = new WardenTargetSelector(field).FindVolunteerAim(host.transform.position,
                 bell.Access.Accesses[0], FireBellStation.ResponseRange).Value.Approach;
         }
-        else if (corridor == null) Cover(2);
+        else if (lane == null) Cover(2);
+        else if (lane.Stop is { } stop) approach = stop;
         else
         {
             var selector = new WardenTargetSelector(field);
@@ -179,6 +189,7 @@ internal sealed partial class BucketWalkBench : IDisposable
             actor.PostInitializeEntity();
         }
         Set(manager, "_runningExecutor", actor);
+        if (lane?.Stop != null) return;
         rig.Walker.StartedNewPath += (_, _) =>
         {
             legs++;
@@ -362,7 +373,7 @@ internal sealed partial class BucketWalkBench : IDisposable
             new(4.5f, 1, .5f), new(3.5f, 1, .5f), new(3.5f, 1, 1.5f), new(3.5f, 1, 2.5f),
             new(3.5f, 1, 3.5f), new(6.5f, 1, 4.5f), new(6.5f, 1, 5.5f)
         });
-        using var worker = new BucketWalkBench(phase == "save" ? null : ReadWorld(file), corridor);
+        using var worker = new BucketWalkBench(phase == "save" ? null : ReadWorld(file), new Lane(corridor, 4));
         if (phase == "save")
         {
             worker.Step();

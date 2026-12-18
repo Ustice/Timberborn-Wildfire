@@ -23,6 +23,12 @@ public static class NativeBench
                 "Unexpected assembly source for " + assembly.GetName().Name);
         string phase = Environment.GetEnvironmentVariable("NATIVE_PHASE");
         string directory = Environment.GetEnvironmentVariable("NATIVE_OUTPUT");
+        if (phase == "street")
+        {
+            BucketWalkBench.Crossings(directory);
+            Debug.Log("BENCH complete street");
+            return;
+        }
         StorageBench.Run(phase, directory);
         PlantBench.Run(phase, directory);
         if (phase == "save")

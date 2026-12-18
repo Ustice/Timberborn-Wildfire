@@ -6,7 +6,7 @@ from statistics import median
 from pathlib import Path
 
 from check import digest, require
-from containment import idle, run, seeds
+from containment import idle, run, run_editor, seeds
 from district import world
 
 SOURCE = "025dcccb7672a89238418802b16bf368f12cb683591f04f728e0dccfdf65c9c8"
@@ -93,20 +93,58 @@ def summarize(file, repeated=False):
               "original", original["blocked"], original["near"], original["far"])
 
 
+def crossings(rows, sample):
+    trips = {}
+    for row in rows:
+        key = row["scenario"], int(row["seed"]), row["method"], row["entry"], int(row["launch"])
+        require(key not in trips, "Duplicate departure")
+        outcome, exposed = row["outcome"], int(row["exposed"])
+        require(outcome in ("closed", "threw", "held") and exposed in (0, 1) and
+                not (outcome == "closed" and exposed), "Invalid bucket outcome")
+        trips[key] = outcome, exposed
+    departures = [(end, tick) for end in ("near", "far") for tick in range(15)]
+    expected = {(case, seed, method, end, tick) for case, method in treatments(True)
+                for seed in [RECORDED, *sample] for end, tick in departures}
+    require(trips.keys() == expected, "Incomplete crossings")
+    for (case, seed, method, end, tick), outcome in trips.items():
+        if method in ("Water", "WaterLate"):
+            require(trips[case, seed, "Off", end, tick] == outcome, "Wetting alone changed a smoke-only trip")
+    totals = {}
+    for case, method in treatments(True):
+        results = [trips[case, seed, method, end, tick] for seed in sample for end, tick in departures]
+        totals[case, method] = {name: sum(outcome == name for outcome, _ in results)
+                                for name in ("closed", "threw", "held")}
+        totals[case, method]["exposed"] = sum(exposed for _, exposed in results)
+    return totals
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path, help="Extracted Mac Wildfire folder")
     parser.add_argument("source", type=Path, help="Private drought save at step 16420")
     parser.add_argument("--repeated", action="store_true", help="Feed four equal smoke pulses and vary spray timing")
+    parser.add_argument("--crossings", action="store_true", help="Replay repeated smoke through native bucket walks")
     args = parser.parse_args()
+    if args.crossings and not args.repeated:
+        parser.error("--crossings requires --repeated")
     idle()
     folder = Path(tempfile.mkdtemp(prefix="wildfire-airflow-"))
     print("Private working directory", folder, flush=True)
     prepare(folder, args.source)
     if args.repeated:
         (folder/"repeat-smoke").touch()
+    if args.crossings:
+        (folder / "crossings").touch()
     run(folder, args.package.resolve())
     summarize(folder/"results.csv", args.repeated)
+    if args.crossings:
+        trip = folder / "volunteers"
+        trip.mkdir()
+        (folder / "street.csv").rename(trip / "street.csv")
+        run_editor(trip, args.package.resolve(), "native", "BENCH complete street", NATIVE_PHASE="street")
+        with (trip / "walk.csv").open() as stream:
+            for (case, method), counts in crossings(csv.DictReader(stream), SAMPLE).items():
+                print("Crossings", case, method, counts)
 
 
 if __name__ == "__main__":

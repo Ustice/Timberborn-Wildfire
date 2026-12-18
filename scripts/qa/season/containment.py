@@ -120,13 +120,17 @@ def idle():
 
 
 def run(folder, package):
+    run_editor(folder, package, "containment", "CONTAINMENT complete")
+
+
+def run_editor(folder, package, harness, completion, **environment):
     idle()
     editor = os.getenv("WILDFIRE_UNITY_EXECUTABLE", "/Applications/Unity/Hub/Editor/6000.3.6f1/Unity.app/Contents/MacOS/Unity")
     managed = os.getenv("TIMBERBORN_MANAGED", str(Path.home() / "Library/Application Support/Steam/steamapps/common/Timberborn/Timberborn.app/Contents/Resources/Data/Managed"))
     build = folder / "build"
     bundle = package / "ComputeShaders/wildfire_compute_mac"
     require(bundle.is_file(), "Missing Mac compute bundle")
-    subprocess.run(["dotnet", "build", str(ROOT / "scripts/qa/containment"), "-c", "Release", "-o", str(build),
+    subprocess.run(["dotnet", "build", str(ROOT / "scripts/qa" / harness), "-c", "Release", "-o", str(build),
                     f"-p:PlayerPackage={package}", f"-p:TimberbornManagedPath={managed}"], check=True)
     for name in ["Wildfire.Core.dll", "Wildfire.Timberborn.dll"]:
         require(digest(build / name) == digest(package / "Scripts" / name), "Package assembly mismatch")
@@ -136,10 +140,10 @@ def run(folder, package):
     subprocess.run([editor, "-batchmode", "-quit", "-projectPath", str(ROOT / "src/Wildfire.Unity/UnityBatchmodeProject"),
                     "-executeMethod", "Wildfire.Playground.NativeBenchRunner.Run", "-logFile", str(log)],
                    env={**os.environ, "TIMBERBORN_MANAGED": managed, "NATIVE_OUTPUT": str(folder),
-                        "NATIVE_BENCH": str(build / "Wildfire.Timberborn.UnityTests.dll"), "COMPUTE_BUNDLE": str(bundle)},
+                        "NATIVE_BENCH": str(build / "Wildfire.Timberborn.UnityTests.dll"), "COMPUTE_BUNDLE": str(bundle), **environment},
                    check=True)
     text = log.read_text()
-    require("CONTAINMENT complete" in text and not re.search("Exception:|error CS", text), "Editor run failed")
+    require(completion in text and not re.search("Exception:|error CS", text), "Editor run failed")
 
 
 def hot_frames(path, horizon):

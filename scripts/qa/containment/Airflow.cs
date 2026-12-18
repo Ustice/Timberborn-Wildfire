@@ -34,6 +34,7 @@ internal static class Airflow
             .Select(i => field.Grid.FromIndex(i)).Select(c => new WalkPoint(c.X, c.Y, c.Z)).ToArray();
         var seeds = new[] { field.Seed }.Concat(File.ReadLines(FileAt("airflow-seeds")).Select(uint.Parse)).ToArray();
         bool repeated = File.Exists(FileAt("repeat-smoke"));
+        using var street = File.Exists(FileAt("crossings")) ? new StreamWriter(FileAt("street.csv")) : null;
         output.WriteLine("seed,scenario,method,moved,dose,unsafeAir,blocked,clearSteps,near,far,tainted," +
             "taintedEnds,allClear,networkBlocked,flameSteps,wetBands,captured,ash,taintedAsh,heat,emitted,longest");
         foreach (string scenario in new[] { "hot", "clean", "toxic", "cleanReverse", "toxicReverse" })
@@ -59,7 +60,8 @@ internal static class Airflow
             {
                 if (!repeated && method is Method.MistLate or Method.WaterLate) continue;
                 var score = Replay(shader, wind, start with { Seed = seed }, road, method, paths,
-                    repeated ? new Plume(source, grade) : null);
+                    repeated ? new Plume(source, grade) : null, street != null);
+                street?.WriteLine($"{seed},{scenario},{method},{string.Join(",", score.Transport)}");
                 output.WriteLine($"{seed},{scenario},{method},{score}");
             }
             output.Flush();
@@ -79,7 +81,7 @@ internal static class Airflow
     }
 
     private static Score Replay(ComputeShader shader, ITimberbornWindProvider wind,
-        FireSimSnapshot start, Street road, Method method, WalkPoint[] paths, Plume plume)
+        FireSimSnapshot start, Street road, Method method, WalkPoint[] paths, Plume plume, bool record)
     {
         var clone = UnityEngine.Object.Instantiate(shader);
         try
@@ -111,6 +113,7 @@ internal static class Airflow
                     cells = sim.ReadFireCells();
                     air = sim.ReadTransportFields();
                 }
+                if (record) score.Record(road, cells, air);
                 score.Observe(road, new WalkHazards(start.Grid, cells, air), air, paths);
                 for (int j = 1; j < Length - 1; j++)
                     score.Heat += Math.Max(PackedCell.Heat(cells[road.Head(j)]), PackedCell.Heat(cells[road.Road(j)]));
@@ -231,6 +234,26 @@ internal static class Airflow
 
     private sealed class Score
     {
+        internal readonly List<uint> Transport = new();
+
+        // Replay both layers of the ordinary path check on a cold corridor.
+        // Reject the experiment if removing the rest of the map loses a hazard.
+        internal void Record(Street road, IReadOnlyList<ushort> cells, IReadOnlyList<uint> air)
+        {
+            for (int j = 0; j < Length; j++)
+            {
+                Append(road.Road(j));
+                Append(road.Head(j));
+            }
+
+            void Append(int index)
+            {
+                if (PackedCell.Heat(cells[index]) != 0 || PackedCell.BurningLevel(cells[index]) != 0)
+                    throw new InvalidDataException("Street is no longer a smoke-only crossing.");
+                Transport.Add(air[index]);
+            }
+        }
+
         public int Moved, FlameSteps, WetBands, Captured, Heat, Emitted;
         private int _ash, _taintedAsh;
         private int _dose, _unsafeAir, _blocked, _clearSteps, _near, _far, _tainted, _taintedEnds;

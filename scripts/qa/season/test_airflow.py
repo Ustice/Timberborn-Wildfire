@@ -1,6 +1,6 @@
 import unittest
 
-from airflow import compare, METHODS, RECORDED, SCENARIOS
+from airflow import compare, crossings, METHODS, RECORDED, SCENARIOS, treatments
 
 
 class AirflowTest(unittest.TestCase):
@@ -34,3 +34,20 @@ class AirflowTest(unittest.TestCase):
                                  ({"longest": 10}, "interval"), ({"moved": 4}, "Unpowered")]:
             with self.subTest(changed), self.assertRaisesRegex(ValueError, message):
                 compare(rows[:-1] + [dict(rows[-1], **changed)], [7], repeated=True)
+
+    def test_departures_include_both_directions_and_keep_the_recorded_seed_out_of_the_sample(self):
+        rows = [dict(scenario=case, method=method, seed=seed, entry=entry, launch=tick,
+                     outcome="closed" if seed == RECORDED else "held" if tick == 0 else "threw",
+                     exposed=int(seed != RECORDED and tick == 0))
+                for case, method in treatments(True) for seed in (RECORDED, 7)
+                for entry in ("near", "far") for tick in range(15)]
+        self.assertEqual(crossings(rows, [7])["clean", "Off"],
+                         dict(closed=0, threw=28, held=2, exposed=2))
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            crossings(rows + rows[:1], [7])
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            crossings(rows[1:], [7])
+        control = next(row for row in rows if row["method"] == "WaterLate" and row["outcome"] == "held")
+        control.update(outcome="threw")
+        with self.assertRaisesRegex(ValueError, "Wetting"):
+            crossings(rows, [7])
