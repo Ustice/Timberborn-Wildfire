@@ -253,7 +253,7 @@ The private observer checks the stock warnings, burn review, badtide, fire clock
 
 ### Mac package trial
 
-On the QA Mac, verify the ZIP checksum and extract it into a fresh directory outside Mods. Use only a trusted local build. The assembly test executes managed code from the package. From the matching checkout, run the regular development tests first, then check the extracted files.
+On the QA Mac, verify the ZIP checksum and extract it into a fresh directory outside Mods. Use only a trusted local build. The assembly test executes managed code from the package. From the matching checkout, run the regular development tests first, then check the extracted files. For numbered playtests set `WILDFIRE_PLAYTEST_BUILD` to the last component of the package version in the same shell (for example, `export WILDFIRE_PLAYTEST_BUILD=55` for 0.1.0.55). Leave it unset for the default release candidate.
 
 ```sh
 export WILDFIRE_QA_PACKAGE="/path/to/extracted/Wildfire"
@@ -261,6 +261,8 @@ bun scripts/qa/packaged/assemblies.ts
 ```
 
 The script builds the test harness with player defaults in a temporary output folder, replaces both Wildfire DLLs with the extracted copies, prints their SHA-256 hashes and runs the assembly suite. This needs local Timberborn assemblies and leaves the installed mod alone. Check the test count against the development run.
+
+Repeat the assembly check against each installed branch with the same extracted package. [GameReferenceTests](../tests/Wildfire.Timberborn.Tests/GameReferenceTests.cs) resolves the adapter’s direct Timberborn and Bindito type and member references against the installed DLLs, including calls that the opening colony might never make. A missing getter on a dwelling, for instance, can affect housing recovery long after startup. The check does not cover names looked up by reflection, access permissions or behavior in Unity. Keep the in-game branch trials.
 
 With a licensed editor, Unity and the game closed, and the same variable set, run `bun scripts/qa/native/check.ts`. Compare the two printed assembly hashes with the preceding suite. The [native component checks](../scripts/qa/native/README.md) use three fresh Unity processes to exercise the extracted assembly pair across save and reload. The first process also renders building damage with the packaged effects shader and stand-in materials. These checks leave the actual game closed.
 
