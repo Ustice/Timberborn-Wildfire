@@ -57,6 +57,12 @@ public sealed partial class BorrowedDutyExecutor
             foreach (var point in ReturnAccesses(bell.Returns))
                 if (_field.SafeRoute(origin, point)) return bell.Returns;
 
+        // A neighboring bell with space can take a cancelled bucket even
+        // when the home bell is full or its entrance cannot be reached.
+        foreach (var store in FireBellMobilization.SpareBells(_roster, _citizen.AssignedDistrict, bell.Returns))
+            foreach (var point in ReturnAccesses(store))
+                if (_field.SafeRoute(origin, point)) return store;
+
         // A full district tank can be a destination for a future return.
         // This is only a plan. The recovery job still needs real free space
         // and a native reservation before it can put a bucket back.
@@ -88,12 +94,8 @@ public sealed partial class BorrowedDutyExecutor
         // A stranded bucket may use another surviving bell in this district.
         // A former Warden still needs ordinary district storage for the pack.
         if (_returnBehavior.ReturningTank) yield break;
-        foreach (var bell in _roster.Bells.Snapshot)
-        {
-            if (!bell || ReferenceEquals(bell.Returns, previous) ||
-                !UsableReturnInventory(bell.Returns, requireCapacity: true)) continue;
-            foreach (var point in ReturnAccesses(bell.Returns)) yield return (bell.Returns, point);
-        }
+        foreach (var store in FireBellMobilization.SpareBells(_roster, _citizen.AssignedDistrict, previous))
+            foreach (var point in ReturnAccesses(store)) yield return (store, point);
     }
 
     private IEnumerable<(Inventory Store, Vector3 Point)> DistrictStores(Vector3 origin, Inventory? previous)

@@ -1,5 +1,4 @@
 using Timberborn.GameDistricts;
-using Timberborn.InventorySystem;
 using Timberborn.Localization;
 using Timberborn.SingletonSystem;
 using Timberborn.WorkSystem;
@@ -241,25 +240,6 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             standby = BellStandby.NoApproach;
         }
         else standby = BellStandby.NoShore;
-        return false;
-    }
-
-    // Check for room to return water or a permitted draw. Only test routes from
-    // actual workers when a fire starts. A quiet warning must not ring the bell.
-    internal static bool HasBucketStorage(FireBellStation bell)
-    {
-        var district = bell.GetComponent<DistrictBuilding>()?.District;
-        if (district is null) return false;
-        if (BorrowedDutyExecutor.OpenInDistrict(bell.Returns, district) &&
-            bell.Returns.HasUnreservedCapacity(WardenEquipment.Bucket)) return true;
-        var registry = district.GetComponent<DistrictInventoryRegistry>();
-        foreach (var tank in registry.ActiveInventoriesWithCapacity(WardenEquipment.WaterId))
-            if (BorrowedDutyExecutor.OpenInDistrict(tank, district) && tank.HasUnreservedCapacity(WardenEquipment.Bucket))
-                return true;
-        foreach (var tank in registry.ActiveInventoriesWithStock(WardenEquipment.WaterId))
-            if (BorrowedDutyExecutor.OpenInDistrict(tank, district) &&
-                (BorrowedDutyExecutor.CanHoldReturns(tank) ||
-                 bell.AllowTankWater && BorrowedDutyExecutor.HasSpareWater(tank, 0))) return true;
         return false;
     }
 

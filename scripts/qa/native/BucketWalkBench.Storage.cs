@@ -6,6 +6,7 @@ using Timberborn.GameDistricts;
 using Timberborn.Goods;
 using Timberborn.InventorySystem;
 using Timberborn.Navigation;
+using Timberborn.TemplateSystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
 using Wildfire.Core;
@@ -50,7 +51,8 @@ internal sealed partial class BucketWalkBench
         var validator = Empty<Emptiable>();
         second.Returns = Empty<Inventory>();
         BindWithLookups(host, new[] { typeof(IInventoryValidator) }, Entity(null), service, second, jobs, pause,
-            validator, new BlockableObject(), second.Returns, new Inventories(), access);
+            new TemplateSpec { TemplateName = "Wildfire.FireBell.Folktails" }, validator,
+            new BlockableObject(), second.Returns, new Inventories(), access);
         var district = bell.GetComponent<DistrictBuilding>().District;
         Set(service, "<District>k__BackingField", district);
         Set(access, "_accesses", new List<Vector3> { new(2.5f, 1, .5f) });
