@@ -125,11 +125,12 @@ internal static class ApproachLocatorBench
         Debug.Log("BENCH route locator both crews, head and foot focus, hazard change, clearing and burnout");
     }
 
-    // A high shelf burn above a single eastbound lane. Its 32
+    // A high shelf burns above a single eastbound lane. Its 32
     // nearest flames have no throwing position. Only the far end is low
     // enough for a worker on the lane to reach.
     private static void CheckFrontage()
     {
+        CheckChangingFire();
         var board = new ResponseBoard();
         var grid = ResponseBoard.Grid;
         var resources = new NativeResourceCoordinator();
@@ -159,6 +160,26 @@ internal static class ApproachLocatorBench
                         volunteer?.CellIndex == far, "Near cliffs hid a reachable flame from the next survey");
             }
         }
+    }
+
+    private static void CheckChangingFire()
+    {
+        // Ties at both boundaries. Losing the first 32 cells must not
+        // skip the next 32. If the last cells go out, retry nearby now.
+        var search = new FireTargetSearch();
+        var fires = Enumerable.Range(0, 66).Select(i => (Index: i, Position: Vector3.right)).ToList();
+        int[] Survey(long revision, float start = 0) =>
+            search.Survey(fires, Vector3.right * start, Vector3.zero, revision).Select(f => f.Index).ToArray();
+        Require(Survey(1).SequenceEqual(Enumerable.Range(0, 32)), "Wrong first group");
+        fires.RemoveRange(0, 32);
+        Require(Survey(2).SequenceEqual(Enumerable.Range(32, 32)), "Skipped after burnout");
+        Require(Survey(3).SequenceEqual(new[] { 64, 65 }), "Lost the last tie");
+        Require(Survey(4).First() == 32, "Missed a new sweep");
+        fires.RemoveRange(32, 2);
+        Require(Survey(5).First() == 32, "Waited on an empty fire front");
+        fires.Add((66, Vector3.right));
+        Survey(6);
+        Require(Survey(7, 2).First() == 32, "Reused an old departure");
     }
 
     private static void CheckBurningTiles(VisualElement root, ILoc loc)
