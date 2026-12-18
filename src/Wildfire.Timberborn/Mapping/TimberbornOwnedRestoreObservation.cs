@@ -90,7 +90,8 @@ internal sealed class TimberbornOwnedRestoreObservation
             !bodies.Select(body => body.EntityId).SequenceEqual(readings.Select(state => state.EntityId)))
             throw new ArgumentException("Every retained body requires exactly one state observation.");
         RetainedBodies = Array.AsReadOnly(bodies);
-        States = Array.AsReadOnly(readings);
+        _states = readings;
+        States = Array.AsReadOnly(_states);
         InventoryDeclarations = new(readings.Select(state => new TimberbornBodyInventoryDeclarations(state.EntityId, state.Inventories)));
     }
     // The current-world capture has already sorted and validated the complete body
@@ -111,12 +112,17 @@ internal sealed class TimberbornOwnedRestoreObservation
                 throw new InvalidOperationException("Lifecycle readings must use this body's verified declarations.");
             states[i] = state;
         }
-        States = Array.AsReadOnly(states);
+        _states = states;
+        States = Array.AsReadOnly(_states);
     }
 
     internal TimberbornInventoryDeclarationCapture InventoryDeclarations { get; }
     internal TimberbornInitialWorldCapture CurrentWorld { get; }
     internal IReadOnlyList<TimberbornInitialMaterialBody> RetainedBodies { get; }
+    // Both constructors own the array. Keep the collection view for retained
+    // observations and read the same rows directly during settlement-wide checks.
+    private readonly TimberbornRetainedBodyObservation[] _states;
+    internal ReadOnlySpan<TimberbornRetainedBodyObservation> StateSpan => _states;
     internal IReadOnlyList<TimberbornRetainedBodyObservation> States { get; }
     internal bool SameReadings(TimberbornOwnedRestoreObservation other) => CurrentWorld.SameReadings(other.CurrentWorld) &&
         RetainedBodies.Count == other.RetainedBodies.Count &&
@@ -182,9 +188,12 @@ internal sealed class TimberbornOwnedRestoreObservation
             !ReferenceEquals(InventoryDeclarations, other.InventoryDeclarations)) return false;
         // Growth changes eligibility, which is always recomputed. Death or a
         // remnant transition must be checked even if the layout can be reused.
-        for (int i = 0; i < States.Count; i++)
-            if (!ReferenceEquals(States[i], other.States[i]) && !States[i].SameMaterialReadings(other.States[i]))
-                return false;
+        for (int i = 0; i < _states.Length; i++)
+        {
+            var prior = _states[i];
+            var current = other._states[i];
+            if (!ReferenceEquals(prior, current) && !prior.SameMaterialReadings(current)) return false;
+        }
         return true;
     }
 

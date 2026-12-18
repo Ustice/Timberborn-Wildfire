@@ -566,3 +566,18 @@ pair even the control reached 25 ms on 67 scheduled ticks. The earlier
 singleton pass on scheduled ticks did. Focus on the work done during
 the late tick, including any wait for workers, before attributing the
 skips to display pacing.
+
+### Checking retained bodies
+
+In a private 1× Plains trace we alternated the original collection lookups
+and direct reads of the same immutable rows in ABBA order. Both paths
+checked material support and looked for tree remnants. After the first
+eight dispatches, each path had 56 steps with reused projection and
+layout, no plant refresh or growth plan and no collection during planning.
+Median membership time fell from 0.654 to 0.066 ms. Median dispatch time
+fell from 12.47 to 11.81 ms. This measures the two loops together and
+does not establish a change in visible skipping.
+
+After removing the trial switch, an independent 30-tick replay checked
+18 dispatches including shutdown, 15 reused observations and four patches
+against full reads.

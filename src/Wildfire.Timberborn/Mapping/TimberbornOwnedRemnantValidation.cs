@@ -67,9 +67,10 @@ internal static class TimberbornOwnedRemnantValidation
         TimberbornOwnedConsequenceSnapshot history, Func<int, int?> damageAt)
     {
         var detached = new HashSet<Guid>();
-        for (int index = 0; index < observation.States.Count; index++)
+        var states = observation.StateSpan;
+        for (int index = 0; index < states.Length; index++)
         {
-            var remnant = observation.States[index];
+            var remnant = states[index];
             if (remnant.Exclusion != TimberbornInitialCaptureExclusion.TreeLeftover) continue;
             int ownerIndex = NativeFieldOrder.IndexOf(history.Owners, remnant.EntityId, static o => o.EntityId);
             var owner = ownerIndex >= 0 ? history.Owners[ownerIndex] : null;
