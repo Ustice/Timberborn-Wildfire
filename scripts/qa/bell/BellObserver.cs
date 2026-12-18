@@ -8,6 +8,8 @@ using Timberborn.InventorySystem;
 using Timberborn.BlockingSystem;
 using Timberborn.DeconstructionSystem;
 using Timberborn.RecoveredGoodSystem;
+using Timberborn.ConstructionSites;
+using Timberborn.TemplateSystem;
 using Timberborn.Cutting;
 using Timberborn.CameraSystem;
 using Timberborn.CharacterModelSystem;
@@ -33,9 +35,10 @@ public sealed class ObserveBellConfiguration : Configurator
     protected override void Configure() => Bind<BellObserver>().AsSingleton();
 }
 
-public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
+public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
     EntityRegistry entities, EntityService service, Ticker ticker, GameSaver saver, FireBellMobilization response, ILoc loc,
-    ToolGroupService groups, CameraService camera, EntitySelectionService selection) : IUpdatableSingleton
+    ConstructionFactory construction, TemplateNameMapper templates, BlockValidator validator,
+    ToolGroupService groups, CameraService camera, EntitySelectionService selection, BrigadeDutyFragment panel) : IUpdatableSingleton
 {
     private int frames;
     private bool finished;
@@ -68,6 +71,12 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
             }
             if (frames == 60)
             {
+                var mode = File.ReadAllText(FileAt("bell"));
+                if (mode == "held")
+                {
+                    BeginHeldBucket(remove: false);
+                    return;
+                }
                 bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
                 ResponseIcon.Verify(bell, "FireBell");
                 var returns = bell.Returns;
@@ -77,14 +86,18 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
                     bell.GetComponent<BlockableObject>() is not { IsUnblocked: true })
                     throw new InvalidDataException("Missing or blocked bucket return store");
                 donor = entities.Entities.Select(e => e.GetComponent<FireBrigadeWorkplace>()).Single(d => d && d.Volunteers);
-                var mode = File.ReadAllText(FileAt("bell"));
-                if (mode == "salvage")
+                if (mode is "salvage" or "remove")
                 {
                     var block = bell.GetComponent<BlockObject>();
                     if (block.Coordinates != new Vector3Int(16,18,4) || !block.Positioned || block.IsPreview ||
-                        !bell.GetEnabledComponent<Deconstructible>() || returns.AmountInStock("Water") != 1 ||
+                        !bell.GetEnabledComponent<Deconstructible>() || returns.AmountInStock("Water") != (mode == "remove" ? 0 : 1) ||
                         RecoveredWater() != 0)
                         throw new InvalidDataException("Unexpected salvage fixture");
+                    if (mode == "remove")
+                    {
+                        BeginHeldBucket(remove: true);
+                        return;
+                    }
                     salvage = true;
                     service.Delete(block);
                     speed.ChangeSpeed(1);
@@ -116,6 +129,11 @@ public sealed class BellObserver(GameLoader loader, SpeedManager speed, FireSafe
                 revision = field.Revision;
                 Observe();
                 speed.ChangeSpeed(2);
+                return;
+            }
+            if (recovery != Recovery.None)
+            {
+                ObserveHeldBucket();
                 return;
             }
             if (salvage)

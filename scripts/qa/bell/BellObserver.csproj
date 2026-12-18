@@ -13,7 +13,7 @@
     <Compile Include="../field/ResponseIcon.cs" />
     <Reference Condition="'$(PlayerPackage)' != ''" Include="$(PlayerPackage)/Scripts/Wildfire.Core.dll;$(PlayerPackage)/Scripts/Wildfire.Timberborn.dll" />
     <ProjectReference Condition="'$(PlayerPackage)' == ''" Include="../../../src/Wildfire.Timberborn/Wildfire.Timberborn.csproj" />
-    <Reference Include="$(TimberbornManagedPath)/Timberborn.*.dll;$(TimberbornManagedPath)/UnityEngine.*.dll;$(TimberbornManagedPath)/Bindito.Core.dll">
+    <Reference Include="$(TimberbornManagedPath)/Timberborn.*.dll;$(TimberbornManagedPath)/UnityEngine.*.dll;$(TimberbornManagedPath)/Bindito.Core.dll;$(TimberbornManagedPath)/System.Collections.Immutable.dll">
       <Private>false</Private>
     </Reference>
   </ItemGroup>

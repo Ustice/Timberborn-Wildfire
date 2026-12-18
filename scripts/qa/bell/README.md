@@ -102,6 +102,29 @@ On Mac Experimental 1.1.2.9 the first volunteer put out the pine at step 10
 and resumed work at step 12. Pausing the workplace after pickup instead left
 one Water on the worker at save time. Both uninterrupted and restored returns
 ended at tick 866 with one Water in the bell, none on the worker, the same
-intake credit and identical fire and transport fields. The last run loads
+intake credit and identical fire and transport fields. The salvage run loads
 the stocked bell and deletes it through the native entity service on the
 copy. Exactly one Water appeared in recovered goods.
+
+
+## Lose the only return destination
+
+Use the ID printed by `shore` above, then use the new ID printed by `remove`.
+
+```sh
+bun scripts/qa/bell/play.ts remove SHORE_ID
+bun scripts/qa/bell/play.ts held REMOVE_ID
+```
+
+The first replay removes the empty bell while the selected volunteer is
+returning. The second loads that save with no bell or tank. After six fire
+steps the observer places a finished, empty bell across the path from the
+rubble. It never assigns a worker or moves water. Check the holding and
+returning messages against the same volunteer, then compare the panel with
+the job Timberborn assigned after the deposit.
+
+On Mac Experimental with playtest 0.1.0.39, the volunteer kept one Water
+through demolition and reload, found the replacement and deposited it once.
+Timberborn hired that beaver as the new keeper. The panel showed the keeper
+role once the bucket was empty. The test also accepts an ordinary worker
+with the brigade row hidden. Intake credit stayed unchanged.

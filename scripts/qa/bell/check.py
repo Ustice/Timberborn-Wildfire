@@ -62,6 +62,66 @@ def check_checkpoint(folder, original, flag, worker, destination, log):
             and tanks(saved) == tanks(original) and rack(saved) == rack(original), "Expected one bucket before deposit")
 
 
+def loaded_volunteer(entities):
+    holders = {key: e["Components"]["Inventory:Wildfire.WardenEquipment"]["Storage"]["Goods"]
+               for key, e in entities.items()
+               if e["Components"].get("Inventory:Wildfire.WardenEquipment", {}).get("Storage", {}).get("Goods")}
+    require(len(holders) == 1 and next(iter(holders.values())) == [{"Good": "Water", "Amount": 1}],
+            "Expected one full bucket on one volunteer")
+    return next(iter(holders))
+
+
+def check_held(folder, control, remove):
+    require(control and (control / "bell").read_text() == ("pause" if remove else "remove"), "Wrong source trial")
+    source = control / ("return.timber" if remove else "after.timber")
+    require(source.read_bytes() == (folder / "copy" / (folder.name + ".timber")).read_bytes(), "Wrong return copy")
+    before, start, _ = world(source)
+    after, end, _ = world(folder / ("after.timber" if remove else "held.timber"))
+    worker = loaded_volunteer(before)
+    if remove:
+        require((control / "shore").exists() and rack(before)[1] == 0, "Expected an empty shore bell")
+    require(loaded_volunteer(after) == worker and end >= start + 6, "Bucket changed hands or no time passed")
+    require(not tanks(before) and not tanks(after) and
+            not any(e["Template"] == "Wildfire.FireBell.Folktails" for e in after.values()), "Unexpected storage")
+    c = after[worker]["Components"]
+    require("Wildfire.BorrowedDutyExecutor" not in c and c["Wildfire.BorrowedReturn"] == {"Version": 1, "Assigned": True},
+            "Volunteer lost return intent or saved a deleted destination")
+    lines = (folder / "game.log").read_text().splitlines()
+    prefix = "BELL finished" if remove else "BELL"
+    require(lines.count(f"{prefix} held={worker} label=Fire brigade · Holding 1 bucket of water for return.") == 1,
+            "Missing selected volunteer or incorrect holding status")
+    require(intakes(before) == intakes(after), "Intake changed while holding a bucket")
+    print("Volunteer kept one bucket without an active trip or destination", start, end)
+    if remove:
+        return
+    final, tick, _ = world(folder / "after.timber")
+    destination, count = rack(final)
+    bell = destination.split(":")[0]
+    require(tick > end and not tanks(final) and count == 1 and intakes(final) == intakes(before),
+            "Unexpected replacement water balance")
+    require(lines.count(f"BELL replacement={bell} water=0") == 1 and
+            lines.count(f"BELL returning={worker} label=Fire brigade · Returning 1 unused bucket of water.") == 1 and
+            lines.count(f"BELL finished restored={worker} water=1") == 1, "Missing autonomous bucket return")
+    actor = final[worker]["Components"]
+    keeper = actor.get("Worker", {}).get("Workplace") == bell
+    label = "Bell keeper · Calls volunteers from the bell." if keeper else ""
+    require(lines.count(f"BELL deposited keeper={keeper} visible={keeper} label={label}") == 1,
+            "Worker role after deposit disagrees with the save")
+    require(not actor["Wildfire.BorrowedReturn"]["Assigned"] and "Wildfire.BorrowedDutyExecutor" not in actor,
+            "Return assignment survived deposit")
+    require_empty_equipment(final)
+    print("Same volunteer delivered one water to the replacement bell", tick)
+
+
+def intakes(entities):
+    return {key: e["Components"] for key, e in entities.items() if e["Template"] == "Wildfire.NaturalWaterIntake"}
+
+
+def require_empty_equipment(entities):
+    require(not any(e["Components"].get("Inventory:Wildfire.WardenEquipment", {}).get("Storage", {}).get("Goods")
+                    for e in entities.values()), "Water remains in equipment")
+
+
 def check(folder, control=None):
     if (folder / "player-package.json").exists():
         check_archive(folder)
@@ -72,6 +132,8 @@ def check(folder, control=None):
     elif control:
         require(not (control / "player-package.json").exists(), "Missing Fire Bell replay package")
     mode = (folder / "bell").read_text()
+    if mode in ("remove", "held"):
+        return check_held(folder, control, mode == "remove")
     if mode == "salvage":
         require(control and (control / "shore").exists(), "Expected a tank-free control")
         require((control / "after.timber").read_bytes() == (folder / "copy" / (folder.name + ".timber")).read_bytes(),
@@ -164,8 +226,7 @@ def check(folder, control=None):
     if resume:
         compare_resume(folder, source, worker)
     require(tanks(final) == stock and rack(final) == (bell, int(shore and paused)), "Wrong water balance")
-    require(not any(e["Components"].get("Inventory:Wildfire.WardenEquipment", {}).get("Storage", {}).get("Goods")
-                    for e in final.values()), "Water remains in equipment")
+    require_empty_equipment(final)
     (intake,) = [e["Components"] for e in final.values() if e["Template"] == "Wildfire.NaturalWaterIntake"]
     require(not intake["Wildfire.NaturalWaterOwnership"]["Tainted"], "Tainted intake")
     print(mode, "verified at tick", end, "tanks", sum(stock.values()), "bell", rack(final)[1], "pine fuel", tree[0] & 15,
@@ -209,11 +270,7 @@ def compare_resume(folder, source, worker):
         print("Free weather run. Field equality is diagnostic only. Final wind matched",
               weather(source / "after.timber") == weather(folder / "after.timber"))
 
-    def intakes(file):
-        entities, _, _ = world(file)
-        return {key: e["Components"] for key, e in entities.items() if e["Template"] == "Wildfire.NaturalWaterIntake"}
-
-    require(intakes(checkpoint) == intakes(source / "after.timber") == intakes(folder / "after.timber"),
+    require(intakes(world(checkpoint)[0]) == intakes(end) == intakes(restarted),
             "Intake ownership or water credit changed")
     print("Restored intake ownership and water credit match")
 

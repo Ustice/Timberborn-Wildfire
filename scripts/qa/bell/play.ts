@@ -9,10 +9,10 @@ const [command = "observe", id, ...extra] = Bun.argv.slice(2);
 const shore = command === "shore" || command === "shore-fire";
 const modes = new Map([["steady", "pause"], ["shore", "pause"], ["shore-fire", "observe"]]);
 const mode = modes.get(command) ?? command;
-const replay = mode === "resume" || mode === "salvage";
+const replay = ["resume", "salvage", "remove", "held"].includes(mode);
 if (extra.length || (replay ? !/^QA-Wildfire-[a-f0-9]{32}$/.test(id ?? "")
     : id !== undefined || (mode !== "observe" && mode !== "pause")))
-  throw new Error("Expected observe, pause, steady, shore, shore-fire, resume or salvage QA-Wildfire-…");
+  throw new Error("Expected observe, pause, steady, shore, shore-fire, resume, salvage, remove or held QA-Wildfire-…");
 const film = Bun.env.WILDFIRE_POUR_FILM === "1";
 if (film && mode !== "observe") throw new Error("Film the ordinary delivery with observe");
 const tower = Bun.env.WILDFIRE_BELL_CAMERA === "1";
@@ -41,10 +41,20 @@ const control = id ? join(layout.runs, id) : undefined;
 let source = original;
 let digest = expected;
 let remaining = 25;
-if (control) {
-  requireArchivedProbe(control);
-  if (!existsSync(join(control, "completed-lock/lock.json")) ||
-      readFileSync(join(control, "bell"), "utf8") !== "pause")
+if (control) requireArchivedProbe(control);
+if (control && mode === "held") {
+  if (readFileSync(join(control, "bell"), "utf8") !== "remove")
+    throw new Error("Expected the trial that removed the Fire Bell during the return");
+  const parent = readFileSync(join(control, "parent"), "utf8");
+  if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent)) throw new Error("Invalid shore parent");
+  const shoreTrial = join(layout.runs, parent);
+  requireArchivedProbe(shoreTrial);
+  audit(shoreTrial);
+  audit(control, shoreTrial);
+  source = join(control, "after.timber");
+  digest = checksum(source);
+} else if (control) {
+  if (readFileSync(join(control, "bell"), "utf8") !== "pause")
     throw new Error("Expected a completed pause trial from the pinned settlement");
   const start = join(control, "copy", id + ".timber");
   if (existsSync(join(control, "steady"))) steady("verify", start, existsSync(join(control, "shore")));
@@ -55,7 +65,7 @@ if (control) {
   if (entries.length !== 1 || /Exception:|Shader error|BELL failed/.test(log)) throw new Error("Missing clean return");
   remaining -= Number(entries[0]![1]);
   if (!(remaining > 0 && remaining < 25)) throw new Error("Invalid remaining time");
-  if (mode === "salvage" && !existsSync(join(control, "shore"))) throw new Error("Expected a shore trial");
+  if (mode !== "resume" && !existsSync(join(control, "shore"))) throw new Error("Expected a shore trial");
   source = join(control, mode === "salvage" ? "after.timber" : "return.timber");
   digest = checksum(source);
 }
@@ -63,7 +73,8 @@ mkdirSync(path);
 console.log("Trial", path);
 mkdirSync(join(path, "copy"));
 const copy = join(path, "copy", name + ".timber");
-if (control) writeFileSync(join(path, "remaining"), String(remaining));
+if (mode === "resume") writeFileSync(join(path, "remaining"), String(remaining));
+if (mode === "remove" && id) writeFileSync(join(path, "parent"), id);
 if (command === "steady" || shore) {
   steady("create", copy, shore);
   if (shore) writeFileSync(join(path, "shore"), "1");
