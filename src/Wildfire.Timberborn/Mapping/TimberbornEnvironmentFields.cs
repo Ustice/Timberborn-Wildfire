@@ -23,10 +23,9 @@ public sealed partial class TimberbornInitialEnvironmentCapture
 
     private sealed partial class SoilField : Field<TimberbornSurfaceSoilSample>
     {
-        private readonly record struct Reading(float Moisture, float Contamination);
         private readonly int[] _cells;
         private readonly int[]? _slots;
-        private readonly FieldReadings<Reading> _values;
+        private readonly NativeFieldValues<float> _values;
 
         internal SoilField(CapturedTerrain terrain, IEnumerable<TimberbornSurfaceSoilSample> samples, SoilField? previous)
         {
@@ -40,7 +39,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
                     var row = rows[i];
                     int slot = slots[i];
                     if (row.CellIndex != previous._cells[slot]) break;
-                    _values[slot] = Read(row);
+                    Read(slot, row);
                 }
                 if (i == rows.Count)
                 {
@@ -65,7 +64,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
                 if (terrain.Contains(cell) || cell < stride || !terrain.Contains(cell - stride))
                     throw new ArgumentException($"Invalid surface at {grid.FromIndex(cell)}.");
                 _cells[i] = cell;
-                _values[i] = Read(sorted[i]);
+                Read(i, sorted[i]);
             }
 
             // The native tile walk interleaves heights. Cache its permutation
@@ -75,18 +74,18 @@ public sealed partial class TimberbornInitialEnvironmentCapture
             for (int i = 0; i < rows.Count; i++) _slots[i] = Array.BinarySearch(_cells, rows[i].CellIndex);
         }
 
-        private static Reading Read(TimberbornSurfaceSoilSample row)
+        private void Read(int slot, TimberbornSurfaceSoilSample row)
         {
             if (!NonnegativeFinite(row.Moisture) || !NonnegativeFinite(row.Contamination) ||
                 row.IsMoist != (row.Moisture > 0) || row.IsContaminated != (row.Contamination > 0))
                 throw new ArgumentException($"Invalid surface reading {row}.");
-            return new(row.Moisture, row.Contamination);
+            _values.Replace(slot, row.Moisture, row.Contamination, BitConverter.SingleToInt32Bits(row.Contamination) != 0);
         }
 
         internal float MoistureAt(int cell)
         {
             int slot = Array.BinarySearch(_cells, cell);
-            return slot < 0 ? 0 : _values[slot].Moisture;
+            return slot < 0 ? 0 : _values.Level(slot);
         }
 
         internal bool SharesGeometry(SoilField other) => ReferenceEquals(_cells, other._cells);
@@ -97,8 +96,8 @@ public sealed partial class TimberbornInitialEnvironmentCapture
         {
             get
             {
-                var value = _values[index];
-                return new(_cells[index], value.Moisture, value.Contamination, value.Moisture > 0, value.Contamination > 0);
+                float moisture = _values.Level(index), contamination = _values.Extra(index);
+                return new(_cells[index], moisture, contamination, moisture > 0, contamination > 0);
             }
         }
     }
@@ -106,9 +105,12 @@ public sealed partial class TimberbornInitialEnvironmentCapture
     private sealed partial class WaterField : Field<TimberbornWaterColumnSample>
     {
         private readonly record struct Site(int X, int Y, int Floor, int Ceiling);
-        private readonly record struct Reading(float Depth, float Contamination, float Overflow);
+        private readonly record struct Mixture(float Contamination, float Overflow)
+        {
+            internal bool Present => (BitConverter.SingleToInt32Bits(Contamination) | BitConverter.SingleToInt32Bits(Overflow)) != 0;
+        }
         private readonly Site[] _sites;
-        private readonly FieldReadings<Reading> _values;
+        private readonly NativeFieldValues<Mixture> _values;
 
         internal WaterField(FireGrid grid, IEnumerable<TimberbornWaterColumnSample> samples, WaterField? previous)
         {
@@ -121,7 +123,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
                     var row = rows[i];
                     ref readonly var site = ref previous._sites[i];
                     if (row.X != site.X || row.Y != site.Y || row.Floor != site.Floor || row.Ceiling != site.Ceiling) break;
-                    _values[i] = Read(row);
+                    Read(i, row);
                 }
                 if (i == rows.Count)
                 {
@@ -141,15 +143,16 @@ public sealed partial class TimberbornInitialEnvironmentCapture
                     i > 0 && row.X == _sites[i - 1].X && row.Y == _sites[i - 1].Y && row.Floor < _sites[i - 1].Ceiling)
                     throw new ArgumentException($"Malformed native water column {row}.");
                 _sites[i] = new(row.X, row.Y, row.Floor, row.Ceiling);
-                _values[i] = Read(row);
+                Read(i, row);
             }
         }
 
-        private static Reading Read(TimberbornWaterColumnSample row)
+        private void Read(int slot, TimberbornWaterColumnSample row)
         {
             if (!NonnegativeFinite(row.Depth) || !NonnegativeFinite(row.Contamination) || !NonnegativeFinite(row.Overflow))
                 throw new ArgumentException($"Invalid water reading {row}.");
-            return new(row.Depth, row.Contamination, row.Overflow);
+            var mixture = new Mixture(row.Contamination, row.Overflow);
+            _values.Replace(slot, row.Depth, mixture, mixture.Present);
         }
 
         internal bool SharesGeometry(WaterField other) => ReferenceEquals(_sites, other._sites);
@@ -159,8 +162,8 @@ public sealed partial class TimberbornInitialEnvironmentCapture
             get
             {
                 var site = _sites[index];
-                var value = _values[index];
-                return new(site.X, site.Y, site.Floor, site.Ceiling, value.Depth, value.Contamination, value.Overflow);
+                var value = _values.Extra(index);
+                return new(site.X, site.Y, site.Floor, site.Ceiling, _values.Level(index), value.Contamination, value.Overflow);
             }
         }
 
@@ -176,10 +179,8 @@ public sealed partial class TimberbornInitialEnvironmentCapture
                 int index = NextWet(next);
                 if (index != other.NextWet(next)) return false;
                 if (index == Count) return true;
-                var left = _values[index];
-                var right = other._values[index];
-                if (Math.Ceiling(left.Depth) != Math.Ceiling(right.Depth) ||
-                    (left.Contamination > 0) != (right.Contamination > 0)) return false;
+                if (Math.Ceiling(_values.Level(index)) != Math.Ceiling(other._values.Level(index)) ||
+                    (_values.Extra(index).Contamination > 0) != (other._values.Extra(index).Contamination > 0)) return false;
                 next = index + 1;
             }
         }
@@ -187,7 +188,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
         private int NextWet(int index)
         {
             index = _values.NextStored(index);
-            while (index < Count && _values[index].Depth == 0)
+            while (index < Count && _values.Level(index) == 0)
                 index = _values.NextStored(index + 1);
             return index;
         }

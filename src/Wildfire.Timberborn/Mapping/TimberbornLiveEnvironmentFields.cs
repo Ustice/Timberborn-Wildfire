@@ -35,7 +35,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
 
     private sealed partial class SoilField
     {
-        private SoilField(SoilField previous, FieldReadings<Reading> values)
+        private SoilField(SoilField previous, NativeFieldValues<float> values)
         {
             _cells = previous._cells;
             _slots = previous._slots;
@@ -48,7 +48,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
             ISoilContaminationService contamination)
         {
             if (_slots is null || _slots.Length != surfaces.Count) return null;
-            var values = new FieldReadings<Reading>(_values);
+            var values = new NativeFieldValues<float>(_values);
             for (int i = 0; i < values.Length; i++)
             {
                 var (cell, index) = surfaces[i];
@@ -61,7 +61,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
                 if ((BitConverter.SingleToInt32Bits(wet) | BitConverter.SingleToInt32Bits(taint)) == 0) continue;
                 if (!NonnegativeFinite(wet) || !NonnegativeFinite(taint))
                     throw new ArgumentException($"Invalid native soil reading at {cell}.");
-                values[slot] = new(wet, taint);
+                values.Record(slot, wet, taint, BitConverter.SingleToInt32Bits(taint) != 0);
             }
             return new(this, values);
         }
@@ -69,7 +69,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
 
     private sealed partial class WaterField
     {
-        private WaterField(Site[] sites, FieldReadings<Reading> values)
+        private WaterField(Site[] sites, NativeFieldValues<Mixture> values)
         {
             _sites = sites;
             _values = values;
@@ -77,7 +77,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
 
         internal WaterField? Refresh(FireGrid grid, MapIndexService indices, IThreadSafeWaterMap water, bool useRows)
         {
-            var values = new FieldReadings<Reading>(_values);
+            var values = new NativeFieldValues<Mixture>(_values);
             var columns = water.WaterColumns.AsSpan;
             int max = water.MaxColumnCount;
             int stride = indices.VerticalStride;
@@ -106,7 +106,8 @@ public sealed partial class TimberbornInitialEnvironmentCapture
                         if (!NonnegativeFinite(column.WaterDepth) || !NonnegativeFinite(column.Contamination) ||
                             !NonnegativeFinite(column.Overflow))
                             throw new ArgumentException($"Invalid native water reading at ({x},{y},{column.Floor}).");
-                        values[slot] = new(column.WaterDepth, column.Contamination, column.Overflow);
+                        var mixture = new Mixture(column.Contamination, column.Overflow);
+                        values.Record(slot, column.WaterDepth, mixture, mixture.Present);
                     }
                 }
             }

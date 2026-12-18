@@ -13,6 +13,7 @@ internal sealed class FieldReadings<T> where T : unmanaged
     private T[] _values;
     private int _used;
     private int _writes;
+    internal bool HasWrites => _writes != 0;
     internal int Length { get; }
 
     // Full captures can reorder or overwrite entries during validation.
