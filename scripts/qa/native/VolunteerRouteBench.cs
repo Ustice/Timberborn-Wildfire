@@ -42,8 +42,8 @@ internal static class VolunteerRouteBench
         Require(pick.Pickup == bank && pick.Approach == At(6, 4) && routes.Obstruction == null &&
             field.SafeRoute(home, bank) && field.SafeRoute(bank, pick.Approach) && !field.SafeRoute(home, pick.Approach),
             "Rejected a safe trip via water");
-        // Four nearer water tiles occupied by structures precede the only
-        // usable intake. The same safe side road must still reach the fire.
+        // Four nearer banks have water but the plume blocks one leg
+        // of every trip. Only the fifth bank has a safe side road.
         var crowded = new[] { 1, 2, 4, 5 }
             .Select(x => (new Vector3Int(x, 3, 1), At(x, 4))).Concat(options);
         int inspected = 0;
@@ -62,7 +62,13 @@ internal static class VolunteerRouteBench
         Require(!routes.Plan(field, home, start.Value, crowded).Any(), "Missing the new first pass");
         Set(resources, "<FieldRevision>k__BackingField", 3L);
         Require(routes.Plan(field, home, start.Value, options).Any(), "Skipped the only remaining bank after drawdown");
+        // An untested route still has to check live intake permission.
         routes = new VolunteerRoutes();
+        Require(!routes.Plan(field, home, start.Value, crowded).Any(), "Expected a blocked first pass");
+        Set(resources, "<FieldRevision>k__BackingField", 4L);
+        Require(!routes.Plan(field, home, start.Value, crowded, (input, _) => input.y != 7).Any(),
+            "Used an intake that closed before the second survey");
+        Set(resources, "<FieldRevision>k__BackingField", 5L);
         bool Usable(Vector3Int input, Vector3 _) => input.y == 7;
         Require(routes.Plan(field, home, start.Value, crowded, Usable).Single().Pickup == bank,
             "Occupied water used up the preview before the open bank");

@@ -10,47 +10,7 @@ namespace Wildfire.Timberborn.FireBell;
 // throw from a single reachable pickup point.
 internal sealed class VolunteerRoutes
 {
-    private const int BlockedPreviewLimit = 4;
-
-    // Resume only the search order. Every survey reads current sources
-    // and checks both walks again. A pause must not advance the window.
-    private (int Cell, Vector3 Origin, Vector3 Stop)? _search;
-    private long _revision;
-    private int _start, _next;
-
-    private Preview? BeginPreview(VolunteerAim target, Vector3 origin, long revision)
-    {
-        if (!target.Obstruction.HasValue) return null;
-        var search = (target.CellIndex, origin, target.Approach);
-        if (_search != search)
-        {
-            _search = search;
-            _start = _next = 0;
-        }
-        else if (revision != _revision) _start = _next;
-        _revision = revision;
-        return new Preview(_start);
-    }
-
-    internal sealed class Preview
-    {
-        private readonly int _start;
-        internal Preview(int start) => _start = start;
-        private int _visited;
-        internal int Next { get; private set; }
-
-        internal bool Skip() => _visited++ < _start;
-
-        internal bool Full(int measured)
-        {
-            if (measured < BlockedPreviewLimit) return false;
-            // Count inputs in travel order, including duplicates and unusable
-            // columns. Only distinct usable footings consume walking checks.
-            if (Next == 0) Next = _visited - 1;
-            return true;
-        }
-    }
-
+    private BlockedWaterSearch? _search;
     internal BlockedApproach? Obstruction { get; private set; }
 
     internal IEnumerable<(T Input, Vector3 Pickup, Vector3 Approach)> Plan<T>(
@@ -73,12 +33,13 @@ internal sealed class VolunteerRoutes
 
         // If smoke blocked the initial preview, limit the extra pathfinding
         // to four distinct footings that actually have a usable supply.
-        var preview = BeginPreview(target, origin, field.Revision);
+        if (target.Obstruction.HasValue)
+            (_search ??= new()).Begin(target, origin, field.Revision);
+        else _search = null;
         foreach (var bank in Rank(banks, origin, target.Approach, target.Center,
-            shore => field.SafeDistance(origin, shore), Delivery, canUse, preview))
+            shore => field.SafeDistance(origin, shore), Delivery, canUse, _search))
         {
             Obstruction = null;
-            _next = _start;
             yield return (bank.Input, bank.Pickup, target.Approach);
         }
 
@@ -86,16 +47,17 @@ internal sealed class VolunteerRoutes
             AlternateStop(field, origin, fallback.Pickup, target.Center, target.Approach) is { } stop)
         {
             Obstruction = null;
-            _next = _start;
             yield return (fallback.Input, fallback.Pickup, stop);
         }
-        _next = preview?.Next ?? 0;
+        // A caller that accepted an offer stops enumerating. Only move on
+        // after all candidates, including the alternate stop, failed.
+        _search?.Exhausted();
     }
 
     internal static IEnumerable<(T Input, Vector3 Pickup)> Rank<T>(
         IEnumerable<(T Input, Vector3 Pickup)> candidates, Vector3 origin, Vector3 approach,
         Vector3 fire, Func<Vector3, double?> fetchDistance, Func<(T Input, Vector3 Pickup), double?> deliveryDistance,
-        Func<T, Vector3, bool>? canUse = null, Preview? preview = null)
+        Func<T, Vector3, bool>? canUse = null, BlockedWaterSearch? search = null)
     {
         var start = FireSafetyField.Point(origin);
         var end = FireSafetyField.Point(approach);
@@ -105,16 +67,16 @@ internal sealed class VolunteerRoutes
         bool InThrowRange(Vector3 shore) => WardenTargetSelector.InReach(fire, shore);
         double? Measure((T Input, Vector3 Pickup) candidate)
         {
-            if (preview?.Skip() == true) return null;
             var shore = candidate.Pickup;
             bool measured = distances.TryGetValue(shore, out var cached);
             if (measured && !cached.HasValue) return null;
-            if (!measured && preview?.Full(distances.Count) == true) return null;
+            if (!measured && search?.Skip(shore) == true) return null;
             // A path belongs to a footing. Permission to draw water belongs
             // to the individual column, even when two share that path.
             // Tank offers have already checked the inventory at each door.
             if (canUse is not null && !canUse(candidate.Input, shore)) return null;
             if (measured) return cached;
+            search?.Checking(shore);
             var fetch = fetchDistance(shore);
             // Keep a safe fallback walk in case the worker stops short or the
             // target changes. A throw from the bank needs no second walk.

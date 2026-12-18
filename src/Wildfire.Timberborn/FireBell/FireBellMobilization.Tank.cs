@@ -13,7 +13,7 @@ public sealed partial class FireBellMobilization
         {
             if (!actor || !Authorized(bell, donor) || _offers.ContainsKey(donor.Workplace) ||
                 !actor.CanReceiveWaterOffer(donor.Workplace) || actor.ResponseOrigin != origin) continue;
-            var routes = target.Obstruction.HasValue ? bell.Routes(actor.EntityId, tank: true) : new VolunteerRoutes();
+            var routes = bell.Routes(actor.EntityId, target, tank: true);
             foreach (var candidate in routes.Plan(_field, origin, target, actor.EmergencyTanks(origin, pending)))
             {
                 var trip = new BorrowedWaterTrip(_sources, null, candidate.Pickup, target.CellIndex,

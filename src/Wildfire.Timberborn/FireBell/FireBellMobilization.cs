@@ -265,7 +265,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             if (standby != BellStandby.NoShore) standby = BellStandby.NoStorage;
             return false;
         }
-        var routes = target.Obstruction.HasValue ? bell.Routes(actor.EntityId, tank: false) : new VolunteerRoutes();
+        var routes = bell.Routes(actor.EntityId, target, tank: false);
         var banks = _shore.Candidates(origin, FireBellStation.ResponseRange, PendingPickups()) ?? Array.Empty<(Vector3Int, Vector3)>();
         foreach (var candidate in routes.Plan(_field, origin, target, banks, _sources.CanUseBank))
         {
@@ -405,6 +405,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         finally { if (!launched) _active.Remove(actor); }
         if (!launched) return false;
         _offers.Remove(workplace);
+        offer.Bell.ClearSearch(actor.EntityId);
         return true;
     }
 
