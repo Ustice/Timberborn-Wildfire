@@ -1,6 +1,7 @@
+import struct
 import unittest
 
-from badtide import contact_pairs, coverage, tile_summary
+from badtide import check_liquids, contact_pairs, coverage, tile_summary
 
 
 class CoverageTests(unittest.TestCase):
@@ -9,12 +10,31 @@ class CoverageTests(unittest.TestCase):
         wet, fuel, soaked = coverage(
             ["1:0:0:0:1", "0", "1.01:1:0:2:1", "0"], ["0"] * 6,
             [0x1c01, 0, 0x1001, 0, 0, 0, 0x1c01, 0], 2)
-        self.assertEqual({0, 4, 6}, wet)
+        self.assertEqual({0: 8, 4: 9, 6: 9}, wet)
         self.assertEqual({0, 2, 6}, fuel)
         self.assertEqual({0, 6}, soaked)
 
     def test_wet_empty_space_does_not_require_a_fire_wetness_value(self):
-        self.assertEqual(({0}, set(), set()), coverage(["0.1:0:0:0:0"], ["0"], [0], 1))
+        self.assertEqual(({0: 8}, set(), set()), coverage(["0.1:0:0:0:0"], ["0"], [0], 1))
+
+    def test_checks_contamination_by_height_and_ignores_overflow_and_old_depth(self):
+        water = ["0.5:0:0:0:1", "0:1:5:0:2", "1:1e-8:0:2:0", "0"]
+        wet, _, _ = coverage(water, ["0"] * 6, [0] * 6, 2)
+        air = struct.pack("<6I", 0xC00008, 0, 0, 0, 0xB00009, 0)
+        self.assertEqual({0: 8, 4: 9}, wet)
+        self.assertEqual(dict(clean=1, contaminated=1), check_liquids(wet, ["0"] * 6, [0] * 6, air, 2))
+
+    def test_soil_and_owned_fuel_override_the_liquid_material(self):
+        terrain = ["1", "0", "0", "0"]
+        owners = [0, 0, 0, 1]
+        wet = {2: 8, 3: 9}
+        result = check_liquids(wet, terrain, owners, struct.pack("<4I", 1, 0, 1, 4), 2)
+        self.assertEqual(dict(clean=0, contaminated=0), result)
+
+    def test_rejects_missing_swapped_stale_and_incorrectly_masked_liquid(self):
+        for a, b in [(0, 0), (8, 0), (9, 8), (0x19, 0)]:
+            with self.subTest(a=a, b=b), self.assertRaisesRegex(ValueError, "liquid material"):
+                check_liquids({0: 9}, ["0", "0"], [0, 0], struct.pack("<2I", a, b), 1)
 
     def test_dry_top_requires_same_owner_and_directly_adjacent_height(self):
         identity = {0: "wheel", 1: "dam", 2: "cattail", 3: "wheel", 4: "path", 8: "cattail"}
@@ -30,6 +50,7 @@ class CoverageTests(unittest.TestCase):
     def test_reject_malformed_columns_and_dry_submerged_fuel(self):
         water = "1:0:0:0:1"
         for columns, terrain, word in [([water], "1", 0), ([water, water], "0", 0),
+                                        (["1:nan:0:0:1"], "0", 0), (["0:0:-1:0:0"], "0", 0),
                                         (["nan:0:0:0:1"], "0", 0), (["1:0:0:1:1"], "0", 0),
                                         ([water], "0", 0x1801)]:
             with self.subTest(columns=columns, terrain=terrain, word=word), self.assertRaises(ValueError):

@@ -9,20 +9,26 @@ from pathlib import Path
 from uuid import UUID
 
 from check import require
-from iron import targets
+from owned_grid import read_grid
 from midgame import audit
+
+
+# Low byte of each little-endian material companion word in the owned save.
+WATER, BADWATER = 8, 9
 
 
 def coverage(columns, terrain, cells, area):
     """Native storage is layer-major. Match z before projecting anything to the map."""
     require(len(columns) % area == len(terrain) % area == len(cells) % area == 0, "Partial layer")
-    wet = set()
+    wet = {}
     for ordinal, entry in enumerate(columns):
         if entry == "0":
             continue
-        depth, _, _, floor, _ = entry.split(":")
-        depth, floor = float(depth), int(floor)
-        require(math.isfinite(depth) and depth >= 0 and floor >= 0, "Invalid native column")
+        depth, contamination, overflow, floor, _ = entry.split(":")
+        depth, contamination, overflow = map(float, (depth, contamination, overflow))
+        floor = int(floor)
+        require(floor >= 0 and all(math.isfinite(v) and v >= 0 for v in (depth, contamination, overflow)),
+                "Invalid native column")
         if depth == 0:
             continue
         require(floor + math.ceil(depth) <= len(cells) // area, "Water outside the fire grid")
@@ -30,12 +36,36 @@ def coverage(columns, terrain, cells, area):
             cell = ordinal % area + area * z
             require(cell not in wet, "Overlapping native columns")
             require(cell >= len(terrain) or terrain[cell] == "0", "Water inside solid terrain")
-            wet.add(cell)
+            wet[cell] = BADWATER if contamination > 0 else WATER
     fuel = {i for i, value in enumerate(cells) if value & 15 and value & 0x1000}
-    soaked = wet & fuel
-    # Quiet fixture only. Evaporation during a fire can lower the band in the same step.
+    soaked = wet.keys() & fuel
+    # This fixture has sustained contact. Thin films and evaporating fuel
+    # in other settlements need not be saturated.
     require(all((cells[i] >> 10 & 3) == 3 for i in soaked), "Unsaturated fuel in water")
     return wet, fuel, soaked
+
+
+def check_liquids(wet, terrain, owners, companion, area):
+    """A body takes priority over the baseline, and exposed soil over water."""
+    require(len(companion) == 4 * len(owners), "Mismatched material planes")
+    expected = {}
+    for cell, kind in wet.items():
+        if owners[cell]:
+            continue
+        below = cell - area
+        if 0 <= below < len(terrain) and terrain[below] != "0":
+            continue
+        expected[cell] = kind
+    # Walk the entire plane to catch water left in a formerly wet channel.
+    actual = {i: kind for i, kind in enumerate(companion[::4]) if kind in (WATER, BADWATER)}
+    if actual != expected:
+        missing = len(expected.keys() - actual.keys())
+        extra = len(actual.keys() - expected.keys())
+        changed = sum(expected[i] != actual[i] for i in expected.keys() & actual.keys())
+        raise ValueError(f"Saved liquid material differs from native water ({missing} missing, "
+                         f"{extra} extra, {changed} changed class)")
+    counts = Counter(actual.values())
+    return dict(clean=counts[WATER], contaminated=counts[BADWATER])
 
 
 def contact_pairs(soaked, dry, area, identity):
@@ -64,7 +94,13 @@ def summarize(file, reading, previous_dry):
     wet, fuel, soaked = coverage(columns, terrain, reading.cells, 128 * 128)
     require(soaked and not any(word & 0xe0f0 for word in reading.cells), "Expected quiet flooded fuel")
     raw = base64.b64decode(state["WildfireRuntime"]["Snapshot"].splitlines()[1].split("\t")[1], validate=True)
-    identity = targets(raw)
+    grid = read_grid(raw)
+    require(not grid.pending, "Unexpected pending commands")
+    liquid = check_liquids(wet, terrain, grid.targets, grid.companion, 128 * 128)
+
+    def identity(cell):
+        return grid.entities[grid.targets[cell]]
+
     names = {UUID(e["Id"]): e["Template"].split(".")[0] for e in world["Entities"]}
     dry = {i for i in fuel if not (reading.cells[i] & 0xc00)}
     pairs = contact_pairs(soaked, dry, 128 * 128, identity)
@@ -73,7 +109,7 @@ def summarize(file, reading, previous_dry):
     def breakdown(indices):
         return dict(sorted(Counter(names[identity(i)] for i in indices).items()))
 
-    result = dict(day=reading.day, water=len(wet), fuel=len(fuel), soaked=len(soaked), dry=len(dry),
+    result = dict(day=reading.day, water=len(wet), liquid=liquid, fuel=len(fuel), soaked=len(soaked), dry=len(dry),
                   split=len(pairs), changed=len(newly_wet), touched=breakdown(soaked), mixed=breakdown(pairs),
                   reached=breakdown(newly_wet), map=tile_summary(wet, soaked, pairs, newly_wet))
     return result, {i: identity(i) for i in dry}
