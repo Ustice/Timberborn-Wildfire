@@ -50,6 +50,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
         try
         {
             if (++_frames < 90) { speed.ChangeSpeed(0); return; }
+            _budget?.Continue();
             var now = Stopwatch.GetTimestamp();
             int absolute = checked(clock.DayNumber * 768 + (int)Math.Round(clock.DayProgress * 768));
             if (_local && _count == 0) _origin = absolute;

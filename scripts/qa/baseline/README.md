@@ -419,3 +419,47 @@ scheduled step. `over25` within that group includes exactly 25 ms.
 Use this alongside the 50 ms counts to catch repeated skips around 33 ms.
 These are intervals between updates. They include display pacing and
 cannot identify which part of the dispatch consumed the frame budget.
+
+### How much work can fit in a tick?
+
+Use the same pinned, paused local save as the speed comparison. These
+two recorder-only runs inject delays and cannot serve as vanilla controls.
+Neither loads Wildfire gameplay.
+
+```sh
+bun scripts/qa/baseline/play.ts control budget
+bun scripts/qa/baseline/play.ts control spread
+python3 -B scripts/qa/baseline/budget.py BUDGET_TRIAL SPREAD_TRIAL
+```
+
+Both runs add the same 0–14 ms of synthetic work at each native tick.
+The first spends it all in the late tick. The second spends at most
+2 ms there and the rest in 2 ms slices on consecutive updates. The
+boundary ticks at 96, 192 and 288 run unsliced in both and are excluded
+from the table. The audit checks actual times against each enclosing
+frame and rejects missing slices. A window starts with the tick frame
+and ends just before the next tick frame. `over25` counts first frames
+of at least 25 ms. `anyOver25` counts windows containing any such frame,
+including stalls after the initial tick.
+
+One Plains Easy Folktails opening on Mac Experimental 1.1.2.9, 1920×1080,
+VSync on. Counts below use `anyOver25` across all three speeds.
+
+| Added time | One block | Spread across frames |
+| --- | ---: | ---: |
+| 0 ms | 1/36 | 1/36 |
+| 2 ms | 1/35 | 4/35 |
+| 4 ms | 10/36 | 5/36 |
+| 6 ms | 23/35 | 7/35 |
+| 8 ms | 28/36 | 7/36 |
+| 10 ms | 34/35 | 4/35 |
+| 12 ms | 36/36 | 6/36 |
+| 14 ms | 36/36 | 5/36 |
+
+The spread run had one recorded collection on its first tick at zero
+added delay. The single-block run had none. At 1×, 2× and 3× respectively
+the single-block run had 59, 58 and 52 affected windows out of 95 each.
+The spread run had 30, 9 and 0. The identical 2 ms condition also
+varied between runs. These timings suggest testing short slices of
+independent work. They do not establish that a native reading remains
+valid until the next tick or that splitting real dispatches is safe.

@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics;
 using System.IO;
 
@@ -7,31 +8,51 @@ namespace Wildfire.Research;
 // tick phase as Wildfire. No allocations or logging during the delay.
 internal sealed class TickBudget
 {
-    private readonly (int Target, long Start, long End)[] _samples = new (int, long, long)[288];
+    private readonly bool _spread = File.ReadAllText(Path.Combine(GroveDrill.Directory, "tick-budget")) == "spread";
+    private readonly (int Tick, int Target, long Start, long End)[] _samples = new (int, int, long, long)[288 * 7];
+    private int _tick, _remaining, _count;
+    private bool _started;
 
     internal void Measure(int tick)
     {
-        int index = tick - 1;
-        if ((uint)index >= _samples.Length) return;
+        // Never postpone a real tick or combine unfinished slices. The
+        // analysis rejects incomplete groups if the frame rate falls too low.
+        if (tick > 288) return;
+        _tick = tick;
+        _started = true;
         // Each group of eight ticks sees every delay. Reverse the next
         // group and rotate the starting delay after each pair of groups.
+        int index = tick - 1;
         int offset = index % 16;
         int slot = offset < 8 ? offset : 15 - offset;
-        int target = 2 * ((3 * slot + index / 16) % 8);
+        _remaining = 2 * ((3 * slot + index / 16) % 8);
+        // Keep speed changes and the end of the trace identical.
+        Spend(_spread && tick % 96 != 0 ? Math.Min(2, _remaining) : _remaining);
+    }
+
+    internal void Continue()
+    {
+        if (!_started && _remaining > 0) Spend(2);
+        _started = false;
+    }
+
+    private void Spend(int target)
+    {
         long duration = (Stopwatch.Frequency * target + 999) / 1000;
         long start = Stopwatch.GetTimestamp();
         long end;
         do { end = Stopwatch.GetTimestamp(); } while (end - start < duration);
-        _samples[index] = (target, start, end);
+        _samples[_count++] = (_tick, target, start, end);
+        _remaining -= target;
     }
 
     internal void Write()
     {
         using var file = new StreamWriter(Path.Combine(GroveDrill.Directory, "budget.tsv"));
-        for (int i = 0; i < _samples.Length; i++)
+        for (int i = 0; i < _count; i++)
         {
             var s = _samples[i];
-            file.WriteLine($"{i + 1}\t{s.Target}\t{s.Start}\t{s.End}");
+            file.WriteLine($"{s.Tick}\t{s.Target}\t{s.Start}\t{s.End}");
         }
     }
 }

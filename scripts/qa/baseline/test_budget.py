@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from budget import measure
+from budget import measure, plan
 from compare import audit
 
 
@@ -25,9 +25,10 @@ class BudgetTests(unittest.TestCase):
     def test_counts_only_the_frame_containing_each_delay(self):
         rows = measure(self.trace, "\n".join(self.delays))
         self.assertEqual(len(rows), 24)
+        self.assertEqual(sum(row["n"] for row in rows), 285)
         for row in rows:
-            self.assertEqual(row["n"], 12)
-            self.assertEqual(row["over25"], 12 if row["target"] >= 8 else 0)
+            self.assertIn(row["n"], (11, 12))
+            self.assertEqual(row["over25"], row["n"] if row["target"] >= 8 else 0)
             self.assertEqual(row["target"], row["maxDelay"])
 
     def test_rejects_missed_ticks_unpaid_delays_and_wrong_clocks(self):
@@ -38,6 +39,25 @@ class BudgetTests(unittest.TestCase):
                 measure(self.trace, "\n".join(delays))
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             measure(self.trace, "\n".join(self.delays[:-1]))
+
+    def test_spreading_cannot_hide_a_stall_between_ticks(self):
+        times = ["frequency\t1000", "0 0 0 0 1 0"]
+        stamp = 0
+        delays = []
+        for tick in range(1, 289):
+            for part, duration in enumerate(plan(tick, True)):
+                delays.append(f"{tick} {duration} {stamp+1} {stamp+1+duration}")
+                stamp += 31 if tick == 2 and part == 1 else 16
+                times.append(f"{len(delays)} {stamp} {tick} {tick} 1 0")
+        trace = "\n".join(times)
+        rows = measure(trace, "\n".join(delays), spread=True)
+        self.assertEqual(sum(row["over25"] for row in rows), 0)
+        self.assertEqual(sum(row["anyOver25"] for row in rows), 1)
+        self.assertEqual(plan(2, True), [2, 2, 2])
+        self.assertEqual(plan(96, True), plan(96, False))
+        delays[2] = delays[1]
+        with self.assertRaisesRegex(ValueError, "outside tick"):
+            measure(trace, "\n".join(delays), spread=True)
 
     def test_cannot_use_calibration_as_vanilla_control(self):
         with TemporaryDirectory() as name:
