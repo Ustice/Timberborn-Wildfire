@@ -19,6 +19,11 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     internal bool CarriesBucket => _waterIntent || (_returnOnly && _returnBehavior.ReturnAssigned && !CarriesTank);
     internal BucketDuty CurrentBucketDuty => CarriesBucket && NativeExecutionOwned
         ? BrigadePanel.Duty(Phase, WaterStock) : BucketDuty.None;
+    // An independent recovery trip no longer belongs to a lending workplace.
+    internal BucketDuty DutyFor(Workplace workplace) =>
+        ReferenceEquals(_donor, workplace) && _worker.Employed && ReferenceEquals(_worker.Workplace, workplace)
+        && !_entity.Deleted ? CurrentBucketDuty : BucketDuty.None;
+
     internal bool WaterIntent => _waterIntent;
     internal bool TakingBypass => Phase == BorrowedDutyPhase.ApproachingFire &&
         (_waterTrip?.Bypass is not null || _deliveryOnLoad?.Bypass is not null);

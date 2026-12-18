@@ -25,6 +25,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         BrigadeStaffing Staffing, BrigadeReport Response, int? Returns);
 
     private BellState? _displayed;
+    private (bool Volunteers, int Assigned, int Away)? _shownWorkplace;
     private FireBellStation? _bell;
     private OwnedStructureFireStatus? _fire;
     private FireBrigadeWorkplace? _donor;
@@ -58,7 +59,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         _root.style.paddingRight = 8;
         _root.style.paddingTop = 6;
         _root.style.paddingBottom = 6;
-        _status = new Label();
+        _status = new Label { name = "WildfireFireBellStatus" };
         _status.style.whiteSpace = WhiteSpace.Normal;
         _root.Add(_status);
         _fires = new(_loc, _targets, () => _bell is { Finished: true } post && post && post.Access.Accesses.Count > 0
@@ -86,7 +87,9 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
 
     private void ShowVolunteer()
     {
-        if (_bell is not { Finished: true } bell || !bell || _mobilization.FindVolunteer(bell) is not { } actor) return;
+        var actor = _bell is { Finished: true } bell && bell ? _mobilization.FindVolunteer(bell) :
+            _donor is { Supported: true } donor && donor ? donor.ObserveVolunteers().Volunteer : null;
+        if (actor is null || !actor) return;
         var entity = actor.GetComponent<EntityComponent>();
         if (!entity || entity.Deleted) return;
         // On stairs and immediately after reload the route can be several tiles
@@ -118,6 +121,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
     {
         _bank.Show(null);
         _displayed = null;
+        _shownWorkplace = null;
         _backup.Reset();
         _bell = entity.GetComponent<FireBellStation>();
         _fire = _bell ? entity.GetComponent<OwnedStructureFireStatus>() : null;
@@ -152,11 +156,11 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         _tankBackup.style.display = finishedBell ? DisplayStyle.Flex : DisplayStyle.None;
         _bank.Show(finishedBell ? _bell : null);
         if (!finishedBell) _markers.Clear();
-        _showVolunteer.style.display = finishedBell && _markers.Track(_mobilization, _bell!)
-            ? DisplayStyle.Flex : DisplayStyle.None;
         if (bell)
         {
             var station = _bell!;
+            _showVolunteer.style.display = finishedBell && _markers.Track(_mobilization, station)
+                ? DisplayStyle.Flex : DisplayStyle.None;
             _tankBackup.SetValueWithoutNotify(station.AllowTankWater);
             var closure = BrigadePanel.Closure(station.Finished, station.Operational, _fire?.Dangerous == true, _fire?.Damaged == true);
             _backup.Show(finishedBell ? station : null, closure is null);
@@ -174,8 +178,19 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
             return;
         }
         _locator.Show(null);
-        _volunteers.SetValueWithoutNotify(_donor!.Volunteers);
-        _status.text = _loc.T(_donor.Volunteers ? "Wildfire.FireBell.Volunteering" : "Wildfire.FireBell.Protected");
+        ShowWorkplace(_donor!);
+    }
+
+    private void ShowWorkplace(FireBrigadeWorkplace donor)
+    {
+        var state = (donor.Volunteers, Assigned: donor.Workplace.NumberOfAssignedWorkers, donor.ObserveVolunteers().Away);
+        if (_shownWorkplace == state) return;
+        _shownWorkplace = state;
+        _volunteers.SetValueWithoutNotify(state.Volunteers);
+        _showVolunteer.style.display = state.Away > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        _status.text = state.Away > 0
+            ? _loc.T("Wildfire.FireBell.OnDuty", state.Away, state.Assigned)
+            : _loc.T(state.Volunteers ? "Wildfire.FireBell.Volunteering" : "Wildfire.FireBell.Protected");
     }
 
     private string Describe(BellState state)

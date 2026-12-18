@@ -51,6 +51,30 @@ public sealed class FireBrigadeWorkplace : BaseComponent, IAwakableComponent, IP
         if (Supported) _roster.Workplaces.Remove(GetComponent<EntityComponent>().EntityId, this);
     }
 
+    // Only inspect the selected workplace. Opting out can leave a volunteer
+    // walking back, so consent alone cannot tell us who is still away.
+    internal (int Away, BorrowedDutyExecutor? Volunteer) ObserveVolunteers()
+    {
+        var staff = Workplace.AssignedWorkers;
+        var priority = BucketDuty.None;
+        BorrowedDutyExecutor? volunteer = null;
+        int away = 0;
+        for (int i = 0; i < staff.Count; ++i)
+        {
+            var worker = staff[i];
+            if (!worker) continue;
+            var actor = worker.GetComponent<BorrowedDutyExecutor>();
+            if (!actor) continue;
+            var duty = actor.DutyFor(Workplace);
+            if (duty == BucketDuty.None) continue;
+            ++away;
+            if (duty <= priority) continue;
+            priority = duty;
+            volunteer = actor;
+        }
+        return (away, volunteer);
+    }
+
     public void SetVolunteers(bool value)
     {
         Volunteers = Supported && value;

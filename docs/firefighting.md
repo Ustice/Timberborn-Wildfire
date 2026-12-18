@@ -25,6 +25,8 @@ The keeper stays at the bell to call volunteers. Select the **Fire Bell** to see
 
 Click **Show volunteer** to find a runner even in smoke. The panel tells you whether the beaver is fetching water, delivering it or bringing an unused bucket back. Their regular workplace stays the same. When you deselect the crew, look for **yellow buckets with a dark zigzag**.
 
+Select a participating workplace to see how many assigned workers are away on brigade duty. Its **Show volunteer** button takes you to one of its own workers. The count clears when the last worker finishes the trip.
+
 If **unsafe heat** closes the bell, adding workers will not get it ringing again. Check Heat view and consider a second bell beyond the same fire's reach. Once the first bell cools, check for damage and make sure its keeper has returned.
 
 Choose **Find a nearby bank** to mark a pickup within 16 tiles of the bell. A path can serve as the dry bank. Leave the neighboring water tile open so volunteers can draw from it. If the bell reports a blocked pickup, check for a structure in the water. Try again after clearing a tile or opening a different bank.
