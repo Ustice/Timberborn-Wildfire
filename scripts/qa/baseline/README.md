@@ -368,3 +368,28 @@ day 452 Folktails district for 196 native ticks. All 117 dispatches
 matched the serial moisture commands and live owner checks. The replay
 included 70 moisture commands, 23 fuel handoffs and up to seven retired
 owners. These measurements used private diagnostics.
+
+### First-use compilation and fire feedback
+
+A fresh Plains Easy Folktails opening on macOS Experimental 1.1.2.9 ran
+for 30 native ticks at 1× in each of three separate private processes.
+There were 18 scheduled updates in each run and no recorded collections.
+
+| Private build | First dispatch | First delivery | First scheduled frame | Median of next 17 |
+| --- | ---: | ---: | ---: | ---: |
+| 0.1.0.40 code | 100.35 ms | 26.80 ms | 166.92 ms | 33.52 ms |
+| Revised feedback | 95.98 ms | 23.30 ms | 162.06 ms | 33.12 ms |
+| Revised feedback and load preparation | 62.52 ms | 21.74 ms | 117.35 ms | 32.84 ms |
+
+The last run spent 80.48 ms preparing 576 methods at load. The diagnostic
+build includes methods omitted by the player build. One run of each variant
+can separate the first spike from the recurring pauses but cannot establish
+a typical improvement. Keep any probes that compile extra methods out of
+the measured interval.
+
+A separate .NET 10 Release measurement used the player configuration,
+null sinks, 64 warmup calls and per-thread allocation counters around
+repeated calls to the delta consumer. For 300 batches of 4,096 simultaneous
+ignitions, mean allocated bytes per call fell from 788,824 to 180,713.
+For 20,000 empty updates the figures were 1,232 and 448 bytes. These are
+isolated managed allocations and exclude the solver, native work and Unity.
