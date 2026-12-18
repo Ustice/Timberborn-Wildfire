@@ -629,3 +629,41 @@ with changes to the set of owners. It compared cached definitions with
 fresh compilations, checked the exposed cell count against the resolved
 map and compared staged material with a full rebuild. The verification
 work is excluded from the timings.
+
+### Following surviving owners after a harvest
+
+A crop leaving the native list can shift thousands of later positions.
+An experiment tracked the last matching position and looked ahead by at
+most six bodies before trying the original position. Every candidate
+still needed the same entity reference and a live check. We retained
+the mapping for one synchronous walk.
+
+In the dense Iron Teeth colony at 3×, 180 native ticks yielded 48
+[paired comparisons](#do-faster-readers-actually-prevent-skips).
+The prototype matched 70,648 displaced rows across its 48 steps.
+The largest single shift affected 9,209 rows.
+
+| Median time | Original position only | Also check nearby positions |
+| --- | ---: | ---: |
+| Read native bodies | 25.14 ms | 23.50 ms |
+| Verify native bodies | 1.59 ms | 0.96 ms |
+| Complete dispatch | 75.17 ms | 72.70 ms |
+| Longest frame before the next scheduled step | 116.72 ms | 116.71 ms |
+
+Dispatch was faster in 35 pairs, with a median paired saving of
+1.95 ms. Both groups still had a frame of at least 50 ms in every
+period. Three collections occurred during the recording.
+
+We checked the resulting implementation in a separate replay over
+18 fire steps, 16 with membership changes. On 15 steps it recognized
+25,808 displaced bodies in total. We repeated classification and live
+material checks independently for each and confirmed the corresponding
+slot at final validation. All agreed with the full reader.
+
+In a separate experiment we tried pruning obsolete moisture commands
+from a plan made before harvest. Although 47 of 48 experimental steps
+could use that plan, the median paired saving at final validation was
+0.002 ms. In a 100-resident Folktails replay through a badtide, all 711
+plans matched the serial calculation, including 540 commands. None
+needed pruning. We retained the original fallback and added tests for
+a wet arrival and removal of a drying owner during the same step.
