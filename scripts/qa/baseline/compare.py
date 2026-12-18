@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "field"))
-from player_receipt import check_package
+from player_receipt import active_mods, check_package
 
 SOURCE = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b"
 DAWN, SHIFT, END = 417, 512, 1185
@@ -148,9 +148,9 @@ def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False, bu
         require(assemblies == {"FrameRecorder.dll", "Wildfire.Core.dll", "Wildfire.Timberborn.dll"},
                 "Unexpected Wildfire build")
     log = (folder / "game.log").read_text()
-    mods = re.findall(r"^Modded: true[^\n]*\n((?:- [^\n]*\n)+)", log, re.M)
+    mods = active_mods(log)
     title = "Frame Recorder" if mode == "control" else "Wildfire"
-    require(len(mods) == 1 and len(mods[0].splitlines()) == 1 and mods[0].startswith(f"- {title} (v"),
+    require(len(mods) == 1 and mods[0].startswith(f"- {title} (v"),
             "Another mod is active or expected mod missing")
     before, marker, _ = log.partition("BASELINE complete ")
     require(marker and not re.search(r"Exception:|BASELINE failed|Shader error|^wildfire_\w+_failed ", log, re.M),

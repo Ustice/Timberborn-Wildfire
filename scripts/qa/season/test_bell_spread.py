@@ -78,10 +78,19 @@ class PlayerProbeTest(unittest.TestCase):
             (probe / "Scripts").mkdir(parents=True)
             files = {}
             for path in ("manifest.json", "Scripts/Wildfire.Core.dll", "Scripts/Wildfire.Timberborn.dll"):
-                (probe / path).write_text(path)
+                (probe / path).write_text('{"Version":"0.1.0.44"}' if path == "manifest.json" else path)
                 files[path] = digest(probe / path)
             (folder / "player-package.json").write_text(json.dumps(files))
             (probe / "Scripts/SeasonObserver.dll").touch()
+            log = folder / "game.log"
+            active = "Modded: true, official\n- Wildfire (v0.1.0.44)\n"
+            preview = "- Wildfire Asset Preview (v0.1.0)\n"
+            for invalid in (active.replace(".44", ".43"), "Modded: true\n" + preview,
+                            active + "- Wildfire (v0.1.0.44)\n", active + active, "Startup interrupted"):
+                log.write_text(invalid)
+                with self.assertRaisesRegex(ValueError, "active"):
+                    check_player(folder)
+            log.write_text(active + preview)
             self.assertEqual(check_player(folder), files)
             warden = probe / "Scripts/WardenObserver.dll"
             season = probe / "Scripts/SeasonObserver.dll"

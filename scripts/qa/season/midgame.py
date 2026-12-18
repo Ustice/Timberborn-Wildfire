@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from check import Reading, check_archive, check_player, digest, observed_steps, profile, require
+from player_receipt import active_mods
 from owned_grid import checkpoint
 from frames import intervals, quiet_dispatches
 
@@ -90,13 +91,13 @@ def branch_trial(folder, expected):
     files = re.findall(r"^Opening file: (.*)$", log, re.M)
     require(len(files) == 1 and files[0].endswith(f"/{root}/{folder.name}/{folder.name}.timber"),
             "Save folder differs from branch")
-    mods = re.findall(r"^Modded: true[^\n]*\n((?:- [^\n]*\n)+)", log, re.M)
+    mods = active_mods(log)
     manifest = json.loads((folder / "probe/manifest.json").read_text())
-    require(len(mods) == 1 and f"- Wildfire (v{info['mod']})" in mods[0].splitlines()
+    require(f"- Wildfire (v{info['mod']})" in mods
             and info["mod"] == manifest["Version"], "Wrong mod version")
     require(re.findall(r"^Starting game version (\S+)", log, re.M) == [info["version"]], "Game version changed")
     print(expected, "build", info["build"], "Mac depot", info["manifest"], "game", info["version"])
-    return check_player(folder), mods[0]
+    return check_player(folder), mods
 
 
 def check_branches(public, experimental):

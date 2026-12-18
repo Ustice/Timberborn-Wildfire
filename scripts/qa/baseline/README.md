@@ -51,7 +51,7 @@ python3 -B scripts/qa/baseline/compare.py CONTROL_TRIAL WILDFIRE_TRIAL
 
 Leave the camera and controls alone. The recorder runs the first 96 native ticks at the first speed, the next 96 at the second, and the final 96 at the third. Each interval ending on a transition counts toward the previous speed. A missed transition invalidates the pair. Compare the same segment across runs since the three segments cover different parts of the day. This measures the opening minutes after loading a save with a stationary camera. It cannot establish how motion looks during camera pans or in a developed colony.
 
-The treatment copies the player package and adds the same recorder used in the control. The audit verifies all player file hashes against the local package receipt. Release builds omit detailed dispatch logging, so this comparison uses the runtime and GPU summaries.
+The treatment copies the player package and adds the same recorder used in the control. The audit verifies all player file hashes against the local package receipt and checks the active Wildfire version in the game log against that manifest. Release builds omit detailed dispatch logging, so this comparison uses the runtime and GPU summaries.
 
 ### Opening comparison on macOS Experimental 1.1.2.9
 
