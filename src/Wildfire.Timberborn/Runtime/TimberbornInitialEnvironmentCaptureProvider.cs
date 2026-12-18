@@ -35,7 +35,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
     private readonly IThreadSafeColumnTerrainMap _columns;
     private readonly ISoilMoistureService _moisture;
     private readonly bool _indexedSoil;
-    private readonly bool _canOverlap;
+    private readonly bool _reviewedFields;
     internal long FieldWorkerTicks { get; private set; }
     private readonly ISoilContaminationService _contamination;
     private readonly IThreadSafeWaterMap _water;
@@ -71,7 +71,7 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
             && contamination.GetType() == typeof(ISoilContaminationService).Assembly.GetType("Timberborn.SoilContaminationSystem.SoilContaminationService");
         _water = water ?? throw new ArgumentNullException(nameof(water));
         _ticks = ticks ?? throw new ArgumentNullException(nameof(ticks));
-        _canOverlap = ownedMapSize is not null && _indexedSoil && Environment.ProcessorCount > 1 &&
+        _reviewedFields = ownedMapSize is not null && _indexedSoil && Environment.ProcessorCount > 1 &&
             indices.GetType() == typeof(MapIndexService)
             && ticks.GetType() == typeof(ITickableSingletonService).Assembly.GetType("Timberborn.TickSystem.TickableSingletonService")
             && water.GetType() == typeof(IThreadSafeWaterMap).Assembly.GetType("Timberborn.WaterSystem.ThreadSafeWaterMap")
@@ -137,8 +137,8 @@ public sealed class TimberbornInitialEnvironmentCaptureProvider
         NativeSoilLayout layout, ref Action? checkBodies)
     {
         TimberbornInitialEnvironmentCapture? Read() =>
-            previous.RefreshLiveFields(layout.Surfaces, _moisture, _contamination, _indices, _water);
-        if (checkBodies is null || !_canOverlap) return Read();
+            previous.RefreshLiveFields(layout.Surfaces, _moisture, _contamination, _indices, _water, _reviewedFields);
+        if (checkBodies is null || !_reviewedFields) return Read();
 
         // Stock moisture and contamination read settled arrays by index.
         // The water map exposes read-only columns. Nothing can advance the

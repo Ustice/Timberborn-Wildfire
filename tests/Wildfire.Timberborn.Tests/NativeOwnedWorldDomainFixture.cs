@@ -36,6 +36,9 @@ internal sealed class NativeOwnedWorldDomainFixture
     internal object CaptureFullTerrain(FireGrid grid) => Call(_owned, "CaptureFullTerrain", grid);
     internal object CaptureRaw(FireGrid grid) => Call(_owned, "Capture", grid)!;
     internal void TrackTerrain(bool enabled) => Call(_owned, "TrackTerrain", enabled);
+    // The proxy tick service normally selects the fallback. Use the same real
+    // field arrays for both readers without scheduling work in this fixture.
+    internal void UseReviewedFields() => Set(_owned, "_reviewedFields", true);
     internal bool ReusedSurfaceIndices => (bool)Get(_owned, "ReusedSurfaceIndices");
     internal float[] MoistureReadings(object capture) =>
         Values(capture, "SoilSurfaces").Select(surface => (float)Get(surface, "Moisture")).ToArray();

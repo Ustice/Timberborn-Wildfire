@@ -79,9 +79,31 @@ public sealed class NativeOwnedWorldDomainTests
     }
 
     [Fact]
-    public void LiveRefreshKeepsBothWaterLayersIndependentAndAuditsTheNativeRead()
+    public void RowRefreshPreservesSignedZeroAndRejectsUnexpectedLayerCounts()
     {
         var f = new NativeOwnedWorldDomainFixture();
+        f.UseReviewedFields();
+        f.TrackTerrain(true);
+        var grid = f.Grid("WorldGrid");
+        f.VerifyCachedTerrain(f.CaptureRaw(grid));
+        f.Terrain.SetWaterDepth(4, -0f);
+        f.Terrain.Moisture[4] = -0f;
+        var zero = f.CaptureRaw(grid);
+        Assert.True(f.ReusedSurfaceIndices);
+        Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(f.WaterDepths(zero)[0]));
+        Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(f.MoistureReadings(zero)[0]));
+        f.VerifyCachedTerrain(zero);
+        f.Terrain.SetWaterColumnCount(3);
+        Assert.IsType<InvalidOperationException>(Assert.Throws<TargetInvocationException>(() => f.CaptureRaw(grid)).InnerException);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LiveRefreshKeepsBothWaterLayersIndependentAndAuditsTheNativeRead(bool rows)
+    {
+        var f = new NativeOwnedWorldDomainFixture();
+        if (rows) f.UseReviewedFields();
         f.TrackTerrain(true);
         var grid = f.Grid("WorldGrid");
         var first = f.CaptureRaw(grid);
