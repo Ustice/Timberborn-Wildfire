@@ -678,3 +678,22 @@ intervals at or above 25 ms. The median paired difference was +16.93 ms
 on scheduled ticks and +0.24 ms between steps. Six scheduled intervals
 reached 50 ms. Faster rebuild checks alone did not resolve the recurring
 skip before the first fire.
+
+### Padded water rows
+
+On the same Plains opening at 3×, a private 360-tick build alternated
+the 0.1.0.48 reader and the padded row reader in ABBA order. Of 216
+dispatches, exclude the first eight, collections, growth, plant refreshes
+and intervals without one step reusing projection and layout. This left
+89 original and 83 revised samples, including 69 complete adjacent pairs.
+
+The field worker went from 5.97 to 2.99 ms at the median and was faster
+in 68 pairs. Most of that work overlapped body checks. Median capture
+went from 8.53 to 8.26 ms and frame time from 33.45 to 33.40 ms.
+A separate BAAB trial with the revised reader found no case for caching
+plant classifications. Body checks were faster in 32 of 71 pairs and
+the median paired difference was +0.06 ms. We dropped that prototype.
+
+With the switches removed, a 165-tick audit including shutdown checked
+all 100 dispatches against independent reads. All reused water and soil
+geometry. Four rebuilt membership and 96 compared reused projections.

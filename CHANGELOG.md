@@ -6,6 +6,7 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Reduced the time spent reading water and soil on the Mac Experimental build. Regular frame skips still occur before the first fire.
 - Fire Bells and Warden stations no longer count toward planned burn coverage while blocked. Selecting a Warden station now explains when heat or fire damage has closed it.
 - Select a Fire Bell keeper to see whether they are away from the bell, off duty or unable to call volunteers because the bell is closed or disconnected.
 - Folktails can fight fires from shore without a water tank. The Fire Bell holds up to three unused buckets. Select it to see how much water has been returned. Drawing water from tanks still requires your permission.
