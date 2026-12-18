@@ -480,3 +480,30 @@ Growth progress changed 132,462 times. In 39 dispatches a total of 43
 trees changed whether their growth matched their recorded fuel height.
 Even a tree that keeps its identity and survives the whole interval
 can add a layer of fuel. Keep the growth clock check at the settled tick.
+
+### Comparing settled readings on Plains
+
+Two private traces on the same Easy Folktails opening at 3× on Mac
+Experimental 1.1.2.9 alternated comparison paths in groups of four steps.
+For each trace we excluded the first eight steps, changed projections or
+layouts, growth handoffs and collections recorded during planning. Times
+below are medians in milliseconds. Compare paths within each trace.
+
+| Trace | Path | Steps | Field worker | Capture | Dispatch |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 400 native ticks | Combined field read | 102 | 6.89 | 10.46 | 14.57 |
+| 400 native ticks | Separate water and soil workers | 98 | 3.62 | 11.86 | 15.95 |
+| 360 native ticks | Original comparisons | 88 | 6.22 | 9.08 | 12.72 |
+| 360 native ticks | Match wet sites and exact tree readings | 92 | 5.32 | 8.25 | 12.17 |
+
+The separate workers moved the baseline comparison onto the game thread
+after both readers joined. Their longest worker time fell, but the whole
+dispatch slowed. We kept the combined worker. In the second trace the
+game thread still read growth and death at the settled tick. Its live
+plant pass went from 5.14 to 4.11 ms. That pass overlaps the field
+worker, so the two savings cannot be added. These are diagnostic
+dispatch timings. Measure visible skips separately with the speed sweep.
+
+After removing the trial switches, a 30-tick `wildfire local-verify`
+run completed 18 dispatches with 75,355 checked standing tree readings,
+four plant refreshes and 17 reused layouts checked against fresh captures.
