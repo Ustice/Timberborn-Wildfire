@@ -13,7 +13,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // Paths, platforms and ruins have at most a construction inventory.
     // The list can establish the absence of other roles but the remaining
     // yield of a scavenged ruin must be read again on every visit.
-    private sealed record SimpleBodyBindings(NativeListSnapshot<object> Components, ConstructionSite? Site,
+    private sealed record SimpleBodyBindings(NativeListSnapshot<object> Components, ConstructionSite? Site, Building? Building,
         Yielder[] Yielders, LivingNaturalResource? Life, BodyTemplate? Template)
     {
         internal static SimpleBodyBindings? Observe(EntityComponent entity, TimberbornInitialMaterialBody body,
@@ -29,14 +29,31 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (components.Items.Any(c => c is Cuttable or Gatherable)) return null;
             var yielders = OrderedYielders(components);
             if (yielders.Length != body.Yields.Count) return null;
-            // The worker may reuse negative component lookups only while the
-            // whole list matches. Sites, buildings and their costs stay serial.
-            var template = site is null && body.ConstructionResources is null && inventories.Count == 0 &&
-                body.Inventories.Count == 0 && !body.IsHarvestedTree && entity.GetComponent<Building>() is null
+            // A template admits a worker check only for an ordinary object
+            // with no building costs, or a building with just its site stock.
+            var building = entity.GetComponent<Building>();
+            bool supported = site is null
+                ? building is null && body.ConstructionResources is null && body.Inventories.Count == 0
+                : building is not null && body.ConstructionResources is not null &&
+                  body.Inventories.Count == 1 && SettledFieldWorker.SupportsConstruction;
+            var template = supported && !body.IsHarvestedTree
                 ? BodyTemplate.Observe(entity, body.SpecId) : null;
-            return new(components, site, yielders, entity.GetComponent<LivingNaturalResource>(),
+            return new(components, site, building, yielders, entity.GetComponent<LivingNaturalResource>(),
                 template is { Tree: false } ? template : null);
         }
+
+        internal bool MatchesManaged(BodyCheck check)
+        {
+            var facts = check.Facts;
+            var owner = check.OwnerCache;
+            if (!MatchYielders(owner, facts.Body.Yields, Yielders, null, null)) return false;
+            return Site is null || Building is not null &&
+                MatchesSite(owner, Building, Site, facts.Body, facts.Inventories);
+        }
+
+        // Unity object validity stays on the game thread.
+        internal bool HasLiveSite(CapturedNativeBody facts) =>
+            Site is null || Site && facts.Inventories[0].Inventory;
 
         private TimberbornRetainedBodyObservation? _lastObservation;
 
@@ -65,5 +82,19 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 binding.Declaration.ComponentName == inventory.ComponentName &&
                 SameInventoryMaterialReadings(body.Inventories, captured.Inventories);
         }
+    }
+
+    // Component membership was checked against the admitted list. A delivery,
+    // disabled store or rebound site can still change the reading in place.
+    internal static bool MatchesSite(NativeComponentOwner owner, Building building, ConstructionSite site,
+        TimberbornInitialMaterialBody body, IReadOnlyList<TimberbornDeclaredInventory> inventories)
+    {
+        if (inventories.Count != 1 || !inventories[0].Declaration.IsConstructionStock) return false;
+        var binding = inventories[0];
+        var inventory = binding.Inventory;
+        return owner.Owns(building) && owner.Owns(site) && owner.Owns(inventory) &&
+            ReferenceEquals(site.Inventory, inventory) && binding.Declaration.ComponentName == inventory.ComponentName &&
+            body.ConstructionResources is { } costs && TimberbornConstructionMaterials.Matches(building.Spec, costs) &&
+            SameInventoryMaterialReadings(body.Inventories, inventories);
     }
 }

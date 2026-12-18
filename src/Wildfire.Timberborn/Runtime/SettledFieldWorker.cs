@@ -19,6 +19,13 @@ internal static class SettledFieldWorker
         Common, EntitySystem, BaseComponentSystem, Gathering, Cutting, Goods,
         GoodStackSystem, InventorySystem, Yielding, BlockSystem, PlacementValues));
 
+    // Checked separately so a different building implementation leaves the
+    // plant readers available. Site.Inventory and Building.Spec are fields
+    // exposed by managed getters in this build.
+    private static readonly Lazy<bool> ReviewedConstruction = new(() =>
+        Reviewed(typeof(EntityRegistry), Buildings, ConstructionSites));
+    internal static bool SupportsConstruction => ReviewedConstruction.Value;
+
     // The soil interfaces do not promise concurrent reads. Only the reviewed
     // services' indexed array getters qualify. Unrecognized builds stay serial.
     internal static bool SupportsInstalledBuild() => Reviewed(typeof(ISoilMoistureService),

@@ -44,6 +44,12 @@ internal static class NativeAssemblyProfile
         "49aef9433b68891abbeb9fc12c91f5932220b501d19b63b4e059110abd2baec1",
         "f4a7de1316bb996d84885d76ee8c6a830497b521696f8680ff12796bb4828f58");
 
+    internal static readonly Library Buildings = new("Buildings", null,
+        "e7126443aa6f20a846dbc9059420add0976c389ec0146b64330048bb1b26b866");
+
+    internal static readonly Library ConstructionSites = new("ConstructionSites", null,
+        "c179fc4797fdb1002cbb896089865c62d516b2179685e96a0080c36dd5576749");
+
     internal static readonly Library Carrying = new("Carrying",
         "0c1c05da9f2b0701c6ec8bedaeb8b9b631ca7e6fc0f44164f1dd708a7ffbe08c",
         "738e95c9f48abfd580eb0d779fc881ffa8d6b61e98438eaab6766e797adaa3ee");

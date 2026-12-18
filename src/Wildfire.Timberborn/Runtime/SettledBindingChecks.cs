@@ -62,7 +62,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 if (check.Facts.Simple is { Template: not null } simple && check.Identity.Ordinary)
                 {
                     result.Managed[index] = ManagedBindingMatches(check, simple.Components, registered) &&
-                        MatchYielders(check.OwnerCache, check.Facts.Body.Yields, simple.Yielders, null, null);
+                        simple.MatchesManaged(check);
                     continue;
                 }
                 if (StandingPlant(check) is not { } plant) continue;
@@ -81,9 +81,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             {
                 int index = projection.ReadOrder[i];
                 var check = projection.Bodies[index];
-                if (check.Facts.Simple is { Template: { } template } && check.Identity.Ordinary)
+                if (check.Facts.Simple is { Template: { } template } simple && check.Identity.Ordinary)
                 {
-                    if (LiveBlockMatches(check) && template.MatchesName) result.Live[index] = BindingMatch.Simple;
+                    if (LiveBlockMatches(check) && template.MatchesName && simple.HasLiveSite(check.Facts))
+                        result.Live[index] = BindingMatch.Simple;
                     continue;
                 }
                 if (StandingPlant(check) is not { } plant) continue;
