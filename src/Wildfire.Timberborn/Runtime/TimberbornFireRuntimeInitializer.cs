@@ -88,6 +88,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
 
     public void Load()
     {
+        FireDispatchWarmup.DuringLoad(_logSink);
         _logSink.Info("wildfire_timberborn_runtime_initialize_deferred_until_update");
     }
 
