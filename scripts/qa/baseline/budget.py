@@ -7,6 +7,7 @@ from pathlib import Path
 from statistics import median
 
 from compare import audit, local_schedule, require, speed_groups
+from frame_windows import read as read_frames, summary
 
 
 def plan(tick, spread):
@@ -65,6 +66,19 @@ def measure(trace, delays, spread=False):
     return results
 
 
+def add_frame_timing(results, frames, spread):
+    groups = defaultdict(list)
+    for window in frames:
+        if window.tick % 96:
+            key = 1 + (window.tick - 1) // 96, sum(plan(window.tick, spread))
+            groups[key].append(window)
+    for row in results:
+        matched = groups.pop((row["speed"], row["target"]), [])
+        require(len(matched) == row["n"], "Missing Unity calibration windows")
+        row["unity"] = summary(matched)["unity"]
+    require(not groups, "Unmatched Unity calibration windows")
+
+
 def report(folder, spread):
     source = (folder / "local-source").read_text()
     require(re.fullmatch("[0-9a-f]{64}", source) and (folder / "speed-sweep").read_text() == "96",
@@ -73,6 +87,8 @@ def report(folder, spread):
     (display, version), rows = audit(folder, "control", 288, local_source=source, sweep=True, budget=True)
     groups = speed_groups(rows)
     results = measure((folder / "native.tsv").read_text(), (folder / "budget.tsv").read_text(), spread)
+    if (folder / "unity.tsv").exists():
+        add_frame_timing(results, read_frames(folder, 288), spread)
     return dict(display=display, version=version, collections=sum(g["gc"] for g in groups), results=results)
 
 
@@ -81,6 +97,8 @@ if __name__ == "__main__":
     parser.add_argument("single", type=Path)
     parser.add_argument("spread", type=Path)
     args = parser.parse_args()
+    require((args.single / "unity.tsv").is_file() == (args.spread / "unity.tsv").is_file(),
+            "Mixed Unity frame recordings")
     single, spread = report(args.single, False), report(args.spread, True)
     require(all(single[key] == spread[key] for key in ("display", "version")) and
             (args.single / "local-source").read_text() == (args.spread / "local-source").read_text() and

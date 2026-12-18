@@ -58,3 +58,27 @@ started two frames after the tick. The callback gap suggested a larger
 gain than the frame clock showed. The private change also let entities
 advance before sampling. We discarded it and kept the player's original
 settled boundary.
+
+## Splitting a synthetic delay
+
+A separate recorder-only replay on the same opening used 11 ms of
+synthetic work on ticks when a Wildfire step would have been due. The
+private recorder alternated one 11 ms block with 4 ms in the late tick
+and two subsequent slices of 4 and 3 ms, in ABBA order. Other ticks had
+no added delay. We verified the start and end of each slice against its
+callback interval and the sum against the intended cost. No collection
+occurred. Omit the first eight step opportunities and speed boundaries.
+
+| Added work | Complete windows | Unity ≥25 ms | Median peak Unity interval |
+| --- | ---: | ---: | ---: |
+| 11 ms together | 82 | 82 | 33.35 ms |
+| 4, 4 and 3 ms | 81 | 69 | 33.32 ms |
+| None, on ticks between steps | 108 | 26 | 17.47 ms |
+
+In 48 of the 69 affected split windows, the longest interval began
+two frames after the tick. These short slices still produced frequent
+skips under this load. This measures the scheduling cost of a delay.
+It excludes reading native data, checking that it is still valid and
+applying any effects. The standard [budget comparison](budget.py)
+now includes Unity peaks for each speed and target when both recordings
+have the new clock. Its spread mode uses 2 ms slices.

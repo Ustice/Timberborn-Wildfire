@@ -2,7 +2,8 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from budget import measure, plan
+from budget import add_frame_timing, measure, plan
+from frame_windows import Window
 from compare import audit
 
 
@@ -30,6 +31,16 @@ class BudgetTests(unittest.TestCase):
             self.assertIn(row["n"], (11, 12))
             self.assertEqual(row["over25"], row["n"] if row["target"] >= 8 else 0)
             self.assertEqual(row["target"], row["maxDelay"])
+
+    def test_groups_unity_peaks_by_speed_and_total_delay_even_after_the_tick(self):
+        rows = measure(self.trace, "\n".join(self.delays))
+        frames = [Window(tick, False, (16,), (16, 33 if tick in (2, 96) else 16))
+                  for tick in range(1, 288)]
+        add_frame_timing(rows, frames, True)
+        affected = [(r["speed"], r["target"]) for r in rows if r["unity"]["over25"]]
+        self.assertEqual(affected, [(1, 6)])
+        with self.assertRaisesRegex(ValueError, "Missing Unity"):
+            add_frame_timing(rows, frames[:-1], False)
 
     def test_rejects_missed_ticks_unpaid_delays_and_wrong_clocks(self):
         for bad in ["1 0 0 1", "2 6 49 54", "2 8 49 57", "2 6 61 67"]:
