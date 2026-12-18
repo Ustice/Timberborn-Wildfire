@@ -76,3 +76,22 @@ test("a game that exits before reporting its mods cannot count as a tested build
   expect(() => checkStartup("Starting game version 1.1.2.9", target)).toThrow("did not report a Wildfire version");
   expect(() => checkStartup("", target)).toThrow("game version");
 });
+
+test("report distinct managed assembly failures without repeating player paths or assuming a mod cause", () => {
+  const failures = [
+    'Loading assembly failed: "Managed/A.dll"',
+    "Failed loading assembly Managed/A.dll reason: File does not contain a valid CIL image",
+    'Loading assembly failed: "Managed/B.dll"',
+    'Loading assembly failed: "/Users/private/Managed/B.dll"',
+    "Starting game version 1.1.2.9",
+  ].join("\r\n");
+  expect(() => checkStartup(failures, target)).toThrow(
+    /^Game assembly load failed \(2 distinct managed DLLs, 1 invalid CIL image\)\. No Wildfire version reported\.$/);
+  expect(() => checkStartup(failures.split("\r\n")[1] + "\n" + opening, target))
+    .toThrow(/^Game assembly load failed \(1 distinct managed DLL, 1 invalid CIL image\)\.$/);
+});
+
+test("multiple game or mod version entries are ambiguous even when the versions match", () => {
+  for (const repeat of opening.split("\n").slice(0, 2))
+    expect(() => checkStartup(repeat + "\n" + opening, target)).toThrow("Multiple");
+});

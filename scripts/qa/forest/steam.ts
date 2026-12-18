@@ -63,11 +63,30 @@ function checkCompatibility(session: string[]) {
   return results.length;
 }
 
+// Unity can log the same DLL twice. Never include log lines or paths in the error.
+function checkAssemblyLoads(log: string, listed: boolean) {
+  const failures = log.match(/^(?:Loading assembly failed:|Failed loading assembly)\s.*$/gm);
+  if (!failures) return;
+  const files = new Set<string>();
+  const invalid = new Set<string>();
+  for (const line of failures) {
+    const name = /(?:^|[/" ])Managed\/([^"/]+\.dll)(?=["\s]|$)/i.exec(line)?.[1]?.toLowerCase();
+    if (!name) continue;
+    files.add(name);
+    if (line.includes("File does not contain a valid CIL image")) invalid.add(name);
+  }
+  const counts = files.size ? " (" + files.size + " distinct managed DLL" + (files.size === 1 ? "" : "s")
+    + ", " + invalid.size + " invalid CIL image" + (invalid.size === 1 ? "" : "s") + ")" : "";
+  throw new Error("Game assembly load failed" + counts + "." + (listed ? "" : " No Wildfire version reported."));
+}
+
 export function checkStartup(log: string, target: string) {
-  const failed = log.match(/^(?:Loading assembly failed:|Failed loading assembly) .*$/m);
-  if (failed) throw new Error("Game assembly failed to load before the gameplay check");
-  const version = log.match(/^Starting game version (\S+)/m)?.[1];
-  const mod = log.match(/^- Wildfire \(v([^)]*)\)\r?$/m)?.[1];
+  const versions = [...log.matchAll(/^Starting game version (\S+)/gm)];
+  const mods = [...log.matchAll(/^- Wildfire \(v([^)\r\n]+)\)\r?$/gm)];
+  checkAssemblyLoads(log, mods.length > 0);
+  if (versions.length > 1 || mods.length > 1) throw new Error("Multiple game or Wildfire version entries");
+  const version = versions[0]?.[1];
+  const mod = mods[0]?.[1];
   if (!version) throw new Error("Timberborn did not report its game version");
   if (!mod) throw new Error("Timberborn " + version + " started but did not report a Wildfire version");
   const session = worldSession(log.replaceAll("\r\n", "\n"), target).split("\n");

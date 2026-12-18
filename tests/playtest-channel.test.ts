@@ -50,6 +50,7 @@ test("a published link uses the exact immutable ZIP, matching guide and checksum
   const html = page(release);
   expect(html).toContain("/releases/download/" + version + "/" + filename);
   expect(html).toContain("/blob/" + version + "/docs/firefighting.md");
+  expect(html).toContain("/blob/" + version + "/docs/release/support.md#when-the-game-closes-before-the-menu");
   expect(html).toContain("/releases/download/" + version + "/SHA256.txt");
   expect(() => playerZip({...release, draft: true})).toThrow();
   expect(() => page({...release, assets: assets.slice(0,2)})).toThrow();

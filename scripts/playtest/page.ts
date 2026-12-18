@@ -89,7 +89,7 @@ footer{margin-top:24px;border-top:1px solid #435655;padding-top:16px;font-size:1
 @media(max-width:550px){main{margin:18px auto;padding:0 16px 36px}header{min-height:158px;padding:24px 18px}body{font-size:16px}}
 </style></head><body><main>
 <header><b>Timberborn · Mac playtest</b><h1>Wildfire</h1><span>Prerelease ${version}</span></header>
-<p>Use <strong>Timberborn Experimental 1.1.2.9</strong> on macOS. Check the branch in Steam. The stable branch can show the same version and crash on startup.</p>
+<p>Use <strong>Timberborn Experimental 1.1.2.9</strong> on macOS. Check Game Versions &amp; Betas in Steam. Both branches can show the same version. Stable compatibility is unverified. <a href="${docs}/release/support.md#when-the-game-closes-before-the-menu">Trouble starting?</a></p>
 <a class="download" href="${download}/${name}">Download for Mac ↓</a>
 <small>${name} · <a href="${download}/SHA256.txt">SHA-256</a></small>
 <h2>Install or update</h2>
