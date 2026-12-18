@@ -122,7 +122,7 @@ Wildfire.Ash.NoObservation,Keeping collected ash while fire safety information i
 Wildfire.FireBell.Name,Fire Bell,
 Wildfire.FireBell.Description,A keeper calls volunteers from nearby workplaces. They fetch clean water from shore and can return unused water here.,
 Wildfire.FireBell.Volunteers,Allow fire brigade duty,
-Wildfire.FireBell.OnDuty,On fire brigade duty: {0}/{1} assigned workers.,
+Wildfire.FireBell.OnDuty,Workers on fire brigade duty: {0} / {1},
 Wildfire.FireBell.Volunteering,Workers may temporarily leave production for fire brigade duty.,
 Wildfire.FireBell.Protected,Workers stay on their normal jobs during a fire.,
 Wildfire.FireBell.Construction,Waiting for construction.,

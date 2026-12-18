@@ -7,7 +7,18 @@ On the development Mac, quit Timberborn and Unity and leave Steam running. Run e
 - `bun scripts/qa/bell/play.ts steady` runs the pause case with the next weather roll postponed to day four. The launcher verifies every uncompressed save entry against the original with that one edit.
 - `bun scripts/qa/bell/play.ts resume QA-Wildfire-…` takes the completed pause or steady trial ID printed by the launcher. It restarts from a copy of the loaded return and compares with the uninterrupted finish.
 
-The trials use the private, checksum-pinned [staffed settlement with one burning pine](../../../docs/qa/firebell-mobilization-live.md). They load the ordinary release assemblies with development QA disabled, the current source data, the development installation's Mac shader bundles and a separate observer assembly. Forest Watch and its experimental solver are absent. The observer selects the bell, records local screenshots, controls the clock and takes a native end save after 25 field revisions. It never selects a volunteer, route or target.
+The trials use the private, checksum-pinned [staffed settlement with one burning pine](../../../docs/qa/firebell-mobilization-live.md). They load the ordinary release assemblies with development QA disabled, the current source data, the development installation's Mac shader bundles and a separate observer assembly. Forest Watch and its experimental solver are absent. The observer selects the bell, records local screenshots, controls the clock and takes a native end save after 25 field revisions. The game chooses the volunteer, route and target.
+
+## Follow a worker from the workplace
+
+Run `WILDFIRE_WORKPLACE_REVIEW=1 bun scripts/qa/bell/play.ts shore-fire`
+for a shore response with the lumberjack flag selected. The observer
+checks that the flag shows no runner before departure. It checks the
+count while fetching, activates **Show volunteer** and verifies the
+same worker and a full bucket during delivery. It selects the flag
+again to check the count during the empty return and the disappearance
+of the button after work resumes. The observer saves four local flag
+views for visual review. Use this mode alone with `observe` or `shore-fire`.
 
 The launcher shares Forest Watch's exclusive lock, verified restoration and interrupted-run recovery command. The terminal prints the private trial folder under ignored artifacts. After restoring the mod, the launcher runs `python3 -B scripts/qa/bell/check.py TRIAL_FOLDER` to compare the recorded phases, resumed job, flag, pine and both tanks with the saves. This check is intentionally specific to the fixture and checkpoint. Missing a transient phase during sampling also fails the check. Inspect the trial locally before drawing conclusions. Keep all saves and logs private.
 

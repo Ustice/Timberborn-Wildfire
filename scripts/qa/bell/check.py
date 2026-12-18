@@ -194,6 +194,17 @@ def check(folder, control=None):
             lines = lines[1:]
     require(lines and "ready=True keeper=True burning=True" in lines[0], "No staffed incident")
     require(not any(error in log for error in ("Exception:", "Shader error", "BELL failed")), "Trial failed")
+    if (folder / "workplace").exists():
+        idle = "Workers may temporarily leave production for fire brigade duty."
+        duty = "Workers on fire brigade duty: 1 / 1"
+        events = [line for line in log.splitlines() if line.startswith(("BELL workplace ", "BELL followed "))]
+        require(mode == "observe" and events == [
+            f"BELL workplace before label={idle}", f"BELL workplace away label={duty}",
+            "BELL followed workplace volunteer",
+            f"BELL workplace return label={duty}", f"BELL workplace after label={idle}",
+        ], "Unexpected volunteer count or selection at the flag")
+        for stage in ("before", "away", "return", "after"):
+            require((folder / f"flag-{stage}.png").is_file(), f"Missing workplace frame {stage}")
     if (folder / "tower").exists():
         require("wildfire_bell_motion status=unavailable" not in log and
                 f"ALARM verified settled={not paused} continued={paused}" in log, "Wrong alarm motion")
