@@ -19,7 +19,7 @@ public sealed partial class BellObserver
 {
     private enum Recovery { None, Remove, Reload, Replaced }
     private Recovery recovery;
-    private bool sawReturn;
+    private bool sawReturn, sawDeposit;
     private int heldFrames;
 
     // A runner has already paid for a bucket. Remove its only return store
@@ -80,7 +80,29 @@ public sealed partial class BellObserver
         speed.ChangeSpeed(2);
     }
 
-    private void InspectHeldPin(string phase)
+    // A restored route can end before the worker is ready to take another
+    // job. Check each stable phase on the selected actor, including that gap.
+    private void InspectResumedBucket()
+    {
+        var label = DutyLabel(out var visible);
+        bool loaded = actor.GetComponent<WardenEquipment>().Loaded;
+        var phase = (actor.Phase, actor.NativeExecutionOwned, loaded) switch
+        {
+            (BorrowedDutyPhase.Idle, false, true) when visible && label == loc.T("Wildfire.Brigade.Holding") => "holding",
+            (BorrowedDutyPhase.Returning, true, true) when visible && label == loc.T("Wildfire.Brigade.ReturnWater") => "return",
+            (BorrowedDutyPhase.Idle, false, false) when !visible && string.IsNullOrEmpty(label) && sawReturn => "deposited",
+            _ => throw new InvalidDataException($"Unexpected resumed bucket state {actor.Phase}, loaded={loaded}, label={label}")
+        };
+        if (sawDeposit && loaded) throw new InvalidDataException("Bucket refilled after return");
+        sawReturn |= phase == "return";
+        sawDeposit |= phase == "deposited";
+        InspectHeldPin(phase, loaded);
+        string shot = FileAt($"recovery-{phase}.png");
+        if (!File.Exists(shot)) ScreenCapture.CaptureScreenshot(shot);
+        Debug.Log($"BELL recovery actor={actor.GetComponent<EntityComponent>().EntityId} phase={phase} label={label}");
+    }
+
+    private void InspectHeldPin(string phase, bool? expectWater = null)
     {
         var tree = Section().panel.visualTree;
         var model = actor.GetComponent<CharacterModel>();
@@ -89,6 +111,8 @@ public sealed partial class BellObserver
         int visible = full.Count(pin => pin.resolvedStyle.display == DisplayStyle.Flex &&
             pin.worldBound.width > 0 && pin.pickingMode == PickingMode.Ignore);
         Debug.Log($"BELL pin={phase} model={model.Model.gameObject.activeInHierarchy} full={full.Count} empty={empty.Count} visible={visible}");
+        if (expectWater is { } water && (empty.Count != 0 || full.Count != (water ? 1 : 0) || visible != full.Count))
+            throw new InvalidDataException("Bucket pin differs from the selected volunteer's inventory");
     }
 
     private VisualElement Section() => (VisualElement)typeof(BrigadeDutyFragment)

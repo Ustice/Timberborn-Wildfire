@@ -239,6 +239,17 @@ def check(folder, control=None):
     require(end == start + 25 and (fresh or (start == 841 and initial == [13224, 4872, 4872])), "Wrong fire checkpoint")
     (flag,) = [k for k,e in original.items() if e["Components"].get("Wildfire.FireBrigadeWorkplace", {}).get("Volunteers")]
     (worker,) = [k for k,e in original.items() if e["Components"].get("Worker", {}).get("Workplace") == flag]
+    # Older recordings kept the bell selected. The volunteer camera logs
+    # each stable phase against the actor selected from the restored save.
+    recovery = [line for line in log.splitlines() if line.startswith("BELL recovery ")]
+    if recovery:
+        require(resume and all(line.startswith(f"BELL recovery actor={worker} phase=") for line in recovery),
+                "Return panel changed volunteers")
+        observed = [line.split("phase=")[1].split()[0] for line in recovery]
+        require("return" in observed and observed[-1] == "deposited", "Return panel never completed")
+        for phase in set(observed):
+            require(phase in ("holding", "return", "deposited") and (folder / f"recovery-{phase}.png").is_file(),
+                    "Missing recovery frame")
     actor = final[worker]["Components"]
     require(final[flag]["Components"].get("PausableBuilding", {}).get("Paused", False) == paused, "Wrong flag state")
     require(not actor["Wildfire.BorrowedReturn"]["Assigned"] and "Wildfire.BorrowedDutyExecutor" not in actor,

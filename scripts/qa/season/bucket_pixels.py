@@ -77,6 +77,13 @@ def verify(path, empty, full):
 
 
 def audit(folder, mode):
+    if mode == "resume":
+        holding = folder / "recovery-holding.png"
+        if holding.exists():
+            verify(holding, 0, 1)
+        verify(folder / "recovery-return.png", 0, 1)
+        verify(folder / "recovery-deposited.png", 0, 0)
+        return
     if mode == "held":
         verify(folder / "held.png", 0, 1)
         return
@@ -93,7 +100,7 @@ def audit(folder, mode):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("delivery", "cancel", "held"))
+    parser.add_argument("mode", choices=("delivery", "cancel", "held", "resume"))
     parser.add_argument("folder", type=Path)
     args = parser.parse_args()
     audit(args.folder, args.mode)

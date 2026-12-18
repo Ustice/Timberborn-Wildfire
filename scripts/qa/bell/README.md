@@ -179,6 +179,7 @@ matching trial. Run the normal save, actor and panel checks separately.
 python3 -B scripts/qa/season/bucket_pixels.py delivery PAPER_BANK_MARKERS_FOLDER
 python3 -B scripts/qa/season/bucket_pixels.py cancel RESERVE_FOLDER
 python3 -B scripts/qa/season/bucket_pixels.py held REMOVE_OR_HELD_FOLDER
+python3 -B scripts/qa/season/bucket_pixels.py resume RESUME_FOLDER
 ```
 
 The comparison groups the solid gold, blue and dark pixels of each
@@ -211,3 +212,16 @@ Cancellation kept the full bucket visible until return. The keeper and
 released volunteer had no marker. In the shore delivery trial the same
 volunteer showed empty, full, empty and then no pin. The brigade made
 two shore throws and drew no tank water during that trial.
+
+The standard `resume` trial selects the original volunteer. Timberborn can
+interrupt the walk while the worker keeps the filled bucket. After six
+stable frames the observer checks the selected beaver, translated status
+and pin against the inventory. A holding frame is optional because the
+worker can resume immediately. The loaded return and deposit are required.
+
+On macOS 0.1.0.47 the shore volunteer held the bucket after reload, walked
+back with it and lost the pin and duty row after depositing it. Both the
+continuous and resumed runs ended with one Water at the bell, no tanks,
+matching intake credit and identical fire and transport cells. Removing
+the bell and reloading without storage preserved the full pin. The same
+beaver returned one Water to a replacement and became its keeper.

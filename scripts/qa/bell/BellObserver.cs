@@ -56,6 +56,7 @@ public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, 
     private bool salvage;
     private bool pauseLoaded;
     private bool savingReturn;
+    private bool followReturn;
     private int duration = 25;
     private LivingNaturalResource pine;
 
@@ -124,6 +125,11 @@ public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, 
                     selection.Unselect();
                     pour = new BellPourReview(mode == "observe", File.Exists(FileAt("film")));
                 }
+                else if (mode == "resume")
+                {
+                    followReturn = true;
+                    selection.Select(actor.GetComponent<EntityComponent>());
+                }
                 else selection.Select(bell);
                 camera.RestoreState(new CameraState(new Vector3(25,4,14), -.3f, 0, 52));
                 start = Time.realtimeSinceStartup;
@@ -185,6 +191,8 @@ public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, 
             if (speed.CurrentSpeed != 0) return;
             ticker.FinishFullTick();
             Observe();
+            if (followReturn && (!sawReturn || !sawDeposit))
+                throw new InvalidDataException("Missing selected volunteer return or deposit");
             Export("after.timber");
             pour?.Finish(GroveDrill.Directory);
             tower?.Finish(GroveDrill.Directory);
@@ -216,6 +224,11 @@ public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, 
             if (!pour.Film(actor, model.Position, camera, speed))
                 camera.RestoreState(new CameraState(model.Position + Vector3.up * .36f, -6.8f, 0, 26));
         }
+        if (followReturn)
+        {
+            var model = actor.GetComponent<CharacterModel>();
+            camera.RestoreState(new CameraState(model.Position + Vector3.up * .36f, -6.8f, 0, 26));
+        }
         var state = $"ready={field.Ready} keeper={bell.HasKeeper} burning={field.IsBurning(21023)} " +
             $"phase={actor.Phase} owned={actor.NativeExecutionOwned} loaded={actor.GetComponent<WardenEquipment>().Loaded} " +
             $"assigned={donor.Workplace.AssignedWorkers.Any(w => w.GetComponent<BorrowedDutyExecutor>() == actor)} " +
@@ -223,8 +236,9 @@ public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, 
         if (last == state)
         {
             ++held;
+            if (followReturn && held == 6) InspectResumedBucket();
             if (gear && held is 4 or 15 or 26 or 41) InspectGear();
-            if (tower is null && pour?.Recording != true && (held == 6 || (gear && held is 16 or 28 or 42)))
+            if (!followReturn && tower is null && pour?.Recording != true && (held == 6 || (gear && held is 16 or 28 or 42)))
                 ScreenCapture.CaptureScreenshot(FileAt($"bell-{actor.Phase}-{field.Revision-revision}-{held}.png"));
             return;
         }

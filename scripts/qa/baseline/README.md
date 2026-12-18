@@ -657,3 +657,10 @@ different additions and say little about regular skipping on steady ticks.
 After removing the trial switch and moving the slot checks into the owner
 table, a separate 165-tick audit checked 100 dispatches including shutdown.
 It covered four tree additions, 96 reused layouts and 15 patches.
+
+Repeating the three-speed comparison with the extracted 0.1.0.47
+package and the same recorder control still gave 172 of 172 scheduled
+intervals at or above 25 ms. The median paired difference was +16.93 ms
+on scheduled ticks and +0.24 ms between steps. Six scheduled intervals
+reached 50 ms. Faster rebuild checks alone did not resolve the recurring
+skip before the first fire.
