@@ -77,6 +77,14 @@ extinguished the pine. Pausing the donor flag left the fire burning, the
 water returned and the bell still swinging after the volunteer went idle.
 The keeper stayed at work in both cases. Audio is still open.
 
+## Test a player package
+
+Set `WILDFIRE_QA_PACKAGE` to the extracted Wildfire directory and leave
+`WILDFIRE_QA_COMPUTE` and `WILDFIRE_QA_EFFECTS` unset. The observer builds
+against the packaged assemblies. Each audit compares the archived files with
+the package hashes, allowing only the private observer DLL as an extra file.
+Use the same package for each restart.
+
 ## Shore brigade without tanks
 
 Use the same pinned settlement and bundles as above. The launcher removes only

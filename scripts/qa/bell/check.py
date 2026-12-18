@@ -6,6 +6,9 @@ import sys
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "field"))
+from player_receipt import check_archive, check_package
+
 
 def require(ok, message):
     if not ok:
@@ -60,6 +63,14 @@ def check_checkpoint(folder, original, flag, worker, destination, log):
 
 
 def check(folder, control=None):
+    if (folder / "player-package.json").exists():
+        check_archive(folder)
+        package = check_package(folder, "BellObserver")
+        if control:
+            check_archive(control)
+            require(check_package(control, "BellObserver") == package, "Fire Bell package changed")
+    elif control:
+        require(not (control / "player-package.json").exists(), "Missing Fire Bell replay package")
     mode = (folder / "bell").read_text()
     if mode == "salvage":
         require(control and (control / "shore").exists(), "Expected a tank-free control")

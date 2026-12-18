@@ -4,9 +4,14 @@ import { validateTimberbornModArtifact } from "../../release-package-validation"
 import { root } from "../forest/launch";
 import { checksum } from "../forest/session";
 
+export const observers = {
+  bell: "BellObserver", warden: "WardenObserver", burn: "BurnObserver",
+  automation: "SensorObserver", season: "SeasonObserver",
+} as const;
+
 // Keep the package intact. Only the private observer comes from this checkout.
-export function stagePlayerObserver(path: string, trial: "season" | "warden" | "burn" | "automation") {
-  const observer = { season: "SeasonObserver", warden: "WardenObserver", burn: "BurnObserver", automation: "SensorObserver" }[trial];
+export function stagePlayerObserver(path: string, trial: keyof typeof observers) {
+  const observer = observers[trial];
   if (Bun.env.WILDFIRE_QA_COMPUTE || Bun.env.WILDFIRE_QA_EFFECTS)
     throw new Error("Use the packaged bundles or unset WILDFIRE_QA_PACKAGE for a custom bundle trial");
   const source = Bun.env.WILDFIRE_QA_PACKAGE;

@@ -1,8 +1,9 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { layout, launch, newTrial } from "../forest/launch";
+import { stagePlayerObserver } from "../field/player";
 import { stageResponse } from "../field/response";
-import { checksum } from "../forest/session";
+import { checksum, requireArchivedProbe } from "../forest/session";
 
 const [command = "observe", id, ...extra] = Bun.argv.slice(2);
 const shore = command === "shore" || command === "shore-fire";
@@ -41,6 +42,7 @@ let source = original;
 let digest = expected;
 let remaining = 25;
 if (control) {
+  requireArchivedProbe(control);
   if (!existsSync(join(control, "completed-lock/lock.json")) ||
       readFileSync(join(control, "bell"), "utf8") !== "pause")
     throw new Error("Expected a completed pause trial from the pinned settlement");
@@ -74,7 +76,15 @@ writeFileSync(join(path, "bell"), mode);
 if (film) writeFileSync(join(path, "film"), "review");
 if (tower) writeFileSync(join(path, "tower"), "review");
 if (film || Bun.env.WILDFIRE_GEAR_REVIEW === "1") writeFileSync(join(path, "gear"), "review-pour");
-stageResponse(path, "bell");
+if (Bun.env.WILDFIRE_QA_PACKAGE !== undefined) stagePlayerObserver(path, "bell");
+else stageResponse(path, "bell");
+if (control) {
+  const previous = join(control, "player-package.json");
+  const current = join(path, "player-package.json");
+  if (existsSync(previous) !== existsSync(current) ||
+      (existsSync(previous) && checksum(previous) !== checksum(current)))
+    throw new Error("Use the same player package for a Fire Bell replay");
+}
 await launch(name, "Observing the staffed bell on the disposable copy.");
 const log = readFileSync(join(path, "game.log"), "utf8");
 for (const line of log.split("\n")) if (line.startsWith("BELL ")) console.log(line);

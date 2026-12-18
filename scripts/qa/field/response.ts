@@ -1,11 +1,12 @@
 import { copyFileSync, cpSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { layout, root } from "../forest/launch";
+import { observers } from "./player";
 import { checksum } from "../forest/session";
 
 // Use the installed bundle unless testing a newly compiled shader in the private probe.
-export function stageResponse(path: string, faction: "warden" | "bell" | "burn" | "automation" | "season") {
-  const observer = { bell: "BellObserver", warden: "WardenObserver", burn: "BurnObserver", automation: "SensorObserver", season: "SeasonObserver" }[faction];
+export function stageResponse(path: string, faction: keyof typeof observers) {
+  const observer = observers[faction];
   const build = Bun.spawnSync(["dotnet", "build", join(root, "scripts/qa", faction, observer + ".csproj"),
     "--nologo", "-c", "Release", "-p:WildfireDevelopmentQa=false", "-p:ForestDrill=" + path,
     "-o", join(path, "build")], { stdout: "inherit", stderr: "inherit" });
