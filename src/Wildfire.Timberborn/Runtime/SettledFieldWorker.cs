@@ -49,8 +49,7 @@ internal static class SettledFieldWorker
         try { checkBodies(); }
         catch (Exception bodies)
         {
-            try { task.GetAwaiter().GetResult(); }
-            catch (Exception fields) { throw new AggregateException(bodies, fields); }
+            PlanningWorker.DrainOnFailure(task, bodies);
             throw;
         }
         var result = task.GetAwaiter().GetResult();

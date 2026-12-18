@@ -167,8 +167,7 @@ internal sealed class TimberbornDesiredMaterialReconciliation
         try { changes = ChangedCells(snapshot, registry, scan); }
         catch (Exception comparisonFailure)
         {
-            try { validation.GetAwaiter().GetResult(); }
-            catch (Exception ownerFailure) { throw new AggregateException(comparisonFailure, ownerFailure); }
+            PlanningWorker.DrainOnFailure(validation, comparisonFailure);
             throw;
         }
         validation.GetAwaiter().GetResult();

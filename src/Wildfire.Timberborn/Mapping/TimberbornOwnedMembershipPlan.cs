@@ -45,15 +45,6 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
             return new(historyWithArrival, UpdateDamage(previousDamage, newDamage, retired), eligible);
         }
 
-        OwnedConsequenceOwner NewOwner(TimberbornInitialMaterialBody body)
-        {
-            var family = body.Family!.Value;
-            var profile = newDamage.CaptureOwnedProfile(new(TimberbornBurnDamageIdentity.ForEntity(body.EntityId, family)));
-            return new(body.EntityId, family, OwnedBodyRetention.RetainedBody, profile);
-        }
-
-        OwnedNativeDefinitionWitness Witness(TimberbornInitialMaterialBody body) =>
-            OwnedNativeDefinitionWitness.Capture(body, inventories.Get(body.EntityId));
         var owners = new OwnedConsequenceOwner[previous.Owners.Count + added.Length];
         for (int i = 0; i < previous.Owners.Count; i++)
         {
@@ -75,6 +66,16 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
         var history = new TimberbornOwnedConsequenceSnapshot(owners, natural, previous.StorageCredits, witnesses);
         var damage = UpdateDamage(previousDamage, newDamage, retired);
         return new(history, damage, eligible);
+
+        OwnedConsequenceOwner NewOwner(TimberbornInitialMaterialBody body)
+        {
+            var family = body.Family!.Value;
+            var profile = newDamage.CaptureOwnedProfile(new(TimberbornBurnDamageIdentity.ForEntity(body.EntityId, family)));
+            return new(body.EntityId, family, OwnedBodyRetention.RetainedBody, profile);
+        }
+
+        OwnedNativeDefinitionWitness Witness(TimberbornInitialMaterialBody body) =>
+            OwnedNativeDefinitionWitness.Capture(body, inventories.Get(body.EntityId));
     }
 
     private static TimberbornConsequencePersistenceSnapshot UpdateDamage(

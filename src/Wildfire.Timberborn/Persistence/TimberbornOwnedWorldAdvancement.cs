@@ -85,7 +85,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         }
         catch (Exception planningFailure)
         {
-            DrainOnFailure(worker, planningFailure);
+            PlanningWorker.DrainOnFailure(worker, planningFailure);
             throw;
         }
         var damage = FinishDamage(worker, work);
@@ -103,14 +103,6 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             consumer.CopyHistoryDuringCapture().ValidateAssociation(checkpoint.Simulation, nextBindings, checkpoint.Consequences);
 #endif
         return new(registry, damage, consumer, batch, projection.DetachedHarvests, projection.FreshHarvests, association);
-    }
-
-    // Never release the planning scope with outstanding work, even if the
-    // synchronous part fails before the ordinary join.
-    private static void DrainOnFailure(Task? worker, Exception planningFailure)
-    {
-        try { worker?.GetAwaiter().GetResult(); }
-        catch (Exception workerFailure) { throw new AggregateException(planningFailure, workerFailure); }
     }
 
     private readonly record struct StagedMaterial(TimberbornNativeMaterialRegistry Registry,
@@ -150,7 +142,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             try { batch = PlanHandoff(); }
             catch (Exception planningFailure)
             {
-                DrainOnFailure(worker, planningFailure);
+                PlanningWorker.DrainOnFailure(worker, planningFailure);
                 throw;
             }
             association = worker.GetAwaiter().GetResult();
