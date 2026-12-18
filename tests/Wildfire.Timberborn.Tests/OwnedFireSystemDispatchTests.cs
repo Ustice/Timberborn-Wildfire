@@ -7,6 +7,7 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Theory]
+    [InlineData(nameof(MalformedIgnitionCannotPreventSaves))]
     [InlineData(nameof(FireSystemPublishesOwnedDamageAndPaidWaterAtTheSavedTick))]
     [InlineData(nameof(FireSystemCannotBypassDeferredMaterialWithAnExplicitResourceStep))]
     [InlineData(nameof(FireSystemPresentationFailureInvalidatesCompletedOwnedDispatch))]
@@ -78,5 +79,20 @@ public sealed partial class OwnedWorldAdvancementTests
     private sealed class OwnedThrowingDebug : ITimberbornFireDebugVisualSink
     {
         public void UpdateDebugVisualState(TimberbornFireDebugVisualCellState state) => throw new IOException("Presentation after owned commit");
+    }
+
+    private static void MalformedIgnitionCannotPreventSaves()
+    {
+        using var f = new RuntimeFixture();
+        using var system = OwnedSystem(f);
+        system.RegisterChange(new(3, SetFuel: 4));
+        var invalid = new FireSimChange(3, Ignite: true, SetWater: 0);
+        Assert.Throws<ArgumentException>(() => system.RegisterChange(invalid));
+        Assert.Throws<ArgumentException>(() =>
+            system.RegisterSustainedIgnitionChanges([new(2, AddHeat: 2), invalid], "probe"));
+        Assert.Equal(1, system.RegisteredChangeCountSinceLastDispatch);
+        Assert.Equal(new FireSimChange(3, SetFuel: 4), Assert.Single(f.Session.Simulator.CaptureSnapshot().PendingChanges));
+        f.Resources.ExcludeSavesDuringDispatch(() => Assert.Equal(1u, system.Tick().Tick));
+        f.Resources.ThrowIfSaveUnsafe();
     }
 }

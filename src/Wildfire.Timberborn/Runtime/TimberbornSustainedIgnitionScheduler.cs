@@ -27,9 +27,9 @@ public sealed class TimberbornSustainedIgnitionScheduler
             return 0;
         }
 
-        ignitionChanges
-            .ToList()
-            .ForEach(change => _changes.RegisterChange(change, source, shouldLog: false));
+        // Reject a malformed batch before enqueueing even its valid prefix.
+        foreach (var change in ignitionChanges) FireSimGpuProtocol.ValidateIgnition(change);
+        foreach (var change in ignitionChanges) _changes.RegisterChange(change, source, shouldLog: false);
         Start(ignitionChanges, source);
         _changes.LogRegisteredChanges(source, ignitionChanges.Length);
         return DurationTicks;

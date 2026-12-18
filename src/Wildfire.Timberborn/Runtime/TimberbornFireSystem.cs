@@ -461,6 +461,8 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
 
     public void RegisterChange(FireSimChange change, string source, bool shouldLog = true)
     {
+        // Planning and save capture read the queue before the GPU upload.
+        FireSimGpuProtocol.ValidateIgnition(change);
         RequireSimulator().RegisterChange(change);
         _registeredChangeCountSinceLastDispatch++;
         if (shouldLog)

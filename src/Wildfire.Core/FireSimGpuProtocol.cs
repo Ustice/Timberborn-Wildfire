@@ -42,6 +42,12 @@ public static partial class FireSimGpuProtocol
         return encoded;
     }
 
+    public static void ValidateIgnition(FireSimChange change)
+    {
+        if (change.Ignite && change with { Ignite = false } != new FireSimChange(change.CellIndex))
+            throw new ArgumentException("Conditional ignition cannot share an ordinary command.", nameof(change));
+    }
+
     public static FireSimGpuChange EncodeChange(FireSimChange change)
     {
         if (change.MaterialHandoff is { } material)
@@ -50,8 +56,7 @@ public static partial class FireSimGpuProtocol
                 throw new ArgumentException("Material batch marker cannot share an ordinary command.", nameof(change));
             return FireSimMaterialHandoffProtocol.EncodeMarker(material);
         }
-        if (change.Ignite && change with { Ignite = false } != new FireSimChange(change.CellIndex))
-            throw new ArgumentException("Conditional ignition cannot share an ordinary command.", nameof(change));
+        ValidateIgnition(change);
         ValidateCollection(change);
         ValidateApplication(change);
         ValidateWashout(change);
