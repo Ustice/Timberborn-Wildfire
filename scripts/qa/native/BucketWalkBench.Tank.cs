@@ -79,10 +79,12 @@ internal sealed partial class BucketWalkBench
             Set(tank, "_goodDisallower", filter);
             filter.Allow("Water");
             Require(BorrowedDutyExecutor.CanHoldReturns(tank), "Full water tank did not accept future returns");
+            CheckStorageTarget();
             filter.Disallow();
             Require(!crews.TryOffer(workplace, actor) && !actor.HasReservations &&
                 actor.FindReturnInventory(actor.ResponseOrigin, bell) == null && !FireBellMobilization.HasBucketStorage(bell),
                 "An obsolete water filter authorized the shore trip");
+            CheckSpareBell(workplace);
             bell.Returns.TakeExisting(WardenEquipment.Bucket);
             Require(actor.FindReturnInventory(actor.ResponseOrigin, bell) == bell.Returns &&
                 FireBellMobilization.HasBucketStorage(bell), "Free bell space did not restore a return route");
@@ -99,6 +101,7 @@ internal sealed partial class BucketWalkBench
             // Now test an open tank just above the reserve floor. A stock
             // reservation should affect only the backup offer.
             tank.TakeExisting(new GoodAmount("Water", 14));
+            CheckStorageTarget();
             Require(actor.FindReturnInventory(actor.ResponseOrigin, bell) == tank, "Return space missing");
             Require(FireBellMobilization.CountBackupTanks(bell) == 1, "Open 16/30 tank missed");
             var closure = new global::Wildfire.Timberborn.FireSafety.ConstructionFireBlock(tank.GetComponent<BlockableObject>());
