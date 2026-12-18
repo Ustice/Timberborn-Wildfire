@@ -32,9 +32,9 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Same(old.Natural[1], history.Natural[3]);
         Assert.Equal([B, last], history.Owners.Where(o => o.Retention == OwnedBodyRetention.RetiredNativeOwner)
             .Select(o => o.EntityId));
-        var damage = plan.Consequences.BurnDamageStates.Select(d => d.TargetKey).Order();
+        var damage = plan.Consequences.BurnDamageStates.Select(d => d.TargetKey);
         Assert.Equal(history.Owners.Where(o => o.Retention == OwnedBodyRetention.RetainedBody)
-            .Select(o => o.TargetKey.StableId).Order(), damage);
+            .Select(o => o.TargetKey.StableId), damage);
         Assert.NotNull(f.LifecycleStep());
         f.AssertCompleteRestore(f.Save());
         Assert.Equal(bytes, TimberbornWildfirePersistenceCodec.Encode(before));

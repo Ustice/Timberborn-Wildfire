@@ -40,7 +40,7 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
         var witnesses = Array.ConvertAll(added, Witness);
         var history = new TimberbornOwnedConsequenceSnapshot(previous, owners, witnesses, changes.Retirements);
         var retired = new HashSet<string>(changes.Retirements.Select(i => previous.Owners[i].TargetKey.StableId), StringComparer.Ordinal);
-        var damage = UpdateDamage(previousDamage, newDamage, retired);
+        var damage = UpdateDamage(previousDamage, newDamage, retired, history);
         return new(history, damage, eligible);
 
         OwnedConsequenceOwner NewOwner(TimberbornInitialMaterialBody body)
@@ -56,13 +56,32 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
 
     private static TimberbornConsequencePersistenceSnapshot UpdateDamage(
         TimberbornConsequencePersistenceSnapshot previousDamage, TimberbornBurnDamageService newDamage,
-        HashSet<string> retired)
+        HashSet<string> retired, TimberbornOwnedConsequenceSnapshot history)
     {
-        // Association already verified exact damage membership. Only retirements
-        // lose their rows. Staging looks up keys and the save codec orders them.
         var prior = previousDamage.BurnDamageStates;
         var fresh = TimberbornWildfirePersistenceCodec.CaptureConsequences(newDamage).BurnDamageStates;
         var rows = new List<TimberbornBurnDamagePersistenceEntry>(prior.Count + fresh.Count);
+        // Native registrations usually arrive in Guid order. Keep them in
+        // that order so the next association can also walk them directly.
+        int old = 0, added = 0;
+        foreach (var owner in history.Owners)
+        {
+            string key = owner.TargetKey.StableId;
+            if (owner.Retention == OwnedBodyRetention.RetiredNativeOwner)
+            {
+                if (old < prior.Count && prior[old].TargetKey == key && retired.Contains(key)) old++;
+                continue;
+            }
+            if (old < prior.Count && prior[old].TargetKey == key) rows.Add(prior[old++]);
+            else if (added < fresh.Count && fresh[added].TargetKey == key) rows.Add(fresh[added++]);
+            else break;
+        }
+        if (old == prior.Count && added == fresh.Count && rows.Count == old + added - retired.Count)
+            return new(rows.AsReadOnly());
+
+        // Independent readers and saved games may supply another order.
+        // Keep every surviving record intact and let staging check by key.
+        rows.Clear();
         if (retired.Count == 0) rows.AddRange(prior);
         else
             foreach (var entry in prior)

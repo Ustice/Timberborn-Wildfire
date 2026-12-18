@@ -146,7 +146,13 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Equal(damaged, next[Key(d)]);
         Assert.Equal(rows[Key(A)], next[Key(A)]);
         Assert.False(next.ContainsKey(Key(B)));
-        Assert.Equal(0, next[plan.History.Owners.Single(o => o.EntityId == C).TargetKey.StableId].DamageTaken);
+        var fresh = next[plan.History.Owners.Single(o => o.EntityId == C).TargetKey.StableId];
+        Assert.Equal(0, fresh.DamageTaken);
+        var ordered = TimberbornOwnedMembershipPlan.Build(history, new([rows[Key(A)], rows[Key(B)], damaged]), current);
+        Assert.Equal([rows[Key(A)], fresh, damaged], ordered.Consequences.BurnDamageStates);
+        var partial = TimberbornOwnedMembershipPlan.Build(history, new([rows[Key(A)], damaged, rows[Key(B)]]), current);
+        Assert.Equal(next.OrderBy(pair => pair.Key),
+            partial.Consequences.BurnDamageStates.ToDictionary(row => row.TargetKey).OrderBy(pair => pair.Key));
         Assert.Throws<ArgumentException>(() => TimberbornOwnedMembershipPlan.Build(history,
             new([damaged, rows[Key(A)]]), current));
     }
