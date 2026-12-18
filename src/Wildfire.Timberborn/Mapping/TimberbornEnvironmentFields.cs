@@ -164,11 +164,37 @@ public sealed partial class TimberbornInitialEnvironmentCapture
             }
         }
 
-        internal bool TryReadWet(ref int index, out TimberbornWaterColumnSample column)
+        // The same slot in a shared site array has the same tile, floor and
+        // ceiling. Equal rounded depths therefore cover the same cells, even
+        // where a ceiling clips the column. A miss still needs the soil rules.
+        internal bool SameLiquidLayers(WaterField other)
+        {
+            if (!SharesGeometry(other)) return false;
+            int next = 0;
+            while (true)
+            {
+                int index = NextWet(next);
+                if (index != other.NextWet(next)) return false;
+                if (index == Count) return true;
+                var left = _values[index];
+                var right = other._values[index];
+                if (Math.Ceiling(left.Depth) != Math.Ceiling(right.Depth) ||
+                    (left.Contamination > 0) != (right.Contamination > 0)) return false;
+                next = index + 1;
+            }
+        }
+
+        private int NextWet(int index)
         {
             index = _values.NextStored(index);
             while (index < Count && _values[index].Depth == 0)
                 index = _values.NextStored(index + 1);
+            return index;
+        }
+
+        internal bool TryReadWet(ref int index, out TimberbornWaterColumnSample column)
+        {
+            index = NextWet(index);
             if (index < Count)
             {
                 column = this[index++];

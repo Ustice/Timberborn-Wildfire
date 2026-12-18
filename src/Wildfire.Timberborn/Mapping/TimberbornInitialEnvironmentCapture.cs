@@ -51,9 +51,11 @@ public sealed partial class TimberbornInitialEnvironmentCapture
         _terrain = previous._terrain;
         _soil = soil;
         _water = water;
-        // Live refresh runs alongside body checks on supported builds.
-        // Only a successful full comparison can spare the planner this walk.
-        if (previous.CompareMaterialBaseline(this)) _matchedSample = previous._sample;
+        // Terrain is inherited. With the same soil and water sites, compare
+        // wet slots directly before rebuilding spans in grid coordinates.
+        if ((_soil.SharesGeometry(previous._soil) && _water.SameLiquidLayers(previous._water)) ||
+            previous.CompareMaterialBaseline(this))
+            _matchedSample = previous._sample;
     }
 
     internal bool SharesSoilGeometry(TimberbornInitialEnvironmentCapture other) => _soil.SharesGeometry(other._soil);
