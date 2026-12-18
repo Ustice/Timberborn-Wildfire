@@ -56,6 +56,12 @@ internal static class VolunteerRouteBench
         var second = routes.Plan(field, home, start.Value, crowded, (_, _) => true).ToArray();
         Require(second.Length == 1 && second[0].Pickup == bank,
             "A second survey repeated the same four unsafe routes and missed the only safe bank");
+        // The four nearer columns can run dry between surveys. A
+        // continuation must not skip the only remaining source.
+        Set(resources, "<FieldRevision>k__BackingField", 2L);
+        Require(!routes.Plan(field, home, start.Value, crowded).Any(), "Missing the new first pass");
+        Set(resources, "<FieldRevision>k__BackingField", 3L);
+        Require(routes.Plan(field, home, start.Value, options).Any(), "Skipped the only remaining bank after drawdown");
         routes = new VolunteerRoutes();
         bool Usable(Vector3Int input, Vector3 _) => input.y == 7;
         Require(routes.Plan(field, home, start.Value, crowded, Usable).Single().Pickup == bank,
