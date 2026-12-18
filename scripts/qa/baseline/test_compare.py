@@ -60,6 +60,11 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(long_frames(rows), dict(perSecond=10, elapsedPercent=75, scheduled=1, withCollection=1))
         self.assertEqual(long_frames(rows[2:]), dict(perSecond=0, elapsedPercent=0, scheduled=0, withCollection=0))
 
+    def test_scheduled_frame_rate_uses_all_wall_time_and_counts_each_frame_once(self):
+        from compare import scheduled_frames
+        rows = [Interval(30, 0, 0, 0), Interval(25, 0, 5, 0), Interval(24, 5, 7, 0), Interval(21, 7, 7, 0)]
+        self.assertEqual(scheduled_frames(rows), dict(n=2, over25=1, over25PerSecond=10))
+
     def test_speed_boundary_frame_belongs_to_the_old_speed(self):
         from compare import speed_groups
         groups = speed_groups([Interval(10, 0, 96, 0), Interval(30, 96, 96, 0),

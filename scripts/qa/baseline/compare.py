@@ -453,6 +453,14 @@ def long_frames(rows):
                 withCollection=sum(row.collections > 0 for row in slow))
 
 
+def scheduled_frames(rows):
+    # A single missed refresh on a 60 Hz display can fall below the
+    # 50 ms threshold. Count those intervals against the entire run.
+    due = [row for row in rows if row.opportunities]
+    slow = sum(row.ms >= 25 for row in due)
+    return dict(n=len(due), over25=slow, over25PerSecond=round(1000 * slow / sum(row.ms for row in rows), 2))
+
+
 def speed_groups(rows):
     # Speed changes after the frame containing each boundary tick.
     groups = [[], [], []]
@@ -461,7 +469,7 @@ def speed_groups(rows):
     for speed, group in enumerate(groups, 1):
         require(group and group[-1].last == speed * 96, "Speed transition crossed multiple ticks")
     return [dict(speed=speed, over25=sum(r.ms >= 25 for r in group), longFrames=long_frames(group),
-                 **summarize(group))
+                 scheduledFrames=scheduled_frames(group), **summarize(group))
             for speed, group in enumerate(groups, 1)]
 
 

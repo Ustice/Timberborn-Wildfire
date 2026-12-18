@@ -393,3 +393,29 @@ repeated calls to the delta consumer. For 300 batches of 4,096 simultaneous
 ignitions, mean allocated bytes per call fell from 788,824 to 180,713.
 For 20,000 empty updates the figures were 1,232 and 448 bytes. These are
 isolated managed allocations and exclude the solver, native work and Unity.
+
+### Recurring skips before the first fire
+
+We compared the extracted 0.1.0.41 Mac package against a recorder-only
+control on the same paused Plains Easy Folktails opening. Each run covered
+288 native ticks on Experimental 1.1.2.9 at 1920×1080 with VSync. Neither
+run recorded a collection. There were no fire alerts.
+
+Only four of the 172 frames due for a fire step reached 50 ms with
+Wildfire. **All 172 reached 25 ms**, compared with two at the same ticks
+in the control. The median frame at those ticks was 33.44 ms with Wildfire
+and 16.72 ms in the control. Across the other 116 matched native ticks the
+median paired difference was 0.02 ms.
+
+| Speed | Control ≥25 ms at scheduled ticks | Wildfire ≥25 ms at scheduled ticks | Wildfire occurrences per second |
+| --- | ---: | ---: | ---: |
+| 1 | 1/57 | 57/57 | 1.00 |
+| 2 | 1/58 | 58/58 | 2.01 |
+| 3 | 0/57 | 57/57 | 2.97 |
+
+For each speed, `scheduledFrames.n` counts frames containing at least one
+scheduled step. `over25` within that group includes exactly 25 ms.
+`over25PerSecond` divides the count by the full wall time at that speed.
+Use this alongside the 50 ms counts to catch repeated skips around 33 ms.
+These are intervals between updates. They include display pacing and
+cannot identify which part of the dispatch consumed the frame budget.
