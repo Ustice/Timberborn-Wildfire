@@ -2,6 +2,7 @@
 import base64
 from collections import Counter
 import re
+from math import hypot
 
 from bell_cost import duty_cost
 from bell_water import audit_water, check_buckets
@@ -103,12 +104,18 @@ def verify_full_tank(log, rows):
     print("First dispatch at full capacity", starts[0])
 
 
+def at_pickup(point):
+    # A navigator can stop just short of the tile center. Require the
+    # correct floor and a position within a tenth of either pickup.
+    x, y, level = map(float, point.split(","))
+    return level == 5 and any(hypot(x - bank, y - 68.5) <= .10 for bank in (94.5, 96.5))
+
+
 def check_shore(log, pickups, mode):
     produced = Counter(actor for actor, source in pickups if source == "-")
     require(mode != "paper-dry" or not produced, "Shore pickup with a dry basin")
     visits = re.findall(r"^INTAKE tick=(\d+) actor=(\w+) phase=AwaitingCredit source=\S+ at=(\S+)", log, re.M)
-    at_bank = Counter(actor for _, actor, point in visits
-                      if point in ("94.50,68.50,5.00", "96.50,68.50,5.00"))
+    at_bank = Counter(actor for _, actor, point in visits if at_pickup(point))
     require(not (produced - at_bank), "Shore pickup without a matching visit to the warehouse basin")
     print("Shore pickups", sum(produced.values()), "visit steps", [int(tick) for tick, _, _ in visits])
 

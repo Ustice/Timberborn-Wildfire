@@ -27,6 +27,10 @@ class DistrictWeatherTests(unittest.TestCase):
         visit = "INTAKE tick=12 actor=first phase=AwaitingCredit source=pond at=94.50,68.50,5.00"
         pickup = ("first", "-")
         check_shore(visit, [pickup, ("second", "tank")], "paper-pond")
+        check_shore(visit.replace("68.50", "68.44"), [pickup], "paper-bank")
+        for point in ("94.50,68.30,5.00", "95.50,68.50,5.00", "96.50,68.50,6.00"):
+            with self.assertRaises(ValueError):
+                check_shore(visit.split("at=")[0] + "at=" + point, [pickup], "paper-bank")
         for wrong in [[pickup, pickup], [("second", "-")]]:
             with self.assertRaises(ValueError):
                 check_shore(visit, wrong, "paper-pond")

@@ -947,7 +947,11 @@ The full-storage regression uses `paper-bank`. Confirm actual stock of
 shore pickups and a matching disposition for every bucket. A filled
 pond alone does not establish that a worker used it.
 
-Use `paper-bank-markers` to select the first volunteer who fetches water.
+Use `paper-bank-markers` to select a fetching volunteer within ten tiles
+of the basin. This keeps the game at 3× until a volunteer approaches
+the water. Slowing down at the first assignment can change which worker
+gets there in time. If the target goes out and the selected beaver brings
+the water back, that trip cannot establish an empty return after a throw.
 The audit checks the visible bucket at pickup, delivery and empty return
 against the worker's actual model, then checks that the marker disappears.
 For a pre-marker build use `paper-bank-panel` to check only the panel and rig.

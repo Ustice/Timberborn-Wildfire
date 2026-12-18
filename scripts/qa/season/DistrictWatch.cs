@@ -83,7 +83,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     {
         var floor = mode switch
         {
-            _ when WarehouseBell.HasBasin(mode) => new Vector3Int(95, 68, 4),
+            _ when WarehouseBell.HasBasin(mode) => WarehouseBell.BasinFloor,
             "crossing" or "crossing-empty" => new Vector3Int(35, 26, 3),
             "path" or "path-empty" => new Vector3Int(37, 20, 3),
             "empty" or "filled" or "stairs" or "stairs-empty" => new Vector3Int(32, 27, 2),

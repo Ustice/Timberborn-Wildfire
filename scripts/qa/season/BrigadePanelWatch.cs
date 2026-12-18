@@ -112,15 +112,19 @@ public sealed class BrigadePanelWatch(EntityRegistry entities, EntitySelectionSe
 
     public bool WatchDelivery { get; private set; } = File.Exists(FileAt("delivery-panel"));
 
-    // Follow the first real shore trip without changing the worker's assignment.
+    // A distant volunteer can leave first and arrive after the fire goes
+    // out. Observe a runner near the basin without changing any assignment.
     public void FollowDelivery(FireBellPreparationFragment panel, SpeedManager speed, long revision)
     {
         if (revision > 60) throw new TimeoutException("No complete warehouse delivery");
         if (!selected)
         {
+            var floor = WarehouseBell.BasinFloor;
+            var bank = new Vector3(floor.x + .5f, floor.z + 1, floor.y + .5f);
             foreach (var entity in entities.Entities)
             {
                 if (entity.GetComponent<BorrowedDutyExecutor>()?.Phase != BorrowedDutyPhase.FetchingWater) continue;
+                if (Vector3.Distance(entity.Transform.position, bank) > 10f) continue;
                 Select(entity.EntityId.ToString());
                 speed.ChangeSpeed(1);
                 break;

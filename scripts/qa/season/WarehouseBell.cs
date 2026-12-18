@@ -18,6 +18,8 @@ namespace Wildfire.Research;
 
 internal static class WarehouseBell
 {
+    internal static readonly Vector3Int BasinFloor = new(95, 68, 4);
+
     internal static bool HasBasin(string mode) => mode is "paper-pond" or "paper-bank" or "paper-ready" or "paper-room" or "paper-dry";
     internal static bool Enabled(string mode) => HasBasin(mode) || mode is "paper-watch" or "paper-staff" or "paper-isolated";
     internal static bool Participates(string mode) => Enabled(mode) && mode != "paper-watch";
