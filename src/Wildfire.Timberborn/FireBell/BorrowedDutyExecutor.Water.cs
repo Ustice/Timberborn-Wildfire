@@ -52,7 +52,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     internal bool PrepareWaterOffer(Workplace donor)
     {
         if (!CanReceiveWaterOffer(donor)) return false;
-        _returnBehavior.PrepareRecovery();
+        if (!_returnBehavior.RecoveryPrepared) _returnBehavior.PrepareRecovery();
         return true;
     }
 

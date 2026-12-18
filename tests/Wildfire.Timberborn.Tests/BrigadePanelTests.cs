@@ -25,6 +25,16 @@ public sealed class BrigadePanelTests
     }
 
     [Fact]
+    public void RangeAdviceYieldsToActualCrewActivityAndKeeperChanges()
+    {
+        var distant = BellStandby.OutOfRange;
+        Assert.Equal("Wildfire.FireBell.OutOfRange", default(BrigadeActivity).Message(distant, 0, true));
+        Assert.Equal("Wildfire.FireBell.Calling", default(BrigadeActivity).Message(distant, 1, true));
+        Assert.Equal("Wildfire.FireBell.Fetching", new BrigadeActivity(1, 0, 0).Message(distant, 0, true));
+        Assert.Equal(BellStandby.NoKeeper, BrigadePanel.CurrentStandby(distant, BellStandby.NoKeeper, true));
+    }
+
+    [Fact]
     public void KeeperChangesDoNotWaitForTheNextDispatchSurvey()
     {
         var vacant = BellStandby.NoKeeper;

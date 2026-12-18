@@ -106,7 +106,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         (actor, recovery, rig, speed) = StaffRunner(host, owner, bucket, workplace, navigation);
         var manager = actor.GetComponent<BehaviorManager>();
         var worker = actor.GetComponent<Worker>();
-        if (saved != null || spare == null)
+        if (saved != null || !withSupply)
         {
             recovery.PrepareRecovery();
             Require(recovery.RecoveryPrepared, recovery.UnsupportedReason ?? "Missing recovery");
@@ -132,8 +132,8 @@ internal sealed partial class BucketWalkBench : IDisposable
             Require(selector.TryFindTarget(origin, bell.Access.Accesses[0], out var warden) && warden == new WardenTarget(fire, approach),
                 "Warden could not use the corner");
         }
-        if (saved == null && spare != null) DispatchWhileBusy(workplace, navigation);
-        else if (saved == null && backup) DispatchTank(workplace, dryShore == null);
+        if (saved == null && (spare != null || dryShore != null)) DispatchWhileBusy(workplace, navigation);
+        else if (saved == null && backup) DispatchTank(workplace, true);
         else if (saved == null)
         {
             recovery.BindReturn(depot);
@@ -208,6 +208,52 @@ internal sealed partial class BucketWalkBench : IDisposable
         Set(manager, "_rootBehaviors", AdultRoots());
         recovery.PostInitializeEntity();
         return (actor, recovery, rig, speed);
+    }
+
+    private void DispatchWhileBusy(Workplace workplace, INavigationService navigation)
+    {
+        var other = new GameObject("Colleague at work");
+        var cargo = Empty<Inventory>();
+        var (busy, binding, _, _) = StaffRunner(other, Entity(null), cargo, workplace, navigation);
+        var manager = busy.GetComponent<BehaviorManager>();
+        var job = busy.GetComponent<WalkToPositionExecutor>();
+        var colleague = busy.GetComponent<Worker>();
+        var ready = actor.GetComponent<Worker>();
+        Set(manager, "_runningExecutor", job);
+        try
+        {
+            var crews = bell.Mobilization;
+            var near = host.transform.position;
+            var far = bell.Access.Accesses[0] + Vector3.right * (FireBellStation.ResponseRange + .25f);
+            Set(workplace, "_assignedWorkers", new List<Worker> { colleague });
+            other.transform.position = far;
+            crews.UpdateSingleton();
+            var status = crews.Observe(bell);
+            Debug.Log($"BENCH range standby={status.Standby} pending={status.Pending} staffed={bell.Staffing.Staffed}");
+            Require(status.Standby == BellStandby.OutOfRange && status.Pending == 0 && bell.Staffing.Staffed == 1,
+                "A staffed but distant crew got no range guidance");
+            Require(!binding.RecoveryPrepared && !recovery.RecoveryPrepared, "Distant workplace armed without an offer");
+            Set(crews, "_nextRefresh", 0f);
+            // Test a colleague one tile away on a shore trip. A dry-bank
+            // backup trip can be shared at the same surveyed departure.
+            other.transform.position = spare != null ? near + Vector3.right : near;
+            if (spare != null) DispatchSpare(workplace);
+            else
+            {
+                Set(workplace, "_assignedWorkers", new List<Worker> { colleague, ready });
+                DispatchTank(workplace, false);
+            }
+            Require(!crews.IsArmedAt(workplace) && !crews.TryOffer(workplace, busy) &&
+                busy.Phase == BorrowedDutyPhase.Idle && !binding.ReturnAssigned && cargo.IsEmpty &&
+                !string.IsNullOrEmpty(manager.RunningExecutor.Name), "Stole a busy worker or duplicated a trip");
+            Debug.Log($"BENCH coworker took the bucket, tank={actor.PendingTank != null}, first worker still on the job");
+        }
+        finally
+        {
+            Set(workplace, "_assignedWorkers", new List<Worker> { ready });
+            busy.DeleteEntity();
+            UnityEngine.Object.DestroyImmediate(other);
+        }
     }
 
     private void StaffDistrict(EntityRegistry registry, DistrictCenter district, Workplace workplace, Inventory depot,

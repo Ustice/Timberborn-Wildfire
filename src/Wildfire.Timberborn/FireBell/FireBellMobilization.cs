@@ -64,6 +64,11 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
                 bell.BeginSurvey();
                 bell.Standby = Prepare(bell);
             }
+            // The next employee to ask for work may be a new hire. Prepare
+            // recovery only at workplaces with an offer, before Decide runs.
+            foreach (var workplace in _offers.Keys)
+                foreach (var worker in workplace.AssignedWorkers)
+                    worker.GetComponent<BorrowedDutyExecutor>()?.PrepareWaterOffer(workplace);
         }
         catch (Exception failure)
         {
@@ -133,6 +138,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         }
         return key switch
         {
+            "Wildfire.FireBell.OutOfRange" => loc.T(key, FireBellStation.ResponseRange),
             "Wildfire.FireBell.AllReturning" => loc.T(key, activity.Returning),
             "Wildfire.FireBell.AllReturningWithWater" => loc.T(key, activity.Returning, activity.WithWater),
             _ => loc.T(key)
@@ -156,12 +162,14 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         if (bell.Staffing.Shortage is { } shortage) return shortage;
         List<Volunteer>? waiting = null;
         bool considerTanks = bell.AllowTankWater && active == 0 && PendingCount(bell) == 0;
-        void OfferShore(Volunteer volunteer)
+        bool OfferShore(Volunteer volunteer)
         {
-            if (!PrepareTrip(bell, volunteer, ref standby) && considerTanks)
-                (waiting ??= new()).Add(volunteer);
+            if (PrepareTrip(bell, volunteer, ref standby)) return true;
+            if (considerTanks) (waiting ??= new()).Add(volunteer);
+            return false;
         }
 
+        bool distant = false, nearby = false;
         Volunteer? blocked = null;
         int count = 0;
         foreach (var donor in Roster.Workplaces.Snapshot)
@@ -172,12 +180,14 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             foreach (var worker in donor.Workplace.AssignedWorkers.ToArray())
             {
                 var actor = worker.GetComponent<BorrowedDutyExecutor>();
-                if (actor is null || _active.ContainsKey(actor) || !actor.PrepareWaterOffer(donor.Workplace)) continue;
-                // Prepare recovery for the rest of the workplace too, outside
-                // native job arbitration. One planned trip serves the whole team.
-                if (_offers.ContainsKey(donor.Workplace)) continue;
+                if (actor is null || _active.ContainsKey(actor) || !actor.CanReceiveWaterOffer(donor.Workplace)) continue;
                 var origin = actor.ResponseOrigin;
-                if ((origin - anchor).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange) continue;
+                if (!InRange(bell, origin))
+                {
+                    distant = true;
+                    continue;
+                }
+                nearby = true;
                 var aim = _targets.FindVolunteerAim(origin, anchor, FireBellStation.ResponseRange);
                 if (aim is not { } target)
                 {
@@ -193,9 +203,10 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
                     if (standby == BellStandby.NoVolunteer) standby = BellStandby.NoApproach;
                     continue;
                 }
-                OfferShore(volunteer);
+                if (OfferShore(volunteer)) break;
             }
         }
+        if (distant && !nearby && active == 0 && PendingCount(bell) == 0) return BellStandby.OutOfRange;
         // Spend at most one extra shoreline survey per bell per refresh.
         // Rotate so one unreachable workplace cannot starve the others.
         if (blocked is { } backup && active + PendingCount(bell) < FireBellStation.BrigadeLimit)
@@ -345,16 +356,17 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
 
     internal bool TryOffer(Workplace workplace, BorrowedDutyExecutor actor)
     {
-        if (!IsArmedAt(workplace) || _active.ContainsKey(actor)) return false;
+        if (!actor || !IsArmedAt(workplace) || _active.ContainsKey(actor)) return false;
         var offer = _offers[workplace];
-        if (!actor || !InRange(offer.Bell, actor.ResponseOrigin)) return false;
+        var origin = actor.ResponseOrigin;
+        if (!InRange(offer.Bell, origin)) return false;
         var trip = offer.Trip;
-        if (!ReferenceEquals(offer.Actor, actor) && !actor.ResponseOrigin.Equals(offer.Origin))
+        if (!ReferenceEquals(offer.Actor, actor) && !origin.Equals(offer.Origin))
         {
             // A different start can change the return route and whether a
             // shore trip is possible. Never extend tank permission to it.
             if (trip.FromTank || !actor.CanReceiveWaterOffer(workplace) ||
-                actor.FindReturnInventory(actor.ResponseOrigin, offer.Bell) is not { } storage) return false;
+                actor.FindReturnInventory(origin, offer.Bell) is not { } storage) return false;
             trip = trip with { ReturnInventory = storage };
         }
         // TryLaunchWater checks the actual employee, both walks, equipment,

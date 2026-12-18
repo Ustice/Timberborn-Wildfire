@@ -1,8 +1,5 @@
 using System.IO;
 using Timberborn.BehaviorSystem;
-using Timberborn.EnterableSystem;
-using Timberborn.WalkingSystem;
-using Timberborn.CharacterNavigation;
 using Timberborn.WorldPersistence;
 using Timberborn.WorldSerialization;
 using Timberborn.BlockingSystem;
@@ -81,34 +78,6 @@ internal sealed partial class BucketWalkBench
         spare.OnEnterFinishedState();
     }
 
-    private void DispatchWhileBusy(Workplace workplace, INavigationService navigation)
-    {
-        var other = new GameObject("Colleague at work");
-        var cargo = Empty<Inventory>();
-        var (busy, binding, _, _) = StaffRunner(other, Entity(null), cargo, workplace, navigation);
-        var manager = busy.GetComponent<BehaviorManager>();
-        var job = busy.GetComponent<WalkToPositionExecutor>();
-        var colleague = busy.GetComponent<Worker>();
-        var ready = actor.GetComponent<Worker>();
-        Set(manager, "_runningExecutor", job);
-        Set(workplace, "_assignedWorkers", new List<Worker> { colleague, ready });
-        try
-        {
-            DispatchSpare(workplace);
-            var crews = bell.Mobilization;
-            Require(!crews.IsArmedAt(workplace) && !crews.TryOffer(workplace, busy) &&
-                busy.Phase == BorrowedDutyPhase.Idle && !binding.ReturnAssigned && cargo.IsEmpty &&
-                !string.IsNullOrEmpty(manager.RunningExecutor.Name), "Stole a busy worker or duplicated a trip");
-            Debug.Log("BENCH coworker took the bucket while the first worker continued a native job");
-        }
-        finally
-        {
-            Set(workplace, "_assignedWorkers", new List<Worker> { ready });
-            busy.DeleteEntity();
-            UnityEngine.Object.DestroyImmediate(other);
-        }
-    }
-
     private void DispatchSpare(Workplace workplace)
     {
         var service = spare.GetComponent<DistrictBuilding>();
@@ -143,7 +112,13 @@ internal sealed partial class BucketWalkBench
 
         Set(crews, "_nextRefresh", 0f);
         crews.UpdateSingleton();
-        Require(crews.IsArmedAt(workplace), "No shore trip with room at a second bell");
+        Require(crews.IsArmedAt(workplace) && !recovery.RecoveryPrepared, "No shore trip with room at a second bell");
+        // The second worker joins after the workplace already has an offer.
+        Set(workplace, "_assignedWorkers", new List<Worker> { workplace.AssignedWorkers.Single(), actor.GetComponent<Worker>() });
+        Set(crews, "_nextRefresh", 0f);
+        crews.UpdateSingleton();
+        Require(recovery.RecoveryPrepared && crews.Observe(bell).Pending == 1,
+            "A new coworker could not answer an outstanding call");
         Set(validator, "<IsMarkedForEmptying>k__BackingField", true);
         ExpectOverflow(false);
         Require(!crews.TryOffer(workplace, actor) && !actor.HasReservations && bucket.IsEmpty &&
@@ -155,6 +130,11 @@ internal sealed partial class BucketWalkBench
         var first = workplace.AssignedWorkers.First().GetComponent<BorrowedDutyExecutor>();
         Require(crews.IsArmedAt(workplace) && !crews.TryOffer(workplace, first) && crews.IsArmedAt(workplace),
             "Busy employee should leave the shore trip available");
+        var departure = host.transform.position;
+        host.transform.position = bell.Access.Accesses[0] + Vector3.right * (FireBellStation.ResponseRange + .25f);
+        Require(!crews.TryOffer(workplace, actor) && !actor.ReturnAssigned && crews.IsArmedAt(workplace),
+            "Coworker answered from outside the bell range");
+        host.transform.position = departure;
         Require(crews.TryOffer(workplace, actor) && recovery.ReturnDestination == spare.Returns &&
             !actor.HasReservations && !bell.AllowTankWater, "Ready coworker could not take tankless shore trip");
     }

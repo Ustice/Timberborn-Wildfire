@@ -189,6 +189,7 @@ Wildfire.FireBell.NoParticipation,Fire in range. Enable fire brigade duty at a w
 Wildfire.FireBell.Participants,Brigade workplaces · {0} opted in · {1} staffed,
 Wildfire.FireBell.NoCrew,Fire in range. Staff a workplace with brigade duty enabled this shift.,
 Wildfire.FireBell.NoVolunteer,Waiting for an available volunteer in this district.,
+Wildfire.FireBell.OutOfRange,Volunteers are more than {0} tiles from this bell. Enable brigade duty at a closer workplace.,
 Wildfire.FireBell.NoStorage,Volunteers need a safe route to return unused water to an open Fire Bell or tank.,
 Wildfire.FireBell.AllowTank,Allow tank water as backup,
 Wildfire.FireBell.TankHelp,One volunteer can use a tank if no shore trip is safe. Half of each tank stays unreserved.,

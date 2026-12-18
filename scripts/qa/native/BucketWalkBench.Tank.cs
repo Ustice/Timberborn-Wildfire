@@ -133,6 +133,11 @@ internal sealed partial class BucketWalkBench
         bell.AllowTankWater = false;
         Require(!crews.IsArmedAt(workplace) && !crews.TryOffer(workplace, actor), "Accepted revoked offer");
         bell.AllowTankWater = true;
+        var departure = host.transform.position;
+        host.transform.position += Vector3.right;
+        Require(!crews.TryOffer(workplace, actor) && !actor.ReturnAssigned && tank.AmountInStock("Water") == 30,
+            "Backup permission transferred to an unsurveyed position");
+        host.transform.position = departure;
         Require(crews.IsArmedAt(workplace) && crews.TryOffer(workplace, actor), $"Missing backup, {bell.Standby}");
         Require(crews.Observe(bell).FetchingTank, "Panel missed tank pickup");
         Require(actor.PendingTank == tank && actor.PendingIntake == null && !actor.HasReservations &&
