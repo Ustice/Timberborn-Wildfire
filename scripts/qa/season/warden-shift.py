@@ -93,11 +93,50 @@ def check_restart(parent, log, steps, end):
     print("Restart matched the uninterrupted water transfers and", len(steps), "active field records")
 
 
+def check_closure(folder, log, loc, before):
+    opening = Reading(folder/"opening.timber", 128)
+    end = Reading(folder/"after-closure.timber", 128)
+    check_elapsed(opening, end, observed_steps(folder, log))
+    require(crew(world(opening.path)) == crew(world(end.path)), "Changed Warden, station or water")
+    steps = decode((folder/"cooling.bin").read_bytes())
+    require(end.tick - opening.tick >= 20 and list(steps) == list(range(opening.tick+1, end.tick+1))
+            and steps[end.tick] == projection(end), "Missing field steps or final save mismatch")
+    footprint = [x + 128*y + 16384*z for x in range(65, 68) for y in range(65, 68) for z in range(16, 19)]
+    hot = {tick-opening.tick for tick, row in steps.items()
+           if any((row.get(i, (0,))[0] >> 4 & 15) >= 5 for i in footprint)}
+    require(hot and max(hot) < end.tick-opening.tick, "Station never heated or never cooled")
+    rows = re.findall(r"^SHIFT_STABLE age=(\d+) open=(\w+) paused=False hot=(\w+) damaged=False "
+                      r"operational=(\w+) staff=(\d+) status=(.+)$", log, re.M)
+    require(len(rows) == log.count("SHIFT_STABLE ") and rows and rows[0][0] == "0" and
+            rows[0][-1] == loc["Wildfire.Warden.Ready"], "Station did not start ready or unexpected state")
+    seen = returned = False
+    for age, unblocked, danger, operational, staff, label in rows:
+        closed = int(age) in hot
+        require(unblocked == str(not closed) and danger == str(closed), "Blocker disagrees with heat")
+        require(operational == str(before or not closed), "Unexpected station availability")
+        if closed:
+            expected = "NoWorker" if before else "Hot"
+            require(staff == "0" and label == loc["Wildfire.Warden." + expected], "Wrong closure explanation")
+            seen = True
+        elif int(age) > max(hot):
+            require(label != loc.get("Wildfire.Warden.Hot"), "Stale closure after cooling")
+            if staff == "1" and label == loc["Wildfire.Warden.NoFire"]:
+                returned = True
+    require(seen and returned, "Missing stable closure or return to watch")
+    print("Station closed at", sorted(hot), "and resumed watch with the same Warden and five water")
+
+
 def audit(folder, source):
     check_archive(folder)
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Source changed")
     mode = (folder/"warden-shift").read_text()
     log = (folder/"game.log").read_text()
+    require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
+    with (folder/"probe"/"Localizations"/"enUS.csv").open() as file:
+        loc = {r[0]: r[1] for r in csv.reader(file) if len(r) >= 2}
+    if mode in ("closure-before", "closure"):
+        check_closure(folder, log, loc, mode == "closure-before")
+        return
     idle = mode == "idle"
     waited = 0
     if idle:
@@ -110,9 +149,6 @@ def audit(folder, source):
     delayed = mode in ("standby", "resume")
     daytime = mode in ("day", "empty") or delayed
     require(daytime or mode in ("watch", "night"), "Unknown trial")
-    require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
-    with (folder/"probe"/"Localizations"/"enUS.csv").open() as file:
-        loc = {r[0]: r[1] for r in csv.reader(file) if len(r) >= 2}
     rows = re.findall(r"^SHIFT hours=(\w+) status=(.+?) review=(.*)$", log, re.M)
     require([r[0] for r in rows] == (["True"] if daytime else ["True", "False"]), "Missing shift evidence")
     for hours, status, review in rows:

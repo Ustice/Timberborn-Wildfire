@@ -7,9 +7,9 @@ import { watchRecovery } from "./recovery";
 const [parent, requested = "watch", ...extra] = Bun.argv.slice(2);
 const inspectTank = requested === "tank";
 const mode = inspectTank ? "empty" : requested;
-if (inspectTank && !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)
-  throw new Error("Pin the player compute bundle for the Warden tank check");
-const modes = ["watch", "day", "night", "idle", "standby", "resume", "empty"];
+if ((inspectTank || mode.startsWith("closure")) && !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)
+  throw new Error("Pin the player compute bundle for the Warden check");
+const modes = ["watch", "day", "night", "idle", "standby", "resume", "empty", "closure-before", "closure"];
 if (extra.length || !modes.includes(mode)) throw new Error("Expected " + [...modes, "tank"].join(", "));
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "")) throw new Error("Expected archived Warden trial");
 const previous = join(layout.runs, parent);

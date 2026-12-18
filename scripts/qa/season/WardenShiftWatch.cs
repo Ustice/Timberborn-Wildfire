@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Timberborn.BlockSystem;
+using Timberborn.BlockingSystem;
+using Timberborn.Buildings;
 using Timberborn.CameraSystem;
 using Timberborn.CharacterModelSystem;
 using Timberborn.CoreUI;
@@ -21,7 +23,7 @@ using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Research;
 
-// Use the district clock and normal assignments. Only the shortage trial changes stock.
+// Use the district clock and normal assignments. The shortage trial removes water. The closure trial adds heat.
 public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
     SpeedManager speed, IDayNightCycle clock, GroveBurn burn, WardenStationFragment panel, ILoc loc, FireSafetyField field, PlayerClock dispatches, TimberbornFireRuntime runtime)
 {
@@ -69,6 +71,12 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
         }
         if (Time.realtimeSinceStartup > deadline || clock.DayNumber != 216)
             throw new InvalidDataException("Missed shift change");
+        if (mode is "closure" or "closure-before")
+        {
+            if (!ObserveClosure()) return;
+            Finish("after-closure");
+            return;
+        }
         if (ignition is long start)
         {
             if (trial == "idle" && !sawFlames && field.Revision >= start + 2)
@@ -201,6 +209,45 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
         Capture($"tank-{phase}");
         settled = 0;
         tankStage++;
+    }
+
+    private bool ObserveClosure()
+    {
+        if (++frame == 20)
+        {
+            // Heat the three layers of this station’s footprint together
+            // so lateral diffusion cannot drain a single hot cell before sampling.
+            var grid = new Wildfire.Core.FireGrid(128, 128, 33);
+            for (int z = 16; z <= 18; z++)
+            for (int y = 65; y <= 67; y++)
+            for (int x = 65; x <= 67; x++)
+                runtime.RegisterChange(new Wildfire.Core.FireSimChange(grid.ToIndex(x, y, z), SetHeat: 15));
+            speed.ChangeSpeed(2);
+        }
+        if (frame < 10) return false;
+        var status = Member<Label>(panel, "_status");
+        var fire = station.GetComponent<OwnedStructureFireStatus>();
+        bool Flag(string name) => (bool)typeof(OwnedStructureFireStatus)
+            .GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(fire);
+        string current = $"open={station.GetComponent<BlockableObject>().IsUnblocked} paused={station.GetComponent<PausableBuilding>().Paused} " +
+            $"hot={Flag("Dangerous")} damaged={Flag("Damaged")} operational={station.Operational} " +
+            $"staff={station.Workplace.NumberOfAssignedWorkers} status={status.text}";
+        if (prior != current)
+        {
+            Debug.Log($"SHIFT_CLOSURE age={field.Revision-opening} {current}");
+            prior = current;
+            settled = 0;
+        }
+        if (++settled == 5)
+        {
+            if (status.panel == null || status.worldBound.width <= 0)
+                throw new InvalidDataException("Station panel hidden");
+            Debug.Log($"SHIFT_STABLE age={field.Revision-opening} {current}");
+            Capture($"station-{frame}");
+        }
+        if (field.Revision - opening < 20) return false;
+        speed.ChangeSpeed(0);
+        return speed.CurrentSpeed == 0;
     }
 
     private void Inspect(bool offDuty)

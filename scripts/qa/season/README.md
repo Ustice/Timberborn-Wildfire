@@ -764,6 +764,16 @@ Set `WILDFIRE_CONTACT_WATCH=1 WildfireStageTrace=true` for the held factory tria
 
 The audit checks the interrupted doses at step 3, native save contents after injury, and no second injury during continued contact. The step 3 restart must reproduce the same two outcomes. The unmodified factory trial is a separate control for ordinary movement.
 
+### A station closed by heat
+
+Run `bun scripts/qa/season/warden-shift.ts PARENT closure-before` with 0.1.0.47
+and `closure` with the updated player package. Use the same day 216 save
+as the daytime shift check and pin the compute bundle in both runs. The
+observer selects the station and heats its footprint once. It never pauses
+the building, changes employment or removes water. Compare the panel with
+native blocking and the independently recorded field. Watch through cooling
+and the return to duty. Keep the saves, captures and logs private.
+
 ### Two sprays from one Warden tank
 
 Set `WILDFIRE_WARDEN_FOAM=1` on a fresh `iron.ts stocked-standard PARENT_ID` with the pinned shader and no artificial smoke. The private observer checks that the Grease Factory still offers Grease and adds one finished cartridge to the empty station. Normal jobs deliver the water. The auditor checks the first wet cell, the equipment and station before and between shots, a bubble capture, the distinct applications and the refill at dawn. The instant between shots can be brief. Finishing a native tick to save can move the worker from retargeting to the next approach.

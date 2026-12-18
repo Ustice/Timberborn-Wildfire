@@ -67,7 +67,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   // the same archived input. Continuations retain the parent shader.
   const comparison = marker === "brigade-panel" || marker === "bakery" || marker === "ash-loss" || surfaces || (survey && ["ordinary", "ordinary-before", "survey", "berries", "pair"].includes(mode)) || (marker === "crop" && (mode === "plots" || mode === "plots-control")) ||
     (marker === "heat-view" && mode === "air") ||
-    (marker === "warden-shift" && (mode === "idle" || existsSync(join(path, "warden-tank")))) ||
+    (marker === "warden-shift" && (mode === "idle" || mode.startsWith("closure") || existsSync(join(path, "warden-tank")))) ||
     marker === "factory-day" || marker === "bell-review" || marker === "bell-backup" || (marker === "bell-spread" && mode === "seeded") ||
     (marker === "tank" && mode === "start") ||
     (marker === "timber" && mode === "burn") ||
