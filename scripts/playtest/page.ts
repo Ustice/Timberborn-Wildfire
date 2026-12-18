@@ -8,6 +8,7 @@ const highlights = new Map([
   ["0.1.0.6", "Rebuild a damaged Smelter, Bakery or Grill once it cools. Make room in storage so haulers can clear it. Builders need the full construction cost. Your recipe and workplace settings carry over."],
   ["0.1.0.7", "Look for the yellow brigade buckets with a dark zigzag. Select a beaver to tell the keeper from a volunteer and follow a bucket from pickup to return. The Fire Bell now distinguishes a heat closure from a missing keeper."],
   ["0.1.0.8", "Gatherers collect loose ash without a flag priority. Pick a grade to restrict ash pickups or prioritize a plant to put ordinary gathering first. Fertile ash stays beneath living plants."],
+  ["0.1.0.46", "Select a Folktails Fire Bell during a response. Pan until two volunteers sharing a path reach the left or right edge of the screen. Their bucket markers should stay separate and visible. Blue means full and gold means empty."],
   ["0.1.0.45", "Select a volunteer after removing the only Fire Bell on the way back from a fire. The blue bucket should stay visible while the beaver holds unused water, even after a reload. Build another bell nearby and watch for the deposit."],
   ["0.1.0.44", "Wildfire spends less time checking trees and buildings during fire updates. Brief pauses can still occur before the first fire. Watch for them at each speed on a fresh Plains map."],
   ["0.1.0.42", "Select a Fire Bell keeper to check whether they’ve reached the bell, gone off duty or lost access to the post. Volunteers still carry the buckets."],
