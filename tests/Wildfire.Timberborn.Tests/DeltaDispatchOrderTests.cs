@@ -31,6 +31,26 @@ public sealed class DeltaDispatchOrderTests : ITimberbornFireDebugVisualSink, IT
         Assert.Equal(0, result.AlertCount);
     }
 
+    [Fact]
+    public void FailedBeginPreservesEventCountsAndIndependentGameplay()
+    {
+        _reject = true;
+        var result = Consumer().Consume(7, _source);
+        Assert.Equal(["debug 9", "debug 2", "effects begin", "effects end", "gameplay 9", "gameplay 2",
+            "alerts begin"], _calls);
+        Assert.Equal(2, result.VisualEffectEventCount);
+        Assert.Equal(1, result.VisualEffectFailureCount);
+        Assert.Equal(2, result.AlertCount);
+    }
+
+    private bool _reject;
+
+    private void Begin(string stage)
+    {
+        _calls.Add(stage);
+        if (_reject) throw new InvalidOperationException("Failed begin");
+    }
+
     private TimberbornFireDeltaConsumer Consumer() => new(NullTimberbornFireLogSink.Instance,
         new(debugVisualSink: this, visualEffectSink: this, gameplayConsequenceSink: this, alertSink: this));
 
@@ -43,11 +63,11 @@ public sealed class DeltaDispatchOrderTests : ITimberbornFireDebugVisualSink, IT
         _calls.Add($"debug {state.CellIndex}");
     }
 
-    public void BeginVisualEffectDispatch(uint tick) => _calls.Add("effects begin");
+    public void BeginVisualEffectDispatch(uint tick) => Begin("effects begin");
     public void UpdateVisualEffect(TimberbornFireVisualEffectEvent effectEvent) => _calls.Add($"effect {effectEvent.CellIndex}");
     public void CompleteVisualEffectDispatch(uint tick) => _calls.Add("effects end");
     public void ApplyConsequence(TimberbornFireGameplayConsequence consequence) => _calls.Add($"gameplay {consequence.CellIndex}");
-    public void BeginAlertDispatch(uint tick) => _calls.Add("alerts begin");
+    public void BeginAlertDispatch(uint tick) => Begin("alerts begin");
     public void PublishAlert(TimberbornFireAlertEvent alertEvent) => _calls.Add($"alert {alertEvent.CellIndex}");
     public void CompleteAlertDispatch(uint tick) => _calls.Add("alerts end");
 }
