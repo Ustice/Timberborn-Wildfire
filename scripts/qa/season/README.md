@@ -851,6 +851,15 @@ In both connected trials the first warning should say the fire began before
 the keeper reached the bell. Check that the keeper arrives after the warning.
 The disconnected trial should still explain the missing path.
 
+For the connected pair, leave the bell selected. Compare the real panel
+with district membership, entrance, operational state and heat and damage
+flags. When heat reaches the bell, the keeper can lose the job without a
+change in the road connection. The panel must explain the closure even if
+the dispatcher's internal status now reports a vacancy. If the bell cools
+and reopens, the keeper line should return. Watch the workplace counts and
+actual bucket trips separately. A workplace with someone on shift may still
+have no worker free to answer the call.
+
 Use `district_weather.py` on the first two runs from the same kit. Compare
 the first throw with the first change in the active field, then check peak,
 cumulative and remaining burning tiles. The observer checks tank and bucket

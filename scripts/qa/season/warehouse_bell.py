@@ -9,6 +9,7 @@ from check import Reading, require
 from cooling import projection
 from district import duties, water_trips
 from factory import read_world
+from warehouse_panel import check_panel, check_reserve
 
 BASIN_MODES = ("paper-pond", "paper-bank", "paper-ready", "paper-room", "paper-dry")
 BELL_MODES = ("paper-isolated", "paper-watch", "paper-staff", *BASIN_MODES)
@@ -42,7 +43,11 @@ def verify_setup(entities, log, mode):
                 and e["Components"]["BlockObject"]["Coordinates"] == {"X": 83, "Y": 67, "Z": 5}]
     require(hauling["Workplace"]["DesiredWorkers"] == 4, "No job freed for keeper")
     links = re.findall(r"^BELL_LINK tick=(\d+) district=(\w+) instant=\w+ operational=(\w+)", log, re.M)
-    require(links == [("0", str(not isolated), "True")], "Unexpected change in district membership")
+    if mode in ("paper-watch", "paper-staff") and re.search(r"^BELL_LINK .* hot=", log, re.M):
+        check_panel(log, permit)
+    else:
+        # Archived recordings and the other fixtures have no paired panel evidence.
+        require(links == [("0", str(not isolated), "True")], "Unexpected change in district membership")
     staffed = re.search(r"^DISTRICT tick=(\d+) staff=1 keeper=True ", log, re.M)
     if isolated:
         require(not staffed and "status=Link the Fire Bell entrance to a District Center with a path." in log,
@@ -139,6 +144,8 @@ def audit_bell(folder, log, mode, start, end, final):
     rows = duties(log)
     pours = water_trips(rows, closing, ignition=0)
     check_buckets(flow, rows, pours)
+    if "WAREHOUSE_PANEL " in log:
+        check_reserve(log, closing, sum(flow.deposits.values()))
     if (folder / "delivery-panel").exists():
         from brigade_panel import check_delivery
         check_delivery(folder, log, rows)
@@ -152,4 +159,4 @@ def audit_bell(folder, log, mode, start, end, final):
         check_shore(log, flow.pickups, mode)
     periods, steps = duty_cost(rows, end.tick)
     print("Duties", periods, "volunteer steps", steps, "shore throws", len(pours) - flow.tank_throws, "tank throws", flow.tank_throws,
-          "tank returns", flow.tank_returns, "total tank change", sum(after.values()) - sum(before.values()))
+          "unused tank draws returned", flow.tank_returns, "total tank change", sum(after.values()) - sum(before.values()))

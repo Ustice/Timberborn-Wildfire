@@ -9,6 +9,8 @@ using Timberborn.Goods;
 using Timberborn.TemplateSystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
+using UnityEngine.UIElements;
+using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.FireBell;
 using Wildfire.Timberborn.FireResponse;
 
@@ -70,11 +72,29 @@ internal static class WarehouseBell
         return ledger;
     }
 
+    internal static bool WatchPanel(string mode) => mode is "paper-staff" or "paper-watch";
+
+    private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
+    private static readonly FieldInfo Status = typeof(FireBellPreparationFragment).GetField("_status", Private);
+    private static readonly PropertyInfo Hot = typeof(OwnedStructureFireStatus).GetProperty("Dangerous", Private);
+    private static readonly PropertyInfo Damaged = typeof(OwnedStructureFireStatus).GetProperty("Damaged", Private);
+    private static string lastText;
+
+    internal static void ObservePanel(FireBellPreparationFragment panel, long tick)
+    {
+        if (Status.GetValue(panel) is not Label { panel: not null } label ||
+            string.IsNullOrEmpty(label.text) || lastText == label.text) return;
+        lastText = label.text;
+        Debug.Log($"WAREHOUSE_PANEL tick={tick} text=" + label.text.Replace("\n", " / "));
+    }
+
     internal static string Connection(FireBellStation bell)
     {
         var link = bell.GetComponent<DistrictBuilding>();
+        var status = bell.GetComponent<OwnedStructureFireStatus>();
         var door = bell.GetComponent<BlockObject>().PositionedEntrance.Coordinates;
         return $"district={link.District != null} instant={link.InstantDistrict != null} operational={bell.Operational} " +
+            $"hot={Hot.GetValue(status)} damage={Damaged.GetValue(status)} " +
             $"door={door} entrance={bell.Access.Accesses.FirstOrDefault()} unblocked={bell.Access.UnblockedSingleAccess}";
     }
 }

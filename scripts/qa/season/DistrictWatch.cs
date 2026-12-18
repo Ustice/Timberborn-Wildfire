@@ -324,7 +324,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         if (warehouse)
         {
             waterLedger = WarehouseBell.Prepare(entities, bell, choice);
-            if (choice == "paper-isolated") selection.Select(bell);
+            if (choice == "paper-isolated" || WarehouseBell.WatchPanel(choice)) selection.Select(bell);
         }
         if (choice is "volunteers" or "prepared" || WarehouseBell.Participates(choice))
             foreach (var donor in donors) donor.SetVolunteers(true);

@@ -1,0 +1,42 @@
+from unittest import TestCase
+
+from warehouse_panel import check_panel, check_reserve
+
+WATCH = """BELL_LINK tick=0 district=True instant=True operational=True hot=False damage=False door=one
+WAREHOUSE_PANEL tick=0 text=Keepers assigned: 0/1. / No keeper assigned.
+WAREHOUSE_PANEL tick=1 text=Keepers assigned: 1/1. / Waiting for the keeper to arrive at the bell.
+WAREHOUSE_PANEL tick=5 text=Keepers assigned: 1/1. / Enable fire brigade duty / 0 opted in · 0 staffed
+BELL_LINK tick=84 district=True instant=True operational=False hot=True damage=False door=one
+DISTRICT tick=84 staff=0 keeper=False status=No keeper assigned.
+WAREHOUSE_PANEL tick=84 text=Unsafe heat has closed this bell. It cannot call volunteers. / Range
+BELL_LINK tick=211 district=True instant=True operational=True hot=False damage=False door=one
+WAREHOUSE_PANEL tick=211 text=Keepers assigned: 1/1. / Keeper off duty.
+"""
+
+
+class WarehousePanelTests(TestCase):
+    def test_heat_dismissal_and_reopening(self):
+        check_panel(WATCH, False)
+
+    def test_reject_disconnection_and_unexplained_stop(self):
+        for old, new in (("district=True", "district=False"), ("hot=True", "hot=False"), ("door=one", "door=two")):
+            with self.subTest(error=new), self.assertRaises(ValueError):
+                check_panel(WATCH.replace(old, new, 1), False)
+
+    def test_unstaffed_text_cannot_replace_heat_warning(self):
+        with self.assertRaisesRegex(ValueError, "closure"):
+            check_panel(WATCH.replace("Unsafe heat", "No keeper assigned."), False)
+
+    def test_stale_closure_after_reopening(self):
+        with self.assertRaisesRegex(ValueError, "open bell"):
+            check_panel(WATCH.split("WAREHOUSE_PANEL tick=211")[0], False)
+
+    def test_bell_return_needs_a_deposit_and_saved_water(self):
+        log = "".join(f"WAREHOUSE_PANEL tick={t} text=Returned water at the bell · {t}/3 / Range\n" for t in (0, 1))
+        bell = {"Template": "Wildfire.FireBell.Folktails", "Components": {}}
+        with self.assertRaisesRegex(ValueError, "reserve"):
+            check_reserve(log, [bell], 1)
+        bell["Components"]["Inventory:Wildfire.BucketReturns"] = {"Storage": {"Goods": [{"Good": "Water", "Amount": 1}]}}
+        with self.assertRaisesRegex(ValueError, "reserve"):
+            check_reserve(log, [bell], 0)
+        check_reserve(log, [bell], 1)

@@ -59,6 +59,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     private readonly bool continuous = File.Exists(FileAt("factory")) && File.ReadAllText(FileAt("factory")) == "hold-live";
     private readonly bool factoryDay = File.Exists(FileAt("factory-day"));
     private readonly bool warehouse = File.Exists(FileAt("warehouse"));
+    private bool watchWarehousePanel;
     private int factoryOffset;
 #if WILDFIRE_INCIDENT_FILM
     private float nextFactoryFrame;
@@ -145,6 +146,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 if (factoryDay)
                 {
                     var mode = File.ReadAllText(FileAt("factory-day"));
+                    watchWarehousePanel = WarehouseBell.WatchPanel(mode);
                     bool withGate = WarehouseGate.Enabled(mode);
                     if (WarehouseBell.Enabled(mode) || withGate)
                     {
@@ -267,6 +269,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             if (incident != null) burn.Observe(start + field.Revision, incident.NextPine);
             gate.SaveIfFlowing();
             district.Observe(start + field.Revision);
+            if (watchWarehousePanel) WarehouseBell.ObservePanel(bellPanel, field.Revision);
             if (brigade.WatchDelivery) brigade.FollowDelivery(bellPanel, speed, field.Revision);
             if (watchFoam) district.ObserveFoam(SaveAndResume);
             bellWatch?.Observe(bellPanel, start + field.Revision - 16320, clock.DayProgress, speed.CurrentSpeed);
