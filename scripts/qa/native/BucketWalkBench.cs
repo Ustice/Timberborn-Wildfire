@@ -72,7 +72,7 @@ internal sealed partial class BucketWalkBench : IDisposable
     }
 
     private BucketWalkBench(SerializedWorld saved = null, Lane lane = null,
-        bool backup = false, WaterBench pond = null)
+        bool backup = false, WaterBench pond = null, int competing = 0)
     {
         bool withSupply = backup || pond != null;
         if (backup && pond == null)
@@ -132,7 +132,8 @@ internal sealed partial class BucketWalkBench : IDisposable
             Require(selector.TryFindTarget(origin, bell.Access.Accesses[0], out var warden) && warden == new WardenTarget(fire, approach),
                 "Warden could not use the corner");
         }
-        if (saved == null && (spare != null || dryShore != null)) DispatchWhileBusy(workplace, navigation);
+        if (competing > 0) DispatchPastBusyShops(workplace, navigation, competing);
+        else if (saved == null && (spare != null || dryShore != null)) DispatchWhileBusy(workplace, navigation);
         else if (saved == null && backup) DispatchTank(workplace, true);
         else if (saved == null)
         {
@@ -445,6 +446,7 @@ internal sealed partial class BucketWalkBench : IDisposable
 
     internal static void Run(string phase, string directory)
     {
+        if (phase == "save") Recruitment();
         TankTrip(phase, directory);
         OverflowTrip(phase, directory);
         string moving = Path.Combine(directory, "bucket-moving.json");

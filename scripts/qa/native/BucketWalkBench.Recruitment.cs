@@ -1,0 +1,96 @@
+using Timberborn.BehaviorSystem;
+using Timberborn.Buildings;
+using Timberborn.GameDistricts;
+using Timberborn.InventorySystem;
+using Timberborn.Navigation;
+using Timberborn.TemplateSystem;
+using Timberborn.WalkingSystem;
+using Timberborn.WorkSystem;
+using UnityEngine;
+using Wildfire.Timberborn.FireBell;
+using Wildfire.Timberborn.FireResponse;
+using static Wildfire.Research.NativeBench;
+
+namespace Wildfire.Research;
+
+internal sealed partial class BucketWalkBench
+{
+    private static void Recruitment()
+    {
+        using var tank = new BucketWalkBench(backup: true, competing: 1);
+        tank.ReachSupply();
+        tank.Fetch();
+        Require(tank.actor.SelectedBucketDuty == BucketDuty.Deliver && tank.tank.AmountInStock("Water") == 29,
+            "Wrong tank debit after the next workplace answered");
+        using var pond = new WaterBench(.9f, 0);
+        using var shore = new BucketWalkBench(pond: pond, competing: 3);
+        shore.ReachSupply();
+        pond.CompleteDemand();
+        pond.CompleteDemand();
+        Require(shore.actor.SelectedBucketDuty == BucketDuty.Deliver && Mathf.Approximately(pond.RemainingWater, .7f),
+            "Wrong shore debit after the next workplace answered");
+    }
+
+    // Every earlier workplace has a worker on a native walking job. The
+    // next one could accept a bucket on any of the following surveys.
+    private void DispatchPastBusyShops(Workplace ready, INavigationService navigation, int count)
+    {
+        var crews = bell.Mobilization;
+        var original = ready.GetComponent<FireBrigadeWorkplace>();
+        original.OnExitFinishedState();
+        var busy = new List<BorrowedDutyExecutor>();
+        var buildings = new List<GameObject>();
+        try
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var shop = new GameObject("Busy workshop");
+                buildings.Add(shop);
+                var district = Empty<DistrictBuilding>();
+                var jobs = Empty<Workplace>();
+                var donor = new FireBrigadeWorkplace(crews.Roster);
+                BindWithLookups(shop, new[] { typeof(WardenStation) }, Entity(null),
+                    new TemplateSpec { TemplateName = "Workshop.Folktails" }, jobs, Empty<PausableBuilding>(), district, donor);
+                Set(district, "<District>k__BackingField", ready.GetComponent<DistrictBuilding>().District);
+                donor.Awake();
+                donor.SetVolunteers(true);
+                donor.OnEnterFinishedState();
+                jobs.EnableComponent();
+                var resident = new GameObject("Busy employee");
+                buildings.Add(resident);
+                var (runner, _, _, _) = StaffRunner(resident, Entity(null), Empty<Inventory>(), jobs, navigation);
+                busy.Add(runner);
+                Set(jobs, "_assignedWorkers", new List<Worker> { runner.GetComponent<Worker>() });
+                Set(runner.GetComponent<BehaviorManager>(), "_runningExecutor", runner.GetComponent<WalkToPositionExecutor>());
+            }
+            original.OnEnterFinishedState();
+            bell.AllowTankWater = tank != null;
+            void Survey(long revision)
+            {
+                Set(resources, "<FieldRevision>k__BackingField", revision);
+                Set(crews, "_nextRefresh", 0f);
+                crews.UpdateSingleton();
+                var report = crews.Observe(bell);
+                Debug.Log($"BENCH rotation revision={revision} tank={tank != null} staffed={bell.Staffing.Staffed} pending={report.Pending} ready={crews.IsArmedAt(ready)}");
+                Require(bell.Staffing.Staffed == count + 1 && report.Pending == count &&
+                    report.Standby != BellStandby.Error, "Unexpected available water or crew limit");
+            }
+            Survey(1);
+            Require(!crews.IsArmedAt(ready), "Expected busy workplaces first");
+            Survey(1);
+            Require(!crews.IsArmedAt(ready), "Rotated calls while paused");
+            for (int i = 2; i <= 7 && !crews.IsArmedAt(ready); i++) Survey(i);
+            Require(crews.TryOffer(ready, actor), "Busy workplaces monopolized every bucket call");
+            Require(!actor.HasReservations && bucket.IsEmpty && crews.Observe(bell).Pending == count - 1,
+                "Calling the next workplace changed water or exceeded the limit");
+            foreach (var runner in busy)
+                Require(!runner.ReturnAssigned && runner.GetComponent<BehaviorManager>().IsRunningExecutor<WalkToPositionExecutor>(),
+                    "Interrupted a native job to answer the bell");
+        }
+        finally
+        {
+            foreach (var runner in busy) runner.DeleteEntity();
+            foreach (var item in buildings) UnityEngine.Object.DestroyImmediate(item);
+        }
+    }
+}
