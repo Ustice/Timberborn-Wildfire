@@ -216,7 +216,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private readonly TimberbornInventoryDeclarationCapture _declarations;
         private BodyCheck[] _bodies;
         private int _count;
-        private bool[]? _resolved;
+        private NativeBodyAlignment? _alignment;
         private BindingChecks? _priorBindings;
 
         internal void CheckBeforeRebuild(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection)
@@ -232,21 +232,23 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             _priorBindings = provider.CheckBindings(projection, Pairing, count);
         }
 
-        // Binding results are keyed by the old Guid order. A new tree can
-        // sort anywhere in the rebuilt projection. Resolve by native slot first.
+        // A harvest shifts native positions. The plant reading still belongs to
+        // the old Guid slot, and only to the exact body verified by this walk.
         internal bool MatchedTree(BodyCheck check) =>
-            _priorBindings is not null && Resolved(check) &&
-            ReferenceEquals(_bodies[_order[check.NativeIndex]].Facts, check.Facts) &&
-            _priorBindings.Accepted(_order[check.NativeIndex]) == BindingMatch.StandingTree;
+            _priorBindings is not null && ResolvedSlot(check) is int slot &&
+            _priorBindings.Accepted(slot) == BindingMatch.StandingTree;
 
-        // Native indexes survive the sort into Guid order. This evidence is
-        // local to one synchronous fallback and never enters the next projection.
-        internal bool Resolved(BodyCheck check)
+        internal bool Resolved(BodyCheck check) => ResolvedSlot(check).HasValue;
+
+        private int? ResolvedSlot(BodyCheck check)
         {
-            int index = check.NativeIndex;
-            return _resolved is not null && (uint)index < (uint)_resolved.Length && _resolved[index] &&
-                ReferenceEquals(_bodies[_order[index]].Entity, check.Entity);
+            int slot = _alignment?.ConfirmedSlot(check.NativeIndex) ?? -1;
+            if (slot < 0) return null;
+            var prior = _bodies[slot];
+            return ReferenceEquals(prior.Entity, check.Entity) && ReferenceEquals(prior.Facts, check.Facts)
+                ? slot : null;
         }
+
         internal BodyCheck[] PreviousOrder => _bodies;
         internal int Retained { get; private set; }
         internal int Rechecked { get; private set; }
@@ -350,10 +352,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         internal BodyCheck? Check(TimberbornInitialWorldProjectionProvider provider, int index, EntityComponent entity)
         {
-            if (index >= _order.Length) return null;
-            var prior = _bodies[_order[index]];
-            if (!prior.Identity.Ordinary || !ReferenceEquals(prior.Entity, entity)) return null;
-            if (index < _count)
+            _alignment ??= new(_order);
+            int slot = _alignment.Find(index, _bodies, entity, static body => body.Entity);
+            if (slot < 0) return null;
+            var prior = _bodies[slot];
+            if (!prior.Identity.Ordinary) return null;
+            if (prior.NativeIndex < _count)
             {
                 // Already read during this dispatch, before a late mismatch.
                 if (!prior.Identity.StillBound(entity)) return null;
@@ -363,11 +367,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             {
                 // A new tree can change membership without moving any older plants.
                 // Position is only a hint. Even a watched plant must still match.
-                if (!Recheck(provider, prior, _order[index])) return null;
+                if (!Recheck(provider, prior, slot)) return null;
                 Rechecked++;
             }
-            (_resolved ??= new bool[_order.Length])[index] = true;
-            return prior.MatchedAtCapture ? prior : prior with { MatchedAtCapture = true };
+            _alignment.Confirm(index, slot);
+            return prior.MatchedAtCapture && prior.NativeIndex == index
+                ? prior : prior with { MatchedAtCapture = true, NativeIndex = index };
         }
     }
 
