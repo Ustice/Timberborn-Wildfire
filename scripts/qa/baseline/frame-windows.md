@@ -205,3 +205,79 @@ matched the prior revision on 55 passes. A separate in-game registry
 invalidated its revision on addition, replacement, removal, reinsertion
 and clearing. The audit used an isolated dictionary for these mutations
 and left the settlement untouched.
+
+## Comparing whole fire steps
+
+For a single-speed local trace with a repeating ABBA or BAAB experiment,
+run `python3 -B scripts/qa/baseline/crossover.py TRIAL TICKS`. The outer
+group contains steps 1 and 4 of each four. The inner group contains
+steps 2 and 3. Set the allocation before running the game. A regular
+trace without an experiment gives a check for timing differences by
+position alone. The script cannot tell which code ran in either group.
+
+At normal cadence, three fire steps occupy five game ticks. After eight
+warmup steps the report uses multiples of twelve fire steps. This gives
+both groups the same number of short and long intervals. It includes
+all fallbacks and all frames until the next scheduled tick, even when
+the intervening tick has no Wildfire dispatch. The dispatch timer
+excludes subsequent delivery. Unity peaks cover the whole interval.
+The collection count covers the entire recording.
+
+### Testing a cheaper check for changes
+
+On Mac Experimental 1.1.2.9 at 3×, we replayed the same 13-resident
+opening before any fire. In three private runs we checked predictions
+against a full read in the same tick. We tried reading existing plant
+objects, then storing direct references grouped by what each reader
+needs, then including ruins and checking whether the native positioned
+blocks had been replaced. The last version checked model validity,
+growth and death on the game thread. Workers compared membership of
+component lists, placement, yields, empty stacks and water. We still
+read the remaining buildings in full.
+
+In that third run 171 of 216 steps met the initial conditions. The
+check accepted 138. None needed a material change or a different
+moisture command. It flagged a height change on all 25 steps that needed a material
+transfer, including 21 with a single-tree growth plan.
+Checking an unchanged list was cheaper, but rebuilding the lists cost
+5.27 ms at the median across 38 rebuilds.
+
+A fourth run updated individual entries on small changes, split the
+placement check across two workers and actually took the shorter path
+on a match. In the outer group, 66 steps used it, 17 tried and fell
+back, and 19 went directly to the full path. Both groups kept the
+workplace check. No collection occurred.
+
+| Steps 9–212 | Median dispatch | Mean dispatch | Periods ≥25 ms | Periods ≥50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Inner, ordinary | 9.30 ms | 10.40 ms | 100/102 | 6/102 |
+| Outer, try reuse | 4.75 ms | 8.15 ms | 86/102 | 11/102 |
+
+The median peak Unity interval was about 33.36 ms in both groups.
+Eight of the 17 fallbacks reached 50 ms on their scheduled tick.
+Other long frames also occurred between steps. This run gives us
+a reason to avoid inspecting the whole settlement twice on a miss.
+It does not establish a reliable improvement in playback. We removed
+the shortcut. It also lacked the full ownership and role checks
+required for arbitrary native changes.
+
+### A working colony entering a badtide
+
+We kept the full reader authoritative in a 100-resident colony.
+In 711 steps only 129 passed the combined check. None of those
+needed different moisture commands or a material transfer. Among
+passes, we still had to check a median of 1,031 other objects in
+full. Median time for the check was 7.53 ms and the full capture
+that followed took 8.15 ms. A change in one building can force both
+reads for the entire district. Reuse needs to work per object or group.
+
+The water comparison also ran separately after each full plan. It
+traversed liquid in native column order, matched each occupied cell
+to the planned baseline, checked the count of exposed liquid cells
+and sampled soil for the current drying group. Open soil keeps its
+own material even when covered by water. The input lists agreed on
+all 711 steps, including 540 commands over 159 nonempty lists. The
+saved fields had 663 exposed badwater cells at opening and 783 at
+the end. Water reached 72 previously dry fuel cells with the same
+owner. This run did not exercise a transfer that changes the required
+moisture commands. Keep the existing calculation for incoming fuel.
