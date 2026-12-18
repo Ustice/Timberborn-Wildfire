@@ -76,7 +76,12 @@ public sealed class BrigadeMarkers
         _crew.Clear();
         Trim(count);
         Span<float> centers = stackalloc float[count];
-        BucketPinLayout.Spread(positions[..count], centers);
+        if (count == 0) return;
+        if (!BucketPinLayout.TrySpread(positions[..count], centers, _pins[0].parent.contentRect.width))
+        {
+            Clear();
+            return;
+        }
         for (int i = 0; i < count; i++) _pins[i].Place(positions[i], centers[i]);
     }
 }

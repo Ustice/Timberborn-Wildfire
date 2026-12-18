@@ -193,3 +193,12 @@ return trip. The bell view showed two distinct empty buckets and one
 full bucket. Neither the keeper nor the released volunteer had a pin.
 The missing marker in the 0.1.0.42 held-water case failed this check.
 Both development captures for the 0.1.0.45 fix passed.
+
+When checking a pan, put three volunteers on the same path near a
+side of the screen. The pins should move inward as a group and separate
+again when the camera moves back. At two UI units from the left edge,
+the former layout placed the centers at −35, 2 and 39. The bounded
+layout puts them at 16, 53 and 90. The layout tests cover both sides,
+a distant worker and a selected beaver before the overlay has a width.
+These coordinates describe the layout. Check the rendered frame for
+obstruction by other panels separately.

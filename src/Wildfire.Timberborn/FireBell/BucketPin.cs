@@ -15,7 +15,7 @@ internal sealed class BucketPin : VisualElement
         pickingMode = PickingMode.Ignore;
         style.position = Position.Absolute;
         style.top = style.left = 0;
-        style.width = 32;
+        style.width = 2 * BucketPinLayout.HalfWidth;
         style.height = 38;
         usageHints = UsageHints.DynamicTransform;
         generateVisualContent += Draw;
@@ -24,7 +24,7 @@ internal sealed class BucketPin : VisualElement
 
     internal void Place(BucketPinLayout point, float center)
     {
-        style.translate = new Translate(center - 16, point.Y - 40, 0);
+        style.translate = new Translate(center - BucketPinLayout.HalfWidth, point.Y - 40, 0);
         int tip = Math.Clamp((int)Math.Round(point.X - center), -14, 14);
         if (_full == point.Full && _tip == tip) return;
         _tip = tip;
