@@ -417,7 +417,7 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
             LastTick = result.Tick;
             LastDeltaCount = result.Deltas.Count;
             if (completed.Owned is { } owned) _deltaConsumer.ConsumeOwned(owned);
-            else _deltaConsumer.Consume(result.Tick, result.Deltas.ToArray());
+            else _deltaConsumer.Consume(result.Tick, result.ReadDeltas());
             Qa.AfterTick(result);
             double profileScale = 1000d / Stopwatch.Frequency;
             _logSink.StepInfo(FormattableString.Invariant(

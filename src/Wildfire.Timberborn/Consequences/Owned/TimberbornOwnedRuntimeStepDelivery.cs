@@ -32,7 +32,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
             TimberbornOwnedStepDelivery? delivered = null;
             resources.TransferInventory(() =>
             {
-                var prepared = PrepareDelivery(_origins.Resolve(completed.Deltas.ToArray()));
+                var prepared = PrepareDelivery(_origins.Resolve(completed.ReadDeltas()));
                 delivered = new(completed, ApplyDelivery(completed.Tick, prepared));
             });
             return delivered;

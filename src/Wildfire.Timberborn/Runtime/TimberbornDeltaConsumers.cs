@@ -551,16 +551,29 @@ public readonly record struct TimberbornFireDeltaConsumerSummary(
         TimberbornAshFieldSummary ashFieldSummary,
         int alertCount)
     {
+        int started = 0, stopped = 0, depleted = 0, heatChanged = 0, waterChanged = 0;
+        int maxHeat = decisions.Count == 0 ? 0 : int.MinValue;
+        for (int i = 0; i < decisions.Count; i++)
+        {
+            var decision = decisions[i];
+            if (decision.StartedBurning) started++;
+            if (decision.StoppedBurning) stopped++;
+            if (decision.FuelDepleted) depleted++;
+            if (decision.HeatChanged) heatChanged++;
+            if (decision.WaterChanged) waterChanged++;
+            maxHeat = Math.Max(maxHeat, decision.NewHeat);
+        }
+
         return new TimberbornFireDeltaConsumerSummary(
             tick,
             decisions.Count,
             debugVisualUpdatedCellCount,
             debugVisualCellCount,
-            decisions.Count(static decision => decision.StartedBurning),
-            decisions.Count(static decision => decision.StoppedBurning),
-            decisions.Count(static decision => decision.FuelDepleted),
-            decisions.Count(static decision => decision.HeatChanged),
-            decisions.Count(static decision => decision.WaterChanged),
+            started,
+            stopped,
+            depleted,
+            heatChanged,
+            waterChanged,
             visualEffectEventCount,
             visualEffectFailureCount,
             gameplayConsequenceCount,
@@ -687,7 +700,7 @@ public readonly record struct TimberbornFireDeltaConsumerSummary(
             ashFieldSummary.PersistenceSaveCount,
             ashFieldSummary.PersistenceLoadCount,
             alertCount,
-            decisions.Select(static decision => decision.NewHeat).DefaultIfEmpty(0).Max());
+            maxHeat);
     }
 
     public string ToLogToken()

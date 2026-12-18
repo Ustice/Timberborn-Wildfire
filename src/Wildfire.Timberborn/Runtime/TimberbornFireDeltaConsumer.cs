@@ -72,39 +72,40 @@ public sealed class TimberbornFireDeltaConsumer
     {
         if (delivery.Consequences.Damage.Tick != delivery.Step.Tick)
             throw new ArgumentException("Owned consequences must belong to the completed step.");
-        return ConsumeCore(delivery.Step.Tick, delivery.Step.Deltas.ToArray(), delivery.Consequences);
+        return ConsumeCore(delivery.Step.Tick, delivery.Step.ReadDeltas(), delivery.Consequences);
     }
 
     private TimberbornFireDeltaConsumerSummary ConsumeCore(uint tick, ReadOnlySpan<CellDelta> deltas,
         TimberbornOwnedConsequenceBatchResult? owned)
     {
-        TimberbornFireCellDeltaDecision[] decisions = deltas
-            .ToArray()
-            .Select(TimberbornFireCellDeltaDecision.FromDelta)
-            .ToArray();
+        // Freeze the whole input before any callback. Keep the phases separate so
+        // every debug state is visible before the first effect starts.
+        var decisions = deltas.IsEmpty ? Array.Empty<TimberbornFireCellDeltaDecision>()
+            : new TimberbornFireCellDeltaDecision[deltas.Length];
+        for (int i = 0; i < deltas.Length; i++)
+            decisions[i] = TimberbornFireCellDeltaDecision.FromDelta(deltas[i]);
 
-        TimberbornFireDebugVisualCellState[] debugVisualStates = decisions
-            .Where(static decision => decision.ShouldUpdateDebugVisualState)
-            .Select(decision => TimberbornFireDebugVisualCellState.FromDecision(tick, decision))
-            .ToArray();
-
-        Array.ForEach(debugVisualStates, state =>
+        int debugCount = 0;
+        foreach (var decision in decisions)
         {
+            if (!decision.ShouldUpdateDebugVisualState) continue;
+            var state = TimberbornFireDebugVisualCellState.FromDecision(tick, decision);
             _debugVisualCells[state.CellIndex] = state;
             _sinks.DebugVisualSink.UpdateDebugVisualState(state);
-        });
+            debugCount++;
+        }
 
-        TimberbornFireVisualEffectEvent[] visualEffectEvents = decisions
-            .Where(static decision => decision.ShouldTriggerVisualEffect)
-            .Select(decision => TimberbornFireVisualEffectEvent.FromDecision(tick, decision))
-            .ToArray();
-        int visualEffectFailureCount = ConsumeVisualEffects(tick, visualEffectEvents);
-
-        TimberbornFireGameplayConsequence[] gameplayConsequences = decisions
-            .Where(static decision => decision.ShouldApplyGameplayConsequence)
-            .Select(decision => TimberbornFireGameplayConsequence.FromDecision(tick, decision))
-            .ToArray();
-        if (owned is null) Array.ForEach(gameplayConsequences, _sinks.GameplayConsequenceSink.ApplyConsequence);
+        int visualEffectFailureCount = ConsumeVisualEffects(tick, decisions, out int effectCount);
+        int gameplayCount = 0;
+        if (owned is null)
+        {
+            foreach (var decision in decisions)
+            {
+                if (!decision.ShouldApplyGameplayConsequence) continue;
+                _sinks.GameplayConsequenceSink.ApplyConsequence(TimberbornFireGameplayConsequence.FromDecision(tick, decision));
+                gameplayCount++;
+            }
+        }
 
         TimberbornBurnDamageApplySummary burnDamageSummary = owned?.Damage ?? _sinks.BurnDamageSink.ApplyDamage(tick, decisions);
         TimberbornCropBurnConsequenceSummary cropBurnSummary =
@@ -132,14 +133,17 @@ public sealed class TimberbornFireDeltaConsumer
         TimberbornAshFieldSummary ashFieldSummary =
             _sinks.AshFieldSink.ApplyConsequences(tick, decisions);
 
-        TimberbornFireAlertEvent[] alertEvents = decisions
-            .Where(static decision => decision.ShouldEmitAlert)
-            .Select(decision => TimberbornFireAlertEvent.FromDecision(tick, decision))
-            .ToArray();
+        int? focusCell = null;
+        foreach (var decision in decisions)
+        {
+            if (!decision.ShouldEmitAlert) continue;
+            focusCell = decision.CellIndex;
+            break;
+        }
         TimberbornWorldConsequenceFeedbackInput worldConsequenceFeedback =
             CreateWorldConsequenceFeedback(
                 tick,
-                alertEvents,
+                focusCell,
                 buildingBurnoutSummary,
                 structureBurnDamageRollbackSummary,
                 cropBurnSummary,
@@ -154,16 +158,16 @@ public sealed class TimberbornFireDeltaConsumer
                 ashFieldSummary);
         if (owned?.BuildingIgnitions is { Count: > 0 } cells)
             worldConsequenceFeedback = worldConsequenceFeedback with { BuildingIgnitions = cells };
-        ConsumeAlerts(tick, alertEvents, worldConsequenceFeedback);
+        int alertCount = ConsumeAlerts(tick, decisions, worldConsequenceFeedback);
 
         LastSummary = TimberbornFireDeltaConsumerSummary.FromDecisions(
             tick,
             decisions,
-            debugVisualStates.Length,
+            debugCount,
             _debugVisualCells.Count,
-            visualEffectEvents.Length,
+            effectCount,
             visualEffectFailureCount,
-            owned is null ? gameplayConsequences.Length : 0,
+            gameplayCount,
             buildingBurnoutSummary,
             structureBurnDamageRollbackSummary,
             burnDamageSummary,
@@ -177,7 +181,7 @@ public sealed class TimberbornFireDeltaConsumer
             powerInfrastructureSummary,
             waterInfrastructureSummary,
             ashFieldSummary,
-            alertEvents.Length);
+            alertCount);
         if (LastSummary.WaterChangedCount > 0)
         {
             LastPositiveWaterChangedTick = tick;
@@ -251,9 +255,9 @@ public sealed class TimberbornFireDeltaConsumer
         return summary.StructureBurnDamageRollbackUnfinishedStageCount > 0 ? 1 : 0;
     }
 
-    private void ConsumeAlerts(
+    private int ConsumeAlerts(
         uint tick,
-        IReadOnlyList<TimberbornFireAlertEvent> alertEvents,
+        ReadOnlySpan<TimberbornFireCellDeltaDecision> decisions,
         TimberbornWorldConsequenceFeedbackInput worldConsequenceFeedback)
     {
         ITimberbornFireAlertDispatchSink? alertDispatchSink =
@@ -277,21 +281,21 @@ public sealed class TimberbornFireDeltaConsumer
             }
         }
 
-        if (canPublishAlerts)
+        int count = 0;
+        foreach (var decision in decisions)
         {
-            alertEvents
-                .ToList()
-                .ForEach(alertEvent =>
-                {
-                    try
-                    {
-                        _sinks.AlertSink.PublishAlert(alertEvent);
-                    }
-                    catch (Exception exception)
-                    {
-                        LogAlertFailure(tick, alertEvent.CellIndex, "publish", exception);
-                    }
-                });
+            if (!decision.ShouldEmitAlert) continue;
+            count++;
+            if (!canPublishAlerts) continue;
+            var alertEvent = TimberbornFireAlertEvent.FromDecision(tick, decision);
+            try
+            {
+                _sinks.AlertSink.PublishAlert(alertEvent);
+            }
+            catch (Exception exception)
+            {
+                LogAlertFailure(tick, alertEvent.CellIndex, "publish", exception);
+            }
         }
 
         if (canPublishAlerts && worldConsequenceFeedbackSink is not null)
@@ -317,11 +321,12 @@ public sealed class TimberbornFireDeltaConsumer
                 LogAlertFailure(tick, null, "complete", exception);
             }
         }
+        return count;
     }
 
     private static TimberbornWorldConsequenceFeedbackInput CreateWorldConsequenceFeedback(
         uint tick,
-        IReadOnlyList<TimberbornFireAlertEvent> alertEvents,
+        int? activeFireFocusCell,
         TimberbornBuildingBurnoutConsequenceSummary buildingBurnoutSummary,
         TimberbornStructureBurnDamageRollbackSummary structureBurnDamageRollbackSummary,
         TimberbornCropBurnConsequenceSummary cropBurnSummary,
@@ -335,7 +340,6 @@ public sealed class TimberbornFireDeltaConsumer
         TimberbornWaterInfrastructureFireSummary waterInfrastructureSummary,
         TimberbornAshFieldSummary ashFieldSummary)
     {
-        int? activeFireFocusCell = alertEvents.Select(static alertEvent => (int?)alertEvent.CellIndex).FirstOrDefault();
         int structureOnFireEventCount = structureBurnDamageRollbackSummary.MatchedStructureCellCount;
         int dedupedStructureTargetCount =
             structureBurnDamageRollbackSummary.MatchedStructureCellCount -
@@ -436,7 +440,7 @@ public sealed class TimberbornFireDeltaConsumer
             detail);
     }
 
-    private int ConsumeVisualEffects(uint tick, IReadOnlyList<TimberbornFireVisualEffectEvent> visualEffectEvents)
+    private int ConsumeVisualEffects(uint tick, ReadOnlySpan<TimberbornFireCellDeltaDecision> decisions, out int count)
     {
         ITimberbornFireVisualEffectDispatchSink? visualEffectDispatchSink =
             _sinks.VisualEffectSink as ITimberbornFireVisualEffectDispatchSink;
@@ -457,22 +461,22 @@ public sealed class TimberbornFireDeltaConsumer
             }
         }
 
-        if (canUpdateVisualEffects)
+        count = 0;
+        foreach (var decision in decisions)
         {
-            visualEffectEvents
-                .ToList()
-                .ForEach(effectEvent =>
-                {
-                    try
-                    {
-                        _sinks.VisualEffectSink.UpdateVisualEffect(effectEvent);
-                    }
-                    catch (Exception exception)
-                    {
-                        failureCount++;
-                        LogVisualEffectFailure(tick, effectEvent.CellIndex, "update", exception);
-                    }
-                });
+            if (!decision.ShouldTriggerVisualEffect) continue;
+            count++;
+            if (!canUpdateVisualEffects) continue;
+            var effectEvent = TimberbornFireVisualEffectEvent.FromDecision(tick, decision);
+            try
+            {
+                _sinks.VisualEffectSink.UpdateVisualEffect(effectEvent);
+            }
+            catch (Exception exception)
+            {
+                failureCount++;
+                LogVisualEffectFailure(tick, effectEvent.CellIndex, "update", exception);
+            }
         }
 
         if (visualEffectDispatchSink is not null)
