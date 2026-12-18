@@ -21,6 +21,24 @@ public sealed partial class TimberbornInitialEnvironmentCapture
     // different moisture from both the ground below and the crown above.
     internal float SoilMoistureAt(int cell) => _soil.MoistureAt(cell);
 
+    // Water sites are ordered by row, then column, then non-overlapping height.
+    // Use the current field, including the ceiling over a pressurized column.
+    internal bool HasLiquidAt(int cell)
+    {
+        var (x, y, z) = Grid.FromIndex(cell);
+        int low = 0, high = WaterColumns.Count - 1;
+        while (low <= high)
+        {
+            int mid = low + (high - low) / 2;
+            var site = WaterColumns[mid];
+            int tile = (site.Y, site.X).CompareTo((y, x));
+            if (tile < 0 || tile == 0 && site.Ceiling <= z) low = mid + 1;
+            else if (tile > 0 || site.Floor > z) high = mid - 1;
+            else return site.Depth > z - site.Floor;
+        }
+        return false;
+    }
+
     private sealed partial class SoilField : Field<TimberbornSurfaceSoilSample>
     {
         private readonly int[] _cells;

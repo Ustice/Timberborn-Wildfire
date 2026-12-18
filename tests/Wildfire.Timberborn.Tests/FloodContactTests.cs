@@ -51,6 +51,60 @@ public sealed class FloodContactTests
     }
 
     [Fact]
+    public void LiquidAtOneCellMatchesTheFullWalkAcrossGapsAndPressurizedFloors()
+    {
+        var grid = new FireGrid(3, 2, 7);
+        var capture = new TimberbornInitialEnvironmentCapture(grid, [], [], [
+            new(2, 1, 2, 7, 1.01f, .2f, 0),
+            new(1, 0, 4, 7, 1, 0, 0),
+            new(0, 0, 1, 2, 8, 0, 0),
+            new(1, 0, 2, 4, 0, 0, 9),
+            new(1, 0, 0, 2, 3, 0, 0),
+            new(0, 0, 3, 6, .003f, 0, 0)]);
+        var wet = capture.ReadContacts().Select(contact => contact.CellIndex).ToHashSet();
+        Assert.Equal(wet.Order(), Enumerable.Range(0, grid.CellCount).Where(capture.HasLiquidAt));
+    }
+
+    [Theory]
+    [InlineData(1f, false)]
+    [InlineData(1.05f, true)]
+    public void RisingWaterWetsANewCrownOnlyWhenItReachesTheIncomingCell(float depth, bool reachesCrown)
+    {
+        var field = new TimberbornInitialEnvironmentCapture(new(2, 1, 2), [], [], [
+            new(0, 0, 0, 2, depth, 0, 0), new(1, 0, 0, 2, .01f, 0, 0)]);
+        var sim = Snapshot(field.Grid, [Fuel, Fuel, 0, 0], [1, 2, 0, 0])
+            with { PendingChanges = [new(1, AddWater: 1)] };
+        var tree = new FireSimMaterialDefinition(WildfireMaterialClass.Tree, 8, WildfireAshQuality.Fertile,
+            WildfireContaminationBehavior.None, 8, 3, 1);
+        var growth = new FireSimMaterialHandoffBatch(1, [
+            FireSimMaterialHandoffRequest.Fresh(2, default, new(1, 2), tree),
+            FireSimMaterialHandoffRequest.Fresh(3, default, new(2, 2), tree)]);
+        Assert.True(TimberbornFloodContact.ShouldPrepareAfter(growth));
+        var plan = new TimberbornFloodContact(sim);
+        plan.Prepare(field);
+        List<FireSimChange> actual = [];
+        plan.AppendValidated(actual, field, growth, () => Assert.Empty(actual));
+        List<FireSimChange> expected = [new(0, SetWater: 3)];
+        if (reachesCrown) expected.Add(new(2, SetWater: 2));
+        expected.Add(new(1, AddWater: 1));
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void ARemovedOwnerCannotKeepTheDryingCommandFromItsPreview()
+    {
+        var field = new TimberbornInitialEnvironmentCapture(new(1, 1, 1), [], [], []);
+        var sim = Snapshot(field.Grid, [PackedCell.SetWater(Fuel, 2)], [1]);
+        var plan = new TimberbornFloodContact(sim);
+        plan.Prepare(field);
+        var removal = new FireSimMaterialHandoffBatch(1, [FireSimMaterialHandoffRequest.Remove(0, new(1, 1), false)]);
+        Assert.False(TimberbornFloodContact.ShouldPrepareAfter(removal));
+        List<FireSimChange> changes = [];
+        plan.AppendValidated(changes, field, removal, () => { });
+        Assert.Empty(changes);
+    }
+
+    [Fact]
     public void FailedNativeValidationDiscardsWaterPlan()
     {
         var capture = new TimberbornInitialEnvironmentCapture(new(1, 1, 1), [], [], [new(0, 0, 0, 1, 1, 0, 0)]);

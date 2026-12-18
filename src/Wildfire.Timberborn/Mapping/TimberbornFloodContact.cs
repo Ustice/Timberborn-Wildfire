@@ -16,16 +16,29 @@ internal sealed class TimberbornFloodContact
     internal void Prepare(TimberbornInitialEnvironmentCapture field) =>
         _preview = (field, Plan(field, null));
 
-    // The worker has joined. If a body grew, moved or changed its material,
-    // recompute with the actual handoff alongside final validation. Neither
-    // path exposes commands until the game thread accepts the native read.
+    // This only schedules work. PreservesPreview checks the actual snapshot.
+    internal static bool ShouldPrepareAfter(FireSimMaterialHandoffBatch? previous) =>
+        previous is null || previous.Requests.All(static request => !request.Expected.IsOwned);
+
+    // An unowned cell had no wetting or drying command in the preview.
+    // New material skips passive exchange on arrival, but can get flooded.
+    private bool PreservesPreview(TimberbornInitialEnvironmentCapture field, FireSimMaterialHandoffBatch? handoff)
+    {
+        if (handoff is null) return true;
+        foreach (var request in handoff.Requests)
+            if (_simulation.TargetIds[request.CellIndex] != 0 ||
+                request.Incoming.IsOwned && field.HasLiquidAt(request.CellIndex)) return false;
+        return true;
+    }
+
+    // Both paths wait for the game thread to accept this exact native read.
     internal void AppendValidated(List<FireSimChange> changes, TimberbornInitialEnvironmentCapture field,
         FireSimMaterialHandoffBatch? handoff, Action validate)
     {
         var preview = _preview;
         _preview = null;
         List<FireSimChange> planned;
-        if (handoff is null && preview is { } ready && ReferenceEquals(ready.Field, field))
+        if (preview is { } ready && ReferenceEquals(ready.Field, field) && PreservesPreview(field, handoff))
         {
             validate();
             planned = ready.Changes;
