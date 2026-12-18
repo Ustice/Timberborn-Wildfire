@@ -356,3 +356,32 @@ tracing, 39, 49 and 53 of 57 scheduled windows at 1×, 2× and 3×
 respectively reached 25 ms. The recorder alone had zero at each speed.
 These counts exclude speed boundaries. The two runs had different
 background loads and neither clock measures monitor presentation.
+
+### Growth and moving water
+
+A worker can calculate wetting and drying during the material walk.
+Previously any material transfer invalidated that preview and suppressed
+the next one. On Plains we tried keeping it for a single dry arrival
+and allowing another preview after a single change. At 3× all 12
+single-tree growth steps in the trial arm used the preview. The median
+time in final validation and moisture planning was 0.465 ms there and
+0.955 ms on the ten corresponding growth steps in the ordinary arm.
+These are different growth events. Across all 102 pairs the median
+dispatch difference was −0.248 ms. A Unity interval of at least 25 ms
+occurred in 94 trial periods and 91 ordinary periods.
+
+The final rule checks the cells that changed, independent of batch
+size. We tested it in a separate 100-resident settlement crossing into
+a badtide. A private observer recomputed each plan with the entire
+material transfer and compared the ordered commands before publication.
+All 711 fire steps agreed, including 540 commands on 159 steps.
+
+- 533 steps used a preview without a material transfer.
+- 75 kept a preview through a transfer. Of these, 37 involved owners
+  and 38 changed only the underlying field. The largest batch had 64 cells.
+- 103 used the ordinary calculation alongside final validation.
+
+On this trace, 111 of the accepted previews would previously have been
+rejected or skipped because of the current or preceding transfer.
+The independent comparison adds work. Use these counts for correctness
+and coverage only. The timing trial did not show smoother playback.

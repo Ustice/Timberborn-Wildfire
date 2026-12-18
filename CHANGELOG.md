@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Wildfire can keep its moisture calculations when a tree grows a new layer above the waterline. Rising water still wets newly submerged branches.
+
 - Wildfire now checks ruins alongside plants on large maps. When scavengers collect scrap, only the affected ruins need a fresh reading. Brief skips can still occur before the first fire.
 
 - Wildfire reuses entity lookups when checking plants and workplace closures, spends less time adding new trees and crops to the fuel map, and uses less temporary memory for water and soil. On large maps it can prepare water and soil effects while checking plants and buildings.
