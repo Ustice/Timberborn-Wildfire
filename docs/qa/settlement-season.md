@@ -2576,3 +2576,18 @@ The Unity replay matched every recorded hot cell for all 100 steps in each run. 
 We repeated all four schedules on 128 additional fire seeds. Each shot required its recorded target to be burning and still have fuel. The foam schedule reduced burning cell-steps in all 128 pairs, with a median reduction of 69. It consumed less fuel in 127 pairs and the same amount in one. Yet plain water cleared all 128 fires by step 100 and the foam schedule cleared 127. On the exception, one cell still burned after the last scheduled foam trip. A live Warden could respond again.
 
 All five primed shots landed on every seed. All six plain shots landed on only 56 seeds. Neither four-hit control cleared any fire by step 100. These replays test the timing of specific impacts. They cannot estimate how often a Warden will choose a new target, restock or miss a fire in another settlement.
+
+### December 17 · Does the pulse reach the warehouse?
+
+Two copies of the same 100-resident Folktails district used the [warehouse floodgate](../../scripts/qa/season/README.md#warehouse-floodgate) on the extracted 0.1.0.43 Mac playtest. Each had a one-tile reservoir, a Heat Sensor set to 6 and no Fire Bell. We varied the starting water depth and held the wind fixed. The sensor switched on at step 5 in both runs. Water reached the outlet at 6 and the road at 7.
+
+| Initial depth | First water at warehouse | Last flame in 250 steps | Tiles burned | Damaged structures and stockpiles at dawn |
+| --- | --- | --- | ---: | ---: |
+| 0.2 m | None | Still burning at dawn | 274 | 106 |
+| 0.4 m | Step 7 | Step 7 | 1 | 0 |
+
+The active fields first differed on step 8. The deeper release peaked at just 0.050 m at the warehouse. With the smaller release the fire crossed the warehouse footprint at step 21. A wet road alone offered little protection in this layout. These fills were staged for the comparison and do not establish a general minimum depth.
+
+Each run also matched its corresponding 0.1.0.34 archive on the opening clock, seed, packed fields, wind and all 250 subsequent active field observations. The comparison covers the observed cells. Native inventories and water depths can still differ.
+
+We reloaded the smaller release at dawn. The paused save preserved the Wildfire state, component records and native goods. Over the following 461 fire steps the last flames appeared at 16, smoke at 20 and heat at 24. At the next dawn 818 cells still held ash. All 106 damage records persisted with 284 damage units, and the final marker check found no paths marked for repair.

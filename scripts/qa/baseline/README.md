@@ -507,3 +507,17 @@ dispatch timings. Measure visible skips separately with the speed sweep.
 After removing the trial switches, a 30-tick `wildfire local-verify`
 run completed 18 dispatches with 75,355 checked standing tree readings,
 four plant refreshes and 17 reused layouts checked against fresh captures.
+
+The extracted 0.1.0.43 Mac playtest still reached 25 ms on all 172
+scheduled frames in the three-speed sweep. Its median scheduled interval
+was 33.39 ms against 16.72 ms in the recorder-only control. Five reached
+50 ms, including the first at 125.94 ms. The shorter capture in the
+diagnostic trace did not fix the visible skip.
+
+The other 116 matched ticks also deserve a separate measurement. Their
+median paired difference from the same recorder-only run was +7.87 ms
+in 0.1.0.40, +0.02 ms in 0.1.0.41 and +7.20 ms in 0.1.0.43. None of
+those intervals contained a recorded collection. These are single runs
+and the timing shift appears on ticks without a scheduled fire step.
+Repeat the same package before attributing this variation to a change in
+the projection reader.
