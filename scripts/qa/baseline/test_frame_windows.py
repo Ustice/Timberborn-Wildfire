@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from frame_windows import Window, by_speed, measure, paired_sweep, stalls_by_cost, summary
+from frame_windows import Window, build_comparison, by_speed, measure, paired_sweep, stalls_by_cost, summary
 
 
 class FrameWindowsTests(unittest.TestCase):
@@ -75,6 +75,23 @@ class FrameWindowsTests(unittest.TestCase):
         deltas[1]["due"] = False
         with self.assertRaisesRegex(ValueError, "Misaligned"):
             stalls_by_cost(a, b, deltas)
+
+    def test_compares_builds_before_pooling_and_keeps_new_skips_distinct(self):
+        def recording(slow):
+            return [Window(t, t * 3 // 5 != (t - 1) * 3 // 5, (16,), (16, 25 if t in slow else 16))
+                    for t in range(1, 288)]
+
+        old, new = recording({2, 4, 5, 96}), recording({1, 4, 7, 192})
+        changes = [dict(due=w.due, regularToScheduling=-1 if w.tick < 192 else 3) for w in old]
+        report = build_comparison(old, new, changes + [dict(due=False, regularToScheduling=9)])
+        self.assertEqual(report["between"]["all"]["count"], 114)
+        self.assertEqual(report["between"]["all"]["currentOnlyOver25"], 1)
+        result = report["scheduled"]
+        self.assertEqual(result["all"], dict(count=171, medianChangeMs=-1, faster=114,
+                         medianPeakChangeMs=0, previousOver25=3, currentOver25=2,
+                         previousOnlyOver25=2, currentOnlyOver25=1))
+        self.assertEqual([row["count"] for row in result["bySpeed"]], [57] * 3)
+        self.assertEqual([row["medianChangeMs"] for row in result["bySpeed"]], [-1, -1, 3])
 
     def test_only_pairs_recorders_using_the_same_clocks(self):
         with TemporaryDirectory() as root:

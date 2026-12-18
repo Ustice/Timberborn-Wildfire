@@ -61,3 +61,34 @@ Part of that work moved into the preceding checks. Each arm still had
 a median peak Unity interval of about 33.36 ms. We dropped the extra
 storage and invalidation path. Future experiments should measure the
 whole frame window, including the frames after the native tick.
+
+## Comparing two downloaded builds
+
+Pass `--previous EARLIER_WILDFIRE_TRIAL` to the same command. Both
+Wildfire recordings must pass the comparison against the same control.
+`changeFromPrevious` pairs each complete window with its counterpart
+in the earlier recording. A negative median change means less time
+in the current recording. `faster` counts shorter singleton intervals.
+`medianPeakChangeMs` compares the longest Unity frame in each window.
+Both measures subtract before taking the median. The report separates
+scheduled windows from the windows between steps at each speed.
+
+Two 288-tick Mac Experimental 1.1.2.9 replays used the downloaded
+0.1.0.72 ZIP at 1920×1080 with VSync, without stage tracing. Each
+comparison uses the same opening and recorder-only control as the earlier
+build. The counts include frames after the scheduled tick.
+
+| Colony | Earlier build | Paired median singleton change | Shorter intervals | Scheduled windows ≥25 ms, earlier → .72 | Between steps ≥25 ms, earlier → .72 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Plains Easy, 13 residents | .71 | −0.22 ms | 91/171 | 140 → 166 | 5 → 25 |
+| Working district, 100 residents | .68 | −1.15 ms | 138/171 | 148 → 144 | 1 → 3 |
+
+In both colonies the paired median peak frame changed by less than
+0.04 ms. In the working district, 20 scheduled windows improved past
+the threshold and 16 crossed it in the other direction. On Plains,
+55, 55 and 56 of the 57 scheduled windows reached 25 ms at the three
+speeds. Even below 7 ms of added singleton time, 17 of 18 did. No
+collection occurred there. The increase between steps as well as on
+scheduled ticks makes it especially important to repeat comparisons
+under similar load. These runs show regular skipping before ignition.
+They cannot isolate a regression or establish smoother play.

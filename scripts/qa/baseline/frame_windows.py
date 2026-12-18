@@ -79,19 +79,55 @@ def by_speed(windows):
     return result
 
 
-def stalls_by_cost(control, wildfire, deltas):
+@dataclass(frozen=True)
+class WindowPair:
+    speed: int
+    due: bool
+    phase_change: float
+    previous_peak: float
+    current_peak: float
+
+
+def complete_pairs(previous, current, deltas):
     """Join the extra callback time to complete frame windows at the same tick."""
-    require(len(control) == len(wildfire) == 287 and len(deltas) == 288, "Incomplete speed sweep")
-    bands = defaultdict(list)
-    for tick, (a, b, change) in enumerate(zip(control, wildfire, deltas), 1):
-        require(a.tick == b.tick == tick and a.due == b.due == change["due"], "Misaligned phase and frame ticks")
-        if not a.due or tick % 96 == 0:
+    require(len(previous) == len(current) == 287 and len(deltas) == 288, "Incomplete speed sweep")
+    for tick, (a, b, change) in enumerate(zip(previous, current, deltas), 1):
+        due = tick * 3 // 5 != (tick - 1) * 3 // 5
+        require(a.tick == b.tick == tick and a.due == b.due == change["due"] == due, "Misaligned phase and frame ticks")
+        if tick % 96 == 0:
             continue
         cost = change["regularToScheduling"]
         require(isfinite(cost), "Invalid phase difference")
         # Preserve negative deltas. A later slow frame still counts against
         # this tick even if the singleton callback itself finished on time.
-        bands[floor(cost)].append((max(a.frames), max(b.frames)))
+        yield WindowPair(1 + tick // 96, due, cost, max(a.frames), max(b.frames))
+
+
+def build_comparison(previous, current, deltas):
+    pairs = list(complete_pairs(previous, current, deltas))
+
+    def stats(rows):
+        return dict(count=len(rows),
+                    medianChangeMs=round(median(p.phase_change for p in rows), 3),
+                    faster=sum(p.phase_change < 0 for p in rows),
+                    medianPeakChangeMs=round(median(p.current_peak - p.previous_peak for p in rows), 3),
+                    previousOver25=sum(p.previous_peak >= 25 for p in rows),
+                    currentOver25=sum(p.current_peak >= 25 for p in rows),
+                    previousOnlyOver25=sum(p.previous_peak >= 25 > p.current_peak for p in rows),
+                    currentOnlyOver25=sum(p.current_peak >= 25 > p.previous_peak for p in rows))
+
+    def report(rows):
+        by_speed = [dict(speed=s, **stats([row for row in rows if row.speed == s])) for s in (1, 2, 3)]
+        return dict(all=stats(rows), bySpeed=by_speed)
+
+    return dict(scheduled=report([p for p in pairs if p.due]), between=report([p for p in pairs if not p.due]))
+
+
+def stalls_by_cost(control, wildfire, deltas):
+    bands = defaultdict(list)
+    for pair in complete_pairs(control, wildfire, deltas):
+        if pair.due:
+            bands[floor(pair.phase_change)].append((pair.previous_peak, pair.current_peak))
 
     return [dict(fromMs=lower, count=len(peaks),
                  controlOnly=sum(a >= 25 > b for a, b in peaks),

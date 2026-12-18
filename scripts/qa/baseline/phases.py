@@ -5,7 +5,7 @@ from pathlib import Path
 from statistics import median
 
 from compare import compare_local, intervals, require
-from frame_windows import paired_sweep
+from frame_windows import build_comparison, paired_sweep, read as read_windows
 
 
 def measure(trace, stamps):
@@ -70,6 +70,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("control", type=Path)
     parser.add_argument("wildfire", type=Path)
+    parser.add_argument("--previous", type=Path, help="Compare a second Wildfire replay against the same control")
     args = parser.parse_args()
     summary = compare_local(args.control, args.wildfire)
     a, b = read(args.control), read(args.wildfire)
@@ -78,4 +79,10 @@ if __name__ == "__main__":
     windows = paired_sweep(args.control, args.wildfire, deltas)
     if windows is not None:
         summary["frameWindows"] = windows
+    if args.previous is not None:
+        compare_local(args.control, args.previous)
+        require(windows is not None and (args.previous / "unity.tsv").is_file(),
+                "Build comparison requires Unity frame recordings")
+        summary["changeFromPrevious"] = build_comparison(
+            read_windows(args.previous, 288), read_windows(args.wildfire, 288), differences(read(args.previous), b))
     print(json.dumps(summary, indent=2))
