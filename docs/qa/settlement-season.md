@@ -2559,3 +2559,20 @@ We ran the [warehouse water supply comparison](../../scripts/qa/season/README.md
 The first difference in active cells came on step 15 with the first shore throw. The second throw ended the fire inside the warehouse footprint. The tank runner put out the original cell on step 20, but the fire spread beyond the warehouse footprint on step 27 and the origin caught again on step 33. The fifth tank bucket went back unused. The warehouse itself survived both times.
 
 These two runs show why the first few steps matter. The bell allows one backup runner at a time and multiple shore volunteers. The comparison includes both travel time and crew size. This pair cannot isolate the benefit of an earlier arrival. Count physical fills, throws and returns to measure water use while other workers move tank stock.
+
+### December 17 · Can one foam cartridge prevent a mid-fire refill?
+
+We used two copies of a day 216 Iron Teeth settlement on macOS Experimental 1.1.2.9 with the extracted 0.1.0.41 player package. The [paired Warden trial](../../scripts/qa/season/README.md#compare-water-timing-across-random-seeds) lit the same five dry oaks at step 597. The station had five water in each copy. We supplied one finished foam cartridge to one station. Both Wardens had the same identity, loaded approach at step 600, opening target and first hit. The fire and air fields matched at ignition and on approach. Neither route had an artificial smoke hazard.
+
+| Station supply | Spray ages after ignition | Water used for sprays | First clear step with no later flame | Burning cell-steps during ages 1–100 |
+| --- | --- | ---: | ---: | ---: |
+| One cartridge | 8, 10, 20, 31, 41 | 4 | 41 | 120 |
+| Plain water | 8, 18, 28, 38, 49, 66 | 6 | 66 | 201 |
+
+With foam the Warden hit two different oaks from the same spot. With plain water the first oak caught again at age 18 and needed another hit at 28. After five trips the station was empty with an oak still burning. The Warden fetched five water, took one out and extinguished that oak at 66. Both stations had five water again at dawn and all five original oaks survived in both copies. The spray totals exclude manufacturing. A batch of four cartridges costs ten contaminated ash and one water.
+
+The Unity replay matched every recorded hot cell for all 100 steps in each run. On that same seed, limiting plain water to its first four hits left two cells burning at 100. Omitting only the second hit from the foam schedule left three burning. These controls kept the other targets and times fixed.
+
+We repeated all four schedules on 128 additional fire seeds. Each shot required its recorded target to be burning and still have fuel. The foam schedule reduced burning cell-steps in all 128 pairs, with a median reduction of 69. It consumed less fuel in 127 pairs and the same amount in one. Yet plain water cleared all 128 fires by step 100 and the foam schedule cleared 127. On the exception, one cell still burned after the last scheduled foam trip. A live Warden could respond again.
+
+All five primed shots landed on every seed. All six plain shots landed on only 56 seeds. Neither four-hit control cleared any fire by step 100. These replays test the timing of specific impacts. They cannot estimate how often a Warden will choose a new target, restock or miss a fire in another settlement.
