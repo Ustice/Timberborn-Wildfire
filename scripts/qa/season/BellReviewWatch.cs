@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using Timberborn.BlockSystem;
 using Timberborn.CoreUI;
+using Timberborn.Buildings;
 using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
 using Timberborn.Goods;
@@ -24,8 +25,8 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
     FireSafetyField field, GroveBurn burn, PlayerClock dispatches)
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "bell-review"));
-    private readonly bool storage = File.Exists(Path.Combine(GroveDrill.Directory, "bell-review")) &&
-        File.ReadAllText(Path.Combine(GroveDrill.Directory, "bell-review")) == "storage";
+    private readonly string mode = File.Exists(Path.Combine(GroveDrill.Directory, "bell-review"))
+        ? File.ReadAllText(Path.Combine(GroveDrill.Directory, "bell-review")) : "";
     private SingleGoodAllower[] tanks;
     private int frame;
     private long opening;
@@ -37,7 +38,7 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
     public void Observe(Action<string> checkpoint, Action quit)
     {
         if (frame == 0) opening = field.Revision;
-        int resume = storage ? 120 : 90;
+        int resume = mode == "storage" ? 120 : 90;
         if (++frame > 600 || frame <= resume && (speed.CurrentSpeed != 0 || field.Revision != opening))
             throw new InvalidDataException("Missed the paused bell review");
         if (frame > resume)
@@ -48,7 +49,12 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
             quit();
             return;
         }
-        if (storage && frame > 1)
+        if (mode == "staff" && frame > 1)
+        {
+            StaffReview(checkpoint);
+            return;
+        }
+        if (mode == "storage" && frame > 1)
         {
             StorageReview(checkpoint);
             return;
@@ -76,11 +82,43 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
         }
     }
 
+    // The forester has no employee. The pump has one adult. Only change
+    // the pump's paused state between the second review and confirmation.
+    private void StaffReview(Action<string> checkpoint)
+    {
+        switch (frame)
+        {
+            case 10: donor.SetVolunteers(true); break;
+            case 20: checkpoint("empty"); Review(); break;
+            case 30: Capture("empty"); break;
+            case 35:
+                dialog.OnUICancelled();
+                donor.SetVolunteers(false);
+                donor = Pump();
+                donor.SetVolunteers(true);
+                break;
+            case 45: checkpoint("staffed"); Review(); break;
+            case 55: Capture("staffed"); break;
+            case 60:
+                donor.GetComponent<PausableBuilding>().Pause();
+                dialog.OnUIConfirmed();
+                break;
+            case 70: checkpoint("paused"); Review(); break;
+            case 80: dialog.OnUIConfirmed(); break;
+            case 90: checkpoint("queued"); speed.ChangeSpeed(1); break;
+        }
+    }
+
+    private FireBrigadeWorkplace Pump() =>
+        entities.Entities.Single(e => e.GetComponent<TemplateSpec>()?.TemplateName == "WaterPump.Folktails")
+            .GetComponent<FireBrigadeWorkplace>();
+
     private void StorageReview(Action<string> checkpoint)
     {
         switch (frame)
         {
             case 10:
+                donor = Pump();
                 donor.SetVolunteers(true);
                 tanks = entities.Entities.Where(e => e.GetComponent<TemplateSpec>()?.TemplateName == "SmallTank.Folktails")
                     .Select(e => e.GetComponent<SingleGoodAllower>()).Where(t => t && t.AllowedGood == "Water")

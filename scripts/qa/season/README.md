@@ -478,10 +478,24 @@ With `WILDFIRE_QA_BRANCH=experimental`, `WILDFIRE_QA_PACKAGE` pointing to the ex
 
 On a paused copy, review a second tree while all workplaces are protected. Cancel and allow brigade duty at the forester. Open a fresh review. The observer withdraws that permission just before confirming. Check the saved order queue before accepting another review. Only this last confirmation should queue a spark. Inspect the alert for the new flame and check that the keeper stayed at the bell throughout.
 
+### Does the brigade have workers?
+
+Run `bun scripts/qa/season/bell-review.ts STANDBY_ID staff` on the same
+paused copy. The forester has no employees. Permitting brigade duty there
+should warn of missing staff. Move permission to the water pump with
+one assigned adult. The warning should clear. Pause the pump while the
+review is open and confirm. Check the saved queue before reviewing again.
+
+On Mac 0.1.0.49 both reviews were identical and the paused pump still
+counted for the confirmed order. The revised build left the queue empty.
+The next review warned about missing staff. Confirming that warning lit
+the birch and the fire alert also called for staff. The same keeper stayed
+at the bell throughout.
+
 ### Where can an unused bucket go?
 
 Run `bun scripts/qa/season/bell-review.ts STANDBY_ID storage` with the
-same package and parent. The forester permits brigade duty throughout.
+same package and parent. The staffed water pump permits brigade duty throughout.
 While the first review is open, the observer moves three existing water
 from the least full tank into the bell on the paused copy. With no more
 room at the bell, clear all four Water filters and confirm the review. No order should be queued. Reopen the same review four times.

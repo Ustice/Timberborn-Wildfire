@@ -65,6 +65,10 @@ class BellWatchTests(unittest.TestCase):
         self.assertIn("Fetching 2", current)
         with redirect_stdout(StringIO()):
             check_call(current, 13, rows, [])
+            counts = current.replace("Participating workplaces in district · 13", "Brigade workplaces · 13 opted in · 9 staffed")
+            check_call(counts, 13, rows, [])
+        with self.assertRaises(ValueError):
+            check_call(counts.replace("9 staffed", "14 staffed"), 13, rows, [])
         with self.assertRaises(ValueError):
             check_call(current.replace("Fetching 2", "Fetching 0"), 13, rows, [])
 
