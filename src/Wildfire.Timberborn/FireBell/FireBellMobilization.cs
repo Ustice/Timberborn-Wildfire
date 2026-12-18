@@ -62,7 +62,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             foreach (var bell in bells)
             {
                 if (!bell || !bell.Finished) continue;
-                bell.ParticipatingWorkplaces = Participants(bell).Count();
+                bell.BeginSurvey();
                 bell.Standby = Prepare(bell);
             }
         }
@@ -142,8 +142,6 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
 
     private BellStandby Prepare(FireBellStation bell)
     {
-        bell.AlarmCell = -1;
-        bell.Obstruction = null;
         if (!_field.Ready || _resources.IsIndeterminate) return BellStandby.Unavailable;
         if (bell.KeeperIssue is { } issue) return issue;
         if (bell.Access.Accesses.Count == 0) return BellStandby.NoEntrance;
@@ -323,8 +321,9 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
     }
 
     private bool Authorized(FireBellStation bell, FireBrigadeWorkplace donor) =>
-        _field.Ready && !_resources.IsIndeterminate && bell && bell.HasKeeper && donor && donor.Supported && donor.Volunteers &&
-        ResponseWorkplace.Available(donor.Workplace) && bell.GetComponent<DistrictBuilding>()?.District is { } district &&
+        _field.Ready && !_resources.IsIndeterminate && bell && donor && donor.Supported && donor.Volunteers &&
+        bell.HasKeeper && ResponseWorkplace.Available(donor.Workplace) &&
+        bell.GetComponent<DistrictBuilding>()?.District is { } district &&
         ReferenceEquals(donor.GetComponent<DistrictBuilding>()?.District, district);
 
     private int ActiveCount(FireBellStation bell) => _active.Count(pair => ReferenceEquals(pair.Value, bell));

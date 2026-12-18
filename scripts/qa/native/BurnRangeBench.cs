@@ -152,9 +152,14 @@ internal static class BurnRangeBench
             Set(membership, "<District>k__BackingField", district);
             Require(Review() == covered with { SitesWithoutWardenWater = 2, SitesWithoutBrigade = 1 } && Alert(0) == "Wildfire.FireBell.NoParticipation",
                 "A protected workplace looked like a volunteer");
+            bell.BeginSurvey();
             donor.SetVolunteers(true);
+            Require(bell.ParticipatingWorkplaces == 1, "A quiet bell counted participants before the panel asked");
             Set(membership, "<District>k__BackingField", Empty<DistrictCenter>());
+            Require(bell.ParticipatingWorkplaces == 1, "The same survey repeated the district count");
             Require(Alert(0) == "Wildfire.FireBell.NoParticipation", "A neighboring district supplied the brigade");
+            bell.BeginSurvey();
+            Require(bell.ParticipatingWorkplaces == 0, "The next bell survey retained an old district");
             Set(membership, "<District>k__BackingField", district);
             stores.Add(bell.Returns);
             Require(Review() == covered with { SitesWithoutWardenWater = 1 } &&

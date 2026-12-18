@@ -79,7 +79,19 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
         Access = GetComponent<BuildingAccessible>().Accessible;
     }
 
-    internal int ParticipatingWorkplaces { get; set; }
+    // Only a selected bell or one recruiting for a fire needs the district
+    // count. Share the reading until the next survey. Coverage reviews and
+    // actual water offers must still check live permission independently.
+    private int? _participants;
+    internal int ParticipatingWorkplaces => _participants ??= Mobilization.Participants(this).Count();
+
+    internal void BeginSurvey()
+    {
+        _participants = null;
+        AlarmCell = -1;
+        Obstruction = null;
+    }
+
     public void OnEnterFinishedState()
     {
         Returns.Enable();
