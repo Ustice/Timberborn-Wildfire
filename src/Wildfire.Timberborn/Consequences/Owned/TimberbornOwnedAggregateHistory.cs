@@ -50,7 +50,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
                     (item.EntityId, item.AppliedYieldLoss, item.DryRequestSatisfied, item.DeathRequestSatisfied,
                         item.LeftoverRequestSatisfied, item.DesiredPresentation);
 #endif
-                if (mode == HistoryRead.Staged) RequirePresence(previous.Owners);
+                if (mode == HistoryRead.Staged) RequireStagedPresence(previous.Owners);
                 return previous;
             }
             var owners = _origins.Capture(_damage);
@@ -63,6 +63,15 @@ public sealed partial class TimberbornOwnedDeltaConsumer
             return history;
         }
         finally { _consuming = false; }
+    }
+
+    private void RequireStagedPresence(IReadOnlyList<OwnedConsequenceOwner> owners)
+    {
+        // Only a witnessed native dispatch permits a simultaneous registry
+        // read. Saving, older snapshots and other adapters stay serial.
+        if (_nativeDefinitions is not null && _guard is NativeResourceCoordinator { DispatchCapture: not null } &&
+            _bodies is TimberbornOwnedBodyLiveness native && native.TryCheckRegistered(owners)) return;
+        RequirePresence(owners);
     }
 
     private void RequirePresence(IReadOnlyList<OwnedConsequenceOwner> owners)

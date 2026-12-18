@@ -1,3 +1,4 @@
+using Wildfire.Core;
 using Wildfire.Timberborn.Persistence;
 
 namespace Wildfire.Timberborn.Mapping;
@@ -11,6 +12,8 @@ internal sealed class MaterialPlanOwners
 
     private State[] _rows = Array.Empty<State>();
     private Dictionary<uint, State>? _overflow;
+    private uint[] _selectedSlots = Array.Empty<uint>();
+    private HashSet<FireSimMaterialIdentity>? _otherSlots;
     private int _missing;
 
     internal void Prepare(TimberbornNativeMaterialRegistry registry, IReadOnlyList<TimberbornMaterialEntityBinding> bindings,
@@ -19,7 +22,11 @@ internal sealed class MaterialPlanOwners
     {
         int count = bindings.Count;
         // Sparse legacy IDs can approach uint.MaxValue even for a single body.
-        if (_rows.Length <= count) _rows = new State[Math.Max(count + 1, 2 * _rows.Length)];
+        if (_rows.Length <= count)
+        {
+            _rows = new State[Math.Max(count + 1, 2 * _rows.Length)];
+            _selectedSlots = new uint[_rows.Length];
+        }
         int bound = 0;
         foreach (var (id, retention) in owners)
         {
@@ -65,6 +72,20 @@ internal sealed class MaterialPlanOwners
         return true;
     }
 
+    // A slot may contribute to overlapping material, but can be selected at
+    // most once. Each common target needs just one word for slots 1 through 32.
+    // Sparse saved IDs and larger footprints retain the full identity.
+    internal bool SelectOnce(FireSimMaterialIdentity slot)
+    {
+        if (slot.TargetId >= _selectedSlots.Length || slot.SlotId is 0 or > 32)
+            return (_otherSlots ??= new()).Add(slot);
+        ref uint word = ref _selectedSlots[slot.TargetId];
+        uint mask = 1u << ((int)slot.SlotId - 1);
+        if ((word & mask) != 0) return false;
+        word |= mask;
+        return true;
+    }
+
     internal bool Complete => _missing == 0;
     internal bool CanActivate(uint target) => (Get(target) & State.Fresh) != 0;
 
@@ -81,6 +102,8 @@ internal sealed class MaterialPlanOwners
     {
         Array.Clear(_rows, 0, _rows.Length);
         _overflow?.Clear();
+        Array.Clear(_selectedSlots, 0, _selectedSlots.Length);
+        _otherSlots?.Clear();
         _missing = 0;
     }
 }

@@ -48,17 +48,17 @@ public sealed class TimberbornOwnedBodyLiveness : ITimberbornOwnedBodyLiveness
         var entity = _entities.GetEntity(owner.EntityId);
         if (owner.Retention == OwnedBodyRetention.RetiredNativeOwner)
         {
-            if (entity is not null) throw new InvalidOperationException("Retired owner is still present during closure.");
+            if (entity is not null) throw new InvalidOperationException("Retired owner is still present in the native registry.");
             return null;
         }
         if (entity is null || entity.EntityId != owner.EntityId || entity.Deleted || !entity.Initialized)
-            throw new InvalidOperationException("Retained owner disappeared before closure.");
+            throw new InvalidOperationException("Retained owner is missing or inactive.");
         return entity;
     }
 
     private static void RequireValid(EntityComponent entity)
     {
-        if (!entity) throw new InvalidOperationException("Retained owner disappeared before closure.");
+        if (!entity) throw new InvalidOperationException("Retained owner is missing or inactive.");
     }
 
     public TimberbornOwnedBodyPresence ObservePresence(Guid entityId)

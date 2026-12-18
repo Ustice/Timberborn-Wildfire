@@ -633,3 +633,27 @@ tree, two added one crop, and one refreshed two plants. None recorded
 a collection during planning. Track single additions separately from
 steady capture when testing changes. These are dispatch times from a
 development trace and cannot be paired to the public build's frames.
+
+### Staging newly arrived plants
+
+In a private 3× Plains comparison, 900 native ticks gave 540 dispatches.
+We alternated the 0.1.0.46 path and a prototype in ABBA order on membership
+changes. The prototype checked each contributor against a single target
+lookup, used bits for common slot IDs and split the staged presence check
+with the same worker used for building closures. Each arm observed 11
+single plant additions. The original arm included ten trees and one crop,
+the other nine trees and two crops. Neither group recorded a collection
+in those frames.
+
+| Median (ms) | Original | Prototype |
+| --- | ---: | ---: |
+| Handoff including index completion | 5.28 | 4.72 |
+| Final history and presence checks | 2.45 | 1.39 |
+| Planning including both checks | 12.12 | 10.37 |
+| Entire dispatch | 30.78 | 30.22 |
+
+Both groups still had eight frames at or above 50 ms. The timings cover
+different additions and say little about regular skipping on steady ticks.
+After removing the trial switch and moving the slot checks into the owner
+table, a separate 165-tick audit checked 100 dispatches including shutdown.
+It covered four tree additions, 96 reused layouts and 15 patches.

@@ -105,6 +105,13 @@ public sealed partial class TimberbornNativeMaterialRegistry
         return entityId != Guid.Empty;
     }
 
+    internal bool IsBound(TimberbornMaterialOwner owner)
+    {
+        var target = _targets.Lookup(owner.TargetId);
+        return target.EntityId != Guid.Empty && target.EntityId == owner.EntityId &&
+            target.TryGeneration(owner.SlotId, out _);
+    }
+
     /// <summary>Retained footprint identity, including hidden and removed slots; independent of current location.</summary>
     public bool IsSlotBound(uint targetId, uint slotId) =>
         _targets.Lookup(targetId).TryGeneration(slotId, out _);

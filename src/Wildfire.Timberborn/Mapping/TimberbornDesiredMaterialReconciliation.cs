@@ -14,7 +14,6 @@ internal sealed class TimberbornDesiredMaterialReconciliation
     // survives a call. No archive, snapshot, live object or permission does.
     private readonly MaterialPlanOwners _owners = new();
     private readonly HashSet<FireSimMaterialIdentity> _known = new();
-    private readonly HashSet<FireSimMaterialIdentity> _seen = new();
     private bool _planning;
 
     internal static FireSimMaterialHandoffBatch? Plan(TimberbornNativeMaterialRegistry registry,
@@ -46,7 +45,6 @@ internal sealed class TimberbornDesiredMaterialReconciliation
         {
             _owners.Clear();
             _known.Clear();
-            _seen.Clear();
             _planning = false;
         }
     }
@@ -73,8 +71,9 @@ internal sealed class TimberbornDesiredMaterialReconciliation
             throw new InvalidOperationException("Material bindings changed during capture.");
         // Registry already validated its immutable published bindings. Check the association without
         // constructing another registry and cloning/revalidating every cell a third time.
-        if (snapshot.MaterialAuthority.KnownSlots.Any(identity => !registry.IsSlotBound(identity.TargetId, identity.SlotId)))
-            throw new ArgumentException("Every simulator material identity requires an exact retained native Guid/local-slot binding.");
+        foreach (var identity in snapshot.MaterialAuthority.KnownSlots)
+            if (!registry.IsSlotBound(identity.TargetId, identity.SlotId))
+                throw new ArgumentException("Every simulator material identity requires an exact retained native Guid/local-slot binding.");
 
         // This exact snapshot came from the coordinator that excludes writes
         // throughout this call. Query it directly for the few changing slots.
@@ -179,7 +178,6 @@ internal sealed class TimberbornDesiredMaterialReconciliation
 
     private void ValidateDesired(IEnumerable<TimberbornResolvedMaterialCell> cells, TimberbornNativeMaterialRegistry registry)
     {
-        _seen.EnsureCapacity(registry.DesiredCells.Count);
         foreach (var cell in cells)
         {
             // Avoid boxing a collection enumerator for every occupied cell.
@@ -187,12 +185,10 @@ internal sealed class TimberbornDesiredMaterialReconciliation
             for (int i = 0; i < contributors.Count; i++)
             {
                 var owner = contributors[i].Owner;
-                if (!_owners.Contribute(owner.TargetId) ||
-                    !registry.TryResolveOrigin(owner.TargetId, out var entity) || entity != owner.EntityId ||
-                    !registry.IsSlotBound(owner.TargetId, owner.SlotId))
+                if (!_owners.Contribute(owner.TargetId) || !registry.IsBound(owner))
                     throw new InvalidOperationException("Every desired contributor requires its exact retained canonical native binding.");
             }
-            if (cell.Owner is { } selected && !_seen.Add(new(selected.TargetId, selected.SlotId)))
+            if (cell.Owner is { } selected && !_owners.SelectOnce(new(selected.TargetId, selected.SlotId)))
                 throw new InvalidOperationException("A desired material slot cannot occupy two cells.");
         }
         if (!_owners.Complete)

@@ -63,6 +63,38 @@ public sealed class DesiredMaterialReconciliationTests
     }
 
     [Fact]
+    public void SlotSelectionSeparatesTargetsAndLargeSlotsAcrossReusedPlans()
+    {
+        var registry = Registry(2);
+        registry.Reconcile([Projection(A, 0), Projection(B, 1)], []);
+        var owners = new MaterialPlanOwners();
+        var slots = new FireSimMaterialIdentity[]
+        {
+            new(1, 1), new(1, 32), new(1, 33), new(1, uint.MaxValue - 1),
+            new(2, 1), new(2, 32), new(2, 33), new(uint.MaxValue - 1, 1)
+        };
+        for (int i = 0; i < 2; i++)
+        {
+            owners.Prepare(registry, registry.CaptureBindings().Entities, Owners(A, B), [], []);
+            foreach (var slot in slots) Assert.True(owners.SelectOnce(slot));
+            foreach (var slot in slots) Assert.False(owners.SelectOnce(slot));
+            owners.Clear();
+        }
+    }
+
+    [Fact]
+    public void ContributorMustMatchBothTheBoundEntityAndItsExactSlot()
+    {
+        var registry = Registry(1);
+        registry.RestoreBindings(new(1, 5, [new(A, 4, 9, [new(new(0, 0, 0), 8)])]));
+        Assert.True(registry.IsBound(new(A, 4, 8)));
+        Assert.False(registry.IsBound(new(B, 4, 8)));
+        Assert.False(registry.IsBound(new(A, 4, 1)));
+        Assert.False(registry.IsBound(new(A, 1, 8)));
+        Assert.False(registry.IsBound(new(Guid.Empty, 0, 0)));
+    }
+
+    [Fact]
     public void SparseAndDenseTargetsKeepDistinctPermissionsAcrossRejectedPlans()
     {
         const uint sparse = uint.MaxValue - 1;
