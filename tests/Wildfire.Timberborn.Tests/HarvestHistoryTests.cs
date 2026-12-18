@@ -41,6 +41,28 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void ASecondHarvestUsesLiveDamagePositionsAfterTheFirstOwnerRetires()
+    {
+        using var f = new Fixture([Carrot(A, 3), Carrot(B, 4), Carrot(C, 5)]);
+        f.Native.Live.Remove(A);
+        f.Current = ObserveBodies([Carrot(B, 4), Carrot(C, 5)]);
+        Assert.NotNull(f.LifecycleStep());
+        var before = f.Save();
+        var prior = before.OwnedMaterial!.History!;
+        f.Native.Live.Remove(B);
+        f.Current = ObserveBodies([Carrot(C, 5)]);
+        var observation = f.CaptureLifecycle(Grid, [A, B, C]);
+        var removed = Assert.Single(observation.FindMembershipChanges(prior).Retirements);
+        Assert.Equal(1, removed.OwnerIndex);
+        Assert.Equal(0, removed.DamageIndex);
+        Assert.Equal(prior.Owners[1].TargetKey.StableId, removed.TargetKey);
+        var plan = TimberbornOwnedMembershipPlan.Build(prior, before.Consequences, observation);
+        Assert.Equal(prior.Owners[2].TargetKey.StableId, Assert.Single(plan.Consequences.BurnDamageStates).TargetKey);
+        Assert.NotNull(f.LifecycleStep());
+        f.AssertCompleteRestore(f.Save());
+    }
+
+    [Fact]
     public void RetirementAlonePreservesEvidenceAndRejectsStaleOrRepeatedPositions()
     {
         using var f = new Fixture();

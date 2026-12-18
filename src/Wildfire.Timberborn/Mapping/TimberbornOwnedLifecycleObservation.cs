@@ -181,10 +181,12 @@ internal sealed class TimberbornOwnedLifecycleObservation
         if (_plan is not null) _plan.VerifiedHistory = history;
     }
 
+    internal readonly record struct Retirement(int OwnerIndex, int DamageIndex, string TargetKey);
+
     internal sealed class MembershipChanges
     {
         internal List<int> Arrivals { get; } = new();
-        internal List<int> Retirements { get; } = new();
+        internal List<Retirement> Retirements { get; } = new();
         internal bool Changed => Arrivals.Count != 0 || Retirements.Count != 0;
     }
 
@@ -202,7 +204,7 @@ internal sealed class TimberbornOwnedLifecycleObservation
         if (_presence.Length != history.Owners.Count)
             throw new ArgumentException("Every historical owner requires current native presence evidence.");
         var bodies = Current.RetainedBodies;
-        int index = 0;
+        int index = 0, damageIndex = 0;
         for (int i = 0; i < history.Owners.Count; i++)
         {
             var owner = history.Owners[i];
@@ -218,7 +220,10 @@ internal sealed class TimberbornOwnedLifecycleObservation
             if (changes is null && retained != observed)
                 throw new NotSupportedException("Reusing a material layout requires unchanged native membership.");
             if (observed) index++;
-            else if (retained) changes!.Retirements.Add(i);
+            else if (retained) changes!.Retirements.Add(new(i, damageIndex, owner.TargetKey.StableId));
+            // A historical owner keeps its identity after removal, but only
+            // owners live at the previous step have a damage record.
+            if (retained) damageIndex++;
         }
         if (changes is null)
         {

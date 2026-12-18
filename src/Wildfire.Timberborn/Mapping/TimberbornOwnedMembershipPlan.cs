@@ -38,9 +38,9 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
         var newDamage = compiled.CreateDamage(world.Grid);
         var owners = Array.ConvertAll(added, NewOwner);
         var witnesses = Array.ConvertAll(added, Witness);
-        var history = new TimberbornOwnedConsequenceSnapshot(previous, owners, witnesses, changes.Retirements);
-        var retired = new HashSet<string>(changes.Retirements.Select(i => previous.Owners[i].TargetKey.StableId), StringComparer.Ordinal);
-        var damage = UpdateDamage(previousDamage, newDamage, retired, history);
+        var history = new TimberbornOwnedConsequenceSnapshot(previous, owners, witnesses,
+            changes.Retirements.Select(r => r.OwnerIndex).ToArray());
+        var damage = UpdateDamage(previousDamage, newDamage, changes);
         return new(history, damage, eligible);
 
         OwnedConsequenceOwner NewOwner(TimberbornInitialMaterialBody body)
@@ -56,39 +56,49 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
 
     private static TimberbornConsequencePersistenceSnapshot UpdateDamage(
         TimberbornConsequencePersistenceSnapshot previousDamage, TimberbornBurnDamageService newDamage,
-        HashSet<string> retired, TimberbornOwnedConsequenceSnapshot history)
+        TimberbornOwnedLifecycleObservation.MembershipChanges changes)
     {
         var prior = previousDamage.BurnDamageStates;
         var fresh = TimberbornWildfirePersistenceCodec.CaptureConsequences(newDamage).BurnDamageStates;
+        if (fresh.Count != changes.Arrivals.Count)
+            throw new ArgumentException("Each new native owner requires a damage record.");
         var rows = new List<TimberbornBurnDamagePersistenceEntry>(prior.Count + fresh.Count);
-        // Native registrations usually arrive in Guid order. Keep them in
-        // that order so the next association can also walk them directly.
-        int old = 0, added = 0;
-        foreach (var owner in history.Owners)
+        // Native registrations normally follow owner order. Check every row
+        // being removed before using its position. All others keep their keys.
+        var removed = changes.Retirements;
+        if (removed.All(r => r.DamageIndex < prior.Count && prior[r.DamageIndex].TargetKey == r.TargetKey))
         {
-            string key = owner.TargetKey.StableId;
-            if (owner.Retention == OwnedBodyRetention.RetiredNativeOwner)
+            int old = 0, added = 0;
+            foreach (var retirement in removed)
             {
-                if (old < prior.Count && prior[old].TargetKey == key && retired.Contains(key)) old++;
-                continue;
+                CopyUntil(retirement.DamageIndex);
+                old++;
             }
-            if (old < prior.Count && prior[old].TargetKey == key) rows.Add(prior[old++]);
-            else if (added < fresh.Count && fresh[added].TargetKey == key) rows.Add(fresh[added++]);
-            else break;
-        }
-        if (old == prior.Count && added == fresh.Count && rows.Count == old + added - retired.Count)
-            return new(rows.AsReadOnly());
+            CopyUntil(prior.Count);
+            while (added < fresh.Count) rows.Add(fresh[added++]);
 
-        // Independent readers and saved games may supply another order.
-        // Keep every surviving record intact and let staging check by key.
-        rows.Clear();
-        if (retired.Count == 0) rows.AddRange(prior);
+            // Arrival positions belong to the current observation, after
+            // retirements. Interleave new records at their final positions.
+            void CopyUntil(int end)
+            {
+                while (old < end)
+                {
+                    if (added < fresh.Count && rows.Count == changes.Arrivals[added])
+                        rows.Add(fresh[added++]);
+                    else rows.Add(prior[old++]);
+                }
+            }
+        }
         else
+        {
+            // Independent snapshots can supply damage in any order.
+            var retired = new HashSet<string>(removed.Select(r => r.TargetKey), StringComparer.Ordinal);
             foreach (var entry in prior)
                 if (!retired.Contains(entry.TargetKey)) rows.Add(entry);
-        if (rows.Count != prior.Count - retired.Count)
-            throw new ArgumentException("Each retiring native owner requires its damage record.");
-        rows.AddRange(fresh);
+            if (rows.Count != prior.Count - retired.Count)
+                throw new ArgumentException("Each retiring native owner requires its damage record.");
+            rows.AddRange(fresh);
+        }
         return new(rows.AsReadOnly());
     }
 }
