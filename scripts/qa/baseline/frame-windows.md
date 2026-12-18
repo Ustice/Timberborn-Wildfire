@@ -710,3 +710,32 @@ An earlier Plains trial failed its installed file inventory check after
 empty numbered folders appeared. We excluded it and repeated the replay
 with a longer wait for Documents to settle before launch. Both accepted
 replays passed the original installation and archive checks.
+
+### Rechecking owners after a late change
+
+In a 100-resident Folktails settlement at 3× through the start of a
+badtide, 34 of 711 Wildfire steps reached a rebuild after the workers
+had already checked the same members against the same registry. A
+private timing build alternated reuse and the previous path in ABBA
+order over those opportunities. Reusing the checks avoided 65,501
+repeated owner checks across 17 rebuilds.
+
+| Reason | Previous / reuse samples | Median capture (ms) | Median whole step (ms) |
+| --- | ---: | ---: | ---: |
+| Harvest | 13 / 9 | 15.806 → 10.762 | 30.652 → 25.001 |
+| Inventory | 4 / 8 | 14.909 → 11.252 | 29.410 → 24.767 |
+
+The samples cover different events and include profiling overhead.
+These are times for affected Wildfire steps. They do not measure
+continuous skipping or frame rates. In a separate pre-fire Plains
+Easy trial, a soil reader saved 0.710 ms median across 102 adjacent
+pairs but both paths had the same median peak frame of 33.365 ms.
+We left that prototype out.
+
+A separate verification replay compared all 112 steps to independent
+native reads. It resolved 34,067 reused owners again across nine
+rebuilds with no discrepancies. For the tenth case we deliberately
+invalidated the captured registry revision in the private test build.
+The fallback discarded the prior checks and the entire checked prefix
+before rebuilding. Neither the timing switch nor the injected mismatch
+is part of the playtest build.
