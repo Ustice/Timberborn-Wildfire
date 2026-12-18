@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Gatherer Flags explain when living plants are keeping all the nearby fertile ash. They also show space reserved for incoming ash and when a plant priority gives other gathering the first turn.
+
 - During a large fire, volunteers and Wardens keep looking for a reachable flame if the nearest 32 are out of reach.
 
 - When smoke cuts off the direct route, a Fire Bell can now find a safe detour via water beyond the first four banks or tank entrances.
