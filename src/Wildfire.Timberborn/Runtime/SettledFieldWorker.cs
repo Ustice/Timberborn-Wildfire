@@ -10,10 +10,13 @@ namespace Wildfire.Timberborn.Runtime;
 // caller's guard, including when validation on the main thread fails.
 internal static class SettledFieldWorker
 {
-    // Plant and closure readers both use the registry's managed dictionary.
-    // Require the same reviewed assemblies before sharing a settled read.
+    // Even small maps can have hundreds of live trees and harvest stacks.
+    // Use the same cutoff for binding checks, early moisture planning and
+    // native presence so all three can overlap on a settled dispatch.
+    private const int MinimumEntities = 768;
+
     internal static bool CanReadEntities(int count) =>
-        count >= 4096 && Environment.ProcessorCount > 1 && ReviewedEntities.Value;
+        count >= MinimumEntities && Environment.ProcessorCount > 1 && ReviewedEntities.Value;
 
     private static readonly Lazy<bool> ReviewedEntities = new(() => Reviewed(typeof(EntityRegistry),
         Common, EntitySystem, BaseComponentSystem, Gathering, Cutting, Goods,
