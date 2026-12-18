@@ -10,7 +10,7 @@ namespace Wildfire.Research;
 internal static class Airflow
 {
     private const int Length = 8;
-    private enum Method { Off, NearLow, FarLow, NearHigh, FarHigh, Water, Mist, WaterLate, MistLate }
+    private enum Method { Off, NearLow, FarLow, NearHigh, FarHigh, Water, Mist, WaterLate, MistLate, MistSensor, MistCloud }
 
     // Six road tiles with an open space at each end, sampled at head height.
     private readonly struct Street(bool hot)
@@ -36,7 +36,7 @@ internal static class Airflow
         bool repeated = File.Exists(FileAt("repeat-smoke"));
         using var street = File.Exists(FileAt("crossings")) ? new StreamWriter(FileAt("street.csv")) : null;
         output.WriteLine("seed,scenario,method,moved,dose,unsafeAir,blocked,clearSteps,near,far,tainted," +
-            "taintedEnds,allClear,networkBlocked,flameSteps,wetBands,captured,ash,taintedAsh,heat,emitted,longest");
+            "taintedEnds,allClear,networkBlocked,flameSteps,wetBands,captured,ash,taintedAsh,heat,emitted,longest,sprayMask");
         foreach (string scenario in new[] { "hot", "clean", "toxic", "cleanReverse", "toxicReverse" })
         {
             if (repeated && scenario == "hot") continue;
@@ -58,7 +58,7 @@ internal static class Airflow
             foreach (uint seed in seeds)
             foreach (Method method in Enum.GetValues(typeof(Method)))
             {
-                if (!repeated && method is Method.MistLate or Method.WaterLate) continue;
+                if (!repeated && method is Method.MistLate or Method.WaterLate or Method.MistSensor or Method.MistCloud) continue;
                 var score = Replay(shader, wind, start with { Seed = seed }, road, method, paths,
                     repeated ? new Plume(source, grade) : null, street != null);
                 street?.WriteLine($"{seed},{scenario},{method},{string.Join(",", score.Transport)}");
@@ -92,7 +92,7 @@ internal static class Airflow
             IReadOnlyList<uint> air = start.TransportFields;
             int flames = start.Cells.Count(cell => PackedCell.BurningLevel(cell) > 0);
             var score = new Score();
-            var treatment = new Treatment(road, method, plume, score);
+            var treatment = new Treatment(start.Grid, road, method, plume, score);
             int steps = plume is null ? 10 : 12;
             for (int age = 1; age <= steps; age++)
             {
@@ -123,7 +123,7 @@ internal static class Airflow
         finally { UnityEngine.Object.DestroyImmediate(clone); }
     }
 
-    private sealed class Treatment(Street road, Method method, Plume plume, Score score)
+    private sealed class Treatment(FireGrid grid, Street road, Method method, Plume plume, Score score)
     {
         private readonly List<FireSimChange> _edits = new(2 * Length);
 
@@ -135,12 +135,31 @@ internal static class Airflow
             Method.FarHigh => 7,
             _ => 0
         };
-        private int SprayPhase => method switch
+
+        // The instrument sits beside the cold street. Read the completed
+        // step before adding this step's plume. No native logic delay here.
+        private int _nextSpray = 1;
+        private readonly byte[] _capturesLeft = new byte[Length];
+
+        private bool StartSpray(int age, IReadOnlyList<uint> air)
         {
-            Method.Water or Method.Mist => 0,
-            Method.WaterLate or Method.MistLate => 1,
-            _ => -1
-        };
+            if (age < _nextSpray) return false;
+            bool spray = method switch
+            {
+                Method.Water or Method.Mist => (age - 1) % 3 == 0,
+                Method.WaterLate or Method.MistLate => (age - 1) % 3 == 1,
+                Method.MistSensor or Method.MistCloud => LocalReadings.AirQuality(grid, air, 20, 26, 3).Smoke > 0,
+                _ => false
+            };
+            if (!spray) return false;
+            score.SprayMask |= 1 << (age - 1);
+            _nextSpray = age + 3;
+            // The cloud lasts through the two steps before the next
+            // eligible spray. Each tile gets at most two captures in total.
+            if (method == Method.MistCloud)
+                for (int j = 1; j < Length - 1; j++) _capturesLeft[j] = 2;
+            return true;
+        }
 
         // Resolve the source and the intervention together. Only one final
         // change may be submitted per cell, even if a fan empties the source.
@@ -149,8 +168,9 @@ internal static class Airflow
             _edits.Clear();
             int phase = (age - 1) % 3;
             bool emit = phase == 0 && plume is not null;
-            bool wet = phase == SprayPhase;
-            if (!emit && Flow == 0 && !wet) return _edits;
+            bool wet = StartSpray(age, air);
+            bool lingering = method == Method.MistCloud && age < _nextSpray;
+            if (!emit && Flow == 0 && !wet && !lingering) return _edits;
             Span<WildfireTransportFieldState> heads = stackalloc WildfireTransportFieldState[Length];
             for (int j = 0; j < Length; j++)
                 heads[j] = WildfireTransportFieldState.Unpack(air[road.Head(j)]);
@@ -160,7 +180,12 @@ internal static class Airflow
             {
                 int i = road.Head(j);
                 bool spray = wet && j > 0 && j < Length - 1;
-                if (spray) heads[j] = Mist(road.Road(j), i, heads[j], cells, air);
+                if (spray || (lingering && _capturesLeft[j] > 0))
+                {
+                    var afterMist = Mist(road.Road(j), i, heads[j], cells, air, spray);
+                    if (lingering && afterMist.Smoke < heads[j].Smoke) _capturesLeft[j]--;
+                    heads[j] = afterMist;
+                }
                 var before = WildfireTransportFieldState.Unpack(air[i]);
                 var after = heads[j];
                 if (before.Smoke != after.Smoke || before.SmokeContamination != after.SmokeContamination)
@@ -212,21 +237,22 @@ internal static class Airflow
         // Hypothetical mist pulse. Preserve grade and stop collecting on a full
         // surface. Water payment and staffing remain outside this field study.
         private WildfireTransportFieldState Mist(int lower, int upper, WildfireTransportFieldState cloud,
-            IReadOnlyList<ushort> cells, IReadOnlyList<uint> air)
+            IReadOnlyList<ushort> cells, IReadOnlyList<uint> air, bool spray)
         {
             if (PackedCell.Terrain(cells[lower]) == 0 || PackedCell.Terrain(cells[upper]) != 0)
                 throw new InvalidDataException("Expected a path with open air above it.");
             var floor = WildfireTransportFieldState.Unpack(air[lower]);
-            if (PackedCell.Water(cells[lower]) < 3) score.WetBands++;
-            if (PackedCell.Water(cells[upper]) < 3) score.WetBands++;
-            if (method is not (Method.Mist or Method.MistLate) || cloud.Smoke < 2 || floor.Ash >= 3 ||
+            if (spray && PackedCell.Water(cells[lower]) < 3) score.WetBands++;
+            if (spray && PackedCell.Water(cells[upper]) < 3) score.WetBands++;
+            if (method is Method.Water or Method.WaterLate || cloud.Smoke < 2 || floor.Ash >= 3 ||
                 floor.Ash != 0 && floor.AshContamination != cloud.SmokeContamination)
             {
-                _edits.Add(new(lower, AddWater: 1));
+                if (spray) _edits.Add(new(lower, AddWater: 1));
                 return cloud;
             }
             score.Captured++;
-            _edits.Add(new(lower, AddWater: 1, AddAsh: 1, SetAshContamination: cloud.SmokeContamination));
+            _edits.Add(new(lower, AddWater: spray ? (byte)1 : null, AddAsh: 1,
+                SetAshContamination: cloud.SmokeContamination));
             return cloud with { Smoke = (byte)(cloud.Smoke - 2),
                 SmokeContamination = cloud.Smoke == 2 ? (byte)0 : cloud.SmokeContamination };
         }
@@ -254,7 +280,7 @@ internal static class Airflow
             }
         }
 
-        public int Moved, FlameSteps, WetBands, Captured, Heat, Emitted;
+        public int SprayMask, Moved, FlameSteps, WetBands, Captured, Heat, Emitted;
         private int _ash, _taintedAsh;
         private int _dose, _unsafeAir, _blocked, _clearSteps, _near, _far, _tainted, _taintedEnds;
 
@@ -298,6 +324,6 @@ internal static class Airflow
         public override string ToString() =>
             $"{Moved},{_dose},{_unsafeAir},{_blocked},{_clearSteps},{_near},{_far},{_tainted}," +
             $"{_taintedEnds},{_allClear},{_networkBlocked},{FlameSteps}," +
-            $"{WetBands},{Captured},{_ash},{_taintedAsh},{Heat},{Emitted},{_longest}";
+            $"{WetBands},{Captured},{_ash},{_taintedAsh},{Heat},{Emitted},{_longest},{SprayMask}";
     }
 }

@@ -14,6 +14,7 @@ RECORDED = 2530023401
 SAMPLE = seeds("street-fan-v1")[:32]
 COLD = ("clean", "toxic", "cleanReverse", "toxicReverse")
 SCENARIOS = ("hot", *COLD)
+SENSOR = ("MistSensor", "MistCloud")
 METHODS = ("Off", "NearLow", "FarLow", "NearHigh", "FarHigh", "Water", "Mist")
 
 
@@ -36,7 +37,7 @@ def prepare(folder, source):
 
 def treatments(repeated):
     cases = COLD if repeated else SCENARIOS
-    methods = METHODS + ("WaterLate", "MistLate") if repeated else METHODS
+    methods = METHODS + ("WaterLate", "MistLate", *SENSOR) if repeated else METHODS
     return [(case, method) for case in cases for method in methods]
 
 
@@ -62,8 +63,15 @@ def compare(rows, sample, repeated=False):
             longest = score.get("longest", -1)
             require(0 <= longest <= clear <= longest * (steps - clear + 1), "Impossible clear interval")
         method = key[2]
-        spray = method in ("Water", "Mist", "WaterLate", "MistLate")
-        require(method in ("Mist", "MistLate") or score["captured"] == 0, "Unexpected precipitation")
+        if method in SENSOR:
+            mask = score.get("sprayMask", -1)
+            require(0 <= mask < (1 << steps) and not (mask & 1 or mask & (mask >> 1) or mask & (mask >> 2)),
+                    "Impossible sensor timing")
+            pulses = mask.bit_count()
+            require(score["wetBands"] <= 12 * pulses, "Excess wetting")
+            require(score["captured"] <= (12 if method == "MistCloud" else 6) * pulses, "Excess capture")
+        spray = method in ("Water", "Mist", "WaterLate", "MistLate", *SENSOR)
+        require(method in ("Mist", "MistLate", *SENSOR) or score["captured"] == 0, "Unexpected precipitation")
         require(spray or score["wetBands"] == 0, "Unexpected wetting")
         require((not spray and method != "Off") or score["moved"] == 0, "Unpowered fan moved smoke")
         results[key] = score
@@ -87,6 +95,7 @@ def summarize(file, repeated=False):
         print(case, method, "blocked", totals["blocked"], "open", totals["clearSteps"],
               "through", totals["allClear"], "network change", network,
               "ends", totals["near"], totals["far"], "fire changes", different,
+              "sprays", sum(r["sprayMask"].bit_count() for r in rows),
               "wet", totals["wetBands"], "captured", totals["captured"],
               "ash", totals["ash"], totals["taintedAsh"], "heat", totals["heat"],
               "median longest", median(runs) if runs else None,
