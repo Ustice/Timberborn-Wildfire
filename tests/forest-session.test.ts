@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { install, inventory, preservePrelaunchMirrors, requireArchivedProbe, requireStaged, restore } from "../scripts/qa/forest/session";
+import { stageRecorderDirectories } from "../scripts/qa/baseline/isolate";
 
 const name = "QA-Wildfire-" + "a".repeat(32);
 const temp: string[] = [];
@@ -227,6 +228,26 @@ test("only empty mirror trees can be moved aside before the game starts", async 
   mkdirSync(join(layout.mod, extra), { recursive: true });
   expect(() => requireStaged(layout, name)).toThrow();
   expect(await preservePrelaunchMirrors(layout, name, noWait)).toBe(true);
+  expect(existsSync(join(run, "sync-before-launch", extra))).toBe(true);
+  requireStaged(layout, name);
+  restore(layout, name);
+  expect(inventory(layout.mod)).toBe(before);
+  requireArchivedProbe(run);
+});
+
+test("recorder stages nested empty folders so Documents mirrors can be preserved without copying mod files", async () => {
+  const { layout, run } = setup();
+  const source = join(layout.mod, "Buildings", "FireResponse");
+  mkdirSync(source, { recursive: true });
+  writeFileSync(join(source, "bell.json"), "private");
+  const before = inventory(layout.mod);
+  stageRecorderDirectories(layout.mod, join(run, "probe"));
+  install(layout, name);
+  expect(existsSync(source)).toBe(true);
+  expect(existsSync(join(source, "bell.json"))).toBe(false);
+  const extra = join("Buildings 2", "FireResponse");
+  mkdirSync(join(layout.mod, extra), { recursive: true });
+  expect(await preservePrelaunchMirrors(layout, name, async () => { throw new Error("Unexpected retry"); })).toBe(true);
   expect(existsSync(join(run, "sync-before-launch", extra))).toBe(true);
   requireStaged(layout, name);
   restore(layout, name);

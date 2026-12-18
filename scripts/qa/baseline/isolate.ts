@@ -1,5 +1,16 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+
+// Documents can recreate nested folders in the plain or numbered tree.
+// Give the recorder the same directory structure, without any content.
+export function stageRecorderDirectories(source: string, target: string) {
+  for (const entry of readdirSync(source, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const directory = join(target, entry.name);
+    mkdirSync(directory);
+    stageRecorderDirectories(join(source, entry.name), directory);
+  }
+}
 
 const keys = [
   "ModEnabled.Steam Workshop.3482868732.Hats",
