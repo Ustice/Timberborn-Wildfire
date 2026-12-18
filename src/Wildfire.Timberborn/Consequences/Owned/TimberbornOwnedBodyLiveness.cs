@@ -1,4 +1,3 @@
-using System.Buffers;
 using Timberborn.EntitySystem;
 
 namespace Wildfire.Timberborn.Consequences;
@@ -9,38 +8,53 @@ public sealed class TimberbornOwnedBodyLiveness : ITimberbornOwnedBodyLiveness
     public TimberbornOwnedBodyLiveness(EntityRegistry entities) => _entities = entities ?? throw new ArgumentNullException(nameof(entities));
     public bool IsLive(Guid entityId) => ObservePresence(entityId) == TimberbornOwnedBodyPresence.Live;
 
-    // Called only in a settled dispatch. The worker reads the managed
-    // registry and entity fields. Unity object validity stays on the caller.
-    // No entity reference survives this check, even when a reader fails.
+    // Keep one ordered index per settlement. A hit still reads every live
+    // ID, lifecycle flag and Unity object. Retired slots were proved absent
+    // when this exact owner list was bound to the registry revision.
+    private IReadOnlyList<OwnedConsequenceOwner>? _owners;
+    private NativeRegistryRevision _revision;
+    private EntityComponent?[] _registered = Array.Empty<EntityComponent?>();
+
     internal bool TryCheckRegistered(IReadOnlyList<OwnedConsequenceOwner> owners)
     {
         if (!SettledFieldWorker.CanReadEntities(owners.Count)) return false;
-        int split = owners.Count / 2;
-        var live = ArrayPool<EntityComponent>.Shared.Rent(split);
-        try
+        var revision = NativeRegistryRevision.Capture(_entities);
+        if (ReferenceEquals(_owners, owners) && revision.Matches(_revision))
         {
-            int ReadRegistry()
+            for (int i = 0; i < owners.Count; i++)
             {
-                int count = 0;
-                for (int i = 0; i < split; i++)
-                    if (ReadRegistered(owners[i]) is { } entity) live[count++] = entity;
-                return count;
+                var entity = _registered[i];
+#if WILDFIRE_VERIFY_PROJECTION
+                if (!ReferenceEquals(entity, ReadRegistered(owners[i])))
+                    throw new InvalidOperationException("Registered native owner changed without a registry revision.");
+#endif
+                if (entity is null) continue;
+                RequireActive(owners[i].EntityId, entity);
+                RequireValid(entity);
             }
-
-            void CheckRemaining()
-            {
-                for (int i = split; i < owners.Count; i++)
-                    if (ReadRegistered(owners[i]) is { } entity) RequireValid(entity);
-            }
-
-            int count = SettledFieldWorker.ReadAlongside(ReadRegistry, CheckRemaining, out _);
-            for (int i = 0; i < count; i++) RequireValid(live[i]);
             return true;
         }
-        finally
+
+        // The worker only reads managed references and fields. A failed
+        // refresh cannot leave a partly populated index eligible for reuse.
+        _owners = null;
+        if (_registered.Length < owners.Count) _registered = new EntityComponent?[owners.Count];
+        else Array.Clear(_registered, owners.Count, _registered.Length - owners.Count);
+        int split = owners.Count / 2;
+        SettledFieldWorker.ReadAlongside(() =>
         {
-            ArrayPool<EntityComponent>.Shared.Return(live, clearArray: true);
-        }
+            for (int i = 0; i < split; i++) _registered[i] = ReadRegistered(owners[i]);
+            return split;
+        }, () =>
+        {
+            for (int i = split; i < owners.Count; i++)
+                if ((_registered[i] = ReadRegistered(owners[i])) is { } entity) RequireValid(entity);
+        }, out _);
+        for (int i = 0; i < split; i++)
+            if (_registered[i] is { } entity) RequireValid(entity);
+        _revision = revision;
+        _owners = owners;
+        return true;
     }
 
     private EntityComponent? ReadRegistered(OwnedConsequenceOwner owner)
@@ -51,9 +65,14 @@ public sealed class TimberbornOwnedBodyLiveness : ITimberbornOwnedBodyLiveness
             if (entity is not null) throw new InvalidOperationException("Retired owner is still present in the native registry.");
             return null;
         }
-        if (entity is null || entity.EntityId != owner.EntityId || entity.Deleted || !entity.Initialized)
-            throw new InvalidOperationException("Retained owner is missing or inactive.");
+        RequireActive(owner.EntityId, entity);
         return entity;
+    }
+
+    private static void RequireActive(Guid id, EntityComponent? entity)
+    {
+        if (entity is null || entity.EntityId != id || entity.Deleted || !entity.Initialized)
+            throw new InvalidOperationException("Retained owner is missing or inactive.");
     }
 
     private static void RequireValid(EntityComponent entity)

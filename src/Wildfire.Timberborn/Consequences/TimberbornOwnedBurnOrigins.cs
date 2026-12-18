@@ -15,6 +15,7 @@ internal sealed class TimberbornOwnedBurnOrigins
     private TimberbornNativeMaterialRegistry _origins;
     private readonly Dictionary<Guid, Binding> _bindings = new();
     private IReadOnlyList<OwnedConsequenceOwner>? _restoredOwners;
+    private OwnedConsequenceOwner[]? _structures;
     internal TimberbornOwnedBurnOrigins(TimberbornNativeMaterialRegistry origins) =>
         _origins = origins ?? throw new ArgumentNullException(nameof(origins));
 
@@ -52,6 +53,7 @@ internal sealed class TimberbornOwnedBurnOrigins
         if (_bindings.TryGetValue(entityId, out var previous) && previous != next)
             throw new ArgumentException("One native owner cannot change its canonical family or resurrect a retired body.", nameof(entityId));
         _restoredOwners = null;
+        _structures = null;
         _bindings[entityId] = next; // Kept when an entity dies: old origins must never select replacement owners.
     }
 
@@ -104,8 +106,23 @@ internal sealed class TimberbornOwnedBurnOrigins
         bool recheck = witnessed && bodies is not TimberbornOwnedBodyLiveness;
         // Registration and retirement invalidate this exact list. With custom
         // readers, preserve the original order of callbacks and damage checks.
-        bool checkedAll = settled && witnessed && bodies is TimberbornOwnedBodyLiveness native &&
-            _restoredOwners is { } snapshot && damage.HasRestoredAccounting(snapshot) && native.TryCheckRegistered(snapshot);
+        if (settled && witnessed && bodies is TimberbornOwnedBodyLiveness native &&
+            _restoredOwners is { } snapshot && damage.HasRestoredAccounting(snapshot) && native.TryCheckRegistered(snapshot))
+        {
+            // The shared immutable list already has canonical Guid order.
+            // Presence covered every owner. Only retained structures need a
+            // fresh damage and heat reading to decide workplace access.
+            _structures ??= snapshot.Where(owner => owner.Retention == OwnedBodyRetention.RetainedBody &&
+                owner.Family is NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Stockpile).ToArray();
+            foreach (var owner in _structures)
+            {
+                if (!damage.TryGetState(owner.TargetKey, out var state))
+                    throw new InvalidOperationException("Retained structure lost its canonical damage state.");
+                result.Add(new(owner.EntityId, state.DamageTaken > 0, dangerous.Contains(_origins.TargetIdFor(owner.EntityId))));
+            }
+            return;
+        }
+
         bool ordered = true;
         foreach (var pair in _bindings)
         {
@@ -123,11 +140,11 @@ internal sealed class TimberbornOwnedBurnOrigins
 #endif
             if (binding.Retention == OwnedBodyRetention.RetiredNativeOwner)
             {
-                if (!checkedAll && bodies.ObservePresence(id) != TimberbornOwnedBodyPresence.Absent)
+                if (bodies.ObservePresence(id) != TimberbornOwnedBodyPresence.Absent)
                     throw new InvalidOperationException("Retired owner is still present during closure.");
                 continue;
             }
-            if (witnessed && !checkedAll && bodies.ObservePresence(id) != TimberbornOwnedBodyPresence.Live)
+            if (witnessed && bodies.ObservePresence(id) != TimberbornOwnedBodyPresence.Live)
                 throw new InvalidOperationException("Retained owner disappeared before closure.");
             if (!structure) continue;
             if (recheck) state = ValidateBodyState(binding, damage);
@@ -154,6 +171,7 @@ internal sealed class TimberbornOwnedBurnOrigins
         _origins.Reconcile(Array.Empty<TimberbornMaterialProjection>(), new[] { entityId });
         if (!damage.RemoveTarget(binding.Key)) throw new InvalidOperationException("Retiring body state disappeared after preflight.");
         _restoredOwners = null;
+        _structures = null;
         _bindings[entityId] = binding with { Retention = OwnedBodyRetention.RetiredNativeOwner };
         ValidateBodyState(_bindings[entityId], damage); // RemoveTarget observers may have reinserted a body.
     }

@@ -134,7 +134,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         BodyCheck[] Bodies, bool Mixed, CheckedBodies? Walk, PlantReadToken? Pairing);
 
     private sealed record NativeProjection(TimberbornInitialWorldCapture World, NativeListSnapshot<EntityComponent> Entities,
-        NativeAdmissionHistory History, List<Func<bool>> Checks, BodyCheck[] Bodies, int[] ReadOrder, bool Reusable);
+        NativeAdmissionHistory History, List<Func<bool>> Checks, BodyCheck[] Bodies, int[] ReadOrder, bool Reusable)
+    {
+        internal NativeRegistryRevision CheckedRegistry { get; set; }
+    }
 
     // Keep the identity proof inline on each material owner. Only the exceptional
     // entries outside Bodies need a separate validation callback.
@@ -434,6 +437,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             prefix?.Discard();
             return null;
         }
+        // Every slot passed either a registered plant check or a live
+        // identity check. A refresh replaces facts only, never identities.
+        if (plantChecks is not null) projection.CheckedRegistry = plantChecks.Registry;
         if (changes is null) return projection;
         if (changes.Count > 1) changes.Sort(static (a, b) => a.Index.CompareTo(b.Index));
         var world = projection.World.RefreshBodies(changes);

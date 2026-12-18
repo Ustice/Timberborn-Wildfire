@@ -7,7 +7,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private enum PlantMatch : byte { None, Plant, StandingTree }
 
-    private sealed record PlantChecks(bool[] Managed, PlantMatch[] Live)
+    private sealed record PlantChecks(bool[] Managed, PlantMatch[] Live, NativeRegistryRevision Registry)
     {
         internal PlantMatch Accepted(int index) => Managed[index] ? Live[index] : PlantMatch.None;
     }
@@ -26,7 +26,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (count < size / 2 || !SettledFieldWorker.CanReadEntities(size)) return null;
         // Both readers stop before the first changed entity. The array is
         // indexed by the prior Guid order, including holes in that order.
-        var result = new PlantChecks(new bool[size], new PlantMatch[size]);
+        var registry = NativeRegistryRevision.Capture(_entities);
+        bool registered = registry.Matches(projection.CheckedRegistry);
+        var result = new PlantChecks(new bool[size], new PlantMatch[size], registry);
         int ReadRange(int start, int end)
         {
             int inspected = 0;
@@ -35,7 +37,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 int index = projection.ReadOrder[i];
                 var check = projection.Bodies[index];
                 if (StandingPlant(check) is not { } plant) continue;
-                result.Managed[index] = ManagedPlantMatches(check, plant) && ManagedLinksMatch(check, plant) &&
+                result.Managed[index] = ManagedPlantMatches(check, plant, registered) && ManagedLinksMatch(check, plant) &&
                     ManagedPlacementMatches(check);
                 inspected++;
             }
@@ -103,10 +105,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // Workers read managed dictionaries, cache references, component lists,
     // named yields and stock. They cannot use Unity truthiness, component lookup
     // (may populate a cache), a model, or the native clock.
-    private bool ManagedPlantMatches(BodyCheck check, PlantBindings plant)
+    private bool ManagedPlantMatches(BodyCheck check, PlantBindings plant, bool registered)
     {
         var facts = check.Facts;
-        return ReferenceEquals(_entities.GetEntity(check.Identity.Id), check.Entity) &&
+        return (registered || ReferenceEquals(_entities.GetEntity(check.Identity.Id), check.Entity)) &&
             check.Entity.EntityId == facts.Body.EntityId &&
             plant.Components.Matches(check.Entity.AllComponents) &&
             plant.MatchesAmounts(facts) &&
