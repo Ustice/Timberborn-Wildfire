@@ -130,6 +130,11 @@ public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, 
                     followReturn = true;
                     selection.Select(actor.GetComponent<EntityComponent>());
                 }
+                else if (File.Exists(FileAt("workplace")))
+                {
+                    flagCheck = FlagCheck.Before;
+                    selection.Select(donor.GetComponent<EntityComponent>());
+                }
                 else selection.Select(bell);
                 camera.RestoreState(new CameraState(new Vector3(25,4,14), -.3f, 0, 52));
                 start = Time.realtimeSinceStartup;
@@ -141,7 +146,7 @@ public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, 
                     Debug.Log("BELL fresh pine");
                 }
                 Observe();
-                speed.ChangeSpeed(2);
+                if (flagCheck == FlagCheck.Disabled) speed.ChangeSpeed(2);
                 return;
             }
             if (recovery != Recovery.None)
@@ -165,6 +170,7 @@ public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, 
                 return;
             }
             Observe();
+            InspectWorkplace();
             if (pauseLoaded && actor.Phase == BorrowedDutyPhase.ApproachingFire && actor.GetComponent<WardenEquipment>().Loaded)
             {
                 pauseLoaded = false;
@@ -191,6 +197,8 @@ public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, 
             if (speed.CurrentSpeed != 0) return;
             ticker.FinishFullTick();
             Observe();
+            if (flagCheck is not (FlagCheck.Disabled or FlagCheck.Done))
+                throw new InvalidDataException($"Incomplete workplace review at {flagCheck}");
             if (followReturn && (!sawReturn || !sawDeposit))
                 throw new InvalidDataException("Missing selected volunteer return or deposit");
             Export("after.timber");

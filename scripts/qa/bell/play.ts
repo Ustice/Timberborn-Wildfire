@@ -18,6 +18,9 @@ if (film && mode !== "observe") throw new Error("Film the ordinary delivery with
 const tower = Bun.env.WILDFIRE_BELL_CAMERA === "1";
 if (tower && (film || Bun.env.WILDFIRE_GEAR_REVIEW === "1" || replay))
   throw new Error("Use observe or pause with only the bell camera");
+const workplace = Bun.env.WILDFIRE_WORKPLACE_REVIEW === "1";
+if (workplace && (mode !== "observe" || film || tower || Bun.env.WILDFIRE_GEAR_REVIEW === "1"))
+  throw new Error("Use the workplace review alone with observe or shore-fire");
 const name = newTrial();
 const path = join(layout.runs, name);
 const original = join(layout.saves, "QA Generated Folktails 2026-09-10", "QA-FireBell-FinalPositive841.timber");
@@ -87,6 +90,7 @@ if (command === "steady" || shore) {
 }
 writeFileSync(join(path, "bell"), mode);
 if (film) writeFileSync(join(path, "film"), "review");
+if (workplace) writeFileSync(join(path, "workplace"), "review");
 if (tower) writeFileSync(join(path, "tower"), "review");
 if (film || Bun.env.WILDFIRE_GEAR_REVIEW === "1") writeFileSync(join(path, "gear"), "review-pour");
 if (Bun.env.WILDFIRE_QA_PACKAGE !== undefined) stagePlayerObserver(path, "bell");
