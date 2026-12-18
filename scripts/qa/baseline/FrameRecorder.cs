@@ -27,11 +27,12 @@ public sealed class RecorderConfiguration : Configurator
 public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNightCycle clock,
     WorkingHoursManager hours) : IUpdatableSingleton, ITickableSingleton, ILateTickable
 {
+    private const int Capacity = 60000;
     private readonly (int Frame, long Time, int Ticks, int Clock, bool Work, int Gc)[] _samples =
-        new (int, long, int, int, bool, int)[60000];
+        new (int, long, int, int, bool, int)[Capacity];
     // Update callbacks can move within a frame. Unity supplies the duration
     // since the previous frame started, independent of callback order.
-    private readonly (int TickFrame, int DeltaUs)[] _unity = new (int, int)[60000];
+    private readonly (int TickFrame, int DeltaUs)[] _unity = new (int, int)[Capacity];
     private int _lastTickFrame;
     private const int Segment = 96;
     private readonly bool _sweep = File.Exists(Path.Combine(GroveDrill.Directory, "speed-sweep"));

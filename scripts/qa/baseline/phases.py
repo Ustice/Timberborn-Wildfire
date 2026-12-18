@@ -5,6 +5,7 @@ from pathlib import Path
 from statistics import median
 
 from compare import compare_local, intervals, require
+from frame_windows import paired_sweep
 
 
 def measure(trace, stamps):
@@ -73,4 +74,7 @@ if __name__ == "__main__":
     summary = compare_local(args.control, args.wildfire)
     a, b = read(args.control), read(args.wildfire)
     summary["phases"] = dict(control=summarize(a), wildfire=summarize(b), paired=summarize(differences(a, b)))
+    windows = paired_sweep(args.control, args.wildfire)
+    if windows is not None:
+        summary["frameWindows"] = windows
     print(json.dumps(summary, indent=2))

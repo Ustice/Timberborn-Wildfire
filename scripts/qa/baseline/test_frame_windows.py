@@ -1,6 +1,8 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from frame_windows import measure, summary
+from frame_windows import Window, by_speed, measure, paired_sweep, summary
 
 
 class FrameWindowsTests(unittest.TestCase):
@@ -30,3 +32,25 @@ class FrameWindowsTests(unittest.TestCase):
         for bad in ("19 20 16000", "21 22 16000", "21 20 0", "21 18 16000", ""):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 measure(self.trace, self.frames.replace("21 20 16000\n", bad + "\n" if bad else ""), 3)
+
+
+    def test_sweep_omits_speed_changes_and_keeps_scheduled_ticks_in_their_group(self):
+        rows = [Window(tick, tick * 3 // 5 > (tick - 1) * 3 // 5, (16,), (70 if tick % 96 == 0 else 16,))
+                for tick in range(1, 288)]
+        groups = by_speed(rows)
+        self.assertEqual([r["scheduled"]["count"] for r in groups], [57, 57, 57])
+        for row in groups:
+            self.assertEqual(row["scheduled"]["count"] + row["between"]["count"], 95)
+            self.assertEqual(row["scheduled"]["unity"]["over25"] + row["between"]["unity"]["over25"], 0)
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            by_speed(rows[:-1])
+
+    def test_only_pairs_recorders_using_the_same_clocks(self):
+        with TemporaryDirectory() as root:
+            a, b = Path(root) / "a", Path(root) / "b"
+            a.mkdir()
+            b.mkdir()
+            self.assertIsNone(paired_sweep(a, b))
+            (a / "unity.tsv").touch()
+            with self.assertRaisesRegex(ValueError, "Mixed Unity"):
+                paired_sweep(a, b)

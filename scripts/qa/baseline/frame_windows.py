@@ -12,8 +12,8 @@ from compare import intervals, require
 class Window:
     tick: int
     due: bool
-    callbacks: tuple
-    frames: tuple
+    callbacks: tuple[float, ...]
+    frames: tuple[float, ...]
 
 
 def measure(trace, unity, end):
@@ -57,6 +57,26 @@ def summary(windows):
 
     return dict(count=len(windows), callbacks=stats([w.callbacks for w in windows]),
                 unity=stats([w.frames for w in windows]))
+
+
+def by_speed(windows):
+    # A speed change can happen in the middle of a window on a boundary
+    # tick. Include only the 95 complete windows within each speed.
+    require([w.tick for w in windows] == list(range(1, 288)), "Incomplete three-speed recording")
+    result = []
+    for speed in (1, 2, 3):
+        rows = [w for w in windows if (speed - 1) * 96 < w.tick < speed * 96]
+        result.append(dict(speed=speed, scheduled=summary([w for w in rows if w.due]),
+                           between=summary([w for w in rows if not w.due])))
+    return result
+
+
+def paired_sweep(control, wildfire):
+    available = [(root / "unity.tsv").is_file() for root in (control, wildfire)]
+    require(available[0] == available[1], "Mixed Unity frame recordings")
+    if not available[0]:
+        return None  # Earlier recorders only measured callback intervals.
+    return dict(control=by_speed(read(control, 288)), wildfire=by_speed(read(wildfire, 288)))
 
 
 if __name__ == "__main__":
