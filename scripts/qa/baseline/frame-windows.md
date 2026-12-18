@@ -489,3 +489,39 @@ of affected windows fell by only four. Counting just the frame with
 the dispatch would overstate the improvement. A single run per
 configuration with varying background load cannot separate the
 effect of the package from other variation.
+
+### Checking completed buildings alongside plants
+
+In a dense Iron Teeth settlement we found 7,936 finished buildings
+whose only inventory held construction materials. In a private build,
+two workers checked those buildings in the same pass as plants and
+ruins. Unity object checks stayed on the game thread. The other arm
+used the previous serial checks for those buildings.
+
+The [paired comparison](#do-faster-readers-actually-prevent-skips)
+ran for 180 native ticks at 3× on Mac Experimental 1.1.2.9. Of the
+108 fire steps, 9 through 104 formed 48 pairs. We kept all fallbacks
+and collections in these timings.
+
+| Median | Serial | With workers |
+| --- | ---: | ---: |
+| Reading native bodies | 38.12 ms | 25.78 ms |
+| Complete fire dispatch | 96.02 ms | 83.95 ms |
+| Longest Unity interval until the next scheduled step | 144.38 ms | 116.74 ms |
+
+Dispatch took less time in 44 of 48 pairs. The median paired saving
+was 12.58 ms. All 48 periods in each arm still included a frame of
+at least 50 ms. This instrumented run measures the change on one
+particularly dense settlement. It gives no estimate for a fresh start.
+
+In a separate 60-tick replay we checked every accepted site against
+the serial reader and repeated inventory discovery. All 277,760
+comparisons agreed. The Unity bench also changes stock, disables
+the inventory, replaces the site's inventory, renames it and changes
+the construction cost. Each change must reject the old reading.
+
+The production implementation then passed an independent 30-tick
+settlement audit. It repeated 134,946 successful simple object checks
+serially over 18 fire steps, including two steps that reused the layout.
+The audit includes ruins as well as completed buildings. Use these
+counts for coverage only.

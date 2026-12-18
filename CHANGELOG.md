@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Wildfire can now check finished buildings that only hold their construction materials alongside trees and ruins. This reduces work on the game thread in dense settlements. You may still see pauses.
+
 - When workers move goods or harvest plants, Wildfire can compare just the affected fuel records. It still checks each plant for changes such as death. Brief skips remain under investigation.
 
 - Wildfire can keep its moisture calculations when a tree grows a new layer above the waterline. Rising water still wets newly submerged branches.
