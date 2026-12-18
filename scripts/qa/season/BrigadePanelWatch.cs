@@ -8,6 +8,7 @@ using Timberborn.SelectionSystem;
 using Timberborn.TimeSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
+using UnityEngine.Rendering;
 using Wildfire.Timberborn.FireBell;
 using Wildfire.Timberborn.FireResponse.Presentation;
 
@@ -73,20 +74,33 @@ public sealed class BrigadePanelWatch(EntityRegistry entities, EntitySelectionSe
         Debug.Log($"BRIGADE_PINS {tag} empty={empty} full={full} visible={centers.Count}");
     }
 
+    // A panel-time comparison can pass with both the model and its pin one
+    // frame behind. Measure against the camera that renders the screenshot.
+    private static void CheckRenderedPin(string tag, VisualElement pin, BorrowedDutyExecutor volunteer)
+    {
+        int frame = Time.frameCount;
+        RenderPipelineManager.beginCameraRendering += Sample;
+
+        void Sample(ScriptableRenderContext _, Camera scene)
+        {
+            if (scene != Camera.main) return;
+            RenderPipelineManager.beginCameraRendering -= Sample;
+            if (Time.frameCount != frame || !volunteer || pin.parent == null) return;
+            var model = volunteer.GetComponent<CharacterModel>().Position;
+            var view = scene.WorldToViewportPoint(model + Vector3.up * .72f);
+            var size = pin.parent.contentRect.size;
+            var target = new Vector2(view.x * size.x, (1 - view.y) * size.y);
+            var tip = new Vector2(pin.worldBound.center.x, pin.worldBound.yMax);
+            Debug.Log(FormattableString.Invariant($"PIN_TARGET {tag} distance={Vector2.Distance(tip, target):F3} root_offset={Vector3.Distance(model, volunteer.GameObject.transform.position):F3}"));
+        }
+    }
+
     private void Check(string tag, FireBellPreparationFragment fragment)
     {
         var root = Section(fragment).panel.visualTree;
         Markers(tag, fragment);
-        var model = selected.GetComponent<CharacterModel>().Position;
-        var view = Camera.main.WorldToViewportPoint(model + Vector3.up * .72f);
         var pin = root.Q("WildfireBucketEmpty") ?? root.Q("WildfireBucketFull");
-        if (pin != null)
-        {
-            var size = pin.parent.contentRect.size;
-            var target = new Vector2(view.x * size.x, (1 - view.y) * size.y);
-            var tip = new Vector2(pin.worldBound.center.x, pin.worldBound.yMax);
-            Debug.Log(FormattableString.Invariant($"PIN_TARGET {tag} distance={Vector2.Distance(tip, target):F3} root_offset={Vector3.Distance(model, selected.GameObject.transform.position):F3}"));
-        }
+        if (pin != null) CheckRenderedPin(tag, pin, selected);
         var cargo = root.Q<Label>("GoodCarrierFragment");
         var label = root.Q<Label>("WildfireBrigadeDuty");
         string duty = label == null || label.parent.resolvedStyle.display == DisplayStyle.None ? "hidden" : label.text;
