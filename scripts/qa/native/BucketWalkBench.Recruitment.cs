@@ -26,24 +26,26 @@ internal sealed partial class BucketWalkBench
         tank.Walk(1);
         CheckBank(.9f, 3);
         CheckBank(.3f, 1);
-        SmokeCrossing();
+        SmokeCrossing(false);
+        SmokeCrossing(true);
     }
 
-    private static void SmokeCrossing()
+    private static void SmokeCrossing(bool cliff)
     {
         var road = Enumerable.Range(0, 7).Select(y => new Vector3(4.5f, 1, y + .5f));
         var bypass = Enumerable.Range(1, 5).Select(y => new Vector3(2.5f, 1, y + .5f));
         var graph = new TerrainRoutes(new(9, 9, 5));
         var path = graph.Connect(road.Concat(bypass).Append(new(3.5f, 1, 1.5f)).Append(new(3.5f, 1, 5.5f)));
-        using var crew = new BucketWalkBench(lane: new Lane(path, 8), backup: true);
+        using var crew = new BucketWalkBench(lane: new Lane(path, 8, cliff: cliff), backup: true);
         crew.ReachSupply();
         Require(crew.actor.SelectedBucketDuty == BucketDuty.Deliver && crew.tank.AmountInStock("Water") == 29,
             "Missing the paid bucket at the fifth tank");
         crew.Walk(1);
     }
 
-    private void DispatchBeyondSmoke(Workplace workplace, DistrictCenter district, DistrictInventoryRegistry stores)
+    private void DispatchBeyondSmoke(Workplace workplace, DistrictCenter district, DistrictInventoryRegistry stores, bool cliff)
     {
+        if (cliff) board.LightHighShelf(eastbound: false);
         var crews = bell.Mobilization;
         bell.AllowTankWater = true;
         board.Air[ResponseBoard.Grid.ToIndex(4, 3, 2)] = new WildfireTransportFieldState(0, 1, 1, 0, 0, false).Pack();
@@ -74,7 +76,11 @@ internal sealed partial class BucketWalkBench
         }
 
         Require(!Survey(1) && !Survey(1), "Paused search spent another preview");
-        Require(Survey(2) && Survey(2) && crews.TryOffer(workplace, actor) && actor.PendingTank == tank,
+        // The near shelf consumes the first survey. The distant smoke
+        // crossing must retain its bank search across the next near survey.
+        if (cliff) Require(!Survey(2) && !Survey(3), "Crew skipped a blocked route");
+        long next = cliff ? 4 : 2;
+        Require(Survey(next) && Survey(next) && crews.TryOffer(workplace, actor) && actor.PendingTank == tank,
             "The Fire Bell did not send help via the tank on the side road");
     }
 

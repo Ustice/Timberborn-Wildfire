@@ -37,6 +37,7 @@ internal sealed class WardenWalkBench : IDisposable
     private readonly Inventory supply = Empty<Inventory>();
     private readonly GoodReserver reserver = Empty<GoodReserver>();
     private readonly int fire;
+    private readonly NativeResourceCoordinator resources = new();
     private readonly ResponseBoard board = new();
     private readonly FireSafetyField field;
     private readonly List<Vector3> walks = new();
@@ -59,7 +60,6 @@ internal sealed class WardenWalkBench : IDisposable
         var buildingState = saved?.Entities().Single(e => e.TemplateName == "Post");
         owner = Entity(beaver);
         post = Entity(buildingState);
-        var resources = new NativeResourceCoordinator();
         field = board.Field(resources, navigation);
         actor = new WardenExecutor(field, new WardenTargetSelector(field), resources, references, navigation);
         var workplace = Empty<Workplace>();
@@ -213,6 +213,16 @@ internal sealed class WardenWalkBench : IDisposable
             return;
         }
         ShortCrossings(graph, floor, stop);
+        using (var cliff = new WardenWalkBench(navigation, false, crossing: true))
+        {
+            cliff.board.LightHighShelf(eastbound: true);
+            Require(!cliff.actor.TryLaunch(cliff.station) && !cliff.actor.TryLaunch(cliff.station) &&
+                cliff.supply.UnreservedAmountInStock("Water") == 1 && cliff.walks.Count == 0,
+                "Warden left or reserved water before finding the low fire");
+            Set(cliff.resources, "<FieldRevision>k__BackingField", 1L);
+            cliff.Spray(Door, stop);
+            Debug.Log("BENCH frontage Warden refilled once and sprayed the lower fire");
+        }
         using var clear = new WardenWalkBench(navigation, true, crossing: true);
         clear.Spray(stop);
         using var closed = new WardenWalkBench(navigation, false, crossing: true);

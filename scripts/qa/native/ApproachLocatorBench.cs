@@ -136,7 +136,7 @@ internal static class ApproachLocatorBench
         var start = new Vector3(.5f, 1, 4.5f);
         var lane = Enumerable.Range(0, 7).Select(x => start + Vector3.right * x);
         ushort flame = PackedCell.Pack(8, 10, 3, 0, 1, 4);
-        for (int i = 0; i < 32; i++) board.Cells[grid.ToIndex(i / 8, i % 8, 4)] = flame;
+        board.LightHighShelf(eastbound: true);
         int far = grid.ToIndex(8, 4, 3);
         board.Cells[far] = flame;
         var field = board.Field(resources, new TerrainRoutes(new(9, 9, 5)).Connect(lane));

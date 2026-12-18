@@ -64,9 +64,10 @@ internal sealed partial class BucketWalkBench : IDisposable
     private static readonly PropertyKey<float> Hours = new("Hours");
     private readonly EntityComponent owner, site, station;
 
-    private sealed class Lane(INavigationService navigation, int fireRow, Vector3? stop = null)
+    private sealed class Lane(INavigationService navigation, int fireRow, Vector3? stop = null, bool cliff = false)
     {
         internal INavigationService Navigation { get; } = navigation;
+        internal bool Cliff { get; } = cliff;
         internal int FireRow { get; } = fireRow;
         internal Vector3? Stop { get; } = stop;
     }
@@ -133,7 +134,7 @@ internal sealed partial class BucketWalkBench : IDisposable
             Require(selector.TryFindTarget(origin, bell.Access.Accesses[0], out var warden) && warden == new WardenTarget(fire, approach),
                 "Warden could not use the corner");
         }
-        if (backup && lane != null) DispatchBeyondSmoke(workplace, district, inventories);
+        if (backup && lane != null) DispatchBeyondSmoke(workplace, district, inventories, lane.Cliff);
         else if (competing > 0) DispatchPastBusyShops(workplace, navigation, competing);
         else if (saved == null && (spare != null || dryShore != null)) DispatchWhileBusy(workplace, navigation);
         else if (saved == null && backup) DispatchTank(workplace, true);

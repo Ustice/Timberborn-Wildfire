@@ -14,6 +14,17 @@ internal sealed class ResponseBoard : IGpuFireSimulator, ITimberbornCellFieldRea
 {
     internal static readonly FireGrid Grid = new(9, 9, 5);
     internal readonly ushort[] Cells = new ushort[Grid.CellCount];
+    // The near fire is three levels above the road, just beyond reach.
+    internal void LightHighShelf(bool eastbound)
+    {
+        for (int i = 0; i < 32; i++)
+        {
+            int x = eastbound ? i / 8 : i % 8;
+            int y = eastbound ? i % 8 : i / 8;
+            Cells[Grid.ToIndex(x, y, 4)] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+        }
+    }
+
     public int Width => Grid.Width;
     public int Height => Grid.Height;
     public int Depth => Grid.Depth;
