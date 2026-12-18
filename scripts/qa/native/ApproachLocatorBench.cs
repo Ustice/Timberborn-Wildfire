@@ -29,6 +29,9 @@ internal static class ApproachLocatorBench
         {
             ["Wildfire.FireBell.AllowTank"] = "Use backup",
             ["Wildfire.FireBell.TankHelp"] = "Keep half",
+            ["Wildfire.FireBell.TankSurplus"] = "Spare tanks {0}",
+            ["Wildfire.FireBell.ShowHotTank"] = "Hot tank {0}/{1}",
+            ["Wildfire.FireBell.ShowDamagedTank"] = "Damaged tank {0}/{1}",
             ["Wildfire.FireBell.NoTankSurplus"] = "No spare water",
             ["Wildfire.FireBell.Volunteers"] = "Volunteers",
             ["Wildfire.Brigade.Keeper"] = "Keeper at post",
@@ -286,6 +289,7 @@ internal static class ApproachLocatorBench
             Require(fire.style.display == DisplayStyle.None, "Held a stale fire on deselection");
             fragment.ShowFragment(station);
             Require(tank.value && help.text == "No spare water", "Reselection lost the current supply");
+            CheckTankClosure(panel, station, fragment, camera);
             tank.value = false;
             Require(!station.AllowTankWater && help.text == "Keep half", "Revoked backup still showed a supply");
             var show = panel.Q<Button>("WildfireBlockedApproach");
@@ -308,6 +312,82 @@ internal static class ApproachLocatorBench
             panel.RemoveFromHierarchy();
             UnityEngine.Object.DestroyImmediate(keeper);
             UnityEngine.Object.DestroyImmediate(host);
+        }
+    }
+
+    private static void CheckTankClosure(VisualElement panel, FireBellStation station,
+        FireBellPreparationFragment fragment, CameraService camera)
+    {
+        var host = new GameObject("Water 26/30");
+        var other = new GameObject("Spare tank");
+        var district = station.GetComponent<DistrictBuilding>().District;
+        var stores = district.GetComponent<DistrictInventoryRegistry>();
+        var target = new Vector3(2.5f, 1, 2.5f);
+        host.transform.position = target;
+        var tank = BucketWalkBench.WaterTank(host, district, target);
+        var reserve = BucketWalkBench.WaterTank(other, district, Vector3.one);
+        var status = tank.GetComponent<OwnedStructureFireStatus>();
+        var block = new ConstructionFireBlock(tank.GetComponent<global::Timberborn.BlockingSystem.BlockableObject>());
+        tank.GiveExisting(new global::Timberborn.Goods.GoodAmount("Water", 26));
+        stores.Add(tank);
+        stores.Add(reserve);
+        var button = panel.Q<Button>("WildfireShowClosedTank");
+        var help = panel.Q<Label>("WildfireTankHelp");
+        var policy = panel.Q<Toggle>("Wildfire.FireBell.AllowTank");
+        void Click()
+        {
+            using var click = EventBase<NavigationSubmitEvent>.GetPooled();
+            click.target = button;
+            button.SendEvent(click);
+        }
+        try
+        {
+            block.SetBlocked(true);
+            status.Apply(true, true);
+            fragment.ShowFragment(station);
+            Require(button != null && button.style.display == DisplayStyle.Flex && button.text == "Hot tank 26/30",
+                $"Heat-closed 26/30 tank not explained. Supply text {help.text}");
+            Click();
+            Require(camera.Target == target, "Missed closed tank");
+            var bell = station.GetComponent<OwnedStructureFireStatus>();
+            bell.Apply(false, true);
+            fragment.ShowFragment(station);
+            Require(button.style.display == DisplayStyle.Flex && panel.Query<Label>().ToList().Any(l => l.text.Contains("Unsafe heat")),
+                "Closing both buildings hid the tank or bell warning");
+            bell.Apply(false, false);
+            status.Apply(true, false);
+            fragment.ShowFragment(station);
+            Require(button.text == "Damaged tank 26/30", "Tank still blamed heat after cooling");
+            policy.value = false;
+            Require(button.style.display == DisplayStyle.None, "Revoking backup kept a tank suggestion");
+            policy.value = true;
+            Require(button.style.display == DisplayStyle.Flex, "Missing tank after restoring backup");
+            camera.MoveTargetTo(Vector3.one);
+            var before = camera.Target;
+            reserve.GiveExisting(new global::Timberborn.Goods.GoodAmount("Water", 16));
+            Click();
+            Require(camera.Target == before && button.style.display == DisplayStyle.None && help.text.Contains("Spare tanks 1"),
+                "Stale click led to a closed tank with other water available");
+            reserve.ReserveStock(WardenEquipment.Bucket);
+            fragment.ShowFragment(station);
+            Require(button.style.display == DisplayStyle.Flex, "Reserved water hid the closure");
+            status.Apply(false, false);
+            fragment.ShowFragment(station);
+            Require(button.style.display == DisplayStyle.None, "Blamed fire for an unrelated block");
+            block.SetBlocked(false);
+            fragment.ShowFragment(station);
+            Require(help.text.Contains("Spare tanks 1") && tank.AmountInStock("Water") == 26,
+                "Reopened tank did not restore backup or inspection moved water");
+            reserve.UnreserveStock(WardenEquipment.Bucket);
+            Debug.Log("BENCH 26/30 tank and bell heat closures, damage, camera, other supply and reopening");
+        }
+        finally
+        {
+            stores.Remove(tank);
+            stores.Remove(reserve);
+            UnityEngine.Object.DestroyImmediate(host);
+            UnityEngine.Object.DestroyImmediate(other);
+            fragment.ShowFragment(station);
         }
     }
 }

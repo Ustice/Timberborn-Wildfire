@@ -7,6 +7,8 @@ using Timberborn.Goods;
 using Timberborn.InventorySystem;
 using Timberborn.Navigation;
 using Timberborn.Stockpiles;
+using Timberborn.StatusSystem;
+using Wildfire.Timberborn.FireSafety;
 using Timberborn.TemplateSystem;
 using Timberborn.WorkSystem;
 using Timberborn.WorldPersistence;
@@ -32,29 +34,39 @@ internal sealed partial class BucketWalkBench
     private void SetupTank(EntityRegistry registry, DistrictCenter district, DistrictInventoryRegistry stores, SerializedEntity saved)
     {
         tankHost = new GameObject("Tank");
+        tank = WaterTank(tankHost, district, tankDoor, registry, saved);
+        if (saved != null) tank.Load(new EntityLoader(saved));
+        else tank.GiveExisting(new GoodAmount("Water", 30));
+        stores.Add(tank);
+        Require(stores.ActiveInventoriesWithStock("Water").Contains(tank), "Tank invisible in district");
+    }
+
+    internal static Inventory WaterTank(GameObject tankHost, DistrictCenter district, Vector3 tankDoor,
+        EntityRegistry registry = null, SerializedEntity saved = null)
+    {
         var owner = Entity(saved);
-        tank = Empty<Inventory>();
+        var tank = Empty<Inventory>();
         var storage = Empty<Stockpile>();
         var service = Empty<DistrictBuilding>();
         var access = Empty<Accessible>();
         var validator = Empty<Emptiable>();
         BindWithLookups(tankHost, new[] { typeof(IInventoryValidator) },
             owner, service, new TemplateSpec { TemplateName = "SmallTank.Folktails" }, storage, validator,
-            new BlockableObject(), tank, new Inventories(), access);
+            new BlockableObject(), tank, new Inventories(), access, Empty<OwnedStructureFireStatus>());
+        var status = tank.GetComponent<OwnedStructureFireStatus>();
+        Set(status, "_danger", StatusToggle.CreatePriorityStatus("Hot", "Hot"));
+        Set(status, "_damage", StatusToggle.CreatePriorityStatus("Damage", "Damage"));
         Set(storage, "<Inventory>k__BackingField", tank);
         Set(service, "<District>k__BackingField", district);
         Set(access, "_accesses", new List<Vector3> { tankDoor });
         Set(access, "_accessibleValidators", new List<IAccessibleValidator>());
         access.EnableComponent();
         validator.EnableComponent();
-        registry.AddEntity(owner);
+        registry?.AddEntity(owner);
         ConfigureStorage(tank, Goods("Water"), StorableGood.CreateGiveableAndTakeable("Water"), "Stockpile", 30);
         Set(tank, "<PublicInput>k__BackingField", true);
         Set(tank, "<PublicOutput>k__BackingField", true);
-        if (saved != null) tank.Load(new EntityLoader(saved));
-        else tank.GiveExisting(new GoodAmount("Water", 30));
-        stores.Add(tank);
-        Require(stores.ActiveInventoriesWithStock("Water").Contains(tank), "Tank invisible in district");
+        return tank;
     }
 
     private void DispatchTank(Workplace workplace, bool compare)
