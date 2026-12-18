@@ -6,6 +6,51 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class BaselineScanTests
 {
     [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, false)]
+    [InlineData(2, true)]
+    public void OnlyProvenOwnersCanBypassARecheckAfterReplanting(int slices, bool swap)
+    {
+        const int count = 1025;
+        var grid = new FireGrid(count + 1, 1, 1);
+        var registry = new TimberbornNativeMaterialRegistry(grid, []);
+        static TimberbornMaterialProjection Tree(int i, int cell) =>
+            new(new Guid(i + 1, 0, 0, new byte[8]), [new(new(0, 0, 0), cell)], [TimberbornMaterialPart.Tree("Pine")]);
+        var rows = Enumerable.Range(0, count).Select(i => Tree(i, i)).ToArray();
+        registry.Reconcile(rows, []);
+        var initial = Enumerable.Range(1, count).Select(i => new FireSimMaterialIdentity((uint)i, 1)).Append(default).ToArray();
+        if (swap) (initial[8], initial[9]) = (initial[9], initial[8]);
+        var source = new Backend(grid, initial);
+        var coordinator = new FireSimStepCoordinator(grid.CellCount, 1, initial);
+        coordinator.StageSettledField(source, 5);
+        var scan = new TimberbornBaselineScan();
+        for (int i = 0; i < slices; i++)
+        {
+            var read = coordinator.PeekSettledMaterial(source, out var cells, out var companion, out var targets, out var slots);
+            scan.Advance(read!, registry, cells, companion, targets, slots);
+        }
+
+        rows[1] = Tree(count, 1); // Different tree in the same cell.
+        rows[2] = Tree(2, count); // Same owner in a different cell.
+        var next = registry.Rebuild(registry.Baseline, rows);
+        coordinator.PlanSettledField(source, snapshot =>
+        {
+            var compared = scan.OwnersToCheck(snapshot, next).Select(row => row.Key).ToArray();
+            Assert.Contains(1, compared);
+            Assert.Contains(count, compared);
+            if (slices == 2 && !swap) Assert.True(compared.Length < count);
+            else Assert.Equal(count, compared.Length);
+            var full = TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, next, null);
+            Assert.Equal(swap ? [1, 2, 8, 9, count] : new[] { 1, 2, count }, full);
+            Assert.Equal(full, TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, next, scan));
+            Assert.Equal(count, scan.OwnersToCheck(snapshot with { }, next).Count());
+            registry.Reconcile([], []);
+            Assert.Equal(count, scan.OwnersToCheck(snapshot, next).Count());
+            return true;
+        });
+    }
+
+    [Theory]
     [InlineData(0, 0, 65536)]
     [InlineData(0, 1, 65537)]
     [InlineData(635, 1, 635)]
