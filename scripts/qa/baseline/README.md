@@ -733,3 +733,36 @@ column count change forced a surface rebuild at step 2. The column and
 voxel changes forced both fallbacks at step 5. Each check returned to
 reuse on the next step. Independent reads passed for all 18 dispatches,
 including shutdown. The fault injection and timing switches were removed.
+
+### December 18 · Checking the skip before the first fire
+
+We loaded the same paused Plains Easy Folktails opening twice on
+Experimental 1.1.2.9 at 1920×1080 with VSync. The first run used only
+Frame Recorder. The second used the same recorder with the extracted
+0.1.0.59 Mac package. Each speed covered 96 game ticks. Neither colony
+had a fire. The table counts update intervals lasting at least 25 ms
+on ticks when a fire step was due. In the control these are the same
+tick numbers. The last column gives the median paired change between
+the regular and scheduling callbacks.
+
+| Speed | Scheduled ticks | Recorder | Wildfire | Added time (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 1× | 57 | 12 | 56 | 12.43 |
+| 2× | 58 | 17 | 55 | 11.86 |
+| 3× | 57 | 18 | 57 | 11.70 |
+
+Across all updates, 83 of 6,218 intervals reached 25 ms with the recorder
+alone and 174 of 6,110 did with Wildfire. The median at each speed was
+about 16.7 ms in both runs. On scheduled ticks the median with Wildfire
+was about 33.4 ms at every speed. Six intervals reached 50 ms with
+Wildfire and one did in the control. Neither recorder saw a collection
+during the sample. This establishes a recurring cost on this opening,
+even with no incident or detailed dispatch tracing.
+
+A separate private 3× trial alternated the current path with a compact
+table of live tree bindings and three plant workers in place of two.
+We kept the Unity liveness and block checks on the game thread. Across
+72 adjacent steady pairs, the median reduction was 1.21 ms for the
+slowest worker, 0.54 ms through the join and 0.28 ms for the complete
+dispatch. After eight startup steps all 104 scheduled intervals in each
+arm still reached 25 ms. We dropped the extra table and worker.
