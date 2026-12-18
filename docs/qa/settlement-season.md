@@ -2704,3 +2704,38 @@ Two runs reproduced the complete field scores, the two recorded transport
 layers and all 35,640 departure outcomes byte for byte. This includes the
 archive seed, which is held out of the table. The field scores also matched
 the earlier 0.1.0.52 study. See the [replay instructions](../TEST_PLAN.md#smoke-control-experiment).
+
+### December 18 · Mist between sprays
+
+Can a sensor start a tower in time to protect a crossing? On the same
+street, both designs used the peak smoke reading within two cells of
+(20, 26, 3). The reading came from the last completed step. Any smoke
+triggered a spray if at least three steps had passed since the last one.
+The first emission therefore always reached the street before the spray.
+
+One design catches smoke only at the instant of spraying. The other
+leaves droplets for two more steps. A cloud can turn two units of smoke
+into one unit of ash at most twice per tile over its lifetime. It wets
+the tile only on the first step. Full ash piles and piles of a different
+grade prevent capture. Both designs preserve the smoke's contamination.
+
+| Treatment | Sprays per 64 fields | Clean throws | Clean exposures | Toxic throws | Toxic exposures | Toxic ash left |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Off | 0 | 356 | 292 | 144 | 94 | 64 |
+| Sensor, instant | 254 | 496 | 356 | 388 | 286 | 192 |
+| Sensor, lingering | 248 | 1,024 | 224 | 386 | 264 | 200 |
+
+For each grade we tested 32 seeds in both directions, with 30 departures
+per field. The exposure columns count workers caught in smoke. Spray
+counts were the same for both grades. With clean smoke the cloud
+added 528 successful crossings and lost none. With toxic smoke it
+added 12 and lost 14.
+The plume can still poison the route, and the extra fallout needs cleanup.
+
+The [replay](../TEST_PLAN.md#smoke-control-experiment) uses the Mac
+0.1.0.57 package and a hypothetical tower in the test harness. A spray
+count measures demand. The replay has no actual operator, water debit or
+automation delay. The cloud can catch a later scripted emission before
+transport. Emissions and the spray cooldown both followed a three-step
+rhythm here. Vary the wind and the interval between puffs in a staffed
+settlement before choosing a water price or a tower range.
