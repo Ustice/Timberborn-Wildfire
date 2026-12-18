@@ -581,3 +581,22 @@ does not establish a change in visible skipping.
 After removing the trial switch, an independent 30-tick replay checked
 18 dispatches including shutdown, 15 reused observations and four patches
 against full reads.
+
+### Looking up bodies and inventory declarations
+
+A separate private trace on the same Plains opening compared the 0.1.0.44
+collection lookups with direct access to the same immutable arrays. At
+3×, 480 native ticks produced 288 fire steps. We alternated paths in
+ABBA order, omitted eight startup steps and used the same steady criteria
+as above. Times are medians in milliseconds.
+
+| Lookup | Steps | Lifecycle observation | Capture | Dispatch |
+| --- | ---: | ---: | ---: | ---: |
+| Collections | 119 | 1.232 | 9.127 | 10.952 |
+| Arrays | 120 | 0.696 | 8.328 | 10.215 |
+
+The lifecycle observation includes matching the retained bodies to their
+inventory declarations and checking who is present. It falls within
+capture, which falls within dispatch. These times exclude display pacing.
+An independent 30-tick replay of the revised build verified all 18
+dispatches against full observations, including four patches.
