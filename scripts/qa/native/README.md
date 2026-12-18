@@ -161,6 +161,8 @@ station disabled. Check for the original water in unreserved station stock,
 an empty pack and gear off on arrival. The last save must return without
 replaying the spray. The Python audit reads all four receipts independently.
 
+The [large fire check](ApproachLocatorBench.cs) puts 32 flames three levels above the road and one farther flame two levels above it. The first survey and a repeat on the same field miss the lower flame. Both crews must find it after the field advances. The Warden walks to the station, refills and sprays once. The volunteer also needs a route past smoke via a fifth tank. The fourth survey must produce an offer without reserving stock. Pickup then costs one Water and the worker completes the throw. These are supplied fires on native terrain graphs.
+
 The [route locator](ApproachLocatorBench.cs) compares a blocked crossing
 with a graph missing a connection. It dispatches UI Toolkit submit events
 and records camera requests on a test callback. Tainted smoke overhead

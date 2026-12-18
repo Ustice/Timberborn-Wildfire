@@ -11,6 +11,8 @@ In the Mac playtest, **Folktails benefit from a short trip to the bank. Iron Tee
 
 On the development branch, **Plan a burn** checks the watch before you light the fire. If nobody is on watch, check that a path connects the entrance to a District Center, then check staffing and hours. A keeper needs at least one workplace in the same district to allow brigade duty. If the review warns about unused buckets, make room at an open Fire Bell or set a connected tank to **Water**. The review excludes bells and tanks you plan to ignite. A full tank still works. Clearing its filter stops it accepting returns even before the haulers empty it. An on-duty Warden needs water at the station or in the pack. The review flags those shortages separately. Even with those checks clear, smoke can still block a route.
 
+Both crews can throw water up to two levels above the path. During a large fire they check up to 32 burning cells at a time. If the nearest flames are too high, give the crew time to find a lower part of the fire. A path up the hillside can put more of the fire within reach.
+
 ## Protecting a bakery
 
 Check **Heat → Workshops** for a dry, working Bakery. Pause it to prevent a spark there. A full output inventory also stops production, but a hauler can make room for a new batch at any time.

@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- During a large fire, volunteers and Wardens keep looking for a reachable flame if the nearest 32 are out of reach.
+
 - When smoke cuts off the direct route, a Fire Bell can now find a safe detour via water beyond the first four banks or tank entrances.
 
 - A Fire Bell keeps trying other participating workplaces if the first ones are busy. This also helps when a shallow bank has only one bucket left or the brigade needs a tank trip.
