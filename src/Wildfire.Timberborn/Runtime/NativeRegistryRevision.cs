@@ -47,7 +47,10 @@ internal readonly struct NativeRegistryRevision
             sample.Clear();
             if (empty.Matches(added) || added.Matches(replaced) || replaced.Matches(removed) ||
                 removed.Matches(restored) || restored.Matches(ReadIndex(sample))) return null;
-            return registry => ReadIndex((Dictionary<Guid, EntityComponent>)entries.GetValue(registry)!);
+            NativeRegistryRevision ReadRegistry(EntityRegistry registry) =>
+                ReadIndex((Dictionary<Guid, EntityComponent>)entries.GetValue(registry)!);
+            var probe = new EntityRegistry();
+            return ReadRegistry(probe).Matches(ReadRegistry(probe)) ? ReadRegistry : null;
         }
         catch (Exception error) when (error is MemberAccessException or NotSupportedException or ArgumentException)
         {

@@ -13,7 +13,8 @@ public sealed class TimberbornOwnedBodyLiveness : ITimberbornOwnedBodyLiveness
     // when this exact owner list was bound to the registry revision.
     private IReadOnlyList<OwnedConsequenceOwner>? _owners;
     private NativeRegistryRevision _revision;
-    private EntityComponent?[] _registered = Array.Empty<EntityComponent?>();
+    private RegisteredOwner[] _registered = Array.Empty<RegisteredOwner>();
+    private readonly record struct RegisteredOwner(Guid Id, EntityComponent? Entity);
 
     internal bool TryCheckRegistered(IReadOnlyList<OwnedConsequenceOwner> owners)
     {
@@ -21,41 +22,60 @@ public sealed class TimberbornOwnedBodyLiveness : ITimberbornOwnedBodyLiveness
         var revision = NativeRegistryRevision.Capture(_entities);
         if (ReferenceEquals(_owners, owners) && revision.Matches(_revision))
         {
-            for (int i = 0; i < owners.Count; i++)
-            {
-                var entity = _registered[i];
-#if WILDFIRE_VERIFY_PROJECTION
-                if (!ReferenceEquals(entity, ReadRegistered(owners[i])))
-                    throw new InvalidOperationException("Registered native owner changed without a registry revision.");
-#endif
-                if (entity is null) continue;
-                RequireActive(owners[i].EntityId, entity);
-                RequireValid(entity);
-            }
+            CheckLive(owners);
             return true;
         }
 
         // The worker only reads managed references and fields. A failed
         // refresh cannot leave a partly populated index eligible for reuse.
         _owners = null;
-        if (_registered.Length < owners.Count) _registered = new EntityComponent?[owners.Count];
-        else Array.Clear(_registered, owners.Count, _registered.Length - owners.Count);
-        int split = owners.Count / 2;
-        SettledFieldWorker.ReadAlongside(() =>
-        {
-            for (int i = 0; i < split; i++) _registered[i] = ReadRegistered(owners[i]);
-            return split;
-        }, () =>
-        {
-            for (int i = split; i < owners.Count; i++)
-                if ((_registered[i] = ReadRegistered(owners[i])) is { } entity) RequireValid(entity);
-        }, out _);
-        for (int i = 0; i < split; i++)
-            if (_registered[i] is { } entity) RequireValid(entity);
+        Refresh(owners);
         _revision = revision;
         _owners = owners;
         return true;
     }
+
+    private void CheckLive(IReadOnlyList<OwnedConsequenceOwner> owners)
+    {
+        int count = owners.Count;
+        for (int i = 0; i < count; i++)
+        {
+            ref readonly var row = ref _registered[i];
+#if WILDFIRE_VERIFY_PROJECTION
+            if (!ReferenceEquals(row.Entity, ReadRegistered(owners[i])))
+                throw new InvalidOperationException("Registered native owner changed without a registry revision.");
+#endif
+            if (row.Entity is null) continue;
+            RequireActive(row.Id, row.Entity);
+            RequireValid(row.Entity);
+        }
+    }
+
+    private void Refresh(IReadOnlyList<OwnedConsequenceOwner> owners)
+    {
+        // Leave room for new plants without reallocating on each birth.
+        int count = owners.Count;
+        if (_registered.Length < count) _registered = new RegisteredOwner[count + 128];
+        else Array.Clear(_registered, count, _registered.Length - count);
+        int split = count / 2;
+        int first = SettledFieldWorker.ReadAlongside(() =>
+        {
+            for (int i = 0; i < split; i++) _registered[i] = Bind(owners[i]);
+            return split;
+        }, () =>
+        {
+            for (int i = split; i < count; i++)
+            {
+                var row = Bind(owners[i]);
+                _registered[i] = row;
+                if (row.Entity is not null) RequireValid(row.Entity);
+            }
+        }, out _);
+        for (int i = 0; i < first; i++)
+            if (_registered[i].Entity is { } entity) RequireValid(entity);
+    }
+
+    private RegisteredOwner Bind(OwnedConsequenceOwner owner) => new(owner.EntityId, ReadRegistered(owner));
 
     private EntityComponent? ReadRegistered(OwnedConsequenceOwner owner)
     {
