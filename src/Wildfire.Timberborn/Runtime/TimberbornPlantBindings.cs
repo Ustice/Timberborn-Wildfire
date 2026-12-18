@@ -51,8 +51,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // Called only after Matches succeeds in this synchronous dispatch.
         // The entire component list, including death-removal specs, matched.
         internal TimberbornRetainedBodyObservation ReadState(EntityComponent entity, TimberbornInitialMaterialBody body,
-            TimberbornBodyInventoryDeclarations declarations, TimberbornInitialCaptureExclusion? exclusion,
-            PlantReadToken? token = null)
+            TimberbornBodyInventoryDeclarations declarations, TimberbornInitialCaptureExclusion? exclusion)
         {
             var owner = NativeComponentOwner.Group(entity);
             var cut = Links.Cut;
@@ -64,9 +63,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             bool empty = harvested && Stack!.Inventory.IsEmpty && !body.Inventories.Any(value => value.Stock.Count != 0);
             var state = new NativePlantState(exclusion, CurrentDeath(owner, body.Shape, Life), tree,
                 CurrentGrowth(owner, Growth), supported && !tree, empty, harvested);
-            var observation = _observations.Observe(state, declarations);
-            _paired = token;
-            return observation;
+            _paired = null;
+            return _observations.Observe(state, declarations);
         }
 
         // One clock reading governs both the fuel height and exact lifecycle

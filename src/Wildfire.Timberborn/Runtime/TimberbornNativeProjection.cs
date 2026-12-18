@@ -88,7 +88,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             throw new InvalidOperationException("Reused native projection differs from a full capture.");
 #endif
         return new(world, () => Finish(false), reused || mixed ? () => Finish(true) : null,
-            current.Bodies, mixed, mixed ? prefix : null, reused ? prefix?.Pairing : null);
+            current.Bodies, mixed, mixed ? prefix : null, reused ? prefix?.Readings : null);
 
         void Finish(bool pure)
         {
@@ -131,7 +131,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     }
 
     private sealed record NativeWorldRead(TimberbornInitialWorldCapture World, Action ValidateUnchanged, Action? FinishMatched,
-        BodyCheck[] Bodies, bool Mixed, CheckedBodies? Walk, PlantReadToken? Pairing);
+        BodyCheck[] Bodies, bool Mixed, CheckedBodies? Walk, LifecycleReadings? Readings);
 
     private sealed record NativeProjection(TimberbornInitialWorldCapture World, NativeListSnapshot<EntityComponent> Entities,
         NativeAdmissionHistory History, List<Func<bool>> Checks, BodyCheck[] Bodies, int[] ReadOrder, bool Reusable)
@@ -301,9 +301,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return true;
         }
 
-        // These readings belong only to a complete, verified walk of the
-        // prior layout. Any fallback uses its own newly established ordering.
         internal PlantReadToken Pairing { get; } = new();
+
+        // Only publish rows from a complete walk. A fallback uses the
+        // native slot checks above and assembles a fresh Guid order.
+        private LifecycleReadings? _readings;
+        internal LifecycleReadings Readings => _readings ??= new(_declarations);
 
         internal CheckedBodies(NativeProjection projection)
         {
@@ -318,18 +321,21 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             if (refreshed is not null) _bodies = refreshed;
             int index = _order[_count++];
-            if (match == BindingMatch.StandingTree)
-            {
-                // Both readers matched. Keep the staged observation.
-                CheckedTrees++;
-                PairedPlants++;
-                return;
-            }
             var check = _bodies[index];
             var facts = check.Facts;
-            if (facts.Plant is not { } plant) return;
-            plant.ReadState(check.Entity, facts.Body, _declarations.Rows[index], check.Reason, Pairing);
-            PairedPlants++;
+            if (facts.Plant is { } plant)
+            {
+                // A speculative tree reading is eligible only after both
+                // readers agreed. A miss takes a fresh reading instead.
+                var state = match == BindingMatch.StandingTree
+                    ? plant.PairedState(Pairing)
+                    : plant.ReadState(check.Entity, facts.Body, _declarations.Rows[index], check.Reason);
+                Readings.Record(index, state);
+                PairedPlants++;
+                if (match == BindingMatch.StandingTree) CheckedTrees++;
+            }
+            else if (match == BindingMatch.Simple && facts.Simple is { Life: null } simple)
+                Readings.Record(index, simple.ReadState(check, _declarations.Rows[index]));
         }
 
         internal void Discard() => _count = 0;
