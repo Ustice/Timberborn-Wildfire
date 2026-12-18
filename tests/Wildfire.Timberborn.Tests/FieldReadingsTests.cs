@@ -4,6 +4,33 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class FieldReadingsTests
 {
+    [Fact]
+    public void SiblingCapturesCanExtendTheSameLayoutWithoutLeakingReadings()
+    {
+        var parent = new FieldReadings<int>(new FieldReadings<int>(1024));
+        for (int i = 8; i < 16; i++) parent[i] = 1;
+        var left = new FieldReadings<int>(parent);
+        var right = new FieldReadings<int>(parent);
+        left[0] = 2;
+        right[1023] = 3;
+        parent[99] = 4;
+        Assert.Equal(8, parent.NextStored(0));
+        Assert.Equal(8, right.NextStored(0));
+        Assert.Equal(0, left.NextStored(0));
+        Assert.Equal(1, parent[9]);
+        Assert.Equal(0, left[9]);
+        Assert.Equal(0, right[9]);
+        Assert.Equal(2, left[0]);
+        Assert.Equal(0, parent[0]);
+        Assert.Equal(0, right[0]);
+        Assert.Equal(3, right[1023]);
+        Assert.Equal(0, left[1023]);
+        Assert.Equal(0, parent[1023]);
+        Assert.Equal(4, parent[99]);
+        Assert.Equal(0, left[99]);
+        Assert.Equal(0, right[99]);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]

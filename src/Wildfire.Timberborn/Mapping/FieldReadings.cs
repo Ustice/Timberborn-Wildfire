@@ -2,14 +2,15 @@ using System.Runtime.CompilerServices;
 
 namespace Wildfire.Timberborn.Mapping;
 
-// Native fields are mostly dry. Each snapshot owns its arrays and may
-// outlive any later read. Only capacity estimates pass between snapshots.
+// Native fields are mostly dry. Each snapshot owns its values. An offset table
+// can be shared until a new block needs a slot. Never retain past snapshots.
 internal sealed class FieldReadings<T> where T : unmanaged
 {
     private const int Shift = 3;
     private const int Width = 1 << Shift;
     private const int Mask = Width - 1;
-    private readonly int[]? _offsets;
+    private int[]? _offsets;
+    private bool _shared;
     private T[] _values;
     private int _used;
     private int _writes;
@@ -36,8 +37,20 @@ internal sealed class FieldReadings<T> where T : unmanaged
             return;
         }
         int blocks = (Length + Mask) >> Shift;
-        _offsets = new int[blocks];
-        _used = Width;
+        // Keep an existing layout while at least half its reserved slots
+        // carried data. The new values start at zero, including any blocks
+        // that have dried out. Repack a thinning field on the next refresh.
+        if (previous._offsets != null && previous._writes > 0 && previous._writes >= (previous._used - Width) / 2)
+        {
+            _offsets = previous._offsets;
+            _used = previous._used;
+            _shared = previous._shared = true;
+        }
+        else
+        {
+            _offsets = new int[blocks];
+            _used = Width;
+        }
         // Reserve a little space for advancing water. A newly flooded map
         // can grow to full capacity in one allocation, even after a drought.
         int estimate = previous._offsets is null ? blocks : previous._used / Width;
@@ -57,18 +70,24 @@ internal sealed class FieldReadings<T> where T : unmanaged
                 _values[index] = value;
                 return;
             }
-            ref int start = ref _offsets[index >> Shift];
+            int block = index >> Shift;
+            int start = _offsets[block];
             if (start == 0)
             {
                 if (_used == _values.Length) Array.Resize(ref _values, (_offsets.Length + 1) * Width);
-                start = _used;
+                if (_shared)
+                {
+                    _offsets = (int[])_offsets.Clone();
+                    _shared = false;
+                }
+                _offsets[block] = start = _used;
                 _used += Width;
             }
             _values[start + (index & Mask)] = value;
         }
     }
 
-    // Skip only blocks with no readings. Populated blocks can still have
+    // Skip only blocks without storage. Populated blocks can still have
     // dry or contaminated entries, which the caller must check individually.
     internal int NextStored(int index)
     {
