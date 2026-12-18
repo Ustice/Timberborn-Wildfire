@@ -180,3 +180,28 @@ real checks. These measurements establish a useful time target only.
 A candidate for players still needs to detect growth, harvest, inventory
 and placement changes, maintain exposed water and terrain, and prove
 that workplace access stays correct when a building changes.
+
+## Reusing entity lookups
+
+Two private 3× runs on the same opening alternated ordinary and revised
+lookups in ABBA order. Each ran for 360 native ticks with no recorded
+collection. We excluded the first eight steps and paired adjacent steps
+with reused projection and layout, no plant refresh and no tree growth
+plan. The first version looked up IDs in the owner list again. Across
+72 pairs it added a median 0.026 ms per dispatch. We dropped that version.
+
+With the ID and entity stored together, the median paired saving across
+74 pairs was 0.68 ms in workplace closure and 0.92 ms in the whole
+dispatch. Closure was faster in 72 pairs and dispatch in 60. The median
+peak Unity interval remained 33.36 ms. After warmup, 101 of 103 ordinary
+windows and 100 of 104 revised windows reached 25 ms. These timings
+include diagnostics. The [quiet step experiment](#what-can-fit-in-a-quiet-step)
+omitted checks that this change preserves.
+
+An independent verification replay checked 61 dispatches including
+shutdown. All 311,785 owner slots across 60 uses of the table agreed
+with fresh registry lookups. Four passes repopulated it. Plant readers
+matched the prior revision on 55 passes. A separate in-game registry
+invalidated its revision on addition, replacement, removal, reinsertion
+and clearing. The audit used an isolated dictionary for these mutations
+and left the settlement untouched.
