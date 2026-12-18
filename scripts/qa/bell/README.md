@@ -225,9 +225,11 @@ stable frames the observer checks the selected beaver, translated status
 and pin against the inventory. A holding frame is optional because the
 worker can resume immediately. The loaded return and deposit are required.
 
-On macOS 0.1.0.47 the shore volunteer held the bucket after reload, walked
+On macOS 0.1.0.47 and 0.1.0.71 the shore volunteer held the bucket after reload, walked
 back with it and lost the pin and duty row after depositing it. Both the
 continuous and resumed runs ended with one Water at the bell, no tanks,
 matching intake credit and identical fire and transport cells. Removing
 the bell and reloading without storage preserved the full pin. The same
 beaver returned one Water to a replacement and became its keeper.
+On 0.1.0.71 the separate salvage replay recovered exactly one Water
+when the stocked bell was demolished.
