@@ -6,13 +6,13 @@ import { stageResponse } from "../field/response";
 import { checksum, requireArchivedProbe } from "../forest/session";
 
 const [command = "observe", id, ...extra] = Bun.argv.slice(2);
-const shore = command === "shore" || command === "shore-fire";
-const modes = new Map([["steady", "pause"], ["shore", "pause"], ["shore-fire", "observe"]]);
+const shore = ["shore", "shore-fire", "fresh"].includes(command);
+const modes = new Map([["fresh", "pause"], ["steady", "pause"], ["shore", "pause"], ["shore-fire", "observe"]]);
 const mode = modes.get(command) ?? command;
 const replay = ["resume", "salvage", "remove", "held"].includes(mode);
 if (extra.length || (replay ? !/^QA-Wildfire-[a-f0-9]{32}$/.test(id ?? "")
     : id !== undefined || (mode !== "observe" && mode !== "pause")))
-  throw new Error("Expected observe, pause, steady, shore, shore-fire, resume, salvage, remove or held QA-Wildfire-…");
+  throw new Error("Expected observe, pause, steady, shore, shore-fire, fresh, resume, salvage, remove or held QA-Wildfire-…");
 const film = Bun.env.WILDFIRE_POUR_FILM === "1";
 if (film && mode !== "observe") throw new Error("Film the ordinary delivery with observe");
 const tower = Bun.env.WILDFIRE_BELL_CAMERA === "1";
@@ -31,8 +31,8 @@ function audit(folder: string, control?: string) {
   if (!result.success) throw new Error("Bell response did not match the native save");
 }
 
-function steady(operation: "verify" | "create", file: string, shore: boolean) {
-  const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "wind.py"), operation, original, file, shore ? "shore" : "bell"],
+function steady(operation: "verify" | "create", file: string, fixture: "bell" | "shore" | "fresh") {
+  const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "wind.py"), operation, original, file, fixture],
     { stdout: "inherit", stderr: "inherit" });
   if (!result.success) throw new Error("Invalid steady fixture");
 }
@@ -57,7 +57,8 @@ if (control && mode === "held") {
   if (readFileSync(join(control, "bell"), "utf8") !== "pause")
     throw new Error("Expected a completed pause trial from the pinned settlement");
   const start = join(control, "copy", id + ".timber");
-  if (existsSync(join(control, "steady"))) steady("verify", start, existsSync(join(control, "shore")));
+  if (existsSync(join(control, "steady"))) steady("verify", start,
+    existsSync(join(control, "fresh")) ? "fresh" : existsSync(join(control, "shore")) ? "shore" : "bell");
   else if (checksum(start) !== expected) throw new Error("Unexpected trial input");
   audit(control);
   const log = readFileSync(join(control, "game.log"), "utf8");
@@ -76,7 +77,8 @@ const copy = join(path, "copy", name + ".timber");
 if (mode === "resume") writeFileSync(join(path, "remaining"), String(remaining));
 if (mode === "remove" && id) writeFileSync(join(path, "parent"), id);
 if (command === "steady" || shore) {
-  steady("create", copy, shore);
+  steady("create", copy, command === "fresh" ? "fresh" : shore ? "shore" : "bell");
+  if (command === "fresh") writeFileSync(join(path, "fresh"), "1");
   if (shore) writeFileSync(join(path, "shore"), "1");
   writeFileSync(join(path, "steady"), "4");
 } else {

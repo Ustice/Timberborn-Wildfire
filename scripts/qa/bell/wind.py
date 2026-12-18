@@ -7,6 +7,7 @@ from zipfile import ZipFile
 
 SCHEDULES = {
     "bell": (b"3.09769225", b"4.0"),
+    "fresh": (b"3.09769225", b"4.0"),
     "shore": (b"3.09769225", b"4.0"),
     "owned": (b"5.895225", b"7.0"),
     "district": (b"80.24241", b"81.25"),
@@ -21,7 +22,13 @@ def prepared(source, name, fixture="bell"):
     field = b'"NextWindChangeTime":%s}'
     if data.count(field % before) != 1:
         raise ValueError("Unexpected wind schedule")
-    if fixture == "shore":
+    if fixture == "fresh":
+        runtime = json.loads(data)["Singletons"]["WildfireRuntime"]
+        state = b'"WildfireRuntime":' + json.dumps(runtime, separators=(",", ":")).encode() + b","
+        if data.count(state) != 1 or not runtime["Snapshot"].startswith("WF\t1\nFIRE\t"):
+            raise ValueError("Unknown legacy field")
+        data = data.replace(state, b"")
+    if fixture in ("shore", "fresh"):
         entities = json.loads(data)["Entities"]
         for size in ("Small", "Medium"):
             tank, = [e for e in entities if e["Template"] == size + "Tank.Folktails"]

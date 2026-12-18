@@ -15,16 +15,38 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def world(file):
+def read_save(file):
     with zipfile.ZipFile(file) as archive:
-        data = json.loads(archive.read("world.json"))
+        return json.loads(archive.read("world.json"))
+
+
+def fields(data):
+    header, line, *_ = data["Singletons"]["WildfireRuntime"]["Snapshot"].splitlines()
+    parts = line.split("\t")
+    if header == "WF\t1":
+        require(parts[:4] == ["FIRE", "100", "50", "23"] and len(parts) == 7, "Unexpected legacy grid")
+        cells, air = (base64.b64decode(encoded, validate=True) for encoded in parts[5:])
+        require(len(cells) == 230000 and len(air) == 460000, "Incomplete legacy field")
+        return int(parts[4]), cells, air
+    require(header == "WF\t2" and len(parts) == 2 and parts[0] == "OWNED", "Expected owned material")
+    raw = base64.b64decode(parts[1], validate=True)
+    version, schema, w, h, depth, tick, seed = struct.unpack_from("<7I", raw)
+    require((version, schema, w, h, depth, seed) == (4, 1, 100, 50, 33, 1397443006), "Unexpected new grid")
+    n = w * h * depth
+    require(all(struct.unpack_from("<I", raw, offset)[0] == n for offset in (100, 104 + n*2))
+            and len(raw) >= 108 + n*6, "Incomplete owned field")
+    return tick, raw[104:104+n*2], raw[108+n*2:108+n*6]
+
+
+def world(file, fresh=False):
+    data = read_save(file)
     entities = {e["Id"]: e for e in data["Entities"]}
     require(len(entities) == len(data["Entities"]), "Duplicate entity")
-    fire = data["Singletons"]["WildfireRuntime"]["Snapshot"].splitlines()[1].split("\t")
-    require(fire[:4] == ["FIRE", "100", "50", "23"], "Unexpected grid")
-    cells = base64.b64decode(fire[5], validate=True)
-    require(len(cells) == 230000, "Incomplete fire field")
-    return entities, int(fire[4]), [struct.unpack_from("<H", cells, 2*i)[0] for i in (21023, 26023, 31023)]
+    if fresh:
+        require("WildfireRuntime" not in data["Singletons"], "Unexpected saved fire")
+        return entities, 0, None
+    tick, cells, _ = fields(data)
+    return entities, tick, [struct.unpack_from("<H", cells, 2*i)[0] for i in (21023, 26023, 31023)]
 
 
 def tanks(entities):
@@ -48,9 +70,9 @@ def rack(entities):
     return bell["Id"] + ":Wildfire.BucketReturns", len(goods)
 
 
-def check_checkpoint(folder, original, flag, worker, destination, log):
+def check_checkpoint(folder, original, flag, worker, destination, log, start):
     saved, tick, _ = world(folder / "return.timber")
-    require(841 < tick < 866 and log.splitlines().count(f"BELL saved return at {tick - 841}") == 1, "Wrong return checkpoint")
+    require(start < tick < start + 25 and log.splitlines().count(f"BELL saved return at {tick - start}") == 1, "Wrong return checkpoint")
     require(saved[flag]["Components"]["PausableBuilding"]["Paused"], "Flag resumed before save")
     c = saved[worker]["Components"]
     task = c["Wildfire.BorrowedDutyExecutor"]
@@ -150,6 +172,15 @@ def check(folder, control=None):
     source = control or folder
     log = (folder / "game.log").read_text()
     lines = [s for s in log.splitlines() if s.startswith("BELL change=")]
+    fresh = (source / "fresh").exists()
+    if fresh:
+        origin = "saved_world" if resume else "new_world"
+        require("wildfire_owned_runtime_initialized origin=" + origin in log, "Expected owned runtime")
+        if not resume:
+            require(len(lines) >= 2 and log.count("BELL fresh pine") == 1 and
+                    "ready=True keeper=True burning=False" in lines[0] and
+                    lines[1].startswith("BELL change=1 "), "Expected one cold start")
+            lines = lines[1:]
     require(lines and "ready=True keeper=True burning=True" in lines[0], "No staffed incident")
     require(not any(error in log for error in ("Exception:", "Shader error", "BELL failed")), "Trial failed")
     if (folder / "tower").exists():
@@ -192,9 +223,9 @@ def check(folder, control=None):
         if not paused:
             required.add("GEAR ApproachingFire bucket=True water=True")
         require(required <= set(log.splitlines()), "Missing visible bucket transition")
-    original, start, initial = world(source / "copy" / (source.name + ".timber"))
+    original, start, initial = world(source / "copy" / (source.name + ".timber"), fresh)
     final, end, tree = world(folder / "after.timber")
-    require(start == 841 and end == 866 and initial == [13224, 4872, 4872], "Wrong fire checkpoint")
+    require(end == start + 25 and (fresh or (start == 841 and initial == [13224, 4872, 4872])), "Wrong fire checkpoint")
     (flag,) = [k for k,e in original.items() if e["Components"].get("Wildfire.FireBrigadeWorkplace", {}).get("Volunteers")]
     (worker,) = [k for k,e in original.items() if e["Components"].get("Worker", {}).get("Workplace") == flag]
     actor = final[worker]["Components"]
@@ -222,7 +253,7 @@ def check(folder, control=None):
         destination = medium + ":Stockpile"
         stock[medium] += int(paused)
     if mode == "pause":
-        check_checkpoint(folder, original, flag, worker, destination, log)
+        check_checkpoint(folder, original, flag, worker, destination, log, start)
     if resume:
         compare_resume(folder, source, worker)
     require(tanks(final) == stock and rack(final) == (bell, int(shore and paused)), "Wrong water balance")
@@ -244,21 +275,15 @@ def compare_resume(folder, source, worker):
             restarted[worker]["Components"]["Wildfire.BorrowedReturn"], "Recovery binding differs")
 
     def weather(file):
-        with zipfile.ZipFile(file) as archive:
-            return json.loads(archive.read("world.json"))["Singletons"]["WindService"]
+        return read_save(file)["Singletons"]["WindService"]
 
-    def fields(file):
-        with zipfile.ZipFile(file) as archive:
-            snapshot = json.loads(archive.read("world.json"))["Singletons"]["WildfireRuntime"]["Snapshot"]
-        return snapshot.splitlines()[1].split("\t")
-
-    reference = fields(source / "after.timber")
-    result = fields(folder / "after.timber")
-    require(len(reference) == len(result) == 7 and reference[:5] == result[:5], "Different steps or grids")
+    reference = fields(read_save(source / "after.timber"))
+    result = fields(read_save(folder / "after.timber"))
+    require(reference[0] == result[0], "Different fire steps")
     counts = []
-    for i, width in ((5, 2), (6, 4)):
-        a, b = (base64.b64decode(row[i], validate=True) for row in (reference, result))
-        require(len(a) == len(b) == 115000 * width, "Incomplete field")
+    for i, width in ((1, 2), (2, 4)):
+        a, b = reference[i], result[i]
+        require(len(a) == len(b), "Different grids")
         counts.append(sum(a[j:j+width] != b[j:j+width] for j in range(0, len(a), width)))
     print("Differing fire and transport cells", counts)
     if (source / "steady").exists():

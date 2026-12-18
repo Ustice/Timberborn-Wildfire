@@ -128,3 +128,28 @@ through demolition and reload, found the replacement and deposited it once.
 Timberborn hired that beaver as the new keeper. The panel showed the keeper
 role once the bucket was empty. The test also accepts an ordinary worker
 with the brigade row hidden. Intake credit stayed unchanged.
+
+## Check current saves separately
+
+The original pinned pine uses Wildfire's legacy fire field. To exercise the
+same return with current material ownership, run these commands in order.
+
+```sh
+bun scripts/qa/bell/play.ts fresh
+bun scripts/qa/bell/play.ts resume FRESH_ID
+bun scripts/qa/bell/play.ts remove FRESH_ID
+bun scripts/qa/bell/play.ts held REMOVE_ID
+```
+
+On a disposable shore copy, `fresh` omits only the legacy WildfireRuntime
+singleton in addition to the tank and wind changes above. It keeps the
+district, bell, workers and fuel sources. The observer checks that the pine
+starts cold and requests one conditional ignition. Check for new-world
+initialization, then saved-world initialization on reload.
+
+On Mac Experimental 1.1.2.9 with playtest 0.1.0.39 the worker had a paid
+bucket at step 9. Both runs ended at step 25 with one Water in the bell,
+unchanged intake credit and identical fire and transport values across all
+165,000 cells. Separately, removing the empty bell at step 9 left the same
+worker holding the Water at step 15. After a restart, a replacement placed
+at step 21 received that Water by step 29. The worker became its keeper.

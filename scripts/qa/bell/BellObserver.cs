@@ -26,6 +26,7 @@ using UnityEngine;
 using Wildfire.Timberborn.FireBell;
 using Wildfire.Timberborn.FireResponse;
 using Wildfire.Timberborn.FireSafety;
+using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Research;
 
@@ -37,7 +38,7 @@ public sealed class ObserveBellConfiguration : Configurator
 
 public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, FireSafetyField field,
     EntityRegistry entities, EntityService service, Ticker ticker, GameSaver saver, FireBellMobilization response, ILoc loc,
-    ConstructionFactory construction, TemplateNameMapper templates, BlockValidator validator,
+    TimberbornFireRuntime runtime, ConstructionFactory construction, TemplateNameMapper templates, BlockValidator validator,
     ToolGroupService groups, CameraService camera, EntitySelectionService selection, BrigadeDutyFragment panel) : IUpdatableSingleton
 {
     private int frames;
@@ -127,6 +128,12 @@ public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, 
                 camera.RestoreState(new CameraState(new Vector3(25,4,14), -.3f, 0, 52));
                 start = Time.realtimeSinceStartup;
                 revision = field.Revision;
+                if (File.Exists(FileAt("fresh")))
+                {
+                    if (!field.Ready || field.IsBurning(21023)) throw new InvalidDataException("Expected a cold pine");
+                    runtime.RegisterChange(new Wildfire.Core.FireSimChange(21023, Ignite: true));
+                    Debug.Log("BELL fresh pine");
+                }
                 Observe();
                 speed.ChangeSpeed(2);
                 return;
