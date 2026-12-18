@@ -47,6 +47,21 @@ class BranchTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Save folder"):
                 check_branches(stable, experimental)
 
+    def test_branches_may_have_different_game_binaries_but_need_complete_fingerprints(self):
+        with TemporaryDirectory() as directory:
+            stable = trial(Path(directory), "public")
+            experimental = trial(Path(directory), "experimental")
+            for trial_folder, key in [(stable, "a"), (experimental, "b")]:
+                path = trial_folder / "steam-build.json"
+                info = json.loads(path.read_text())
+                info.update(managedCount=1, managedSha256=key * 64)
+                path.write_text(json.dumps(info))
+            check_branches(stable, experimental)
+            del info["managedSha256"]
+            path.write_text(json.dumps(info))
+            with self.assertRaisesRegex(ValueError, "Incomplete managed"):
+                check_branches(stable, experimental)
+
     def test_different_mod_sets_and_rebuilt_dlls_do_not_compare(self):
         with TemporaryDirectory() as directory:
             stable = trial(Path(directory), "public")

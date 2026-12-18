@@ -1,5 +1,6 @@
 import { requireIdle, running } from "./mac-session";
 import { installedBuild, checkStartup, saveDirectory } from "./steam";
+import { managedGame } from "./managed-game";
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -30,8 +31,11 @@ export async function launch(name: string, instructions: string, setup?: () => (
   const path = join(layout.runs, name);
   requireIdle();
   const requested = Bun.env.WILDFIRE_QA_BRANCH;
-  const build = (branch: string) => installedBuild(readFileSync(join(library, "Application Support/Steam/steamapps",
-    "appmanifest_1062090.acf"), "utf8"), branch);
+  const steam = join(library, "Application Support/Steam/steamapps");
+  const build = (branch: string) => ({
+    ...installedBuild(readFileSync(join(steam, "appmanifest_1062090.acf"), "utf8"), branch),
+    ...managedGame(join(steam, "common/Timberborn/Timberborn.app/Contents/Resources/Data")),
+  });
   const before = requested === undefined ? undefined : build(requested);
   const saves = saveDirectory(layout.saves, before?.branch);
   const waitForExit = () => console.warn("Quit Timberborn to finish restoring the original mod.");
@@ -73,6 +77,8 @@ export async function launch(name: string, instructions: string, setup?: () => (
     const after = build(before.branch);
     if (before.build !== after.build || before.manifest !== after.manifest)
       throw new Error("Steam changed the installation during the trial");
+    if (before.managedSha256 !== after.managedSha256)
+      throw new Error("Game assemblies changed during the trial");
     const target = start === "new" ? name : join(saves, name, name + ".timber");
     const observed = checkStartup(readFileSync(join(path, "game.log"), "utf8"), target);
     const receipt = { ...before, ...observed };

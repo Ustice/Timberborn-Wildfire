@@ -97,13 +97,21 @@ def branch_trial(folder, expected):
             and info["mod"] == manifest["Version"], "Wrong mod version")
     require(re.findall(r"^Starting game version (\S+)", log, re.M) == [info["version"]], "Game version changed")
     print(expected, "build", info["build"], "Mac depot", info["manifest"], "game", info["version"])
-    return check_player(folder), mods
+    code = info.get("managedSha256")
+    if "managedSha256" in info or "managedCount" in info:
+        require(isinstance(code, str) and re.fullmatch(r"[0-9a-f]{64}", code)
+                and type(info.get("managedCount")) is int and info["managedCount"] > 0,
+                "Incomplete managed assembly evidence")
+    return (check_player(folder), mods), code
 
 
 def check_branches(public, experimental):
     # Both channels can show the same in-game version, or even share a build.
-    left, right = branch_trial(public, "public"), branch_trial(experimental, "experimental")
+    left, stable_code = branch_trial(public, "public")
+    right, beta_code = branch_trial(experimental, "experimental")
     require(left == right, "Different player package or enabled mod order")
+    if stable_code and beta_code:
+        print("Game assembly manifests and DLLs", "match" if stable_code == beta_code else "differ")
 
 
 def block_site(entity):

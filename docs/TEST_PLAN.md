@@ -236,6 +236,8 @@ Packaging and publication have their own [versioning](release/versioning.md) and
 
 Run the same Mac candidate on **public** (stable) and **Experimental**. Keep the two results separate even if the title screens show the same version. Record which Steam branch was selected, the build and Mac depot IDs, the candidate checksum, the enabled mods, and the outcome. If the game fails before it lists Wildfire, check the same branch with mods disabled and verify the game files before attributing the failure.
 
+With `WILDFIRE_QA_BRANCH` set, the launcher fingerprints Unity’s assembly manifest and the game DLLs it lists before and after the run. A change during a run invalidates that trial. The branch comparison reports whether the fingerprints match when both receipts have them. Differences between branches are allowed. Matching fingerprints alone cannot establish compatibility or verify the rest of the game installation.
+
 The branch check requires all five required and five optional Mac probes to pass in the loaded world. Each named result must appear once in its expected role, with one matching summary. If the runtime probe catalog changes, review the expected list in [the branch check](../scripts/qa/forest/steam.ts) before comparing builds.
 
 Use the same extracted player files and the same unedited midgame source for both runs. The QA Mac keeps this source under ExperimentalSaves. The launcher stages a uniquely named copy in the save folder for the requested branch. The original stays in place. Wait for Steam to finish updating each time. Run only the command for the installed branch.
