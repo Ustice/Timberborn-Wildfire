@@ -53,11 +53,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         void CheckBodies()
         {
             long before = Stopwatch.GetTimestamp();
+            var previous = projection;
             projection = projection is not null && established && projection.History.Matches(wasOwned)
                 ? ValidateProjection(projection, allowRefresh: true, out refreshed, prefix) : null;
             if (projection is null)
             {
                 _reusedBodyCaptures = _freshBodyCaptures = refreshed = 0;
+                if (previous is not null) prefix?.BeforeFallback(this, previous);
                 captured = CaptureBodies(grid, wasOwned, prefix);
             }
             checkedTicks = Stopwatch.GetTimestamp() - before;
@@ -218,6 +220,22 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private int _count;
         private NativeBodyAlignment? _alignment;
         private BindingChecks? _priorBindings;
+        private BindingChecks? _joined;
+
+        internal BindingChecks? CheckCurrent(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection) =>
+            _joined = provider.CheckBindings(projection, Pairing);
+
+        // A late change to a harvest or store can reject the layout after
+        // both workers have already checked the other owners. Reuse those
+        // checks only within this walk, with the same list and Guid registry.
+        internal void BeforeFallback(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection)
+        {
+            if (_joined is not { } checks) return;
+            if (provider.SameMembers(projection) &&
+                checks.Registry.Matches(NativeRegistryRevision.Capture(provider._entities)))
+                _priorBindings = checks;
+            else Discard();
+        }
 
         internal void CheckBeforeRebuild(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection)
         {
@@ -236,7 +254,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // the old Guid slot, and only to the exact body verified by this walk.
         internal bool MatchedTree(BodyCheck check) =>
             _priorBindings is not null && ResolvedSlot(check) is int slot &&
-            _priorBindings.Accepted(slot) == BindingMatch.StandingTree;
+            _priorBindings.Accepted(slot) == BindingMatch.StandingTree &&
+            // The joined pass used the world's declarations. A rebuild
+            // switches to the body's own, possibly distinct, role objects.
+            (_joined is null || ReferenceEquals(_declarations.Rows[slot], check.Facts.Declarations));
 
         internal bool Resolved(BodyCheck check) => ResolvedSlot(check).HasValue;
 
@@ -334,7 +355,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             PairedPlants++;
         }
 
-        internal void Discard() => _count = 0;
+        internal void Discard()
+        {
+            _count = 0;
+            _priorBindings = _joined = null;
+        }
 
         private bool Recheck(TimberbornInitialWorldProjectionProvider provider, BodyCheck prior, int index)
         {
@@ -360,7 +385,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (prior.NativeIndex < _count)
             {
                 // Already read during this dispatch, before a late mismatch.
-                if (!prior.Identity.StillBound(entity)) return null;
+                if ((_priorBindings?.Accepted(slot) ?? BindingMatch.None) == BindingMatch.None)
+                {
+                    if (!prior.Identity.StillBound(entity)) return null;
+                }
+#if WILDFIRE_VERIFY_PROJECTION
+                else if (!prior.Identity.StillBound(entity))
+                    throw new InvalidOperationException("Checked owner changed before native fallback.");
+#endif
                 Retained++;
             }
             else
@@ -407,7 +439,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         foreach (var check in projection.Checks)
             if (!check()) return null;
 
-        var bindings = prefix is null ? null : CheckBindings(projection, prefix.Pairing);
+        var bindings = prefix?.CheckCurrent(this, projection);
         BodyCheck[]? checks = null;
         List<TimberbornInitialWorldCapture.BodyRefresh>? changes = null;
         // Walk related native objects together. Refreshes still address the
