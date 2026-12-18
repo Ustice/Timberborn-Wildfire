@@ -54,14 +54,12 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         var bells = Roster.Bells.Snapshot;
         try
         {
-            foreach (var pair in _offers.ToArray())
-                // A pending tank offer owns nothing. Prefer the shore again
-                // whenever the next survey finds a way through.
-                if (pair.Value.Trip.FromTank || !OfferUsable(pair.Value)) _offers.Remove(pair.Key);
+            foreach (var bell in bells)
+                if (bell && bell.Finished) bell.BeginSurvey();
+            RefreshOffers();
             foreach (var bell in bells)
             {
                 if (!bell || !bell.Finished) continue;
-                bell.BeginSurvey();
                 bell.Standby = Prepare(bell);
             }
             // The next employee to ask for work may be a new hire. Prepare
@@ -77,6 +75,26 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             foreach (var actor in _active.Keys) actor.RequestCancel();
             foreach (var bell in bells) if (bell) bell.Standby = BellStandby.Error;
             Debug.LogError($"wildfire_firebell_mobilization_failed error={failure}");
+        }
+    }
+
+    // An unanswered call owns no water. Let one other workplace try on
+    // the next survey after simulation advances, even on a one-bucket bank.
+    private void RefreshOffers()
+    {
+        long revision = _field.Revision;
+        foreach (var (workplace, offer) in _offers.ToArray())
+        {
+            var bell = offer.Bell;
+            bool rotate = bell && bell.Finished && offer.Revision != revision &&
+                bell.LastRotation != revision && bell.Staffing.Staffed > PendingCount(bell);
+            if (rotate)
+            {
+                bell.FirstWorkplace = Array.IndexOf(Roster.Workplaces.Snapshot, offer.Donor) + 1;
+                bell.LastRotation = revision;
+            }
+            // Always survey the shore again before authorizing tank backup.
+            if (rotate || offer.Trip.FromTank || !OfferUsable(offer)) _offers.Remove(workplace);
         }
     }
 
@@ -172,10 +190,12 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         bool distant = false, nearby = false;
         Volunteer? blocked = null;
         int count = 0;
-        foreach (var donor in Roster.Workplaces.Snapshot)
+        var donors = Roster.Workplaces.Snapshot;
+        for (int offset = 0; offset < donors.Length; offset++)
         {
-            if (!Authorized(bell, donor)) continue;
             if (active + PendingCount(bell) >= FireBellStation.BrigadeLimit) break;
+            var donor = donors[(bell.FirstWorkplace + offset) % donors.Length];
+            if (!Authorized(bell, donor)) continue;
             if (_offers.ContainsKey(donor.Workplace)) continue;
             foreach (var worker in donor.Workplace.AssignedWorkers.ToArray())
             {
@@ -244,7 +264,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             if (!_sources.TryGetOrCreate(candidate.Input, candidate.Pickup, out var source)) continue;
             var trip = new BorrowedWaterTrip(_sources, source, candidate.Pickup, target.CellIndex, candidate.Approach,
                 storage, () => Authorized(bell, donor)) { Bell = bell };
-            _offers.Add(donor.Workplace, new Offer(bell, donor, actor, origin, trip));
+            _offers.Add(donor.Workplace, new Offer(bell, donor, actor, origin, trip, _field.Revision));
             return true;
         }
         if (routes.Obstruction is { } blocked)
@@ -381,5 +401,5 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
     }
 
     private sealed record Offer(FireBellStation Bell, FireBrigadeWorkplace Donor, BorrowedDutyExecutor Actor,
-        Vector3 Origin, BorrowedWaterTrip Trip);
+        Vector3 Origin, BorrowedWaterTrip Trip, long Revision);
 }

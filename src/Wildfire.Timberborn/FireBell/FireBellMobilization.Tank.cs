@@ -18,7 +18,7 @@ public sealed partial class FireBellMobilization
             {
                 var trip = new BorrowedWaterTrip(_sources, null, candidate.Pickup, target.CellIndex,
                     candidate.Approach, candidate.Input, () => Authorized(bell, donor)) { Bell = bell, FromTank = true };
-                _offers.Add(donor.Workplace, new Offer(bell, donor, actor, origin, trip));
+                _offers.Add(donor.Workplace, new Offer(bell, donor, actor, origin, trip, _field.Revision));
                 return BellStandby.NoVolunteer;
             }
             bell.Obstruction ??= routes.Obstruction;

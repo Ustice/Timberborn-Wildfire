@@ -19,21 +19,28 @@ internal sealed partial class BucketWalkBench
     {
         using var tank = new BucketWalkBench(backup: true, competing: 1);
         tank.ReachSupply();
-        tank.Fetch();
         Require(tank.actor.SelectedBucketDuty == BucketDuty.Deliver && tank.tank.AmountInStock("Water") == 29,
             "Wrong tank debit after the next workplace answered");
-        using var pond = new WaterBench(.9f, 0);
-        using var shore = new BucketWalkBench(pond: pond, competing: 3);
+        tank.Walk(1);
+        CheckBank(.9f, 3);
+        CheckBank(.3f, 1);
+    }
+
+    private static void CheckBank(float depth, int calls)
+    {
+        using var pond = new WaterBench(depth, 0);
+        using var shore = new BucketWalkBench(pond: pond, competing: calls);
         shore.ReachSupply();
         pond.CompleteDemand();
         pond.CompleteDemand();
-        Require(shore.actor.SelectedBucketDuty == BucketDuty.Deliver && Mathf.Approximately(pond.RemainingWater, .7f),
+        Require(shore.actor.SelectedBucketDuty == BucketDuty.Deliver && Mathf.Approximately(pond.RemainingWater, depth - .2f),
             "Wrong shore debit after the next workplace answered");
+        shore.Walk(1);
     }
 
     // Every earlier workplace has a worker on a native walking job. The
     // next one could accept a bucket on any of the following surveys.
-    private void DispatchPastBusyShops(Workplace ready, INavigationService navigation, int count)
+    private void DispatchPastBusyShops(Workplace ready, INavigationService navigation, int calls)
     {
         var crews = bell.Mobilization;
         var original = ready.GetComponent<FireBrigadeWorkplace>();
@@ -42,7 +49,7 @@ internal sealed partial class BucketWalkBench
         var buildings = new List<GameObject>();
         try
         {
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < 4; i++)
             {
                 var shop = new GameObject("Busy workshop");
                 buildings.Add(shop);
@@ -72,16 +79,16 @@ internal sealed partial class BucketWalkBench
                 crews.UpdateSingleton();
                 var report = crews.Observe(bell);
                 Debug.Log($"BENCH rotation revision={revision} tank={tank != null} staffed={bell.Staffing.Staffed} pending={report.Pending} ready={crews.IsArmedAt(ready)}");
-                Require(bell.Staffing.Staffed == count + 1 && report.Pending == count &&
+                Require(bell.Staffing.Staffed == busy.Count + 1 && report.Pending == calls &&
                     report.Standby != BellStandby.Error, "Unexpected available water or crew limit");
             }
             Survey(1);
             Require(!crews.IsArmedAt(ready), "Expected busy workplaces first");
             Survey(1);
             Require(!crews.IsArmedAt(ready), "Rotated calls while paused");
-            for (int i = 2; i <= 7 && !crews.IsArmedAt(ready); i++) Survey(i);
+            for (int i = 2; i <= busy.Count + 1 && !crews.IsArmedAt(ready); i++) Survey(i);
             Require(crews.TryOffer(ready, actor), "Busy workplaces monopolized every bucket call");
-            Require(!actor.HasReservations && bucket.IsEmpty && crews.Observe(bell).Pending == count - 1,
+            Require(!actor.HasReservations && bucket.IsEmpty && crews.Observe(bell).Pending == calls - 1,
                 "Calling the next workplace changed water or exceeded the limit");
             foreach (var runner in busy)
                 Require(!runner.ReturnAssigned && runner.GetComponent<BehaviorManager>().IsRunningExecutor<WalkToPositionExecutor>(),
