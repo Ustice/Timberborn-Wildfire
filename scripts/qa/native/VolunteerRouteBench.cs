@@ -46,8 +46,12 @@ internal static class VolunteerRouteBench
         var crowded = new[] { 1, 2, 4, 5 }
             .Select(x => (new Vector3Int(x, 3, 1), At(x, 4))).Concat(options);
         int inspected = 0;
-        _ = routes.Plan(field, home, start.Value, crowded, (_, _) => { inspected++; return true; }).ToArray();
+        var first = routes.Plan(field, home, start.Value, crowded, (_, _) => { inspected++; return true; }).ToArray();
         Require(inspected == 4, $"Inspected {inspected} sites with a blocked preview");
+        Require(first.Length == 0, "The four nearer banks should all be cut off by smoke");
+        var second = routes.Plan(field, home, start.Value, crowded, (_, _) => true).ToArray();
+        Require(second.Length == 1 && second[0].Pickup == bank,
+            "A second survey repeated the same four unsafe routes and missed the only safe bank");
         bool Usable(Vector3Int input, Vector3 _) => input.y == 7;
         Require(routes.Plan(field, home, start.Value, crowded, Usable).Single().Pickup == bank,
             "Occupied water used up the preview before the open bank");
