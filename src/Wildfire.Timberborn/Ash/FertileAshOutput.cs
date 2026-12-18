@@ -1,6 +1,8 @@
 using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
+using Timberborn.Gathering;
 using Timberborn.Goods;
+using Timberborn.TemplateSystem;
 using Timberborn.InventorySystem;
 using Timberborn.TemplateInstantiation;
 using Wildfire.Core;
@@ -13,12 +15,16 @@ internal static class AshHarvestGoods
     internal const string Contaminated = "ContaminatedAsh";
     internal const string ContaminatedTemplate = "ContaminatedAshField";
 
-    internal static WildfireAshQuality Priority(string? template) => template switch
-    {
-        TimberbornFireRuntime.FertileAshFieldGatherableTemplateName => WildfireAshQuality.Fertile,
-        ContaminatedTemplate => WildfireAshQuality.Tainted,
-        _ => WildfireAshQuality.None
-    };
+    // A native plant priority still allows either grade of ash, after
+    // ordinary gathering. Keep the panel and job order in agreement.
+    internal static (WildfireAshQuality Grade, bool PlantsFirst) Order(GatherablePrioritizer prioritizer) =>
+        prioritizer.PrioritizedGatherable?.GetSpec<TemplateSpec>().TemplateName switch
+        {
+            null => default,
+            TimberbornFireRuntime.FertileAshFieldGatherableTemplateName => (WildfireAshQuality.Fertile, false),
+            ContaminatedTemplate => (WildfireAshQuality.Tainted, false),
+            _ => (WildfireAshQuality.None, true)
+        };
 
     internal static GoodAmount Unit(WildfireAshQuality quality) => quality switch
     {

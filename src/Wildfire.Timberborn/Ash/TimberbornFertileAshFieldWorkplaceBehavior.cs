@@ -3,7 +3,6 @@ using Timberborn.BehaviorSystem;
 using Timberborn.BlockSystem;
 using Timberborn.Gathering;
 using Timberborn.InventorySystem;
-using Timberborn.TemplateSystem;
 using Timberborn.WorkSystem;
 using Timberborn.EntitySystem;
 using UnityEngine;
@@ -28,13 +27,11 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         _workplace = GetComponent<Workplace>();
         _block = GetComponent<BlockObject>();
     }
-    private WildfireAshQuality Priority => AshHarvestGoods.Priority(
-        _prioritizer.PrioritizedGatherable?.GetSpec<TemplateSpec>().TemplateName);
 
     // With a berry or other native priority let Timberborn offer its jobs
     // first. It releases immediately if no native gathering is possible.
     public void Update() => TimberbornWorkplaceBehaviors.PrioritizeRoutine(_workplace, this,
-        nativeFirst: _prioritizer.PrioritizedGatherable != null && Priority == WildfireAshQuality.None);
+        nativeFirst: AshHarvestGoods.Order(_prioritizer).PlantsFirst);
 
     internal static Vector3Int? Center(BlockObject block)
     {
@@ -50,7 +47,7 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         if (!_runtime.IsWildfireEnabled()) return Decision.ReleaseNow();
         if (!_workplace.Enabled) return YieldToGathering("workplace_disabled");
         if (!_inventory.Enabled) return YieldToGathering("inventory_disabled");
-        var priority = Priority;
+        var priority = AshHarvestGoods.Order(_prioritizer).Grade;
         bool automatic = priority == WildfireAshQuality.None;
         if (automatic && !_runtime.HasAshDeposits) return Decision.ReleaseNow();
         var candidates = new AshCandidates(priority,

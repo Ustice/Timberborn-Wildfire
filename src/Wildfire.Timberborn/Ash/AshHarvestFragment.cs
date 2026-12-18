@@ -3,7 +3,6 @@ using Timberborn.BlockSystem;
 using Timberborn.EntityPanelSystem;
 using Timberborn.Gathering;
 using Timberborn.Localization;
-using Timberborn.TemplateSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Core;
@@ -31,7 +30,8 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
     private NearbyAsh? _previous;
     private string? _workerKey;
 
-    private readonly record struct FlagReading(int Fertile, int Tainted, WildfireAshQuality Priority, AshSurvey? Ground);
+    private readonly record struct FlagReading(int Fertile, int Tainted, int Reserved,
+        WildfireAshQuality Priority, bool PlantsFirst, AshSurvey? Ground);
 
     public AshHarvestFragment(ILoc loc, NativeResourceCoordinator resources, TimberbornFireRuntime runtime,
         ResourceMarker marker)
@@ -115,10 +115,11 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
             return;
         }
 
-        var priority = _priority ? AshHarvestGoods.Priority(_priority!.PrioritizedGatherable?
-            .GetSpec<TemplateSpec>().TemplateName) : WildfireAshQuality.None;
+        var (priority, plantsFirst) = _priority ? AshHarvestGoods.Order(_priority!) : default;
+        int reserved = inventory.ReservedCapacity(TimberbornAshFieldService.FertileAshGoodId) +
+            inventory.ReservedCapacity(AshHarvestGoods.Contaminated);
         var reading = new FlagReading(inventory.AmountInStock(TimberbornAshFieldService.FertileAshGoodId),
-            inventory.AmountInStock(AshHarvestGoods.Contaminated), priority,
+            inventory.AmountInStock(AshHarvestGoods.Contaminated), reserved, priority, plantsFirst,
             _center is { } center ? _runtime.SurveyAsh(center, _previous) : null);
         if (reading.Ground is not { Located: true }) _marker.Clear();
         if (_shown == reading) return;
@@ -128,11 +129,13 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         var ground = reading.Ground.GetValueOrDefault();
         bool nearby = ground.Fertile + ground.Tainted > 0;
         bool selected = priority != WildfireAshQuality.None;
-        _root.style.display = selected || stock > 0 || nearby ? DisplayStyle.Flex : DisplayStyle.None;
-        if (!selected && stock == 0 && !nearby) return;
+        bool visible = selected || stock > 0 || reserved > 0 || nearby || ground.Protected > 0;
+        _root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+        if (!visible) return;
 
         _status.text = _loc.T("Wildfire.Ash.Stored", stock, FertileAshOutput.Capacity) + "\n" +
             _loc.T("Wildfire.Ash.Grades", reading.Fertile, reading.Tainted);
+        if (reserved > 0) _status.text += "\n" + _loc.T("Wildfire.Ash.Reserved", reserved);
         if (stock >= FertileAshOutput.Capacity) _status.text += "\n" + _loc.T("Wildfire.Ash.Full");
         ShowDeposit(_clean, ground.MoreFertile ? "Wildfire.Ash.NextFertile" : "Wildfire.Ash.FindFertile", ground.Fertile);
         ShowDeposit(_tainted, ground.MoreTainted ? "Wildfire.Ash.NextTainted" : "Wildfire.Ash.FindTainted", ground.Tainted);
@@ -145,7 +148,8 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         };
         _info.text = reading.Ground.HasValue ? _loc.T(rangeKey, AshGatheringArea.Radius) : _loc.T("Wildfire.Ash.Unavailable");
         if (ground.Protected > 0) _info.text += "\n" + _loc.T("Wildfire.Ash.Protected", ground.Protected);
-        if (nearby && !selected) _info.text += "\n" + _loc.T("Wildfire.Ash.Choose");
+        if (nearby && !selected)
+            _info.text += "\n" + _loc.T(plantsFirst ? "Wildfire.Ash.PlantsFirst" : "Wildfire.Ash.Choose");
     }
 
     private void ShowDeposit(Button button, string key, int units)
