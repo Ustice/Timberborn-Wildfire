@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- On large maps, Wildfire can prepare water and soil effects while it checks plants and buildings. This reduces the time spent on some simulation steps. Brief skips can still occur before the first fire.
+
 - Folktails bucket markers follow moving volunteers more closely, including when a beaver turns back with unused water.
 
 - Gatherer Flags explain when living plants are keeping all the nearby fertile ash. They also show space reserved for incoming ash and when a plant priority gives other gathering the first turn.
