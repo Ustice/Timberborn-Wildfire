@@ -747,3 +747,35 @@ invalidated the captured registry revision in the private test build.
 The fallback discarded the prior checks and the entire checked prefix
 before rebuilding. Neither the timing switch nor the injected mismatch
 is part of the playtest build.
+
+### Smaller maps after reload
+
+A settlement with fewer than 4,096 material bodies used to perform
+serial owner checks even when it had hundreds of trees. The reviewed
+Mac build now allows the existing workers to check bindings, plan
+moisture changes early and verify native presence from 768 bodies or
+owners. Unity object checks and all game writes stay on the game thread.
+
+Three private Mac Experimental 1.1.2.9 recordings at 3× alternated the
+old and new paths within each replay. We used 1920×1080 with VSync and
+240 native ticks. We ran `crossover.py TRIAL 240 --resume` with the
+parallel path in the outer arm. Each row compares 66 complete periods
+per arm after eight warmup steps. A period includes every frame before
+the next scheduled fire step.
+
+| Opening size and initial bodies | Median dispatch (ms) | Pairs faster | Periods with a frame ≥25 ms | Periods with a frame ≥50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 100×50, 911 | 8.549 → 4.298 | 57/66 | 32 → 14 | 1 → 0 |
+| 50×50, 1,069 | 10.104 → 7.712 | 55/66 | 63 → 39 | 4 → 1 |
+| 128×128, 2,364 | 10.052 → 6.220 | 63/66 | 64 → 55 | 1 → 2 |
+
+The 50×50 save started 0.2 seconds into its fire interval. The first
+two dispatches occurred on native ticks 2 and 3. Assuming an empty clock
+would have assigned the second dispatch to tick 4. The 128×128 trial
+included a collection and a 150 ms frame on the parallel path. Its
+median peak frame remained near 33 ms. These trials measure a change
+in smaller settlements. The larger Plains opening already qualified.
+
+Separate full audits on the 100×50 and 128×128 copies checked 151 fire
+steps including shutdown, five changes of membership and five patches.
+The parallel plant checks ran on 150 steps. All comparisons passed.
