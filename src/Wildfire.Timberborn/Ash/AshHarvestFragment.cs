@@ -18,7 +18,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
     private readonly ILoc _loc;
     private readonly NativeResourceCoordinator _resources;
     private readonly TimberbornFireRuntime _runtime;
-    private readonly AshDepositMarker _marker;
+    private readonly ResourceMarker _marker;
     private VisualElement _root = null!;
     private Label _status = null!, _info = null!;
     private Button _clean = null!, _tainted = null!;
@@ -34,7 +34,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
     private readonly record struct FlagReading(int Fertile, int Tainted, WildfireAshQuality Priority, AshSurvey? Ground);
 
     public AshHarvestFragment(ILoc loc, NativeResourceCoordinator resources, TimberbornFireRuntime runtime,
-        AshDepositMarker marker)
+        ResourceMarker marker)
     {
         _loc = loc;
         _resources = resources;
@@ -164,6 +164,9 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         _previous = deposit;
         var (x, y, z) = grid.FromIndex(deposit.Index);
         var target = new Vector3(x + .5f, z, y + .5f);
-        _marker.Show(target, deposit.Contamination != 0);
+        bool tainted = deposit.Contamination != 0;
+        _marker.Show(target, "WildfireAshLocator",
+            tainted ? "Sprites/Goods/ContaminatedAshIcon" : "Sprites/Goods/FertileAshIcon",
+            tainted ? new Color32(214, 162, 250, 255) : new Color32(244, 207, 125, 255));
     }
 }

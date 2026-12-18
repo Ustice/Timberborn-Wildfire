@@ -1,0 +1,73 @@
+using Timberborn.Localization;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Wildfire.Timberborn.FireSafety;
+
+namespace Wildfire.Timberborn.FireBell;
+
+// A brief snapshot on request. The actual search starts at each volunteer's
+// workplace and also checks both walks. No intake or trip is created here.
+internal sealed class ShoreLocator
+{
+    private readonly ILoc _loc;
+    private readonly ResourceMarker _marker;
+
+    private FireBellStation? _bell;
+    private Button _button = null!;
+    private Label _result = null!;
+    private float _until;
+
+    internal ShoreLocator(ILoc loc, ResourceMarker marker)
+    {
+        _loc = loc;
+        _marker = marker;
+    }
+
+    internal void Attach(VisualElement panel)
+    {
+        _button = FirePanel.ActionButton(_loc.T("Wildfire.FireBell.CheckBank"), Check);
+        _button.name = "WildfireCheckBank";
+        _button.style.display = DisplayStyle.None;
+        panel.Add(_button);
+        _result = new Label { name = "WildfireBankResult" };
+        _result.style.whiteSpace = WhiteSpace.Normal;
+        _result.style.display = DisplayStyle.None;
+        panel.Add(_result);
+    }
+
+    internal void Show(FireBellStation? bell)
+    {
+        if (!ReferenceEquals(bell, _bell))
+        {
+            _bell = bell;
+            _button.style.display = bell ? DisplayStyle.Flex : DisplayStyle.None;
+            Clear();
+        }
+        if (_until == 0) return;
+        if (Time.unscaledTime >= _until) Clear();
+        else _marker.Track();
+    }
+
+    private void Clear()
+    {
+        _marker.Clear();
+        _result.style.display = DisplayStyle.None;
+        _until = 0;
+    }
+
+    private void Check()
+    {
+        Clear();
+        if (_bell is not { Finished: true } bell || !bell) return;
+        _until = Time.unscaledTime + 6;
+        _result.style.display = DisplayStyle.Flex;
+        if (!bell.Mobilization.TrySurveyBank(bell, out var point))
+            _result.text = _loc.T("Wildfire.FireBell.BankUnavailable");
+        else if (point is { } bank)
+        {
+            _marker.Show(bank, "WildfireBankLocator", "Sprites/Goods/WaterIcon", new Color32(104, 208, 248, 255));
+            _result.text = _loc.T("Wildfire.FireBell.BankFound");
+        }
+        else _result.text = _loc.T("Wildfire.FireBell.BankMissing", FireBellStation.ResponseRange);
+    }
+}

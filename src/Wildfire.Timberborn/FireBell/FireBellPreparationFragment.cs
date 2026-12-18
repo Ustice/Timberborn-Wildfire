@@ -15,6 +15,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
 {
     private readonly ILoc _loc;
     private readonly BrigadeMarkers _markers;
+    private readonly ShoreLocator _bank;
     private VisualElement _root = null!;
     private Label _status = null!;
     private Toggle _volunteers = null!, _tankBackup = null!;
@@ -39,10 +40,11 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     private ResponseFireLocator _fires = null!;
 
     public FireBellPreparationFragment(ILoc loc, FireBellMobilization mobilization, FireSafetyField field, CameraService camera,
-        WardenTargetSelector targets, EntitySelectionService selection, BrigadeMarkers markers)
+        WardenTargetSelector targets, EntitySelectionService selection, BrigadeMarkers markers, ResourceMarker marker)
     {
         _loc = loc;
         _markers = markers;
+        _bank = new ShoreLocator(loc, marker);
         _mobilization = mobilization;
         _camera = camera;
         _selection = selection;
@@ -70,6 +72,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         _root.Add(_locator.Button);
         _volunteers = AddToggle("Wildfire.FireBell.Volunteers");
         _volunteers.RegisterValueChangedCallback(change => _donor?.SetVolunteers(change.newValue));
+        _bank.Attach(_root);
         _tankBackup = AddToggle("Wildfire.FireBell.AllowTank");
         _tankBackup.RegisterValueChangedCallback(change =>
         {
@@ -116,6 +119,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
 
     public void ShowFragment(BaseComponent entity)
     {
+        _bank.Show(null);
         _displayed = null;
         _nextTankCheck = 0;
         _bell = entity.GetComponent<FireBellStation>();
@@ -127,6 +131,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
     public void ClearFragment()
     {
         _markers.Clear();
+        _bank.Show(null);
         _bell = null;
         _fire = null;
         _donor = null;
@@ -146,6 +151,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment
         bool finishedBell = bell && _bell!.Finished;
         _tankBackup.style.display = finishedBell ? DisplayStyle.Flex : DisplayStyle.None;
         _tankHelp.style.display = finishedBell ? DisplayStyle.Flex : DisplayStyle.None;
+        _bank.Show(finishedBell ? _bell : null);
         if (!finishedBell) _markers.Clear();
         _showVolunteer.style.display = finishedBell && _markers.Track(_mobilization, _bell!)
             ? DisplayStyle.Flex : DisplayStyle.None;

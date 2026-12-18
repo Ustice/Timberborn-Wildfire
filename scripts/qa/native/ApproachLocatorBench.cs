@@ -48,6 +48,7 @@ internal static class ApproachLocatorBench
             ["Wildfire.FireBell.Participants"] = "Participants {0}",
             ["Wildfire.FireBell.Returns"] = "Returns {0}/{1}",
             ["Wildfire.FireBell.Coverage"] = "Range {0} crew {1}",
+            ["Wildfire.FireBell.CheckBank"] = "Find bank",
             ["Wildfire.FireBell.ShowVolunteer"] = "Show volunteer",
             ["Wildfire.ShowFire.One"] = "Show fire · 1 tile burning",
             ["Wildfire.ShowFire.Many"] = "Show fire · {0} tiles burning",
@@ -170,7 +171,8 @@ internal static class ApproachLocatorBench
             new NativeResourceCoordinator());
         var host = new GameObject("Bell panel");
         var keeper = new GameObject("Bell keeper");
-        var fragment = new FireBellPreparationFragment(loc, crew, field, camera, targets, null, new BrigadeMarkers(null, null));
+        var fragment = new FireBellPreparationFragment(loc, crew, field, camera, targets, null, new BrigadeMarkers(null, null),
+            new ResourceMarker(null, null, null, camera));
         var panel = fragment.InitializeFragment();
         root.Add(panel);
         try

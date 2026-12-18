@@ -59,12 +59,32 @@ internal sealed class NaturalWaterSourceShore
         return float.IsFinite(contamination) && contamination == 0 && _navigation.IsOnNavMesh(point);
     }
 
-    internal IEnumerable<(Vector3Int Input, Vector3 Shore)> Candidates(Vector3 origin, int range,
+    internal static Vector3? Nearest(Vector3 center, IEnumerable<(Vector3Int Input, Vector3 Shore)> candidates,
+        Func<Vector3, bool> safe)
+    {
+        float best = float.PositiveInfinity;
+        Vector3? nearest = null;
+        foreach (var (_, bank) in candidates)
+        {
+            float distance = (bank - center).sqrMagnitude;
+            if (distance >= best || !safe(bank)) continue;
+            best = distance;
+            nearest = bank;
+        }
+        return nearest;
+    }
+
+    internal IEnumerable<(Vector3Int Input, Vector3 Shore)>? Candidates(Vector3 origin, int range,
         IReadOnlyDictionary<Vector3Int, int> pending)
     {
+        return _boundary.TryReadSupply(out var unit, out var credits)
+            ? Banks(origin, range, Inputs(origin, range, unit, credits, pending)) : null;
+    }
+
+    private IEnumerable<(Vector3Int Input, Vector3 Shore)> Banks(Vector3 origin, int range, IEnumerable<Vector3Int> inputs)
+    {
         var size = _map.TotalSize;
-        if (!_boundary.TryReadSupply(out var unit, out var credits)) yield break;
-        foreach (var input in Inputs(origin, range, unit, credits, pending))
+        foreach (var input in inputs)
         foreach (var offset in Cardinal)
         {
             int sx = input.x + offset.x, sy = input.y + offset.y;

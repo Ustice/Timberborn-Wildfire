@@ -226,7 +226,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             return false;
         }
         var routes = new VolunteerRoutes();
-        var banks = _shore.Candidates(origin, FireBellStation.ResponseRange, PendingPickups());
+        var banks = _shore.Candidates(origin, FireBellStation.ResponseRange, PendingPickups()) ?? Array.Empty<(Vector3Int, Vector3)>();
         foreach (var candidate in routes.Plan(_field, origin, target, banks))
         {
             if (!_sources.TryGetOrCreate(candidate.Input, candidate.Pickup, out var source)) continue;
@@ -261,6 +261,17 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
                 (BorrowedDutyExecutor.CanHoldReturns(tank) ||
                  bell.AllowTankWater && BorrowedDutyExecutor.HasSpareWater(tank, 0))) return true;
         return false;
+    }
+
+    internal bool TrySurveyBank(FireBellStation bell, out Vector3? nearest)
+    {
+        nearest = null;
+        if (_failed || !_field.Ready || bell.Access.Accesses.Count == 0) return false;
+        var center = bell.Access.Accesses[0];
+        var candidates = _shore.Candidates(center, FireBellStation.ResponseRange, PendingPickups());
+        if (candidates is null) return false;
+        nearest = NaturalWaterSourceShore.Nearest(center, candidates, _field.SafePosition);
+        return true;
     }
 
     // Count a shared intake once per empty bucket, across all bells and banks.

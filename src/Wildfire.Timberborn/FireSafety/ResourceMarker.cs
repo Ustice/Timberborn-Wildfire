@@ -5,11 +5,11 @@ using Timberborn.UILayoutSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-namespace Wildfire.Timberborn.Ash;
+namespace Wildfire.Timberborn.FireSafety;
 
-// Only the deposit the player asked to see gets a marker. Keep it under the
-// native panels and transparent to clicks, even above a dense tree canopy.
-public sealed class AshDepositMarker
+// Each panel owns one transient pin. Keep it under native panels and transparent
+// to clicks, even above a dense tree canopy.
+public sealed class ResourceMarker
 {
     private readonly UILayout _layout;
     private readonly ILevelVisibilityService _levels;
@@ -20,13 +20,13 @@ public sealed class AshDepositMarker
     private readonly VisualElement _tip;
     private Vector3 _target;
 
-    public AshDepositMarker(UILayout layout, ILevelVisibilityService levels, IAssetLoader assets, CameraService camera)
+    public ResourceMarker(UILayout layout, ILevelVisibilityService levels, IAssetLoader assets, CameraService camera)
     {
         _layout = layout;
         _levels = levels;
         _assets = assets;
         _camera = camera;
-        _pin = new VisualElement { name = "WildfireAshLocator", pickingMode = PickingMode.Ignore };
+        _pin = new VisualElement { pickingMode = PickingMode.Ignore };
         var style = _pin.style;
         style.position = Position.Absolute;
         style.top = style.left = 0;
@@ -48,11 +48,11 @@ public sealed class AshDepositMarker
         _pin.Add(_icon);
     }
 
-    internal void Show(Vector3 target, bool tainted)
+    internal void Show(Vector3 target, string name, string sprite, Color trim)
     {
         _target = target;
-        _icon.sprite = _assets.Load<Sprite>(tainted ? "Sprites/Goods/ContaminatedAshIcon" : "Sprites/Goods/FertileAshIcon");
-        Color trim = tainted ? new Color32(214, 162, 250, 255) : new Color32(244, 207, 125, 255);
+        _pin.name = name;
+        _icon.sprite = _assets.Load<Sprite>(sprite);
         var style = _pin.style;
         style.borderLeftColor = style.borderRightColor = style.borderTopColor = style.borderBottomColor = trim;
         _tip.style.backgroundColor = trim;
