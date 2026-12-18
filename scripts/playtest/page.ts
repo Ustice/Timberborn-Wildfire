@@ -8,6 +8,7 @@ const highlights = new Map([
   ["0.1.0.6", "Rebuild a damaged Smelter, Bakery or Grill once it cools. Make room in storage so haulers can clear it. Builders need the full construction cost. Your recipe and workplace settings carry over."],
   ["0.1.0.7", "Look for the yellow brigade buckets with a dark zigzag. Select a beaver to tell the keeper from a volunteer and follow a bucket from pickup to return. The Fire Bell now distinguishes a heat closure from a missing keeper."],
   ["0.1.0.8", "Gatherers collect loose ash without a flag priority. Pick a grade to restrict ash pickups or prioritize a plant to put ordinary gathering first. Fertile ash stays beneath living plants."],
+  ["0.1.0.58", "Try a Fire Bell near a smoky road with water on a side path. If the first few routes are blocked, the keeper now checks farther banks and authorized tanks. Use Show volunteer to follow the bucket."],
   ["0.1.0.57", "Enable brigade duty at several workplaces near a Fire Bell. If the first workplaces are busy, the bell now keeps asking others. Try a shallow bank or enable tank backup, then use Show volunteer to follow the first bucket."],
   ["0.1.0.56", "Try a Fire Bell near a workplace with two volunteers. A free coworker can now take a bucket while the first beaver finishes a job. Check the bell for a warning if everyone is too far away."],
   ["0.1.0.55", "Choose Find a nearby bank at a Fire Bell. Volunteers now skip occupied water tiles when looking for a way around smoke. Check for a blue marker at another bank or a warning if every pickup is blocked."],
