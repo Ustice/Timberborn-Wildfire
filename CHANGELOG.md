@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Wildfire spends less time updating fire and damage records when farmers harvest and replant several crops at once. Large settlements can still pause briefly.
+
 - Wildfire can now check finished buildings that only hold their construction materials alongside trees and ruins. This reduces work on the game thread in dense settlements. You may still see pauses.
 
 - When workers move goods or harvest plants, Wildfire can compare just the affected fuel records. It still checks each plant for changes such as death. Brief skips remain under investigation.

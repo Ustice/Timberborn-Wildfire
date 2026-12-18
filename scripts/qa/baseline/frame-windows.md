@@ -525,3 +525,49 @@ settlement audit. It repeated 134,946 successful simple object checks
 serially over 18 fire steps, including two steps that reused the layout.
 The audit includes ruins as well as completed buildings. Use these
 counts for coverage only.
+
+### Dense district with the downloaded packages
+
+We repeated the 288-tick speed sweep in the same Iron Teeth district
+with Mac Experimental 1.1.2.9, VSync and 1920×1080. Each row covers
+171 scheduled windows across the three speeds, excluding the boundaries.
+
+| Package | Median peak Unity interval | Windows ≥100 ms | Collections |
+| --- | ---: | ---: | ---: |
+| Recorder alone | 50.06 ms | 0 | 0 |
+| 0.1.0.68 | 144.01 ms | 171 | 5 |
+| 0.1.0.69 | 116.74 ms | 165 | 5 |
+
+Comparing the same ticks between packages, the regular to scheduling
+interval was shorter in 160 of 171 pairs. The median paired saving was
+11.89 ms. The median paired decrease in peak Unity interval was 16.69 ms.
+These are separate runs with varying background load. Even the recorder
+alone shows long frames in this settlement.
+
+### Harvest and replanting
+
+In steps 9–104 of the dense building experiment, 88 steps changed
+membership. In 83 of those, only crops arrived or left. The observation
+counted 265 arrivals and departures in all. The median step had about
+12,470 live bodies. A small number of changes repeatedly triggered
+a full rebuild of the historical records.
+
+A private 120-tick replay at 3× built both membership plans from each
+observation, alternating which ran first in groups of four. The older
+planner reconstructed history for departures or multiple arrivals.
+The candidate copied unchanged runs of owners, progress and definitions.
+It also checked each retiring damage key at its expected position.
+
+All 67 plan comparisons agreed on owner identity, accounting profiles,
+native definitions, natural progress, credits, first activation and
+damage by target, including last-hit ticks. These plans admitted 88
+owners and retired 115. The comparison covered 835,994 damage records
+counting repeated observations.
+
+Of the 67 calls, six admitted a single owner without a departure and
+one kept the same membership. Those seven do not compare against the
+old full history builder. In the remaining 60 pairs, median planning
+time fell from 5.63 to 3.10 ms. The median paired saving was 2.43 ms
+and all 60 pairs were faster. These timings cover membership planning
+alone. Both versions ran during the trial, so the frame times cannot
+tell us whether players see fewer pauses.
