@@ -39,20 +39,23 @@ internal sealed class NaturalWaterSourceFactory
         return CreateOwnedIntake(_specs.GetSingleSpec<NaturalWaterSourceQaSpec>().Blueprint, inputCoordinate, shorelinePoint);
     }
 
-    // Player response shares a native intake per column; ordinary construction can override its footprint.
+    private Blueprint IntakeBlueprint => _specs.GetSingleSpec<NaturalWaterIntakeSpec>().Blueprint;
+
+    // An existing intake occupies its own tile. A refused owner still
+    // blocks replacement until the game removes it.
+    internal bool CanUseBank(Vector3Int input, Vector3 bank, out TimberbornNaturalWaterSource? existing)
+    {
+        existing = _boundary.IntakeAt(input);
+        if (existing is not null) return IsUsable(existing, bank);
+        return !_blocks.AnyObjectAt(input) && _shore.IsUsable(input, bank) &&
+            _validator.BlocksValid(IntakeBlueprint.Specs.OfType<BlockObjectSpec>().Single(), new Placement(input));
+    }
+
     internal bool TryGetOrCreate(Vector3Int inputCoordinate, Vector3 shorelinePoint, out TimberbornNaturalWaterSource source)
     {
         source = null!;
-        if (_boundary.IntakeAt(inputCoordinate) is { } existing)
-        {
-            if (!IsUsable(existing, shorelinePoint)) return false;
-            source = existing;
-            return true;
-        }
-        var blueprint = _specs.GetSingleSpec<NaturalWaterIntakeSpec>().Blueprint;
-        if (!_shore.IsUsable(inputCoordinate, shorelinePoint) || _blocks.AnyObjectAt(inputCoordinate) ||
-            !_validator.BlocksValid(blueprint.Specs.OfType<BlockObjectSpec>().Single(), new Placement(inputCoordinate))) return false;
-        source = CreateOwnedIntake(blueprint, inputCoordinate, shorelinePoint);
+        if (!CanUseBank(inputCoordinate, shorelinePoint, out var existing)) return false;
+        source = existing ?? CreateOwnedIntake(IntakeBlueprint, inputCoordinate, shorelinePoint);
         return true;
     }
 

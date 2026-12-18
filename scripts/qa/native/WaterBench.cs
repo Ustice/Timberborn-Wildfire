@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Reflection;
 using System.Runtime.Serialization;
 using Timberborn.BlockSystem;
+using Timberborn.BlueprintSystem;
 using Timberborn.Navigation;
 using Timberborn.TemplateSystem;
 using Timberborn.EntitySystem;
@@ -58,8 +59,28 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
         registry.AddEntity(entity);
         var map = column.Terrain;
         var shore = new NaturalWaterSourceShore(map.Ground, map.Water, navigation, map.Size, boundary, blocks, map.Indices);
-        var sources = new NaturalWaterSourceFactory(null, null, registry, null, shore, resources, null, boundary, null, blocks);
+        var validator = new BlockValidator(blocks, new MatterBelowValidator(blocks, map.Ground, null), map.Ground, null);
+        var sources = new NaturalWaterSourceFactory(new IntakeSpecs(), null, registry, null, shore, resources, null,
+            boundary, validator, blocks);
         return (sources, shore);
+    }
+
+    // Match the one-tile footprint of Wildfire.NaturalWaterIntake. No
+    // construction services are available during a settlement survey.
+    private sealed class IntakeSpecs : ISpecService
+    {
+        private readonly Blueprint intake = new("Wildfire.NaturalWaterIntake", new ComponentSpec[] {
+            new NaturalWaterIntakeSpec(),
+            new BlockObjectSpec
+            {
+                Size = Vector3Int.one, Overridable = true,
+                Blocks = ImmutableArray.Create(new BlockSpec { MatterBelow = MatterBelow.Ground, Occupations = BlockOccupations.Bottom })
+            }
+        }, ImmutableArray<Blueprint>.Empty);
+
+        public T GetSingleSpec<T>() where T : ComponentSpec => intake.Specs.OfType<T>().Single();
+        public IEnumerable<T> GetSpecs<T>() where T : ComponentSpec => throw new NotSupportedException();
+        public Blueprint GetBlueprint(string path) => throw new NotSupportedException();
     }
 
     // A dry bank can still face a water tile that will reject an intake.
@@ -86,22 +107,27 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
         Set(access, "_accesses", new List<Vector3> { new(1.5f, 1, .5f) });
         Set(bell, "<Access>k__BackingField", access);
 
-        Vector3? Survey()
+        Vector3? Survey(bool blocked)
         {
-            Require(crews.TrySurveyBank(bell, out var bank), "No supply reading");
-            return bank;
+            var survey = crews.SurveyBank(bell);
+            Require(survey?.IntakeBlocked == blocked, "Wrong bank obstruction");
+            return survey.Value.Pickup;
         }
 
         var owner = pond.source;
-        var working = Survey();
+        var working = Survey(false);
         Require(working.HasValue && supply.Sources.IsUsable(owner, working.Value), "Missed a working intake");
         owner.Refuse();
-        var refused = Survey();
+        var refused = Survey(true);
         Require(!supply.Sources.TryGetOrCreate(point, working.Value, out _), "Reused a refused intake");
         owner.DeleteEntity();
-        var occupied = Survey();
-        Debug.Log($"BENCH bank survey working={working} refused={refused} occupied={occupied}");
-        Require(!refused.HasValue && !occupied.HasValue && pond.RemainingWater == .5f &&
+        var occupied = Survey(true);
+        Require(!supply.Sources.TryGetOrCreate(point, working.Value, out _), "Offered occupied water");
+        SetState(cell, "_blockOccupations", "None");
+        cells.SetValue(cell, point.x, point.y, point.z);
+        var open = Survey(false);
+        Debug.Log($"BENCH bank survey working={working} refused={refused} occupied={occupied} open={open}");
+        Require(!refused.HasValue && !occupied.HasValue && open == working && pond.RemainingWater == .5f &&
             pond.boundary.IntakeAt(point) == null, "Bank locator offered an unusable intake or changed supply");
     }
 

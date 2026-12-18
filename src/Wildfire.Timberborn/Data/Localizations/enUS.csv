@@ -141,6 +141,7 @@ Wildfire.Brigade.Holding,Fire brigade · Holding 1 bucket of water. Keep a path 
 Wildfire.FireBell.ShowVolunteer,Show volunteer,
 Wildfire.FireBell.CheckBank,Find a nearby bank,
 Wildfire.FireBell.BankFound,Bucket pickup found near the bell. Volunteers still need a safe route from work to water and fire.,
+Wildfire.FireBell.BankBlocked,Water pickup blocked. Leave a water tile free beside a dry bank.,
 Wildfire.FireBell.BankMissing,No pickup within {0} tiles of the bell. Leave a dry bank beside more than 0.2 m of clean water.,
 Wildfire.FireBell.BankUnavailable,Cannot check nearby banks right now.,
 Wildfire.FireBell.Keepers,Keepers assigned: {0}/{1}.,

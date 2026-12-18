@@ -11,6 +11,8 @@ using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.FireBell;
 
+internal readonly record struct BankSurvey(Vector3? Pickup, bool IntakeBlocked);
+
 // A deliberately narrow, fixed ground-level cardinal shoreline; the executor owns route/arrival.
 internal sealed class NaturalWaterSourceShore
 {
@@ -59,19 +61,27 @@ internal sealed class NaturalWaterSourceShore
         return float.IsFinite(contamination) && contamination == 0 && _navigation.IsOnNavMesh(point);
     }
 
-    internal static Vector3? Nearest(Vector3 center, IEnumerable<(Vector3Int Input, Vector3 Shore)> candidates,
-        Func<Vector3, bool> safe)
+    internal static BankSurvey Nearest(Vector3 center, IEnumerable<(Vector3Int Input, Vector3 Shore)> candidates,
+        Func<Vector3, bool> safe, Func<Vector3Int, Vector3, bool> usable)
     {
         float best = float.PositiveInfinity;
         Vector3? nearest = null;
-        foreach (var (_, bank) in candidates)
+        bool blocked = false;
+        foreach (var (input, bank) in candidates)
         {
             float distance = (bank - center).sqrMagnitude;
             if (distance >= best || !safe(bank)) continue;
+            // Several columns can share the same footing. Only a usable pair
+            // establishes a distance bound for the remaining candidates.
+            if (!usable(input, bank))
+            {
+                blocked = true;
+                continue;
+            }
             best = distance;
             nearest = bank;
         }
-        return nearest;
+        return new(nearest, blocked && !nearest.HasValue);
     }
 
     internal IEnumerable<(Vector3Int Input, Vector3 Shore)>? Candidates(Vector3 origin, int range,

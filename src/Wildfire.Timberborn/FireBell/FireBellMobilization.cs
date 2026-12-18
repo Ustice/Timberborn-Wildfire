@@ -243,15 +243,13 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         return false;
     }
 
-    internal bool TrySurveyBank(FireBellStation bell, out Vector3? nearest)
+    internal BankSurvey? SurveyBank(FireBellStation bell)
     {
-        nearest = null;
-        if (_failed || !_field.Ready || bell.Access.Accesses.Count == 0) return false;
+        if (_failed || !_field.Ready || bell.Access.Accesses.Count == 0) return null;
         var center = bell.Access.Accesses[0];
         var candidates = _shore.Candidates(center, FireBellStation.ResponseRange, PendingPickups());
-        if (candidates is null) return false;
-        nearest = NaturalWaterSourceShore.Nearest(center, candidates, _field.SafePosition);
-        return true;
+        return candidates is null ? null : NaturalWaterSourceShore.Nearest(center, candidates,
+            _field.SafePosition, (input, bank) => _sources.CanUseBank(input, bank, out _));
     }
 
     // Count a shared intake once per empty bucket, across all bells and banks.

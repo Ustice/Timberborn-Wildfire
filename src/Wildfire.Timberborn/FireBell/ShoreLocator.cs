@@ -61,13 +61,14 @@ internal sealed class ShoreLocator
         if (_bell is not { Finished: true } bell || !bell) return;
         _until = Time.unscaledTime + 6;
         _result.style.display = DisplayStyle.Flex;
-        if (!bell.Mobilization.TrySurveyBank(bell, out var point))
+        if (bell.Mobilization.SurveyBank(bell) is not { } survey)
             _result.text = _loc.T("Wildfire.FireBell.BankUnavailable");
-        else if (point is { } bank)
+        else if (survey.Pickup is { } bank)
         {
             _marker.Show(bank, "WildfireBankLocator", "Sprites/Goods/WaterIcon", new Color32(104, 208, 248, 255));
             _result.text = _loc.T("Wildfire.FireBell.BankFound");
         }
+        else if (survey.IntakeBlocked) _result.text = _loc.T("Wildfire.FireBell.BankBlocked");
         else _result.text = _loc.T("Wildfire.FireBell.BankMissing", FireBellStation.ResponseRange);
     }
 }
