@@ -179,7 +179,7 @@ internal sealed class TimberbornDesiredMaterialReconciliation
     {
         // The checkpoint has already validated every target/slot pair. Visit sparse
         // desired owners directly, including births on previously empty cells.
-        var desired = scan?.OwnersToCheck(snapshot, registry) ?? registry.DesiredCells;
+        var desired = registry.DesiredCells;
         var changes = new List<int>();
         foreach (var pair in desired)
         {

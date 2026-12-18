@@ -37,7 +37,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
             return _pages[(id - 1) / PageSize][(id - 1) % PageSize];
         }
 
-        internal static TargetIndex Build(MaterialPages<Guid, Entry> entries, uint nextTarget)
+        internal static TargetIndex Build(Dictionary<Guid, Entry> entries, uint nextTarget)
         {
             // Restore validates unique nonzero IDs below the cursor. A sparse
             // save can have a very high cursor even with only one target.
@@ -47,7 +47,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
             return index;
         }
 
-        internal TargetIndex Extend(MaterialPages<Guid, Entry> entries, List<Guid> changed, uint nextTarget)
+        internal TargetIndex Extend(Dictionary<Guid, Entry> entries, List<Guid> changed, uint nextTarget)
         {
             if (_sparse is not null || nextTarget - 1 != entries.Count) return Build(entries, nextTarget);
             var next = new TargetIndex(entries.Count) { HasGenerations = HasGenerations };
@@ -58,7 +58,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
         }
 
         [System.Diagnostics.Conditional("WILDFIRE_VERIFY_PROJECTION")]
-        private void Verify(MaterialPages<Guid, Entry> entries)
+        private void Verify(Dictionary<Guid, Entry> entries)
         {
             bool generated = false;
             foreach (var pair in entries)
