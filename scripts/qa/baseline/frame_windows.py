@@ -55,8 +55,14 @@ def summary(windows):
         return dict(medianPeakMs=round(median(peaks), 3), over25=sum(t >= 25 for t in peaks),
                     over50=sum(t >= 50 for t in peaks), maxMs=round(max(peaks), 3))
 
-    return dict(count=len(windows), callbacks=stats([w.callbacks for w in windows]),
-                unity=stats([w.frames for w in windows]))
+    # Only Unity samples identify the frame that started with the tick.
+    # Count each affected window once, even if later frames also ran long.
+    unity = stats([w.frames for w in windows])
+    immediate = sum(w.frames[0] >= 25 for w in windows)
+    slow = [ms for w in windows for ms in w.frames if ms >= 25]
+    unity.update(tickFrameOver25=immediate, laterOnlyOver25=unity["over25"] - immediate,
+                 intervalsOver25=len(slow), excess25Ms=round(sum(ms - 25 for ms in slow), 3))
+    return dict(count=len(windows), callbacks=stats([w.callbacks for w in windows]), unity=unity)
 
 
 def by_speed(windows):

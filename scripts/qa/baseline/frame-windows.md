@@ -20,6 +20,14 @@ sequence. Omit the final tick because it lacks a following boundary.
 The speed report also omits ticks 96 and 192, where speed changes partway
 through the window. That leaves 95 complete windows at each speed.
 
+Within `unity`, `tickFrameOver25` counts windows where the tick frame
+itself took at least 25 ms. `laterOnlyOver25` counts windows where only
+subsequent frames crossed that threshold. These add up to `over25`.
+`intervalsOver25` counts every long frame, including repeat occurrences
+within a window. `excess25Ms` sums the time above 25 ms across those
+frames. It measures severity at that threshold. A long frame later in
+the window can have other causes.
+
 ## Plains before ignition
 
 Two fresh runs used the same Easy Folktails opening with 13 residents
@@ -450,3 +458,34 @@ time fell in all 139 pairs. The median paired saving was 1.357 ms.
 Both measurements exclude the initial walk, constructing the changed
 bodies and the rest of the dispatch. The run does not measure a change
 in the number of visible skips.
+
+### Comparing the downloaded packages
+
+We repeated the 288-tick speed sweep on two saves with Frame Recorder
+alone and with each of the two published Mac Experimental packages.
+Each run used Timberborn 1.1.2.9 at 1920×1080 with VSync. Each row
+includes 57 complete scheduled windows per speed. The final column
+is the median difference from the matching recorder-only tick between
+the regular and scheduling callbacks, pooled across the 171 windows.
+There was no stage tracing.
+
+| Settlement | Package | Windows ≥25 ms at 1× / 2× / 3× | Long tick frames | Later only | Windows ≥50 ms | Added time |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Plains Easy, 13 residents | Recorder | 0 / 0 / 0 | 0 | 0 | 0 | — |
+| Plains Easy | 0.1.0.67 | 54 / 50 / 52 | 155 | 1 | 8 | 9.13 ms |
+| Plains Easy | 0.1.0.68 | 53 / 48 / 51 | 123 | 29 | 2 | 8.93 ms |
+| Established district, 100 residents | Recorder | 2 / 0 / 0 | 0 | 2 | 1 | — |
+| Established district | 0.1.0.67 | 57 / 57 / 57 | 171 | 0 | 15 | 12.88 ms |
+| Established district | 0.1.0.68 | 48 / 50 / 50 | 148 | 0 | 15 | 11.18 ms |
+
+The larger difference occurred in the working district. The longest
+frame there in each Wildfire run coincided with its only recorded
+collection, at 194 and 183 ms respectively. The recorder alone and
+all three Plains runs recorded zero collections. Collection timing
+cannot explain the recurring skips.
+
+On Plains the count of long tick frames fell by 32, but the number
+of affected windows fell by only four. Counting just the frame with
+the dispatch would overstate the improvement. A single run per
+configuration with varying background load cannot separate the
+effect of the package from other variation.
