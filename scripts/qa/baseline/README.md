@@ -697,3 +697,39 @@ the median paired difference was +0.06 ms. We dropped that prototype.
 With the switches removed, a 165-tick audit including shutdown checked
 all 100 dispatches against independent reads. All reused water and soil
 geometry. Four rebuilt membership and 96 compared reused projections.
+
+### Testing the terrain comparison on Plains
+
+On Experimental 1.1.2.9, two private runs on the same fresh Easy Folktails
+opening at 3× each recorded 216 dispatches in 360 ticks. We used the same
+steady criteria as for padded water rows.
+
+In the first run we alternated two and four plant workers. The slower
+worker finished 1.31 ms earlier at the median across 72 adjacent pairs.
+The game thread took about 4.7 ms to check the live plants either way.
+Median time until both sides finished changed by just −0.02 ms. We kept
+two workers.
+
+The second run rotated three terrain comparisons in ABC then CBA order.
+The two timing windows cover environment capture outside body checks
+and the final terrain check. We added those durations within each step.
+All samples below reused both the surface indices and the voxel image.
+
+| Comparator | Steady steps | Median combined time | Frames ≥25 ms |
+| --- | ---: | ---: | ---: |
+| Original byte comparison | 55 | 1.15 ms | 55 |
+| Four 64-bit words at a time | 66 | 0.34 ms | 61 |
+| Unity MemCmp | 56 | 0.14 ms | 52 |
+
+In all 41 complete triplets the managed word comparison beat the original
+in those two windows. Median paired saving was 0.82 ms. The extra saving
+from pinning buffers for Unity did not produce a clear frame advantage.
+The mod uses managed reads and checks every trailing byte. Most scheduled
+frames still missed a refresh.
+
+In a separate 30-tick verification build we flipped one bit in the
+last byte of each cached copy, leaving the live game untouched. The
+column count change forced a surface rebuild at step 2. The column and
+voxel changes forced both fallbacks at step 5. Each check returned to
+reuse on the next step. Independent reads passed for all 18 dispatches,
+including shutdown. The fault injection and timing switches were removed.

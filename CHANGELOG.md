@@ -8,7 +8,7 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 - Select a Fire Bell and choose **Find a nearby bank** to check for a bucket pickup before a fire. A blue water marker shows where a volunteer can stand.
 - Fire Bells show how many participating workplaces have staff on shift. Fire alerts and burn reviews flag missing crews. If the last staffed workplace pauses during a review, review the burn again before lighting it.
-- Reduced the time spent reading water and soil on the Mac Experimental build. Regular frame skips still occur before the first fire.
+- Reduced the time spent reading water and checking soil and terrain changes on the Mac Experimental build. Regular frame skips still occur before the first fire.
 - Fire Bells and Warden stations no longer count toward planned burn coverage while blocked. Selecting a Warden station now explains when heat or fire damage has closed it.
 - Select a Fire Bell keeper to see whether they are away from the bell, off duty or unable to call volunteers because the bell is closed or disconnected.
 - Folktails can fight fires from shore without a water tank. The Fire Bell holds up to three unused buckets. Select it to see how much water has been returned. Drawing water from tanks still requires your permission.
