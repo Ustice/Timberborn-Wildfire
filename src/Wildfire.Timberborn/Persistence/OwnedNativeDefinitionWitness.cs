@@ -153,6 +153,14 @@ public sealed class OwnedNativeDefinitionSet
         Definitions = Array.AsReadOnly(values);
         HasInventoryDeclarations = hasInventoryDeclarations;
     }
+    internal OwnedNativeDefinitionSet(OwnedNativeDefinitionSet previous, OwnedNativeDefinitionWitness arrival)
+    {
+        if (!previous.HasInventoryDeclarations || arrival.InventoryDeclarations is null)
+            throw new ArgumentException("Adding an owner requires complete inventory evidence.");
+        Definitions = NativeFieldOrder.InsertUnique(previous.Definitions, arrival, static d => d.EntityId);
+        HasInventoryDeclarations = true;
+    }
+
     public bool HasInventoryDeclarations { get; }
     public IReadOnlyList<OwnedNativeDefinitionWitness> Definitions { get; }
     internal OwnedNativeDefinitionWitness Get(Guid id) =>

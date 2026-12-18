@@ -7,14 +7,15 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
     internal static TimberbornOwnedMembershipPlan Build(TimberbornOwnedConsequenceSnapshot previous,
         TimberbornConsequencePersistenceSnapshot previousDamage, TimberbornOwnedLifecycleObservation observation)
     {
-        var (changed, arrivals) = observation.FindMembershipChanges(previous);
+        var changes = observation.FindMembershipChanges(previous);
+        var arrivals = changes.Arrivals;
         var definitions = previous.NativeDefinitions;
         if (definitions?.HasInventoryDeclarations != true)
             throw new NotSupportedException("Native membership updates require complete original definition evidence.");
         // Harvest, placement or stock changes can need a new registry without
         // changing membership. Staging still checks every definition and slot.
         var eligible = observation.Current.CaptureFreshEligibleOwners();
-        if (!changed) return new(previous, previousDamage, eligible);
+        if (!changes.Changed) return new(previous, previousDamage, eligible);
 
         var world = observation.Current.CurrentWorld;
         var added = new TimberbornInitialMaterialBody[arrivals.Count];
@@ -37,6 +38,22 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
         var compiled = TimberbornInitialBodyCompiler.Compile(initial, added.Select(TimberbornNativeInitialAccounting.Select));
         var newDamage = compiled.CreateDamage(world.Grid);
         var retired = new HashSet<string>(StringComparer.Ordinal);
+        if (!changes.HasRetirements && added.Length == 1)
+        {
+            var historyWithArrival = new TimberbornOwnedConsequenceSnapshot(previous,
+                NewOwner(added[0]), Witness(added[0]));
+            return new(historyWithArrival, UpdateDamage(previousDamage, newDamage, retired), eligible);
+        }
+
+        OwnedConsequenceOwner NewOwner(TimberbornInitialMaterialBody body)
+        {
+            var family = body.Family!.Value;
+            var profile = newDamage.CaptureOwnedProfile(new(TimberbornBurnDamageIdentity.ForEntity(body.EntityId, family)));
+            return new(body.EntityId, family, OwnedBodyRetention.RetainedBody, profile);
+        }
+
+        OwnedNativeDefinitionWitness Witness(TimberbornInitialMaterialBody body) =>
+            OwnedNativeDefinitionWitness.Capture(body, inventories.Get(body.EntityId));
         var owners = new OwnedConsequenceOwner[previous.Owners.Count + added.Length];
         for (int i = 0; i < previous.Owners.Count; i++)
         {
@@ -50,16 +67,11 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
             owners[i] = owner;
         }
         for (int i = 0; i < added.Length; i++)
-        {
-            var body = added[i];
-            var family = body.Family!.Value;
-            var profile = newDamage.CaptureOwnedProfile(new(TimberbornBurnDamageIdentity.ForEntity(body.EntityId, family)));
-            owners[previous.Owners.Count + i] = new(body.EntityId, family, OwnedBodyRetention.RetainedBody, profile);
-        }
+            owners[previous.Owners.Count + i] = NewOwner(added[i]);
         var natural = previous.Natural.Concat(added.Where(body => body.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop)
             .Select(body => new OwnedNaturalProgress(body.EntityId, 0, false, false, false, OwnedCharredPresentation.None)));
-        var witnesses = added.Length == 0 ? definitions : OwnedNativeDefinitionSet.WithInventoryDeclarations(definitions.Definitions.Concat(added.Select(body =>
-            OwnedNativeDefinitionWitness.Capture(body, inventories.Get(body.EntityId)))));
+        var witnesses = added.Length == 0 ? definitions : OwnedNativeDefinitionSet.WithInventoryDeclarations(
+            definitions.Definitions.Concat(added.Select(Witness)));
         var history = new TimberbornOwnedConsequenceSnapshot(owners, natural, previous.StorageCredits, witnesses);
         var damage = UpdateDamage(previousDamage, newDamage, retired);
         return new(history, damage, eligible);

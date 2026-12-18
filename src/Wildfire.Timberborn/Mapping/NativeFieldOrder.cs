@@ -31,6 +31,18 @@ internal static class NativeFieldOrder
         return -1;
     }
 
+    // Only for immutable snapshots already known to have unique, ordered keys.
+    // Copy references in bulk, leaving earlier snapshots and their readers intact.
+    internal static IReadOnlyList<T> InsertUnique<T>(IReadOnlyList<T> ordered, T row, Func<T, Guid> id)
+    {
+        var copy = new List<T>(ordered.Count + 1);
+        copy.AddRange(ordered);
+        int index = copy.BinarySearch(row, Comparer<T>.Create((a, b) => id(a).CompareTo(id(b))));
+        if (index >= 0) throw new ArgumentException("A native arrival cannot reuse a historical identity.");
+        copy.Insert(~index, row);
+        return copy.AsReadOnly();
+    }
+
     // Capture already sorts the bindings once. The model still owns a private
     // copy and accepts unordered data from independent callers.
     internal static T[] ByIdentity<T>(IEnumerable<T> source, Func<T, Guid> id)

@@ -134,6 +134,24 @@ public sealed class TimberbornOwnedConsequenceSnapshot
         NativeDefinitions = nativeDefinitions;
     }
 
+    // The immutable prior snapshot already accounts for every historical identity,
+    // including retired owners. A single new owner cannot alter any prior credit.
+    internal TimberbornOwnedConsequenceSnapshot(TimberbornOwnedConsequenceSnapshot previous,
+        OwnedConsequenceOwner arrival, OwnedNativeDefinitionWitness witness)
+    {
+        if (previous.NativeDefinitions is null || arrival.Retention != OwnedBodyRetention.RetainedBody ||
+            arrival.EntityId != witness.EntityId || arrival.Family != witness.Family || arrival.Profile!.SpecId != witness.SpecId)
+            throw new ArgumentException("A new live owner must match its native definition.");
+        Owners = NativeFieldOrder.InsertUnique(previous.Owners, arrival, static o => o.EntityId);
+        NativeDefinitions = new(previous.NativeDefinitions, witness);
+        Natural = arrival.Family is NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop
+            ? NativeFieldOrder.InsertUnique(previous.Natural,
+                new OwnedNaturalProgress(arrival.EntityId, 0, false, false, false, OwnedCharredPresentation.None),
+                static p => p.EntityId)
+            : previous.Natural;
+        StorageCredits = previous.StorageCredits;
+    }
+
     // These arrays are canonical by Guid. Walk them together, including retired
     // owners, so neither a duplicate nor a substitution can satisfy the count.
     private static void RequireProgress(OwnedConsequenceOwner[] owners, OwnedNaturalProgress[] natural)

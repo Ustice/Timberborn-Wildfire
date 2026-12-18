@@ -181,14 +181,19 @@ internal sealed class TimberbornOwnedLifecycleObservation
         if (_plan is not null) _plan.VerifiedHistory = history;
     }
 
-    internal (bool Changed, IReadOnlyList<int> Arrivals) FindMembershipChanges(TimberbornOwnedConsequenceSnapshot history)
+    internal readonly record struct MembershipChanges(bool HasRetirements, IReadOnlyList<int> Arrivals)
     {
-        var arrivals = new List<int>();
-        bool changed = ValidateMembership(history, arrivals);
-        return (changed, arrivals.AsReadOnly());
+        internal bool Changed => HasRetirements || Arrivals.Count != 0;
     }
 
-    // A missing destination forbids changes. Otherwise collect indexes in the
+    internal MembershipChanges FindMembershipChanges(TimberbornOwnedConsequenceSnapshot history)
+    {
+        var arrivals = new List<int>();
+        bool retired = ValidateMembership(history, arrivals);
+        return new(retired, arrivals.AsReadOnly());
+    }
+
+    // Returns whether any retained owner retired. A missing destination forbids changes. Otherwise collect indexes in the
     // current observation while matching the historical identities, including gaps.
     private bool ValidateMembership(TimberbornOwnedConsequenceSnapshot history, List<int>? arrivals)
     {
@@ -221,7 +226,7 @@ internal sealed class TimberbornOwnedLifecycleObservation
             return false;
         }
         while (index < bodies.Count) arrivals.Add(index++);
-        return retired || arrivals.Count != 0;
+        return retired;
     }
 
     internal bool SameReadings(TimberbornOwnedLifecycleObservation other) => Current.SameReadings(other.Current) && SamePresence(other);
