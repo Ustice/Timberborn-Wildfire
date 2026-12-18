@@ -98,10 +98,9 @@ internal sealed class TimberbornDesiredMaterialReconciliation
             archives is null ? handoff.TryGetMaterialArchive(slot, out value) : archives.TryGetValue(slot, out value!);
 
         var desired = registry.DesiredCells;
-        ValidateDesired(desired.Values, registry);
-
         var scan = (simulator as TimberbornComputeFireSimulator)?.BaselineScan;
-        var changes = ChangedCells(snapshot, registry, scan);
+        var changes = CheckedChanges(_owners, snapshot, registry, scan,
+            borrowed && desired.Count >= 4096 && Environment.ProcessorCount > 3);
 #if WILDFIRE_VERIFY_PROJECTION
         if (scan is not null && !changes.SequenceEqual(ChangedCells(snapshot, registry, null)))
             throw new InvalidOperationException("Prepared baseline differs from the complete material scan.");
@@ -150,6 +149,32 @@ internal sealed class TimberbornDesiredMaterialReconciliation
         return active;
     }
 
+    // A borrowed field is locked through the end of planning. The worker owns
+    // only the permission table and reads published registry values. The game
+    // thread keeps the snapshot and the between-frame scan. Join before using
+    // any permission or clearing the table, including on a failed comparison.
+    internal static List<int> CheckedChanges(MaterialPlanOwners owners, FireSimSnapshot snapshot,
+        TimberbornNativeMaterialRegistry registry, TimberbornBaselineScan? scan, bool parallel)
+    {
+        if (!parallel)
+        {
+            owners.ValidateDesired(registry);
+            return ChangedCells(snapshot, registry, scan);
+        }
+
+        var validation = Task.Run(() => owners.ValidateDesired(registry));
+        List<int> changes;
+        try { changes = ChangedCells(snapshot, registry, scan); }
+        catch (Exception comparisonFailure)
+        {
+            try { validation.GetAwaiter().GetResult(); }
+            catch (Exception ownerFailure) { throw new AggregateException(comparisonFailure, ownerFailure); }
+            throw;
+        }
+        validation.GetAwaiter().GetResult();
+        return changes;
+    }
+
     internal static List<int> ChangedCells(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry,
         TimberbornBaselineScan? scan)
     {
@@ -174,25 +199,6 @@ internal sealed class TimberbornDesiredMaterialReconciliation
                 changes.Add(i);
         changes.Sort();
         return changes;
-    }
-
-    private void ValidateDesired(IEnumerable<TimberbornResolvedMaterialCell> cells, TimberbornNativeMaterialRegistry registry)
-    {
-        foreach (var cell in cells)
-        {
-            // Avoid boxing a collection enumerator for every occupied cell.
-            var contributors = cell.Contributors;
-            for (int i = 0; i < contributors.Count; i++)
-            {
-                var owner = contributors[i].Owner;
-                if (!_owners.Contribute(owner.TargetId) || !registry.IsBound(owner))
-                    throw new InvalidOperationException("Every desired contributor requires its exact retained canonical native binding.");
-            }
-            if (cell.Owner is { } selected && !_owners.SelectOnce(new(selected.TargetId, selected.SlotId)))
-                throw new InvalidOperationException("A desired material slot cannot occupy two cells.");
-        }
-        if (!_owners.Complete)
-            throw new InvalidOperationException("Every retained native owner requires a desired projection, including wholly hidden owners; absence cannot imply suspension.");
     }
 
     private static Dictionary<FireSimMaterialIdentity, FireSimMaterialArchive> ReadAgreedArchives<TSimulator>(

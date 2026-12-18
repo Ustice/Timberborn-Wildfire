@@ -11,6 +11,45 @@ public sealed class DesiredMaterialReconciliationTests
     private static readonly uint Tree = new WildfireMaterialFieldState(WildfireMaterialClass.Tree, 12, 5, 7,
         WildfireAshQuality.Fertile, WildfireContaminationBehavior.None, 6).Pack();
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CellComparisonRequiresEveryOwnerBeforeReusingTheTable(bool parallel)
+    {
+        var registry = Registry(2);
+        registry.Reconcile([Projection(A, 0), Projection(B, 1)], []);
+        var table = new MaterialPlanOwners();
+        var field = Sim(2, [5, 0], [Tree, 0], [1, 0], [1, 0], [new(1, 1)]).CaptureSnapshot();
+        var bindings = registry.CaptureBindings().Entities;
+        table.Prepare(registry, bindings, Owners(A, B), [], [B]);
+        Assert.Throws<InvalidOperationException>(() => Planner.CheckedChanges(table, field, registry, null, parallel));
+        table.Clear();
+        table.Prepare(registry, bindings, Owners(A, B), [B], []);
+        Assert.Equal([1], Planner.CheckedChanges(table, field, registry, null, parallel));
+        Assert.True(table.Complete);
+        Assert.True(table.CanActivate(registry.TargetIdFor(B)));
+    }
+
+    [Fact]
+    public void FailedFieldComparisonWaitsForTheOwnerCheckAndPreservesBothFailures()
+    {
+        var registry = Registry(2);
+        registry.Reconcile([Projection(A, 1)], []);
+        var table = new MaterialPlanOwners();
+        var tooSmall = Sim(1, [0], [0], [0], [0], []).CaptureSnapshot();
+        var entities = registry.CaptureBindings().Entities;
+        table.Prepare(registry, entities, Owners(A), [], [A]);
+        var failures = Assert.Throws<AggregateException>(() =>
+            Planner.CheckedChanges(table, tooSmall, registry, null, parallel: true));
+        Assert.Collection(failures.InnerExceptions, error => Assert.IsType<IndexOutOfRangeException>(error),
+            error => Assert.IsType<InvalidOperationException>(error));
+        table.Clear();
+        table.Prepare(registry, entities, Owners(A), [A], []);
+        Assert.Throws<IndexOutOfRangeException>(() =>
+            Planner.CheckedChanges(table, tooSmall, registry, null, parallel: true));
+        Assert.True(table.Complete);
+    }
+
     [Fact]
     public void CapturedPlansRequireExactMembershipUniqueEligibilityAndKnownRetention()
     {

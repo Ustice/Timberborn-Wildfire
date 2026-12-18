@@ -87,6 +87,25 @@ internal sealed class MaterialPlanOwners
     }
 
     internal bool Complete => _missing == 0;
+    internal void ValidateDesired(TimberbornNativeMaterialRegistry registry)
+    {
+        foreach (var cell in registry.DesiredCells.Values)
+        {
+            // Avoid boxing a collection enumerator for every occupied cell.
+            var contributors = cell.Contributors;
+            for (int i = 0; i < contributors.Count; i++)
+            {
+                var owner = contributors[i].Owner;
+                if (!Contribute(owner.TargetId) || !registry.IsBound(owner))
+                    throw new InvalidOperationException("Every desired contributor requires its exact retained canonical native binding.");
+            }
+            if (cell.Owner is { } selected && !SelectOnce(new(selected.TargetId, selected.SlotId)))
+                throw new InvalidOperationException("A desired material slot cannot occupy two cells.");
+        }
+        if (!Complete)
+            throw new InvalidOperationException("Every retained native owner requires a desired projection, including wholly hidden owners; absence cannot imply suspension.");
+    }
+
     internal bool CanActivate(uint target) => (Get(target) & State.Fresh) != 0;
 
     private State Get(uint target) => target < _rows.Length ? _rows[target] :
