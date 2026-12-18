@@ -41,6 +41,10 @@ To audit the same settlement against fresh projections, run `bun scripts/qa/base
 
 ## All three speeds with a released Mac build
 
+[Compare complete native ticks](frame-windows.md) with both the callback
+stopwatch and the Unity frame clock. This includes the 0.1.0.64 replay
+and a scheduling experiment that moved a skip to a later frame.
+
 Start a new Folktails settlement on Plains at Easy difficulty without gameplay mods or tutorial. Save before unpausing. Pin that private save with the same two environment variables as above. Verify the playtest ZIP against its published SHA-256 and set `WILDFIRE_QA_PACKAGE` to the extracted Wildfire directory containing `manifest.json`.
 
 ```sh

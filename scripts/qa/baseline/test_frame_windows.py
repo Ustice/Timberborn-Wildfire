@@ -33,7 +33,6 @@ class FrameWindowsTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 measure(self.trace, self.frames.replace("21 20 16000\n", bad + "\n" if bad else ""), 3)
 
-
     def test_sweep_omits_speed_changes_and_keeps_scheduled_ticks_in_their_group(self):
         rows = [Window(tick, tick * 3 // 5 > (tick - 1) * 3 // 5, (16,), (70 if tick % 96 == 0 else 16,))
                 for tick in range(1, 288)]
