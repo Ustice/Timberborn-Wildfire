@@ -2,6 +2,8 @@ using Timberborn.BehaviorSystem;
 using Timberborn.Buildings;
 using Timberborn.GameDistricts;
 using Timberborn.InventorySystem;
+using Timberborn.Goods;
+using Wildfire.Core;
 using Timberborn.Navigation;
 using Timberborn.TemplateSystem;
 using Timberborn.WalkingSystem;
@@ -24,6 +26,56 @@ internal sealed partial class BucketWalkBench
         tank.Walk(1);
         CheckBank(.9f, 3);
         CheckBank(.3f, 1);
+        SmokeCrossing();
+    }
+
+    private static void SmokeCrossing()
+    {
+        var road = Enumerable.Range(0, 7).Select(y => new Vector3(4.5f, 1, y + .5f));
+        var bypass = Enumerable.Range(1, 5).Select(y => new Vector3(2.5f, 1, y + .5f));
+        var graph = new TerrainRoutes(new(9, 9, 5));
+        var path = graph.Connect(road.Concat(bypass).Append(new(3.5f, 1, 1.5f)).Append(new(3.5f, 1, 5.5f)));
+        using var crew = new BucketWalkBench(lane: new Lane(path, 8), backup: true);
+        crew.ReachSupply();
+        Require(crew.actor.SelectedBucketDuty == BucketDuty.Deliver && crew.tank.AmountInStock("Water") == 29,
+            "Missing the paid bucket at the fifth tank");
+        crew.Walk(1);
+    }
+
+    private void DispatchBeyondSmoke(Workplace workplace, DistrictCenter district, DistrictInventoryRegistry stores)
+    {
+        var crews = bell.Mobilization;
+        bell.AllowTankWater = true;
+        board.Air[ResponseBoard.Grid.ToIndex(4, 3, 2)] = new WildfireTransportFieldState(0, 1, 1, 0, 0, false).Pack();
+        // Two tanks before the smoke and two beyond. Each has water
+        // but only the farther side road connects two safe walks.
+        foreach (var y in new[] { 1, 2, 4, 5 })
+        {
+            var extra = new GameObject("Tank on smoky road");
+            extra.transform.SetParent(tankHost.transform);
+            var store = WaterTank(extra, district, new Vector3(4.5f, 1, y + .5f));
+            store.GiveExisting(new GoodAmount("Water", 30));
+            stores.Add(store);
+        }
+
+        bool Survey(long revision)
+        {
+            Set(resources, "<FieldRevision>k__BackingField", revision);
+            Set(crews, "_nextRefresh", 0f);
+            crews.UpdateSingleton();
+            var report = crews.Observe(bell);
+            Debug.Log($"BENCH extra tank revision={revision} calls={report.Pending} status={report.Standby}");
+            int full = 0;
+            foreach (var store in stores.ActiveInventoriesWithStock("Water"))
+                if (store.UnreservedAmountInStock("Water") == 30) full++;
+            Require(report.Standby != BellStandby.Error && !actor.HasReservations && bucket.IsEmpty && full == 5,
+                "Preview reserved stock or failed to survey");
+            return crews.IsArmedAt(workplace);
+        }
+
+        Require(!Survey(1) && !Survey(1), "Paused search spent another preview");
+        Require(Survey(2) && Survey(2) && crews.TryOffer(workplace, actor) && actor.PendingTank == tank,
+            "The Fire Bell did not send help via the tank on the side road");
     }
 
     private static void CheckBank(float depth, int calls)

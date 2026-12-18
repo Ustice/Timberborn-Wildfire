@@ -98,6 +98,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         {
             var type = typeof(Inventory).Assembly.GetType("Timberborn.InventorySystem.InventoryRegistry", true);
             Set(inventories, "_publicInventoryRegistry", Activator.CreateInstance(type, new List<string> { "Water" }.AsReadOnlyList()));
+            if (backup && lane != null) tankDoor = new Vector3(2.5f, 1, 3.5f);
             if (backup) SetupTank(registry, district, inventories, Record("Tank"));
             else SetupSpareBell(registry, district, Record("Spare"));
             if (saved != null) bell.Load(new EntityLoader(Record("Bell")));
@@ -132,7 +133,8 @@ internal sealed partial class BucketWalkBench : IDisposable
             Require(selector.TryFindTarget(origin, bell.Access.Accesses[0], out var warden) && warden == new WardenTarget(fire, approach),
                 "Warden could not use the corner");
         }
-        if (competing > 0) DispatchPastBusyShops(workplace, navigation, competing);
+        if (backup && lane != null) DispatchBeyondSmoke(workplace, district, inventories);
+        else if (competing > 0) DispatchPastBusyShops(workplace, navigation, competing);
         else if (saved == null && (spare != null || dryShore != null)) DispatchWhileBusy(workplace, navigation);
         else if (saved == null && backup) DispatchTank(workplace, true);
         else if (saved == null)
