@@ -667,3 +667,46 @@ could use that plan, the median paired saving at final validation was
 plans matched the serial calculation, including 540 commands. None
 needed pruning. We retained the original fallback and added tests for
 a wet arrival and removal of a drying owner during the same step.
+
+### Comparing water and body changes on the same steps
+
+On Mac Experimental 1.1.2.9 the [paired observer](../season/README.md#check-water-alongside-body-events)
+read native water columns and only the soil cells due for drying after each
+accepted plan. It passed these readings through the same moisture rules as
+the complete field. We checked the input values and the resulting command
+order, including fuel moving to wet cells. The full plan drove the game.
+
+In a district of 100 residents crossing into a badtide, all 711 steps agreed.
+The comparison covered 132,299 soil samples, 368,186 wet contacts and 540
+commands on 159 steps. Three incoming fuel cells were wet. No step had a
+pending water command. The transfer test covers a queued bucket separately.
+The exposed liquid comparison agreed on all 709 comparable steps, including
+62 changes. Steps 1 and 251 lacked a matching prior baseline or terrain
+reference and are excluded from that comparison.
+
+The candidate list combined inventory and lifecycle events with live growth
+checks. Notifications alone missed 15 changes. Short tree checks caught all
+15. Even with no candidates and unchanged membership, 8 of 163 comparable
+steps changed exposed water and 27 needed moisture commands. Those sets
+overlapped on five steps. Skipping all work when the event queue is empty
+would change the simulation.
+
+After startup, reading the reduced inputs and planning took a median
+0.519 ms in that district. This is a second read with warm caches.
+The ordinary field worker can overlap body checks and also captures
+fields used outside wetting and drying. These measurements establish
+coverage for these replays. They cannot establish frame savings.
+
+On a fresh Plains Easy Folktails start at 3× we compared 234 steps
+before ignition. All 58,606 soil samples agreed. There were no wet
+fuel cells or moisture commands. None of 233 comparable steps changed
+the exposed liquid baseline. The median reduced read and plan took
+1.750 ms. Of 45 changes to retained objects, events missed 33 and the
+tree checks caught all 33. There were 186 comparable steps without
+membership changes or candidates. This opening alone would have
+hidden the need to check water independently.
+
+An earlier Plains trial failed its installed file inventory check after
+empty numbered folders appeared. We excluded it and repeated the replay
+with a longer wait for Documents to settle before launch. Both accepted
+replays passed the original installation and archive checks.
