@@ -58,7 +58,7 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
                 if (id == Guid.Empty || id == previous || seen?.Add(id) == false)
                     throw new ArgumentException("Structure closure requires unique native owners.", nameof(structures));
                 previous = id;
-                var target = ResolveTarget(request.EntityId);
+                var target = ResolveTarget(request.EntityId, preflight: true);
                 if (request.Closed && target is { } current && current.Status.HasMarker(request.Dangerous))
                     target = current with { Grouped = ShareMarker(current, request.Dangerous) };
                 _resolved.Add((request, target));
@@ -67,7 +67,7 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
         }
         finally
         {
-            // Keep the storage, never the native references or the previous membership.
+            // Never carry a resolved request or its marker decision into another pass.
             _resolved.Clear();
             _icons.Clear();
             _deleted.Clear();
@@ -164,11 +164,23 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
 
     private EntityComponent? Resolve(Guid id) => ResolveTarget(id)?.Entity;
 
-    private Target? ResolveTarget(Guid id)
+    // Only the initial read can reuse component links. Once a write could
+    // have called back into the game, resolve all three components again.
+    private Target? ResolveTarget(Guid id, bool preflight = false)
     {
         var entity = _entities.GetEntity(id);
         if (entity is null || !entity || entity.Deleted || !entity.Initialized) return null;
         if (entity.EntityId != id) throw new InvalidOperationException("Native registry returned the wrong structure identity.");
+        if (preflight && entity.TryGetComponent<OwnedStructureFireStatus>(out var current) &&
+            current.ClosureComponents is { } links && links.Matches(entity, current))
+        {
+#if WILDFIRE_VERIFY_PROJECTION
+            if (ResolveTarget(id) is not { } full || !ReferenceEquals(full.Entity, entity) ||
+                !ReferenceEquals(full.Status, current) || !ReferenceEquals(full.Blockable, links.Blockable))
+                throw new InvalidOperationException("Structure closure differs from a fresh native lookup.");
+#endif
+            return new Target(entity, links.Blockable, current);
+        }
         if (!entity.TryGetComponent<Building>(out var building) || !entity.TryGetComponent<BlockableObject>(out var blockable)) return null;
         if (!entity.TryGetComponent<OwnedStructureFireStatus>(out var status))
             throw new InvalidOperationException("Owned structure status component is missing.");
@@ -176,6 +188,8 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
             !ReferenceEquals(blockable.GetComponent<EntityComponent>(), entity) ||
             !ReferenceEquals(status.GetComponent<EntityComponent>(), entity))
             throw new InvalidOperationException("Structure closure components belong to another native body.");
+        if (preflight)
+            status.ClosureComponents = StructureClosureComponents.Capture(entity, building, blockable, status);
         return new Target(entity, blockable, status);
     }
 

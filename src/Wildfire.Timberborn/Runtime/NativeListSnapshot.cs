@@ -9,19 +9,29 @@ namespace Wildfire.Timberborn.Runtime;
 // Keep the actual sequence for changed lists, unknown runtimes and audits.
 internal sealed class NativeListSnapshot<T> where T : class
 {
-    private readonly record struct Stamp(List<T>? Source, int Version)
+    internal readonly struct Stamp
     {
+        private readonly List<T>? _source;
+        private readonly int _version;
+        public Stamp(List<T> source, int version) => (_source, _version) = (source, version);
+
+        internal bool Available => _source is not null;
+        internal bool From(List<T> source) => ReferenceEquals(_source, source);
         internal bool Matches(Stamp other) =>
-            Source is not null && ReferenceEquals(Source, other.Source) && Version == other.Version;
+            Available && ReferenceEquals(_source, other._source) && _version == other._version;
     }
 
     private static readonly Func<ReadOnlyList<T>, Stamp>? ReadStamp = TryCreateReader();
     private readonly Stamp _stamp;
     internal T[] Items { get; }
 
+    // A caller that can repeat the native lookup on a miss needs only a
+    // revision. An unavailable stamp never matches, even another default.
+    internal static Stamp Revision(ReadOnlyList<T> current) => ReadStamp?.Invoke(current) ?? default;
+
     internal NativeListSnapshot(ReadOnlyList<T> current)
     {
-        _stamp = ReadStamp?.Invoke(current) ?? default;
+        _stamp = Revision(current);
         Items = current.ToArray();
     }
 
@@ -70,7 +80,7 @@ internal sealed class NativeListSnapshot<T> where T : class
                 Expression.New(ctor, list, Expression.Field(list, version)), view).Compile();
             var sample = new List<T> { null!, null! };
             var initial = read(sample.AsReadOnlyList());
-            if (!ReferenceEquals(initial.Source, sample)) return null;
+            if (!initial.From(sample)) return null;
             sample[0] = null!;
             var replaced = read(sample.AsReadOnlyList());
             if (replaced.Matches(initial)) return null;

@@ -45,6 +45,7 @@ public static class NativeBench
             if (Environment.GetEnvironmentVariable("SCORCH_PACKAGE") is { Length: > 0 } package) ScorchBench.Run(package);
             StockWarningBench.Run();
             ConstructionBench.Run();
+            ClosureBench.Run();
             TankBench.Run();
             VolunteerBench.Run();
             GearBench.Run();

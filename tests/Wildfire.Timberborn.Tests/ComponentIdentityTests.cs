@@ -8,6 +8,22 @@ public sealed class ComponentIdentityTests
     private sealed record Component(int Number);
 
     [Fact]
+    public void ARevisionAloneRejectsAReplacementEvenIfTheSameItemComesBack()
+    {
+        var item = new object();
+        var components = new List<object> { item };
+        var view = components.AsReadOnlyList();
+        var first = NativeListSnapshot<object>.Revision(view);
+        Assert.False(default(NativeListSnapshot<object>.Stamp).Matches(default));
+        if (!first.Available) return; // Unknown runtimes always repeat the component lookup.
+        Assert.True(first.Matches(NativeListSnapshot<object>.Revision(view)));
+        Assert.False(first.Matches(NativeListSnapshot<object>.Revision(new List<object> { item }.AsReadOnlyList())));
+        components[0] = new object();
+        components[0] = item;
+        Assert.False(first.Matches(NativeListSnapshot<object>.Revision(view)));
+    }
+
+    [Fact]
     public void MembershipRequiresTheSameReferencesInTheSameOrder()
     {
         var first = new Component(1);
