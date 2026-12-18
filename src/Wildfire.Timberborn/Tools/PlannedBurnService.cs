@@ -114,6 +114,8 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
             lines.Add(_loc.T("Wildfire.Burn.Unstaffed", plan.InRangeWithoutStaff));
         if (plan.SitesWithoutBrigade > 0)
             lines.Add(_loc.T("Wildfire.Burn.NoBrigade", plan.SitesWithoutBrigade));
+        if (plan.SitesWithoutBrigadeStaff > 0)
+            lines.Add(_loc.T("Wildfire.Burn.NoCrew", plan.SitesWithoutBrigadeStaff));
         if (plan.SitesWithoutBucketStorage > 0)
             lines.Add(_loc.T("Wildfire.Burn.NoBucketStorage", plan.SitesWithoutBucketStorage));
         if (plan.SitesWithoutWardenWater > 0)

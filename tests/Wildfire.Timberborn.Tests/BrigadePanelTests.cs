@@ -5,6 +5,16 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class BrigadePanelTests
 {
     [Fact]
+    public void AnOptedInWorkplaceCanStillHaveNoCrewOnShift()
+    {
+        Assert.Equal(BellStandby.NoParticipation, default(BrigadeStaffing).Shortage);
+        Assert.Equal(BellStandby.NoCrew, new BrigadeStaffing(3, 0).Shortage);
+        Assert.Null(new BrigadeStaffing(3, 1).Shortage);
+        Assert.Equal("Wildfire.FireBell.NoCrew", default(BrigadeActivity).Message(BellStandby.NoCrew, 0, true));
+        Assert.Equal("Wildfire.FireBell.Returning", new BrigadeActivity(0, 0, 1).Message(BellStandby.NoCrew, 0, true));
+    }
+
+    [Fact]
     public void FireClosureTakesPrecedenceOverThePausedWorkplace()
     {
         Assert.Equal("Wildfire.FireBell.Hot", BrigadePanel.Closure(true, false, true, true));

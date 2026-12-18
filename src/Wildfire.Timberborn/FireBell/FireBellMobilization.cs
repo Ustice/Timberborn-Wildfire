@@ -154,7 +154,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         int active = ActiveCount(bell);
         if (active >= FireBellStation.BrigadeLimit) return BellStandby.NoVolunteer;
         var standby = BellStandby.NoVolunteer;
-        if (bell.ParticipatingWorkplaces == 0) return BellStandby.NoParticipation;
+        if (bell.Staffing.Shortage is { } shortage) return shortage;
         List<Volunteer>? waiting = null;
         bool considerTanks = bell.AllowTankWater && active == 0 && PendingCount(bell) == 0;
         bool OfferShore(Volunteer volunteer)
@@ -311,7 +311,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
 
     // Reviews and alarms need current consent, even while the clock is
     // paused between the panel's refreshes. Availability is checked at dispatch.
-    internal IEnumerable<FireBrigadeWorkplace> Participants(FireBellStation bell)
+    private IEnumerable<FireBrigadeWorkplace> Participants(FireBellStation bell)
     {
         var district = bell.GetComponent<DistrictBuilding>()?.District;
         if (district is null) yield break;

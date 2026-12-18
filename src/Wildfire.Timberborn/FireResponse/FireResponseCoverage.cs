@@ -24,7 +24,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
     private enum Watch
     {
         Outside, BellClosed, BellDamaged, BellHot, StationDamaged, StationHot, Disconnected, Unstaffed, NoKeeper,
-        KeeperOffDuty, AwaitingKeeper, NoBrigade, NoBucketStorage, NoWater, Keeper, Warden
+        KeeperOffDuty, AwaitingKeeper, NoBrigade, NoCrew, NoBucketStorage, NoWater, Keeper, Warden
     }
 
     // Read entrances once per review or visible warning. A station in
@@ -36,7 +36,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
             if (bell && bell.Finished && (targets is null || bell.Operational) && bell.Access.Accesses.Count > 0 &&
                 targets?.Contains(bell.GetComponent<EntityComponent>().EntityId) != true)
                 ranges.Add(new(bell.Access.Accesses[0], FireBellStation.ResponseRange,
-                    BellWatch(bell)));
+                    BellWatch(bell, targets)));
         foreach (var station in Wardens)
         {
             if (!station || !station.Finished || station.Access.Accesses.Count == 0 ||
@@ -57,7 +57,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
         return ranges;
     }
 
-    private static Watch BellWatch(FireBellStation bell)
+    private static Watch BellWatch(FireBellStation bell, HashSet<Guid>? targets)
     {
         // A closed bell can explain a warning but never covers a planned burn.
         if (!bell.Operational)
@@ -74,7 +74,11 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
                 BellStandby.AwaitingKeeper => Watch.AwaitingKeeper,
                 _ => Watch.NoKeeper
             };
-        if (!bell.Mobilization.Participants(bell).Any()) return Watch.NoBrigade;
+        // Recheck actual assignments on confirmation, even with the clock
+        // stopped. A workplace in the ignition set cannot supply volunteers.
+        var staffing = bell.Mobilization.ReadStaffing(bell, targets);
+        if (staffing.Participants == 0) return Watch.NoBrigade;
+        if (staffing.Staffed == 0) return Watch.NoCrew;
         // Tank settings can change while the game and the bell roster are paused.
         return FireBellMobilization.HasBucketStorage(bell) ? Watch.Keeper : Watch.NoBucketStorage;
     }
@@ -109,6 +113,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
         Watch.Keeper => building ? "Wildfire.BuildingFire.Keeper" : "Wildfire.FireAlert.Keeper",
         Watch.Warden => building ? "Wildfire.BuildingFire.Warden" : "Wildfire.FireAlert.Warden",
         Watch.NoBrigade => building ? "Wildfire.BuildingFire.NoBrigade" : "Wildfire.FireBell.NoParticipation",
+        Watch.NoCrew => building ? "Wildfire.BuildingFire.NoCrew" : "Wildfire.FireBell.NoCrew",
         Watch.NoBucketStorage => building ? "Wildfire.BuildingFire.NoBucketStorage" : "Wildfire.FireAlert.NoBucketStorage",
         Watch.NoWater => building ? "Wildfire.BuildingFire.NoWater" : "Wildfire.FireAlert.NoWater",
         Watch.Disconnected => building ? "Wildfire.BuildingFire.Disconnected" : "Wildfire.FireAlert.Disconnected",
@@ -128,7 +133,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
     {
         List<Range> ranges = plan.Sites.Length == 0 || Bells.Count + Wardens.Count == 0
             ? new() : ResponseRanges(plan.Sites.Select(site => site.Owner).ToHashSet());
-        int outside = 0, unstaffed = 0, noWater = 0, noBrigade = 0, disconnected = 0, noStorage = 0;
+        int outside = 0, unstaffed = 0, noWater = 0, noBrigade = 0, noCrew = 0, disconnected = 0, noStorage = 0;
         foreach (var site in plan.Sites)
         {
             switch (WatchAt(grid, site.Cell, ranges))
@@ -141,6 +146,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
                 case Watch.AwaitingKeeper: unstaffed++; break;
                 case Watch.NoWater: noWater++; break;
                 case Watch.NoBrigade: noBrigade++; break;
+                case Watch.NoCrew: noCrew++; break;
                 case Watch.NoBucketStorage: noStorage++; break;
             }
         }
@@ -150,6 +156,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
             SitesWithoutDistrict = disconnected,
             InRangeWithoutStaff = unstaffed,
             SitesWithoutBrigade = noBrigade,
+            SitesWithoutBrigadeStaff = noCrew,
             SitesWithoutBucketStorage = noStorage,
             SitesWithoutWardenWater = noWater
         };

@@ -27,6 +27,7 @@ internal static class BurnRangeBench
         var donorHost = new GameObject("Workplace");
         var bellHost = new GameObject("Bell");
         var stationHost = new GameObject("Warden");
+        var runnerHost = new GameObject("Volunteer");
         var keeperHost = new GameObject("Keeper");
         var wardenHost = new GameObject("Warden employee");
         try
@@ -142,30 +143,59 @@ internal static class BurnRangeBench
                 "An assigned keeper away from the bell looked vacant or ready");
             Set(entryKeeper, "<CurrentBuilding>k__BackingField", gate);
             var donor = new FireBrigadeWorkplace(roster);
+            var donorJobs = Empty<Workplace>();
+            var crew = new List<Worker>();
+            Set(donorJobs, "_assignedWorkers", crew);
+            Set(donor, "<Workplace>k__BackingField", donorJobs);
+            var donorPause = Empty<PausableBuilding>();
+            var donorEntity = Empty<EntityComponent>();
+            var donorId = Guid.NewGuid();
+            Set(donorEntity, "<EntityId>k__BackingField", donorId);
             var membership = Empty<DistrictBuilding>();
             var stores = Empty<DistrictInventoryRegistry>();
             var depot = Empty<Inventory>();
             var input = Empty<Emptiable>();
             BindWithLookups(donorHost, new[] { typeof(IInventoryValidator) }, donor, membership, district, stores,
-                depot, new Inventories(), Empty<EntityComponent>(), new BlockableObject(), input);
+                depot, new Inventories(), donorEntity, new BlockableObject(), input, donorJobs, donorPause);
+            donorJobs.EnableComponent();
             input.EnableComponent();
             var type = typeof(Inventory).Assembly.GetType("Timberborn.InventorySystem.InventoryRegistry", true);
             Set(stores, "_publicInventoryRegistry", Activator.CreateInstance(type, new List<string> { "Water" }.AsReadOnlyList()));
-            roster.Workplaces.Register(Guid.NewGuid(), donor);
+            roster.Workplaces.Register(donorId, donor);
             Set(donor, "<Supported>k__BackingField", true);
             Set(membership, "<District>k__BackingField", district);
             Require(Review() == covered with { SitesWithoutWardenWater = 2, SitesWithoutBrigade = 1 } && Alert(0) == "Wildfire.FireBell.NoParticipation",
                 "A protected workplace looked like a volunteer");
             bell.BeginSurvey();
             donor.SetVolunteers(true);
-            Require(bell.ParticipatingWorkplaces == 1, "A quiet bell counted participants before the panel asked");
+            Require(bell.Staffing.Participants == 1, "A quiet bell counted participants before the panel asked");
             Set(membership, "<District>k__BackingField", Empty<DistrictCenter>());
-            Require(bell.ParticipatingWorkplaces == 1, "The same survey repeated the district count");
+            Require(bell.Staffing.Participants == 1, "The same survey repeated the district count");
             Require(Alert(0) == "Wildfire.FireBell.NoParticipation", "A neighboring district supplied the brigade");
             bell.BeginSurvey();
-            Require(bell.ParticipatingWorkplaces == 0, "The next bell survey retained an old district");
+            Require(bell.Staffing.Participants == 0, "The next bell survey retained an old district");
             Set(membership, "<District>k__BackingField", district);
             stores.Add(bell.Returns);
+            var shortHanded = covered with { SitesWithoutWardenWater = 2, SitesWithoutBrigadeStaff = 1 };
+            Require(Review() == shortHanded && Alert(0) == "Wildfire.FireBell.NoCrew" &&
+                coverage.AlertKey(grid, sites[0].Cell, true) == "Wildfire.BuildingFire.NoCrew",
+                "Consent at an empty workplace counted as a brigade");
+            var runner = Empty<Worker>();
+            var shift = Empty<WorkerWorkingHours>();
+            Bind(runnerHost, runner, shift, new BorrowedDutyExecutor(null, null, null, null, null, roster));
+            Set(shift, "_ignoreWorkingHours", true);
+            Set(runner, "<Workplace>k__BackingField", donorJobs);
+            runner.EnableComponent();
+            crew.Add(runner);
+            bell.BeginSurvey();
+            Require(bell.Staffing == new BrigadeStaffing(1, 1), "Missing staffed donor");
+            Set(donorPause, "<Paused>k__BackingField", true);
+            Require(Review() == shortHanded && Alert(0) == "Wildfire.FireBell.NoCrew",
+                "A paused donor counted between bell surveys");
+            Set(donorPause, "<Paused>k__BackingField", false);
+            var donorBurn = plan with { Sites = new[] { new BurnSite(donorId, sites[0].Cell) } };
+            Require(coverage.Review(grid, donorBurn) == donorBurn with { SitesWithoutBrigadeStaff = 1 },
+                "An ignition target supplied its own volunteers");
             Require(Review() == covered with { SitesWithoutWardenWater = 1 } &&
                 Alert(0) == "Wildfire.FireAlert.Keeper" &&
                 !stores.ActiveInventoriesWithCapacity("Water").Contains(bell.Returns),
@@ -238,6 +268,7 @@ internal static class BurnRangeBench
         }
         finally
         {
+            UnityEngine.Object.DestroyImmediate(runnerHost);
             UnityEngine.Object.DestroyImmediate(donorHost);
             UnityEngine.Object.DestroyImmediate(keeperHost);
             UnityEngine.Object.DestroyImmediate(wardenHost);
