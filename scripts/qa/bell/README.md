@@ -156,8 +156,14 @@ at step 21 received that Water by step 29. The worker became its keeper.
 
 ### A selected volunteer with nowhere to return water
 
-Check `held.png` from both `remove` and `held`. The camera follows the
-volunteer while paused. With the only bell gone, the worker can leave the
+Check `held.png` and `held-side.png` from both `remove` and `held`.
+Both views show the same paused moment. A pine can hide the volunteer
+in the first view even when the bucket pin passes the pixel check.
+The side view lets us check the position of the pin above the beaver.
+The launcher checks the files after exit because Unity can still be
+writing them when the camera moves. Older recordings have one view.
+
+With the only bell gone, the worker can leave the
 brigade and still have one Water in equipment. In an archived 0.1.0.42
 reload the panel described the water but the visible beaver had no bucket
 marker. The development replay showed one blue bucket after demolition

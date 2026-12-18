@@ -103,5 +103,9 @@ const log = readFileSync(join(path, "game.log"), "utf8");
 for (const line of log.split("\n")) if (line.startsWith("BELL ")) console.log(line);
 if (!existsSync(join(path, "after.timber")) || !log.includes("BELL finished") || /Exception:|Shader error|BELL failed/.test(log))
   throw new Error("Incomplete bell trial");
+// Unity can finish writing a screenshot several frames after the request.
+if ((mode === "remove" || mode === "held") &&
+    (!existsSync(join(path, "held.png")) || !existsSync(join(path, "held-side.png"))))
+  throw new Error("Missing held bucket camera view");
 audit(path, control);
 if (mode === "pause") console.log("To restart, run bun scripts/qa/bell/play.ts resume " + name);

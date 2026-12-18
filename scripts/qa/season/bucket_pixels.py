@@ -86,6 +86,9 @@ def audit(folder, mode):
         return
     if mode == "held":
         verify(folder / "held.png", 0, 1)
+        side = folder / "held-side.png"
+        if side.exists():  # Earlier observers only captured the front.
+            verify(side, 0, 1)
         return
     verify(folder / "duty-fetch.png", 1, 0)
     verify(folder / "duty-loaded.png", 0, 1)

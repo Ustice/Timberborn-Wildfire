@@ -58,9 +58,16 @@ public sealed partial class BellObserver
             var feet = actor.GetComponent<CharacterModel>().Position;
             camera.RestoreState(new CameraState(feet + Vector3.up * .36f, -6.8f, 0, 26));
         }
-        if (heldFrames < 12) return;
+        // A foreground pine can hide the returning beaver while the pin
+        // still draws correctly. Keep both views of the same paused frame.
         if (heldFrames == 12) ScreenCapture.CaptureScreenshot(FileAt("held.png"));
-        if (heldFrames < 16) return;
+        if (heldFrames == 16)
+        {
+            var feet = actor.GetComponent<CharacterModel>().Position;
+            camera.RestoreState(new CameraState(feet + Vector3.up * .36f, -6.8f, 95, 43));
+        }
+        if (heldFrames == 28) ScreenCapture.CaptureScreenshot(FileAt("held-side.png"));
+        if (heldFrames < 32) return;
         if (actor.Phase != BorrowedDutyPhase.Idle || actor.NativeExecutionOwned ||
             entities.Entities.Any(e => e.GetComponent<FireBellStation>()))
             throw new InvalidDataException("Volunteer still returning to the deleted bell");
