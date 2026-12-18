@@ -6,13 +6,9 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
-- On large maps Wildfire can now reuse entity lookups while checking plants and deciding which workplaces to close. Brief skips still occur before ignition.
+- Wildfire now checks ruins alongside plants on large maps. When scavengers collect scrap, only the affected ruins need a fresh reading. Brief skips can still occur before the first fire.
 
-- Wildfire uses less temporary memory when it checks water and soil on maps like Plains. Brief skips still occur before the first fire.
-
-- Wildfire spends less time updating the fuel map when a single tree or crop appears. Brief pauses can still occur as plants spread.
-
-- On large maps, Wildfire can prepare water and soil effects while it checks plants and buildings. This reduces the time spent on some simulation steps. Brief skips can still occur before the first fire.
+- Wildfire reuses entity lookups when checking plants and workplace closures, spends less time adding new trees and crops to the fuel map, and uses less temporary memory for water and soil. On large maps it can prepare water and soil effects while checking plants and buildings.
 
 - Folktails bucket markers follow moving volunteers more closely, including when a beaver turns back with unused water.
 

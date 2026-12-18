@@ -281,3 +281,37 @@ saved fields had 663 exposed badwater cells at opening and 783 at
 the end. Water reached 72 previously dry fuel cells with the same
 owner. This run did not exercise a transfer that changes the required
 moisture commands. Keep the existing calculation for incoming fuel.
+
+### Checking individual ruins alongside plants
+
+In a private 360-tick run on the same Plains opening we alternated
+the ordinary reader with a prototype that also checked simple objects
+in the two plant workers. The game thread still checked block validity
+and template names. The prototype saw 537 candidates per step. There
+was no collection. These numbers precede the scrap layout change below.
+
+| Steps 9–212 at 3× | Median dispatch | Mean dispatch | Periods ≥25 ms | Periods ≥50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Inner, ordinary | 9.41 ms | 10.98 ms | 101/102 | 6/102 |
+| Outer, include simple objects | 8.28 ms | 9.50 ms | 101/102 | 5/102 |
+
+Median capture time fell from 7.36 to 6.31 ms. The median peak Unity
+interval stayed around 33.36 ms. This saves CPU time but the brief skips
+remain.
+
+Two separate verification runs exercised changes on a disposable copy.
+The recorder debited one unit of native scrap from a single ruin at
+game tick 10. At tick 21 it debited five ruins, including the first one
+again. This uses the native yield API directly, without simulating the
+worker journey. The fire steps at 6 and 13 each saw the exact owner and
+amount changes. At first both steps rebuilt the layout for a yield
+amount change. With inert amounts separated from layout, 536 and 532
+simple checks still passed. Only one and five body readings respectively
+needed replacement. Both steps retained the layout and agreed with
+independent full captures. Across the second run, including two steps
+during shutdown, 17,178 accepted simple checks matched serial readings.
+Full verification runs are unsuitable for timing comparisons.
+
+The native yield and owned ruin tests cover rebinding, changes during
+planning, save and restore, and rejection of depletion, disabled yields,
+different declarations and non-inert goods from the new shortcut.
