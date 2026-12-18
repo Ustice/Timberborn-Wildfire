@@ -302,6 +302,33 @@ Two private 390-tick Folktails runs at 3× each produced 233 follow-up intervals
 
 All 39 extra detections were tree height changes. Fractional growth alone changed 222,152 times. The preliminary sampling took a median 2.97 and 0.65 ms respectively, before reading the candidates or checking membership. These measurements do not establish a net speedup or guarantee coverage of other colonies.
 
+### Check water alongside body events
+
+Use the same observation build and run
+`python3 -B scripts/qa/season/water_changes.py TRIAL 711` for the midgame replay.
+For other trials substitute the actual step count. The checker requires one
+water record per body observation, in order, with no missing fire ticks.
+
+After the normal plan joins, the probe reads soil at the heights due for
+drying. It walks every native water column and keeps contacts for fuel that
+will occupy a cell after transfers. It checks exact levels, ordered
+contacts and the resulting commands against the ordinary reader.
+A missing soil lookup fails the trial. A full serial plan is checked too.
+
+On unchanged terrain and surface geometry the probe checks the identity
+and count of exposed water and badwater cells against the prior baseline.
+Open soil still gets wet even though it keeps its soil classification.
+The probe checks its decision against the entire new baseline.
+`quiet` counts comparable steps without additions, removals or candidates
+from notifications and tree polls. A quiet step can still have a changing
+waterline or moisture commands. These counts may overlap.
+
+Timings exclude the initial step. `median_read_plan_us` includes constructing
+the sparse plan, unlike `median_read_us`. Both exclude verification, body
+work, terrain validation and applying effects. The full reader goes first,
+so the timings include any benefit of warm caches. The game always uses
+the ordinary plan. Keep these figures separate from player frame times.
+
 ### Isolate the cost of measurement
 
 Start from the ordinary midgame replay and set `WildfireFrameTrace=true` in every case.
