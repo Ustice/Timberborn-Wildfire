@@ -20,7 +20,7 @@ internal sealed class NativeSoilLayout
         var counts = map.ColumnCounts.AsSpan;
         var columns = MemoryMarshal.AsBytes(map.TerrainColumns.AsSpan);
         if (ReferenceEquals(_solid, solid) && _stride == indices.Stride && _verticalStride == indices.VerticalStride &&
-            _max == map.MaxColumnCount && counts.SequenceEqual(_counts) && columns.SequenceEqual(_columns))
+            _max == map.MaxColumnCount && TerrainBytes.Same(counts, _counts) && TerrainBytes.Same(columns, _columns))
             return true;
 
         _solid = null;

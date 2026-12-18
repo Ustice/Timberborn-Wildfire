@@ -37,7 +37,7 @@ internal sealed class VerifiedTerrainVoxels
         if (Storage?.GetValue(map) is not bool[] values) return false;
         var bytes = MemoryMarshal.AsBytes(values.AsSpan());
         if (ReferenceEquals(_verified, solid) && stride == _stride && verticalStride == _verticalStride &&
-            bytes.SequenceEqual(_image)) return true;
+            TerrainBytes.Same(bytes, _image)) return true;
 
         // Do not publish a new image until every packed word has been checked.
         _verified = null;
