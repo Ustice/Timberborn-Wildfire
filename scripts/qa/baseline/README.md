@@ -766,3 +766,31 @@ We kept the Unity liveness and block checks on the game thread. Across
 slowest worker, 0.54 ms through the join and 0.28 ms for the complete
 dispatch. After eight startup steps all 104 scheduled intervals in each
 arm still reached 25 ms. We dropped the extra table and worker.
+
+### Moving tree observations off the game thread
+
+Two private 360-tick trials used the same pre-fire Plains opening at 3×
+with step timing enabled. For the first two thirds of the native order,
+the game thread copied growth and death for eligible standing trees into
+a reusable array. A worker checked fuel height and prepared the lifecycle
+observations while the game thread handled the last third. Unity checks
+and clock reads stayed on the game thread. A separate 30-tick audit
+matched all 18 projections against fresh reads, nine on each path.
+
+We alternated the player path and this prototype, including the compact
+table and third plant worker above. Across 73 adjacent steady pairs the
+median savings were 0.67 ms until all plant checks finished and 0.36 ms
+for the whole dispatch. After the first eight steps, 103 of 104 scheduled
+intervals reached 25 ms on each path. One reached 50 ms on the player
+path and four on the prototype. Even subtracting the entire plant check
+interval left a median 6.18 ms of other dispatch work on the steady
+player path. This subtraction measures time outside that interval.
+A field worker also runs during the interval, so removing plant checks
+would leave some of that work to finish.
+
+In the second trial both paths used the compact table and three plant
+workers. Only the transfer of tree observations varied. Across 73 steady
+pairs this saved a median 0.31 ms in the live pass and 0.28 ms in the
+whole dispatch. Of 104 scheduled intervals per path after startup,
+103 reached 25 ms with inline observations and 104 with the transfer.
+Neither trial showed smoother frame delivery. We removed the prototype.
