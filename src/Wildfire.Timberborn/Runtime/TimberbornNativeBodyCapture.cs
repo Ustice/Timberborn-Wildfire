@@ -32,6 +32,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             ? previous.Body.Footprint : geometry.Project();
         var inventories = TimberbornNativeInventoryRoles.Capture(entity);
         var body = BuildBodyFacts(entity, observedName ?? block.Name, footprint, inventories);
+        if (previous is not null) body.ReuseStockMaterial(previous.Body);
         var captured = new CapturedNativeBody(geometry, body, inventories,
             new(body.EntityId, inventories.Select(inventory => inventory.Declaration)),
             PlantBindings.Observe(entity, body, inventories),

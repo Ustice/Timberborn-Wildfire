@@ -19,6 +19,9 @@ public sealed partial class TimberbornNativeMaterialRegistry
     private Dictionary<Guid, Entry> _entries = new();
     private TargetIndex _targets = TargetIndex.Empty;
     private Dictionary<int, TimberbornResolvedMaterialCell> _cells = new();
+    // Only cells with contributors but no selected owner expose their
+    // baseline. Keep this count paired with the same published dictionary.
+    private int _exposed;
     private uint _nextTargetId = 1;
     private TimberbornMaterialBindingSnapshot? _capturedBindings;
 
@@ -53,7 +56,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
         var baseline = updates.RefreshBaseline ? TimberbornMaterialBaseline.FromEnvironment(environment) : _baseline;
         var next = new TimberbornNativeMaterialRegistry(baseline)
         {
-            _entries = _entries, _cells = _cells, _targets = _targets,
+            _entries = _entries, _cells = _cells, _exposed = _exposed, _targets = _targets,
             _nextTargetId = _nextTargetId, _capturedBindings = CaptureBindings()
         };
         if (updates.MaterialChanges.Count == 0)
@@ -64,7 +67,8 @@ public sealed partial class TimberbornNativeMaterialRegistry
                 next._copy = _copy;
                 _copy = null;
             }
-            else next._cells = next.ResolveCells(_entries, this, affected, Array.Empty<TimberbornMaterialProjection>(), TakeCopy());
+            else (next._cells, next._exposed) = next.ResolveCells(_entries, this, affected,
+                Array.Empty<TimberbornMaterialProjection>(), TakeCopy());
             return next;
         }
 
@@ -91,7 +95,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
     private HashSet<int> ExposedBaselineChanges(TimberbornMaterialBaseline baseline)
     {
         var affected = new HashSet<int>();
-        if (!ReferenceEquals(baseline, _baseline))
+        if (_exposed != 0 && !ReferenceEquals(baseline, _baseline))
             foreach (var pair in _cells)
                 if (pair.Value.Owner is null && _baseline.Codes[pair.Key] != baseline.Codes[pair.Key])
                     affected.Add(pair.Key);
@@ -286,7 +290,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
         _copy = null;
         _entries = staged;
         _targets = targets;
-        _cells = cells;
+        (_cells, _exposed) = cells;
         _nextTargetId = nextTarget;
         _capturedBindings = snapshot;
 
@@ -363,12 +367,14 @@ public sealed partial class TimberbornNativeMaterialRegistry
         _capturedBindings = null;
     }
 
-    private Dictionary<int, TimberbornResolvedMaterialCell> ResolveCells(Dictionary<Guid, Entry> entries,
+    private (Dictionary<int, TimberbornResolvedMaterialCell> Cells, int Exposed) ResolveCells(
+        Dictionary<Guid, Entry> entries,
         TimberbornNativeMaterialRegistry? previous, HashSet<int>? affected,
         IReadOnlyList<TimberbornMaterialProjection> incoming, RegistryCopy? copy)
     {
         var groups = new Dictionary<int, List<TimberbornMaterialContributor>>(affected?.Count ?? entries.Count);
         Dictionary<int, TimberbornResolvedMaterialCell> cells;
+        int exposed = 0;
         if (previous is null || affected is null)
         {
             // Independent reconstruction for initial projection and public reconciliation.
@@ -378,11 +384,13 @@ public sealed partial class TimberbornNativeMaterialRegistry
         }
         else
         {
-            if (affected.Count == 0) return previous._cells;
+            exposed = previous._exposed;
+            if (affected.Count == 0) return (previous._cells, exposed);
             cells = copy?.Cells ?? new(previous._cells);
             foreach (int index in affected)
             {
                 if (!cells.Remove(index, out var prior)) continue;
+                if (prior.Owner is null) exposed--;
                 // Even hidden contributors were retained. Every moved, replaced or
                 // retired entry was cloned above, so only untouched ones survive.
                 foreach (var contributor in prior.Contributors)
@@ -394,8 +402,16 @@ public sealed partial class TimberbornNativeMaterialRegistry
             foreach (var projection in incoming) AddProjection(entries[projection.EntityId], projection);
         }
         foreach (var pair in groups)
-            cells.Add(pair.Key, TimberbornMaterialResolver.Resolve(pair.Key, _baseline.GetCell(pair.Key), pair.Value));
-        return cells;
+        {
+            var cell = TimberbornMaterialResolver.Resolve(pair.Key, _baseline.GetCell(pair.Key), pair.Value);
+            if (cell.Owner is null) exposed++;
+            cells.Add(pair.Key, cell);
+        }
+#if WILDFIRE_VERIFY_PROJECTION
+        if (exposed != cells.Values.Count(cell => cell.Owner is null))
+            throw new InvalidOperationException("Exposed material coverage differs from a full scan.");
+#endif
+        return (cells, exposed);
 
         void AddProjection(Entry entry, TimberbornMaterialProjection projection)
         {

@@ -80,6 +80,31 @@ public sealed class NativeMaterialRegistryTests
     }
 
     [Fact]
+    public void MovingACoverOffScrapExposesWaterOnlyInTheNewRegistry()
+    {
+        var original = new TimberbornNativeMaterialRegistry(Grid, []);
+        var scrap = Project(TreeId, 10, TimberbornMaterialPart.RecoveredStock());
+        var building = TimberbornMaterialPart.Building("SmallWarehouse.IronTeeth");
+        var cover = Project(BuildingId, 10, building);
+        var away = Project(BuildingId, 11, building);
+        original.Reconcile([scrap, cover], []);
+        var uncovered = original.Rebuild(original.Baseline, [scrap, away]);
+        var covered = uncovered.Rebuild(original.Baseline, [scrap, cover]);
+        var water = new TimberbornInitialEnvironmentCapture(Grid, [], [], [new(10, 0, 0, 4, .5f, 0, 0)]);
+        var wet = uncovered.WithUpdates(new() { RefreshBaseline = true }, water);
+        Assert.Equal(WildfireMaterialClass.Water, wet.ResolveCell(10).Profile.MaterialClass);
+        Assert.Equal(WildfireMaterialClass.Empty, uncovered.ResolveCell(10).Profile.MaterialClass);
+        foreach (var dry in new[] { original, covered })
+        {
+            var raised = dry.WithUpdates(new() { RefreshBaseline = true }, water);
+            Assert.Same(dry.ResolveCell(10), raised.ResolveCell(10));
+            var moved = raised.Rebuild(raised.Baseline, [scrap, away]);
+            Assert.Equal(WildfireMaterialClass.Water, moved.ResolveCell(10).Profile.MaterialClass);
+            Assert.Equal(BuildingId, dry.ResolveCell(10).Owner!.Value.EntityId);
+        }
+    }
+
+    [Fact]
     public void MovingAnOverhangRechecksBothFootprintsButKeepsAnUntouchedTree()
     {
         var original = new TimberbornNativeMaterialRegistry(Grid, []);

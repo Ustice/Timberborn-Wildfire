@@ -412,6 +412,28 @@ public sealed partial class OwnedWorldAdvancementTests
         new(C, "SmallWarehouse.IronTeeth", TimberbornInitialBodyShape.Stockpile, [new(new(0, 0, 0), 5)], [],
             [new(new(TimberbornNativeInventoryRole.Stockpile, "Stockpile"), enabled, [new(good, amount)])], [new("Log", 3)]);
 
+    [Fact]
+    public void DeliveryKeepsTheCompiledDefinitionThroughReplantingButNeverCopiesStock()
+    {
+        var warehouse = Warehouse(2);
+        var registry = new TimberbornNativeMaterialRegistry(Grid, []);
+        registry.Reconcile([warehouse.Material, Tree(A, 3).Material], []);
+        var delivered = Warehouse(25);
+        delivered.ReuseStockMaterial(warehouse);
+        Assert.Same(warehouse.Material, delivered.Material);
+        Assert.False(delivered.SameReadings(warehouse));
+        Assert.Equal(25, delivered.Inventories.Single().Stock.Single().Amount);
+        var next = registry.Rebuild(registry.Baseline, [delivered.Material, Tree(B, 3).Material]);
+        Assert.Same(registry.ResolveCell(5), next.ResolveCell(5));
+        Assert.Equal(B, next.ResolveCell(3).Owner!.Value.EntityId);
+
+        foreach (var changed in new[] { Warehouse(0), Warehouse(25, "Plank"), Warehouse(25, enabled: false) })
+        {
+            changed.ReuseStockMaterial(delivered);
+            Assert.NotSame(delivered.Material, changed.Material);
+        }
+    }
+
     [Theory]
     [InlineData(1, "Log", true, true)]
     [InlineData(25, "Log", true, true)]

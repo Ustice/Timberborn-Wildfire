@@ -201,6 +201,17 @@ public sealed class TimberbornInitialMaterialBody
         }
     }
 
+    // A delivery changes the exact accounting row, but material compilation
+    // uses each present good once. Keep only the immutable definition when
+    // the roles, placement, body and goods still agree. Never copy stock.
+    internal void ReuseStockMaterial(TimberbornInitialMaterialBody previous)
+    {
+        if (previous._material is not null && Shape is (TimberbornInitialBodyShape.Structure or
+                TimberbornInitialBodyShape.Stockpile or TimberbornInitialBodyShape.RecoveredGoodStack) &&
+            CompareLayout(previous, exactStock: false) == MaterialLayoutChange.None)
+            _material = previous._material;
+    }
+
     // Compare one staging operation's native reads, never current quantities against saved accounting.
     internal bool SameReadings(TimberbornInitialMaterialBody other) =>
         CompareLayout(other, exactStock: true) == MaterialLayoutChange.None;
