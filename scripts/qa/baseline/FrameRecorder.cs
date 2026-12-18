@@ -29,6 +29,10 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
 {
     private readonly (int Frame, long Time, int Ticks, int Clock, bool Work, int Gc)[] _samples =
         new (int, long, int, int, bool, int)[60000];
+    // Update callbacks can move within a frame. Unity supplies the duration
+    // since the previous frame started, independent of callback order.
+    private readonly (int TickFrame, int DeltaUs)[] _unity = new (int, int)[60000];
+    private int _lastTickFrame;
     private const int Segment = 96;
     private readonly bool _sweep = File.Exists(Path.Combine(GroveDrill.Directory, "speed-sweep"));
     internal TickPhases Phases { private get; set; }
@@ -46,6 +50,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
 
     public void Tick()
     {
+        _lastTickFrame = Time.frameCount;
         _ticks++;
         Phases?.Late(_ticks);
         if (_budget is not null && _count > 0 && !_done) _budget.Measure(_ticks);
@@ -74,6 +79,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
             }
             if (_count == _samples.Length || now - _samples[0].Time > 720L * Stopwatch.Frequency && _count > 0)
                 throw new TimeoutException("Frame trial stalled");
+            _unity[_count] = (_lastTickFrame, (int)Math.Round(Time.unscaledDeltaTime * 1_000_000d));
             _samples[_count++] = (Time.frameCount, now, _ticks, time, hours.AreWorkingHours, GC.CollectionCount(GC.MaxGeneration));
             if (_sweep)
             {
@@ -104,11 +110,13 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
 
     private void Write()
     {
+        using var unity = new StreamWriter(Path.Combine(GroveDrill.Directory, "unity.tsv"));
         using var file = new StreamWriter(Path.Combine(GroveDrill.Directory, "native.tsv"));
         file.WriteLine($"frequency\t{Stopwatch.Frequency}");
         for (int i = 0; i < _count; i++)
         {
             var s = _samples[i];
+            unity.WriteLine($"{s.Frame}\t{_unity[i].TickFrame}\t{_unity[i].DeltaUs}");
             file.WriteLine($"{s.Frame}\t{s.Time}\t{s.Ticks}\t{s.Clock}\t{(s.Work ? 1 : 0)}\t{s.Gc}");
         }
     }
