@@ -103,41 +103,14 @@ internal sealed partial class BucketWalkBench : IDisposable
             if (saved != null) bell.Load(new EntityLoader(Record("Bell")));
         }
 
-        var manager = Empty<BehaviorManager>();
-        var equipment = new WardenEquipment(resources);
-        var worker = Empty<Worker>();
-        var hours = Empty<WorkerWorkingHours>();
-        var character = Empty<Character>();
-        var mortal = Empty<Mortal>();
-        var needs = Empty<NeedManager>();
-        var list = Empty<Needs>();
-        var navigator = Empty<Navigator>();
-        var walk = new WalkToPositionExecutor(new PositionDestinationFactory(navigation, null));
-        actor = new BorrowedDutyExecutor(new BorrowedDutyFixture(), field, resources, references, navigation, bell.Mobilization.Roster);
-        recovery = new BorrowedDutyBehavior(resources, references, Clock());
-        host.transform.position = new Vector3(4.5f, 1, .5f);
-        rig = WalkRig.Dry(host, out speed, owner, actor, recovery, manager, bucket, equipment, new Inventories(),
-            worker, character, mortal, needs, hours, navigator, walk, Empty<GoodCarrier>(), Empty<GoodReserver>(),
-            Empty<WorkRefuser>());
-        Set(actor.GetComponent<Citizen>(), "<AssignedDistrict>k__BackingField", district);
-        Set(worker, "<Workplace>k__BackingField", workplace);
-        Set(hours, "_ignoreWorkingHours", true);
-        Set(character, "<Alive>k__BackingField", true);
-        Set(mortal, "_character", character);
-        Set(list, "_needArray", Array.Empty<Need>());
-        Set(needs, "_needs", list);
-        worker.EnableComponent();
-        ConfigureStorage(bucket, Goods("Water"), "Water", "Wildfire.WardenEquipment");
-        equipment.InitializeInventory(bucket);
-        equipment.Awake();
-        WalkRig.BindFlatTerrain(navigator);
-        walk.Awake();
-        actor.Awake();
-        recovery.Awake();
-        Set(manager, "_rootBehaviors", AdultRoots());
-        recovery.PostInitializeEntity();
-        recovery.PrepareRecovery();
-        Require(recovery.RecoveryPrepared, recovery.UnsupportedReason ?? "Missing recovery");
+        (actor, recovery, rig, speed) = StaffRunner(host, owner, bucket, workplace, navigation);
+        var manager = actor.GetComponent<BehaviorManager>();
+        var worker = actor.GetComponent<Worker>();
+        if (saved != null || spare == null)
+        {
+            recovery.PrepareRecovery();
+            Require(recovery.RecoveryPrepared, recovery.UnsupportedReason ?? "Missing recovery");
+        }
         if (lane != null) fire = ResponseBoard.Grid.ToIndex(4, lane.FireRow, 3);
         board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
         if (withSupply)
@@ -159,7 +132,7 @@ internal sealed partial class BucketWalkBench : IDisposable
             Require(selector.TryFindTarget(origin, bell.Access.Accesses[0], out var warden) && warden == new WardenTarget(fire, approach),
                 "Warden could not use the corner");
         }
-        if (saved == null && spare != null) DispatchSpare(workplace);
+        if (saved == null && spare != null) DispatchWhileBusy(workplace, navigation);
         else if (saved == null && backup) DispatchTank(workplace, dryShore == null);
         else if (saved == null)
         {
@@ -195,6 +168,46 @@ internal sealed partial class BucketWalkBench : IDisposable
             legs++;
             Debug.Log($"BENCH bypass {legs} heading to {rig.Walker.PathCorners[rig.Walker.PathCorners.Count - 1].Position} hours={actor.ElapsedHours:F2}");
         };
+    }
+
+    private (BorrowedDutyExecutor, BorrowedDutyBehavior, WalkRig, WalkerSpeedManager) StaffRunner(
+        GameObject host, EntityComponent owner, Inventory bucket, Workplace workplace, INavigationService navigation)
+    {
+        var district = workplace.GetComponent<DistrictBuilding>().District;
+        var manager = Empty<BehaviorManager>();
+        var equipment = new WardenEquipment(resources);
+        var worker = Empty<Worker>();
+        var hours = Empty<WorkerWorkingHours>();
+        var character = Empty<Character>();
+        var mortal = Empty<Mortal>();
+        var needs = Empty<NeedManager>();
+        var list = Empty<Needs>();
+        var navigator = Empty<Navigator>();
+        var walk = new WalkToPositionExecutor(new PositionDestinationFactory(navigation, null));
+        var actor = new BorrowedDutyExecutor(new BorrowedDutyFixture(), field, resources, references, navigation, bell.Mobilization.Roster);
+        var recovery = new BorrowedDutyBehavior(resources, references, Clock());
+        host.transform.position = new Vector3(4.5f, 1, .5f);
+        var rig = WalkRig.Dry(host, out var speed, owner, actor, recovery, manager, bucket, equipment, new Inventories(),
+            worker, character, mortal, needs, hours, navigator, walk, Empty<GoodCarrier>(), Empty<GoodReserver>(),
+            Empty<WorkRefuser>());
+        Set(actor.GetComponent<Citizen>(), "<AssignedDistrict>k__BackingField", district);
+        Set(worker, "<Workplace>k__BackingField", workplace);
+        Set(hours, "_ignoreWorkingHours", true);
+        Set(character, "<Alive>k__BackingField", true);
+        Set(mortal, "_character", character);
+        Set(list, "_needArray", Array.Empty<Need>());
+        Set(needs, "_needs", list);
+        worker.EnableComponent();
+        ConfigureStorage(bucket, Goods("Water"), "Water", "Wildfire.WardenEquipment");
+        equipment.InitializeInventory(bucket);
+        equipment.Awake();
+        WalkRig.BindFlatTerrain(navigator);
+        walk.Awake();
+        actor.Awake();
+        recovery.Awake();
+        Set(manager, "_rootBehaviors", AdultRoots());
+        recovery.PostInitializeEntity();
+        return (actor, recovery, rig, speed);
     }
 
     private void StaffDistrict(EntityRegistry registry, DistrictCenter district, Workplace workplace, Inventory depot,
