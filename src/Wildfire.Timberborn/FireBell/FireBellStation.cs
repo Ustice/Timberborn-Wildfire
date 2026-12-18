@@ -72,6 +72,16 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
     // Transient survey order. No trip, worker or water is reserved here.
     internal int FirstWorkplace { get; set; }
     internal long LastRotation { get; set; } = -1;
+    // Navigation is per volunteer. Two workers can have different safe
+    // banks and tank entrances, even when both work at the same shop.
+    private readonly Dictionary<(Guid, bool), VolunteerRoutes> _searches = new();
+    internal VolunteerRoutes Routes(Guid worker, bool tank)
+    {
+        if (!_searches.TryGetValue((worker, tank), out var routes))
+            _searches.Add((worker, tank), routes = new());
+        return routes;
+    }
+
     internal int NextBlockedVolunteer { get; set; }
     internal int AlarmCell { get; set; } = -1;
 
@@ -89,6 +99,7 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
 
     internal void BeginSurvey()
     {
+        if (AlarmCell < 0) _searches.Clear();
         _staffing = null;
         AlarmCell = -1;
         Obstruction = null;
@@ -103,6 +114,7 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
 
     public void OnExitFinishedState()
     {
+        _searches.Clear();
         Finished = false;
         Returns.Disable();
         Mobilization.Roster.Bells.Remove(GetComponent<EntityComponent>().EntityId, this);

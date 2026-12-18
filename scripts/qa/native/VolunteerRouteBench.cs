@@ -24,7 +24,8 @@ internal static class VolunteerRouteBench
         var graph = new TerrainRoutes(new(9, 9, 5));
         var lane = Enumerable.Range(0, 7).Select(x => At(x, 4));
         var water = Enumerable.Range(1, 5).Select(x => At(x, 6));
-        var field = board.Field(new NativeResourceCoordinator(),
+        var resources = new NativeResourceCoordinator();
+        var field = board.Field(resources,
             graph.Connect(lane.Concat(water).Append(At(1, 5)).Append(At(5, 5))));
         var selector = new WardenTargetSelector(field);
         int cell = ResponseBoard.Grid.ToIndex(8, 4, 3);
@@ -49,9 +50,13 @@ internal static class VolunteerRouteBench
         var first = routes.Plan(field, home, start.Value, crowded, (_, _) => { inspected++; return true; }).ToArray();
         Require(inspected == 4, $"Inspected {inspected} sites with a blocked preview");
         Require(first.Length == 0, "The four nearer banks should all be cut off by smoke");
+        Require(!routes.Plan(field, home, start.Value, crowded, (_, _) => true).Any(),
+            "Paused survey advanced the preview");
+        Set(resources, "<FieldRevision>k__BackingField", 1L);
         var second = routes.Plan(field, home, start.Value, crowded, (_, _) => true).ToArray();
         Require(second.Length == 1 && second[0].Pickup == bank,
             "A second survey repeated the same four unsafe routes and missed the only safe bank");
+        routes = new VolunteerRoutes();
         bool Usable(Vector3Int input, Vector3 _) => input.y == 7;
         Require(routes.Plan(field, home, start.Value, crowded, Usable).Single().Pickup == bank,
             "Occupied water used up the preview before the open bank");
