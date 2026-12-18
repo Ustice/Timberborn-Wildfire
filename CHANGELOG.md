@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- With tank backup enabled, a Fire Bell explains when heat or fire damage is keeping spare water out of reach. Choose **Show closed tank** to find the nearest affected tank. The bell still reports its own closure separately.
+
 - Folktails can start a shore trip when their Fire Bell is full if another open bell in the district can take the water back. Burn reviews exclude tanks and bells selected for ignition when checking bucket storage.
 
 - Select a Fire Bell and choose **Find a nearby bank** to check for a bucket pickup before a fire. A blue water marker shows where a volunteer can stand.

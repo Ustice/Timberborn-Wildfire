@@ -39,6 +39,8 @@ Select a finished Fire Bell and enable **Allow tank water as backup** if you can
 
 A 30-unit tank needs at least 16 unreserved water at pickup. With 16 in stock and one already promised to a hauler, the volunteer walks home empty. With all 16 available, the volunteer takes one and leaves 15. Other workers can still drink or haul that water. Turning off backup stops new withdrawals. A volunteer already carrying a bucket can still throw it or return it.
 
+**A tank can have water and still be closed.** With backup enabled, select the Fire Bell. If no open tank has spare water, look for **Show closed tank**. The button shows the water level and moves the camera to the nearest tank in the district that has enough water but is closed by heat or fire damage. The bell and the tank can both be too hot. Once the fire cools, check each for damage. An open tank still needs a safe route from a volunteer’s workplace.
+
 **Keep the water close.** In a [Mac playtest with the same dry crossing](../scripts/qa/season/README.md#drinking-water-during-a-fire), volunteers used other banks first. Enabling backup gave them three extra pickups from tanks. They threw two of those buckets and returned one. The last flame disappeared sooner, but the same 81 trees died either way. In a separate settlement with a filled pond nearby, one shore bucket stopped the fire before it spread with either setting.
 
 In [one settlement with two copies of the same crossing](qa/settlement-season.md#december-14--clearing-smoke-after-burnout), the nearby basin made the difference between losing 81 trees and losing none. One volunteer put out the pine two fire steps before it would have spread. The others returned their water.
