@@ -3,6 +3,21 @@ using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Timberborn.Mapping;
 
+// A dispatch needs only ordered liquid contacts and the exact soil levels
+// queried by its drying group. A partial read must never masquerade as a
+// complete environment, which also carries terrain and contamination.
+internal interface IFuelMoisture
+{
+    IEnumerable<TimberbornInitialLiquidContact> ReadContacts();
+    float SoilMoistureAt(int cell);
+}
+
+public sealed partial class TimberbornInitialEnvironmentCapture : IFuelMoisture
+{
+    IEnumerable<TimberbornInitialLiquidContact> IFuelMoisture.ReadContacts() => ReadContacts();
+    float IFuelMoisture.SoilMoistureAt(int cell) => SoilMoistureAt(cell);
+}
+
 /// <summary>Project live water and soil moisture onto the material that will face this fire step.</summary>
 internal sealed class TimberbornFloodContact
 {
@@ -58,7 +73,7 @@ internal sealed class TimberbornFloodContact
         return contacts;
     }
 
-    public static void Append(List<FireSimChange> changes, TimberbornInitialEnvironmentCapture environment,
+    public static void Append(List<FireSimChange> changes, IFuelMoisture environment,
         FireSimSnapshot simulation, FireSimMaterialHandoffBatch? handoff, int dryingSeconds = NativeFireClock.DryingSeconds)
     {
         var arrivals = handoff?.Requests.ToDictionary(r => r.CellIndex);
@@ -95,7 +110,7 @@ internal sealed class TimberbornFloodContact
         foreach (var change in passive.Values) changes.Add(change);
     }
 
-    private static Dictionary<int, FireSimChange>? MoistureCandidates(TimberbornInitialEnvironmentCapture environment,
+    private static Dictionary<int, FireSimChange>? MoistureCandidates(IFuelMoisture environment,
         FireSimSnapshot simulation, Dictionary<int, FireSimMaterialHandoffRequest>? arrivals, int dryingSeconds)
     {
         Dictionary<int, FireSimChange>? candidates = null;

@@ -12,6 +12,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
 public sealed partial class TimberbornInitialEnvironmentCaptureProvider
 {
+    private sealed record Samples(Dictionary<int, float> Soil, List<TimberbornInitialLiquidContact> Wet) : IFuelMoisture
+    {
+        public IEnumerable<TimberbornInitialLiquidContact> ReadContacts() => Wet;
+        public float SoilMoistureAt(int cell) => Soil[cell];
+    }
+
     private TimberbornMaterialBaseline? _lastBaseline;
     private List<uint>? _lastSolid;
     private int _lastLiquidCount;
@@ -37,6 +43,12 @@ public sealed partial class TimberbornInitialEnvironmentCaptureProvider
         bool same = ReadWater(simulation, requests, before, wet);
         long end = Stopwatch.GetTimestamp();
 
+        var sparse = new List<FireSimChange>();
+        TimberbornFloodContact.Append(sparse, new Samples(soil, wet), simulation, handoff);
+        long plannedAt = Stopwatch.GetTimestamp();
+        if (!planned.SequenceEqual(sparse))
+            throw new InvalidOperationException("Sparse moisture commands differ from the accepted plan.");
+
         // Verify input identity, even for saturated fuel or a queued bucket that
         // hides an incorrect sample by producing the same final command.
         foreach (var pair in soil)
@@ -59,7 +71,7 @@ public sealed partial class TimberbornInitialEnvironmentCaptureProvider
         _lastLiquidCount = field.ReadContacts().Count(c => after.GetCell(c.CellIndex) != FireSimBaselineDefinition.OpenSoil);
         int arrivals = wet.Count(c => requests?.ContainsKey(c.CellIndex) == true);
         static long Us(long duration) => duration * 1_000_000 / Stopwatch.Frequency;
-        UnityEngine.Debug.Log($"wildfire_water_probe tick={simulation.Tick + 1} comparable={(comparable ? 1 : 0)} changed={(comparable && !same ? 1 : 0)} soil={soil.Count} liquid={_lastLiquidCount} wet={wet.Count} arrivals={arrivals} pending={simulation.PendingChanges.Length} commands={planned.Count} soil_us={Us(middle - start)} water_us={Us(end - middle)}");
+        UnityEngine.Debug.Log($"wildfire_water_probe tick={simulation.Tick + 1} comparable={(comparable ? 1 : 0)} changed={(comparable && !same ? 1 : 0)} soil={soil.Count} liquid={_lastLiquidCount} wet={wet.Count} arrivals={arrivals} pending={simulation.PendingChanges.Length} commands={planned.Count} soil_us={Us(middle - start)} water_us={Us(end - middle)} plan_us={Us(plannedAt - end)}");
     }
 
     private Dictionary<int, float> ReadDueSoil(FireSimSnapshot simulation,

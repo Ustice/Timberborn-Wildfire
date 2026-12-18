@@ -136,6 +136,22 @@ public sealed class FloodContactTests
         List<FireSimChange> serial = [];
         TimberbornFloodContact.Append(serial, field, sim, moves);
         Assert.Equal(serial, changes.Skip(1));
+
+        // Only these two drying cells survived the handoff. The queued
+        // bucket still combines with water at 8. The vacated source is dry
+        // from the planner's perspective even though its column is wet.
+        var sparse = new RestrictedReadings(field.ReadContacts().Where(c => c.CellIndex != 7),
+            new() { [0] = 0, [96] = 0 });
+        List<FireSimChange> selected = [];
+        TimberbornFloodContact.Append(selected, sparse, sim, moves);
+        Assert.Equal(serial, selected);
+    }
+
+    private sealed record RestrictedReadings(IEnumerable<TimberbornInitialLiquidContact> Contacts,
+        Dictionary<int, float> Soil) : IFuelMoisture
+    {
+        public IEnumerable<TimberbornInitialLiquidContact> ReadContacts() => Contacts;
+        public float SoilMoistureAt(int cell) => Soil[cell];
     }
 
     [Fact]
