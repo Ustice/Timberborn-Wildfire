@@ -20,6 +20,20 @@ public sealed class FireBrigadeWorkplace : BaseComponent, IAwakableComponent, IP
     public bool Supported { get; private set; }
     public bool Volunteers { get; private set; }
 
+    // A workplace may have employees starting on different sides of a fire.
+    // Only a survey from the new departure can authorize tank backup.
+    internal int FirstEmployee { get; private set; }
+
+    internal void StartAfter(BorrowedDutyExecutor previous)
+    {
+        FirstEmployee = 0;
+        var staff = Workplace.AssignedWorkers;
+        if (!previous || staff.Count < 2) return;
+        var prior = previous.GetComponent<Worker>();
+        for (int i = 0; i < staff.Count; i++)
+            if (ReferenceEquals(staff[i], prior)) { FirstEmployee = i + 1; return; }
+    }
+
     public void Awake()
     {
         Workplace = GetComponent<Workplace>();

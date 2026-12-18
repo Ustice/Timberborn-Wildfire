@@ -69,7 +69,7 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
     }
 
     internal BellStandby Standby { get; set; }
-    // Rotate the extra shoreline check without holding workers across refreshes.
+    // Transient survey order. No trip, worker or water is reserved here.
     internal int FirstWorkplace { get; set; }
     internal long LastRotation { get; set; } = -1;
     internal int NextBlockedVolunteer { get; set; }

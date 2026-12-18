@@ -47,6 +47,7 @@ internal sealed partial class BucketWalkBench
         original.OnExitFinishedState();
         var busy = new List<BorrowedDutyExecutor>();
         var objects = new List<GameObject>();
+        var workplaces = new List<Workplace>();
         Worker Working(Workplace workplace)
         {
             var resident = new GameObject("Busy employee");
@@ -74,36 +75,53 @@ internal sealed partial class BucketWalkBench
                 donor.SetVolunteers(true);
                 donor.OnEnterFinishedState();
                 jobs.EnableComponent();
+                workplaces.Add(jobs);
                 Set(jobs, "_assignedWorkers", new List<Worker> { Working(jobs) });
             }
             if (tank != null)
                 Set(ready, "_assignedWorkers", new List<Worker> { Working(ready), actor.GetComponent<Worker>() });
             original.OnEnterFinishedState();
+            workplaces.Add(ready);
             bell.AllowTankWater = tank != null;
-            void Survey(long revision)
+            long step = 0;
+            Workplace[] Survey()
             {
-                Set(resources, "<FieldRevision>k__BackingField", revision);
+                Set(resources, "<FieldRevision>k__BackingField", step);
                 Set(crews, "_nextRefresh", 0f);
                 crews.UpdateSingleton();
                 var report = crews.Observe(bell);
-                Debug.Log($"BENCH rotation revision={revision} tank={tank != null} staffed={bell.Staffing.Staffed} pending={report.Pending} ready={crews.IsArmedAt(ready)}");
-                Require(bell.Staffing.Staffed == shops && report.Pending == calls &&
+                var armed = workplaces.Where(crews.IsArmedAt).ToArray();
+                Require(bell.Staffing.Staffed == shops && report.Pending == calls && armed.Length == calls &&
                     report.Standby != BellStandby.Error, "Unexpected available water or crew limit");
+                return armed;
             }
-            Survey(1);
-            Require(!crews.IsArmedAt(ready), "Expected busy workplaces first");
-            Survey(1);
-            Require(!crews.IsArmedAt(ready), "Rotated calls while paused");
-            for (int i = 2; i <= shops && !crews.IsArmedAt(ready); i++) Survey(i);
-            Require(crews.IsArmedAt(ready), "Busy workplaces monopolized every bucket call");
+
+            Workplace[] previous = Array.Empty<Workplace>();
+            void WaitForCall()
+            {
+                for (int i = 0; i < shops; i++)
+                {
+                    step++;
+                    var armed = Survey();
+                    Require(armed.SequenceEqual(Survey()), "Rotated calls while paused");
+                    if (step == 1) Require(!crews.IsArmedAt(ready), "Expected busy workplaces first");
+                    else Require(armed.Except(previous).Count() == 1, "Expected one fresh call per survey");
+                    previous = armed;
+                    if (crews.IsArmedAt(ready)) return;
+                }
+                throw new InvalidDataException("Busy workplaces monopolized every bucket call");
+            }
+
+            WaitForCall();
             if (tank != null)
             {
-                // This call was surveyed for the busy colleague a tile away.
-                // The next time around the ready employee needs a fresh route.
+                // Only the first employee's position has been checked for a
+                // tank trip. The second employee needs a fresh survey.
                 Require(!crews.TryOffer(ready, actor) && tank.AmountInStock("Water") == 30, "Inherited an unsurveyed tank trip");
-                for (int i = shops + 1; i <= shops * 2; i++) Survey(i);
+                WaitForCall();
             }
             Require(crews.TryOffer(ready, actor), "Never surveyed the ready employee's departure");
+            Debug.Log($"BENCH rotation tank={tank != null} staffed={shops} calls={calls} answered={step}");
             Require(!actor.HasReservations && bucket.IsEmpty && crews.Observe(bell).Pending == calls - 1,
                 "Calling the next workplace changed water or exceeded the limit");
             foreach (var runner in busy)

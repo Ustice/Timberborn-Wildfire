@@ -55,13 +55,16 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         try
         {
             foreach (var bell in bells)
-                if (bell && bell.Finished) bell.BeginSurvey();
-            RefreshOffers();
-            foreach (var bell in bells)
             {
                 if (!bell || !bell.Finished) continue;
-                bell.Standby = Prepare(bell);
+                bell.BeginSurvey();
+                if (_offers.Count > 0) PassUnansweredCall(bell);
             }
+            // Always survey the shore again before authorizing tank backup.
+            foreach (var pair in _offers.ToArray())
+                if (pair.Value.Trip.FromTank || !OfferUsable(pair.Value)) _offers.Remove(pair.Key);
+            foreach (var bell in bells)
+                if (bell && bell.Finished) bell.Standby = Prepare(bell);
             // The next employee to ask for work may be a new hire. Prepare
             // recovery only at workplaces with an offer, before Decide runs.
             foreach (var workplace in _offers.Keys)
@@ -78,24 +81,27 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         }
     }
 
-    // An unanswered call owns no water. Let one other workplace try on
-    // the next survey after simulation advances, even on a one-bucket bank.
-    private void RefreshOffers()
+    // Rotate at most one unanswered call per bell after the field advances.
+    // Keep the others available while Timberborn finishes the workers' jobs.
+    private void PassUnansweredCall(FireBellStation bell)
     {
         long revision = _field.Revision;
-        foreach (var (workplace, offer) in _offers.ToArray())
+        if (bell.LastRotation == revision) return;
+        int pending = PendingCount(bell);
+        if (pending == 0 || !_field.Ready || !bell.HasKeeper) return;
+        bool otherWorkplaces = bell.Staffing.Staffed > pending;
+        Offer? oldest = null;
+        foreach (var offer in _offers.Values)
         {
-            var bell = offer.Bell;
-            bool rotate = bell && bell.Finished && offer.Revision != revision &&
-                bell.LastRotation != revision && bell.Staffing.Staffed > PendingCount(bell);
-            if (rotate)
-            {
-                bell.FirstWorkplace = Array.IndexOf(Roster.Workplaces.Snapshot, offer.Donor) + 1;
-                bell.LastRotation = revision;
-            }
-            // Always survey the shore again before authorizing tank backup.
-            if (rotate || offer.Trip.FromTank || !OfferUsable(offer)) _offers.Remove(workplace);
+            if (!ReferenceEquals(offer.Bell, bell) || offer.Revision == revision || !offer.Donor ||
+                (!otherWorkplaces && offer.Donor.Workplace.AssignedWorkers.Count < 2)) continue;
+            if (oldest is null || offer.Revision < oldest.Revision) oldest = offer;
         }
+        if (oldest is null) return;
+        _offers.Remove(oldest.Donor.Workplace);
+        bell.LastRotation = revision;
+        bell.FirstWorkplace = Array.IndexOf(Roster.Workplaces.Snapshot, oldest.Donor) + 1;
+        oldest.Donor.StartAfter(oldest.Actor);
     }
 
     public string Describe(FireBellStation bell, ILoc loc) => Describe(Observe(bell), loc);
@@ -197,8 +203,10 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             var donor = donors[(bell.FirstWorkplace + offset) % donors.Length];
             if (!Authorized(bell, donor)) continue;
             if (_offers.ContainsKey(donor.Workplace)) continue;
-            foreach (var worker in donor.Workplace.AssignedWorkers.ToArray())
+            var employees = donor.Workplace.AssignedWorkers.ToArray();
+            for (int i = 0; i < employees.Length; i++)
             {
+                var worker = employees[(donor.FirstEmployee + i) % employees.Length];
                 var actor = worker.GetComponent<BorrowedDutyExecutor>();
                 if (actor is null || _active.ContainsKey(actor) || !actor.CanReceiveWaterOffer(donor.Workplace)) continue;
                 var origin = actor.ResponseOrigin;
