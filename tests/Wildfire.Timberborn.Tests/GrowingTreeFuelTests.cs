@@ -29,6 +29,34 @@ public sealed class GrowingTreeFuelTests
         return new(world, (_, roles) => new(roles, null, dead, true, progress, false, false, false));
     }
 
+    [Fact]
+    public void ExactGrowthAndDeathCanRepeatOnlyForTheSameStandingTreeAndRoles()
+    {
+        var readings = new PlantObservationCache();
+        var tree = Pine(.1f);
+        var roles = new TimberbornBodyInventoryDeclarations(Tree, []);
+        Assert.True(readings.TryObserveStandingTree(tree, roles, .1f, false));
+        var first = readings.Current!;
+        Assert.True(readings.TryObserveStandingTree(tree, roles, .1f, false));
+        Assert.Same(first, readings.Current);
+        Assert.True(readings.TryObserveStandingTree(tree, roles, .2f, false));
+        Assert.Equal(.2f, readings.Current!.InitialGrowthProgress);
+        Assert.Equal(.1f, first.InitialGrowthProgress);
+        Assert.True(readings.TryObserveStandingTree(tree, roles, .2f, true));
+        Assert.True(readings.Current!.IsDead);
+        Assert.False(readings.TryObserveStandingTree(tree, roles, .34f, true));
+        Assert.False(readings.TryObserveStandingTree(Pine(.7f), roles, .2f, true));
+
+        var replacement = new TimberbornBodyInventoryDeclarations(Tree, []);
+        Assert.True(readings.TryObserveStandingTree(tree, replacement, .2f, true));
+        Assert.Same(replacement.Declarations, readings.Current!.Inventories);
+        var remnant = new NativePlantState(TimberbornInitialCaptureExclusion.TreeLeftover, true, true, .2f, false, true, true);
+        readings.Observe(remnant, replacement);
+        Assert.True(readings.TryObserveStandingTree(tree, replacement, .2f, true));
+        Assert.Null(readings.Current!.Exclusion);
+        Assert.False(readings.Current.SupportsHarvestedTreeStock);
+    }
+
     [Theory]
     [InlineData(0f, 1)]
     [InlineData(.00249928236f, 1)]

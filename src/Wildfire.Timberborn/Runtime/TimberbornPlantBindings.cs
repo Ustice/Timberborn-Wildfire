@@ -60,11 +60,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 entity.GetComponent<Growable>(), entity.GetComponent<LivingNaturalResource>(), PlantTemplate.Observe(entity, body.SpecId));
         }
 
-        private TimberbornRetainedBodyObservation? _lastObservation;
+        private PlantObservationCache _observations;
         private PlantReadToken? _paired;
 
         internal TimberbornRetainedBodyObservation PairedState(PlantReadToken token) =>
-            ReferenceEquals(_paired, token) && _lastObservation is { } current ? current :
+            ReferenceEquals(_paired, token) && _observations.Current is { } current ? current :
                 throw new InvalidOperationException("Plant reading is not from the current native walk.");
 
         // Called only after Matches succeeds in this synchronous dispatch.
@@ -83,7 +83,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             bool empty = harvested && Stack!.Inventory.IsEmpty && !body.Inventories.Any(value => value.Stock.Count != 0);
             var state = new NativePlantState(exclusion, CurrentDeath(owner, body.Shape, Life), tree,
                 CurrentGrowth(owner, Growth), supported && !tree, empty, harvested);
-            return Publish(state, declarations, token);
+            var observation = _observations.Observe(state, declarations);
+            _paired = token;
+            return observation;
         }
 
         // One clock reading governs both the fuel height and exact lifecycle
@@ -93,23 +95,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal bool TryStageStandingTree(TimberbornInitialMaterialBody body,
             TimberbornBodyInventoryDeclarations declarations, PlantReadToken token)
         {
-            float? growth = Growth?.GrowthProgress;
-            if (!body.MatchesFuelHeight(growth)) return false;
-            ObserveStandingTree(declarations, growth, token);
-            return true;
-        }
-
-        private TimberbornRetainedBodyObservation ObserveStandingTree(
-            TimberbornBodyInventoryDeclarations declarations, float? growth, PlantReadToken? token) =>
-            Publish(new NativePlantState(null, Life!.IsDead, Tree: true, growth,
-                FieldPlant: false, Empty: false, Harvested: false), declarations, token);
-
-        private TimberbornRetainedBodyObservation Publish(NativePlantState state,
-            TimberbornBodyInventoryDeclarations declarations, PlantReadToken? token)
-        {
-            _lastObservation = state.Observe(declarations, _lastObservation);
+            if (!_observations.TryObserveStandingTree(body, declarations, Growth?.GrowthProgress, Life!.IsDead))
+                return false;
             _paired = token;
-            return _lastObservation;
+            return true;
         }
 
         // Includes Unity object validity and lookups that can populate the component cache.
