@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Folktails bucket markers follow moving volunteers more closely, including when a beaver turns back with unused water.
+
 - Gatherer Flags explain when living plants are keeping all the nearby fertile ash. They also show space reserved for incoming ash and when a plant priority gives other gathering the first turn.
 
 - During a large fire, volunteers and Wardens keep looking for a reachable flame if the nearest 32 are out of reach.
