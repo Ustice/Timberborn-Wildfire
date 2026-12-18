@@ -230,6 +230,7 @@ public sealed class TimberbornInitialMaterialBody
                 if (!a.SameDeclaration(b)) return MaterialLayoutChange.Yield;
                 continue;
             }
+            if (!exactStock && TimberbornPassiveMaterialPolicy.SameInertYieldLayout(this, a, b)) continue;
             // A disabled yielder exposes zero even if resources remain.
             if (a.YieldEnabled != b.YieldEnabled) return MaterialLayoutChange.YieldAvailability;
             if (a.ActualAmount != b.ActualAmount) return MaterialLayoutChange.YieldAmount;

@@ -13,6 +13,7 @@ public sealed class NativeYieldCaptureTests
         var entityType = native.Type("Timberborn.EntitySystem", "Timberborn.EntitySystem.EntityComponent");
         var entity = RuntimeHelpers.GetUninitializedObject(entityType);
         var (cache, components) = Cache(native, entity);
+        Bind(native, entity, cache);
         Bind(native, native.Yielder, cache);
         const BindingFlags methods = BindingFlags.Static | BindingFlags.NonPublic;
         var capture = provider.GetMethod("CaptureNamedYield", methods)!;
@@ -24,18 +25,31 @@ public sealed class NativeYieldCaptureTests
         var compare = provider.GetMethod("MatchYielders", methods)!;
         var owner = Activator.CreateInstance(compare.GetParameters()[0].ParameterType,
             BindingFlags.NonPublic | BindingFlags.Instance, null, [entity], null)!;
-        bool Matches() => (bool)compare.Invoke(null, [owner, saved, yielders, null, null])!;
+        var worker = owner.GetType().GetMethod("SharedCacheOnly", methods)!.Invoke(null, [entity])!;
+        bool supported = owner.GetType().GetField("Cache", methods)!.GetValue(null) is not null;
+        bool Matches(object reader) => (bool)compare.Invoke(null, [reader, saved, yielders, null, null])!;
+        void Check(bool expected)
+        {
+            Assert.Equal(expected, Matches(owner));
+            Assert.Equal(supported && expected, Matches(worker));
+        }
 
-        Assert.True(Matches());
+        Check(true);
         native.Decrease(1);
-        Assert.False(Matches());
+        Check(false);
         native.YielderType.GetMethod("ResetYield")!.Invoke(native.Yielder, null);
-        Assert.True(Matches());
+        Check(true);
         native.EnabledField.SetValue(native.Yielder, false);
-        Assert.False(Matches());
+        Check(false);
         native.EnabledField.SetValue(native.Yielder, true);
+
+        // A new cache resolving to the same entity is valid only after a serial read.
+        Bind(native, native.Yielder, Cache(native, entity).Cache);
+        Assert.False(Matches(worker));
+        Assert.True(Matches(owner));
+        Bind(native, native.Yielder, cache);
         components[0] = RuntimeHelpers.GetUninitializedObject(entityType);
-        Assert.False(Matches());
+        Assert.False(Matches(owner));
     }
 
     [Theory]

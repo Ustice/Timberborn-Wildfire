@@ -17,10 +17,26 @@ internal static class TimberbornPassiveMaterialPolicy
         _ => throw new ArgumentOutOfRangeException(nameof(shape)),
     };
 
+    private static bool InertBody(TimberbornInitialMaterialBody body) =>
+        IsPassiveShape(body.Shape) && body.ConstructionResources is null &&
+        body.BodyProfile is { FuelValue: 0, Flammability: 0, DamageCapacity: 0 };
+
+    private static bool InertGood(TimberbornResourceFuelProfile profile) =>
+        profile is { Known: true, FuelValue: 0, Flammability: 0, Explosive: false, Contaminated: false };
+
+    // Called after matching identity, footprint, construction and yield count.
+    // A ruin occupies the same cells as scrap is removed. Let depletion,
+    // role changes and stock remain subject to the full comparison.
+    internal static bool SameInertYieldLayout(TimberbornInitialMaterialBody body,
+        TimberbornNamedYieldMaterial before, TimberbornNamedYieldMaterial after) =>
+        body.Yields.Count == 1 && body.Inventories.Count == 0 && InertBody(body) &&
+        before.Role == TimberbornCapturedYieldRole.Unclassified && before.SameDeclaration(after) &&
+        before.YieldEnabled && after.YieldEnabled && before.ActualAmount > 0 && after.ActualAmount > 0 &&
+        before.GoodProfile.ResourceId == before.DeclaredGoodId && InertGood(before.GoodProfile);
+
     internal static void RequireInert(TimberbornInitialMaterialBody body)
     {
-        if (!IsPassiveShape(body.Shape) || body.ConstructionResources is not null || body.BodyProfile.FuelValue != 0 || body.BodyProfile.Flammability != 0 ||
-            body.BodyProfile.DamageCapacity != 0)
+        if (!InertBody(body))
             throw new NotSupportedException("Passive native occupancy cannot contain a burnable body definition.");
         RequireInertContents(body);
     }
@@ -40,7 +56,7 @@ internal static class TimberbornPassiveMaterialPolicy
     {
         TimberbornMaterialProjectionCompiler.RequireGood(good);
         var profile = TimberbornResourceFuelCatalog.Default.Lookup(good);
-        if (profile.FuelValue != 0 || profile.Flammability != 0 || profile.Explosive || profile.Contaminated)
+        if (!InertGood(profile))
             throw new NotSupportedException("Passive native occupancy has material requiring a concrete consequence route.");
     }
 }
