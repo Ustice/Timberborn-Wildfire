@@ -20,6 +20,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
     private readonly NativeResourceCoordinator _resources;
     private readonly Dictionary<Workplace, Offer> _offers = new();
     private readonly Dictionary<BorrowedDutyExecutor, FireBellStation> _active = new();
+    private readonly List<BorrowedDutyExecutor> _departed = new();
     private float _nextRefresh;
     private bool _failed;
 
@@ -31,6 +32,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
     {
         _offers.Clear();
         _active.Clear();
+        _departed.Clear();
         Roster.Bells.Clear();
         Roster.Workplaces.Clear();
         _failed = false;
@@ -39,16 +41,19 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
 
     public void UpdateSingleton()
     {
-        foreach (var pair in _active.ToArray())
+        // RequestCancel only marks the trip. Defer removals so a running
+        // brigade needs no new snapshot on each rendered frame.
+        foreach (var (actor, station) in _active)
         {
-            if (!pair.Key || pair.Key.Phase == BorrowedDutyPhase.Idle) { _active.Remove(pair.Key); continue; }
-            if (pair.Key.Rejoining)
+            if (!actor || actor.Phase == BorrowedDutyPhase.Idle) _departed.Add(actor);
+            else if (actor.Rejoining)
             {
-                if (!pair.Key.NativeExecutionOwned) _active.Remove(pair.Key);
-                continue;
+                if (!actor.NativeExecutionOwned) _departed.Add(actor);
             }
-            if (!pair.Value || !pair.Value.HasKeeper || !_field.Ready) pair.Key.RequestCancel();
+            else if (!station || !station.HasKeeper || !_field.Ready) actor.RequestCancel();
         }
+        foreach (var actor in _departed) _active.Remove(actor);
+        _departed.Clear();
         if (_failed || Time.unscaledTime < _nextRefresh) return;
         _nextRefresh = Time.unscaledTime + .5f;
         var bells = Roster.Bells.Snapshot;
