@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from frame_windows import Window, by_speed, measure, paired_sweep, summary
+from frame_windows import Window, by_speed, measure, paired_sweep, stalls_by_cost, summary
 
 
 class FrameWindowsTests(unittest.TestCase):
@@ -54,12 +54,34 @@ class FrameWindowsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             by_speed(rows[:-1])
 
+    def test_phase_cost_uses_whole_window_and_excludes_speed_changes(self):
+        def active(t):
+            return t * 3 // 5 != (t - 1) * 3 // 5
+
+        def recording(slow):
+            return [Window(t, active(t), (16,), (17, 25 if t in slow else 16)) for t in range(1, 288)]
+
+        a, b = recording({2, 4}), recording({4, 5, 96, 192})
+        deltas = [dict(due=active(t), regularToScheduling=7.999) for t in range(1, 289)]
+        deltas[1]["regularToScheduling"] = -0.01
+        deltas[4]["regularToScheduling"] = 8
+        self.assertEqual(stalls_by_cost(a, b, deltas), [
+            dict(fromMs=-1, count=1, controlOnly=1, wildfireOnly=0, both=0, neither=0),
+            dict(fromMs=7, count=169, controlOnly=0, wildfireOnly=0, both=1, neither=168),
+            dict(fromMs=8, count=1, controlOnly=0, wildfireOnly=1, both=0, neither=0),
+        ])
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            stalls_by_cost(a, b, deltas[:-1])
+        deltas[1]["due"] = False
+        with self.assertRaisesRegex(ValueError, "Misaligned"):
+            stalls_by_cost(a, b, deltas)
+
     def test_only_pairs_recorders_using_the_same_clocks(self):
         with TemporaryDirectory() as root:
             a, b = Path(root) / "a", Path(root) / "b"
             a.mkdir()
             b.mkdir()
-            self.assertIsNone(paired_sweep(a, b))
+            self.assertIsNone(paired_sweep(a, b, []))
             (a / "unity.tsv").touch()
             with self.assertRaisesRegex(ValueError, "Mixed Unity"):
-                paired_sweep(a, b)
+                paired_sweep(a, b, [])

@@ -1,7 +1,9 @@
 """Compare callback gaps with Unity frame starts across complete native ticks."""
 import argparse
 import json
+from collections import defaultdict
 from dataclasses import dataclass
+from math import floor, isfinite
 from pathlib import Path
 from statistics import median
 
@@ -77,12 +79,36 @@ def by_speed(windows):
     return result
 
 
-def paired_sweep(control, wildfire):
+def stalls_by_cost(control, wildfire, deltas):
+    """Join the extra callback time to complete frame windows at the same tick."""
+    require(len(control) == len(wildfire) == 287 and len(deltas) == 288, "Incomplete speed sweep")
+    bands = defaultdict(list)
+    for tick, (a, b, change) in enumerate(zip(control, wildfire, deltas), 1):
+        require(a.tick == b.tick == tick and a.due == b.due == change["due"], "Misaligned phase and frame ticks")
+        if not a.due or tick % 96 == 0:
+            continue
+        cost = change["regularToScheduling"]
+        require(isfinite(cost), "Invalid phase difference")
+        # Preserve negative deltas. A later slow frame still counts against
+        # this tick even if the singleton callback itself finished on time.
+        bands[floor(cost)].append((max(a.frames), max(b.frames)))
+
+    return [dict(fromMs=lower, count=len(peaks),
+                 controlOnly=sum(a >= 25 > b for a, b in peaks),
+                 wildfireOnly=sum(b >= 25 > a for a, b in peaks),
+                 both=sum(a >= 25 and b >= 25 for a, b in peaks),
+                 neither=sum(a < 25 and b < 25 for a, b in peaks))
+            for lower, peaks in sorted(bands.items())]
+
+
+def paired_sweep(control, wildfire, deltas):
     available = [(root / "unity.tsv").is_file() for root in (control, wildfire)]
     require(available[0] == available[1], "Mixed Unity frame recordings")
     if not available[0]:
         return None  # Earlier recorders only measured callback intervals.
-    return dict(control=by_speed(read(control, 288)), wildfire=by_speed(read(wildfire, 288)))
+    a, b = read(control, 288), read(wildfire, 288)
+    return dict(control=by_speed(a), wildfire=by_speed(b),
+                scheduledByAddedMs=stalls_by_cost(a, b, deltas))
 
 
 if __name__ == "__main__":

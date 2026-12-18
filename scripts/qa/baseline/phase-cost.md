@@ -1,0 +1,63 @@
+# When did the extra work coincide with a long frame?
+
+Run the [phase comparison](README.md) on two recorder trials from the same opening.
+
+```sh
+python3 -B scripts/qa/baseline/phases.py CONTROL_TRIAL WILDFIRE_TRIAL
+```
+
+For recordings with Unity timestamps, `frameWindows.scheduledByAddedMs`
+pairs complete windows by tick. It includes 57 scheduled ticks per speed
+and excludes speed changes. A window includes the tick frame and later
+frames before the next tick. A long frame anywhere in that window counts
+once, even when the tick frame itself finished quickly.
+
+The cost is the difference in elapsed time from the regular singleton
+callback to the scheduling callback at the same tick in the two runs.
+Each `fromMs` starts a one-millisecond interval. For example, 7 includes
+7.0 through just under 8.0 ms. Negative differences stay in the report.
+The four counts say whether a frame reached 25 ms only in the control,
+only with Wildfire, in both runs or in neither.
+
+## Fresh Plains before ignition
+
+Three downloaded Mac builds ran on the same Easy Folktails opening with
+13 residents, Timberborn Experimental 1.1.2.9, VSync and 1920×1080.
+They share one recorder-only control. No scheduled control window
+reached 25 ms. Each cell counts affected windows over all windows
+in that range of measured extra time, pooling the three speeds.
+
+| Build | Under 7 ms | 7 to under 8 ms | 8 ms or more |
+| --- | ---: | ---: | ---: |
+| 0.1.0.67 | 1 / 7 | 5 / 14 | 150 / 150 |
+| 0.1.0.68 | 17 / 33 | 22 / 24 | 113 / 114 |
+| 0.1.0.71 | 5 / 22 | 12 / 24 | 123 / 125 |
+
+On 0.1.0.71, 40, 50 and 50 of the 57 scheduled windows reached
+25 ms at 1×, 2× and 3× respectively. Six reached 50 ms. No collection
+was recorded. These are separate runs. Background load and work from
+other singletons can lengthen both the measured phase and the frame.
+The table suggests testing costs well below 7 ms on this machine.
+It cannot predict the effect of saving a particular millisecond.
+
+## Testing earlier collection of plant readings
+
+Four private 360-tick runs on the same opening at 3× tried to assemble
+the lifecycle observations while checking native bodies. Each compared
+one variant with the ordinary path in the same colony. The
+[paired method](frame-windows.md#comparing-whole-fire-steps) used
+steps 9–212, including membership changes. Positive values mean the
+candidate took less time at the paired median.
+
+| Where the observations were collected | Dispatch saving | Faster pairs | Periods ≥25 ms, ordinary → candidate |
+| --- | ---: | ---: | ---: |
+| Alongside growth readings | 0.38 ms | 61 / 102 | 99 → 97 |
+| Also stage simple bodies and skip a second visit to matched trees | 0.47 ms | 61 / 102 | 86 → 78 |
+| Only after both readers agreed | −0.01 ms | 51 / 102 | 100 → 99 |
+| Stage trees early and discard rejected readings | 0.34 ms | 60 / 102 | 100 → 100 |
+
+The final variant saved 0.50 ms when assembling the lifecycle snapshot.
+Part of that work moved into the preceding checks. Each arm still had
+a median peak Unity interval of about 33.36 ms. We dropped the extra
+storage and invalidation path. Future experiments should measure the
+whole frame window, including the frames after the native tick.

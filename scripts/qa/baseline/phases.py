@@ -73,8 +73,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
     summary = compare_local(args.control, args.wildfire)
     a, b = read(args.control), read(args.wildfire)
-    summary["phases"] = dict(control=summarize(a), wildfire=summarize(b), paired=summarize(differences(a, b)))
-    windows = paired_sweep(args.control, args.wildfire)
+    deltas = differences(a, b)
+    summary["phases"] = dict(control=summarize(a), wildfire=summarize(b), paired=summarize(deltas))
+    windows = paired_sweep(args.control, args.wildfire, deltas)
     if windows is not None:
         summary["frameWindows"] = windows
     print(json.dumps(summary, indent=2))

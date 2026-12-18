@@ -592,3 +592,5 @@ spent 320 ms rechecking native bodies and 11 ms on closure. Including
 that step, mean dispatch rose from 77.76 to 79.44 ms. This shows a
 repeatable saving in closure checks but does not establish fewer
 visible pauses or any benefit on a fresh map.
+
+[Compare paired frame windows by added processing time](phase-cost.md)
