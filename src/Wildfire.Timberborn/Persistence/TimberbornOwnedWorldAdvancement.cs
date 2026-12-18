@@ -121,7 +121,10 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         IReadOnlyCollection<Guid> eligible, bool requireExistingBindings, bool checkStagedHistory, bool parallelIndex)
     {
         var history = checkpoint.History;
-        TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(checkpoint.Bindings, current);
+        // Only this registry's own published version 1 proves that no slot
+        // has a harvested generation. Independent inputs still need a full scan.
+        if (checkpoint.Bindings.Version != 1 || !ReferenceEquals(checkpoint.Bindings, Registry.CaptureBindings()))
+            TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(checkpoint.Bindings, current);
         var projection = TimberbornOwnedRemnantValidation.CreatePlan(current, history, checkpoint.Consequences);
         MarkStage("project");
         var registry = StageRegistry(current.CurrentWorld.Environment, checkpoint.Bindings, current.RetainedBodies,
