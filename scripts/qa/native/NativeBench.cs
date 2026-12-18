@@ -60,10 +60,10 @@ public static class NativeBench
         Debug.Log($"BENCH complete {phase}");
     }
 
-    internal static IGoodService Goods(string id)
+    internal static IGoodService Goods(params string[] ids)
     {
         var goods = (IGoodService)FormatterServices.GetUninitializedObject(typeof(GoodAmount).Assembly.GetType("Timberborn.Goods.GoodService", true));
-        Set(goods, "_goodSpecsById", new Dictionary<string, GoodSpec> { [id] = new GoodSpec { Id = id } });
+        Set(goods, "_goodSpecsById", ids.ToDictionary(id => id, id => new GoodSpec { Id = id }));
         return goods;
     }
 
@@ -72,15 +72,20 @@ public static class NativeBench
 
     internal static void ConfigureStorage(Inventory bucket, IGoodService goods, StorableGood good, string name, int capacity = 1)
     {
+        PrepareStorage(bucket, goods);
+        var initializer = new InventoryInitializerFactory(goods).Create(bucket, capacity, name);
+        initializer.AddAllowedGood(new StorableGoodAmount(good, capacity));
+        initializer.Initialize();
+        bucket.Enable();
+    }
+
+    internal static void PrepareStorage(Inventory bucket, IGoodService goods)
+    {
         var serializer = new GoodAmountSerializer(new SerializedGoodValueSerializer(goods));
         foreach (string field in new[] { "_storage", "_reservedStock", "_reservedCapacity" })
             Set(bucket, field, new GoodRegistry());
         Set(bucket, "_allowedGoods", new StorableGoodRegistry());
         Set(bucket, "_goodRegistryValueSerializer", new GoodRegistryValueSerializer(serializer));
-        var initializer = new InventoryInitializerFactory(goods).Create(bucket, capacity, name);
-        initializer.AddAllowedGood(new StorableGoodAmount(good, capacity));
-        initializer.Initialize();
-        bucket.Enable();
     }
 
     internal static SerializedWorld ReadWorld(string file)

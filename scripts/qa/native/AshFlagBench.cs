@@ -2,7 +2,9 @@ using System.Collections.Immutable;
 using System.Reflection;
 using Timberborn.BlockSystem;
 using Timberborn.BlueprintSystem;
+using Timberborn.Carrying;
 using Timberborn.Common;
+using Timberborn.EntitySystem;
 using Timberborn.Gathering;
 using Timberborn.Goods;
 using Timberborn.InventorySystem;
@@ -28,11 +30,13 @@ internal static class AshFlagBench
     {
         var flag = new GameObject("Gatherer Flag");
         var crop = new GameObject("Carrot");
-        try { Check(root, flag, crop); }
+        var worker = new GameObject("Gatherer");
+        try { Check(root, flag, crop, worker); }
         finally
         {
             UnityEngine.Object.DestroyImmediate(flag);
             UnityEngine.Object.DestroyImmediate(crop);
+            UnityEngine.Object.DestroyImmediate(worker);
         }
     }
 
@@ -46,7 +50,14 @@ internal static class AshFlagBench
         return part;
     }
 
-    private static void Check(VisualElement root, GameObject flag, GameObject crop)
+    private static GatherableSpec Choice(string name)
+    {
+        var blueprint = new Blueprint(name, new ComponentSpec[] { new GatherableSpec(),
+            new TemplateSpec { TemplateName = name } }, ImmutableArray<Blueprint>.Empty);
+        return blueprint.GetSpec<GatherableSpec>();
+    }
+
+    private static void Check(VisualElement root, GameObject flag, GameObject crop, GameObject worker)
     {
         var words = (ILoc)Activator.CreateInstance(typeof(ILoc).Assembly.GetType("Timberborn.Localization.Loc", true), true);
         words.Initialize(new Dictionary<string, string>
@@ -58,7 +69,10 @@ internal static class AshFlagBench
             ["Wildfire.Ash.Range"] = "Range {0}",
             ["Wildfire.Ash.FindFertile"] = "Find {0}",
             ["Wildfire.Ash.FindTainted"] = "Clean up {0}",
-            ["Wildfire.Ash.Choose"] = "Automatic"
+            ["Wildfire.Ash.Choose"] = "Automatic",
+            ["Wildfire.Ash.NoTainted"] = "No dirty ash {0}",
+            ["Wildfire.Ash.PlantsFirst"] = "Plants first",
+            ["Wildfire.Ash.Reserved"] = "Reserved {0}"
         });
         var board = new ResponseBoard();
         var resources = new NativeResourceCoordinator();
@@ -76,10 +90,14 @@ internal static class AshFlagBench
         var output = new FertileAshOutput();
         var priority = new GatherablePrioritizer();
         var store = Empty<Inventory>();
-        BindWithLookups(flag, new[] { typeof(AshHarvestExecutor) }, At(new(1, 3, 1)), priority, store, output, new Inventories());
-        ConfigureStorage(store, Goods("FertileAsh"), StorableGood.CreateAsTakeable("FertileAsh"),
-            FertileAshOutput.InventoryName, FertileAshOutput.Capacity);
-        output.InitializeInventory(store);
+        var building = Empty<EntityComponent>();
+        SetState(building, "_entityState", "Initialized");
+        BindWithLookups(flag, new[] { typeof(AshHarvestExecutor) }, building, At(new(1, 3, 1)),
+            priority, store, output, new Inventories());
+        var goods = Goods("FertileAsh", "ContaminatedAsh");
+        PrepareStorage(store, goods);
+        new FertileAshOutputInitializer(new InventoryInitializerFactory(goods)).Initialize(output, store);
+        output.OnEnterFinishedState();
 
         int bed = ResponseBoard.Grid.ToIndex(soil.x, soil.y, soil.z);
         var clean = WildfireTransportFieldState.Empty with { Ash = 2 };
@@ -96,6 +114,46 @@ internal static class AshFlagBench
         Debug.Log($"BENCH ash protected visible={Visible(view)} text={Text()}");
         Require(Visible(view) && Text().Contains("Protected 2") && !view.Query<Button>().ToList().Any(Visible),
             "The flag hid the only ash or offered to harvest fertilizer");
+
+        string Refresh()
+        {
+            Set(panel, "_next", 0f);
+            panel.UpdateFragment();
+            return Visible(view) ? Text().Replace("\n", " / ") : "";
+        }
+        var loose = ResponseBoard.Grid.ToIndex(3, 3, 1);
+        board.Air[loose] = (clean with { Ash = 1 }).Pack();
+        ash.SyncFromTransportFields(2, board.Air);
+        Require(Refresh().Contains("Automatic") && view.Query<Button>().ToList().Single(Visible).text == "Find 1",
+            "Loose and protected ash must be separate");
+        priority.PrioritizeGatherable(Choice("BlueberryBush"));
+        Require(Refresh().Contains("Plants first") && !Text().Contains("Automatic"), "Stale automatic order");
+        priority.PrioritizeGatherable(Choice("ContaminatedAshField"));
+        Require(Refresh().Contains("No dirty ash") && !Text().Contains("Plants first"), "Stale berry order");
+        priority.PrioritizeGatherable(null);
+        Require(Refresh().Contains("Automatic"), "Did not resume automatic gathering");
+
+        // The stock stays at zero until physical deposit. Supply the
+        // collection receipt here and exercise the same native cargo.
+        var cycle = new AshHarvestCycle();
+        var hands = Empty<GoodCarrier>();
+        var reserver = Empty<GoodReserver>();
+        Bind(worker, hands, reserver);
+        var cargo = new AshHarvestCargo(hands, reserver, resources, cycle);
+        Require(cargo.TryReserve(store, cycle.Begin), "No ash reservation");
+        cycle.Arrived(true);
+        cycle.Advance(.1f);
+        cargo.Receive(1);
+        board.Air[bed] = board.Air[loose] = 0;
+        ash.SyncFromTransportFields(3, board.Air);
+        var carrying = Refresh();
+        Debug.Log("BENCH ash incoming " + carrying);
+        Require(carrying.Contains("Stock 0/20") && carrying.Contains("Reserved 1") && cargo.IsOwnedUnit &&
+            !view.Query<Button>().ToList().Any(Visible), "Last pickup disappeared or counted as stock");
+        Require(cargo.TryDeposit() && !hands.IsCarrying, "Lost native ash deposit");
+        var delivered = Refresh();
+        Require(delivered.Contains("Stock 1/20") && !delivered.Contains("Reserved"), "Stale reservation");
+        Debug.Log("BENCH ash delivered " + delivered);
         panel.ClearFragment();
         view.RemoveFromHierarchy();
     }
