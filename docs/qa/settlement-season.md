@@ -2856,3 +2856,17 @@ The [tank filter replay](../../scripts/qa/season/README.md#reload-while-all-four
 Without loading, the two empty volunteers reached their workplaces at steps 15 and 17. Reloading in 0.1.0.90 dropped the second volunteer’s duty at the pond on step 11. Restoring the pickup before checking storage let the ordinary collection check turn them back. Both walks then finished at the same steps as before, within 0.01 tiles of departure. In all three runs the third volunteer threw at step 16, before the filters reopened on step 18.
 
 The fixed replay ran to dawn with only the Timberborn adapter assembly changed. Its 16 shore pickups paid for nine throws and seven deposits. Nobody kept a bucket or drew tank water. All eleven volunteers still had their original workplace. Replacement timing and later throws differed across runs.
+
+### December 19 · Forming the line
+
+A second private Unity trial against the downloaded 0.1.0.91 assemblies added the walk to each post. The same five workers began either together at the bank or with three already near the high throwing spot. The line could start before everyone arrived. A worker who had just reached a post, filled, passed, received or thrown a bucket had to wait until the next game tick to make another handoff. This more conservative rule also slows a fully formed line.
+
+| Starting positions | First throw by runners | First throw by relay | Tenth by runners | Tenth by relay |
+| --- | ---: | ---: | ---: | ---: |
+| Level path, all at bank | 4–5 | 7–8 | 19–20 | 34–35 |
+| Ledge, all at bank | 12–13 | 14–15 | 42–43 | 40–41 |
+| Ledge, two below and three above | 12–13 | 7–8 | 49–51 | 34–35 |
+
+The strongest case is a settlement with workers already on both levels and a long walk to the stairs. Keep the first runner moving when everyone starts below. These tests supplied the volunteers and the ledge geometry. They do not establish that a bell can recruit that formation or identify an unobstructed handoff in an ordinary settlement.
+
+At each of the four exchanges we separately interrupted the next volunteer, put smoke at their post or extinguished the target. All 12 attempts stopped the transfer. When the worker withdrew, the holder walked and threw once. In the smoke and spent-target cases the holder retained exactly one Water for recovery. These checks end before any deposit.
