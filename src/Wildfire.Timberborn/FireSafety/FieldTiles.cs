@@ -56,6 +56,24 @@ internal sealed class FieldTiles : VisualElement
     internal Vector3? PeakCenter { get; private set; }
     internal Vector3? MarkerCenter { get; private set; }
 
+    // Native terrain tint can disappear beneath roads. Project pickups at
+    // the walkable deck height, including intakes high above the water.
+    internal void ShowWater(IReadOnlyCollection<Vector3Int> pickups)
+    {
+        _layer = FieldMap.Risk;
+        _visible.Clear();
+        _tiles.Clear();
+        _lastPoint = null;
+        PeakCenter = MarkerCenter = null;
+        Color32 rim = new(0, 89, 182, 245);
+        Color32 center = new(93, 248, 255, 255);
+        foreach (var p in pickups)
+            _tiles.Add(new Tile(default, new Vector4(p.x + .5f, p.z + .05f, p.y + .5f, 1),
+                rim, rim, rim, rim, center));
+        style.display = pickups.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        MarkDirtyRepaint();
+    }
+
     internal FieldPeaks Sample(FireFieldObservation field, int top, FieldMap layer)
     {
         var grid = new FireGrid(field.Width, field.Height, field.Depth);

@@ -38,6 +38,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     private VisualElement _fadeRoot = null!;
     private Toggle _fadeToggle = null!;
     private FieldPoint? _hover;
+    private IReadOnlyCollection<Vector3Int>? _pickups;
     private readonly EventBus _events;
     private readonly TimberbornFireRuntime _runtime;
     private VisualElement _root = null!, _legend = null!;
@@ -135,6 +136,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         _legend.style.display = enabled ? DisplayStyle.Flex : DisplayStyle.None;
         _tiles.style.display = DisplayStyle.None;
         _risk.Hide();
+        _pickups = null;
         _controls.Present(null);
         _sparks.Reset(false, _levels.MaxVisibleLevel);
         ReadPointer(new Vector2(-1, -1));
@@ -168,9 +170,9 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     public void UpdateSingleton()
     {
         if (!_shown) return;
+        if (_toggle.value) _tiles.TrackCamera();
         if (_toggle.value && _controls.Layer != FieldMap.Risk)
         {
-            _tiles.TrackCamera();
             ReadPointer(_input.MouseOverUI ? new Vector2(-1, -1) : _input.MousePositionNdc);
         }
         int top = _levels.MaxVisibleLevel;
@@ -178,6 +180,11 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         {
             _sparks.Advance(top);
             _risk.Advance(top);
+            if (_top != top || !ReferenceEquals(_pickups, _risk.Pickups))
+            {
+                _pickups = _risk.Pickups;
+                _tiles.ShowWater(_pickups);
+            }
         }
         if (Time.unscaledTime < _next && (!_toggle.value || _top == top)) return;
         _next = Time.unscaledTime + (_toggle.value ? .2f : .5f);
@@ -197,6 +204,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
             _controls.Present(null, unavailable: _runtime.MissingComputeBundle ? "Wildfire.HeatView.MissingBundle" :
                 _runtime.InitializationFailure != null ? "Wildfire.HeatView.Failed" : null);
             _risk.Hide();
+            _pickups = null;
             if (_revision >= 0) _sparks.Reset(false, top);
             _revision = -1;
             return;

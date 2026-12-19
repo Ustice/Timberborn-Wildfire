@@ -24,7 +24,9 @@ public sealed class FireRiskView
     private readonly StackableBlockService _surfaces;
     private readonly MapSize _map;
     private readonly TimberbornNaturalIgnition _ignition;
-    private readonly Layer _coverage, _check, _water;
+    private readonly Layer _coverage, _check;
+    private HashSet<Vector3Int> _water = new(), _nextWater = new();
+    internal IReadOnlyCollection<Vector3Int> Pickups => _water;
     private readonly Highlighter _highlight = new();
     private readonly HashSet<NaturalIgnitionSource> _lit = new();
     private readonly HashSet<NaturalIgnitionSource> _seen = new();
@@ -42,7 +44,6 @@ public sealed class FireRiskView
         _ignition = ignition;
         _coverage = new(factory, Coverage);
         _check = new(factory, Check);
-        _water = new(factory, Water);
     }
 
     internal bool HasBells => _posts.Bells.Count > 0;
@@ -71,7 +72,7 @@ public sealed class FireRiskView
     {
         _coverage.Next.Clear();
         _check.Next.Clear();
-        _water.Next.Clear();
+        _nextWater.Clear();
         // Post membership can change between frames. Do one post per frame.
         foreach (var bell in _posts.Bells.ToArray())
         {
@@ -82,7 +83,7 @@ public sealed class FireRiskView
             {
                 supply = true;
                 var cell = new Vector3Int(Mathf.FloorToInt(bank.x), Mathf.FloorToInt(bank.z), Mathf.RoundToInt(bank.y));
-                if (cell.z <= top) _water.Next.Add(cell);
+                if (cell.z <= top) _nextWater.Add(cell);
             }
             Add(center, FireBellStation.ResponseRange, supply && FireResponseCoverage.OnWatch(bell));
             yield return true;
@@ -94,9 +95,9 @@ public sealed class FireRiskView
             yield return true;
         }
         _check.Next.ExceptWith(_coverage.Next);
-        _coverage.Next.ExceptWith(_water.Next);
-        _check.Next.ExceptWith(_water.Next);
-        _water.Show();
+        _coverage.Next.ExceptWith(_nextWater);
+        _check.Next.ExceptWith(_nextWater);
+        if (!_water.SetEquals(_nextWater)) (_water, _nextWater) = (_nextWater, _water);
         _coverage.Show();
         _check.Show();
 
@@ -150,7 +151,7 @@ public sealed class FireRiskView
         _lit.Clear();
         _seen.Clear();
         _coverage.Hide();
-        _water.Hide();
+        _water.Clear();
         _check.Hide();
     }
 

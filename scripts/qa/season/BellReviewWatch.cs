@@ -185,6 +185,7 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
         {
             var risk = typeof(HeatView).GetField("_risk", Private).GetValue(heat);
             var layer = risk.GetType().GetField(name, Private).GetValue(risk);
+            if (layer is System.Collections.Generic.HashSet<Vector3Int> pickups) return pickups.Count;
             var area = (System.Collections.Generic.HashSet<Vector3Int>)layer.GetType().GetField("_shown", Private).GetValue(layer);
             return area.Count;
         }
