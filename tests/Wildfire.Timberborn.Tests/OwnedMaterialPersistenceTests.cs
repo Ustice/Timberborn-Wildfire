@@ -9,6 +9,20 @@ public sealed class OwnedMaterialPersistenceTests
     private static readonly Guid Owner = Guid.Parse("eec26401-4b90-4816-b2f9-e16f783d7c29");
 
     [Fact]
+    public void OpeningWarningUsesOnlyCurrentFlamesWithRemainingFuel()
+    {
+        var saved = Fixture().OwnedMaterial!;
+        var live = saved.CaptureSimulation();
+        Assert.Equal(live.Grid, saved.Grid);
+        Assert.Equal(-1, saved.FirstBurningCell);
+        live.Cells[0] = PackedCell.SetBurningLevel(0, 1);
+        Assert.Equal(-1, new TimberbornOwnedMaterialSnapshot(live, saved.Bindings).FirstBurningCell);
+        live.Cells[0] = PackedCell.SetFuel(live.Cells[0], 1);
+        Assert.Equal(0, new TimberbornOwnedMaterialSnapshot(live, saved.Bindings).FirstBurningCell);
+        Assert.Equal(-1, saved.FirstBurningCell);
+    }
+
+    [Fact]
     public void PairedCodecPreservesNonzeroActiveArchivedAndNeverActivatedBindings()
     {
         var source = Fixture();

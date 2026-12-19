@@ -25,6 +25,10 @@ public sealed class TimberbornOwnedMaterialSnapshot
     public TimberbornOwnedConsequenceSnapshot? History { get; }
     public OwnedConsequenceHistoryCapability HistoryCapability => History is null ? OwnedConsequenceHistoryCapability.Unavailable : OwnedConsequenceHistoryCapability.Complete;
 
+    // Inspect the validated save without cloning every simulation plane.
+    internal FireGrid Grid => _simulation.Grid;
+    internal int FirstBurningCell => PackedCell.FindBurningFuel(_simulation.Cells);
+
     public FireSimSnapshot CaptureSimulation() => FireSimSnapshotValidation.ValidateAndClone(_simulation);
     public TimberbornMaterialBindingSnapshot Bindings => _bindings;
 

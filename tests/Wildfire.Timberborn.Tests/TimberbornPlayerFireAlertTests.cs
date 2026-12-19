@@ -3,6 +3,42 @@ namespace Wildfire.Core.Tests;
 public sealed class TimberbornPlayerFireAlertTests
 {
     [Fact]
+    public void RestoredFireHasOneLocationWithoutAnIgnitionAndLetsABuildingInterrupt()
+    {
+        var player = new RecordingPlayerNotificationSink();
+        var sink = new TimberbornPlayerFireAlertSink(player, new RecordingFireLogSink());
+        sink.ConfigureGrid(new(64, 1, 1), (_, building) => building ? "Building" : "Grove", key => key);
+        sink.AnnounceRestoredFire(37, -1);
+        Assert.Empty(player.WarningMessages);
+        sink.AnnounceRestoredFire(37, 3);
+        Assert.Equal(TimberbornPlayerFireAlertCounters.Empty, sink.Counters);
+        sink.BeginAlertDispatch(38);
+        sink.PublishConsequences(new(38, [Event(TimberbornWorldConsequenceFeedbackClass.AshAftermath, 1, 1, null)]));
+        sink.CompleteAlertDispatch(38);
+        sink.BeginAlertDispatch(42);
+        sink.PublishAlert(new(4, 42, TimberbornFireAlertKind.FireStarted, 8));
+        sink.CompleteAlertDispatch(42);
+        sink.BeginAlertDispatch(43);
+        sink.PublishAlert(new(5, 43, TimberbornFireAlertKind.FireStarted, 8));
+        sink.PublishConsequences(new(43, []) { BuildingIgnitions = [5] });
+        sink.CompleteAlertDispatch(43);
+        Assert.Equal(["Wildfire.FireAlert.Restored", "Building"], player.WarningMessages);
+        Assert.Equal([3, 5], player.FocusCellIndices);
+    }
+
+    [Fact]
+    public void FailedRestoredAlertDoesNotInterruptLoadOrSilenceTheNextFlame()
+    {
+        var sink = new TimberbornPlayerFireAlertSink(new ThrowingPlayerNotificationSink(), new RecordingFireLogSink());
+        sink.ConfigureGrid(new(16, 1, 1), localize: key => key);
+        sink.AnnounceRestoredFire(5, 3);
+        sink.BeginAlertDispatch(6);
+        sink.PublishAlert(new(4, 6, TimberbornFireAlertKind.FireStarted, 8));
+        sink.CompleteAlertDispatch(6);
+        Assert.Equal(1, sink.Counters.PresentationFailureCount);
+    }
+
+    [Fact]
     public void OwnedBuildingIgnitionInterruptsAnOrdinaryWarningAndKeepsItsOwnCoverage()
     {
         var player = new RecordingPlayerNotificationSink();

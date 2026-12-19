@@ -17,7 +17,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     private readonly FireWarningHistory _fires = new();
     private Spark? _spark;
     private Func<int, bool, string>? _watchWarning;
-    private Func<string, string>? _localizeLoss;
+    private Func<string, string>? _localize;
     private sealed record Spark(uint Tick, int Cell, string Message);
     private uint? _lastNotificationTick;
     private int _lastNotificationPriority;
@@ -51,12 +51,33 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
     internal void ExpectNaturalIgnition(uint tick, int cell, string message) => _spark = new(tick, cell, message);
 
     internal void ConfigureGrid(FireGrid grid, Func<int, bool, string>? watchWarning = null,
-        Func<string, string>? localizeLoss = null)
+        Func<string, string>? localize = null)
     {
         _watchWarning = watchWarning;
-        _localizeLoss = localizeLoss;
+        _localize = localize;
         _spark = null;
         _fires.Reset(grid);
+    }
+
+    // A restored flame has no ignition delta. Keep it out of the simulation
+    // counters but give the player the same quiet interval for nearby spread.
+    internal void AnnounceRestoredFire(uint tick, int cell)
+    {
+        if (cell < 0 || _localize is null) return;
+        try
+        {
+            SendLocationWarning(cell, _localize("Wildfire.FireAlert.Restored"));
+            _fires.Begin(tick);
+            _fires.Consider(cell, tick, false);
+            _fires.Sent(tick);
+            _lastNotificationTick = tick;
+            _lastNotificationPriority = Priority(TimberbornWorldConsequenceFeedbackClass.ActiveFire);
+            _logSink.Info($"wildfire_restored_fire_alert tick={tick} cell={cell}");
+        }
+        catch (Exception error)
+        {
+            _logSink.Warning($"wildfire_restored_fire_alert_failed tick={tick} error={error.GetType().Name}");
+        }
     }
 
     public void BeginAlertDispatch(uint tick)
@@ -226,12 +247,12 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
             if (_currentBuildingStarts > 0 && e.EventClass == TimberbornWorldConsequenceFeedbackClass.StructureOnFire &&
                 e.FocusCellIndex == focus) continue;
             if (e.EventClass != TimberbornWorldConsequenceFeedbackClass.PlantCropResourceLoss ||
-                e.Loss == FireLoss.None || _localizeLoss == null) return null;
+                e.Loss == FireLoss.None || _localize == null) return null;
             losses |= e.Loss;
         }
         try
         {
-            string? loss = losses == FireLoss.None ? null : _localizeLoss?.Invoke(LossKey(losses));
+            string? loss = losses == FireLoss.None ? null : _localize?.Invoke(LossKey(losses));
             if (_currentFireStartedCount == 0) return loss;
             if (_watchWarning is null || focus is not { } cell || _fires.Target != cell) return null;
             string watch = _watchWarning(cell, _currentBuildingStarts > 0);
@@ -261,7 +282,7 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
         _currentMaxHeat = 0;
         _spark = null;
         _watchWarning = null;
-        _localizeLoss = null;
+        _localize = null;
         _fires.Reset(null);
         _currentEvents.Clear();
         _lastNotificationTick = null;

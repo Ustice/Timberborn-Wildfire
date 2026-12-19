@@ -96,6 +96,9 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
     {
         TimberbornRuntimeInitialization initialization = _runtime.Initialization;
         TimberbornRuntimeInitializationState previous = initialization.State;
+        // The runtime releases the snapshot during initialization. Only a
+        // successful transition to Ready can announce an existing fire.
+        var saved = _runtime.PendingOwnedSave;
         initialization.Update(ReadGrid, IsWorldReady, InitializeRuntime);
         if (initialization.State == previous)
         {
@@ -104,6 +107,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
 
         if (initialization.State == TimberbornRuntimeInitializationState.Ready)
         {
+            if (saved is not null) _runtime.AnnounceRestoredFire(saved);
             FireGrid grid = initialization.Grid!.Value;
             _logSink.Info(
                 "wildfire_timberborn_runtime_initialize_completed status=ready " +

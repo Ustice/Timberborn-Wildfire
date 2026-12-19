@@ -9,12 +9,19 @@ public sealed partial class TimberbornFireRuntime
     private TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>? _ownedSession;
     private TimberbornOwnedRuntimeDependencies? _ownedDependencies;
     private TimberbornOwnedStructureClosureApi? _ownedStructures;
-    internal bool HasOwnedSavedState => _persistence.LoadedSnapshot?.OwnedMaterial is not null;
+    internal TimberbornOwnedMaterialSnapshot? PendingOwnedSave => _persistence.LoadedSnapshot?.OwnedMaterial;
+    internal bool HasOwnedSavedState => PendingOwnedSave is not null;
     internal bool UsesOwnedInitialization => HasOwnedSavedState || _persistence.HasNoSavedState;
     // Native New Game finishes its district center before spawning the starting beavers.
     // There is no fire to wait for until a fresh world's first runtime is published.
     internal bool CanBuildBeforeInitialFireField =>
         _persistence.HasNoSavedState && _fireSystem is null && InitializationFailure is null;
+
+    internal void AnnounceRestoredFire(TimberbornOwnedMaterialSnapshot saved)
+    {
+        if (FireResponseEnabled && _fireSystem?.LastTick is { } tick)
+            _playerFireAlerts.AnnounceRestoredFire(tick, saved.FirstBurningCell);
+    }
 
     internal void InitializeOwned(FireGrid grid, TimberbornComputeFireSimulatorFactory factory,
         TimberbornRuntimeBindings bindings, TimberbornOwnedRuntimeDependencies dependencies)
@@ -24,7 +31,7 @@ public sealed partial class TimberbornFireRuntime
         var saved = _persistence.LoadedSnapshot;
         if (_persistence.LoadFailure is not null || (saved is null ? !_persistence.HasNoSavedState : saved.OwnedMaterial is null))
             throw new InvalidOperationException("Owned initialization requires either complete saved authority or no prior Wildfire state.");
-        if (dependencies.Grid != grid || saved is not null && saved.OwnedMaterial!.CaptureSimulation().Grid != grid)
+        if (dependencies.Grid != grid || saved is not null && saved.OwnedMaterial!.Grid != grid)
             throw new ArgumentException("Owned initialization and native world must share the complete world grid.");
         RunCompatibilityProbesIfNeeded();
         TimberbornCompatibilityRuntimeGate.ThrowIfRequiredProbesFailed(_compatibilityReport, _logSink);
