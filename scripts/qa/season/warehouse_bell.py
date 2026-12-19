@@ -169,6 +169,7 @@ def audit_bell(folder, log, mode, start, end, final):
         verify_full_tank(log, rows)
     if mode in BASIN_MODES:
         check_shore(log, flow.pickups, mode)
-    periods, steps = duty_cost(rows, end.tick)
-    print("Duties", periods, "volunteer steps", steps, "shore throws", len(pours) - flow.tank_throws, "tank throws", flow.tank_throws,
+    cost = duty_cost(rows, end.tick)
+    print("Distinct volunteers", cost.volunteers, "peak fetching or delivering", cost.peak_outbound)
+    print("Duties", cost.periods, "volunteer steps", cost.steps, "shore throws", len(pours) - flow.tank_throws, "tank throws", flow.tank_throws,
           "unused tank draws returned", flow.tank_returns, "total tank change", sum(after.values()) - sum(before.values()))

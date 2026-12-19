@@ -2805,3 +2805,23 @@ We replayed day 455 without marking the carrot, then separately reloaded the far
 The farmer finished on the same step after reload. At each checkpoint across these three trials, the ground, flags, satchels and carried goods accounted for 1,413 units. The only field difference at application was a potato planted elsewhere in the uninterrupted run. Both fire and air fields matched by dawn.
 
 We also loaded the mid-trip copy with only the public Wildfire download enabled. While paused, the Efficient Farmhouse showed one order and **On the way 0**. After unpausing it showed **On the way 1**, then cleared the order. Selecting the carrot showed **Fertile ash 1/3 · +3.3% for growing plants**. The new save confirmed one unit under the same carrot, an empty satchel, 39 units at the flags and all 103 remaining damage records unchanged.
+
+### December 19 · How many runners can one bell use?
+
+We replayed the [dry crossing](../../scripts/qa/season/README.md#drinking-water-during-a-fire) with tank backup off on Mac Experimental 26732583. All three copies began with the same save contents, one keeper, 16 adults and 13 participating workplaces, nine staffed. The nearby pond was dry. Volunteers fetched water from other banks. We held the wind and followed the fire for 431 steps to dawn.
+
+The public 0.1.0.89 package allows three runners. Two private builds changed only `FireBellStation.BrigadeLimit` to six or nine. This also increases the space for returns at the bell. The panel and worker histories confirmed all three limits were reached. These were independent runners. No buckets changed hands.
+
+| Limit | Distinct volunteers | First throw | Last flame by step 140 | Peak burning cells | Fills / throws / returns | Volunteer-steps to 140 |
+| ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 3 | 9 | 40 | 98 | 12 | 14 / 5 / 9 | 259 |
+| 6 | 6 | 16 | 18 | 2 | 6 / 2 / 4 | 124 |
+| 9 | 11 | 20 | 111 | 12 | 33 / 14 / 19 | 773 |
+
+Timing starts at ignition. We checked every field observation through step 140, including a burning target before each throw and water on that cell afterward. The water columns in the table count all transactions through dawn. Every unused bucket reached storage. The three-runner crew made its last deposit at step 289, bringing its labor to 269 volunteer-steps. The other crews finished by steps 27 and 122 respectively.
+
+All three initial runners in the public build turned back with water at step 20 when their target became unusable. With six slots, the fifth volunteer came from the water pump, set out on step 5, filled on 7 and threw on 16. A District Center worker landed the second bucket on 19. With nine slots the same pump worker left on 5, went to a different bank, filled on 14 and threw on 22. A District Center worker had already hit the pine on 20. The bell showed eight delivering and one fetching on step 17.
+
+The three- and six-runner traces passed the full dawn audit. The nine-runner trace failed it. All 431 dispatches were present, but the observer missed step 152 when the game lost focus. That step is outside the comparison window. We did not interpolate it. On step 10 a carrot tile already differed between the public and private runs. Flame, heat, water and fuel first differed on the earlier throw in each pair.
+
+One run per limit cannot separate staffing from worker selection, bank choice or return capacity. For the next trial, keep the first runners moving and test whether additional volunteers can share a route without delaying the first throw. Compare at equal staffing and include the cost of returning unused water.

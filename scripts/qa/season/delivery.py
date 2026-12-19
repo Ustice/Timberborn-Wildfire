@@ -14,7 +14,8 @@ def read(stream, codec):
 
 
 def apply_frame(stream, cells, tick):
-    require(read(stream, TICK) == tick, "Cell trace skipped or repeated a step")
+    observed = read(stream, TICK)
+    require(observed == tick, f"Cell trace skipped or repeated a step, expected {tick} and read {observed}")
     last = -1
     heat_changed = False
     while True:

@@ -77,6 +77,13 @@ owned the job. Two simultaneous workers count twice. Idle time with a bucket
 awaiting storage does not count. This estimates time away from work. It
 cannot tell us how many goods a workplace would have produced.
 
+Read **Distinct volunteers** across the entire incident and **peak fetching
+or delivering** as simultaneous outbound trips observed in the duty log.
+Both waiting for a fill and waiting to throw count as outbound. A volunteer
+returning an unused bucket still costs labor. A return can resume while the
+bell recruits a replacement, so counting everyone on duty can overstate
+the size of the outgoing brigade.
+
 In the Mac 0.1.0.1 playtest on Experimental 1.1.2.9, each run covered 431
 steps from the same pine ignition to dawn. The dry pair lost the same 71
 oaks and 10 birches. Their standing logs fell from 58 to 40 in both runs.

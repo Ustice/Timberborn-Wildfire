@@ -1,4 +1,5 @@
 """Compare dawn outcomes after changing tank backup or briefly clearing water filters."""
+from dataclasses import dataclass
 from pathlib import Path
 import sys
 
@@ -15,22 +16,40 @@ def enable(data):
     return data.replace(key, b'"Wildfire.FireBell":{"AllowTankWater":true}')
 
 
+@dataclass(frozen=True)
+class DutyCost:
+    periods: int
+    steps: int
+    volunteers: int
+    peak_outbound: int
+
+
 def duty_cost(rows, dawn):
     # Observed executor ownership in fire steps. A volunteer may still have
     # a bucket to return after going idle. Count only time actually on duty.
     active = {}
-    previous = 0
+    volunteers, outbound = set(), set()
+    previous = peak = 0
     steps = periods = 0
-    for tick, actor, _, _, owned, *_ in rows:
+    for tick, actor, phase, _, owned, *_ in rows:
         now = int(tick)
         require(previous <= now <= dawn and owned in ("True", "False"), "Unexpected duty state")
         previous = now
         if owned == "True" and actor not in active:
             periods += 1
+            volunteers.add(actor)
             active[actor] = now
         elif owned == "False" and actor in active:
             steps += now - active.pop(actor)
-    return periods, steps + sum(dawn - started for started in active.values())
+        # A loaded return can resume while the bell dispatches a replacement.
+        # It costs labor but does not put another bucket on the way to the fire.
+        if actor in active and phase in ("FetchingWater", "AwaitingCredit", "ApproachingFire", "AwaitingApplication"):
+            outbound.add(actor)
+            peak = max(peak, len(outbound))
+        else:
+            outbound.discard(actor)
+    steps += sum(dawn - started for started in active.values())
+    return DutyCost(periods, steps, len(volunteers), peak)
 
 
 def return_cost(rows):
@@ -64,7 +83,7 @@ def outcome(folder, source):
     before = world(folder/"opening.timber")["Entities"]
     deaths, alive = tree_outcomes(folder, before, world(folder/"end.timber"), log, PINE.hit)
     rows = duties(log)
-    periods, steps = duty_cost(rows, dawn)
+    cost = duty_cost(rows, dawn)
     deposits, retries, retry_steps, walking = return_cost(rows)
     print("Observed return walks ending empty", deposits, "still loaded", retries,
           "steps on unsuccessful walks", retry_steps, "in progress", walking)
@@ -75,7 +94,8 @@ def outcome(folder, source):
           sum(frame[2] for frame in samples.values()))
     print("Tank buckets thrown", flow.tank_throws, "returned", flow.tank_returns,
           "still carried", sum(t != "-" for t in flow.carried.values()))
-    print("Duty periods", periods, "observed volunteer-steps", steps, "peak flames", max(fires.values()),
+    print("Distinct volunteers", cost.volunteers, "peak fetching or delivering", cost.peak_outbound)
+    print("Duty periods", cost.periods, "observed volunteer-steps", cost.steps, "peak flames", max(fires.values()),
           "last fire age", max(fires), "confirmed tree deaths", len(deaths))
     return deaths, alive
 
