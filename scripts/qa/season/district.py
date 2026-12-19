@@ -57,7 +57,8 @@ def observed_duties(log):
         states[actor] = row[2:6]
         if actor in pending and row[3] == "False":
             pending.remove(actor)
-            outcomes["returned" if row[6] == "-" else "applied"] += 1
+            # Only stock callbacks distinguish a deposit from a handoff.
+            outcomes["emptied without throwing" if row[6] == "-" else "applied"] += 1
     if pending:
         outcomes["still loaded"] = len(pending)
     return rows, outcomes

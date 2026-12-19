@@ -31,7 +31,7 @@ class BellWatchTests(unittest.TestCase):
 
         self.assertEqual(outcomes(loaded + entry), {"still loaded": 1})
         self.assertEqual(outcomes(loaded + entry + poured), {"applied": 1})
-        self.assertEqual(outcomes(loaded + entry + returned + loaded + poured), {"returned": 1})
+        self.assertEqual(outcomes(loaded + entry + returned + loaded + poured), {"emptied without throwing": 1})
         with self.assertRaisesRegex(ValueError, "loaded"):
             outcomes(entry + loaded)
 

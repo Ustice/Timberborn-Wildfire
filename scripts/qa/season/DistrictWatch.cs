@@ -317,6 +317,8 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         if (choice == "rejoin")
         {
             waterLedger = waterTrial.StartLedger();
+            if (waterLedger != null)
+                waterLedger.BucketMoved += new BucketLiftWatch(terrain, blocks, water, field).Record;
             if (donors.Length != 13 || donors.Any(d => !d.Volunteers))
                 throw new InvalidDataException("District participation changed during reload");
         }

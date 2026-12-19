@@ -20,6 +20,8 @@ internal sealed class BellWaterLedger : IDisposable
     private readonly Dictionary<Inventory, (Guid Id, BorrowedDutyExecutor Actor)> owners = new();
     private readonly List<string> entries = new();
     private Exception failure;
+    private BorrowedDutyExecutor previousDebit;
+    internal event Action<BorrowedDutyExecutor, BorrowedDutyExecutor> BucketMoved;
 
     internal void Tank(Inventory tank) => Watch(tank, tank.GetComponent<EntityComponent>().EntityId, null);
 
@@ -50,6 +52,11 @@ internal sealed class BellWaterLedger : IDisposable
         string source = "-";
         if (actor != null && stock == 1 && PendingTank.GetValue(actor) is Inventory tank)
             source = owners[tank].Id.ToString("N");
+        // A direct exchange is the only adjacent bucket debit and credit
+        // without production, consumption or an intervening tank callback.
+        if (previousDebit != null && actor != null && change == "None" && stock == 1)
+            BucketMoved?.Invoke(previousDebit, actor);
+        previousDebit = actor != null && change == "None" && stock == 0 ? actor : null;
         entries.Add($"{(actor == null ? "tank" : "bucket")} {id:N} {change} {stock} {free} {source}");
     }
 

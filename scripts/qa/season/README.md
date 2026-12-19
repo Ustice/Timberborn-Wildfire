@@ -100,19 +100,31 @@ does not establish average effectiveness.
 ### Auditing a prototype bucket handoff
 
 Ordinary runs reject a bucket that appears without a shore or tank pickup.
-For a private relay experiment, record the tick, sender and receiver at
-the exchange itself. Verify their physical positions and reach separately.
-Use the complete fire clock and each actor's 32-character lowercase ID.
-From the season Python directory, call the same archive verifier with the
-prepared input and the observed exchanges in transfer order.
+For a private uphill relay experiment started at ignition, the district
+observer records positions and clearance when one pack loses a bucket
+and another immediately gains it. This is independent of the route
+planner. A volunteer can stand inside a workplace footprint even if the
+native pathfinder accepts that position.
+
+From the season Python directory, pass the witnessed exchanges to the
+archive verifier in transfer order. Use the prepared input for that run.
+The field revision is relative to loading this save. Use this conversion
+only for the trial that starts at ignition.
 
 ```python
 from bell_backup import verify
-from bell_water import Handoff
+from bell_lift import witnessed_lifts
+from check import Reading
 
-flow = verify(folder, source, handoffs=[Handoff(tick, sender, receiver)])
+log = (folder / "game.log").read_text().partition("SEASON finished day=81")[0]
+moves = witnessed_lifts(log, opening_tick=Reading(folder / "opening.timber").tick)
+flow = verify(folder, source, handoffs=moves)
 ```
 
+Both volunteers must stand within a quarter tile of their posts on dry,
+clear ground. The posts must share an edge in plan view and differ by
+one level. Their actual separation must also fit the prototype's reach
+(squared distance at most 2.5). Missing or obstructed exchanges fail.
 The sender must lose one bucket immediately before the receiver gets it.
 Both duty transitions must occur on the recorded step, in either observation
 order. A transferred bucket keeps its original water source. Only a later
