@@ -1,3 +1,4 @@
+using Timberborn.DuplicationSystem;
 using Timberborn.BaseComponentSystem;
 using Timberborn.EntitySystem;
 using Timberborn.BlockSystem;
@@ -9,7 +10,7 @@ using Timberborn.WorldPersistence;
 namespace Wildfire.Timberborn.FireBell;
 
 /// <summary>Player consent to interrupt this workplace; every existing workplace starts protected.</summary>
-public sealed class FireBrigadeWorkplace : BaseComponent, IAwakableComponent, IPersistentEntity, IFinishedStateListener
+public sealed class FireBrigadeWorkplace : BaseComponent, IAwakableComponent, IPersistentEntity, IDuplicable<FireBrigadeWorkplace>, IFinishedStateListener
 {
     private readonly FireBellRoster _roster;
     public FireBrigadeWorkplace(FireBellRoster roster) => _roster = roster;
@@ -82,6 +83,14 @@ public sealed class FireBrigadeWorkplace : BaseComponent, IAwakableComponent, IP
         // Revocation applies to already borrowed workers too; cargo keeps its independent recovery binding.
         foreach (var worker in Workplace.AssignedWorkers)
             if (worker) worker.GetComponent<BorrowedDutyExecutor>()?.RecallFrom(Workplace);
+    }
+
+    public bool IsDuplicable => Supported;
+
+    public void DuplicateFrom(FireBrigadeWorkplace source)
+    {
+        if (Supported && source.Supported && Volunteers != source.Volunteers)
+            SetVolunteers(source.Volunteers);
     }
 
     public void Save(IEntitySaver saver) => saver.GetComponent(Key).Set(VolunteersKey, Volunteers);

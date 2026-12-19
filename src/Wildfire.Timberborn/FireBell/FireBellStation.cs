@@ -1,3 +1,4 @@
+using Timberborn.DuplicationSystem;
 using Wildfire.Timberborn.FireSafety;
 using Timberborn.BaseComponentSystem;
 using Timberborn.EntitySystem;
@@ -17,13 +18,15 @@ namespace Wildfire.Timberborn.FireBell;
 public sealed record WildfireFireBellSpec : ComponentSpec;
 
 /// <summary>The bell's dedicated keeper is separate from borrowed community workers.</summary>
-public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinishedStateListener, IPersistentEntity
+public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinishedStateListener, IPersistentEntity, IDuplicable<FireBellStation>
 {
     public FireBellStation(FireBellMobilization mobilization) => Mobilization = mobilization;
     internal FireBellMobilization Mobilization { get; }
     private static readonly ComponentKey Key = new("Wildfire.FireBell");
     private static readonly PropertyKey<bool> BackupKey = new("AllowTankWater");
     internal bool AllowTankWater { get; set; }
+
+    public void DuplicateFrom(FireBellStation source) => AllowTankWater = source.AllowTankWater;
 
     public void Save(IEntitySaver saver) => saver.GetComponent(Key).Set(BackupKey, AllowTankWater);
 

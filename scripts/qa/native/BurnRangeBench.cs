@@ -24,6 +24,7 @@ internal static class BurnRangeBench
 {
     internal static void Run()
     {
+        BrigadeSettingsBench.Run();
         var donorHost = new GameObject("Workplace");
         var bellHost = new GameObject("Bell");
         var stationHost = new GameObject("Warden");
