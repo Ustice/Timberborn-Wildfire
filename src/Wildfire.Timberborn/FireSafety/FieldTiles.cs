@@ -5,21 +5,31 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.FireSafety;
 
+internal enum FieldMap { Heat, Air }
+
+internal readonly record struct FieldPoint(FieldColumns.Reading? Background, FieldColumns.Reading? Marker);
+internal readonly record struct FieldPeaks(int Background, int Marker, int? HiddenFire)
+{
+    internal bool Any => Background > 0 || Marker > 0;
+}
+
 // Draw over smoke and roofs without changing any game material. The UI mesh
 // follows the camera even while the player has paused the simulation.
 internal sealed class FieldTiles : VisualElement
 {
     private readonly FieldColumns _columns = new();
-    private FieldLayer _layer;
+    private readonly FieldColumns _markers = new();
+    private FieldMap _layer;
     private Matrix4x4 _projection;
     private Vector2 _drawnSize;
     private Vector2? _lastPoint;
-    private FieldColumns.Reading? _lastReading;
+    private FieldPoint? _lastReading;
     private readonly ITerrainService _terrain;
     private readonly Func<int, int, int, bool> _buried;
     private readonly List<Tile> _tiles = new();
-    private readonly record struct Tile(FieldColumns.Reading Reading, Vector4 Center, Color32 A, Color32 B, Color32 C, Color32 D, Color32 Middle);
+    private readonly record struct Tile(FieldPoint Reading, Vector4 Center, Color32 A, Color32 B, Color32 C, Color32 D, Color32 Middle);
     private readonly List<Quad> _visible = new();
+    private readonly List<Quad> _marked = new();
     private readonly record struct Quad(Vector2 A, Vector2 B, Vector2 C, Vector2 D, Tile Tile);
 
     internal FieldTiles(ITerrainService terrain)
@@ -33,47 +43,58 @@ internal sealed class FieldTiles : VisualElement
         generateVisualContent += Draw;
     }
 
-    internal static Color ColorFor(FieldLayer layer, int value)
+    internal static Color ColorFor(FieldMap layer, int value)
     {
-        if (layer == FieldLayer.Fire)
-            return Color.Lerp(new Color32(255, 79, 38, 255), new Color32(255, 232, 91, 255), (value - 1) / 6f);
-        if (layer == FieldLayer.Smoke)
+        if (layer == FieldMap.Air)
             return Color.Lerp(new Color32(44, 151, 189, 255), new Color32(210, 255, 249, 255), (value - 1) / 6f);
-        if (layer == FieldLayer.Contamination)
-            return Color.Lerp(new Color32(147, 77, 213, 255), new Color32(255, 172, 226, 255), (value - 1) / 6f);
         Color low = new Color32(246, 186, 63, 255);
         Color hot = new Color32(232, 57, 34, 255);
         Color white = new Color32(255, 251, 210, 255);
         return value <= 9 ? Color.Lerp(low, hot, (value - 1) / 8f) : Color.Lerp(hot, white, (value - 9) / 6f);
     }
 
-    internal int? FireAboveCutaway => _columns.FireAboveCutaway;
     internal Vector3? PeakCenter { get; private set; }
+    internal Vector3? MarkerCenter { get; private set; }
 
-    internal int Sample(FireFieldObservation field, int top, FieldLayer layer)
+    internal FieldPeaks Sample(FireFieldObservation field, int top, FieldMap layer)
     {
         var grid = new FireGrid(field.Width, field.Height, field.Depth);
         _layer = layer;
-        if (layer == FieldLayer.Heat) _columns.SampleHeat(grid, field.Cells, top, _buried);
-        else if (layer == FieldLayer.Fire) _columns.SampleFire(grid, field.Cells, top, _buried);
-        else _columns.SampleAir(grid, field.TransportFields, top, _buried, layer);
+        if (layer == FieldMap.Heat)
+        {
+            _columns.SampleHeat(grid, field.Cells, top, _buried);
+            _markers.SampleFire(grid, field.Cells, top, _buried);
+        }
+        else _columns.SampleAir(grid, field.TransportFields, top, _buried, _markers);
+
         _visible.Clear();
         _lastPoint = null;
-        PeakCenter = null;
+        PeakCenter = MarkerCenter = null;
         _tiles.Clear();
         foreach (var cell in _columns.Readings)
+            AddTile(cell, _markers.ReadingAt(cell.X, cell.Y));
+        // Fuel can burn at zero residual heat. Never hide an active flame.
+        if (layer == FieldMap.Heat)
+            foreach (var flame in _markers.Readings)
+                if (_columns.ValueAt(flame.X, flame.Y) == 0) AddTile(null, flame);
+        MarkDirtyRepaint();
+        return new FieldPeaks(_columns.Peak, _markers.Peak, _markers.FireAboveCutaway);
+
+        void AddTile(FieldColumns.Reading? background, FieldColumns.Reading? marker)
         {
+            var cell = background ?? marker.GetValueOrDefault();
             int x = cell.X, y = cell.Y;
             float floor = _terrain.GetTerrainHeightBelow(new Vector3Int(x, y, cell.Z));
             var center = new Vector4(x + .5f, floor + .05f, y + .5f, 1);
-            // The camera should land on the painted tile. A high plume can
-            // otherwise put the peak several columns from the screen center.
-            if (grid.ToIndex(x, y, cell.Z) == _columns.PeakCellIndex) PeakCenter = (Vector3)center;
-            _tiles.Add(new Tile(cell, center,
-                Edge(x, y + 1), Edge(x + 1, y + 1), Edge(x + 1, y), Edge(x, y), Tint(cell.Value)));
+            // Both shortcuts target the projected tile. The hover preserves
+            // the two actual sample heights even on a multi-storey farm.
+            if (background.HasValue && grid.ToIndex(x, y, cell.Z) == _columns.PeakCellIndex)
+                PeakCenter = (Vector3)center;
+            if (marker is { } m && grid.ToIndex(x, y, m.Z) == _markers.PeakCellIndex)
+                MarkerCenter = (Vector3)center;
+            _tiles.Add(new Tile(new FieldPoint(background, marker), center,
+                Edge(x, y + 1), Edge(x + 1, y + 1), Edge(x + 1, y), Edge(x, y), Tint(background?.Value ?? 0)));
         }
-        MarkDirtyRepaint();
-        return _columns.Peak;
     }
 
     // Adjacent tiles share corner shades. The center carries the exact reading.
@@ -87,14 +108,14 @@ internal sealed class FieldTiles : VisualElement
     private Color32 Tint(int value)
     {
         Color32 color = ColorFor(_layer, value);
-        color.a = value == 0 ? (byte)0 : _layer == FieldLayer.Heat
+        color.a = value == 0 ? (byte)0 : _layer == FieldMap.Heat
             ? (byte)(60 + 8 * value) : (byte)(85 + 15 * value);
         return color;
     }
 
     // Hit-test the actual colored faces in reverse paint order. No picking
     // element intercepts clicks meant for buildings or the level controls.
-    internal FieldColumns.Reading? Pick(Vector2 normalized)
+    internal FieldPoint? Pick(Vector2 normalized)
     {
         if (style.display.value == DisplayStyle.None || normalized.x < 0 || normalized.y < 0) return null;
         if (_lastPoint == normalized) return _lastReading;
@@ -148,6 +169,7 @@ internal sealed class FieldTiles : VisualElement
     private void Draw(MeshGenerationContext context)
     {
         Project(contentRect.size);
+        _marked.Clear();
         // Keep each allocation below UI Toolkit's 16-bit vertex limit.
         const int batch = 4096;
         for (int start = 0; start < _visible.Count; start += batch)
@@ -157,6 +179,7 @@ internal sealed class FieldTiles : VisualElement
             for (int i = 0; i < count; i++)
             {
                 var q = _visible[start + i];
+                if (q.Tile.Reading.Marker.HasValue) _marked.Add(q);
                 mesh.SetNextVertex(Corner(q.A, q.Tile.A));
                 mesh.SetNextVertex(Corner(q.B, q.Tile.B));
                 mesh.SetNextVertex(Corner(q.C, q.Tile.C));
@@ -171,6 +194,73 @@ internal sealed class FieldTiles : VisualElement
                 }
             }
         }
+        DrawMarkers(context);
+    }
+
+    // A purple inset ring leaves the blue density sample visible. A flame
+    // uses a dark rim and a bright core to stand out even on white-hot tiles.
+    private void DrawMarkers(MeshGenerationContext context)
+    {
+        const int batch = 4096;
+        bool fire = _layer == FieldMap.Heat;
+        int stride = fire ? 9 : 8;
+        for (int start = 0; start < _marked.Count; start += batch)
+        {
+            int count = Math.Min(batch, _marked.Count - start);
+            var mesh = context.Allocate(stride * count, (fire ? 36 : 24) * count);
+            for (int i = 0; i < count; i++)
+            {
+                var q = _marked[start + i];
+                int level = q.Tile.Reading.Marker.GetValueOrDefault().Value;
+                Vector2 center = (q.A + q.C) * .5f;
+                int first = i * stride;
+                if (fire)
+                {
+                    float r = Mathf.Max(2, (q.B - q.A).magnitude * .27f);
+                    var dark = new Color32(100, 30, 9, 255);
+                    var orange = new Color32(255, (byte)(62 + 16 * level), 22, 255);
+                    Flame(mesh, center, r, dark);
+                    Flame(mesh, center, .72f * r, orange);
+                    mesh.SetNextVertex(Corner(center, new Color32(255, 254, 178, 255)));
+                }
+                else
+                {
+                    var purple = new Color32((byte)(139 + 15 * level), 74, 255, 255);
+                    Ring(mesh, q, center, .96f, purple);
+                    Ring(mesh, q, center, .76f, purple);
+                }
+                for (int side = 0; side < 4; side++)
+                {
+                    int a = first + side, b = first + (side + 1) % 4;
+                    Triangle(mesh, a, b, b + 4);
+                    Triangle(mesh, b + 4, a + 4, a);
+                    if (fire) Triangle(mesh, a + 4, b + 4, first + 8);
+                }
+            }
+        }
+    }
+
+    private static void Triangle(MeshWriteData mesh, int a, int b, int c)
+    {
+        mesh.SetNextIndex((ushort)a);
+        mesh.SetNextIndex((ushort)b);
+        mesh.SetNextIndex((ushort)c);
+    }
+
+    private static void Flame(MeshWriteData mesh, Vector2 center, float r, Color32 color)
+    {
+        mesh.SetNextVertex(Corner(center + new Vector2(.23f * r, -1.65f * r), color));
+        mesh.SetNextVertex(Corner(center + new Vector2(.84f * r, .18f * r), color));
+        mesh.SetNextVertex(Corner(center + new Vector2(0, .83f * r), color));
+        mesh.SetNextVertex(Corner(center + new Vector2(-.84f * r, .18f * r), color));
+    }
+
+    private static void Ring(MeshWriteData mesh, Quad q, Vector2 center, float scale, Color32 color)
+    {
+        mesh.SetNextVertex(Corner(Vector2.Lerp(center, q.A, scale), color));
+        mesh.SetNextVertex(Corner(Vector2.Lerp(center, q.B, scale), color));
+        mesh.SetNextVertex(Corner(Vector2.Lerp(center, q.C, scale), color));
+        mesh.SetNextVertex(Corner(Vector2.Lerp(center, q.D, scale), color));
     }
 
     private static Vertex Corner(Vector2 p, Color32 color) =>

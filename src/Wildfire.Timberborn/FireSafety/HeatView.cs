@@ -33,7 +33,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     private readonly InputService _input;
     private readonly HeatViewShortcut _shortcut;
     private BindableToggle? _binding;
-    private FieldColumns.Reading? _hover;
+    private FieldPoint? _hover;
     private readonly EventBus _events;
     private readonly TimberbornFireRuntime _runtime;
     private VisualElement _root = null!, _legend = null!;
@@ -129,13 +129,13 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         if (_shown && _toggle.value && _runtime.IsWildfireEnabled()) Refresh(_levels.MaxVisibleLevel);
     }
 
-    private void FindPeak()
+    private void FindPeak(bool marker)
     {
         // A click can arrive during the 200 ms between samples. Refresh once
         // on demand if either the field or the cutaway has changed.
         if (!_shown || !_toggle.value || !_runtime.IsWildfireEnabled()) return;
         Refresh(_levels.MaxVisibleLevel);
-        if (_revision >= 0 && _tiles.PeakCenter is { } center) _camera.MoveTargetTo(center);
+        if (_revision >= 0 && (marker ? _tiles.MarkerCenter : _tiles.PeakCenter) is { } center) _camera.MoveTargetTo(center);
     }
 
     private void ReadPointer(Vector2 position)
@@ -155,7 +155,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
             ReadPointer(_input.MouseOverUI ? new Vector2(-1, -1) : _input.MousePositionNdc);
         }
         int top = _levels.MaxVisibleLevel;
-        if (_toggle.value && _revision >= 0 && _controls.Layer == FieldLayer.Heat) _sparks.Advance(top);
+        if (_toggle.value && _revision >= 0 && _controls.Layer == FieldMap.Heat) _sparks.Advance(top);
         if (Time.unscaledTime < _next && (!_toggle.value || _top == top)) return;
         _next = Time.unscaledTime + (_toggle.value ? .2f : .5f);
         bool enabled = _runtime.IsWildfireEnabled();
@@ -178,16 +178,16 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
             return;
         }
         if (_revision == _runtime.FireObservationRevision && top == _top) return;
-        if (_revision < 0) _sparks.Reset(_controls.Layer == FieldLayer.Heat, top);
+        if (_revision < 0) _sparks.Reset(_controls.Layer == FieldMap.Heat, top);
         _revision = _runtime.FireObservationRevision;
         int previousTop = _top;
         _top = top;
-        int peak = _tiles.Sample(field, top, _controls.Layer);
-        _controls.Present(peak, _tiles.FireAboveCutaway);
+        var peaks = _tiles.Sample(field, top, _controls.Layer);
+        _controls.Present(peaks);
         // The next repaint builds new hit targets. Do not show a reading
         // from the previous cutaway while those targets are unavailable.
-        if (_top != previousTop || peak == 0) ReadPointer(new Vector2(-1, -1));
-        _tiles.style.display = peak > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        if (_top != previousTop || !peaks.Any) ReadPointer(new Vector2(-1, -1));
+        _tiles.style.display = peaks.Any ? DisplayStyle.Flex : DisplayStyle.None;
     }
 
     public void Unload()

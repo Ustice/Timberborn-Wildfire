@@ -62,17 +62,15 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
             case 16: Capture("plain"); break;
             case 20: toggle.value = true; break;
             case 36: Capture("heat"); break;
-            case 40: Select(FieldLayer.Fire); break;
-            case 56: Capture("fire"); break;
             case 60: levels.SetMaxVisibleLevel(5); break;
-            case 76: Capture("lowFire"); break;
-            case 80: levels.ResetMaxVisibleLevel(); Select(FieldLayer.Smoke); break;
+            case 76: Capture("lowHeat"); break;
+            case 80: levels.ResetMaxVisibleLevel(); Select("Air"); break;
             case 96: Capture("smoke"); break;
             case 100: levels.SetMaxVisibleLevel(5); break;
             case 116: Capture("lowSmoke"); break;
-            case 120: levels.ResetMaxVisibleLevel(); Select(FieldLayer.Contamination); break;
-            case 136: Capture("taint"); break;
-            case 140: Select(FieldLayer.Heat); break;
+            case 120: levels.ResetMaxVisibleLevel(); break;
+            case 136: Capture("restoredAir"); break;
+            case 140: Select("Heat"); break;
             case 156: Capture("restored"); break;
             case 160: levels.SetMaxVisibleLevel(5); break;
             case 176: Capture("floor"); break;
@@ -94,7 +92,7 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
         }
     }
 
-    private void Select(FieldLayer layer)
+    private void Select(string layer)
     {
         var legend = (VisualElement)typeof(HeatView).GetField("_legend", Private).GetValue(view);
         var button = legend.Q<Button>("WildfireLayer" + layer);
@@ -125,24 +123,35 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
         Debug.Log($"HEATWIND {name} percent={percent} dx={rendered.x} dy={rendered.y} alignment={alignment}");
     }
 
+    private FieldColumns.Reading Background()
+    {
+        var hover = typeof(HeatView).GetField("_hover", Private).GetValue(view);
+        return (FieldColumns.Reading)hover.GetType().GetProperty("Background").GetValue(hover);
+    }
+
     private void Capture(string name)
     {
         var tiles = (VisualElement)typeof(HeatView).GetField("_tiles", Private).GetValue(view);
         var columns = (FieldColumns)tiles.GetType().GetField("_columns", Private).GetValue(tiles);
-        if (toggle.value) CheckWind(name);
+        if (toggle.value)
+        {
+            CheckWind(name);
+            var markers = (FieldColumns)tiles.GetType().GetField("_markers", Private).GetValue(tiles);
+            Debug.Log($"HEATMARK {name} columns={markers.Readings.Count} peak={markers.Peak}");
+        }
         if (name is "heat" or "turned")
         {
             // Probe the same ground point before and after rotating the camera.
             Vector2 point = Camera.main.WorldToViewportPoint(new Vector3(41.5f, 6.05f, 20.5f));
             typeof(HeatView).GetMethod("ReadPointer", Private).Invoke(view, new object[] { point });
-            var reading = (FieldColumns.Reading)typeof(HeatView).GetField("_hover", Private).GetValue(view);
+            var reading = Background();
             Debug.Log($"HEATPICK {name} x={reading.X} y={reading.Y} z={reading.Z} heat={reading.Value}");
         }
         if (name == "smoke")
         {
             Vector2 point = Camera.main.WorldToViewportPoint(new Vector3(38.5f, 6.05f, 23.5f));
             typeof(HeatView).GetMethod("ReadPointer", Private).Invoke(view, new object[] { point });
-            var reading = (FieldColumns.Reading)typeof(HeatView).GetField("_hover", Private).GetValue(view);
+            var reading = Background();
             Debug.Log($"AIRPICK x={reading.X} y={reading.Y} z={reading.Z} smoke={reading.Smoke} taint={reading.Contamination}");
         }
         Debug.Log($"HEATVIEW {name} active={toggle.value} top={levels.MaxVisibleLevel} columns={columns.Readings.Count} peak={columns.Peak} display={tiles.resolvedStyle.display} size={tiles.worldBound.size} button={toggle.worldBound}");

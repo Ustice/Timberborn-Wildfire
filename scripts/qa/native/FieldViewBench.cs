@@ -65,6 +65,7 @@ internal static class FieldViewBench
             words[prefix + "Peak"] = name + " {0}";
             words[prefix + "Empty"] = name + " clear";
         }
+        words["Wildfire.HeatView.Air"] = "Air";
         words["Wildfire.HeatView.FireAbove"] = "Fire above {0}";
         words["Wildfire.HeatView.Wait"] = "wait";
         words["Wildfire.HeatView.Here"] = "{0}/{1}";
@@ -86,11 +87,11 @@ internal static class FieldViewBench
         var tiles = new FieldTiles(Hillside());
         var center = new Vector3(3.5f, 2.05f, 3.5f);
         int switches = 0;
-        int visits = 0;
-        var panel = new FieldLegend(loc, () => visits++, () => switches++, new VisualElement());
+        var visits = new List<bool>();
+        var panel = new FieldLegend(loc, visits.Add, () => switches++, new VisualElement());
         root.Add(panel.Root);
         var buttons = panel.Root.Query<Button>().ToList();
-        Require(buttons.Count == 5, "Missing layer tabs or locator");
+        Require(buttons.Count == 4, "Missing layer tabs or locator");
         var detail = panel.Root.Query<Label>().ToList().Last();
         static void Click(Button button)
         {
@@ -98,14 +99,16 @@ internal static class FieldViewBench
             click.target = button;
             button.SendEvent(click);
         }
-        void Sample(FieldLayer layer, int top, int peak, string expected)
+        void Sample(FieldMap layer, int top, int peak, int marker, string expected)
         {
             Click(buttons[(int)layer]);
             Require(panel.Layer == layer, $"Tab failed to select {layer}");
-            int value = tiles.Sample(field, top, panel.Layer);
-            Require(value == peak, $"Wrong {layer} peak at {top}: {value}");
-            panel.Present(value, tiles.FireAboveCutaway);
-            Require(tiles.PeakCenter == center && buttons.Last().text == layer + " " + peak,
+            var peaks = tiles.Sample(field, top, panel.Layer);
+            Require(peaks == new FieldPeaks(peak, marker, null), $"Wrong {layer} peak at {top}: {peaks}");
+            panel.Present(peaks);
+            bool heat = layer == FieldMap.Heat;
+            Require(tiles.PeakCenter == center && buttons[2].text == (heat ? "Heat " : "Smoke ") + peak &&
+                tiles.MarkerCenter == center && buttons[3].text == (heat ? "Fire " : "Contamination ") + marker,
                 "Locator landed above the painted ground or used a stale value");
             foreach (float heading in new[] { 20f, 138f })
             {
@@ -117,27 +120,36 @@ internal static class FieldViewBench
                 tiles.Project(new(1920, 1080));
                 var picked = tiles.Pick(point);
                 panel.ShowReading(picked);
-                Require(picked?.Value == peak && detail.text == expected, $"Wrong {layer} pair at {point}: {detail.text}");
+                Require(picked?.Background?.Value == peak && picked?.Marker?.Value == marker && detail.text == expected, $"Wrong {layer} pair at {point}: {detail.text}");
             }
         }
 
-        Sample(FieldLayer.Heat, 6, 9, "9/2");
-        Sample(FieldLayer.Fire, 6, 4, "4/2");
-        panel.Present(tiles.Sample(field, 1, panel.Layer), tiles.FireAboveCutaway);
+        Sample(FieldMap.Heat, 6, 9, 4, "9/2\n4/2");
+        panel.Present(tiles.Sample(field, 1, panel.Layer));
         var notice = panel.Root.Query<Label>().ToList().First();
         Require(notice.text == "Fire above 2" && notice.style.display.value == DisplayStyle.Flex &&
-            buttons.Last().style.display.value == DisplayStyle.None, "Hidden fire reported clear or still reachable");
-        Sample(FieldLayer.Smoke, 6, 6, "6/0/4");
-        Sample(FieldLayer.Contamination, 6, 5, "1/5/6");
-        Sample(FieldLayer.Contamination, 4, 2, "3/2/2");
-        Sample(FieldLayer.Smoke, 3, 3, "3/2/2");
+            buttons[3].style.display.value == DisplayStyle.None, "Hidden fire reported clear or still reachable");
+        Sample(FieldMap.Air, 6, 6, 5, "6/0/4\n1/5/6");
+        Sample(FieldMap.Air, 4, 6, 2, "6/0/4\n3/2/2");
+        Sample(FieldMap.Air, 3, 3, 2, "3/2/2");
         Array.Clear(air, 0, air.Length);
         panel.Present(tiles.Sample(field, 6, panel.Layer));
-        Require(tiles.PeakCenter is null && tiles.Pick(camera.WorldToViewportPoint(center)) == null &&
-            buttons.Last().style.display.value == DisplayStyle.None && switches == 4, "Stale peak after clearance");
-        Sample(FieldLayer.Heat, 6, 9, "9/2");
-        Click(buttons.Last());
-        Require(visits == 1 && switches == 5, "Locator did not respond");
+        Require(tiles.PeakCenter is null && tiles.MarkerCenter is null && tiles.Pick(camera.WorldToViewportPoint(center)) == null &&
+            buttons[2].style.display.value == DisplayStyle.None && buttons[3].style.display.value == DisplayStyle.None &&
+            switches == 1, "Stale peak after clearance");
+        Sample(FieldMap.Heat, 6, 9, 4, "9/2\n4/2");
+        Click(buttons[2]);
+        Click(buttons[3]);
+        Require(visits.SequenceEqual(new[] { false, true }) && switches == 2, "Locators did not respond independently");
+
+        cells[At(2)] = PackedCell.SetHeat(cells[At(2)], 0);
+        var onlyFlame = tiles.Sample(field, 6, FieldMap.Heat);
+        Require(onlyFlame.Any && onlyFlame.Background == 0 && tiles.PeakCenter == null && tiles.MarkerCenter == center,
+            "Active flame without heat lost its marker");
+        air[At(2)] = Plume(2, 0);
+        air[grid.ToIndex(5, 3, 2)] = Plume(1, 6);
+        tiles.Sample(field, 6, FieldMap.Air);
+        Require(tiles.PeakCenter == center && tiles.MarkerCenter?.x == 5.5f, "Both shortcuts targeted the densest smoke");
         Debug.Log("BENCH field view: heat, fire, smoke and taint on a native hillside, cutaway, camera rotation, paired hover, clearance");
     }
 }

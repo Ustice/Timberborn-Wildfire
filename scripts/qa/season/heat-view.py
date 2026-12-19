@@ -27,11 +27,16 @@ def audit(folder, source):
     advanced = Reading(folder/"advanced.timber")
     require(advanced.tick > start.tick and advanced.cells != start.cells, "Expected a changing fire")
     rows = re.findall(r"^HEATVIEW (\w+) active=(\w+) top=(\d+) columns=(\d+) peak=(\d+) display=(\w+)", log, re.M)
+    markers = re.findall(r"^HEATMARK (\w+) columns=(\d+) peak=(\d+)", log, re.M)
     extra = []
     if (folder/"heat-view").read_text().strip() == "air":
         extra = ["smoke", "lowSmoke", "taint", "restored"]
         picks = re.findall(r"^AIRPICK x=(\d+) y=(\d+) z=(\d+) smoke=(\d+) taint=(\d+)", log, re.M)
-        if any(row[0] == "fire" for row in rows):
+        if markers:
+            extra = ["lowHeat", "smoke", "lowSmoke", "restoredAir", "restored"]
+            require([name for name, *_ in markers] == [r[0] for r in rows if r[1] == "True"],
+                    "Missing marker sample")
+        elif any(row[0] == "fire" for row in rows):
             extra = ["fire", "lowFire", *extra]
         density, z, taint = max((a >> 3 & 7, z, a >> 6 & 7)
                                 for z, a in enumerate(start.air[38+23*50::2500]) if z >= 6)
@@ -50,20 +55,30 @@ def audit(folder, source):
             require(active == "False" and display == "None", "Heat still visible")
             continue
         require(active == "True", "Heat toggle cleared")
-        cut = {"floor": 5, "lowFire": 5, "lowSmoke": 5, "buried": 3}.get(name)
+        cut = {"floor": 5, "lowHeat": 5, "lowFire": 5, "lowSmoke": 5, "buried": 3}.get(name)
         require(int(top) == cut if cut is not None else int(top) >= 15, "Unexpected level")
         snapshot = advanced if name == "advanced" else start
         end = (int(top)+1)*2500
         if name in ("fire", "lowFire"):
             values = [c >> 13 if c & 15 else 0 for c in snapshot.cells[:end]]
-        elif name in ("smoke", "lowSmoke"):
+        elif name in ("smoke", "lowSmoke", "restoredAir"):
             values = [a >> 3 & 7 for a in snapshot.air[:end]]
         elif name == "taint":
             values = [a >> 6 & 7 if a & 56 else 0 for a in snapshot.air[:end]]
         else:
             values = [c >> 4 & 15 for c in snapshot.cells[:end]]
         exposed = {i: v for i, v in enumerate(values) if v and (i >= len(terrain) or terrain[i] == "0")}
-        require(display == ("Flex" if exposed else "None"), "Wrong visibility")
+        overlay = {}
+        if markers:
+            if name in ("smoke", "lowSmoke", "restoredAir"):
+                marks = [a >> 6 & 7 if a & 56 else 0 for a in snapshot.air[:end]]
+            else:
+                marks = [c >> 13 if c & 15 else 0 for c in snapshot.cells[:end]]
+            overlay = {i: v for i, v in enumerate(marks) if v and (i >= len(terrain) or terrain[i] == "0")}
+            _, marked, strongest = next(r for r in markers if r[0] == name)
+            require(int(marked) == len({i % 2500 for i in overlay}) and
+                    int(strongest) == max(overlay.values(), default=0), f"Wrong markers in {name}")
+        require(display == ("Flex" if exposed or overlay else "None"), "Wrong visibility")
         require(int(count) == len({i % 2500 for i in exposed}) and int(peak) == max(exposed.values(), default=0),
                 f"{name} projected {count} columns at peak {peak}, expected {len({i % 2500 for i in exposed})} at {max(exposed.values(), default=0)}")
         print(f"{name} verified at level {top} with {count} columns and peak {peak}")
