@@ -42,7 +42,7 @@ public sealed class FertilizerArea
     internal void Hide()
     {
         if (_shown is null) return;
-        _tiles!.HideAllTiles();
+        _tiles?.HideAllTiles();
         _shown = null;
     }
 

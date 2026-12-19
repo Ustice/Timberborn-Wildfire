@@ -6,7 +6,7 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
-- Mark a field or grove once with **Fertilize with ash**. Farmers and foresters can bring ash when planting or visit growing plants later. Gatherers leave the applied dose in the soil through harvest. Select a plant to see its bonus or Shift-drag to stop future deliveries. Existing one-time orders stay one-time until you mark those plots again.
+- Mark a field or grove once with **Fertilize with ash**. Reopen the tool to see maintained plots in gold, even after harvest. Farmers and foresters can bring ash when planting or visit growing plants later. Gatherers leave the applied dose in the soil through harvest. Select a plant to see its bonus or Shift-drag to stop future deliveries. Existing one-time orders stay one-time until you mark those plots again.
 
 - Folktails can fill buckets from high banks and paths on platforms. Both crews can pour down from any height within their response area. Leave a clear drop beside the path. A burning tree’s own crown no longer blocks water aimed at its trunk.
 

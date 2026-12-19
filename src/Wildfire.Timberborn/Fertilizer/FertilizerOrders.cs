@@ -29,17 +29,14 @@ internal sealed class FertilizerOrders
     internal void Add(int cell, bool maintain = false)
     {
         if (cell < 0) throw new ArgumentOutOfRangeException(nameof(cell));
-        if (!_pending.TryGetValue(cell, out var order))
+        if (_pending.TryGetValue(cell, out var order))
         {
-            _pending.Add(cell, order = new());
-            _cells = null;
-        }
-        // The area overlay also uses this snapshot to detect converted legacy marks.
-        if (maintain && !order.Maintained)
-        {
+            if (!maintain || order.Maintained) return;
             order.Maintained = true;
-            _cells = null;
         }
+        else _pending.Add(cell, new Order { Maintained = maintain });
+        // Converting a legacy order changes the visible area even at the same count.
+        _cells = null;
     }
     internal void Remove(int cell)
     {

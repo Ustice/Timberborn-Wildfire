@@ -739,6 +739,12 @@ Repeat the [warehouse recovery comparison](qa/settlement-season.md#december-19--
 with and without a fertilizer order. Reload after pickup. Check that the same
 farmer delivers once, that the mark remains and that the crop matches the
 uninterrupted run at dawn. Account for replacement stock at the flags.
+With the fertilizer tool open, compare gold marks on two stacked planting
+levels. Lower the cutaway and erase part of the lower field. Reopen the tool
+from the other menu and verify the upper field is intact. Marks should
+disappear when switching tools and return on reentry, even after harvest.
+Check that a legacy one-time order only turns gold when marked again.
+
 Mark an empty planting area and a pine grove. Check planting by the same
 worker directly after application. Verify uninhibited planting with no ash.
 Follow a harvest with a nearby flag and check the protected dose, replanting,

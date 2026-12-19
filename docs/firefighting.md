@@ -84,7 +84,11 @@ Use **Find fertile ash** or **Find contaminated ash** to visit a loose deposit. 
 
 If you demolish a flag or change a warehouse filter during delivery, the gatherer looks for another safe destination. A warehouse switching to ash needs its previous goods cleared first. If the gatherer has nowhere to deliver, look for a recovered goods pile near the worker.
 
-**Fertile ash** helps growing plants. Use **Fertilize with ash** over crops or trees and check the nearby farmhouse or forester for pending deliveries. Each mark requests one unit per growing plant. Once delivered, mark again to add another unit, up to three for a 10% growth bonus. Pending deliveries survive a reload. Gatherers leave fertile ash under living plants alone.
+**Fertile ash** helps growing plants. Choose **Fertilize with ash** in Fields or Forestry and drag over a planting area, crop, tree or bush. Open the tool again to see maintained plots in gold, even between harvests. On stacked farms, lower the cutaway to see the floor you want.
+
+Farmers and foresters bring one unit of fertile ash when planting or visit growing plants later. Clean ash already on the ground counts. Check the nearby farmhouse or forester for deliveries and district supply. Workers replenish depleted soil after harvest without a new mark. Gatherers leave the applied dose in place.
+
+Shift-drag to remove marks or select a plant and choose **Stop fertilizing**. The existing bonus lasts until the ash is gone. Older saves keep their one-time orders. Mark those plots again to maintain them.
 
 Select the plant after delivery to see its growth bonus. One unit gives **+3.3%** while the plant grows. In a [Folktails field test](qa/settlement-season.md#december-19--from-a-warehouse-fire-to-a-carrot-field), a farmer took ash straight from a Gatherer Flag and a gatherer refilled it before dawn.
 
