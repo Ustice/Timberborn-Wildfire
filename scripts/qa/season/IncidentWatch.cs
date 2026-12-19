@@ -42,9 +42,16 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
         return (FireFieldObservation)args[0];
     }
 
-    public void Sample(Action<string> save, SpeedManager speed)
+    // The day boundary can coincide with a new fire step. Record it
+    // without scheduling another checkpoint, camera move or speed change.
+    public void FinishTrace()
     {
-        if (field.Revision == seen) return;
+        if (trace != null) ObserveRevision();
+    }
+
+    private (long Tick, int Origin, int Flames, FireFieldObservation Field)? ObserveRevision()
+    {
+        if (field.Revision == seen) return null;
         seen = field.Revision;
         long tick = start + seen;
         var data = ReadField(field);
@@ -68,6 +75,13 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
             ash += (int)(transport >> 9) & 7;
         }
         Debug.Log($"INCIDENT tick={tick} flames={flames} heat={heat} smoke={smoke} ash={ash} first_cell={origin}");
+        return (tick, origin, flames, data);
+    }
+
+    public void Sample(Action<string> save, SpeedManager speed)
+    {
+        if (ObserveRevision() is not { } sample) return;
+        var (tick, origin, flames, data) = sample;
         if (origin >= 0 && !first.HasValue)
         {
             first = checked((int)tick);

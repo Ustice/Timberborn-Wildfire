@@ -203,6 +203,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 Checkpoint(finish ? "end" : $"day-{clock.DayNumber}");
                 if (finish)
                 {
+                    incident?.FinishTrace();
                     surfaces.AtDawn();
                     crop.Finish();
                     playerClock.Finish();
