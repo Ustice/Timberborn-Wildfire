@@ -278,6 +278,18 @@
       <HintPath>$(TimberbornManagedPath)/Timberborn.EnterableSystem.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Timberborn.InputSystemUI">
+      <HintPath>$(TimberbornManagedPath)/Timberborn.InputSystemUI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Timberborn.KeyBindingSystem">
+      <HintPath>$(TimberbornManagedPath)/Timberborn.KeyBindingSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Timberborn.KeyBindingSystemUI">
+      <HintPath>$(TimberbornManagedPath)/Timberborn.KeyBindingSystemUI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Timberborn.InputSystem">
       <HintPath>$(TimberbornManagedPath)/Timberborn.InputSystem.dll</HintPath>
       <Private>false</Private>

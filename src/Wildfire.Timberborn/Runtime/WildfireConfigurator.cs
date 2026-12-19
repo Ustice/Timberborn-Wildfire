@@ -84,6 +84,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<CarryEmergencyInterrupter>().AsTransient();
         Bind<NativeResourceCoordinator>().AsSingleton();
         Bind<FireSafetyField>().AsSingleton();
+        Bind<HeatViewShortcut>().AsSingleton();
         Bind<HeatView>().AsSingleton();
         Bind<WardenTargetSelector>().AsSingleton();
         Bind<WardenStation>().AsTransient();

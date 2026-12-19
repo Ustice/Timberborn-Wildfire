@@ -2,6 +2,7 @@ using Timberborn.AssetSystem;
 using Timberborn.CameraSystem;
 using Timberborn.CoreUI;
 using Timberborn.InputSystem;
+using Timberborn.InputSystemUI;
 using Timberborn.LevelVisibilitySystem;
 using Timberborn.Localization;
 using Timberborn.SelectionSystem;
@@ -30,6 +31,8 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     private readonly ILevelVisibilityService _levels;
     private readonly ITerrainService _terrain;
     private readonly InputService _input;
+    private readonly HeatViewShortcut _shortcut;
+    private BindableToggle? _binding;
     private FieldColumns.Reading? _hover;
     private readonly EventBus _events;
     private readonly TimberbornFireRuntime _runtime;
@@ -44,8 +47,9 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     public HeatView(UILayout layout, VisualElementLoader views, ITooltipRegistrar tips, IAssetLoader assets,
         ILoc loc, ILevelVisibilityService levels, EventBus events, TimberbornFireRuntime runtime, ITerrainService terrain,
         InputService input, CameraService camera, TimberbornNaturalIgnition ignition, EntitySelectionService selection,
-        ITimberbornWindProvider wind)
+        ITimberbornWindProvider wind, HeatViewShortcut shortcut)
     {
+        _shortcut = shortcut;
         _wind = wind;
         _sparks = new SparkFinder(ignition, selection, camera, loc);
         _layout = layout;
@@ -77,13 +81,11 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         icon.style.position = Position.Absolute;
         icon.style.left = icon.style.top = icon.style.right = icon.style.bottom = 3;
         _toggle.Add(icon);
-        _tips.Register(_root, () => _loc.T("Wildfire.HeatView.Toggle"));
         _tiles = new FieldTiles(_terrain);
         _controls = new FieldLegend(_loc, FindPeak, ChangeLayer, _sparks.CreateRow(_tips));
         _controls.RegisterTips(_tips);
         _legend = _controls.Root;
         _toggle.SetValueWithoutNotify(false);
-        _toggle.RegisterValueChangedCallback(e => Show(e.newValue));
         Show(false);
         _events.Register(this);
     }
@@ -91,12 +93,23 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     [OnEvent]
     public void OnShowPrimaryUI(ShowPrimaryUIEvent _)
     {
+        if (_shown) return;
+        _binding = _shortcut.Connect(_root, _toggle, Show);
+        SetAvailable(_runtime.IsWildfireEnabled());
         _layout.AddTopRightButton(_root, 5);
         _layout.AddAbsoluteItem(_legend);
         // Absolute-items sits in front of the toolbar and entity panels.
         // Put the map beneath the other children of the same game UI.
         _legend.parent.parent.Insert(0, _tiles);
         _shown = true;
+    }
+
+    private void SetAvailable(bool enabled)
+    {
+        // Hiding the root alone leaves native keyboard input active.
+        _root.style.display = enabled ? DisplayStyle.Flex : DisplayStyle.None;
+        _toggle.SetEnabled(enabled);
+        if (!enabled) _toggle.value = false;
     }
 
     private void Show(bool enabled)
@@ -146,8 +159,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         if (Time.unscaledTime < _next && (!_toggle.value || _top == top)) return;
         _next = Time.unscaledTime + (_toggle.value ? .2f : .5f);
         bool enabled = _runtime.IsWildfireEnabled();
-        _root.style.display = enabled ? DisplayStyle.Flex : DisplayStyle.None;
-        if (!enabled) _toggle.value = false;
+        if (_toggle.enabledSelf != enabled) SetAvailable(enabled);
         if (_toggle.value) Refresh(top);
     }
 
@@ -181,6 +193,8 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     public void Unload()
     {
         _shown = false;
+        _binding?.Unbind();
+        _binding = null;
         _sparks.Cancel();
         _root?.RemoveFromHierarchy();
         _legend?.RemoveFromHierarchy();
