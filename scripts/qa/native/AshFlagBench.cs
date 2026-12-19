@@ -16,6 +16,8 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Core;
 using Wildfire.Timberborn.Ash;
+using Wildfire.Timberborn.FireBell;
+using Wildfire.Timberborn.Fertilizer;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Resources;
 using static Wildfire.Research.NativeBench;
@@ -62,6 +64,8 @@ internal static class AshFlagBench
         var words = (ILoc)Activator.CreateInstance(typeof(ILoc).Assembly.GetType("Timberborn.Localization.Loc", true), true);
         words.Initialize(new Dictionary<string, string>
         {
+            ["Carrying.Carry"] = "Carrying: {0}",
+            ["Wildfire.Fertilizer.Carried"] = "{0} × Fertile ash",
             ["Wildfire.Ash.Stored"] = "Stock {0}/{1}",
             ["Wildfire.Ash.Grades"] = "Clean {0} dirty {1}",
             ["Wildfire.Ash.Range"] = "Range {0}",
@@ -136,7 +140,33 @@ internal static class AshFlagBench
         var cycle = new AshHarvestCycle();
         var hands = Empty<GoodCarrier>();
         var reserver = Empty<GoodReserver>();
-        Bind(worker, hands, reserver);
+        var bag = new FertilizerSatchel(resources);
+        var stock = Empty<Inventory>();
+        BindWithLookups(worker, new[] { typeof(global::Timberborn.WorkSystem.Worker), typeof(BorrowedDutyExecutor) },
+            hands, reserver, bag, stock, new Inventories(), Empty<EntityComponent>());
+        ConfigureStorage(stock, goods, "FertileAsh", FertilizerSatchel.InventoryName);
+        bag.InitializeInventory(stock);
+        var equipment = new BrigadeDutyFragment(words, new BrigadeMarkers(null, null));
+        var panelHost = new VisualElement();
+        var freight = new Label("Carrying: nothing") { name = "GoodCarrierFragment" };
+        panelHost.Add(freight);
+        var equipmentRow = equipment.InitializeFragment();
+        panelHost.Add(equipmentRow);
+        root.Add(panelHost);
+        equipment.ShowFragment(hands);
+        Require(equipmentRow.style.display == DisplayStyle.None, "Empty satchel showed work narration");
+        stock.GiveExisting(FertilizerSatchelStock.Unit);
+        equipment.UpdateFragment();
+        Require(freight.style.visibility == Visibility.Hidden &&
+            equipmentRow.Q<Label>("WildfireSatchelCargo").text == "Carrying: 1 × Fertile ash",
+            "Loaded satchel reported empty hands");
+        equipment.ClearFragment();
+        Require(freight.style.visibility != Visibility.Hidden, "Deselection left the cargo hidden");
+        equipment.ShowFragment(hands);
+        stock.TakeExisting(FertilizerSatchelStock.Unit);
+        equipment.UpdateFragment();
+        Require(equipmentRow.style.display == DisplayStyle.None && freight.style.visibility != Visibility.Hidden,
+            "Applying fertilizer left stale cargo");
         var cargo = new AshHarvestCargo(hands, reserver, resources, cycle);
         // Ash on a crop can change grade. Cleanup is still possible.
         board.Air[loose] = 0;
@@ -162,6 +192,11 @@ internal static class AshFlagBench
         cycle.Arrived(true);
         cycle.Advance(.1f);
         cargo.Receive(1);
+        equipment.UpdateFragment();
+        Require(freight.style.visibility != Visibility.Hidden && equipmentRow.style.display == DisplayStyle.None,
+            "Real gatherer cargo was hidden");
+        equipment.ClearFragment();
+        panelHost.RemoveFromHierarchy();
         board.Air[loose] = 0;
         ash.SyncFromTransportFields(6, board.Air);
         var carrying = Refresh();

@@ -19,7 +19,6 @@ public sealed class FertilizerConfigurator : Configurator
         Bind<FertilizerRecoveryRoot>().AsTransient();
         Bind<FertilizerRecoveryExecutor>().AsTransient();
         Bind<FertilizerSatchelInventoryInitializer>().AsSingleton();
-        Bind<FertilizerFragment>().AsSingleton();
         Bind<FertilizerDesignationFragment>().AsSingleton();
         Bind<FertilizerWorkplaceFragment>().AsSingleton();
         MultiBind<EntityPanelModule>().ToProvider<PanelModule>().AsSingleton();
@@ -27,15 +26,13 @@ public sealed class FertilizerConfigurator : Configurator
     }
     private sealed class PanelModule : IProvider<EntityPanelModule>
     {
-        private readonly FertilizerFragment _fragment;
         private readonly FertilizerDesignationFragment _orders;
         private readonly FertilizerWorkplaceFragment _workplace;
-        public PanelModule(FertilizerFragment fragment, FertilizerDesignationFragment orders, FertilizerWorkplaceFragment workplace)
-        { _fragment = fragment; _orders = orders; _workplace = workplace; }
+        public PanelModule(FertilizerDesignationFragment orders, FertilizerWorkplaceFragment workplace)
+        { _orders = orders; _workplace = workplace; }
         public EntityPanelModule Get()
         {
             EntityPanelModule.Builder builder = new();
-            builder.AddMiddleFragment(_fragment, 0);
             builder.AddMiddleFragment(_orders, 0);
             builder.AddMiddleFragment(_workplace, 0);
             return builder.Build();

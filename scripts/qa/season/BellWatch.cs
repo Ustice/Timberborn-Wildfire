@@ -46,7 +46,7 @@ internal sealed class BellWatch
         if (message == previous) return;
         previous = message;
         Debug.Log($"BELL_PANEL age={age} update={update} text={message}");
-        if (!capturedReturn && (message.Contains(" with water)") || message.Contains("unused water back")))
+        if (!capturedReturn && (message.Contains(" with water)") || message.Contains("unused water back") || message.Contains("Returning unused water.")))
         {
             capturedReturn = true;
             FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "unused-water.png"));

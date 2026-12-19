@@ -103,7 +103,10 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
             return;
         }
         _marker.Clear();
-        if (!_executor || _executor!.Phase == AshHarvestPhase.Idle)
+        // Gathered ash already appears in Timberborn’s cargo row. Only a stalled
+        // deposit or an uncertain transfer needs a second line.
+        if (!_executor || _executor!.Phase == AshHarvestPhase.Idle ||
+            (!_resources.IsIndeterminate && _executor.Phase != AshHarvestPhase.HoldingForDeposit))
         {
             _root.style.display = DisplayStyle.None;
             return;

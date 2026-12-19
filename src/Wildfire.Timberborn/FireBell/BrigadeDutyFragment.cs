@@ -5,13 +5,14 @@ using Timberborn.Localization;
 using Timberborn.SingletonSystem;
 using Timberborn.WorkSystem;
 using UnityEngine.UIElements;
+using Wildfire.Timberborn.Fertilizer;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.FireBell;
 
-// Both brigade buckets and Warden tanks use the worker's equipment
-// inventory. The native carrying line only describes ordinary freight.
+// Keep ownership of the empty native cargo label in one place. Satchels,
+// buckets and Warden tanks are equipment and can coexist with ordinary freight.
 public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSingleton
 {
     private readonly ILoc _loc;
@@ -25,7 +26,8 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
 
     private VisualElement _root = null!;
     private Label _label = null!;
-    private Label _reason = null!;
+    private Label _reason = null!, _ash = null!;
+    private FertilizerSatchel? _satchel;
     private BorrowedDutyExecutor? _duty;
     private Worker? _worker;
     private WardenExecutor? _warden;
@@ -34,7 +36,7 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
     private StyleEnum<Visibility> _visibility;
     private StyleEnum<Position> _position;
     private bool _collapsed;
-    private (string? Duty, BlockedThrow? Turnback) _shown;
+    private (string? Duty, BlockedThrow? Turnback, int Ash) _shown;
 
     public VisualElement InitializeFragment()
     {
@@ -45,6 +47,9 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
         _reason = FirePanel.Text();
         _reason.name = "WildfireBlockedThrow";
         _root.Add(_reason);
+        _ash = FirePanel.Text();
+        _ash.name = "WildfireSatchelCargo";
+        _root.Add(_ash);
         ClearFragment();
         return _root;
     }
@@ -56,6 +61,7 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
         _freight = _carrier ? _root.parent?.Q<Label>("GoodCarrierFragment") : null;
         _duty = entity.GetComponent<BorrowedDutyExecutor>();
         _worker = entity.GetComponent<Worker>();
+        _satchel = entity.GetComponent<FertilizerSatchel>();
         _warden = entity.GetComponent<WardenExecutor>();
         UpdateFragment();
     }
@@ -66,6 +72,9 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
         RestoreFreight();
         _freight = null;
         _carrier = null;
+        _satchel = null;
+        _ash.style.display = DisplayStyle.None;
+        _ash.text = "";
         _worker = null;
         _warden = null;
         _duty = null;
@@ -79,13 +88,18 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
 
     public void UpdateFragment()
     {
-        if (_duty is null && _worker is null && _warden is null) return;
+        if (_duty is null && _worker is null && _warden is null && _satchel is null) return;
         var key = RefreshDuty(out var turnback);
-        if (key is null || _carrier is null || !_carrier || _carrier.IsCarrying) RestoreFreight();
-        else HideEmptyFreight();
-        if (_shown == (key, turnback)) return;
-        _shown = (key, turnback);
-        _root.style.display = key is null ? DisplayStyle.None : DisplayStyle.Flex;
+        int ash = _satchel ? _satchel!.Inventory.AmountInStock(FertilizerSatchelStock.GoodId) : 0;
+        bool visible = key is not null || ash > 0;
+        if (visible && _carrier && !_carrier!.IsCarrying) HideEmptyFreight();
+        else RestoreFreight();
+        if (_shown == (key, turnback, ash)) return;
+        _shown = (key, turnback, ash);
+        _root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+        _ash.style.display = ash > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        _ash.text = ash > 0 ? _loc.T("Carrying.Carry", _loc.T("Wildfire.Fertilizer.Carried", ash)) : "";
+        _label.style.display = key is null ? DisplayStyle.None : DisplayStyle.Flex;
         _label.text = key is null ? "" : _loc.T(key);
         _reason.style.display = turnback.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
         _reason.text = turnback is { } cause ? _loc.T(cause.Message) : "";
