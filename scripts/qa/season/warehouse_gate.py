@@ -6,7 +6,7 @@ from cooling import projection
 from factory import read_world
 from warehouse_bell import building_damage
 
-MANUAL = {f"paper-open-{step}": step for step in (9, 15, 21)}
+MANUAL = {f"paper-open-{step}": step for step in (9, 12, 15)}
 GATE_MODES = ("paper-closed", "paper-gate", "paper-sill", "paper-flow", "paper-trickle", "paper-unit", "paper-double", *MANUAL)
 
 
@@ -44,20 +44,19 @@ def check_setup(opening, setup, mode):
     return [i for i in box if terrain[i] == "0"]
 
 
-def command(log, mode):
+def check_command(log, mode):
     events = re.findall(r"^WAREHOUSE_OPEN (.*)$", log, re.M)
     if mode not in MANUAL:
         require(not events, "Unexpected manual gate command")
-        return None
+        return
     require(len(events) == 1, "Expected one manual gate command")
     match = re.fullmatch(r"after=(\d+) seconds=([0-9.]+)", events[0])
     require(match and int(match[1]) == MANUAL[mode] and float(match[2]) > 0, "Mistimed gate command")
     print("Manual gate opened after step", match[1], "elapsed seconds from ignition", match[2])
-    return int(match[1])
 
 
-def check_flow(rows, mode, peaks, opened=None):
-    require(MANUAL.get(mode) == opened, "Missing or unexpected opening step")
+def check_flow(rows, mode, peaks):
+    opened = MANUAL.get(mode)
     connected = mode != "paper-closed" and opened is None
     require([int(r["step"]) for r in rows] == list(range(len(peaks))), "Incomplete circuit observations")
     fill = {"paper-trickle": .05, "paper-unit": .2, "paper-double": .4}.get(mode, .9)
@@ -69,8 +68,9 @@ def check_flow(rows, mode, peaks, opened=None):
         require(heat in peaks[max(0, step-1):step+1] and int(row["threshold"]) == 6,
                 f"Sensor disagrees with exposed field at {step}")
         signal = heat >= 6
+        expected_height = 0 if opened is not None and step > opened else 1
         require(row["signal"] == ("On" if signal else "Off") and row["wired"] == str(connected)
-                and row["input"] == str(connected and signal) and float(row["height"]) == (0 if opened is not None and step > opened else 1),
+                and row["input"] == str(connected and signal) and float(row["height"]) == expected_height,
                 f"Gate input disagrees with sensor at {step}")
         if signal and first_signal is None:
             first_signal = step
@@ -107,7 +107,8 @@ def audit_gate(folder, log, mode, start, opening, fields, final):
     exposed = check_setup(opening, read_world(setup.path), mode)
     peaks = [0] + [max(cells.get(i, (0,))[0] >> 4 & 15 for i in exposed) for cells in fields.values()]
     rows = samples(log)
-    alarm, arrival = check_flow(rows, mode, peaks, command(log, mode))
+    check_command(log, mode)
+    alarm, arrival = check_flow(rows, mode, peaks)
     print("First alarm", alarm, "first water", arrival, "peak warehouse depth", max(float(r["paper"]) for r in rows))
     print("Warehouse wet observations", sum(r["wet"] == "True" for r in rows),
           "reservoir after first pulse", next((r["pond"] for r in rows[alarm:] if r["signal"] == "Off"), None))

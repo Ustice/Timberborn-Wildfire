@@ -1,7 +1,7 @@
 from unittest import TestCase
 
 from gate_restart import check_signal
-from warehouse_gate import check_flow, command
+from warehouse_gate import check_command, check_flow
 
 
 class GateTest(TestCase):
@@ -74,20 +74,20 @@ class GateTest(TestCase):
         log = "WAREHOUSE_OPEN after=9 seconds=2.8\n"
         for invalid in ("", log * 2, log.replace("after=9", "after=8")):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
-                command(invalid, mode)
-        opened = command(log, mode)
+                check_command(invalid, mode)
+        check_command(log, mode)
         # Hold the disconnected gate shut for eight more observations.
         rows = [self.rows[0]] + [self.rows[1]] * 9 + self.rows[2:]
         rows = [dict(row, wired="False", input="False", step=i, height=int(i <= 9))
                 for i, row in enumerate(rows)]
         peaks = [int(row["heat"]) for row in rows]
-        self.assertEqual(check_flow(rows, mode, peaks, opened), (1, {"outlet": 10, "road": 10, "paper": 11}))
+        self.assertEqual(check_flow(rows, mode, peaks), (1, {"outlet": 10, "road": 10, "paper": 11}))
         rows[9]["outlet"] = .05
         with self.assertRaisesRegex(ValueError, "No release"):
-            check_flow(rows, mode, peaks, opened)
+            check_flow(rows, mode, peaks)
         rows[9].update(outlet=0, height=0)
         with self.assertRaisesRegex(ValueError, "Gate input"):
-            check_flow(rows, mode, peaks, opened)
+            check_flow(rows, mode, peaks)
 
     def test_no_flow_in_control_even_when_alarm_is_on(self):
         for row in self.rows:

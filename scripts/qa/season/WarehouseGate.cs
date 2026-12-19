@@ -32,8 +32,8 @@ public sealed class WarehouseGate(IThreadSafeWaterMap water, IWaterService liqui
     private static int ManualStep(string mode) => mode switch
     {
         "paper-open-9" => 9,
+        "paper-open-12" => 12,
         "paper-open-15" => 15,
-        "paper-open-21" => 21,
         _ => 0
     };
 
