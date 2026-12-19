@@ -2771,3 +2771,17 @@ Capacity here is the saved damage ledger capacity. Trees have a separate mortali
 We then used the downloaded 0.1.0.81 assemblies in the Unity batch editor to decode both snapshots of each pair. We validated the owner history against the material bindings, field and damage records. For each damaged owner we rebuilt the key from the native ID and target family and checked both amount and tick. Encoding and decoding again preserved all 4,148, 4,146 and 2,357 damage rows respectively. This checks compatibility with the archived saves. The in-game reloads used the builds listed above.
 
 The [identity tests](../../tests/Wildfire.Timberborn.Tests/TimberbornBurnDamageIdentityTests.cs) also recreate native objects in a different order and check family separation. Legacy object hash keys cannot identify their original owners. The legacy loader counts unmatched damaged hash keys and leaves new entities alone.
+
+### December 18 · Water three steps after closing
+
+Two [late Warden trials](../../scripts/qa/season/README.md#the-end-of-a-warden-shift) on Mac Experimental 26732583 used the public 0.1.0.85 package. At fire step 823 the same Warden was waiting inside the station. The clock, worker position, seed, fire and air matched. The observer removed five water from one paused copy before the review. Both reviews found 66 other linked tiles and 13 across a narrow gap. Only the empty station warned about water.
+
+| Steps after confirmation | Stocked | Empty |
+| ---: | --- | --- |
+| 1 | Oak burning | Oak burning |
+| 3 | Loaded one water | Waiting for water |
+| 6 | Shift ended on the way to the oak | Shift ended without a trip |
+| 9 | Sprayed and extinguished the oak | Five water delivered |
+| 60 | Four water left, 13 base fuel, no fire | Five water left, six base fuel, oak still burning |
+
+The active fields first differed on the spray step. Neither fire reached another tile in this window. The [earlier daytime trial](#december-16--a-staffed-station-with-no-water) gave the same district time to supply the empty station. The difference here was whether the Warden could set out before closing. A review on the development build showed both the water shortage and the new last-hour warning. The warning leaves the decision to the player.

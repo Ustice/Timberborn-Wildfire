@@ -29,7 +29,8 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
 {
     private static readonly string Marker = Path.Combine(GroveDrill.Directory, "warden-shift");
     private readonly string trial = File.Exists(Marker) ? File.ReadAllText(Marker) : null;
-    private string mode => trial == "idle" ? "standby" : trial;
+    private bool late => trial is "late" or "late-empty";
+    private string mode => trial == "idle" || late ? "standby" : trial;
     private bool sawFlames;
     private readonly bool followTank = File.Exists(Path.Combine(GroveDrill.Directory, "warden-tank"));
     private VisualElement tankPanel;
@@ -61,7 +62,7 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
         {
             checkpoint("opening");
             opening = field.Revision;
-            deadline = Time.realtimeSinceStartup + 150;
+            deadline = Time.realtimeSinceStartup + (late ? 240 : 150);
             station = entities.Entities.Select(e => e.GetComponent<WardenStation>()).Single(s => s && s.Operational);
             worker = station.Workplace.AssignedWorkers.Single();
             tree = entities.Entities.Select(e => e.GetComponent<BlockObject>()).Single(b => b && b.Positioned &&
@@ -137,10 +138,17 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
                 speed.ChangeSpeed(0);
                 break;
             case 6 when mode == "standby":
-                if (field.Revision - opening < 12) { frame--; break; }
+                if (field.Revision - opening < (late ? 26 : 12)) { frame--; break; }
                 speed.ChangeSpeed(0);
                 break;
-            case 10 when mode == "empty":
+            case 9 when late:
+                // Preserve the same staged opening and shift clock on both
+                // sides before withholding only the five units in the store.
+                if (!Working || speed.CurrentSpeed != 0 || field.Revision != opening + 26)
+                    throw new InvalidDataException("Missed the late watch");
+                checkpoint("late-watch");
+                break;
+            case 10 when mode == "empty" || trial == "late-empty":
                 // Withhold the station reserve only in this disposable copy.
                 // No one is assigned a task and all deliveries use the district.
                 station.Inventory.TakeExisting(new GoodAmount(WardenEquipment.WaterId, 5));
@@ -150,7 +158,7 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
                 if (!Member<bool>(Renderer, "_suspended")) throw new InvalidDataException("Lost idle renderer");
                 Debug.Log($"SHIFT_RENDER sleeping={field.Revision - opening}");
                 break;
-            case 14 when mode == "standby": checkpoint("before-alarm"); break;
+            case 14 when trial == "standby": checkpoint("before-alarm"); break;
             case 20: Inspect(false); break;
             case 35: Capture("day"); break;
             case 40: Decide(mode is "day" or "standby" or "resume" or "empty"); break;

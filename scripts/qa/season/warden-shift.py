@@ -80,6 +80,18 @@ def check_spray(log, saved, end, age):
           "refill", times[-1] if len(states) > len(expected) else "none")
 
 
+def check_missed_call(log, phases, sprays, assignment, end, root):
+    require(len(phases) == 2 and phases[1][1:] == ("False", "Idle") and not sprays and
+            f'cell={root} status="Waiting for water"' in log, "Expected a Warden waiting until shift end")
+    changes = re.findall(r"^SHIFT_WATER age=(\d+) stock=(\d+) loaded=(\w+)$", log, re.M)
+    require(len(changes) == 2 and changes[0] == ("0", "0", "False") and changes[1][1:] == ("5", "False") and
+            int(changes[1][0]) > int(phases[1][0]), "Expected delivery after the shift with no pack transfer")
+    data = world(end.path)
+    require(crew(data) == assignment and sum(map(supply, data["Entities"])) == 5 and end.cells[root] >> 13,
+            "Expected five unused water and a burning oak")
+    print("Off duty at", phases[1][0], "delivery at", changes[1][0], "no spray")
+
+
 def check_restart(parent, log, steps, end):
     check_archive(parent)
     original = decode((parent/"cooling.bin").read_bytes())
@@ -129,15 +141,19 @@ def check_closure(folder, log, loc, before):
 def audit(folder, source):
     check_archive(folder)
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Source changed")
-    mode = (folder/"warden-shift").read_text()
+    trial = (folder/"warden-shift").read_text()
     log = (folder/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
     with (folder/"probe"/"Localizations"/"enUS.csv").open() as file:
         loc = {r[0]: r[1] for r in csv.reader(file) if len(r) >= 2}
-    if mode in ("closure-before", "closure"):
-        check_closure(folder, log, loc, mode == "closure-before")
+    if trial in ("closure-before", "closure"):
+        check_closure(folder, log, loc, trial == "closure-before")
         return
-    idle = mode == "idle"
+    late = trial in ("late", "late-empty")
+    shortage = trial in ("empty", "late-empty")
+    missed = trial == "late-empty"
+    idle = trial == "idle"
+    mode = "standby" if late or idle else trial
     waited = 0
     if idle:
         transitions = re.findall(r"^SHIFT_RENDER (sleeping=[1-9]\d*|flames=[1-9]\d*)$", log, re.M)
@@ -145,7 +161,6 @@ def audit(folder, source):
                 "Missing idle renderer or live flame draw")
         waited = int(transitions[0].split("=")[1])
         print("Renderer", *transitions)
-        mode = "standby"
     delayed = mode in ("standby", "resume")
     daytime = mode in ("day", "empty") or delayed
     require(daytime or mode in ("watch", "night"), "Unknown trial")
@@ -154,11 +169,11 @@ def audit(folder, source):
     for hours, status, review in rows:
         night = hours == "False"
         on_duty = "Wildfire.Warden.NoFire" if mode == "standby" else "Wildfire.Warden.Ready"
-        if mode == "empty":
+        if shortage:
             on_duty = "Wildfire.Warden.NoWater"
         require(status == loc["Wildfire.Warden.OffDuty" if night else on_duty], "Wrong duty")
         if "Wildfire.Burn.NoWater" in loc:
-            require((loc["Wildfire.Burn.NoWater"].format(1) in review) == (mode == "empty"),
+            require((loc["Wildfire.Burn.NoWater"].format(1) in review) == shortage,
                     "Wrong water warning at the reviewed oak")
         require(loc["Wildfire.Burn.Sites"].format(1, 0) in review and
                 (loc["Wildfire.Burn.Unstaffed"].format(1) in review) == night, "Wrong staffed coverage")
@@ -169,14 +184,21 @@ def audit(folder, source):
     saved = world(opening.path)
     assignment = crew(saved)
     before = opening
-    if mode == "empty":
+    if late:
+        before = Reading(folder/"late-watch.timber", 128)
+        saved = world(before.path)
+        require(before.tick == opening.tick + 26 and before.time % 768 == 502 and assignment == crew(saved),
+                "Different late watch or worker")
+        require(sum(map(supply, saved["Entities"])) == 5, "Expected all water in station")
+    if shortage:
+        stocked = before
         before = Reading(folder/"empty-station.timber", 128)
         saved = world(before.path)
         require(crew(saved, water=0) == assignment and sum(map(supply, saved["Entities"])) == 0,
                 "A crew or pack changed while preparing the shortage")
-        require((before.tick, before.time, before.cells, before.air) ==
-                (opening.tick, opening.time, opening.cells, opening.air), "Shortage changed the field")
-    elif delayed and not idle:
+        require((before.tick, before.time, before.phase, before.cells, before.air) ==
+                (stocked.tick, stocked.time, stocked.phase, stocked.cells, stocked.air), "Shortage changed the field")
+    elif delayed and not idle and not late:
         if mode == "standby":
             before = Reading(folder/"before-alarm.timber", 128)
         saved = world(before.path)
@@ -200,7 +222,16 @@ def audit(folder, source):
         if not daytime:
             check_break(before, rows[1][2], loc)
     end = Reading(folder/("after-cancel.timber" if mode == "watch" else "after-fire.timber"), 128)
-    check_elapsed(opening, end, observed_steps(folder, log))
+    observed = observed_steps(folder, log)
+    check_elapsed(opening, end, observed)
+    if "Wildfire.Burn.ShiftEnding" in loc:
+        # 32 ticks per hour. The shift in this save ends at hour 16.
+        warning = loc["Wildfire.Burn.ShiftEnding"]
+        when = before.time if daytime else opening.time
+        if idle:
+            when += observed[waited-1][0]
+        require((warning in rows[0][2]) == (480 <= when % 768 < 512) and
+                (daytime or warning not in rows[1][2]), "Wrong shift warning")
     steps = decode((folder/"cooling.bin").read_bytes())
     require(list(steps) == list(range(opening.tick+1, end.tick+1)) and steps[end.tick] == projection(end),
             "Missing observations or disagreement with final save")
@@ -212,6 +243,8 @@ def audit(folder, source):
         return
 
     alarm = before.tick + waited
+    if late:
+        require(steps[alarm] == projection(before), "Observation missed the moment before confirmation")
     if idle:
         # The recorder includes landed ash. Its amount can decline during
         # ordinary work even while fire, smoke and contamination stay fixed.
@@ -232,7 +265,7 @@ def audit(folder, source):
     # Older player kits only showed the generic fire message.
     if "Wildfire.FireAlert.Warden" in loc:
         key = "Wildfire.FireAlert.Warden" if daytime else "Wildfire.FireAlert.Unstaffed"
-        if mode == "empty":
+        if shortage:
             key = "Wildfire.FireAlert.NoWater"
         warning = [line for line in log.splitlines() if line.startswith("wildfire_timberborn_player_fire_alert_updated ")
                    and f" tick={alarm+1} " in line and " notification_sent=true " in line]
@@ -245,11 +278,20 @@ def audit(folder, source):
         point = tuple(float(axis) for axis in position.split(","))
         require(label == loc["Wildfire.ShowFire.One"] and point == (65.5, 16, 56.5) and
                 steps[alarm+int(age)][root][0] >> 13, "Fire button missed the burning oak")
-        require(re.findall(r"^SHIFT_END visible=(\w+)$", log, re.M) == [str(mode == "night")],
+        require(re.findall(r"^SHIFT_END visible=(\w+)$", log, re.M) == [str(mode == "night" or missed)],
                 "Unexpected visibility after response")
     phases = re.findall(r"^SHIFT_RUN age=(\d+) hours=(\w+) phase=(\w+)$", log, re.M)
     sprays = re.findall(r'^wildfire_warden .* phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
-    if not daytime:
+    if late:
+        require(phases and phases[0] == ("0", "True", "Idle") and
+                next((int(age) for age, h, _ in phases if h == "False"), None) == 6,
+                "Expected a call six steps before closing")
+        if not missed:
+            require(("6", "False", "Approaching") in phases and ("9", "False", "Returning") in phases,
+                    "Expected a Warden to finish the trip after hours")
+    if missed:
+        check_missed_call(log, phases, sprays, assignment, end, root)
+    elif not daytime:
         require(phases == [("0", "False", "Idle")] and not sprays, "Unexpected overnight dispatch")
     else:
         launch = ("AwaitingApplication",) if mode == "day" else ("Fetching", "Approaching")
@@ -268,7 +310,7 @@ def audit(folder, source):
         require(samples == expected, "Warden tank display differs from the paid water trip")
         print("Selected Warden tank display", "verified" if current else "absent in earlier package")
     # Day trials predating the water warning did not record pack transfers.
-    if delayed or mode == "empty" or (mode == "day" and "Wildfire.Burn.NoWater" in loc):
+    if not missed and (delayed or mode == "empty" or (mode == "day" and "Wildfire.Burn.NoWater" in loc)):
         extinguished = next((tick for tick, row in steps.items()
                              if tick > alarm and not row.get(root, (0, 0))[0] >> 13), None)
         require(extinguished is not None, "Reviewed oak never went out")
@@ -277,9 +319,36 @@ def audit(folder, source):
             check_restart(source.parent, log, steps, end)
     history = [summarize(row)["fire"] for tick, row in steps.items() if tick > alarm]
     require(len(history) >= 60 and any(history), "Did not follow the fire")
-    print(mode, "sprays", len(sprays), "peak flames", max(history), "after", len(history), "steps", history[-1],
+    print(trial, "sprays", len(sprays), "peak flames", max(history), "after", len(history), "steps", history[-1],
           "oak fuel left", end.cells[root] & 15)
 
 
+def compare(stocked, empty, source):
+    for folder, mode in ((stocked, "late"), (empty, "late-empty")):
+        require((folder/"warden-shift").read_text() == mode, "Expected late and late-empty trials")
+        audit(folder, source)
+    require(digest(stocked/"player-package.json") == digest(empty/"player-package.json"), "Different packages")
+
+    def watch(folder):
+        before = Reading(folder/"late-watch.timber", 128)
+        data = world(before.path)
+        station, worker = crew(data)
+        actor, = [e["Components"] for e in data["Entities"] if e["Id"] == worker]
+        require(actor["BehaviorManager"]["RunningBehavior"] == station + ":WaitInsideIdlyWorkplaceBehavior",
+                "Warden was away from the post")
+        return worker, station, actor["Character"]["Position"], before.seed, before.phase, before.cells, before.air
+
+    require(watch(stocked) == watch(empty), "Different Warden, starting position or fire conditions")
+    a, b = (decode((folder/"cooling.bin").read_bytes()) for folder in (stocked, empty))
+    shot, = re.findall(r"^SHIFT_WATER age=(\d+) stock=4 loaded=False$", (stocked/"game.log").read_text(), re.M)
+    start = Reading(stocked/"late-watch.timber", 128).tick
+    require(a.keys() == b.keys() and next((tick-start for tick in a if a[tick] != b[tick]), None) == int(shot),
+            "Expected the first active field difference on the stocked Warden's spray")
+    print("Same watch and field until spray at", shot)
+
+
 if __name__ == "__main__":
-    audit(*map(Path, sys.argv[1:]))
+    if sys.argv[1] == "compare":
+        compare(*map(Path, sys.argv[2:]))
+    else:
+        audit(*map(Path, sys.argv[1:]))
