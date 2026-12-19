@@ -70,8 +70,8 @@ def return_cost(rows):
     return completed, retries, retry_steps, len(walking)
 
 
-def outcome(folder, source):
-    flow = verify(folder, source)
+def outcome(folder, source, *, handoffs=()):
+    flow = verify(folder, source, handoffs=handoffs)
     require(trip_timing(folder) == 1, "Accelerated trip")
     weather = wind(source)
     require(all(wind(folder/name) == weather for name in ["opening.timber", *checkpoints(folder)]),

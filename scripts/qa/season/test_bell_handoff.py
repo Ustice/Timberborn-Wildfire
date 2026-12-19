@@ -81,3 +81,22 @@ class BellHandoffTests(unittest.TestCase):
         match(THROW, deposit)
         with self.assertRaisesRegex(ValueError, "order"):
             match(deposit, THROW)
+
+    def test_two_carriers_same_receiver_must_reestablish_a_return_plan(self):
+        other = "4" * 32
+        moves = [PASS, Handoff(21, other, UPPER)]
+        stock = [FILL, FILL.replace(LOWER, other), GIVE, TAKE, THROW, GIVE.replace(LOWER, other), TAKE, THROW]
+        flow = audit_water(stock, {}, {}, allow_tank=False, handoffs=moves)
+        before = [CARRIER, WAIT, duty(12, other, "ApproachingFire", full=True), HOME, RECEIVE, APPLY]
+        ready = duty(19, UPPER, "AtPoint")
+        after = [duty(21, other, "Returning", bound=False), duty(21, UPPER, "ApproachingFire", full=True),
+                 duty(23, UPPER, "Returning", bound=False, applied="34,24,4")]
+        rows = [*before, ready, *after]
+        pours = water_trips(rows, [], ignition=0, handoffs=moves)
+        self.assertEqual(pours, [(18, "34,23,4"), (23, "34,24,4")])
+        check_buckets(flow, rows, pours)
+        with self.assertRaisesRegex(ValueError, "not waiting"):
+            water_trips([*before, *after], [], ignition=0, handoffs=moves)
+        still_bound = duty(18, UPPER, "Returning", applied="34,23,4")
+        with self.assertRaisesRegex(ValueError, "Still bound"):
+            water_trips([*before[:-1], still_bound, ready, *after], [], ignition=0, handoffs=moves)

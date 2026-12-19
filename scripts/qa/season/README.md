@@ -117,6 +117,12 @@ The sender must lose one bucket immediately before the receiver gets it.
 Both duty transitions must occur on the recorded step, in either observation
 order. A transferred bucket keeps its original water source. Only a later
 consumption with an application at the burning cell counts as a throw.
+The verifier compares each volunteer’s full sequence of fills, transfers,
+throws and deposits. Two buckets with swapped outcomes fail even when
+the totals agree. After a throw the receiver must release the old return
+plan and be observed waiting with a new one before accepting another
+bucket. Use `bell_cost.outcome(folder, source, handoffs=moves)` to check
+the same evidence against tree deaths, standing logs and time on duty.
 The normal launch command supplies no handoffs and still rejects the
 prototype trace. Keep these runs separate from package validation.
 
