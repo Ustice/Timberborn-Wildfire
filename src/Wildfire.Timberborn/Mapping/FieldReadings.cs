@@ -24,6 +24,18 @@ internal sealed class FieldReadings<T> where T : unmanaged
         _values = new T[length];
     }
 
+    // A first trace of contamination or overflow should not allocate a
+    // full second field. Leave room for 512 nearby samples before a flood.
+    internal static FieldReadings<T> FirstTrace(int length) => new(length, (length + Mask) >> Shift);
+
+    private FieldReadings(int length, int blocks)
+    {
+        Length = length;
+        _offsets = new int[blocks];
+        _used = Width;
+        _values = new T[(1 + Math.Min(64, blocks)) * Width];
+    }
+
     // A live refresh visits each slot once, possibly out of order. Offset
     // zero always refers to an untouched block of default readings.
     internal FieldReadings(FieldReadings<T> previous)
@@ -40,7 +52,7 @@ internal sealed class FieldReadings<T> where T : unmanaged
         // Keep an existing layout while at least half its reserved slots
         // carried data. The new values start at zero, including any blocks
         // that have dried out. Repack a thinning field on the next refresh.
-        if (previous._offsets != null && previous._writes > 0 && previous._writes >= (previous._used - Width) / 2)
+        if (previous._offsets != null && previous._writes >= (previous._used - Width) / 2)
         {
             _offsets = previous._offsets;
             _used = previous._used;
@@ -53,7 +65,7 @@ internal sealed class FieldReadings<T> where T : unmanaged
         }
         // Reserve a little space for advancing water. A newly flooded map
         // can grow to full capacity in one allocation, even after a drought.
-        int estimate = previous._offsets is null ? blocks : previous._used / Width;
+        int estimate = previous._offsets is null ? Math.Min(blocks, Math.Max(1, previous._writes)) : previous._used / Width;
         _values = new T[(1 + Math.Min(blocks, estimate + estimate / 16)) * Width];
     }
 
@@ -92,6 +104,7 @@ internal sealed class FieldReadings<T> where T : unmanaged
     internal int NextStored(int index)
     {
         if (_offsets is null) return index;
+        if (_used == Width) return Length;
         while (index < Length && _offsets[index >> Shift] == 0)
             index = (index | Mask) + 1;
         return Math.Min(index, Length);

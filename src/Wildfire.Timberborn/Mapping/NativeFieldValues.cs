@@ -38,6 +38,6 @@ internal sealed class NativeFieldValues<T> where T : unmanaged
     internal void Record(int index, float level, T extra, bool hasExtra)
     {
         if (BitConverter.SingleToInt32Bits(level) != 0) _levels[index] = level;
-        if (hasExtra) (_extras ??= new(Length))[index] = extra;
+        if (hasExtra) (_extras ??= FieldReadings<T>.FirstTrace(Length))[index] = extra;
     }
 }
