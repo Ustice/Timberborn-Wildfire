@@ -1,4 +1,5 @@
 using Timberborn.CharacterModelSystem;
+using Timberborn.CoreUI;
 using Timberborn.CameraSystem;
 using Timberborn.SelectionSystem;
 using Timberborn.EntitySystem;
@@ -54,11 +55,8 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
 
     public VisualElement InitializeFragment()
     {
-        _root = new VisualElement { name = "WildfireFireBellPreparation" };
-        _root.style.paddingLeft = 8;
-        _root.style.paddingRight = 8;
-        _root.style.paddingTop = 6;
-        _root.style.paddingBottom = 6;
+        _root = new NineSliceVisualElement { name = "WildfireFireBellPreparation" };
+        _root.AddToClassList("entity-sub-panel");
         _status = new Label { name = "WildfireFireBellStatus" };
         _status.style.whiteSpace = WhiteSpace.Normal;
         _root.Add(_status);
@@ -106,9 +104,8 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         toggle.AddToClassList("game-toggle");
         toggle.AddToClassList("entity-panel__text");
         toggle.AddToClassList("entity-panel__toggle");
-        // The game-toggle skin uses a pale caption on a dark background.
-        // Both brigade controls sit on the light building details panel.
-        if (toggle.Q<Label>() is { } caption)
+        // The bell has a light details panel. Workplaces use the native hauling toggle skin.
+        if (key == "Wildfire.FireBell.AllowTank" && toggle.Q<Label>() is { } caption)
         {
             caption.style.color = new UnityEngine.Color(.10f, .08f, .06f);
             caption.style.whiteSpace = WhiteSpace.Normal;
@@ -124,6 +121,9 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         _shownWorkplace = null;
         _backup.Reset();
         _bell = entity.GetComponent<FireBellStation>();
+        _root.EnableInClassList("bg-sub-box--green", !_bell);
+        _status.EnableInClassList("entity-panel__text", !_bell);
+        _status.style.display = _bell ? DisplayStyle.Flex : DisplayStyle.None;
         _fire = _bell ? entity.GetComponent<OwnedStructureFireStatus>() : null;
         _donor = entity.GetComponent<FireBrigadeWorkplace>();
         UpdateFragment();
@@ -187,10 +187,9 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         if (_shownWorkplace == state) return;
         _shownWorkplace = state;
         _volunteers.SetValueWithoutNotify(state.Volunteers);
-        _showVolunteer.style.display = state.Away > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-        _status.text = state.Away > 0
-            ? _loc.T("Wildfire.FireBell.OnDuty", state.Away, state.Assigned)
-            : _loc.T(state.Volunteers ? "Wildfire.FireBell.Volunteering" : "Wildfire.FireBell.Protected");
+        var display = state.Away > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        _showVolunteer.style.display = _status.style.display = display;
+        _status.text = state.Away > 0 ? _loc.T("Wildfire.FireBell.OnDuty", state.Away, state.Assigned) : string.Empty;
     }
 
     private string Describe(BellState state)

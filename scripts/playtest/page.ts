@@ -1,7 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
-  ["0.1.0.105", "Adjacent damaged buildings now show separate repair icons once they cool. Check two neighboring tanks after a fire. Both should show their own damage before you remove either one. Press H to check Heat view."],
+  ["0.1.0.105", "Check the shorter Gatherer Flag panel. Hover over Ash storage for the breakdown. Workplaces show a count when volunteers are away. Adjacent damaged buildings now show their own repair icons after cooling. Press H to check Heat view."],
   ["0.1.0.104", "Press H to show or hide Heat view. Try opening it with the mouse and closing it with H. To change the shortcut, find Toggle heat view under Key bindings → User interface. Hover over the button to check the new key."],
   ["0.1.0.103", "Wildfire can now recover when a tree was cut while the simulation was unavailable. Load a copy of the affected settlement, check Heat view and look for ash on burned ground. Save under a new name and reload."],
   ["0.1.0.102", "Fixed a startup failure when new plants or other settlement changes were missing from Wildfire’s saved records. Try a copy of the affected save. Check Heat view, look for ash on burned ground, then save under a new name and reload."],

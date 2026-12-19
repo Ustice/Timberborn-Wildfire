@@ -1,3 +1,4 @@
+using Timberborn.TooltipSystem;
 using System.Collections.Immutable;
 using System.Reflection;
 using Timberborn.BlockSystem;
@@ -64,8 +65,6 @@ internal static class AshFlagBench
         {
             ["Wildfire.Ash.Stored"] = "Stock {0}/{1}",
             ["Wildfire.Ash.Grades"] = "Clean {0} dirty {1}",
-            ["Wildfire.Ash.Empty"] = "Empty {0}",
-            ["Wildfire.Ash.Protected"] = "Protected {0}",
             ["Wildfire.Ash.Range"] = "Range {0}",
             ["Wildfire.Ash.FindFertile"] = "Find {0}",
             ["Wildfire.Ash.FindTainted"] = "Clean up {0}",
@@ -105,15 +104,20 @@ internal static class AshFlagBench
         ash.SyncFromTransportFields(1, board.Air);
         var center = new Vector3Int(1, 3, 1);
         Require(runtime.SurveyAsh(center, null) is { Protected: 2, Fertile: 0, Tainted: 0 }, "Expected fertilizer under a living plant");
-        var panel = new AshHarvestFragment(words, resources, runtime, new ResourceMarker(null, null, null, null));
+        var assembly = typeof(ITooltipRegistrar).Assembly;
+        var tooltip = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(
+            assembly.GetType("Timberborn.TooltipSystem.Tooltip", true));
+        var tips = (ITooltipRegistrar)Activator.CreateInstance(assembly.GetType("Timberborn.TooltipSystem.TooltipRegistrar", true),
+            tooltip, words, null, null, null);
+        var panel = new AshHarvestFragment(words, resources, runtime, new ResourceMarker(null, null, null, null), tips);
         var view = panel.InitializeFragment();
         root.Add(view);
         panel.ShowFragment(output);
         bool Visible(VisualElement element) => element.style.display != DisplayStyle.None;
         string Text() => string.Join(" ", view.Query<Label>().ToList().Where(Visible).Select(x => x.text));
         Debug.Log($"BENCH ash protected visible={Visible(view)} text={Text()}");
-        Require(Visible(view) && Text() == "Protected 2" && !view.Query<Button>().ToList().Any(Visible),
-            "The flag hid the only ash or offered to harvest fertilizer");
+        Require(!Visible(view) && !view.Query<Button>().ToList().Any(Visible),
+            "Fertilizer alone opened the ash panel");
 
         string Refresh()
         {
@@ -124,14 +128,14 @@ internal static class AshFlagBench
         var loose = ResponseBoard.Grid.ToIndex(3, 3, 1);
         board.Air[loose] = (clean with { Ash = 1 }).Pack();
         ash.SyncFromTransportFields(2, board.Air);
-        Require(Refresh().Contains("Automatic") && view.Query<Button>().ToList().Single(Visible).text == "Find 1",
+        Require(Refresh() == "Stock 0/20" && panel.StorageTip().Contains("Automatic") && view.Query<Button>().ToList().Single(Visible).text == "Find 1",
             "Loose and protected ash must be separate");
         priority.PrioritizeGatherable(Choice("BlueberryBush"));
-        Require(Refresh().Contains("Plants first") && !Text().Contains("Automatic"), "Stale automatic order");
+        Require(Refresh() == "Stock 0/20" && panel.StorageTip().Contains("Plants first"), "Stale automatic order");
         priority.PrioritizeGatherable(Choice("ContaminatedAshField"));
-        Require(Refresh().Contains("No dirty ash") && !Text().Contains("Plants first"), "Stale berry order");
+        Require(Refresh().Contains("No dirty ash") && !panel.StorageTip().Contains("Plants first"), "Stale berry order");
         priority.PrioritizeGatherable(null);
-        Require(Refresh().Contains("Automatic"), "Did not resume automatic gathering");
+        Require(Refresh() == "Stock 0/20" && panel.StorageTip().Contains("Automatic"), "Did not resume automatic gathering");
 
         // The stock stays at zero until physical deposit. Supply the
         // collection receipt here and exercise the same native cargo.
@@ -143,11 +147,11 @@ internal static class AshFlagBench
         // Ash on a crop can change grade. Cleanup is still possible.
         board.Air[loose] = 0;
         ash.SyncFromTransportFields(3, board.Air);
-        Require(Refresh() == "Protected 2" && !view.Query<Button>().ToList().Any(Visible),
+        Require(Refresh() == "" && !view.Query<Button>().ToList().Any(Visible),
             "Kept a loose deposit after it washed out");
         board.Air[bed] = (clean with { AshContamination = 4 }).Pack();
         ash.SyncFromTransportFields(4, board.Air);
-        Require(Refresh().Contains("Automatic") && !Text().Contains("Protected") &&
+        Require(Refresh() == "Stock 0/20" && panel.StorageTip().Contains("Automatic") && !Text().Contains("Protected") &&
             view.Query<Button>().ToList().Single(Visible).text == "Clean up 2", "Protected contaminated ash");
         cycle.SelectGrade(4);
         Require(cargo.TryReserve(store, cycle.Begin) && Refresh().Contains("Reserved 1"), "Missing cleanup trip");
@@ -172,7 +176,7 @@ internal static class AshFlagBench
             !view.Query<Button>().ToList().Any(Visible), "Last pickup disappeared or counted as stock");
         Require(cargo.TryDeposit() && !hands.IsCarrying, "Lost native ash deposit");
         var delivered = Refresh();
-        Require(delivered.Contains("Stock 1/20") && !delivered.Contains("Reserved"), "Stale reservation");
+        Require(delivered == "Stock 1/20" && panel.StorageTip().Contains("Clean 1 dirty 0"), "Stale reservation");
         Debug.Log("BENCH ash delivered " + delivered);
         // Model the interval between harvest and replanting. No living
         // plant protects this tile. Only the worked unit is unavailable.

@@ -92,7 +92,7 @@ def check_survey(log):
     require(re.findall(r"^ASH_PIN frame=(\d+)", log, re.M) == ["110", "190", "270"] and
             "ASH_PIN retired" in log, "Missing or stale locator marker")
     reports = [line for line in log.splitlines() if line.startswith("ASH_PANEL ")]
-    require(reports and "Find fertile ash  ·  2 nearby" in reports[0] and "Fertile ash protected in soil · 25" in reports[0]
+    require(reports and "Find fertile ash  ·  2 nearby" in reports[0] and "protected" not in reports[0].lower() and "Ash storage  0/20" in reports[0]
             and any("Next fertile ash  ·  2 nearby" in line for line in reports), "Wrong flag counts or locator")
     return reports
 
@@ -178,8 +178,8 @@ def audit(folder, source, *, blocked=False):
                     same_ash(end, start) and stock(world(folder/"end.timber")[1]) == 0,
                     "Gatherer took an unrequested deposit")
             return
-        require(any("Separate ash storage 1/20" in row and
-                    ("No loose ash" if ordinary else "No loose fertile ash") in row for row in reports),
+        require(any("Ash storage  1/20" in row and
+                    ("No loose ash" not in row if ordinary else "No loose fertile ash" in row) for row in reports),
                 "First delivery did not reach the panel")
     if blocked:
         require("reason=unsafe_route" in observed and "ASH phase=" not in observed and

@@ -199,7 +199,7 @@ def check(folder, control=None):
     require(lines and "ready=True keeper=True burning=True" in lines[0], "No staffed incident")
     require(not any(error in log for error in ("Exception:", "Shader error", "BELL failed")), "Trial failed")
     if (folder / "workplace").exists():
-        idle = "Workers may temporarily leave production for fire brigade duty."
+        idle = ""
         duty = "Workers on fire brigade duty: 1 / 1"
         events = [line for line in log.splitlines() if line.startswith(("BELL workplace ", "BELL followed "))]
         expected_events = [

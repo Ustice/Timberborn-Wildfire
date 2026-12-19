@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Workplaces show just the brigade checkbox until a worker leaves to fight a fire. Gatherer Flags show ash storage and loose deposits. Hover for details. Fertilizer stays in the soil and no longer appears in the flag’s counts.
+
 - Side-by-side buildings now show separate repair icons after a fire. Removing a damaged building used to reveal a neighbor’s existing damage, making the icon appear to jump.
 
 - Press **H** to show or hide Heat view. Change the shortcut under **Key bindings → User interface**. The button now shows the action and current shortcut in the same format as Hide water.

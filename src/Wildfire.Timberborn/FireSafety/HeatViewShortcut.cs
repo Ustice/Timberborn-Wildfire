@@ -37,7 +37,7 @@ public sealed class HeatViewShortcut
             return null;
         }
 
-        _tips.Register(root, () => _labels.Create(ActionLabel(), Binding, null));
+        _tips.RegisterUpdatable(root, () => _labels.Create(ActionLabel(), Binding, null));
         return _toggles.CreateAndBind(toggle, Binding, show, () => toggle.value);
     }
 }

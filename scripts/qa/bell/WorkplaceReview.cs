@@ -71,9 +71,11 @@ public sealed partial class BellObserver
         var root = Section().panel.visualTree.Q("WildfireFireBellPreparation");
         var button = root.Q<Button>("WildfireShowVolunteer");
         var label = root.Q<Label>("WildfireFireBellStatus");
-        var expected = away ? loc.T("Wildfire.FireBell.OnDuty", 1, 1) : loc.T("Wildfire.FireBell.Volunteering");
+        var expected = away ? loc.T("Wildfire.FireBell.OnDuty", 1, 1) : string.Empty;
         if (selection.SelectedObject?.GetComponent<FireBrigadeWorkplace>() != donor ||
-            root.resolvedStyle.display != DisplayStyle.Flex || label.worldBound.width <= 0 || label.text != expected ||
+            root.resolvedStyle.display != DisplayStyle.Flex || label.text != expected ||
+            label.resolvedStyle.display != (away ? DisplayStyle.Flex : DisplayStyle.None) ||
+            (away && label.worldBound.width <= 0) ||
             button.resolvedStyle.display != (away ? DisplayStyle.Flex : DisplayStyle.None) ||
             (away && (button.worldBound.width <= 0 || button.text != loc.T("Wildfire.FireBell.ShowVolunteer"))))
             throw new InvalidDataException($"Unexpected flag panel {stage} root={root.resolvedStyle.display} " +

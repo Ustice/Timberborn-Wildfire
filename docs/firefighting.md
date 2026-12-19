@@ -86,6 +86,8 @@ In [two trials with five burning oaks](qa/settlement-season.md#december-15--what
 
 A **Gatherer Flag** with no priority collects both kinds of loose ash. After each ash trip, workers get a chance to gather plants. Set a plant priority to give ordinary gathering first choice. Choose **Fertile ash** or **Contaminated ash** to collect only that grade of ash. If it runs out, workers can still gather plants.
 
+Hover over **Ash storage** for the number of units of each grade at the flag. The flag skips fertile ash beneath living plants and ash worked into the soil.
+
 Use **Find fertile ash** or **Find contaminated ash** to visit a loose deposit. Click again if the first one is out of reach. Both kinds share 20 spaces at the flag. If those fill up, set a warehouse to accept the ash and check that haulers can reach it.
 
 If you demolish a flag or change a warehouse filter during delivery, the gatherer looks for another safe destination. A warehouse switching to ash needs its previous goods cleared first. If the gatherer has nowhere to deliver, look for a recovered goods pile near the worker.

@@ -3,6 +3,8 @@ using Timberborn.BlockSystem;
 using Timberborn.EntityPanelSystem;
 using Timberborn.Gathering;
 using Timberborn.Localization;
+using Timberborn.TooltipSystem;
+using Timberborn.CoreUI;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Core;
@@ -18,6 +20,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
     private readonly NativeResourceCoordinator _resources;
     private readonly TimberbornFireRuntime _runtime;
     private readonly ResourceMarker _marker;
+    private readonly ITooltipRegistrar _tips;
     private VisualElement _root = null!;
     private Label _status = null!, _info = null!;
     private Button _clean = null!, _tainted = null!;
@@ -34,8 +37,9 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         WildfireAshQuality Priority, bool PlantsFirst, AshSurvey? Ground);
 
     public AshHarvestFragment(ILoc loc, NativeResourceCoordinator resources, TimberbornFireRuntime runtime,
-        ResourceMarker marker)
+        ResourceMarker marker, ITooltipRegistrar tips)
     {
+        _tips = tips;
         _loc = loc;
         _resources = resources;
         _runtime = runtime;
@@ -44,11 +48,17 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
 
     public VisualElement InitializeFragment()
     {
-        _root = FirePanel.Section("WildfireAshHarvest");
+        _root = new NineSliceVisualElement { name = "WildfireAshHarvest" };
+        _root.AddToClassList("entity-sub-panel");
+        _root.AddToClassList("bg-sub-box--green");
         _status = FirePanel.Text();
         _info = FirePanel.Text();
         _clean = FirePanel.ActionButton(string.Empty, () => Focus(WildfireAshQuality.Fertile));
         _tainted = FirePanel.ActionButton(string.Empty, () => Focus(WildfireAshQuality.Tainted));
+        _status.pickingMode = PickingMode.Position;
+        _tips.Register(_status, StorageTip);
+        _tips.Register(_clean, RangeTip);
+        _tips.Register(_tainted, RangeTip);
         _root.Add(_status);
         _root.Add(_clean);
         _root.Add(_tainted);
@@ -81,7 +91,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         _shown = null;
         _workerKey = null;
         _next = 0;
-        _root.style.display = _clean.style.display = _tainted.style.display = _info.style.display = DisplayStyle.None;
+        _status.style.display = _root.style.display = _clean.style.display = _tainted.style.display = _info.style.display = DisplayStyle.None;
     }
 
     public void UpdateFragment()
@@ -100,7 +110,8 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         }
         _root.style.display = DisplayStyle.Flex;
         string key = _resources.IsIndeterminate ? "Wildfire.Resources.Recovery" : _executor.StatusKey;
-        if (_workerKey != key) _status.text = _loc.T(key);
+        _info.style.display = DisplayStyle.Flex;
+        if (_workerKey != key) _info.text = _loc.T(key);
         _workerKey = key;
     }
 
@@ -130,34 +141,35 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         bool nearby = ground.Fertile + ground.Tainted > 0;
         bool selected = priority != WildfireAshQuality.None;
         bool collecting = selected || stock > 0 || reserved > 0 || nearby;
-        _root.style.display = collecting || ground.Protected > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-        if (!collecting)
-        {
-            // Fertilizer alone needs one explanation, without a storage
-            // warning or a locator for a tile that cannot be harvested.
-            _clean.style.display = _tainted.style.display = _info.style.display = DisplayStyle.None;
-            if (ground.Protected > 0) _status.text = _loc.T("Wildfire.Ash.Protected", ground.Protected);
-            return;
-        }
-
-        _status.text = _loc.T("Wildfire.Ash.Stored", stock, FertileAshOutput.Capacity) + "\n" +
-            _loc.T("Wildfire.Ash.Grades", reading.Fertile, reading.Tainted);
-        if (reserved > 0) _status.text += "\n" + _loc.T("Wildfire.Ash.Reserved", reserved);
-        if (stock >= FertileAshOutput.Capacity) _status.text += "\n" + _loc.T("Wildfire.Ash.Full");
+        _root.style.display = collecting ? DisplayStyle.Flex : DisplayStyle.None;
         ShowDeposit(_clean, ground.MoreFertile ? "Wildfire.Ash.NextFertile" : "Wildfire.Ash.FindFertile", ground.Fertile);
         ShowDeposit(_tainted, ground.MoreTainted ? "Wildfire.Ash.NextTainted" : "Wildfire.Ash.FindTainted", ground.Tainted);
-        _info.style.display = DisplayStyle.Flex;
-        string rangeKey = priority switch
-        {
-            WildfireAshQuality.Fertile when ground.Fertile == 0 => "Wildfire.Ash.NoFertile",
-            WildfireAshQuality.Tainted when ground.Tainted == 0 => "Wildfire.Ash.NoTainted",
-            _ => nearby ? "Wildfire.Ash.Range" : "Wildfire.Ash.Empty",
-        };
-        _info.text = reading.Ground.HasValue ? _loc.T(rangeKey, AshGatheringArea.Radius) : _loc.T("Wildfire.Ash.Unavailable");
-        if (ground.Protected > 0) _info.text += "\n" + _loc.T("Wildfire.Ash.Protected", ground.Protected);
-        if (nearby && !selected)
-            _info.text += "\n" + _loc.T(plantsFirst ? "Wildfire.Ash.PlantsFirst" : "Wildfire.Ash.Choose");
+        if (!collecting) return;
+
+        _status.style.display = DisplayStyle.Flex;
+        _status.text = _loc.T("Wildfire.Ash.Stored", stock, FertileAshOutput.Capacity);
+        if (reserved > 0) _status.text += " · " + _loc.T("Wildfire.Ash.Reserved", reserved);
+        string? warning = stock >= FertileAshOutput.Capacity ? "Wildfire.Ash.Full" :
+            reading.Ground is null ? "Wildfire.Ash.Unavailable" : priority switch
+            {
+                WildfireAshQuality.Fertile when ground.Fertile == 0 => "Wildfire.Ash.NoFertile",
+                WildfireAshQuality.Tainted when ground.Tainted == 0 => "Wildfire.Ash.NoTainted",
+                _ => null,
+            };
+        _info.style.display = warning is null ? DisplayStyle.None : DisplayStyle.Flex;
+        _info.text = warning is null ? string.Empty : _loc.T(warning, AshGatheringArea.Radius);
     }
+
+    internal string StorageTip()
+    {
+        if (_shown is not { } reading) return string.Empty;
+        var grades = _loc.T("Wildfire.Ash.Grades", reading.Fertile, reading.Tainted);
+        return reading.Priority == WildfireAshQuality.None
+            ? grades + "\n" + _loc.T(reading.PlantsFirst ? "Wildfire.Ash.PlantsFirst" : "Wildfire.Ash.Choose")
+            : grades;
+    }
+
+    private string RangeTip() => _loc.T("Wildfire.Ash.Range", AshGatheringArea.Radius);
 
     private void ShowDeposit(Button button, string key, int units)
     {
