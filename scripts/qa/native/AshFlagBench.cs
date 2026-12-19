@@ -147,7 +147,7 @@ internal static class AshFlagBench
             hands, reserver, bag, stock, new Inventories(), Empty<EntityComponent>());
         ConfigureStorage(stock, goods, "FertileAsh", FertilizerSatchel.InventoryName);
         bag.InitializeInventory(stock);
-        var equipment = new BrigadeDutyFragment(words, new BrigadeMarkers(null, null));
+        var equipment = new BrigadeDutyFragment(words, new BrigadeMarkers(null, null), NativeBench.Tips(words));
         var panelHost = new VisualElement();
         var freight = new Label("Carrying: nothing") { name = "GoodCarrierFragment" };
         panelHost.Add(freight);

@@ -330,7 +330,7 @@ internal static class ApproachLocatorBench
             Expect("Returns 1/3");
             staff.Add(worker);
             Expect("On the way");
-            var duty = new BrigadeDutyFragment(loc, new BrigadeMarkers(null, null));
+            var duty = new BrigadeDutyFragment(loc, new BrigadeMarkers(null, null), NativeBench.Tips(loc));
             var selected = duty.InitializeFragment();
             root.Add(selected);
             duty.ShowFragment(worker);
