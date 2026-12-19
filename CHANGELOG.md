@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- **Plan a burn** warns you during the last hour of work if a Fire Bell or Warden station has someone on watch. A crew already responding may finish after hours. A new call may have to wait until morning.
+
 - Fire Bells and volunteers can now find a bank exactly 16 tiles away even when the water is one tile farther. Volunteers check each bank once per search, which helps around large ponds.
 
 - Wildfire spends less time checking buildings for damage when the damage records are unchanged. A Fire Bell or tank can still close as soon as heat arrives and reopen when it cools if it needs no repairs.

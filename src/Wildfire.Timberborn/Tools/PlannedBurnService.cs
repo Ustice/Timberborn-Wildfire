@@ -8,6 +8,8 @@ using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.Persistence;
 using Timberborn.QuickNotificationSystem;
 using Timberborn.SingletonSystem;
+using Timberborn.TimeSystem;
+using Timberborn.WorkSystem;
 using Timberborn.WorldPersistence;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireResponse;
@@ -25,6 +27,8 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
     private readonly TimberbornFireRuntime _runtime;
     private readonly EntityRegistry _entities;
     private readonly FireResponseCoverage _coverage;
+    private readonly WorkingHoursManager _hours;
+    private readonly IDayNightCycle _clock;
     private readonly ITimberbornWindProvider _wind;
     private readonly DialogBoxShower _dialogs;
     private readonly ILoc _loc;
@@ -33,11 +37,13 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
 
     public PlannedBurnService(TimberbornFireRuntime runtime, EntityRegistry entities,
         ITimberbornWindProvider wind, DialogBoxShower dialogs, ILoc loc, QuickNotificationService notices,
-        ISingletonLoader loader, FireResponseCoverage coverage)
+        ISingletonLoader loader, FireResponseCoverage coverage, WorkingHoursManager hours, IDayNightCycle clock)
     {
         _runtime = runtime;
         _entities = entities;
         _coverage = coverage;
+        _hours = hours;
+        _clock = clock;
         _wind = wind;
         _dialogs = dialogs;
         _loc = loc;
@@ -107,19 +113,7 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
             _notices.SendWarningNotification(_loc.T("Wildfire.Burn.NoSites") + " " + skipped);
             return;
         }
-        var lines = new List<string> { _loc.T("Wildfire.Burn.Sites", plan.Sites.Length, plan.OutsideResponseRange) };
-        if (plan.SitesWithoutDistrict > 0)
-            lines.Add(_loc.T("Wildfire.Burn.Disconnected", plan.SitesWithoutDistrict));
-        if (plan.InRangeWithoutStaff > 0)
-            lines.Add(_loc.T("Wildfire.Burn.Unstaffed", plan.InRangeWithoutStaff));
-        if (plan.SitesWithoutBrigade > 0)
-            lines.Add(_loc.T("Wildfire.Burn.NoBrigade", plan.SitesWithoutBrigade));
-        if (plan.SitesWithoutBrigadeStaff > 0)
-            lines.Add(_loc.T("Wildfire.Burn.NoCrew", plan.SitesWithoutBrigadeStaff));
-        if (plan.SitesWithoutBucketStorage > 0)
-            lines.Add(_loc.T("Wildfire.Burn.NoBucketStorage", plan.SitesWithoutBucketStorage));
-        if (plan.SitesWithoutWardenWater > 0)
-            lines.Add(_loc.T("Wildfire.Burn.NoWater", plan.SitesWithoutWardenWater));
+        var lines = BurnWatch.Describe(plan, _loc, _hours, _clock);
         if (plan.Wet + plan.Hot + plan.Empty > 0) lines.Add(skipped);
         lines.Add(_loc.T("Wildfire.Burn.Border", plan.BorderTiles, plan.DownwindTiles));
         if (plan.OverheadTiles > 0) lines.Add(_loc.T("Wildfire.Burn.Above", plan.OverheadTiles));
