@@ -87,38 +87,90 @@ def burn(folder):
             "No settled contaminated ash at the final checkpoint")
 
 
-def soap_batch(folder):
+def ash_in_transit(path):
     from soap import soap_stock
 
-    log = (folder / "game.log").read_text()
-    require("SEASON failed" not in log and "Exception:" not in log and "GROVE tick=" in log,
-            "Expected a completed controlled burn")
-    steps = observed_steps(folder, log)
-    ticks = {}
+    entities = {e["Id"]: e for e in world(path)["Entities"]}
+    stock = soap_stock(entities)
+    carrier, = [key for key, store, good, n in stock
+                if store == "GoodCarrier" and good == "ContaminatedAsh" and n == 1]
+    reservation = entities[carrier]["Components"]["GoodReserver"]["CapacityReservation"]
+    flag, store = reservation["Inventory"].split(":")
+    require(store == "Wildfire.FertileAshOutput" and
+            reservation["GoodAmount"] == {"Good": "ContaminatedAsh", "Amount": 1},
+            "Missing place for incoming ash")
+    require(entities[flag]["Components"]["GatherablePrioritizer"]["PrioritizedGatherable"]
+            == "ContaminatedAshField", "Lost gathering priority")
+    return stock, carrier, flag
 
-    def stock(name):
+
+def check_delivery_reload(folder):
+    source = folder / "copy" / (folder.name + ".timber")
+    opening = folder / "opening.timber"
+    before, after = Reading(source, 128), Reading(opening, 128)
+    require(before.tick == after.tick and before.cells == after.cells and before.air == after.air,
+            "Fire or settled ash changed on reload")
+    expected = ash_in_transit(source)
+    require(ash_in_transit(opening) == expected, "Stock, carrier or destination changed on reload")
+    return expected[2]
+
+
+def soap_batch(folder):
+    from soap import soap_stock, soap_workshop
+
+    resume = (folder / "badtide-soap").read_text() == "resume"
+    log = (folder / "game.log").read_text()
+    require("SEASON failed" not in log and "Exception:" not in log, "Failed production trial")
+    steps = observed_steps(folder, log)
+    targets = {91297, 91298}  # (33, 73, 5) and (34, 73, 5)
+    if resume:
+        flag = check_delivery_reload(folder)
+        names = ("opening", "flag", "end")
+    else:
+        require("GROVE tick=" in log, "No controlled burn")
+        roots = read_roots(folder / "review.timber")
+        dry = {index for (_, species, index), flags in roots.items()
+               if species == "Oak" and flags == (True, True, True)}
+        require(targets <= dry, "Expected two dry oaks on contaminated soil with contaminated fuel")
+        names = ("opening", "review", "oil", "flag", "delivery", "end")
+
+    ticks = {}
+    for name in names:
         path = folder / f"{name}.timber"
         field = Reading(path, 128)
         ticks[name] = field.tick
         entities = {e["Id"]: e for e in world(path)["Entities"]}
         entries = soap_stock(entities)
-        if name in ("opening", "review"):
-            require(not any(field.air) and not entries, "Expected no initial ash, oil or soap")
         goods = Counter()
         for key, _, good, amount in entries:
             goods[entities[key]["Template"], good] += amount
-        print(name, field.tick, "settled contaminated ash",
-              sum((v >> 9) & 3 for v in field.air if v & 0x7000 and not v & 0x8000), dict(goods))
-        return goods
+        settled = sum((v >> 9) & 3 for v in field.air if v & 0x7000 and not v & 0x8000)
+        print(name, field.tick, "settled contaminated ash", settled, dict(goods))
+        if not resume and name in ("opening", "review"):
+            require(not any(field.air) and not entries, "Expected no initial ash, oil or soap")
+            require(all((field.cells[i] & 15) == 15 for i in targets), "Expected intact oaks")
+        if name == "oil":
+            require(goods["Gristmill.Folktails", "WildfireSunflowerOil"] > 0, "Missing pressed oil")
+        if name == "flag":
+            require(settled and goods["GathererFlag.Folktails", "ContaminatedAsh"] > 0,
+                    "Expected contaminated ash both on the ground and in the flag")
+            if resume:
+                require(any(key == flag and good == "ContaminatedAsh" and n > 0
+                            for key, _, good, n in entries), "Expected ash at reserved flag")
+        if name in ("delivery", "end"):
+            shop, = (e for e in entities.values() if e["Template"] == "Herbalist.Folktails")
+            stock = soap_workshop(shop)
+            if name == "delivery":
+                require(stock["ContaminatedAsh"] > 0, "No ash delivery")
+            else:
+                require(stock["WildfireSoap"] == 4 and stock["Badwater"] == 1,
+                        "Expected four bars of soap and one unit of badwater")
+                require(all((field.cells[i] & 15) < 15 for i in targets), "Expected both oaks to lose fuel")
 
-    stock("opening")
-    stock("review")
-    require(stock("oil")["Gristmill.Folktails", "WildfireSunflowerOil"] > 0, "Missing pressed oil")
-    require(stock("flag")["GathererFlag.Folktails", "ContaminatedAsh"] > 0, "Missing collected ash")
-    require(stock("delivery")["Herbalist.Folktails", "ContaminatedAsh"] > 0, "No ash delivery")
-    require(stock("end")["Herbalist.Folktails", "WildfireSoap"] == 4, "No full batch of soap")
-    require(ticks["review"] < ticks["flag"] < ticks["delivery"] < ticks["end"] and
-            ticks["opening"] < ticks["oil"] < ticks["end"], "Unexpected delivery order")
+    require(ticks["opening"] < ticks["flag"] < ticks["end"], "Unexpected pickup order")
+    if not resume:
+        require(ticks["review"] < ticks["flag"] < ticks["delivery"] < ticks["end"] and
+                ticks["opening"] < ticks["oil"] < ticks["end"], "Unexpected delivery order")
     require([tick for _, tick in steps] == list(range(ticks["opening"] + 1, ticks["end"] + 1)),
             "Missing or repeated fire steps")
 

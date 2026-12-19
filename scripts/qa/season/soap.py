@@ -1,4 +1,5 @@
 """Track field ash through production, delivery and use, including mid-job reloads."""
+from collections import Counter
 from pathlib import Path
 import json
 import re
@@ -244,9 +245,14 @@ def active_supply(file, herbalist):
     return worker, job, carrier, cargo, reservation, stock, deposits
 
 
-def audit_batch(folder, source, log, mode):
-    from collections import Counter
+def soap_workshop(entity):
+    building = entity["Components"]
+    require(building["Manufactory"]["CurrentRecipe"] == "WildfireSoap", "Recipe changed")
+    goods = building.get("Inventory:Manufactory", {}).get("Storage", {}).get("Goods", [])
+    return Counter({g["Good"]: g["Amount"] for g in goods})
 
+
+def audit_batch(folder, source, log, mode):
     def read(name):
         return world(folder/(name+".timber"))[1]
 
@@ -259,10 +265,7 @@ def audit_batch(folder, source, log, mode):
         require(workshop(rows)["Badwater"] == 1, "Pollutant not retained in workshop")
 
     def workshop(rows):
-        building = rows[herbalist]["Components"]
-        require(building["Manufactory"]["CurrentRecipe"] == bar, "Recipe changed")
-        return Counter({g["Good"]: g["Amount"] for g in
-                        building.get("Inventory:Manufactory", {}).get("Storage", {}).get("Goods", [])})
+        return soap_workshop(rows[herbalist])
 
     packaged = mode in ("chain", "supply") or (folder/"soap-package.json").exists() or (folder/"player-package.json").exists()
     if packaged:
