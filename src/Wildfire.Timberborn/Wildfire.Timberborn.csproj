@@ -309,6 +309,7 @@
       <HintPath>$(TimberbornManagedPath)/Timberborn.ToolSystemUI.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Timberborn.Rendering"><HintPath>$(TimberbornManagedPath)/Timberborn.Rendering.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.LevelVisibilitySystem"><HintPath>$(TimberbornManagedPath)/Timberborn.LevelVisibilitySystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.TooltipSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.TooltipSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.UILayoutSystem">

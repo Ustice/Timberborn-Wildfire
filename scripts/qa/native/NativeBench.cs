@@ -38,6 +38,7 @@ public static class NativeBench
             PondBench.Run(directory);
             WorkBench.Run();
             FertilizerBench.Run();
+            FertilizerAreaBench.Run();
             IgnitionBench.Run();
             AlertBench.Run();
             BurnRangeBench.Run();

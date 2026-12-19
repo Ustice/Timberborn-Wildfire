@@ -58,7 +58,7 @@ internal static class FertilizerBench
         var runtime = new ResponseBoard().Runtime(new NativeResourceCoordinator());
         var marks = new TimberbornFertilizeDesignationService(null);
         var brush = new TimberbornFertilizeTool(runtime, marks, null, null, null, null, null,
-            service, world.Blocks, null, null, null);
+            service, world.Blocks, null, null, null, null);
         var upper = tile + new Vector3Int(0, 0, 3);
         map.SetResource(upper, species);
         var area = new[] { tile, tile, Vector3Int.zero };

@@ -34,7 +34,12 @@ internal sealed class FertilizerOrders
             _pending.Add(cell, order = new());
             _cells = null;
         }
-        order.Maintained |= maintain;
+        // The area overlay also uses this snapshot to detect converted legacy marks.
+        if (maintain && !order.Maintained)
+        {
+            order.Maintained = true;
+            _cells = null;
+        }
     }
     internal void Remove(int cell)
     {

@@ -19,6 +19,7 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
 {
     private readonly TimberbornFireRuntime _runtime;
     private readonly TimberbornFertilizeDesignationService _designations;
+    private readonly FertilizerArea _area;
     private readonly InputService _input;
     private readonly ILoc _loc;
     private readonly CursorService _cursor;
@@ -35,7 +36,7 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
         InputService input, ILoc loc, CursorService cursor, AreaPicker picker,
         TerrainAreaService terrain, PlantingService planting, IBlockService blocks,
         AreaHighlightingService highlights, MeasurableAreaDrawer measurements,
-        QuickNotificationService notifications)
+        QuickNotificationService notifications, FertilizerArea area)
     {
         _runtime = runtime;
         _designations = designations;
@@ -49,6 +50,7 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
         _highlights = highlights;
         _measurements = measurements;
         _notifications = notifications;
+        _area = area;
     }
 
     internal string Title => _loc.T("Wildfire.Fertilizer.Tool");
@@ -60,21 +62,30 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
     public void Enter()
     {
         _input.AddInputProcessor(this);
+        ShowArea();
         _cursor.SetCursor("DemolishResourcesCursor");
     }
 
     public void Exit()
     {
         _highlights.UnhighlightAll();
+        _area.Hide();
         _picker.Reset();
         _input.RemoveInputProcessor(this);
         _cursor.ResetCursor();
     }
 
-    public bool ProcessInput() => _picker.PickTerrainIntArea(
-        (area, ray) => Preview(_terrain.InMapLeveledCoordinates(area, ray), Removing),
-        (area, ray) => ApplyDesignations(_terrain.InMapLeveledCoordinates(area, ray), Removing),
-        _highlights.UnhighlightAll);
+    private void ShowArea() =>
+        _area.Show(_runtime.IsWildfireEnabled() ? _runtime.InitializedGrid : null, _designations.Orders);
+
+    public bool ProcessInput()
+    {
+        ShowArea();
+        return _picker.PickTerrainIntArea(
+            (area, ray) => Preview(_terrain.InMapLeveledCoordinates(area, ray), Removing),
+            (area, ray) => ApplyDesignations(_terrain.InMapLeveledCoordinates(area, ray), Removing),
+            _highlights.UnhighlightAll);
+    }
 
     internal IEnumerable<(Vector3Int Soil, int Cell, Plantable? Plant)> Selection(IEnumerable<Vector3Int> area, bool remove)
     {

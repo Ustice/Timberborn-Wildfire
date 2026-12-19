@@ -50,6 +50,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<TimberbornBurnSelectedEntityTool>().AsSingleton();
         Bind<TimberbornDemolitionBurnToolButton>().AsSingleton();
         Bind<TimberbornFertilizeDesignationService>().AsSingleton();
+        Bind<FertilizerArea>().AsSingleton();
         Bind<TimberbornFertilizeTool>().AsSingleton();
         Bind<TimberbornFertilizeFieldsToolButton>().AsSingleton();
         Bind<TimberbornFertilizeForestryToolButton>().AsSingleton();
