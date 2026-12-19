@@ -1,3 +1,4 @@
+using UnityEngine;
 using Timberborn.BaseComponentSystem;
 using Timberborn.BehaviorSystem;
 using Timberborn.CharacterControlSystem;
@@ -32,7 +33,7 @@ public sealed class IdleWander : RootBehavior, IPostInitializableEntity
         }
         catch (InvalidOperationException error)
         {
-            if (!_reported) UnityEngine.Debug.LogWarning($"Wildfire: idle routing unavailable. {error.Message}");
+            if (!_reported) Debug.LogWarning($"Wildfire: idle routing unavailable. {error.Message}");
             _reported = true;
         }
     }
@@ -63,6 +64,8 @@ public sealed class IdleFireSafety : TickableComponent, IAwakableComponent
     private long _checked = -1;
     private bool _active;
     private bool _endingWait;
+    // A bend is only a hint. Reloads and path changes must validate again.
+    private Vector3? _onward;
 
     internal bool CanCheck => _active && _character.Alive && !_control.UnderControl && !_enterer.IsInside && _field.Ready;
     internal void Activate() => _active = true;
@@ -87,6 +90,7 @@ public sealed class IdleFireSafety : TickableComponent, IAwakableComponent
         if (!_manager.IsRunningBehavior<WanderRootBehavior>())
         {
             _endingWait = false;
+            _onward = null;
             return;
         }
         if (!CanCheck) return;
@@ -103,17 +107,27 @@ public sealed class IdleFireSafety : TickableComponent, IAwakableComponent
         }
 
         _endingWait = false;
-        if (!_manager.IsRunningExecutor<WalkToPositionExecutor>() || _walker.Stopped() ||
-            _checked == _field.Revision) return;
+        if (!_manager.IsRunningExecutor<WalkToPositionExecutor>()) return;
+        if (_walker.Stopped())
+        {
+            if (_onward is { } end)
+            {
+                _onward = null;
+                if (!_field.SafePosition(here)) Launch(end, null);
+            }
+            return;
+        }
+        if (_checked == _field.Revision) return;
         _checked = _field.Revision;
         if (NativeWalkProgress.Instance.Read(_walker.PathFollower) is not { } route ||
-            route.Next >= route.Path.Count || _field.CanWander(here, route.Path, route.Next)) return;
+            route.Next >= route.Path.Count || _field.CanWander(here, route.Path, route.Next, _onward)) return;
 
         RedirectOrStop();
     }
 
     internal void CheckNewWalk()
     {
+        _onward = null;
         _checked = _field.Revision;
         if (!_walker.Stopped() && !_field.CanWander(Transform.position, _walker.PathCorners, 0))
             RedirectOrStop();
@@ -124,11 +138,22 @@ public sealed class IdleFireSafety : TickableComponent, IAwakableComponent
         var here = Transform.position;
         // Keep the original executor and its normal arrival/wait sequence.
         // An unsafe destination from safe ground needs no new path search.
-        if (!_field.SafePosition(here) && _field.TryFindRefuge(here, out var end))
-        {
-            var result = GetComponent<WalkToPositionExecutor>().Launch(end);
-            if (result != ExecutorStatus.Running || _field.CanWander(here, _walker.PathCorners, 0)) return;
-        }
+        _onward = null;
+        if (!_field.SafePosition(here) && _field.TryFindRefuge(here, out var first, out var onward))
+            Launch(first, onward);
+        else Stop();
+    }
+
+    private void Launch(Vector3 first, Vector3? onward)
+    {
+        if (GetComponent<WalkToPositionExecutor>().Launch(first) != ExecutorStatus.Running) return;
+        if (_field.CanWander(Transform.position, _walker.PathCorners, 0, onward))
+            _onward = onward;
+        else Stop();
+    }
+
+    private void Stop()
+    {
         _motion.Stop();
         _motion.ReleasePause();
     }
