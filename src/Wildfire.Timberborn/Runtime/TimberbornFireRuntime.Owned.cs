@@ -9,19 +9,12 @@ public sealed partial class TimberbornFireRuntime
     private TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>? _ownedSession;
     private TimberbornOwnedRuntimeDependencies? _ownedDependencies;
     private TimberbornOwnedStructureClosureApi? _ownedStructures;
-    internal TimberbornOwnedMaterialSnapshot? PendingOwnedSave => _persistence.LoadedSnapshot?.OwnedMaterial;
-    internal bool HasOwnedSavedState => PendingOwnedSave is not null;
+    internal bool HasOwnedSavedState => _persistence.LoadedSnapshot?.OwnedMaterial is not null;
     internal bool UsesOwnedInitialization => HasOwnedSavedState || _persistence.HasNoSavedState;
     // Native New Game finishes its district center before spawning the starting beavers.
     // There is no fire to wait for until a fresh world's first runtime is published.
     internal bool CanBuildBeforeInitialFireField =>
         _persistence.HasNoSavedState && _fireSystem is null && InitializationFailure is null;
-
-    internal void AnnounceRestoredFire(TimberbornOwnedMaterialSnapshot saved)
-    {
-        if (FireResponseEnabled && _fireSystem?.LastTick is { } tick)
-            _playerFireAlerts.AnnounceRestoredFire(tick, saved.FirstBurningCell);
-    }
 
     internal void InitializeOwned(FireGrid grid, TimberbornComputeFireSimulatorFactory factory,
         TimberbornRuntimeBindings bindings, TimberbornOwnedRuntimeDependencies dependencies)
@@ -69,7 +62,20 @@ public sealed partial class TimberbornFireRuntime
             // Native material reconciliation supplies births/retirements; legacy cell clearing
             // must not replace its active/archive authority. Natural ignition remains a field input.
             var preparedSystem = system;
-            system.PrepareNativeInputs = () => PreparingFireTick?.Invoke(preparedSystem);
+            // A quick notification sent during initialization can expire behind
+            // the loading screen. Wait for the first step after unpausing and
+            // keep only the cell index, never the loaded snapshot.
+            int openingFire = saved?.OwnedMaterial?.FirstBurningCell ?? -1;
+            system.PrepareNativeInputs = () =>
+            {
+                if (openingFire >= 0)
+                {
+                    if (FireResponseEnabled && preparedSystem.LastTick is { } tick)
+                        _playerFireAlerts.AnnounceRestoredFire(tick, openingFire);
+                    openingFire = -1;
+                }
+                PreparingFireTick?.Invoke(preparedSystem);
+            };
             if (saved is not null)
             {
                 TimberbornWildfirePersistenceCodec.RestoreAshState(_ashFieldService, saved, CurrentDayNumber());
