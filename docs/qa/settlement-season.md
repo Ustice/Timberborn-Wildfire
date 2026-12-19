@@ -2986,3 +2986,21 @@ In two [late calls](../../scripts/qa/season/README.md#the-end-of-a-warden-shift)
 - With the extra hour the Warden loaded one water at step 10 and put out the oak at step 16. The Warden was idle at 20 and off duty at 25. The station refilled at 27. The oak stayed out through step 60 with 12 fuel left at the base.
 
 The saved work schedules confirmed the change. The active fire fields first differed at the spray. This tests extending a shift before it ends in one layout. Whether another worker can arrive in time after closing remains open.
+
+### December 19 · Two deliveries to the same volunteer
+
+We kept the three volunteer slots, 13 participating workplaces, dry pond, fixed wind and disabled tank backup in the same Folktails district. The observer followed all three runs to dawn, 431 steps after the pine caught. The two private builds based on Mac Experimental 0.1.0.93 checked up to three predetermined ledges for the first volunteer. The bell still recruited from actual workplaces. Two other workers carried water from the shore.
+
+The farm worker stood at the top by step 10. An inventor handed up water at 15. The farm worker put out the pine at 16, walked two tiles back to the ledge and was ready again at 17. A District Center worker passed up another bucket at 19. The farm worker put out the adjacent fire at 21. Heat and smoke cleared by 25. All three volunteers were off brigade duty at 23 and still had their original jobs at dawn.
+
+| Trial | First two throws | Peak burning cells | Last step with flames | Shore fills / throws / deposits | Volunteer time in fire steps |
+| --- | --- | ---: | ---: | --- | ---: |
+| Public runners | 40, 43 | 12 | 98 | 14 / 5 / 9 | 306 |
+| Leave after one throw | 16, 25 | 2 | 24 | 2 / 2 / 0 | 71 |
+| Return for another bucket | 16, 21 | 2 | 20 | 2 / 2 / 0 | 55 |
+
+The two private runs had the same first handoff and throw. Their recorded fire cells matched through step 20. Only the second burning cell differed at step 21. In the single-pass run a different second carrier filled at step 11 instead of 12 and finished the trip independently. Both crews contained the fire. This comparison cannot isolate the benefit of staying for another pass. The public run damaged seven already dead pines and each relay damaged two. None of the three runs lost a living tree.
+
+The [handoff audit](../../scripts/qa/season/README.md#auditing-a-prototype-bucket-handoff) matched both transfers to inventory changes and worker histories at distances of 1.46 and 1.49 tiles. It verified both applications against burning cells and subsequent wetness. The regular package audit rejects undeclared transfers. An earlier prototype also failed the handoff audit because its first throw left the return destination assigned. The revised receiver released that assignment and established a new one before waiting again.
+
+A route preview from the farm worker’s approximate visible position found a path to the first proposed post. The check from the workplace access point failed and the worker used the next ledge. Use the native departure point when evaluating posts. Finding an open edge without supplied coordinates, checking obstructions, interrupted exchanges and reloading mid-relay remain open. The public build uses individual runners.
