@@ -54,6 +54,7 @@ internal static class ApproachLocatorBench
             ["Wildfire.FireBell.NoKeeper"] = "Vacant",
             ["Wildfire.FireBell.AwaitingKeeper"] = "On the way",
             ["Wildfire.FireBell.NoShore"] = "Need water",
+            ["Wildfire.FireBell.Staffed"] = "Workplaces {0}/{1}",
             ["Wildfire.FireBell.Participants"] = "Participants {0}",
             ["Wildfire.FireBell.Returns"] = "Returns {0}/{1}",
             ["Wildfire.FireBell.Coverage"] = "Range {0} crew {1}",
@@ -239,7 +240,7 @@ internal static class ApproachLocatorBench
         var host = new GameObject("Bell panel");
         var keeper = new GameObject("Bell keeper");
         var fragment = new FireBellPreparationFragment(loc, crew, field, camera, targets, null, new BrigadeMarkers(null, null),
-            new ResourceMarker(null, null, null, camera));
+            new ResourceMarker(null, null, null, camera), Tips(loc));
         var panel = fragment.InitializeFragment();
         root.Add(panel);
         try
@@ -283,14 +284,17 @@ internal static class ApproachLocatorBench
                 fragment.UpdateFragment();
                 Require(panel.Query<Label>().ToList().Any(l => l.text.Contains(text)), "Missing bell state: " + text);
             }
-            Expect("Keepers 0/1\nVacant");
+            Expect("Vacant");
             Expect("Returns 0/3");
-            Expect("Participants 0");
+            Expect("Workplaces 0/0 · Returns 0/3");
+            var summary = panel.Q<Label>("WildfireFireBellStatus");
+            Require(summary.text == "Vacant\nWorkplaces 0/0 · Returns 0/3" &&
+                summary.pickingMode == PickingMode.Position, "Bell summary or detail hover unavailable");
             VolunteerBench.DuringReturn(station, center, () =>
             {
-                Expect("Keepers 0/1\nVacant\nHeading back");
+                Expect("Vacant\nHeading back");
                 staff.Add(worker);
-                Expect("Keepers 1/1\nOn the way\nHeading back");
+                Expect("On the way\nHeading back");
                 Set(district, "<District>k__BackingField", null);
                 Expect("Path missing\nHeading back");
                 Set(district, "<District>k__BackingField", center);
@@ -306,7 +310,7 @@ internal static class ApproachLocatorBench
                 staff.Clear();
                 status.Apply(false, false);
             });
-            Expect("Keepers 0/1\nVacant\nParticipants");
+            Expect("Vacant\nWorkplaces");
             VolunteerBench.DuringReturn(station, center, () =>
             {
                 Expect("Vacant\nReturning with water\nToxic smoke blocked a throw");
@@ -318,14 +322,14 @@ internal static class ApproachLocatorBench
                 Require(hazard.style.display == DisplayStyle.None, "Closed bell still offered a route");
                 status.Apply(false, false);
             }, new BlockedThrow(report, RouteHazard.TaintedSmoke));
-            Expect("Keepers 0/1\nVacant\nParticipants");
+            Expect("Vacant\nWorkplaces");
             Require(panel.Q<Button>("WildfireShowVolunteer").style.display == DisplayStyle.None,
                 "The bell kept a departed volunteer");
             Debug.Log("BENCH bell kept the returning volunteer visible through keeper and closure changes");
             station.Returns.GiveExisting(WardenEquipment.Bucket);
             Expect("Returns 1/3");
             staff.Add(worker);
-            Expect("Keepers 1/1\nOn the way");
+            Expect("On the way");
             var duty = new BrigadeDutyFragment(loc, new BrigadeMarkers(null, null));
             var selected = duty.InitializeFragment();
             root.Add(selected);
@@ -351,10 +355,10 @@ internal static class ApproachLocatorBench
             ExpectKeeper("Keeper damage");
             staff.Clear();
             status.Apply(false, false);
-            Expect("Keepers 0/1\nVacant");
+            Expect("Vacant");
             staff.Add(worker);
             Set(entry, "<CurrentBuilding>k__BackingField", gate);
-            Expect("Keepers 1/1\nNeed safe path");
+            Expect("Need safe path");
             ExpectKeeper("Keeper at post");
             BucketWalkBench.EndKeeperShift(shift);
             ExpectKeeper("Keeper off duty");
@@ -376,14 +380,13 @@ internal static class ApproachLocatorBench
                 caption.style.color.value.a == 1 && caption.style.whiteSpace == WhiteSpace.Normal,
                 "Unreadable backup policy caption");
             Require(!tank.value && !station.AllowTankWater, "Tank access should start disabled");
-            Require(panel.Query<Label>().ToList().Any(l => l.text == "Keep half" &&
-                l.style.display == DisplayStyle.Flex), "Backup policy was hidden before consent");
-            tank.value = true;
             var help = panel.Q<Label>("WildfireTankHelp");
+            Require(help.style.display == DisplayStyle.None, "Disabled backup showed a report");
+            tank.value = true;
             Require(station.AllowTankWater && help.text == "No spare water", "Empty district did not explain the reserve");
             status.Apply(false, true);
             fragment.UpdateFragment();
-            Require(help.text == "Keep half", "Closed bell kept an active backup report");
+            Require(help.style.display == DisplayStyle.None, "Closed bell kept an active backup report");
             status.Apply(false, false);
             fragment.ClearFragment();
             Require(fire.style.display == DisplayStyle.None, "Held a stale fire on deselection");
@@ -391,7 +394,7 @@ internal static class ApproachLocatorBench
             Require(tank.value && help.text == "No spare water", "Reselection lost the current supply");
             CheckTankClosure(panel, station, fragment, camera);
             tank.value = false;
-            Require(!station.AllowTankWater && help.text == "Keep half", "Revoked backup still showed a supply");
+            Require(!station.AllowTankWater && help.style.display == DisplayStyle.None, "Revoked backup still showed a supply");
             var show = panel.Q<Button>("WildfireBlockedApproach");
             Require(show.style.display == DisplayStyle.Flex && show.text == "Tainted 2", "Bell did not offer a location");
             using var click = EventBase<NavigationSubmitEvent>.GetPooled();

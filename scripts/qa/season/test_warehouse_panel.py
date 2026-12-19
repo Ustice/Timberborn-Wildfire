@@ -1,3 +1,4 @@
+import re
 from unittest import TestCase
 
 from warehouse_panel import check_panel, check_reserve, check_survey
@@ -17,6 +18,10 @@ WAREHOUSE_PANEL tick=211 text=Keepers assigned: 1/1. / Keeper off duty.
 class WarehousePanelTests(TestCase):
     def test_heat_dismissal_and_reopening(self):
         check_panel(WATCH, False)
+
+    def test_compact_status_keeps_shift_and_closure_distinct(self):
+        log = re.sub(r"Keepers assigned: [01]/1. / ([^\n]+)", r"\1 / Staffed workplaces 0/0 · Returned water 0/3", WATCH)
+        check_panel(log.replace(" It cannot call volunteers. / Range", ""), False)
 
     def test_reject_disconnection_and_unexplained_stop(self):
         for old, new in (("district=True", "district=False"), ("hot=True", "hot=False"), ("door=one", "door=two")):

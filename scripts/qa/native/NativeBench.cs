@@ -1,3 +1,5 @@
+using Timberborn.TooltipSystem;
+using Timberborn.Localization;
 using System.Reflection;
 using System.Runtime.Serialization;
 using Timberborn.BaseComponentSystem;
@@ -13,6 +15,15 @@ namespace Wildfire.Research;
 
 public static class NativeBench
 {
+    internal static ITooltipRegistrar Tips(ILoc words)
+    {
+        var assembly = typeof(ITooltipRegistrar).Assembly;
+        var tooltip = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(
+            assembly.GetType("Timberborn.TooltipSystem.Tooltip", true));
+        return (ITooltipRegistrar)Activator.CreateInstance(assembly.GetType("Timberborn.TooltipSystem.TooltipRegistrar", true),
+            tooltip, words, null, null, null);
+    }
+
     public static void Run()
     {
         // Each phase starts in a fresh editor. Reject an unexpected preloaded

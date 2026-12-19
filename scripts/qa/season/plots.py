@@ -49,18 +49,19 @@ def check_panel(log, marked):
         require(not reports, "Unmarked field showed fertilizer orders")
         return
     require(reports and reports[0].endswith(
-        "Marked plots 4 · Need ash 4 · On the way 0 / Fertile ash available in district storage 1"),
+        ("Marked plots 4 · Need ash 4 · On the way 0 / Fertile ash available in district storage 1",
+         "Plots 4 · Need ash 4 · Incoming 0 / District fertile ash 1")),
         "Wrong initial marks, demand or supply")
     remaining = []
     for line in reports:
-        match = re.search(r"Marked plots (\d+) · Need ash (\d+) · On the way (\d+) / ", line)
+        match = re.search(r"(?:Marked plots|Plots) (\d+) · Need ash (\d+) · (?:On the way|Incoming) (\d+) / ", line)
         require(match, "Missing workplace counts")
         plots, due, trips = map(int, match.groups())
         require(plots == 4 and due + trips <= plots, "Lost plot or double-counted a delivery")
         if not remaining or remaining[-1] != due + trips:
             remaining.append(due + trips)
     require(remaining == [4, 3, 2, 1, 0], "Missing fertilizer transition")
-    require(any("On the way 1 / No free fertile ash" in line for line in reports),
+    require(any(re.search(r"(?:On the way|Incoming) 1 / No free fertile ash", line) for line in reports),
             "No visible delivery with exhausted stock")
 
 

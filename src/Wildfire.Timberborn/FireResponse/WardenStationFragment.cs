@@ -1,3 +1,4 @@
+using Timberborn.TooltipSystem;
 using Timberborn.CameraSystem;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Resources;
@@ -12,11 +13,12 @@ namespace Wildfire.Timberborn.FireResponse;
 public sealed class WardenStationFragment : IEntityPanelFragment
 {
     private readonly ILoc _loc;
+    private readonly ITooltipRegistrar _tips;
     private readonly NativeResourceCoordinator _delivery;
     private readonly FireSafetyField _field;
     private readonly WardenTargetSelector _targets;
     private VisualElement _root = null!;
-    private Label _status = null!, _reason = null!, _reserve = null!, _worker = null!, _payload = null!, _foam = null!;
+    private Label _status = null!, _reason = null!, _reserve = null!, _foam = null!;
     private WardenStation? _station;
     private readonly VisualElementLoader _views;
     private readonly CameraService _camera;
@@ -26,8 +28,8 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     private Label _targetLabel = null!;
 
     public WardenStationFragment(ILoc loc, NativeResourceCoordinator delivery, FireSafetyField field, VisualElementLoader views,
-        WardenTargetSelector targets, CameraService camera)
-    { _loc = loc; _delivery = delivery; _field = field; _views = views; _targets = targets; _camera = camera; }
+        WardenTargetSelector targets, CameraService camera, ITooltipRegistrar tips)
+    { _tips = tips; _loc = loc; _delivery = delivery; _field = field; _views = views; _targets = targets; _camera = camera; }
 
     public VisualElement InitializeFragment()
     {
@@ -36,7 +38,6 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         _root.style.paddingRight = 8;
         _root.style.paddingTop = 6;
         _root.style.paddingBottom = 6;
-        AddLabel(_loc.T("Wildfire.Warden.PanelTitle"));
         _status = AddLabel("");
         _status.name = "WildfireWardenStatus";
         _fires = new(_loc, _targets, () => _station is { Finished: true } post && post && post.Access.Accesses.Count > 0
@@ -58,12 +59,12 @@ public sealed class WardenStationFragment : IEntityPanelFragment
             RefreshTarget();
         });
         _root.Add(_target);
-        AddLabel(_loc.T("Wildfire.Warden.TargetHelp"));
-        _worker = AddLabel("");
-        _payload = AddLabel("");
+
         _foam = AddLabel("");
         _foam.name = "WildfireWardenFoam";
-        AddLabel(_loc.T("Wildfire.Warden.Coverage", WardenTargetSelector.ResponseRange));
+        _tips.Register(_status, () => _loc.T("Wildfire.Warden.Coverage", WardenTargetSelector.ResponseRange));
+        _tips.Register(_targetLabel, () => _loc.T("Wildfire.Warden.TargetHelp"));
+        _tips.Register(_foam, () => _loc.T("Wildfire.Warden.FoamHelp"));
         ClearFragment();
         return _root;
     }
@@ -117,10 +118,10 @@ public sealed class WardenStationFragment : IEntityPanelFragment
             ? _loc.T("Wildfire.Warden.ReserveIncoming", stock, WardenStation.WaterCapacity, incoming)
             : _loc.T("Wildfire.Warden.Reserve", stock, WardenStation.WaterCapacity);
         RefreshTarget();
-        _worker.text = _loc.T("Wildfire.Warden.Worker", workplace.NumberOfAssignedWorkers, workplace.MaxWorkers);
         _foam.text = _loc.T(equipment?.Primed == true ? "Wildfire.Warden.Primed" : "Wildfire.Warden.Foam",
             _station.Inventory.AmountInStock(WardenStation.FoamId), WardenStation.FoamCapacity);
-        _payload.text = _loc.T("Wildfire.Warden.Payload", equipment?.Inventory.AmountInStock(WardenEquipment.WaterId) ?? 0);
+        if (equipment?.Loaded == true && !equipment.Primed)
+            _foam.text += " · " + _loc.T("Wildfire.Warden.TankWater");
     }
 
     private void RefreshTarget()
@@ -132,7 +133,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
 
     private Label AddLabel(string text)
     {
-        var label = new Label(text);
+        var label = new Label(text) { pickingMode = PickingMode.Position };
         label.style.whiteSpace = WhiteSpace.Normal;
         _root.Add(label);
         return label;

@@ -1,3 +1,4 @@
+using Timberborn.TooltipSystem;
 using Timberborn.CharacterModelSystem;
 using Timberborn.CoreUI;
 using Timberborn.CameraSystem;
@@ -16,6 +17,7 @@ namespace Wildfire.Timberborn.FireBell;
 public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpdatableSingleton
 {
     private readonly ILoc _loc;
+    private readonly ITooltipRegistrar _tips;
     private readonly BrigadeMarkers _markers;
     private readonly ShoreLocator _bank;
     private VisualElement _root = null!;
@@ -41,9 +43,11 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
     private ResponseFireLocator _fires = null!;
 
     public FireBellPreparationFragment(ILoc loc, FireBellMobilization mobilization, FireSafetyField field, CameraService camera,
-        WardenTargetSelector targets, EntitySelectionService selection, BrigadeMarkers markers, ResourceMarker marker)
+        WardenTargetSelector targets, EntitySelectionService selection, BrigadeMarkers markers, ResourceMarker marker,
+        ITooltipRegistrar tips)
     {
         _loc = loc;
+        _tips = tips;
         _markers = markers;
         _bank = new ShoreLocator(loc, marker);
         _mobilization = mobilization;
@@ -59,6 +63,8 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         _root.AddToClassList("entity-sub-panel");
         _status = new Label { name = "WildfireFireBellStatus" };
         _status.style.whiteSpace = WhiteSpace.Normal;
+        _status.pickingMode = PickingMode.Position;
+        _tips.Register(_status, BellDetails);
         _root.Add(_status);
         _fires = new(_loc, _targets, () => _bell is { Finished: true } post && post && post.Access.Accesses.Count > 0
             ? post.Access.Accesses[0] : null, FireBellStation.ResponseRange, point => _camera.MoveTargetTo(point));
@@ -72,6 +78,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         _volunteers.RegisterValueChangedCallback(change => _donor?.SetVolunteers(change.newValue));
         _bank.Attach(_root);
         _tankBackup = AddToggle("Wildfire.FireBell.AllowTank");
+        _tips.Register(_tankBackup, () => _loc.T("Wildfire.FireBell.TankHelp"));
         _tankBackup.RegisterValueChangedCallback(change =>
         {
             if (_bell is null || !_bell || !_bell.Finished) return;
@@ -134,6 +141,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         _markers.Clear();
         _backup.Reset();
         _bank.Show(null);
+        _displayed = null;
         _bell = null;
         _fire = null;
         _donor = null;
@@ -192,25 +200,32 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         _status.text = state.Away > 0 ? _loc.T("Wildfire.FireBell.OnDuty", state.Away, state.Assigned) : string.Empty;
     }
 
+    private string BellDetails()
+    {
+        if (!_bell || _displayed is not { } state) return string.Empty;
+        var range = _loc.T("Wildfire.FireBell.Coverage", FireBellStation.ResponseRange, FireBellStation.BrigadeLimit);
+        if (state.Closure is not null) return range;
+        return _loc.T("Wildfire.FireBell.Keepers", state.Keepers, state.Capacity) + "\n" +
+            _loc.T("Wildfire.FireBell.Participants", state.Staffing.Participants, state.Staffing.Staffed) + "\n" + range;
+    }
+
     private string Describe(BellState state)
     {
         var response = state.Response;
-        string status;
-        if (state.Closure is { } key)
+        var status = state.Closure is { } closure ? _loc.T(closure)
+            : response.PostWarning is { } warning ? _loc.T(warning) : string.Empty;
+        if (status.Length == 0 || response.Crew != default)
         {
-            status = _loc.T(key);
-            if (response.Crew != default) status += "\n" + FireBellMobilization.Describe(response, _loc);
+            if (status.Length > 0) status += "\n";
+            status += FireBellMobilization.Describe(response, _loc);
         }
-        else
-        {
-            status = _loc.T("Wildfire.FireBell.Keepers", state.Keepers, state.Capacity);
-            if (response.PostWarning is { } warning) status += "\n" + _loc.T(warning);
-            status += "\n" + FireBellMobilization.Describe(response, _loc);
-            if (response.Turnback is { } turnback) status += "\n" + _loc.T(turnback.Message);
-            status += "\n" + _loc.T("Wildfire.FireBell.Participants", state.Staffing.Participants, state.Staffing.Staffed);
-        }
-        if (state.Returns is { } water)
-            status += "\n" + _loc.T("Wildfire.FireBell.Returns", water, FireBellStation.BrigadeLimit);
-        return status + "\n" + _loc.T("Wildfire.FireBell.Coverage", FireBellStation.ResponseRange, FireBellStation.BrigadeLimit);
+        if (state.Closure is null && response.Turnback is { } turnback)
+            status += "\n" + _loc.T(turnback.Message);
+        if (state.Closure is null)
+            status += "\n" + _loc.T("Wildfire.FireBell.Staffed", state.Staffing.Staffed, state.Staffing.Participants);
+        if (state.Returns is { } water && (state.Closure is null || water > 0))
+            status += (state.Closure is null ? " · " : "\n") +
+                _loc.T("Wildfire.FireBell.Returns", water, FireBellStation.BrigadeLimit);
+        return status;
     }
 }

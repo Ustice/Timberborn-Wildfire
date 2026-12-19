@@ -1,4 +1,3 @@
-using Timberborn.TooltipSystem;
 using System.Collections.Immutable;
 using System.Reflection;
 using Timberborn.BlockSystem;
@@ -104,12 +103,7 @@ internal static class AshFlagBench
         ash.SyncFromTransportFields(1, board.Air);
         var center = new Vector3Int(1, 3, 1);
         Require(runtime.SurveyAsh(center, null) is { Protected: 2, Fertile: 0, Tainted: 0 }, "Expected fertilizer under a living plant");
-        var assembly = typeof(ITooltipRegistrar).Assembly;
-        var tooltip = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(
-            assembly.GetType("Timberborn.TooltipSystem.Tooltip", true));
-        var tips = (ITooltipRegistrar)Activator.CreateInstance(assembly.GetType("Timberborn.TooltipSystem.TooltipRegistrar", true),
-            tooltip, words, null, null, null);
-        var panel = new AshHarvestFragment(words, resources, runtime, new ResourceMarker(null, null, null, null), tips);
+        var panel = new AshHarvestFragment(words, resources, runtime, new ResourceMarker(null, null, null, null), Tips(words));
         var view = panel.InitializeFragment();
         root.Add(view);
         panel.ShowFragment(output);

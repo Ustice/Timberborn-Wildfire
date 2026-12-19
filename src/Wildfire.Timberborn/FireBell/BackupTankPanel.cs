@@ -61,7 +61,8 @@ internal sealed class BackupTankPanel
     {
         _loc = loc;
         _move = move;
-        _help = new Label(loc.T("Wildfire.FireBell.TankHelp")) { name = "WildfireTankHelp" };
+        _help = new Label { name = "WildfireTankHelp" };
+        _help.style.display = DisplayStyle.None;
         _help.style.whiteSpace = WhiteSpace.Normal;
         _show = FirePanel.ActionButton(string.Empty, Focus);
         _show.name = "WildfireShowClosedTank";
@@ -72,7 +73,6 @@ internal sealed class BackupTankPanel
 
     internal void Show(FireBellStation? station, bool reportSupply = false)
     {
-        _help.style.display = station is null ? DisplayStyle.None : DisplayStyle.Flex;
         var enabled = station is { AllowTankWater: true } ? station : null;
         if (!ReferenceEquals(_station, enabled) || _reportSupply != reportSupply) _nextCheck = 0;
         _reportSupply = reportSupply;
@@ -85,12 +85,13 @@ internal sealed class BackupTankPanel
         if (!reportSupply && supply?.Closed is null) supply = null;
         if (supply == _displayed) return;
         _displayed = supply;
+        _help.style.display = supply is null ? DisplayStyle.None : DisplayStyle.Flex;
         _help.text = supply switch
         {
-            null => _loc.T("Wildfire.FireBell.TankHelp"),
+            null => string.Empty,
             { Closed: { } blocked } => _loc.T(blocked.Hot ? "Wildfire.FireBell.TankHot" : "Wildfire.FireBell.TankDamaged"),
             { Available: 0 } => _loc.T("Wildfire.FireBell.NoTankSurplus"),
-            _ => _loc.T("Wildfire.FireBell.TankSurplus", supply.Value.Available) + "\n" + _loc.T("Wildfire.FireBell.TankHelp")
+            _ => _loc.T("Wildfire.FireBell.TankSurplus", supply.Value.Available)
         };
         _show.style.display = supply?.Closed is null ? DisplayStyle.None : DisplayStyle.Flex;
         if (supply?.Closed is { } tank)

@@ -28,6 +28,8 @@ def check_call(log, expected, rows, pours, *, prepared=False):
                 for age, update, _ in panels), "Panel outside observed step")
     # Archived kits used the longer workplace caption.
     def participating(message):
+        if match := re.search(r"Staffed workplaces (\d+)/(\d+) · ", message):
+            return int(match[2]) == expected and int(match[1]) <= expected
         if match := re.search(r"Brigade workplaces · (\d+) opted in · (\d+) staffed /", message):
             return int(match[1]) == expected and int(match[2]) <= expected
         return any(f"{caption} · {expected} /" in message for caption in

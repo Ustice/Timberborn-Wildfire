@@ -44,24 +44,25 @@ def check_panel(log, staffed, *, prepared=False):
         current = updates[-1]
         for text in updates:
             if reason:
-                require(text.startswith(reason + " has closed this bell. It cannot call volunteers. / ")
+                require(text.startswith(reason + " has closed this bell.")
                         and "keeper" not in text.lower(), "Bell panel disagrees with closure")
             else:
-                require(text.startswith("Keepers assigned: "), "Missing open bell panel")
+                require(text.startswith("Keepers assigned: ") or " / Staffed workplaces " in text, "Missing open bell panel")
     print("Bell availability", states)
-    require(any("0/1. / No keeper assigned." in s for _, s in panels), "Missing vacant keeper")
-    require(any("1/1. / Waiting for the keeper" in s for _, s in panels), "Missing keeper travel")
+    require(any("No keeper assigned." in s for _, s in panels), "Missing vacant keeper")
+    require(any("Waiting for the keeper" in s for _, s in panels), "Missing keeper travel")
     if staffed:
-        active = [s for _, s in panels if (m := re.search(r"58 opted in · (\d+) staffed /", s))
+        active = [s.lower() for _, s in panels if (m := re.search(r"58 opted in · (\d+) staffed /", s)
+                  or re.search(r"Staffed workplaces (\d+)/58 · ", s))
                   and 0 < int(m[1]) <= 58]
         if prepared:
             require(any("collecting water at the shore" in s for s in active), "Missing shore dispatch")
-            require(any("Delivering 1" in s for s in active), "Missing shore delivery")
+            require(any("delivering 1" in s for s in active), "Missing shore delivery")
             return
         for phase in ("collecting spare water", "carrying water", "returning from duty"):
             require(any(phase in s for s in active), "Missing staffed trip phase " + phase)
     else:
-        require(any("Enable fire brigade duty" in s and "0 opted in · 0 staffed" in s for _, s in panels),
+        require(any("Enable fire brigade duty" in s and ("0 opted in · 0 staffed" in s or "Staffed workplaces 0/0" in s) for _, s in panels),
                 "Missing brigade opt-in guidance")
 
 
@@ -69,7 +70,7 @@ def check_reserve(log, closing, deposits):
     bell, = [e for e in closing if e["Template"] == "Wildfire.FireBell.Folktails"]
     reserve = bell["Components"].get("Inventory:Wildfire.BucketReturns", {})
     goods = reserve.get("Storage", {}).get("Goods", [])
-    displayed = re.findall(r"^WAREHOUSE_PANEL .*Returned water at the bell · ([0-3])/3 /", log, re.M)
+    displayed = re.findall(r"^WAREHOUSE_PANEL .*Returned water(?: at the bell ·)? ([0-3])/3(?: /|$)", log, re.M)
     require(displayed and displayed[0] == "0", "Missing empty bell at opening")
     water = int(displayed[-1])
     require(water <= deposits and goods == ([{"Good": "Water", "Amount": water}] if water else []),

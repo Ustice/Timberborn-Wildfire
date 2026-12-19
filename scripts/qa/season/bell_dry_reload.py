@@ -47,7 +47,7 @@ def check_panel(log):
     retreat = next((i for i, text in enumerate(panels)
                     if "All 3 volunteers are returning (3 with water)" in text and smoke in text), None)
     require(retreat is not None, "The bell did not explain the smoke retreat")
-    fresh = next((text for text in panels[retreat + 1:] if "collecting water at the shore" in text), None)
+    fresh = next((text for text in panels[retreat + 1:] if "collecting water at the shore" in text.lower()), None)
     require(fresh and smoke not in fresh, "Missing new pickup or stale smoke warning")
 
 
