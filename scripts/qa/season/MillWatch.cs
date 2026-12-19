@@ -28,7 +28,7 @@ public sealed class MillWatch(EntityRegistry entities, EntitySelectionService se
     private readonly string mode = File.Exists(FileAt("mill")) ? File.ReadAllText(FileAt("mill")) : null;
     public bool Active => mode != null;
     public bool WireDone => mode == "engine-wire" && frame == 34;
-    public bool Finished => Engine ? printed : built;
+    public bool Finished => Active && (Engine ? printed : built);
     private bool Engine => mode.StartsWith("engine");
     private bool Press => mode.StartsWith("press");
     private bool Resume => mode.EndsWith("-resume");
