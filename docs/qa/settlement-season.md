@@ -2977,3 +2977,12 @@ In the step 12 run the first flame went out on the same step that the next tile 
 The numbered commands came about 2.5, 3.7 and 6.9 seconds after the first fire step at 3× on this Mac. The replays include screenshots and the observer. They measure one layout and ignition, with no player pause. These times cannot establish a general deadline for responding.
 
 We repeated the step 15 release with the warehouse selected. In 0.1.0.92 all 18 occupied cells shared fuel with stored goods. The panel showed the paper hazard and heat closure, but omitted the location of the flames. At step 17, 0.090 m of water reached the first tile. The next tile still had zero water depth. The 0.1.0.93 candidate displayed **Base partly wet and still burning** alongside the paper count, then went back to **Fire at the base** at step 42. The mixed fuel gauge stayed hidden. The wetness message reports moisture in the fuel, which can last after the street drains.
+
+### December 19 · One more hour on watch
+
+In two [late calls](../../scripts/qa/season/README.md#the-end-of-a-warden-shift) on public Mac Experimental 0.1.0.93, the same Iron Teeth Warden waited inside the station with an empty pack and no water in stock. Both copies showed **Waiting for water**. The observer changed the settlement workday from 16 to 17 hours three fire steps after ignition in one copy. The district delivered five water at step 9 in both.
+
+- With normal hours the Warden went off duty at step 6. All five water remained at the station and the oak was still burning at step 60 with 6 fuel left at the base.
+- With the extra hour the Warden loaded one water at step 10 and put out the oak at step 16. The Warden was idle at 20 and off duty at 25. The station refilled at 27. The oak stayed out through step 60 with 12 fuel left at the base.
+
+The saved work schedules confirmed the change. The active fire fields first differed at the spray. This tests extending a shift before it ends in one layout. Whether another worker can arrive in time after closing remains open.

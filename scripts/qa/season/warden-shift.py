@@ -79,6 +79,7 @@ def check_spray(log, saved, end, age):
             "Station and packs disagree with recorded water")
     print("Supply ready at", times[shot-2], "loaded at", times[shot-1], "sprayed at", age,
           "refill", times[-1] if len(states) > len(expected) else "none")
+    return times[shot-2]
 
 
 def check_missed_call(log, phases, sprays, assignment, end, root):
@@ -91,6 +92,7 @@ def check_missed_call(log, phases, sprays, assignment, end, root):
     require(crew(data) == assignment and sum(map(supply, data["Entities"])) == 5 and end.cells[root] >> 13,
             "Expected five unused water and a burning oak")
     print("Off duty at", phases[1][0], "delivery at", changes[1][0], "no spray")
+    return int(changes[1][0])
 
 
 def check_restart(parent, log, steps, end):
@@ -146,6 +148,7 @@ class Response:
     steps: dict
     closing: int | None
     spray: int | None
+    water_ready_age: int | None
 
 
 def audit(folder, source):
@@ -295,22 +298,24 @@ def audit(folder, source):
     sprays = re.findall(r'^wildfire_warden .* phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
     changes = re.findall(r"^SHIFT_EXTEND (.*)$", log, re.M)
     require(changes == (["age=3 hours=17"] if extra else []), "Unexpected workday change")
-    if extra:
-        def hours(data):
+    closing = next((int(age) for age, h, _ in phases if h == "False"), None)
+    if extra or missed:
+        def workday(data):
             return data["Singletons"]["WorkingHoursManager"]["WorkedPartOfDay"] * 24
-        require(abs(hours(saved) - 16) < .001 and abs(hours(world(end.path)) - 17) < .001,
-                "Expected one extra hour in the saved workday")
-        closing = next((int(age) for age, h, _ in phases if h == "False"), None)
+        require(abs(workday(saved) - 16) < .001 and abs(workday(world(end.path)) - (17 if extra else 16)) < .001,
+                "Unexpected workday in late shortage saves")
+    if extra:
         require(closing in (25, 26), "Warden did not finish one hour later")
     elif late:
         require(phases and phases[0] == ("0", "True", "Idle") and
-                next((int(age) for age, h, _ in phases if h == "False"), None) == 6,
+                closing == 6,
                 "Expected a call six steps before closing")
         if not missed:
             require(("6", "False", "Approaching") in phases and ("9", "False", "Returning") in phases,
                     "Expected a Warden to finish the trip after hours")
+    ready = None
     if missed:
-        check_missed_call(log, phases, sprays, assignment, end, root)
+        ready = check_missed_call(log, phases, sprays, assignment, end, root)
     elif not daytime:
         require(phases == [("0", "False", "Idle")] and not sprays, "Unexpected overnight dispatch")
     else:
@@ -335,7 +340,7 @@ def audit(folder, source):
         extinguished = next((tick for tick, row in steps.items()
                              if tick > alarm and not row.get(root, (0, 0))[0] >> 13), None)
         require(extinguished is not None, "Reviewed oak never went out")
-        check_spray(log, saved, end, extinguished-alarm)
+        ready = check_spray(log, saved, end, extinguished-alarm)
         if mode == "resume" and digest(folder/"player-package.json") == digest(source.parent/"player-package.json"):
             check_restart(source.parent, log, steps, end)
     history = [summarize(row)["fire"] for tick, row in steps.items() if tick > alarm]
@@ -354,24 +359,25 @@ def audit(folder, source):
                     "Warden was away from the post")
         conditions = (before.time, before.phase, before.seed, before.cells, before.air, observed,
                       station, worker, actor["Character"]["Position"], duty["RunningBehavior"], duty["RunningExecutorId"])
-        closing = next((int(age) for age, hours, _ in phases if hours == "False"), None)
-        return Response(alarm, conditions, steps, closing, extinguished)
+        return Response(alarm, conditions, steps, closing, extinguished, ready)
 
 
-def compare(stocked, empty, source):
-    modes = tuple((folder/"warden-shift").read_text() for folder in (stocked, empty))
+def compare(response, control, source):
+    modes = tuple((folder/"warden-shift").read_text() for folder in (response, control))
     extension = modes == ("late-extra", "late-empty")
     require(extension or modes in (("day", "empty"), ("late", "late-empty")), "Expected matched Warden trials")
-    a, b = (audit(folder, source) for folder in (stocked, empty))
-    require(digest(stocked/"player-package.json") == digest(empty/"player-package.json"), "Different packages")
+    a, b = (audit(folder, source) for folder in (response, control))
+    require(digest(response/"player-package.json") == digest(control/"player-package.json"), "Different packages")
     require(a.start == b.start and a.conditions == b.conditions,
             "Different Warden, task, starting position, clock or fire conditions")
+    require(a.spray is not None, "Missing spray record")
     if extension:
-        require(b.closing == 6 and a.closing in (25, 26) and a.spray is not None and a.spray > a.start + b.closing,
+        require(a.water_ready_age is not None and a.water_ready_age == b.water_ready_age,
+                "Water arrived at different times")
+        require(b.closing < a.water_ready_age < a.spray - a.start < a.closing and b.spray is None,
                 "The extra hour must enable a spray after normal closing")
     else:
         require(a.closing == b.closing == (6 if modes[0] == "late" else 32), "Unexpected shift end")
-    require(a.spray is not None, "Missing spray record")
     if modes[0] == "day":
         require(b.spray is not None and a.spray < b.spray < a.start + a.closing,
                 "Expected both daytime sprays in order before closing")

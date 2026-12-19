@@ -60,6 +60,8 @@ The margin was narrow. In [128 replays with different fire seeds](qa/settlement-
 
 **Check the station before lighting a late burn.** In the last hour of work, **Plan a burn** warns you if a staffed post covers any of the selected sites. Both factions get this reminder. A Warden can finish a trip after hours, but a delivery that arrives after the shift ends can sit unused until morning. In [two trials at the same oak](qa/settlement-season.md#december-18--water-three-steps-after-closing), the stocked Warden put it out just as the empty station in the other trial received its first water. The second oak was still burning when we stopped watching 51 fire steps later.
 
+If the fire has already started and the station is waiting for a delivery, extending the workday before closing can buy time. [One extra hour](qa/settlement-season.md#december-19--one-more-hour-on-watch) let the Warden collect the water and put out the oak. That costs the whole settlement an hour of free time.
+
 A full station still needs time to respond. In [two daytime trials](qa/settlement-season.md#december-19--when-the-warden-starts-away-from-the-station), the Warden had to walk back to load the pack. Starting with water in stock saved just three fire steps because the district delivered water during that walk. Both Wardens put out the oak.
 
 Put a station near the stand you want to protect. A Warden with an empty pack plans the spray route from the station entrance. A Warden who still has water can go straight to a safe stop. **Stock up to** starts at one unit of water. Try five for a grove and check how much has actually arrived. If the Warden spends the emergency fetching supplies, shorten the trip from storage or increase the reserve ahead of time.
