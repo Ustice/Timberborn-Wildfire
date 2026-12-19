@@ -10,7 +10,8 @@ const survey = requested === "paper-dry-survey" || requested === "paper-room-sur
 const mode = panel ? "paper-bank" : survey ? requested.slice(0, -"-survey".length) : requested;
 const districtDay = ["day", "day-held", "paper", "paper-held", "paper-isolated", "paper-watch", "paper-staff",
   "paper-pond", "paper-bank", "paper-ready", "paper-room", "paper-dry",
-  "paper-closed", "paper-gate", "paper-sill", "paper-flow", "paper-trickle", "paper-unit", "paper-double"];
+  "paper-closed", "paper-gate", "paper-sill", "paper-flow", "paper-trickle", "paper-unit", "paper-double",
+  "paper-open-9", "paper-open-15", "paper-open-21"];
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length ||
     !["start", "resume", "hold", "hold-live", "hold-resume", "follow", ...districtDay].includes(mode))
   throw new Error(`Expected a private midgame trial and start, resume, hold, hold-live, hold-resume, follow, paper-bank-panel, paper-bank-markers, paper-room-survey, paper-dry-survey or one of ${districtDay.join(", ")}`);

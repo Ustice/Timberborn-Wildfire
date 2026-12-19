@@ -12,7 +12,7 @@ using Wildfire.Timberborn.Automation;
 namespace Wildfire.Research;
 
 // The warehouse entrance and its public road stay in service. After setup the
-// native circuit owns the gate and Timberborn owns all of the water.
+// native circuit or a single manual command controls the gate. Timberborn moves the water.
 public sealed class WarehouseGate(IThreadSafeWaterMap water, IWaterService liquid, DistrictWatch district,
     EntityRegistry entities)
 {
@@ -25,9 +25,20 @@ public sealed class WarehouseGate(IThreadSafeWaterMap water, IWaterService liqui
     private bool active;
     private Action<string> saveFlow;
     private bool release;
+    private int openAfter;
+    private long observed;
+    private double ignitionTime;
+
+    private static int ManualStep(string mode) => mode switch
+    {
+        "paper-open-9" => 9,
+        "paper-open-15" => 15,
+        "paper-open-21" => 21,
+        _ => 0
+    };
 
     internal static bool Enabled(string mode) => mode is "paper-gate" or "paper-closed" or "paper-sill" or "paper-flow"
-        or "paper-trickle" or "paper-unit" or "paper-double";
+        or "paper-trickle" or "paper-unit" or "paper-double" || ManualStep(mode) > 0;
 
     internal void Prepare(string mode, Action<string> save)
     {
@@ -42,7 +53,9 @@ public sealed class WarehouseGate(IThreadSafeWaterMap water, IWaterService liqui
         gate.SetHeightAndSynchronize(1f);
         sensor = Build("Wildfire.HeatSensor", Outlet + Vector3Int.left * 2).GetComponent<HeatSensor>();
         gate.SetAutomationHeightAndSynchronize(mode == "paper-sill" ? .85f : 0f);
-        if (mode != "paper-closed") gate.GetComponent<Automatable>().SetInput(sensor.GetComponent<Automator>());
+        openAfter = ManualStep(mode);
+        if (mode != "paper-closed" && openAfter == 0)
+            gate.GetComponent<Automatable>().SetInput(sensor.GetComponent<Automator>());
         liquid.AddCleanWater(Pond, mode switch
         {
             "paper-trickle" => .05f,
@@ -65,8 +78,17 @@ public sealed class WarehouseGate(IThreadSafeWaterMap water, IWaterService liqui
 
     // Sampling on rendered frames can skip an entire fire step at 3×.
     // Defer saving until the dispatch and native consequence pass have ended.
-    internal void SaveIfFlowing()
+    internal void AfterDispatch()
     {
+        if (openAfter > 0 && observed >= openAfter)
+        {
+            // Use the same height command as a player on the unwired gate.
+            // Keep the command outside the fire callback and log the actual step.
+            double seconds = Time.realtimeSinceStartupAsDouble - ignitionTime;
+            gate.SetHeightAndSynchronize(0f);
+            Debug.Log(FormattableString.Invariant($"WAREHOUSE_OPEN after={observed} seconds={seconds:R}"));
+            openAfter = 0;
+        }
         if (!release) return;
         release = false;
         var checkpoint = saveFlow;
@@ -77,6 +99,8 @@ public sealed class WarehouseGate(IThreadSafeWaterMap water, IWaterService liqui
     internal void Observe(long tick)
     {
         if (!active) return;
+        observed = tick;
+        if (tick == 1) ignitionTime = Time.realtimeSinceStartupAsDouble;
         if (!gate || !sensor) throw new InvalidDataException("Gate or sensor lost");
         if (saveFlow != null && gate.IsInputOn && water.WaterDepth(Outlet) > 0) release = true;
         Debug.Log(FormattableString.Invariant($"WAREHOUSE_GATE step={tick} heat={sensor.Measurement} threshold={sensor.Threshold} signal={sensor.GetComponent<Automator>().State} wired={gate.IsAutomated} input={gate.IsInputOn} height={gate.Height:R} pond={water.WaterDepth(Pond):R} outlet={water.WaterDepth(Outlet):R} road={water.WaterDepth(Road):R} paper={water.WaterDepth(Paper):R} wet={water.CellIsUnderwater(Paper)}"));

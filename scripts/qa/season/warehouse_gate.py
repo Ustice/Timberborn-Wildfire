@@ -6,7 +6,8 @@ from cooling import projection
 from factory import read_world
 from warehouse_bell import building_damage
 
-GATE_MODES = ("paper-closed", "paper-gate", "paper-sill", "paper-flow", "paper-trickle", "paper-unit", "paper-double")
+MANUAL = {f"paper-open-{step}": step for step in (9, 15, 21)}
+GATE_MODES = ("paper-closed", "paper-gate", "paper-sill", "paper-flow", "paper-trickle", "paper-unit", "paper-double", *MANUAL)
 
 
 def layout(entities):
@@ -33,7 +34,7 @@ def check_setup(opening, setup, mode):
                                                  Reading=0, Exposed=0) and config["Automator"]["State"] == "Off",
             "Unexpected initial heat sensor")
     gate = sites[92, 75, 5]["Components"]
-    source = None if mode == "paper-closed" else sensor["Id"]
+    source = None if mode == "paper-closed" or mode in MANUAL else sensor["Id"]
     require(gate.get("Automatable", {}).get("Input") == source and gate["Floodgate"]["Height"] == 1
             and gate["Floodgate"]["AutomationHeight"] == (.85 if mode == "paper-sill" else 0),
             "Incorrect wiring or gate height")
@@ -43,8 +44,21 @@ def check_setup(opening, setup, mode):
     return [i for i in box if terrain[i] == "0"]
 
 
-def check_flow(rows, mode, peaks):
-    connected = mode != "paper-closed"
+def command(log, mode):
+    events = re.findall(r"^WAREHOUSE_OPEN (.*)$", log, re.M)
+    if mode not in MANUAL:
+        require(not events, "Unexpected manual gate command")
+        return None
+    require(len(events) == 1, "Expected one manual gate command")
+    match = re.fullmatch(r"after=(\d+) seconds=([0-9.]+)", events[0])
+    require(match and int(match[1]) == MANUAL[mode] and float(match[2]) > 0, "Mistimed gate command")
+    print("Manual gate opened after step", match[1], "elapsed seconds from ignition", match[2])
+    return int(match[1])
+
+
+def check_flow(rows, mode, peaks, opened=None):
+    require(MANUAL.get(mode) == opened, "Missing or unexpected opening step")
+    connected = mode != "paper-closed" and opened is None
     require([int(r["step"]) for r in rows] == list(range(len(peaks))), "Incomplete circuit observations")
     fill = {"paper-trickle": .05, "paper-unit": .2, "paper-double": .4}.get(mode, .9)
     first_signal = None
@@ -56,7 +70,7 @@ def check_flow(rows, mode, peaks):
                 f"Sensor disagrees with exposed field at {step}")
         signal = heat >= 6
         require(row["signal"] == ("On" if signal else "Off") and row["wired"] == str(connected)
-                and row["input"] == str(connected and signal) and float(row["height"]) == 1,
+                and row["input"] == str(connected and signal) and float(row["height"]) == (0 if opened is not None and step > opened else 1),
                 f"Gate input disagrees with sensor at {step}")
         if signal and first_signal is None:
             first_signal = step
@@ -69,8 +83,9 @@ def check_flow(rows, mode, peaks):
     require(first_signal and fill - .005 < float(rows[1]["pond"]) <= fill + 1e-7, "Missing alarm or reservoir charge")
     if mode == "paper-trickle":
         require(not arrivals and float(rows[-1]["pond"]) == 0, "Expected the shallow charge to disappear in place")
-    elif connected:
-        require("outlet" in arrivals and first_signal <= arrivals["outlet"], "No release after alarm")
+    elif connected or opened is not None:
+        earliest = opened + 1 if opened is not None else first_signal
+        require("outlet" in arrivals and earliest <= arrivals["outlet"], "No release at the expected time")
         require("road" in arrivals and arrivals["outlet"] <= arrivals["road"], "Water bypassed the road")
         if mode == "paper-unit":
             require("paper" not in arrivals, "Expected the single unit to stop at the road")
@@ -92,13 +107,13 @@ def audit_gate(folder, log, mode, start, opening, fields, final):
     exposed = check_setup(opening, read_world(setup.path), mode)
     peaks = [0] + [max(cells.get(i, (0,))[0] >> 4 & 15 for i in exposed) for cells in fields.values()]
     rows = samples(log)
-    alarm, arrival = check_flow(rows, mode, peaks)
+    alarm, arrival = check_flow(rows, mode, peaks, command(log, mode))
     print("First alarm", alarm, "first water", arrival, "peak warehouse depth", max(float(r["paper"]) for r in rows))
     print("Warehouse wet observations", sum(r["wet"] == "True" for r in rows),
           "reservoir after first pulse", next((r["pond"] for r in rows[alarm:] if r["signal"] == "Off"), None))
     damage = building_damage(final)
     print("Damaged structures and stockpiles at dawn", len(damage))
-    if mode not in ("paper-closed", "paper-trickle", "paper-unit"):
+    if mode not in MANUAL and mode not in ("paper-closed", "paper-trickle", "paper-unit"):
         require(not fields[max(fields)] and not damage, "Connected warehouse did not recover by dawn")
     if mode == "paper-flow":
         flowing = Reading(folder / "flowing.timber", 128)
