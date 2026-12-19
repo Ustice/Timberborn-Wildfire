@@ -36,8 +36,10 @@ internal sealed class VolunteerRoutes
         if (target.Obstruction.HasValue)
             (_search ??= new()).Begin(target, origin, field.Revision);
         else _search = null;
-        foreach (var bank in Rank(banks, origin, target.Approach, target.Center,
-            shore => field.SafeDistance(origin, shore), Delivery, canUse, _search, field.ClearDrop))
+        bool DirectThrow(Vector3 point) =>
+            WardenTargetSelector.InReach(target.Center, point) && field.ClearDrop(target.Center, point);
+        foreach (var bank in Rank(banks, origin, target.Approach, DirectThrow,
+            shore => field.SafeDistance(origin, shore), Delivery, canUse, _search))
         {
             Obstruction = null;
             yield return (bank.Input, bank.Pickup, target.Approach);
@@ -56,17 +58,14 @@ internal sealed class VolunteerRoutes
 
     internal static IEnumerable<(T Input, Vector3 Pickup)> Rank<T>(
         IEnumerable<(T Input, Vector3 Pickup)> candidates, Vector3 origin, Vector3 approach,
-        Vector3 fire, Func<Vector3, double?> fetchDistance, Func<(T Input, Vector3 Pickup), double?> deliveryDistance,
-        Func<T, Vector3, bool>? canUse = null, BlockedWaterSearch? search = null,
-        Func<Vector3, Vector3, bool>? clearDrop = null)
+        Func<Vector3, bool> directThrow, Func<Vector3, double?> fetchDistance, Func<(T Input, Vector3 Pickup), double?> deliveryDistance,
+        Func<T, Vector3, bool>? canUse = null, BlockedWaterSearch? search = null)
     {
         var start = FireSafetyField.Point(origin);
         var end = FireSafetyField.Point(approach);
         // Volunteer equipment leaves native speed unchanged. Dry land can
         // border more than one intake, so check a given footing only once.
         var distances = new Dictionary<Vector3, double?>();
-        bool InThrowRange(Vector3 shore) => WardenTargetSelector.InReach(fire, shore) &&
-            (clearDrop is null || clearDrop(fire, shore));
         double? Measure((T Input, Vector3 Pickup) candidate)
         {
             var shore = candidate.Pickup;
@@ -84,7 +83,7 @@ internal sealed class VolunteerRoutes
             // target changes. A throw from the bank needs no second walk.
             double? length = null;
             if (fetch.HasValue && deliveryDistance(candidate) is { } walk)
-                length = fetch.Value + (InThrowRange(shore) ? 0 : walk);
+                length = fetch.Value + (directThrow(shore) ? 0 : walk);
             distances.Add(shore, length);
             return length;
         }
@@ -92,7 +91,7 @@ internal sealed class VolunteerRoutes
             candidate =>
             {
                 var shore = FireSafetyField.Point(candidate.Pickup);
-                return start.DistanceTo(shore) + (InThrowRange(candidate.Pickup) ? 0 : shore.DistanceTo(end));
+                return start.DistanceTo(shore) + (directThrow(candidate.Pickup) ? 0 : shore.DistanceTo(end));
             },
             Measure);
     }

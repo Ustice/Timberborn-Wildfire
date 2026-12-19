@@ -8,13 +8,13 @@ namespace Wildfire.Timberborn.FireSafety;
 // itself can contain the burning object or the brigade's own water intake.
 internal readonly record struct VerticalAccess(ITerrainService Terrain, IBlockService Blocks)
 {
+    internal bool Open(Vector3Int cell) =>
+        !(Terrain.Contains(cell) && Terrain.Underground(cell)) && !Blocks.AnyObjectAt(cell);
+
     internal bool Clear(Vector3Int target, int deck)
     {
         for (int z = target.z + 1; z <= deck; z++)
-        {
-            var cell = new Vector3Int(target.x, target.y, z);
-            if (Terrain.Contains(cell) && Terrain.Underground(cell) || Blocks.AnyObjectAt(cell)) return false;
-        }
+            if (!Open(new(target.x, target.y, z))) return false;
         return true;
     }
 }

@@ -97,6 +97,7 @@ internal static class ShoreInputBench
 
     internal static void CheckSharedBank(TimberbornWaterCreditBoundary boundary)
     {
+        CheckStackedBanks(boundary);
         // Only the small patch around the pickup needs a walkable surface.
         var map = new BenchWaterMap(new Vector3Int(20, 9, 6));
         var shore = new NaturalWaterSourceShore(map.Ground, map.Water, new FlatNavigation(),
@@ -131,6 +132,39 @@ internal static class ShoreInputBench
         Check(north);
         map.Columns[Cell(1, 4)] = wet;
         Check(west, north);
+    }
+
+    // Two paths share an edge. The bottom one floods as the reservoir
+    // rises. A ceiling over the pond can block just the upper path.
+    private static void CheckStackedBanks(TimberbornWaterCreditBoundary boundary)
+    {
+        var map = new BenchWaterMap(new(9, 9, 5));
+        var bank = new Vector3(2.5f, 1, 4.5f);
+        var deck = bank + 3 * Vector3.up;
+        var nav = new TerrainRoutes(map.Size.TotalSize).Connect(new[] { bank, bank + Vector3.left, deck, deck + Vector3.left });
+        var shore = new NaturalWaterSourceShore(map.Ground, map.Water, nav, map.Size, boundary, WalkRig.EmptyBlocks(), map.Indices);
+        Array.Fill(map.Counts, (byte)1);
+        Array.Fill(map.Columns, Column(1, 5, 0));
+        int pond = map.Indices.CellToIndex(new(3, 4));
+        int edge = map.Indices.CellToIndex(new(2, 4));
+        var input = new Vector3Int(3, 4, 1);
+        var pending = new Dictionary<Vector3Int, int>();
+        void Check(params Vector3[] expected)
+        {
+            var offered = shore.Candidates(bank, 4, pending).Where(p => p.Input == input);
+            Require(offered.Select(p => p.Shore).SequenceEqual(expected) &&
+                new[] { bank, deck }.All(p => shore.IsUsable(input, p) == expected.Contains(p)),
+                "A stacked route disagreed with the pickup check");
+        }
+        map.Columns[pond] = Column(1, 5, .5f);
+        Check(bank, deck);
+        map.Columns[pond] = Column(1, 3, .5f);
+        Check(bank);
+        map.Columns[pond] = Column(1, 5, 3f);
+        map.Columns[edge] = Column(1, 5, .5f);
+        Check(deck);
+        map.Columns[pond] = Column(1, 5, 3f, .25f);
+        Check();
     }
 
     private static long Time(Func<IEnumerable<Vector3Int>> read)

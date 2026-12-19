@@ -33,7 +33,9 @@ Select a participating workplace to see how many assigned workers are away on br
 
 If **unsafe heat** closes the bell, adding workers will not get it ringing again. Check Heat view and consider a second bell beyond the same fire's reach. Once the first bell cools, check for damage and make sure its keeper has returned.
 
-Choose **Find a nearby bank** to mark a pickup within 16 tiles of the bell. A path can serve as the dry bank. Leave the neighboring water tile open so volunteers can draw from it. If the bell reports a blocked pickup, check for a structure in the water. Try again after clearing a tile or opening a different bank.
+Choose **Find a nearby bank** to mark a pickup within 16 tiles of the bell. A dry path along a bank or on a platform works. Leave the water tile directly beside it open all the way down. If the bell reports a blocked pickup, check for a structure in the water. Try again after clearing a tile or opening a different bank.
+
+**Try a catwalk.** Run a path three levels above a pond. Leave clean water open on one side and protect trees on the other. A volunteer can fill and pour from the same tile, even as the water level falls. Both crews can pour down any number of levels within their response area. A roof blocks the drop.
 
 Walk the route in your head from a workplace to a clean bank, then from the bank to the trees. A bell beside the forest can still leave a volunteer with a long walk. Try opening a path to a nearer stretch of river that will stay deep enough through drought. If smoke blocks the direct route, the keeper can keep looking for a way around it via a farther bank or an authorized tank. Give the search a few moments with the game running. A pond beside a side road can do two jobs. It can supply the water and give volunteers a way around smoke on the main road.
 
@@ -82,7 +84,7 @@ Use **Find fertile ash** or **Find contaminated ash** to visit a loose deposit. 
 
 If you demolish a flag or change a warehouse filter during delivery, the gatherer looks for another safe destination. A warehouse switching to ash needs its previous goods cleared first. If the gatherer has nowhere to deliver, look for a recovered goods pile near the worker.
 
-**Fertile ash** helps growing plants. Use **Fertilize with ash** over crops or trees and check the nearby farmhouse or forester for pending deliveries. Fertile ash already under a living plant stays there.
+**Fertile ash** helps growing plants. Use **Fertilize with ash** over crops or trees and check the nearby farmhouse or forester for pending deliveries. Each mark requests one unit per growing plant. Once delivered, mark again to add another unit, up to three for a 10% growth bonus. Pending deliveries survive a reload. Gatherers leave fertile ash under living plants alone.
 
 Select the plant after delivery to see its growth bonus. One unit gives **+3.3%** while the plant grows. In a [Folktails field test](qa/settlement-season.md#december-19--from-a-warehouse-fire-to-a-carrot-field), a farmer took ash straight from a Gatherer Flag and a gatherer refilled it before dawn.
 

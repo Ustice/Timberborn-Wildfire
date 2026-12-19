@@ -4,6 +4,7 @@ using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.FireBell;
+using Wildfire.Timberborn.FireResponse;
 using Wildfire.Timberborn.Compatibility;
 using static Wildfire.Research.NativeBench;
 
@@ -81,7 +82,8 @@ internal static class WalkBench
         }
         var columns = new[] { (Vector3Int.zero, near), (Vector3Int.right, across),
             (Vector3Int.up, blocked), (Vector3Int.forward, across) };
-        var order = VolunteerRoutes.Rank(columns, home, fire, fire + Vector3.right,
+        Func<Vector3, bool> Reach(Vector3 flame) => point => WardenTargetSelector.InReach(flame, point);
+        var order = VolunteerRoutes.Rank(columns, home, fire, Reach(fire + Vector3.right),
             s => Measure(home, s), b => Measure(b.Pickup, fire)).ToArray();
         Require(order.Length == 3 && order[0].Input == Vector3Int.right && order[1].Input == Vector3Int.forward &&
             order[2].Pickup == near && queries == 6, "Shore ordering or shared approach failed");
@@ -91,14 +93,14 @@ internal static class WalkBench
         Vector3 bank = new(5, 0, 4), fallback = new(7, 0, 1), flame = new(6, 0, 3);
         var options = new[] { (Vector3Int.zero, near), (Vector3Int.right, bank) };
         double? Walk(Vector3 a, Vector3 b) => Vector3.Distance(a, b);
-        var winner = VolunteerRoutes.Rank(options, home, fallback, flame,
+        var winner = VolunteerRoutes.Rank(options, home, fallback, Reach(flame),
             s => Walk(home, s), b => Walk(b.Pickup, fallback)).First();
         Require(winner.Pickup == bank, "Bank in throwing reach lost to an unnecessary second walk");
-        var elevated = VolunteerRoutes.Rank(options, home, fallback + Vector3.up, flame + 3 * Vector3.up,
+        var elevated = VolunteerRoutes.Rank(options, home, fallback + Vector3.up, Reach(flame + 3 * Vector3.up),
             s => Walk(home, s), b => Walk(b.Pickup, fallback + Vector3.up)).First();
         Require(elevated.Pickup == near, "Unreachable height received a bank throw");
         double? Unsafe(Vector3 a, Vector3 b) => a == bank ? null : Walk(a, b);
-        var safe = VolunteerRoutes.Rank(options, home, fallback, flame,
+        var safe = VolunteerRoutes.Rank(options, home, fallback, Reach(flame),
             s => Unsafe(home, s), b => Unsafe(b.Pickup, fallback)).ToArray();
         Require(safe.Length == 1 && safe[0].Pickup == near, "Unsafe fallback was offered");
         Debug.Log("BENCH shorter complete water route won, blocked path skipped, duplicate footing measured once");

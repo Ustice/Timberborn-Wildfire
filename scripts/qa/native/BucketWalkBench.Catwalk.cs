@@ -20,7 +20,7 @@ internal sealed partial class BucketWalkBench
         var path = Enumerable.Range(0, 7).Select(y => new Vector3(6.5f, 4, y + .5f));
         var entries = Enumerable.Range(1, 7).Select(x => new Vector3(x + .5f, 4, .5f));
         var nav = new TerrainRoutes(map.Size.TotalSize).Connect(path.Concat(entries));
-        var lane = new Lane(nav, 6) { Departure = path.First(), FireIndex = ResponseBoard.Grid.ToIndex(5, 6, 1) };
+        var lane = new Lane(nav, path.First(), new Vector3Int(5, 6, 1));
         using var worker = new BucketWalkBench(saved, lane, pond: pond);
         var runner = worker.actor;
         if (saved == null)

@@ -264,7 +264,8 @@ public sealed class WardenTargetSelector
         // Lower floors still have to be inside the station's response sphere.
         const int radius = ThrowRadius;
         int sx = (int)footing.x, sy = (int)footing.z, sz = (int)footing.y;
-        for (int z = Math.Min(grid.Depth - 1, sz + VerticalReach); z >= Math.Max(0, station.y - range); z--)
+        int bottom = Math.Max(0, (int)MathF.Ceiling(station.y - range));
+        for (int z = bottom; z <= Math.Min(grid.Depth - 1, sz + VerticalReach); z++)
         for (int y = Math.Max(0, sy - radius); y <= Math.Min(grid.Height - 1, sy + radius); y++)
         for (int x = Math.Max(0, sx - radius); x <= Math.Min(grid.Width - 1, sx + radius); x++)
         {
@@ -309,8 +310,8 @@ public sealed class WardenTargetSelector
         if (!field.TryObserve(out var observation)) yield break;
         for (int z = (int)fire.y + 1; z < observation.Depth; z++)
         {
+            if (!field.OpenAbove(fire, z)) yield break;
             var level = new Vector3(fire.x, z, fire.z);
-            if (!field.ClearDrop(level - Vector3.up, level)) yield break;
             foreach (var offset in ring)
             {
                 var stop = level + offset;

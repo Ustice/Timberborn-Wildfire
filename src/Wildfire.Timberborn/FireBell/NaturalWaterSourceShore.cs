@@ -103,11 +103,11 @@ internal sealed class NaturalWaterSourceShore
         int padding = range + 2;
         int left = (int)origin.x - padding, bottom = (int)origin.z - padding;
         int stride = 2 * padding + 1;
-        var heads = ArrayPool<int>.Shared.Rent(stride * stride);
-        var decks = new List<(Vector3 Point, int Next)>();
+        var stacks = ArrayPool<(int Start, int End)>.Shared.Rent(stride * stride);
+        var decks = new List<Vector3>();
         try
         {
-            Array.Fill(heads, -1, 0, stride * stride);
+            Array.Fill(stacks, (-1, -1), 0, stride * stride);
             foreach (var input in inputs)
             {
                 if (!CleanColumn(input)) continue;
@@ -116,35 +116,37 @@ internal sealed class NaturalWaterSourceShore
                     int x = input.x + offset.x, y = input.y + offset.y;
                     if (x < 0 || y < 0 || x >= size.x || y >= size.y) continue;
                     int i = (x - left) * stride + y - bottom;
-                    if (heads[i] < 0) heads[i] = Survey(x, y);
-                    for (int j = heads[i]; j > 0; j = decks[j - 1].Next)
+                    if (stacks[i].Start < 0)
                     {
-                        var point = decks[j - 1].Point;
+                        int start = decks.Count;
+                        Survey(x, y);
+                        stacks[i] = (start, decks.Count);
+                    }
+                    var (first, end) = stacks[i];
+                    for (int j = first; j < end; j++)
+                    {
+                        var point = decks[j];
                         if (point.y >= input.z && OpenDrop(input, (int)point.y))
                             yield return (input, point);
                     }
                 }
             }
         }
-        finally { ArrayPool<int>.Shared.Return(heads); }
+        finally { ArrayPool<(int, int)>.Shared.Return(stacks); }
 
-        int Survey(int x, int y)
+        void Survey(int x, int y)
         {
             float dx = x + .5f - origin.x, dy = y + .5f - origin.z;
             float remaining = range * range - dx * dx - dy * dy;
-            if (remaining < 0) return 0;
+            if (remaining < 0) return;
             float reach = MathF.Sqrt(remaining);
             int low = Math.Max(0, (int)MathF.Ceiling(origin.y - reach));
             int high = Math.Min(size.z - 1, (int)(origin.y + reach));
-            int head = 0;
-            for (int z = high; z >= low; z--)
+            for (int z = low; z <= high; z++)
             {
                 var point = new Vector3(x + .5f, z, y + .5f);
-                if (!OpenBank(new(x, y, z), point)) continue;
-                decks.Add((point, head));
-                head = decks.Count;
+                if (OpenBank(new(x, y, z), point)) decks.Add(point);
             }
-            return head;
         }
     }
 
@@ -157,7 +159,7 @@ internal sealed class NaturalWaterSourceShore
         var size = _map.TerrainSize;
         var columns = _water.WaterColumns;
         int stride = _indices.VerticalStride;
-        // The volunteer stands on land. Its adjacent water tile may be
+        // The volunteer stands on a dry tile. Its adjacent water tile may be
         // one step farther out. Banks checks the actual 3D walking limit.
         int radius = range + 1;
         for (int x = Math.Max(0, (int)origin.x - radius); x <= Math.Min(size.x - 1, (int)origin.x + radius); x++)

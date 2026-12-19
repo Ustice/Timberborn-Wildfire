@@ -66,11 +66,15 @@ internal sealed partial class BucketWalkBench : IDisposable
 
     private sealed class Lane(INavigationService navigation, int fireRow, Vector3? stop = null, bool cliff = false)
     {
-        internal Vector3? Departure { get; set; }
-        internal int? FireIndex { get; set; }
+        internal Lane(INavigationService navigation, Vector3 departure, Vector3Int fire) : this(navigation, fire.y)
+        {
+            Departure = departure;
+            FireIndex = ResponseBoard.Grid.ToIndex(fire.x, fire.y, fire.z);
+        }
+        internal Vector3? Departure { get; }
+        internal int FireIndex { get; } = ResponseBoard.Grid.ToIndex(4, fireRow, 3);
         internal INavigationService Navigation { get; } = navigation;
         internal bool Cliff { get; } = cliff;
-        internal int FireRow { get; } = fireRow;
         internal Vector3? Stop { get; } = stop;
     }
 
@@ -121,7 +125,7 @@ internal sealed partial class BucketWalkBench : IDisposable
             recovery.PrepareRecovery();
             Require(recovery.RecoveryPrepared, recovery.UnsupportedReason ?? "Missing recovery");
         }
-        if (lane != null) fire = lane.FireIndex ?? ResponseBoard.Grid.ToIndex(4, lane.FireRow, 3);
+        if (lane != null) fire = lane.FireIndex;
         board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
         if (withSupply)
         {

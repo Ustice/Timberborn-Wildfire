@@ -41,6 +41,9 @@ public sealed partial class FireSafetyField
     internal bool ClearDrop(Vector3 fire, Vector3 footing) =>
         footing.y <= fire.y || _vertical.Clear(new((int)fire.x, (int)fire.z, (int)fire.y), (int)footing.y);
 
+    internal bool OpenAbove(Vector3 fire, int level) =>
+        _vertical.Open(new((int)fire.x, (int)fire.z, level));
+
     internal bool OnMesh(Vector3 point) => _navigation.IsOnNavMesh(point);
 
     public long Revision => _runtime.FireObservationRevision;
