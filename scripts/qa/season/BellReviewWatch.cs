@@ -1,6 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
+using Timberborn.BatchControl;
+using Timberborn.SingletonSystem;
+using Wildfire.Timberborn.Alerts;
+using Wildfire.Timberborn.Runtime;
 using Timberborn.BlockSystem;
 using Timberborn.CoreUI;
 using Timberborn.Buildings;
@@ -22,7 +26,8 @@ namespace Wildfire.Research;
 // Withdraw consent during a review while the clock is stopped. A stale
 // confirmation must not commit an order even before the next roster refresh.
 public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionService selection, SpeedManager speed,
-    FireSafetyField field, GroveBurn burn, PlayerClock dispatches)
+    FireSafetyField field, GroveBurn burn, PlayerClock dispatches, IBatchControlBox workplaces,
+    EventBus events, TimberbornFireRuntime runtime)
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "bell-review"));
     private readonly string mode = File.Exists(Path.Combine(GroveDrill.Directory, "bell-review"))
@@ -34,6 +39,13 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
     private FireBrigadeWorkplace donor;
     private FireBellStation bell;
     private DialogBox dialog;
+    private BatchControlTab tab;
+
+    [OnEvent]
+    public void OnShown(BatchControlTabShownEvent shown) => tab = shown.BatchControlTab;
+
+    private Toggle Brigade(EntityComponent building) =>
+        tab.GetEntityRows(building).Single().Root.Q<Toggle>("WildfireBrigadeDuty");
 
     public void Observe(Action<string> checkpoint, Action quit)
     {
@@ -44,6 +56,11 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
         if (frame > resume)
         {
             if (field.Revision <= opening) return;
+            // Release packages keep per-dispatch logging off. Inspect the actual dispatch.
+            var sink = (TimberbornPlayerFireAlertSink)typeof(TimberbornFireRuntime)
+                .GetField("_playerFireAlerts", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(runtime);
+            var alert = sink.Counters;
+            Debug.Log($"BELL_ALERT tick={alert.LastAlertTick} focus={alert.LastFocusCellIndex} sent={alert.LastNotificationSent} message={alert.LastMessage}");
             checkpoint("after-fire");
             dispatches.Finish();
             quit();
@@ -72,7 +89,24 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
                 break;
             case 15: Review(); break;
             case 25: Capture("protected"); break;
-            case 30: dialog.OnUICancelled(); donor.SetVolunteers(true); break;
+            case 30:
+                dialog.OnUICancelled();
+                events.Register(this);
+                workplaces.OpenWorkplacesTab();
+                break;
+            case 35:
+                var toggle = Brigade(donor.GetComponent<EntityComponent>());
+                if (toggle == null || toggle.value || Brigade(bell.GetComponent<EntityComponent>()) != null)
+                    throw new InvalidDataException("Incorrect brigade controls in Workplaces");
+                toggle.value = true;
+                if (!donor.Volunteers) throw new InvalidDataException("Global duty toggle ignored");
+                break;
+            case 37: Capture("workplaces"); break;
+            case 38:
+                ((IPanelController)workplaces).OnUICancelled();
+                events.Unregister(this);
+                tab = null;
+                break;
             case 40: checkpoint("allowed"); Review(); break;
             case 50: Capture("allowed"); break;
             case 55: donor.SetVolunteers(false); dialog.OnUIConfirmed(); break;

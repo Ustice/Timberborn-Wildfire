@@ -111,12 +111,11 @@ def audit(folder, source):
     check_elapsed(opened, end, observed_steps(folder, log))
     require(end.tick == opened.tick+1 and end.cells[ROOT] >> 13 and
             inspect(end, final_donor, False, paused=staff) == crew, "Expected the re-confirmed birch to catch")
-    notices = [line for line in log.splitlines() if line.startswith("wildfire_timberborn_player_fire_alert_updated ")
-               and f" tick={end.tick} " in line and " notification_sent=true " in line]
+    notices = [line for line in log.splitlines() if line.startswith("BELL_ALERT ")]
     warning = {"storage": "Wildfire.FireAlert.NoBucketStorage", "staff": "Wildfire.FireBell.NoCrew",
                "consent": "Wildfire.FireBell.NoParticipation"}[mode]
-    require(len(notices) == 1 and f" focus_cell_index={ROOT} " in notices[0] and
-            f'message="{loc[warning]}"' in notices[0], "Wrong fire warning")
+    require(notices == [f"BELL_ALERT tick={end.tick} focus={ROOT} sent=True message={loc[warning]}"],
+            "Wrong fire warning")
     print(mode.capitalize(), "changed. Stale order rejected. New order lit the birch.")
 
 

@@ -417,6 +417,7 @@
     <Reference Include="Timberborn.Timbermesh"><HintPath>$(TimberbornManagedPath)/Timberborn.Timbermesh.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
   <ItemGroup>
+    <Reference Include="Timberborn.BatchControl"><HintPath>$(TimberbornManagedPath)/Timberborn.BatchControl.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.DuplicationSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.DuplicationSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.RelationSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.RelationSystem.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
