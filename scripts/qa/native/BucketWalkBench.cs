@@ -449,7 +449,12 @@ internal sealed partial class BucketWalkBench : IDisposable
 
     internal static void Run(string phase, string directory)
     {
-        if (phase == "save") Recruitment();
+        if (phase == "save")
+        {
+            Recruitment();
+            BlockedDelivery(stillBurning: false);
+            BlockedDelivery(stillBurning: true);
+        }
         TankTrip(phase, directory);
         OverflowTrip(phase, directory);
         string moving = Path.Combine(directory, "bucket-moving.json");

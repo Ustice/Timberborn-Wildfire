@@ -27,6 +27,9 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     private bool _initialized;
     private float _retryAfterDay;
     internal bool ReturnAssigned { get; private set; }
+    // A past obstruction explains this bucket only. After a reload the
+    // inventory and destination remain authoritative, but the cause is unknown.
+    internal BlockedThrow? Turnback { get; set; }
     internal bool ReturningTank { get; private set; }
     internal bool WearingTank => ReturningTank && _executor.CarriesTank && _executor.NativeExecutionOwned;
     internal Inventory? ReturnDestination { get; private set; }
@@ -123,6 +126,7 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     internal void Defer() => _retryAfterDay = _clock.PartialDayNumber + .1f / 24f;
     internal void Returned()
     {
+        Turnback = null;
         ReturnAssigned = false;
         ReturningTank = false;
         ReturnDestination = null;

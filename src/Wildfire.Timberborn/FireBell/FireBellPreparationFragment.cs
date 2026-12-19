@@ -169,8 +169,9 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
                 ? new BellState(null, station.Workplace.NumberOfAssignedWorkers, station.Workplace.MaxWorkers,
                     station.Staffing, report, returns)
                 : new BellState(closure, 0, 0, default, report, returns);
-            _locator.Show(closure is null && report.Standby == BellStandby.NoApproach &&
-                report.Crew == default && report.Pending == 0 ? station.Obstruction : null);
+            var blocked = report.Standby == BellStandby.NoApproach && report.Crew == default && report.Pending == 0
+                ? station.Obstruction : report.Turnback?.Spot;
+            _locator.Show(closure is null ? blocked : null);
             if (_displayed == state) return;
             _status.text = Describe(state);
             _displayed = state;
@@ -205,8 +206,9 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         {
             status = _loc.T("Wildfire.FireBell.Keepers", state.Keepers, state.Capacity);
             if (response.PostWarning is { } warning) status += "\n" + _loc.T(warning);
-            status += "\n" + FireBellMobilization.Describe(response, _loc) +
-                "\n" + _loc.T("Wildfire.FireBell.Participants", state.Staffing.Participants, state.Staffing.Staffed);
+            status += "\n" + FireBellMobilization.Describe(response, _loc);
+            if (response.Turnback is { } turnback) status += "\n" + _loc.T(turnback.Message);
+            status += "\n" + _loc.T("Wildfire.FireBell.Participants", state.Staffing.Participants, state.Staffing.Staffed);
         }
         if (state.Returns is { } water)
             status += "\n" + _loc.T("Wildfire.FireBell.Returns", water, FireBellStation.BrigadeLimit);

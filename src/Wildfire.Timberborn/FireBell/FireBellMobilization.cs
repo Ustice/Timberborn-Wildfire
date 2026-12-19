@@ -137,6 +137,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         pins?.Clear();
         var activity = new BrigadeActivity();
         bool fetchingTank = false;
+        BlockedThrow? turnback = null;
         foreach (var pair in _active)
         {
             var actor = pair.Key;
@@ -147,14 +148,15 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
                 if (duty != BucketDuty.None) pins.Add((actor, duty));
             }
             fetchingTank |= actor.PendingTank is not null;
-            activity = activity.Include(actor.Phase, actor.Phase == BorrowedDutyPhase.Returning && actor.RetainedWater,
-                actor.TakingBypass);
+            bool returningWater = actor.Phase == BorrowedDutyPhase.Returning && actor.RetainedWater;
+            if (returningWater) turnback ??= actor.Turnback;
+            activity = activity.Include(actor.Phase, returningWater, actor.TakingBypass);
         }
         // A pour can put out the last flame before the next search for volunteers.
         bool burning = activity.Returning == FireBellStation.BrigadeLimit &&
             bell.AlarmCell >= 0 && _field.Ready && _field.CanSuppress(bell.AlarmCell);
         var standby = BrigadePanel.CurrentStandby(bell.Standby, bell.KeeperIssue, ResponseWorkplace.HasDistrict(bell.Workplace));
-        return new(activity, standby, PendingCount(bell), burning) { FetchingTank = fetchingTank };
+        return new(activity, standby, PendingCount(bell), burning) { FetchingTank = fetchingTank, Turnback = turnback };
     }
 
     internal static string Describe(BrigadeReport report, ILoc loc)

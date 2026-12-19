@@ -2825,3 +2825,13 @@ All three initial runners in the public build turned back with water at step 20 
 The three- and six-runner traces passed the full dawn audit. The nine-runner trace failed it. All 431 dispatches were present, but the observer missed step 152 when the game lost focus. That step is outside the comparison window. We did not interpolate it. On step 10 a carrot tile already differed between the public and private runs. Flame, heat, water and fuel first differed on the earlier throw in each pair.
 
 One run per limit cannot separate staffing from worker selection, bank choice or return capacity. For the next trial, keep the first runners moving and test whether additional volunteers can share a route without delaying the first throw. Compare at equal staffing and include the cost of returning unused water.
+
+### December 19 · Why a volunteer turns back with water
+
+At step 10 all three runners in the public build had chosen the same throwing spot at (36, 23, 4). All turned back at step 20, while the pine still had fuel. The observer recorded the failed target check and each worker's position. It did not record any changes of throwing spot between those steps.
+
+We replayed steps 11 through 40 twice on Metal with the 0.1.0.89 player, the saved wind and the recorded throw on step 40. Every hot cell and the smoke and ash totals matched on each step. All 82,500 transport words matched the step 40 save. Starting at ignition instead missed changes in the loaded settlement, including the removal of upper tree cells, and diverged by step 5.
+
+In the matched replay, smoke at head height reached level 3 above the original spot on step 17 and cleared the blocking threshold on step 18. At (34, 25, 4), used by the pump worker in the six-runner trial, smoke reached level 5 on step 20. These are plausible obstructions. We cannot identify the final one for each returning worker from that recording.
+
+The [native return check](../../scripts/qa/native/BucketWalkBench.Turnback.cs) now isolates the cause. After an actual shore pickup it supplies head-height smoke at every throwing spot. The selected volunteer keeps the explanation until the unused water reaches a second bell. The camera loses the obstruction as soon as it clears. The same setup with a spent target gives no smoke warning. Check the explanation's visibility and timing during ordinary play.

@@ -180,6 +180,7 @@ internal sealed partial class BucketWalkBench
         Require(actor.Tick(.01f) == ExecutorStatus.Success && actor.SelectedBucketDuty == BucketDuty.Holding &&
             worker.TryResumeReturn() && actor.SelectedBucketDuty == BucketDuty.ReturnWater,
             "Lost held water or failed to resume return");
+        Require(actor.Turnback is null, "A recalled or reloaded bucket reported an unobserved hazard");
         worker.FinishOverflow(phase == "load" ? returning : null);
         Require(Mathf.Approximately(pond.RemainingWater, .3f), "Returning a bucket debited the pond");
     }

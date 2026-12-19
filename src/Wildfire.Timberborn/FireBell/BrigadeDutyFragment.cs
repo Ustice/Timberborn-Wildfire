@@ -25,6 +25,7 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
 
     private VisualElement _root = null!;
     private Label _label = null!;
+    private Label _reason = null!;
     private BorrowedDutyExecutor? _duty;
     private Worker? _worker;
     private WardenExecutor? _warden;
@@ -33,7 +34,7 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
     private StyleEnum<Visibility> _visibility;
     private StyleEnum<Position> _position;
     private bool _collapsed;
-    private string? _shown;
+    private (string? Duty, BlockedThrow? Turnback) _shown;
 
     public VisualElement InitializeFragment()
     {
@@ -41,6 +42,9 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
         _label = FirePanel.Text();
         _label.name = "WildfireBrigadeDuty";
         _root.Add(_label);
+        _reason = FirePanel.Text();
+        _reason.name = "WildfireBlockedThrow";
+        _root.Add(_reason);
         ClearFragment();
         return _root;
     }
@@ -65,7 +69,8 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
         _worker = null;
         _warden = null;
         _duty = null;
-        _shown = null;
+        _shown = default;
+        _reason.style.display = DisplayStyle.None;
         _root.style.display = DisplayStyle.None;
         _label.text = "";
     }
@@ -75,13 +80,15 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
     public void UpdateFragment()
     {
         if (_duty is null && _worker is null && _warden is null) return;
-        var key = RefreshDuty();
+        var key = RefreshDuty(out var turnback);
         if (key is null || _carrier is null || !_carrier || _carrier.IsCarrying) RestoreFreight();
         else HideEmptyFreight();
-        if (key == _shown) return;
-        _shown = key;
+        if (_shown == (key, turnback)) return;
+        _shown = (key, turnback);
         _root.style.display = key is null ? DisplayStyle.None : DisplayStyle.Flex;
         _label.text = key is null ? "" : _loc.T(key);
+        _reason.style.display = turnback.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
+        _reason.text = turnback is { } cause ? _loc.T(cause.Message) : "";
     }
 
     // The native cargo fragment sets display every frame, including while
@@ -106,12 +113,14 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
         _collapsed = false;
     }
 
-    private string? RefreshDuty()
+    private string? RefreshDuty(out BlockedThrow? turnback)
     {
+        turnback = null;
         if (_duty is { } duty && duty)
         {
             var bucket = duty.SelectedBucketDuty;
             _markers.Track(duty, bucket);
+            if (bucket is BucketDuty.ReturnWater or BucketDuty.Holding) turnback = duty.Turnback;
             if (bucket.Message() is { } message) return message;
         }
         else _markers.Clear();

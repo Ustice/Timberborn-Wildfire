@@ -146,6 +146,7 @@ public static class NativeBench
             typeof(global::Timberborn.WalkingSystem.WalkerSpeedManager),
             typeof(global::Timberborn.WalkingSystem.IWaterPenaltyModifier),
             typeof(global::Wildfire.Timberborn.FireBell.FireBellStation),
+            typeof(global::Wildfire.Timberborn.FireResponse.WardenExecutor),
             typeof(global::Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior)
         };
         foreach (var type in parts.Select(c => c.GetType()).Concat(lookups).Concat(missing).Distinct())

@@ -47,6 +47,8 @@ internal static class ApproachLocatorBench
             ["Wildfire.FireBell.Hot"] = "Unsafe heat",
             ["Wildfire.FireBell.Damaged"] = "Fire damage",
             ["Wildfire.FireBell.Returning"] = "Heading back",
+            ["Wildfire.FireBell.ReturningWithWater"] = "Returning with water",
+            ["Wildfire.Brigade.Blocked.TaintedSmoke"] = "Toxic smoke blocked a throw",
             ["Wildfire.FireBell.Disconnected"] = "Path missing",
             ["Wildfire.FireBell.OffDuty"] = "Shift ended",
             ["Wildfire.FireBell.NoKeeper"] = "Vacant",
@@ -304,6 +306,18 @@ internal static class ApproachLocatorBench
                 staff.Clear();
                 status.Apply(false, false);
             });
+            Expect("Keepers 0/1\nVacant\nParticipants");
+            VolunteerBench.DuringReturn(station, center, () =>
+            {
+                Expect("Vacant\nReturning with water\nToxic smoke blocked a throw");
+                var hazard = panel.Q<Button>("WildfireBlockedApproach");
+                Require(hazard.style.display == DisplayStyle.Flex && hazard.text == "Tainted 2",
+                    "Lost the obstruction during a loaded return");
+                status.Apply(false, true);
+                Expect("Unsafe heat\nReturning with water");
+                Require(hazard.style.display == DisplayStyle.None, "Closed bell still offered a route");
+                status.Apply(false, false);
+            }, new BlockedThrow(report, RouteHazard.TaintedSmoke));
             Expect("Keepers 0/1\nVacant\nParticipants");
             Require(panel.Q<Button>("WildfireShowVolunteer").style.display == DisplayStyle.None,
                 "The bell kept a departed volunteer");

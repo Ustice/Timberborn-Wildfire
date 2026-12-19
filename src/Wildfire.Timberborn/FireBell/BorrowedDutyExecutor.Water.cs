@@ -11,6 +11,7 @@ namespace Wildfire.Timberborn.FireBell;
 
 public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProducer, INativeNaturalWaterCollector
 {
+    private const string TargetUnusable = "target_unusable";
     private BorrowedWaterTrip? _waterTrip;
     private bool _waterIntent, _waterRoutePending;
     // Transient receipt for the current trip. A cancelled trip or a deposit never creates one.
@@ -29,6 +30,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         (_waterTrip?.Bypass is not null || _deliveryOnLoad?.Bypass is not null);
     internal string? WaterAbortReason { get; private set; }
     internal float? WaterAbortHours { get; private set; }
+    internal BlockedThrow? Turnback => _returnBehavior.Turnback;
     internal int? WaterStock => _equipment?.Inventory?.AmountInStock(WardenEquipment.WaterId);
     internal Vector3Int? PendingIntake => BeforePickup
         ? (_waterTrip?.Source ?? (_deliveryOnLoad?.Pickup as SavedIntake)?.Source)?.Coordinate : null;
@@ -207,7 +209,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         if (!trip.TargetUsable(_field))
         {
             if (ReplaceLostTarget(trip) is not { } next)
-                return RerouteOrReturn(trip, "target_unusable");
+                return RerouteOrReturn(trip, TargetUnusable);
             _waterTrip = next;
             trip = next;
         }
@@ -322,7 +324,12 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         WaterAbortReason = reason;
         WaterAbortHours = _progress.Hours;
         // A carried unit belongs to the independent return behavior. Never revive this application after cancellation.
-        if (_equipment.Inventory.Stock.Any(good => good.Amount > 0)) return FinishWater();
+        if (_equipment.Inventory.Stock.Any(good => good.Amount > 0))
+        {
+            if (reason == TargetUnusable && _waterTrip is { } trip)
+                _returnBehavior.Turnback = BlockedThrow.Inspect(trip, _field);
+            return FinishWater();
+        }
         ReleaseEmptyReturn();
         _progress.Return(); _waterRoutePending = true;
         return ExecutorStatus.Running;

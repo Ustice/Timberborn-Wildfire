@@ -83,6 +83,8 @@ Both factions need safe access, finite water, sensible retreat and a way to retu
 
 **Finding a blocked route.** When the Fire Bell or Warden station cannot send a crew, select the building. If a complete path to a throwing position crossed a hazard, a button can show one such spot. It names the hazard and its level. Smoke overhead can block a path that looks clear at ground level. The button checks current conditions again before moving the camera. It disappears if that spot clears or the target burns out. A disconnected path alone gives no location. Other hazards, water access and staffing can still prevent a trip.
 
+**Why a full bucket came back.** If a throwing spot became unsafe and the volunteer could find no alternative, select the beaver to see what blocked the throw. The Fire Bell can show one such example while the volunteer is still in its returning crew. The explanation stays with the unused bucket even after the route clears. The camera button shows only a current hazard. A recall or a fire going out can also send a bucket back. Neither gets a hazard explanation. Reloading preserves the bucket and return assignment but clears the explanation.
+
 Both crews look for a safe stop two tiles from a flame, including up to two levels below it. A narrow ledge or a bend can leave only a diagonal or adjacent stop. Crews can use those positions too, provided they can walk there safely. The Fire Bell checks the volunteer’s 16-tile travel radius when it offers the trip and again before departure.
 
 When the same tree catches again just after a spray, a Warden will try a neighbouring flame that could be heating it. The Warden can still spray the tree again if there is no safe alternative.

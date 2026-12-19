@@ -1,4 +1,20 @@
+using Wildfire.Core;
+using Wildfire.Timberborn.FireSafety;
+
 namespace Wildfire.Timberborn.FireBell;
+
+// The explanation belongs to a particular unused bucket. The camera button
+// separately checks whether that hazard can still be seen at the destination.
+internal readonly record struct BlockedThrow(BlockedApproach Spot, RouteHazard Cause)
+{
+    internal string Message => "Wildfire.Brigade.Blocked." + Cause;
+
+    internal static BlockedThrow? Inspect(BorrowedWaterTrip trip, FireSafetyField field)
+    {
+        var spot = new BlockedApproach(trip.FireCell, FireSafetyField.Point(trip.Approach));
+        return spot.Inspect(field) is { } site ? new(spot, site.Hazard) : null;
+    }
+}
 
 internal enum BellStandby { NoKeeper, Disconnected, OffDuty, AwaitingKeeper, NoEntrance, Unavailable, Error, Watching, StorageFull, NoParticipation, NoCrew, NoVolunteer, OutOfRange, NoApproach, NoStorage, NoShore, NoBackup, Rechecking }
 
@@ -7,6 +23,7 @@ internal enum BellStandby { NoKeeper, Disconnected, OffDuty, AwaitingKeeper, NoE
 internal readonly record struct BrigadeReport(BrigadeActivity Crew, BellStandby Standby, int Pending, bool Burning)
 {
     internal bool FetchingTank { get; init; } = false;
+    internal BlockedThrow? Turnback { get; init; } = null;
 
     // The panel sees new flames before the next search for volunteers.
     // Leave the keeper's actual alarm and outstanding offers alone.

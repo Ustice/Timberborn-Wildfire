@@ -92,9 +92,9 @@ internal sealed class VolunteerBench : IDisposable
         finally { UnityEngine.Object.DestroyImmediate(host); }
     }
 
-    // Keep a real, empty brigade bucket on the way home while the
+    // Keep a real brigade bucket on the way home while the
     // post changes state. Reuse the panel's own mobilization service.
-    internal static void DuringReturn(FireBellStation station, DistrictCenter center, Action inspect)
+    internal static void DuringReturn(FireBellStation station, DistrictCenter center, Action inspect, BlockedThrow? turnback = null)
     {
         var donor = Empty<Workplace>();
         var shop = new GameObject("Volunteer workshop");
@@ -103,13 +103,20 @@ internal sealed class VolunteerBench : IDisposable
             Bind(shop, donor);
             using var runner = new VolunteerBench(donor, center);
             runner.Stage(donor, BorrowedDutyPhase.Returning);
+            if (turnback.HasValue)
+            {
+                var recovery = runner.actor.GetComponent<BorrowedDutyBehavior>();
+                runner.bucket.GiveProduced(WardenEquipment.Bucket);
+                Set(recovery, "<ReturnAssigned>k__BackingField", true);
+                recovery.Turnback = turnback;
+            }
             var field = typeof(FireBellMobilization).GetField("_active",
                 System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
             var crew = (Dictionary<BorrowedDutyExecutor, FireBellStation>)field.GetValue(station.Mobilization);
             crew.Add(runner.actor, station);
             try { inspect(); }
             finally { crew.Remove(runner.actor); }
-            Require(runner.bucket.IsEmpty, "Reading the bell changed an empty bucket");
+            Require(runner.bucket.AmountInStock("Water") == (turnback.HasValue ? 1 : 0), "Reading the bell changed a bucket");
         }
         finally { UnityEngine.Object.DestroyImmediate(shop); }
     }
