@@ -9,15 +9,24 @@ class PlotHistoryTest(unittest.TestCase):
         rows.extend(f"PLOT_PANEL Marked plots 4 · Need ash {n} · On the way 1 / No free fertile ash" for n in (3, 2, 1, 0))
         rows.append("PLOT_PANEL Marked plots 4 · Need ash 0 · On the way 0 / Fertile ash available in district storage 0")
         log = "\n".join(rows)
-        check_panel(log, True)
-        check_panel("", False)
+        events = {cell: [(i, False, "growing", 1)] for i, cell in enumerate(SITES, 1)}
+        check_panel(log, True, events)
+        check_panel("", False, {})
         for broken in (log.replace("way 1", "way 0"), log.replace("ash 2", "ash 3"),
                        log.replace("plots 4", "plots 3"), log.replace("storage 1", "storage 0"),
                        log.replace("way 1", "way 2"), "\n".join(rows[:-1])):
             with self.assertRaises(ValueError):
-                check_panel(broken, True)
+                check_panel(broken, True, events)
         with self.assertRaises(ValueError):
-            check_panel(log, False)
+            check_panel(log, False, {})
+
+        renewed = log + "\nPLOT_PANEL Plots 4 · Need ash 1 · Incoming 0 / No free fertile ash"
+        with self.assertRaises(ValueError):
+            check_panel(renewed, True, events)
+        events[max(SITES)] = [(5, True, "ripe", 0), (6, True, "gone", 0)]
+        check_panel(renewed, True, events)
+        with self.assertRaises(ValueError):
+            check_panel(log, True, events)
 
     def test_one_receipt_per_plot_then_ripeness_before_removal(self):
         lines = []

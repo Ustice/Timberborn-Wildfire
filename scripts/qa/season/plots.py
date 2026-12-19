@@ -43,7 +43,24 @@ def changes(log, marked):
     return events
 
 
-def check_panel(log, marked):
+def demand_history(events):
+    # Ripe plants no longer accept fertilizer. An untreated plot becomes
+    # eligible again after harvest, even if no new ash has arrived.
+    demand = [len(SITES)]
+    changes_by_time = defaultdict(int)
+    for rows in events.values():
+        eligible = True
+        for when, pending, stage, _ in rows:
+            due = pending and stage != "ripe"
+            changes_by_time[when] += int(due) - int(eligible)
+            eligible = due
+    for _, delta in sorted(changes_by_time.items()):
+        if delta:
+            demand.append(demand[-1] + delta)
+    return demand
+
+
+def check_panel(log, marked, events):
     reports = [line for line in log.splitlines() if line.startswith("PLOT_PANEL ")]
     if not marked:
         require(not reports, "Unmarked field showed fertilizer orders")
@@ -60,7 +77,7 @@ def check_panel(log, marked):
         require(plots == 4 and due + trips <= plots, "Lost plot or double-counted a delivery")
         if not remaining or remaining[-1] != due + trips:
             remaining.append(due + trips)
-    require(remaining == [4, 3, 2, 1, 0], "Missing fertilizer transition")
+    require(0 in remaining and remaining == demand_history(events), "Demand disagrees with plot history")
     require(any(re.search(r"(?:On the way|Incoming) 1 / No free fertile ash", line) for line in reports),
             "No visible delivery with exhausted stock")
 
@@ -75,8 +92,8 @@ def audit(folder, source):
     log, finish, _ = log.partition("SEASON finished day=221")
     require(finish and not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M),
             "Colony error or incomplete day")
-    check_panel(log, marked)
     events = changes(log, marked)
+    check_panel(log, marked, events)
     original, entities = world(source)
     ids = {cell: at(entities, "Kohlrabi", x, y, 16)["Id"] for cell, (x, y) in SITES.items()}
     growth = {}
