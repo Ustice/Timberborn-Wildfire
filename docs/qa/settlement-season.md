@@ -3158,3 +3158,11 @@ On a copied Folktails drought save, use Plan a burn on two adjacent, full small 
 The .104 icon appeared on the neighbor one fire step after deletion. In the candidate it stayed visible through deletion. In .104 ordinary demolition left a pickup pile with 30 water and 14 logs. This checks demolition only. Full-cost reconstruction still requires empty storage.
 
 In the same candidate settlement the staffed Gatherer Flag had one incoming unit, empty ash storage and 208 nearby fertile ash. The brigade checkbox matched the hauling control with both checked and unchecked states. Neither showed an idle explanation. For the Heat view shortcut, the public .104 download opened and closed on a temporary in-memory J binding. H stopped opening it and the hover label showed J. The test restored H without writing custom controls.
+
+### December 19 · Fire Bell and four marked plots
+
+In a 431-step Folktails replay with the shorter Fire Bell panel, three volunteers filled 15 buckets from shore and zero from tanks. They threw five and returned ten. The bell identified smoke blocking a throwing spot and returned to “On watch” after the fire went out.
+
+In the Iron Teeth farm replay, a loose unit fell onto two existing units on the first simulation step. The original merge kept two. The corrected shader kept three. The 0.1.0.106 candidate retained 41 units across all 33 observed changes in location or work phase. The opening save held 40 in the field and one at the flag. The next dawn held 40 in the field and one in a satchel. The last save held 41 in the field. The merge still caps a deposit at three, and continuing smoke still sets strength.
+
+Across 922 steps, farmers treated three growing kohlrabi. The fourth ripened first. Its demand went away, returned after harvest and cleared on delivery. The final save contained a new growing kohlrabi at that location, all four marks and one dose on each square. The observer tracks the original plant, so an application after harvest requires independent evidence of a replacement at the same coordinates. A dose on the ripe original still fails the audit.

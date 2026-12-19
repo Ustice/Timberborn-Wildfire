@@ -205,6 +205,16 @@ The review checks for explosive and contaminated stock in the selection, on an a
 
 When selected or adjacent fuel can emit toxic smoke, the review counts living crops and trees within ten horizontal tiles of those sources. Each plant counts once per group. A positive projection along the current wind from any source in range puts it downwind. The search radius keeps the warning local. Pollution can travel farther and wind can change. No plant is guaranteed to survive or die. The dialog checks the current conditions again at confirmation.
 
+## Planning and recovery proposals
+
+These are design proposals. The current playtest still has four maps in Heat view.
+
+- **Heat** would mark burning tiles separately from residual heat. Keep the strongest flame shortcut, intensity, level and cutaway warning so players can find fires hidden by smoke or a roof.
+- **Air** would shade tiles by smoke density and outline contaminated smoke in purple. Preserve each reading's height. A little tainted smoke on a road can block a route even when a much denser clean plume sits above it. A hover should identify both layers without implying that the dense plume is toxic.
+- **Fire Risk** would bring spark sources and response coverage together. Selecting a Fire Bell should outline its own range in the style of a farm. Distinguish range from actual readiness. Highlight usable shore access and eligible backup tanks for Folktails. A blocked route can still prevent a throw.
+- **Loose ash** should be selectable like dropped goods, showing the kind and amount left. Keep plants and buildings selectable and leave applied fertilizer out of loose inventory.
+- **Reconstruction** needs a way to clear stock without waiting for routine hauling. Test whether the game's demolition piles can preserve all goods when rebuilding a full store, including when adjacent tiles are occupied.
+
 ## What the first experiment must teach us
 
 Use one tree, an obstacle and an elevated channel. Hot gases should rise, bend with wind and respond to the obstacle. Water should cool what it touches. A damp surface should resist reignition while a hot, dry one can flare again. Smoke should leave a measurable trail of ash.
