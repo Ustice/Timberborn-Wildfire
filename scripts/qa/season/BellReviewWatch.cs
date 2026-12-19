@@ -7,6 +7,7 @@ using Wildfire.Timberborn.Alerts;
 using Wildfire.Timberborn.Runtime;
 using Timberborn.BlockSystem;
 using Timberborn.CoreUI;
+using Timberborn.CameraSystem;
 using Timberborn.Buildings;
 using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
@@ -27,13 +28,15 @@ namespace Wildfire.Research;
 // confirmation must not commit an order even before the next roster refresh.
 public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionService selection, SpeedManager speed,
     FireSafetyField field, GroveBurn burn, PlayerClock dispatches, IBatchControlBox workplaces,
-    EventBus events, TimberbornFireRuntime runtime)
+    EventBus events, TimberbornFireRuntime runtime, HeatView heat, CameraService camera)
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "bell-review"));
     private readonly string mode = File.Exists(Path.Combine(GroveDrill.Directory, "bell-review"))
         ? File.ReadAllText(Path.Combine(GroveDrill.Directory, "bell-review")) : "";
     private SingleGoodAllower[] tanks;
     private int frame;
+    private int planning;
+    private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
     private long opening;
     private BlockObject birch;
     private FireBrigadeWorkplace donor;
@@ -49,6 +52,11 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
 
     public void Observe(Action<string> checkpoint, Action quit)
     {
+        if (mode == "consent" && planning < 60)
+        {
+            CheckRange();
+            return;
+        }
         if (frame == 0) opening = field.Revision;
         int resume = mode == "storage" ? 120 : 90;
         if (++frame > 600 || frame <= resume && (speed.CurrentSpeed != 0 || field.Revision != opening))
@@ -56,11 +64,14 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
         if (frame > resume)
         {
             if (field.Revision <= opening) return;
-            // Release packages keep per-dispatch logging off. Inspect the actual dispatch.
+            // Release packages omit throttled dispatches. Check both the throttle and the live coverage warning.
             var sink = (TimberbornPlayerFireAlertSink)typeof(TimberbornFireRuntime)
                 .GetField("_playerFireAlerts", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(runtime);
             var alert = sink.Counters;
-            Debug.Log($"BELL_ALERT tick={alert.LastAlertTick} focus={alert.LastFocusCellIndex} sent={alert.LastNotificationSent} message={alert.LastMessage}");
+            var warning = (Func<int, bool, string>)typeof(TimberbornPlayerFireAlertSink)
+                .GetField("_watchWarning", Private).GetValue(sink);
+            Debug.Log($"BELL_ALERT tick={alert.LastAlertTick} focus={alert.LastFocusCellIndex} sent={alert.LastNotificationSent} " +
+                $"suppressed={alert.LastNotificationSuppressed} warning={warning(alert.LastFocusCellIndex.Value, false)}");
             checkpoint("after-fire");
             dispatches.Finish();
             quit();
@@ -113,6 +124,37 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
             case 65: checkpoint("withdrawn"); Review(); break;
             case 75: dialog.OnUIConfirmed(); break;
             case 90: checkpoint("queued"); speed.ChangeSpeed(1); break;
+        }
+    }
+
+    private void CheckRange()
+    {
+        if (speed.CurrentSpeed != 0) throw new InvalidDataException("Planning clock moved");
+        var toggle = (Toggle)typeof(HeatView).GetField("_toggle", Private).GetValue(heat);
+        var legend = (VisualElement)typeof(HeatView).GetField("_legend", Private).GetValue(heat);
+        switch (++planning)
+        {
+            case 1:
+                var post = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b && b.Operational);
+                camera.RestoreState(new CameraState(post.Transform.position, 3.8f, 1, 68));
+                selection.Select(post.GetComponent<BlockObject>());
+                break;
+            case 12: Capture("outline"); break;
+            case 14: toggle.value = true; break;
+            case 20:
+                var button = legend.Q<Button>("WildfireLayerRisk");
+                using (var click = EventBase<NavigationSubmitEvent>.GetPooled())
+                {
+                    click.target = button;
+                    button.SendEvent(click);
+                }
+                break;
+            case 53:
+                if (legend.Q("WildfireRiskKey").resolvedStyle.display != DisplayStyle.Flex)
+                    throw new InvalidDataException("Missing coverage key");
+                Capture("risk");
+                break;
+            case 57: toggle.value = false; break;
         }
     }
 

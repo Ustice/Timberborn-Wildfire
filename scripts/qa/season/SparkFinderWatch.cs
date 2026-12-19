@@ -32,6 +32,7 @@ public sealed class SparkFinderWatch(HeatView view, ILevelVisibilityService leve
                 legend = (VisualElement)typeof(HeatView).GetField("_legend", Private).GetValue(view);
                 toggle.value = true;
                 break;
+            case 12: Click("LayerRisk"); break;
             case 16: Click("FindPlants"); break;
             case 60: Capture("first"); break;
             case 65: Click("FindPlants"); break;
@@ -49,8 +50,8 @@ public sealed class SparkFinderWatch(HeatView view, ILevelVisibilityService leve
             case 336: Capture("bakery"); break;
             case 341: sources.RestoreBakeryOutput(); Click("FindPlants"); selection.Unselect(); break;
             case 355: CheckCancelled("selection"); Click("FindPlants"); levels.SetMaxVisibleLevel(1); break;
-            case 375: CheckCancelled("cutaway"); Click("FindPlants"); Click("LayerFire"); break;
-            case 390: CheckCancelled("tab"); Click("LayerHeat"); break;
+            case 375: CheckCancelled("cutaway"); Click("FindPlants"); Click("LayerHeat"); break;
+            case 390: CheckCancelled("tab"); Click("LayerRisk"); break;
             case 400: Click("FindPlants"); toggle.value = false; break;
             case 410: CheckCancelled("close"); levels.ResetMaxVisibleLevel(); break;
             case 420: checkpoint("after-search"); quit(); break;

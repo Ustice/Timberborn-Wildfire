@@ -1,3 +1,4 @@
+using Timberborn.InventorySystem;
 using Timberborn.GameDistricts;
 using Timberborn.Localization;
 using Timberborn.SingletonSystem;
@@ -297,6 +298,30 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         }
         else standby = BellStandby.NoShore;
         return false;
+    }
+
+    // Planning uses a fixed bell origin. Each actual trip starts at its
+    // volunteer and still needs a safe journey there, to the fire and back.
+    internal IEnumerable<Vector3> WaterAccess(FireBellStation bell, Vector3 center)
+    {
+        if (_failed || !_field.Ready) yield break;
+        const int range = FireBellStation.ResponseRange;
+        var banks = _shore.Candidates(center, range, PendingPickups());
+        if (banks != null)
+            foreach (var (input, bank) in banks)
+                if (_field.SafePosition(bank) && _sources.CanUseBank(input, bank)) yield return bank;
+
+        if (!bell.AllowTankWater || bell.GetComponent<DistrictBuilding>()?.District is not { } district) yield break;
+        var pending = PendingTankDraws();
+        var registry = district.GetComponent<DistrictInventoryRegistry>();
+        foreach (var tank in registry.ActiveInventoriesWithStock(WardenEquipment.WaterId))
+        {
+            pending.TryGetValue(tank, out int ahead);
+            if (!BorrowedDutyExecutor.HasSpareWater(tank, ahead) ||
+                !BorrowedDutyExecutor.OpenInDistrict(tank, district)) continue;
+            foreach (var access in BorrowedDutyExecutor.ReturnAccesses(tank))
+                if ((access - center).sqrMagnitude <= range * range && _field.SafePosition(access)) yield return access;
+        }
     }
 
     internal BankSurvey? SurveyBank(FireBellStation bell)

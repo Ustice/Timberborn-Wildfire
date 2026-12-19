@@ -72,6 +72,8 @@ public sealed class BrigadeWorkplacesTab : ILoadableSingleton, ILateUpdatableSin
                         AddOrRefresh(row.Root, site);
     }
 
+    private static Color Tint(bool active) => active ? Color.white : new Color(.65f, .68f, .65f, .58f);
+
     private const string Name = "WildfireBrigadeDuty";
 
     private void AddOrRefresh(VisualElement row, FireBrigadeWorkplace site)
@@ -79,6 +81,7 @@ public sealed class BrigadeWorkplacesTab : ILoadableSingleton, ILateUpdatableSin
         if (row.Q<Toggle>(Name) is { } existing)
         {
             existing.SetValueWithoutNotify(site.Volunteers);
+            existing.Q<Image>("BrigadeBell").tintColor = Tint(site.Volunteers);
             return;
         }
         var root = _views.LoadVisualElement("Common/SquareToggle");
@@ -89,14 +92,17 @@ public sealed class BrigadeWorkplacesTab : ILoadableSingleton, ILateUpdatableSin
         root.style.alignSelf = Align.Center;
         root.style.flexShrink = 0;
         _icon ??= _assets.Load<Sprite>("Sprites/FireResponse/FireBell");
-        var image = new Image { sprite = _icon, pickingMode = PickingMode.Ignore };
+        var image = new Image { name = "BrigadeBell", sprite = _icon, pickingMode = PickingMode.Ignore };
         image.style.position = Position.Absolute;
         image.style.left = image.style.top = image.style.right = image.style.bottom = 2;
         toggle.Add(image);
         toggle.SetValueWithoutNotify(site.Volunteers);
+        image.tintColor = Tint(site.Volunteers);
         toggle.RegisterValueChangedCallback(change =>
         {
-            if (site) site.SetVolunteers(change.newValue);
+            if (!site) return;
+            site.SetVolunteers(change.newValue);
+            image.tintColor = Tint(site.Volunteers);
         });
         _tips.Register(root, () => _loc.T("Wildfire.FireBell.Volunteers"));
         row.Insert(0, root);

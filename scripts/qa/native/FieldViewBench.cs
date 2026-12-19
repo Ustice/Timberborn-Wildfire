@@ -65,6 +65,8 @@ internal static class FieldViewBench
             words[prefix + "Peak"] = name + " {0}";
             words[prefix + "Empty"] = name + " clear";
         }
+        words["Wildfire.HeatView.Risk"] = "Fire risk";
+        foreach (var key in new[] { "Watch", "Check", "Spark", "Water" }) words["Wildfire.Risk." + key] = key;
         words["Wildfire.HeatView.Air"] = "Air";
         words["Wildfire.HeatView.FireAbove"] = "Fire above {0}";
         words["Wildfire.HeatView.Wait"] = "wait";
@@ -91,7 +93,7 @@ internal static class FieldViewBench
         var panel = new FieldLegend(loc, visits.Add, () => switches++, new VisualElement());
         root.Add(panel.Root);
         var buttons = panel.Root.Query<Button>().ToList();
-        Require(buttons.Count == 4, "Missing layer tabs or locator");
+        Require(buttons.Count == 5, "Missing layer tabs or locator");
         var detail = panel.Root.Query<Label>().ToList().Last();
         static void Click(Button button)
         {
@@ -107,8 +109,8 @@ internal static class FieldViewBench
             Require(peaks == new FieldPeaks(peak, marker, null), $"Wrong {layer} peak at {top}: {peaks}");
             panel.Present(peaks);
             bool heat = layer == FieldMap.Heat;
-            Require(tiles.PeakCenter == center && buttons[2].text == (heat ? "Heat " : "Smoke ") + peak &&
-                tiles.MarkerCenter == center && buttons[3].text == (heat ? "Fire " : "Contamination ") + marker,
+            Require(tiles.PeakCenter == center && buttons[3].text == (heat ? "Heat " : "Smoke ") + peak &&
+                tiles.MarkerCenter == center && buttons[4].text == (heat ? "Fire " : "Contamination ") + marker,
                 "Locator landed above the painted ground or used a stale value");
             foreach (float heading in new[] { 20f, 138f })
             {
@@ -128,19 +130,27 @@ internal static class FieldViewBench
         panel.Present(tiles.Sample(field, 1, panel.Layer));
         var notice = panel.Root.Query<Label>().ToList().First();
         Require(notice.text == "Fire above 2" && notice.style.display.value == DisplayStyle.Flex &&
-            buttons[3].style.display.value == DisplayStyle.None, "Hidden fire reported clear or still reachable");
+            buttons[4].style.display.value == DisplayStyle.None, "Hidden fire reported clear or still reachable");
         Sample(FieldMap.Air, 6, 6, 5, "6/0/4\n1/5/6");
         Sample(FieldMap.Air, 4, 6, 2, "6/0/4\n3/2/2");
         Sample(FieldMap.Air, 3, 3, 2, "3/2/2");
         Array.Clear(air, 0, air.Length);
         panel.Present(tiles.Sample(field, 6, panel.Layer));
         Require(tiles.PeakCenter is null && tiles.MarkerCenter is null && tiles.Pick(camera.WorldToViewportPoint(center)) == null &&
-            buttons[2].style.display.value == DisplayStyle.None && buttons[3].style.display.value == DisplayStyle.None &&
+            buttons[3].style.display.value == DisplayStyle.None && buttons[4].style.display.value == DisplayStyle.None &&
             switches == 1, "Stale peak after clearance");
         Sample(FieldMap.Heat, 6, 9, 4, "9/2\n4/2");
-        Click(buttons[2]);
         Click(buttons[3]);
+        Click(buttons[4]);
         Require(visits.SequenceEqual(new[] { false, true }) && switches == 2, "Locators did not respond independently");
+
+        Click(buttons[(int)FieldMap.Risk]);
+        panel.ShowRisk(true);
+        var keyPanel = panel.Root.Q("WildfireRiskKey");
+        Require(keyPanel.style.display.value == DisplayStyle.Flex && buttons[3].style.display.value == DisplayStyle.None &&
+            buttons[4].style.display.value == DisplayStyle.None, "Fire risk retained a stale locator");
+        Click(buttons[(int)FieldMap.Heat]);
+        Require(keyPanel.style.display.value == DisplayStyle.None, "Risk key survived a layer change");
 
         cells[At(2)] = PackedCell.SetHeat(cells[At(2)], 0);
         var onlyFlame = tiles.Sample(field, 6, FieldMap.Heat);

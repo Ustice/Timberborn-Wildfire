@@ -114,7 +114,10 @@ def audit(folder, source):
     notices = [line for line in log.splitlines() if line.startswith("BELL_ALERT ")]
     warning = {"storage": "Wildfire.FireAlert.NoBucketStorage", "staff": "Wildfire.FireBell.NoCrew",
                "consent": "Wildfire.FireBell.NoParticipation"}[mode]
-    require(notices == [f"BELL_ALERT tick={end.tick} focus={ROOT} sent=True message={loc[warning]}"],
+    restored = re.findall(r"^wildfire_restored_fire_alert tick=(\d+) cell=(\d+)$", log, re.M)
+    require(len(restored) == 1 and int(restored[0][0]) == opened.tick and
+            opened.cells[int(restored[0][1])] >> 13, "Missing alert for the original flame")
+    require(notices == [f"BELL_ALERT tick={end.tick} focus={ROOT} sent=False suppressed=True warning={loc[warning]}"],
             "Wrong fire warning")
     print(mode.capitalize(), "changed. Stale order rejected. New order lit the birch.")
 

@@ -86,6 +86,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<NativeResourceCoordinator>().AsSingleton();
         Bind<FireSafetyField>().AsSingleton();
         Bind<HeatViewShortcut>().AsSingleton();
+        Bind<FireRiskView>().AsSingleton();
         Bind<HeatView>().AsSingleton();
         Bind<WardenTargetSelector>().AsSingleton();
         Bind<WardenStation>().AsTransient();

@@ -161,7 +161,7 @@ public sealed partial class BorrowedDutyExecutor
             _citizen.AssignedDistrict.GetComponent<DistrictInventoryRegistry>()
                 .ActiveInventoriesWithCapacity(WardenEquipment.WaterId).Contains(inventory);
     }
-    private static Vector3[] ReturnAccesses(Inventory inventory)
+    internal static Vector3[] ReturnAccesses(Inventory inventory)
     {
         var accesses = new List<Accessible>();
         inventory.GetComponents(accesses);

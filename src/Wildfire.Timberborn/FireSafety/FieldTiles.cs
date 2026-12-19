@@ -5,7 +5,7 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.FireSafety;
 
-internal enum FieldMap { Heat, Air }
+internal enum FieldMap { Heat, Air, Risk }
 
 internal readonly record struct FieldPoint(FieldColumns.Reading? Background, FieldColumns.Reading? Marker);
 internal readonly record struct FieldPeaks(int Background, int Marker, int? HiddenFire)

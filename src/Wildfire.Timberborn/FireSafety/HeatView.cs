@@ -27,6 +27,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     private readonly ITimberbornWindProvider _wind;
     private readonly CameraService _camera;
     private readonly SparkFinder _sparks;
+    private readonly FireRiskView _risk;
     private FieldLegend _controls = null!;
     private readonly ILevelVisibilityService _levels;
     private readonly ITerrainService _terrain;
@@ -50,8 +51,9 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     public HeatView(UILayout layout, VisualElementLoader views, ITooltipRegistrar tips, IAssetLoader assets,
         ILoc loc, ILevelVisibilityService levels, EventBus events, TimberbornFireRuntime runtime, ITerrainService terrain,
         InputService input, CameraService camera, TimberbornNaturalIgnition ignition, EntitySelectionService selection,
-        ITimberbornWindProvider wind, HeatViewShortcut shortcut)
+        ITimberbornWindProvider wind, HeatViewShortcut shortcut, FireRiskView risk)
     {
+        _risk = risk;
         _shortcut = shortcut;
         _wind = wind;
         _sparks = new SparkFinder(ignition, selection, camera, loc);
@@ -132,6 +134,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     {
         _legend.style.display = enabled ? DisplayStyle.Flex : DisplayStyle.None;
         _tiles.style.display = DisplayStyle.None;
+        _risk.Hide();
         _controls.Present(null);
         _sparks.Reset(false, _levels.MaxVisibleLevel);
         ReadPointer(new Vector2(-1, -1));
@@ -165,13 +168,17 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     public void UpdateSingleton()
     {
         if (!_shown) return;
-        if (_toggle.value)
+        if (_toggle.value && _controls.Layer != FieldMap.Risk)
         {
             _tiles.TrackCamera();
             ReadPointer(_input.MouseOverUI ? new Vector2(-1, -1) : _input.MousePositionNdc);
         }
         int top = _levels.MaxVisibleLevel;
-        if (_toggle.value && _revision >= 0 && _controls.Layer == FieldMap.Heat) _sparks.Advance(top);
+        if (_toggle.value && _revision >= 0 && _controls.Layer == FieldMap.Risk)
+        {
+            _sparks.Advance(top);
+            _risk.Advance(top);
+        }
         if (Time.unscaledTime < _next && (!_toggle.value || _top == top)) return;
         _next = Time.unscaledTime + (_toggle.value ? .2f : .5f);
         bool enabled = _runtime.IsWildfireEnabled();
@@ -189,15 +196,21 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
             ReadPointer(new Vector2(-1, -1));
             _controls.Present(null, unavailable: _runtime.MissingComputeBundle ? "Wildfire.HeatView.MissingBundle" :
                 _runtime.InitializationFailure != null ? "Wildfire.HeatView.Failed" : null);
+            _risk.Hide();
             if (_revision >= 0) _sparks.Reset(false, top);
             _revision = -1;
             return;
         }
         if (_revision == _runtime.FireObservationRevision && top == _top) return;
-        if (_revision < 0) _sparks.Reset(_controls.Layer == FieldMap.Heat, top);
+        if (_revision < 0) _sparks.Reset(_controls.Layer == FieldMap.Risk, top);
         _revision = _runtime.FireObservationRevision;
         int previousTop = _top;
         _top = top;
+        if (_controls.Layer == FieldMap.Risk)
+        {
+            _controls.ShowRisk(_risk.HasBells);
+            return;
+        }
         var peaks = _tiles.Sample(field, top, _controls.Layer);
         _controls.Present(peaks);
         // The next repaint builds new hit targets. Do not show a reading
@@ -215,6 +228,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         _fadeBinding = null;
         _runtime.FadeFireEffects = false;
         _fadeRoot?.RemoveFromHierarchy();
+        _risk.Hide();
         _sparks.Cancel();
         _root?.RemoveFromHierarchy();
         _legend?.RemoveFromHierarchy();

@@ -18,6 +18,8 @@ internal sealed class FieldLegend
     private readonly WindIndicator _wind = new();
     private readonly Label _detail = Text();
     private readonly VisualElement _scale = new() { pickingMode = PickingMode.Ignore };
+    private readonly VisualElement _risk = new();
+    private readonly VisualElement _water;
     private FieldPeaks? _peaks;
 
     internal VisualElement Root { get; } = FirePanel.Section("WildfireHeatLegend");
@@ -35,7 +37,7 @@ internal sealed class FieldLegend
         Root.style.width = 320;
         var row = new VisualElement { pickingMode = PickingMode.Ignore };
         row.style.flexDirection = FlexDirection.Row;
-        _tabs = new[] { Tab(FieldMap.Heat), Tab(FieldMap.Air) };
+        _tabs = new[] { Tab(FieldMap.Heat), Tab(FieldMap.Air), Tab(FieldMap.Risk) };
         foreach (var tab in _tabs) row.Add(tab);
         row.style.marginBottom = 4;
         Root.Add(row);
@@ -50,11 +52,45 @@ internal sealed class FieldLegend
         _scale.style.flexDirection = FlexDirection.Row;
         _scale.style.marginTop = 4;
         Root.Add(_scale);
+        _risk.name = "WildfireRiskKey";
+        _risk.style.flexDirection = FlexDirection.Row;
+        _risk.style.flexWrap = Wrap.Wrap;
+        _risk.Add(Key("Watch", FireRiskView.Coverage));
+        _risk.Add(Key("Check", FireRiskView.Check));
+        _risk.Add(Key("Spark", FireRiskView.Spark));
+        _water = Key("Water", FireRiskView.Water);
+        _risk.Add(_water);
+        Root.Add(_risk);
         Root.Add(_wind);
         Root.Add(prevention);
         _detail.style.marginTop = 4;
         Root.Add(_detail);
         SetLayer(FieldMap.Heat);
+    }
+
+    private VisualElement Key(string key, Color color)
+    {
+        var item = new VisualElement();
+        item.style.width = Length.Percent(50);
+        item.style.flexDirection = FlexDirection.Row;
+        var swatch = new VisualElement();
+        swatch.style.width = swatch.style.height = 12;
+        swatch.style.marginRight = 5;
+        swatch.style.alignSelf = Align.Center;
+        color.a = 1;
+        swatch.style.backgroundColor = color;
+        item.Add(swatch);
+        var text = Text();
+        text.text = _loc.T("Wildfire.Risk." + key);
+        item.Add(text);
+        return item;
+    }
+
+    internal void ShowRisk(bool water)
+    {
+        _water.style.display = water ? DisplayStyle.Flex : DisplayStyle.None;
+        _risk.style.display = DisplayStyle.Flex;
+        _label.style.display = DisplayStyle.None;
     }
 
     private static Label Text()
@@ -87,6 +123,8 @@ internal sealed class FieldLegend
     internal void RegisterTips(ITooltipRegistrar tips)
     {
         tips.Register(_tabs[(int)FieldMap.Heat], () => _loc.T("Wildfire.HeatView.HeatHelp"));
+        tips.Register(_tabs[(int)FieldMap.Risk], () => _loc.T("Wildfire.HeatView.RiskHelp"));
+        tips.Register(_risk, () => _loc.T("Wildfire.HeatView.RiskHelp"));
         tips.Register(_tabs[(int)FieldMap.Air], () => _loc.T("Wildfire.HeatView.AirHelp"));
     }
 
@@ -101,7 +139,9 @@ internal sealed class FieldLegend
     {
         Layer = layer;
         int levels = layer == FieldMap.Heat ? LocalReadings.MaximumHeat : LocalReadings.MaximumSmoke;
-        Color accent = FieldTiles.ColorFor(layer, levels - 1);
+        bool risk = layer == FieldMap.Risk;
+        Color accent = risk ? new Color(1f, .8f, .38f) : FieldTiles.ColorFor(layer, levels - 1);
+        _scale.style.display = risk ? DisplayStyle.None : DisplayStyle.Flex;
         for (int i = 0; i < _tabs.Length; i++)
         {
             bool active = i == (int)layer;
@@ -109,7 +149,7 @@ internal sealed class FieldLegend
             _tabs[i].style.color = active ? new Color(.08f, .14f, .14f) : new Color(.93f, .89f, .73f);
         }
         _scale.Clear();
-        for (int value = 1; value <= levels; value++)
+        for (int value = 1; !risk && value <= levels; value++)
         {
             var step = new VisualElement { pickingMode = PickingMode.Ignore };
             step.style.flexGrow = 1;
@@ -125,6 +165,7 @@ internal sealed class FieldLegend
     internal void Present(FieldPeaks? peaks, string? unavailable = null)
     {
         if (peaks.HasValue && peaks == _peaks) return;
+        _risk.style.display = DisplayStyle.None;
         _peaks = peaks;
         var p = peaks.GetValueOrDefault();
         bool heat = Layer == FieldMap.Heat;

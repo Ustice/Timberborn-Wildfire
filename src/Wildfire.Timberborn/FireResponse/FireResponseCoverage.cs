@@ -57,6 +57,9 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
         return ranges;
     }
 
+    internal static bool OnWatch(FireBellStation bell) => BellWatch(bell, null) == Watch.Keeper;
+    internal static bool OnWatch(WardenStation station) => station.Operational && WardenWatch(station) == Watch.Warden;
+
     private static Watch BellWatch(FireBellStation bell, HashSet<Guid>? targets)
     {
         // A closed bell can explain a warning but never covers a planned burn.
