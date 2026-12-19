@@ -128,6 +128,9 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         return false;
     }
 
+    internal PlantingTrip? SavedPlanting(Vector3Int position) =>
+        PlantingTrip.Restore(_planting, _finder, position, _workplace.GetComponent<PlanterBuilding>().CanPlant);
+
     internal bool TryResume(FertilizerExecutor executor, int? savedCell)
     {
         var orders = _designations.Orders;
@@ -143,7 +146,7 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         {
             // An older visit with no destination must never claim a seedbed.
             if (savedCell != cell || !orders.Maintained(cell)) return false;
-            sowing = PlantingTrip.Restore(_planting, _finder, position, _workplace.GetComponent<PlanterBuilding>().CanPlant);
+            sowing = SavedPlanting(position);
             if (sowing is null) return false;
         }
         else if (plant.CoordinatesAtBaseZ != position || plant.GetComponent<Growable>()?.GrowthInProgress != true)

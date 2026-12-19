@@ -29,7 +29,7 @@ namespace Wildfire.Timberborn.Fertilizer;
 internal enum FertilizerJobPhase { Idle, Fetching, Approaching, Ready, Ending }
 
 /// <summary>Finite native job. Revalidate carried deliveries after load before falling back to stock recovery.</summary>
-public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComponent, IDeletableEntity
+public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComponent, IPostLoadableEntity, IDeletableEntity
 {
     private static readonly ComponentKey Key = new("Wildfire.FertilizerJob");
     private static readonly PropertyKey<int> PhaseKey = new("Phase");
@@ -62,6 +62,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private FertilizerOrders.Lease? _order;
     private Inventory? _source;
     private int? _savedOrderCell;
+    private PlantingTrip? _savedPlot;
     private Vector3 _destination;
     // Intermediate native destinations are disposable. On load the satchel
     // and order are rechecked and the new trip sees the current smoke field.
@@ -214,8 +215,31 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         return true;
     }
 
+    // Native planting reservations expire at save/load. Hold the empty plot
+    // before another farmer gets a turn, without moving or spending any ash.
+    public void PostLoadEntity()
+    {
+        if (!_restored || Phase is not (FertilizerJobPhase.Approaching or FertilizerJobPhase.Ready) ||
+            _savedOrderCell is not int cell || !_worker.Employed || !_satchel.Loaded ||
+            _worker.Workplace.GetComponent<FertilizerDesignationWorkplaceBehavior>() is not { } work) return;
+        var size = _indices.TerrainSize;
+        var grid = new FireGrid(size.x, size.y, size.z);
+        if ((uint)cell >= grid.CellCount) return;
+        var (x, y, z) = grid.FromIndex(cell);
+        _savedPlot = work.SavedPlanting(new Vector3Int(x, y, z));
+        _savedPlot?.Reserve();
+    }
+
+    private void ReleaseSavedPlot()
+    {
+        _savedPlot?.Release();
+        _savedPlot = null;
+    }
+
     private bool ResumeDelivery()
     {
+        // Reacquire synchronously under the full live job checks.
+        ReleaseSavedPlot();
         if (Phase is not (FertilizerJobPhase.Approaching or FertilizerJobPhase.Ready) ||
             _savedOrderCell is < 0 || !_field.Ready || !Eligible || !NoReservations || !_satchel.AvailableForOrder ||
             _worker.Workplace.GetComponent<FertilizerDesignationWorkplaceBehavior>() is not { } work)
@@ -380,6 +404,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
             if (Planting) _order?.Report(FertilizerProgress.Blocked);
             _order?.Dispose();
             _order = null;
+            ReleaseSavedPlot();
             _target?.Sowing?.Release();
             _target = null;
             _route = default;
