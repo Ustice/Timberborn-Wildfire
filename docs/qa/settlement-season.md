@@ -3166,3 +3166,11 @@ In a 431-step Folktails replay with the shorter Fire Bell panel, three volunteer
 In the Iron Teeth farm replay, a loose unit fell onto two existing units on the first simulation step. The original merge kept two. The corrected shader kept three. The 0.1.0.106 candidate retained 41 units across all 33 observed changes in location or work phase. The opening save held 40 in the field and one at the flag. The next dawn held 40 in the field and one in a satchel. The last save held 41 in the field. The merge still caps a deposit at three, and continuing smoke still sets strength.
 
 Across 922 steps, farmers treated three growing kohlrabi. The fourth ripened first. Its demand went away, returned after harvest and cleared on delivery. The final save contained a new growing kohlrabi at that location, all four marks and one dose on each square. The observer tracks the original plant, so an application after harvest requires independent evidence of a replacement at the same coordinates. A dose on the ripe original still fails the audit.
+
+### December 19 · Heat, Smoke and fading
+
+The Folktails drought replay showed 419 warm columns, 60 with active fire. At cutaway 5, 102 warm columns remained and no flame markers. The full Smoke view showed 293 smoky columns and no contamination. The separate Iron Teeth replay showed 27 smoky columns, 19 contaminated. The hover at (65, 54) reported density 7 and contamination 7 at level 16, then density 1 and contamination 7 at level 18. At cutaway 15 only five smoky columns remained, all clean.
+
+For the second check run `heat-view.ts <archived-tainted-oak-trial> plume` with the pinned fire at tick 607. The original native day progress reads 142/768 and the paused opening already reads 141/768. Both paused checkpoints must match that opening clock. Fire tick, phase, cell and transport data must match the original throughout. Compare full, faded and restored frames with the maps closed. In the .107 candidate the building behind the plume became visible, the bright flame cores dimmed and the active fire stayed visible.
+
+On the test Mac, Shift+H triggered Heat during scripted keyboard input. With J for fade and H for maps, live input J, H, J, H produced fade only, both, map only, then neither. Both bindings are configurable under User interface.
