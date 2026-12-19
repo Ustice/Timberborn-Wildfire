@@ -58,7 +58,12 @@ Pause and press H to open Heat view. Press H again to close it.
 To change the shortcut, find “Toggle heat view” under Key bindings
 → User interface. Hover over the button to check the current key.
 
-On the Heat tab, choose “Dead plants” or
+Open Fire risk. Select a Fire Bell or Warden Station to see its range.
+Green means a post is on watch. Check amber posts for staff and water.
+Blue marks potential water pickup points near Fire Bells. A volunteer
+still needs a safe route from their own position to the water and fire.
+
+On the Fire risk tab, choose “Dead plants” or
 “Workshops” under “Spark risks”. Click again to visit the next risk.
 Try lowering the cutaway to check the floors below. Can you tell how
 to prevent a spark from the selected plant or workshop?
@@ -69,6 +74,11 @@ As Folktails, staff a Fire Bell. Wait for the keeper to arrive during
 working hours. The keeper stays at the bell. Select a staffed workplace
 in the same district and turn on “Allow fire brigade duty”. Give those
 workers a short path to a clean shore with a little over 0.2 m of water.
+
+Try changing duty with the bell icon in Global view → Workplaces.
+Copy the workplace settings to another building and try creating one
+with its settings. Check that the brigade permission follows both times.
+The Fire Bell’s tank backup setting should copy between bells too.
 
 Try this without a tank. The bell can hold three unused buckets. If it
 fills up, let the district use the water or add a tank set to Water.

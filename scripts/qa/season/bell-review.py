@@ -93,7 +93,7 @@ def audit(folder, source):
                 "Wrong brigade warning")
     opened = Reading(folder/"opening.timber")
     require(opened.tick == 16320 and opened.cells[ROOT] == 0x1102, "Unexpected opening")
-    crew = inspect(opened, None, False, "opening" if storage else None)
+    crew = inspect(opened, None, False, "opening" if storage or mode == "consent" else None)
     phases = {"storage": ("closed", "backup", "full", "queued"),
               "staff": ("empty", "staffed", "paused", "queued"),
               "consent": ("allowed", "withdrawn", "queued")}[mode]

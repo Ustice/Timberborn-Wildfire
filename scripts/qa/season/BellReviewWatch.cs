@@ -36,6 +36,7 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
     private SingleGoodAllower[] tanks;
     private int frame;
     private int planning;
+    private float surveyDeadline;
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
     private long opening;
     private BlockObject birch;
@@ -52,7 +53,7 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
 
     public void Observe(Action<string> checkpoint, Action quit)
     {
-        if (mode == "consent" && planning < 60)
+        if (mode == "consent" && planning < 68)
         {
             CheckRange();
             return;
@@ -135,9 +136,9 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
         switch (++planning)
         {
             case 1:
-                var post = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b && b.Operational);
-                camera.RestoreState(new CameraState(post.Transform.position, 3.8f, 1, 68));
-                selection.Select(post.GetComponent<BlockObject>());
+                bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b && b.Operational);
+                camera.RestoreState(new CameraState(bell.Transform.position, 3.8f, 1, 68));
+                selection.Select(bell.GetComponent<BlockObject>());
                 break;
             case 12: Capture("outline"); break;
             case 14: toggle.value = true; break;
@@ -152,9 +153,40 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
             case 53:
                 if (legend.Q("WildfireRiskKey").resolvedStyle.display != DisplayStyle.Flex)
                     throw new InvalidDataException("Missing coverage key");
+                if (Tiles("_check") == 0 || Tiles("_coverage") != 0)
+                    throw new InvalidDataException("Post without volunteers appeared ready");
                 Capture("risk");
                 break;
-            case 57: toggle.value = false; break;
+            case 55:
+                Pump().SetVolunteers(true);
+                SetBackup(true);
+                surveyDeadline = Time.unscaledTime + 5;
+                break;
+            case 56:
+                if (Tiles("_coverage") == 0 || Tiles("_water") == 0)
+                {
+                    if (Time.unscaledTime > surveyDeadline) throw new InvalidDataException("No staffed water coverage");
+                    planning--;
+                    return;
+                }
+                if (Tiles("_check") != 0) throw new InvalidDataException("Stale amber coverage");
+                Debug.Log($"BELL_COVERAGE watch={Tiles("_coverage")} water={Tiles("_water")}");
+                break;
+            case 59: Capture("watch"); break;
+            case 62:
+                toggle.value = false;
+                if (Tiles("_coverage") != 0 || Tiles("_water") != 0) throw new InvalidDataException("Stale coverage");
+                SetBackup(false);
+                Pump().SetVolunteers(false);
+                break;
+        }
+
+        int Tiles(string name)
+        {
+            var risk = typeof(HeatView).GetField("_risk", Private).GetValue(heat);
+            var layer = risk.GetType().GetField(name, Private).GetValue(risk);
+            var area = (System.Collections.Generic.HashSet<Vector3Int>)layer.GetType().GetField("_shown", Private).GetValue(layer);
+            return area.Count;
         }
     }
 
