@@ -114,8 +114,11 @@ internal sealed class NaturalWaterSourceShore
         var size = _map.TerrainSize;
         var columns = _water.WaterColumns;
         int stride = _indices.VerticalStride;
-        for (int x = Math.Max(0, (int)origin.x - range); x <= Math.Min(size.x - 1, (int)origin.x + range); x++)
-        for (int y = Math.Max(0, (int)origin.z - range); y <= Math.Min(size.y - 1, (int)origin.z + range); y++)
+        // The volunteer stands on land. Its adjacent water tile may be
+        // one step farther out. Banks checks the actual 3D walking limit.
+        int radius = range + 1;
+        for (int x = Math.Max(0, (int)origin.x - radius); x <= Math.Min(size.x - 1, (int)origin.x + radius); x++)
+        for (int y = Math.Max(0, (int)origin.z - radius); y <= Math.Min(size.y - 1, (int)origin.z + radius); y++)
         {
             int horizontal = _indices.CellToIndex(new Vector2Int(x, y));
             int count = _water.ColumnCount(horizontal);

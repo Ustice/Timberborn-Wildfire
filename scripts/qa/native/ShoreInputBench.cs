@@ -44,8 +44,8 @@ internal static class ShoreInputBench
         IEnumerable<Vector3Int> Published() => shore.Inputs(origin, range, .2f, credits, pending);
         IEnumerable<Vector3Int> Surfaces()
         {
-            for (int x = (int)origin.x - range; x <= (int)origin.x + range; x++)
-            for (int y = (int)origin.z - range; y <= (int)origin.z + range; y++)
+            for (int x = 1; x < map.Size.TerrainSize.x - 1; x++)
+            for (int y = 0; y < map.Size.TerrainSize.y; y++)
             foreach (var input in ground.GetAllHeightsInCell(new(x, y)))
             {
                 credits.TryGetValue(input, out float credit);

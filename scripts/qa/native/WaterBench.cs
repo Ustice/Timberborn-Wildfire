@@ -114,6 +114,20 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
             return survey.Value.Pickup;
         }
 
+        // This pond fits the small walk fixture. The volunteer can stand
+        // exactly five tiles away even though the water is a sixth tile out.
+        var start = new Vector3(1.5f, 1, 6.5f);
+        var pending = new Dictionary<Vector3Int, int>();
+        var bank = new Vector3(6.5f, 1, 6.5f);
+        var edge = supply.Shore.Candidates(start, 5, pending).ToArray();
+        Require(edge.Length == 1 && edge[0].Shore == bank && edge[0].Input == point &&
+            supply.Sources.CanUseBank(point, bank), "Missed a reachable bank facing water outside the walking radius");
+        Require(!supply.Shore.Candidates(start + Vector3.up, 5, pending).Any() &&
+            !supply.Shore.Candidates(start + Vector3.left * .01f, 5, pending).Any(),
+            "The extra water column extended a volunteer's walking range");
+        pending[point] = 2;
+        Require(!supply.Shore.Candidates(start, 5, pending).Any(), "Spent water already promised to other volunteers");
+
         var owner = pond.source;
         var working = Survey(false);
         Require(working.HasValue && supply.Sources.IsUsable(owner, working.Value), "Missed a working intake");
