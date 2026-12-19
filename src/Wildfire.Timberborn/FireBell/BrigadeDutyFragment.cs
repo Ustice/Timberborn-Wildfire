@@ -4,6 +4,7 @@ using Timberborn.EntityPanelSystem;
 using Timberborn.Localization;
 using Timberborn.SingletonSystem;
 using Timberborn.WorkSystem;
+using Timberborn.TooltipSystem;
 using UnityEngine.UIElements;
 using Wildfire.Timberborn.Fertilizer;
 using Wildfire.Timberborn.FireSafety;
@@ -18,10 +19,13 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
     private readonly ILoc _loc;
     private readonly BrigadeMarkers _markers;
 
-    public BrigadeDutyFragment(ILoc loc, BrigadeMarkers markers)
+    private readonly ITooltipRegistrar _tips;
+
+    public BrigadeDutyFragment(ILoc loc, BrigadeMarkers markers, ITooltipRegistrar tips)
     {
         _loc = loc;
         _markers = markers;
+        _tips = tips;
     }
 
     private VisualElement _root = null!;
@@ -43,6 +47,8 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
         _root = FirePanel.Section("WildfireBrigade");
         _label = FirePanel.Text();
         _label.name = "WildfireBrigadeDuty";
+        _label.pickingMode = PickingMode.Position;
+        _tips.Register(_label, () => _warden && _warden!.WearingGear ? _loc.T("Wildfire.Warden.GearHelp") : "");
         _root.Add(_label);
         _reason = FirePanel.Text();
         _reason.name = "WildfireBlockedThrow";
