@@ -5,13 +5,15 @@ from plots import SITES, changes, check_panel
 
 class PlotHistoryTest(unittest.TestCase):
     def test_reports_distinguish_available_stock_from_a_trip_in_progress(self):
-        rows = ["PLOT_PANEL in range 4 · On the way 0 / Fertile ash available in district storage 1"]
-        rows.extend(f"PLOT_PANEL in range {n} · On the way 1 / No free fertile ash" for n in (4, 3, 2, 1))
+        rows = ["PLOT_PANEL Marked plots 4 · Need ash 4 · On the way 0 / Fertile ash available in district storage 1"]
+        rows.extend(f"PLOT_PANEL Marked plots 4 · Need ash {n} · On the way 1 / No free fertile ash" for n in (3, 2, 1, 0))
+        rows.append("PLOT_PANEL Marked plots 4 · Need ash 0 · On the way 0 / Fertile ash available in district storage 0")
         log = "\n".join(rows)
         check_panel(log, True)
         check_panel("", False)
-        for broken in (log.replace("way 1", "way 0"), log.replace("range 2", "range 3"),
-                       log.replace("storage 1", "storage 0"), log.replace("way 1", "way 2")):
+        for broken in (log.replace("way 1", "way 0"), log.replace("ash 2", "ash 3"),
+                       log.replace("plots 4", "plots 3"), log.replace("storage 1", "storage 0"),
+                       log.replace("way 1", "way 2"), "\n".join(rows[:-1])):
             with self.assertRaises(ValueError):
                 check_panel(broken, True)
         with self.assertRaises(ValueError):
@@ -27,7 +29,8 @@ class PlotHistoryTest(unittest.TestCase):
         log = "\n".join(lines)
         self.assertEqual(len(changes(log, True)), 4)
         last = lines[-1].replace("ash=1", "ash=0")
-        self.assertEqual(changes(log + "\n" + last, True)[next(reversed(SITES))][-1][-1], 0)
+        with self.assertRaises(ValueError):
+            changes(log + "\n" + last, True)
         for broken in (log.replace("revision=13 ", "revision=14 ", 1),
                        log.replace("ash=1", "ash=0", 1),
                        log.replace("ripe ash=1", "ripe ash=0", 1),

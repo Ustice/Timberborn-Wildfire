@@ -35,8 +35,7 @@ def changes(log, marked):
             require((order and not pending) == (ash > before), "Order must match a soil receipt")
             if ash > before:
                 require(prior == stage == "growing", "Late dose")
-            if ash < before:
-                require(stage == "gone", "Applied ash left a living plant")
+            require(ash >= before, "Worked fertilizer disappeared during the two-day harvest trial")
             if prior != stage:
                 require((prior, stage) in (("growing", "ripe"), ("ripe", "gone")), "Wrong plant sequence")
             else:
@@ -49,17 +48,18 @@ def check_panel(log, marked):
     if not marked:
         require(not reports, "Unmarked field showed fertilizer orders")
         return
-    require(reports and reports[0].endswith("in range 4 · On the way 0 / Fertile ash available in district storage 1"),
-            "Wrong initial supply or order count")
-    counts = []
+    require(reports and reports[0].endswith(
+        "Marked plots 4 · Need ash 4 · On the way 0 / Fertile ash available in district storage 1"),
+        "Wrong initial marks, demand or supply")
+    remaining = []
     for line in reports:
-        match = re.search(r"in range (\d+) · On the way (\d+) / ", line)
+        match = re.search(r"Marked plots (\d+) · Need ash (\d+) · On the way (\d+) / ", line)
         require(match, "Missing workplace counts")
-        orders, trips = map(int, match.groups())
-        require(0 <= trips <= orders, "More deliveries than orders")
-        if not counts or counts[-1] != orders:
-            counts.append(orders)
-    require(counts == [4, 3, 2, 1], "Missing order transition")
+        plots, due, trips = map(int, match.groups())
+        require(plots == 4 and due + trips <= plots, "Lost plot or double-counted a delivery")
+        if not remaining or remaining[-1] != due + trips:
+            remaining.append(due + trips)
+    require(remaining == [4, 3, 2, 1, 0], "Missing fertilizer transition")
     require(any("On the way 1 / No free fertile ash" in line for line in reports),
             "No visible delivery with exhausted stock")
 
@@ -88,13 +88,11 @@ def audit(folder, source):
                 2 + 3 * elapsed, "Incorrect farm clock")
         if day == 219:
             require(state == original, "Changed opening field")
-        pending = set(map(int, requests.split(","))) if requests else set()
-        require(pending <= SITES.keys(), "Unrelated order")
+        marks = set(map(int, requests.split(","))) if requests else set()
+        require(marks == (set(SITES) if marked and tag != "opening" else set()), "Field marks changed")
         for cell, key in ids.items():
             rows = [row for row in events[cell] if row[0] <= elapsed]
-            _, order, stage, expected_ash = rows[-1]
-            expected = order and tag != "opening"
-            require((cell in pending) == expected, "Order mismatch")
+            _, _, stage, expected_ash = rows[-1]
             plant = plants.get(key)
             require((stage == "gone") == (plant is None), "Original plant identity mismatch")
             if plant:

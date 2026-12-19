@@ -38,7 +38,10 @@ def sample(file):
     inbound = sum(e["Components"].get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount") == UNIT
                   for e in entities.values())
     require(field(reading) + stock(entities) + len(cargo) + inbound == 41, "Lost or duplicated ash")
-    return state, plant, reading, quantities, orders.get("Maintained", ""), cargo
+    marks = orders.get("Maintained", "")
+    legacy = orders["CropDesignations"]
+    require(not (marks and legacy) and not orders["ForestryDesignations"], "Unexpected mixed farm orders")
+    return state, plant, reading, quantities, marks or legacy, cargo
 
 
 def check_restart(folder, source, log, cancelled):
@@ -55,7 +58,8 @@ def check_restart(folder, source, log, cancelled):
         require(not request and after == (0, 1, 0) and end.tick >= start.tick + 96, "Cancelled cargo changed")
         require(field(start) == field(end), "Cancelled application altered the field")
     else:
-        require(request == str(CELL) and after == (0, 0, 1), "Order did not complete after restart")
+        # crop.ts pins the pre-maintenance satchel and crossing saves.
+        require(not request and after == (0, 0, 1), "Legacy order did not complete after restart")
 
 
 def check_day(folder, source):
@@ -92,7 +96,7 @@ def check_day(folder, source):
             require(saved.tick == start.tick and pending == order and held == stock and plant == same and
                     carrier[0]["Id"] == workers[0]["Id"], "Changed worker, plant or cargo")
         _, same, end, held, order, _ = sample(folder/"applied.timber")
-        require(end.tick > start.tick and plant["Id"] == same["Id"] and held == (0, 0, 1) and order == str(CELL) and
+        require(end.tick > start.tick and plant["Id"] == same["Id"] and held == (0, 0, 1) and not order and
                 field(end) == field(start) + 1, "Missing or duplicate delivery")
         return audit_walk(folder, log, mode)
     if mode in ("restart", "cancel"):
