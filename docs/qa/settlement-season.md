@@ -2985,7 +2985,7 @@ In two [late calls](../../scripts/qa/season/README.md#the-end-of-a-warden-shift)
 - With normal hours the Warden went off duty at step 6. All five water remained at the station and the oak was still burning at step 60 with 6 fuel left at the base.
 - With the extra hour the Warden loaded one water at step 10 and put out the oak at step 16. The Warden was idle at 20 and off duty at 25. The station refilled at 27. The oak stayed out through step 60 with 12 fuel left at the base.
 
-The saved work schedules confirmed the change. The active fire fields first differed at the spray. This tests extending a shift before it ends in one layout. Whether another worker can arrive in time after closing remains open.
+The saved work schedules confirmed the change. The active fire fields first differed at the spray. This tests extending a shift before it ends in one layout. The [later trial](#december-19--reopening-a-warden-station) checks what happens if the shift has already ended.
 
 ### December 19 · Two deliveries to the same volunteer
 
@@ -3128,3 +3128,17 @@ On a disposable Experimental settlement we inserted a single wheat plant from a 
 On a disposable Experimental settlement, we replaced a standing oak with the same oak from a later save after cutting. Its ID and location stayed the same. Seven logs remained. All other entities and the entire Wildfire snapshot stayed unchanged. Mac playtest 0.1.0.102 rejected the new ground inventory at startup even though it could already handle a new tree.
 
 The 0.1.0.103 candidate loaded that same file. At step 711 the paused save retained every packed field, 4,146 damage records, 809 ash entries and all seven logs. At step 727 the oak still had all seven logs and a single ground fuel cell. Neither upper cell remained active. The automated comparison checks that loading before the handoff matches saving a normal cut. It also rejects changing log counts during load and the return of an already harvested tree to standing timber.
+
+### December 19 · Reopening a Warden Station
+
+Three copies of the same Iron Teeth settlement ran on public Mac Experimental 0.1.0.103. The Warden began inside an empty station. The oak caught fire six fire steps before closing. In all three copies the district delivered five water at step 9. The [observer](../../scripts/qa/season/README.md#the-end-of-a-warden-shift) changed only the settlement workday after ignition.
+
+| Workday | Loaded one water | Sprayed | Oak at step 60 | Base fuel left |
+| --- | ---: | ---: | --- | ---: |
+| Keep 16 hours | Never | Never | Burning | 6 |
+| Extend to 17 at step 3 | 10 | 16 | Out | 12 |
+| Extend to 17 at step 12 | 27 | 33 | Out | 11 |
+
+The station showed the original Warden off duty with water in stock before reopening. The same Warden started fetching at 21, stayed on the trip when the second shift ended at 25, and finished at 37. Four water remained. A call can finish after closing even if the Warden has yet to fill the pack.
+
+The early extension matched the control until the spray. The reopening passed the worker, hours, water and fire checks but **failed the strict field comparison**. At steps 27–32 the sole difference was one less unit of contaminated ash at (63, 54, 16). The Gatherer Flag finished with three contaminated ash instead of two. The burning oak first differed at the spray. Extending hours can change other jobs too, so the comparison still reports the earlier difference.

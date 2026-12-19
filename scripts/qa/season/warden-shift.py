@@ -10,7 +10,7 @@ import zipfile
 from check import Reading, check_archive, digest, observed_steps, require
 from cooling import check_elapsed, decode, projection, summarize
 from waterfalls import supply
-from warden_hours import check_reopened
+from warden_hours import check_reopened, require_spray_difference
 
 
 def world(path):
@@ -398,9 +398,7 @@ def compare(response, control, source):
     if modes[0] == "day":
         require(b.spray is not None and a.spray < b.spray < a.start + a.closing,
                 "Expected both daytime sprays in order before closing")
-    require(a.steps.keys() == b.steps.keys() and
-            next((tick for tick in a.steps if a.steps[tick] != b.steps[tick]), None) == a.spray,
-            "Expected the first active field difference on the first Warden spray")
+    require_spray_difference(a.steps, b.steps, a.start, a.spray)
     print("Same watch and field until spray at", a.spray-a.start)
 
 

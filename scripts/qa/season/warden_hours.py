@@ -25,3 +25,19 @@ def check_reopened(log, phases):
             all(int(age) >= 12 for age, _, _ in supply[2:]),
             "Expected a delivery during the break and an empty pack until reopening")
     return shifts[3][0]
+
+
+def require_spray_difference(response, control, start, spray):
+    require(response.keys() == control.keys(), "Different observation ticks")
+    require(spray in response, "Missing spray tick")
+    first = next((t for t in sorted(response) if response[t] != control[t]), None)
+    if first == spray:
+        return
+    require(first is not None and first < spray, "No active field difference at the spray")
+    # Extending hours affects other workers too. Show the first changed
+    # tile without ignoring a pickup or assuming the Warden caused it.
+    a, b = response[first], control[first]
+    i = min(i for i in a.keys() | b.keys() if a.get(i) != b.get(i))
+    xyz = (i % 128, i // 128 % 128, i // (128 * 128))
+    raise ValueError(f"Active field changed at age {first-start} before spray at {spray-start}. "
+                     f"First differing cell {xyz} had {a.get(i)} in the response and {b.get(i)} in the control")
