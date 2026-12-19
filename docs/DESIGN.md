@@ -179,6 +179,8 @@ Select a Gatherer Flag to compare stored ash with loose units nearby. Hover over
 
 Contaminated ash grants no growth bonus. It can poison soil or wash into water. Keep the runoff as a consequence. Pumping it would take at least 40 ash units per extract at the current dose and conversion, even with perfect capture.
 
+Trees can take up contamination when a badtide reaches their roots. The ground can recover, too. Check **Plan a burn** for the contaminated fuel warning. It includes nearby fuel, so a warning alone cannot predict the grade of every deposit. A wet base still prevents ignition.
+
 ### Products from contaminated ash
 
 Either base faction can set a Gatherer Flag to **Contaminated ash**. The crew takes only polluted deposits and leaves fertile ash in place. Both kinds share 20 spaces at the flag. The worker checks the exact pollution level at pickup and keeps it through the trip. Storage groups all polluted ash into one separate good. Floodwater can wash deposits away before the crew arrives.

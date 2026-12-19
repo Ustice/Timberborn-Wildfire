@@ -72,7 +72,7 @@ def burn(folder):
     key, = [k for k in before if k[1:] == ("Oak", root)]
     require(before[key] == (True, False, True), "Expected stale dry fuel on polluted ground after reload")
     require(reviewed[key] == (True, True, True), "Dry oak did not pick up native contamination")
-    states = [Reading(folder / f"{name}.timber", 128) for name in ("opening", "review", "burning", "fallout", "end")]
+    states = [Reading(folder / f"{name}.timber", 128) for name in ("opening", "review", "burning", "fallout", "deposits", "end")]
     require([tick for _, tick in steps] == list(range(states[0].tick + 1, states[-1].tick + 1)),
             "Missing or repeated fire steps")
     require(not any(states[1].air) and not any(word >> 13 for word in states[1].cells), "Expected a quiet site")
@@ -82,6 +82,7 @@ def burn(folder):
         tainted = sum((v >> 9) & 3 for v in s.air if v & 0x7000 and not v & 0x8000)
         print(s.path.stem, "tick", s.tick, "root fuel", s.cells[root] & 15,
               "contaminated smoke cells", smoke, "settled contaminated ash", tainted)
+    require(not states[-1].cells[root] & 0xe0f0, "Oak is still hot")
     require(any(v & 0x600 and v & 0x7000 and not v & 0x8000 for v in states[-1].air),
             "No settled contaminated ash at the final checkpoint")
 

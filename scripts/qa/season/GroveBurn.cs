@@ -10,6 +10,7 @@ using Timberborn.TemplateSystem;
 using Timberborn.TimeSystem;
 using UnityEngine;
 using Wildfire.Core;
+using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Tools;
 using Wildfire.Timberborn.FireResponse;
 
@@ -70,14 +71,16 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
     private long? loadedAt;
     private int checkpoint;
     private float deadline;
+    private long nextCheck = 150;
 
-    internal void ObserveBadtide(long revision, Action<string> save, Action quit)
+    internal void ObserveBadtide(FireSafetyField field, Action<string> save, Action quit)
     {
+        long revision = field.Revision;
         if (loadedAt is null)
         {
             save("opening");
             loadedAt = revision;
-            deadline = Time.realtimeSinceStartup + 180;
+            deadline = Time.realtimeSinceStartup + 480;
             speed.ChangeSpeed(3);
             return;
         }
@@ -93,8 +96,15 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
         }
         else if (checkpoint == 1 && age >= 58) save("burning");
         else if (checkpoint == 2 && age >= 74) save("fallout");
-        else if (checkpoint == 3 && age >= 130)
+        else if (checkpoint == 3 && age >= 130) save("deposits");
+        else if (checkpoint == 4 && age >= nextCheck)
         {
+            nextCheck = age + 20;
+            var data = IncidentWatch.ReadField(field);
+            ushort root = data.Cells[210444];
+            Debug.Log($"BADTIDE age={age} fuel={root & 15} heat={root >> 4 & 15} flame={root >> 13}");
+            if (age < 900 && ((root & 0xe0f0) != 0 || (data.TransportFields[210444] & 56) != 0))
+                return;
             save("end");
             quit();
             return;
