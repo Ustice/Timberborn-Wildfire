@@ -2,8 +2,11 @@ namespace Wildfire.Core.Tests;
 
 public sealed partial class FireSimSnapshotCoordinatorTests
 {
-    private sealed class ChangedFields(FireSimSnapshot state) : Backend(state), IFireSimFieldDeltaBackend
+    private sealed class ChangedFields(FireSimSnapshot state) : Backend(state), IFireSimFieldDeltaBackend, IFireSimSoilWriter
     {
+        private readonly uint[] _companion = state.CompanionFields;
+        public void UploadSoil(uint[] companions, int start, int count) =>
+            Array.Copy(companions, start, _companion, start, count);
         private readonly ushort[] _cells = state.Cells;
         private readonly uint[] _air = state.TransportFields;
         public bool ReportsTransport { get; set; } = true;

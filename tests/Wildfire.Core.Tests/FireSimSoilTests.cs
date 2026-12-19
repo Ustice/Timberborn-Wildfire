@@ -4,11 +4,12 @@ public sealed partial class FireSimSnapshotCoordinatorTests
 {
     private sealed class SoilBackend(FireSimSnapshot source) : Backend(source), IFireSimSoilWriter
     {
+        private readonly uint[] _companion = source.CompanionFields;
         public int Uploads;
         public void UploadSoil(uint[] companions, int start, int count)
         {
             Uploads++;
-            Array.Copy(companions, start, source.CompanionFields, start, count);
+            Array.Copy(companions, start, _companion, start, count);
             if (FailingStage == "soil") throw new IOException();
         }
     }
@@ -38,6 +39,24 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         step.RefreshSoil(backend, [new(0, 0)]);
         Assert.Equal(tree, step.CaptureSnapshot(backend).CompanionFields[0]);
         Assert.Equal(2, backend.Uploads);
+    }
+
+    [Fact]
+    public void ActiveFireReplayKeepsTheUpdatedSoilWithoutAnotherReadback()
+    {
+        var source = ActiveSource();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new ChangedFields(source);
+        step.StageSettledField(backend, 5);
+        step.PlanSettledField(backend, s => s.Tick);
+        step.RefreshSoil(backend, [new(1, 7)]);
+        step.Tick(backend);
+        step.StageSettledField(backend, 5);
+        uint grade = step.PlanSettledField(backend, s => s.CompanionFields[1]);
+        Assert.Equal(7u << 25, grade);
+        Assert.Equal(source.CompanionFields[1], grade);
+        Assert.Equal(1, backend.Captures);
+        Assert.Equal(1, backend.Patches);
     }
 
     [Fact]

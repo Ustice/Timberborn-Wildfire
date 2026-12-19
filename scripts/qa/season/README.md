@@ -1399,3 +1399,18 @@ through the selected panel. Every remaining loaf and unit of flour must appear
 in a single native pile. Paid construction materials must stay out of the pile. Compare the paused saves
 on either side of the order. Production reloads the empty construction
 site and waits for ordinary builders and the first bread.
+
+### Badtide soil and controlled burns
+
+Run `python3 -B scripts/qa/season/badtide_roots.py FOLDER` on a completed ordinary
+midgame watch. It matches a standing tree to its base cell and native entity at all
+three checkpoints. It reports how many newly contaminated trees now have contaminated
+fuel, and how many of those have a dry base. Soil can still change during the last
+refresh interval. The counts describe one checkpoint.
+
+For the older save with clean fuel on contaminated ground, set `WILDFIRE_QA_PACKAGE`
+to the extracted player mod and run `bun scripts/qa/season/badtide-burn.ts TRIAL`.
+Use the archived .109 midgame trial ID. This launches a disposable copy of its last
+checkpoint, lets the colony run through one soil refresh, and uses the production
+burn review and confirmation for a dry oak. The test checks its identity, contamination
+warning, fuel loss and settled contaminated ash. It never seeds soil or ash.

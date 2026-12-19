@@ -66,7 +66,45 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
         Submit(tick, sites, "Oak");
     }
 
-    private void Submit(long tick, Vector3Int[] sites, string template)
+    internal bool BadtideTrial { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "badtide-burn"));
+    private long? loadedAt;
+    private int checkpoint;
+    private float deadline;
+
+    internal void ObserveBadtide(long revision, Action<string> save, Action quit)
+    {
+        if (loadedAt is null)
+        {
+            save("opening");
+            loadedAt = revision;
+            deadline = Time.realtimeSinceStartup + 180;
+            speed.ChangeSpeed(3);
+            return;
+        }
+        if (Time.realtimeSinceStartup > deadline) throw new TimeoutException("Badtide review stalled");
+        long age = revision - loadedAt.Value;
+        if (age < 50) return;
+        if (checkpoint == 0)
+        {
+            save("review");
+            var plan = Submit(revision, new[] { new Vector3Int(12, 108, 12) }, "Oak");
+            if (!plan.TaintedFuel) throw new InvalidDataException("Missing badtide warning");
+            Debug.Log("BADTIDE reviewed contaminated oak");
+        }
+        else if (checkpoint == 1 && age >= 58) save("burning");
+        else if (checkpoint == 2 && age >= 74) save("fallout");
+        else if (checkpoint == 3 && age >= 130)
+        {
+            save("end");
+            quit();
+            return;
+        }
+        else return;
+        checkpoint++;
+        speed.ChangeSpeed(3);
+    }
+
+    private PlannedBurn Submit(long tick, Vector3Int[] sites, string template)
     {
         var trees = entities.Entities.Where(e => e.TryGetComponent(out BlockObject b) &&
             b.Positioned && !b.IsPreview && sites.Contains(b.Coordinates) &&
@@ -96,6 +134,7 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
             first = false;
         }
         Debug.Log($"GROVE tick={tick} sites={string.Join(",", plan.Sites.Select(s => s.Cell))} exposed={plan.BorderTiles} downwind={plan.DownwindTiles} overhead={plan.OverheadTiles}");
+        return plan;
     }
 
     internal DialogBox OpenReview(params BlockObject[] blocks)
