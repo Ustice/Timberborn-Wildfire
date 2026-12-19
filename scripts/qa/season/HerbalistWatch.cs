@@ -11,7 +11,7 @@ namespace Wildfire.Research;
 public sealed partial class SparkWatch
 {
     // Replicate the full soap workshop while the disposable settlement stays paused.
-    internal void InspectHerbalist(Action quit)
+    internal void InspectHerbalist(DistrictWatch district, Action quit)
     {
         string Line(string risk, int count, string id) =>
             loc.T("Wildfire.Stock." + risk, count, loc.T($"Good.{id}.{(count == 1 ? "DisplayName" : "PluralDisplayName")}"));
@@ -19,6 +19,7 @@ public sealed partial class SparkWatch
         switch (++stockFrame)
         {
             case 1:
+                district.AddHerbalist();
                 Select("Herbalist.Folktails", 22, 19, () =>
                 {
                     var shop = selected.GetComponent<Manufactory>();

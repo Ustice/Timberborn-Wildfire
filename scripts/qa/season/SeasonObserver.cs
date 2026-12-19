@@ -104,7 +104,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 sparks.ObserveTank(speed, burn, field.Revision, Checkpoint, Quit);
                 return;
             }
-            if (herbalist) { sparks.InspectHerbalist(Quit); return; }
+            if (herbalist) { sparks.InspectHerbalist(district, Quit); return; }
             if (day == 0 && sparks.InspectStock(burn)) return;
             FrameWatch.Observe(field.Revision);
             if (day == 0)
