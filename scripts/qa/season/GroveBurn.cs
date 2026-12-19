@@ -114,7 +114,7 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
         speed.ChangeSpeed(3);
     }
 
-    private PlannedBurn Submit(long tick, Vector3Int[] sites, string template)
+    internal PlannedBurn Submit(long tick, Vector3Int[] sites, string template)
     {
         var trees = entities.Entities.Where(e => e.TryGetComponent(out BlockObject b) &&
             b.Positioned && !b.IsPreview && sites.Contains(b.Coordinates) &&

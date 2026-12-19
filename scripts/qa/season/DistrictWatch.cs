@@ -336,6 +336,13 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         initialized = true;
     }
 
+    internal BlockObject AddByRoad(string name, Vector3Int access)
+    {
+        var blueprint = templates.GetTemplate(name).Blueprint;
+        var site = FindSite(blueprint.Specs.OfType<BlockObjectSpec>().Single(), access, access);
+        return construction.CreateAsFinished(new EntitySetup.Builder(blueprint), site);
+    }
+
     private Placement FindSite(BlockObjectSpec spec, Vector3Int center, Vector3Int preferred, bool exact = false)
     {
         var roads = entities.Entities.Select(e => e.GetComponent<BlockObject>())

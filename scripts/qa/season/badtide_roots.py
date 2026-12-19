@@ -87,10 +87,48 @@ def burn(folder):
             "No settled contaminated ash at the final checkpoint")
 
 
+def soap_batch(folder):
+    from soap import soap_stock
+
+    log = (folder / "game.log").read_text()
+    require("SEASON failed" not in log and "Exception:" not in log and "GROVE tick=" in log,
+            "Expected a completed controlled burn")
+    steps = observed_steps(folder, log)
+    ticks = {}
+
+    def stock(name):
+        path = folder / f"{name}.timber"
+        field = Reading(path, 128)
+        ticks[name] = field.tick
+        entities = {e["Id"]: e for e in world(path)["Entities"]}
+        entries = soap_stock(entities)
+        if name in ("opening", "review"):
+            require(not any(field.air) and not entries, "Expected no initial ash, oil or soap")
+        goods = Counter()
+        for key, _, good, amount in entries:
+            goods[entities[key]["Template"], good] += amount
+        print(name, field.tick, "settled contaminated ash",
+              sum((v >> 9) & 3 for v in field.air if v & 0x7000 and not v & 0x8000), dict(goods))
+        return goods
+
+    stock("opening")
+    stock("review")
+    require(stock("oil")["Gristmill.Folktails", "WildfireSunflowerOil"] > 0, "Missing pressed oil")
+    require(stock("flag")["GathererFlag.Folktails", "ContaminatedAsh"] > 0, "Missing collected ash")
+    require(stock("delivery")["Herbalist.Folktails", "ContaminatedAsh"] > 0, "No ash delivery")
+    require(stock("end")["Herbalist.Folktails", "WildfireSoap"] == 4, "No full batch of soap")
+    require(ticks["review"] < ticks["flag"] < ticks["delivery"] < ticks["end"] and
+            ticks["opening"] < ticks["oil"] < ticks["end"], "Unexpected delivery order")
+    require([tick for _, tick in steps] == list(range(ticks["opening"] + 1, ticks["end"] + 1)),
+            "Missing or repeated fire steps")
+
+
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
     check_archive(folder)
-    if (folder / "badtide-burn").exists():
+    if (folder / "badtide-soap").exists():
+        soap_batch(folder)
+    elif (folder / "badtide-burn").exists():
         burn(folder)
     else:
         compare(folder)
