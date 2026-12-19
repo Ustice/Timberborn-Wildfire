@@ -6,9 +6,12 @@ using Timberborn.EntitySystem;
 using Timberborn.Localization;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.RecoveredGoodSystem;
+using Timberborn.Stockpiles;
+using Timberborn.TooltipSystem;
 using Wildfire.Timberborn.Ignition;
 using UnityEngine;
 using UnityEngine.UIElements;
+using StockBar = Timberborn.CoreUI.ProgressBar;
 
 namespace Wildfire.Timberborn.FireSafety;
 
@@ -20,6 +23,9 @@ public sealed class FireConditionFragment : IEntityPanelFragment
     private NaturalIgnitionSource? _source;
     private bool _paused;
     private readonly SelectedStockWarnings _stock = new();
+    private readonly ITooltipRegistrar _tips;
+    private StockBar? _stockBar;
+    private string? _stockHint;
     private Label _warning = null!;
     private bool _hasCondition;
     private VisualElement _panel = null!, _fill = null!, _gauge = null!;
@@ -30,8 +36,9 @@ public sealed class FireConditionFragment : IEntityPanelFragment
     private bool _plant;
     private long _revision;
 
-    public FireConditionFragment(TimberbornFireRuntime runtime, ILoc loc, TimberbornNaturalIgnition ignition)
-    { _runtime = runtime; _loc = loc; _ignition = ignition; }
+    public FireConditionFragment(TimberbornFireRuntime runtime, ILoc loc, TimberbornNaturalIgnition ignition,
+        ITooltipRegistrar tips)
+    { _runtime = runtime; _loc = loc; _ignition = ignition; _tips = tips; }
 
     public VisualElement InitializeFragment()
     {
@@ -68,14 +75,37 @@ public sealed class FireConditionFragment : IEntityPanelFragment
         if (!_plant && !entity.GetComponent<Building>() && !entity.GetComponent<RecoveredGoodStack>()) return;
         _entity = entity.GetComponent<EntityComponent>();
         _block = entity.GetComponent<BlockObject>();
-        if (!_plant && _entity) _stock.Watch(_entity);
+        if (!_plant && _entity)
+        {
+            _stock.Watch(_entity);
+            if (entity.GetComponent<Stockpile>() && BindStockBar()) _stockHint = string.Empty;
+        }
         _source = entity.GetComponent<NaturalIgnitionSource>();
         UpdateFragment();
+    }
+
+    // The native stockpile fragment shares one bar across selections. Keep the
+    // inline warning for workshops, loose goods and alternate panel layouts.
+    private bool BindStockBar()
+    {
+        if (_stockBar is not null) return true;
+        foreach (var fragment in _panel.parent.Children())
+        {
+            if (fragment.Q<Label>("CapacityAmount") is null || fragment.Q<Label>("CapacityLimit") is null)
+                continue;
+            var bar = fragment.Q<StockBar>("ProgressBar");
+            if (bar is null) continue;
+            _stockBar = bar;
+            _tips.RegisterUpdatable(bar, () => _runtime.FireResponseEnabled ? _stockHint ?? string.Empty : string.Empty);
+            return true;
+        }
+        return false;
     }
 
     public void ClearFragment()
     {
         _stock.Clear();
+        _stockHint = null;
         _hasCondition = false;
         _warning.text = string.Empty;
         _warning.style.display = DisplayStyle.None;
@@ -102,9 +132,13 @@ public sealed class FireConditionFragment : IEntityPanelFragment
         if (!fieldChanged && !_stock.Dirty) return;
         if (_stock.Dirty)
         {
-            var warnings = _stock.Read();
-            _warning.style.display = warnings.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-            _warning.text = string.Join("\n", warnings.Select(Describe));
+            var text = string.Join("\n", _stock.Read().Select(Describe));
+            if (_stockHint is not null) _stockHint = text;
+            else
+            {
+                _warning.text = text;
+                _warning.style.display = text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            }
         }
         if (fieldChanged) UpdateCondition(_entity, _block, paused);
         _panel.style.display = _hasCondition || _warning.text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;

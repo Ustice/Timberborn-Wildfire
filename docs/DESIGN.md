@@ -143,7 +143,7 @@ Feed smoke into the same atmosphere as a forest fire so wind, exposure, visibili
 
 Check one native core, placed explosives and a storage fire separately. Each explosion must contribute once, including when Wildfire itself requested the game effect. Watch the plume drift across a sensor, then verify that it clears. Save during the smoke and reload. The plume should persist without replaying the explosion. Keep smoke quantity separate from contamination.
 
-Use the unstable core as a reference for how clearly Timberborn warns the player of danger. Give the player time to react by changing the settlement. Compare an empty warehouse with one holding Explosives, and a water tank with a tank holding oil. A warning should follow the actual contents through deliveries and pickups.
+Use the unstable core as a reference for how clearly Timberborn warns the player of danger. Give the player time to react by changing the settlement. Compare an empty warehouse with one holding Explosives, and a water tank with a tank holding oil. Hover over the storage bar to check the fire hazard of the actual contents. The hint updates with deliveries and pickups. Workshops and recovered piles show their warnings inline.
 
 The owned storage adapter calls the game’s explosion service and queues heat with one dense smoke source when fire consumes Explosives. Verify this in a copied settlement before adding a second effect. Check the behavior of the infrastructure settings, paused buildings, reserved goods, removal, rebuilding and saving during the warning. Require a single outcome per inventory loss. A reload should never replay the loss.
 

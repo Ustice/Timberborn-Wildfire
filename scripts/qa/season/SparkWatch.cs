@@ -171,11 +171,34 @@ public sealed partial class SparkWatch(EntityRegistry entities, EntitySelectionS
         var label = Read<Label>("_warning");
         bool visible = Read<VisualElement>("_panel").resolvedStyle.display == DisplayStyle.Flex &&
             label.resolvedStyle.display == DisplayStyle.Flex;
-        if (Read<BlockObject>("_block") != selected || visible != (lines.Length > 0) ||
-            label.text != string.Join("\n", lines) || label.text.Contains("Wildfire.Stock.") || label.text.Contains("Good."))
+        bool stored = selected.GetComponent<Stockpile>();
+        var text = stored ? HoverStockBar() : label.text;
+        if (Read<BlockObject>("_block") != selected || visible != (!stored && lines.Length > 0) ||
+            text != string.Join("\n", lines) || text.Contains("Wildfire.Stock.") || text.Contains("Good."))
             throw new InvalidDataException("Wrong stock warning at " + name);
         Debug.Log($"STOCK_REVIEW {name} lines={lines.Length}");
         FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"stock-{name}.png"));
+    }
+
+    private string HoverStockBar()
+    {
+        var bar = Read<VisualElement>("_stockBar");
+        if (bar == null || bar.worldBound.width <= 0)
+            throw new InvalidDataException("Missing native stock bar");
+        var target = bar.panel.Pick(bar.worldBound.center);
+        if (target != bar && (target == null || !bar.Contains(target)))
+            throw new InvalidDataException("Stock bar cannot receive a hover");
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var registrar = Read<object>("_tips");
+        var tooltip = registrar.GetType().GetField("_tooltip", flags).GetValue(registrar);
+        using var enter = MouseEnterEvent.GetPooled();
+        enter.target = bar;
+        bar.SendEvent(enter);
+        var content = (global::Timberborn.TooltipSystem.TooltipContent)tooltip.GetType().GetField("_tooltipContent", flags).GetValue(tooltip);
+        using var leave = MouseLeaveEvent.GetPooled();
+        leave.target = bar;
+        bar.SendEvent(leave);
+        return content.BaseText;
     }
 
     // Temporarily make space for one batch in two full output inventories.
