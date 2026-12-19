@@ -49,3 +49,17 @@ class PlotHistoryTest(unittest.TestCase):
                        log + "\n" + lines[-1]):
             with self.assertRaises(ValueError):
                 changes(broken, True)
+
+    def test_dose_after_harvest_requires_a_new_crop_at_the_same_site(self):
+        cell = max(SITES)
+        rows = [f"PLOT cell={site} day=219 time=0 revision=0 pending=True stage=growing ash=0" for site in SITES]
+        for tick, stage in [(5, "ripe"), (10, "gone"), (15, "gone")]:
+            rows.append(f"PLOT cell={cell} day=219 time={tick / 768} revision={tick * 3 // 5} "
+                        f"pending={tick != 15} stage={stage} ash={int(tick == 15)}")
+        log = "\n".join(rows)
+        changes(log, True, {cell})
+        for other in (set(), {min(SITES)}):
+            with self.assertRaisesRegex(ValueError, "Late dose"):
+                changes(log, True, other)
+        with self.assertRaisesRegex(ValueError, "Late dose"):
+            changes("\n".join(rows[:-2] + rows[-1:]), True, {cell})

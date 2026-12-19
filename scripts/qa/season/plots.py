@@ -15,7 +15,9 @@ SITES = {x + 128*(y + 128*16): (x, y) for y in (71, 72) for x in (64, 65)}
 EVENT = re.compile(r"PLOT cell=(\d+) day=(\d+) time=(\S+) revision=(\d+) pending=(True|False) stage=(growing|ripe|gone) ash=([01])")
 
 
-def changes(log, marked):
+def changes(log, marked, replanted=()):
+    # Stage tracks the original plant throughout the run. Only a saved
+    # replacement at the same coordinates can justify a later receipt.
     events = defaultdict(list)
     for line in log.splitlines():
         if not line.startswith("PLOT "):
@@ -28,13 +30,14 @@ def changes(log, marked):
         require(int(revision) == (2 + 3 * when) // 5, "Plot clock mismatch")
         events[int(cell)].append((when, pending == "True", stage, int(ash)))
     require(events.keys() == SITES.keys(), "Wrong field")
-    for rows in events.values():
+    for cell, rows in events.items():
         require(rows[0] == (0, marked, "growing", 0), "Unexpected opening order")
         for (then, order, prior, before), (now, pending, stage, ash) in zip(rows, rows[1:]):
             require(now >= then and (not pending or order), "Reordered or repeated fertilization")
             require((order and not pending) == (ash > before), "Order must match a soil receipt")
             if ash > before:
-                require(prior == stage == "growing", "Late dose")
+                new_crop = prior == stage == "gone" and cell in replanted and now > then
+                require(prior == stage == "growing" or new_crop, "Late dose")
             require(ash >= before, "Worked fertilizer disappeared during the two-day harvest trial")
             if prior != stage:
                 require((prior, stage) in (("growing", "ripe"), ("ripe", "gone")), "Wrong plant sequence")
@@ -92,10 +95,14 @@ def audit(folder, source):
     log, finish, _ = log.partition("SEASON finished day=221")
     require(finish and not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M),
             "Colony error or incomplete day")
-    events = changes(log, marked)
-    check_panel(log, marked, events)
     original, entities = world(source)
     ids = {cell: at(entities, "Kohlrabi", x, y, 16)["Id"] for cell, (x, y) in SITES.items()}
+    _, final = world(folder / "end.timber")
+    new_crops = [plant["Components"]["BlockObject"]["Coordinates"] for key, plant in final.items()
+                 if key not in entities and plant["Template"] == "Kohlrabi" and "Growable" in plant["Components"]]
+    replanted = {cell for cell, (x, y) in SITES.items() if {"X": x, "Y": y, "Z": 16} in new_crops}
+    events = changes(log, marked, replanted)
+    check_panel(log, marked, events)
     growth = {}
     for tag, day in (("opening", 219), ("selected", 219), ("day-220", 220), ("end", 221)):
         file = folder / (tag + ".timber")
