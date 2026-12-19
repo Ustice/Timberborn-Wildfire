@@ -341,6 +341,9 @@ def audit_visits(folder, log, packaged=False):
     for index in (1, 2):
         _, residents = world(folder/f"shower-{index}.timber")
         require(dish(residents) == (shower, []), "Unexpected soap stock or different shower")
+        if packaged:
+            state = residents[shower]["Components"]["Wildfire.ShowerVisit"]
+            require(state["Decided"] and state["Paid"] == (index == 1), "Unexpected wash decision")
         visitor, = [key for key, e in residents.items()
                     if e["Components"].get("BehaviorManager", {}).get("RunningBehavior") ==
                     shower + ":AttractionNeedBehavior"]

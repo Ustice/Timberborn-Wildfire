@@ -33,10 +33,16 @@ internal sealed class ShowerBubbles
 
     internal void Draw(float seconds, float speed, Quaternion facing, Sprite shell, Sprite burst)
     {
-        if (Owner && Owner!.Lathering) _root.transform.position = Owner.Position;
-        else Owner = null;
+        // Finish in place after exit, but never leave suds on a plain-water visitor.
+        bool washing = Owner && Owner!.Lathering;
+        if (washing) _root.transform.position = Owner!.Position;
+        else if (Owner && Owner!.Active)
+        {
+            Stop();
+            return;
+        }
 
-        _motion.Advance(Owner is not null, seconds, speed);
+        _motion.Advance(washing, seconds, speed);
         bool visible = false;
         for (int i = 0; i < _bubbles.Length; i++)
         {
@@ -53,7 +59,12 @@ internal sealed class ShowerBubbles
             if (bubble.sprite != sprite) bubble.sprite = sprite;
             bubble.color = new Color(1, 1, 1, sample.Alpha);
         }
-        if (visible || Owner is not null) return;
+        if (!visible && !washing) Stop();
+    }
+
+    private void Stop()
+    {
+        Owner = null;
         _root.SetActive(false);
         Visible = false;
     }

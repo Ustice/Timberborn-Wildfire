@@ -44,7 +44,8 @@ internal sealed class ShowerSequence
             next = entered + .12f;
             speed.ChangeSpeed(1);
         }
-        if (!saved && shower.Progress > 0)
+        // Native Wet fur can rise a frame before the late tick charges the dish.
+        if (!saved && (visit == 1 ? shower.Soapy : shower.Progress >= .1f))
         {
             checkpoint($"shower-{visit}");
             saved = true;
