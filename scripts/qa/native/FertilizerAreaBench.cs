@@ -1,3 +1,10 @@
+using System.Collections;
+using System.Reflection;
+using Timberborn.BlockSystem;
+using Timberborn.Common;
+using Timberborn.Planting;
+using Timberborn.SelectionSystem;
+using Timberborn.SingletonSystem;
 using Timberborn.BlueprintSystem;
 using Timberborn.LevelVisibilitySystem;
 using Timberborn.MapStateSystem;
@@ -24,6 +31,7 @@ internal static class FertilizerAreaBench
         var tile = new Mesh { vertices = new[] { Vector3.zero, Vector3.forward, Vector3.right }, triangles = new[] { 0, 1, 2 } };
         tile.RecalculateNormals();
         var material = new Material(Shader.Find("Hidden/InternalErrorShader"));
+        var host = new GameObject("Marked oak");
         try
         {
             Set(spec, "<TileMesh>k__BackingField", new AssetRef<Mesh>("soil", new Lazy<Mesh>(() => tile)));
@@ -31,7 +39,14 @@ internal static class FertilizerAreaBench
             Set(factory, "_areaTileDrawerFactorySpec", spec);
             var levels = (ILevelVisibilityService)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(
                 typeof(ILevelVisibilityService).Assembly.GetType("Timberborn.LevelVisibilitySystem.LevelVisibilityService", true));
-            var area = new FertilizerArea(factory, levels);
+            var events = new EventBus();
+            events.PostLoad();
+            var blocks = WalkRig.EmptyBlocks(new Vector3Int(16, 16, 10));
+            var area = new FertilizerArea(factory, levels, blocks, events);
+            var cell = new Vector3Int(4, 7, 2);
+            var oak = Plant(host, cell);
+            var storage = blocks.GetType().GetField("_blocks", BindingFlags.NonPublic | BindingFlags.Instance);
+            var map = (Array3D<WorldBlock>)storage.GetValue(blocks);
             var grid = new FireGrid(16, 16, 10);
             var marks = new FertilizerOrders();
             int low = grid.ToIndex(4, 7, 2), high = grid.ToIndex(4, 7, 6);
@@ -45,6 +60,17 @@ internal static class FertilizerAreaBench
                 .SelectMany(f => f.sharedMesh.vertices.Select(v => f.transform.TransformPoint(v).y))
                 .Select(y => Mathf.FloorToInt(y)).OrderBy(y => y).ToArray();
             Require(Heights().SequenceEqual(new[] { 2, 2, 2 }), "Legacy one-shot shown as maintained");
+            map.GetRefAt(cell).SetBlockObject(oak, Block.FullFrom(cell));
+            events.Post(new BlockObjectSetEvent(oak));
+            area.Show(grid, marks);
+            area.Show(grid, marks);
+            Require(Colors(oak) == 1, "Planted canopy absent or double highlighted");
+            map.GetRefAt(cell).UnsetBlockObject(oak, Block.FullFrom(cell));
+            events.Post(new BlockObjectUnsetEvent(oak));
+            area.Show(grid, marks);
+            Require(Colors(oak) == 0 && Heights().Length == 3, "Harvest left foliage or erased soil");
+            map.GetRefAt(cell).SetBlockObject(oak, Block.FullFrom(cell));
+            events.Post(new BlockObjectSetEvent(oak));
             marks.Add(high, true);
             area.Show(grid, marks);
             Require(Heights().SequenceEqual(new[] { 2, 2, 2, 6, 6, 6 }), "Stacked marks lost");
@@ -52,13 +78,13 @@ internal static class FertilizerAreaBench
             area.Show(grid, marks);
             Require(Heights().SequenceEqual(new[] { 2, 2, 2 }), "Cutaway leaked the upper mark");
             area.Hide();
-            Require(Heights().Length == 0, "Fertilizer layer visible after exit");
+            Require(Colors(oak) == 0 && Heights().Length == 0, "Fertilizer layer visible after exit");
             area.Show(grid, marks);
-            Require(Heights().Length == 3, "Reopening the tool lost a mark");
+            Require(Colors(oak) == 1 && Heights().Length == 3, "Reopening the tool lost a mark");
             marks.Remove(low);
             area.Show(grid, marks);
-            Require(Heights().Length == 0, "Erased plot still visible");
-            Debug.Log("BENCH fertilizer area retained planting layers, cutaway, conversion and erasure");
+            Require(Colors(oak) == 0 && Heights().Length == 0, "Erased plot still visible");
+            Debug.Log("BENCH fertilizer area retained canopies, planting layers, cutaway, conversion and erasure");
         }
         finally
         {
@@ -70,8 +96,26 @@ internal static class FertilizerAreaBench
                 if (renderer) Object.DestroyImmediate(renderer.sharedMaterial);
                 Object.DestroyImmediate(root);
             }
+            Object.DestroyImmediate(host);
             Object.DestroyImmediate(material);
             Object.DestroyImmediate(tile);
         }
+    }
+
+    private static BlockObject Plant(GameObject host, Vector3Int plot)
+    {
+        var colors = (MaterialColorer)typeof(MaterialColorer).GetConstructors(
+            BindingFlags.NonPublic | BindingFlags.Instance).Single().Invoke(new object[] { null, null });
+        var block = Empty<BlockObject>();
+        Set(block, "<CoordinatesAtBaseZ>k__BackingField", plot);
+        BindWithLookups(host, new[] { typeof(EntityMaterials) }, block, new Plantable(),
+            new HighlightableObject(colors, new HighlightRenderingService()));
+        return block;
+    }
+
+    private static int Colors(BlockObject block)
+    {
+        var field = typeof(HighlightableObject).GetField("_secondaryColors", BindingFlags.NonPublic | BindingFlags.Instance);
+        return ((IList)field.GetValue(block.GetComponent<HighlightableObject>())).Count;
     }
 }

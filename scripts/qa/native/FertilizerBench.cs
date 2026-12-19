@@ -72,9 +72,16 @@ internal static class FertilizerBench
         var type = typeof(PlantingSpot).Assembly.GetType("Timberborn.Planting.PlantingSpotFinder", true);
         Bind(farm, workplace, System.Runtime.Serialization.FormatterServices.GetUninitializedObject(type));
         Require(NativePlanting.For(workplace) != null, "Native planting finder binding");
-        var trip = new PlantingTrip(service, new NativePlanting(_ => spot, (s, _) => s.Coordinates == tile), spot);
+        var finder = new NativePlanting(_ => spot, (s, _) => s.Coordinates == tile);
+        Require(PlantingTrip.Restore(service, finder, tile, _ => false) == null &&
+            PlantingTrip.Restore(service, finder, upper, _ => true) == null &&
+            PlantingTrip.Restore(service, finder with { Valid = (_, _) => false }, tile, _ => true) == null,
+            "Reload claimed an incompatible, missing or invalid plot");
+        var trip = PlantingTrip.Restore(service, finder, tile, name => name == species);
+        Require(trip != null && trip.Ground == tile, "Reload lost marked planting site");
         trip.Reserve();
-        Require(!service.GetSpotAt(tile).HasValue && trip.CanPlant, "Missing planting reservation");
+        Require(!service.GetSpotAt(tile).HasValue && trip.CanPlant &&
+            PlantingTrip.Restore(service, finder, tile, _ => true) == null, "Missing or stolen planting reservation");
         trip.Release();
         Require(service.GetSpotAt(tile).HasValue, "Plot not released");
 

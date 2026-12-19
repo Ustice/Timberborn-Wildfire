@@ -28,6 +28,8 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
     private readonly PlantingService _planting;
     private readonly IBlockService _blocks;
     private readonly AreaHighlightingService _highlights;
+    private readonly RollingHighlighter _preview = new(new Highlighter());
+    private readonly List<Plantable> _selection = new();
     private readonly MeasurableAreaDrawer _measurements;
     private readonly QuickNotificationService _notifications;
 
@@ -68,7 +70,7 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
 
     public void Exit()
     {
-        _highlights.UnhighlightAll();
+        _preview.UnhighlightAllPrimary();
         _area.Hide();
         _picker.Reset();
         _input.RemoveInputProcessor(this);
@@ -84,7 +86,7 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
         return _picker.PickTerrainIntArea(
             (area, ray) => Preview(_terrain.InMapLeveledCoordinates(area, ray), Removing),
             (area, ray) => ApplyDesignations(_terrain.InMapLeveledCoordinates(area, ray), Removing),
-            _highlights.UnhighlightAll);
+            _preview.UnhighlightAllPrimary);
     }
 
     internal IEnumerable<(Vector3Int Soil, int Cell, Plantable? Plant)> Selection(IEnumerable<Vector3Int> area, bool remove)
@@ -102,19 +104,23 @@ public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProc
 
     private void Preview(IEnumerable<Vector3Int> area, bool remove)
     {
-        var color = remove ? new Color(.85f, .32f, .16f, .65f) : new Color(.34f, .64f, .22f, .65f);
+        // The native area highlighter always uses the same orange on foliage.
+        // Give each operation a distinct primary color above the gold area.
+        var color = remove ? new Color(1f, .18f, .08f, .85f) : new Color(.2f, 1f, .48f, .85f);
+        _selection.Clear();
         foreach (var (soil, _, plant) in Selection(area, remove))
         {
             _measurements.AddMeasurableCoordinates(soil);
             _highlights.DrawTile(soil, color);
-            if (plant) _highlights.AddForHighlight(plant!);
+            if (plant is not null && plant && plant.GetComponent<HighlightableObject>()) _selection.Add(plant);
         }
-        _highlights.Highlight();
+        _preview.HighlightPrimary(_selection, color);
+        _selection.Clear();
     }
 
     private int ApplyDesignations(IEnumerable<Vector3Int> area, bool remove)
     {
-        _highlights.UnhighlightAll();
+        _preview.UnhighlightAllPrimary();
         int count = 0;
         foreach (var (_, cell, _) in Selection(area, remove))
         {

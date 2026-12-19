@@ -137,18 +137,23 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
 
         var (x, y, z) = grid.FromIndex(cell);
         var position = new Vector3Int(x, y, z);
-        foreach (var growing in _blocks.GetObjectsWithComponentAt<Growable>(position))
+        var plant = _blocks.GetBottomObjectComponentAt<Plantable>(position)?.GetComponent<BlockObject>();
+        PlantingTrip? sowing = null;
+        if (plant is null)
         {
-            var plant = growing.GetComponent<BlockObject>();
-            if (!growing.GrowthInProgress || plant.CoordinatesAtBaseZ != position) continue;
-            var lease = orders.TryClaim(cell);
-            if (lease is null) return false;
-            bool accepted = false;
-            try { accepted = executor.ResumeCarried(_workplace, plant, lease); }
-            finally { if (!accepted) lease.Dispose(); }
-            if (accepted) return true;
+            // An older visit with no destination must never claim a seedbed.
+            if (savedCell != cell || !orders.Maintained(cell)) return false;
+            sowing = PlantingTrip.Restore(_planting, _finder, position, _workplace.GetComponent<PlanterBuilding>().CanPlant);
+            if (sowing is null) return false;
         }
-        return false;
+        else if (plant.CoordinatesAtBaseZ != position || plant.GetComponent<Growable>()?.GrowthInProgress != true)
+            return false;
+
+        var lease = orders.TryClaim(cell);
+        if (lease is null) return false;
+        bool accepted = false;
+        try { return accepted = executor.ResumeCarried(_workplace, plant, lease, sowing); }
+        finally { if (!accepted) lease.Dispose(); }
     }
 
     private Decision Wait(string reason)

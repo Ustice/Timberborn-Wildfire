@@ -28,7 +28,7 @@ namespace Wildfire.Timberborn.Fertilizer;
 
 internal enum FertilizerJobPhase { Idle, Fetching, Approaching, Ready, Ending }
 
-/// <summary>Finite native job. Reload cancels intent; native inventory independently requests recovery.</summary>
+/// <summary>Finite native job. Revalidate carried deliveries after load before falling back to stock recovery.</summary>
 public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComponent, IDeletableEntity
 {
     private static readonly ComponentKey Key = new("Wildfire.FertilizerJob");
@@ -196,14 +196,15 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool At(Vector3 point) => _navigation.InStoppingProximity(_navigator.CurrentAccessOrPosition(), point);
     private bool AtTarget(FertilizerJobTarget target) => target.TreeApproach is { } native
         ? _walk.HasArrivedAt(native) : At(target.Standing);
-    internal bool ResumeCarried(Workplace employer, BlockObject plant, FertilizerOrders.Lease order)
+    internal bool ResumeCarried(Workplace employer, BlockObject? plant, FertilizerOrders.Lease order, PlantingTrip? sowing = null)
     {
         if (!_field.TryObserve(out var observation) ||
-            !FertilizerJobTarget.TryCreate(employer, plant, null, order.Limit, observation, _indices, _columns, out var target))
+            !FertilizerJobTarget.TryCreate(employer, plant, sowing, order.Limit, observation, _indices, _columns, out var target))
             return Refuse("invalid_target");
         _target = target;
         _order = order;
         if (!CurrentJob || !NoReservations || !_satchel.AvailableForOrder) return AbandonOffer();
+        sowing?.Reserve();
         _source = null;
         _elapsedHours = 0;
         LastOutcome = null;

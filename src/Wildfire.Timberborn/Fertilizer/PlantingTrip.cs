@@ -19,6 +19,17 @@ internal sealed class PlantingTrip
         _spot = spot;
     }
 
+    // Native reservations are transient. A saved delivery may reclaim only
+    // its original plot if it is still offered to this type of planter.
+    internal static PlantingTrip? Restore(PlantingService planting, NativePlanting? finder,
+        Vector3Int plot, Func<string, bool> canPlant)
+    {
+        if (finder is null || planting.GetSpotAt(plot) is not { } spot || spot.PlantingBlocker ||
+            !canPlant(spot.ResourceToPlant)) return null;
+        var trip = new PlantingTrip(planting, finder, spot);
+        return trip.CanPlant ? trip : null;
+    }
+
     private bool _reserved;
     internal Vector3Int Ground => _spot.Coordinates;
     internal bool Current => _planting.GetResourceAt(Ground) == _spot.ResourceToPlant;

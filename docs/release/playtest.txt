@@ -149,7 +149,7 @@ Choose “Fertilize with ash” and mark a planting area or growing trees
 within reach of a farmhouse or forester. Workers can bring ash when
 planting or visit growing plants later. Select a plant to check its
 bonus. Save and reload during delivery. Reopen the tool after harvest.
-Can you spot the gold tiles where workers will maintain the soil?
+Check for a green preview, then gold on marked soil and plants.
 Try a cutaway on a stacked farm. Shift-drag to stop future deliveries.
 
 Look for dark, ashy wood on damaged buildings. Can you still spot them
