@@ -2870,3 +2870,20 @@ A second private Unity trial against the downloaded 0.1.0.91 assemblies added th
 The strongest case is a settlement with workers already on both levels and a long walk to the stairs. Keep the first runner moving when everyone starts below. These tests supplied the volunteers and the ledge geometry. They do not establish that a bell can recruit that formation or identify an unobstructed handoff in an ordinary settlement.
 
 At each of the four exchanges we separately interrupted the next volunteer, put smoke at their post or extinguished the target. All 12 attempts stopped the transfer. When the worker withdrew, the holder walked and threw once. In the smoke and spent-target cases the holder retained exactly one Water for recovery. These checks end before any deposit.
+
+### December 19 · When the Warden starts away from the station
+
+We replayed the [daytime oak review](../../scripts/qa/season/README.md#the-end-of-a-warden-shift) in Mac Experimental 1.1.2.9 with public package 0.1.0.91. The observer withheld five water from one paused copy. The same Warden started away from the station in both copies. The worker's position and task, simulation clock, seed, fire and air matched. Only the empty station warned about water in the review, station panel and first alert.
+
+| Fire steps from confirmation | Five water in stock | Empty at ignition |
+| --- | ---: | ---: |
+| Water available | 0 | 14 |
+| Loaded one unit | 11 | 14 |
+| Sprayed and put out the oak | 17 | 20 |
+| Response complete | 21 | 24 |
+| Restocked to five | 28 | 31 |
+| Shift ended | 32 | 32 |
+
+The district took 14 steps to deliver water. The Warden needed 11 steps to load even with water in stock, so the delay at the oak was only three steps. Both runs recorded the same 60 fire steps across 100 game ticks. The first difference in the active field came at step 17. Neither fire spread, and both oaks retained 13 units of base fuel.
+
+The [late shift pair](#december-18--water-three-steps-after-closing) started with the Warden already inside and only six steps left on duty. In that case the empty station missed the response entirely. These timings apply to this oak and district. They cannot predict the delay at a different workplace or rank the two factions.

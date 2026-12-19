@@ -1,5 +1,6 @@
 """Review the same in-range oak before and after a Warden's shift."""
 import csv
+from dataclasses import dataclass
 import json
 from pathlib import Path
 import re
@@ -138,6 +139,15 @@ def check_closure(folder, log, loc, before):
     print("Station closed at", sorted(hot), "and resumed watch with the same Warden and five water")
 
 
+@dataclass(frozen=True)
+class Response:
+    start: int
+    conditions: tuple
+    steps: dict
+    closing: int | None
+    spray: int | None
+
+
 def audit(folder, source):
     check_archive(folder)
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Source changed")
@@ -196,8 +206,8 @@ def audit(folder, source):
         saved = world(before.path)
         require(crew(saved, water=0) == assignment and sum(map(supply, saved["Entities"])) == 0,
                 "A crew or pack changed while preparing the shortage")
-        require((before.tick, before.time, before.phase, before.cells, before.air) ==
-                (stocked.tick, stocked.time, stocked.phase, stocked.cells, stocked.air), "Shortage changed the field")
+        require((before.tick, before.time, before.phase, before.seed, before.cells, before.air) ==
+                (stocked.tick, stocked.time, stocked.phase, stocked.seed, stocked.cells, stocked.air), "Shortage changed the field")
     elif delayed and not idle and not late:
         if mode == "standby":
             before = Reading(folder/"before-alarm.timber", 128)
@@ -309,6 +319,7 @@ def audit(folder, source):
             require((folder/f"tank-{phase}.png").stat().st_size > 0, "Missing selected Warden")
         require(samples == expected, "Warden tank display differs from the paid water trip")
         print("Selected Warden tank display", "verified" if current else "absent in earlier package")
+    extinguished = None
     # Day trials predating the water warning did not record pack transfers.
     if not missed and (delayed or mode == "empty" or (mode == "day" and "Wildfire.Burn.NoWater" in loc)):
         extinguished = next((tick for tick, row in steps.items()
@@ -322,29 +333,37 @@ def audit(folder, source):
     print(trial, "sprays", len(sprays), "peak flames", max(history), "after", len(history), "steps", history[-1],
           "oak fuel left", end.cells[root] & 15)
 
+    if trial in ("day", "empty", "late", "late-empty"):
+        # Compare the actual pre-ignition snapshots, after withholding
+        # water. On daytime calls the Warden can start away from the post.
+        station, worker = assignment
+        actor, = [e["Components"] for e in saved["Entities"] if e["Id"] == worker]
+        duty = actor["BehaviorManager"]
+        if late:
+            require(duty["RunningBehavior"] == station + ":WaitInsideIdlyWorkplaceBehavior",
+                    "Warden was away from the post")
+        conditions = (before.time, before.phase, before.seed, before.cells, before.air, observed,
+                      station, worker, actor["Character"]["Position"], duty["RunningBehavior"], duty["RunningExecutorId"])
+        closing = next((int(age) for age, hours, _ in phases if hours == "False"), None)
+        return Response(alarm, conditions, steps, closing, extinguished)
+
 
 def compare(stocked, empty, source):
-    for folder, mode in ((stocked, "late"), (empty, "late-empty")):
-        require((folder/"warden-shift").read_text() == mode, "Expected late and late-empty trials")
-        audit(folder, source)
+    modes = tuple((folder/"warden-shift").read_text() for folder in (stocked, empty))
+    require(modes in (("day", "empty"), ("late", "late-empty")), "Expected matched stocked and empty trials")
+    a, b = (audit(folder, source) for folder in (stocked, empty))
     require(digest(stocked/"player-package.json") == digest(empty/"player-package.json"), "Different packages")
-
-    def watch(folder):
-        before = Reading(folder/"late-watch.timber", 128)
-        data = world(before.path)
-        station, worker = crew(data)
-        actor, = [e["Components"] for e in data["Entities"] if e["Id"] == worker]
-        require(actor["BehaviorManager"]["RunningBehavior"] == station + ":WaitInsideIdlyWorkplaceBehavior",
-                "Warden was away from the post")
-        return worker, station, actor["Character"]["Position"], before.seed, before.phase, before.cells, before.air
-
-    require(watch(stocked) == watch(empty), "Different Warden, starting position or fire conditions")
-    a, b = (decode((folder/"cooling.bin").read_bytes()) for folder in (stocked, empty))
-    shot, = re.findall(r"^SHIFT_WATER age=(\d+) stock=4 loaded=False$", (stocked/"game.log").read_text(), re.M)
-    start = Reading(stocked/"late-watch.timber", 128).tick
-    require(a.keys() == b.keys() and next((tick-start for tick in a if a[tick] != b[tick]), None) == int(shot),
+    require(a.start == b.start and a.conditions == b.conditions,
+            "Different Warden, task, starting position, clock or fire conditions")
+    require(a.closing == b.closing == (6 if modes[0] == "late" else 32), "Unexpected shift end")
+    require(a.spray is not None, "Missing stocked spray record")
+    if modes[0] == "day":
+        require(b.spray is not None and a.spray < b.spray < a.start + a.closing,
+                "Expected both daytime sprays in order before closing")
+    require(a.steps.keys() == b.steps.keys() and
+            next((tick for tick in a.steps if a.steps[tick] != b.steps[tick]), None) == a.spray,
             "Expected the first active field difference on the stocked Warden's spray")
-    print("Same watch and field until spray at", shot)
+    print("Same watch and field until spray at", a.spray-a.start)
 
 
 if __name__ == "__main__":
