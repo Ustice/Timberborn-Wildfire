@@ -1,5 +1,5 @@
 """Account for Fire Bell water without attributing the district's other withdrawals to the crew."""
-from collections import Counter, deque
+from collections import Counter, defaultdict, deque
 from dataclasses import dataclass, field
 import re
 
@@ -31,6 +31,7 @@ class BucketFlow:
     throws: Counter = field(default_factory=Counter)
     deposits: Counter = field(default_factory=Counter)
     carried: dict = field(default_factory=dict)
+    events: dict[str, list[str | Handoff]] = field(default_factory=lambda: defaultdict(list))
     tank_throws: int = 0
     tank_returns: int = 0
 
@@ -69,6 +70,7 @@ def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoff
 
         if amount == 1:
             require(owner not in flow.carried and free == 1, "Duplicate or reserved bucket")
+            flow.events[owner].append("fill")
             if change == "Open":
                 require(owner in pending and source == "-", "Unexpected opening bucket")
                 pending.remove(owner)
@@ -98,10 +100,14 @@ def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoff
                 events.popleft()
                 flow.carried[move.receiver] = origin
                 flow.handoffs.append(move)
+                flow.events[owner].append(move)
+                flow.events[move.receiver].append(move)
             elif change == "Consumed":
+                flow.events[owner].append("throw")
                 flow.throws[owner] += 1
                 flow.tank_throws += from_tank
             else:
+                flow.events[owner].append("deposit")
                 flow.deposits[owner] += 1
                 flow.tank_returns += from_tank
         previous_debit = None
@@ -116,15 +122,19 @@ def check_buckets(flow, rows, pours):
     """Check the stock, executor and application records against each other."""
     hits = Counter(row[1] for row in rows if row[6] != "-")
     require(flow.throws == hits and sum(hits.values()) == len(pours), "Missing paid throws")
-    active, fills = set(), Counter()
-    for _, worker, _, loaded, *_ in rows:
+    # Stock callbacks and duty observations can visit workers in different
+    # orders. For each individual, every full/empty transition must agree.
+    active = set()
+    events = defaultdict(list)
+    sent = {(m.tick, m.sender): m for m in flow.handoffs}
+    received = {(m.tick, m.receiver): m for m in flow.handoffs}
+    for tick, worker, _, loaded, _, _, point, *_ in rows:
+        key = int(tick), worker
         if loaded == "True" and worker not in active:
             active.add(worker)
-            fills[worker] += 1
-        if loaded == "False":
-            active.discard(worker)
-    expected = Counter(worker for worker, _ in flow.pickups)
-    expected.update(move.receiver for move in flow.handoffs)
-    expected.update(flow.opening)
-    require(fills == expected and active == flow.carried.keys(),
-            "Bucket stock disagrees with worker history")
+            events[worker].append(received.get(key, "fill"))
+        elif loaded == "False" and worker in active:
+            active.remove(worker)
+            events[worker].append(sent.get(key, "throw" if point != "-" else "deposit"))
+    require(events == flow.events and active == flow.carried.keys(),
+            "Bucket stock and worker history disagree on transfer order")

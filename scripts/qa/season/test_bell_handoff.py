@@ -64,3 +64,20 @@ class BellHandoffTests(unittest.TestCase):
                      [CARRIER, WAIT, RECEIVE, APPLY], [CARRIER, WAIT, HOME]):
             with self.subTest(rows=rows), self.assertRaises(ValueError):
                 water_trips(rows, [], ignition=0, handoffs=[PASS])
+
+    def test_two_buckets_cannot_trade_outcomes_in_the_same_worker_history(self):
+        # Counts alone match even when the volunteer returns the passed bucket
+        # and throws the next one instead of the other way round.
+        refill = FILL.replace(LOWER, UPPER)
+        deposit = GIVE.replace(LOWER, UPPER)
+        rows = [CARRIER, WAIT, HOME, RECEIVE, APPLY,
+                duty(23, UPPER, "ApproachingFire", full=True),
+                duty(26, UPPER, "Returning", full=True),
+                duty(31, UPPER, "Idle", bound=False)]
+        pours = water_trips(rows, [], ignition=0, handoffs=[PASS])
+        def match(first, second):
+            flow = audit_water([FILL, GIVE, TAKE, first, refill, second], {}, {}, allow_tank=False, handoffs=[PASS])
+            check_buckets(flow, rows, pours)
+        match(THROW, deposit)
+        with self.assertRaisesRegex(ValueError, "order"):
+            match(deposit, THROW)
