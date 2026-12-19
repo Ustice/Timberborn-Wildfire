@@ -7,7 +7,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     where TSimulator : class, IGpuFireSimulator, IFireSimSnapshotSimulator, IDisposable
 {
     private sealed record RestorePlan(TimberbornOwnedRestoreObservation Observation, TimberbornOwnedConsequenceSnapshot History,
-        TimberbornConsequencePersistenceSnapshot Damage, bool MembershipChanged, Action ValidateUnchanged);
+        TimberbornConsequencePersistenceSnapshot Damage, bool RequireExistingBindings, Action ValidateUnchanged);
 
     // A native save can advance while Wildfire is unavailable. Use the same
     // presence evidence as a running settlement, including every retired ID.
@@ -26,7 +26,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             if (observed.Current.CurrentWorld.Grid != grid)
                 throw new ArgumentException("Native observation belongs to a different restored grid.");
             var plan = TimberbornOwnedMembershipPlan.Build(history, snapshot.Consequences, observed);
-            return new(observed.Current, plan.History, plan.Consequences, !ReferenceEquals(history, plan.History), () =>
+            return new(observed.Current, plan.History, plan.Consequences, RequireExistingBindings: false, () =>
             {
                 if (!observed.SameReadings(captureDuringScope(grid, ids)))
                     throw new ArgumentException("Native world changed during complete restore staging.");
@@ -50,7 +50,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             var observed = captureDuringScope(grid, ids)
                 ?? throw new InvalidOperationException("No complete native restore observation returned.");
             observed.RequireSupported(ids);
-            return new(observed, history, snapshot.Consequences, false, () =>
+            return new(observed, history, snapshot.Consequences, RequireExistingBindings: true, () =>
             {
                 var final = captureDuringScope(grid, ids)
                     ?? throw new InvalidOperationException("No final complete native restore observation returned.");
@@ -85,13 +85,11 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 restore.Damage, observation.RetainedBodies, observation.InventoryDeclarations);
             // Only current baseline material and definition parts are reconstructed. Saved ambient
             // fields, body accounting and GPU active/archive history are not initial inputs again.
-            var baseline = TimberbornMaterialBaseline.FromEnvironment(observation.CurrentWorld.Environment);
-            var registry = new TimberbornNativeMaterialRegistry(baseline);
-            registry.RestoreBindings(material.Bindings);
-            if (restore.MembershipChanged)
-                TimberbornHarvestedTreeMaterial.BindInitialFootprints(registry, observation.RetainedBodies);
-            registry.Reconcile(projection.Projections, Array.Empty<Guid>());
-            if (!restore.MembershipChanged) RequireUnchangedBindings(material.Bindings, registry.CaptureBindings());
+            // A cut can leave logs on the same tree ID. Native admission proves
+            // that transition even when no owner joined or left the settlement.
+            var registry = RestoreRegistry(observation.CurrentWorld.Environment, material.Bindings,
+                observation.RetainedBodies, projection.Projections);
+            if (restore.RequireExistingBindings) RequireUnchangedBindings(material.Bindings, registry.CaptureBindings());
             TSimulator? simulator = null;
             try
             {

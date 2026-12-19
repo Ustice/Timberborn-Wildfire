@@ -181,22 +181,24 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 ? Registry.Baseline : TimberbornMaterialBaseline.FromEnvironment(environment);
             var next = Registry.Rebuild(baseline, projections);
 #if WILDFIRE_VERIFY_PROJECTION
-            var full = Restore();
+            var full = RestoreRegistry(environment, bindings, bodies, projections);
             RequireUnchangedBindings(full.CaptureBindings(), next.CaptureBindings());
             CompareMaterial(full, next);
 #endif
             return next;
         }
-        return Restore();
+        return RestoreRegistry(environment, bindings, bodies, projections);
+    }
 
-        TimberbornNativeMaterialRegistry Restore()
-        {
-            var restored = new TimberbornNativeMaterialRegistry(TimberbornMaterialBaseline.FromEnvironment(environment));
-            restored.RestoreBindings(bindings);
-            TimberbornHarvestedTreeMaterial.BindInitialFootprints(restored, bodies);
-            restored.Reconcile(projections, Array.Empty<Guid>());
-            return restored;
-        }
+    private static TimberbornNativeMaterialRegistry RestoreRegistry(TimberbornInitialEnvironmentCapture environment,
+        TimberbornMaterialBindingSnapshot bindings, IReadOnlyList<TimberbornInitialMaterialBody> bodies,
+        IReadOnlyList<TimberbornMaterialProjection> projections)
+    {
+        var restored = new TimberbornNativeMaterialRegistry(TimberbornMaterialBaseline.FromEnvironment(environment));
+        restored.RestoreBindings(bindings);
+        TimberbornHarvestedTreeMaterial.BindInitialFootprints(restored, bodies);
+        restored.Reconcile(projections, Array.Empty<Guid>());
+        return restored;
     }
 
     private sealed record OwnedWorldCheckpoint(FireSimSnapshot Simulation, TimberbornMaterialBindingSnapshot Bindings,

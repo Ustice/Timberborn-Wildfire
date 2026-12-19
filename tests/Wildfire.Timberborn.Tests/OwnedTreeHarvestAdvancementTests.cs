@@ -8,6 +8,55 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Fact]
+    public void NativeRestoreAdmitsWoodFromATreeCutDuringAnOutageWithoutOtherSettlementChanges()
+    {
+        using var f = new Fixture([HarvestTree(false, 0)]);
+        var saved = f.SaveNative();
+        f.Native.InventoryAvailable.Add(A);
+        f.Native.Amounts[A] = 4;
+        f.Current = HarvestObservation(4);
+
+        using var restored = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareNativeRestore(
+            saved, snapshot => new(snapshot), f.CaptureLifecycle, f.Effects, f.Guard);
+        var expected = f.SaveNative();
+        var actual = restored.Capture(saved.AshField, saved.BeaverBehavior);
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(expected), TimberbornWildfirePersistenceCodec.Encode(actual));
+        Assert.Equal(0, restored.Simulator.Uploads);
+        f.AssertCompleteRestore(actual);
+        Assert.NotNull(restored.AdvanceNativeWorld(f.CaptureLifecycle));
+        var simulation = restored.Simulator.CaptureSnapshot();
+        Assert.Equal(3, simulation.MaterialAuthority.Archives.Length);
+        Assert.Equal(2, PackedCell.Fuel(simulation.Cells[3]));
+        Assert.Equal(0u, simulation.TargetIds[4]);
+        Assert.Equal(0u, simulation.TargetIds[5]);
+        Assert.Empty(f.Native.InventoryCalls);
+    }
+
+    [Fact]
+    public void NativeRestoreRequiresStableHarvestEvidenceAndCannotResurrectTheTree()
+    {
+        using var f = new Fixture([HarvestTree(false, 0)]);
+        var standing = f.Current;
+        var saved = f.SaveNative();
+        f.Current = HarvestObservation(4);
+        Assert.Throws<ArgumentException>(() => f.AssertCompleteRestore(saved));
+
+        f.AfterCapture = () => f.Current = HarvestObservation(3);
+        Assert.Throws<ArgumentException>(() => Restore(saved));
+        f.AfterCapture = null;
+        var harvested = f.SaveNative();
+        f.Current = standing;
+        Assert.Throws<NotSupportedException>(() => Restore(harvested));
+        Assert.Empty(f.Native.InventoryCalls);
+
+        void Restore(TimberbornWildfirePersistenceSnapshot snapshot)
+        {
+            using var restored = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareNativeRestore(
+                snapshot, sim => new(sim), f.CaptureLifecycle, f.Effects, f.Guard);
+        }
+    }
+
+    [Fact]
     public void HarvestChecksFindReturningTreesAmongUnsortedBindingsAndAbsentOwners()
     {
         var live = ObserveBodies([Tree(C, 5), Tree(A, 3), Tree(B, 4)]);
