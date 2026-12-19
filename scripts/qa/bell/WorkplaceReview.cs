@@ -24,7 +24,9 @@ public sealed partial class BellObserver
                 speed.ChangeSpeed(2);
                 break;
             case FlagCheck.Fetch:
-                if (actor.Phase != BorrowedDutyPhase.FetchingWater || !actor.NativeExecutionOwned) return;
+                // The actor can accept a call after the panel update. Wait
+                // through layout just as for the empty return below.
+                if (actor.Phase != BorrowedDutyPhase.FetchingWater || !actor.NativeExecutionOwned || held < 3) return;
                 CheckFlag("away", true);
                 break;
             case FlagCheck.Click:
@@ -66,7 +68,9 @@ public sealed partial class BellObserver
             root.resolvedStyle.display != DisplayStyle.Flex || label.worldBound.width <= 0 || label.text != expected ||
             button.resolvedStyle.display != (away ? DisplayStyle.Flex : DisplayStyle.None) ||
             (away && (button.worldBound.width <= 0 || button.text != loc.T("Wildfire.FireBell.ShowVolunteer"))))
-            throw new InvalidDataException($"Unexpected flag panel {stage} label={label.text} button={button.resolvedStyle.display}");
+            throw new InvalidDataException($"Unexpected flag panel {stage} root={root.resolvedStyle.display} " +
+                $"label={label.text} expected={expected} width={label.worldBound.width} " +
+                $"button={button.resolvedStyle.display} text={button.text} width={button.worldBound.width}");
         Debug.Log($"BELL workplace {stage} label={label.text}");
         ScreenCapture.CaptureScreenshot(FileAt($"flag-{stage}.png"));
     }
