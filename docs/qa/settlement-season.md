@@ -3074,3 +3074,24 @@ The ledge saved a trip to the stairs. Adding the level pass took one more fire s
 In a separate run the inventor’s workplace withdrew permission at 17. The inventor left empty and was off duty by 22. The rear volunteer walked the last tile, passed straight up at 19 and the upper volunteer threw at 21. The second fire began after 40 quiet steps in each trial. All four private crews used ordinary runners for that fire, made one throw and returned two unused buckets. Across both alarms each private run accounted for five shore fills and ended with empty packs. The second alarms started at different times with different available workers.
 
 The three-worker route remains a private prototype. A frame captured at the handoff showed the filled marker over the sender while the middle worker already held the water. Check visual timing and loading midway through the line before considering a playtest.
+
+### December 19 · Does slowing a full bucket help a three-beaver line?
+
+**Keep the current bucket speed for the next colony trial.** On level ground, applying the ordinary carrying penalty to a full bucket let a line tie runners on the first throw. By the time the line delivered its second bucket, runners had already delivered all three. The useful advantage came from passing up a ledge when a volunteer could reach the high side quickly.
+
+We ran the Mac 0.1.0.95 assemblies in a private Unity fixture with Timberborn's walkers, paths, shore withdrawals, equipment transfers and throw receipts. The fixture supplied a fixed flame, assigned three volunteers and ended each job with a walk back to its starting position. Two volunteers began at the bank. The third started at one of two positions on the level route or nine along the stair route. The line passed from the bank to a neighbor and then to the thrower, who walked the last two tiles and came back for the next bucket. A separate trial used two carriers walking the first tile and passing directly to the thrower.
+
+Times are **native game ticks to first / third throw** across five offsets of the fire clock. A higher number means later water. The slower variant asked the native speed manager to use the ordinary loaded speed of 1.35 instead of 2.7 while the equipment held Water. The public package keeps 2.7 in this fixture.
+
+| Path to throwing spot | Third volunteer starts | Runners | Line | Slower runners | Slower line |
+| --- | --- | --- | --- | --- | --- |
+| Four level tiles | Bank | 4–5 / 7–8 | 6–7 / 16–17 | 7–8 / 10–11 | 7–8 / 20–21 |
+| 16.4 tiles by stairs | Bank | 12–13 / 15–16 | 13–14 / 23–24 | 22–23 / 25–26 | 14–15 / 27–28 |
+| Same stairs | Lower landing, seven tiles from bank | 12–13 / 17–18 | 8–9 / 18–19 | 22–23 / 27–28 | 9–10 / 22–23 |
+| Same stairs | Throwing spot | 12–13 / 23–24 | 6–7 / 16–17 | 22–23 / 33–34 | 7–8 / 20–21 |
+
+At current speed with one worker starting at the uphill throwing spot, the line used 44–47 volunteer-ticks through the walk home, compared with 71–74 for runners. With all three starting at the bank it used 75–78 versus 73–77. Compare the receiver's route to the high side with the carriers' routes to the foot before assigning a post.
+
+The extra level pass saved about 3.5 tiles of combined movement over three buckets. It changed neither the throw times nor the sum of all three duty durations in any of 110 matched pairs. That tie is specific to this short approach. In the [settlement trial](#december-19--three-beavers-in-a-line) the additional pass cost one fire step.
+
+Each sweep accounted for 990 withdrawals, 990 passes and 990 applications across 330 trials. Every worker finished at the original position within stopping tolerance, empty and released from the return binding. A fresh run reproduced all recorded timings. These measurements exclude recruiting, changing hazards and production after release. They do not predict how many trees survive.
