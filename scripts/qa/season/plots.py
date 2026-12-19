@@ -4,7 +4,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from check import check_archive, digest, require
+from check import check_archive, digest, observed_steps, require
 from crop import sample
 from deck import at, world
 from food import audit_food
@@ -103,7 +103,7 @@ def audit(folder, source):
                     growth[cell] = active["GrowthProgress"]
             strength = (reading.air[cell] >> 9) & 63
             require(strength == expected_ash, "Observed soil and saved dose disagree")
-    ticks = [int(t) for t in re.findall(r"^wildfire_timberborn_runtime_dispatched game_update_id=\d+ tick=(\d+) ", log, re.M)]
+    ticks = [tick for _, tick in observed_steps(folder, log)]
     require(ticks == list(range(1905, reading.tick + 1)), "Dispatch gap")
     for cell, rows in events.items():
         print("Plot", SITES[cell], "day 220 progress", growth.get(cell), rows)
