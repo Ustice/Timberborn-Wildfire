@@ -6,7 +6,7 @@ internal readonly record struct SoapFrame(float X, float Height, float Z, float 
 // Stop emitting on exit, but let already airborne bubbles finish their flight.
 internal sealed class SoapMotion
 {
-    internal const int Count = 14;
+    internal const int Count = 16;
     private const float PopTime = .17f;
     private float _age;
     private float _stop;
@@ -31,7 +31,7 @@ internal sealed class SoapMotion
         float flight = .86f + .71f * Unit(key);
         float cycle = flight + PopTime + .08f + .29f * Unit(key + 1);
         // A few suds are visible on the first frame, low on the fur.
-        float first = (index - 3) * .103f;
+        float first = (index - 3) * .09f;
         if (_age < first) return default;
         int lap = (int)((_age - first) / cycle);
         float birth = first + lap * cycle;

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Timberborn.CameraSystem;
 using Timberborn.EnterableSystem;
 using Timberborn.TimeSystem;
 using UnityEngine;
@@ -10,7 +11,7 @@ namespace Wildfire.Research;
 
 // A real one-bar dish, two autonomous visitors. Inspect the actual renderers
 // through the first wash and ensure no lather follows the next visitor.
-internal sealed class ShowerSequence
+internal sealed class ShowerSequence(CameraService camera)
 {
     private bool occupied, saved;
     private int visit, samples, bursts;
@@ -69,6 +70,10 @@ internal sealed class ShowerSequence
         }
         else if (visit == 1 && samples < 85)
             FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"lather-{samples:D2}.png"));
+        else if (visit == 1 && samples == 86)
+            camera.RestoreState(new CameraState(new Vector3(20.5f, 3.68f, 22.5f), .4f, -58, 45));
+        else if (visit == 1 && samples is 96 or 103 or 110)
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"wide-{samples}.png"));
         return false;
     }
 }

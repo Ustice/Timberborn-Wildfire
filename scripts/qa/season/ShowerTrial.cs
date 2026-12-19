@@ -44,7 +44,7 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
         var mode = File.ReadAllText(Path.Combine(GroveDrill.Directory, "soap"));
         if (mode == "visitors")
         {
-            sequence = new ShowerSequence();
+            sequence = new ShowerSequence(camera);
             mode = "visit";
         }
         film = mode == "suds";

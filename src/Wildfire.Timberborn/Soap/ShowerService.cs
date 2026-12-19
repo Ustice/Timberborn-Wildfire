@@ -57,7 +57,7 @@ public sealed class ShowerService : ITickableSingleton, ILateTickable, IUpdatabl
             {
                 if (!effect.Visible) continue;
                 effect.Draw(Time.unscaledDeltaTime, _speed.CurrentSpeed, facing,
-                    _shell ??= BubbleCloud.CreateSprite(), _burst ??= BubbleCloud.CreateSprite(burst: true));
+                    _shell ??= BubbleCloud.CreateSprite(BubbleSprite.Soap), _burst ??= BubbleCloud.CreateSprite(BubbleSprite.Pop));
                 _visible |= effect.Visible;
             }
         }

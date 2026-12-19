@@ -2,15 +2,18 @@ using UnityEngine;
 
 namespace Wildfire.Timberborn.Visuals;
 
-// The Warden spray and showers share a bubble texture but have different motion.
+internal enum BubbleSprite { Foam, Soap, Pop }
+
+// The Warden spray uses a lighter film than the smaller shower bubbles.
 internal sealed class BubbleCloud
 {
     private readonly GameObject root;
     private readonly Sprite ownedSprite;
     private readonly Transform[] bubbles = new Transform[21];
-    internal static Sprite CreateSprite(bool burst = false)
+    internal static Sprite CreateSprite(BubbleSprite kind)
     {
         const int size = 96;
+        bool soap = kind == BubbleSprite.Soap;
         var texture = new Texture2D(size, size, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
         var pixels = new Color32[size * size];
         for (int y = 0; y < size; y++)
@@ -18,7 +21,7 @@ internal sealed class BubbleCloud
         {
             Vector2 p = new Vector2(x + .5f, y + .5f) / (size / 2f) - Vector2.one;
             float radius = p.magnitude;
-            if (burst)
+            if (kind == BubbleSprite.Pop)
             {
                 // Leave a broken crown of bright droplets as the film ruptures.
                 float angle = Mathf.Atan2(p.y, p.x);
@@ -29,12 +32,13 @@ internal sealed class BubbleCloud
                 pixels[y * size + x] = new Color(.87f, .98f, 1, coverage);
                 continue;
             }
-            float rim = Mathf.SmoothStep(0, 1, (radius - .78f) / .14f);
-            float shine = Mathf.Clamp01((.21f - (p - new Vector2(-.36f, .48f)).magnitude) * 22);
+            float rim = Mathf.SmoothStep(0, 1, (radius - (soap ? .73f : .78f)) / .14f);
+            float shine = Mathf.Clamp01(((soap ? .24f : .21f) - (p - new Vector2(-.36f, .48f)).magnitude) * 22);
             float sparkle = Mathf.Clamp01((.09f - (p - new Vector2(-.08f, .66f)).magnitude) * 30);
             Color shell = Color.Lerp(new Color(.46f, .93f, 1f), new Color(1f, .93f, .85f), (p.y + 1) / 2);
             Color color = Color.Lerp(shell, Color.white, shine + sparkle + .28f * rim);
-            color.a = Mathf.Clamp01(.13f + .58f * rim + shine + sparkle) * Mathf.Clamp01((.99f - radius) * 20);
+            float film = soap ? .24f + .68f * rim : .13f + .58f * rim;
+            color.a = Mathf.Clamp01(film + shine + sparkle) * Mathf.Clamp01((.99f - radius) * 20);
             pixels[y * size + x] = color;
         }
         texture.SetPixels32(pixels);
@@ -45,7 +49,7 @@ internal sealed class BubbleCloud
     internal BubbleCloud(string name)
     {
         root = new GameObject(name) { hideFlags = HideFlags.DontSave };
-        var sprite = ownedSprite = CreateSprite();
+        var sprite = ownedSprite = CreateSprite(BubbleSprite.Foam);
         for (int i = 0; i < bubbles.Length; i++)
         {
             var bubble = new GameObject("Bubble") { hideFlags = HideFlags.DontSave };
