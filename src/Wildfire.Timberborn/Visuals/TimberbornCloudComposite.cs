@@ -16,6 +16,7 @@ internal sealed class TimberbornCloudComposite : ScriptableRenderPass, IDisposab
     private readonly ComputeBuffer _steamArgs;
     private readonly ITimberbornFireLogSink _log;
     private Camera? _camera;
+    private bool _fadeSmoke;
     private int _width;
     private int _height;
 
@@ -34,9 +35,12 @@ internal sealed class TimberbornCloudComposite : ScriptableRenderPass, IDisposab
 
     internal void Suspend() => _camera = null;
 
-    public void Update(float intensity)
+    public void Update(float intensity, bool fadeSmoke)
     {
-        _smoke.SetFloat("_OpacityLimit", Mathf.Clamp01(.78f * intensity));
+        _fadeSmoke = fadeSmoke;
+        float limit = Mathf.Clamp01(.78f * intensity);
+        _smoke.SetFloat("_OpacityLimit", fadeSmoke ? limit * .23f : limit);
+        if (fadeSmoke) _steam.SetFloat("_OpacityLimit", limit);
         _camera = Camera.main;
     }
 
@@ -77,9 +81,19 @@ internal sealed class TimberbornCloudComposite : ScriptableRenderPass, IDisposab
             commands.ClearRenderTarget(false, true, Color.clear);
             commands.DrawProceduralIndirect(Matrix4x4.identity, pass.Owner._smoke, 0,
                 MeshTopology.Triangles, pass.Owner._smokeArgs);
+            // Limit the finished plume. Lowering the opacity of individual
+            // puffs still hides the ground when many layers overlap. Reuse
+            // the same target for steam so the toggle never fades steam.
+            if (pass.Owner._fadeSmoke)
+            {
+                commands.Blit((RTHandle)pass.Clouds, (RTHandle)pass.Color, pass.Owner._smoke, 1);
+                context.cmd.SetRenderTarget(pass.Clouds);
+                commands.ClearRenderTarget(false, true, Color.clear);
+            }
             commands.DrawProceduralIndirect(Matrix4x4.identity, pass.Owner._steam, 0,
                 MeshTopology.Triangles, pass.Owner._steamArgs);
-            commands.Blit((RTHandle)pass.Clouds, (RTHandle)pass.Color, pass.Owner._smoke, 1);
+            var composite = pass.Owner._fadeSmoke ? pass.Owner._steam : pass.Owner._smoke;
+            commands.Blit((RTHandle)pass.Clouds, (RTHandle)pass.Color, composite, 1);
         });
 
         if (_width == descriptor.width && _height == descriptor.height) return;

@@ -28,6 +28,11 @@ def audit(folder, source):
         require((saved.cells, saved.air, saved.tick, saved.phase, saved.time) ==
                 (start.cells, start.air, start.tick, start.phase, paused_time), "Paused simulation changed")
     if plume:
+        fades = re.findall(r"^SMOKEFADE (\w+) fade=(\w+) heat=(\w+)", log, re.M)
+        require(fades == [("full", "False", "False"), ("faded", "True", "False"), ("normal", "False", "False")],
+                "Smoke opacity sequence did not leave the diagnostic map closed")
+        for name, *_ in fades:
+            require((folder/f"{name}.png").is_file(), "Missing smoke opacity comparison")
         column = [(a >> 3 & 7, a >> 6 & 7, z)
                   for z, a in enumerate(start.air[65 + 54 * size::size * size]) if a & 56]
         density = max(column, key=lambda r: (r[0], r[2]))

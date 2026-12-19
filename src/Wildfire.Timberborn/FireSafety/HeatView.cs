@@ -33,6 +33,9 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     private readonly InputService _input;
     private readonly HeatViewShortcut _shortcut;
     private BindableToggle? _binding;
+    private BindableToggle? _smokeBinding;
+    private VisualElement _smokeRoot = null!;
+    private Toggle _smokeToggle = null!;
     private FieldPoint? _hover;
     private readonly EventBus _events;
     private readonly TimberbornFireRuntime _runtime;
@@ -67,20 +70,14 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
 
     public void Load()
     {
-        _root = _views.LoadVisualElement("Common/SquareToggle");
-        // SquareToggle can be the toggle itself. Keep its native name for USS.
-        _toggle = _root as Toggle ?? _root.Q<Toggle>("Toggle");
-        if (_toggle is null)
+        (_root, _toggle) = CreateToggle("wildfire-heat-view", "HeatSensor");
+        (_smokeRoot, _smokeToggle) = CreateToggle("wildfire-smoke-fade", "AirQualitySensor");
+        if (_toggle == null || _smokeToggle == null)
         {
-            Debug.LogWarning("Wildfire heat view unavailable. Missing native square toggle.");
+            Debug.LogWarning("Wildfire view unavailable. Missing native square toggle.");
             return;
         }
-        _root.AddToClassList("wildfire-heat-view");
-        var icon = new Image { sprite = _assets.Load<Sprite>("Sprites/FireResponse/HeatSensor"),
-            pickingMode = PickingMode.Ignore };
-        icon.style.position = Position.Absolute;
-        icon.style.left = icon.style.top = icon.style.right = icon.style.bottom = 3;
-        _toggle.Add(icon);
+        _smokeToggle.SetValueWithoutNotify(false);
         _tiles = new FieldTiles(_terrain);
         _controls = new FieldLegend(_loc, FindPeak, ChangeLayer, _sparks.CreateRow(_tips));
         _controls.RegisterTips(_tips);
@@ -90,13 +87,28 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         _events.Register(this);
     }
 
+    private (VisualElement, Toggle) CreateToggle(string style, string iconName)
+    {
+        var root = _views.LoadVisualElement("Common/SquareToggle");
+        var toggle = root as Toggle ?? root.Q<Toggle>("Toggle");
+        root.AddToClassList(style);
+        var icon = new Image { sprite = _assets.Load<Sprite>("Sprites/FireResponse/" + iconName),
+            pickingMode = PickingMode.Ignore };
+        icon.style.position = Position.Absolute;
+        icon.style.left = icon.style.top = icon.style.right = icon.style.bottom = 3;
+        toggle?.Add(icon);
+        return (root, toggle!);
+    }
+
     [OnEvent]
     public void OnShowPrimaryUI(ShowPrimaryUIEvent _)
     {
         if (_shown) return;
         _binding = _shortcut.Connect(_root, _toggle, Show);
+        _smokeBinding = _shortcut.ConnectSmoke(_smokeRoot, _smokeToggle, fade => _runtime.FadeSmoke = fade);
         SetAvailable(_runtime.IsWildfireEnabled());
         _layout.AddTopRightButton(_root, 5);
+        _layout.AddTopRightButton(_smokeRoot, 6);
         _layout.AddAbsoluteItem(_legend);
         // Absolute-items sits in front of the toolbar and entity panels.
         // Put the map beneath the other children of the same game UI.
@@ -109,7 +121,11 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         // Hiding the root alone leaves native keyboard input active.
         _root.style.display = enabled ? DisplayStyle.Flex : DisplayStyle.None;
         _toggle.SetEnabled(enabled);
-        if (!enabled) _toggle.value = false;
+        _smokeRoot.style.display = enabled ? DisplayStyle.Flex : DisplayStyle.None;
+        _smokeToggle.SetEnabled(enabled);
+        if (enabled) return;
+        _toggle.value = false;
+        _smokeToggle.value = false;
     }
 
     private void Show(bool enabled)
@@ -195,6 +211,10 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         _shown = false;
         _binding?.Unbind();
         _binding = null;
+        _smokeBinding?.Unbind();
+        _smokeBinding = null;
+        _runtime.FadeSmoke = false;
+        _smokeRoot?.RemoveFromHierarchy();
         _sparks.Cancel();
         _root?.RemoveFromHierarchy();
         _legend?.RemoveFromHierarchy();

@@ -223,7 +223,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
 #endif
     }
 
-    public void OnUpdate(int maxVisibleLevel)
+    public void OnUpdate(int maxVisibleLevel, bool fadeSmoke = false)
     {
         if (!_initialized)
         {
@@ -286,7 +286,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         // GPU-driven draw calls — no per-frame CPU work below this line.
         Graphics.DrawProceduralIndirect(
             _flameMaterial!, _gridBounds, MeshTopology.Triangles, _flameArgsBuffer!);
-        _cloudComposite!.Update(_appliedVisualIntensity > 0 ? _appliedVisualIntensity : _options.VisualIntensityScale);
+        _cloudComposite!.Update(_appliedVisualIntensity > 0 ? _appliedVisualIntensity : _options.VisualIntensityScale, fadeSmoke);
     }
 
     public void SeedSmoothedFieldsFromRestoredBuffers(uint tick)

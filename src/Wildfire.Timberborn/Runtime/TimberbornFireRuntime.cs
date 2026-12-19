@@ -268,6 +268,9 @@ public sealed partial class TimberbornFireRuntime :
             $"preserved_original={(InitializationState != TimberbornRuntimeInitializationState.Ready).ToString().ToLowerInvariant()}");
     }
 
+    // A view preference for the current settlement session only.
+    internal bool FadeSmoke { get; set; }
+
     public void UpdateSingleton()
     {
         if (_resources.IsIndeterminate) return;
@@ -282,7 +285,7 @@ public sealed partial class TimberbornFireRuntime :
 
         if (_dispatcher is null || _ownedSession is not null)
         {
-            _gpuIndirectRenderer?.OnUpdate(_levels.MaxVisibleLevel);
+            _gpuIndirectRenderer?.OnUpdate(_levels.MaxVisibleLevel, FadeSmoke);
             if (_ownedSession is { } session) session.Simulator.PrepareBaseline(session.Registry);
             return;
         }
@@ -291,7 +294,7 @@ public sealed partial class TimberbornFireRuntime :
         TimeSpan elapsed = TimeSpan.FromSeconds(Math.Max(0d, Time.deltaTime));
         _nativeBoundaryUpdates.Update(new TimberbornFireUpdate(_gameUpdateId, elapsed),
             _resources.RequiresSettledWater, DispatchFireUpdate);
-        _gpuIndirectRenderer?.OnUpdate(_levels.MaxVisibleLevel);
+        _gpuIndirectRenderer?.OnUpdate(_levels.MaxVisibleLevel, FadeSmoke);
     }
 
     // Native update supplies time above; this dispatch/completion path itself does not read Unity time.
