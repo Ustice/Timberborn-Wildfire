@@ -1,0 +1,73 @@
+using System;
+using System.IO;
+using System.Linq;
+using Timberborn.EnterableSystem;
+using Timberborn.TimeSystem;
+using UnityEngine;
+using Wildfire.Timberborn.Soap;
+
+namespace Wildfire.Research;
+
+// A real one-bar dish, two autonomous visitors. Inspect the actual renderers
+// through the first wash and ensure no lather follows the next visitor.
+internal sealed class ShowerSequence
+{
+    private bool occupied, saved;
+    private int visit, samples, bursts;
+    private float entered, next;
+
+    public bool Observe(ShowerVisit shower, Action<string> checkpoint, SpeedManager speed, Action quit)
+    {
+        if (!shower.GetComponent<Enterable>().EnterersInside.Any())
+        {
+            if (!occupied) return false;
+            if (!saved || samples < 4 || visit == 1 && bursts == 0)
+                throw new InvalidDataException($"Incomplete wash {visit} samples={samples} bursts={bursts}");
+            Debug.Log($"SUDS exit={visit} samples={samples} bursts={bursts}");
+            occupied = false;
+            if (visit == 2)
+            {
+                Debug.Log("SUDS complete");
+                quit();
+                return true;
+            }
+            speed.ChangeSpeed(3);
+            return false;
+        }
+        if (!occupied)
+        {
+            occupied = true;
+            visit++;
+            saved = false;
+            samples = bursts = 0;
+            entered = Time.unscaledTime;
+            next = entered + .12f;
+            speed.ChangeSpeed(1);
+        }
+        if (!saved && shower.Progress > 0)
+        {
+            checkpoint($"shower-{visit}");
+            saved = true;
+            speed.ChangeSpeed(1);
+        }
+        float now = Time.unscaledTime;
+        if (now < next) return false;
+        next = now + .095f;
+        var root = GameObject.Find("Wildfire soap bubbles");
+        var bubbles = root ? root.GetComponentsInChildren<SpriteRenderer>().Where(r => r.enabled).ToArray()
+            : Array.Empty<SpriteRenderer>();
+        bool soapy = bubbles.Length > 0;
+        if (soapy != (visit == 1)) throw new InvalidDataException($"Unexpected bubbles visit={visit} t={now-entered} count={bubbles.Length}");
+        if (bubbles.Select(r => r.sprite).Distinct().Count() > 1) bursts++;
+        samples++;
+        Debug.Log($"SUDS visit={visit} time={now-entered:R} count={bubbles.Length} paid={shower.Soapy}");
+        if (samples == 4)
+        {
+            Debug.Log($"SHOWER picture={visit} bubbles={soapy}");
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"wash-{visit}.png"));
+        }
+        else if (visit == 1 && samples < 85)
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"lather-{samples:D2}.png"));
+        return false;
+    }
+}

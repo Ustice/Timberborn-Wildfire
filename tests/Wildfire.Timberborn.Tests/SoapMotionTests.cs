@@ -35,6 +35,21 @@ public sealed class SoapMotionTests
         Assert.True(heights.Max() - heights.Min() > .25f);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void TheShowerEmitsThroughoutALongVisit(float speed)
+    {
+        var motion = new SoapMotion();
+        motion.Start(1);
+        for (int frame = 0; frame < 1800; frame++)
+        {
+            Assert.Contains(Enumerable.Range(0, SoapMotion.Count), i =>
+                motion.Sample(i) is { Burst: false, Size: > .05f });
+            motion.Advance(true, 1f / 60, speed);
+        }
+    }
+
     [Fact]
     public void PausingFreezesTheCloudAndLeavingLetsOnlyExistingSudsFinish()
     {

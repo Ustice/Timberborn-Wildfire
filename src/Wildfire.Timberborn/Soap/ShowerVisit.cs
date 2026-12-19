@@ -43,6 +43,11 @@ public sealed class ShowerVisit : BaseComponent, IAwakableComponent, IPersistent
     public int Washes { get; private set; }
 #endif
     public bool Soapy { get; private set; }
+    // Lather can start on entry, before the first Wet fur tick. The real
+    // purchase still rechecks unreserved stock at the original payment point.
+    internal bool Lathering => Soapy || (!observed && visitor && wet < 1f &&
+        CanWash(visitor!, GetComponent<SoapDish>().Inventory));
+
     internal Vector3 Position => visitor!.Transform.position;
     public float Progress => visitor ? visitor!.GetNeedPoints(Wet) - wet : 0;
     internal bool Active => pending != null || visitor;
@@ -110,6 +115,11 @@ public sealed class ShowerVisit : BaseComponent, IAwakableComponent, IPersistent
 #endif
     }
 
+    private bool CanWash(NeedManager resident, Timberborn.InventorySystem.Inventory inventory) =>
+        !_resources.IsIndeterminate && _settings.IsWildfireEnabled &&
+        inventory.Enabled && inventory.HasUnreservedStock(new GoodAmount(SoapDish.Id, 1)) &&
+        resident.HasNeed(Clean) && !resident.NeedIsFavorable(Clean);
+
     internal void Check()
     {
         if (pending != null) Resume();
@@ -119,15 +129,12 @@ public sealed class ShowerVisit : BaseComponent, IAwakableComponent, IPersistent
         Showers++;
 #endif
         var resident = visitor;
-        var bar = new GoodAmount(SoapDish.Id, 1);
         var inventory = GetComponent<SoapDish>().Inventory;
-        if (!_resources.IsIndeterminate && _settings.IsWildfireEnabled &&
-            inventory.Enabled && inventory.HasUnreservedStock(bar) && resident.HasNeed(Clean) &&
-            !resident.NeedIsFavorable(Clean))
+        if (CanWash(resident, inventory))
         {
             _resources.TransferInventory(() =>
             {
-                inventory.TakeExisting(bar);
+                inventory.TakeExisting(new GoodAmount(SoapDish.Id, 1));
                 resident.ApplyEffect(new InstantEffect(Clean, 1f, 1));
             });
             Soapy = true;

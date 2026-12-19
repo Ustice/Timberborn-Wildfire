@@ -844,6 +844,8 @@ The supply replay resumes `milled.timber` without adding any goods or buildings.
 
 For shorter instrumented checks use `mill` to start with gathered ash, `batch` to start with ash and pressed oil, or `paid` on either result. Run `bun scripts/qa/season/soap.ts STANDBY_ID` with the original standby shader for the paused registration check.
 
+To check the entire wash, use `soap.ts ARCHIVED_STANDBY_ID visitors` with the player package and its compute digest. The observer gives the dish one bar. It checks the visible bubbles during two actual visits, the stock and the needs of both beavers.
+
 For a visual comparison, run `soap.ts ARCHIVED_SUPPLY_ID suds` with a pinned player package, compute digest and the archived paid wash. This captures up to 44 frames at normal speed. Check the bar count, retained badwater and the visitor’s needs on exit. The visual replay uses the same paid save across versions. Use the separate `paid` mode to enforce an identical package on both sides of a reload.
 
 The paused observer checks that the Gristmill retains both flours, the Herbalist retains antidote, the two recipes resolve, and the Shower still offers Wet Fur. A mock native effect gives one of 21 residents Clean Fur. Compare the two saves after removing that single need entry. The fire snapshot and entities must match. This proves registration and wellbeing isolation. It does not test production, safe ash processing, actual shower visits, consumption, bubbles, or balance.

@@ -15,9 +15,9 @@ public sealed class ShowerService : ITickableSingleton, ILateTickable, IUpdatabl
     private Sprite? _shell, _burst;
     private bool _visible;
     private int _seed;
+    private bool _failed;
 
     public ShowerService(SpeedManager speed) => _speed = speed;
-    private bool _failed;
 
     internal void Track(ShowerVisit visit)
     {
@@ -49,7 +49,7 @@ public sealed class ShowerService : ITickableSingleton, ILateTickable, IUpdatabl
             var camera = Camera.main;
             if (!camera) return;
             foreach (var visit in _active)
-                if (visit && visit.Soapy) EnsureEmitter(visit);
+                if (visit && visit.Lathering) EnsureEmitter(visit);
 
             _visible = false;
             var facing = camera.transform.rotation;

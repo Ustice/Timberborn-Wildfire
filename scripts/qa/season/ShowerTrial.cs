@@ -28,6 +28,7 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
 #if WILDFIRE_SOAP_TRACE
     private int visits, pictures;
 #endif
+    private ShowerSequence sequence;
     private bool batch, paid, photographed, chain, film;
     private float nextFrame;
     private int frame;
@@ -41,6 +42,11 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
     public void Start(DistrictWatch district, Action<string> checkpoint, SpeedManager speed)
     {
         var mode = File.ReadAllText(Path.Combine(GroveDrill.Directory, "soap"));
+        if (mode == "visitors")
+        {
+            sequence = new ShowerSequence();
+            mode = "visit";
+        }
         film = mode == "suds";
         if (film) mode = "paid";
         chain = mode == "chain";
@@ -167,6 +173,7 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
     public bool Observe(Action<string> checkpoint, SpeedManager speed, Action quit)
     {
         if (!dish) return false;
+        if (sequence != null) return sequence.Observe(visit, checkpoint, speed, quit);
         if (batch) return ObserveBatch(checkpoint, speed, quit);
 #if WILDFIRE_SOAP_TRACE
         return ObserveLegacy(checkpoint, speed, quit);

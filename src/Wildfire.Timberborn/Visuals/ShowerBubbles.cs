@@ -33,7 +33,7 @@ internal sealed class ShowerBubbles
 
     internal void Draw(float seconds, float speed, Quaternion facing, Sprite shell, Sprite burst)
     {
-        if (Owner && Owner!.Soapy) _root.transform.position = Owner.Position;
+        if (Owner && Owner!.Lathering) _root.transform.position = Owner.Position;
         else Owner = null;
 
         _motion.Advance(Owner is not null, seconds, speed);

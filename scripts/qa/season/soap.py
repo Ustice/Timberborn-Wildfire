@@ -26,6 +26,11 @@ def audit(folder, source):
                     "Restart changed physical goods")
         audit_supply(folder, mode, log)
         return
+    if mode == "visitors":
+        audit_package(folder, log)
+        require("disabled shower bubbles" not in log and "SUDS complete" in log, "Missing animation")
+        audit_visits(folder, log, packaged=True)
+        return
     if mode == "visit":
         audit_visits(folder, log)
         return
@@ -327,7 +332,7 @@ def audit_batch(folder, source, log, mode):
     print(mode, "verified. Three bars remain, one unit of badwater, one Clean Fur visitor.")
 
 
-def audit_visits(folder, log):
+def audit_visits(folder, log, packaged=False):
     _, supplied = world(folder/"supplied.timber")
     shower, stock = dish(supplied)
     require(stock == [{"Good": "WildfireSoap", "Amount": 1}], "Expected one bar")
@@ -346,7 +351,8 @@ def audit_visits(folder, log):
             require(visitor != first, "Same visitor")
         clean = fur(residents, "WildfireCleanFur")
         require(list(clean) == [first] and (index == 2 or clean[first] == 1), "Unexpected Clean Fur")
-    require(re.findall(r"^SHOWER wet=.+? visits=(\d+) washes=(\d+)$", log, re.M) ==
+    if not packaged:
+        require(re.findall(r"^SHOWER wet=.+? visits=(\d+) washes=(\d+)$", log, re.M) ==
             [("1", "1"), ("2", "1")] and "SHOWER complete" in log, "Unexpected wash count")
     require(re.findall(r"^SHOWER picture=(\d+) bubbles=(\w+)$", log, re.M) ==
             [("1", "True"), ("2", "False")] and all((folder/f"wash-{i}.png").is_file() for i in (1, 2)),
