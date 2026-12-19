@@ -3,6 +3,7 @@ using Timberborn.Carrying;
 using Timberborn.Characters;
 using Timberborn.CharacterNavigation;
 using Timberborn.Navigation;
+using Timberborn.TemplateSystem;
 using Timberborn.EntitySystem;
 using Timberborn.GameDistricts;
 using Timberborn.InventorySystem;
@@ -18,8 +19,8 @@ using static Wildfire.Research.NativeBench;
 
 namespace Wildfire.Research;
 
-// Only exercise the invitation check. Both workers have the same employer,
-// an open shift and real private inventories. No job is launched here.
+// The invitation and display checks use native workers and inventories.
+// Stage the executor phases directly here. BucketWalkBench runs real trips.
 internal sealed class VolunteerBench : IDisposable
 {
     private readonly GameObject host = new("Volunteer");
@@ -66,7 +67,11 @@ internal sealed class VolunteerBench : IDisposable
             var workplace = Empty<Workplace>();
             var building = Empty<DistrictBuilding>();
             var district = Empty<DistrictCenter>();
-            Bind(host, workplace, building, district);
+            var donor = new FireBrigadeWorkplace(new FireBellRoster());
+            BindWithLookups(host, new[] { typeof(FireBellStation) }, workplace, building, district, donor,
+                new TemplateSpec { TemplateName = "Workshop.Folktails" });
+            donor.Awake();
+            donor.SetVolunteers(true);
             Set(building, "<District>k__BackingField", district);
             using var first = new VolunteerBench(workplace, district);
             using var second = new VolunteerBench(workplace, district);
@@ -81,9 +86,61 @@ internal sealed class VolunteerBench : IDisposable
             first.bucket.TakeConsumed(WardenEquipment.Bucket);
             Require(Candidate() == first.actor, "Unloaded worker still blocked");
             Debug.Log("BENCH volunteer offer bypassed retained water and work refusal");
+            Set(second.refusal, "<RefusesWork>k__BackingField", false);
+            CheckWorkplace(donor, first, second);
         }
         finally { UnityEngine.Object.DestroyImmediate(host); }
     }
+
+    private static void CheckWorkplace(FireBrigadeWorkplace donor, VolunteerBench first, VolunteerBench second)
+    {
+        var workplace = donor.Workplace;
+        var colleague = second.actor.GetComponent<Worker>();
+        Set(workplace, "_assignedWorkers", new List<Worker> { first.actor.GetComponent<Worker>(), colleague });
+        void Expect(int count, BorrowedDutyExecutor expected)
+        {
+            var (away, volunteer) = donor.ObserveVolunteers();
+            Require(away == count && ReferenceEquals(volunteer, expected), $"Incorrect workplace crew, expected {count}, got {away}");
+        }
+
+        Expect(0, null);
+        first.Stage(workplace, BorrowedDutyPhase.FetchingWater);
+        Expect(1, first.actor);
+        second.bucket.GiveProduced(WardenEquipment.Bucket);
+        second.Stage(workplace, BorrowedDutyPhase.ApproachingFire);
+        Expect(2, second.actor);
+        // Membership and worker assignment need not update together.
+        var next = Empty<Workplace>();
+        var other = new GameObject("Different employer");
+        other.transform.SetParent(second.host.transform);
+        Bind(other, next);
+        Set(colleague, "<Workplace>k__BackingField", next);
+        Expect(1, first.actor);
+        Require(second.actor.DutyFor(next) == BucketDuty.None, "New workplace inherited the old trip");
+        Set(colleague, "<Workplace>k__BackingField", workplace);
+        second.Stage(workplace, BorrowedDutyPhase.Returning);
+        Expect(2, first.actor);
+        donor.SetVolunteers(false);
+        Require(first.actor.CancellationRequested && second.actor.CancellationRequested, "Revocation missed a trip");
+        first.Stop();
+        Expect(1, second.actor);
+        second.Stop();
+        Expect(0, null);
+        Require(first.bucket.IsEmpty && second.bucket.AmountInStock("Water") == 1, "Inspecting the crew moved water");
+        Debug.Log("BENCH workplace crew followed duty, reassignment, cancellation and executor release");
+    }
+
+    private void Stage(Workplace workplace, BorrowedDutyPhase phase)
+    {
+        var progress = new BorrowedDutyProgress();
+        progress.Restore((int)phase, .25f, false);
+        Set(actor, "_progress", progress);
+        Set(actor, "_donor", workplace);
+        Set(actor, "_waterIntent", true);
+        Set(actor.GetComponent<BehaviorManager>(), "_runningExecutor", actor);
+    }
+
+    private void Stop() => Set(actor.GetComponent<BehaviorManager>(), "_runningExecutor", null);
 
     public void Dispose()
     {

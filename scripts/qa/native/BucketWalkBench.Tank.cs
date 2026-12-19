@@ -166,6 +166,7 @@ internal sealed partial class BucketWalkBench
         var status = actor.Tick(.01f);
         Require(status == ExecutorStatus.Running && actor.Phase == BorrowedDutyPhase.Returning &&
             actor.PendingTank == null && bucket.IsEmpty, "Failed to start retreat");
+        CheckAssignment(BucketDuty.Return);
         for (int i = 0; i < 90 && status == ExecutorStatus.Running; i++)
         {
             speed.Tick();
@@ -178,6 +179,7 @@ internal sealed partial class BucketWalkBench
             !recovery.ReturnAssigned && bucket.IsEmpty && tank.AmountInStock("Water") == 30 &&
             tank.UnreservedAmountInStock("Water") == (reserved ? 15 : 30),
             $"Failed to stand down before pickup, {actor.Phase} {actor.WaterAbortReason}");
+        CheckAssignment(BucketDuty.None);
     }
 
     private static void CompareSupplies(string directory, float depth, bool useTank, float contamination = 0)
@@ -274,6 +276,15 @@ internal sealed partial class BucketWalkBench
         Debug.Log("BENCH counted returning volunteers and native reservations against free space");
     }
 
+    private void CheckAssignment(BucketDuty duty)
+    {
+        var (away, selected) = site.GetComponent<FireBrigadeWorkplace>().ObserveVolunteers();
+        Require(actor.SelectedBucketDuty == duty, $"Unexpected selected volunteer duty {actor.SelectedBucketDuty}, expected {duty}");
+        bool active = duty is not (BucketDuty.Holding or BucketDuty.None);
+        Require(away == (active ? 1 : 0) && ReferenceEquals(selected, active ? actor : null),
+            $"Incorrect workplace assignment during {duty}");
+    }
+
     private static void TankTrip(string phase, string directory)
     {
         string outbound = Path.Combine(directory, "tank-pickup.json");
@@ -290,6 +301,7 @@ internal sealed partial class BucketWalkBench
             using var worker = new BucketWalkBench(backup: true);
             worker.Fetch();
             Require(worker.actor.Phase == BorrowedDutyPhase.FetchingWater && worker.bucket.IsEmpty, "Not fetching");
+            worker.CheckAssignment(BucketDuty.Fetch);
             worker.Save(outbound);
             Debug.Log("BENCH tank backup offer only by consent, saved en route");
             return;
@@ -302,11 +314,13 @@ internal sealed partial class BucketWalkBench
                 stopped.CancelBeforePickup(reserved);
             }
             using var worker = new BucketWalkBench(ReadWorld(outbound), backup: true);
+            worker.CheckAssignment(BucketDuty.Fetch);
             Require(worker.bell.AllowTankWater && worker.actor.PendingTank == worker.tank, "Lost permission or tank");
             worker.ReachSupply();
             Require(worker.actor.Phase == BorrowedDutyPhase.ApproachingFire && worker.bucket.AmountInStock("Water") == 1 &&
                 worker.tank.AmountInStock("Water") == 29 && worker.actor.PendingTank == null && !worker.bell.Mobilization.Observe(worker.bell).FetchingTank,
                 $"Failed to collect, {worker.actor.Phase} {worker.actor.WaterAbortReason}");
+            worker.CheckAssignment(BucketDuty.Deliver);
             worker.Save(loaded);
             worker.Walk(2);
             Debug.Log("BENCH tank backup collected and spent once after restart");
@@ -316,10 +330,12 @@ internal sealed partial class BucketWalkBench
         {
             recalled.actor.RequestCancel();
             recalled.ExpectReturn(null);
+            recalled.CheckAssignment(BucketDuty.Holding);
             Require(recalled.tank.AmountInStock("Water") == 29 && recalled.recovery.ReturnDestination == recalled.tank,
                 "Lost return to original tank");
         }
         using var resumed = new BucketWalkBench(ReadWorld(loaded), backup: true);
+        resumed.CheckAssignment(BucketDuty.Deliver);
         resumed.bell.AllowTankWater = false;
         resumed.Walk(1);
         Require(resumed.tank.AmountInStock("Water") == 29, "Loaded worker withdrew twice");
