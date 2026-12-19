@@ -15,12 +15,13 @@ const assets = [filename, "SHA256.txt", "playtest.txt"].map(name => ({ name, sta
 const release = { id: 23, target_commitish: head, prerelease: true, draft: false, tag_name: version, assets };
 
 test("only successful push CI on the exact local Mac branch and commit can qualify", () => {
+  expect(branch).toBe("main");
   const run = { event: "push", head_branch: branch, head_sha: head, head_repository: {full_name: owner},
     status: "completed", conclusion: "success" };
   requireGreen(head, run);
   expect(() => requireGreen(head)).toThrow();
   for (const change of [{head_sha: "c".repeat(40)}, {event: "pull_request"}, {status: "in_progress"},
-    {conclusion: "failure"}, {head_branch: "main"}, {head_repository: {full_name: "fork/Wildfire"}}])
+    {conclusion: "failure"}, {head_branch: "codex/wildfire-next"}, {head_repository: {full_name: "fork/Wildfire"}}])
     expect(() => requireGreen(head, {...run, ...change})).toThrow();
 });
 

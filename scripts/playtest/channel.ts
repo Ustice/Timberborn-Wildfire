@@ -2,7 +2,7 @@ import { firstBuild, playtestSeries, playtestVersion } from "../release-manifest
 
 export const owner = "Ustice/Timberborn-Wildfire";
 export const github = "https://github.com/" + owner;
-export const branch = "codex/wildfire-next";
+export const branch = "main";
 export const pages = "https://ustice.github.io/Timberborn-Wildfire/playtest/";
 export const steamBuild = "26732583";
 

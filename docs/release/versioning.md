@@ -12,9 +12,14 @@ delay an update. Mac package preparation and Unity checks defer while
 a Mac application from a Steam library is running. Several pushes can
 resolve to one tested download.
 
-- The local branch must be clean and match the tip of `codex/wildfire-next`
+- The local branch must be clean and match the tip of `main`
   on Ustice/Timberborn-Wildfire. The push CI for that exact commit must
   pass. Documentation or test changes alone do not need another download.
+- Run `zsh -f scripts/playtest/test-update.zsh` on macOS to check the
+  installer with a disposable home, synthetic ZIP and simulated Steam.
+  The README pins an installer revision. When the script changes, test
+  it and update the pinned URL. The script selects the latest verified
+  game package each time it runs.
 - Run `bun run playtest:prepare` for the same checks without publishing.
   The publisher exports the commit, rebuilds the four Unity bundles,
   checks the ZIP against staging and runs the managed tests and native

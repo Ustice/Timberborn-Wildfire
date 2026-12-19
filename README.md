@@ -22,7 +22,7 @@ Enable **Wildfire** in Mods and restart if prompted. Use a separate save. For a 
 
 The [development playtest](docs/release/playtest.txt) and [current firefighting guide](docs/firefighting.md) track the development branch. If you received a newer ZIP directly, use the instructions that came with it.
 
-Development happens on `codex/wildfire-next`. Read the [gameplay design](docs/DESIGN.md) for intent and the [architecture](docs/ARCHITECTURE.md) for the existing implementation. The [Forest Watch playtest](scripts/qa/forest/README.md#play-forest-watch) follows an autonomous water delivery in a disposable settlement on the development Mac. [Explore the recorded trials](https://ustice.github.io/Timberborn-Wildfire/).
+Development happens on `main`. Read the [gameplay design](docs/DESIGN.md) for intent and the [architecture](docs/ARCHITECTURE.md) for the existing implementation. The [Forest Watch playtest](scripts/qa/forest/README.md#play-forest-watch) follows an autonomous water delivery in a disposable settlement on the development Mac. [Explore the recorded trials](https://ustice.github.io/Timberborn-Wildfire/).
 
 Use [GitHub milestones](https://github.com/Ustice/Timberborn-Wildfire/milestones) in numbered order. Pick an open issue in the earliest unfinished milestone. When pausing substantial work, leave the tested commit, outcome and next unresolved question on that issue. Older issue templates and dated notes provide context only.
 
