@@ -31,18 +31,23 @@ def check_panel(log, staffed, *, prepared=False):
     require(panels and len(panels) == log.count("WAREHOUSE_PANEL "), "Missing selected bell panel")
     times = [tick for tick, _ in panels]
     require(times == sorted(times) and times[-1] <= 250, "Invalid panel clock")
-    # Several UI updates can share one fire step. Match the settled label at each change.
-    labels = dict(panels)
+    # The panel can refresh several times in a step. Check each observed
+    # label, including the previous one if the bell changed without a refresh.
+    labels = {}
+    for tick, text in panels:
+        labels.setdefault(tick, []).append(text)
     current = ""
     reason = None
     for tick in sorted(states.keys() | labels.keys()):
         reason = states.get(tick, reason)
-        current = labels.get(tick, current)
-        if reason:
-            require(current.startswith(reason + " has closed this bell. It cannot call volunteers. / ")
-                    and "keeper" not in current.lower(), "Bell panel disagrees with closure")
-        else:
-            require(current.startswith("Keepers assigned: "), "Missing open bell panel")
+        updates = labels.get(tick, [current])
+        current = updates[-1]
+        for text in updates:
+            if reason:
+                require(text.startswith(reason + " has closed this bell. It cannot call volunteers. / ")
+                        and "keeper" not in text.lower(), "Bell panel disagrees with closure")
+            else:
+                require(text.startswith("Keepers assigned: "), "Missing open bell panel")
     print("Bell availability", states)
     require(any("0/1. / No keeper assigned." in s for _, s in panels), "Missing vacant keeper")
     require(any("1/1. / Waiting for the keeper" in s for _, s in panels), "Missing keeper travel")

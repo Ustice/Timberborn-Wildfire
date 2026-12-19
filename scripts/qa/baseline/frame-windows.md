@@ -856,6 +856,15 @@ scheduled windows already ran long on the tick frame. Nine scheduled
 windows reached 50 ms. At 3× the entire sample averaged 2.89 Unity
 intervals of at least 25 ms per second.
 
+Across all three speeds, the recorder alone measured 14 of 6,285 Unity
+frame intervals at or above 25 ms (0.22%). With Wildfire it measured
+187 of 6,094 (3.07%). Of those 187, 176 were under 40 ms, 11 reached
+50 ms and two of those reached 100 ms. The control had one interval
+over 50 ms and none over 100 ms. Each run lasted about 105 seconds.
+These counts include every interval between consecutive recorded frames,
+excluding the first row whose start precedes recording. They measure
+Unity timing. Display presentation and input latency were unmeasured.
+
 Against the second 0.1.0.77 run above, 92 of 171 scheduled callback
 intervals were shorter, with a paired median change of −0.19 ms. The
 median change in peak frame time was +0.01 ms. The two controls had

@@ -2576,6 +2576,22 @@ bell at step 96. At dawn we counted one damaged building or stockpile with
 the pond and 104 without it. These runs measure the entire response to this
 one fire, including the single-runner limit on backup water.
 
+**December 18 replay with the 0.1.0.83 download.** Both copies used the
+same 82 player files as the public Mac ZIP. The pond crew filled three
+buckets, threw two on steps 17 and 18 and returned one on step 21.
+The selected bell and dawn save both showed one water in reserve.
+Fire peaked at two cells, stayed inside the warehouse and left one
+damage record.
+
+With the basin dry, the fire crossed the warehouse footprint on step 21,
+before the first tank throw at 28. It peaked at 169 burning cells and
+left 104 damage records. Three throws and one return accounted for all
+four tank fills. The bell closed for heat on step 84 and reopened at
+211. Both panel updates during step 84 explained the closure, including
+the one showing a volunteer still carrying water. On reopening, the panel
+showed the vacancy and then the off-duty keeper. The warehouse survived
+in both copies. These results include the different crew sizes and routes.
+
 ### December 17 · Can one foam cartridge prevent a mid-fire refill?
 
 We used two copies of a day 216 Iron Teeth settlement on macOS Experimental 1.1.2.9 with the extracted 0.1.0.41 player package. The [paired Warden trial](../../scripts/qa/season/README.md#compare-water-timing-across-random-seeds) lit the same five dry oaks at step 597. The station had five water in each copy. We supplied one finished foam cartridge to one station. Both Wardens had the same identity, loaded approach at step 600, opening target and first hit. The fire and air fields matched at ignition and on approach. Neither route had an artificial smoke hazard.

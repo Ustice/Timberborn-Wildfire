@@ -27,6 +27,12 @@ class WarehousePanelTests(TestCase):
         with self.assertRaisesRegex(ValueError, "closure"):
             check_panel(WATCH.replace("Unsafe heat", "No keeper assigned."), False)
 
+    def test_corrected_text_cannot_hide_a_false_vacancy_during_closure(self):
+        panel = "WAREHOUSE_PANEL tick=84 text="
+        log = WATCH.replace(panel, panel + "Keepers assigned: 0/1. / No keeper assigned.\n" + panel)
+        with self.assertRaisesRegex(ValueError, "closure"):
+            check_panel(log, False)
+
     def test_stale_closure_after_reopening(self):
         with self.assertRaisesRegex(ValueError, "open bell"):
             check_panel(WATCH.split("WAREHOUSE_PANEL tick=211")[0], False)
