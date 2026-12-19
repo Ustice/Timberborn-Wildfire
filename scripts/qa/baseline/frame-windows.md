@@ -779,3 +779,32 @@ in smaller settlements. The larger Plains opening already qualified.
 Separate full audits on the 100×50 and 128×128 copies checked 151 fire
 steps including shutdown, five changes of membership and five patches.
 The parallel plant checks ran on 150 steps. All comparisons passed.
+
+### Repeating the Plains opening with 0.1.0.77
+
+Two consecutive pairs used the same Plains Easy Folktails opening with
+13 residents before ignition. Each pair ran the recorder alone first,
+then the recorder with all 82 files from the public Mac Experimental ZIP.
+Both used Timberborn 1.1.2.9 at 1920×1080 with VSync. Each 288-tick run
+included 57 complete scheduled windows and 38 other windows at each
+speed. The control uses the same clock to identify when fire would run.
+
+| Run | Scheduled windows ≥25 ms at 1× / 2× / 3× | Other windows ≥25 ms | Median scheduled tick processing | Median scheduled peak frame |
+| --- | --- | ---: | ---: | ---: |
+| Recorder 1 | 28 / 28 / 26 | 56/114 | 6.16 ms | 17.69 ms |
+| Wildfire 1 | 55 / 51 / 53 | 4/114 | 15.38 ms | 33.36 ms |
+| Recorder 2 | 1 / 0 / 1 | 3/114 | 6.22 ms | 17.61 ms |
+| Wildfire 2 | 45 / 51 / 48 | 3/114 | 15.00 ms | 33.35 ms |
+
+The first control had many more slow frames despite very similar native
+tick processing times. We kept both controls. Subtracting total counts
+alone would give very different answers. Between the regular and
+scheduling callbacks the median additional time at matching scheduled
+ticks was 9.46 ms in the first pair and 9.18 ms in the second. On other
+ticks it was 0.17 and 0.12 ms. No run recorded a collection.
+
+The repeatable problem is concentrated on the scheduled ticks, even
+without a fire or volunteers. This opening already used worker checks
+before the smaller map change. The next test should measure whether
+moving work out of the scheduled callback reduces slow frames across
+the entire interval, including the frames that receive that work.
