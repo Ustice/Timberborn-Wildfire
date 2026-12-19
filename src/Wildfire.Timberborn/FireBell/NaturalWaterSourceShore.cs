@@ -58,7 +58,7 @@ internal sealed class NaturalWaterSourceShore
         _water.ColumnContamination(input) == 0;
 
     private bool OpenDrop(Vector3Int input, int deck) =>
-        deck < _water.ColumnCeiling(input) && new VerticalAccess(_terrain, _blocks).Clear(input, deck);
+        deck < _water.ColumnCeiling(input) && new VerticalAccess(_terrain, _blocks).ClearIntake(input, deck);
 
     // NavMesh can also route through a workplace interior. Exclude private access.
     private bool OpenBank(Vector3Int shore, Vector3 point) =>

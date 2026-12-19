@@ -1,4 +1,5 @@
 using Timberborn.MapIndexSystem;
+using Timberborn.BlockSystem;
 using Timberborn.MapStateSystem;
 using Timberborn.TerrainSystem;
 using Timberborn.WaterSystem;
@@ -14,6 +15,7 @@ internal sealed class BenchWaterMap
     internal readonly MapSize Size = new(null, null);
     internal readonly MapIndexService Indices;
     internal readonly ITerrainService Ground;
+    internal readonly IBlockService Blocks;
     internal readonly IThreadSafeWaterMap Water;
     internal readonly bool[] Solids;
     internal readonly byte[] Counts;
@@ -24,6 +26,7 @@ internal sealed class BenchWaterMap
         Set(Size, "<TerrainSize>k__BackingField", size);
         Set(Size, "<TerrainSize2D>k__BackingField", new Vector2Int(size.x, size.y));
         Set(Size, "<TotalSize>k__BackingField", size);
+        Blocks = WalkRig.EmptyBlocks(size);
         Indices = new MapIndexService(Size);
         Indices.Load();
         int stride = Indices.VerticalStride;

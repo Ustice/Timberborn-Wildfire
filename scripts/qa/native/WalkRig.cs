@@ -23,13 +23,13 @@ internal sealed class WalkRig
 {
     internal static void BindFlatTerrain(Navigator navigator) => Set(navigator, "_blockService", EmptyBlocks());
 
-    internal static IBlockService EmptyBlocks()
+    internal static IBlockService EmptyBlocks(Vector3Int? size = null)
     {
         var blocks = FormatterServices.GetUninitializedObject(typeof(IBlockService).Assembly.GetType("Timberborn.BlockSystem.BlockService", true));
         var array = blocks.GetType().GetField("_blocks", BindingFlags.NonPublic | BindingFlags.Instance).FieldType;
         var provider = typeof(WalkRig).GetMethod(nameof(Defaults), BindingFlags.Static | BindingFlags.NonPublic)
             .MakeGenericMethod(array.GenericTypeArguments[0]).Invoke(null, null);
-        Set(blocks, "_blocks", Activator.CreateInstance(array, new Vector3Int(9, 9, 5), provider));
+        Set(blocks, "_blocks", Activator.CreateInstance(array, size ?? new Vector3Int(9, 9, 5), provider));
         return (IBlockService)blocks;
     }
 

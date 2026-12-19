@@ -130,8 +130,10 @@ internal sealed partial class BucketWalkBench : IDisposable
         if (withSupply)
         {
             Set(workplace, "_assignedWorkers", new List<Worker> { worker });
-            approach = new WardenTargetSelector(field).FindVolunteerAim(host.transform.position,
-                bell.Access.Accesses[0], FireBellStation.ResponseRange).Value.Approach;
+            var aim = new WardenTargetSelector(field).FindVolunteerAim(host.transform.position,
+                bell.Access.Accesses[0], FireBellStation.ResponseRange);
+            Require(aim.HasValue, "No throwing position for the volunteer");
+            approach = aim.Value.Approach;
         }
         else if (lane == null) Cover(2);
         else if (lane.Stop is { } stop) approach = stop;

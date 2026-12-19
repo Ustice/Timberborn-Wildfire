@@ -6,7 +6,7 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
-- Folktails can fill buckets from high banks and paths on platforms. Both crews can pour down from any height within their response area. Leave a clear drop beside the path.
+- Folktails can fill buckets from high banks and paths on platforms. Both crews can pour down from any height within their response area. Leave a clear drop beside the path. A burning tree’s own crown no longer blocks water aimed at its trunk.
 
 - Select a stocked building to see whether fire is burning at the base or higher up. A partly wet base can still be on fire. The fuel gauge stays hidden when goods share a tile with the building.
 

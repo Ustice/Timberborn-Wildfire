@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.97", "Try a path on platforms above a burning pine. Both crews can now pour down onto the trunk through the tree’s own crown. A separate roof still blocks the drop. Folktails can fill from clean water on the other side of the path."],
   ["0.1.0.95", "In Plan a burn, compare a living tree on dry ground with one beside water. Orange marks a possible spark. If every target is wet at the base, the tool now explains why. You can check this without lighting a fire."],
   ["0.1.0.94", "As Folktails, make a new save just after a volunteer throws water. Reload and check the Fire Bell. The volunteer should still count toward the crew while walking home empty."],
   ["0.1.0.93", "Select a stocked warehouse during a fire. Check where the flames are after water reaches one corner. The panel can show a partly wet base that is still burning, without counting stored goods as building fuel."],

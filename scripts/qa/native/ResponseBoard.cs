@@ -42,7 +42,8 @@ internal sealed class ResponseBoard : IGpuFireSimulator, ITimberbornCellFieldRea
     {
         navigation ??= (INavigationService)FormatterServices.GetUninitializedObject(typeof(INavigationService).Assembly
             .GetType("Timberborn.Navigation.NavigationService", true));
-        return new FireSafetyField(Runtime(resources), navigation, (world ?? new BenchWaterMap(new(9, 9, 5))).Ground, WalkRig.EmptyBlocks());
+        world ??= new BenchWaterMap(new(9, 9, 5));
+        return new FireSafetyField(Runtime(resources), navigation, world.Ground, world.Blocks);
     }
 
     internal TimberbornFireRuntime Runtime(NativeResourceCoordinator resources)

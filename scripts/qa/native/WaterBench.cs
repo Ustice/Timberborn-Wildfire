@@ -52,7 +52,7 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
     }
 
     internal (NaturalWaterSourceFactory Sources, NaturalWaterSourceShore Shore) Supply(
-        EntityRegistry registry, INavigationService navigation) => Supply(registry, navigation, WalkRig.EmptyBlocks());
+        EntityRegistry registry, INavigationService navigation) => Supply(registry, navigation, World.Blocks);
 
     private (NaturalWaterSourceFactory Sources, NaturalWaterSourceShore Shore) Supply(
         EntityRegistry registry, INavigationService navigation, IBlockService blocks)
