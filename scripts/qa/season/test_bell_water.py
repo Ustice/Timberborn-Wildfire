@@ -1,7 +1,7 @@
 import unittest
 
 from bell_water import audit_water
-from bell_backup import check_filters
+from bell_backup import check_filters, closed_crew
 
 TANK = "1" * 32
 WORKER = "2" * 32
@@ -34,6 +34,50 @@ class BellWaterTests(unittest.TestCase):
             check_filters([start, row(10, "ApproachingFire", "True"), cancel, retry], {WORKER: 4})
         with self.assertRaisesRegex(ValueError, "volunteered again"):
             check_filters([start, cancel, row(24, "FetchingWater", worker="other")], {WORKER: 4})
+
+    def test_open_bell_does_not_exempt_a_tank_bound_volunteer(self):
+        helper = "3" * 32
+
+        def row(step, actor, phase, loaded="False", reason="-"):
+            return (16320+step, actor, phase, loaded, "True", "True", "-", reason, "Inactive")
+
+        trips = [
+            row(1, WORKER, "FetchingWater"),
+            row(5, helper, "FetchingWater"),
+            row(9, WORKER, "Returning", reason="return_unavailable"),
+            row(15, helper, "ApproachingFire", "True"),
+            row(24, WORKER, "FetchingWater"),
+        ]
+        phases = {WORKER: 3, helper: 4}
+        check_filters(trips, phases, {helper})
+        with self.assertRaisesRegex(ValueError, "before storage"):
+            check_filters(trips, phases)
+        with self.assertRaisesRegex(ValueError, "before storage"):
+            check_filters(trips[:3] + [row(15, WORKER, "ApproachingFire", "True")] + trips[3:], phases, {helper})
+        with self.assertRaisesRegex(ValueError, "before storage"):
+            check_filters(trips[:2] + [row(8, helper, "ApproachingFire", "True")] + trips[2:], phases, {helper})
+        with self.assertRaisesRegex(ValueError, "volunteered again"):
+            check_filters(trips[:-1] + [row(22, helper, "FetchingWater")], phases, {helper})
+
+    def test_filter_checkpoint_requires_the_actual_bell_return_inventory(self):
+        binding = {"Assigned": True, "Destination": "bell:Wildfire.BucketReturns"}
+        trip = {"WaterSortie": True, "Phase": 4, "Intake": "pond", "Bell": "bell"}
+        worker = {"Wildfire.BorrowedDutyExecutor": trip, "Wildfire.BorrowedReturn": binding}
+        entities = [
+            {"Id": "bell", "Template": "Wildfire.FireBell.Folktails", "Components": {}},
+            {"Id": WORKER, "Template": "BeaverAdult", "Components": worker},
+            *({"Id": str(i), "Template": "SmallTank.Folktails", "Components": {}} for i in range(4)),
+        ]
+        self.assertEqual(closed_crew(entities)[1], {WORKER})
+        binding["Destination"] = "0:Stockpile"
+        self.assertFalse(closed_crew(entities)[1])
+        binding["Destination"] = "other:Wildfire.BucketReturns"
+        with self.assertRaisesRegex(ValueError, "Unknown volunteer"):
+            closed_crew(entities)
+        binding["Destination"] = "bell:Wildfire.BucketReturns"
+        trip["Intake"] = None
+        with self.assertRaisesRegex(ValueError, "matching shore"):
+            closed_crew(entities)
 
     def test_large_tank_keeps_half_unreserved_after_a_real_bucket_debit(self):
         def pickup(free):

@@ -37,9 +37,40 @@ def tanks(entities):
     return {e['Id'].replace('-', ''): stock(e['Components']) for e in entities if e['Template'] == 'SmallTank.Folktails'}
 
 
-def check_filters(rows, working):
-    # The first two legs can run before the filter is cleared. Nobody
-    # starts a replacement trip or gains a bucket until storage reopens.
+def closed_crew(entities):
+    """Resolve the saved return plan while every tank refuses Water."""
+    filters = {e["Id"] + ":Stockpile": e["Components"].get("SingleGoodAllower", {}).get("AllowedGood")
+               for e in entities if e["Template"] == "SmallTank.Folktails"}
+    require(len(filters) == 4 and all(value is None for value in filters.values()), "Expected four closed Water filters")
+    bell, = [e["Id"] for e in entities if e["Template"] == "Wildfire.FireBell.Folktails"]
+    crew = {}
+    bell_bound = set()
+    for entity in entities:
+        c = entity["Components"]
+        trip = c.get("Wildfire.BorrowedDutyExecutor", {})
+        if not trip.get("WaterSortie"):
+            continue
+        worker = entity["Id"].replace("-", "")
+        binding = c["Wildfire.BorrowedReturn"]
+        pack = c.get("Inventory:Wildfire.WardenEquipment", {}).get("Storage", {})
+        require(trip["Phase"] in (3, 4, 5) and not pack.get("Goods"), "Expected an empty trip during filter closure")
+        crew[worker] = (trip, binding)
+        if trip["Phase"] == 3 and not binding["Assigned"]:
+            continue
+        destination = binding.get("Destination")
+        require(binding["Assigned"], "Missing return plan")
+        if destination == bell + ":Wildfire.BucketReturns":
+            require(trip.get("Bell") == bell and trip.get("Intake") and trip["Phase"] in (4, 5),
+                    "Bell return without a matching shore trip")
+            bell_bound.add(worker)
+        else:
+            require(destination in filters, "Unknown volunteer return destination")
+    return crew, bell_bound
+
+
+def check_filters(rows, working, bell_bound=frozenset()):
+    # A tank-bound worker must retreat empty. A different volunteer
+    # can still draw from shore with a verified Fire Bell return plan.
     checkpoint = {}
     outbound = set()
     refused = set()
@@ -47,20 +78,23 @@ def check_filters(rows, working):
     for stamp, worker, phase, loaded, owned, _, _, reason, _ in rows:
         age = int(stamp) - PINE.hit
         if age < 18:
-            require(loaded == "False", "Bucket filled before storage reopened")
+            require(loaded == "False" or (age > 10 and worker in bell_bound),
+                    "Bucket filled before storage reopened without a bell return plan")
             # A quicker walk can already be turning back at the step 10 save.
             # Require the saved phase to match that worker's latest transition.
             if age <= 10:
                 checkpoint[worker] = {"Returning": 3, "FetchingWater": 4, "AwaitingCredit": 5}.get(phase)
             if phase == "FetchingWater":
-                require(age <= 5 and owned == "True", "New trip with no destination")
+                require((age <= 5 or worker in bell_bound) and worker not in outbound and owned == "True",
+                        "New trip with no destination")
                 outbound.add(worker)
             if phase == "Returning" and reason == "return_unavailable":
                 require(5 <= age and worker in outbound, "Unrelated empty return")
                 refused.add(worker)
         elif phase == "FetchingWater" and worker in refused:
             resumed = True
-    require(working and set(working) == outbound == refused, "Lost a volunteer at the bank")
+    require(refused and set(working) == outbound and outbound - bell_bound == refused,
+            "Lost a volunteer at the bank")
     require(working == checkpoint, "Step 10 saved the wrong volunteer phase")
     require(resumed, "No interrupted worker volunteered again")
 
@@ -73,10 +107,10 @@ def verify_filters(folder, log, rows, pours):
         require([e["Components"].get("SingleGoodAllower", {}).get("AllowedGood") for e in entities
                  if e["Template"] == "SmallTank.Folktails"] == [allowed]*4, "Wrong tank filters")
         if allowed is None:
-            working = {e["Id"].replace("-", ""): duty["Phase"] for e in entities
-                       if (duty := e["Components"].get("Wildfire.BorrowedDutyExecutor", {})).get("WaterSortie")}
-            check_filters(rows, working)
-    require(pours and pours[0][0] > 18, "Missing paid throw after storage reopened")
+            crew, bell_bound = closed_crew(entities)
+            require(2 <= len(crew) <= 3, "Expected an interrupted brigade")
+            check_filters(rows, {worker: trip["Phase"] for worker, (trip, _) in crew.items()}, bell_bound)
+    require(any(age > 18 for age, _ in pours), "Missing paid throw after storage reopened")
 
 
 def verify(folder, source):
@@ -104,7 +138,7 @@ def verify_water(folder, source, mode, saves):
     check_buckets(flow, rows, pours)
     if mode == "wet-filters":
         verify_filters(folder, log, rows, pours)
-    # Several volunteers can land a bucket in the same simulation step.
+    # Check the wetness at the exact cell of each observed application.
     receipts = [(PINE.hit + age, coordinates(point)) for age, point in pours]
     states = [Reading(folder / name) for name in saves]
     check_trace(folder, Reading(folder / "opening.timber"), states[-1], receipts, False, checkpoints=states[:-1])
