@@ -1,6 +1,7 @@
 using Wildfire.Timberborn.Visuals;
 using Timberborn.SingletonSystem;
 using Timberborn.TickSystem;
+using Timberborn.TimeSystem;
 using UnityEngine;
 
 namespace Wildfire.Timberborn.Soap;
@@ -9,9 +10,13 @@ namespace Wildfire.Timberborn.Soap;
 public sealed class ShowerService : ITickableSingleton, ILateTickable, IUpdatableSingleton, IUnloadableSingleton
 {
     private readonly List<ShowerVisit> _active = new();
-    private readonly List<BubbleCloud> _effects = new();
-    private Sprite? _sprite;
-    private int _visible;
+    private readonly List<ShowerBubbles> _effects = new();
+    private readonly SpeedManager _speed;
+    private Sprite? _shell, _burst;
+    private bool _visible;
+    private int _seed;
+
+    public ShowerService(SpeedManager speed) => _speed = speed;
     private bool _failed;
 
     internal void Track(ShowerVisit visit)
@@ -38,22 +43,23 @@ public sealed class ShowerService : ITickableSingleton, ILateTickable, IUpdatabl
 
     public void UpdateSingleton()
     {
-        if (_failed || (_active.Count == 0 && _visible == 0)) return;
+        if (_failed || (_active.Count == 0 && !_visible)) return;
         try
         {
-            int count = 0;
-            Camera? camera = null;
+            var camera = Camera.main;
+            if (!camera) return;
             foreach (var visit in _active)
+                if (visit && visit.Soapy) EnsureEmitter(visit);
+
+            _visible = false;
+            var facing = camera.transform.rotation;
+            foreach (var effect in _effects)
             {
-                if (!visit || !visit.Active || !visit.Soapy) continue;
-                camera ??= Camera.main;
-                if (!camera) break;
-                if (_effects.Count == count)
-                    _effects.Add(new BubbleCloud("Wildfire soap bubbles", _sprite ??= BubbleCloud.CreateSprite()));
-                _effects[count++].Show(visit.Position, visit.Progress, camera.transform.rotation);
+                if (!effect.Visible) continue;
+                effect.Draw(Time.unscaledDeltaTime, _speed.CurrentSpeed, facing,
+                    _shell ??= BubbleCloud.CreateSprite(), _burst ??= BubbleCloud.CreateSprite(burst: true));
+                _visible |= effect.Visible;
             }
-            for (int i = count; i < _visible; i++) _effects[i].Hide();
-            _visible = count;
         }
         catch (Exception error)
         {
@@ -61,6 +67,18 @@ public sealed class ShowerService : ITickableSingleton, ILateTickable, IUpdatabl
             ReleaseEffects();
             Debug.LogWarning($"Wildfire disabled shower bubbles for this session. {error.Message}");
         }
+    }
+
+    private void EnsureEmitter(ShowerVisit visit)
+    {
+        ShowerBubbles? idle = null;
+        foreach (var effect in _effects)
+        {
+            if (ReferenceEquals(effect.Owner, visit)) return;
+            if (!effect.Visible) idle = effect;
+        }
+        if (idle is null) _effects.Add(idle = new ShowerBubbles());
+        idle.Start(visit, ++_seed);
     }
 
     public void Unload()
@@ -73,12 +91,16 @@ public sealed class ShowerService : ITickableSingleton, ILateTickable, IUpdatabl
     {
         foreach (var group in _effects) group.Destroy();
         _effects.Clear();
-        if (_sprite)
-        {
-            UnityEngine.Object.Destroy(_sprite!.texture);
-            UnityEngine.Object.Destroy(_sprite);
-            _sprite = null;
-        }
-        _visible = 0;
+        Release(ref _shell);
+        Release(ref _burst);
+        _visible = false;
+    }
+
+    private static void Release(ref Sprite? sprite)
+    {
+        if (!sprite) return;
+        UnityEngine.Object.Destroy(sprite!.texture);
+        UnityEngine.Object.Destroy(sprite);
+        sprite = null;
     }
 }
