@@ -129,6 +129,7 @@ public readonly record struct TimberbornGpuFieldRendererPresentation(
     int GridHeight = 0,
     int GridDepth = 0)
 {
+    internal int[] WorkedSoil { get; init; } = Array.Empty<int>();
     public object? CompanionFieldsBuffer => MaterialFieldsBuffer;
 
     public object? AtmosphericFieldsBuffer => TransportFieldsBuffer;
@@ -258,6 +259,15 @@ public sealed class TimberbornGpuFieldRendererSink :
     {
     }
 
+    private int[] _workedSoil = Array.Empty<int>();
+
+    internal void RefreshSoil(uint tick, int[] cells, bool initial = false)
+    {
+        if (!initial && ReferenceEquals(_workedSoil, cells)) return;
+        _workedSoil = cells;
+        CompleteVisualEffectDispatch(tick);
+    }
+
     public void CompleteVisualEffectDispatch(uint tick)
     {
         bool hasRenderBinding = _visualFieldSurface.TryGetBinding(out TimberbornGpuVisualFieldSurfaceBinding renderBinding);
@@ -266,7 +276,10 @@ public sealed class TimberbornGpuFieldRendererSink :
             TransportFieldsBuffer: hasRenderBinding ? renderBinding.TransportFieldsBuffer : null,
             GridWidth: hasRenderBinding ? renderBinding.Width : 0,
             GridHeight: hasRenderBinding ? renderBinding.Height : 0,
-            GridDepth: hasRenderBinding ? renderBinding.Depth : 0);
+            GridDepth: hasRenderBinding ? renderBinding.Depth : 0)
+        {
+            WorkedSoil = _workedSoil,
+        };
         TimberbornGpuFieldRendererPresentationResult presentationResult = _presenter.RenderPresentation(presentation);
         if (presentationResult.Status == TimberbornGpuFieldRendererPresentationStatus.Failed)
         {
@@ -287,6 +300,7 @@ public sealed class TimberbornGpuFieldRendererSink :
 
     public void Clear()
     {
+        _workedSoil = Array.Empty<int>();
         _materialFailuresThisDispatch = 0;
         try
         {
@@ -355,6 +369,7 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
     private AssetBundle? _shaderBundle;
     private GameObject? _root;
     private Mesh? _mesh;
+    private (int Width, int Height, int Depth, int[]? Soil)? _geometry;
     private MeshRenderer? _renderer;
     private Material? _material;
     private Texture2D? _ashOverlayTexture;
@@ -400,7 +415,14 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
             }
 
             BindAshPresentation(presentation);
-            BuildMesh(_mesh, presentation, _heightOffset, _debugOverlayEnabled);
+            var geometry = (presentation.GridWidth, presentation.GridHeight, presentation.GridDepth,
+                presentation.MaterialFieldsBuffer is null || presentation.TransportFieldsBuffer is null
+                    ? null : presentation.WorkedSoil);
+            if (_geometry != geometry)
+            {
+                BuildMesh(_mesh, presentation, _heightOffset, _debugOverlayEnabled);
+                _geometry = geometry;
+            }
             if (_root is not null)
             {
                 _root.SetActive(ShouldActivateRootForPresentation(presentation, _debugOverlayEnabled));
@@ -487,6 +509,7 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
     public void Clear()
     {
         DestroyUnityObject(ref _root);
+        _geometry = null;
         DestroyUnityObject(ref _mesh);
         DestroyUnityObject(ref _material);
         if (!ReferenceEquals(_ashOverlayTexture, _ashOverlayMaskTexture))
@@ -572,6 +595,7 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
         };
         MeshFilter meshFilter = _root.AddComponent<MeshFilter>();
         _renderer = _root.AddComponent<MeshRenderer>();
+        _geometry = null;
         _mesh = new Mesh
         {
             name = "Wildfire GPU Field Renderer Mesh",
@@ -664,6 +688,8 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
     {
         var geometry = AshOverlayGeometry.Build(presentation, heightOffset, debugOverlayEnabled);
         mesh.Clear();
+        mesh.indexFormat = geometry.Vertices.Length > ushort.MaxValue
+            ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
         mesh.vertices = geometry.Vertices;
         mesh.colors = geometry.Colors;
         mesh.uv = geometry.Pattern;

@@ -24,10 +24,12 @@ public sealed class MaintainedSoilTests
         trip.Complete();
         field.RecordApplication(0);
         Assert.False(Due());
+        Assert.Empty(field.WorkedSoil);
         Assert.Throws<InvalidOperationException>(trip.Complete);
         field.SyncFromTransportFields(1, [Soil(1)], 8);
         Assert.False(Due());
 
+        Assert.Equal(new[] { 0 }, field.WorkedSoil);
         // Round-trip both the packed quantity and sparse soil history.
         var snapshot = TimberbornWildfirePersistenceSnapshot.Empty with
         {
@@ -38,12 +40,14 @@ public sealed class MaintainedSoilTests
         field = new();
         TimberbornWildfirePersistenceCodec.RestoreAshState(field, TimberbornWildfirePersistenceCodec.Decode(saved), 10);
         Assert.False(Due());
+        Assert.Equal(new[] { 0 }, field.WorkedSoil);
         Assert.Equal(1.03333f, Assert.Single(field.Entries).Value.GrowthMultiplier(), 4);
         Assert.Equal(0, field.CalculateCollectedFertileStrengthRemoval(0, 1).StrengthRemoved);
         Assert.Equal(0, field.ApplyDayDecay(2, 22).DecayedAshCellCount);
         Assert.Equal(1, field.ApplyDayDecay(3, 23).DecayedAshCellCount);
         field.SyncFromTransportFields(4, [0], 23);
         Assert.True(Due());
+        Assert.Empty(field.WorkedSoil);
         using var next = orders.TryClaim(0)!;
         Assert.True(next.IsCurrent);
         orders.Remove(0);
@@ -59,8 +63,10 @@ public sealed class MaintainedSoilTests
         var field = new TimberbornAshFieldService();
         field.RecordApplication(0);
         field.SyncFromTransportFields(1, [Soil(1)], 8);
+        var tiles = field.WorkedSoil;
         orders.Remove(0);
         field.SyncFromTransportFields(2, [Soil(3)], 9);
+        Assert.Same(tiles, field.WorkedSoil);
         var surplus = field.CalculateCollectedFertileStrengthRemoval(0, 3);
         Assert.Equal(2, surplus.StrengthRemoved);
         Assert.False(surplus.RemovedEntry);
@@ -83,11 +89,27 @@ public sealed class MaintainedSoilTests
         field.RecordApplication(0);
         field.SyncFromTransportFields(1, [Soil(1)], 4);
         field.SyncFromTransportFields(2, [Soil(2, 3)], 5);
+        Assert.Empty(field.WorkedSoil);
         Assert.Equal(2, field.Entries[0].LooseStrength);
         Assert.Empty(field.CaptureGrowthRequests());
         Assert.False(field.CanAcceptFertileAsh(0, 1));
         field.SyncFromTransportFields(3, [0], 6);
         Assert.True(field.CanAcceptFertileAsh(0, 1));
+    }
+
+    [Fact]
+    public void WashedDoseIsReplacedEvenWhenTotalWorkedAreaStaysConstant()
+    {
+        var field = new TimberbornAshFieldService();
+        field.RecordApplication(1);
+        field.SyncFromTransportFields(1, [Soil(2), Soil(1)], 1);
+        var previous = field.WorkedSoil;
+        field.RecordApplication(0);
+        field.SyncFromTransportFields(2, [Soil(3), 0], 1);
+        Assert.Equal(new[] { 1 }, previous);
+        Assert.Equal(new[] { 0 }, field.WorkedSoil);
+        field.Clear();
+        Assert.Empty(field.WorkedSoil);
     }
 
     [Fact]

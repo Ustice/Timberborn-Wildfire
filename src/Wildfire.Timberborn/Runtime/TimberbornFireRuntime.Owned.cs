@@ -100,7 +100,7 @@ public sealed partial class TimberbornFireRuntime
             _observedCellsReader = session.Simulator;
             _observedTransportReader = session.Simulator;
             ConfigureAlertGrid(grid);
-            _gpuFieldRenderer.CompleteVisualEffectDispatch(system.LastTick ?? 0);
+            _gpuFieldRenderer.RefreshSoil(system.LastTick ?? 0, _ashFieldService.WorkedSoil, initial: true);
             _bindings = bindings; _ownedSession = session; _ownedDependencies = dependencies; _ownedStructures = native.Structures;
             _fireSystem = system; _gpuIndirectRenderer = renderer; _dispatcher = dispatcher;
             _explosiveInfrastructureHeatPulseSink = heat; _storedGoodContaminationPulseSink = contamination;

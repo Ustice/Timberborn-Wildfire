@@ -499,6 +499,15 @@ Shader "Wildfire/AshOverlay"
                     return fixed4(color * (1.0 + intensity * 0.35), alpha * i.color.a);
                 }
 
+                // An applied dose covers the tile corner to corner. Loose fallout
+                // keeps the irregular mask on the underlying elevation plane.
+                if (i.uv2.x > 0.5)
+                {
+                    float grain = tex2D(_AshTex, i.uv).r;
+                    float3 soil = lerp(float3(0.14, 0.065, 0.025), float3(0.38, 0.22, 0.085), grain);
+                    return fixed4(soil, saturate(_MaxOpacity * 0.73));
+                }
+
                 bool useCompanionAsh = _UseCompanionAsh > 0.5 && i.uv2.x >= 0.0;
                 float2 companionAsh = useCompanionAsh
                     ? FeatheredCompanionAsh(i.worldPos, (int)floor(i.uv2.y + 0.5))
@@ -511,11 +520,9 @@ Shader "Wildfire/AshOverlay"
                 float coverage = targetCoverage <= 0.0
                     ? 0.0
                     : smoothstep(threshold - _CoverageSoftness, threshold + _CoverageSoftness, mask);
-                float3 visibleAsh = lerp(
-                    float3(0.18, 0.155, 0.12),
-                    ashTexel.rgb * float3(0.74, 0.68, 0.58),
-                    0.62);
-                visibleAsh = lerp(visibleAsh, visibleAsh * float3(0.72, 0.84, 0.42), saturate(companionAsh.y));
+                // Pale mineral ash contrasts with the charcoal on burned plants and timber.
+                float3 visibleAsh = lerp(float3(0.46, 0.45, 0.42), float3(0.94, 0.93, 0.89), ashTexel.r);
+                visibleAsh *= lerp(1.0, float3(0.46, 0.61, 0.19), saturate(companionAsh.y));
                 return fixed4(visibleAsh, saturate(coverage * _MaxOpacity));
             }
             ENDCG

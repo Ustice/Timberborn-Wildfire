@@ -409,6 +409,7 @@ public sealed partial class TimberbornFireRuntime :
     private void SyncAshReadModelFromSimulator(uint tick)
     {
         _ashFieldSynchronizer.Sync(_fireSystem, tick, CurrentDayNumber());
+        _gpuFieldRenderer.RefreshSoil(tick, _ashFieldService.WorkedSoil);
     }
 
     internal void Initialize(
@@ -465,7 +466,7 @@ public sealed partial class TimberbornFireRuntime :
             _resources.Attach(fireSystem.Simulator!);
             fireSystem.HostDispatch = _resources;
             ConfigureAlertGrid(grid);
-            _gpuFieldRenderer.CompleteVisualEffectDispatch(fireSystem.LastTick ?? 0);
+            _gpuFieldRenderer.RefreshSoil(fireSystem.LastTick ?? 0, _ashFieldService.WorkedSoil, initial: true);
             TimberbornFixedCadenceFireDispatcher dispatcher = new(
                 fireSystem, cadence ?? TimberbornFireCadence.Default, _logSink, IsAutoDispatchEnabled);
             LogPreparedBindings(cadence ?? TimberbornFireCadence.Default);

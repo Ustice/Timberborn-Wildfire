@@ -11,6 +11,11 @@ public sealed class TimberbornAshFieldService
 
     private readonly Dictionary<int, TimberbornAshFieldEntry> _entries = new();
     private readonly List<FireSimAshWashoutInput> _washout = new();
+    // Publish a new, sorted list only when a dose settles or leaves the soil.
+    // The presenter can reuse its mesh across changes to loose ash and smoke.
+    private readonly List<int> _worked = new();
+    internal int[] WorkedSoil { get; private set; } = Array.Empty<int>();
+
     private readonly List<TimberbornAshFieldEntry> _next = new();
     private FireSimStepCoordinator.StationarySequence? _indexedSequence;
     private readonly Dictionary<int, int> _pendingDecayDays = new();
@@ -56,7 +61,9 @@ public sealed class TimberbornAshFieldService
     public void Clear()
     {
         _indexedSequence = null;
+        WorkedSoil = Array.Empty<int>();
         _applications.Clear();
+        _worked.Clear();
         _washout.Clear();
         _entries.Clear();
         _pendingDecayDays.Clear();
@@ -147,7 +154,8 @@ public sealed class TimberbornAshFieldService
             });
         // Snapshot rows can arrive unordered and the last valid duplicate wins.
         foreach (var entry in _entries.Values.OrderBy(entry => entry.CellIndex))
-            IndexWashout(entry);
+            IndexDeposit(entry);
+        PublishWorkedSoil();
         _persistenceLoadCount++;
         return UpdateSummary(tick, sourceEventCount: 0, newAshCells: 0, decayedAshCells: 0);
     }
@@ -191,6 +199,7 @@ public sealed class TimberbornAshFieldService
 
     private int ReadDeposits(uint tick, ReadOnlySpan<uint> transportFields, int dayNumber)
     {
+        _worked.Clear();
         _washout.Clear();
         int newAshCells = 0;
         for (int i = WildfireTransportFieldState.FindAsh(transportFields); i >= 0;
@@ -214,13 +223,26 @@ public sealed class TimberbornAshFieldService
                 UpdatedDayNumber: existing && !applied ? DecayDay(prior) : dayNumber,
                 IsActiveSource: state.Source);
             _next.Add(entry);
-            IndexWashout(entry);
+            IndexDeposit(entry);
         }
+        PublishWorkedSoil();
         return newAshCells;
     }
 
-    private void IndexWashout(TimberbornAshFieldEntry entry)
+    private void PublishWorkedSoil()
     {
+        if (_worked.Count == WorkedSoil.Length)
+        {
+            int i = 0;
+            while (i < _worked.Count && _worked[i] == WorkedSoil[i]) i++;
+            if (i == _worked.Count) return;
+        }
+        WorkedSoil = _worked.ToArray();
+    }
+
+    private void IndexDeposit(TimberbornAshFieldEntry entry)
+    {
+        if (entry.BoundStrength > 0) _worked.Add(entry.CellIndex);
         if (!entry.IsActiveSource && entry.Strength > 0)
             _washout.Add(new(entry.CellIndex, StrengthToAshUnits(entry.Strength)));
     }

@@ -129,6 +129,8 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
             Set(_runtime, "_dayNightCycle", clock);
             var ash = New("Ash.TimberbornAshFieldService", log);
             Set(_runtime, "_ashFieldService", ash);
+            var surface = New("Visuals.TimberbornGpuVisualFieldSurface", log);
+            Set(_runtime, "_gpuFieldRenderer", New("Visuals.TimberbornGpuFieldRendererSink", surface, log));
             var synchronizer = New("Ash.TimberbornAshFieldSynchronizer", ash);
             // Test successful followup completion with the already-synchronized current tick;
             // no fake native/GPU transport read or Unity renderer is supplied.

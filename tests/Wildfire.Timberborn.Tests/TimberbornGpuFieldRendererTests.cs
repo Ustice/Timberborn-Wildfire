@@ -37,6 +37,21 @@ public sealed class TimberbornGpuFieldRendererTests
     }
 
     [Fact]
+    public void AppliedDoseCoversOneWholeTileAboveTheCorrectLayerOfANonSquareMap()
+    {
+        var field = new TimberbornGpuFieldRendererPresentation(new object(), new object(), 32, 12, 3)
+            { WorkedSoil = [2 * 32 * 12 + 11 * 32 + 7] };
+        var mesh = AshOverlayGeometry.Build(field, .125f, debug: false);
+        Assert.Equal(16, mesh.Vertices.Length);
+        Assert.All(mesh.Layers.Take(12), uv => Assert.Equal(0f, uv.x));
+        Assert.All(mesh.Layers.Skip(12), uv => Assert.Equal((1f, 2f), (uv.x, uv.y)));
+        Assert.Equal(new[] { (7f, 11f), (8f, 11f), (7f, 12f), (8f, 12f) },
+            mesh.Vertices.Skip(12).Select(v => (v.x, v.z)));
+        Assert.All(mesh.Vertices.Skip(12), v => Assert.Equal(2.125f, v.y));
+        Assert.Equal(new[] { 12, 14, 13, 14, 15, 13 }, mesh.Triangles.Skip(18));
+    }
+
+    [Fact]
     public void UnityAshOverlayMeshUsesTopFacingTriangleWinding()
     {
         var field = new TimberbornGpuFieldRendererPresentation(new object(), new object(), 32, 12, 3);
@@ -173,7 +188,7 @@ public sealed class TimberbornGpuFieldRendererTests
             "RestorePersistentConsequenceAndAshState(_persistence.LoadedSnapshot, bindings);", StringComparison.Ordinal);
         int rendererPreparation = runtimeSource.IndexOf("renderer = PrepareRenderer(fireSystem, grid);", StringComparison.Ordinal);
         int fieldPresentation = runtimeSource.IndexOf(
-            "_gpuFieldRenderer.CompleteVisualEffectDispatch(fireSystem.LastTick ?? 0);", StringComparison.Ordinal);
+            "_gpuFieldRenderer.RefreshSoil(fireSystem.LastTick ?? 0, _ashFieldService.WorkedSoil, initial: true);", StringComparison.Ordinal);
         int publication = runtimeSource.IndexOf("_fireSystem = fireSystem;", StringComparison.Ordinal);
 
         Assert.True(restore >= 0 && restore < rendererPreparation);

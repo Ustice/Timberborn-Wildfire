@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace Wildfire.Timberborn.Visuals;
 
-// One top-facing quad per elevation. The shader selects the visible cells from
-// the atmospheric buffer. Keep mesh construction independent of the Unity scene.
+// Fallout is sampled on one plane per elevation. Applied doses add exact
+// tile faces on top, so the organic fallout mask never clips their edges.
 internal readonly record struct AshOverlayGeometry(
     Vector3[] Vertices, Color[] Colors, Vector2[] Pattern, Vector2[] Layers, int[] Triangles)
 {
@@ -17,25 +17,40 @@ internal readonly record struct AshOverlayGeometry(
             return new(Array.Empty<Vector3>(), Array.Empty<Color>(), Array.Empty<Vector2>(),
                 Array.Empty<Vector2>(), Array.Empty<int>());
 
-        int count = checked(field.GridDepth * 4);
+        var soil = field.WorkedSoil;
+        int area = checked(field.GridWidth * field.GridHeight);
+        int quads = checked(field.GridDepth + soil.Length);
+        int count = checked(quads * 4);
         var result = new AshOverlayGeometry(new Vector3[count], new Color[count], new Vector2[count],
-            new Vector2[count], new int[checked(field.GridDepth * 6)]);
+            new Vector2[count], new int[checked(quads * 6)]);
         var color = new Color(1, 1, 1, debug ? .42f : 0);
         for (int layer = 0; layer < field.GridDepth; layer++)
+            Add(layer, 0, 0, layer, worked: false);
+        for (int i = 0; i < soil.Length; i++)
         {
-            int start = layer * 4;
+            int cell = soil[i];
+            Add(field.GridDepth + i, cell % field.GridWidth, cell % area / field.GridWidth,
+                cell / area, worked: true);
+        }
+        return result;
+
+        void Add(int quad, int left, int bottom, int layer, bool worked)
+        {
+            int width = worked ? 1 : field.GridWidth;
+            int height = worked ? 1 : field.GridHeight;
+            int start = quad * 4;
             for (int corner = 0; corner < 4; corner++)
             {
                 int index = start + corner;
-                float x = (corner & 1) == 0 ? 0 : field.GridWidth;
-                float z = corner < 2 ? 0 : field.GridHeight;
+                float x = left + ((corner & 1) == 0 ? 0 : width);
+                float z = bottom + (corner < 2 ? 0 : height);
                 result.Vertices[index] = new Vector3(x, layer + heightOffset, z);
                 result.Colors[index] = color;
                 result.Pattern[index] = new Vector2(x / TextureSizeInCells, z / TextureSizeInCells);
-                result.Layers[index] = new Vector2(0, layer);
+                result.Layers[index] = new Vector2(worked ? 1 : 0, layer);
             }
 
-            int t = layer * 6;
+            int t = quad * 6;
             result.Triangles[t] = start;
             result.Triangles[t + 1] = start + 2;
             result.Triangles[t + 2] = start + 1;
@@ -43,6 +58,5 @@ internal readonly record struct AshOverlayGeometry(
             result.Triangles[t + 4] = start + 3;
             result.Triangles[t + 5] = start + 1;
         }
-        return result;
     }
 }
