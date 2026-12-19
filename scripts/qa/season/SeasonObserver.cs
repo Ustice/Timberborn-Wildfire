@@ -39,6 +39,7 @@ public sealed class SeasonConfiguration : Configurator
         Bind<CropWatch>().AsSingleton();
         Bind<AshWatch>().AsSingleton();
         Bind<ShaftWatch>().AsSingleton();
+        Bind<WarehouseFarm>().AsSingleton();
         Bind<PlatformWatch>().AsSingleton();
         Bind<SparkWatch>().AsSingleton();
         Bind<PlayerClock>().AsSingleton();

@@ -1,0 +1,68 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Timberborn.BlockSystem;
+using Timberborn.CameraSystem;
+using Timberborn.EntitySystem;
+using Timberborn.Growing;
+using Timberborn.SelectionSystem;
+using Timberborn.TemplateSystem;
+using Timberborn.TimeSystem;
+using UnityEngine;
+using Wildfire.Timberborn.Fertilizer;
+using Wildfire.Timberborn.Tools;
+
+namespace Wildfire.Research;
+
+// After inspecting the repaired shaft, mark one existing crop using the player tool.
+// Leave the gathering flags, farm priorities, labor and field untouched.
+public sealed class WarehouseFarm(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
+    TimberbornFertilizeTool tool, TimberbornFertilizeDesignationService orders)
+{
+    private static readonly Vector3Int Position = new(81, 52, 5);
+    private static readonly int Cell = Position.x + 128 * (Position.y + 128 * Position.z);
+    private FertilizerSatchel[] satchels;
+    private bool carried;
+    private bool finished;
+    internal bool Started => satchels != null;
+
+    internal void Start(string mode, Action<string> checkpoint, SpeedManager speed)
+    {
+        var plant = entities.Entities.Select(e => e.GetComponent<BlockObject>()).Single(b => b && b.Positioned &&
+            !b.IsPreview && b.Coordinates == Position && b.GetComponent<TemplateSpec>().TemplateName == "Carrot");
+        if (!plant.GetComponent<Growable>().GrowthInProgress) throw new InvalidDataException("Expected a growing carrot");
+        satchels = entities.Entities.Select(e => e.GetComponent<FertilizerSatchel>()).Where(s => s).ToArray();
+        carried = mode == "carrot-resume";
+        finished = mode == "carrot-control";
+        if (orders.FertilizeDesignationCount != (carried ? 1 : 0) || satchels.Count(s => s.Loaded) != (carried ? 1 : 0))
+            throw new InvalidDataException("Unexpected stock in transit or pending order");
+        camera.RestoreState(new CameraState(new Vector3(Position.x + .5f, Position.z, Position.y + .5f), .4f, 7, 59));
+        selection.Select(plant);
+        if (!carried && !finished)
+        {
+            var apply = typeof(TimberbornFertilizeTool).GetMethod("ActionCallback", BindingFlags.NonPublic | BindingFlags.Instance)
+                ?? throw new MissingMethodException("Fertilizer tool action");
+            apply.Invoke(tool, new object[] { new[] { plant }, Position, Position, false, true });
+        }
+        if (orders.HasFertilizeDesignation(Cell) == finished) throw new InvalidDataException("Wrong carrot order");
+        if (!carried) checkpoint("plot");
+        speed.ChangeSpeed(3);
+    }
+
+    internal void Sample(Action<string> checkpoint, SpeedManager speed)
+    {
+        if (finished) return;
+        if (!carried && satchels.Any(s => s && s.Loaded))
+        {
+            carried = true;
+            checkpoint("satchel");
+            speed.ChangeSpeed(3);
+        }
+        if (orders.HasFertilizeDesignation(Cell)) return;
+        if (!carried) throw new InvalidDataException("Lost order before pickup");
+        finished = true;
+        checkpoint("applied");
+        speed.ChangeSpeed(3);
+    }
+}

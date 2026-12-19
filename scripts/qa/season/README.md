@@ -1103,6 +1103,26 @@ The observer reloads day 455 in a new process. After one fire step the paid span
 should still connect its neighbors, carry its own fuel and have no rebuild prompt.
 The neighboring damaged shafts should still be exhausted.
 
+To follow the same district from the dry warehouse fire to a fertilized
+carrot, keep the player package fixed throughout. Run these trials in order
+using the archive IDs from the preceding steps.
+
+```sh
+bun scripts/qa/season/warehouse.ts BUILT carrot
+bun scripts/qa/season/warehouse.ts BUILT carrot-control
+bun scripts/qa/season/warehouse.ts MARKED carrot-resume
+python3 -B scripts/qa/season/warehouse_farm.py compare FIRE COOLED BUILT MARKED CONTROL RESUMED
+```
+
+The Python command takes folders. FIRE is the completed dry warehouse fire,
+COOLED is the following dawn and BUILT is the paid shaft replacement.
+Both carrot trials repeat the connection check before selecting the same
+growing carrot on day 455. Only MARKED uses the fertilizer tool. RESUMED
+starts with the farmer already carrying the ash. Check the saved job and
+the amount in the flag, then compare crop growth through day 456. Workers
+can replace stock during the trial. Include soil, both flags, gatherers'
+hands and fertilizer satchels when counting ash.
+
 ### Find and collect ash at the Gatherer Flag
 
 For the no-priority comparison run `bun scripts/qa/season/ash.ts GROVE ordinary-before`

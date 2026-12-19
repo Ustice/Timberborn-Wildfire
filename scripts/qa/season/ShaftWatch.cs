@@ -19,7 +19,7 @@ namespace Wildfire.Research;
 
 // Two player orders on existing damage in the same cold district. No edits to stock, labor or priority.
 public sealed class ShaftWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
-    StructureRecoveryFragment panel, ILoc loc)
+    StructureRecoveryFragment panel, ILoc loc, WarehouseFarm farm)
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
@@ -98,12 +98,19 @@ public sealed class ShaftWatch(EntityRegistry entities, EntitySelectionService s
             throw new InvalidDataException("Lost the completed connection or offered a duplicate order");
         checkpoint("reconciled");
         Debug.Log("SHAFT finished connection restored");
-        quit();
+        if (mode == "reopen") quit();
+        else farm.Start(mode, checkpoint, speed);
     }
 
     public void Sample(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
     {
-        if (mode == "reopen") { Reopen(checkpoint, speed, quit, revision); return; }
+        if (farm.Started) { farm.Sample(checkpoint, speed); return; }
+        if (mode == "carrot-resume") { farm.Start(mode, checkpoint, speed); return; }
+        if (mode is "reopen" or "carrot" or "carrot-control")
+        {
+            Reopen(checkpoint, speed, quit, revision);
+            return;
+        }
         switch (++frame)
         {
             case 1: Select(98, 65, 5); break;
