@@ -2928,3 +2928,29 @@ The fixture supplied the workers, an open edge and a route. It used the game's w
 We repeated the [shore return and demolition check](../../scripts/qa/bell/README.md#check-current-saves-separately) with the public 0.1.0.91 package on Mac Experimental 1.1.2.9. The colony had no tanks. Pausing the volunteer's workplace sent one full bucket back at fire step 9. In uninterrupted play it reached the bell at step 18.
 
 On a separate copy we removed the empty bell while the worker was returning. At step 15 the volunteer held the water without an active trip. After reloading with no storage, the same beaver still had one full bucket at step 21. Both camera angles showed one full pin before and after reload. The observer placed an empty replacement bell. By step 25 it held exactly one Water, the pin had cleared and Timberborn had assigned the former volunteer as keeper. The selected beaver's panel showed the new role.
+
+### December 19 · Two volunteers meet above the dry crossing
+
+In the [dry crossing](../../scripts/qa/season/README.md#drinking-water-during-a-fire) on Mac Experimental 1.1.2.9, the public 0.1.0.91 Fire Bell recruited three runners. They took water from shore and all turned back at step 20 because of smoke. The first water reached a neighboring fire at step 40.
+
+We replayed the same ignition twice with private prototypes. We picked the ledge and throwing spot in advance. The walk between the lower and upper posts measured 21.07 tiles via the bridge. The bell kept its usual three places and offered the first volunteer the upper post. The workers started at their actual positions below the ledge and accepted through their workplaces.
+
+In both trials a farm worker reached the top at step 8. An inventor filled a bucket at the shore that same step, walked to the foot of the ledge and passed it up at step 16. The two stood 1.49 tiles apart. The inventor went home empty. The farm worker threw the water onto the original pine at step 18. Both workers had their original jobs at dawn. All three runs had identical fire cells through step 17.
+
+| Run | First throw | Shore pickups | Throws | Deposits | Volunteer time in fire steps | Last flame |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Public build | 40 | 17 | 6 | 11 | 313 | 100 |
+| Two carriers could approach the post | 18 | 17 | 6 | 11 | 318 | 103 |
+| One carrier could claim the post | 18 | 15 | 6 | 9 | 285 | 103 |
+
+In the first prototype a second carrier reached the post after the farm worker left. The second prototype required a receiver within one tile of the post at pickup and allowed only one claim. Only two workers joined the first wave on that run, so it never exercised a competing claim. Recruitment and later throws varied between runs.
+
+The earlier throw bought time. Through step 40 the total number of burning cells summed over observations fell from 226 to 190. By dawn all three runs had the same total of **467**, with a peak of 12. This one early exchange did not contain the fire. The next useful comparison is a second delivery while the upper worker is already in position, including a missed meeting when smoke blocks the throw.
+
+The regular package check rejected both prototypes because it saw an unexplained bucket credit. A separate [handoff audit](../../scripts/qa/season/README.md#auditing-a-prototype-bucket-handoff) matched the recorded exchange to adjacent inventory callbacks and both worker histories. All throws had water on the burning target and every pack was empty at dawn. Automatic site selection, obstruction checks, interruption and reload during a relay remain open. The public mod still uses runners.
+
+### December 19 · Ash priority alongside ordinary gathering
+
+We ran the [Iron Teeth flag comparison](../../scripts/qa/season/README.md#find-and-collect-ash-at-the-gatherer-flag) through day 218 with the public 0.1.0.91 package. Both copies started with the same field and produced three berries. One ash unit above an oak cleared in the first step in both copies, leaving 40 before gathering began.
+
+With no priority, the worker delivered two fertile ash to the flag. The second site became available after the kohlrabi was harvested. With contaminated ash selected and none available, the worker left all 40 fertile units in place. The flag stayed empty of ash and the settlement continued gathering food.
