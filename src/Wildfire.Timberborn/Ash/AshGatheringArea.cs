@@ -17,6 +17,10 @@ internal readonly record struct AshGatheringArea(FireGrid Grid, int X, int Y, in
 {
     internal const int Radius = TimberbornGathererPostFertileAshCollectionAdapter.MaxCollectionRangeCells;
 
+    internal NearbyAsh? AtCenter(TimberbornAshFieldEntry entry) =>
+        Read(entry) is { DistanceSquared: 0 } deposit && deposit.Loose(entry) is { Strength: > 0 } loose
+            ? loose : null;
+
     internal NearbyAsh? Read(TimberbornAshFieldEntry entry)
     {
         int index = entry.CellIndex;

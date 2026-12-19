@@ -314,6 +314,7 @@
       <HintPath>$(TimberbornManagedPath)/Timberborn.ToolButtonSystem.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Timberborn.CursorToolSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.CursorToolSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.ToolSystem">
       <HintPath>$(TimberbornManagedPath)/Timberborn.ToolSystem.dll</HintPath>
       <Private>false</Private>

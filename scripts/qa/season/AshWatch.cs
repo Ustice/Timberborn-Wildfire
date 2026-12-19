@@ -26,7 +26,7 @@ namespace Wildfire.Research;
 
 // Use the already working gatherer in the grove colony. Leave its staff and access unchanged.
 public sealed partial class AshWatch(EntityRegistry entities, EntityService service, TemplateNameMapper templates,
-    CameraService camera, EntitySelectionService selection, AshHarvestFragment panel) : IUnloadableSingleton
+    CameraService camera, EntitySelectionService selection, AshHarvestFragment panel, AshDepositInspector inspector) : IUnloadableSingleton
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "collect-ash"));
     private bool restart, filling, settled;
@@ -137,7 +137,29 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
             checkedMarker = true;
             Debug.Log("ASH_PIN retired");
         }
-        if (inspection == 280) speed.ChangeSpeed(1);
+        if (noWork != null && inspection == 271)
+        {
+            var marker = Control<object>("_marker");
+            var target = (Vector3)marker.GetType().GetField("_target", Private).GetValue(marker);
+            var cell = new Vector3Int((int)target.x, (int)target.z, (int)target.y);
+            selection.Unselect();
+            typeof(AshDepositInspector).GetMethod("Inspect", Private).Invoke(inspector, new object[] { cell });
+        }
+        if (noWork != null && inspection == 276)
+        {
+            var card = status.panel.visualTree.Q("WildfireAshDeposit");
+            if (card == null || card.resolvedStyle.display == DisplayStyle.None || !card.Q<Image>().sprite ||
+                !card.Query<Label>().ToList().Any(l => int.TryParse(l.text, out var n) && n > 0))
+                throw new InvalidDataException("Loose ash was unavailable at the locator");
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "deposit.png"));
+        }
+        if (noWork != null && inspection == 278) selection.Select(output.GetComponent<BlockObject>());
+        if (inspection == 280)
+        {
+            if (status.panel.visualTree.Q("WildfireAshDeposit") != null)
+                throw new InvalidDataException("Deposit overlapped the next selection");
+            speed.ChangeSpeed(1);
+        }
         return inspection < 280;
     }
 

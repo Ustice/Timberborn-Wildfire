@@ -9,6 +9,21 @@ public sealed class AshGatheringAreaTests
         new(cell, quality, 1, TimberbornAshSourceKind.Tree, 1, 1, TimberbornAshFieldEntry.CurrentPersistenceVersion);
 
     [Fact]
+    public void InspectOnlyLooseUnitsOnTheClickedLevel()
+    {
+        uint one = (WildfireTransportFieldState.Empty with { Ash = 1 }).Pack();
+        uint three = (WildfireTransportFieldState.Empty with { Ash = 3 }).Pack();
+        var soil = Candidate(0) with { SourceKind = TimberbornAshSourceKind.WorkedSoil };
+        var lower = new AshGatheringArea(new(1, 1, 2), 0, 0, 0, new[] { one, three });
+        Assert.Null(lower.AtCenter(soil));
+        Assert.Null(lower.AtCenter(Candidate(1)));
+        var upper = lower with { Z = 1 };
+        Assert.Equal(new NearbyAsh(1, 0, 2, 0), upper.AtCenter(soil with { CellIndex = 1 }));
+        Assert.Equal(new NearbyAsh(1, 0, 3, 0), upper.AtCenter(Candidate(1)));
+        Assert.Null(upper.AtCenter(Candidate(1, WildfireAshQuality.Tainted)));
+    }
+
+    [Fact]
     public void MeasureFromTheFlagInThreeDimensionsIncludingTheOuterEdge()
     {
         var grid = new FireGrid(19, 3, 2);
