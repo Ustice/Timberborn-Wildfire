@@ -11,10 +11,12 @@ Select **Experimental** under Timberborn’s Game Versions & Betas in Steam. Wai
 Paste this line into **Terminal** and press Return. Use the same line for future updates.
 
 ```sh
-wf=$(curl -fsSL https://raw.githubusercontent.com/Ustice/Timberborn-Wildfire/e587b1dac50c3645a140b67ce5080091e7008304/scripts/playtest/Update-Wildfire.command) && /bin/zsh -f -c "$wf"
+wf=$(curl -fsSL https://raw.githubusercontent.com/Ustice/Timberborn-Wildfire/14a859c991a13cd6ed009aef2706533ed18aff4c/scripts/playtest/Update-Wildfire.command) && /bin/zsh -f -c "$wf"
 ```
 
 The [Mac installer](scripts/playtest/Update-Wildfire.command) downloads the latest verified playtest, checks its SHA-256 and installs it in `~/Documents/Timberborn/Mods/Wildfire`. If the game is open, it asks before quitting. It keeps the previous folder in `~/Documents/Timberborn/Wildfire Backups` and starts Timberborn through Steam.
+
+The installer checks Steam’s library list, including games on external drives. If it asks you to confirm the branch, check **Game Versions & Betas** in Steam first. Type `y` and press Return only when Experimental is selected and the update is complete. Press Return alone to cancel.
 
 Enable **Wildfire** in Mods and restart if prompted. Use a separate save. For a manual install, the [download page](https://ustice.github.io/Timberborn-Wildfire/playtest/) links to the matching guide and [earlier builds](https://github.com/Ustice/Timberborn-Wildfire/releases). Include the build number and Steam branch in bug reports. Keep saves and logs private.
 
