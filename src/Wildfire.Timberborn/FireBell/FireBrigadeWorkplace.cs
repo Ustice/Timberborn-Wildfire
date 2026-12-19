@@ -81,7 +81,7 @@ public sealed class FireBrigadeWorkplace : BaseComponent, IAwakableComponent, IP
         if (Volunteers) return;
         // Revocation applies to already borrowed workers too; cargo keeps its independent recovery binding.
         foreach (var worker in Workplace.AssignedWorkers)
-            worker.GetComponent<BorrowedDutyExecutor>()?.RequestCancel();
+            if (worker) worker.GetComponent<BorrowedDutyExecutor>()?.RecallFrom(Workplace);
     }
 
     public void Save(IEntitySaver saver) => saver.GetComponent(Key).Set(VolunteersKey, Volunteers);

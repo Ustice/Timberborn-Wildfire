@@ -107,6 +107,13 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
         if (Launch(point)) return true;
         Finish(); return false;
     }
+    // A roster can still list a worker who has taken a trip from another
+    // workplace. The trip remembers who lent the worker, even during recall.
+    internal void RecallFrom(Workplace workplace)
+    {
+        if (ReferenceEquals(_donor, workplace)) RequestCancel();
+    }
+
     public void RequestCancel() { if (Phase != BorrowedDutyPhase.Idle) _progress.RequestCancel(); }
     public ExecutorStatus Tick(float hours)
     {

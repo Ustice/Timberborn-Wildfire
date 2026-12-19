@@ -117,6 +117,12 @@ internal sealed class VolunteerBench : IDisposable
         Set(colleague, "<Workplace>k__BackingField", next);
         Expect(1, first.actor);
         Require(second.actor.DutyFor(next) == BucketDuty.None, "New workplace inherited the old trip");
+        second.Stage(next, BorrowedDutyPhase.ApproachingFire);
+        donor.SetVolunteers(false);
+        Require(first.actor.CancellationRequested && !second.actor.CancellationRequested,
+            "A stale roster recalled another workplace's volunteer");
+        donor.SetVolunteers(true);
+        first.Stage(workplace, BorrowedDutyPhase.FetchingWater);
         Set(colleague, "<Workplace>k__BackingField", workplace);
         second.Stage(workplace, BorrowedDutyPhase.Returning);
         Expect(2, first.actor);
