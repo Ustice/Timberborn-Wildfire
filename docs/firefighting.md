@@ -21,6 +21,8 @@ Once the bakery catches, get water to the burning floor. Wheat flour burns immed
 
 ## Folktails
 
+**Click the fire warning to find the fire.** It describes the watch when the fire started. The warning can still be visible after a quick response. For live information, select the nearby Fire Bell. If a volunteer has already set out, choose **Show volunteer** to follow the trip. The brigade responds automatically.
+
 The keeper stays at the bell to call volunteers. Select the **Fire Bell** to see bucket markers above its runners. An empty outline means the bucket is empty. A blue fill means the worker has water. If two volunteers share a path, their markers spread apart.
 
 Click **Show volunteer** to find a runner even in smoke. The panel tells you whether the beaver is fetching water, delivering it or bringing an unused bucket back. Their regular workplace stays the same. When you deselect the crew, look for **yellow buckets with a dark zigzag**.
