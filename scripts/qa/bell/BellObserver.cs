@@ -106,11 +106,14 @@ public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, 
                     return;
                 }
                 pauseLoaded = mode == "pause";
+                delivery = File.Exists(FileAt("delivery"));
+                saveDelivery = delivery && mode == "observe";
                 if (mode == "resume")
                     duration = int.Parse(File.ReadAllText(FileAt("remaining")));
+                var restoredPhase = delivery ? BorrowedDutyPhase.ApproachingFire : BorrowedDutyPhase.Returning;
                 actor = mode == "resume"
                     ? entities.Entities.Select(e => e.GetComponent<BorrowedDutyExecutor>())
-                        .Single(a => a && a.Phase == BorrowedDutyPhase.Returning && a.GetComponent<WardenEquipment>().Loaded)
+                        .Single(a => a && a.Phase == restoredPhase && a.GetComponent<WardenEquipment>().Loaded)
                     : donor.Workplace.AssignedWorkers.Single().GetComponent<BorrowedDutyExecutor>();
                 pine = entities.Entities.Select(e => e.GetComponent<LivingNaturalResource>())
                     .Single(t => t && t.GetComponent<BlockObject>().Coordinates == new Vector3Int(23,10,4));
@@ -127,7 +130,7 @@ public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, 
                 }
                 else if (mode == "resume")
                 {
-                    followReturn = true;
+                    followReturn = !delivery;
                     selection.Select(actor.GetComponent<EntityComponent>());
                 }
                 else if (File.Exists(FileAt("workplace")))
@@ -171,6 +174,7 @@ public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, 
             }
             Observe();
             InspectWorkplace();
+            if (delivery && InspectDelivery()) return;
             if (pauseLoaded && actor.Phase == BorrowedDutyPhase.ApproachingFire && actor.GetComponent<WardenEquipment>().Loaded)
             {
                 pauseLoaded = false;

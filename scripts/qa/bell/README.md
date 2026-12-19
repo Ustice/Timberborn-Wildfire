@@ -118,6 +118,42 @@ the stocked bell and deletes it through the native entity service on the
 copy. Exactly one Water appeared in recovered goods.
 
 
+## Follow a successful delivery across a reload
+
+Use the same Mac player package for both launches. The first trial starts
+without the legacy field or either tank and lights one pine. Start the
+second from its loaded approach, leaving the workplace active.
+
+```sh
+bun scripts/qa/bell/play.ts delivery
+bun scripts/qa/bell/play.ts resume DELIVERY_ID
+```
+
+Check the warning against the staged English text and the burning cell.
+The observer selects the flag, then the bell, and uses **Show volunteer**.
+It checks the selected worker's bucket, water, marker, duty text and
+ordinary cargo row during collection, delivery, the empty return and
+release. On reload it selects the saved runner again. Inspect the local
+screenshots for clipping and marker placement. The closing save must
+show the same worker back at the flag and no extra water in the bell.
+
+On Experimental 1.1.2.9 the 0.1.0.83 kit issued the warning at step 1.
+The volunteer left at 3, carried water at 9, put out the pine at 13
+and ended duty at 15, including after restarting at 9. At 25 the
+uninterrupted run had one extra newly sprouted birch, 33 tiles away
+on the map’s Y axis. Its base was the only different fuel cell.
+The delivery comparison reports these births separately and requires a
+new native sapling on a previously empty, cold, dry tile outside the
+incident. Transport must match exactly. The paused return trial still
+requires identical fields under steady wind.
+
+With the revised warning on the same kit, selecting the staffed bell
+showed the runner collecting water and **Show volunteer** selected the
+lumberjack. Both branches finished with identical fire and transport
+fields, the same water intake credit and the same native job. The
+bucket marker and duty line cleared when the volunteer was released.
+The ordinary cargo row reappeared.
+
 ## Lose the only return destination
 
 Use the ID printed by `shore` above, then use the new ID printed by `remove`.

@@ -9,7 +9,7 @@ namespace Wildfire.Research;
 
 public sealed partial class BellObserver
 {
-    private enum FlagCheck { Disabled, Before, Fetch, Click, Follow, Return, After, Done }
+    private enum FlagCheck { Disabled, Before, Fetch, SelectBell, CheckBell, Click, Follow, Return, After, Done }
     private FlagCheck flagCheck;
     private int stable;
 
@@ -28,6 +28,13 @@ public sealed partial class BellObserver
                 // through layout just as for the empty return below.
                 if (actor.Phase != BorrowedDutyPhase.FetchingWater || !actor.NativeExecutionOwned || held < 3) return;
                 CheckFlag("away", true);
+                if (!delivery) { flagCheck = FlagCheck.Click; stable = 0; return; }
+                break;
+            case FlagCheck.SelectBell:
+                selection.Select(bell);
+                break;
+            case FlagCheck.CheckBell:
+                InspectCallingBell();
                 break;
             case FlagCheck.Click:
                 var button = Section().panel.visualTree.Q<Button>("WildfireShowVolunteer");
@@ -36,6 +43,7 @@ public sealed partial class BellObserver
                     click.target = button;
                     button.SendEvent(click);
                 }
+                if (delivery) { flagCheck = FlagCheck.Done; stable = 0; return; }
                 break;
             case FlagCheck.Follow:
                 if (actor.Phase != BorrowedDutyPhase.ApproachingFire || held < 3) return;

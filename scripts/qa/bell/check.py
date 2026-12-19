@@ -6,6 +6,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+from delivery import check_alarm, check_growth
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "field"))
 from player_receipt import check_archive, check_package
 
@@ -179,8 +181,10 @@ def check(folder, control=None):
         return
     resume = mode == "resume"
     require(mode in ("observe", "pause", "resume") and resume == (control is not None), "Wrong control")
-    paused = mode != "observe"
     source = control or folder
+    delivery = (source / "delivery").exists()
+    paused = mode != "observe" and not delivery
+    require((folder / "delivery").exists() == delivery, "Wrong delivery replay")
     log = (folder / "game.log").read_text()
     lines = [s for s in log.splitlines() if s.startswith("BELL change=")]
     fresh = (source / "fresh").exists()
@@ -198,12 +202,15 @@ def check(folder, control=None):
         idle = "Workers may temporarily leave production for fire brigade duty."
         duty = "Workers on fire brigade duty: 1 / 1"
         events = [line for line in log.splitlines() if line.startswith(("BELL workplace ", "BELL followed "))]
-        require(mode == "observe" and events == [
+        expected_events = [
             f"BELL workplace before label={idle}", f"BELL workplace away label={duty}",
             "BELL followed workplace volunteer",
             f"BELL workplace return label={duty}", f"BELL workplace after label={idle}",
-        ], "Unexpected volunteer count or selection at the flag")
-        for stage in ("before", "away", "return", "after"):
+        ]
+        if delivery:
+            expected_events = expected_events[:2]
+        require(mode == "observe" and events == expected_events, "Unexpected volunteer count or selection at the flag")
+        for stage in (("before", "away") if delivery else ("before", "away", "return", "after")):
             require((folder / f"flag-{stage}.png").is_file(), f"Missing workplace frame {stage}")
     if (folder / "tower").exists():
         require("wildfire_bell_motion status=unavailable" not in log and
@@ -212,7 +219,9 @@ def check(folder, control=None):
     for line in lines:
         step = (line.split("phase=")[1].split()[0], "loaded=True" in line)
         require(("owned=True" in line) == (step[0] != "Idle"), "Wrong native executor")
-        if resume:
+        if delivery:
+            require("assigned=True paused=False" in line, "Lost the volunteer's job")
+        elif resume:
             require("assigned=False paused=True" in line, "Volunteer returned to a paused flag")
         if not phases or phases[-1] != step:
             phases.append(step)
@@ -220,7 +229,9 @@ def check(folder, control=None):
     if not paused:
         expected.append(("AwaitingApplication", True))
     expected.extend([("Returning", paused), ("Idle", False)])
-    if resume:
+    if resume and delivery:
+        expected = expected[3:]
+    elif resume:
         # TickReturn discards the saved route. A native need may run while
         # the full bucket awaits a fresh trip from the recovered binding.
         expected = [("Returning", True), ("Idle", False)]
@@ -272,7 +283,10 @@ def check(folder, control=None):
         require(actor["Worker"]["Workplace"] == flag and
                 actor["BehaviorManager"]["RunningBehavior"] == flag + ":WaitInsideIdlyWorkplaceBehavior",
                 "Original work did not resume")
-        require(tree == [6920, 4872, 4872], "Expected a wet, cool pine with all fuel intact")
+        # The cold-start pine burns one fuel before pickup. The legacy
+        # incident starts with a different field and retains all eight.
+        expected_base = 6919 if delivery else 6920
+        require(tree == [expected_base, 4872, 4872], f"Expected a wet, cool pine, got {tree}")
     stock = tanks(original)
     shore = (source / "shore").exists()
     bell, returned = rack(original)
@@ -285,6 +299,8 @@ def check(folder, control=None):
         medium, = [k for k in stock if original[k]["Template"] == "MediumTank.Folktails"]
         destination = medium + ":Stockpile"
         stock[medium] += int(paused)
+    if delivery:
+        check_delivery(folder, source, log, worker, flag, destination, resume)
     if mode == "pause":
         check_checkpoint(folder, original, flag, worker, destination, log, start)
     if resume:
@@ -297,8 +313,31 @@ def check(folder, control=None):
           "burning", tree[0] >> 13, "source", intake["BlockObject"]["Coordinates"])
 
 
+def check_delivery(folder, source, log, worker, flag, destination, resume):
+    saved, tick, tree = world(source / "delivery.timber")
+    require(tree[0] >> 13 and tree[0] & 15 == 7, "Expected the burning pine at pickup")
+    c = saved[worker]["Components"]
+    task = c["Wildfire.BorrowedDutyExecutor"]
+    require(loaded_volunteer(saved) == worker and not tanks(saved) and rack(saved) == (destination, 0),
+            "Expected a single shore bucket in transit")
+    require(c["Worker"]["Workplace"] == flag and not task["ReturnOnly"] and task["WaterSortie"]
+            and task["Phase"] == 6 and task["FireCell"] == 21023 and task["Donor"] == flag
+            and task["Bell"] + ":Wildfire.BucketReturns" == destination
+            and c["Wildfire.BorrowedReturn"]["Assigned"] and c["Wildfire.BorrowedReturn"]["Destination"] == destination,
+            "Wrong delivery intent or return destination")
+    require(log.splitlines().count(f"BELL saved delivery at {tick}") == int(not resume), "Wrong delivery checkpoint")
+    stages = ["ApproachingFire", "Returning", "Idle"]
+    if not resume:
+        check_alarm(folder, log)
+        stages.insert(0, "FetchingWater")
+    selected = [line.split(" label=")[0] for line in log.splitlines() if line.startswith("BELL delivery ")]
+    require(selected == [f"BELL delivery actor={worker} phase={stage}" for stage in stages],
+            "Lost selected volunteer or bucket state")
+    require(all((folder / f"delivery-{stage}.png").is_file() for stage in stages), "Missing volunteer frame")
+
+
 def compare_resume(folder, source, worker):
-    checkpoint = source / "return.timber"
+    checkpoint = source / ("delivery.timber" if (source / "delivery").exists() else "return.timber")
     require(checkpoint.read_bytes() == (folder / "copy" / (folder.name + ".timber")).read_bytes(), "Wrong restart")
 
     end, _, _ = world(source / "after.timber")
@@ -323,7 +362,12 @@ def compare_resume(folder, source, worker):
         winds = [weather(file) for file in (source / "copy" / (source.name + ".timber"), checkpoint,
                                             source / "after.timber", folder / "after.timber")]
         require(all(w == winds[0] for w in winds) and winds[0]["NextWindChangeTime"] == 4, "Wind changed")
-        require(counts == [0, 0], "Fire or transport field changed in steady wind")
+        if (source / "delivery").exists() and counts[0]:
+            require(counts[1] == 0, "Transport field changed on delivery replay")
+            check_growth((world(checkpoint)[0], fields(read_save(checkpoint))[1]),
+                         (end, reference[1]), (restarted, result[1]))
+        else:
+            require(counts == [0, 0], "Fire or transport field changed in steady wind")
     else:
         print("Free weather run. Field equality is diagnostic only. Final wind matched",
               weather(source / "after.timber") == weather(folder / "after.timber"))

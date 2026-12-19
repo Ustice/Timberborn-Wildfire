@@ -6,21 +6,22 @@ import { stageResponse } from "../field/response";
 import { checksum, requireArchivedProbe } from "../forest/session";
 
 const [command = "observe", id, ...extra] = Bun.argv.slice(2);
-const shore = ["shore", "shore-fire", "fresh"].includes(command);
-const modes = new Map([["fresh", "pause"], ["steady", "pause"], ["shore", "pause"], ["shore-fire", "observe"]]);
+const fresh = command === "fresh" || command === "delivery";
+const shore = fresh || command === "shore" || command === "shore-fire";
+const modes = new Map([["delivery", "observe"], ["fresh", "pause"], ["steady", "pause"], ["shore", "pause"], ["shore-fire", "observe"]]);
 const mode = modes.get(command) ?? command;
 const replay = ["resume", "salvage", "remove", "held"].includes(mode);
 if (extra.length || (replay ? !/^QA-Wildfire-[a-f0-9]{32}$/.test(id ?? "")
     : id !== undefined || (mode !== "observe" && mode !== "pause")))
-  throw new Error("Expected observe, pause, steady, shore, shore-fire, fresh, resume, salvage, remove or held QA-Wildfire-…");
+  throw new Error("Expected observe, pause, steady, shore, shore-fire, fresh, delivery, resume, salvage, remove or held QA-Wildfire-…");
 const film = Bun.env.WILDFIRE_POUR_FILM === "1";
 if (film && mode !== "observe") throw new Error("Film the ordinary delivery with observe");
 const tower = Bun.env.WILDFIRE_BELL_CAMERA === "1";
 if (tower && (film || Bun.env.WILDFIRE_GEAR_REVIEW === "1" || replay))
   throw new Error("Use observe or pause with only the bell camera");
-const workplace = Bun.env.WILDFIRE_WORKPLACE_REVIEW === "1";
+const workplace = command === "delivery" || Bun.env.WILDFIRE_WORKPLACE_REVIEW === "1";
 if (workplace && (mode !== "observe" || film || tower || Bun.env.WILDFIRE_GEAR_REVIEW === "1"))
-  throw new Error("Use the workplace review alone with observe or shore-fire");
+  throw new Error("Use the workplace review alone with observe, shore-fire or delivery");
 const name = newTrial();
 const path = join(layout.runs, name);
 const original = join(layout.saves, "QA Generated Folktails 2026-09-10", "QA-FireBell-FinalPositive841.timber");
@@ -41,6 +42,9 @@ function steady(operation: "verify" | "create", file: string, fixture: "bell" | 
 }
 
 const control = id ? join(layout.runs, id) : undefined;
+const delivery = command === "delivery" || (control !== undefined && existsSync(join(control, "delivery")));
+if (delivery && replay && (mode !== "resume" || Bun.env.WILDFIRE_GEAR_REVIEW === "1"))
+  throw new Error("Use resume alone with a delivery checkpoint");
 let source = original;
 let digest = expected;
 let remaining = 25;
@@ -57,20 +61,21 @@ if (control && mode === "held") {
   source = join(control, "after.timber");
   digest = checksum(source);
 } else if (control) {
-  if (readFileSync(join(control, "bell"), "utf8") !== "pause")
-    throw new Error("Expected a completed pause trial from the pinned settlement");
+  if (readFileSync(join(control, "bell"), "utf8") !== (delivery ? "observe" : "pause"))
+    throw new Error("Expected a completed pause or delivery trial from the pinned settlement");
   const start = join(control, "copy", id + ".timber");
   if (existsSync(join(control, "steady"))) steady("verify", start,
     existsSync(join(control, "fresh")) ? "fresh" : existsSync(join(control, "shore")) ? "shore" : "bell");
   else if (checksum(start) !== expected) throw new Error("Unexpected trial input");
   audit(control);
   const log = readFileSync(join(control, "game.log"), "utf8");
-  const entries = [...log.matchAll(/^BELL saved return at (\d+)\r?$/gm)];
-  if (entries.length !== 1 || /Exception:|Shader error|BELL failed/.test(log)) throw new Error("Missing clean return");
+  const saved = delivery ? /^BELL saved delivery at (\d+)\r?$/gm : /^BELL saved return at (\d+)\r?$/gm;
+  const entries = [...log.matchAll(saved)];
+  if (entries.length !== 1 || /Exception:|Shader error|BELL failed/.test(log)) throw new Error("Missing clean checkpoint");
   remaining -= Number(entries[0]![1]);
   if (!(remaining > 0 && remaining < 25)) throw new Error("Invalid remaining time");
   if (mode !== "resume" && !existsSync(join(control, "shore"))) throw new Error("Expected a shore trial");
-  source = join(control, mode === "salvage" ? "after.timber" : "return.timber");
+  source = join(control, delivery ? "delivery.timber" : mode === "salvage" ? "after.timber" : "return.timber");
   digest = checksum(source);
 }
 mkdirSync(path);
@@ -80,8 +85,8 @@ const copy = join(path, "copy", name + ".timber");
 if (mode === "resume") writeFileSync(join(path, "remaining"), String(remaining));
 if (mode === "remove" && id) writeFileSync(join(path, "parent"), id);
 if (command === "steady" || shore) {
-  steady("create", copy, command === "fresh" ? "fresh" : shore ? "shore" : "bell");
-  if (command === "fresh") writeFileSync(join(path, "fresh"), "1");
+  steady("create", copy, fresh ? "fresh" : shore ? "shore" : "bell");
+  if (fresh) writeFileSync(join(path, "fresh"), "1");
   if (shore) writeFileSync(join(path, "shore"), "1");
   writeFileSync(join(path, "steady"), "4");
 } else {
@@ -89,6 +94,7 @@ if (command === "steady" || shore) {
   if (checksum(copy) !== digest) throw new Error("Fixture copy differs");
 }
 writeFileSync(join(path, "bell"), mode);
+if (delivery) writeFileSync(join(path, "delivery"), "review");
 if (film) writeFileSync(join(path, "film"), "review");
 if (workplace) writeFileSync(join(path, "workplace"), "review");
 if (tower) writeFileSync(join(path, "tower"), "review");
@@ -111,5 +117,7 @@ if (!existsSync(join(path, "after.timber")) || !log.includes("BELL finished") ||
 if ((mode === "remove" || mode === "held") &&
     (!existsSync(join(path, "held.png")) || !existsSync(join(path, "held-side.png"))))
   throw new Error("Missing held bucket camera view");
+if (command === "delivery" && !existsSync(join(path, "delivery-bell.png")))
+  throw new Error("Missing Fire Bell view during the trip");
 audit(path, control);
-if (mode === "pause") console.log("To restart, run bun scripts/qa/bell/play.ts resume " + name);
+if (mode === "pause" || command === "delivery") console.log("To restart, run bun scripts/qa/bell/play.ts resume " + name);

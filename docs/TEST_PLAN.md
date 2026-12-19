@@ -13,6 +13,7 @@ bun run blueprints:check
 bun run test:portable
 bun run test:scripts
 python3 -B -m unittest discover -s scripts/qa/baseline
+python3 -B -m unittest discover -s scripts/qa/bell
 python3 -B -m unittest discover -s scripts/qa/burn
 python3 -B -m unittest discover -s scripts/qa/season
 dotnet run --project src/Wildfire.Cli -- --scenario=single-ignition --layer=0
