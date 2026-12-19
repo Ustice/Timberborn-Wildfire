@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from frame_windows import Window, build_comparison, by_speed, measure, paired_sweep, stalls_by_cost, summary
+from frame_windows import Window, build_comparison, by_speed, measure, pacing, paired_sweep, stalls_by_cost, summary
 
 
 class FrameWindowsTests(unittest.TestCase):
@@ -43,6 +43,26 @@ class FrameWindowsTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 measure(self.trace, self.frames.replace("21 20 16000\n", bad + "\n" if bad else ""), 3)
 
+    def test_pacing_keeps_all_frames_in_order_across_scheduled_and_other_ticks(self):
+        windows = [
+            Window(1, False, (90,), (16, 25, 34)),
+            Window(2, True, (5,), (16, 16)),
+            Window(3, False, (130,), (16, 26, 16)),
+        ]
+        # Starts at 16, 41 and 123 ms. Two of these fall within one tick.
+        self.assertEqual(pacing(windows), dict(elapsedMs=165, intervalsOver25=3, over25PerSecond=18.182,
+                                               medianStartGapMs=53.5, longestUnder25Ms=48))
+
+    def test_pacing_distinguishes_an_isolated_pause_from_continuous_skipping(self):
+        quiet = Window(1, False, (30,), (16, 17))
+        single = Window(2, True, (15,), (30, 18))
+        self.assertIsNone(pacing([quiet])["medianStartGapMs"])
+        self.assertEqual(pacing([quiet])["longestUnder25Ms"], 33)
+        self.assertIsNone(pacing([quiet, single])["medianStartGapMs"])
+        self.assertEqual(pacing([single, Window(3, False, (30,), (16, 17))])["longestUnder25Ms"], 51)
+        with self.assertRaisesRegex(ValueError, "contiguous"):
+            pacing([quiet, Window(3, False, (16,), (16,))])
+
     def test_sweep_omits_speed_changes_and_keeps_scheduled_ticks_in_their_group(self):
         rows = [Window(tick, tick * 3 // 5 > (tick - 1) * 3 // 5, (16,), (70 if tick % 96 == 0 else 16,))
                 for tick in range(1, 288)]
@@ -50,6 +70,8 @@ class FrameWindowsTests(unittest.TestCase):
         self.assertEqual([r["scheduled"]["count"] for r in groups], [57, 57, 57])
         for row in groups:
             self.assertEqual(row["scheduled"]["count"] + row["between"]["count"], 95)
+            self.assertEqual(row["pacing"]["intervalsOver25"], 0)
+            self.assertEqual(row["pacing"]["elapsedMs"], 95 * 16)
             self.assertEqual(row["scheduled"]["unity"]["over25"] + row["between"]["unity"]["over25"], 0)
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             by_speed(rows[:-1])

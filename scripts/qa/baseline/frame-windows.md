@@ -796,7 +796,8 @@ speed. The control uses the same clock to identify when fire would run.
 | Recorder 2 | 1 / 0 / 1 | 3/114 | 6.22 ms | 17.61 ms |
 | Wildfire 2 | 45 / 51 / 48 | 3/114 | 15.00 ms | 33.35 ms |
 
-The first control had many more slow frames despite very similar native
+The [timing between skips](phase-cost.md#how-often-would-a-player-notice-a-skip)
+varied across controls. The first had more slow frames despite similar native
 tick processing times. We kept both controls. Subtracting total counts
 alone would give very different answers. Between the regular and
 scheduling callbacks the median additional time at matching scheduled

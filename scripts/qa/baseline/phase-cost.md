@@ -92,3 +92,32 @@ collection occurred there. The increase between steps as well as on
 scheduled ticks makes it especially important to repeat comparisons
 under similar load. These runs show regular skipping before ignition.
 They cannot isolate a regression or establish smoother play.
+
+## How often would a player notice a skip?
+
+The `pacing` entry at each speed in `frameWindows.control` and
+`frameWindows.wildfire` follows every Unity frame in order across the 95
+complete windows, including those between fire steps. It counts each
+interval of at least 25 ms separately. `medianStartGapMs` measures the
+time between the starts of consecutive slow frames. It is null with
+fewer than two. `longestUnder25Ms` includes uninterrupted stretches at
+the start and end of each speed. Changing speeds starts a new sample.
+
+In the [two Plains pairs](frame-windows.md#repeating-the-plains-opening-with-01077),
+the 95 windows covered 57, 28.5 and 19 seconds at the three speeds.
+These are the rates of slow frames per second across the whole interval.
+
+| Opening before ignition | 1× | 2× | 3× |
+| --- | ---: | ---: | ---: |
+| Recorder 1 | 0.86 | 1.61 | 2.37 |
+| Wildfire 0.1.0.77, first run | 1.09 | 1.96 | 2.89 |
+| Recorder 2 | 0.09 | 0.04 | 0.05 |
+| Wildfire 0.1.0.77, second run | 0.93 | 1.82 | 2.53 |
+
+The typical time between slow frames in both Wildfire runs was about
+1.2 s, 0.6 s and 0.4 s respectively. The first control had similar
+spacing. The second had just one slow frame at each higher speed.
+At 3× the longest stretch below 25 ms lasted 1.35 and 0.97 seconds
+with Wildfire, compared with 0.57 and 16.17 seconds in the controls.
+Use the paired callback measurements as well. Spacing alone cannot
+identify which part of a tick caused a pause.

@@ -67,6 +67,28 @@ def summary(windows):
     return dict(count=len(windows), callbacks=stats([w.callbacks for w in windows]), unity=unity)
 
 
+def pacing(windows):
+    """Use Unity frame starts in one uninterrupted stretch at one speed."""
+    elapsed = longest = end_of_slow = 0
+    starts = []
+    previous = None
+    for window in windows:
+        require(previous is None or window.tick == previous + 1, "Pacing needs contiguous ticks")
+        previous = window.tick
+        for duration in window.frames:
+            if duration >= 25:
+                longest = max(longest, elapsed - end_of_slow)
+                starts.append(elapsed)
+                end_of_slow = elapsed + duration
+            elapsed += duration
+    require(elapsed > 0, "Pacing needs recorded frames")
+    gaps = [b - a for a, b in zip(starts, starts[1:])]
+    return dict(elapsedMs=round(elapsed, 3), intervalsOver25=len(starts),
+                over25PerSecond=round(1000 * len(starts) / elapsed, 3),
+                medianStartGapMs=round(median(gaps), 3) if gaps else None,
+                longestUnder25Ms=round(max(longest, elapsed - end_of_slow), 3))
+
+
 def by_speed(windows):
     # A speed change can happen in the middle of a window on a boundary
     # tick. Include only the 95 complete windows within each speed.
@@ -74,7 +96,7 @@ def by_speed(windows):
     result = []
     for speed in (1, 2, 3):
         rows = [w for w in windows if (speed - 1) * 96 < w.tick < speed * 96]
-        result.append(dict(speed=speed, scheduled=summary([w for w in rows if w.due]),
+        result.append(dict(speed=speed, pacing=pacing(rows), scheduled=summary([w for w in rows if w.due]),
                            between=summary([w for w in rows if not w.due])))
     return result
 
