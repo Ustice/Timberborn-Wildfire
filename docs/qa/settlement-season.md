@@ -3174,3 +3174,16 @@ The Folktails drought replay showed 419 warm columns, 60 with active fire. At cu
 For the second check run `heat-view.ts <archived-tainted-oak-trial> plume` with the pinned fire at tick 607. The original native day progress reads 142/768 and the paused opening already reads 141/768. Both paused checkpoints must match that opening clock. Fire tick, phase, cell and transport data must match the original throughout. Compare full, faded and restored frames with the maps closed. In the .107 candidate the building behind the plume became visible, the bright flame cores dimmed and the active fire stayed visible.
 
 On the test Mac, Shift+H triggered Heat during scripted keyboard input. With J for fade and H for maps, live input J, H, J, H produced fade only, both, map only, then neither. Both bindings are configurable under User interface.
+
+### December 19 · One foam cartridge on the five-oak fire
+
+Two copies of the same Iron Teeth drought dawn ran the .110 candidate on Experimental 1.1.2.9. The live Warden reached the same first oak on step 8 with an identical loaded approach. Foam let the Warden hit a second oak from the same spot two steps later. The unprimed Warden had to refill the station mid-fire.
+
+| Starting stock | Actual spray steps | Water used on site | First clear step | Burning cell-steps through 100 |
+| --- | --- | ---: | ---: | ---: |
+| Five water and one cartridge | 8, 10, 21, 32, 43 | 4 | 43 | 124 |
+| Five water | 8, 18, 28, 38, 49, 66 | 6 | 66 | 201 |
+
+All five original oaks survived in both runs. Both stations held five water again at dawn. Making four cartridges at a Grease Factory also costs one water and ten contaminated ash. This test supplied one finished cartridge.
+
+The [paired replay](../../scripts/qa/season/primer.py) reproduced every hot cell for 100 steps in each run. With the same shot schedules across 128 other seeds, the foam schedule reduced total burning cell-steps in 127 cases and fuel loss in 126, with two ties on fuel. One foam replay still had fire at 100. Plain water cleared all 128 by then. Holding plain water to its first four scheduled sprays cleared none. Those schedules cannot retarget or order another trip if an oak reignites, so these are timing comparisons, not colony success rates.
