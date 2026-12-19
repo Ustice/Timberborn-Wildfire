@@ -33,7 +33,18 @@ public sealed class FireBellRange : BaseComponent, IAwakableComponent, IBuilding
     public void OnEnterFinishedState() => _coverage.Bells.Add(_station);
     public void OnExitFinishedState() => _coverage.Bells.Remove(_station);
 
-    public IEnumerable<Vector3Int> GetBlocksInRange() => TryGetAnchor(out var access)
+    // The native placement tool still compares the preview with other
+    // posts. A selected post draws its own boundary without the union fill.
+    public IEnumerable<Vector3Int> GetBlocksInRange()
+    {
+        if (!_blockObject.IsPreview || !_blockObject.Positioned) yield break;
+        foreach (var surface in SelectedArea()) yield return surface;
+        foreach (var post in _coverage.Bells)
+            if (post && post.Finished)
+                foreach (var surface in post.GetComponent<FireBellRange>().SelectedArea()) yield return surface;
+    }
+
+    internal IEnumerable<Vector3Int> SelectedArea() => TryGetAnchor(out var access)
         ? FireResponseCoverage.Surfaces(_surfaces, _mapSize.TotalSize, access, FireBellStation.ResponseRange)
         : Array.Empty<Vector3Int>();
 

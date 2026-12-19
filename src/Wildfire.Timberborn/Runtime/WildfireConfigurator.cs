@@ -42,6 +42,7 @@ public sealed class WildfireConfigurator : Configurator
         MultiBind<EntityPanelModule>().ToProvider<StructureRecoveryPanelModuleProvider>().AsSingleton();
         Bind<StructureAtlas>().AsSingleton();
         Bind<FireResponseCoverage>().AsSingleton();
+        Bind<ResponseOutline>().AsSingleton();
         Bind<PlannedBurnService>().AsSingleton();
         Bind<ExplosionObserver>().AsSingleton();
 #if WILDFIRE_MEMBERSHIP_PROBE
