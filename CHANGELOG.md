@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- **Rebuild from scratch** now works at Lumber Mills, Industrial Lumber Mills, Gear Workshops, Wood Workshops, Paper Mills and Printing Presses. Check the power network before you rebuild. The new workshop keeps the selected recipe and workplace settings. Builders need the full cost again.
+
 - **Plan a burn** warns you during the last hour of work if a Fire Bell or Warden station has someone on watch. A crew already responding may finish after hours. A new call may have to wait until morning.
 
 - Fire Bells and volunteers can now find a bank exactly 16 tiles away even when the water is one tile farther. Volunteers check each bank once per search, which helps around large ponds.

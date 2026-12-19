@@ -30,11 +30,8 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
 
     private static Family Classify(string template) => template switch
     {
-        "Bakery.Folktails" or "Grill.Folktails" or "Smelter.Folktails" or "Smelter.IronTeeth" or
-        "LumberMill.Folktails" or "IndustrialLumberMill.IronTeeth" or
-        "GearWorkshop.Folktails" or "GearWorkshop.IronTeeth" or
-        "WoodWorkshop.Folktails" or "WoodWorkshop.IronTeeth" or
-        "PaperMill.Folktails" or "PrintingPress.Folktails" => Family.Workshop,
+        "Bakery.Folktails" or "Grill.Folktails" => Family.Workshop,
+        _ when IsPoweredWorkshop(template) => Family.Workshop,
         "HaulingPost.Folktails" or "HaulingPost.IronTeeth" => Family.HaulingPost,
         "SmallWarehouse.Folktails" or "MediumWarehouse.Folktails" or "LargeWarehouse.Folktails" or
         "SmallWarehouse.IronTeeth" or "MediumWarehouse.IronTeeth" or "LargeWarehouse.IronTeeth" or
@@ -49,6 +46,13 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         _ when TankContents.IsTank(template) => Family.Storage,
         _ => Family.Unsupported,
     };
+
+    internal static bool IsPoweredWorkshop(string template) => template is
+        "Smelter.Folktails" or "Smelter.IronTeeth" or
+        "LumberMill.Folktails" or "IndustrialLumberMill.IronTeeth" or
+        "GearWorkshop.Folktails" or "GearWorkshop.IronTeeth" or
+        "WoodWorkshop.Folktails" or "WoodWorkshop.IronTeeth" or
+        "PaperMill.Folktails" or "PrintingPress.Folktails";
 
     internal static bool Supports(string template) => Classify(template) != Family.Unsupported;
     internal static bool IsStorage(string template) => Classify(template) == Family.Storage;

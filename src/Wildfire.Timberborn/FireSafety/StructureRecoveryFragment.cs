@@ -103,7 +103,9 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
             string name = item.Amount == 1 ? "DisplayName" : "PluralDisplayName";
             return $"{item.Amount} {_loc.T($"Good.{item.ResourceId}.{name}")}";
         }));
-        if (_workshop is not null) return _loc.T("Wildfire.Recovery.Workshop", text);
+        if (_workshop is not null)
+            return _loc.T(TimberbornOwnedStructureRebuildApi.IsPoweredWorkshop(template)
+                ? "Wildfire.Recovery.PoweredWorkshop" : "Wildfire.Recovery.Workshop", text);
         if (_storage is not null) return _loc.T("Wildfire.Recovery.Storage", text);
         if (_home is not null) return _loc.T("Wildfire.Recovery.Housing", text, _home.MaxBeavers);
         if (TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template)) return _loc.T("Wildfire.Recovery.Platform", text);

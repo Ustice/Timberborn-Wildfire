@@ -109,7 +109,11 @@ The pine and oak trials used different terrain and fires, so their results canno
 
 ## Getting a workshop running again
 
-Select a damaged Smelter, Bakery or Grill. Wait for the fire to cool and make room in nearby storage for both ingredients and finished goods. A full bread warehouse can keep even a cold Bakery closed. Let haulers clear the workshop and check for anything built on top.
+Both factions can rebuild damaged Smelters, Gear Workshops and Wood Workshops. The Folktails can also rebuild Lumber Mills, Paper Mills, Printing Presses, Bakeries and Grills. The Iron Teeth can rebuild Industrial Lumber Mills.
+
+Select the damaged workshop. Wait for the fire to cool and make room in nearby storage for both ingredients and finished goods. A full bread warehouse can keep even a cold Bakery closed. Let haulers clear the workshop and check for anything built on top.
+
+Look at the highlighted power network. If the workshop is the only link between an engine and the rest of the district, build a bypass with Power Shafts first. The connection through the workshop disappears during construction.
 
 **Rebuild from scratch** removes the old workshop immediately. Check the price and path access first. Builders must deliver the full cost again. The new workshop keeps the recipe and workplace settings. It loses the unfinished batch and fuel already in use.
 

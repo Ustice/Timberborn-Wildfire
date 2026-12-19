@@ -27,6 +27,8 @@ public sealed class NativeWorkshopRebuildTests
             using var json = JsonDocument.Parse(stream);
             var spec = json.RootElement;
             Assert.True(TimberbornOwnedStructureRebuildApi.IsWorkshop(name), name);
+            Assert.Equal(spec.TryGetProperty("MechanicalNodeSpec", out _),
+                TimberbornOwnedStructureRebuildApi.IsPoweredWorkshop(name));
             Assert.True(TimberbornOwnedStructureRebuildApi.Supports(name));
             foreach (var component in new[] { "ManufactorySpec", "WorkplaceSpec", "EnterableSpec", "SimpleManufactoryBehaviorsSpec" })
                 Assert.True(spec.TryGetProperty(component, out _), $"{name} requires {component}");
