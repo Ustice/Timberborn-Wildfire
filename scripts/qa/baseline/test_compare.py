@@ -1,6 +1,7 @@
 import unittest
 
-from compare import DAWN, END, Interval, day_profile, groups, intervals, paired_ticks, rebuild_counts, summarize, verify_dispatches
+from compare import (DAWN, END, Interval, day_profile, groups, intervals, layout_costs,
+                     paired_ticks, rebuild_counts, summarize, verify_dispatches)
 
 
 def trace(points):
@@ -249,13 +250,27 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(costs["rebuild"]["medianMs"]["bodies"], 14)
         parallel = log.replace("native_environment_ms=5", "native_environment_ms=5 native_field_worker_ms=8")
         measured = rebuild_counts(rows, parallel)["costs"]["all"]["reuse"]["medianMs"]
-        self.assertEqual(measured, dict(capture=23, plan=5, bodies=15, environment=5, fieldWorker=8))
+        self.assertEqual(measured, dict(capture=23, plan=5, bodies=15, environment=5, fieldWorker=8, fieldOverlapMin=3))
         for bad in ["", "native_field_worker_ms=-1", "native_field_worker_ms=21"]:
             with self.assertRaises(ValueError):
                 rebuild_counts(rows, parallel.replace("native_field_worker_ms=8", bad, 1))
         for bad in ["", "native_bodies_ms=16", "native_bodies_ms=nan", "native_bodies_ms=-1"]:
             with self.assertRaises(ValueError):
                 rebuild_counts(rows, log.replace("native_bodies_ms=14", bad))
+
+    def test_field_overlap_uses_matched_steps_before_taking_medians(self):
+        def sample(worker, environment):
+            return Interval(40, 0, 2, 0), dict(layout_reused="True", capture_ms=20, reread_ms=1,
+                                              plan_ms=1, membership_ms=0, native_bodies_ms=10,
+                                              native_environment_ms=environment, native_field_worker_ms=worker)
+
+        # Per-step lower bounds are 0, 7 and 1 ms. Subtracting the medians
+        # instead would incorrectly report 3 ms of overlap.
+        group = [sample(0, 5), sample(8, 1), sample(10, 9)]
+        self.assertEqual(layout_costs(group)["reuse"]["medianMs"]["fieldOverlapMin"], 1)
+        self.assertEqual(layout_costs([sample(1, 2)])["reuse"]["medianMs"]["fieldOverlapMin"], 0)
+        with self.assertRaisesRegex(ValueError, "outside native read"):
+            layout_costs([sample(14, 2)])
 
     def test_costs_omit_double_steps_and_pair_stages_before_taking_the_median(self):
         rows = [Interval(65, 0, 2, 0), Interval(119, 2, 4, 0), Interval(72, 4, 5, 0),

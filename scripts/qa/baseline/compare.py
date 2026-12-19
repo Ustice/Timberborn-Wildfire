@@ -250,6 +250,9 @@ def layout_costs(group):
         for _, p in group:
             require(worker in p and duration(p[worker]) <= duration(p["capture_ms"]) + .001,
                     "Missing field worker time or worker outside capture")
+            if "bodies" in stages_by_name:
+                require(duration(p[worker]) <= sum(duration(p[k]) for k in inner) + .002,
+                        "Field worker outside native read")
         stages_by_name["fieldWorker"] = (worker,)
     for kind, flag in (("rebuild", "False"), ("reuse", "True")):
         selected = [(r, plan) for r, plan in group if plan["layout_reused"] == flag]
@@ -259,6 +262,12 @@ def layout_costs(group):
         for name, keys in stages_by_name.items():
             values = [sum(duration(plan[key]) for key in keys) for _, plan in selected]
             stages[name] = round(statistics.median(values), 2)
+        if "fieldWorker" in stages and "environment" in stages:
+            # The reader starts and joins inside the native walk. Even if all
+            # non-body time ran alongside the worker, the rest had to overlap
+            # body checks. Subtract within each step, including serial zeros.
+            overlap = [max(0, duration(p[worker]) - duration(p["native_environment_ms"])) for _, p in selected]
+            stages["fieldOverlapMin"] = round(statistics.median(overlap), 2)
         result[kind] = dict(intervals=summarize([r for r, _ in selected]), medianMs=stages)
     return result
 

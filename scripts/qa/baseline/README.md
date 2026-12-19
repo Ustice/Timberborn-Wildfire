@@ -222,7 +222,32 @@ for those facts. Neither run proves coverage on other saves.
 
 ## Reading native lists
 
-For the ordinary clock, run `bun scripts/qa/baseline/play.ts wildfire` without trial flags. Under `fuel.costs.all`, the `bodies` timer covers live object projection including identity and history checks. The `environment` timer measures field capture outside body checks. When present, `fieldWorker` measures the water and soil work that can overlap those checks. Serial reads report zero worker time. Do not add worker time to the frame total. All three measurements fall inside `capture`, which includes the recheck. Separate medians are not additive. Older logs without either detailed timer still work.
+For the ordinary clock, run `bun scripts/qa/baseline/play.ts wildfire` without trial flags. Under `fuel.costs.all`, the `bodies` timer covers live object projection including identity and history checks. The `environment` timer measures field capture outside body checks. When present, `fieldWorker` measures the water and soil work that can overlap those checks, including any early moisture planning. Serial reads report zero worker time. Do not add worker time to the frame total. All three measurements fall inside `capture`, which includes the recheck. Separate medians are not additive. Older logs without either detailed timer still work.
+
+With both inner timers, `fieldOverlapMin` estimates how much of the field
+worker ran during the body checks. The worker starts and finishes inside
+the [native walk](../../../src/Wildfire.Timberborn/Runtime/TimberbornNativeProjection.cs).
+At most `environment` milliseconds of the worker can fall outside the
+body checks. The report subtracts that time from the worker duration on
+each step, clamps negative differences to zero, then takes the median.
+This gives a lower bound to the precision of the timers. It cannot
+measure contention, time spent waiting for the worker or time saved.
+
+A 360-tick private Plains trial alternated ordinary soil queries with
+direct array reads on Mac Experimental 1.1.2.9 at 3×. After warmup we
+used steps 9–212 with reused layout and projection, no rebuilt body records,
+no growth plan and no recorded collection. Times below are medians.
+
+| Soil reader | Steps | Body checks | Field worker | Minimum overlap | Capture including recheck |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ordinary | 80 | 5.07 ms | 4.47 ms | 4.18 ms | 6.78 ms |
+| Direct | 82 | 5.07 ms | 3.87 ms | 3.60 ms | 6.79 ms |
+
+Faster soil reads left much of the same work on the game thread.
+Across **all** 102 complete periods per arm, including changes, 91
+ordinary and 98 direct periods contained a frame of at least 25 ms.
+We dropped the direct array access. Measure both sides together before
+drawing conclusions from a faster worker.
 
 For the independent correctness run, launch the season or factory observer with `WildfireVerifyProjection=true`. Each matching list revision is checked against a full ordered reference walk. The final counts include all verified hits within completed dispatches, including repeated reads during auditing. Zero hits are possible on runtimes that cannot access the list revision. An unchanged list says nothing about mutable fields on its members.
 
