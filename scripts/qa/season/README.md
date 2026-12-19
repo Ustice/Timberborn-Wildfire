@@ -1414,3 +1414,15 @@ Use the archived .109 midgame trial ID. This launches a disposable copy of its l
 checkpoint, lets the colony run through one soil refresh, and uses the production
 burn review and confirmation for a dry oak. The test checks its identity, contamination
 warning, fuel loss and settled contaminated ash. It never seeds soil or ash.
+
+For a complete batch on the archived .113 midgame settlement, use
+`bun scripts/qa/season/badtide-burn.ts TRIAL soap`. It places a finished
+flag and Herbalist, sets work priorities and recipes and orders two burns.
+All inputs must come from the settlement. The audit checks the trees, the
+flag, the mill and the Herbalist's soap and badwater inventories.
+
+Use `bun scripts/qa/season/badtide-burn.ts TRIAL resume` with the archived
+.113 soap trial. Its pinned delivery save has two burning oaks and a
+gatherer carrying ash. The observer only watches. Check the restored fields,
+gathering priority, cargo, reservation, handoff and finished batch. Both
+commands require the extracted player package as above. Keep saves private.

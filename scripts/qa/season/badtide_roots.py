@@ -101,7 +101,9 @@ def ash_in_transit(path):
             "Missing place for incoming ash")
     require(entities[flag]["Components"]["GatherablePrioritizer"]["PrioritizedGatherable"]
             == "ContaminatedAshField", "Lost gathering priority")
-    return stock, carrier, flag
+    job = entities[carrier]["Components"]["Wildfire.AshHarvestExecutor"]
+    require(job["Workplace"] == flag and job["AshContamination"] > 0, "Unexpected gathering job")
+    return stock, carrier, flag, job, reservation
 
 
 def check_delivery_reload(folder):
@@ -112,7 +114,10 @@ def check_delivery_reload(folder):
             "Fire or settled ash changed on reload")
     expected = ash_in_transit(source)
     require(ash_in_transit(opening) == expected, "Stock, carrier or destination changed on reload")
-    return expected[2]
+    stock, carrier, flag, _, _ = expected
+    stock.remove((carrier, "GoodCarrier", "ContaminatedAsh", 1))
+    stock.append((flag, "Inventory:Wildfire.FertileAshOutput", "ContaminatedAsh", 1))
+    return sorted(stock)
 
 
 def soap_batch(folder):
@@ -124,7 +129,7 @@ def soap_batch(folder):
     steps = observed_steps(folder, log)
     targets = {91297, 91298}  # (33, 73, 5) and (34, 73, 5)
     if resume:
-        flag = check_delivery_reload(folder)
+        delivered = check_delivery_reload(folder)
         names = ("opening", "flag", "end")
     else:
         require("GROVE tick=" in log, "No controlled burn")
@@ -155,8 +160,7 @@ def soap_batch(folder):
             require(settled and goods["GathererFlag.Folktails", "ContaminatedAsh"] > 0,
                     "Expected contaminated ash both on the ground and in the flag")
             if resume:
-                require(any(key == flag and good == "ContaminatedAsh" and n > 0
-                            for key, _, good, n in entries), "Expected ash at reserved flag")
+                require(entries == delivered, "The carried unit did not transfer exactly once to the reserved flag")
         if name in ("delivery", "end"):
             shop, = (e for e in entities.values() if e["Template"] == "Herbalist.Folktails")
             stock = soap_workshop(shop)

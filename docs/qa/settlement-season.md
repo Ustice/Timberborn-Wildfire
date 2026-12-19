@@ -3231,3 +3231,36 @@ contaminated smoke at 769 and two settled units of contaminated ash by 785.
 At 841 the oak was still burning, with 11 of 15 fuel left and three settled
 units nearby. Neither the native soil nor the Wildfire fields were seeded
 for this trial. Yield will vary with conditions.
+
+Following the same oak through cooldown, the last checkpoint at 1021 had
+no fuel left at its base, no heat or flame there and 11 settled units of
+contaminated ash. The nearest flag was out of range, so that test says
+nothing about whether a beaver could collect it.
+
+### From badtide to soap on Mac playtest 0.1.0.113
+
+On a separate copy of the day 454 Folktails settlement we used the downloaded
+playtest package and the [season observer](../../scripts/qa/season/README.md#badtide-soil-and-controlled-burns).
+We placed a finished Gatherer Flag and Herbalist on existing roads, selected
+contaminated ash, set the recipes at the Herbalist and an existing Gristmill,
+and gave these three workplaces top priority. The colony supplied labor,
+power, water and sunflower seeds. It started without ash, oil or soap.
+
+At step 723 the burn planner accepted two dry oaks on soil contaminated
+by the badtide. At 751 the mill held its first oil and six units of
+contaminated ash had settled. The flag had its first unit at 872.
+At 882 one unit was at the Herbalist and a gatherer was carrying another
+back to the flag. At 1254 the Herbalist held four bars of soap and one
+unit of badwater. Neither oak had fuel left. Thirteen units of contaminated
+ash were still on the ground. The count is a snapshot during collection,
+not a fixed yield per tree.
+
+Reloading a copy of step 882 restored every packed cell and transport
+word, including all 14 settled units. The active fire alert returned.
+The same gatherer had the same cargo, job and reservation, and the flag
+still prioritized contaminated ash. At 884 the carried unit was in that
+flag with no change to other ash, oil or soap stocks. At 1261 the shop
+again held four bars and one badwater. Both runs recorded every fire step.
+Later conditions differed. Only the replay reported runoff and it ended
+with 11 settled units. These checkpoints establish continuity on load and
+a successful handoff. They do not establish identical subsequent yields.
