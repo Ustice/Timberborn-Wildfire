@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Side-by-side buildings now show separate repair icons after a fire. Removing a damaged building used to reveal a neighbor’s existing damage, making the icon appear to jump.
+
 - Press **H** to show or hide Heat view. Change the shortcut under **Key bindings → User interface**. The button now shows the action and current shortcut in the same format as Hide water.
 
 - Fixed a load failure when a settlement changed while Wildfire was unavailable. New plants or logs left behind by a felled tree could prevent Heat view, ground ash and construction safety from starting. Wildfire now checks those changes against the settlement and keeps the saved fire and damage history.

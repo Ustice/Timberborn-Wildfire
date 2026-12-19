@@ -24,6 +24,20 @@ public sealed class NativeStructureClosureTests
     }
 
     [Fact]
+    public void AdjacentRepairsStayVisibleBeforeAndAfterDemolition()
+    {
+        var icons = new StructureIconSpacing();
+        Assert.True(icons.TryPlace(28, 19, false));
+        Assert.True(icons.TryPlace(28, 18, false));
+        Assert.False(icons.TryPlace(28, 18, false)); // Same column on another floor.
+        Assert.True(icons.TryPlace(28, 18, true));
+        Assert.False(icons.TryPlace(28, 19, true));
+
+        icons.Clear();
+        Assert.True(icons.TryPlace(28, 18, false));
+    }
+
+    [Fact]
     public void HotPathKeepsItsWarningWithoutFloatingFlamesOverEveryTile()
     {
         using var native = new NativeManagedTestContext();
