@@ -45,6 +45,25 @@ internal readonly struct Throw
         // Use the bell tile as the range origin. Its whole approach is well inside coverage.
         var point = grid.FromIndex(station);
         var center = new Vector3(point.X + .5f, point.Z, point.Y + .5f);
-        return WardenTargetSelector.ClosestFlame(field, center, FireBellStation.ResponseRange, position, position);
+        // The offline field has no native floor or overhang data. Only test
+        // level and uphill shots here. Recorded hits above use their actual cells.
+        const int radius = WardenTargetSelector.ThrowRadius;
+        const float range = FireBellStation.ResponseRange;
+        int chosen = -1;
+        float best = float.PositiveInfinity;
+        for (int level = z; level <= Math.Min(grid.Depth - 1, z + WardenTargetSelector.VerticalReach); level++)
+        for (int row = Math.Max(0, y - radius); row <= Math.Min(grid.Height - 1, y + radius); row++)
+        for (int column = Math.Max(0, x - radius); column <= Math.Min(grid.Width - 1, x + radius); column++)
+        {
+            int candidate = grid.ToIndex(column, row, level);
+            if (!field.CanSuppress(candidate)) continue;
+            var fire = new Vector3(column + .5f, level, row + .5f);
+            float distance = (fire - position).sqrMagnitude;
+            if (distance >= best || (fire - center).sqrMagnitude > range * range ||
+                !WardenTargetSelector.InReach(fire, position)) continue;
+            best = distance;
+            chosen = candidate;
+        }
+        return chosen;
     }
 }
