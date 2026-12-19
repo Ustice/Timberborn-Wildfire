@@ -11,14 +11,16 @@ if (extra.length || (basin !== "dry" && basin !== "wet") || !policies.includes(p
 if (!/^[a-f0-9]{64}$/.test(Bun.env.WILDFIRE_GROVE_SHADER_SHA256 ?? ""))
   throw new Error("Pin the comparison shader for the Fire Bell trial");
 if (parent !== undefined) {
-  if (policy !== "filters" || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent))
-    throw new Error("Only wet filters accepts a previous crossing trial");
+  const loaded = basin === "dry" && policy === "off";
+  if ((!loaded && policy !== "filters") || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent))
+    throw new Error("Only dry off and wet filters accept a previous crossing trial");
   const previous = join(layout.runs, parent);
   requireArchivedProbe(previous);
-  if (readFileSync(join(previous, "bell-backup"), "utf8") !== "wet-filters")
-    throw new Error("Expected the filtered crossing at step 10");
+  if (readFileSync(join(previous, "bell-backup"), "utf8") !== basin + "-" + policy)
+    throw new Error("Expected the same crossing and water policy at step 10");
   const save = join(previous, "fire-16330.timber");
-  await watch(previous, save, "resume-filters", "16330", "bell_filter_reload.py");
+  if (loaded) await watch(previous, save, "resume-dry", "16330", "bell_dry_reload.py");
+  else await watch(previous, save, "resume-filters", "16330", "bell_filter_reload.py");
 } else {
   await start();
 }

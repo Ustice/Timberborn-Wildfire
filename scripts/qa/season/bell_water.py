@@ -26,6 +26,7 @@ class Handoff:
 @dataclass
 class BucketFlow:
     handoffs: list[Handoff] = field(default_factory=list)
+    opening: set = field(default_factory=set)
     pickups: list = field(default_factory=list)
     throws: Counter = field(default_factory=Counter)
     deposits: Counter = field(default_factory=Counter)
@@ -34,7 +35,7 @@ class BucketFlow:
     tank_returns: int = 0
 
 
-def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoffs=()):
+def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoffs=(), saved_shore=()):
     """Recover each bucket's source and disposition from ordered native stock callbacks."""
     if capacities is None:
         capacities = {owner: 30 for owner in opening}
@@ -44,6 +45,7 @@ def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoff
     stock = {}
     previous_debit = None
     expected = deque(handoffs)
+    pending = set(saved_shore)
     events = deque(lines)
     while events:
         line = events.popleft()
@@ -53,6 +55,8 @@ def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoff
         kind, owner, change, amount, free, source = entry.groups()
         amount, free = int(amount), int(free)
         require(free <= amount, "Impossible unreserved water")
+        if change != "Open":
+            require(not pending, "Missing saved shore bucket at opening")
         if kind == "tank":
             require(owner in opening and source == "-" and amount <= capacities[owner], "Unexpected district tank")
             if change == "Open":
@@ -65,6 +69,13 @@ def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoff
 
         if amount == 1:
             require(owner not in flow.carried and free == 1, "Duplicate or reserved bucket")
+            if change == "Open":
+                require(owner in pending and source == "-", "Unexpected opening bucket")
+                pending.remove(owner)
+                flow.opening.add(owner)
+                flow.carried[owner] = source
+                previous_debit = None
+                continue
             if source != "-":
                 require(allow_tank, "Drinking water spent without permission")
                 require(change == "None" and previous_debit and previous_debit[0] == source,
@@ -95,6 +106,7 @@ def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoff
                 flow.tank_returns += from_tank
         previous_debit = None
 
+    require(not pending, "Missing saved shore bucket at opening")
     require(not expected, "Missing paired bucket transfer")
     require(opening.keys() == stock.keys() and stock == closing, "Tank ledger disagrees with saved stock")
     return flow
@@ -113,5 +125,6 @@ def check_buckets(flow, rows, pours):
             active.discard(worker)
     expected = Counter(worker for worker, _ in flow.pickups)
     expected.update(move.receiver for move in flow.handoffs)
+    expected.update(flow.opening)
     require(fills == expected and active == flow.carried.keys(),
             "Bucket stock disagrees with worker history")

@@ -128,7 +128,7 @@ def verify(folder, source, *, handoffs=()):
     return verify_water(folder, source, mode, checkpoints(folder), handoffs=handoffs)
 
 
-def verify_water(folder, source, mode, saves, *, handoffs=()):
+def verify_water(folder, source, mode, saves, *, handoffs=(), saved_shore=()):
     allow = mode.endswith("-on")
     before = world(folder / "opening.timber")["Entities"]
     end = world(folder / "end.timber")["Entities"]
@@ -139,7 +139,7 @@ def verify_water(folder, source, mode, saves, *, handoffs=()):
         bell, _, _ = workplaces(entities)
         require(bell["Components"]["Wildfire.FireBell"]["AllowTankWater"] is allow, "Lost water policy")
     flow = audit_water((folder / 'bell-water.txt').read_text().splitlines(), tanks(before), tanks(end),
-                       allow_tank=allow, handoffs=handoffs)
+                       allow_tank=allow, handoffs=handoffs, saved_shore=saved_shore)
     rows = duties(log)
     pours = water_trips(rows, end, handoffs=flow.handoffs)
     check_buckets(flow, rows, pours)

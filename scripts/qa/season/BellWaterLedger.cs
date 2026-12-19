@@ -23,13 +23,13 @@ internal sealed class BellWaterLedger : IDisposable
 
     internal void Tank(Inventory tank) => Watch(tank, tank.GetComponent<EntityComponent>().EntityId, null);
 
-    internal void Volunteer(BorrowedDutyExecutor actor) =>
-        Watch(actor.GetComponent<WardenEquipment>().Inventory, actor.EntityId, actor);
+    internal void Volunteer(BorrowedDutyExecutor actor, bool resume = false) =>
+        Watch(actor.GetComponent<WardenEquipment>().Inventory, actor.EntityId, actor, resume);
 
-    private void Watch(Inventory inventory, Guid id, BorrowedDutyExecutor actor)
+    private void Watch(Inventory inventory, Guid id, BorrowedDutyExecutor actor, bool resume = false)
     {
         owners.Add(inventory, (id, actor));
-        if (actor == null) Record(inventory, "Open");
+        if (actor == null || (resume && inventory.AmountInStock(Water) != 0)) Record(inventory, "Open");
         else if (inventory.AmountInStock(Water) != 0) throw new InvalidDataException("Expected empty buckets at ignition.");
         inventory.InventoryStockChanged += Changed;
     }
