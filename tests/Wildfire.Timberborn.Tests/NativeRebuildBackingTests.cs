@@ -30,7 +30,7 @@ public sealed class NativeRebuildBackingTests
     [InlineData("VerticalPowerShaft.IronTeeth", true)]
     [InlineData("PowerShaft.Emberpelts", false)]
     [InlineData("PowerShaftUpward.Folktails", false)]
-    [InlineData("GeothermalEngine.Folktails", false)]
+    [InlineData("PowerWheel.Folktails", false)]
     public void OnlyCurrentBaseFactionShaftsUsePlacementOnlyReconstruction(string template, bool supported)
     {
         Assert.Equal(supported, TimberbornOwnedStructureRebuildApi.Supports(template));

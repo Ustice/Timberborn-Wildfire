@@ -1,3 +1,4 @@
+using Timberborn.Automation;
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.ConstructionSites;
@@ -9,6 +10,7 @@ using Timberborn.RecoverableGoodSystem;
 using Timberborn.Stockpiles;
 using Timberborn.TerrainPhysics;
 using Timberborn.TemplateSystem;
+using Timberborn.UnderstructureSystem;
 using Timberborn.Workshops;
 using UnityEngine;
 
@@ -26,11 +28,12 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         ConstructionFactory construction, ITerrainPhysicsService physics)
     { _entities = entities; _service = service; _construction = construction; _physics = physics; }
 
-    private enum Family { Unsupported, HaulingPost, Storage, Housing, Platform, Shaft, Workshop }
+    private enum Family { Unsupported, HaulingPost, Storage, Housing, Platform, Shaft, Workshop, Geothermal }
 
     private static Family Classify(string template) => template switch
     {
         "Bakery.Folktails" or "Grill.Folktails" => Family.Workshop,
+        "GeothermalEngine.Folktails" or "GeothermalEngine.IronTeeth" => Family.Geothermal,
         _ when IsPoweredWorkshop(template) => Family.Workshop,
         "HaulingPost.Folktails" or "HaulingPost.IronTeeth" => Family.HaulingPost,
         "SmallWarehouse.Folktails" or "MediumWarehouse.Folktails" or "LargeWarehouse.Folktails" or
@@ -60,6 +63,7 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
     internal static bool IsHousing(string template) => Classify(template) == Family.Housing;
     internal static bool IsSinglePlatform(string template) => Classify(template) == Family.Platform;
     internal static bool IsPowerShaft(string template) => Classify(template) == Family.Shaft;
+    internal static bool IsGeothermal(string template) => Classify(template) == Family.Geothermal;
 
     public Func<Guid> Prepare(TimberbornOwnedStructureRebuildRequest request)
     {
@@ -99,13 +103,14 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         Family.Workshop => TimberbornRebuildWorkshopSettings.Capture(source).ApplyTo,
         Family.HaulingPost => TimberbornRebuildWorkplaceSettings.Capture(source).ApplyTo,
         Family.Storage => TimberbornRebuildStorageSettings.Capture(source).ApplyTo,
-        Family.Housing => CaptureHousingPause(source),
+        Family.Housing => CapturePause(source),
+        Family.Geothermal => source.GetComponent<PausableBuilding>() ? CapturePause(source) : static _ => { },
         // The captured blueprint and placement carry the orientation. Native neighbors reconnect on completion.
         Family.Platform or Family.Shaft => static _ => { },
         _ => throw new TimberbornStructureRebuildRefusal("Unsupported", "Owned full-cost reconstruction does not yet support this building's state."),
     };
 
-    private static Action<BlockObject> CaptureHousingPause(BlockObject source)
+    private static Action<BlockObject> CapturePause(BlockObject source)
     {
         var paused = source.GetComponent<PausableBuilding>().Paused;
         return target =>
@@ -113,7 +118,7 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
             var pause = target.GetComponent<PausableBuilding>();
             if (paused) pause.Pause(); else pause.Resume();
             if (pause.Paused != paused)
-                throw new InvalidOperationException("Replacement housing rejected the player's pause preference.");
+                throw new InvalidOperationException("Replacement building rejected the player's pause preference.");
         };
     }
 
@@ -128,6 +133,9 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
     private void RequireEmptyStandalone(BlockObject block)
     {
         var family = Classify(block.GetComponent<TemplateSpec>().TemplateName);
+        if (HasWiring(block.GetComponent<Automator>()))
+            throw new TimberbornStructureRebuildRefusal("Wired", "Rebuilding would disconnect a live automation link.");
+        if (family == Family.Geothermal) RequireField(block);
         if (family is Family.Workshop or Family.Storage)
         {
             var entrance = block.GetComponent<Enterable>();
@@ -157,6 +165,33 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         _physics.GetTerrainAndBlockObjectStack(new[] { block }, terrain, supported);
         if (terrain.Count != 0 || supported.Any(item => !ReferenceEquals(item, block)))
             throw new TimberbornStructureRebuildRefusal("Dependents", "Owned reconstruction of structural dependents requires separate accounting.");
+    }
+
+    // Deleting an Automator removes both incoming and outgoing connections.
+    // An input slot can exist even when the player has never connected it.
+    internal static bool HasWiring(Automator? automator)
+    {
+        if (automator is null) return false;
+        if (automator.Usages > 0) return true;
+        foreach (var input in automator.InputConnections)
+            if (input.IsConnected) return true;
+        return false;
+    }
+
+    // Native initialization can bind a field when just one tile overlaps.
+    // For a new site every foundation tile must still have that same field.
+    private static void RequireField(BlockObject engine)
+    {
+        var field = engine.GetComponent<UnderstructureConstraint>()?.UnderstructureEntity;
+        if (field is not null && field && !field.Deleted && field.Initialized &&
+            field.GetComponent<TemplateSpec>().TemplateName == "GeothermalField" &&
+            field.GetComponent<BlockObject>() is { IsFinished: true, Positioned: true } support)
+        {
+            var tiles = support.PositionedBlocks.GetFoundationBlocks().Select(b => b.Coordinates).ToHashSet();
+            if (tiles.Count == 9 && tiles.SetEquals(engine.PositionedBlocks.GetFoundationBlocks().Select(b => b.Coordinates)))
+                return;
+        }
+        throw new TimberbornStructureRebuildRefusal("Field", "Engine requires one complete geothermal field.");
     }
 
     internal static string? WorkshopBlocker(Inventory? stock, Enterable? entrance) =>

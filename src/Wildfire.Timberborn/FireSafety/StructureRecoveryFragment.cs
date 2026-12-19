@@ -1,3 +1,4 @@
+using Timberborn.Automation;
 using Timberborn.BlockObjectAccesses;
 using Timberborn.BlockSystem;
 using Timberborn.BuildingsNavigation;
@@ -30,6 +31,7 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     private Label _description = null!, _result = null!;
     private Button _button = null!;
     private EntityComponent? _entity;
+    private Automator? _automator;
     private OwnedStructureFireStatus? _status;
     private bool _supported;
     private Stockpile? _storage;
@@ -62,6 +64,7 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     public void ShowFragment(BaseComponent entity)
     {
         _entity = entity.GetComponent<EntityComponent>();
+        _automator = entity.GetComponent<Automator>();
         _status = entity.GetComponent<OwnedStructureFireStatus>();
         var template = _status is null ? string.Empty : entity.GetComponent<TemplateSpec>().TemplateName;
         bool storage = TimberbornOwnedStructureRebuildApi.IsStorage(template);
@@ -110,12 +113,14 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
         if (_home is not null) return _loc.T("Wildfire.Recovery.Housing", text, _home.MaxBeavers);
         if (TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template)) return _loc.T("Wildfire.Recovery.Platform", text);
         if (TimberbornOwnedStructureRebuildApi.IsPowerShaft(template)) return _loc.T("Wildfire.Recovery.Shaft", text);
+        if (TimberbornOwnedStructureRebuildApi.IsGeothermal(template)) return _loc.T("Wildfire.Recovery.Geothermal", text);
         return _loc.T("Wildfire.Recovery.FullCost", text);
     }
 
     public void ClearFragment()
     {
         _entity = null;
+        _automator = null;
         _status = null;
         _storage = null;
         _workshop = null;
@@ -147,6 +152,7 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     // checked under the native transaction guard when the player confirms.
     private string? CurrentBlocker()
     {
+        if (_supported && TimberbornOwnedStructureRebuildApi.HasWiring(_automator)) return "Wired";
         if (_workshop is not null)
             return TimberbornOwnedStructureRebuildApi.WorkshopBlocker(_workshop.Inventory, _entrance);
         if (_storage is not null)
