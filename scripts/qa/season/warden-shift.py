@@ -10,6 +10,7 @@ import zipfile
 from check import Reading, check_archive, digest, observed_steps, require
 from cooling import check_elapsed, decode, projection, summarize
 from waterfalls import supply
+from warden_hours import check_reopened
 
 
 def world(path):
@@ -83,7 +84,7 @@ def check_spray(log, saved, end, age):
 
 
 def check_missed_call(log, phases, sprays, assignment, end, root):
-    require(len(phases) == 2 and phases[1][1:] == ("False", "Idle") and not sprays and
+    require(len(phases) >= 2 and phases[1][1:] == ("False", "Idle") and all(phase == "Idle" for _, _, phase in phases) and not sprays and
             f'cell={root} status="Waiting for water"' in log, "Expected a Warden waiting until shift end")
     changes = re.findall(r"^SHIFT_WATER age=(\d+) stock=(\d+) loaded=(\w+)$", log, re.M)
     require(len(changes) == 2 and changes[0] == ("0", "0", "False") and changes[1][1:] == ("5", "False") and
@@ -162,10 +163,10 @@ def audit(folder, source):
     if trial in ("closure-before", "closure"):
         check_closure(folder, log, loc, trial == "closure-before")
         return
-    extra = trial == "late-extra"
+    reopen = trial == "late-reopen"
+    extra = reopen or trial == "late-extra"
     late = extra or trial in ("late", "late-empty")
     shortage = extra or trial in ("empty", "late-empty")
-    missed = trial == "late-empty"
     idle = trial == "idle"
     mode = "standby" if late or idle else trial
     waited = 0
@@ -285,6 +286,9 @@ def audit(folder, source):
                    and f" tick={alarm+1} " in line and " notification_sent=true " in line]
         require(len(warning) == 1 and f" focus_cell_index={root} " in warning[0] and
                 f'message="{loc[key]}"' in warning[0], "Wrong watch or location in the ignition warning")
+    phases = re.findall(r"^SHIFT_RUN age=(\d+) hours=(\w+) phase=(\w+)$", log, re.M)
+    sprays = re.findall(r'^wildfire_warden .* phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
+    missed = trial == "late-empty" or (reopen and not sprays)
     if "Wildfire.ShowFire.One" in loc:
         focus = re.findall(r"^SHIFT_FOCUS age=(\d+) target=\(([^)]+)\) label=(.+)$", log, re.M)
         require(len(focus) == 1, "Missing live fire button")
@@ -294,17 +298,19 @@ def audit(folder, source):
                 steps[alarm+int(age)][root][0] >> 13, "Fire button missed the burning oak")
         require(re.findall(r"^SHIFT_END visible=(\w+)$", log, re.M) == [str(mode == "night" or missed)],
                 "Unexpected visibility after response")
-    phases = re.findall(r"^SHIFT_RUN age=(\d+) hours=(\w+) phase=(\w+)$", log, re.M)
-    sprays = re.findall(r'^wildfire_warden .* phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
     changes = re.findall(r"^SHIFT_EXTEND (.*)$", log, re.M)
-    require(changes == (["age=3 hours=17"] if extra else []), "Unexpected workday change")
+    change_age = 12 if reopen else 3
+    require(changes == ([f"age={change_age} hours=17"] if extra else []), "Unexpected workday change")
     closing = next((int(age) for age, h, _ in phases if h == "False"), None)
     if extra or missed:
         def workday(data):
             return data["Singletons"]["WorkingHoursManager"]["WorkedPartOfDay"] * 24
         require(abs(workday(saved) - 16) < .001 and abs(workday(world(end.path)) - (17 if extra else 16)) < .001,
                 "Unexpected workday in late shortage saves")
-    if extra:
+    if reopen:
+        closing = check_reopened(log, phases)
+        require(steps[alarm+12][root][0] >> 13, "Fire was already out at the schedule change")
+    elif extra:
         require(closing in (25, 26), "Warden did not finish one hour later")
     elif late:
         require(phases and phases[0] == ("0", "True", "Idle") and
@@ -315,6 +321,7 @@ def audit(folder, source):
                     "Expected a Warden to finish the trip after hours")
     ready = None
     if missed:
+        require(reopen or len(phases) == 2, "Unexpected activity after closing")
         ready = check_missed_call(log, phases, sprays, assignment, end, root)
     elif not daytime:
         require(phases == [("0", "False", "Idle")] and not sprays, "Unexpected overnight dispatch")
@@ -364,19 +371,29 @@ def audit(folder, source):
 
 def compare(response, control, source):
     modes = tuple((folder/"warden-shift").read_text() for folder in (response, control))
-    extension = modes == ("late-extra", "late-empty")
+    reopen = modes == ("late-reopen", "late-empty")
+    extension = reopen or modes == ("late-extra", "late-empty")
     require(extension or modes in (("day", "empty"), ("late", "late-empty")), "Expected matched Warden trials")
     a, b = (audit(folder, source) for folder in (response, control))
     require(digest(response/"player-package.json") == digest(control/"player-package.json"), "Different packages")
     require(a.start == b.start and a.conditions == b.conditions,
             "Different Warden, task, starting position, clock or fire conditions")
-    require(a.spray is not None, "Missing spray record")
     if extension:
-        require(a.water_ready_age is not None and a.water_ready_age == b.water_ready_age,
-                "Water arrived at different times")
-        require(b.closing < a.water_ready_age < a.spray - a.start < a.closing and b.spray is None,
-                "The extra hour must enable a spray after normal closing")
+        require(a.water_ready_age is not None and b.closing < a.water_ready_age == b.water_ready_age and b.spray is None,
+                "Expected the same water delivery after closing")
+        if reopen:
+            require(a.water_ready_age < 12, "Supply arrived after reopening")
+            if a.spray is None:
+                require(a.steps == b.steps, "The field changed without a spray")
+                print("The Warden came back on shift without spraying. Both oaks kept burning.")
+                return
+            # A trip started during the second shift can finish after hours.
+            require(a.spray - a.start > 12, "Spray before the new hours took effect")
+        else:
+            require(a.spray is not None and a.water_ready_age < a.spray - a.start < a.closing,
+                    "The extra hour must enable a spray after normal closing")
     else:
+        require(a.spray is not None, "Missing spray record")
         require(a.closing == b.closing == (6 if modes[0] == "late" else 32), "Unexpected shift end")
     if modes[0] == "day":
         require(b.spray is not None and a.spray < b.spray < a.start + a.closing,

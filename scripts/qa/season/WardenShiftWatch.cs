@@ -30,7 +30,8 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
     private static readonly string Marker = Path.Combine(GroveDrill.Directory, "warden-shift");
     private readonly string trial = File.Exists(Marker) ? File.ReadAllText(Marker) : null;
     private bool extended;
-    private bool late => trial is "late" or "late-empty" or "late-extra";
+    private int? ExtensionAge => trial switch { "late-extra" => 3, "late-reopen" => 12, _ => null };
+    private bool late => trial is "late" or "late-empty" || ExtensionAge.HasValue;
     private string mode => trial == "idle" || late ? "standby" : trial;
     private bool sawFlames;
     private readonly bool followTank = File.Exists(Path.Combine(GroveDrill.Directory, "warden-tank"));
@@ -81,16 +82,7 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
         }
         if (ignition is long start)
         {
-            if (trial == "late-extra" && !extended && field.Revision - start >= 3)
-            {
-                // Match the ordinary working hours control. Leave the worker,
-                // water deliveries and station on the native schedule.
-                if (!Working || field.Revision - start != 3 || Mathf.RoundToInt(hours.WorkedPartOfDay * 24) != 16)
-                    throw new InvalidDataException("Expected the original workday just after the alarm");
-                hours.WorkedPartOfDay = 17f / 24;
-                extended = true;
-                Debug.Log($"SHIFT_EXTEND age={field.Revision-start} hours={Mathf.RoundToInt(hours.WorkedPartOfDay * 24)}");
-            }
+            ExtendWatch(field.Revision - start);
             if (trial == "idle" && !sawFlames && field.Revision >= start + 2)
             {
                 var renderer = Renderer;
@@ -131,6 +123,8 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
             if (field.Revision - start < 60) return;
             speed.ChangeSpeed(0);
             if (speed.CurrentSpeed != 0) return;
+            if (trial == "late-reopen" && station.Workplace.AssignedWorkers.Single() != worker)
+                throw new InvalidDataException("A different Warden took over the second shift");
             if (focused)
                 Debug.Log($"SHIFT_END visible={showFire.panel != null && showFire.resolvedStyle.display == DisplayStyle.Flex}");
             Finish("after-fire");
@@ -159,7 +153,7 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
                     throw new InvalidDataException("Missed the late watch");
                 checkpoint("late-watch");
                 break;
-            case 10 when mode == "empty" || trial is "late-empty" or "late-extra":
+            case 10 when mode == "empty" || trial == "late-empty" || ExtensionAge.HasValue:
                 // Withhold the station reserve only in this disposable copy.
                 // No one is assigned a task and all deliveries use the district.
                 station.Inventory.TakeExisting(new GoodAmount(WardenEquipment.WaterId, 5));
@@ -202,6 +196,27 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
     }
 
     // Follow one real trip without changing the worker's job or its timing.
+    private void ExtendWatch(long age)
+    {
+        if (extended || ExtensionAge is not int scheduled || age < scheduled) return;
+        // Match the ordinary working hours control. Leave the worker,
+        // water deliveries and station on the native schedule.
+        bool onShift = trial == "late-extra";
+        if (Working != onShift || age != scheduled || Mathf.RoundToInt(hours.WorkedPartOfDay * 24) != 16)
+            throw new InvalidDataException("Missed the scheduled workday change");
+        if (!onShift)
+        {
+            var status = Member<Label>(panel, "_status");
+            if (status.panel == null || status.worldBound.width <= 0 || status.text != loc.T("Wildfire.Warden.OffDuty") ||
+                station.Workplace.AssignedWorkers.Single() != worker || !station.Operational ||
+                station.Inventory.AmountInStock(WardenEquipment.WaterId) != 5 || worker.GetComponent<WardenEquipment>().Loaded)
+                throw new InvalidDataException("Expected the same off-duty Warden and a stocked station");
+        }
+        hours.WorkedPartOfDay = 17f / 24;
+        extended = true;
+        Debug.Log($"SHIFT_EXTEND age={age} hours={Mathf.RoundToInt(hours.WorkedPartOfDay * 24)}");
+    }
+
     private void InspectTank(WardenPhase phase)
     {
         if (tankStage == 4)
