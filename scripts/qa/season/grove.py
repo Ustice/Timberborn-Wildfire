@@ -132,6 +132,8 @@ def audit_burns(folder, source, orders):
 def audit(folder, source):
     hit = 704 if (folder / "foam-batch").exists() else 199 * timing(folder)
     log, frames, sprays = audit_burns(folder, source, [(hit, SITES)])
+    if (folder / "fire-zoom").exists():
+        require("FIRE_ZOOM complete" in log, "Zoom comparison incomplete")
     first = folder / f"fire-{hit}.timber"
     if (folder / "district").exists():
         target = 5 if (folder / "reserve").exists() else 1

@@ -22,6 +22,8 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
     private ushort[] previous;
     private long seen = -1;
     private int? first;
+    private readonly FireZoomWatch zoom = File.Exists(Path.Combine(GroveDrill.Directory, "fire-zoom"))
+        ? new FireZoomWatch(camera) : null;
     private readonly int? repeatDelay = File.Exists(Path.Combine(GroveDrill.Directory, "repeat-bell"))
         ? int.Parse(File.ReadAllText(Path.Combine(GroveDrill.Directory, "repeat-bell"))) : null;
     public long? NextPine { get; private set; }
@@ -80,6 +82,7 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
 
     public void Sample(Action<string> save, SpeedManager speed)
     {
+        if (first.HasValue) zoom?.Observe();
         if (ObserveRevision() is not { } sample) return;
         var (tick, origin, flames, data) = sample;
         if (origin >= 0 && !first.HasValue)

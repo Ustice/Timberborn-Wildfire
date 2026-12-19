@@ -99,6 +99,7 @@ if (arm !== undefined) {
       || Bun.env.WILDFIRE_WARDEN_FOAM !== undefined || Bun.env.WILDFIRE_WARDEN_HAZE !== undefined)
     throw new Error("Use plain or primed with stocked-standard and no foam or haze overrides");
   writeFileSync(join(path, "warden-pair"), arm);
+  if (Bun.env.WILDFIRE_FIRE_ZOOM === "1") writeFileSync(join(path, "fire-zoom"), "1");
 }
 const foam = arm === "primed" ? "1" : Bun.env.WILDFIRE_WARDEN_FOAM;
 if (Bun.env.WILDFIRE_FOAM_PANEL === "1") {

@@ -1,7 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
-  ["0.1.0.112", "Hover over a good in the Herbalist or another workshop to see its fire hazard. Try changing recipes or letting a batch finish."],
+  ["0.1.0.112", "Listen to a fire up close and zoom out. Hover over a good at the Herbalist or another workshop to see its fire hazard."],
   ["0.1.0.111", "Shower bubbles drift up from the fur and pop independently. Watch a wash with soap, try pausing, then check an ordinary shower without soap."],
   ["0.1.0.110", "Click loose ash to check its grade and amount. Rebuild a cooled building with stock and find the goods in a nearby pile. Fire risk shows wind streaks and post counts. Burned plants leave dark ground beneath pale ash. The Shower preview explains soap."],
   ["0.1.0.109", "Hover over the storage bar of a warehouse or tank to check fire hazards. Try switching from contaminated ash to a water tank."],

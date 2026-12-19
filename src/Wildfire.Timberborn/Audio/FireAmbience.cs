@@ -58,7 +58,7 @@ internal readonly record struct FireScene(int Nearest, float Strength)
     {
         if (Strength <= 0) return default;
         // One fully burning cell is still a crackle. As more fuel catches,
-        // let the lower frequencies take over without losing the sharp pops.
+        // let the lower frequencies take over without losing the finer crackle.
         float activity = MathF.Sqrt(Math.Min(1, Strength / 5));
         float blaze = 1 - MathF.Exp(-Math.Max(0, Strength - 1) / 7);
         return new(.14f + .26f * activity - .07f * blaze, .76f * blaze,

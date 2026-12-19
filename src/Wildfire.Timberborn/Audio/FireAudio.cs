@@ -77,10 +77,13 @@ public sealed class FireAudio : IUpdatableSingleton, IUnloadableSingleton
         var group = UnityEngine.Resources.FindObjectsOfTypeAll<AudioMixer>()
             .SelectMany(m => m.FindMatchingGroups("Environment")).FirstOrDefault(g => g.name == "Environment")
             ?? throw new InvalidOperationException("Environment mixer unavailable.");
-        _voices = new FireVoices(group, samples);
+        // CameraHeightVolumeUpdater already fades Building with camera distance.
+        // The world listener itself stays within three tiles of the ground.
+        var spatial = group.audioMixer.FindMatchingGroups("Building").FirstOrDefault(g => g.name == "Building") ?? group;
+        _voices = new FireVoices(spatial, samples);
         _runtime.CompletedFireTick += Observe;
         _runtime.Cough += Hear;
-        FireVoices.Trace("ready mixer=" + group.name);
+        FireVoices.Trace("ready mixer=" + spatial.name);
         return _voices;
     }
 

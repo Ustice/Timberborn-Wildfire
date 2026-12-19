@@ -10,80 +10,88 @@ internal static class FireSounds
     // with the same swell. All three generators are pure managed work.
     internal static float[] Crackle()
     {
-        var noise = new Random(312);
-        var samples = new float[Rate * 7 + Rate / 3];
-        float dark = 0, bright = 0, hiss = 0;
+        var random = new Random(312);
+        var samples = new float[Rate * 11 + Rate / 3];
+        float flicker = 0, warmth = 0;
         for (int i = 0; i < samples.Length; i++)
         {
-            float n = Noise(noise);
-            dark += .11f * (n - dark);
-            bright += .74f * (n - bright);
-            hiss += .002f * (n - hiss);
-            samples[i] = (bright - dark) * (.048f + .85f * Math.Abs(hiss));
+            flicker += .31f * (Noise(random) - flicker);
+            warmth += .047f * (flicker - warmth);
+            samples[i] = .05f * flicker + .1f * warmth;
         }
-
-        // Small clusters of cooling embers, then occasional longer wood pops.
-        for (int i = 0; i < samples.Length; i += noise.Next(480, 6900))
+        // Small dry fractures overlap in quick, uneven runs. Each fracture
+        // excites a much shorter, brighter edge than its woody tail.
+        for (int i = 0; i < samples.Length; i += random.Next(270, 3400))
         {
-            int count = noise.Next(1, 6);
+            int count = random.Next(3, 22);
+            float energy = .061f + .29f * MathF.Pow((float)random.NextDouble(), 2);
+            int cursor = i;
             for (int j = 0; j < count; j++)
             {
-                int offset = i + j * noise.Next(160, 810);
-                float gain = .10f + .24f * Math.Abs(Noise(noise));
-                Snap(samples, offset, noise, gain, noise.Next(50, 270));
+                Fracture(samples, cursor, random, energy * (.35f + Math.Abs(Noise(random))), random.Next(58, 330));
+                cursor += random.Next(12, 490);
             }
         }
-        for (int i = 900; i < samples.Length; i += noise.Next(5600, 21000))
-            Snap(samples, i, noise, .55f, noise.Next(450, 1250));
         return Loop(samples);
     }
 
-    private static void Snap(float[] samples, int start, Random noise, float gain, int length)
+    private static void Fracture(float[] samples, int start, Random random, float gain, int length)
     {
-        float filter = 0, phase = 0;
-        float pitch = 2 * MathF.PI / Rate * noise.Next(650, 3600);
+        float edge = 0, body = 0;
+        float cutoff = .35f + .39f * Math.Abs(Noise(random));
         for (int i = 0; i < length && start + i < samples.Length; i++)
         {
-            float t = (float)i / length;
-            float envelope = gain * Math.Min(1f, i / 5f) * (1 - t) * (1 - t);
-            filter += .83f * (Noise(noise) - filter);
-            phase += pitch * (1 - .45f * t);
-            samples[start + i] += envelope * (filter + .36f * MathF.Sin(phase));
+            float tail = 1 - (float)i / length;
+            edge += cutoff * (Noise(random) - edge);
+            body += .21f * (edge - body);
+            samples[start + i] += gain * tail * tail * (1.34f * body + tail * (edge - body));
         }
     }
 
     internal static float[] Roar()
     {
-        var noise = new Random(927);
-        var samples = new float[Rate * 9];
-        float body = 0, bass = 0, rumble = 0, surge = 0;
+        var random = new Random(927);
+        var samples = new float[Rate * 14];
+        // Turbulent low end with a changing, much faster flutter over it.
+        float a = 0, b = 0, bass = 0, rumble = 0, flutter = 0, eddy = 0;
         for (int i = 0; i < samples.Length; i++)
         {
-            float n = Noise(noise);
-            body += .13f * (n - body);
-            bass += .064f * (body - bass);
-            rumble += .015f * (bass - rumble);
-            surge += .0008f * (Noise(noise) - surge);
-            samples[i] = (bass - rumble) * Math.Clamp(1.32f + 26f * surge, .65f, 2f);
+            float n = Noise(random);
+            a += .038f * (n - a);
+            b += .032f * (a - b);
+            bass += .029f * (b - bass);
+            rumble += .012f * (bass - rumble);
+            flutter += .004f * (Noise(random) - flutter);
+            eddy += .00033f * (Noise(random) - eddy);
+            float gain = Math.Clamp(2.4f + 52 * eddy + 13 * flutter, 1, 4);
+            samples[i] = gain * (bass - rumble + .055f * (a - b));
         }
         return Loop(samples);
     }
 
     internal static float[] Gust()
     {
-        var noise = new Random(134);
-        var samples = new float[Rate * 12];
-        float air = 0, high = 0, low = 0, swell = 0, target = 0;
-        for (int i = 0; i < samples.Length; i++)
+        var random = new Random(134);
+        var samples = new float[Rate * 17];
+        // Wind feeds short flare-ups, each with its own trailing sparks.
+        for (int start = 0; start < samples.Length; start += random.Next(Rate / 4, Rate * 2))
         {
-            // Roll off the highs as the gust passes. The simulation's wind
-            // sets the overall gain, including silence on a calm day.
-            if (i % (Rate / 2) == 0) target = Math.Abs(Noise(noise));
-            swell += .00014f * (target - swell);
-            air += (.16f + .36f * swell) * (Noise(noise) - air);
-            high += .33f * (air - high);
-            low += .095f * (high - low);
-            samples[i] = (high - low) * (.14f + 1.05f * swell * swell);
+            int length = random.Next(Rate / 3, Rate * 2);
+            float gain = .4f + .5f * Math.Abs(Noise(random));
+            float high = 0, mid = 0, low = 0;
+            int next = 0;
+            for (int i = 0; i < length && start + i < samples.Length; i++)
+            {
+                float age = (float)i / length;
+                float envelope = gain * Math.Min(age * 14, 1) * (1 - age);
+                high += .67f * (Noise(random) - high);
+                mid += .08f * (high - mid);
+                low += .043f * (mid - low);
+                samples[start + i] += envelope * (.075f * (high - mid) + 1.5f * low);
+                if (i < next) continue;
+                Fracture(samples, start + i, random, .36f * envelope, random.Next(54, 340));
+                next = i + random.Next(30, 360);
+            }
         }
         return Loop(samples);
     }
