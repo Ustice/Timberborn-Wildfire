@@ -28,6 +28,27 @@ public sealed class AirColumnsTests
     }
 
     [Fact]
+    public void JointMapRetainsBothHeightsAndClearsOnlyHiddenReadings()
+    {
+        var smoke = new FieldColumns();
+        var taint = new FieldColumns();
+        var grid = new FireGrid(2, 1, 3);
+        uint[] field = [Smoke(1, 5), Smoke(4, 0), Smoke(6, 0), Smoke(7, 2), Smoke(7, 7), 0];
+        smoke.SampleAir(grid, field, 2, (x, _, z) => x == 0 && z == 2, taint);
+        Assert.Equal(new FieldColumns.Reading(0, 0, 1, 6, 6, 0), smoke.ReadingAt(0, 0));
+        Assert.Equal(new FieldColumns.Reading(0, 0, 0, 5, 1, 5), taint.ReadingAt(0, 0));
+        Assert.Equal(3, smoke.PeakCellIndex);
+        Assert.Equal(0, taint.PeakCellIndex);
+        smoke.SampleAir(grid, field, 0, Open, taint);
+        Assert.Null(taint.ReadingAt(1, 0));
+        Assert.Equal(4, smoke.ValueAt(1, 0));
+        smoke.SampleAir(grid, field, -1, Open, taint);
+        Assert.Null(smoke.ReadingAt(0, 0));
+        Assert.Null(taint.PeakCellIndex);
+        Assert.Throws<ArgumentException>(() => smoke.SampleAir(grid, field, 1, Open, smoke));
+    }
+
+    [Fact]
     public void SteamAshAndStaleTracerBitsNeverRegisterAsSmoke()
     {
         var view = new FieldColumns();

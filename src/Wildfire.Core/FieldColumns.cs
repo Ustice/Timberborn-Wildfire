@@ -20,11 +20,13 @@ public sealed class FieldColumns
     // When the Fire map is empty, report the first level that would reveal a flame.
     public int? FireAboveCutaway { get; private set; }
 
-    public int ValueAt(int x, int y)
+    public int ValueAt(int x, int y) => ReadingAt(x, y)?.Value ?? 0;
+
+    public Reading? ReadingAt(int x, int y)
     {
-        if (_readings.Count == 0 || (uint)x >= (uint)_grid.Width || (uint)y >= (uint)_grid.Height) return 0;
+        if (_readings.Count == 0 || (uint)x >= (uint)_grid.Width || (uint)y >= (uint)_grid.Height) return null;
         int slot = _slots[y * _grid.Width + x];
-        return slot == 0 ? 0 : _readings[slot - 1].Value;
+        return slot == 0 ? null : _readings[slot - 1];
     }
 
     public void SampleHeat(FireGrid grid, IReadOnlyList<ushort> cells, int top, Func<int, int, int, bool> buried)
@@ -76,7 +78,21 @@ public sealed class FieldColumns
     }
 
     public void SampleAir(FireGrid grid, IReadOnlyList<uint> transport, int top,
-        Func<int, int, int, bool> buried, FieldLayer layer)
+        Func<int, int, int, bool> buried, FieldLayer layer) =>
+        ScanAir(grid, transport, top, buried, layer, null);
+
+    // Keep two real observations in one pass. The densest smoke can be clean
+    // even when the route directly below it is blocked by a thin toxic plume.
+    public void SampleAir(FireGrid grid, IReadOnlyList<uint> transport, int top,
+        Func<int, int, int, bool> buried, FieldColumns contamination)
+    {
+        if (ReferenceEquals(this, contamination)) throw new ArgumentException("Distinct maps required.");
+        contamination.Begin(grid, transport.Count, top);
+        ScanAir(grid, transport, top, buried, FieldLayer.Smoke, contamination);
+    }
+
+    private void ScanAir(FireGrid grid, IReadOnlyList<uint> transport, int top,
+        Func<int, int, int, bool> buried, FieldLayer layer, FieldColumns? contamination)
     {
         if (layer is not (FieldLayer.Smoke or FieldLayer.Contamination)) throw new ArgumentOutOfRangeException(nameof(layer));
         int end = Begin(grid, transport.Count, top);
@@ -100,6 +116,9 @@ public sealed class FieldColumns
         void Check(int index, uint word)
         {
             var air = WildfireTransportFieldState.Unpack(word);
+            if (air.Smoke == 0) return;
+            if (air.SmokeContamination != 0)
+                contamination?.Record(index, air.SmokeContamination, air, buried);
             int value = layer == FieldLayer.Smoke ? air.Smoke : air.SmokeContamination;
             if (value > 0) Record(index, value, air, buried);
         }
