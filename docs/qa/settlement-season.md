@@ -3056,3 +3056,21 @@ The ordinary Folktails brigade reproduced the missing crew slot without a relay.
 With the fix, a fresh save in the same district kept the empty runner’s bell. The panel opened with one delivering and one returning. Only one new runner left at 42. The delivery landed at 43, the empty walk ended at 45 and that worker volunteered again at 47. The independent returner deposited the spare water and was producing again at 52. Through dawn the two saved buckets and seven new shore pickups accounted for four throws and five deposits. No water or duty remained with any volunteer.
 
 Both reloads preserved the native clock and opening fire field. Later throws varied. The revised replay first differed from its uninterrupted run at step 70, when water arrived two steps earlier. The two uninterrupted runs also differed in throw timing. This checks crew membership and water conservation, without claiming identical replays. Older saves omit the bell on empty walks and still let the worker finish.
+
+### December 19 · Three beavers in a line
+
+We tested two fires in the same 12-workplace Folktails district with one keeper, three volunteer slots and no tank backup. Both private variants used the same long walk to the stairs. At the first fire a worker lifted a bucket to a volunteer on the ledge. In the longer relay that worker then stayed at the foot of the ledge to receive a second bucket from behind.
+
+| First alarm | First throw | Last throw | Burning cell-steps | Volunteer-steps |
+| --- | ---: | ---: | ---: | ---: |
+| Public 0.1.0.94 runners | 40 | 98 | 416 | 277 |
+| Direct uphill passes | 16 | 20 | 21 | 53 |
+| Three in line | 16 | 21 | 22 | 57 |
+
+The [inventory observer](../../scripts/qa/season/README.md#auditing-a-prototype-bucket-handoff) caught three volunteers standing on consecutive tiles at step 18. The rear volunteer passed to the middle worker, who handed the same bucket up at 19. Two runs agreed. The second showed both waiting volunteers on the bell panel. At step 40 all three were inside their original workplaces. The inventor was producing again and the other two were waiting for work.
+
+The ledge saved a trip to the stairs. Adding the level pass took one more fire step and four extra volunteer-steps. The line formed briefly as the second carrier arrived. Most of the distance from shore was still covered on foot. Keep the shorter exchange as the comparison for future routes.
+
+In a separate run the inventor’s workplace withdrew permission at 17. The inventor left empty and was off duty by 22. The rear volunteer walked the last tile, passed straight up at 19 and the upper volunteer threw at 21. The second fire began after 40 quiet steps in each trial. All four private crews used ordinary runners for that fire, made one throw and returned two unused buckets. Across both alarms each private run accounted for five shore fills and ended with empty packs. The second alarms started at different times with different available workers.
+
+The three-worker route remains a private prototype. A frame captured at the handoff showed the filled marker over the sender while the middle worker already held the water. Check visual timing and loading midway through the line before considering a playtest.

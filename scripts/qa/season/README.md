@@ -138,6 +138,16 @@ the same evidence against tree deaths, standing logs and time on duty.
 The normal launch command supplies no handoffs and still rejects the
 prototype trace. Keep these runs separate from package validation.
 
+For the three-volunteer experiment use `witnessed_line(log, opening_tick=...)`
+in place of `witnessed_lifts`. The first bucket goes up one level. The next
+goes from the rear to the middle and then up to the same volunteer on a
+later step. During the level pass, the observer also records the previous
+recipient’s position and duty. Check that all three occupy adjacent posts
+in a straight line at that moment. A pair of separate meetings would
+give the same inventory history. Keep the stock, duty and application
+checks above. For a recalled middle worker use the uphill check and
+confirm the second carrier passed directly to the upper worker.
+
 For a two-pass shore relay, take a checkpoint just after the first
 handoff, while both full buckets are still on the way to the fire.
 Compare the saved crew, assignments, inventories, wind, field and clocks

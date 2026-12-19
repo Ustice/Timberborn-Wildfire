@@ -14,10 +14,9 @@ def post(value):
     return position, center
 
 
-def witnessed_lifts(log, *, opening_tick):
-    # The field's revision is relative
-    # to this load, not to when a volunteer left work or first got water.
-    moves = []
+def _exchanges(log, opening_tick):
+    # Revisions are relative to this load, not to a worker's first pickup.
+    previous = opening_tick
     for line in log.splitlines():
         if not line.startswith("BELL_LIFT"):
             continue
@@ -28,13 +27,44 @@ def witnessed_lifts(log, *, opening_tick):
         require(clear == "True", "Unsafe or obstructed bucket lift")
         giver, foot = post(lower)
         taker, top = post(upper)
-        require(top[2] == foot[2] + 1 and dist(foot[:2], top[:2]) == 1, "Expected adjacent uphill posts")
+        require(dist(foot[:2], top[:2]) == 1 and top[2] - foot[2] in (0, 1),
+                "Expected adjacent uphill or level posts")
         require(dist(giver, taker) <= sqrt(2.5), "Bucket out of reach")
         tick = opening_tick + int(revision)
-        require(not moves or moves[-1].tick <= tick, "Unordered lift observations")
-        moves.append(Handoff(tick, sender, receiver))
+        require(previous <= tick, "Unordered lift observations")
+        previous = tick
+        yield Handoff(tick, sender, receiver), foot, top, taker
+
+
+def witnessed_lifts(log, *, opening_tick):
+    moves = []
+    for move, foot, top, _ in _exchanges(log, opening_tick):
+        require(top[2] == foot[2] + 1, "Expected adjacent uphill posts")
+        moves.append(move)
     require(moves, "No witnessed lift")
     return moves
+
+
+def witnessed_line(log, *, opening_tick):
+    """One uphill pass, then a second bucket through three adjacent volunteers."""
+    passes = list(_exchanges(log, opening_tick))
+    require(len(passes) == 3, "Expected three passes")
+    (first, foot, top, _), (level, rear, middle, holder), (last, base, end, _) = passes
+    require(first.tick < level.tick < last.tick and first.sender == level.receiver == last.sender
+            and first.receiver == last.receiver and level.sender != first.receiver,
+            "Expected three different workers in relay order")
+    require(base == middle == foot and end == top and top[2] == foot[2] + 1 and rear[2] == foot[2]
+            and dist(rear[:2], top[:2]) == 2, "Expected a straight line up the same ledge")
+
+    # Two successful passes alone could be separate meetings. Check that
+    # the upper worker was already waiting when the lower pair exchanged.
+    revision = level.tick - opening_tick
+    peers = re.findall(rf"^LINE_PEER revision={revision} actor={first.receiver} phase=AtPoint at=(\S+)$",
+                       log, re.M)
+    require(len(peers) == 1, "Missing or ambiguous upper worker at exchange")
+    waiting, position = post(peers[0])
+    require(position == top and dist(holder, waiting) <= sqrt(2.5), "Third worker out of reach")
+    return [first, level, last]
 
 
 def verify_loaded_relay(opening_tick, original, replay, original_rows, replay_rows):

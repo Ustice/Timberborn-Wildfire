@@ -12,11 +12,18 @@ namespace Wildfire.Research;
 internal sealed class BucketLiftWatch(ITerrainService terrain, IBlockService blocks,
     IThreadSafeWaterMap water, FireSafetyField field)
 {
+    private BorrowedDutyExecutor previousReceiver;
+
     internal void Record(BorrowedDutyExecutor sender, BorrowedDutyExecutor receiver)
     {
         var low = sender.Transform.position;
         var high = receiver.Transform.position;
         Debug.Log(System.FormattableString.Invariant($"BELL_LIFT revision={field.Revision} from={sender.EntityId:N} to={receiver.EntityId:N} lower={Position(low)} upper={Position(high)} clear={Clear(low, 3) && Clear(high, 2)}"));
+        // Check for a third worker in reach without scanning the district.
+        var peer = previousReceiver;
+        previousReceiver = receiver;
+        if (peer && peer != sender && peer != receiver && peer.NativeExecutionOwned)
+            Debug.Log(System.FormattableString.Invariant($"LINE_PEER revision={field.Revision} actor={peer.EntityId:N} phase={peer.Phase} at={Position(peer.Transform.position)}"));
     }
 
     // Log in map order, with elevation last, matching the saved terrain.
