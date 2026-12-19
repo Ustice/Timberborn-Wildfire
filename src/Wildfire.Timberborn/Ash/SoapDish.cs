@@ -1,6 +1,9 @@
 using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
+using Timberborn.CoreUI;
+using Timberborn.EntityPanelSystem;
 using Timberborn.Goods;
+using Timberborn.Localization;
 using Timberborn.InventorySystem;
 using Timberborn.TemplateInstantiation;
 
@@ -22,11 +25,21 @@ public sealed class SoapDishInitializer : IDedicatedDecoratorInitializer<SoapDis
     }
 }
 
-public sealed class SoapDish : BaseComponent, IFinishedStateListener
+public sealed class SoapDish : BaseComponent, IFinishedStateListener, IEntityDescriber
 {
     public const string Id = "WildfireSoap";
     public const int Capacity = 4;
     public Inventory Inventory { get; internal set; } = null!;
+
+    private readonly ILoc _loc;
+    public SoapDish(ILoc loc) => _loc = loc;
+
+    public IEnumerable<EntityDescription> DescribeEntity()
+    {
+        // Previews have no stock. Keep the conditional benefit separate from Wet fur.
+        yield return EntityDescription.CreateTextSection(SpecialStrings.RowStarter +
+            _loc.T("Wildfire.Soap.Description"), 1011);
+    }
 
     public void OnEnterFinishedState() => Inventory.Enable();
     public void OnExitFinishedState() => Inventory.Disable();
