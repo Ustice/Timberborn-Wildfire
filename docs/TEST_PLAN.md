@@ -743,6 +743,11 @@ check both the old and replacement inventories while paused. Verify
 the interrupted batch is gone and the recipe survives. Reload during
 construction, then compare the paid materials and each power connection.
 Look for actual production where the network has power.
+For the Geothermal Engine, verify that all nine tiles still belong to the
+original field. Confirm that a connected automation input disables rebuilding
+even when its signal is off. Disconnect the wire and check that the order
+can proceed. Follow builders through reload and check the restored network
+for power and fresh books at the press.
 
 ### Gatherer Flag and ash deposits
 

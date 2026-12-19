@@ -1144,6 +1144,23 @@ Reload that dawn and follow the site through completion, allowing up to
 four more days. Check that the old batch disappears, the replacement
 reconnects to the same neighbors and only that site loses its damage record.
 
+Continue from the day 459 archive of `press-resume`. The district has a
+staffed press with paper and no power. Keep the same compute bundle.
+
+```sh
+bun scripts/qa/season/mill.ts PRESS_DAWN engine-wire
+bun scripts/qa/season/mill.ts PRESS_DAWN engine
+bun scripts/qa/season/mill.ts ENGINE_RUN engine-resume
+```
+
+The first command makes a separate, paused copy. Connect the existing
+Weather Station to the damaged Geothermal Engine while its signal is off.
+Check the warning in `wired.png`. A stale request must fail without touching
+the engine, the station or its gate connections. Only disconnecting that
+new wire should allow the order. The second command starts fresh without
+that temporary wire. Check the price and power warning in `before.png`,
+then follow payment, power output and Book production through reload.
+
 ### Find and collect ash at the Gatherer Flag
 
 For the no-priority comparison run `bun scripts/qa/season/ash.ts GROVE ordinary-before`

@@ -44,6 +44,29 @@ At day 459 two workers had jobs there and the press held 12 paper.
 The original network showed zero supply. We saw no book production by
 the end of the trial. A restored connection alone cannot supply power.
 
+### Getting the press running
+
+Continued this Folktails save on the 0.1.0.88 preview with the original
+compute bundle. On day 459 all four Geothermal Engines were closed by
+fire. The press had paper but the network supplied zero power. Replaced
+the engine at (98, 70, 5) through the recovery panel. The new site started
+empty. The first delivery was two logs. At dawn on day 460 builders had
+delivered 32 logs and 30 planks. The exact site, work and payment survived
+reload. Builders supplied the remaining 18 logs without intervention.
+
+At fire step 3622 the engine supplied 400 hp through its two original
+connections. At step 3640 the same press had converted one of its 12 paper
+into a book. All four original fields and the 101 unrelated damage records
+survived through day 461. Both base factions passed the blueprint checks.
+Only Folktails ran this live trial.
+
+On a separate paused copy the district's Weather Station had its signal off.
+Connecting the damaged engine disabled **Rebuild from scratch** and showed
+the instruction to disconnect. Submitting a stale order also failed safely.
+The only saved change was the new wire. Disconnecting it restored the
+original state exactly and allowed the order. Players must reconnect
+automation themselves after rebuilding.
+
 ## December 15 · Empty storage
 
 The panel covers all three sizes of warehouse and tank for both factions, both Folktails piles and both Iron Teeth industrial piles. The installed 1.1.2.9 blueprints confirm 16 paid templates. The Underground Pile cuts into terrain and stays excluded. The panel explains whether goods, an incoming delivery reservation or someone inside is holding up replacement. The native adapter repeats the checks before preparing the order and before disabling recovery.

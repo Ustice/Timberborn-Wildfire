@@ -266,6 +266,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             if (ash.Active) ash.Sample(Checkpoint, speed, Quit, field.Revision);
             if (shaft.Active) shaft.Sample(Checkpoint, speed, Quit, field.Revision);
             if (mill.Active) mill.Sample(Checkpoint, speed);
+            if (mill.WireDone) { Quit(); return; }
             if (platform.Active && platform.Sample(Checkpoint, speed, Quit)) return;
             if (incident != null && orchardTrial) orchard.Observe(start + field.Revision);
             if (recoveryDay && lastRevision < 22 && field.Revision >= 22) speed.ChangeSpeed(3);
