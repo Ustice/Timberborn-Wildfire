@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Fixed a load failure when a settlement changed while Wildfire was unavailable. Newly grown trees or planted crops could prevent Heat view, ground ash and construction safety from starting. Wildfire now checks those changes against the settlement and keeps the saved fire and damage history.
+
 - Wildfire now looks up its shader files in the folder Timberborn actually loaded. Heat view reports a missing compute bundle, and construction sites distinguish unavailable readings from unsafe heat.
 
 - Mark a field or grove once with **Fertilize with ash**. Look for a green preview and gold marks on the plants and soil while the tool is open. Shift-drag previews removal in red. Farmers and foresters can bring ash when planting or visit growing plants later. Gatherers leave the applied dose in the soil through harvest. Select a plant to see its bonus or Shift-drag to stop future deliveries. Existing one-time orders stay one-time until you mark those plots again.
