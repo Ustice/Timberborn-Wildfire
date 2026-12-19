@@ -2739,3 +2739,19 @@ automation delay. The cloud can catch a later scripted emission before
 transport. Emissions and the spray cooldown both followed a three-step
 rhythm here. Vary the wind and the interval between puffs in a staffed
 settlement before choosing a water price or a tower range.
+
+### December 18 · Does partial damage survive a reload?
+
+For [issue #84](https://github.com/Ustice/Timberborn-Wildfire/issues/84) we checked three earlier Mac Experimental reloads. Each archive passed the staged file check and the package comparison with the season observer. We excluded a different oak run whose archived probe no longer matched its installation. The three accepted runs entered the saved world and took a new opening save before play resumed.
+
+| Original reload | Damaged target | Damage / capacity | Last hit at fire tick | Other evidence at both ends |
+| --- | --- | --- | --- | --- |
+| [Warehouse recovery](../../scripts/qa/season/README.md#following-the-same-warehouse-district-through-recovery), 0.1.0.1 | Folktails Large Warehouse | 2 / 14 | 14 | 736 paper in the stockpile |
+| [Bakery response](../../scripts/qa/season/README.md#bakery-accident-and-response), 0.1.0.5 | Folktails Bakery | 1 / 3 | 21,600 | 184 bread, 5 logs and 37 wheat flour in the production inventory |
+| [Ash collection](../../scripts/qa/season/README.md#find-and-collect-ash-at-the-gatherer-flag), 0.1.0.76 | Five living Iron Teeth oaks | 3, 9, 7, 4 and 3 / 96 each | 640, 659, 630, 631 and 670 respectively | All five retained their cutting and life state |
+
+Capacity here is the saved damage ledger capacity. Trees have a separate mortality threshold. For each pair the full Wildfire runtime matched. We looked up each damaged entity by its native ID in both saves and compared its template, placement, inventories, life and cutting state. Inventory comparisons kept construction materials separate from goods in storage.
+
+We then used the downloaded 0.1.0.81 assemblies in the Unity batch editor to decode both snapshots of each pair. We validated the owner history against the material bindings, field and damage records. For each damaged owner we rebuilt the key from the native ID and target family and checked both amount and tick. Encoding and decoding again preserved all 4,148, 4,146 and 2,357 damage rows respectively. This checks compatibility with the archived saves. The in-game reloads used the builds listed above.
+
+The [identity tests](../../tests/Wildfire.Timberborn.Tests/TimberbornBurnDamageIdentityTests.cs) also recreate native objects in a different order and check family separation. Legacy object hash keys cannot identify their original owners. The legacy loader counts unmatched damaged hash keys and leaves new entities alone.
