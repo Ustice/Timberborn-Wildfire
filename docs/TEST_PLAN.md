@@ -749,6 +749,15 @@ even when its signal is off. Disconnect the wire and check that the order
 can proceed. Follow builders through reload and check the restored network
 for power and fresh books at the press.
 
+For [stacked housing](qa/owned-paid-rebuild.md#december-19--when-homes-support-other-buildings),
+select a burned lodge with a path on top and a separate freestanding lodge.
+Check that only the first names a supported object before any click. A
+recheck must preserve both the home and path. On a disposable copy remove
+the path, recheck and verify that the original home still exists until a
+separate rebuild order. Repeat with a path placed after selection to test
+the final safety check. The Iron Teeth platform observer in `supported`
+mode checks the preview and deliberately bypasses it to test that guard.
+
 ### Gatherer Flag and ash deposits
 
 Use the [day 218 Iron Teeth copies](../scripts/qa/season/README.md#find-and-collect-ash-at-the-gatherer-flag)

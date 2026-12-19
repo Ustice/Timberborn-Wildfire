@@ -106,8 +106,20 @@ public sealed class PlatformWatch(EntityRegistry entities, EntitySelectionServic
         if (Control<EntityComponent>("_entity")?.EntityId != original || button.panel == null ||
             !button.enabledInHierarchy || button.resolvedStyle.display == DisplayStyle.None || !site.IsFinished)
             throw new InvalidDataException("No recovery action on the selected platform");
-        if (mode == "supported") checkpoint("loaded");
+        if (mode == "supported")
+        {
+            RequirePathWarning();
+            checkpoint("loaded");
+        }
         FrameWatch.Screenshot(FileAt("before.png"));
+    }
+
+    private void RequirePathWarning()
+    {
+        var warning = loc.T("Wildfire.Recovery.Supports", loc.T("Building.Path.DisplayName"));
+        if (Control<Button>("_button").text != loc.T("Wildfire.Recovery.CheckSupports") ||
+            Control<Label>("_result").text != warning)
+            throw new InvalidDataException("Expected a named support warning and a read-only recheck");
     }
 
     private void RequestReplacement(Action<string> checkpoint)
@@ -117,9 +129,15 @@ public sealed class PlatformWatch(EntityRegistry entities, EntitySelectionServic
         site = Deck();
         if (mode == "supported")
         {
-            if (Id(site) != original || !site.IsFinished ||
-                Control<Label>("_result").text != loc.T("Wildfire.Recovery.Dependents"))
+            RequirePathWarning();
+            if (Id(site) != original || !site.IsFinished)
                 throw new InvalidDataException("Missing structural refusal");
+            // Bypass the preview as if the path were built just after selection.
+            typeof(StructureRecoveryFragment).GetField("_supporting", Private).SetValue(panel, false);
+            typeof(StructureRecoveryFragment).GetMethod("Rebuild", Private).Invoke(panel, null);
+            if (Control<Label>("_result").text != loc.T("Wildfire.Recovery.Dependents") ||
+                Id(Deck()) != original || !site.IsFinished)
+                throw new InvalidDataException("Confirmation failed to independently protect a supported path");
             checkpoint("refused");
             return;
         }

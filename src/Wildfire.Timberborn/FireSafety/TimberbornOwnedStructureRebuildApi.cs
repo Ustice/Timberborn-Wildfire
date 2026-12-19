@@ -161,10 +161,18 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         var backing = construction.Inventory.Stock.Select(item => new TimberbornBurnDamageResourceStack(item.GoodId, item.Amount))
             .OrderBy(item => item.ResourceId, StringComparer.Ordinal).ToArray();
         RequireDiscardableBacking(backing, TimberbornConstructionMaterials.Read(block.GetComponent<Building>().Spec));
+        if (SupportsOthers(block, out _))
+            throw new TimberbornStructureRebuildRefusal("Dependents", "Owned reconstruction of structural dependents requires separate accounting.");
+    }
+
+    // The panel can name an example. The safety decision never depends on localization.
+    internal bool SupportsOthers(BlockObject block, out BlockObject? example)
+    {
         var terrain = new HashSet<Vector3Int>(); var supported = new HashSet<BlockObject>();
         _physics.GetTerrainAndBlockObjectStack(new[] { block }, terrain, supported);
-        if (terrain.Count != 0 || supported.Any(item => !ReferenceEquals(item, block)))
-            throw new TimberbornStructureRebuildRefusal("Dependents", "Owned reconstruction of structural dependents requires separate accounting.");
+        supported.Remove(block);
+        example = supported.FirstOrDefault();
+        return terrain.Count != 0 || supported.Count != 0;
     }
 
     // Deleting an Automator removes both incoming and outgoing connections.

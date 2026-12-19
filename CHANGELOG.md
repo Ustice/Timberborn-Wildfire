@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- The recovery panel now warns when a damaged structure supports something above it. It names an example when possible. **Recheck supports** leaves everything in place, even if the obstruction has gone.
+
 - Folktails and Iron Teeth can rebuild a burned Geothermal Engine on its original field. Builders need the full price again. **Rebuild from scratch** now waits for you to disconnect automation on any supported building so you can plan how to reconnect it.
 
 - **Rebuild from scratch** now works at Lumber Mills, Industrial Lumber Mills, Gear Workshops, Wood Workshops, Paper Mills and Printing Presses. Check the power network before you rebuild. The new workshop keeps the selected recipe and workplace settings. Builders need the full cost again.

@@ -39,6 +39,8 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     private Dwelling? _home;
     private Enterable? _entrance;
     private string? _blocker;
+    private bool _checkedSupports;
+    private bool _supporting;
 
     public StructureRecoveryFragment(ILoc loc, TimberbornFireRuntime runtime, TimberbornOwnedStructureRebuildApi rebuild,
         IDistrictService districts, MapSize map)
@@ -78,6 +80,8 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
             (!workshop || (_workshop is not null && _entrance is not null)) &&
             (!storage || _storage is not null) && (!housing || (_home is not null && _entrance is not null));
         _blocker = null;
+        _checkedSupports = _supporting = false;
+        _button.text = _loc.T("Wildfire.Recovery.Rebuild");
         _result.text = "";
         _description.text = _supported
             ? DescribeCost(entity.GetComponent<Building>(), template)
@@ -134,9 +138,16 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
         if (_entity is null || !_entity || _entity.Deleted || _status is null || !_status)
         { ClearFragment(); return; }
         // Nearby heat alone needs a safety warning, not a rebuilding prompt.
-        if (!_status.Damaged) { _root.style.display = DisplayStyle.None; return; }
+        if (!_status.Damaged)
+        {
+            _checkedSupports = false;
+            _root.style.display = DisplayStyle.None;
+            return;
+        }
         _root.style.display = DisplayStyle.Flex;
         _button.style.display = _supported ? DisplayStyle.Flex : DisplayStyle.None;
+        if (_supported && !_checkedSupports) CheckSupports(_entity.GetComponent<BlockObject>());
+        if (_supporting) return;
         var blocker = CurrentBlocker();
         if (_blocker != blocker)
         {
@@ -148,8 +159,26 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
         _button.style.opacity = enabled ? 1f : .45f;
     }
 
-    // Observe the selection only. The support stack and full fire field are
-    // checked under the native transaction guard when the player confirms.
+    // Query the stack only on first damage while selected or explicit recheck.
+    // Confirmation always revalidates the stack under the native transaction guard.
+    private void CheckSupports(BlockObject block)
+    {
+        _checkedSupports = true;
+        _blocker = null;
+        _result.text = "";
+        BlockObject? example = null;
+        _supporting = block.IsFinished && block.Positioned && _rebuild.SupportsOthers(block, out example);
+        _button.text = _loc.T(_supporting ? "Wildfire.Recovery.CheckSupports" : "Wildfire.Recovery.Rebuild");
+        if (!_supporting) return;
+        _button.SetEnabled(true);
+        _button.style.opacity = 1f;
+        string? key = example?.GetComponent<LabeledEntitySpec>()?.DisplayNameLocKey;
+        string? name = string.IsNullOrWhiteSpace(key) ? null : _loc.T(key);
+        _result.text = string.IsNullOrWhiteSpace(name) || name == key
+            ? _loc.T("Wildfire.Recovery.Dependents")
+            : _loc.T("Wildfire.Recovery.Supports", name);
+    }
+
     private string? CurrentBlocker()
     {
         if (_supported && TimberbornOwnedStructureRebuildApi.HasWiring(_automator)) return "Wired";
@@ -165,6 +194,14 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     private void Rebuild()
     {
         if (_entity is null || !_entity || _entity.Deleted) return;
-        _result.text = _loc.T(_runtime.RebuildOwnedStructure(_entity.EntityId, _rebuild));
+        if (_supporting)
+        {
+            CheckSupports(_entity.GetComponent<BlockObject>());
+            UpdateFragment();
+            return;
+        }
+        var result = _runtime.RebuildOwnedStructure(_entity.EntityId, _rebuild);
+        if (result == "Wildfire.Recovery.Dependents") _checkedSupports = false;
+        _result.text = _loc.T(result);
     }
 }

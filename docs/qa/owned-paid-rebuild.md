@@ -12,6 +12,37 @@ Preparation is read-only under the shared resource guard. Native mutation and id
 
 The player action resolves the exact selected Guid, settles native parallel work, and rechecks retained damage and every owned cell's heat before mutation. Normal paused saving admits the new native membership without advancing the GPU; the next step archives the retired material. This allows immediate save/reload after clicking rebuild. Housing retains player pause through native setters. The panel displays the exact native resource cost and gives specific refusal reasons for stock and structural dependents.
 
+## December 19 · When homes support other buildings
+
+After the warehouse fire and restoration of the Printing Press, a paused
+0.1.0.88 survey on Mac Experimental found damage in all 19 Folktails homes.
+Timberborn's own support check found that 16 homes (74 of 101 beds) held up
+paths, roofs or other buildings. Only three Triple Lodges passed that check.
+District access, occupancy and actual delivery still need separate checks.
+
+The recovery panel checks the stack on selection or first damage and on
+**Recheck supports**. A recheck can reveal **Rebuild from scratch** but can
+never place an order. The actual order checks the stack independently.
+This avoids a stack search on every panel update.
+
+### In-place repairs are still experimental
+
+In a private managed replay we restored each home's saved definitions, slot
+bindings and damage ledger against the same field. The first run matched
+zero homes because the Unity instance names ended in `(Clone)`. The adapter
+now verifies the exact blueprint or its exact instance name. A scripted
+backend accepted 19 separate full-price repair receipts covering 136 cells.
+Other cells kept their material and all owner and slot identities stayed
+unchanged. The bills came to 398 logs across nine Lodges, two Mini Lodges
+and eight Triple Lodges. Payment callbacks were simulated.
+
+Separate Unity shader tests exercised a two-cell building and an unsafe
+upper floor. Managed tests exercised both factions, an interrupted payment,
+a simultaneous bucket, save and reload, and a second fire. Players still
+use replacement only. Native builder deliveries, cancellation, demolition,
+reloading unfinished work and the return of residents remain to be proven
+before enabling repairs in place.
+
 ## December 19 · Power through a damaged district
 
 We reopened the [day 456 Folktails district](settlement-season.md#december-19--from-a-warehouse-fire-to-a-carrot-field)
