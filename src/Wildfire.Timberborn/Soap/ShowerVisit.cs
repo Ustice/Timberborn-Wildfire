@@ -5,6 +5,7 @@ using Timberborn.Effects;
 using Timberborn.EnterableSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
+using Timberborn.InventorySystem;
 using Timberborn.NeedSystem;
 using Timberborn.Persistence;
 using Timberborn.WorldPersistence;
@@ -115,7 +116,7 @@ public sealed class ShowerVisit : BaseComponent, IAwakableComponent, IPersistent
 #endif
     }
 
-    private bool CanWash(NeedManager resident, Timberborn.InventorySystem.Inventory inventory) =>
+    private bool CanWash(NeedManager resident, Inventory inventory) =>
         !_resources.IsIndeterminate && _settings.IsWildfireEnabled &&
         inventory.Enabled && inventory.HasUnreservedStock(new GoodAmount(SoapDish.Id, 1)) &&
         resident.HasNeed(Clean) && !resident.NeedIsFavorable(Clean);
