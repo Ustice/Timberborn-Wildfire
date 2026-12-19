@@ -2887,3 +2887,44 @@ We replayed the [daytime oak review](../../scripts/qa/season/README.md#the-end-o
 The district took 14 steps to deliver water. The Warden needed 11 steps to load even with water in stock, so the delay at the oak was only three steps. Both runs recorded the same 60 fire steps across 100 game ticks. The first difference in the active field came at step 17. Neither fire spread, and both oaks retained 13 units of base fuel.
 
 The [late shift pair](#december-18--water-three-steps-after-closing) started with the Warden already inside and only six steps left on duty. In that case the empty station missed the response entirely. These timings apply to this oak and district. They cannot predict the delay at a different workplace or rank the two factions.
+
+### December 19 · Could a line reach the fires we actually fought?
+
+We matched successful shore pickups to the tile where the same volunteer spent that bucket. A stationary line starts at the observed bank. The last beaver can stand anywhere within throwing distance. The table gives the **minimum** crew for each observed throw, ignoring obstacles, height, smoke and assembly time.
+
+| Trial | Paid throws | Minimum crew across those throws | Minimum for the first throw |
+| --- | ---: | ---: | ---: |
+| Dry crossing, three slots | 5 | 8–10 | 9 |
+| Dry crossing, six slots | 2 | 9–11 | 9 |
+| Dry crossing, nine slots | 14 | 8–12 | 12 |
+| Pond beside the paper warehouse, three slots | 2 | 3–4 | 4 |
+
+The dry rows use the [same three trials](#december-19--how-many-runners-can-one-bell-use), including the private staffing experiments. All throws preceded the missing field observation in the nine-slot run. At the warehouse the two runners hit their targets two fire steps after each fill. A fixed five-beaver line would have had little time to form. In the separate 0.1.0.90 [tank filter trial](#december-19--a-volunteer-still-waiting-at-the-bank), two of seven throws were already within horizontal range of the bank. The other five needed at least eight beavers for a complete line.
+
+To reproduce the bound, match the volunteer's last `AwaitingCredit` position for that pickup to the `applied` cell in the paid return receipt. Check the same intake, the one-unit stock debit and the matching worker. Subtract 0.008 tile from the horizontal distance to the cell center for position rounding. Allow the full 2.25-tile throw including stopping tolerance. Divide any remaining distance by the prototype's maximum handoff of √2.5 tiles, round up and add one for the worker at the bank.
+
+These numbers only describe successful trips to the recorded targets. A different bank, an earlier target or an abandoned trip could give a different result. The promising experiment is a short line across a ledge, with runners covering the remaining distance. Keep the normal route open while the receivers arrive.
+
+### December 19 · Passing one bucket up a ledge
+
+A private Unity prototype used the 0.1.0.91 player assemblies, two volunteers, one shore withdrawal and one fixed fire. The thrower started on the upper level at the throwing spot, two tiles from the edge. The other volunteer started at the bank below. The ordinary path to the fire went 16.4 tiles via stairs.
+
+A moving carrier could pass the meeting point between ticks. We tried a stop at the foot of the ledge, one tile from the bank. The carrier took that route only if the receiver was already within one tile of the upper post at pickup. Both had to be in reach on the same tick to transfer the bucket. The handoff took a tick. When they missed, the carrier continued up the stairs.
+
+At the walking speed measured in the district, 2.835, the first application took **5–6 game ticks with the pass and 11–12 via stairs**. The clock starts with the shore request pending. We varied walking speed from 2.43 to 3.24 and repeated each case at five offsets of the fire clock.
+
+| Situation | Matched pairs | Change in time to first application |
+| --- | ---: | --- |
+| Both started together, one on each level | 25 | 5–9 ticks earlier |
+| Level path or receiver started one or two ticks late | 125 | Same tick as ordinary delivery |
+| Receiver withdrew just after the carrier chose the stop | 25 | Same tick to three ticks later |
+
+In every case the one paid bucket reached the fire once. After a pass the first volunteer stopped walking toward the stairs and returned to the bank empty. The withdrawal test cancelled the receiver before the exchange. The extra stop delayed delivery in 19 of those 25 pairs.
+
+The fixture supplied the workers, an open edge and a route. It used the game's walker and inventory, with a fixed target and a test application receipt. It did not test recruitment, detecting obstructions between the two workers, repeated deliveries or save/load during exchange. No handoff or staffing change shipped.
+
+### December 19 · Shore water after removing the last bell
+
+We repeated the [shore return and demolition check](../../scripts/qa/bell/README.md#check-current-saves-separately) with the public 0.1.0.91 package on Mac Experimental 1.1.2.9. The colony had no tanks. Pausing the volunteer's workplace sent one full bucket back at fire step 9. In uninterrupted play it reached the bell at step 18.
+
+On a separate copy we removed the empty bell while the worker was returning. At step 15 the volunteer held the water without an active trip. After reloading with no storage, the same beaver still had one full bucket at step 21. Both camera angles showed one full pin before and after reload. The observer placed an empty replacement bell. By step 25 it held exactly one Water, the pin had cleared and Timberborn had assigned the former volunteer as keeper. The selected beaver's panel showed the new role.
