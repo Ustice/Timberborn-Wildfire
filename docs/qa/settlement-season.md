@@ -3142,3 +3142,19 @@ Three copies of the same Iron Teeth settlement ran on public Mac Experimental 0.
 The station showed the original Warden off duty with water in stock before reopening. The same Warden started fetching at 21, stayed on the trip when the second shift ended at 25, and finished at 37. Four water remained. A call can finish after closing even if the Warden has yet to fill the pack.
 
 The early extension matched the control until the spray. The reopening passed the worker, hours, water and fire checks but **failed the strict field comparison**. At steps 27–32 the sole difference was one less unit of contaminated ash at (63, 54, 16). The Gatherer Flag finished with three contaminated ash instead of two. The burning oak first differed at the spray. Extending hours can change other jobs too, so the comparison still reports the earlier difference.
+
+### December 19 · Adjacent tanks and the Gatherer Flag
+
+On a copied Folktails drought save, use Plan a burn on two adjacent, full small tanks. Leave a second pair untouched. After both tanks cool, save, demolish the first tank with a repair icon and save again after six fire steps. Compare damage by entity ID, separately from the floating icons.
+
+| Observation | 0.1.0.104 | 0.1.0.105 candidate |
+| --- | --- | --- |
+| Damaged tanks before demolition | 2 | 2 |
+| Repair icons before demolition | 1 | 2 |
+| Surviving tank, damage before and after | 2 → 2 | 2 → 2 |
+| Surviving tank, water before and after | 30 → 30 | 30 → 30 |
+| Control tanks damaged | 0 | 0 |
+
+The .104 icon appeared on the neighbor one fire step after deletion. In the candidate it stayed visible through deletion. In .104 ordinary demolition left a pickup pile with 30 water and 14 logs. This checks demolition only. Full-cost reconstruction still requires empty storage.
+
+In the same candidate settlement the staffed Gatherer Flag had one incoming unit, empty ash storage and 208 nearby fertile ash. The brigade checkbox matched the hauling control with both checked and unchecked states. Neither showed an idle explanation. For the Heat view shortcut, the public .104 download opened and closed on a temporary in-memory J binding. H stopped opening it and the hover label showed J. The test restored H without writing custom controls.
