@@ -20,13 +20,16 @@ Use that untouched copy if you go back to the older build.
 
 Mac updater
 
-Quit Timberborn. Check that Steam is set to Experimental and keep a copy
-of your save. Download Update-Wildfire.command from the scripts/playtest
-folder in the Wildfire repository. In Terminal, type zsh followed by a
-space, drag the script into Terminal and press Return. Reuse the script
-for later updates. It checks the current Mac ZIP against its SHA-256
-and moves the previous Wildfire folder to ~/Documents/Timberborn/Wildfire
-Backups, outside Mods. It leaves other mods and your saves alone.
+Select Experimental in Steam. Save your settlement. Open the Mac
+playtest section of the README and paste the command into Terminal.
+https://github.com/Ustice/Timberborn-Wildfire#mac-playtest
+
+The installer checks the latest public ZIP, asks before closing a
+running game, installs the mod and starts Timberborn through Steam.
+Enable Wildfire in Mods. Previous copies stay outside Mods in
+~/Documents/Timberborn/Wildfire Backups. It leaves your saves alone.
+If you downloaded Update-Wildfire.command separately, run it with
+zsh. Use --install-only with the game closed to skip launching.
 
 Manual install
 

@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.101", "Try dragging the fertilizer brush across mature crops. Check that a farmer carrying ash when you save can plant the same plot after loading. Wildfire can now find its shaders in a renamed mod folder. If files are missing, Heat view explains how to fix the installation."],
   ["0.1.0.97", "Try a path on platforms above a burning pine. Both crews can now pour down onto the trunk through the tree’s own crown. A separate roof still blocks the drop. Folktails can fill from clean water on the other side of the path."],
   ["0.1.0.95", "In Plan a burn, compare a living tree on dry ground with one beside water. Orange marks a possible spark. If every target is wet at the base, the tool now explains why. You can check this without lighting a fire."],
   ["0.1.0.94", "As Folktails, make a new save just after a volunteer throws water. Reload and check the Fire Bell. The volunteer should still count toward the crew while walking home empty."],
@@ -119,6 +120,7 @@ footer{margin-top:24px;border-top:1px solid #435655;padding-top:16px;font-size:1
 <a class="download" href="${download}/${name}">Download for Mac ↓</a>
 <small>${name} · <a href="${download}/SHA256.txt">SHA-256</a></small>
 <h2>Install or update</h2>
+<p><a href="${github}/blob/${version}/README.md#mac-playtest">Copy the Terminal command</a> to install the latest playtest and start Timberborn through Steam. For a manual install, follow the steps below.</p>
 <ol>
 <li>Quit Timberborn. Move any previous Wildfire folder out of Mods.</li>
 <li>Unzip the download. In Finder, press ⇧⌘G and open <code>~/Documents/Timberborn/Mods</code>. Create the Mods folder if needed.</li>

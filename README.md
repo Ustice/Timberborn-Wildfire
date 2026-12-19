@@ -2,11 +2,21 @@
 
 [Wildfire](https://steamcommunity.com/sharedfiles/filedetails/?id=3730392791) brings fire into Timberborn’s water management, settlement planning and recovery.
 
-[Download the Mac playtest](https://ustice.github.io/Timberborn-Wildfire/playtest/) for **Timberborn Experimental**. In Steam, check the selected branch before you start. The version number alone can look the same on both branches.
+[Install or update the Mac playtest](#mac-playtest) · [Manual download](https://ustice.github.io/Timberborn-Wildfire/playtest/) · [Report a problem](docs/release/support.md)
 
-Download the macOS ZIP from that page. It links to the installation instructions and firefighting guide for the same build. Use a new settlement or a separate copy of a save. [Earlier numbered downloads](https://github.com/Ustice/Timberborn-Wildfire/releases) remain available.
+## Mac playtest
 
-[Report a gameplay or compatibility problem](docs/release/support.md). Include the ZIP filename and the selected Steam branch. Keep saves and logs private.
+Select **Experimental** under Timberborn’s Game Versions & Betas in Steam. Wait for the update to finish and save your settlement. The stable branch can crash even if its version number looks identical.
+
+Paste this line into **Terminal** and press Return. Use the same line for future updates.
+
+```sh
+wf=$(curl -fsSL https://raw.githubusercontent.com/Ustice/Timberborn-Wildfire/e587b1dac50c3645a140b67ce5080091e7008304/scripts/playtest/Update-Wildfire.command) && /bin/zsh -f -c "$wf"
+```
+
+The [Mac installer](scripts/playtest/Update-Wildfire.command) downloads the latest verified playtest, checks its SHA-256 and installs it in `~/Documents/Timberborn/Mods/Wildfire`. If the game is open, it asks before quitting. It keeps the previous folder in `~/Documents/Timberborn/Wildfire Backups` and starts Timberborn through Steam.
+
+Enable **Wildfire** in Mods and restart if prompted. Use a separate save. For a manual install, the [download page](https://ustice.github.io/Timberborn-Wildfire/playtest/) links to the matching guide and [earlier builds](https://github.com/Ustice/Timberborn-Wildfire/releases). Include the build number and Steam branch in bug reports. Keep saves and logs private.
 
 ## Development builds
 

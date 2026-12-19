@@ -3095,3 +3095,26 @@ At current speed with one worker starting at the uphill throwing spot, the line 
 The extra level pass saved about 3.5 tiles of combined movement over three buckets. It changed neither the throw times nor the sum of all three duty durations in any of 110 matched pairs. That tie is specific to this short approach. In the [settlement trial](#december-19--three-beavers-in-a-line) the additional pass cost one fire step.
 
 Each sweep accounted for 990 withdrawals, 990 passes and 990 applications across 330 trials. Every worker finished at the original position within stopping tolerance, empty and released from the return binding. A fresh run reproduced all recorded timings. These measurements exclude recruiting, changing hazards and production after release. They do not predict how many trees survive.
+
+### December 19 · One path between the water and the fire
+
+Two trials used the same Folktails day 80 pine fire, wind, staffed bell and 0.1.0.99 Mac Experimental package with a private observer. We placed finished platforms, paths, stairs and a single 0.9 m pond on the copied settlement. The path ended four levels above the pond floor and three above the pine base. The water and pine occupied opposite sides of the path. Tank backup stayed off. We let the game choose the workers, routes and targets.
+
+| When volunteers could join | Shore pickups | Throws | Spread | Last flame out |
+| --- | --- | --- | --- | --- |
+| Immediately, before the new water and paths registered | Steps 8 and 9 at two distant banks | 20 and 22 from the catwalk | Second pine at 18 | Step 22 |
+| Step 2, once the pond and route were usable | Two on step 12 at the end of the catwalk | 13 from the pickup spot | None | Step 13 |
+
+In the second trial, the pond depth dropped from 0.894 m to 0.493 m across the two pickups. One volunteer poured from the same tile without another walk. The Fire Bell showed three returning, one with water. The farmer deposited the spare bucket on step 20. The third volunteer turned around before drawing water. By step 40 the farmer was planting, the inventor was producing and the District Center worker was back at the post.
+
+The two runs recruited different crews. This shows that the end of a catwalk can serve both jobs and that preparing a pond can prevent spread. It does not establish a typical time saving or suggest that players should delay recruiting. We checked the water movements, targets and fire field to dawn. The visual check covered the downward pour from this path, with smoke partly obscuring the workers.
+
+### December 19 · Ash, planting and construction across a reload
+
+We compared Mac Experimental saves to the first paused capture after loading. The 0.1.0.99 field retained 1,373 loose fertile units on 801 tiles. A separate 0.1.0.101 candidate loaded from a renamed mod folder retained 28 contaminated units on 23 tiles and one clean unit. The packed cells, timestamps and contamination matched. Both shader checks passed in the renamed folder. The original ZIP also contained the Mac compute bundle. A missing path by itself cannot distinguish incomplete extraction from a different folder name.
+
+Dragging across 18 mature carrots in .99 saved all 18 orders alongside six earlier marks, despite a faint preview. The revised brush showed green over the canopy and gold after release. A farmer visited an existing carrot. Two replacement carrots and one oak were fertilized by the worker who planted them. These observations cover individual trips and do not establish a net yield improvement.
+
+Reloading a .99 delivery to an empty carrot plot let a second farmer take the spot before the carrier got a turn. The original ash stayed in the satchel. With the candidate holding that spot during load, the same carrier applied the dose on step 8, started planting on 9 and finished on 11. The 60-step stock audit balanced. This trial used a private observer on a copied settlement.
+
+An unfinished Folktails vertical power shaft did not ignite directly. We injected a local heat pulse to test construction safety separately. Work stopped at heat 12, stayed blocked at 5 and reopened at 4. The site kept 0.275 hours, one gear and two logs. After two planks arrived it finished. Loading the hot save in the .101 candidate preserved the same site, inventory and work, then completed at the same in-game time as the uninterrupted trial.
