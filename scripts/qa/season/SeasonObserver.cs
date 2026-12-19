@@ -21,6 +21,7 @@ public sealed class SeasonConfiguration : Configurator
     {
         Bind<DemolitionWatch>().AsSingleton();
         Bind<BadtideSoap>().AsSingleton();
+        Bind<IdleFireWatch>().AsSingleton();
         Bind<GroveBurn>().AsSingleton();
         Bind<OrchardWatch>().AsSingleton();
         Bind<DistrictWatch>().AsSingleton();
@@ -52,7 +53,7 @@ public sealed class SeasonConfiguration : Configurator
 // The optional planned burn is confined to explicitly marked private copies.
 public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparationFragment bellPanel, GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, WarehouseGate gate, OrchardWatch orchard, GroveBurn burn,
-    BadtideSoap soapTrial, BrigadePanelWatch brigade, SparkWatch sparks, PlatformWatch platform, ShaftWatch shaft, MillWatch mill,
+    IdleFireWatch idle, BadtideSoap soapTrial, BrigadePanelWatch brigade, SparkWatch sparks, PlatformWatch platform, ShaftWatch shaft, MillWatch mill,
     AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
     ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, PlayerClock playerClock, PlantSurfaceWatch surfaces, BellReviewWatch consent, WardenShiftWatch shift, HarvestCollision harvest) : IUpdatableSingleton
 {
@@ -105,6 +106,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 sparks.ObserveTank(speed, burn, field.Revision, Checkpoint, Quit);
                 return;
             }
+            if (idle.Active) { idle.Observe(Checkpoint, () => { playerClock.Finish(); Quit(); }); return; }
             if (soapTrial.Active)
             {
                 soapTrial.Observe(field.Revision, Checkpoint, () => { playerClock.Finish(); Quit(); });
