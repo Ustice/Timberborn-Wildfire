@@ -3,7 +3,7 @@ namespace Wildfire.Core;
 public static class PackedCell
 {
     private const ushort FuelMask = 0b0000_0000_0000_1111;
-    private const ushort HeatMask = 0b0000_0000_1111_0000;
+    internal const ushort HeatMask = 0b0000_0000_1111_0000;
     private const ushort FlammabilityMask = 0b0000_0011_0000_0000;
     private const ushort WaterMask = 0b0000_1100_0000_0000;
     private const ushort TerrainMask = 0b0001_0000_0000_0000;
@@ -47,11 +47,15 @@ public static class PackedCell
         return -1;
     }
 
-    // Most cells are cold. Skip four together when every flame bit is clear.
+    // Check nearby flames directly before switching to the block search.
     // Check each candidate separately so a spent flame cannot use adjacent fuel.
     private static int FindInPlane(ReadOnlySpan<ushort> cells, int start)
     {
-        const ulong flames = BurningLevelMask * 0x0001000100010001UL;
+        if (start >= cells.Length) return -1;
+        int stop = start + Math.Min(8, cells.Length - start);
+        for (; start < stop; start++)
+            if (HasBurningFuel(cells[start])) return start;
+        const ulong flames = BurningLevelMask * PackedFieldScan.FourCells;
         var groups = System.Runtime.InteropServices.MemoryMarshal.Cast<ushort, ulong>(cells);
         for (int group = start / 4; group < groups.Length; group++)
         {

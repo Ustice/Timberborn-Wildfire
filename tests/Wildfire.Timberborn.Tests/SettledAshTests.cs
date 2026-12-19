@@ -9,6 +9,31 @@ public sealed class SettledAshTests
         new WildfireTransportFieldState(0, 0, 0, 2, contamination, false).Pack();
 
     [Fact]
+    public void SparseDepositsKeepGridOrderAndDisappearWhenOnlySmokeRemains()
+    {
+        var service = new TimberbornAshFieldService();
+        uint smoke = new WildfireTransportFieldState(1, 4, 7, 0, 3, false).Pack();
+        var words = Enumerable.Repeat(smoke, 4097).ToArray();
+        words[33] = Ash();
+        words[231] = new WildfireTransportFieldState(0, 4, 0, 1, 0, true).Pack();
+        words[2048] = Ash(3);
+        words[^1] = Ash();
+
+        Assert.Equal(4, service.SyncFromTransportFields(1, words).NewAshCellCount);
+        Assert.Equal(new[] { 33, 231, 2048, 4096 }, service.Entries.Keys);
+        Assert.Equal(WildfireAshQuality.Tainted, service.Entries[2048].Quality);
+        Assert.Equal(WildfireAshQuality.Fertile, service.Entries[4096].Quality);
+        Assert.True(service.Entries[231].IsActiveSource);
+        Assert.Equal([new FireSimAshWashoutInput(33, 2), new(2048, 2), new(4096, 2)],
+            service.WashoutCandidates);
+
+        Array.Fill(words, smoke);
+        service.SyncFromTransportFields(2, words);
+        Assert.Empty(service.Entries);
+        Assert.Empty(service.WashoutCandidates);
+    }
+
+    [Fact]
     public void RestoredWashoutOrderUsesTheLastValidVersionOfEachDeposit()
     {
         var service = new TimberbornAshFieldService();

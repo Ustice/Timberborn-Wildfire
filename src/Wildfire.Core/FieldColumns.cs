@@ -35,13 +35,13 @@ public sealed class FieldColumns
         int i = 0;
         if (!plane.IsEmpty)
         {
-            // Most of the map is cold. Test four words at once before doing
-            // any coordinate arithmetic or asking the host about terrain.
+            // Resolve coordinates and ask about terrain only for hot cells.
+            const ulong heat = PackedCell.HeatMask * PackedFieldScan.FourCells;
             var groups = MemoryMarshal.Cast<ushort, ulong>(plane[..end]);
-            int group = 0;
-            while ((group = PackedFieldScan.Find(groups, group, 0x00f000f000f000f0UL)) < groups.Length)
+            for (int group = PackedFieldScan.Find(groups, 0, heat); group < groups.Length;
+                 group = PackedFieldScan.Find(groups, group + 1, heat))
             {
-                int first = 4 * group++;
+                int first = 4 * group;
                 for (int j = first; j < first + 4; j++) Check(j, plane[j]);
             }
             i = groups.Length * 4;
@@ -84,11 +84,12 @@ public sealed class FieldColumns
         int i = 0;
         if (!plane.IsEmpty)
         {
+            const ulong smoke = WildfireTransportFieldState.SmokeMask * PackedFieldScan.TwoTransportCells;
             var groups = MemoryMarshal.Cast<uint, ulong>(plane[..end]);
-            int group = 0;
-            while ((group = PackedFieldScan.Find(groups, group, 0x0000003800000038UL)) < groups.Length)
+            for (int group = PackedFieldScan.Find(groups, 0, smoke); group < groups.Length;
+                 group = PackedFieldScan.Find(groups, group + 1, smoke))
             {
-                int first = 2 * group++;
+                int first = 2 * group;
                 Check(first, plane[first]);
                 Check(first + 1, plane[first + 1]);
             }

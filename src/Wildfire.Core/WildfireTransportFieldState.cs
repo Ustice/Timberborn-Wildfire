@@ -8,6 +8,9 @@ public readonly record struct WildfireTransportFieldState(
     byte AshContamination,
     bool Source)
 {
+    internal const uint SmokeMask = 7u << 3;
+    private const uint AshMask = 7u << 9;
+
     public static readonly WildfireTransportFieldState Empty = new(
         Steam: 0,
         Smoke: 0,
@@ -29,7 +32,7 @@ public readonly record struct WildfireTransportFieldState(
     // Path checks sample two cells per interval and only need the plume.
     internal static void ReadSmoke(uint packed, out byte density, out byte contamination)
     {
-        density = (byte)((packed >> 3) & 0x7u);
+        density = (byte)((packed & SmokeMask) >> 3);
         contamination = density == 0 ? (byte)0 : (byte)((packed >> 6) & 0x7u);
     }
 
@@ -38,13 +41,15 @@ public readonly record struct WildfireTransportFieldState(
     {
         if (start < 0) throw new ArgumentOutOfRangeException(nameof(start));
         if (start >= transport.Length) return -1;
-        const uint ash = 7u << 9;
-        if ((transport[start] & ash) != 0) return start;
+        int stop = start + Math.Min(8, transport.Length - start);
+        for (; start < stop; start++)
+            if ((transport[start] & AshMask) != 0) return start;
+        if (start == transport.Length) return -1;
         var pairs = System.Runtime.InteropServices.MemoryMarshal.Cast<uint, ulong>(transport);
-        const ulong mask = ash * 0x0000000100000001UL;
-        int pair = PackedFieldScan.Find(pairs, (start + 1) / 2, mask);
-        for (int i = Math.Max(pair * 2, start + 1); i < transport.Length; i++)
-            if ((transport[i] & ash) != 0) return i;
+        const ulong mask = AshMask * PackedFieldScan.TwoTransportCells;
+        int pair = PackedFieldScan.Find(pairs, start / 2, mask);
+        for (int i = Math.Max(pair * 2, start); i < transport.Length; i++)
+            if ((transport[i] & AshMask) != 0) return i;
         return -1;
     }
 
@@ -52,7 +57,7 @@ public readonly record struct WildfireTransportFieldState(
     {
         byte steam = (byte)(packed & 0x7u);
         ReadSmoke(packed, out byte smoke, out byte smokeContamination);
-        byte ash = (byte)((packed >> 9) & 0x7u);
+        byte ash = (byte)((packed & AshMask) >> 9);
         byte ashContamination = ash == 0 ? (byte)0 : (byte)((packed >> 12) & 0x7u);
 
         return new WildfireTransportFieldState(

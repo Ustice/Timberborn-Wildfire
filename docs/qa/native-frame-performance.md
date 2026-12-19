@@ -170,3 +170,20 @@ In the Unity 6000.3.6f1 batch editor on the Mac, we timed only the target list r
 | Plain Warden, 128×128×33 | 65 | 5,595 µs | 92 µs | 103 µs |
 
 A synthetic 256×256×33 field with 285 eligible flames took 22.60 ms before and 0.41 ms after, median of 29 forced refreshes after three warmups. The same cell plane reused across queries already avoids a refresh. Neither measurement includes observation publication, pathfinding, other game work or the cost of drawing a frame. Check an active settlement before attributing a visible frame improvement to the change.
+
+### December 18 · Searching a changed field
+
+Most of a burning map can still be cold. The search now checks groups of eight 64-bit words for the requested bits before decoding individual cells. The ordinary shortcut for a stationary field still avoids this work altogether.
+
+On the Mac in Unity 6000.3.6f1 batch mode, we compared the 0.1.0.79 player DLLs with a Release build of the new search. We replayed three packed 128×128×33 fields from private colony saves. Each job used the same arrays, an unobstructed full-depth view and a forced ash refresh without a stationary sequence. We rotated the order of the four jobs for eight warmups and 48 measured iterations. Separate scalar scans agreed on deposit and visible column counts.
+
+| Median per operation, µs | Factory fire, 19 deposits | Burn, 36 deposits | Cold field, 36 deposits |
+| --- | ---: | ---: | ---: |
+| Index ash | 324 → 65 | 345 → 70 | 322 → 69 |
+| Smoke view | 181 → 62 | 197 → 66 | 181 → 62 |
+| Heat view | 107 → 37 | 113 → 40 | 99 → 32 |
+| Fire view | 95 → 32 | 104 → 35 | 94 → 32 |
+
+A synthetic 256×256×33 field with a deposit every 523 cells took 3.43 → 0.82 ms for ash. With deposits in every cell of a 36×36×33 field, ash took 3.79 → 3.85 ms. Dense fields leave little to skip.
+
+These operations run independently. Adding the rows would overstate the savings per frame. This test excludes GPU transfers, actual terrain queries, rendering and the rest of the game. It cannot establish whether a fresh colony stutters before ignition.
