@@ -249,6 +249,23 @@ Check that the red warning appears over the settlement and that its camera
 target matches a burning cell from the opening save. A startup log alone
 cannot show whether the warning was visible.
 
+### Reload just after the first throw
+
+Run `bun scripts/qa/season/bell-backup.ts dry off QA-Wildfire-… after-throw`
+on the same uninterrupted dry crossing. Use a fresh parent from the
+same package. Saves before 0.1.0.94 lack the bell reference for an empty
+walk home. The [step 40 check](bell_after_throw.py) expects one volunteer
+walking home empty, one delivering and one independently depositing a
+spare bucket. The bell should show one delivery and one return, leaving
+room for one new runner. The deposit costs labor but takes no crew slot.
+
+Check the loaded warning's camera registration against the burning field
+before the next fire step. Inspect the opening capture separately for
+visibility. Follow the two saved buckets through a paid throw and a
+deposit, check that the depositor resumes production, and reconcile
+every new pickup and all remaining duty through dawn. The check does
+not require later throws to land on identical steps across replays.
+
 ### Reload while all four tanks refuse water
 
 Append the archived trial name to the filtered command

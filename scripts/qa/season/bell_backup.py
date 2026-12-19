@@ -60,6 +60,8 @@ def closed_crew(entities):
         binding = c["Wildfire.BorrowedReturn"]
         pack = c.get("Inventory:Wildfire.WardenEquipment", {}).get("Storage", {})
         require(trip["Phase"] in (3, 4, 5) and not pack.get("Goods"), "Expected an empty trip during filter closure")
+        if "ReturningBell" in trip:
+            require(trip["Phase"] == 3 and trip["ReturningBell"] == bell, "Empty walk changed bells")
         crew[worker] = (trip, binding)
         if trip["Phase"] == 3 and not binding["Assigned"]:
             continue
@@ -141,7 +143,7 @@ def verify_water(folder, source, mode, saves, *, handoffs=(), saved_shore=()):
     flow = audit_water((folder / 'bell-water.txt').read_text().splitlines(), tanks(before), tanks(end),
                        allow_tank=allow, handoffs=handoffs, saved_shore=saved_shore)
     rows = duties(log)
-    pours = water_trips(rows, end, handoffs=flow.handoffs)
+    pours = water_trips(rows, end, handoffs=flow.handoffs, opening=flow.opening)
     check_buckets(flow, rows, pours)
     if mode == "wet-filters":
         verify_filters(folder, log, rows, pours)

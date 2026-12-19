@@ -1,11 +1,12 @@
 """Resume the empty volunteers while every Water filter is still closed."""
+import json
 from math import dist
 from pathlib import Path
 import re
 import sys
 
 from bell_backup import closed_crew, pending_bell_return, verify_water
-from bell_resume import START, rejoin
+from bell_resume import START, check_runner_limit, rejoin
 from check import check_player, require
 from district import duties, world
 from incident import PINE
@@ -30,8 +31,8 @@ def check_retreat(worker, rows, log, parent):
 
 
 def check_replacements(rows, crew, bell_bound, checkpoint):
-    # Empty returns no longer hold a dispatch slot after reload. A new
-    # shore runner can leave while tanks refuse Water if the bell takes returns.
+    # The bell can accept a shore return while all tanks refuse water.
+    # A runner walking home empty still counts toward the crew limit.
     newcomers = set()
     for stamp, worker, phase, loaded, owned, bound, *_ in rows:
         age = int(stamp) - PINE.hit
@@ -65,6 +66,13 @@ def audit(folder, source):
     require(re.findall(r"^BELL_FILTERS tick=(\d+) closed=(\w+)$", log, re.M) == [("16338", "False")],
             "Expected only the scheduled reopening")
     rows = duties(log)
+    # Older saves omit the bell on an empty return. Such walkers have no
+    # crew slot until their next call. New saves must preserve the binding.
+    legacy = {actor for actor, (trip, _) in crew.items() if trip["Phase"] == 3 and "ReturningBell" not in trip}
+    if legacy:
+        version = json.loads((source.parent/"probe/manifest.json").read_text())["Version"]
+        require(tuple(map(int, version.split("."))) < (0, 1, 0, 94), "Empty walker lost the bell")
+    check_runner_limit(rows, unassigned=legacy)
     parent = (source.parent/"game.log").read_text()
     for worker, (trip, _) in crew.items():
         # A volunteer waiting at the pond must reject a closed tank on

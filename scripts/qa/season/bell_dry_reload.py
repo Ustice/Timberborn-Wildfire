@@ -4,12 +4,12 @@ import re
 import sys
 
 from bell_backup import verify_water
-from bell_resume import START, crew, rejoin
+from bell_resume import START, check_runner_limit, crew, rejoin
 from check import check_player, require
 from district import duties
 
 
-def check_work(rows, returning, production):
+def check_work(rows, returning, production, *, opening_phase="ApproachingFire"):
     """Require the loaded volunteer to finish recovery before producing at the original shop."""
     released = {}
     states = {}
@@ -17,7 +17,7 @@ def check_work(rows, returning, production):
         if actor not in returning:
             continue
         if actor not in states:
-            require(phase == "ApproachingFire" and loaded == owned == bound == "True", "Missing saved delivery")
+            require(phase == opening_phase and loaded == owned == bound == "True", "Missing saved delivery")
         if actor not in released:
             require(phase not in ("FetchingWater", "AwaitingCredit"), "Refilled an opening bucket")
             if loaded == "False":
@@ -66,7 +66,9 @@ def audit(folder, source):
     require(all(flow.deposits[actor] for actor in returning) and flow.throws and not flow.carried,
             "Missing deposits, paid throws or empty packs at dawn")
     production = re.findall(r"^BELL_PRODUCING tick=(\d+) actor=([0-9a-f]{32}) employer=([0-9a-f]{32})$", log, re.M)
-    check_work(duties(log), returning, production)
+    rows = duties(log)
+    check_runner_limit(rows)
+    check_work(rows, returning, production)
     print("Saved buckets", len(flow.opening), "throws", sum(flow.throws.values()), "deposits", sum(flow.deposits.values()))
 
 

@@ -64,10 +64,10 @@ def observed_duties(log):
     return rows, outcomes
 
 
-def water_trips(rows, entities, *, ignition=PINE.hit, handoffs=()):
+def water_trips(rows, entities, *, ignition=PINE.hit, handoffs=(), opening=()):
     # Match phase transitions rather than counting rendered frames. A loaded
     # return can go idle while waiting for room and then resume the same trip.
-    carried = set()
+    carried = set(opening)
     previous = {}
     pours, returns, fills = [], [], []
     # The observer can visit the recipient before the sender. Both changes
@@ -79,6 +79,11 @@ def water_trips(rows, entities, *, ignition=PINE.hit, handoffs=()):
     for tick, actor, phase, loaded, owned, bound, point, abort, _ in rows:
         step = int(tick) - ignition
         event = int(tick), actor
+        # A saved bucket may already be going back to storage. Its opening
+        # stock must agree with the first duty observation, not a new fill.
+        if actor in carried and actor not in previous:
+            require(phase in ("ApproachingFire", "Returning") and loaded == owned == bound == "True" and
+                    point == "-", "Missing saved shore bucket")
         # A recalled volunteer may never fill a bucket. Its return binding
         # must still lapse before it becomes eligible for another assignment.
         if phase == "Idle" and loaded == "False":
@@ -118,6 +123,7 @@ def water_trips(rows, entities, *, ignition=PINE.hit, handoffs=()):
             if phase == "AtPoint" and loaded == "False" and owned == bound == "True" and point == abort == "-":
                 waiting.add(actor)
         previous[actor] = phase
+    require(not carried.difference(previous), "Unobserved saved shore bucket")
     require(not sent and not received, "Missing handoff duty transition")
     saved = set()
     for entity in entities:

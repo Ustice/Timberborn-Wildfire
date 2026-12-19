@@ -1,5 +1,6 @@
 """Follow the same crew, intake and committed throws across a live district reload."""
 from collections import Counter, defaultdict
+from itertools import groupby
 from pathlib import Path
 import re
 import sys
@@ -11,6 +12,29 @@ from incident import PINE, wind
 
 
 START = PINE.hit + 10
+
+
+def check_runner_limit(rows, *, unassigned=()):
+    """Count the bell's runners at each observation, including empty trips home."""
+    crew = set()
+    legacy = set(unassigned)
+    last = -1
+    # The observer samples workers in entity order. A departure and a
+    # stand-down in the same step need not appear in chronological order.
+    for tick, changes in groupby(rows, lambda row: int(row[0])):
+        require(tick > last, "Unordered duty observations")
+        last = tick
+        for _, actor, phase, loaded, owned, *_ in changes:
+            if phase != "Returning":
+                legacy.discard(actor)
+            # A trip to deposit unused water is independent of the bell.
+            if phase == "Idle" or phase == "Returning" and loaded == "True":
+                crew.discard(actor)
+            elif actor not in legacy:
+                require(owned == "True", "Unowned brigade trip")
+                crew.add(actor)
+        require(len(crew) <= 3, f"More than three Fire Bell runners at step {tick-PINE.hit}")
+    require(not crew, "Fire Bell runners still on duty at dawn")
 
 
 def crew(file):
@@ -95,11 +119,11 @@ def check_trace(folder, first, end, pours, contained, *, checkpoints=()):
         print("Contained at step", hit - PINE.hit, "remaining fuel", cells[PINE.cell] & 15)
 
 
-def rejoin(folder, source):
+def rejoin(folder, source, *, start=START):
     check_archive(folder)
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Different restart")
     before, opening, end = (Reading(file) for file in (source, folder/"opening.timber", folder/"end.timber"))
-    require(before.tick == START and end.time == 81 * 768, "Wrong restart or dawn")
+    require(before.tick == start and end.time == 81 * 768, "Wrong restart or dawn")
     require((before.tick, before.phase, before.seed, before.cells, before.air, before.time) ==
             (opening.tick, opening.phase, opening.seed, opening.cells, opening.air, opening.time),
             "Field or clocks changed at load")
@@ -111,7 +135,7 @@ def rejoin(folder, source):
     ticks = [tick for _, tick in observed_steps(folder, log)]
     require((end.tick-before.tick)*10000000 + end.phase-before.phase == (end.time-before.time)*6000000,
             "Native clock drift")
-    require(ticks == list(range(START + 1, end.tick + 1)), "Skipped or repeated dispatch")
+    require(ticks == list(range(start + 1, end.tick + 1)), "Skipped or repeated dispatch")
     return before, opening, end, log
 
 
