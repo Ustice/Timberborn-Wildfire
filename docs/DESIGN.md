@@ -20,6 +20,8 @@ Keep the same spark rule across difficulties for now. A [drought comparison](TES
 
 Select a building to check the result. **Partly wet base** means some of the remaining fuel on that floor is still dry. A workshop can throw a spark from a dry tile even if another part of the floor is wet. Check above the floor for burning upper levels.
 
+**When water reaches only one corner.** Fire at the base takes priority over flames higher up. If some fuel at the base is wet and some is dry, tell the player the base is partly wet and still burning. Stored goods can share a tile with the building. In that case show active flames or lingering heat, but omit the combined fuel gauge and estimates of structural fuel loss.
+
 **Where a fire can start.** Select a dead plant, Grill, Bakery or Smelter to see what can start a fire there. A dry dead plant with fuel can start one even at zero heat. Clear it or irrigate the root layer. A fueled workshop needs staff and room to work before it can throw sparks. Pause production or wet its floor. Nearby fires can still spread to an idle building. These hints describe local conditions. The settlement gets a single rare chance at an accident, with greater odds in drought.
 
 **Find spark risks.** Open the Heat tab and choose **Dead plants** or **Workshops**. Each click selects the next possible source on visible levels and centers the camera there. It works while paused. Lower the cutaway to check a lower farm. Raising it brings the upper floors back into the search. A search never rolls for a fire or issues orders.

@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Select a stocked building to see whether fire is burning at the base or higher up. A partly wet base can still be on fire. The fuel gauge stays hidden when goods share a tile with the building.
+
 - If a fire is still burning when you reload, a warning appears when you resume play. Select it to jump to the fire.
 
 - The recovery panel now warns when a damaged structure supports something above it. It names an example when possible. **Recheck supports** leaves everything in place, even if the obstruction has gone.

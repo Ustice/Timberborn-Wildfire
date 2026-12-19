@@ -97,6 +97,8 @@ Either faction can try this. Give the water a short, clear route to the floor yo
 
 A [warehouse trial](TEST_PLAN.md#can-a-floodgate-protect-the-warehouse) caught the first flame before it spread. The sensor switched off as the building cooled, but water kept moving down the street. Plan for that extra water and check that the reservoir can refill before the next alarm.
 
+**Check the whole floor.** In our [timed releases](qa/settlement-season.md#december-19--when-water-reaches-the-first-flame), water put out the fire at one corner just as the next tile caught. That tile was outside the Heat Sensor’s range. The sensor switched off while the warehouse was still burning. Select the warehouse and check **Heat view**. If you see **Base partly wet and still burning**, try feeding water from another side. Move the sensor or add a second one if its outline misses part of the building.
+
 ## When the fire keeps spreading
 
 On the development branch, select a finished Fire Bell or Warden station and click **Show fire** to visit the nearest flame in range. Watch the tile count while the crew works. A burning treetop and trunk on the same tile count once. A fire can spread faster than a Warden can refill. In [one dry forest](qa/settlement-season.md#december-16--can-one-warden-save-the-waterfalls-pines), five sprays put out five flames, but the same 134 pines lost their logs as when the station was paused. The Warden still had 15 water at the station when the approach became unsafe.

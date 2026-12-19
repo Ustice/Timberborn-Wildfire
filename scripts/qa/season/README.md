@@ -1129,6 +1129,15 @@ five-tile cube. Native automation can still be reading the preceding
 field when the fire step completes. Record every dispatch, including
 those that share a rendered frame.
 
+For a delayed response, compare `paper-open-9`, `paper-open-12` and
+`paper-open-15` with `paper-gate`. Each numbered run leaves the sensor
+unwired and uses the native height command to open the gate once, after
+the named fire step. The audit checks command timing, height, wiring and
+arrival at the outlet, road and warehouse. Check the first flame beyond
+the original tile as well as the first spread beyond the building.
+Elapsed seconds include the observer and screenshots. Compare by fire
+step with the same package and wind.
+
 For a save during the first release use `paper-flow`, then pass that
 trial ID to `bun scripts/qa/season/warehouse.ts ID flow`. The checkpoint
 is taken outside the dispatch callback. Check the saved wire, gate,

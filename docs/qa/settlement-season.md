@@ -2960,3 +2960,20 @@ With no priority, the worker delivered two fertile ash to the flag. The second s
 On 0.1.0.91 we [reloaded a Folktails fire](../../scripts/qa/season/README.md#reload-while-two-shore-buckets-are-in-transit) with tank backup off. The bell showed one volunteer fetching and two delivering. All three turned back at step 20. The bell named smoke as the reason and cleared that explanation on the next call. An inventor returned a saved bucket at step 26 and resumed production at the original workplace at step 28. Through dawn the two saved buckets and 14 fresh shore pickups accounted for five throws and 11 deposits. Nobody still carried water.
 
 The first notification on reload was about ash. The original pine was alight, but the first fire warning waited for spread. An initial fix logged a camera target during loading and left no warning visible in the settlement. In the revised 0.1.0.92 candidate, the first running step showed a red warning over the Fire Bell view. The camera target matched the original burning pine. We checked the visible warning and target registration, without clicking it during this replay.
+
+### December 19 · When water reaches the first flame
+
+We ran the [warehouse floodgate](../../scripts/qa/season/README.md#warehouse-floodgate) on the public 0.1.0.92 Mac package. Each disposable copy started with the same 100 residents, 745 paper, held wind, road, gate and 0.9 m reservoir. The observer lit the same corner on step 1. The sensor first signalled on step 5. In three copies we left it disconnected and simulated one player command to lower the gate. There was no Fire Bell.
+
+| Gate control | First water on original fire | First other tile burning | Burning tiles at dawn | Damaged buildings or stockpiles at dawn |
+| --- | ---: | ---: | ---: | ---: |
+| Heat Sensor | 7 | None | 0 | 0 |
+| Open after step 9 | 11 | None | 0 | 0 |
+| Open after step 12 | 14 | 14 | 5 | 106 |
+| Open after step 15 | 17 | 14 | 5 | 106 |
+
+In the step 12 run the first flame went out on the same step that the next tile caught. The sensor was two tiles from the first flame and three from the second. It switched off at step 15 and next signalled at 41. The fire had already left the warehouse footprint at 28. The original tile caught again at 36. The warehouse itself was still standing at dawn in all four copies. The damage counts include structures that can be repaired.
+
+The numbered commands came about 2.5, 3.7 and 6.9 seconds after the first fire step at 3× on this Mac. The replays include screenshots and the observer. They measure one layout and ignition, with no player pause. These times cannot establish a general deadline for responding.
+
+We repeated the step 15 release with the warehouse selected. In 0.1.0.92 all 18 occupied cells shared fuel with stored goods. The panel showed the paper hazard and heat closure, but omitted the location of the flames. At step 17, 0.090 m of water reached the first tile. The next tile still had zero water depth. The 0.1.0.93 candidate displayed **Base partly wet and still burning** alongside the paper count, then went back to **Fire at the base** at step 42. The mixed fuel gauge stayed hidden. The wetness message reports moisture in the fuel, which can last after the street drains.
