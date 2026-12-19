@@ -34,11 +34,13 @@ public sealed class TimberbornAshFieldService
 
     public TimberbornAshFieldSummary LastSummary { get; private set; }
 
-    // The brush and the workplace use the same soil check. Only the
-    // simulator receipt authorizes spending the worker's unit of ash.
-    internal bool CanAcceptFertileAsh(int cellIndex) =>
-        !_entries.TryGetValue(cellIndex, out var entry) ||
-        (entry.Quality == WildfireAshQuality.Fertile && !entry.IsActiveSource && entry.Strength < MaxStrength);
+    // Accepted receipts arrive during the step. Bind only ash that actually settles.
+    private readonly HashSet<int> _applications = new();
+    internal void RecordApplication(int cell) => _applications.Add(cell);
+
+    internal bool CanAcceptFertileAsh(int cellIndex, byte limit) =>
+        !_applications.Contains(cellIndex) && (!_entries.TryGetValue(cellIndex, out var entry) ||
+        (entry.Quality == WildfireAshQuality.Fertile && !entry.IsActiveSource && entry.Strength < limit));
 
     public bool TryGetEntry(int cellIndex, out TimberbornAshFieldEntry entry)
     {
@@ -54,6 +56,7 @@ public sealed class TimberbornAshFieldService
     public void Clear()
     {
         _indexedSequence = null;
+        _applications.Clear();
         _washout.Clear();
         _entries.Clear();
         _pendingDecayDays.Clear();
@@ -103,7 +106,7 @@ public sealed class TimberbornAshFieldService
             return new TimberbornAshFieldCollectionRemoval(cellIndex, 0, RemovedEntry: false);
         }
 
-        int removedStrength = Math.Min(entry.Strength, strengthToRemove);
+        int removedStrength = Math.Min(entry.LooseStrength, strengthToRemove);
         return new TimberbornAshFieldCollectionRemoval(
             cellIndex,
             removedStrength,
@@ -169,7 +172,7 @@ public sealed class TimberbornAshFieldService
         // contaminated ash. Ticks and pending decay dates still advance.
         _next.Clear();
         int newAshCells = 0;
-        if (sequence?.SharesTransportWith(_indexedSequence) == true)
+        if (_applications.Count == 0 && sequence?.SharesTransportWith(_indexedSequence) == true)
         {
             foreach (var entry in _entries.Values)
                 _next.Add(entry with { UpdatedTick = tick, UpdatedDayNumber = DecayDay(entry) });
@@ -181,6 +184,7 @@ public sealed class TimberbornAshFieldService
         _entries.Clear();
         foreach (var entry in _next) _entries.Add(entry.CellIndex, entry);
         _pendingDecayDays.Clear();
+        _applications.Clear();
         _indexedSequence = sequence;
         return UpdateSummary(tick, sourceEventCount: 0, newAshCells, decayedAshCells: 0);
     }
@@ -195,16 +199,19 @@ public sealed class TimberbornAshFieldService
             var state = WildfireTransportFieldState.Unpack(transportFields[i]);
             bool existing = _entries.TryGetValue(i, out var prior);
             if (!existing) newAshCells++;
+            bool applied = _applications.Contains(i);
+            bool bound = state.AshContamination == 0 && (applied ||
+                prior.BoundStrength > 0 && !_pendingDecayDays.ContainsKey(i));
             var entry = new TimberbornAshFieldEntry(
                 i,
                 state.AshContamination > 0 ? WildfireAshQuality.Tainted : WildfireAshQuality.Fertile,
                 state.Ash * TimberbornFertileAshCollectionService.StrengthPerGood,
-                TimberbornAshSourceKind.Unknown,
+                bound ? TimberbornAshSourceKind.WorkedSoil : TimberbornAshSourceKind.Unknown,
                 CreatedTick: existing ? prior.CreatedTick : tick,
                 UpdatedTick: tick,
                 TimberbornAshFieldEntry.CurrentPersistenceVersion,
                 CreatedDayNumber: existing ? prior.CreatedDayNumber : dayNumber,
-                UpdatedDayNumber: existing ? DecayDay(prior) : dayNumber,
+                UpdatedDayNumber: existing && !applied ? DecayDay(prior) : dayNumber,
                 IsActiveSource: state.Source);
             _next.Add(entry);
             IndexWashout(entry);

@@ -118,9 +118,9 @@ public sealed class TimberbornFertileAshCollectionService
             .Count(static entry => entry.Quality is WildfireAshQuality.Spent or WildfireAshQuality.Tainted);
         TimberbornFertileAshCollectionCandidate[] candidates = ashFieldService.Entries.Values
             .Where(static entry => entry.Quality == WildfireAshQuality.Fertile &&
-                entry.Strength > 0 &&
+                entry.LooseStrength > 0 &&
                 !entry.IsActiveSource)
-            .Select(static entry => new TimberbornFertileAshCollectionCandidate(entry.CellIndex, entry.Strength))
+            .Select(static entry => new TimberbornFertileAshCollectionCandidate(entry.CellIndex, entry.LooseStrength))
             .ToArray();
         TimberbornFertileAshCollectionAdapterResult adapterResult = candidates.Length == 0
             ? new TimberbornFertileAshCollectionAdapterResult(

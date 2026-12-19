@@ -2,198 +2,123 @@ using Timberborn.AreaSelectionSystem;
 using Timberborn.AreaSelectionSystemUI;
 using Timberborn.BlockSystem;
 using Timberborn.InputSystem;
-using Timberborn.Growing;
 using Timberborn.Localization;
 using Timberborn.Planting;
 using Timberborn.QuickNotificationSystem;
-using Timberborn.SingletonSystem;
+using Timberborn.SelectionSystem;
+using Timberborn.TerrainQueryingSystem;
 using Timberborn.ToolSystem;
 using Timberborn.ToolSystemUI;
 using UnityEngine;
-using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Tools;
 
-public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProcessor, ILoadableSingleton
+// Select the same soil layer as Timberborn's planting tool, including unplanted
+// and harvested plots. The mark belongs to that exact layer in a stacked farm.
+public sealed class TimberbornFertilizeTool : ITool, IToolDescriptor, IInputProcessor
 {
-    private const string CursorKey = "DemolishResourcesCursor";
-
-    private readonly TimberbornFireRuntime _fireRuntime;
-    private readonly TimberbornFertilizeDesignationService _designationService;
-    private readonly InputService _inputService;
+    private readonly TimberbornFireRuntime _runtime;
+    private readonly TimberbornFertilizeDesignationService _designations;
+    private readonly InputService _input;
     private readonly ILoc _loc;
-    private readonly CursorService _cursorService;
-    private readonly AreaBlockObjectPickerFactory _areaBlockObjectPickerFactory;
-    private readonly BlockObjectSelectionDrawerFactory _blockObjectSelectionDrawerFactory;
-    private readonly QuickNotificationService _quickNotificationService;
-    private AreaBlockObjectPicker? _areaBlockObjectPicker;
-    private BlockObjectSelectionDrawer? _blockObjectSelectionDrawer;
+    private readonly CursorService _cursor;
+    private readonly AreaPicker _picker;
+    private readonly TerrainAreaService _terrain;
+    private readonly PlantingService _planting;
+    private readonly IBlockService _blocks;
+    private readonly AreaHighlightingService _highlights;
+    private readonly MeasurableAreaDrawer _measurements;
+    private readonly QuickNotificationService _notifications;
 
     public TimberbornFertilizeTool(
-        TimberbornFireRuntime fireRuntime,
-        TimberbornFertilizeDesignationService designationService,
-        InputService inputService,
-        ILoc loc,
-        CursorService cursorService,
-        AreaBlockObjectPickerFactory areaBlockObjectPickerFactory,
-        BlockObjectSelectionDrawerFactory blockObjectSelectionDrawerFactory,
-        QuickNotificationService quickNotificationService)
+        TimberbornFireRuntime runtime, TimberbornFertilizeDesignationService designations,
+        InputService input, ILoc loc, CursorService cursor, AreaPicker picker,
+        TerrainAreaService terrain, PlantingService planting, IBlockService blocks,
+        AreaHighlightingService highlights, MeasurableAreaDrawer measurements,
+        QuickNotificationService notifications)
     {
-        _fireRuntime = fireRuntime ?? throw new ArgumentNullException(nameof(fireRuntime));
-        _designationService = designationService ?? throw new ArgumentNullException(nameof(designationService));
+        _runtime = runtime;
+        _designations = designations;
+        _input = input;
         _loc = loc;
-        _inputService = inputService ?? throw new ArgumentNullException(nameof(inputService));
-        _cursorService = cursorService ?? throw new ArgumentNullException(nameof(cursorService));
-        _areaBlockObjectPickerFactory = areaBlockObjectPickerFactory ??
-            throw new ArgumentNullException(nameof(areaBlockObjectPickerFactory));
-        _blockObjectSelectionDrawerFactory = blockObjectSelectionDrawerFactory ??
-            throw new ArgumentNullException(nameof(blockObjectSelectionDrawerFactory));
-        _quickNotificationService = quickNotificationService ??
-            throw new ArgumentNullException(nameof(quickNotificationService));
+        _cursor = cursor;
+        _picker = picker;
+        _terrain = terrain;
+        _planting = planting;
+        _blocks = blocks;
+        _highlights = highlights;
+        _measurements = measurements;
+        _notifications = notifications;
     }
 
-    public void Load()
-    {
-        _areaBlockObjectPicker = _areaBlockObjectPickerFactory.CreatePickingUpwards();
-        _blockObjectSelectionDrawer = _blockObjectSelectionDrawerFactory.Create(
-            new Color(0.34f, 0.64f, 0.22f, 0.85f),
-            new Color(0.24f, 0.52f, 0.16f, 0.28f),
-            new Color(0.24f, 0.52f, 0.16f, 0.55f));
-    }
+    internal string Title => _loc.T("Wildfire.Fertilizer.Tool");
+    private bool Removing => _input.IsKeyHeld("AlternateClickableAction");
+
+    public ToolDescription DescribeTool() => new ToolDescription.Builder(Title)
+        .AddSection(_loc.T("Wildfire.Fertilizer.Description")).Build();
 
     public void Enter()
     {
-        _inputService.AddInputProcessor(this);
-        _cursorService.SetCursor(CursorKey);
+        _input.AddInputProcessor(this);
+        _cursor.SetCursor("DemolishResourcesCursor");
     }
 
     public void Exit()
     {
-        _blockObjectSelectionDrawer?.StopDrawing();
-        _areaBlockObjectPicker?.Reset();
-        _inputService.RemoveInputProcessor(this);
-        _cursorService.ResetCursor();
+        _highlights.UnhighlightAll();
+        _picker.Reset();
+        _input.RemoveInputProcessor(this);
+        _cursor.ResetCursor();
     }
 
-    public bool ProcessInput()
+    public bool ProcessInput() => _picker.PickTerrainIntArea(
+        (area, ray) => Preview(_terrain.InMapLeveledCoordinates(area, ray), Removing),
+        (area, ray) => ApplyDesignations(_terrain.InMapLeveledCoordinates(area, ray), Removing),
+        _highlights.UnhighlightAll);
+
+    internal IEnumerable<(Vector3Int Soil, int Cell, Plantable? Plant)> Selection(IEnumerable<Vector3Int> area, bool remove)
     {
-        return GetAreaBlockObjectPicker().PickBlockObjects<BlockObject>(
-            PreviewCallback,
-            ActionCallback,
-            ShowNoneCallback,
-            static _ => true);
-    }
-
-    internal string Title => _loc.T("Wildfire.Fertilizer.Tool");
-
-    public ToolDescription DescribeTool() => new ToolDescription.Builder(Title)
-        .AddSection(_loc.T("Wildfire.Fertilizer.Description"))
-        .Build();
-
-    private void PreviewCallback(
-        IEnumerable<BlockObject> blockObjects,
-        Vector3Int start,
-        Vector3Int end,
-        bool selectionStarted,
-        bool selectingArea)
-    {
-        if (!_fireRuntime.IsWildfireEnabled() || _fireRuntime.InitializedGrid is not { } grid)
+        if (!_runtime.IsWildfireEnabled() || _runtime.InitializedGrid is not { } grid) yield break;
+        foreach (var p in area)
         {
-            ShowNoneCallback();
-            return;
-        }
-        var plants = EligiblePlants(grid, blockObjects, _inputService.IsKeyHeld("AlternateClickableAction"));
-        GetBlockObjectSelectionDrawer().Draw(plants.Select(item => item.Plant), start, end, selectingArea);
-    }
-
-    private void ActionCallback(
-        IEnumerable<BlockObject> blockObjects,
-        Vector3Int start,
-        Vector3Int end,
-        bool selectionStarted,
-        bool selectingArea)
-    {
-        _blockObjectSelectionDrawer?.StopDrawing();
-        try
-        {
-            FireGrid grid = GetFireGrid();
-            bool remove = _inputService.IsKeyHeld("AlternateClickableAction");
-            int count = ApplyDesignations(grid, blockObjects, remove);
-
-            if (count == 0)
-            {
-                _quickNotificationService.SendNotification(
-                    _loc.T(remove ? "Wildfire.Fertilizer.NoneToCancel" : "Wildfire.Fertilizer.NoneToMark"));
-                return;
-            }
-            _quickNotificationService.SendNotification(
-                _loc.T(remove ? "Wildfire.Fertilizer.Cancelled" : "Wildfire.Fertilizer.Marked", count));
-            Debug.Log(
-                "wildfire_fertilize_tool_applied " +
-                $"cell_count={count} " +
-                $"remove={remove.ToString().ToLowerInvariant()} " +
-                $"total_fertilize_designations={_designationService.FertilizeDesignationCount}");
-        }
-        catch (InvalidOperationException exception)
-        {
-            _quickNotificationService.SendWarningNotification($"Wildfire: {exception.Message}");
-            Debug.LogWarning(
-                "wildfire_fertilize_tool_failed " +
-                $"reason={TimberbornQaCommandBridge.FormatToken(exception.Message)}");
-        }
-    }
-
-    private void ShowNoneCallback()
-    {
-        GetBlockObjectSelectionDrawer().StopDrawing();
-    }
-
-    // Recheck at release because a plant can ripen or a farmer can
-    // finish a delivery during a drag. Cancellation must still work on ripe plants.
-    private IEnumerable<(BlockObject Plant, int Cell)> EligiblePlants(
-        FireGrid grid, IEnumerable<BlockObject> blocks, bool remove)
-    {
-        foreach (var block in blocks)
-        {
-            if (!block || !block.Positioned || block.IsPreview || block.GetComponent<Plantable>() is null) continue;
-            var p = block.CoordinatesAtBaseZ;
             if ((uint)p.x >= grid.Width || (uint)p.y >= grid.Height || (uint)p.z >= grid.Depth) continue;
             int cell = grid.ToIndex(p.x, p.y, p.z);
-            bool pending = _designationService.HasFertilizeDesignation(cell);
-            if (remove)
-            {
-                if (pending) yield return (block, cell);
-                continue;
-            }
-            if (!pending && block.GetComponent<Growable>()?.GrowthInProgress == true &&
-                _fireRuntime.CanAcceptFertileAsh(cell)) yield return (block, cell);
+            if (remove ? !_designations.HasFertilizeDesignation(cell) : _designations.Orders.Maintained(cell)) continue;
+            var plant = _blocks.GetBottomObjectComponentAt<Plantable>(p);
+            if (remove || plant || _planting.IsResourceAt(p)) yield return (p, cell, plant);
         }
     }
 
-    private int ApplyDesignations(FireGrid grid, IEnumerable<BlockObject> blocks, bool remove)
+    private void Preview(IEnumerable<Vector3Int> area, bool remove)
     {
-        var cells = EligiblePlants(grid, blocks, remove).Select(item => item.Cell).Distinct().ToArray();
-        foreach (int cell in cells)
-            if (remove) _designationService.RemoveFertilizeDesignation(cell);
-            else _designationService.AddFertilizeDesignation(cell);
-        return cells.Length;
+        var color = remove ? new Color(.85f, .32f, .16f, .65f) : new Color(.34f, .64f, .22f, .65f);
+        foreach (var (soil, _, plant) in Selection(area, remove))
+        {
+            _measurements.AddMeasurableCoordinates(soil);
+            _highlights.DrawTile(soil, color);
+            if (plant) _highlights.AddForHighlight(plant!);
+        }
+        _highlights.Highlight();
     }
 
-    private FireGrid GetFireGrid()
+    private int ApplyDesignations(IEnumerable<Vector3Int> area, bool remove)
     {
-        if (!_fireRuntime.IsWildfireEnabled()) throw new InvalidOperationException("Wildfire is disabled.");
-        return _fireRuntime.InitializedGrid ?? throw new InvalidOperationException("Wildfire is still loading.");
-    }
-
-    private AreaBlockObjectPicker GetAreaBlockObjectPicker()
-    {
-        return _areaBlockObjectPicker ??
-            throw new InvalidOperationException("Wildfire fertilize tool picker is not initialized.");
-    }
-
-    private BlockObjectSelectionDrawer GetBlockObjectSelectionDrawer()
-    {
-        return _blockObjectSelectionDrawer ??
-            throw new InvalidOperationException("Wildfire fertilize tool selection drawer is not initialized.");
+        _highlights.UnhighlightAll();
+        int count = 0;
+        foreach (var (_, cell, _) in Selection(area, remove))
+        {
+            if (remove) _designations.RemoveFertilizeDesignation(cell);
+            else _designations.AddFertilizeDesignation(cell);
+            count++;
+        }
+        if (count == 0)
+            _notifications.SendNotification(_loc.T(remove ? "Wildfire.Fertilizer.NoneToCancel" : "Wildfire.Fertilizer.NoneToMark"));
+        else
+        {
+            _notifications.SendNotification(_loc.T(remove ? "Wildfire.Fertilizer.Cancelled" : "Wildfire.Fertilizer.Marked", count));
+            Debug.Log($"wildfire_fertilize_tool_applied cell_count={count} remove={remove.ToString().ToLowerInvariant()} " +
+                $"total_fertilize_designations={_designations.FertilizeDesignationCount}");
+        }
+        return count;
     }
 }

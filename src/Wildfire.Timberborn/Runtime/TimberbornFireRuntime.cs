@@ -139,6 +139,7 @@ public sealed partial class TimberbornFireRuntime :
         _beaverFieldBehaviorDispatcher = new TimberbornBeaverFieldBehaviorDispatcher(
             new TimberbornWorkerSpeedBeaverFieldBehaviorActuator(_smokeReactions), _logSink);
         _ashFieldService = new TimberbornAshFieldService(_logSink);
+        _resources.FertilizerApplied += _ashFieldService.RecordApplication;
         _ashFieldSynchronizer = new TimberbornAshFieldSynchronizer(_ashFieldService, _logSink);
         _taintedAshSoilPoisoningService = new TimberbornTaintedAshSoilPoisoningService(
             UnavailableTimberbornTaintedAshSoilPoisoningAdapter.Instance,
@@ -1407,7 +1408,7 @@ public sealed partial class TimberbornFireRuntime :
         return Math.Max(0, _dayNightCycle.DayNumber);
     }
 
-    internal bool CanAcceptFertileAsh(int cellIndex) => _ashFieldService.CanAcceptFertileAsh(cellIndex);
+    internal bool CanAcceptFertileAsh(int cellIndex, byte limit) => _ashFieldService.CanAcceptFertileAsh(cellIndex, limit);
 
     public bool IsCellTaintedAsh(int cellIndex)
     {

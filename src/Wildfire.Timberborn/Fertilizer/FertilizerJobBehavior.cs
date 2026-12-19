@@ -3,15 +3,30 @@ using Timberborn.BehaviorSystem;
 using Timberborn.BlockSystem;
 using Timberborn.InventorySystem;
 using Timberborn.WorkSystem;
+using Timberborn.Planting;
+using UnityEngine;
 
 namespace Wildfire.Timberborn.Fertilizer;
 
 public sealed class FertilizerBehavior : Behavior, IJobBehavior
 {
-    public override Decision Decide(BehaviorAgent agent) => Decision.ReleaseNow();
+    private Vector3Int? _next;
+    internal void PlantNext(Vector3Int ground) => _next = ground;
+
+    public override Decision Decide(BehaviorAgent agent)
+    {
+        if (_next is not { } ground) return Decision.ReleaseNow();
+        _next = null;
+        var planter = agent.GetComponent<Planter>();
+        var behavior = agent.GetComponent<PlantBehavior>();
+        planter.Reserve(ground);
+        var decision = behavior.StartPlanting(agent);
+        return decision.ShouldReleaseNow ? decision : Decision.TransferNow(behavior, in decision);
+    }
     internal Decision Own(FertilizerExecutor executor)
     {
-        var decision = Decision.ReleaseWhenFinished(executor);
+        _next = null;
+        var decision = executor.Planting ? Decision.ReturnWhenFinished(executor) : Decision.ReleaseWhenFinished(executor);
         return Decision.TransferNow(this, in decision);
     }
 }

@@ -3,12 +3,14 @@ using Timberborn.BehaviorSystem;
 using Timberborn.BlockSystem;
 using Timberborn.GameDistricts;
 using Timberborn.Growing;
+using Timberborn.Planting;
 using Timberborn.InventorySystem;
 using Timberborn.BuildingsNavigation;
 using Timberborn.WorkSystem;
 using Timberborn.TimeSystem;
 using Timberborn.EntitySystem;
 using UnityEngine;
+using Wildfire.Core;
 using Wildfire.Timberborn.Compatibility;
 using Wildfire.Timberborn.Tools;
 
@@ -21,75 +23,117 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
     private readonly TimberbornFireRuntime _runtime;
     private readonly IBlockService _blocks;
     private readonly IDayNightCycle _clock;
+    private readonly PlantingService _planting;
+    private NativePlanting? _finder;
     private Workplace _workplace = null!;
     private float _nextSearchDay;
     private string? _lastWait;
+    private readonly List<Inventory> _sources = new();
     public FertilizerDesignationWorkplaceBehavior(TimberbornFertilizeDesignationService designations,
-        TimberbornFireRuntime runtime, IBlockService blocks, IDayNightCycle clock) =>
-        (_designations, _runtime, _blocks, _clock) = (designations, runtime, blocks, clock);
-    public void Awake() => _workplace = GetComponent<Workplace>();
+        TimberbornFireRuntime runtime, IBlockService blocks, IDayNightCycle clock, PlantingService planting) =>
+        (_designations, _runtime, _blocks, _clock, _planting) = (designations, runtime, blocks, clock, planting);
+    public void Awake()
+    {
+        _workplace = GetComponent<Workplace>();
+        _finder = NativePlanting.For(_workplace);
+    }
     public void Update() => TimberbornWorkplaceBehaviors.PrioritizeRoutine(_workplace, this);
     public override Decision Decide(BehaviorAgent agent)
     {
-        if (_clock.PartialDayNumber < _nextSearchDay || !_runtime.IsWildfireEnabled() || !_workplace.Enabled ||
+        if (_designations.FertilizeDesignationCount == 0 || _clock.PartialDayNumber < _nextSearchDay ||
+            !_runtime.IsWildfireEnabled() || !_workplace.Enabled ||
             !ReferenceEquals(agent.GetComponent<Worker>().Workplace, _workplace) ||
+            agent.GetComponent<Planter>().PlantingCoordinates.HasValue ||
             _runtime.InitializedGrid is not { } grid ||
             _workplace.GetComponent<DistrictBuilding>()?.District is not { } district)
             return Decision.ReleaseNow();
+
+        // Bound unsuccessful searches, including workplaces far from any marked field.
         _nextSearchDay = _clock.PartialDayNumber + .25f / 24f;
-        if (_designations.FertilizeDesignationCount == 0) return Decision.ReleaseNow();
         var executor = agent.GetComponent<FertilizerExecutor>();
         if (executor is null) return Wait("no_executor");
-        var sources = new List<Inventory>();
         var satchel = agent.GetComponent<FertilizerSatchel>();
+        var orders = _designations.Orders;
+
+        // Never preempt a different native planting priority or a demolition.
+        // After a failed approach, let ordinary sowing proceed on the next turn.
+        PlantingTrip? trip = null;
+        if (!satchel.Loaded && _finder?.Next(agent.Transform.position) is { } spot)
+        {
+            var p = spot.Coordinates;
+            if (spot.PlantingBlocker || (uint)p.x >= grid.Width || (uint)p.y >= grid.Height || (uint)p.z >= grid.Depth)
+                return Decision.ReleaseNow();
+            int cell = grid.ToIndex(p.x, p.y, p.z);
+            if (!orders.Maintained(cell) || orders.Progress(cell) == FertilizerProgress.Blocked ||
+                !_runtime.CanAcceptFertileAsh(cell, 1)) return Decision.ReleaseNow();
+            trip = new PlantingTrip(_planting, _finder, spot);
+        }
+
+        _sources.Clear();
         if (satchel.Loaded)
         {
-            // A cancelled or reloaded trip can leave a worker holding the district's last unit.
-            // Only that worker can offer it, and only against a newly claimed order.
+            // Only this worker can offer an unspent unit after a cancelled trip.
             if (!satchel.AvailableForOrder) return Wait("satchel_unavailable");
-            sources.Add(satchel.Inventory);
+            _sources.Add(satchel.Inventory);
         }
         else
         {
             foreach (var source in district.GetComponent<DistrictInventoryRegistry>().Inventories)
-                if (FertilizerSatchelStock.Available(source) > 0) sources.Add(source);
+                if (FertilizerSatchelStock.Available(source) > 0) _sources.Add(source);
         }
-        if (sources.Count == 0) return Wait("no_source_stock");
+        if (_sources.Count == 0) return Wait("no_source_stock");
+
+        bool launched = trip is null ? VisitGrowingPlant(executor, grid) :
+            Launch(executor, grid.ToIndex(trip.Ground.x, trip.Ground.y, trip.Ground.z), null, trip);
+        _sources.Clear();
+        if (!launched) return Wait("no_eligible_trip");
+        _lastWait = null;
+        _nextSearchDay = 0;
+        return agent.GetComponent<FertilizerBehavior>().Own(executor);
+    }
+
+    private bool VisitGrowingPlant(FertilizerExecutor executor, FireGrid grid)
+    {
         var range = _workplace.GetComponent<BuildingTerrainRange>().GetRange();
-        string reason = "no_eligible_plant_in_range";
+        var planter = _workplace.GetComponent<PlanterBuilding>();
         foreach (int cell in _designations.Orders.Cells)
         {
-            if ((uint)cell >= grid.CellCount || !_runtime.CanAcceptFertileAsh(cell)) continue;
-            var (x,y,z) = grid.FromIndex(cell);
-            if (!range.Contains(new Vector3Int(x,y,z))) continue;
-            foreach (var growing in _blocks.GetObjectsWithComponentAt<Growable>(new Vector3Int(x,y,z)))
-            {
-                if (!growing.GrowthInProgress) continue;
-                var plant = growing.GetComponent<BlockObject>();
-                if (plant.CoordinatesAtBaseZ != new Vector3Int(x,y,z)) continue;
-                foreach (var source in sources)
-                {
-                    var lease = _designations.Orders.TryClaim(cell);
-                    if (lease is null) break;
-                    bool launched = false;
-                    try
-                    {
-                        launched = executor.TryLaunch(_workplace, plant, source, 3, lease);
-                        if (launched) { _lastWait = null; return agent.GetComponent<FertilizerBehavior>().Own(executor); }
-                        reason = executor.AdmissionStatus;
-                    }
-                    finally { if (!launched) lease.Dispose(); }
-                }
-            }
+            if ((uint)cell >= grid.CellCount || !_runtime.CanAcceptFertileAsh(cell, _designations.Orders.Limit(cell))) continue;
+            var (x, y, z) = grid.FromIndex(cell);
+            var position = new Vector3Int(x, y, z);
+            if (!range.Contains(position)) continue;
+            var plant = _blocks.GetBottomObjectComponentAt<Plantable>(position);
+            if (plant?.GetComponent<Growable>()?.GrowthInProgress != true ||
+                plant.GetComponent<PlantableSpec>() is not { } spec || !planter.CanPlant(spec.TemplateName)) continue;
+            var block = plant.GetComponent<BlockObject>();
+            if (block.CoordinatesAtBaseZ == position && Launch(executor, cell, block, null)) return true;
         }
-        return Wait(reason);
+        return false;
     }
+
+    private bool Launch(FertilizerExecutor executor, int cell, BlockObject? plant, PlantingTrip? trip)
+    {
+        foreach (var source in _sources)
+        {
+            var lease = _designations.Orders.TryClaim(cell);
+            if (lease is null) return false;
+            bool launched = false;
+            try
+            {
+                launched = executor.TryLaunch(_workplace, plant, source, lease.Limit, lease, trip);
+                if (launched) return true;
+            }
+            finally { if (!launched) lease.Dispose(); }
+        }
+        return false;
+    }
+
     internal bool TryResume(FertilizerExecutor executor, int? savedCell)
     {
         var orders = _designations.Orders;
         if (!_runtime.IsWildfireEnabled() || !_workplace.Enabled || _runtime.InitializedGrid is not { } grid ||
             orders.ResumeCell(savedCell) is not int cell || (uint)cell >= grid.CellCount ||
-            !_runtime.CanAcceptFertileAsh(cell)) return false;
+            !_runtime.CanAcceptFertileAsh(cell, _designations.Orders.Limit(cell))) return false;
 
         var (x, y, z) = grid.FromIndex(cell);
         var position = new Vector3Int(x, y, z);

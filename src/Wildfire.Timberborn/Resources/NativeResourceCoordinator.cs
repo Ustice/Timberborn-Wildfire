@@ -52,6 +52,7 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
     private readonly NativeResourceTransaction _transaction = new();
     public long FieldRevision { get; private set; }
     public bool IsIndeterminate => _transaction.IsIndeterminate;
+    internal event Action<int>? FertilizerApplied;
     public FireSimAshCollectionReceipt? LastAshReceipt { get; private set; }
     internal void Register(INativeWaterApplicationProducer executor) => _waterResponders.Add(executor);
     internal void Unregister(INativeWaterApplicationProducer executor) => _waterResponders.Remove(executor);
@@ -158,7 +159,12 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
         var application = simulator as IFireSimAshApplicationSimulator ??
             throw new InvalidOperationException("The attached world simulator lacks conditional ash application support.");
         var result = _transaction.TryApplyCleanAsh(application, input,
-            receipt => { accepted(receipt); _scheduler.Completed(NativeResourceProducerKind.FertilizerApplication); },
+            receipt =>
+            {
+                accepted(receipt);
+                FertilizerApplied?.Invoke(receipt.CellIndex);
+                _scheduler.Completed(NativeResourceProducerKind.FertilizerApplication);
+            },
             receipt => { rejected(receipt); _scheduler.Completed(NativeResourceProducerKind.FertilizerApplication); });
         return new(true, result?.Step);
     }

@@ -2,6 +2,7 @@ using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
 using Timberborn.EntityPanelSystem;
 using Timberborn.Localization;
+using Timberborn.Growing;
 using Timberborn.Planting;
 using UnityEngine.UIElements;
 using Wildfire.Timberborn.Ash;
@@ -18,7 +19,7 @@ public sealed class FertilizerDesignationFragment : IEntityPanelFragment
     private readonly TimberbornFireRuntime _runtime;
     private VisualElement _root = null!, _pending = null!;
     private Label _soil = null!, _delivery = null!;
-    private FertilizerProgress? _progress;
+    private string? _status;
     private BlockObject? _plant;
     private PlantAshReading _shown;
 
@@ -54,17 +55,19 @@ public sealed class FertilizerDesignationFragment : IEntityPanelFragment
             cell < field.TransportFields.Count ? PlantAshReading.Read(field.TransportFields[cell]) : default;
         var progress = _orders.Orders.Progress(cell);
         bool pending = progress.HasValue;
-        if (progress != _progress)
+        string? status = progress switch
         {
-            _progress = progress;
-            if (pending) _delivery.text = _loc.T(progress switch
-            {
-                FertilizerProgress.Delivering => "Wildfire.Fertilizer.Delivering",
-                FertilizerProgress.Detour => "Wildfire.Fertilizer.Detour",
-                FertilizerProgress.Blocked => "Wildfire.Fertilizer.Blocked",
-                _ => "Wildfire.Fertilizer.Pending"
-            });
-        }
+            null => null,
+            FertilizerProgress.Delivering => "Wildfire.Fertilizer.Delivering",
+            FertilizerProgress.Detour => "Wildfire.Fertilizer.Detour",
+            _ when reading.Tainted => "Wildfire.Fertilizer.WaitClean",
+            _ when _orders.Orders.Maintained(cell) && reading.Strength > 0 => "Wildfire.Fertilizer.Maintained",
+            _ when _plant!.GetComponent<Growable>()?.GrowthInProgress != true => "Wildfire.Fertilizer.WaitGrowth",
+            FertilizerProgress.Blocked => "Wildfire.Fertilizer.Blocked",
+            _ => _orders.Orders.Maintained(cell) ? "Wildfire.Fertilizer.Due" : "Wildfire.Fertilizer.Pending"
+        };
+        if (_status != status && status is not null) _delivery.text = _loc.T(status);
+        _status = status;
         _root.style.display = pending || reading.Strength > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         _pending.style.display = pending ? DisplayStyle.Flex : DisplayStyle.None;
         _soil.style.display = reading.Strength > 0 ? DisplayStyle.Flex : DisplayStyle.None;

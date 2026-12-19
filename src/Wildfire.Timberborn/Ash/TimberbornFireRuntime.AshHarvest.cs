@@ -21,7 +21,7 @@ public sealed partial class TimberbornFireRuntime
         {
             if (area.Read(entry) is not { } deposit) continue;
             var (x, y, z) = area.Grid.FromIndex(deposit.Index);
-            survey.Include(deposit, ProtectedFertilizer(x, y, z, deposit.Contamination));
+            survey.Include(deposit, ProtectedFertilizer(x, y, z, deposit.Contamination), entry);
         }
         return survey;
     }
@@ -40,6 +40,8 @@ public sealed partial class TimberbornFireRuntime
         foreach (var candidate in _ashFieldService.Entries.Values)
         {
             if (!candidates.Accepts(candidate.Quality) || area.Read(candidate) is not { } deposit) continue;
+            deposit = deposit.Loose(candidate);
+            if (deposit.Strength == 0) continue;
             if (!failedRoutes.Prefer(deposit, best, revision)) continue;
             var (x, y, z) = area.Grid.FromIndex(deposit.Index);
             if (ProtectedFertilizer(x, y, z, deposit.Contamination)) continue;
@@ -57,6 +59,8 @@ public sealed partial class TimberbornFireRuntime
         var state = WildfireTransportFieldState.Unpack(field.TransportFields[cellIndex]);
         if (state.Ash is 0 or > TimberbornAshFieldService.MaxStrength || state.Source || state.AshContamination != contamination) return false;
         var (x, y, z) = new FireGrid(field.Width, field.Height, field.Depth).FromIndex(cellIndex);
+        if (contamination == 0 && _ashFieldService.TryGetEntry(cellIndex, out var entry) &&
+            state.Ash <= entry.BoundStrength) return false;
         return !ProtectedFertilizer(x, y, z, contamination);
     }
 

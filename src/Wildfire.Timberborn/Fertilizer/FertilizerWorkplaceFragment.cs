@@ -6,6 +6,7 @@ using Timberborn.GameDistricts;
 using Timberborn.InventorySystem;
 using Timberborn.Localization;
 using Timberborn.Planting;
+using Timberborn.Growing;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Timberborn.FireSafety;
@@ -20,14 +21,16 @@ public sealed class FertilizerWorkplaceFragment : IEntityPanelFragment
     private readonly TimberbornFertilizeDesignationService _designations;
     private readonly TimberbornFireRuntime _runtime;
     private readonly IBlockService _blocks;
+    private readonly PlantingService _planting;
 
     public FertilizerWorkplaceFragment(ILoc loc, TimberbornFertilizeDesignationService designations,
-        TimberbornFireRuntime runtime, IBlockService blocks)
+        TimberbornFireRuntime runtime, IBlockService blocks, PlantingService planting)
     {
         _loc = loc;
         _designations = designations;
         _runtime = runtime;
         _blocks = blocks;
+        _planting = planting;
     }
 
     private PlanterBuilding? _planter;
@@ -71,11 +74,11 @@ public sealed class FertilizerWorkplaceFragment : IEntityPanelFragment
         _shown = next;
         _root.style.display = next is null ? DisplayStyle.None : DisplayStyle.Flex;
         if (next is not { } summary) return;
-        _orders.text = _loc.T("Wildfire.Fertilizer.InRange", summary.Total.ToString(), summary.Delivering.ToString());
+        _orders.text = _loc.T("Wildfire.Fertilizer.InRange", summary.Total, summary.Due, summary.Delivering);
         _supply.text = summary.Stock switch
         {
             null => _loc.T("Wildfire.Fertilizer.NoDistrict"),
-            0 when summary.Delivering < summary.Total => _loc.T("Wildfire.Fertilizer.NoSupply"),
+            0 when summary.Due > 0 => _loc.T("Wildfire.Fertilizer.NoSupply"),
             int n => _loc.T("Wildfire.Fertilizer.Available", n.ToString())
         };
     }
@@ -86,34 +89,30 @@ public sealed class FertilizerWorkplaceFragment : IEntityPanelFragment
             _runtime.InitializedGrid is not { } grid ||
             planter.GetComponent<BuildingTerrainRange>() is not { } area) return null;
         var range = area.GetRange();
-        int count = 0, trips = 0;
+        int count = 0, trips = 0, due = 0;
         foreach (int cell in _designations.Orders.Cells)
         {
             if ((uint)cell >= grid.CellCount) continue;
             var (x, y, z) = grid.FromIndex(cell);
             var point = new Vector3Int(x, y, z);
-            if (!range.Contains(point) || !CanTend(planter, point)) continue;
+            if (!range.Contains(point)) continue;
+            var plant = _blocks.GetBottomObjectComponentAt<Plantable>(point);
+            string? species = plant?.GetComponent<PlantableSpec>()?.TemplateName ?? _planting.GetResourceAt(point);
+            if (species is null || !planter.CanPlant(species)) continue;
             count++;
             if (_designations.Orders.Progress(cell) is FertilizerProgress.Delivering or FertilizerProgress.Detour) trips++;
+            else if ((plant is null || plant.GetComponent<Growable>()?.GrowthInProgress == true) &&
+                _runtime.CanAcceptFertileAsh(cell, _designations.Orders.Limit(cell))) due++;
         }
         if (count == 0) return null;
         var district = planter.GetComponent<DistrictBuilding>()?.District;
         var inventories = district?.GetComponent<DistrictInventoryRegistry>();
-        if (inventories is null) return new(count, trips, null);
+        if (inventories is null) return new(count, due, trips, null);
         int stock = 0;
         foreach (var inventory in inventories.Inventories)
             stock += FertilizerSatchelStock.Available(inventory);
-        return new(count, trips, stock);
+        return new(count, due, trips, stock);
     }
 
-    private bool CanTend(PlanterBuilding planter, Vector3Int point)
-    {
-        foreach (var plant in _blocks.GetObjectsWithComponentAt<Plantable>(point))
-            if (plant.GetComponent<BlockObject>().CoordinatesAtBaseZ == point &&
-                plant.GetComponent<PlantableSpec>() is { } spec && planter.CanPlant(spec.TemplateName))
-                return true;
-        return false;
-    }
-
-    private readonly record struct FertilizerSummary(int Total, int Delivering, int? Stock);
+    private readonly record struct FertilizerSummary(int Total, int Due, int Delivering, int? Stock);
 }

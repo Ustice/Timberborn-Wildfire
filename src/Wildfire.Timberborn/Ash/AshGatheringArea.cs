@@ -6,6 +6,9 @@ namespace Wildfire.Timberborn.Ash;
 // reserve storage and request a receipt for an actual pickup.
 internal readonly record struct NearbyAsh(int Index, int DistanceSquared, byte Strength, byte Contamination)
 {
+    internal NearbyAsh Loose(TimberbornAshFieldEntry entry) =>
+        this with { Strength = (byte)Math.Max(0, Strength - entry.BoundStrength) };
+
     internal bool NearerThan(NearbyAsh? other) => other is not { } p ||
         DistanceSquared < p.DistanceSquared || DistanceSquared == p.DistanceSquared && Index < p.Index;
 }
@@ -57,13 +60,18 @@ internal record struct AshSurvey
         return tainted ? NearestTainted : NearestFertile;
     }
 
-    internal void Include(NearbyAsh deposit, bool livingPlant)
+    internal void Include(NearbyAsh deposit, bool livingPlant, TimberbornAshFieldEntry entry = default)
     {
         if (livingPlant && deposit.Contamination == 0)
         {
             Protected += deposit.Strength;
             return;
         }
+
+        var loose = deposit.Loose(entry);
+        Protected += deposit.Strength - loose.Strength;
+        if (loose.Strength == 0) return;
+        deposit = loose;
 
         // Find the next site in distance and cell order while counting.
         // The previous site can disappear between clicks. No list survives.

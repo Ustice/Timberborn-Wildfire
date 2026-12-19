@@ -114,7 +114,10 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         _target.IsCurrent(_indices, _columns);
     private bool NoReservations => _reserver.StockReservation.Inventory is null && _reserver.CapacityReservation.Inventory is null;
 
-    internal bool TryLaunch(Workplace employer, BlockObject plant, Inventory source, byte limit, FertilizerOrders.Lease? order = null)
+    internal bool Planting => _target?.Sowing is not null;
+
+    internal bool TryLaunch(Workplace employer, BlockObject? plant, Inventory source, byte limit,
+        FertilizerOrders.Lease? order = null, PlantingTrip? sowing = null)
     {
         if (Phase != FertilizerJobPhase.Idle) return Refuse("already_active");
         if (!Eligible) return Refuse($"ineligible_recovery={_recovery.RecoveryReady}_work={_hours.AreWorkingHours}_refusal={_refuser.RefusesWork}");
@@ -127,11 +130,11 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         if (!ReferenceEquals(_worker.Workplace, employer)) return Refuse("employment_changed");
         if (carried)
         {
-            if (order is null || !_satchel.AvailableForOrder) return Refuse("satchel_unavailable");
+            if (order is null || plant is null || !_satchel.AvailableForOrder) return Refuse("satchel_unavailable");
             return ResumeCarried(employer, plant, order);
         }
         if (!_field.TryObserve(out var observation)) return Refuse("no_observation");
-        if (!FertilizerJobTarget.TryCreate(employer, plant, source, limit, observation, _indices, _columns, out var target)) return Refuse("invalid_target");
+        if (!FertilizerJobTarget.TryCreate(employer, plant, sowing, limit, observation, _indices, _columns, out var target)) return Refuse("invalid_target");
         _target = target;
         _order = order;
         _source = source;
@@ -152,7 +155,16 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
                 LastOutcome = null;
             });
             if (Phase != FertilizerJobPhase.Fetching) return AbandonOffer();
-            try { if (_walk.Launch(point)) { AdmissionStatus = "launched"; return true; } }
+            try
+            {
+                if (_walk.Launch(point))
+                {
+                    sowing?.Reserve();
+                    _order?.Report(FertilizerProgress.Delivering);
+                    AdmissionStatus = "launched";
+                    return true;
+                }
+            }
             catch { Finish(); throw; }
             Finish();
             return false;
@@ -187,7 +199,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     internal bool ResumeCarried(Workplace employer, BlockObject plant, FertilizerOrders.Lease order)
     {
         if (!_field.TryObserve(out var observation) ||
-            !FertilizerJobTarget.TryCreate(employer, plant, _satchel.Inventory, 3, observation, _indices, _columns, out var target))
+            !FertilizerJobTarget.TryCreate(employer, plant, null, order.Limit, observation, _indices, _columns, out var target))
             return Refuse("invalid_target");
         _target = target;
         _order = order;
@@ -266,11 +278,21 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         if (!_manager.IsRunningExecutor<FertilizerExecutor>()) throw new InvalidOperationException("Fertilizer does not own native movement.");
         if (_resources.IsIndeterminate) { _walk.RejectRoute(); return ExecutorStatus.Running; }
         if (_restored && !ResumeDelivery()) return Finish();
-        if (Phase == FertilizerJobPhase.Ending) return Finish();
+        if (Phase == FertilizerJobPhase.Ending)
+        {
+            // An accepted receipt has already released the order. The worker
+            // can plant even when fresh fallout supplied the dose en route.
+            if (_target?.Sowing is { } trip && LastOutcome is (FireSimAshApplicationOutcome.Applied or FireSimAshApplicationOutcome.Full) &&
+                Eligible && ReferenceEquals(_worker.Workplace, _target.Employer) &&
+                _target.IsCurrent(_indices, _columns) && AtTarget(_target) && _field.SafePosition(_target.Standing) && trip.CanPlant)
+                GetComponent<FertilizerBehavior>().PlantNext(trip.Ground);
+            return Finish();
+        }
         if (!float.IsFinite(hours) || hours < 0) throw new ArgumentOutOfRangeException(nameof(hours));
         _elapsedHours += hours;
         if (_elapsedHours > 4 || !CurrentJob || !_field.Ready) return Finish();
-        if (Phase == FertilizerJobPhase.Ready) return AtTarget(_target!) ? ExecutorStatus.Running : Finish();
+        if (Phase == FertilizerJobPhase.Ready)
+            return AtTarget(_target!) && _target!.Sowing is not { CanPlant: false } ? ExecutorStatus.Running : Finish();
         if (_launchApproach && !BeginApproach()) return Finish();
         if (!_walk.RefreshIfNeeded()) return RerouteOrFinish();
         var status = _walk.Tick(hours);
@@ -290,7 +312,11 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
                 _launchApproach = true;
             })) return Finish();
         }
-        else _resources.TransferInventory(() => Phase = FertilizerJobPhase.Ready);
+        else
+        {
+            if (_target?.Sowing is { CanPlant: false }) return Finish();
+            _resources.TransferInventory(() => Phase = FertilizerJobPhase.Ready);
+        }
         return ExecutorStatus.Running;
     }
     internal bool TryPrepareApplication(out FireSimAshApplicationInput input,
@@ -299,7 +325,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         input = default; accepted = null!; rejected = null!;
         if (Phase != FertilizerJobPhase.Ready || !_manager.IsRunningExecutor<FertilizerExecutor>() ||
             !CurrentJob || !NoReservations || !_satchel.Loaded || !_field.TryObserve(out var observation) ||
-            !_target!.Matches(observation) || !AtTarget(_target) || !_field.SafePosition(_target.Standing)) return false;
+            !_target!.Matches(observation) || _target.Sowing is { CanPlant: false } || !AtTarget(_target) || !_field.SafePosition(_target.Standing)) return false;
         input = new(_target.CellIndex, _target.Limit);
         PrepareReceipts(_target, out accepted, out rejected);
         return true;
@@ -350,8 +376,10 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
             _walk.Stop();
             ReleaseSource();
             Phase = FertilizerJobPhase.Idle;
+            if (Planting) _order?.Report(FertilizerProgress.Blocked);
             _order?.Dispose();
             _order = null;
+            _target?.Sowing?.Release();
             _target = null;
             _route = default;
             _source = null;

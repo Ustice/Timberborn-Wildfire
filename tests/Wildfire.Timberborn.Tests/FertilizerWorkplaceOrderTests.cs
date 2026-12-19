@@ -7,7 +7,7 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class FertilizerWorkplaceOrderTests
 {
     [Theory]
-    [InlineData("Fertilizer.FertilizerDesignationWorkplaceBehavior", 4)]
+    [InlineData("Fertilizer.FertilizerDesignationWorkplaceBehavior", 5)]
     [InlineData("Ash.TimberbornFertileAshFieldWorkplaceBehavior", 1)]
     public void EmergencyGetsFirstRefusalOnlyWhileArmed(string type, int arguments)
     {

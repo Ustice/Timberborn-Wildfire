@@ -5,7 +5,6 @@ using Timberborn.Coordinates;
 using Timberborn.EntitySystem;
 using Timberborn.Forestry;
 using Timberborn.Growing;
-using Timberborn.InventorySystem;
 using Timberborn.MapIndexSystem;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.Planting;
@@ -18,23 +17,23 @@ using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.Fertilizer;
 
-internal sealed record FertilizerJobTarget(Workplace Employer, BlockObject Plant, Inventory Source,
+internal sealed record FertilizerJobTarget(Workplace Employer, BlockObject? Plant, PlantingTrip? Sowing,
     Vector3Int Placement, Vector3Int Ground, Vector3 Standing, FireGrid Grid, int CellIndex, byte Limit, PositionDestination? TreeApproach)
 {
-    internal static bool TryCreate(Workplace employer, BlockObject plant, Inventory source, byte limit,
+    internal static bool TryCreate(Workplace employer, BlockObject? plant, PlantingTrip? sowing, byte limit,
         FireFieldObservation observation, MapIndexService indices, IThreadSafeColumnTerrainMap columns,
         out FertilizerJobTarget target)
     {
         target = null!;
-        if (!plant || !source || limit is < 1 or > 3) return false;
+        if ((sowing is null && !plant) || limit is < 1 or > 3) return false;
         var grid = new FireGrid(observation.Width, observation.Height, observation.Depth);
-        var ground = plant.CoordinatesAtBaseZ;
+        var ground = sowing?.Ground ?? plant!.CoordinatesAtBaseZ;
         if ((uint)ground.x >= grid.Width || (uint)ground.y >= grid.Height || (uint)ground.z >= grid.Depth)
             return false;
-        bool tree = plant.GetComponent<TreeComponent>() is not null;
-        var approach = tree ? ReadTreeApproach(plant) : null;
+        bool tree = plant?.GetComponent<TreeComponent>() is not null;
+        var approach = tree ? ReadTreeApproach(plant!) : null;
         if (tree && approach is null) return false;
-        target = new(employer, plant, source, plant.Coordinates, ground, CoordinateSystem.GridToWorldCentered(ground),
+        target = new(employer, plant, sowing, plant?.Coordinates ?? ground, ground, CoordinateSystem.GridToWorldCentered(ground),
             grid, grid.ToIndex(ground.x, ground.y, ground.z), limit, approach);
         return target.IsCurrent(indices, columns);
     }
@@ -42,7 +41,11 @@ internal sealed record FertilizerJobTarget(Workplace Employer, BlockObject Plant
     internal bool IsCurrent(MapIndexService indices, IThreadSafeColumnTerrainMap columns)
     {
         if (!Live(Employer) || !Employer.Enabled || Employer.GetComponent<BlockObject>() is not { IsFinished: true } ||
-            !Live(Plant) || !Plant.Positioned || !Plant.AddedToService || Plant.Coordinates != Placement ||
+            Employer.GetComponent<BuildingTerrainRange>() is not { } range || !range.GetRange().Contains(Ground) ||
+            !columns.TryGetIndexAtCeiling(indices.CellToIndex(new Vector2Int(Ground.x, Ground.y)), Ground.z, out _))
+            return false;
+        if (Sowing is not null) return Sowing.Current;
+        if (Plant is null || !Live(Plant) || !Plant.Positioned || !Plant.AddedToService || Plant.Coordinates != Placement ||
             Plant.CoordinatesAtBaseZ != Ground)
             return false;
         bool tree = Plant.GetComponent<TreeComponent>() is not null;
@@ -53,11 +56,9 @@ internal sealed record FertilizerJobTarget(Workplace Employer, BlockObject Plant
         var dying = Plant.GetComponent<DyingNaturalResource>();
         var growable = Plant.GetComponent<Growable>();
         var planter = Employer.GetComponent<PlanterBuilding>();
-        var range = Employer.GetComponent<BuildingTerrainRange>();
         return Plant.GetComponent<Plantable>() is not null && living is not null && !living.IsDead && dying?.IsDying != true &&
             growable is not null && growable.GrowthInProgress && plantable is not null && planter is not null &&
-            planter.CanPlant(plantable.TemplateName) && range is not null && range.GetRange().Contains(Ground) &&
-            columns.TryGetIndexAtCeiling(indices.CellToIndex(new Vector2Int(Ground.x, Ground.y)), Ground.z, out _);
+            planter.CanPlant(plantable.TemplateName);
     }
 
     private static PositionDestination? ReadTreeApproach(BlockObject plant)

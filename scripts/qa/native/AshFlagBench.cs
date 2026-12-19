@@ -174,6 +174,21 @@ internal static class AshFlagBench
         var delivered = Refresh();
         Require(delivered.Contains("Stock 1/20") && !delivered.Contains("Reserved"), "Stale reservation");
         Debug.Log("BENCH ash delivered " + delivered);
+        // Model the interval between harvest and replanting. No living
+        // plant protects this tile. Only the worked unit is unavailable.
+        ash.RecordApplication(loose);
+        board.Air[loose] = (clean with { Ash = 1 }).Pack();
+        ash.SyncFromTransportFields(7, board.Air);
+        Require(!runtime.IsAshAvailable(loose, 0) && runtime.SurveyAsh(center, null) is { Protected: 1, Fertile: 0 },
+            "Worked ash became collectible between plantings");
+        board.Air[loose] = clean.Pack();
+        ash.SyncFromTransportFields(8, board.Air);
+        Require(runtime.IsAshAvailable(loose, 0) && runtime.SurveyAsh(center, null) is { Protected: 1, Fertile: 1 },
+            "Fresh fallout on fertilized soil was hidden");
+        board.Air[loose] = (clean with { Ash = 1, AshContamination = 4 }).Pack();
+        ash.SyncFromTransportFields(9, board.Air);
+        Require(runtime.IsAshAvailable(loose, 4) && runtime.SurveyAsh(center, null) is { Protected: 0, Tainted: 1 },
+            "Tainted soil could not be cleaned");
         panel.ClearFragment();
         view.RemoveFromHierarchy();
     }

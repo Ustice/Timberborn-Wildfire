@@ -2,17 +2,21 @@ namespace Wildfire.Timberborn.Fertilizer;
 
 internal enum FertilizerProgress { Pending, Delivering, Detour, Blocked }
 
-/// <summary>One explicit application per marked cell. Claims are transient; pending work survives reload.</summary>
+/// <summary>Field marks survive deliveries. Legacy orders finish after one trip. Claims are transient.</summary>
 internal sealed class FertilizerOrders
 {
     internal sealed class Order
     {
+        internal bool Maintained;
         internal Lease? Claim;
         internal FertilizerProgress Progress;
     }
 
     private readonly Dictionary<int, Order> _pending = new();
-    internal IEnumerable<int> Cells => _pending.Keys.OrderBy(cell => cell).ToArray();
+    private int[]? _cells;
+    internal IReadOnlyList<int> Cells => _cells ??= _pending.Keys.OrderBy(cell => cell).ToArray();
+    internal bool Maintained(int cell) => _pending.TryGetValue(cell, out var order) && order.Maintained;
+    internal byte Limit(int cell) => Maintained(cell) ? (byte)1 : (byte)3;
     internal int Count => _pending.Count;
     internal FertilizerProgress? Progress(int cell) => _pending.GetValueOrDefault(cell)?.Progress;
     internal bool Contains(int cell) => _pending.ContainsKey(cell);
@@ -22,12 +26,20 @@ internal sealed class FertilizerOrders
         ? Contains(cell) ? cell : null
         : Count == 1 ? _pending.Keys.Single() : null;
 
-    internal void Add(int cell)
+    internal void Add(int cell, bool maintain = false)
     {
         if (cell < 0) throw new ArgumentOutOfRangeException(nameof(cell));
-        _pending.TryAdd(cell, new());
+        if (!_pending.TryGetValue(cell, out var order))
+        {
+            _pending.Add(cell, order = new());
+            _cells = null;
+        }
+        order.Maintained |= maintain;
     }
-    internal void Remove(int cell) => _pending.Remove(cell);
+    internal void Remove(int cell)
+    {
+        if (_pending.Remove(cell)) _cells = null;
+    }
     internal Lease? TryClaim(int cell)
     {
         if (!_pending.TryGetValue(cell, out var order) || order.Claim is not null) return null;
@@ -41,6 +53,7 @@ internal sealed class FertilizerOrders
         private readonly Order _identity;
         private bool _released;
         internal Lease(FertilizerOrders owner, int cell, Order identity) => (_owner, _cell, _identity) = (owner, cell, identity);
+        internal byte Limit => _owner.Limit(_cell);
         internal bool IsCurrent => !_released && _owner._pending.TryGetValue(_cell, out var order) &&
             ReferenceEquals(order, _identity) && ReferenceEquals(order.Claim, this);
         internal void Report(FertilizerProgress progress)
@@ -50,8 +63,8 @@ internal sealed class FertilizerOrders
         internal void Complete()
         {
             if (!IsCurrent) throw new InvalidOperationException("Fertilizer designation changed before its accepted receipt.");
-            _owner.Remove(_cell);
-            _released = true;
+            if (!_identity.Maintained) _owner.Remove(_cell);
+            Dispose();
         }
         public void Dispose()
         {

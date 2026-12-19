@@ -13,7 +13,7 @@ public sealed class PlantAshReadingTests
     [InlineData(3, 0, false, false)]
     [InlineData(1, 1, false, false)]
     [InlineData(1, 0, true, false)]
-    public void NewOrdersAndDeliveryUseTheSameAshLimit(byte ash, byte contamination, bool source, bool expected)
+    public void LegacyApplicationsAllowAnExplicitTopUp(byte ash, byte contamination, bool source, bool expected)
     {
         var model = new TimberbornAshFieldService();
         var transport = WildfireTransportFieldState.Empty with
@@ -21,7 +21,7 @@ public sealed class PlantAshReadingTests
             Ash = ash, AshContamination = contamination, Source = source
         };
         model.SyncFromTransportFields(1, [transport.Pack()]);
-        Assert.Equal(expected, model.CanAcceptFertileAsh(0));
+        Assert.Equal(expected, model.CanAcceptFertileAsh(0, 3));
     }
 
     [Fact]

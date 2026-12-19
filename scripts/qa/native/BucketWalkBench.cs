@@ -327,7 +327,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         workplace.EnableComponent();
     }
 
-    private static IDayNightCycle Clock()
+    internal static IDayNightCycle Clock()
     {
         var time = typeof(IDayNightCycle).Assembly;
         var clock = FormatterServices.GetUninitializedObject(time.GetType("Timberborn.TimeSystem.DayNightCycle", true));

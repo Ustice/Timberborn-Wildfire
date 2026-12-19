@@ -61,6 +61,7 @@ public sealed class FertilizerFragment : IEntityPanelFragment
             _job.Phase switch
             {
                 FertilizerJobPhase.Fetching => "Wildfire.Fertilizer.Fetching",
+                FertilizerJobPhase.Approaching when _job.Planting => "Wildfire.Fertilizer.Sowing",
                 FertilizerJobPhase.Approaching => "Wildfire.Fertilizer.Approaching",
                 FertilizerJobPhase.Ready => "Wildfire.Fertilizer.Applying",
                 _ => "Wildfire.Fertilizer.Retained",
