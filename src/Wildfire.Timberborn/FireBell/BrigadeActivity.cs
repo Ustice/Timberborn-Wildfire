@@ -7,6 +7,12 @@ internal enum BellStandby { NoKeeper, Disconnected, OffDuty, AwaitingKeeper, NoE
 internal readonly record struct BrigadeReport(BrigadeActivity Crew, BellStandby Standby, int Pending, bool Burning)
 {
     internal bool FetchingTank { get; init; } = false;
+
+    // When the crew has its own message, keep the reason that the
+    // bell cannot call another volunteer on a separate line.
+    internal string? PostWarning => Crew != default && Standby is BellStandby.NoKeeper or
+        BellStandby.AwaitingKeeper or BellStandby.OffDuty or BellStandby.Disconnected
+            ? "Wildfire.FireBell." + Standby : null;
 }
 
 internal readonly record struct BrigadeActivity(int Fetching, int Delivering, int Returning, int WithWater = 0, int Detouring = 0)

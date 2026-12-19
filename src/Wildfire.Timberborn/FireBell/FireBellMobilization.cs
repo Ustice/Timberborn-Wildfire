@@ -113,8 +113,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
 
     // A pending offer is not a worker. Resolve again on click because the
     // previous runner can finish or leave the crew between panel updates.
-    internal BorrowedDutyExecutor? FindVolunteer(FireBellStation bell,
-        List<(BorrowedDutyExecutor Actor, BucketDuty Duty)>? crew = null)
+    internal BorrowedDutyExecutor? FindVolunteer(FireBellStation bell)
     {
         BorrowedDutyExecutor? best = null;
         var priority = BucketDuty.None;
@@ -122,23 +121,31 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         {
             if (!ReferenceEquals(station, bell) || !actor) continue;
             var duty = actor.CurrentBucketDuty;
-            if (duty != BucketDuty.None) crew?.Add((actor, duty));
             if (duty <= priority) continue;
             best = actor;
             priority = duty;
-            if (crew is null && priority == BucketDuty.Deliver) break;
+            if (priority == BucketDuty.Deliver) break;
         }
         return best;
     }
 
-    internal BrigadeReport Observe(FireBellStation bell)
+    // A selected bell gathers pins in the same pass as the trip report.
+    // Other callers need no equipment check for a pin.
+    internal BrigadeReport Observe(FireBellStation bell,
+        List<(BorrowedDutyExecutor Actor, BucketDuty Duty)>? pins = null)
     {
+        pins?.Clear();
         var activity = new BrigadeActivity();
         bool fetchingTank = false;
         foreach (var pair in _active)
         {
             var actor = pair.Key;
-            if (!actor || !ReferenceEquals(pair.Value, bell)) continue;
+            if (!ReferenceEquals(pair.Value, bell) || !actor) continue;
+            if (pins is not null)
+            {
+                var duty = actor.CurrentBucketDuty;
+                if (duty != BucketDuty.None) pins.Add((actor, duty));
+            }
             fetchingTank |= actor.PendingTank is not null;
             activity = activity.Include(actor.Phase, actor.Phase == BorrowedDutyPhase.Returning && actor.RetainedWater,
                 actor.TakingBypass);

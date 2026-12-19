@@ -46,6 +46,9 @@ internal static class ApproachLocatorBench
             ["Wildfire.FireBell.NoApproach"] = "Need safe path",
             ["Wildfire.FireBell.Hot"] = "Unsafe heat",
             ["Wildfire.FireBell.Damaged"] = "Fire damage",
+            ["Wildfire.FireBell.Returning"] = "Heading back",
+            ["Wildfire.FireBell.Disconnected"] = "Path missing",
+            ["Wildfire.FireBell.OffDuty"] = "Shift ended",
             ["Wildfire.FireBell.NoKeeper"] = "Vacant",
             ["Wildfire.FireBell.AwaitingKeeper"] = "On the way",
             ["Wildfire.FireBell.NoShore"] = "Need water",
@@ -281,6 +284,30 @@ internal static class ApproachLocatorBench
             Expect("Keepers 0/1\nVacant");
             Expect("Returns 0/3");
             Expect("Participants 0");
+            VolunteerBench.DuringReturn(station, center, () =>
+            {
+                Expect("Keepers 0/1\nVacant\nHeading back");
+                staff.Add(worker);
+                Expect("Keepers 1/1\nOn the way\nHeading back");
+                Set(district, "<District>k__BackingField", null);
+                Expect("Path missing\nHeading back");
+                Set(district, "<District>k__BackingField", center);
+                BucketWalkBench.EndKeeperShift(shift);
+                Expect("Shift ended\nHeading back");
+                Set(shift, "_ignoreWorkingHours", true);
+                status.Apply(false, true);
+                Expect("Unsafe heat\nHeading back");
+                status.Apply(true, false);
+                Expect("Fire damage\nHeading back");
+                Require(panel.Q<Button>("WildfireShowVolunteer").style.display == DisplayStyle.Flex,
+                    "Closing the bell lost the returning volunteer");
+                staff.Clear();
+                status.Apply(false, false);
+            });
+            Expect("Keepers 0/1\nVacant\nParticipants");
+            Require(panel.Q<Button>("WildfireShowVolunteer").style.display == DisplayStyle.None,
+                "The bell kept a departed volunteer");
+            Debug.Log("BENCH bell kept the returning volunteer visible through keeper and closure changes");
             station.Returns.GiveExisting(WardenEquipment.Bucket);
             Expect("Returns 1/3");
             staff.Add(worker);

@@ -92,6 +92,28 @@ internal sealed class VolunteerBench : IDisposable
         finally { UnityEngine.Object.DestroyImmediate(host); }
     }
 
+    // Keep a real, empty brigade bucket on the way home while the
+    // post changes state. Reuse the panel's own mobilization service.
+    internal static void DuringReturn(FireBellStation station, DistrictCenter center, Action inspect)
+    {
+        var donor = Empty<Workplace>();
+        var shop = new GameObject("Volunteer workshop");
+        try
+        {
+            Bind(shop, donor);
+            using var runner = new VolunteerBench(donor, center);
+            runner.Stage(donor, BorrowedDutyPhase.Returning);
+            var field = typeof(FireBellMobilization).GetField("_active",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var crew = (Dictionary<BorrowedDutyExecutor, FireBellStation>)field.GetValue(station.Mobilization);
+            crew.Add(runner.actor, station);
+            try { inspect(); }
+            finally { crew.Remove(runner.actor); }
+            Require(runner.bucket.IsEmpty, "Reading the bell changed an empty bucket");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(shop); }
+    }
+
     private static void CheckWorkplace(FireBrigadeWorkplace donor, VolunteerBench first, VolunteerBench second)
     {
         var workplace = donor.Workplace;

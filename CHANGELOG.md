@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- A Fire Bell now shows returning volunteers alongside keeper and closure warnings. If a worker changes jobs, turning off brigade duty at their previous workplace leaves their new trip alone.
+
 - Wildfire spends less time updating fire and damage records during harvests. When farmers remove a crop, nearby plants can keep their existing records after a live check. Brief pauses remain, including on new maps.
 
 - When a delivery changes only the quantity of a good, Wildfire can reuse the storage building’s fuel definition through harvests and replanting. It still tracks the exact stock.

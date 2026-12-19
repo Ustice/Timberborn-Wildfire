@@ -159,17 +159,16 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         if (bell)
         {
             var station = _bell!;
-            _showVolunteer.style.display = finishedBell && _markers.Track(_mobilization, station)
-                ? DisplayStyle.Flex : DisplayStyle.None;
+            var report = finishedBell ? _markers.Track(_mobilization, station) : default;
+            _showVolunteer.style.display = _markers.HasVolunteer ? DisplayStyle.Flex : DisplayStyle.None;
             _tankBackup.SetValueWithoutNotify(station.AllowTankWater);
             var closure = BrigadePanel.Closure(station.Finished, station.Operational, _fire?.Dangerous == true, _fire?.Damaged == true);
             _backup.Show(finishedBell ? station : null, closure is null);
             int? returns = station.Finished ? station.Returns.AmountInStock(WardenEquipment.WaterId) : null;
             var state = closure is null
                 ? new BellState(null, station.Workplace.NumberOfAssignedWorkers, station.Workplace.MaxWorkers,
-                    station.Staffing, _mobilization.Observe(station), returns)
-                : new BellState(closure, 0, 0, default, default, returns);
-            var report = state.Response;
+                    station.Staffing, report, returns)
+                : new BellState(closure, 0, 0, default, report, returns);
             _locator.Show(closure is null && report.Standby == BellStandby.NoApproach &&
                 report.Crew == default && report.Pending == 0 ? station.Obstruction : null);
             if (_displayed == state) return;
@@ -195,10 +194,20 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
 
     private string Describe(BellState state)
     {
-        string status = state.Closure is { } key ? _loc.T(key) :
-            _loc.T("Wildfire.FireBell.Keepers", state.Keepers, state.Capacity) +
-            "\n" + FireBellMobilization.Describe(state.Response, _loc) +
-            "\n" + _loc.T("Wildfire.FireBell.Participants", state.Staffing.Participants, state.Staffing.Staffed);
+        var response = state.Response;
+        string status;
+        if (state.Closure is { } key)
+        {
+            status = _loc.T(key);
+            if (response.Crew != default) status += "\n" + FireBellMobilization.Describe(response, _loc);
+        }
+        else
+        {
+            status = _loc.T("Wildfire.FireBell.Keepers", state.Keepers, state.Capacity);
+            if (response.PostWarning is { } warning) status += "\n" + _loc.T(warning);
+            status += "\n" + FireBellMobilization.Describe(response, _loc) +
+                "\n" + _loc.T("Wildfire.FireBell.Participants", state.Staffing.Participants, state.Staffing.Staffed);
+        }
         if (state.Returns is { } water)
             status += "\n" + _loc.T("Wildfire.FireBell.Returns", water, FireBellStation.BrigadeLimit);
         return status + "\n" + _loc.T("Wildfire.FireBell.Coverage", FireBellStation.ResponseRange, FireBellStation.BrigadeLimit);

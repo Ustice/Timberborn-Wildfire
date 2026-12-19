@@ -49,6 +49,18 @@ public sealed class BrigadePanelTests
     }
 
     [Fact]
+    public void OnlyASeparateCrewMessageNeedsAnExtraKeeperWarning()
+    {
+        var report = new BrigadeReport(default, BellStandby.NoKeeper, 1, false);
+        Assert.Null(report.PostWarning);
+        var returning = report with { Crew = new(0, 0, 1, WithWater: 1) };
+        Assert.Equal("Wildfire.FireBell.NoKeeper", returning.PostWarning);
+        Assert.Equal("Wildfire.FireBell.ReturningWithWater", returning.Crew.Message(returning.Standby, 1, false));
+        foreach (var state in new[] { BellStandby.Watching, BellStandby.NoVolunteer, BellStandby.NoCrew, BellStandby.Error })
+            Assert.Null((returning with { Standby = state }).PostWarning);
+    }
+
+    [Fact]
     public void AWaitingBucketStaysBlueWithoutAnActiveTrip()
     {
         Assert.Equal("Wildfire.Brigade.Holding", BucketDuty.Holding.Message());

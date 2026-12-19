@@ -21,11 +21,10 @@ public sealed class BrigadeMarkers
         _levels = levels;
     }
 
-    internal bool Track(FireBellMobilization mobilization, FireBellStation bell)
-    {
-        _crew.Clear();
-        return mobilization.FindVolunteer(bell, _crew) is not null;
-    }
+    internal bool HasVolunteer => _crew.Count != 0;
+
+    internal BrigadeReport Track(FireBellMobilization mobilization, FireBellStation bell) =>
+        mobilization.Observe(bell, _crew);
 
     internal void Track(BorrowedDutyExecutor actor, BucketDuty duty)
     {
