@@ -12,6 +12,56 @@ public sealed partial class OwnedWorldAdvancementTests
         [new(new(0, 0, 0), cell)], [], [], [new("Log", 3)]);
 
     [Fact]
+    public void RetainedStructuresFollowMovingHeatAndIndependentDamageThroughRestore()
+    {
+        using var f = new Fixture([ClosureBuilding(C, 3), Tree(B, 4), Building(A, 5)]);
+        var registry = f.Session.Registry;
+        var owners = f.SaveCurrent().OwnedMaterial!.History.Owners;
+        var structures = new RetainedStructures(owners, registry);
+        var damage = f.Session.Damage;
+        var original = damage.CaptureState();
+        var storage = owners.Single(owner => owner.EntityId == A);
+        var first = Capture(B, C);
+        Assert.Equal([new(A, false, false), new(C, false, true)], first);
+        Assert.Equal([new(A, false, true), new(C, false, false)], Capture(A));
+
+        damage.RestoreState([original.Single(state => state.TargetKey == storage.TargetKey) with { DamageTaken = 1 }]);
+        Assert.Equal([new(A, true, true), new(C, false, false)], Capture(A));
+        Assert.Equal([new(A, true, false), new(C, false, false)], Capture());
+        damage.RestoreState(original);
+        Assert.Equal([new(A, false, false), new(C, false, false)], Capture());
+        Assert.Equal([new(A, false, false), new(C, false, true)], first);
+
+        List<TimberbornOwnedStructureClosure> Capture(params Guid[] hot)
+        {
+            var result = new List<TimberbornOwnedStructureClosure>();
+            structures.Capture(damage, hot.Select(registry.TargetIdFor).ToHashSet(), result);
+            return result;
+        }
+    }
+
+    [Fact]
+    public void IncompleteRefreshCannotReplaceThePreviouslyVerifiedClosureFlags()
+    {
+        using var f = new Fixture([ClosureBuilding(A, 3), Building(C, 5)]);
+        var registry = f.Session.Registry;
+        var owners = f.SaveCurrent().OwnedMaterial!.History.Owners;
+        var structures = new RetainedStructures(owners, registry);
+        var before = new List<TimberbornOwnedStructureClosure>();
+        structures.Capture(f.Session.Damage, [], before);
+
+        // First owner changes, then the second lookup fails. Reading the
+        // original service again must discard the partially refreshed flags.
+        using var other = new Fixture([ClosureBuilding(A, 3)]);
+        var incomplete = other.Session.Damage;
+        incomplete.RestoreState([incomplete.CaptureState().Single() with { DamageTaken = 1 }]);
+        Assert.Throws<InvalidOperationException>(() => structures.Capture(incomplete, [], []));
+        var after = new List<TimberbornOwnedStructureClosure>();
+        structures.Capture(f.Session.Damage, [], after);
+        Assert.Equal(before, after);
+    }
+
+    [Fact]
     public void OwnedStructureClosureRetainsDamageAcrossColdStepsAndExactRestore()
     {
         using var f = new Fixture([ClosureBuilding(A, 3)]);

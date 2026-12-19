@@ -15,7 +15,7 @@ internal sealed class TimberbornOwnedBurnOrigins
     private TimberbornNativeMaterialRegistry _origins;
     private readonly Dictionary<Guid, Binding> _bindings = new();
     private IReadOnlyList<OwnedConsequenceOwner>? _restoredOwners;
-    private OwnedConsequenceOwner[]? _structures;
+    private RetainedStructures? _structures;
     internal TimberbornOwnedBurnOrigins(TimberbornNativeMaterialRegistry origins) =>
         _origins = origins ?? throw new ArgumentNullException(nameof(origins));
 
@@ -109,17 +109,8 @@ internal sealed class TimberbornOwnedBurnOrigins
         if (settled && witnessed && bodies is TimberbornOwnedBodyLiveness native &&
             _restoredOwners is { } snapshot && damage.HasRestoredAccounting(snapshot) && native.TryCheckRegistered(snapshot))
         {
-            // The shared immutable list already has canonical Guid order.
-            // Presence covered every owner. Only retained structures need a
-            // fresh damage and heat reading to decide workplace access.
-            _structures ??= snapshot.Where(owner => owner.Retention == OwnedBodyRetention.RetainedBody &&
-                owner.Family is NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Stockpile).ToArray();
-            foreach (var owner in _structures)
-            {
-                if (!damage.TryGetState(owner.TargetKey, out var state))
-                    throw new InvalidOperationException("Retained structure lost its canonical damage state.");
-                result.Add(new(owner.EntityId, state.DamageTaken > 0, dangerous.Contains(_origins.TargetIdFor(owner.EntityId))));
-            }
+            _structures ??= new(snapshot, _origins);
+            _structures.Capture(damage, dangerous, result);
             return;
         }
 
