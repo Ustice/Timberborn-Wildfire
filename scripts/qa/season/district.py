@@ -63,14 +63,21 @@ def observed_duties(log):
     return rows, outcomes
 
 
-def water_trips(rows, entities, *, ignition=PINE.hit):
+def water_trips(rows, entities, *, ignition=PINE.hit, handoffs=()):
     # Match phase transitions rather than counting rendered frames. A loaded
     # return can go idle while waiting for room and then resume the same trip.
     carried = set()
     previous = {}
     pours, returns, fills = [], [], []
+    # The observer can visit the recipient before the sender. Both changes
+    # must still occur in the same step, with no application on either side.
+    sent = {(move.tick, move.sender) for move in handoffs}
+    received = {(move.tick, move.receiver) for move in handoffs}
+    waiting = set()
+    require(len(sent | received) == 2 * len(handoffs), "Repeated actor in a handoff step")
     for tick, actor, phase, loaded, owned, bound, point, abort, _ in rows:
         step = int(tick) - ignition
+        event = int(tick), actor
         if loaded == "True":
             require(bound == "True", "Missing return destination")
             if actor not in carried:
@@ -79,10 +86,18 @@ def water_trips(rows, entities, *, ignition=PINE.hit):
                 at_bank = phase == "AwaitingApplication" and previous.get(actor) == "AwaitingCredit"
                 require((phase == "ApproachingFire" or at_bank) and owned == "True", "Unobserved pickup")
                 carried.add(actor)
-                fills.append(step)
+                if event in received:
+                    require(actor in waiting and point == abort == "-", "Receiver was not waiting")
+                    received.remove(event)
+                else:
+                    fills.append(step)
         elif actor in carried:
             require(bound == "False", "Still bound after consuming or depositing")
-            if point == "-":
+            if event in sent:
+                require(previous[actor] == "ApproachingFire" and phase == "Returning" and
+                        owned == "True" and point == abort == "-", "Invalid handoff departure")
+                sent.remove(event)
+            elif point == "-":
                 require(previous[actor] == "Returning", "Lost a bucket without a return")
                 returns.append(step)
             else:
@@ -93,7 +108,12 @@ def water_trips(rows, entities, *, ignition=PINE.hit):
                         owned == "True" and abort == "-", "Invalid application receipt")
                 pours.append((step, point))
             carried.remove(actor)
+        if handoffs:
+            waiting.discard(actor)
+            if phase == "AtPoint" and loaded == "False" and owned == bound == "True" and point == abort == "-":
+                waiting.add(actor)
         previous[actor] = phase
+    require(not sent and not received, "Missing handoff duty transition")
     saved = set()
     for entity in entities:
         c = entity["Components"]

@@ -97,6 +97,29 @@ cost any tank water or living trees. The two pairs shared a fire seed and
 wind but had different background workers. One playthrough of each setting
 does not establish average effectiveness.
 
+### Auditing a prototype bucket handoff
+
+Ordinary runs reject a bucket that appears without a shore or tank pickup.
+For a private relay experiment, record the tick, sender and receiver at
+the exchange itself. Verify their physical positions and reach separately.
+Use the complete fire clock and each actor's 32-character lowercase ID.
+From the season Python directory, call the same archive verifier with the
+prepared input and the observed exchanges in transfer order.
+
+```python
+from bell_backup import verify
+from bell_water import Handoff
+
+flow = verify(folder, source, handoffs=[Handoff(tick, sender, receiver)])
+```
+
+The sender must lose one bucket immediately before the receiver gets it.
+Both duty transitions must occur on the recorded step, in either observation
+order. A transferred bucket keeps its original water source. Only a later
+consumption with an application at the burning cell counts as a throw.
+The normal launch command supplies no handoffs and still rejects the
+prototype trace. Keep these runs separate from package validation.
+
 ### Closing the last tank during an alarm
 
 Run `bun scripts/qa/season/bell-backup.ts wet off` and repeat with

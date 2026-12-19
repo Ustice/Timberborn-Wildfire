@@ -1,0 +1,66 @@
+"""A second pack receives an existing bucket, with no second withdrawal."""
+import unittest
+
+from bell_water import Handoff, audit_water, check_buckets
+from district import water_trips
+
+TANK, LOWER, UPPER = "1" * 32, "2" * 32, "3" * 32
+PASS = Handoff(16, LOWER, UPPER)
+FILL = f"bucket {LOWER} Produced 1 1 -"
+GIVE = f"bucket {LOWER} None 0 0 -"
+TAKE = f"bucket {UPPER} None 1 1 -"
+THROW = f"bucket {UPPER} Consumed 0 0 -"
+
+
+def duty(step, actor, phase, *, full=False, bound=True, applied="-"):
+    return str(step), actor, phase, str(full), "True", str(bound), applied, "-", "Inactive"
+
+
+CARRIER = duty(8, LOWER, "ApproachingFire", full=True)
+WAIT = duty(8, UPPER, "AtPoint")
+HOME = duty(16, LOWER, "Returning", bound=False)
+RECEIVE = duty(16, UPPER, "ApproachingFire", full=True)
+APPLY = duty(18, UPPER, "Returning", bound=False, applied="34,23,4")
+
+
+class BellHandoffTests(unittest.TestCase):
+    def test_one_shore_bucket_even_when_receiver_observed_first(self):
+        flow = audit_water([FILL, GIVE, TAKE, THROW], {}, {}, allow_tank=False, handoffs=[PASS])
+        self.assertEqual(flow.pickups, [(LOWER, "-")])
+        self.assertFalse(flow.carried or flow.deposits)
+        self.assertEqual(flow.throws, {UPPER: 1})
+        for pair in [(HOME, RECEIVE), (RECEIVE, HOME)]:
+            rows = [CARRIER, WAIT, *pair, APPLY]
+            pours = water_trips(rows, [], ignition=0, handoffs=flow.handoffs)
+            self.assertEqual(pours, [(18, "34,23,4")])
+            check_buckets(flow, rows, pours)
+
+    def test_preserve_drinking_water_origin_after_transfer(self):
+        events = [f"tank {TANK} Open 16 16 -", f"tank {TANK} None 15 15 -",
+                  f"bucket {LOWER} None 1 1 {TANK}", GIVE, TAKE]
+        for exit_event, counts in [(THROW, (1, 0)), (f"bucket {UPPER} None 0 0 -", (0, 1))]:
+            flow = audit_water([*events, exit_event], {TANK: 16}, {TANK: 15}, allow_tank=True, handoffs=[PASS])
+            self.assertEqual((flow.tank_throws, flow.tank_returns), counts)
+
+    def test_no_implicit_pass_or_missing_stock_event(self):
+        with self.assertRaisesRegex(ValueError, "natural water credit"):
+            audit_water([FILL, GIVE, TAKE], {}, {}, allow_tank=False)
+        for lines in ([FILL, GIVE], [FILL, TAKE], [FILL, GIVE, FILL, TAKE],
+                      [FILL, GIVE, TAKE.replace("1 1", "1 0")], [FILL, FILL.replace(LOWER, UPPER), GIVE, TAKE]):
+            with self.subTest(lines=lines), self.assertRaises(ValueError):
+                audit_water(lines, {}, {}, allow_tank=False, handoffs=[PASS])
+
+    def test_same_actor_cannot_send_and_receive_in_one_step(self):
+        with self.assertRaisesRegex(ValueError, "partners"):
+            Handoff(16, LOWER, LOWER)
+        with self.assertRaisesRegex(ValueError, "Repeated actor"):
+            water_trips([], [], handoffs=[PASS, Handoff(16, UPPER, LOWER)])
+
+    def test_both_sides_must_change_ownership_in_the_declared_step(self):
+        late = duty(17, UPPER, "ApproachingFire", full=True)
+        unbound = duty(8, UPPER, "AtPoint", bound=False)
+        for rows in ([CARRIER, WAIT, HOME, late, APPLY], [CARRIER, HOME, RECEIVE, APPLY],
+                     [CARRIER, unbound, HOME, RECEIVE, APPLY],
+                     [CARRIER, WAIT, RECEIVE, APPLY], [CARRIER, WAIT, HOME]):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                water_trips(rows, [], ignition=0, handoffs=[PASS])

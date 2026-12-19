@@ -119,16 +119,16 @@ def verify_filters(folder, log, rows, pours):
     require(any(age > 18 for age, _ in pours), "Missing paid throw after storage reopened")
 
 
-def verify(folder, source):
+def verify(folder, source, *, handoffs=()):
     require(digest(source) == digest(folder / "copy" / (folder.name + ".timber")), "Different comparison input")
     check_player(folder)
     audit(folder)
     mode = (folder / "bell-backup").read_text()
     require(mode in {"dry-on", "wet-on", "dry-off", "wet-off", "wet-filters"}, "Unknown comparison")
-    return verify_water(folder, source, mode, checkpoints(folder))
+    return verify_water(folder, source, mode, checkpoints(folder), handoffs=handoffs)
 
 
-def verify_water(folder, source, mode, saves):
+def verify_water(folder, source, mode, saves, *, handoffs=()):
     allow = mode.endswith("-on")
     before = world(folder / "opening.timber")["Entities"]
     end = world(folder / "end.timber")["Entities"]
@@ -138,9 +138,10 @@ def verify_water(folder, source, mode, saves):
     for entities in (world(source)["Entities"], before, end):
         bell, _, _ = workplaces(entities)
         require(bell["Components"]["Wildfire.FireBell"]["AllowTankWater"] is allow, "Lost water policy")
-    flow = audit_water((folder / 'bell-water.txt').read_text().splitlines(), tanks(before), tanks(end), allow_tank=allow)
+    flow = audit_water((folder / 'bell-water.txt').read_text().splitlines(), tanks(before), tanks(end),
+                       allow_tank=allow, handoffs=handoffs)
     rows = duties(log)
-    pours = water_trips(rows, end)
+    pours = water_trips(rows, end, handoffs=flow.handoffs)
     check_buckets(flow, rows, pours)
     if mode == "wet-filters":
         verify_filters(folder, log, rows, pours)

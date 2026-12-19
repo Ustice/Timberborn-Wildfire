@@ -1,5 +1,5 @@
 """Account for Fire Bell water without attributing the district's other withdrawals to the crew."""
-from collections import Counter
+from collections import Counter, deque
 from dataclasses import dataclass, field
 import re
 
@@ -9,8 +9,23 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
+@dataclass(frozen=True)
+class Handoff:
+    tick: int
+    sender: str
+    receiver: str
+
+    def __post_init__(self):
+        require(self.sender != self.receiver and all(re.fullmatch(r"[0-9a-f]{32}", actor)
+                for actor in (self.sender, self.receiver)), "Invalid handoff partners")
+
+    def matches(self, sender, credit):
+        return self.sender == sender and credit == f"bucket {self.receiver} None 1 1 -"
+
+
 @dataclass
 class BucketFlow:
+    handoffs: list[Handoff] = field(default_factory=list)
     pickups: list = field(default_factory=list)
     throws: Counter = field(default_factory=Counter)
     deposits: Counter = field(default_factory=Counter)
@@ -19,7 +34,7 @@ class BucketFlow:
     tank_returns: int = 0
 
 
-def audit_water(lines, opening, closing, *, allow_tank, capacities=None):
+def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoffs=()):
     """Recover each bucket's source and disposition from ordered native stock callbacks."""
     if capacities is None:
         capacities = {owner: 30 for owner in opening}
@@ -28,7 +43,10 @@ def audit_water(lines, opening, closing, *, allow_tank, capacities=None):
     flow = BucketFlow()
     stock = {}
     previous_debit = None
-    for line in lines:
+    expected = deque(handoffs)
+    events = deque(lines)
+    while events:
+        line = events.popleft()
         entry = re.fullmatch(r"(tank|bucket) ([0-9a-f]{32}) (Open|None|Produced|Consumed|Imported|Exported) "
                              r"(\d+) (\d+) (-|[0-9a-f]{32})", line)
         require(entry, "Unreadable stock event")
@@ -59,8 +77,17 @@ def audit_water(lines, opening, closing, *, allow_tank, capacities=None):
         else:
             require(amount == 0 and source == "-" and owner in flow.carried, "Unexpected empty bucket")
             require(change in ("None", "Consumed"), "Unknown bucket disposition")
-            from_tank = flow.carried.pop(owner) != "-"
-            if change == "Consumed":
+            origin = flow.carried.pop(owner)
+            from_tank = origin != "-"
+            # A pass must be declared independently. Native stock callbacks
+            # alone cannot tell us that two volunteers actually met.
+            if change == "None" and expected and events and expected[0].matches(owner, events[0]):
+                move = expected.popleft()
+                require(move.receiver not in flow.carried, "Receiver already holds a bucket")
+                events.popleft()
+                flow.carried[move.receiver] = origin
+                flow.handoffs.append(move)
+            elif change == "Consumed":
                 flow.throws[owner] += 1
                 flow.tank_throws += from_tank
             else:
@@ -68,6 +95,7 @@ def audit_water(lines, opening, closing, *, allow_tank, capacities=None):
                 flow.tank_returns += from_tank
         previous_debit = None
 
+    require(not expected, "Missing paired bucket transfer")
     require(opening.keys() == stock.keys() and stock == closing, "Tank ledger disagrees with saved stock")
     return flow
 
@@ -83,5 +111,7 @@ def check_buckets(flow, rows, pours):
             fills[worker] += 1
         if loaded == "False":
             active.discard(worker)
-    require(fills == Counter(worker for worker, _ in flow.pickups) and active == flow.carried.keys(),
+    expected = Counter(worker for worker, _ in flow.pickups)
+    expected.update(move.receiver for move in flow.handoffs)
+    require(fills == expected and active == flow.carried.keys(),
             "Bucket stock disagrees with worker history")
