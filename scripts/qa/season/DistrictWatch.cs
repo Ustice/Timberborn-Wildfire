@@ -1,3 +1,4 @@
+using Timberborn.TooltipSystem;
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -38,7 +39,8 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     BlockValidator validator, EntityRegistry entities, EntityService service, FireBellMobilization response, ILoc loc,
     ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, IWaterService liquid,
     NativeResourceCoordinator delivery, FireSafetyField field, EntitySelectionService selection, CameraService camera, VisualElementLoader views,
-    WardenRouteWatch route, RecipeSpecService recipes, WardenStationFragment livePanel, WardenTargetSelector targets, Wildfire.Timberborn.Runtime.TimberbornFireRuntime runtime)
+    ITooltipRegistrar tips, WardenRouteWatch route, RecipeSpecService recipes,
+    WardenStationFragment livePanel, WardenTargetSelector targets, Wildfire.Timberborn.Runtime.TimberbornFireRuntime runtime)
 {
     internal void CheckMarkers(long tick) => DistrictMarkers.Check(tick, entities, loc);
 
@@ -369,7 +371,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private readonly Dictionary<Guid, string> history = new();
 
     // Exercise the real translated fragment without changing the selected entity.
-    private readonly WardenStationFragment panel = new(loc, delivery, field, views, targets, camera);
+    private readonly WardenStationFragment panel = new(loc, delivery, field, views, targets, camera, tips);
     private Label status, waterLabel;
     private Button fireButton;
     private string lastFireLabel;
