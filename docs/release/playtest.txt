@@ -18,7 +18,17 @@ Updating from 0.1.0.1? Keep a copy of your save from before the update.
 An exhausted plant can write new data that the first playtest cannot read.
 Use that untouched copy if you go back to the older build.
 
-Install
+Mac updater
+
+Quit Timberborn. Check that Steam is set to Experimental and keep a copy
+of your save. Download Update-Wildfire.command from the scripts/playtest
+folder in the Wildfire repository. In Terminal, type zsh followed by a
+space, drag the script into Terminal and press Return. Reuse the script
+for later updates. It checks the current Mac ZIP against its SHA-256
+and moves the previous Wildfire folder to ~/Documents/Timberborn/Wildfire
+Backups, outside Mods. It leaves other mods and your saves alone.
+
+Manual install
 
 1. Quit Timberborn. In Steam, open Timberborn’s Properties and check that
    the experimental branch is selected. Let the update finish. The version
