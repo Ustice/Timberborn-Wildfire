@@ -39,11 +39,24 @@ def check_work(rows, returning, production):
         print("Unused bucket released at", released[actor], "production observed at", tick)
 
 
+def check_panel(log):
+    panels = re.findall(r"^BELL_PANEL age=\d+ update=\d+ text=(.*)$", log, re.M)
+    require(panels and "Fetching 1 · Delivering 2 · Returning 0" in panels[0],
+            "The opening panel lost the saved bucket assignments")
+    smoke = "Smoke blocked a throwing spot."
+    retreat = next((i for i, text in enumerate(panels)
+                    if "All 3 volunteers are returning (3 with water)" in text and smoke in text), None)
+    require(retreat is not None, "The bell did not explain the smoke retreat")
+    fresh = next((text for text in panels[retreat + 1:] if "collecting water at the shore" in text), None)
+    require(fresh and smoke not in fresh, "Missing new pickup or stale smoke warning")
+
+
 def audit(folder, source):
     require((source.parent / "bell-backup").read_text() == "dry-off" and
             (folder / "bell-backup").read_text() == "resume-dry", "Wrong crossing")
     require(check_player(source.parent) == check_player(folder), "Changed player package on reload")
     _, opening, _, log = rejoin(folder, source)
+    check_panel(log)
     saved = crew(source)
     require(saved == crew(opening.path), "Saved crew, intake, bucket, consent or return plan changed")
     returning = {actor: trip["Donor"].replace("-", "") for actor, (trip, _, goods) in saved[0].items() if goods}

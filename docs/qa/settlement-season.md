@@ -2954,3 +2954,9 @@ The regular package check rejected both prototypes because it saw an unexplained
 We ran the [Iron Teeth flag comparison](../../scripts/qa/season/README.md#find-and-collect-ash-at-the-gatherer-flag) through day 218 with the public 0.1.0.91 package. Both copies started with the same field and produced three berries. One ash unit above an oak cleared in the first step in both copies, leaving 40 before gathering began.
 
 With no priority, the worker delivered two fertile ash to the flag. The second site became available after the kohlrabi was harvested. With contaminated ash selected and none available, the worker left all 40 fertile units in place. The flag stayed empty of ash and the settlement continued gathering food.
+
+### December 19 · Back to work after an interrupted delivery
+
+On 0.1.0.91 we [reloaded a Folktails fire](../../scripts/qa/season/README.md#reload-while-two-shore-buckets-are-in-transit) with tank backup off. The bell showed one volunteer fetching and two delivering. All three turned back at step 20. The bell named smoke as the reason and cleared that explanation on the next call. An inventor returned a saved bucket at step 26 and resumed production at the original workplace at step 28. Through dawn the two saved buckets and 14 fresh shore pickups accounted for five throws and 11 deposits. Nobody still carried water.
+
+The first notification on reload was about ash. The original pine was alight, but the first fire warning waited for spread. An initial fix logged a camera target during loading and left no warning visible in the settlement. In the revised 0.1.0.92 candidate, the first running step showed a red warning over the Fire Bell view. The camera target matched the original burning pine. We checked the visible warning and target registration, without clicking it during this replay.

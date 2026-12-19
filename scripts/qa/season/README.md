@@ -189,6 +189,21 @@ water and getting back to work. The crew also spent six more units of
 water fighting the fire. These are individual runs, and stock movements
 and volunteer availability can vary even on the same build.
 
+### Reload while two shore buckets are in transit
+
+Run `bun scripts/qa/season/bell-backup.ts dry off` and use its archived
+trial name in `bun scripts/qa/season/bell-backup.ts dry off QA-Wildfire-…`.
+Use the same player package for both runs. The second run loads step 10
+with two full buckets and one volunteer still fetching. The audit checks
+the Fire Bell's explanation when smoke stops the throws, every unit of
+water through dawn and a saved carrier producing at the original workplace
+after returning the bucket. Tank backup stays off.
+
+On builds from 0.1.0.92, inspect the first screenshots after unpausing.
+Check that the red warning appears over the settlement and that its camera
+target matches a burning cell from the opening save. A startup log alone
+cannot show whether the warning was visible.
+
 ### Reload while all four tanks refuse water
 
 Append the archived trial name to the filtered command

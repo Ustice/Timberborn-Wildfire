@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- If a fire is still burning when you reload, a warning appears when you resume play. Select it to jump to the fire.
+
 - The recovery panel now warns when a damaged structure supports something above it. It names an example when possible. **Recheck supports** leaves everything in place, even if the obstruction has gone.
 
 - Folktails and Iron Teeth can rebuild a burned Geothermal Engine on its original field. Builders need the full price again. **Rebuild from scratch** now waits for you to disconnect automation on any supported building so you can plan how to reconnect it.

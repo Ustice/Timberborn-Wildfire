@@ -1,6 +1,6 @@
 import unittest
 
-from bell_dry_reload import check_work
+from bell_dry_reload import check_panel, check_work
 from bell_water import audit_water, check_buckets
 
 ACTOR = "a" * 32
@@ -16,6 +16,17 @@ ROWS = [DELIVERY, RETREAT, RELEASE]
 
 
 class DryReloadTests(unittest.TestCase):
+    def test_selected_bell_tracks_saved_deliveries_then_explains_and_clears_the_retreat(self):
+        opening = "BELL_PANEL age=10 update=66 text=Fetching 1 · Delivering 2 · Returning 0"
+        turn = "BELL_PANEL age=20 update=82 text=All 3 volunteers are returning (3 with water)."
+        smoke = " / Smoke blocked a throwing spot."
+        fresh = "BELL_PANEL age=27 update=94 text=A volunteer is collecting water at the shore."
+        check_panel("\n".join([opening, turn + smoke, fresh]))
+        for messages in ([turn + smoke, fresh], [opening, turn, fresh], [opening, turn + smoke, fresh + smoke]):
+            with self.subTest(messages=messages), self.assertRaises(ValueError):
+                check_panel("\n".join(messages))
+
+
     def test_no_new_water_on_reload(self):
         flow = audit_water([OPEN, EMPTY], {}, {}, allow_tank=False, saved_shore={ACTOR})
         self.assertEqual(flow.opening, {ACTOR})
