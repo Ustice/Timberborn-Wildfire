@@ -1,6 +1,8 @@
 """A second pack receives an existing bucket, with no second withdrawal."""
 import unittest
+from dataclasses import replace
 
+from bell_lift import verify_loaded_relay
 from bell_water import Handoff, audit_water, check_buckets
 from district import water_trips
 
@@ -117,3 +119,38 @@ class BellHandoffTests(unittest.TestCase):
         still_bound = duty(18, UPPER, "Returning", applied="34,23,4")
         with self.assertRaisesRegex(ValueError, "Still bound"):
             water_trips([*before[:-1], still_bound, ready, *after], [], ignition=0, handoffs=moves)
+
+    def test_loaded_relay_resumes_with_both_saved_buckets_and_only_one_lift_left(self):
+        other = "4" * 32
+        second = Handoff(21, other, UPPER)
+        next_bucket = duty(12, other, "ApproachingFire", full=True)
+        finish = [APPLY, duty(19, UPPER, "AtPoint"), duty(21, other, "Returning", bound=False),
+                  duty(21, UPPER, "ApproachingFire", full=True),
+                  duty(23, UPPER, "Returning", bound=False, applied="34,24,4")]
+        original_rows = [CARRIER, WAIT, next_bucket, HOME, RECEIVE, *finish]
+        replay_rows = [duty(16, other, "ApproachingFire", full=True), HOME, RECEIVE, *finish]
+        spent = [THROW, GIVE.replace(LOWER, other), TAKE, THROW]
+        original = audit_water([FILL, FILL.replace(LOWER, other), GIVE, TAKE, *spent], {}, {},
+                               allow_tank=False, handoffs=[PASS, second])
+        opening = [f"bucket {actor} Open 1 1 -" for actor in (UPPER, other)]
+        replay = audit_water([*opening, *spent], {}, {}, allow_tank=False,
+                             saved_shore=[UPPER, other], handoffs=[second])
+        for flow, rows in [(original, original_rows), (replay, replay_rows)]:
+            pours = water_trips(rows, [], ignition=0, handoffs=flow.handoffs)
+            check_buckets(flow, rows, pours)
+        verify_loaded_relay(16, original, replay, original_rows, replay_rows)
+        with self.assertRaisesRegex(ValueError, "loaded delivery"):
+            verify_loaded_relay(16, original, replay, original_rows, replay_rows[1:])
+        shifted = [*replay_rows[:-1], duty(24, UPPER, "Returning", bound=False, applied="34,24,4")]
+        with self.assertRaisesRegex(ValueError, "timing"):
+            verify_loaded_relay(16, original, replay, original_rows, shifted)
+        with self.assertRaisesRegex(ValueError, "outstanding pass"):
+            verify_loaded_relay(16, original, replace(replay, handoffs=[PASS, second]), original_rows, replay_rows)
+        with self.assertRaisesRegex(ValueError, "new water"):
+            verify_loaded_relay(16, original, replace(replay, pickups=[(other, "-")]), original_rows, replay_rows)
+
+        with self.assertRaisesRegex(ValueError, "empty walk"):
+            verify_loaded_relay(16, original, replay, original_rows, [r for r in replay_rows if r != HOME])
+        extra = duty(17, "5" * 32, "FetchingWater")
+        with self.assertRaisesRegex(ValueError, "Unexpected volunteer"):
+            verify_loaded_relay(16, original, replay, original_rows, [*replay_rows[:3], extra, *finish])

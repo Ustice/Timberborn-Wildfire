@@ -108,8 +108,8 @@ native pathfinder accepts that position.
 
 From the season Python directory, pass the witnessed exchanges to the
 archive verifier in transfer order. Use the prepared input for that run.
-The field revision is relative to loading this save. Use this conversion
-only for the trial that starts at ignition.
+The field revision restarts at each load. Always use the opening tick
+from the archive being analyzed, including a mid-fire restart.
 
 ```python
 from bell_backup import verify
@@ -137,6 +137,23 @@ bucket. Use `bell_cost.outcome(folder, source, handoffs=moves)` to check
 the same evidence against tree deaths, standing logs and time on duty.
 The normal launch command supplies no handoffs and still rejects the
 prototype trace. Keep these runs separate from package validation.
+
+For a two-pass shore relay, take a checkpoint just after the first
+handoff, while both full buckets are still on the way to the fire.
+Compare the saved crew, assignments, inventories, wind, field and clocks
+against the opening save of the replay. Use the same package in both runs.
+Derive the two opening owners from saved single-unit water inventories.
+The first carrier must still be walking home empty.
+
+Use `verify_water` with `saved_shore` set to those two owners and
+`handoffs` from the replay alone. The parent needs its own full water
+audit from ignition. Pass the resulting flows and duty observations to
+`bell_lift.verify_loaded_relay(opening_tick, original, replay, original_rows, replay_rows)`.
+Only the second exchange should recur. The receiver must pay for both
+throws at the same steps and cells without new pickups. The check also
+rejects a fourth volunteer even if that worker turns back empty. Check
+the opening bell panel against all three workers, including the one
+walking home. This comparison is specific to that checkpoint.
 
 ### Closing the last tank during an alarm
 
