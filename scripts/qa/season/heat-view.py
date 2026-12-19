@@ -13,19 +13,30 @@ def audit(folder, source):
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Changed source")
     log = (folder/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
-    start = Reading(source)
+    plume = (folder/"heat-view").read_text().strip() == "plume"
+    size = 128 if plume else 50
+    start = Reading(source, size)
     with zipfile.ZipFile(source) as archive:
         terrain = json.loads(archive.read("world.json"))["Singletons"]["TerrainMap"]["Voxels"]["Array"].split()
     for name in ("opening", "after-view"):
-        saved = Reading(folder/f"{name}.timber")
+        saved = Reading(folder/f"{name}.timber", size)
         require((saved.cells, saved.air, saved.tick, saved.time) ==
                 (start.cells, start.air, start.tick, start.time), "Paused simulation changed")
-    picks = re.findall(r"^HEATPICK (\w+) x=(\d+) y=(\d+) z=(\d+) heat=(\d+)", log, re.M)
-    peak, level = max((start.cells[41 + 20*50 + z*2500] >> 4 & 15, z) for z in range(6, 33))
-    require(picks == [(name, "41", "20", str(level), str(peak)) for name in ("heat", "turned")],
-            "Hover moved to a different cell")
-    advanced = Reading(folder/"advanced.timber")
-    require(advanced.tick > start.tick and advanced.cells != start.cells, "Expected a changing fire")
+    if plume:
+        column = [(a >> 3 & 7, a >> 6 & 7, z)
+                  for z, a in enumerate(start.air[65 + 54 * size::size * size]) if a & 56]
+        density = max(column, key=lambda r: (r[0], r[2]))
+        toxic = max(column, key=lambda r: (r[1], r[2]))
+        pair = re.findall(r"^PLUMEPICK x=65 y=54 smoke=([\d,]+) taint=([\d,]+)$", log, re.M)
+        require(density[2] != toxic[2] and pair == [tuple(",".join(map(str, r)) for r in (density, toxic))],
+                "Lost a plume height")
+    else:
+        picks = re.findall(r"^HEATPICK (\w+) x=(\d+) y=(\d+) z=(\d+) heat=(\d+)", log, re.M)
+        peak, level = max((start.cells[41 + 20*50 + z*2500] >> 4 & 15, z) for z in range(6, 33))
+        require(picks == [(name, "41", "20", str(level), str(peak)) for name in ("heat", "turned")],
+                "Hover moved to a different cell")
+        advanced = Reading(folder/"advanced.timber")
+        require(advanced.tick > start.tick and advanced.cells != start.cells, "Expected a changing fire")
     rows = re.findall(r"^HEATVIEW (\w+) active=(\w+) top=(\d+) columns=(\d+) peak=(\d+) display=(\w+)", log, re.M)
     markers = re.findall(r"^HEATMARK (\w+) columns=(\d+) peak=(\d+)", log, re.M)
     extra = []
@@ -41,27 +52,30 @@ def audit(folder, source):
         density, z, taint = max((a >> 3 & 7, z, a >> 6 & 7)
                                 for z, a in enumerate(start.air[38+23*50::2500]) if z >= 6)
         require(picks == [("38", "23", str(z), str(density), str(taint))], "Wrong smoke hover")
-    require([r[0] for r in rows] == ["plain", "heat", *extra, "floor", "buried", "turned", "off", "advanced"],
-            "Missing comparison")
+    expected = ["plume", "under"] if plume else ["plain", "heat", *extra, "floor", "buried", "turned", "off", "advanced"]
+    require([r[0] for r in rows] == expected, "Missing comparison")
+    if plume:
+        require([name for name, *_ in markers] == expected, "Missing plume markers")
     winds = re.findall(r"^HEATWIND (\w+) percent=(\d+) dx=(\S+) dy=(\S+) alignment=(\S+)", log, re.M)
     require([name for name, *_ in winds] == [r[0] for r in rows if r[1] == "True"],
             "Missing wind readout on a visible layer")
     require(all(float(alignment) >= .9238 for *_, alignment in winds), "Arrow points away from the wind")
     paused = {name: (round(float(x), 2), round(float(y), 2)) for name, _, x, y, _ in winds if name != "advanced"}
-    require(paused["heat"] != paused["turned"], "Arrow did not rotate with the paused map")
+    if not plume:
+        require(paused["heat"] != paused["turned"], "Arrow did not rotate with the paused map")
     for name, active, top, count, peak, display in rows:
         require((folder/f"{name}.png").is_file(), "Missing view")
         if name in ("plain", "off"):
             require(active == "False" and display == "None", "Heat still visible")
             continue
         require(active == "True", "Heat toggle cleared")
-        cut = {"floor": 5, "lowHeat": 5, "lowFire": 5, "lowSmoke": 5, "buried": 3}.get(name)
+        cut = {"under": 15, "floor": 5, "lowHeat": 5, "lowFire": 5, "lowSmoke": 5, "buried": 3}.get(name)
         require(int(top) == cut if cut is not None else int(top) >= 15, "Unexpected level")
         snapshot = advanced if name == "advanced" else start
-        end = (int(top)+1)*2500
+        end = (int(top)+1)*size*size
         if name in ("fire", "lowFire"):
             values = [c >> 13 if c & 15 else 0 for c in snapshot.cells[:end]]
-        elif name in ("smoke", "lowSmoke", "restoredAir"):
+        elif name in ("smoke", "lowSmoke", "restoredAir", "plume", "under"):
             values = [a >> 3 & 7 for a in snapshot.air[:end]]
         elif name == "taint":
             values = [a >> 6 & 7 if a & 56 else 0 for a in snapshot.air[:end]]
@@ -70,17 +84,17 @@ def audit(folder, source):
         exposed = {i: v for i, v in enumerate(values) if v and (i >= len(terrain) or terrain[i] == "0")}
         overlay = {}
         if markers:
-            if name in ("smoke", "lowSmoke", "restoredAir"):
+            if name in ("smoke", "lowSmoke", "restoredAir", "plume", "under"):
                 marks = [a >> 6 & 7 if a & 56 else 0 for a in snapshot.air[:end]]
             else:
                 marks = [c >> 13 if c & 15 else 0 for c in snapshot.cells[:end]]
             overlay = {i: v for i, v in enumerate(marks) if v and (i >= len(terrain) or terrain[i] == "0")}
             _, marked, strongest = next(r for r in markers if r[0] == name)
-            require(int(marked) == len({i % 2500 for i in overlay}) and
+            require(int(marked) == len({i % (size*size) for i in overlay}) and
                     int(strongest) == max(overlay.values(), default=0), f"Wrong markers in {name}")
         require(display == ("Flex" if exposed or overlay else "None"), "Wrong visibility")
-        require(int(count) == len({i % 2500 for i in exposed}) and int(peak) == max(exposed.values(), default=0),
-                f"{name} projected {count} columns at peak {peak}, expected {len({i % 2500 for i in exposed})} at {max(exposed.values(), default=0)}")
+        require(int(count) == len({i % (size*size) for i in exposed}) and int(peak) == max(exposed.values(), default=0),
+                f"{name} projected {count} columns at peak {peak}, expected {len({i % (size*size) for i in exposed})} at {max(exposed.values(), default=0)}")
         print(f"{name} verified at level {top} with {count} columns and peak {peak}")
 
 

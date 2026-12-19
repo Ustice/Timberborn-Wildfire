@@ -26,6 +26,9 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
     public void Observe(Action<string> checkpoint, Action quit)
     {
         if (sparks.Active) { sparks.Observe(checkpoint, quit); return; }
+        if (frame == 0 && File.ReadAllText(Path.Combine(GroveDrill.Directory, "heat-view")) == "plume")
+            plume = true;
+        if (plume) { ObservePlume(checkpoint, quit); return; }
         if (frame >= 241)
         {
             if (Time.unscaledTime > deadline) throw new TimeoutException("Heat did not advance");
@@ -92,6 +95,31 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
         }
     }
 
+    private bool plume;
+
+    private void ObservePlume(Action<string> checkpoint, Action quit)
+    {
+        switch (++frame)
+        {
+            case 1:
+                camera.RestoreState(new CameraState(new Vector3(65, 16, 54), .6f, 3, 58));
+                levels.ResetMaxVisibleLevel();
+                toggle = (Toggle)typeof(HeatView).GetField("_toggle", Private).GetValue(view);
+                break;
+            case 16: toggle.value = true; break;
+            case 20: Select("Air"); break;
+            case 36: Capture("plume"); break;
+            case 40: levels.SetMaxVisibleLevel(15); break;
+            case 56: Capture("under"); break;
+            case 60:
+                levels.ResetMaxVisibleLevel();
+                toggle.value = false;
+                checkpoint("after-view");
+                break;
+            case 70: quit(); break;
+        }
+    }
+
     private void Select(string layer)
     {
         var legend = (VisualElement)typeof(HeatView).GetField("_legend", Private).GetValue(view);
@@ -138,6 +166,15 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
             CheckWind(name);
             var markers = (FieldColumns)tiles.GetType().GetField("_markers", Private).GetValue(tiles);
             Debug.Log($"HEATMARK {name} columns={markers.Readings.Count} peak={markers.Peak}");
+        }
+        if (name == "plume")
+        {
+            Vector2 point = Camera.main.WorldToViewportPoint(new Vector3(65.5f, 16.05f, 54.5f));
+            typeof(HeatView).GetMethod("ReadPointer", Private).Invoke(view, new object[] { point });
+            var hover = typeof(HeatView).GetField("_hover", Private).GetValue(view);
+            var smoke = Background();
+            var taint = (FieldColumns.Reading)hover.GetType().GetProperty("Marker").GetValue(hover);
+            Debug.Log($"PLUMEPICK x={smoke.X} y={smoke.Y} smoke={smoke.Smoke},{smoke.Contamination},{smoke.Z} taint={taint.Smoke},{taint.Contamination},{taint.Z}");
         }
         if (name is "heat" or "turned")
         {
