@@ -1,0 +1,81 @@
+#!/bin/zsh -f
+# Offline Mac smoke tests. Use real plutil, zip, checksum and file operations.
+emulate -LR zsh
+set -eu -o pipefail
+updater="${0:A:h}/Update-Wildfire.command"
+HOME=$(mktemp -d)
+export HOME
+trap 'rm -rf "$HOME"' EXIT
+cd "$HOME"
+app="$HOME/Library/Application Support/Steam/steamapps/appmanifest_1062090.acf"
+base="$HOME/Documents/Timberborn"
+target="$base/Mods/Wildfire"
+mkdir -p "${app:h}" Wildfire/{ComputeShaders,Scripts}
+print '{"Id":"JasonKleinberg.Wildfire","Version":"0.1.0.7"}' > Wildfire/manifest.json
+print bundle > Wildfire/ComputeShaders/wildfire_compute_mac
+for part in Core Timberborn; do print code > "Wildfire/Scripts/Wildfire.$part.dll"; done
+zip -qr package.zip Wildfire
+hash=$(shasum -a 256 package.zip | cut -c1-64)
+name="Wildfire-0.1.0.7-macOS-${hash[1,12]}.zip"
+print "$hash  $name" > SHA256.txt
+print '<meta name="wildfire-playtest" content="0.1.0.7">' > page
+print "<a class=\"download\" href=\"https://github.com/Ustice/Timberborn-Wildfire/releases/download/0.1.0.7/$name\">" >> page
+
+# Substitute the network, terminal and Steam only in this private copy.
+cat > test.command <<'STUB'
+pgrep() { [[ -e running ]]; }
+osascript() {
+  print quit >> calls
+  [[ ! -e refuse ]] || return 1
+  rm running
+}
+open() {
+  [[ "$*" == steam://rungameid/1062090 && ! -e running ]] || return 1
+  print launch >> calls
+  touch running
+}
+sleep() { :; }
+curl() {
+  local last="${@[-1]}"
+  case "${@[-3]}" in
+    */playtest/) cp page "$last" ;;
+    */SHA256.txt) cp SHA256.txt "$last" ;;
+    *.zip) cp package.zip "$last" ;;
+    *) return 1 ;;
+  esac
+}
+STUB
+sed 's|</dev/tty||' "$updater" >> test.command
+run_update() { /bin/zsh -f test.command "$@" >result 2>&1 || { cat result; return 1; }; }
+reject() {
+  if /bin/zsh -f test.command >result 2>&1; then print "Unexpected success"; exit 1; fi
+  grep -Fq "$1" result || { cat result; exit 1; }
+}
+
+print '"UserConfig"\n"BetaKey" "experimental"\n"MountedConfig"' > "$app"
+reject 'Select Timberborn Experimental'
+print '"BetaKey" "experimental"' >> "$app"
+run_update
+diff -qr Wildfire "$target"
+[[ "$(cat calls)" == launch ]]
+mv "$target" "$target 2"
+rm "$target 2/ComputeShaders/wildfire_compute_mac"
+reject 'Cancelled' <<< n
+touch refuse
+reject 'Quit Timberborn yourself' <<< y
+rm refuse
+[[ -d "$target 2" && ! -e "$target" && "$(cat calls)" == $'launch\nquit' ]]
+run_update <<< y
+diff -qr Wildfire "$target"
+[[ -d "$base/Wildfire Backups" && "$(cat calls)" == $'launch\nquit\nquit\nlaunch' ]]
+run_update <<< y
+grep -q 'already installed' result
+[[ "$(tail -2 calls)" == $'quit\nlaunch' ]]
+rm running calls
+run_update --install-only
+[[ ! -e calls ]]
+print damage >>package.zip
+reject 'checksum failed'
+[[ ! -e calls ]]
+diff -qr Wildfire "$target"
+print 'Passed Mac install, restart, no-op, repair, cancellation and failed verification.'

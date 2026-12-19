@@ -5,14 +5,77 @@ set -eu -o pipefail
 umask 077
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 fail() { print -u2 -r -- "Wildfire update stopped. $*"; exit 1; }
-idle() {
-  if pgrep -x Timberborn >/dev/null; then fail "Quit Timberborn and try again."; fi
+running() { pgrep -x -u "$UID" Timberborn >/dev/null; }
+available() {
   [[ ! -e "$HOME/Library/Application Support/Timberborn/WildfireQA/locks/build-deploy.lock" ]] || fail "A playtest is running."
+}
+idle() {
+  available
+  if running; then fail "Quit Timberborn and try again."; fi
+}
+confirm() {
+  local answer
+  print -r -- "$1 [y/N]"
+  read -r answer </dev/tty && [[ "$answer" == [yY] ]] || fail "Cancelled."
+}
+check_branch() {
+  local manifest="$HOME/Library/Application Support/Steam/steamapps/appmanifest_1062090.acf"
+  local hint="Select Timberborn Experimental in Steam and let Steam finish updating."
+  if [[ -r "$manifest" ]]; then
+    # Check the installed branch as well as the selection when both are present.
+    awk '
+      tolower($1) == "\"mountedconfig\"" { mounted = 1 }
+      tolower($1) == "\"betakey\"" {
+        if (tolower($2) != "\"experimental\"") exit 1
+        selected = 1
+        if (mounted) installed = 1
+      }
+      END { if (!selected || (mounted && !installed)) exit 1 }
+    ' "$manifest" || fail "$hint"
+  else
+    confirm "Can't verify the Steam library. Is Timberborn updated and set to Experimental?"
+  fi
+}
+prepare_game() {
+  available
+  if running; then
+    [[ "$play" == yes ]] || fail "Quit Timberborn and try again."
+    confirm "Save your settlement first. Quit Timberborn and reopen it after installing Wildfire $version?"
+    available
+    if running; then
+      osascript -e 'if application "Timberborn" is running then tell application "Timberborn" to quit' ||
+        fail "Quit Timberborn yourself and try again."
+      for attempt in {1..60}; do
+        running || break
+        sleep 1
+      done
+      # Let Steam register the exit before asking it to start again.
+      if ! running; then sleep 3; fi
+    fi
+  fi
+  idle
+}
+launch_game() {
+  [[ "$play" == yes ]] || return 0
+  available
+  if running; then return 0; fi
+  print 'Starting Timberborn through Steam. Enable Wildfire in Mods and use a separate save.'
+  open 'steam://rungameid/1062090' || fail "Wildfire is installed. Start Timberborn through Steam."
+  for attempt in {1..45}; do
+    if running; then print 'Timberborn started.'; return 0; fi
+    sleep 1
+  done
+  print 'Wildfire is installed. If Timberborn has not started, check Steam and launch it there.'
 }
 fetch() { curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 180 "$1" -o "$2"; }
 identity() { plutil -extract Id raw -o - "$1/manifest.json"; }
-idle
-(( $# == 0 )) || fail "Run without arguments to install the current Mac playtest."
+play=yes
+if (( $# )); then
+  [[ $# == 1 && "$1" == --install-only ]] || fail "Usage: Update-Wildfire.command [--install-only]"
+  play=no
+fi
+available
+if [[ "$play" == yes ]]; then check_branch; else idle; fi
 base="$HOME/Documents/Timberborn"
 mods="$base/Mods"
 target="$mods/Wildfire"
@@ -54,7 +117,6 @@ kit="$temp/Wildfire"
    $(plutil -extract Version raw -o - "$kit/manifest.json") == "$version" &&
    -s "$kit/Scripts/Wildfire.Timberborn.dll" && -s "$kit/Scripts/Wildfire.Core.dll" &&
    -s "$kit/ComputeShaders/wildfire_compute_mac" ]] || fail "Unexpected package contents."
-idle
 mkdir -p "$mods"
 for manifest in "$mods"/*/manifest.json(N); do
   [[ $(identity "${manifest:h}" 2>/dev/null) == "$id" ]] || continue
@@ -63,18 +125,22 @@ for manifest in "$mods"/*/manifest.json(N); do
   [[ ! -L "$previous" && ! -L "$manifest" ]] || fail "Move the linked copy outside Mods manually."
 done
 [[ ! -e "$target" || "$previous" == "$target" ]] || fail "Cannot identify the existing Wildfire folder."
+prepare_game
 if [[ -n "$previous" ]]; then
   if [[ "$previous" == "$target" ]] && diff -qr "$target" "$kit" >/dev/null; then
     print "Wildfire $version is already installed."
+    launch_game
     exit 0
   fi
   backups="$base/Wildfire Backups"
   mkdir -p "$backups"
   backup="$(mktemp -d "$backups/$(date +%Y%m%d-%H%M%S).XXXXXXXX")/${previous:t}"
+  idle
   mv "$previous" "$backup"
   print -r -- "Previous copy saved in $backup"
 fi
 [[ ! -e "$target" && ! -L "$target" ]] || fail "Mods changed during the update. Check $mods."
+idle
 mv "$kit" "$target"
 if ! unzip -q "$temp/kit.zip" -d "$temp" || ! diff -qr "$kit" "$target" >/dev/null; then
   failed="$(mktemp -d "$base/Wildfire-check-failed.XXXXXXXX")"
@@ -83,4 +149,4 @@ if ! unzip -q "$temp/kit.zip" -d "$temp" || ! diff -qr "$kit" "$target" >/dev/nu
 fi
 installed=yes
 print -r -- "Installed Wildfire $version in $target"
-print 'Launch Timberborn on the Experimental branch and enable Wildfire. Keep a separate copy of your save.'
+launch_game
