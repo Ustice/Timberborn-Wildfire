@@ -28,7 +28,7 @@ Select a building to check the result. **Partly wet base** means some of the rem
 
 **What is in storage?** Select a building or a pile recovered from demolition to see what could make a fire worse. The panel shows amounts for highly flammable goods, goods that can explode and goods that can spread contamination. A reservation still leaves the goods in the building until a hauler picks them up. An empty tank or a filter alone gives no warning. These are risks if a fire arrives. They do not cause extra ignition rolls.
 
-**Heat view.** The toggle beside the water and stockpile controls opens **Heat**, **Smoke** and **Fire risk** without requiring a building. All three show current wind strength. The gold arrow points downwind and rotates with the camera, even on pause. Still air hides the arrow. Wind can shift after ignition. Each tile shows the strongest exposed reading for the selected map up to the visible level. If readings tie, the uppermost wins. Hover to see the value and height. Select **Find heat** to center the camera on the hottest visible tile, even while paused. The button disappears when the visible levels are cold. Lower the level to inspect a road beneath a hot plume. Zero is clear, amber is warm and the hottest areas fade from red to cream. A cold stand of dry trees can still ignite. Treat ignition risk and current heat as separate questions.
+**Heat view.** The toggle beside the water and stockpile controls opens **Heat**, **Smoke** and **Fire risk** without requiring a building. All three show current wind strength. Fire risk adds moving wind streaks and counts posts on watch and posts needing attention. The streaks show prevailing wind, independent of local obstacles. The gold arrow points downwind and rotates with the camera, even on pause. Still air hides the arrow. Wind can shift after ignition. Each tile shows the strongest exposed reading for the selected map up to the visible level. If readings tie, the uppermost wins. Hover to see the value and height. Select **Find heat** to center the camera on the hottest visible tile, even while paused. The button disappears when the visible levels are cold. Lower the level to inspect a road beneath a hot plume. Zero is clear, amber is warm and the hottest areas fade from red to cream. A cold stand of dry trees can still ignite. Treat ignition risk and current heat as separate questions.
 
 **Active fire.** Gold markers on Heat show burning tiles. Choose **Find fire** to locate the strongest flame with fuel left, from 1 to 7. A roof or canopy can keep burning after the trunk or ground floor goes out. Lower the cutaway to check the base. If every exposed flame is above the cutaway, the legend shows the lowest level that will reveal one. Heat shading can remain after the markers disappear.
 
@@ -143,7 +143,7 @@ Feed smoke into the same atmosphere as a forest fire so wind, exposure, visibili
 
 Check one native core, placed explosives and a storage fire separately. Each explosion must contribute once, including when Wildfire itself requested the game effect. Watch the plume drift across a sensor, then verify that it clears. Save during the smoke and reload. The plume should persist without replaying the explosion. Keep smoke quantity separate from contamination.
 
-Use the unstable core as a reference for how clearly Timberborn warns the player of danger. Give the player time to react by changing the settlement. Compare an empty warehouse with one holding Explosives, and a water tank with a tank holding oil. Hover over the storage bar to check the fire hazard of the actual contents. The hint updates with deliveries and pickups. Workshops and recovered piles show their warnings inline.
+Use the unstable core as a reference for how clearly Timberborn warns the player of danger. Give the player time to react by changing the settlement. Compare an empty warehouse with one holding Explosives, and a water tank with a tank holding oil. Hover over the storage bar to check the fire hazard of the actual contents. The hint updates with deliveries and pickups. Workshops and recovered piles show short hazard names. Hover to see the affected goods and quantities.
 
 The owned storage adapter calls the game’s explosion service and queues heat with one dense smoke source when fire consumes Explosives. Verify this in a copied settlement before adding a second effect. Check the behavior of the infrastructure settings, paused buildings, reserved goods, removal, rebuilding and saving during the warning. Require a single outcome per inventory loss. A reload should never replay the loss.
 
@@ -213,9 +213,7 @@ The review checks for explosive and contaminated stock in the selection, on an a
 
 When selected or adjacent fuel can emit toxic smoke, the review counts living crops and trees within ten horizontal tiles of those sources. Each plant counts once per group. A positive projection along the current wind from any source in range puts it downwind. The search radius keeps the warning local. Pollution can travel farther and wind can change. No plant is guaranteed to survive or die. The dialog checks the current conditions again at confirmation.
 
-## Planning and recovery proposals
 
-- **Wind direction** could appear as subtle moving streaks on Fire Risk. Hide the streaks in calm air. Consider a separate optional wind overlay and a standalone compass for players who rotate the camera.
 
 ## What the first experiment must teach us
 

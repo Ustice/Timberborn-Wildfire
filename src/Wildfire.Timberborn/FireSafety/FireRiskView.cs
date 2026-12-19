@@ -46,6 +46,8 @@ public sealed class FireRiskView
         _check = new(factory, Check);
     }
 
+    internal int ReadyPosts { get; private set; }
+    internal int CheckPosts { get; private set; }
     internal bool HasBells => _posts.Bells.Count > 0;
 
     internal void Advance(int top)
@@ -70,6 +72,7 @@ public sealed class FireRiskView
 
     private IEnumerable<bool> Survey(int top)
     {
+        int readyCount = 0, checkCount = 0;
         _coverage.Next.Clear();
         _check.Next.Clear();
         _nextWater.Clear();
@@ -98,11 +101,14 @@ public sealed class FireRiskView
         _coverage.Next.ExceptWith(_nextWater);
         _check.Next.ExceptWith(_nextWater);
         if (!_water.SetEquals(_nextWater)) (_water, _nextWater) = (_nextWater, _water);
+        ReadyPosts = readyCount;
+        CheckPosts = checkCount;
         _coverage.Show();
         _check.Show();
 
         void Add(Vector3 center, int radius, bool ready)
         {
+            if (ready) readyCount++; else checkCount++;
             var tiles = ready ? _coverage.Next : _check.Next;
             foreach (var cell in FireResponseCoverage.Surfaces(_surfaces, _map.TotalSize, center, radius))
                 if (cell.z <= top) tiles.Add(cell);
@@ -142,6 +148,7 @@ public sealed class FireRiskView
     {
         if (!_top.HasValue) return;
         _top = null;
+        ReadyPosts = CheckPosts = 0;
         _ranges?.Dispose();
         _ranges = null;
         _sources?.Dispose();

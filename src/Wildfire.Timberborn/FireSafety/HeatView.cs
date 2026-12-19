@@ -28,6 +28,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     private readonly CameraService _camera;
     private readonly SparkFinder _sparks;
     private readonly FireRiskView _risk;
+    private readonly WindStreaks _streaks = new();
     private FieldLegend _controls = null!;
     private readonly ILevelVisibilityService _levels;
     private readonly ITerrainService _terrain;
@@ -116,6 +117,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         // Absolute-items sits in front of the toolbar and entity panels.
         // Put the map beneath the other children of the same game UI.
         _legend.parent.parent.Insert(0, _tiles);
+        _legend.parent.parent.Insert(1, _streaks);
         _shown = true;
     }
 
@@ -136,6 +138,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         _legend.style.display = enabled ? DisplayStyle.Flex : DisplayStyle.None;
         _tiles.style.display = DisplayStyle.None;
         _risk.Hide();
+        _streaks.Hide();
         _pickups = null;
         _controls.Present(null);
         _sparks.Reset(false, _levels.MaxVisibleLevel);
@@ -180,6 +183,8 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         {
             _sparks.Advance(top);
             _risk.Advance(top);
+            _streaks.Advance(_wind.CurrentWind);
+            _controls.ShowCoverage(_risk.ReadyPosts, _risk.CheckPosts);
             if (_top != top || !ReferenceEquals(_pickups, _risk.Pickups))
             {
                 _pickups = _risk.Pickups;
@@ -204,6 +209,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
             _controls.Present(null, unavailable: _runtime.MissingComputeBundle ? "Wildfire.HeatView.MissingBundle" :
                 _runtime.InitializationFailure != null ? "Wildfire.HeatView.Failed" : null);
             _risk.Hide();
+            _streaks.Hide();
             _pickups = null;
             if (_revision >= 0) _sparks.Reset(false, top);
             _revision = -1;
@@ -237,9 +243,11 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         _runtime.FadeFireEffects = false;
         _fadeRoot?.RemoveFromHierarchy();
         _risk.Hide();
+        _streaks.Hide();
         _sparks.Cancel();
         _root?.RemoveFromHierarchy();
         _legend?.RemoveFromHierarchy();
         _tiles?.RemoveFromHierarchy();
+        _streaks.RemoveFromHierarchy();
     }
 }

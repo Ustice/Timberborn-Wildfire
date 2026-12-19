@@ -20,6 +20,8 @@ internal sealed class FieldLegend
     private readonly VisualElement _scale = new() { pickingMode = PickingMode.Ignore };
     private readonly VisualElement _risk = new();
     private readonly VisualElement _water;
+    private readonly Label _readyPosts, _checkPosts;
+    private (int Ready, int Check) _posts = (-1, -1);
     private FieldPeaks? _peaks;
 
     internal VisualElement Root { get; } = FirePanel.Section("WildfireHeatLegend");
@@ -55,8 +57,12 @@ internal sealed class FieldLegend
         _risk.name = "WildfireRiskKey";
         _risk.style.flexDirection = FlexDirection.Row;
         _risk.style.flexWrap = Wrap.Wrap;
-        _risk.Add(Key("Watch", FireRiskView.Coverage));
-        _risk.Add(Key("Check", FireRiskView.Check));
+        var watch = Key("Watch", FireRiskView.Coverage);
+        var check = Key("Check", FireRiskView.Check);
+        _readyPosts = watch.Q<Label>();
+        _checkPosts = check.Q<Label>();
+        _risk.Add(watch);
+        _risk.Add(check);
         _risk.Add(Key("Spark", FireRiskView.Spark));
         _water = Key("Water", FireRiskView.Water);
         _risk.Add(_water);
@@ -84,6 +90,14 @@ internal sealed class FieldLegend
         text.text = _loc.T("Wildfire.Risk." + key);
         item.Add(text);
         return item;
+    }
+
+    internal void ShowCoverage(int ready, int check)
+    {
+        if (_posts == (ready, check)) return;
+        _posts = (ready, check);
+        _readyPosts.text = $"{_loc.T("Wildfire.Risk.Watch")} · {ready}";
+        _checkPosts.text = $"{_loc.T("Wildfire.Risk.Check")} · {check}";
     }
 
     internal void ShowRisk(bool water)

@@ -172,7 +172,9 @@ public sealed partial class SparkWatch(EntityRegistry entities, EntitySelectionS
         bool visible = Read<VisualElement>("_panel").resolvedStyle.display == DisplayStyle.Flex &&
             label.resolvedStyle.display == DisplayStyle.Flex;
         bool stored = selected.GetComponent<Stockpile>();
-        var text = stored ? HoverStockBar() : label.text;
+        var text = stored ? Hover(Read<VisualElement>("_stockBar")) : visible ? Hover(label) : string.Empty;
+        if (visible && (label.text.Contains("Wildfire.") || label.text.Contains("\n") || label.text == text))
+            throw new InvalidDataException("Expected compact hazards at " + name);
         if (Read<BlockObject>("_block") != selected || visible != (!stored && lines.Length > 0) ||
             text != string.Join("\n", lines) || text.Contains("Wildfire.Stock.") || text.Contains("Good."))
             throw new InvalidDataException("Wrong stock warning at " + name);
@@ -180,14 +182,13 @@ public sealed partial class SparkWatch(EntityRegistry entities, EntitySelectionS
         FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"stock-{name}.png"));
     }
 
-    private string HoverStockBar()
+    private string Hover(VisualElement bar)
     {
-        var bar = Read<VisualElement>("_stockBar");
         if (bar == null || bar.worldBound.width <= 0)
-            throw new InvalidDataException("Missing native stock bar");
+            throw new InvalidDataException("Missing hazard tooltip target");
         var target = bar.panel.Pick(bar.worldBound.center);
         if (target != bar && (target == null || !bar.Contains(target)))
-            throw new InvalidDataException("Stock bar cannot receive a hover");
+            throw new InvalidDataException("Hazard details cannot receive a hover");
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var registrar = Read<object>("_tips");
         var tooltip = registrar.GetType().GetField("_tooltip", flags).GetValue(registrar);

@@ -25,7 +25,8 @@ public sealed class FireConditionFragment : IEntityPanelFragment
     private readonly SelectedStockWarnings _stock = new();
     private readonly ITooltipRegistrar _tips;
     private StockBar? _stockBar;
-    private string? _stockHint;
+    private bool _onStockBar;
+    private string _stockHint = string.Empty;
     private Label _warning = null!;
     private bool _hasCondition;
     private VisualElement _panel = null!, _fill = null!, _gauge = null!;
@@ -46,6 +47,8 @@ public sealed class FireConditionFragment : IEntityPanelFragment
         _label = FirePanel.Text();
         _spark = FirePanel.Text();
         _warning = FirePanel.Text();
+        _warning.pickingMode = PickingMode.Position;
+        _tips.RegisterUpdatable(_warning, () => _stockHint);
         _warning.style.color = (Color)new Color32(255, 188, 108, 255);
         _fuel = FirePanel.Text();
         _fuel.style.color = (Color)new Color32(239, 190, 106, 255);
@@ -78,7 +81,7 @@ public sealed class FireConditionFragment : IEntityPanelFragment
         if (!_plant && _entity)
         {
             _stock.Watch(_entity);
-            if (entity.GetComponent<Stockpile>() && BindStockBar()) _stockHint = string.Empty;
+            _onStockBar = entity.GetComponent<Stockpile>() && BindStockBar();
         }
         _source = entity.GetComponent<NaturalIgnitionSource>();
         UpdateFragment();
@@ -96,7 +99,7 @@ public sealed class FireConditionFragment : IEntityPanelFragment
             var bar = fragment.Q<StockBar>("ProgressBar");
             if (bar is null) continue;
             _stockBar = bar;
-            _tips.RegisterUpdatable(bar, () => _runtime.FireResponseEnabled ? _stockHint ?? string.Empty : string.Empty);
+            _tips.RegisterUpdatable(bar, () => _onStockBar && _runtime.FireResponseEnabled ? _stockHint : string.Empty);
             return true;
         }
         return false;
@@ -105,7 +108,8 @@ public sealed class FireConditionFragment : IEntityPanelFragment
     public void ClearFragment()
     {
         _stock.Clear();
-        _stockHint = null;
+        _stockHint = string.Empty;
+        _onStockBar = false;
         _hasCondition = false;
         _warning.text = string.Empty;
         _warning.style.display = DisplayStyle.None;
@@ -132,12 +136,12 @@ public sealed class FireConditionFragment : IEntityPanelFragment
         if (!fieldChanged && !_stock.Dirty) return;
         if (_stock.Dirty)
         {
-            var text = string.Join("\n", _stock.Read().Select(Describe));
-            if (_stockHint is not null) _stockHint = text;
-            else
+            var warnings = _stock.Read();
+            _stockHint = string.Join("\n", warnings.Select(Describe));
+            if (!_onStockBar)
             {
-                _warning.text = text;
-                _warning.style.display = text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                _warning.text = string.Join(" · ", warnings.Select(w => _loc.T(w.Key + ".Short")).Distinct());
+                _warning.style.display = warnings.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             }
         }
         if (fieldChanged) UpdateCondition(_entity, _block, paused);
