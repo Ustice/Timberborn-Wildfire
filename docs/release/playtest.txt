@@ -54,7 +54,11 @@ each speed before lighting anything. Watch a walking beaver. If the
 movement skips, does it happen regularly, only at shift changes or
 when a plant appears? Include the speed in your report.
 
-Pause and open Heat view. On the Heat tab, choose “Dead plants” or
+Pause and press H to open Heat view. Press H again to close it.
+To change the shortcut, find “Toggle heat view” under Key bindings
+→ User interface. Hover over the button to check the current key.
+
+On the Heat tab, choose “Dead plants” or
 “Workshops” under “Spark risks”. Click again to visit the next risk.
 Try lowering the cutaway to check the floors below. Can you tell how
 to prevent a spark from the selected plant or workshop?

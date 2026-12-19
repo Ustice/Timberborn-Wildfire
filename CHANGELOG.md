@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Press **H** to show or hide Heat view. Change the shortcut under **Key bindings → User interface**. The button now shows the action and current shortcut in the same format as Hide water.
+
 - Fixed a load failure when a settlement changed while Wildfire was unavailable. New plants or logs left behind by a felled tree could prevent Heat view, ground ash and construction safety from starting. Wildfire now checks those changes against the settlement and keeps the saved fire and damage history.
 
 - Wildfire now looks up its shader files in the folder Timberborn actually loaded. Heat view reports a missing compute bundle, and construction sites distinguish unavailable readings from unsafe heat.

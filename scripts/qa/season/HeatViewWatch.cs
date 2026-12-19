@@ -55,6 +55,9 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
                 levels.ResetMaxVisibleLevel();
                 toggle = (Toggle)typeof(HeatView).GetField("_toggle", Private).GetValue(view);
                 if (toggle.panel == null || toggle.value) throw new InvalidDataException("Expected mounted heat toggle off");
+                // A missing key blueprint leaves a usable mouse button. Catch that packaging failure too.
+                if (typeof(HeatView).GetField("_binding", Private).GetValue(view) == null)
+                    throw new InvalidDataException("Heat view shortcut not bound");
                 break;
             case 16: Capture("plain"); break;
             case 20: toggle.value = true; break;

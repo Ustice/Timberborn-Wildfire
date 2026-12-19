@@ -15,6 +15,12 @@ In the Mac playtest, **Folktails benefit from a short trip to the bank. Iron Tee
 
 Both crews can throw water up to two levels above the path. During a large fire they check up to 32 burning cells at a time. If the nearest flames are too high, give the crew time to find a lower part of the fire. A path up the hillside can put more of the fire within reach.
 
+## Reading the fire
+
+Press **H** or click the Heat view button beside the other view controls. Switch between **Heat**, **Fire**, **Smoke** and **Contamination**. The arrow shows which way the wind blows. Lower the cutaway to check for heat beneath a platform or smoke along a path.
+
+Press **H** again to close the view. To choose a different key, go to **Key bindings → User interface → Toggle heat view**. Hover over the button to see the current shortcut.
+
 ## Protecting a bakery
 
 Check **Heat → Workshops** for a dry, working Bakery. Pause it to prevent a spark there. A full output inventory also stops production, but a hauler can make room for a new batch at any time.
