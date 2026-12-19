@@ -3015,6 +3015,24 @@ The private prototype now looks for pairs of dry, open posts one level apart nea
 - We removed the unstaffed Forester through Timberborn on a disposable copy and reloaded the resulting ignition checkpoint. Twelve workplaces remained opted in, nine staffed. There was no route from the first volunteer’s workplace to the nearest upper post. The next usable pair avoided a 19.07-tile walk around the ledge.
 - The [inventory observer](../../scripts/qa/season/BucketLiftWatch.cs) independently saw two clear exchanges at steps 15 and 18, at distances of 1.46 and 1.49 tiles. Two shore fills paid for throws at 16 and 20. The last flames were visible at 19. All three volunteers were off duty by step 22 after 53 combined steps and had their original jobs at dawn. Only two already dead pines took damage. Heat and smoke cleared by 25.
 
-The 12-workplace copy needs its own roster check. The ordinary trial still requires 13 and rejects undeclared handoffs. Changing the layout and reloading can change paths and timing. A comparison with runners on the same open layout is needed to measure the benefit.
+### December 19 · Same ledge, different response
 
-The panel described carriers as detouring and omitted the waiting volunteer. The step-10 checkpoint saved the waiting worker’s post and return assignment but no relay partnership. Test recall and reload with a full bucket en route before enabling this for players. The public build still uses runners.
+All three Folktails trials used the same native ignition checkpoint with the Forester removed. The bell had three volunteer slots, 12 participating workplaces and tank backup off. Each trial began with the same fire field, and the fields agreed until the first throw in the relay trial. We followed every bucket and duty change for 431 steps to dawn. The private comparison checked for 12 workplaces and no Forester. The standard 13-workplace launcher rejected this modified district as expected.
+
+| Response | First throw | Peak burning cells | Last step with flames | Shore fills / throws / deposits | Volunteer time in fire steps |
+| --- | ---: | ---: | ---: | --- | ---: |
+| Public 0.1.0.93 runners | 40 | 12 | 93 | 15 / 5 / 10 | 288 |
+| Private ledge relay | 16 | 2 | 19 | 2 / 2 / 0 | 53 |
+| Private relay with receiver recalled | 38 | 12 | 103 | 16 / 5 / 11 | 295 |
+
+The first three public runners turned back with water at step 20 when smoke blocked a throwing spot. The relay reached the fire before that closure. Only two already dead pines took damage with the relay, compared with seven in each other run. No living trees died. These results describe a single long detour and one wind direction. The time saved on short routes remains unmeasured.
+
+At step 12 in the recall trial the receiver’s workplace withdrew permission. The empty receiver left the post immediately and was off duty by 20, when the workplace opted back in. Both carriers arrived at the abandoned post, kept their buckets and tried to deliver on foot. Smoke turned both back at 20. They were empty and off duty by 25. Nobody passed water to a missing worker. All three trials ended with empty packs.
+
+### December 19 · Saving a relay in progress
+
+At step 10 one volunteer waited above the ledge, one carried a full bucket toward the lower post and one was fetching water. The first private reload lost the partnership. The carrier returned the water, but the empty receiver went off duty at 18 with a return destination still assigned. The assignment was present in saves at 20 and 50. The [district audit](../../scripts/qa/season/district.py) now rejects that combination. A volunteer still carrying unused water can legitimately need a return destination after leaving duty.
+
+The revised private prototype saves the post and reconnects the three workers after load. The waiting volunteer received the saved bucket at 15 and a newly filled bucket at 18. Both throws matched the uninterrupted run in worker, target and step. The first carrier’s original workshop was producing again at 21. All three kept their jobs and had no outstanding assignment at dawn.
+
+The strict field comparison found differences in three of 422 observations. Only the terrain bit at a single cold, wet carrot plot differed at steps 35, 43 and 44. The crop was replaced in both runs and its growth differed slightly at dawn. Every heat, flame, fuel and water reading matched. The bell panel showed the waiting receiver but briefly reported the second carrier as detouring at 15 and 16. A follow-up label change still needs an in-game check. The public build still uses runners.
