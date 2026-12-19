@@ -26,14 +26,21 @@ public sealed partial class BorrowedDutyExecutor
     private static readonly PropertyKey<Vector3> ShoreKey = new("Shore");
     private static readonly PropertyKey<Inventory> TankKey = new("BackupTank");
     private static readonly PropertyKey<Vector3> TankAccessKey = new("TankAccess");
+    private static readonly PropertyKey<FireBellStation> ReturningBellKey = new("ReturningBell");
     private SavedWaterTrip? _deliveryOnLoad;
+    private FireBellStation? _returningBell;
 
+    private bool WalkingHome => _waterIntent && !_returnOnly && Phase == BorrowedDutyPhase.Returning;
     private bool BeforePickup => Phase is BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit;
     private bool ActiveDelivery => _waterIntent && !_returnOnly && !CancellationRequested &&
         (BeforePickup || Phase is BorrowedDutyPhase.ApproachingFire or BorrowedDutyPhase.AwaitingApplication);
 
     private void SaveDelivery(IObjectSaver state)
     {
+        // An empty walk home still occupies a crew slot. Store just its
+        // bell, never a spent target, pickup or recovery destination.
+        if (WalkingHome && (_waterTrip?.Bell ?? _returningBell) is { } station && station)
+            state.Set(ReturningBellKey, station, _references.Of<FireBellStation>());
         if (!ActiveDelivery) return;
         var plan = _deliveryOnLoad; // A second save can happen before the first owned tick.
         if (_waterTrip is { Bell: { } bell } trip)
@@ -73,6 +80,9 @@ public sealed partial class BorrowedDutyExecutor
     private void LoadDelivery(IObjectLoader state)
     {
         _deliveryOnLoad = null;
+        _returningBell = null;
+        if (WalkingHome && state.Has(ReturningBellKey))
+            state.GetObsoletable(ReturningBellKey, _references.Of<FireBellStation>(), out _returningBell);
         if (!ActiveDelivery || !state.Has(BellKey)) return;
         state.GetObsoletable(BellKey, _references.Of<FireBellStation>(), out var bell);
         if (bell is null) return;
@@ -105,10 +115,13 @@ public sealed partial class BorrowedDutyExecutor
     // The bell can offer vacant slots before all three native executors
     // receive their first tick. Count the saved trip without moving the worker
     // or touching its inventory. ResumeDelivery still validates every binding.
-    internal bool Rejoining => _deliveryOnLoad is not null && ActiveDelivery;
+    internal bool Rejoining => _restored && WalkingHome && _returningBell is not null ||
+        _deliveryOnLoad is not null && ActiveDelivery;
 
     public void PostInitializeEntity()
     {
+        if (_returningBell is { } station && station && WalkingHome)
+            station.Mobilization.HoldPlace(this, station);
         if (_deliveryOnLoad is { Bell: var bell } && bell && ActiveDelivery)
             bell.Mobilization.HoldPlace(this, bell);
     }

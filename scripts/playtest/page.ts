@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.94", "As Folktails, make a new save just after a volunteer throws water. Reload and check the Fire Bell. The volunteer should still count toward the crew while walking home empty."],
   ["0.1.0.93", "Select a stocked warehouse during a fire. Check where the flames are after water reaches one corner. The panel can show a partly wet base that is still burning, without counting stored goods as building fuel."],
   ["0.1.0.92", "Load a save with a fire in progress and unpause. Select the red warning to find the fire. If volunteers were carrying water, check the Fire Bell for their progress."],
   ["0.1.0.91", "Reload during a shore pickup after a tank stops accepting Water. Watch the volunteer return empty to work if the tank still refuses the bucket. Other volunteers can use the Fire Bell for returns."],

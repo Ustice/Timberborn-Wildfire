@@ -60,6 +60,10 @@ volunteers. Blue means the bucket holds water. Click “Show volunteer”
 to find a runner. Can you tell when they fill the bucket, throw the
 water or bring it back? If unsafe heat closes the bell, check Heat view.
 
+Save just after a volunteer throws water. Reload and select the bell.
+The volunteer walking home empty should still count toward the crew
+until the walk ends. Older saves lack the link to the bell for this trip.
+
 For a second trial, fill a nearby tank with Water. Enable “Allow tank
 water as backup” on the bell. Check the count of open district tanks
 with spare water. A tank closed by heat should drop out of the count.

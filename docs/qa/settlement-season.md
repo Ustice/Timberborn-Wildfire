@@ -3048,3 +3048,11 @@ The empty trip had lost its connection to the bell. The same missing reference a
 In a second pair of trials the prototype saved the bell during the empty walk home. The two uninterrupted runs matched in all 432 packed fire fields. The revised replay opened with two delivering and one returning. No fourth volunteer joined. The receiver spent the first saved bucket at 16, took the second at 18 and spent it at 20. No new water was drawn. All three were off duty by 22 and kept their original jobs at dawn.
 
 The strict clock comparison still failed. Both step-15 replays opened one native tick earlier in the day, with the same fire step, phase, seed, packed cells and air. That left one more fire step before dawn. The observer now records a final dispatch coinciding with dawn before it exits. Across the revised replay’s 417 overlapping observations, three cold, wet cells differed in the terrain bit alone, at two locations. The crew and bucket checks passed independently of the clock comparison.
+
+### December 19 · An empty bucket on the way home
+
+The ordinary Folktails brigade reproduced the missing crew slot without a relay. On Mac Experimental 0.1.0.93, a save at step 40 caught one volunteer walking home empty after a throw, one delivering water and a third returning unused water independently. Reloading showed only the delivery at the bell. Two more volunteers set out at 42, putting four on duty until the first walk ended at 45.
+
+With the fix, a fresh save in the same district kept the empty runner’s bell. The panel opened with one delivering and one returning. Only one new runner left at 42. The delivery landed at 43, the empty walk ended at 45 and that worker volunteered again at 47. The independent returner deposited the spare water and was producing again at 52. Through dawn the two saved buckets and seven new shore pickups accounted for four throws and five deposits. No water or duty remained with any volunteer.
+
+Both reloads preserved the native clock and opening fire field. Later throws varied. The revised replay first differed from its uninterrupted run at step 70, when water arrived two steps earlier. The two uninterrupted runs also differed in throw timing. This checks crew membership and water conservation, without claiming identical replays. Older saves omit the bell on empty walks and still let the worker finish.

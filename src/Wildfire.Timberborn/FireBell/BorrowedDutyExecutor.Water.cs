@@ -361,6 +361,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         _movement.Stop(); _progress.Finish();
         ReleaseEmptyReturn();
         AppliedAt = null;
+        _returningBell = null;
         _waterIntent = false; _waterTrip = null; _waterRoutePending = false;
         _movement.ReleasePause();
         return ExecutorStatus.Success;
