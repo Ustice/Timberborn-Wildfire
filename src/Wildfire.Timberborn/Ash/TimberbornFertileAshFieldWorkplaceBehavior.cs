@@ -69,6 +69,9 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         }
         if (executor.TryLaunch(_workplace, _inventory, target))
         {
+            // Native gathering only knows about plant searches. A reserved,
+            // reachable ash job supersedes its last unsuccessful search.
+            _workplace.GetComponent<NothingToDoInRangeStatus>()?.DeactivateStatus();
             _policy.Started(automatic);
             return agent.GetComponent<AshHarvestBehavior>().Own(executor);
         }

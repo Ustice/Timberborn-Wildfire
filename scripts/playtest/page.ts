@@ -1,7 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
-  ["0.1.0.108", "Press H and choose Fire risk to see spark risks, response range and water access. Select a Fire Bell for its outline. Change brigade duty in Global view → Workplaces. Copy Settings now includes brigade duty and tank backup."],
+  ["0.1.0.108", "Gatherer Flags clear the idle warning when an ash trip starts. Press H for Fire risk, coverage and water access. Set brigade duty in Global view → Workplaces. Copy Settings includes brigade duty and tank backup."],
   ["0.1.0.107", "Press J to fade smoke and flames together. Press H to open Heat or Smoke. Gold markers show active flames. Purple outlines mark contaminated smoke. Hover and lower the cutaway to check the road below."],
   ["0.1.0.106", "Worked soil turns brown across the whole tile. Loose ash is pale gray. Hover over the Fire Bell status for staffing and range, or the tank checkbox for its reserve rule. Check the shorter Warden, farm and shower panels too."],
   ["0.1.0.105", "Check the shorter Gatherer Flag panel. Hover over Ash storage for the breakdown. Workplaces show a count when volunteers are away. Adjacent damaged buildings now show their own repair icons after cooling. Press H to check Heat view."],

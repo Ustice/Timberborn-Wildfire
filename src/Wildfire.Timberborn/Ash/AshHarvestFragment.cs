@@ -33,7 +33,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
     private NearbyAsh? _previous;
     private string? _workerKey;
 
-    private readonly record struct FlagReading(int Fertile, int Tainted, int Reserved,
+    private readonly record struct FlagReading(int Fertile, int Tainted, int IncomingFertile, int IncomingTainted,
         WildfireAshQuality Priority, bool PlantsFirst, AshSurvey? Ground);
 
     public AshHarvestFragment(ILoc loc, NativeResourceCoordinator resources, TimberbornFireRuntime runtime,
@@ -130,16 +130,17 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         }
 
         var (priority, plantsFirst) = _priority ? AshHarvestGoods.Order(_priority!) : default;
-        int reserved = inventory.ReservedCapacity(TimberbornAshFieldService.FertileAshGoodId) +
-            inventory.ReservedCapacity(AshHarvestGoods.Contaminated);
         var reading = new FlagReading(inventory.AmountInStock(TimberbornAshFieldService.FertileAshGoodId),
-            inventory.AmountInStock(AshHarvestGoods.Contaminated), reserved, priority, plantsFirst,
+            inventory.AmountInStock(AshHarvestGoods.Contaminated),
+            inventory.ReservedCapacity(TimberbornAshFieldService.FertileAshGoodId),
+            inventory.ReservedCapacity(AshHarvestGoods.Contaminated), priority, plantsFirst,
             _center is { } center ? _runtime.SurveyAsh(center, _previous) : null);
         if (reading.Ground is not { Located: true }) _marker.Clear();
         if (_shown == reading) return;
         _shown = reading;
 
         int stock = reading.Fertile + reading.Tainted;
+        int reserved = reading.IncomingFertile + reading.IncomingTainted;
         var ground = reading.Ground.GetValueOrDefault();
         bool nearby = ground.Fertile + ground.Tainted > 0;
         bool selected = priority != WildfireAshQuality.None;
@@ -155,8 +156,8 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         string? warning = stock >= FertileAshOutput.Capacity ? "Wildfire.Ash.Full" :
             reading.Ground is null ? "Wildfire.Ash.Unavailable" : priority switch
             {
-                WildfireAshQuality.Fertile when ground.Fertile == 0 => "Wildfire.Ash.NoFertile",
-                WildfireAshQuality.Tainted when ground.Tainted == 0 => "Wildfire.Ash.NoTainted",
+                WildfireAshQuality.Fertile when ground.Fertile == 0 && reading.IncomingFertile == 0 => "Wildfire.Ash.NoFertile",
+                WildfireAshQuality.Tainted when ground.Tainted == 0 && reading.IncomingTainted == 0 => "Wildfire.Ash.NoTainted",
                 _ => null,
             };
         _info.style.display = warning is null ? DisplayStyle.None : DisplayStyle.Flex;

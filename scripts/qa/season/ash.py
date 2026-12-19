@@ -21,6 +21,18 @@ def same_ash(a, b):
     return len(a.air) == len(b.air) and all(not ((x ^ y) & (63 << 9)) for x, y in zip(a.air, b.air))
 
 
+def check_deposit(released, flag, seat):
+    require("FertileAsh" not in str(released.get("GoodCarrier")), "Unreleased cargo")
+    next_job = released.get("Wildfire.AshHarvestExecutor")
+    if next_job:
+        # The workplace may assign the newly exposed crop tile on the deposit tick.
+        require(next_job["Phase"] == 1 and next_job["Cell"] == 67 + 128*(52 + 128*16) and
+                next_job["Workplace"] == flag and released["GoodReserver"]["CapacityReservation"] == seat,
+                "Unexpected second job or reservation")
+    else:
+        require("FertileAsh" not in str(released.get("GoodReserver")), "Unreleased reservation")
+
+
 def check_first_delivery(folder, start, before):
     carrying = folder / "carrying.timber"
     delivered = folder / "delivered.timber"
@@ -37,10 +49,7 @@ def check_first_delivery(folder, start, before):
     require(seat["Inventory"] == flag + ":Wildfire.FertileAshOutput" and seat["GoodAmount"] == unit,
             "Wrong capacity reservation")
     require(stock(in_transit) == 0 and stock(after) == 1, "Expected first deposit")
-    released = after[worker["Id"]]["Components"]
-    require("Wildfire.AshHarvestExecutor" not in released and
-            "FertileAsh" not in str(released.get("GoodCarrier")) and
-            "FertileAsh" not in str(released.get("GoodReserver")), "Unreleased cargo")
+    check_deposit(after[worker["Id"]]["Components"], flag, seat)
     for file in (carrying, delivered):
         read = Reading(file, 128)
         changes = [(i, ((a >> 9) & 7) - ((b >> 9) & 7))
@@ -49,7 +58,7 @@ def check_first_delivery(folder, start, before):
     print("First receipt verified at", job["Cell"])
 
 
-def check_return(folder, log, source, remaining):
+def check_return(folder, log, source):
     require("ASH returned after reload" in log and "ASH phase=Returning stored=0" in log, "Missing return")
     expected, before = world(source)
     restored, opening = world(folder / "opening.timber")
@@ -61,21 +70,24 @@ def check_return(folder, log, source, remaining):
     delivered = folder / "delivered.timber"
     _, final = world(delivered)
     paid = Reading(source, 128)
-    require(stock(final) == 1 and field(paid) == remaining and same_ash(Reading(delivered, 128), paid),
+    require(stock(final) == 1 and field(paid) == 40 and same_ash(Reading(delivered, 128), paid),
             "Deposit changed the field or lost cargo")
-    require("FertileAsh" not in str(final[worker]["Components"].get("GoodCarrier")) and
-            "FertileAsh" not in str(final[worker]["Components"].get("GoodReserver")), "Cargo still held")
+    job = before[worker]["Components"]
+    check_deposit(final[worker]["Components"], job["Wildfire.AshHarvestExecutor"]["Workplace"],
+                  job["GoodReserver"]["CapacityReservation"])
     print("Returning job, cargo and reservation matched. One delivered after restart.")
 
 
 def check_settling(folder, start):
-    # The first step clears a unit above an oak even in the control
-    # where the workers have no orders for fertile ash.
+    # The first step settles the suspended unit into the existing deposit
+    # below the oak. No worker has removed any ash yet.
     path = folder / "settled.timber"
     settled = Reading(path, 128)
     upper = 65 + 128*(54 + 128*17)
-    changes = [i for i, (a, b) in enumerate(zip(start.air, settled.air)) if (a ^ b) & (7 << 9)]
-    require(settled.tick == start.tick+1 and field(settled) == 40 and changes == [upper],
+    changes = {i: ((a >> 9) & 7, (b >> 9) & 7) for i, (a, b) in enumerate(zip(start.air, settled.air))
+               if (a ^ b) & (63 << 9)}
+    require(settled.tick == start.tick+1 and field(settled) == field(start) == 41 and
+            changes == {upper: (1, 0), upper - 128*128: (2, 3)},
             "Unexpected ash change before the first trip")
     _, entities = world(path)
     require(stock(entities) == 0 and not any("Wildfire.AshHarvestExecutor" in e["Components"] for e in entities.values()),
@@ -97,7 +109,7 @@ def check_survey(log):
     return reports
 
 
-def check_ordinary(folder, start, end, log):
+def check_trips(folder, start, end, log):
     # Depending on farm timing a kohlrabi can be harvested before the
     # gatherer returns, exposing another unit until the farmer replants.
     def index(x, y, z):
@@ -114,8 +126,8 @@ def check_ordinary(folder, start, end, log):
                         {"X": 67, "Y": 52, "Z": 16} for e in delivered.values()),
                 "Second site was not clear at the first delivery")
     require(log.count("ASH phase=Returning") == len(changes) == stock(world(folder / "end.timber")[1]),
-            "Unpaid or missing ordinary trip")
-    print("Automatic deposits", len(changes), "remaining on ground", field(end))
+            "Unpaid or missing gathering trip")
+    print("Gatherer deposits", len(changes), "remaining on ground", field(end))
 
 
 def audit(folder, source, *, blocked=False):
@@ -139,7 +151,7 @@ def audit(folder, source, *, blocked=False):
         require(check_package(folder, "SeasonObserver") == check_package(source.parent, "SeasonObserver"),
                 "Changed player package across pickup")
     if mode in ("return", "survey-return", "ordinary-return"):
-        return check_return(folder, log, source, 40 if mode == "return" else 39)
+        return check_return(folder, log, source)
     observed, marker, _ = log.partition("SEASON finished day=219")
     require(marker, "Incomplete watch")
     require("ASH selected workers=18 stored=0" in observed, "Unexpected gatherer")
@@ -178,9 +190,17 @@ def audit(folder, source, *, blocked=False):
                     same_ash(end, start) and stock(world(folder/"end.timber")[1]) == 0,
                     "Gatherer took an unrequested deposit")
             return
-        require(any("Ash storage  1/20" in row and
-                    ("No loose ash" not in row if ordinary else "No loose fertile ash" in row) for row in reports),
-                "First delivery did not reach the panel")
+        require(any("Ash storage  1/20" in row for row in reports), "First delivery did not reach the panel")
+        if mode == "survey":
+            jobs = re.findall(r"^ASH_WORK phase=(\w+) warning=(\w+)$", observed, re.M)
+            active = [(phase, warning) for phase, warning in jobs if phase != "Idle"]
+            require({"Approaching", "Returning"} <= {phase for phase, _ in active} and
+                    all(warning == "False" for _, warning in active), "No-work warning during a real ash trip")
+            require(any("1 incoming" in row for row in reports) and
+                    not any("incoming" in row and "No loose fertile ash" in row for row in reports),
+                    "Conflicting messages during pickup")
+            require(any("No loose fertile ash" in row and "incoming" not in row for row in reports),
+                    "Missing depletion warning after delivery")
     if blocked:
         require("reason=unsafe_route" in observed and "ASH phase=" not in observed and
                 stock(world(folder / "end.timber")[1]) == 0, "Unexplained idle day")
@@ -188,8 +208,8 @@ def audit(folder, source, *, blocked=False):
         print("No trip. Route rejected.")
         return
     check_first_delivery(folder, start, before)
-    if ordinary:
-        return check_ordinary(folder, start, end, observed)
+    if ordinary or mode == "survey":
+        return check_trips(folder, start, end, observed)
     require(field(end) == field(start) - 1 and stock(world(folder / "end.timber")[1]) == 1, "Unexpected final ash balance")
 
 

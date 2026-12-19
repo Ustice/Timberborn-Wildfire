@@ -72,6 +72,7 @@ internal static class AshFlagBench
             ["Wildfire.Ash.FindFertile"] = "Find {0}",
             ["Wildfire.Ash.FindTainted"] = "Clean up {0}",
             ["Wildfire.Ash.Choose"] = "Automatic",
+            ["Wildfire.Ash.NoFertile"] = "No fertile ash {0}",
             ["Wildfire.Ash.NoTainted"] = "No dirty ash {0}",
             ["Wildfire.Ash.PlantsFirst"] = "Plants first",
             ["Wildfire.Ash.Reserved"] = "Reserved {0}"
@@ -199,11 +200,16 @@ internal static class AshFlagBench
         panelHost.RemoveFromHierarchy();
         board.Air[loose] = 0;
         ash.SyncFromTransportFields(6, board.Air);
+        priority.PrioritizeGatherable(Choice("ContaminatedAshField"));
+        Require(Refresh().Contains("No dirty ash"), "Fertile pickup hid missing contaminated ash");
+        priority.PrioritizeGatherable(Choice("FertileAshField"));
         var carrying = Refresh();
         Debug.Log("BENCH ash incoming " + carrying);
-        Require(carrying.Contains("Stock 0/20") && carrying.Contains("Reserved 1") && cargo.IsOwnedUnit &&
+        Require(carrying.Contains("Stock 0/20") && carrying.Contains("Reserved 1") && !carrying.Contains("No fertile ash") && cargo.IsOwnedUnit &&
             !view.Query<Button>().ToList().Any(Visible), "Last pickup disappeared or counted as stock");
         Require(cargo.TryDeposit() && !hands.IsCarrying, "Lost native ash deposit");
+        Require(Refresh().Contains("No fertile ash"), "Depletion warning did not return after delivery");
+        priority.PrioritizeGatherable(null);
         var delivered = Refresh();
         Require(delivered == "Stock 1/20" && panel.StorageTip().Contains("Clean 1 dirty 0"), "Stale reservation");
         Debug.Log("BENCH ash delivered " + delivered);
