@@ -197,11 +197,11 @@ public sealed partial class TimberbornBurnDamageService
             var key = new TimberbornBurnDamageTargetKey(entry.TargetKey);
             var current = _states[key];
             if (current.DamageTaken == entry.DamageTaken && current.LastDamagedTick == entry.LastDamagedTick) continue;
-            _states[key] = current with
+            UpdateState(current with
             {
                 DamageTaken = entry.DamageTaken,
                 LastDamagedTick = entry.LastDamagedTick
-            };
+            });
         }
     }
 }

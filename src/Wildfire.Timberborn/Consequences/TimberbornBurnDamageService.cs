@@ -37,9 +37,21 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
     private ReadOnlyDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>? _view;
     public IReadOnlyDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState> States => _view ??= new(_states);
 
+    // A revision belongs to one ledger until the next hit, restore or
+    // registration. Allocate once per observed version, not once per hit.
+    private object? _damageRevision;
+    internal object DamageRevision => _damageRevision ??= new();
+
+    private void UpdateState(TimberbornBurnDamageTargetState state)
+    {
+        _states[state.TargetKey] = state;
+        _damageRevision = null;
+    }
+
     private void ReplaceStates(Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState> states)
     {
         _states = states;
+        _damageRevision = null;
         _view = null;
         _restoredOwners = null;
     }
@@ -386,11 +398,11 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
             {
                 if (_states.TryGetValue(snapshot.TargetKey, out TimberbornBurnDamageTargetState state))
                 {
-                    _states[snapshot.TargetKey] = state with
+                    UpdateState(state with
                     {
                         DamageTaken = Math.Clamp(snapshot.DamageTaken, 0, state.DamageCapacity),
                         LastDamagedTick = snapshot.LastDamagedTick,
-                    };
+                    });
                 }
             });
     }
@@ -471,7 +483,7 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
             DamageTaken = state.DamageTaken + damageApplied,
             LastDamagedTick = tick,
         };
-        _states[hit.TargetKey] = updatedState;
+        UpdateState(updatedState);
 
         return new TimberbornBurnDamageAppliedEvent(
             hit.TargetKey,

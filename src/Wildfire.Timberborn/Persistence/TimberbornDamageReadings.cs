@@ -2,8 +2,8 @@ using System.Collections.ObjectModel;
 
 namespace Wildfire.Timberborn.Persistence;
 
-/// <summary>Immutable damage rows from the last lifecycle read. Check every
-/// current value, including the tick, even when the service itself is reused.</summary>
+/// <summary>Immutable damage rows for one observed revision. A new revision
+/// checks every key, amount and tick, even on the same service.</summary>
 internal sealed class TimberbornDamageReadings
 {
     // Independent snapshots may wrap a mutable array. Only this reader owns
@@ -18,9 +18,13 @@ internal sealed class TimberbornDamageReadings
 
     private TimberbornBurnDamagePersistenceEntry[] _rows = Array.Empty<TimberbornBurnDamagePersistenceEntry>();
     private TimberbornConsequencePersistenceSnapshot? _snapshot;
+    private object? _revision;
 
     internal TimberbornConsequencePersistenceSnapshot Capture(TimberbornBurnDamageService damage)
     {
+        var revision = damage.DamageRevision;
+        if (_snapshot is not null && ReferenceEquals(_revision, revision)) return _snapshot;
+
         var states = damage.States;
         var next = _rows.Length == states.Count ? _rows : new TimberbornBurnDamagePersistenceEntry[states.Count];
         int index = 0;
@@ -39,8 +43,12 @@ internal sealed class TimberbornDamageReadings
             }
             index++;
         }
-        if (_snapshot is not null && ReferenceEquals(next, _rows)) return _snapshot;
-        _rows = next;
-        return _snapshot = new(new CapturedRows(next));
+        if (_snapshot is null || !ReferenceEquals(next, _rows))
+        {
+            _snapshot = new(new CapturedRows(next));
+            _rows = next;
+        }
+        _revision = revision;
+        return _snapshot;
     }
 }
