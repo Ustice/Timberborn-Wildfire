@@ -201,3 +201,20 @@ We compared the 0.1.0.80 Mac package with three Release builds of the same revis
 | 12,450 | 135–139 | <0.1 | 174–178 | 176–197 |
 
 The repeated read uses a warm cache. The first read after a hit still has to compare the whole map and may take slightly longer. These timings exclude the hit, save comparison, native world checks and frame rendering. They say little about the recurring hitch on Plains.
+
+### December 18 · Finding a dry bank at the edge of the response range
+
+The 0.1.0.81 search checked water tiles in a square extending 16 tiles from the origin. A volunteer could stand exactly 16 tiles away and miss the only pond if the adjacent water was 17 tiles away. The [native bank check](../../scripts/qa/native/WaterBench.cs) reproduced the failure at a smaller radius. The [full range check](../../scripts/qa/native/ShoreInputBench.cs) covers all four directions and a shared bank after a flood.
+
+In a separate Unity batch comparison we timed complete candidate enumeration on a 37×35 flat test map with supplied Timberborn terrain, water columns and block service, and a flat navigation stub. Water depth was 0.45 m. We compared the downloaded 0.1.0.81 assemblies with the new Release build. After seven warmups we took the median of 61 enumerations. A separate full scan checked every adjacent dry bank against the actual walking limit. The new search matched the full list in order in all six cases.
+
+| Water layout | Eligible pairs before → after | Median µs before → after |
+| --- | ---: | ---: |
+| Four intakes facing the outermost banks | 0 → 4 | 28 → 29 |
+| Dry | 0 → 0 | 29 → 27 |
+| Three-tile creek | 62 → 62 | 158 → 94 |
+| Half the map under water | 33 → 33 | 567 → 242 |
+| Scattered islands | 1,360 → 1,362 | 678 → 317 |
+| Fully flooded | 0 → 0 | 1,055 → 436 |
+
+These timings cover a single shoreline survey. A volunteer still needs a valid intake, two safe walks and a water receipt. The benchmark excludes those costs and frame rendering. This change does not address skips on a new map before a fire.

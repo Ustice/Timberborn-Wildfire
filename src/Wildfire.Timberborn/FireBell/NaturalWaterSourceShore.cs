@@ -1,3 +1,4 @@
+using System.Buffers;
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.Navigation;
@@ -48,18 +49,19 @@ internal sealed class NaturalWaterSourceShore
     internal bool IsUsable(Vector3Int input, Vector3 point) => IsSafeAccess(input, point) && _water.CellIsUnderwater(input);
 
     // River availability may change between native withdrawal and credit. Dry, valid footing must not.
-    internal bool IsSafeAccess(Vector3Int input, Vector3 point)
-    {
-        if (!TryGetShore(input, point, _map.TotalSize, out var shore) ||
-            !_terrain.OnGround(input) || !_terrain.OnGround(shore) ||
-            !_water.TryGetColumnFloor(input, out int floor) || floor != input.z ||
-            _water.CellIsUnderwater(shore)) return false;
-        // NavMesh can route through a workplace interior (including large piles).
-        // A volunteer needs open ground or a path, not a building's private access.
-        if (_blocks.GetFirstObjectWithComponentAt<BuildingAccessible>(shore)) return false;
-        float contamination = _water.ColumnContamination(input);
-        return float.IsFinite(contamination) && contamination == 0 && _navigation.IsOnNavMesh(point);
-    }
+    internal bool IsSafeAccess(Vector3Int input, Vector3 point) =>
+        TryGetShore(input, point, _map.TotalSize, out var shore) &&
+        _terrain.OnGround(input) && CleanColumn(input) && OpenBank(shore, point);
+
+    private bool CleanColumn(Vector3Int input) =>
+        _water.TryGetColumnFloor(input, out int floor) && floor == input.z &&
+        _water.ColumnContamination(input) == 0;
+
+    // NavMesh can route through a workplace interior (including large piles).
+    // A volunteer needs open ground or a path, not a building's private access.
+    private bool OpenBank(Vector3Int shore, Vector3 point) =>
+        _terrain.OnGround(shore) && !_water.CellIsUnderwater(shore) &&
+        !_blocks.GetFirstObjectWithComponentAt<BuildingAccessible>(shore) && _navigation.IsOnNavMesh(point);
 
     internal static BankSurvey Nearest(Vector3 center, IEnumerable<(Vector3Int Input, Vector3 Shore)> candidates,
         Func<Vector3, bool> safe, Func<Vector3Int, Vector3, bool> usable)
@@ -94,14 +96,42 @@ internal sealed class NaturalWaterSourceShore
     private IEnumerable<(Vector3Int Input, Vector3 Shore)> Banks(Vector3 origin, int range, IEnumerable<Vector3Int> inputs)
     {
         var size = _map.TotalSize;
-        foreach (var input in inputs)
-        foreach (var offset in Cardinal)
+        // A bank can face four intakes. Read the surface once per survey,
+        // even on flooded ground. Inputs reach one tile past the walking
+        // limit and their neighbours can reach one tile farther still.
+        int padding = range + 2;
+        int left = (int)origin.x - padding, bottom = (int)origin.z - padding;
+        int stride = 2 * padding + 1;
+        var heights = ArrayPool<int>.Shared.Rent(stride * stride);
+        try
         {
-            int sx = input.x + offset.x, sy = input.y + offset.y;
-            if (sx < 0 || sy < 0 || sx >= size.x || sy >= size.y) continue;
-            var point = new Vector3(sx + .5f, _terrain.GetTerrainHeight(new Vector3Int(sx, sy, 0)), sy + .5f);
-            if ((point - origin).sqrMagnitude <= range * range && IsSafeAccess(input, point))
-                yield return (input, point);
+            const int unknown = int.MinValue;
+            Array.Fill(heights, unknown, 0, stride * stride);
+            foreach (var input in inputs)
+            {
+                // Inputs checked the ground. A live pickup still checks both
+                // tiles afresh, including the water quality and any buildings.
+                if (!CleanColumn(input)) continue;
+                foreach (var offset in Cardinal)
+                {
+                    int x = input.x + offset.x, y = input.y + offset.y;
+                    if (x < 0 || y < 0 || x >= size.x || y >= size.y) continue;
+                    int i = (x - left) * stride + y - bottom;
+                    if (heights[i] == unknown) heights[i] = BankHeight(x, y);
+                    int z = heights[i];
+                    if (AtWaterHeight(input.z, z))
+                        yield return (input, new Vector3(x + .5f, z, y + .5f));
+                }
+            }
+        }
+        finally { ArrayPool<int>.Shared.Return(heights); }
+
+        int BankHeight(int x, int y)
+        {
+            int z = _terrain.GetTerrainHeight(new Vector3Int(x, y, 0));
+            if (z < 0 || z >= size.z) return -1;
+            var point = new Vector3(x + .5f, z, y + .5f);
+            return (point - origin).sqrMagnitude <= range * range && OpenBank(new(x, y, z), point) ? z : -1;
         }
     }
 
@@ -118,33 +148,43 @@ internal sealed class NaturalWaterSourceShore
         // one step farther out. Banks checks the actual 3D walking limit.
         int radius = range + 1;
         for (int x = Math.Max(0, (int)origin.x - radius); x <= Math.Min(size.x - 1, (int)origin.x + radius); x++)
-        for (int y = Math.Max(0, (int)origin.z - radius); y <= Math.Min(size.y - 1, (int)origin.z + radius); y++)
         {
-            int horizontal = _indices.CellToIndex(new Vector2Int(x, y));
-            int count = _water.ColumnCount(horizontal);
-            for (int layer = 0; layer < count; layer++)
+            // Skip the corners of the search square. A possible intake
+            // lies within this horizontal circle because its bank is one
+            // tile away. Keep the two tiles touched by the ends of the row.
+            float dx = x + .5f - origin.x;
+            float reach = MathF.Sqrt(Math.Max(0, radius * radius - dx * dx));
+            int last = Math.Min(size.y - 1, (int)(origin.z + reach));
+            for (int y = Math.Max(0, (int)(origin.z - reach)); y <= last; y++)
             {
-                var column = columns[horizontal + layer * stride];
-                if (column.Floor >= size.z || column.Ceiling <= column.Floor ||
-                    column.WaterDepth == 0 && credits.Count == 0) continue;
-                var input = new Vector3Int(x, y, column.Floor);
-                credits.TryGetValue(input, out float credit);
-                if (column.WaterDepth == 0 && credit == 0) continue;
-                pending.TryGetValue(input, out int ahead);
-                if (WaterPickupSearch.CanFill(Depth(input), credit, unit, ahead) && _terrain.OnGround(input))
-                    yield return input;
+                int horizontal = _indices.CellToIndex(new Vector2Int(x, y));
+                int count = _water.ColumnCount(horizontal);
+                for (int layer = 0; layer < count; layer++)
+                {
+                    var column = columns[horizontal + layer * stride];
+                    if (column.Floor >= size.z || column.Ceiling <= column.Floor ||
+                        column.WaterDepth == 0 && credits.Count == 0) continue;
+                    var input = new Vector3Int(x, y, column.Floor);
+                    credits.TryGetValue(input, out float credit);
+                    if (column.WaterDepth == 0 && credit == 0) continue;
+                    pending.TryGetValue(input, out int ahead);
+                    if (WaterPickupSearch.CanFill(Depth(input), credit, unit, ahead) && _terrain.OnGround(input))
+                        yield return input;
+                }
             }
         }
     }
 
     private static readonly Vector2Int[] Cardinal = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
 
+    private static bool AtWaterHeight(int floor, float height) => height == floor || height == floor + 1;
+
     internal static bool TryGetShore(Vector3Int input, Vector3 point, Vector3Int size, out Vector3Int shore)
     {
         shore = default;
         if (!float.IsFinite(point.x) || !float.IsFinite(point.y) || !float.IsFinite(point.z) ||
             input.x < 0 || input.y < 0 || input.z < 0 || input.x >= size.x || input.y >= size.y || input.z >= size.z ||
-            point.x < 0 || point.z < 0 || point.x >= size.x || point.z >= size.y || (point.y != input.z && point.y != input.z + 1) || point.y >= size.z) return false;
+            point.x < 0 || point.z < 0 || point.x >= size.x || point.z >= size.y || !AtWaterHeight(input.z, point.y) || point.y >= size.z) return false;
         shore = new((int)point.x, (int)point.z, (int)point.y);
         return point.x == shore.x + .5f && point.z == shore.y + .5f &&
             Math.Abs((long)shore.x - input.x) + Math.Abs((long)shore.y - input.y) == 1;

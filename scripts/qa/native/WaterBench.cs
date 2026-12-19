@@ -88,6 +88,7 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
     private static void SurveyBank()
     {
         using var pond = new WaterBench(.5f, 0);
+        ShoreInputBench.CheckSharedBank(pond.boundary);
         var blocks = WalkRig.EmptyBlocks();
         var point = pond.coordinate;
         var array = blocks.GetType().GetField("_blocks", Private).GetValue(blocks);
