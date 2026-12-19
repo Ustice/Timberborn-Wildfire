@@ -3004,3 +3004,17 @@ The two private runs had the same first handoff and throw. Their recorded fire c
 The [handoff audit](../../scripts/qa/season/README.md#auditing-a-prototype-bucket-handoff) matched both transfers to inventory changes and worker histories at distances of 1.46 and 1.49 tiles. It verified both applications against burning cells and subsequent wetness. The regular package audit rejects undeclared transfers. An earlier prototype also failed the handoff audit because its first throw left the return destination assigned. The revised receiver released that assignment and established a new one before waiting again.
 
 A route preview from the farm worker’s approximate visible position found a path to the first proposed post. The check from the workplace access point failed and the worker used the next ledge. Use the native departure point when evaluating posts. Finding an open edge without supplied coordinates, checking obstructions, interrupted exchanges and reloading mid-relay remain open. The public build uses individual runners.
+
+### December 19 · Finding a clear ledge
+
+**Correction to the earlier two-pass result.** Timberborn let a worker walk to the lower post inside the Forester’s footprint. The inventory transfers happened, but the building occupied all three cells from the worker’s feet through the lifting space. The earlier trial demonstrated repeated transfers, not a physically clear exchange.
+
+The private prototype now looks for pairs of dry, open posts one level apart near possible throwing positions. It checks native occupancy, headroom and fire safety, then tries up to three candidate routes from the actual workplace exit. It checks clearance again at the exchange. The planner has no district coordinates or assigned workers.
+
+- In the original district the planner rejected the occupied ledge. Two runs fell back to individual runners. Both matched the public run’s fire field before the first throw at step 40. Each accounted for every bucket at dawn.
+- We removed the unstaffed Forester through Timberborn on a disposable copy and reloaded the resulting ignition checkpoint. Twelve workplaces remained opted in, nine staffed. There was no route from the first volunteer’s workplace to the nearest upper post. The next usable pair avoided a 19.07-tile walk around the ledge.
+- The [inventory observer](../../scripts/qa/season/BucketLiftWatch.cs) independently saw two clear exchanges at steps 15 and 18, at distances of 1.46 and 1.49 tiles. Two shore fills paid for throws at 16 and 20. The last flames were visible at 19. All three volunteers were off duty by step 22 after 53 combined steps and had their original jobs at dawn. Only two already dead pines took damage. Heat and smoke cleared by 25.
+
+The 12-workplace copy needs its own roster check. The ordinary trial still requires 13 and rejects undeclared handoffs. Changing the layout and reloading can change paths and timing. A comparison with runners on the same open layout is needed to measure the benefit.
+
+The panel described carriers as detouring and omitted the waiting volunteer. The step-10 checkpoint saved the waiting worker’s post and return assignment but no relay partnership. Test recall and reload with a full bucket en route before enabling this for players. The public build still uses runners.
