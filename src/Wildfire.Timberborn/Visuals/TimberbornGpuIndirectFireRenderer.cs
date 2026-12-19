@@ -98,6 +98,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     private Bounds         _gridBounds;
     private bool           _initialized;
     private bool           _disposed;
+    private bool           _faded;
     private float          _appliedVisualIntensity = -1f;
     private TimberbornCloudComposite? _cloudComposite;
     private readonly FireVisualActivity _activity = new(Math.Min(FireDownSpeed, Math.Min(SmokeDownSpeed, SteamDownSpeed)));
@@ -118,12 +119,16 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         }
     }
 
-    internal void SetVisualIntensityScale(float scale)
+    internal void SetVisualIntensityScale(float scale, bool faded)
     {
-        if (!_initialized || scale == _appliedVisualIntensity) return;
+        if (!_initialized || (scale == _appliedVisualIntensity && faded == _faded)) return;
+        // Flames are additive. Keep a visible warning without washing out
+        // the building or volunteer the player is trying to inspect.
+        _faded = faded;
+        _flameMaterial!.SetFloat("_VisualIntensity", faded ? .42f * scale : scale);
+        if (scale == _appliedVisualIntensity) return;
         _smokeMaterial!.SetFloat("_MaxOpacity", Math.Clamp(SmokeMaxOpacity * scale, 0f, 1f));
         _steamMaterial!.SetFloat("_MaxOpacity", Math.Clamp(SteamMaxOpacity * scale, 0f, 1f));
-        _flameMaterial!.SetFloat("_VisualIntensity", scale);
         _appliedVisualIntensity = scale;
         _logSink.Info(FormattableString.Invariant($"wildfire_timberborn_visual_intensity_applied scale={scale:F2}"));
     }
@@ -223,7 +228,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
 #endif
     }
 
-    public void OnUpdate(int maxVisibleLevel, bool fadeSmoke = false)
+    public void OnUpdate(int maxVisibleLevel)
     {
         if (!_initialized)
         {
@@ -286,7 +291,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         // GPU-driven draw calls — no per-frame CPU work below this line.
         Graphics.DrawProceduralIndirect(
             _flameMaterial!, _gridBounds, MeshTopology.Triangles, _flameArgsBuffer!);
-        _cloudComposite!.Update(_appliedVisualIntensity > 0 ? _appliedVisualIntensity : _options.VisualIntensityScale, fadeSmoke);
+        _cloudComposite!.Update(_appliedVisualIntensity > 0 ? _appliedVisualIntensity : _options.VisualIntensityScale, _faded);
     }
 
     public void SeedSmoothedFieldsFromRestoredBuffers(uint tick)

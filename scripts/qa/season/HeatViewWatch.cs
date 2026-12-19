@@ -115,10 +115,10 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
             case 60:
                 levels.ResetMaxVisibleLevel();
                 toggle.value = false;
-                fade = (Toggle)typeof(HeatView).GetField("_smokeToggle", Private).GetValue(view);
+                fade = (Toggle)typeof(HeatView).GetField("_fadeToggle", Private).GetValue(view);
                 if (fade.panel == null || fade.value ||
-                    typeof(HeatView).GetField("_smokeBinding", Private).GetValue(view) == null)
-                    throw new InvalidDataException("Smoke toggle or shortcut unavailable");
+                    typeof(HeatView).GetField("_fadeBinding", Private).GetValue(view) == null)
+                    throw new InvalidDataException("Effects toggle or shortcut unavailable");
                 break;
             case 90: CheckFade("full", false); break;
             case 96: fade.value = true; break;
@@ -133,9 +133,9 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
     private void CheckFade(string name, bool expected)
     {
         var runtime = typeof(HeatView).GetField("_runtime", Private).GetValue(view);
-        bool enabled = (bool)runtime.GetType().GetProperty("FadeSmoke", Private).GetValue(runtime);
+        bool enabled = (bool)runtime.GetType().GetProperty("FadeFireEffects", Private).GetValue(runtime);
         if (toggle.value || fade.value != expected || enabled != expected)
-            throw new InvalidDataException($"Smoke fade did not toggle independently at {name}");
+            throw new InvalidDataException($"Effects fade did not toggle independently at {name}");
         Debug.Log($"SMOKEFADE {name} fade={enabled} heat={toggle.value}");
         FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, name + ".png"));
     }

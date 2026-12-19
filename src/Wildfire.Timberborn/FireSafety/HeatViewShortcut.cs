@@ -26,8 +26,8 @@ public sealed class HeatViewShortcut
     internal BindableToggle? Connect(VisualElement root, Toggle toggle, Action<bool> show) =>
         Connect(root, toggle, "WildfireToggleHeatView", "Wildfire.HeatView.Show", "Wildfire.HeatView.Hide", show);
 
-    internal BindableToggle? ConnectSmoke(VisualElement root, Toggle toggle, Action<bool> fade) =>
-        Connect(root, toggle, "WildfireFadeSmoke", "Wildfire.Smoke.Fade", "Wildfire.Smoke.Restore", fade);
+    internal BindableToggle? ConnectFade(VisualElement root, Toggle toggle, Action<bool> fade) =>
+        Connect(root, toggle, "WildfireFadeFireEffects", "Wildfire.Effects.Fade", "Wildfire.Effects.Restore", fade);
 
     private BindableToggle? Connect(VisualElement root, Toggle toggle, string binding, string off, string on, Action<bool> show)
     {

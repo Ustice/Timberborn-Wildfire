@@ -1,8 +1,8 @@
 {
   "KeyBindingSpec": {
-    "Id": "WildfireFadeSmoke",
+    "Id": "WildfireFadeFireEffects",
     "GroupId": "UI",
-    "LocKey": "Wildfire.Smoke.Toggle",
+    "LocKey": "Wildfire.Effects.Toggle",
     "Order": 56,
     "AllowOtherModifiers": false,
     "DevModeOnly": false

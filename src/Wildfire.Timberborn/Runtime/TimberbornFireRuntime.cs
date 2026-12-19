@@ -269,7 +269,7 @@ public sealed partial class TimberbornFireRuntime :
     }
 
     // A view preference for the current settlement session only.
-    internal bool FadeSmoke { get; set; }
+    internal bool FadeFireEffects { get; set; }
 
     public void UpdateSingleton()
     {
@@ -280,12 +280,12 @@ public sealed partial class TimberbornFireRuntime :
         }
 
         float visualIntensity = _releaseSettings.VisualIntensityScale;
-        _gpuIndirectRenderer?.SetVisualIntensityScale(visualIntensity);
+        _gpuIndirectRenderer?.SetVisualIntensityScale(visualIntensity, FadeFireEffects);
         _gpuFieldRenderer.SetVisualIntensityScale(visualIntensity);
 
         if (_dispatcher is null || _ownedSession is not null)
         {
-            _gpuIndirectRenderer?.OnUpdate(_levels.MaxVisibleLevel, FadeSmoke);
+            _gpuIndirectRenderer?.OnUpdate(_levels.MaxVisibleLevel);
             if (_ownedSession is { } session) session.Simulator.PrepareBaseline(session.Registry);
             return;
         }
@@ -294,7 +294,7 @@ public sealed partial class TimberbornFireRuntime :
         TimeSpan elapsed = TimeSpan.FromSeconds(Math.Max(0d, Time.deltaTime));
         _nativeBoundaryUpdates.Update(new TimberbornFireUpdate(_gameUpdateId, elapsed),
             _resources.RequiresSettledWater, DispatchFireUpdate);
-        _gpuIndirectRenderer?.OnUpdate(_levels.MaxVisibleLevel, FadeSmoke);
+        _gpuIndirectRenderer?.OnUpdate(_levels.MaxVisibleLevel);
     }
 
     // Native update supplies time above; this dispatch/completion path itself does not read Unity time.
