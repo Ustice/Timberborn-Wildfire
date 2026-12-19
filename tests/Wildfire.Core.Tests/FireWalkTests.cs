@@ -10,6 +10,37 @@ public class FireWalkTests
     private void Ignite(int x, int y, int height = 1) =>
         _cells[Grid.ToIndex(x,y,height)] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void IdleBeaverCanCrossWidePlumeOnlyToGetOut(bool overhead)
+    {
+        var smoke = new WildfireTransportFieldState(0, 3, 0, 0, 0, false).Pack();
+        for (int x = 1; x <= 4; x++)
+            _gas[Grid.ToIndex(x, 4, overhead ? 2 : 1)] = smoke;
+        WalkPoint start = new(1.5, 4.5, 1), clear = new(5.5, 4.5, 1);
+        var escape = FireWalk.ForIdleRetreat(Field, start);
+        Assert.False(escape.CanStop);
+        Assert.True(escape.Advance(clear));
+        Assert.True(escape.CanStop);
+        Assert.False(escape.Advance(start));
+        Assert.False(FireWalk.ForIdleRetreat(Field, clear).Advance(start));
+        Assert.False(new FireWalk(Field, start, escaping: true).Advance(clear));
+    }
+
+    [Fact]
+    public void IdleRetreatDoesNotCrossFlamesOrRenewItsAllowanceAtCorners()
+    {
+        for (int x = 0; x < 7; x++)
+            _cells[Grid.ToIndex(x, 4, 1)] = PackedCell.Pack(0, 3, 0, 0, 0, 0);
+        WalkPoint start = new(.5, 4.5, 1), end = new(7.5, 4.5, 1);
+        var escape = FireWalk.ForIdleRetreat(Field, start);
+        Assert.True(escape.Advance(new(4.5, 4.5, 1)));
+        Assert.False(escape.Advance(end));
+        Ignite(5, 4, 2);
+        Assert.False(FireWalk.ForIdleRetreat(Field, new(3.5, 4.5, 1)).Advance(end));
+    }
+
     [Fact]
     public void RouteMarkerTracksTheBlockingLevelAndDisappearsAsAirClears()
     {

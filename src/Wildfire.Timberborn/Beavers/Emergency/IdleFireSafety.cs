@@ -3,6 +3,7 @@ using Timberborn.BehaviorSystem;
 using Timberborn.CharacterControlSystem;
 using Timberborn.Characters;
 using Timberborn.EnterableSystem;
+using Timberborn.EntitySystem;
 using Timberborn.TickSystem;
 using Timberborn.WalkingSystem;
 using Timberborn.Wandering;
@@ -10,6 +11,42 @@ using Wildfire.Timberborn.Compatibility;
 using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.Beavers.Emergency;
+
+// Inspect the native decision before WalkerMover can take its first step.
+// Always give ownership back to Timberborn, including on save and reload.
+public sealed class IdleWander : RootBehavior, IPostInitializableEntity
+{
+    private IdleFireSafety _safety = null!;
+    private WanderRootBehavior _wander = null!;
+    private static bool _reported;
+
+    public void PostInitializeEntity()
+    {
+        _wander = GetComponent<WanderRootBehavior>();
+        _safety = GetComponent<IdleFireSafety>();
+        try
+        {
+            _ = NativeWalkProgress.Instance;
+            if (TimberbornAdultRecoveryRoots.TryInsertBeforeWander(GetComponent<BehaviorManager>(), this, _wander))
+                _safety.Activate();
+        }
+        catch (InvalidOperationException error)
+        {
+            if (!_reported) UnityEngine.Debug.LogWarning($"Wildfire: idle routing unavailable. {error.Message}");
+            _reported = true;
+        }
+    }
+
+    public override Decision Decide(BehaviorAgent agent)
+    {
+        if (!_safety.CanCheck) return Decision.ReleaseNow();
+        var decision = _wander.Decide(agent);
+        // The final root can release without finding a destination. Do not ask twice.
+        if (decision.ShouldReleaseNow) return Decision.TransferNow(_wander, Decision.ReleaseNextTick());
+        if (decision.Executor is WalkToPositionExecutor) _safety.CheckNewWalk();
+        return Decision.TransferNow(_wander, decision);
+    }
+}
 
 // A native wander alternates a random position walk and a timed wait. Only
 // these two actions are safe to shorten. A walk into a building, for example,
@@ -24,7 +61,11 @@ public sealed class IdleFireSafety : TickableComponent, IAwakableComponent
     private Enterer _enterer = null!;
     private TimberbornOwnedWalker _motion = null!;
     private long _checked = -1;
+    private bool _active;
     private bool _endingWait;
+
+    internal bool CanCheck => _active && _character.Alive && !_control.UnderControl && !_enterer.IsInside && _field.Ready;
+    internal void Activate() => _active = true;
 
     public IdleFireSafety(FireSafetyField field) => _field = field;
 
@@ -48,7 +89,7 @@ public sealed class IdleFireSafety : TickableComponent, IAwakableComponent
             _endingWait = false;
             return;
         }
-        if (!_character.Alive || _control.UnderControl || _enterer.IsInside || !_field.Ready) return;
+        if (!CanCheck) return;
         var here = Transform.position;
         if (_manager.IsRunningExecutor<WaitExecutor>())
         {
@@ -68,6 +109,19 @@ public sealed class IdleFireSafety : TickableComponent, IAwakableComponent
         if (NativeWalkProgress.Instance.Read(_walker.PathFollower) is not { } route ||
             route.Next >= route.Path.Count || _field.CanWander(here, route.Path, route.Next)) return;
 
+        RedirectOrStop();
+    }
+
+    internal void CheckNewWalk()
+    {
+        _checked = _field.Revision;
+        if (!_walker.Stopped() && !_field.CanWander(Transform.position, _walker.PathCorners, 0))
+            RedirectOrStop();
+    }
+
+    private void RedirectOrStop()
+    {
+        var here = Transform.position;
         // Keep the original executor and its normal arrival/wait sequence.
         // An unsafe destination from safe ground needs no new path search.
         if (!_field.SafePosition(here) && _field.TryFindRefuge(here, out var end))

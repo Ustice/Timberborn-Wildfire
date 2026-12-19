@@ -16,6 +16,17 @@ internal static class TimberbornAdultRecoveryRoots
         "Timberborn.Wandering.StrandedRootBehavior", "Timberborn.WorkSystem.WorkerRootBehavior",
         "Timberborn.NeedBehaviorSystem.NeederRootBehavior", "Timberborn.Wandering.WanderRootBehavior"
     };
+    // Both kits and adults finish arbitration with the native wander root.
+    // Leave foreign priority orders alone and never replace a native root.
+    internal static bool TryInsertBeforeWander(BehaviorManager manager, RootBehavior guard, RootBehavior wander)
+    {
+        var roots = (List<RootBehavior>)Roots.Value.GetValue(manager)!;
+        if (roots.Count == 0 || !ReferenceEquals(roots[roots.Count - 1], wander) ||
+            roots.Any(root => ReferenceEquals(root, guard))) return false;
+        roots.Insert(roots.Count - 1, guard);
+        return true;
+    }
+
     internal static List<RootBehavior> Read(BehaviorManager manager)
     {
         var roots = (List<RootBehavior>)Roots.Value.GetValue(manager)!;
