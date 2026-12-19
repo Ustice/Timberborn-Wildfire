@@ -113,6 +113,10 @@ public sealed record TimberbornResolvedMaterialCell(int CellIndex, TimberbornMat
     ushort PackedDefinition, WildfireMaterialFieldProfile Profile, bool HasSameEntityStorageComposite,
     IReadOnlyList<TimberbornMaterialContributor> Contributors)
 {
+    internal FireSimMaterialDefinition Definition() => new(Profile.MaterialClass, Profile.BurnCapacity,
+        Profile.AshQuality, Profile.ContaminationBehavior, (byte)PackedCell.Fuel(PackedDefinition),
+        (byte)PackedCell.Flammability(PackedDefinition), (byte)PackedCell.Terrain(PackedDefinition));
+
     // A hidden pile cannot contribute a hazard to the fuel above it.
     internal BurnMaterial ReviewBurnMaterial(uint packedState, Func<int, FireSimMaterialIdentity, bool> ownsSettled)
     {

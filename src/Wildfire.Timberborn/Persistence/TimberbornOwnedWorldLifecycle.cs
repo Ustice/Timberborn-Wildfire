@@ -18,7 +18,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 
     private PreparedWorld PrepareNativeLifecycle(
         NativeLifecycleReader capture,
-        List<FireSimChange>? flood = null)
+        List<FireSimChange>? flood = null, CompletedHomeRepair? repair = null)
     {
         long started = Stopwatch.GetTimestamp();
         int collections = GC.CollectionCount(0);
@@ -26,14 +26,14 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         // operations and external simulators retain the independent final read.
         if (flood is not null && Simulator is IPlanningSnapshotSource source)
             return source.WithPlanningSnapshot(snapshot =>
-                PlanNativeLifecycle(snapshot, capture, flood, started, collections, guarded: true));
+                PlanNativeLifecycle(snapshot, capture, flood, started, collections, guarded: true, repair));
         return PlanNativeLifecycle(FireSimSnapshotValidation.CaptureIndependent(Simulator),
-            capture, flood, started, collections, guarded: false);
+            capture, flood, started, collections, guarded: false, repair);
     }
 
     private PreparedWorld PlanNativeLifecycle(FireSimSnapshot simulation,
         NativeLifecycleReader capture,
-        List<FireSimChange>? flood, long started, int collections, bool guarded)
+        List<FireSimChange>? flood, long started, int collections, bool guarded, CompletedHomeRepair? repair)
     {
 #if WILDFIRE_SLICE_REGISTRY
         int ready = Registry.PreparedRows;
@@ -124,6 +124,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         if (compared)
             CheckAgainstFullRebuild(prepared, new(simulation, bindings, previous, previousDamage), observation);
 #endif
+        if (repair is not null && prepared.Handoff is null &&
+            repair.Plan(simulation, prepared.Registry, prepared.Damage) is { } rebuild)
+            prepared = prepared with { Handoff = rebuild };
         MarkStage("plan");
         long plannedAt = Stopwatch.GetTimestamp();
         // After a guarded read, rebuilding the registry and preparing its material

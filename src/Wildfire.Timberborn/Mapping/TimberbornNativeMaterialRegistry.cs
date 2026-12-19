@@ -154,11 +154,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
         var identity = new FireSimMaterialIdentity(owner.TargetId, owner.SlotId);
         if (simulator.IsSlotKnown(identity))
             throw new InvalidOperationException("Previously activated native slots require retained GPU material.");
-        var profile = resolved.Profile;
-        var definition = new FireSimMaterialDefinition(profile.MaterialClass, profile.BurnCapacity,
-            profile.AshQuality, profile.ContaminationBehavior, (byte)PackedCell.Fuel(resolved.PackedDefinition),
-            (byte)PackedCell.Flammability(resolved.PackedDefinition), (byte)PackedCell.Terrain(resolved.PackedDefinition));
-        return FireSimMaterialHandoffRequest.Fresh(cellIndex, expectedGpuOwner, identity, definition);
+        return FireSimMaterialHandoffRequest.Fresh(cellIndex, expectedGpuOwner, identity, resolved.Definition());
     }
 
     // Starting from this registry's own published bindings preserves archived

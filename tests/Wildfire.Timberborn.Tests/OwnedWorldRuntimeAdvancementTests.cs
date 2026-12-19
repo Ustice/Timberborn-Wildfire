@@ -1,5 +1,6 @@
 using System.Reflection;
 using Wildfire.Core;
+using Wildfire.Timberborn.Consequences;
 using Wildfire.Timberborn.Persistence;
 using Wildfire.Timberborn.Resources;
 
@@ -9,6 +10,10 @@ public sealed partial class OwnedWorldAdvancementTests
 {
     [Theory]
     [InlineData(nameof(RuntimeHandoffPreservesPendingWaterAndSpentMaterial))]
+    [InlineData(nameof(FolktailsHomeRepairSurvivesReload))]
+    [InlineData(nameof(IronTeethHomeRepairSurvivesReload))]
+    [InlineData(nameof(InterruptedPaymentBlocksSaveAndRetry))]
+    [InlineData(nameof(ActiveHeatWrongOwnerWrongPriceAndUncertainReceiptCannotSpendTheOrder))]
     [InlineData(nameof(RuntimePlanningFailureRemainsUnpublishedAndRetryable))]
     [InlineData(nameof(RuntimeDeferredHandoffCannotSpendWaterOrSkipReconciliation))]
     [InlineData(nameof(RuntimeFailedHandoffPreventsAnotherStepOrSave))]
@@ -134,9 +139,10 @@ public sealed partial class OwnedWorldAdvancementTests
         internal Action? AfterCapture;
         internal TimberbornOwnedNativeEffects Effects => new(Native, Native, Native, Native, Native);
         internal readonly TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture> Session;
-        internal RuntimeFixture()
+        internal RuntimeFixture(TimberbornInitialMaterialBody[]? bodies = null)
         {
-            Native.Live.Clear(); Native.Live.UnionWith([A, B]);
+            if (bodies is not null) Current = ObserveBodies(bodies);
+            Native.Live.Clear(); Native.Live.UnionWith(bodies is null ? [A, B] : bodies.Select(b => b.EntityId));
             Session = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareInitial(Grid,
                 _ => Current.CurrentWorld, capture => TimberbornNativeInitialAccounting.Compose(capture, FireSimParameters.Default, 0),
                 snapshot => new(snapshot), Effects, Resources);
@@ -147,11 +153,11 @@ public sealed partial class OwnedWorldAdvancementTests
         internal void AddBuilding() { Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 5)]); Native.Live.Add(C); }
         internal TimberbornOwnedLifecycleObservation ObserveLifecycle(IReadOnlyList<Guid> ids) => new(Current,
             ids.Select(id => new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id, Native.ObservePresence(id))));
-        internal TimberbornOwnedStepDelivery? Step()
+        internal TimberbornOwnedStepDelivery? Step(CompletedHomeRepair? repair = null)
         {
             TimberbornOwnedStepDelivery? result = null;
             Resources.ExcludeSavesDuringDispatch(() => result = Session.AdvanceRuntimeNativeWorld(Resources, (_, ids) =>
-            { var observed = ObserveLifecycle(ids); AfterCapture?.Invoke(); return observed; }));
+            { var observed = ObserveLifecycle(ids); AfterCapture?.Invoke(); return observed; }, repair));
             return result;
         }
         internal TimberbornWildfirePersistenceSnapshot Save()
