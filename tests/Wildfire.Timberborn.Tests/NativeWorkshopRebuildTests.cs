@@ -13,20 +13,29 @@ public sealed class NativeWorkshopRebuildTests
     {
         using var native = new NativeManagedTestContext();
         using var archive = ZipFile.OpenRead(Path.Combine(native.ManagedPath, "../StreamingAssets/Modding/Blueprints.zip"));
-        string[] names = ["Bakery.Folktails", "Grill.Folktails", "Smelter.Folktails", "Smelter.IronTeeth"];
+        string[] names = [
+            "Bakery.Folktails", "Grill.Folktails", "Smelter.Folktails", "Smelter.IronTeeth",
+            "LumberMill.Folktails", "IndustrialLumberMill.IronTeeth",
+            "GearWorkshop.Folktails", "GearWorkshop.IronTeeth",
+            "WoodWorkshop.Folktails", "WoodWorkshop.IronTeeth",
+            "PaperMill.Folktails", "PrintingPress.Folktails"
+        ];
         foreach (var name in names)
         {
             var entry = archive.Entries.Single(e => e.FullName.EndsWith($"/{name}.blueprint.json", StringComparison.Ordinal));
             using var stream = entry.Open();
             using var json = JsonDocument.Parse(stream);
             var spec = json.RootElement;
-            Assert.True(TimberbornOwnedStructureRebuildApi.IsWorkshop(name));
+            Assert.True(TimberbornOwnedStructureRebuildApi.IsWorkshop(name), name);
             Assert.True(TimberbornOwnedStructureRebuildApi.Supports(name));
             foreach (var component in new[] { "ManufactorySpec", "WorkplaceSpec", "EnterableSpec", "SimpleManufactoryBehaviorsSpec" })
                 Assert.True(spec.TryGetProperty(component, out _), $"{name} requires {component}");
             Assert.NotEmpty(spec.GetProperty("BuildingSpec").GetProperty("BuildingCost").EnumerateArray());
+            Assert.NotEmpty(spec.GetProperty("ManufactorySpec").GetProperty("ProductionRecipeIds").EnumerateArray());
         }
         Assert.False(TimberbornOwnedStructureRebuildApi.Supports("Bakery.Custom"));
+        Assert.False(TimberbornOwnedStructureRebuildApi.Supports("PaperMill.Custom"));
+        Assert.False(TimberbornOwnedStructureRebuildApi.Supports("LumberMill.IronTeeth"));
         Assert.False(TimberbornOwnedStructureRebuildApi.Supports("ExplosivesFactory.Folktails"));
     }
 

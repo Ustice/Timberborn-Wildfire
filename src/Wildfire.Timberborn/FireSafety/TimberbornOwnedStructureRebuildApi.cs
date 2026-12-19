@@ -30,7 +30,11 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
 
     private static Family Classify(string template) => template switch
     {
-        "Bakery.Folktails" or "Grill.Folktails" or "Smelter.Folktails" or "Smelter.IronTeeth" => Family.Workshop,
+        "Bakery.Folktails" or "Grill.Folktails" or "Smelter.Folktails" or "Smelter.IronTeeth" or
+        "LumberMill.Folktails" or "IndustrialLumberMill.IronTeeth" or
+        "GearWorkshop.Folktails" or "GearWorkshop.IronTeeth" or
+        "WoodWorkshop.Folktails" or "WoodWorkshop.IronTeeth" or
+        "PaperMill.Folktails" or "PrintingPress.Folktails" => Family.Workshop,
         "HaulingPost.Folktails" or "HaulingPost.IronTeeth" => Family.HaulingPost,
         "SmallWarehouse.Folktails" or "MediumWarehouse.Folktails" or "LargeWarehouse.Folktails" or
         "SmallWarehouse.IronTeeth" or "MediumWarehouse.IronTeeth" or "LargeWarehouse.IronTeeth" or
