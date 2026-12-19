@@ -15,6 +15,9 @@ using Timberborn.SingletonSystem;
 using Timberborn.SelectionSystem;
 using Timberborn.TemplateSystem;
 using Timberborn.TimeSystem;
+using Timberborn.StatusSystem;
+using Timberborn.WorkSystem;
+using Timberborn.YielderFinding;
 using UnityEngine;
 using Wildfire.Timberborn.Ash;
 using Wildfire.Timberborn.Runtime;
@@ -39,6 +42,7 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
     private T Control<T>(string name) => (T)typeof(AshHarvestFragment).GetField(name, Private).GetValue(panel);
     private FertileAshOutput output;
     private Inventory ordinary;
+    private StatusToggle noWork;
     private AshHarvestExecutor[] workers;
     private AshHarvestPhase last;
     private int stock;
@@ -59,6 +63,15 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
         if (cleanup) good = "ContaminatedAsh";
         var ash = templates.GetTemplate(cleanup ? "ContaminatedAshField" : TimberbornFireRuntime.FertileAshFieldGatherableTemplateName)
             .Blueprint.Specs.OfType<GatherableSpec>().Single();
+        if (mode == "survey")
+        {
+            // Recreate a failed plant search before the player switches to ash.
+            var native = flag.GetComponent<NothingToDoInRangeStatus>();
+            noWork = (StatusToggle)typeof(NothingToDoInRangeStatus)
+                .GetField("_nothingToDoInRangeStatus", Private).GetValue(native);
+            flag.GetComponent<YieldStatus>().UpdateStatus(YielderSearchResult.CreateNoYielderInRange());
+            if (!noWork.IsActive) throw new InvalidDataException("Plant search did not raise the no-work warning");
+        }
         var choice = flag.GetComponent<GatherablePrioritizer>();
         restart = mode is "return" or "cleanup-return" or "survey-return" or "ordinary-return";
         if (!defaults && !restart && !filling && !mode.StartsWith("pair-")) choice.PrioritizeGatherable(ash);
@@ -149,6 +162,12 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
         var phase = worker ? worker.Phase : AshHarvestPhase.Idle;
         int count = output.Inventory.AmountInStock(good);
         if (phase == last && count == stock) return;
+        if (noWork != null)
+        {
+            Debug.Log($"ASH_WORK phase={phase} warning={noWork.IsActive}");
+            if (phase == AshHarvestPhase.Approaching && last == AshHarvestPhase.Idle)
+                FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "outbound.png"));
+        }
         Debug.Log($"ASH phase={phase} stored={count}");
         last = phase;
         stock = count;
