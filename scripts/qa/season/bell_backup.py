@@ -37,6 +37,12 @@ def tanks(entities):
     return {e['Id'].replace('-', ''): stock(e['Components']) for e in entities if e['Template'] == 'SmallTank.Folktails'}
 
 
+def pending_bell_return(trip, binding, bell):
+    return bool(trip.get("WaterSortie") and trip.get("Phase") in (4, 5) and trip.get("Intake") and
+                trip.get("Bell") == bell and binding.get("Assigned") and
+                binding.get("Destination") == bell + ":Wildfire.BucketReturns")
+
+
 def closed_crew(entities):
     """Resolve the saved return plan while every tank refuses Water."""
     filters = {e["Id"] + ":Stockpile": e["Components"].get("SingleGoodAllower", {}).get("AllowedGood")
@@ -60,7 +66,7 @@ def closed_crew(entities):
         destination = binding.get("Destination")
         require(binding["Assigned"], "Missing return plan")
         if destination == bell + ":Wildfire.BucketReturns":
-            require(trip.get("Bell") == bell and trip.get("Intake") and trip["Phase"] in (4, 5),
+            require(pending_bell_return(trip, binding, bell),
                     "Bell return without a matching shore trip")
             bell_bound.add(worker)
         else:

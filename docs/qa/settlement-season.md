@@ -2835,3 +2835,24 @@ We replayed steps 11 through 40 twice on Metal with the 0.1.0.89 player, the sav
 In the matched replay, smoke at head height reached level 3 above the original spot on step 17 and cleared the blocking threshold on step 18. At (34, 25, 4), used by the pump worker in the six-runner trial, smoke reached level 5 on step 20. These are plausible obstructions. We cannot identify the final one for each returning worker from that recording.
 
 The [native return check](../../scripts/qa/native/BucketWalkBench.Turnback.cs) now isolates the cause. After an actual shore pickup it supplies head-height smoke at every throwing spot. The selected volunteer keeps the explanation until the unused water reaches a second bell. The camera loses the obstruction as soon as it clears. The same setup with a spent target gives no smoke warning. Check the explanation's visibility and timing during ordinary play.
+
+### December 19 · When would passing help the Folktails?
+
+In a Mac Experimental 1.1.2.9 district running 0.1.0.90, eight volunteers had both an empty approach to the water and a loaded walk toward the fire. All eight reported the same base speed on both legs, 2.835. Their dedicated bucket inventory never triggered ordinary cargo slowdown. In a separate native Unity check with no speed bonus the same worker measured 2.7 empty, 2.7 with a full bucket and 1.35 with ordinary cargo.
+
+A private prototype used five workers, a single intake and ten withdrawals. Each bucket moved through four adjacent inventory transfers or one worker carried it along a native path. Both groups started in position. Runners went straight back to the bank between deliveries. The relay could pass up one open ledge. The fixture supplied the floors, kept one flame burning to measure throughput, and ran the real water scheduler, inventory changes and volunteer throws. Each trial accounted for ten fills and ten applications with no remaining cargo.
+
+| Route | First throw by runners | First throw by relay | Tenth by runners | Tenth by relay |
+| --- | ---: | ---: | ---: | ---: |
+| Four tiles, level | 4–5 | 6–7 | 19–20 | 24–25 |
+| One level up, 16.4 tiles by stairs | 12–13 | 6–7 | 42–43 | 24–25 |
+
+Times are native game ticks across five offsets of the fire clock. These are best cases for assembled crews. Neither recruitment nor a changing fire is included. Test the cost of forming a line on two levels and interrupting a handoff before changing how the bell recruits. The public build still sends up to three runners.
+
+### December 19 · A volunteer still waiting at the bank
+
+The [tank filter replay](../../scripts/qa/season/README.md#reload-while-all-four-tanks-refuse-water) on Mac 0.1.0.90 caught three different plans at step 10. One volunteer was already walking back empty. A second had reached the pond and was waiting for water. Their tanks refused returns. A third could still return water to the bell.
+
+Without loading, the two empty volunteers reached their workplaces at steps 15 and 17. Reloading in 0.1.0.90 dropped the second volunteer’s duty at the pond on step 11. Restoring the pickup before checking storage let the ordinary collection check turn them back. Both walks then finished at the same steps as before, within 0.01 tiles of departure. In all three runs the third volunteer threw at step 16, before the filters reopened on step 18.
+
+The fixed replay ran to dawn with only the Timberborn adapter assembly changed. Its 16 shore pickups paid for nine throws and seven deposits. Nobody kept a bucket or drew tank water. All eleven volunteers still had their original workplace. Replacement timing and later throws differed across runs.

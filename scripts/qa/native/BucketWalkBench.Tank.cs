@@ -218,7 +218,22 @@ internal sealed partial class BucketWalkBench
         ledger.Save(Path.Combine(directory, $"water-{name}.txt"));
     }
 
-    private static void CancelAtBank(bool requested)
+    // Round-trip only the executor. Keep the live pond, inventory and
+    // native manager so a pending intake request settles on its original owner.
+    private void RestoreAtBank(bool workerFirst)
+    {
+        var record = new SerializedEntity(owner.EntityId, "Bucket");
+        actor.Save(new EntitySaver(record));
+        actor.Load(new EntityLoader(record));
+        actor.PostInitializeEntity();
+        Require(actor.Rejoining && actor.PendingIntake != null && actor.ReturnAssigned,
+            "Lost pending shore pickup on load");
+        if (workerFirst) Fetch();
+    }
+
+    private enum BankReload { None, WorkerFirst, CreditFirst }
+
+    private static void CancelAtBank(bool requested, BankReload reload = BankReload.None)
     {
         using var pond = new WaterBench(.5f, 0);
         using var worker = new BucketWalkBench(backup: true, pond: pond);
@@ -227,13 +242,15 @@ internal sealed partial class BucketWalkBench
         Require(worker.actor.Phase == BorrowedDutyPhase.AwaitingCredit, "No worker at bank");
         if (requested) pond.CompleteDemand();
         worker.filter.Disallow();
+        if (reload != BankReload.None) worker.RestoreAtBank(reload == BankReload.WorkerFirst);
         pond.CompleteDemand();
         pond.CompleteDemand();
         Require(worker.bucket.IsEmpty && worker.actor.Phase == BorrowedDutyPhase.Returning &&
+            !worker.actor.ReturnAssigned && worker.actor.WaterAbortReason == "return_unavailable" &&
             !worker.actor.HasReservations && worker.tank.AmountInStock("Water") == 16 &&
             Mathf.Approximately(pond.RemainingWater, .5f),
-            $"Closed tank during shore pickup requested={requested} phase={worker.actor.Phase} water={pond.RemainingWater}");
-        Debug.Log($"BENCH withdrew water filter at the bank requested={requested}, retained pond and intake water");
+            $"Closed tank during shore pickup reload={reload} requested={requested} phase={worker.actor.Phase} water={pond.RemainingWater}");
+        Debug.Log($"BENCH withdrew water filter at the bank reload={reload} requested={requested}, retained pond and intake water");
     }
 
     private static void CancelAtFullTank()
@@ -293,6 +310,8 @@ internal sealed partial class BucketWalkBench
         {
             CancelAtBank(false);
             CancelAtBank(true);
+            CancelAtBank(false, BankReload.WorkerFirst);
+            CancelAtBank(true, BankReload.CreditFirst);
             CancelAtFullTank();
             CompareSupplies(directory, .125f, useTank: true);
             CompareSupplies(directory, .5f, useTank: true, contamination: .01f);

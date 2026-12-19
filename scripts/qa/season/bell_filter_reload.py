@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import sys
 
-from bell_backup import closed_crew, verify_water
+from bell_backup import closed_crew, pending_bell_return, verify_water
 from bell_resume import START, rejoin
 from check import check_player, require
 from district import duties, world
@@ -29,8 +29,29 @@ def check_retreat(worker, rows, log, parent):
     require(distance < .01, "Did not return to the original workplace")
 
 
+def check_replacements(rows, crew, bell_bound, checkpoint):
+    # Empty returns no longer hold a dispatch slot after reload. A new
+    # shore runner can leave while tanks refuse Water if the bell takes returns.
+    newcomers = set()
+    for stamp, worker, phase, loaded, owned, bound, *_ in rows:
+        age = int(stamp) - PINE.hit
+        if age >= 18:
+            continue
+        require(loaded == "False" or worker in bell_bound, "Early bucket without a saved bell return")
+        if worker not in crew:
+            require(worker not in newcomers and phase == "FetchingWater" and owned == bound == "True",
+                    "Unexpected replacement during tank closure")
+            newcomers.add(worker)
+    if not newcomers:
+        return
+    bell, = [e["Id"] for e in checkpoint if e["Template"] == "Wildfire.FireBell.Folktails"]
+    returning = {e["Id"].replace("-", "") for e in checkpoint if pending_bell_return(
+        e["Components"].get("Wildfire.BorrowedDutyExecutor", {}), e["Components"].get("Wildfire.BorrowedReturn", {}), bell)}
+    require(newcomers <= returning, "Replacement has no matching shore and bell return plan")
+
+
 def audit(folder, source):
-    # Exercise a save made before the empty return binding was released.
+    # Inspect the exact saved pickup and return plans before admitting any new worker.
     # Keep the compute bundle, assets and all non-code content identical.
     old, new = check_player(source.parent), check_player(folder)
     changed = {name for name in old if old[name] != new.get(name)}
@@ -44,12 +65,13 @@ def audit(folder, source):
     require(re.findall(r"^BELL_FILTERS tick=(\d+) closed=(\w+)$", log, re.M) == [("16338", "False")],
             "Expected only the scheduled reopening")
     rows = duties(log)
+    parent = (source.parent/"game.log").read_text()
     for worker, (trip, _) in crew.items():
-        if trip["Phase"] == 3:
-            check_retreat(worker, rows, log, (source.parent/"game.log").read_text())
-    for stamp, worker, phase, loaded, *_ in rows:
-        if int(stamp) < PINE.hit + 18:
-            require(worker in crew and (loaded == "False" or worker in bell_bound), "New worker or early bucket")
+        # A volunteer waiting at the pond must reject a closed tank on
+        # the next credit boundary and walk home just like the earlier arrival.
+        if trip["Phase"] == 3 or (trip["Phase"] == 5 and worker not in bell_bound):
+            check_retreat(worker, rows, log, parent)
+    check_replacements(rows, crew, bell_bound, world(folder / "fire-16340.timber")["Entities"])
     interrupted = crew.keys() - bell_bound
     require(any(int(r[0]) >= PINE.hit + 18 and r[1] in interrupted and r[2] == "FetchingWater" for r in rows),
             "No interrupted tank-bound worker came back")

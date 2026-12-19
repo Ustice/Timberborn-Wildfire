@@ -67,7 +67,7 @@ A shore crew needs a safe return route. Prefer district storage with room, then 
 
 A volunteer who still has water after a trip walks to storage before putting it back. If the destination fills or disappears, try other storage and other working bells in the same district. When every route fails, keep the water in the volunteer’s equipment, yield to ordinary activity and retry. Only a physical deposit at a safe entrance can credit storage. Demolition recovers deposited water with the building’s other goods.
 
-At the bank, check that the chosen destination can still accept returns. A tank whose filter changed after departure may still contain water. A volunteer waiting for a bucket turns back if that destination is gone. Water already pumped stays in the intake. Once a volunteer has filled a bucket, changing the filter cannot take it away.
+At the bank, check that the chosen destination can still accept returns. A tank whose filter changed after departure may still contain water. A volunteer waiting for a bucket turns back if that destination is gone. Reloading during pickup preserves the same check and the walk home. Water already pumped stays in the intake. Once a volunteer has filled a bucket, changing the filter cannot take it away.
 
 When returning unused water, volunteers and former Wardens count other return trips already headed for each tank. If only one spot is free, the next worker can look elsewhere. Haulers can still take the space. Only a worker at the entrance can reserve it for a deposit. After loading a save, workers plan their returns again.
 

@@ -123,9 +123,12 @@ public sealed partial class BorrowedDutyExecutor
         if (BeforePickup)
         {
             if (plan.Pickup is not { } pickup || !_equipment.Inventory.IsEmpty || !_equipment.Inventory.Enabled ||
-                (pickup.Point - _origin).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange ||
-                !(pickup is SavedIntake ? CanPlanReturn(storage) : UsableReturnInventory(storage, requireCapacity: false))) return false;
-            if (pickup is SavedTank tank && (!ReferenceEquals(tank.Tank, storage) || !plan.Bell.AllowTankWater)) return false;
+                (pickup.Point - _origin).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange) return false;
+            // A closed return store does not invalidate a walk to shore. As in
+            // uninterrupted play, TryCollectPendingWater checks it before any
+            // debit and sends the empty worker home if the store still refuses.
+            if (pickup is SavedTank tank && (!ReferenceEquals(tank.Tank, storage) || !plan.Bell.AllowTankWater ||
+                !UsableReturnInventory(storage, requireCapacity: false))) return false;
         }
         else if (!BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory)) return false;
         var donor = _donor.GetComponent<FireBrigadeWorkplace>();

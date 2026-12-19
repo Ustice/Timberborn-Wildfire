@@ -1,6 +1,7 @@
 import unittest
 
 from bell_water import audit_water
+from bell_filter_reload import check_replacements
 from bell_backup import check_filters, closed_crew
 
 TANK = "1" * 32
@@ -69,8 +70,14 @@ class BellWaterTests(unittest.TestCase):
             *({"Id": str(i), "Template": "SmallTank.Folktails", "Components": {}} for i in range(4)),
         ]
         self.assertEqual(closed_crew(entities)[1], {WORKER})
+        start = (16333, WORKER, "FetchingWater", "False", "True", "True")
+        check_replacements([start], {}, set(), entities)
+        with self.assertRaisesRegex(ValueError, "Early bucket"):
+            check_replacements([start, (16334, WORKER, "ApproachingFire", "True", "True", "True")], {}, set(), entities)
         binding["Destination"] = "0:Stockpile"
         self.assertFalse(closed_crew(entities)[1])
+        with self.assertRaisesRegex(ValueError, "Replacement"):
+            check_replacements([start], {}, set(), entities)
         binding["Destination"] = "other:Wildfire.BucketReturns"
         with self.assertRaisesRegex(ValueError, "Unknown volunteer"):
             closed_crew(entities)

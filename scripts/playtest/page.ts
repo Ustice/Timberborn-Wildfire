@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.91", "Reload during a shore pickup after a tank stops accepting Water. Watch the volunteer return empty to work if the tank still refuses the bucket. Other volunteers can use the Fire Bell for returns."],
   ["0.1.0.90", "If a volunteer turns back with a full bucket, select the beaver or Fire Bell. Look for a message when smoke, heat or flames blocked the throw. The route button should disappear when the spot clears."],
   ["0.1.0.89", "Select a fire-damaged home or platform that holds up a path. Look for a warning naming the path. Recheck supports should leave both intact. Compare with a damaged building that stands alone."],
   ["0.1.0.88", "Try rebuilding a burned Geothermal Engine. Check that it powers nearby workshops again. If a building has automation connections, disconnect them before you rebuild and reconnect them afterward."],

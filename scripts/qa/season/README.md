@@ -176,6 +176,14 @@ Wildfire assemblies. All assets, the manifest and the shader must match.
 The initial field, clock, crew and return destinations must survive
 the reload. Check each pickup, throw and return through dawn.
 
+Check each worker’s saved destination. A bell can take unused water even
+while the four tanks refuse it. A volunteer with that return plan can
+still pick up water and throw it. A volunteer waiting at the pond with
+a closed tank selected must turn back empty. Verify the walk all the way
+to the workplace, including a worker who had already started back before
+the save. If a replacement sets out during the closure, check the shore
+intake and bell return inventory in the next checkpoint.
+
 In the `5a3e907f2e9b` save one worker was still going to the pond.
 The other was already walking back empty. Reloading the same build
 ended the second worker’s duty immediately at the pond. A stale tank
