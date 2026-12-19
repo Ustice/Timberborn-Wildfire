@@ -26,6 +26,13 @@ def audit(folder, source):
                     "Restart changed physical goods")
         audit_supply(folder, mode, log)
         return
+    if mode == "herbalist":
+        audit_package(folder, log)
+        require(re.findall(r"^STOCK_REVIEW (\w+) lines=(\d+)$", log, re.M) ==
+                [("herbalist", "3"), ("reduced", "2"), ("reselected", "2")], "Incomplete workshop review")
+        require("HERBALIST complete" in log, "Missing recipe change")
+        print("Herbalist checked through stock changes, reselection and a recipe change.")
+        return
     if mode == "visitors":
         audit_package(folder, log)
         require("disabled shower bubbles" not in log and "SUDS complete" in log, "Missing animation")

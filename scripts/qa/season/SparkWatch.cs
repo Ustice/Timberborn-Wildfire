@@ -24,7 +24,7 @@ namespace Wildfire.Research;
 // Optional UI pass on the pinned Folktails settlement. Freeze the fire clock
 // while testing whether the player can suppress a warning by pausing work.
 public sealed partial class SparkWatch(EntityRegistry entities, EntitySelectionService selection,
-    CameraService camera, FireConditionFragment panel, ILoc loc, IWaterService liquid, StructureRecoveryFragment recovery)
+    CameraService camera, FireConditionFragment panel, ILoc loc, IWaterService liquid, StructureRecoveryFragment recovery, RecipeSpecService stockRecipes)
 {
     private bool active = File.Exists(Path.Combine(GroveDrill.Directory, "spark-watch"));
     private int frame;
@@ -172,10 +172,12 @@ public sealed partial class SparkWatch(EntityRegistry entities, EntitySelectionS
         bool visible = Read<VisualElement>("_panel").resolvedStyle.display == DisplayStyle.Flex &&
             label.resolvedStyle.display == DisplayStyle.Flex;
         bool stored = selected.GetComponent<Stockpile>();
-        var text = stored ? Hover(Read<VisualElement>("_stockBar")) : visible ? Hover(label) : string.Empty;
+        bool workshop = selected.GetComponent<Manufactory>();
+        var text = stored ? Hover(Read<VisualElement>("_stockBar")) : workshop ? WorkshopWarnings() :
+            visible ? Hover(label) : string.Empty;
         if (visible && (label.text.Contains("Wildfire.") || label.text.Contains("\n") || label.text == text))
             throw new InvalidDataException("Expected compact hazards at " + name);
-        if (Read<BlockObject>("_block") != selected || visible != (!stored && lines.Length > 0) ||
+        if (Read<BlockObject>("_block") != selected || visible != (!stored && !workshop && lines.Length > 0) ||
             text != string.Join("\n", lines) || text.Contains("Wildfire.Stock.") || text.Contains("Good."))
             throw new InvalidDataException("Wrong stock warning at " + name);
         Debug.Log($"STOCK_REVIEW {name} lines={lines.Length}");
@@ -195,11 +197,12 @@ public sealed partial class SparkWatch(EntityRegistry entities, EntitySelectionS
         using var enter = MouseEnterEvent.GetPooled();
         enter.target = bar;
         bar.SendEvent(enter);
+        bool enabled = (bool)tooltip.GetType().GetField("_enabled", flags).GetValue(tooltip);
         var content = (global::Timberborn.TooltipSystem.TooltipContent)tooltip.GetType().GetField("_tooltipContent", flags).GetValue(tooltip);
         using var leave = MouseLeaveEvent.GetPooled();
         leave.target = bar;
         bar.SendEvent(leave);
-        return content.BaseText;
+        return enabled ? content.BaseText : string.Empty;
     }
 
     // Temporarily make space for one batch in two full output inventories.

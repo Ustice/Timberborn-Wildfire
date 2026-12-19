@@ -8,6 +8,7 @@ using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.RecoveredGoodSystem;
 using Timberborn.Stockpiles;
 using Timberborn.TooltipSystem;
+using Timberborn.Workshops;
 using Wildfire.Timberborn.Ignition;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -24,6 +25,7 @@ public sealed class FireConditionFragment : IEntityPanelFragment
     private bool _paused;
     private readonly SelectedStockWarnings _stock = new();
     private readonly ITooltipRegistrar _tips;
+    private readonly WorkshopStockHints _workshop;
     private StockBar? _stockBar;
     private bool _onStockBar;
     private string _stockHint = string.Empty;
@@ -39,7 +41,7 @@ public sealed class FireConditionFragment : IEntityPanelFragment
 
     public FireConditionFragment(TimberbornFireRuntime runtime, ILoc loc, TimberbornNaturalIgnition ignition,
         ITooltipRegistrar tips)
-    { _runtime = runtime; _loc = loc; _ignition = ignition; _tips = tips; }
+    { _runtime = runtime; _loc = loc; _ignition = ignition; _tips = tips; _workshop = new(loc, tips, runtime); }
 
     public VisualElement InitializeFragment()
     {
@@ -85,10 +87,12 @@ public sealed class FireConditionFragment : IEntityPanelFragment
         }
         _source = entity.GetComponent<NaturalIgnitionSource>();
         UpdateFragment();
+        // Later fragments may still be building their rows during ShowFragment.
+        if (!_onStockBar) _workshop.Watch(entity.GetComponent<Manufactory>());
     }
 
     // The native stockpile fragment shares one bar across selections. Keep the
-    // inline warning for workshops, loose goods and alternate panel layouts.
+    // inline warning for loose goods and alternate panel layouts.
     private bool BindStockBar()
     {
         if (_stockBar is not null) return true;
@@ -108,6 +112,7 @@ public sealed class FireConditionFragment : IEntityPanelFragment
     public void ClearFragment()
     {
         _stock.Clear();
+        _workshop.Clear();
         _stockHint = string.Empty;
         _onStockBar = false;
         _hasCondition = false;
@@ -133,10 +138,13 @@ public sealed class FireConditionFragment : IEntityPanelFragment
         }
         bool paused = _source?.Paused == true;
         bool fieldChanged = _revision != _runtime.FireObservationRevision || _paused != paused;
-        if (!fieldChanged && !_stock.Dirty) return;
-        if (_stock.Dirty)
+        if (!fieldChanged && !_stock.Dirty && !_workshop.Pending) return;
+        if (_stock.Dirty || _workshop.Pending)
         {
             var warnings = _stock.Read();
+            _workshop.Refresh(_panel.parent);
+            if (!_onStockBar)
+                warnings = warnings.Where(w => !_workshop.Show(w, Describe(w))).ToArray();
             _stockHint = string.Join("\n", warnings.Select(Describe));
             if (!_onStockBar)
             {

@@ -27,7 +27,7 @@ function stageSoap(probe: string) {
     writeFileSync(file, JSON.stringify(value, null, 2));
   }
   // Old trials predate the water input and effluent. Never replace content for normal batch runs.
-  if (mode === "check" || mode === "visit" || mode === "visitors") return;
+  if (mode === "check" || mode === "visit" || mode === "visitors" || mode === "herbalist") return;
   if (!fromField) {
     const collection = "GoodCollections/GoodCollection.Folktails";
     const stock = JSON.parse(readFileSync(join(probe, collection + ".blueprint.json"), "utf8"));
@@ -51,8 +51,8 @@ const parent = Bun.argv[2];
 const mode = Bun.argv[3] ?? "check";
 const fromField = mode === "field" || mode === "gathered";
 const batch = ["batch", "paid", "mill", "chain", "supply", "suds"].includes(mode);
-if (!batch && !fromField && !["visit", "visitors", "check", "workshop", "resume", "transit"].includes(mode))
-  throw new Error("Expected chain, supply, suds, visitors, mill, batch, paid, check, visit, workshop, field, gathered, transit or resume");
+if (!batch && !fromField && !["visit", "visitors", "herbalist", "check", "workshop", "resume", "transit"].includes(mode))
+  throw new Error("Expected chain, supply, suds, visitors, herbalist, mill, batch, paid, check, visit, workshop, field, gathered, transit or resume");
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "")) throw new Error("Expected the archived standby trial");
 if (mode === "chain" && !/^[0-9a-f]{64}$/.test(Bun.env.WILDFIRE_GROVE_SHADER_SHA256 ?? ""))
   throw new Error("Pin the packaged compute bundle");
