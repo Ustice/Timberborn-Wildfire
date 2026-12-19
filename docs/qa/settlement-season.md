@@ -3187,3 +3187,16 @@ Two copies of the same Iron Teeth drought dawn ran the .110 candidate on Experim
 All five original oaks survived in both runs. Both stations held five water again at dawn. Making four cartridges at a Grease Factory also costs one water and ten contaminated ash. This test supplied one finished cartridge.
 
 The [paired replay](../../scripts/qa/season/primer.py) reproduced every hot cell for 100 steps in each run. With the same shot schedules across 128 other seeds, the foam schedule reduced total burning cell-steps in 127 cases and fuel loss in 126, with two ties on fuel. One foam replay still had fire at 100. Plain water cleared all 128 by then. Holding plain water to its first four scheduled sprays cleared none. Those schedules cannot retarget or order another trip if an oak reignites, so these are timing comparisons, not colony success rates.
+
+### December 19 · Two shower visitors and one bar
+
+The Mac Experimental 0.1.0.111 candidate ran a Folktails Shower with one bar in the dish.
+The first beaver had visible suds at the first sample, 0.13 seconds after entry, before
+the Wet fur tick charged the dish. All 296 samples during the visit showed bubbles.
+The next beaver had none in 301 samples. Both gained Wet fur. Only the first gained
+Clean fur, and the dish was empty. The observer checks the saved decision after
+the late tick because Wet fur can rise one frame before the charge.
+
+At settlement zoom the brighter rims remained visible over the water. These observations
+cover a stocked and then empty dish. A delivery during the first tick can still change
+the purchase decision.
