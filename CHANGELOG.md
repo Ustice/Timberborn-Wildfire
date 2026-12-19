@@ -8,7 +8,7 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 - Fire Bells and volunteers can now find a bank exactly 16 tiles away even when the water is one tile farther. Volunteers check each bank once per search, which helps around large ponds.
 
-- Between fires, Wildfire skips a repeat check of every damage record when none has changed.
+- Wildfire spends less time checking buildings for damage when the damage records are unchanged. A Fire Bell or tank can still close as soon as heat arrives and reopen when it cools if it needs no repairs.
 
 - Wildfire spends less time finding scattered ash deposits and updating the fire, heat and smoke views when a fire covers a small part of the map.
 

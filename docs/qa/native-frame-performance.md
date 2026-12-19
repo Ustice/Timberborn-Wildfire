@@ -218,3 +218,19 @@ In a separate Unity batch comparison we timed complete candidate enumeration on 
 | Fully flooded | 0 → 0 | 1,055 → 436 |
 
 These timings cover a single shoreline survey. A volunteer still needs a valid intake, two safe walks and a water receipt. The benchmark excludes those costs and frame rendering. This change does not address skips on a new map before a fire.
+
+### December 18 · Damage and moving heat at workplaces
+
+The native closure pass decides which structures must stop work. Heat can move without changing any damage record. On the reviewed path, Wildfire now keeps the damage flag and permanent target ID for each retained structure or stockpile. A new damage revision forces a complete refresh of those flags. Every pass still verifies native presence, tests the latest hot targets and checks each building before changing its status.
+
+In Unity 6000.3.6f1 on the Mac, we compared the previous request loop from 0.1.0.82 with the Release candidate in the same process. The synthetic registry used initialized native components on separate Unity objects, a supplied accounting association and target IDs in reverse order. Each of 80 rounds measured an unchanged read, a newly built index, a new hit and a change of hot target without further damage. The previous loop ran first in two of each four rounds. After 16 warmups we compared 64 pairs per case. Requests matched in order, including both flags. Timing includes the presence check. Native blocking and marker updates ran outside these timings.
+
+| Buildings | Unchanged, µs | New index, µs | After a hit, µs | Heat moved, µs |
+| ---: | ---: | ---: | ---: | ---: |
+| 900 | 171 → 24 | 200 → 200 | 175 → 153 | 175 → 24 |
+| 2,200 | 414 → 56 | 486 → 487 | 425 → 371 | 426 → 57 |
+| 8,619 | 1,715 → 252 | 1,953 → 2,012 | 1,750 → 1,622 | 1,773 → 266 |
+
+These are median times per request batch. Building the index costs an extra scan of the owner list and can take longer. A new settlement with few buildings has little to gain. This test gives no estimate for frame intervals on Plains.
+
+A separate comparison replayed 12 private saved fields, including six stages of the same factory fire. Across 10,961 retained building and stockpile records, 11 were hot, 15 damaged and five both. We compared the requests with the serialized damage and hot target identities, then moved heat, changed damage and restored the original amounts. All 87,688 comparisons agreed. This used reconstructed ledgers from saved values and excluded a legacy field without owner bindings. It did not run a new settlement.

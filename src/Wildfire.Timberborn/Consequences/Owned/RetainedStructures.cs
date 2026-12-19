@@ -17,10 +17,21 @@ internal sealed class RetainedStructures
         internal Entry(OwnedConsequenceOwner owner, uint target) => (Owner, Target, Damaged) = (owner, target, false);
     }
 
-    internal RetainedStructures(IReadOnlyList<OwnedConsequenceOwner> owners, TimberbornNativeMaterialRegistry registry) =>
-        _entries = owners.Where(owner => owner.Retention == OwnedBodyRetention.RetainedBody &&
-                owner.Family is NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Stockpile)
-            .Select(owner => new Entry(owner, registry.TargetIdFor(owner.EntityId))).ToArray();
+    internal RetainedStructures(IReadOnlyList<OwnedConsequenceOwner> owners, TimberbornNativeMaterialRegistry registry)
+    {
+        // Count on rebuild so a forest does not reserve a slot per tree.
+        // Both passes read the same immutable history in Guid order.
+        int count = 0;
+        foreach (var owner in owners)
+            if (Included(owner)) count++;
+        _entries = new Entry[count];
+        int index = 0;
+        foreach (var owner in owners)
+            if (Included(owner)) _entries[index++] = new(owner, registry.TargetIdFor(owner.EntityId));
+
+        static bool Included(OwnedConsequenceOwner owner) => owner.Retention == OwnedBodyRetention.RetainedBody &&
+            owner.Family is NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Stockpile;
+    }
 
     // Presence was checked for every owner. Reuse only the damage bit.
     // A hot target can move or cool independently of any damage write.
@@ -29,6 +40,8 @@ internal sealed class RetainedStructures
     {
         var revision = damage.CurrentDamageRevision;
         bool refresh = !ReferenceEquals(_revision, revision);
+        // A failed lookup must invalidate even the previous revision.
+        // An earlier slot may already contain the new damage bit.
         if (refresh) _revision = null;
         foreach (ref var entry in _entries.AsSpan())
         {
