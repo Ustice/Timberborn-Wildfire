@@ -16,7 +16,8 @@ public sealed partial class OwnedWorldAdvancementTests
 
     private static void VerifyHomeRepair(string template)
     {
-        using var f = new RuntimeFixture([Home(template), ClosureBuilding(B, 5)]);
+        string instance = template + "(Clone)";
+        using var f = new RuntimeFixture([Home(instance), ClosureBuilding(B, 5)]);
         var start = f.Save().OwnedMaterial!.CaptureSimulation();
         var sim = f.Session.Simulator;
         sim.RegisterChange(new(3, SetFuel: 0));
@@ -48,8 +49,8 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Empty(field.MaterialAuthority.Archives);
         Assert.Equal(start.Cells[3..5], field.Cells[3..5]);
         Assert.Equal(0, PackedCell.Fuel(field.Cells[5]));
-        Assert.Equal(0, Assert.Single(f.Session.Damage.States.Values, s => s.SpecId == template).DamageTaken);
-        Assert.True(Assert.Single(f.Session.Damage.States.Values, s => s.SpecId != template).DamageTaken > 0);
+        Assert.Equal(0, Assert.Single(f.Session.Damage.States.Values, s => s.SpecId == instance).DamageTaken);
+        Assert.True(Assert.Single(f.Session.Damage.States.Values, s => s.SpecId != instance).DamageTaken > 0);
         var empty = TimberbornWildfirePersistenceSnapshot.Empty;
         using var restored = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareCompleteRestore(
             repaired, snapshot => new(snapshot), (_, _) => f.Current, f.Effects, f.Resources);
@@ -60,7 +61,7 @@ public sealed partial class OwnedWorldAdvancementTests
         f.Step(order);
         Assert.Equal(1, payments);
         Assert.Equal(0, PackedCell.Fuel(f.Save().OwnedMaterial!.CaptureSimulation().Cells[3]));
-        Assert.True(Assert.Single(f.Session.Damage.States.Values, s => s.SpecId == template).DamageTaken > 0);
+        Assert.True(Assert.Single(f.Session.Damage.States.Values, s => s.SpecId == instance).DamageTaken > 0);
     }
 
     private static void InterruptedPaymentBlocksSaveAndRetry()
@@ -98,6 +99,7 @@ public sealed partial class OwnedWorldAdvancementTests
         sim.RegisterChange(new(4, SetHeat: 0));
         f.Step(ready);
         f.Step(Order(B, 12));
+        f.Step(new CompletedHomeRepair(A, "MiniLodge.Folktails", [new("Log", 12)], () => payments++));
         f.Step(Order(A, 11));
         f.Step(Order(A, 13));
         Assert.Equal(0, payments);
