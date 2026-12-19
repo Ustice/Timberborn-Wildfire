@@ -14,7 +14,7 @@ internal sealed class FieldReadings<T> where T : unmanaged
     private T[] _values;
     private int _used;
     private int _writes;
-    internal bool HasWrites => _writes != 0;
+    internal Layout NextLayout => new(this);
     internal int Length { get; }
 
     // Full captures can reorder or overwrite entries during validation.
@@ -24,49 +24,57 @@ internal sealed class FieldReadings<T> where T : unmanaged
         _values = new T[length];
     }
 
-    // A first trace of contamination or overflow should not allocate a
-    // full second field. Leave room for 512 nearby samples before a flood.
-    internal static FieldReadings<T> FirstTrace(int length) => new(length, (length + Mask) >> Shift);
-
-    private FieldReadings(int length, int blocks)
+    // A refresh can defer allocating an optional field until the first
+    // reading. The plan never retains the previous values or snapshot.
+    internal readonly struct Layout
     {
-        Length = length;
-        _offsets = new int[blocks];
-        _used = Width;
-        _values = new T[(1 + Math.Min(64, blocks)) * Width];
+        private readonly int[]? _offsets;
+        private readonly int _used;
+        private readonly int _length;
+        private readonly int _capacity;
+
+        internal Layout(FieldReadings<T> previous) : this()
+        {
+            _length = previous.Length;
+            if (previous._writes > _length / 2) return; // Dense, including a full capture.
+            // Share even an empty directory through a drought. Repack a
+            // thinning field once fewer than half its reserved slots are wet.
+            _used = Width;
+            if (previous._offsets is not null && previous._writes >= (previous._used - Width) / 2)
+            {
+                _offsets = previous._offsets;
+                previous._shared = true;
+                _used = previous._used;
+            }
+            int blocks = (_length + Mask) >> Shift;
+            // A dense field with few writes needs at most one block per
+            // write. For an existing sparse layout keep one step of slack
+            // so a briefly dry bank can refill without a map-sized resize.
+            int estimate = previous._offsets is null ? Math.Max(1, previous._writes) : previous._used / Width;
+            _capacity = (1 + Math.Min(blocks, estimate + estimate / 16)) * Width;
+        }
+
+        // On the first trace of contamination or overflow leave room for
+        // 512 nearby samples. A flood can grow to full size in one resize.
+        internal Layout(int length) : this()
+        {
+            _length = length;
+            _used = Width;
+            _capacity = (1 + Math.Min(64, (length + Mask) >> Shift)) * Width;
+        }
+
+        internal FieldReadings<T> Allocate() => _used == 0 ? new(_length)
+            : new(_length, _offsets, _used, _capacity);
     }
 
-    // A live refresh visits each slot once, possibly out of order. Offset
-    // zero always refers to an untouched block of default readings.
-    internal FieldReadings(FieldReadings<T> previous)
+    // Offset zero always refers to an untouched block of default readings.
+    private FieldReadings(int length, int[]? offsets, int used, int capacity)
     {
-        Length = previous.Length;
-        // Keep dense snapshots flat. Full validation writes every slot, so
-        // the first refresh also measures occupancy without an extra scan.
-        if (previous._writes > Length / 2)
-        {
-            _values = new T[Length];
-            return;
-        }
-        int blocks = (Length + Mask) >> Shift;
-        // Keep an existing layout while at least half its reserved slots
-        // carried data. The new values start at zero, including any blocks
-        // that have dried out. Repack a thinning field on the next refresh.
-        if (previous._offsets != null && previous._writes >= (previous._used - Width) / 2)
-        {
-            _offsets = previous._offsets;
-            _used = previous._used;
-            _shared = previous._shared = true;
-        }
-        else
-        {
-            _offsets = new int[blocks];
-            _used = Width;
-        }
-        // Reserve a little space for advancing water. A newly flooded map
-        // can grow to full capacity in one allocation, even after a drought.
-        int estimate = previous._offsets is null ? Math.Min(blocks, Math.Max(1, previous._writes)) : previous._used / Width;
-        _values = new T[(1 + Math.Min(blocks, estimate + estimate / 16)) * Width];
+        Length = length;
+        _offsets = offsets ?? new int[(length + Mask) >> Shift];
+        _shared = offsets is not null;
+        _used = used;
+        _values = new T[capacity];
     }
 
     internal T this[int index]

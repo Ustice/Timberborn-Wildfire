@@ -809,3 +809,28 @@ without a fire or volunteers. This opening already used worker checks
 before the smaller map change. The next test should measure whether
 moving work out of the scheduled callback reduces slow frames across
 the entire interval, including the frames that receive that work.
+
+## Memory used by intermittent contamination
+
+A separate .NET 10 test measured managed bytes allocated per water
+refresh with 65,536 sites. Each trial warmed up eight refreshes, then
+averaged 80 using `GC.GetAllocatedBytesForCurrentThread`. Depth was
+0.4 at the last N sites. On alternate refreshes the last M sites also
+recorded a pair of floats for contamination and overflow. The test
+checked every reading outside the measured region.
+
+| N depths | M extra readings every other refresh | 0.1.0.77 | Deferred allocation |
+| ---: | ---: | ---: | ---: |
+| 0 | 0 | 32,960 B | 192 B |
+| 0 | 1 | 573,748 B | 18,704 B |
+| 16,384 | 0 | 69,800 B | 69,824 B |
+| 16,384 | 16,384 | 610,588 B | 350,524 B |
+| 65,536 | 65,536 | 786,608 B | 542,972 B |
+
+The tradeoff shows up when a clean map gets widespread contamination.
+The full-map pulse itself went from 786,608 to 823,672 B because it
+outgrew the small starting buffer. The following clean step used
+262,272 B. The [allocation test](../../../tests/Wildfire.Timberborn.Tests/NativeFieldValuesTests.cs)
+guards the isolated case. These figures describe temporary storage in
+one component. The Plains runs above had no collections, so this result
+does not explain the regular skips.

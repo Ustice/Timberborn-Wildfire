@@ -9,14 +9,19 @@ namespace Wildfire.Timberborn.Mapping;
 internal sealed class NativeFieldValues<T> where T : unmanaged
 {
     private readonly FieldReadings<float> _levels;
+    private readonly FieldReadings<T>.Layout _extraLayout;
     private FieldReadings<T>? _extras;
 
-    internal NativeFieldValues(int length) => _levels = new(length);
+    internal NativeFieldValues(int length)
+    {
+        _levels = new(length);
+        _extraLayout = new(length);
+    }
 
     internal NativeFieldValues(NativeFieldValues<T> previous)
     {
-        _levels = new(previous._levels);
-        if (previous._extras is { HasWrites: true } extras) _extras = new(extras);
+        _levels = previous._levels.NextLayout.Allocate();
+        _extraLayout = previous._extras?.NextLayout ?? new(Length);
     }
 
     internal int Length => _levels.Length;
@@ -38,6 +43,6 @@ internal sealed class NativeFieldValues<T> where T : unmanaged
     internal void Record(int index, float level, T extra, bool hasExtra)
     {
         if (BitConverter.SingleToInt32Bits(level) != 0) _levels[index] = level;
-        if (hasExtra) (_extras ??= FieldReadings<T>.FirstTrace(Length))[index] = extra;
+        if (hasExtra) (_extras ??= _extraLayout.Allocate())[index] = extra;
     }
 }

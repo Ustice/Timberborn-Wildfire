@@ -63,6 +63,27 @@ public sealed class NativeFieldValuesTests
     }
 
     [Fact]
+    public void DelayedExtraAllocationSurvivesParentAndSiblingExpansion()
+    {
+        var source = new NativeFieldValues<float>(1024);
+        var parent = new NativeFieldValues<float>(source);
+        for (int i = 0; i < 8; i++) parent.Record(i, 0, .1f, true);
+        var first = new NativeFieldValues<float>(parent);
+        var second = new NativeFieldValues<float>(parent);
+        parent.Record(800, 0, .2f, true);
+        first.Record(801, 0, .3f, true);
+        second.Record(1023, 0, .4f, true);
+        Assert.Equal(.1f, parent.Extra(0));
+        Assert.Equal(.2f, parent.Extra(800));
+        Assert.Equal(.3f, first.Extra(801));
+        Assert.Equal(.4f, second.Extra(1023));
+        Assert.Equal(0, first.Extra(0));
+        Assert.Equal(0, first.Extra(800));
+        Assert.Equal(0, second.Extra(801));
+        Assert.Equal(0, parent.Extra(1023));
+    }
+
+    [Fact]
     public void ASharedDryMapCanRefillEverySiteWithoutChangingItsSiblings()
     {
         const int count = 65537;
@@ -70,7 +91,7 @@ public sealed class NativeFieldValuesTests
         var dry = new NativeFieldValues<float>(new NativeFieldValues<float>(original));
         var flood = new NativeFieldValues<float>(dry);
         var spring = new NativeFieldValues<float>(dry);
-        for (int i = count - 1; i >= 0; i--) flood.Record(i, i + 1, -(float)0, true);
+        for (int i = count - 1; i >= 0; i--) flood.Record(i, i + 1, -0f, true);
         spring.Record(0, 1, .5f, true);
         dry.Record(count - 1, .25f, 0, false);
         Assert.Equal(count - 1, dry.NextStored(0));

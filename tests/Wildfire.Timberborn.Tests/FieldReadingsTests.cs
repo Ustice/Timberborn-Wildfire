@@ -7,10 +7,10 @@ public sealed class FieldReadingsTests
     [Fact]
     public void SiblingCapturesCanExtendTheSameLayoutWithoutLeakingReadings()
     {
-        var parent = new FieldReadings<int>(new FieldReadings<int>(1024));
+        var parent = new FieldReadings<int>(1024).NextLayout.Allocate();
         for (int i = 8; i < 16; i++) parent[i] = 1;
-        var left = new FieldReadings<int>(parent);
-        var right = new FieldReadings<int>(parent);
+        var left = parent.NextLayout.Allocate();
+        var right = parent.NextLayout.Allocate();
         left[0] = 2;
         right[1023] = 3;
         parent[99] = 4;
@@ -41,20 +41,20 @@ public sealed class FieldReadingsTests
     {
         var original = new FieldReadings<int>(count);
         for (int i = 0; i < count; i++) original[i] = -i;
-        var dry = new FieldReadings<int>(original);
-        var partial = new FieldReadings<int>(dry);
+        var dry = original.NextLayout.Allocate();
+        var partial = dry.NextLayout.Allocate();
         var order = Enumerable.Range(0, count).ToArray();
         new Random(42).Shuffle(order);
         foreach (int i in order)
             if (i % 41 == 0) partial[i] = i + 1;
-        var flooded = new FieldReadings<int>(partial);
+        var flooded = partial.NextLayout.Allocate();
         foreach (int i in order) flooded[i] = i + 2;
-        var drained = new FieldReadings<int>(flooded);
+        var drained = flooded.NextLayout.Allocate();
         Assert.Equal(count, drained.Length);
         // The first dry snapshot after a flood is still dense. Only the
         // next one can skip every block using the observed occupancy.
         Assert.Equal(0, drained.NextStored(0));
-        Assert.Equal(count, new FieldReadings<int>(drained).NextStored(0));
+        Assert.Equal(count, drained.NextLayout.Allocate().NextStored(0));
         var stored = new List<int>();
         for (int i = partial.NextStored(0); i < count; i = partial.NextStored(i + 1))
             if (partial[i] != 0) stored.Add(i);
