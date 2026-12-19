@@ -35,6 +35,23 @@ class BellHandoffTests(unittest.TestCase):
             self.assertEqual(pours, [(18, "34,23,4")])
             check_buckets(flow, rows, pours)
 
+    def test_recalled_receiver_without_water_must_release_the_return_plan(self):
+        idle = ("19", UPPER, "Idle", "False", "False", "True", "-", "-", "Inactive")
+        with self.assertRaisesRegex(ValueError, "Idle volunteer"):
+            water_trips([WAIT, idle], [])
+        saved = {"Id": UPPER, "Components": {"Wildfire.BorrowedReturn": {"Assigned": True}}}
+        with self.assertRaisesRegex(ValueError, "Idle volunteer"):
+            water_trips([], [saved])
+
+    def test_return_plan_survives_a_waiting_receiver_and_an_idle_full_pack(self):
+        waiting = {"Id": UPPER, "Components": {
+            "Wildfire.BorrowedDutyExecutor": {"Phase": 2}, "Wildfire.BorrowedReturn": {"Assigned": True}}}
+        full = {"Id": LOWER, "Components": {
+            "Wildfire.BorrowedReturn": {"Assigned": True},
+            "Inventory:Wildfire.WardenEquipment": {"Storage": {"Goods": [{"Good": "Water", "Amount": 1}]}}}}
+        held = ("19", LOWER, "Idle", "True", "False", "True", "-", "-", "Inactive")
+        self.assertEqual(water_trips([CARRIER, WAIT, held], [waiting, full], ignition=0), [])
+
     def test_preserve_drinking_water_origin_after_transfer(self):
         events = [f"tank {TANK} Open 16 16 -", f"tank {TANK} None 15 15 -",
                   f"bucket {LOWER} None 1 1 {TANK}", GIVE, TAKE]

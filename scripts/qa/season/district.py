@@ -79,6 +79,10 @@ def water_trips(rows, entities, *, ignition=PINE.hit, handoffs=()):
     for tick, actor, phase, loaded, owned, bound, point, abort, _ in rows:
         step = int(tick) - ignition
         event = int(tick), actor
+        # A recalled volunteer may never fill a bucket. Its return binding
+        # must still lapse before it becomes eligible for another assignment.
+        if phase == "Idle" and loaded == "False":
+            require(bound == "False", "Idle volunteer still assigned an empty bucket")
         if loaded == "True":
             require(bound == "True", "Missing return destination")
             if actor not in carried:
@@ -119,9 +123,11 @@ def water_trips(rows, entities, *, ignition=PINE.hit, handoffs=()):
     for entity in entities:
         c = entity["Components"]
         goods = c.get("Inventory:Wildfire.WardenEquipment", {}).get("Storage", {}).get("Goods", [])
+        bound = c.get("Wildfire.BorrowedReturn", {}).get("Assigned", False)
+        if not goods and not c.get("Wildfire.BorrowedDutyExecutor", {}).get("Phase"):
+            require(not bound, "Idle volunteer saved an empty return assignment")
         if goods:
-            require(goods == [{"Good": "Water", "Amount": 1}] and
-                    c["Wildfire.BorrowedReturn"]["Assigned"], "Unbound water at dawn")
+            require(goods == [{"Good": "Water", "Amount": 1}] and bound, "Unbound water at dawn")
             saved.add(entity["Id"].replace("-", ""))
     require(carried == saved, "Return cargo disagrees with dawn save")
     print("water", "fills", fills, "applications", pours, "returns", returns, "retained", len(saved))
