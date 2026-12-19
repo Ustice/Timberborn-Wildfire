@@ -78,6 +78,8 @@ If you demolish a flag or change a warehouse filter during delivery, the gathere
 
 **Fertile ash** helps growing plants. Use **Fertilize with ash** over crops or trees and check the nearby farmhouse or forester for pending deliveries. Fertile ash already under a living plant stays there.
 
+Select the plant after delivery to see its growth bonus. One unit gives **+3.3%** while the plant grows. In a [Folktails field test](qa/settlement-season.md#december-19--from-a-warehouse-fire-to-a-carrot-field), a farmer took ash straight from a Gatherer Flag and a gatherer refilled it before dawn.
+
 **Contaminated ash** can pollute soil and water. Collect it before flooding the area if you want to use it. Each faction can process ten units with one water. Leave room for one badwater at the workshop.
 
 - **Folktails** also need sunflower oil. Press one seed at a powered Gristmill, then select **Soap** at the Herbalist. A batch fills the Shower’s four-bar dish. Look for bubbles and **Clean Fur** (+1 wellbeing). A bar delivered during a wash waits for the next eligible visitor. An empty dish still gives Wet Fur.

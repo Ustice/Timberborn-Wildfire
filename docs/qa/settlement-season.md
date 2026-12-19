@@ -2785,3 +2785,23 @@ Two [late Warden trials](../../scripts/qa/season/README.md#the-end-of-a-warden-s
 | 60 | Four water left, 13 base fuel, no fire | Five water left, six base fuel, oak still burning |
 
 The active fields first differed on the spray step. Neither fire reached another tile in this window. The [earlier daytime trial](#december-16--a-staffed-station-with-no-water) gave the same district time to supply the empty station. The difference here was whether the Warden could set out before closing. A review on the development build showed both the water shortage and the new last-hour warning. The warning leaves the decision to the player.
+
+### December 19 · From a warehouse fire to a carrot field
+
+The [Folktails district replay](../../scripts/qa/season/README.md#following-the-same-warehouse-district-through-recovery) used Mac Experimental 26732583 and the public 0.1.0.86 package. We followed the same settlement across four dawns. The fire came from a test ignition at the paper warehouse. Workers chose their own jobs.
+
+- **Day 453.** Ten cells were still burning on reload. The last flame was at step 18, smoke at 22 and heat at 44. All 104 damaged structures and stockpiles retained their 280 points of damage. Two Gatherer Flags with no priority collected 12 and 14 fertile ash.
+- **Day 454.** The game refused to remove a shaft supporting another structure. At a reachable span, builders spent one gear, two logs and two planks. The gear came from a damaged warehouse. The new shaft reconnected on both sides at step 45. Both flags filled to 20. Loose ash dropped by 15. Fourteen units went into storage. Removing the upper shaft also dropped its one unit onto a stronger deposit below, where the simulator keeps the higher strength.
+- **Day 455.** After reloading, the rebuilt shaft still had both links. Its neighbors retained their damage. We used the fertilizer tool on one growing carrot. A farmer collected one unit at fire step 1178 and applied it at 1188. A gatherer replaced the unit before dawn. Counting only the flags at the start and end would miss the entire delivery.
+
+We replayed day 455 without marking the carrot, then separately reloaded the farmer mid-trip. The same plant started at 47.82% growth in both day-long trials.
+
+| Trial | Growth at dawn on day 456 | Gain during day 455 |
+| --- | ---: | ---: |
+| Untreated | 72.82% | 25.00 percentage points |
+| Fertilized | 73.62% | 25.80 percentage points |
+| Reload during delivery | 73.62% | 25.80 percentage points |
+
+The farmer finished on the same step after reload. At each checkpoint across these three trials, the ground, flags, satchels and carried goods accounted for 1,413 units. The only field difference at application was a potato planted elsewhere in the uninterrupted run. Both fire and air fields matched by dawn.
+
+We also loaded the mid-trip copy with only the public Wildfire download enabled. While paused, the Efficient Farmhouse showed one order and **On the way 0**. After unpausing it showed **On the way 1**, then cleared the order. Selecting the carrot showed **Fertile ash 1/3 · +3.3% for growing plants**. The new save confirmed one unit under the same carrot, an empty satchel, 39 units at the flags and all 103 remaining damage records unchanged.

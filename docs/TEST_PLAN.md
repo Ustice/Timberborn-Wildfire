@@ -733,6 +733,11 @@ two neighbors, kept its full material backing and showed no new
 rebuild action. Of those three shafts only the replacement had fuel.
 The other 103 damaged structures kept their recorded damage.
 
+Repeat the [warehouse recovery comparison](qa/settlement-season.md#december-19--from-a-warehouse-fire-to-a-carrot-field)
+with and without a fertilizer order. Reload after pickup. Check that the same
+farmer delivers once, that the order clears and that the crop matches the
+uninterrupted run at dawn. Account for replacement stock at the flags.
+
 ### Gatherer Flag and ash deposits
 
 Use the [day 218 Iron Teeth copies](../scripts/qa/season/README.md#find-and-collect-ash-at-the-gatherer-flag)
