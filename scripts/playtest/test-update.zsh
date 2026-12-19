@@ -74,6 +74,51 @@ grep -q 'already installed' result
 rm running calls
 run_update --install-only
 [[ ! -e calls ]]
+# Steam lists Timberborn under another library. A leftover manifest at
+# the default location must neither block Experimental nor approve stable.
+external="$HOME/External Drive/SteamLibrary"
+other="$external/steamapps/appmanifest_1062090.acf"
+index="${app:h}/libraryfolders.vdf"
+mkdir -p "${other:h}" "${app:h:h}/config"
+cat > "$index" <<EOF
+"libraryfolders"
+{
+  "0"
+  {
+    "path"  "${app:h:h}"
+    "apps"
+    {
+      "999"  "1062090"
+    }
+  }
+  "1"
+  {
+    "path"  "$external"
+    "apps"
+    {
+      "1062090"  "1234567"
+    }
+  }
+}
+EOF
+mv "$app" "$other"
+run_update </dev/null
+[[ "$(cat calls)" == launch ]]
+rm running calls
+print '"MountedConfig"' > "$app"
+mv "$index" "${app:h:h}/config/libraryfolders.vdf"
+run_update </dev/null
+[[ "$(cat calls)" == launch ]]
+rm running calls
+mv "$other" "$app"
+print '"MountedConfig"' > "$other"
+reject 'Select Timberborn Experimental' </dev/null
+rm "$other"
+reject 'Cancelled' <<< n
+[[ ! -e calls ]]
+run_update <<< y
+[[ "$(cat calls)" == launch ]]
+rm running calls "${app:h:h}/config/libraryfolders.vdf"
 print damage >>package.zip
 reject 'checksum failed'
 [[ ! -e calls ]]

@@ -18,10 +18,27 @@ confirm() {
   print -r -- "$1 [y/N]"
   read -r answer </dev/tty && [[ "$answer" == [yY] ]] || fail "Cancelled."
 }
+steam_library() {
+  local steam="$HOME/Library/Application Support/Steam" index library
+  # Use the library Steam associates with this app. Moving a game can
+  # leave a stale manifest behind, including in the default library.
+  for index in "$steam/steamapps/libraryfolders.vdf" "$steam/config/libraryfolders.vdf"; do
+    [[ -f "$index" && -r "$index" ]] || continue
+    library=$(awk -F '"' '
+      tolower($2) == "path" { root = $4 }
+      $2 == "1062090" && root ~ /^\// { print root; exit }
+    ' "$index") || continue
+    if [[ -n "$library" ]]; then
+      print -r -- "$library"
+      return
+    fi
+  done
+  print -r -- "$steam"
+}
 check_branch() {
-  local manifest="$HOME/Library/Application Support/Steam/steamapps/appmanifest_1062090.acf"
+  local manifest="$(steam_library)/steamapps/appmanifest_1062090.acf"
   local hint="Select Timberborn Experimental in Steam and let Steam finish updating."
-  if [[ -r "$manifest" ]]; then
+  if [[ -f "$manifest" && -r "$manifest" ]]; then
     # Check the installed branch as well as the selection when both are present.
     awk '
       tolower($1) == "\"mountedconfig\"" { mounted = 1 }
@@ -33,7 +50,8 @@ check_branch() {
       END { if (!selected || (mounted && !installed)) exit 1 }
     ' "$manifest" || fail "$hint"
   else
-    confirm "Can't verify the Steam library. Is Timberborn updated and set to Experimental?"
+    print "Couldn’t read Timberborn’s Steam branch. Check Game Versions & Betas in Steam."
+    confirm "Is Experimental selected and the update complete? Type y to continue or press Return to cancel."
   fi
 }
 prepare_game() {
