@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.107", "Press J to fade smoke and flames together. Press H to open Heat or Smoke. Gold markers show active flames. Purple outlines mark contaminated smoke. Hover and lower the cutaway to check the road below."],
   ["0.1.0.106", "Worked soil turns brown across the whole tile. Loose ash is pale gray. Hover over the Fire Bell status for staffing and range, or the tank checkbox for its reserve rule. Check the shorter Warden, farm and shower panels too."],
   ["0.1.0.105", "Check the shorter Gatherer Flag panel. Hover over Ash storage for the breakdown. Workplaces show a count when volunteers are away. Adjacent damaged buildings now show their own repair icons after cooling. Press H to check Heat view."],
   ["0.1.0.104", "Press H to show or hide Heat view. Try opening it with the mouse and closing it with H. To change the shortcut, find Toggle heat view under Key bindings → User interface. Hover over the button to check the new key."],

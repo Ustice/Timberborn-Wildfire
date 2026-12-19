@@ -111,15 +111,17 @@ alight even across a gap. The preview can show only part of a forest.
 Keep the test clear of tanks holding canola oil, sunflower oil
 or biofuel. A burning tank can flare up and heat nearby buildings.
 Click a fire warning to move the camera to the incident.
-Pause and open Heat view. Select Fire and click “Find strongest flame”.
+Pause and press J to fade smoke and flames together. Check whether
+you can see the workers. Press it again to restore the effects.
+Open Heat view and click “Find fire”.
 Can you locate the fire through smoke? Lower the cutaway to see if the
 base is burning too. If the map says “Fire above cutaway”, raise the
 level to the number shown. Check that a flame marker appears.
 A hot spot can remain after the flames go out.
-Switch to Smoke and hover over a path.
-Lower the visible level to check beneath the plume. Try Contamination
-to find tainted smoke. The two maps can pick different heights above
-the same path. Select the peak reading to jump to its location.
+Switch to Smoke and hover over a path. Purple outlines mark tainted
+smoke. “Find smoke” and “Find taint” can lead to different places.
+If the hover shows two heights, lower the visible level to check
+what reaches the road.
 
 Watch where responders go, how much water they use and what survives.
 If a response stalls, select the bell or station. Can you tell why?

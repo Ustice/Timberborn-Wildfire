@@ -8,8 +8,8 @@
     "DevModeOnly": false
   },
   "PrimaryInputBindingSpec": {
-    "Path": "/Keyboard/h",
-    "InputModifiers": "Shift",
+    "Path": "/Keyboard/j",
+    "InputModifiers": "None",
     "Unchangeable": false
   }
 }
