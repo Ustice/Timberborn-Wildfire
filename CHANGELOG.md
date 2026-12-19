@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Folktails and Iron Teeth can rebuild a burned Geothermal Engine on its original field. Builders need the full price again. **Rebuild from scratch** now waits for you to disconnect automation on any supported building so you can plan how to reconnect it.
+
 - **Rebuild from scratch** now works at Lumber Mills, Industrial Lumber Mills, Gear Workshops, Wood Workshops, Paper Mills and Printing Presses. Check the power network before you rebuild. The new workshop keeps the selected recipe and workplace settings. Builders need the full cost again.
 
 - **Plan a burn** warns you during the last hour of work if a Fire Bell or Warden station has someone on watch. A crew already responding may finish after hours. A new call may have to wait until morning.

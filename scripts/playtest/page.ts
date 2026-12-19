@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.88", "Try rebuilding a burned Geothermal Engine. Check that it powers nearby workshops again. If a building has automation connections, disconnect them before you rebuild and reconnect them afterward."],
   ["0.1.0.87", "Try rebuilding a damaged mill or Printing Press. Check the price and power connections first. Save after the first delivery, then reload and check the recipe and worker settings when construction finishes."],
   ["0.1.0.2", "This build addresses a crash during plant harvesting, volunteers circling corners and interrupted return walks. It also adds clearer burn warnings and Heat view controls."],
   ["0.1.0.3", "Fixes a reload failure when a gatherer was carrying ash and the flag was demolished. If no safe storage is available, look for a recovered goods pile near the worker."],
