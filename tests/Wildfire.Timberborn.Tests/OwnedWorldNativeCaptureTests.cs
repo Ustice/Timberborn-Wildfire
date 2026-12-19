@@ -7,6 +7,57 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed partial class OwnedWorldAdvancementTests
 {
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void NativeRestoreMatchesSavingTheSameSettlementEditBeforeHandoff(bool remove, bool add)
+    {
+        using var f = new Fixture();
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 5));
+        f.Step();
+        var saved = f.SaveNative();
+        var encoded = TimberbornWildfirePersistenceCodec.Encode(saved);
+        if (remove) f.Native.Live.Remove(A);
+        if (add) f.Native.Live.Add(C);
+        f.Current = ObserveBodies(remove
+            ? add ? [Tree(B, 4), Building(C, 3)] : [Tree(B, 4)]
+            : [Tree(A, 3), Tree(B, 4), Building(C, 3)]);
+
+        // The persisted payload predates an edit. Compare against the native
+        // save path, including spent fuel, historical slots and retired IDs.
+        using var restored = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareNativeRestore(
+            saved, snapshot => new(snapshot), f.CaptureLifecycle, f.Effects, f.Guard);
+        var expected = f.SaveNative();
+        var actual = restored.Capture(saved.AshField, saved.BeaverBehavior);
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(expected), TimberbornWildfirePersistenceCodec.Encode(actual));
+        Assert.Equal(encoded, TimberbornWildfirePersistenceCodec.Encode(saved));
+        Assert.Equal(0, restored.Simulator.Uploads);
+        f.AssertCompleteRestore(actual);
+        Assert.NotNull(restored.AdvanceNativeWorld(f.CaptureLifecycle));
+        Assert.NotNull(f.LifecycleStep());
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(f.SaveNative()),
+            TimberbornWildfirePersistenceCodec.Encode(restored.Capture(saved.AshField, saved.BeaverBehavior)));
+    }
+
+    [Fact]
+    public void NativeRestoreRejectsAnUnobservedLiveOwnerAndRechecksPresenceBeforePublish()
+    {
+        using var f = new Fixture();
+        var saved = f.SaveNative();
+        f.Current = ObserveBodies([Tree(B, 4)]);
+        Assert.Throws<NotSupportedException>(() => Restore());
+        f.Native.Live.Remove(A);
+        f.AfterCapture = () => f.Native.Live.Add(A);
+        Assert.Throws<ArgumentException>(() => Restore());
+
+        void Restore()
+        {
+            using var restored = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareNativeRestore(
+                saved, snapshot => new(snapshot), f.CaptureLifecycle, f.Effects, f.Guard);
+        }
+    }
+
     [Fact]
     public void CompleteOwnedRuntimeLoadPreservesOriginalUntilReadyAndCannotFallBackToLegacyCapture()
     {

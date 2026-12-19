@@ -6,17 +6,66 @@ namespace Wildfire.Timberborn.Persistence;
 public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     where TSimulator : class, IGpuFireSimulator, IFireSimSnapshotSimulator, IDisposable
 {
-    /// <summary>
-    /// Stage supported current desired material beneath exact saved simulator/accounting authority.
-    /// This executes no handoff and does not authorize ordinary Tick before material reconciliation.
-    /// </summary>
+    private sealed record RestorePlan(TimberbornOwnedRestoreObservation Observation, TimberbornOwnedConsequenceSnapshot History,
+        TimberbornConsequencePersistenceSnapshot Damage, bool MembershipChanged, Action ValidateUnchanged);
+
+    // A native save can advance while Wildfire is unavailable. Use the same
+    // presence evidence as a running settlement, including every retired ID.
+    internal static TimberbornOwnedWorldSession<TSimulator> PrepareNativeRestore(TimberbornWildfirePersistenceSnapshot snapshot,
+        Func<FireSimSnapshot, TSimulator> createSimulator,
+        Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedLifecycleObservation> captureDuringScope,
+        TimberbornOwnedNativeEffects effects, INativeResourceMutationGuard guard, TimberbornResourceFuelCatalog? catalog = null)
+    {
+        if (captureDuringScope is null) throw new ArgumentNullException(nameof(captureDuringScope));
+        return Restore(snapshot, createSimulator, Plan, effects, guard, catalog);
+
+        RestorePlan Plan(FireGrid grid, TimberbornOwnedConsequenceSnapshot history)
+        {
+            var ids = Array.AsReadOnly(history.Owners.Select(owner => owner.EntityId).ToArray());
+            var observed = captureDuringScope(grid, ids);
+            if (observed.Current.CurrentWorld.Grid != grid)
+                throw new ArgumentException("Native observation belongs to a different restored grid.");
+            var plan = TimberbornOwnedMembershipPlan.Build(history, snapshot.Consequences, observed);
+            return new(observed.Current, plan.History, plan.Consequences, !ReferenceEquals(history, plan.History), () =>
+            {
+                if (!observed.SameReadings(captureDuringScope(grid, ids)))
+                    throw new ArgumentException("Native world changed during complete restore staging.");
+            });
+        }
+    }
+
+    // Without independent liveness evidence only the exact saved set is safe.
     internal static TimberbornOwnedWorldSession<TSimulator> PrepareCompleteRestore(TimberbornWildfirePersistenceSnapshot snapshot,
         Func<FireSimSnapshot, TSimulator> createSimulator,
         Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedRestoreObservation> captureDuringScope,
         TimberbornOwnedNativeEffects effects, INativeResourceMutationGuard guard, TimberbornResourceFuelCatalog? catalog = null)
     {
-        if (createSimulator is null) throw new ArgumentNullException(nameof(createSimulator));
         if (captureDuringScope is null) throw new ArgumentNullException(nameof(captureDuringScope));
+        return Restore(snapshot, createSimulator, Plan, effects, guard, catalog);
+
+        RestorePlan Plan(FireGrid grid, TimberbornOwnedConsequenceSnapshot history)
+        {
+            var ids = Array.AsReadOnly(history.Owners.Where(owner => owner.Retention == OwnedBodyRetention.RetainedBody)
+                .Select(owner => owner.EntityId).OrderBy(id => id).ToArray());
+            var observed = captureDuringScope(grid, ids)
+                ?? throw new InvalidOperationException("No complete native restore observation returned.");
+            observed.RequireSupported(ids);
+            return new(observed, history, snapshot.Consequences, false, () =>
+            {
+                var final = captureDuringScope(grid, ids)
+                    ?? throw new InvalidOperationException("No final complete native restore observation returned.");
+                if (!observed.SameReadings(final))
+                    throw new ArgumentException("Native world changed during complete restore staging.");
+                final.RequireSupported(ids);
+            });
+        }
+    }
+
+    private static TimberbornOwnedWorldSession<TSimulator> Restore(TimberbornWildfirePersistenceSnapshot snapshot,
+        Func<FireSimSnapshot, TSimulator> createSimulator, Func<FireGrid, TimberbornOwnedConsequenceSnapshot, RestorePlan> plan,
+        TimberbornOwnedNativeEffects effects, INativeResourceMutationGuard guard, TimberbornResourceFuelCatalog? catalog)
+    {
+        if (createSimulator is null) throw new ArgumentNullException(nameof(createSimulator));
         if (guard is null) throw new ArgumentNullException(nameof(guard));
         return guard.CaptureAtRest(() =>
         {
@@ -25,25 +74,24 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             if (!history.NativeDefinitions!.HasInventoryDeclarations)
                 throw new NotSupportedException("Complete restore requires OWNED4 original inventory declaration evidence.");
             var simulation = material.CaptureSimulation();
-            var ids = Array.AsReadOnly(history.Owners.Where(owner => owner.Retention == OwnedBodyRetention.RetainedBody)
-                .Select(owner => owner.EntityId).OrderBy(id => id).ToArray());
-            var observation = captureDuringScope(simulation.Grid, ids)
-                ?? throw new InvalidOperationException("No complete native restore observation returned.");
+            var restore = plan(simulation.Grid, history);
+            var observation = restore.Observation;
             if (observation.CurrentWorld.Grid != simulation.Grid)
                 throw new ArgumentException("Native observation belongs to a different restored grid.");
-            observation.RequireSupported(ids);
-            history = FireBellSaveUpgrade.Apply(history, observation.RetainedBodies);
+            history = FireBellSaveUpgrade.Apply(restore.History, observation.RetainedBodies);
             TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(material.Bindings, observation);
-            var projection = TimberbornOwnedRemnantValidation.CreatePlan(observation, history, snapshot.Consequences);
+            var projection = TimberbornOwnedRemnantValidation.CreatePlan(observation, history, restore.Damage);
             var damage = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(simulation.Grid, history,
-                snapshot.Consequences, observation.RetainedBodies, observation.InventoryDeclarations);
+                restore.Damage, observation.RetainedBodies, observation.InventoryDeclarations);
             // Only current baseline material and definition parts are reconstructed. Saved ambient
             // fields, body accounting and GPU active/archive history are not initial inputs again.
             var baseline = TimberbornMaterialBaseline.FromEnvironment(observation.CurrentWorld.Environment);
             var registry = new TimberbornNativeMaterialRegistry(baseline);
             registry.RestoreBindings(material.Bindings);
+            if (restore.MembershipChanged)
+                TimberbornHarvestedTreeMaterial.BindInitialFootprints(registry, observation.RetainedBodies);
             registry.Reconcile(projection.Projections, Array.Empty<Guid>());
-            RequireUnchangedBindings(material.Bindings, registry.CaptureBindings());
+            if (!restore.MembershipChanged) RequireUnchangedBindings(material.Bindings, registry.CaptureBindings());
             TSimulator? simulator = null;
             try
             {
@@ -51,11 +99,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 var consumer = TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, damage, effects, guard, history, catalog);
                 consumer.CopyHistoryDuringCapture().ValidateAssociation(simulator.CaptureSnapshot(), registry.CaptureBindings(),
                     TimberbornWildfirePersistenceCodec.CaptureConsequences(damage));
-                var final = captureDuringScope(simulation.Grid, ids)
-                    ?? throw new InvalidOperationException("No final complete native restore observation returned.");
-                if (!observation.SameReadings(final))
-                    throw new ArgumentException("Native world changed during complete restore staging.");
-                final.RequireSupported(ids);
+                restore.ValidateUnchanged();
                 FireSimSnapshotInspection.RequireUnchanged(simulation,
                     FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot()));
                 var session = new TimberbornOwnedWorldSession<TSimulator>(simulator, registry, damage, consumer, guard, effects, TimberbornDesiredWorldCapability.CompleteStaged);

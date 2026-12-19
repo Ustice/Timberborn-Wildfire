@@ -49,8 +49,8 @@ public sealed partial class TimberbornFireRuntime
                 ? TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareInitial(grid, dependencies.Capture.CaptureDuringScope,
                     world => TimberbornNativeInitialAccounting.ComposeNew(world, factory.CurrentPreset.Parameters),
                     factory.PrepareOwned, native.Effects, _resources)
-                : TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareCompleteRestore(saved,
-                    factory.PrepareOwned, dependencies.Capture.CaptureForRestoreDuringScope, native.Effects, _resources);
+                : TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareNativeRestore(saved,
+                    factory.PrepareOwned, dependencies.Capture.CaptureForLifecycleDuringScope, native.Effects, _resources);
             var session = owned;
             bindings = bindings with { BurnDamageService = session.Damage };
             var currentDamage = new TimberbornCurrentBurnDamageState(() => session.Damage);
