@@ -2,11 +2,13 @@ using UnityEngine;
 
 namespace Wildfire.Timberborn.Visuals;
 
-// Fallout is sampled on one plane per elevation. Applied doses add exact
-// tile faces on top, so the organic fallout mask never clips their edges.
+// Draw ground damage first, then loose ash, then worked soil. Keep one mesh
+// and one material so scorch marks require no per-plant draw calls.
 internal readonly record struct AshOverlayGeometry(
     Vector3[] Vertices, Color[] Colors, Vector2[] Pattern, Vector2[] Layers, int[] Triangles)
 {
+    // uv2.x values are shared with AshOverlay.shader.
+    private enum Layer { Fallout = 0, Fertilizer = 1, Scorch = 2 }
     private const float TextureSizeInCells = 16f;
 
     internal static AshOverlayGeometry Build(TimberbornGpuFieldRendererPresentation field,
@@ -17,27 +19,29 @@ internal readonly record struct AshOverlayGeometry(
             return new(Array.Empty<Vector3>(), Array.Empty<Color>(), Array.Empty<Vector2>(),
                 Array.Empty<Vector2>(), Array.Empty<int>());
 
+        var roots = field.ScorchedSoil;
         var soil = field.WorkedSoil;
         int area = checked(field.GridWidth * field.GridHeight);
-        int quads = checked(field.GridDepth + soil.Length);
+        int quads = checked(roots.Length + field.GridDepth + soil.Length);
         int count = checked(quads * 4);
         var result = new AshOverlayGeometry(new Vector3[count], new Color[count], new Vector2[count],
             new Vector2[count], new int[checked(quads * 6)]);
         var color = new Color(1, 1, 1, debug ? .42f : 0);
+        int next = 0;
+        foreach (int cell in roots) Tile(cell, Layer.Scorch);
         for (int layer = 0; layer < field.GridDepth; layer++)
-            Add(layer, 0, 0, layer, worked: false);
-        for (int i = 0; i < soil.Length; i++)
-        {
-            int cell = soil[i];
-            Add(field.GridDepth + i, cell % field.GridWidth, cell % area / field.GridWidth,
-                cell / area, worked: true);
-        }
+            Add(0, 0, layer, Layer.Fallout);
+        foreach (int cell in soil) Tile(cell, Layer.Fertilizer);
         return result;
 
-        void Add(int quad, int left, int bottom, int layer, bool worked)
+        void Tile(int cell, Layer kind) =>
+            Add(cell % field.GridWidth, cell % area / field.GridWidth, cell / area, kind);
+
+        void Add(int left, int bottom, int layer, Layer kind)
         {
-            int width = worked ? 1 : field.GridWidth;
-            int height = worked ? 1 : field.GridHeight;
+            int quad = next++;
+            int width = kind == Layer.Fallout ? field.GridWidth : 1;
+            int height = kind == Layer.Fallout ? field.GridHeight : 1;
             int start = quad * 4;
             for (int corner = 0; corner < 4; corner++)
             {
@@ -47,7 +51,7 @@ internal readonly record struct AshOverlayGeometry(
                 result.Vertices[index] = new Vector3(x, layer + heightOffset, z);
                 result.Colors[index] = color;
                 result.Pattern[index] = new Vector2(x / TextureSizeInCells, z / TextureSizeInCells);
-                result.Layers[index] = new Vector2(worked ? 1 : 0, layer);
+                result.Layers[index] = new Vector2((float)kind, layer);
             }
 
             int t = quad * 6;

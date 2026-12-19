@@ -37,6 +37,33 @@ public sealed class TimberbornGpuFieldRendererTests
     }
 
     [Fact]
+    public void ScorchFollowsBurnedRootsIndependentlyOfLooseAshOrReplanting()
+    {
+        var marks = new ScorchedRoots();
+        var tree = Guid.NewGuid();
+        int at = new FireGrid(32, 12, 3).ToIndex(7, 11, 2);
+        marks.Record(tree, at);
+        var cells = marks.Cells;
+        marks.Record(tree, at);
+        Assert.Same(cells, marks.Cells);
+
+        var field = new TimberbornGpuFieldRendererPresentation(new object(), new object(), 32, 12, 3)
+            { ScorchedSoil = cells, WorkedSoil = [at] };
+        var mesh = AshOverlayGeometry.Build(field, .02f, debug: false);
+        Assert.Equal(20, mesh.Vertices.Length);
+        Assert.All(mesh.Layers.Take(4), uv => Assert.Equal((2f, 2f), (uv.x, uv.y)));
+        Assert.All(mesh.Layers.Skip(4).Take(12), uv => Assert.Equal(0f, uv.x));
+        Assert.All(mesh.Layers.Skip(16), uv => Assert.Equal((1f, 2f), (uv.x, uv.y)));
+        Assert.Equal(mesh.Vertices.Take(4), mesh.Vertices.Skip(16));
+
+        marks.Remove(Guid.NewGuid());
+        Assert.False(marks.Dirty);
+        marks.Remove(tree);
+        Assert.True(marks.Dirty);
+        Assert.Empty(marks.Cells);
+    }
+
+    [Fact]
     public void AppliedDoseCoversOneWholeTileAboveTheCorrectLayerOfANonSquareMap()
     {
         var field = new TimberbornGpuFieldRendererPresentation(new object(), new object(), 32, 12, 3)

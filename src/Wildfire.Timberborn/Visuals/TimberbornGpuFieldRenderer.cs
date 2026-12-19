@@ -129,6 +129,7 @@ public readonly record struct TimberbornGpuFieldRendererPresentation(
     int GridHeight = 0,
     int GridDepth = 0)
 {
+    internal int[] ScorchedSoil { get; init; } = Array.Empty<int>();
     internal int[] WorkedSoil { get; init; } = Array.Empty<int>();
     public object? CompanionFieldsBuffer => MaterialFieldsBuffer;
 
@@ -259,11 +260,12 @@ public sealed class TimberbornGpuFieldRendererSink :
     {
     }
 
+    internal ScorchedRoots Scorch { get; } = new();
     private int[] _workedSoil = Array.Empty<int>();
 
     internal void RefreshSoil(uint tick, int[] cells, bool initial = false)
     {
-        if (!initial && ReferenceEquals(_workedSoil, cells)) return;
+        if (!initial && !Scorch.Dirty && ReferenceEquals(_workedSoil, cells)) return;
         _workedSoil = cells;
         CompleteVisualEffectDispatch(tick);
     }
@@ -279,6 +281,7 @@ public sealed class TimberbornGpuFieldRendererSink :
             GridDepth: hasRenderBinding ? renderBinding.Depth : 0)
         {
             WorkedSoil = _workedSoil,
+            ScorchedSoil = Scorch.Cells,
         };
         TimberbornGpuFieldRendererPresentationResult presentationResult = _presenter.RenderPresentation(presentation);
         if (presentationResult.Status == TimberbornGpuFieldRendererPresentationStatus.Failed)
@@ -300,6 +303,7 @@ public sealed class TimberbornGpuFieldRendererSink :
 
     public void Clear()
     {
+        Scorch.Clear();
         _workedSoil = Array.Empty<int>();
         _materialFailuresThisDispatch = 0;
         try
@@ -369,7 +373,7 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
     private AssetBundle? _shaderBundle;
     private GameObject? _root;
     private Mesh? _mesh;
-    private (int Width, int Height, int Depth, int[]? Soil)? _geometry;
+    private (int Width, int Height, int Depth, int[]? Soil, int[] Scorch)? _geometry;
     private MeshRenderer? _renderer;
     private Material? _material;
     private Texture2D? _ashOverlayTexture;
@@ -417,7 +421,7 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
             BindAshPresentation(presentation);
             var geometry = (presentation.GridWidth, presentation.GridHeight, presentation.GridDepth,
                 presentation.MaterialFieldsBuffer is null || presentation.TransportFieldsBuffer is null
-                    ? null : presentation.WorkedSoil);
+                    ? null : presentation.WorkedSoil, presentation.ScorchedSoil);
             if (_geometry != geometry)
             {
                 BuildMesh(_mesh, presentation, _heightOffset, _debugOverlayEnabled);

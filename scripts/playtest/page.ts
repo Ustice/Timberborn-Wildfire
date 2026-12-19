@@ -1,7 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
-  ["0.1.0.110", "Click loose ash to check its grade and amount. Rebuild a cooled building with stock and find the goods in a nearby pile. Fire risk shows wind streaks and post counts. Hover over workshop hazards for details."],
+  ["0.1.0.110", "Click loose ash to check its grade and amount. Rebuild a cooled building with stock and find the goods in a nearby pile. Fire risk shows wind streaks and post counts. Burned plants leave dark ground beneath pale ash. The Shower preview explains soap."],
   ["0.1.0.109", "Hover over the storage bar of a warehouse or tank to check fire hazards. Try switching from contaminated ash to a water tank."],
   ["0.1.0.108", "Gatherer Flags clear the idle warning when an ash trip starts. Press H for Fire risk, coverage and water access. Set brigade duty in Global view → Workplaces. Copy Settings includes brigade duty and tank backup."],
   ["0.1.0.107", "Press J to fade smoke and flames together. Press H to open Heat or Smoke. Gold markers show active flames. Purple outlines mark contaminated smoke. Hover and lower the cutaway to check the road below."],

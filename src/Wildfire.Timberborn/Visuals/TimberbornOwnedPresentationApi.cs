@@ -12,6 +12,12 @@ public sealed class TimberbornOwnedPresentationApi : ITimberbornOwnedPresentatio
     public TimberbornOwnedPresentationApi(TimberbornTextureTreeBurnConsequenceApi trees, TimberbornTextureCropBurnConsequenceApi crops)
     { _trees = trees ?? throw new ArgumentNullException(nameof(trees)); _crops = crops ?? throw new ArgumentNullException(nameof(crops)); }
     internal void ObserveStumps(Action<Guid, int> observer) => _trees.StumpShown = observer;
+    internal void ObserveScorch(Action<Guid, BlockObject> observer)
+    {
+        _trees.Scorched = observer;
+        _crops.Scorched = observer;
+    }
+
     public OwnedPresentationResult Rehydrate(Guid id, NativeBurnTargetFamily family, OwnedCharredPresentation desired)
     {
         if (id == Guid.Empty || desired is not (OwnedCharredPresentation.BurnedBody or OwnedCharredPresentation.BurnedLeftover))
@@ -27,6 +33,8 @@ public sealed class TimberbornOwnedPresentationApi : ITimberbornOwnedPresentatio
 
 public sealed partial class TimberbornTextureTreeBurnConsequenceApi
 {
+    internal Action<Guid, BlockObject>? Scorched { get; set; }
+
     // Timberborn reloads a dead sapling with its cutting yield still disabled.
     // Keep that model and apply char without calling Cut or moving any goods.
     private static bool IsDeadSapling(BlockObject tree, Cuttable cuttable) =>
@@ -42,6 +50,7 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi
         if (tree.TryGetComponent(out Cuttable cuttable) &&
             (IsDeadSapling(tree, cuttable) || IsInLeftoverState(cuttable)))
             StumpShown?.Invoke(id, tree.Coordinates.z);
+        Scorched?.Invoke(id, tree);
         if (HasBurnedMaterial(tree)) return OwnedPresentationResult.AlreadySatisfied;
         int changed = ApplyBurnedTextures(tree, tree.Name);
         if (changed == 0) changed = ApplyCharredTintToActive(tree);
@@ -64,6 +73,8 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi
 
 public sealed partial class TimberbornTextureCropBurnConsequenceApi
 {
+    internal Action<Guid, BlockObject>? Scorched { get; set; }
+
     internal OwnedPresentationResult RehydrateOwnedPresentation(Guid id, OwnedCharredPresentation desired)
     {
         if (!TryResolveCrop(id, out var crop)) return OwnedPresentationResult.NotLive;

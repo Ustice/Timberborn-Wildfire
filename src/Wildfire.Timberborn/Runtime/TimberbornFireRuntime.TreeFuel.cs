@@ -8,9 +8,10 @@ public sealed partial class TimberbornFireRuntime
     private readonly TimberbornVacatedFuelCells _vacatedTreeCells = new();
 
     private HashSet<Guid> _changedNativeEntities = new();
-    internal void NotifyNativeMembershipChanged(Guid entityId)
+    internal void NotifyNativeMembershipChanged(Guid entityId, bool deleted = false)
     {
         if (entityId == Guid.Empty) throw new ArgumentException("Native membership requires a persistent entity identity.", nameof(entityId));
+        if (deleted) _gpuFieldRenderer.Scorch.Remove(entityId);
         _changedNativeEntities.Add(entityId);
     }
 

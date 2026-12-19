@@ -83,6 +83,12 @@ public sealed partial class TimberbornFireRuntime
             }
             heat.Attach(system); contamination.Attach(system);
             _resources.Attach(session.Simulator); system.HostDispatch = _resources;
+            native.Presentation.ObserveScorch((id, plant) =>
+            {
+                var p = plant.Coordinates;
+                if ((uint)p.x < grid.Width && (uint)p.y < grid.Height && (uint)p.z < grid.Depth)
+                    _gpuFieldRenderer.Scorch.Record(id, grid.ToIndex(p.x, p.y, p.z));
+            });
             var stumps = new StumpFlameAnchors();
             native.Presentation.ObserveStumps((id, level) =>
             {

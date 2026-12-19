@@ -117,6 +117,7 @@ public sealed partial class TimberbornTextureCropBurnConsequenceApi : ITimberbor
 
     private TimberbornCropBurnConsequenceResult BurnVisual(BlockObject crop)
     {
+        Scorched?.Invoke(crop.GetComponent<EntityComponent>().EntityId, crop);
         int changed = ApplyBurnedTextures(crop, crop.Name);
         if (changed > 0) return new(TimberbornCropBurnConsequenceStatus.Applied, VisualStateUpdated: true);
         bool alreadyBurned = crop.Transform.GetComponentsInChildren<Renderer>(includeInactive: true)

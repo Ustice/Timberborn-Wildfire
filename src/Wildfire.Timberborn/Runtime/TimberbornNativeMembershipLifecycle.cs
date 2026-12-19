@@ -13,13 +13,13 @@ public sealed class TimberbornNativeMembershipLifecycle : BaseComponent,
     private readonly TimberbornFireRuntime _runtime;
     public TimberbornNativeMembershipLifecycle(TimberbornFireRuntime runtime) => _runtime = runtime;
     public void PostInitializeEntity() => Notify();
-    public void DeleteEntity() => Notify();
+    public void DeleteEntity() => Notify(deleted: true);
     public void OnEnterFinishedState() => Notify();
     public void OnExitFinishedState() => Notify();
-    private void Notify()
+    private void Notify(bool deleted = false)
     {
         if (TryGetComponent(out BlockObject block) && !block.IsPreview)
-            _runtime.NotifyNativeMembershipChanged(GetComponent<EntityComponent>().EntityId);
+            _runtime.NotifyNativeMembershipChanged(GetComponent<EntityComponent>().EntityId, deleted);
     }
 }
 
