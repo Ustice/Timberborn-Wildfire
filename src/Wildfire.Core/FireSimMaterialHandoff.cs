@@ -42,6 +42,7 @@ public enum FireSimMaterialHandoffMode : uint
     Archived = 2,
     CapturedSource = 3,
     Baseline = 4,
+    Rebuild = 5,
 }
 
 /// <summary>One immutable GPU-authored outgoing state. Only validated accepted receipts create archives.</summary>
@@ -103,6 +104,18 @@ public sealed class FireSimMaterialHandoffRequest
         return new(cell, owner, owner, FireSimMaterialHandoffMode.Refresh, material.PackedMaterial, material.CompanionMaterial);
     }
 
+    /// <summary>Replace a building's spent material in place. The host must hold payment until
+    /// acknowledgement. Only a complete, exposed building may use this transition.</summary>
+    public static FireSimMaterialHandoffRequest Rebuild(int cell, FireSimMaterialIdentity owner, FireSimMaterialDefinition material)
+    {
+        RequireOwner(owner);
+        var profile = WildfireMaterialFieldState.Unpack(material.CompanionMaterial);
+        int fuel = PackedCell.Fuel((ushort)material.PackedMaterial);
+        if (profile.MaterialClass != WildfireMaterialClass.Building || fuel == 0 || fuel > profile.BurnCapacity)
+            throw new ArgumentException("Rebuilding requires the original combustible building profile.", nameof(material));
+        return new(cell, owner, owner, FireSimMaterialHandoffMode.Rebuild, material.PackedMaterial, material.CompanionMaterial);
+    }
+
     public static FireSimMaterialHandoffRequest RestoreArchived(int cell, FireSimMaterialIdentity expectedOwner, FireSimMaterialArchive archive)
     {
         if (archive is null) throw new ArgumentNullException(nameof(archive));
@@ -157,8 +170,12 @@ public sealed class FireSimMaterialHandoffBatch
         HashSet<FireSimMaterialIdentity> outgoingSlots = new();
         HashSet<FireSimMaterialIdentity> incomingSlots = new();
         HashSet<(uint Token, int Cell)> consumedArchives = new();
+        bool rebuild = sorted[0].Mode == FireSimMaterialHandoffMode.Rebuild;
         foreach (FireSimMaterialHandoffRequest request in sorted)
         {
+            if ((request.Mode == FireSimMaterialHandoffMode.Rebuild) != rebuild ||
+                (rebuild && request.Expected.TargetId != sorted[0].Expected.TargetId))
+                throw new ArgumentException("Rebuild exactly one building per batch.");
             if (request.Expected != request.Incoming) ChangesOwnership = true;
             if (request.Expected.IsOwned && !outgoingSlots.Add(request.Expected))
                 throw new ArgumentException("An active material slot cannot occupy two source cells.");
@@ -195,6 +212,17 @@ public sealed class FireSimMaterialHandoffBatch
         IReadOnlyCollection<FireSimMaterialArchive> availableArchives)
     {
         if (cellCount <= 0 || capacity < 0) throw new ArgumentOutOfRangeException(nameof(capacity));
+        // Every slot must also match its active location in the coordinator.
+        // A hidden slot in an archive must never bring back damage after repair.
+        if (Requests[0].Mode == FireSimMaterialHandoffMode.Rebuild)
+        {
+            uint target = Requests[0].Expected.TargetId;
+            int total = 0;
+            foreach (var slot in known)
+                if (slot.TargetId == target) total++;
+            if (total != Requests.Count || availableArchives.Any(a => a.Identity.TargetId == target))
+                throw new ArgumentException("Rebuilding requires every slot of the same exposed building.");
+        }
         foreach (FireSimMaterialHandoffRequest request in Requests)
         {
             if (request.CellIndex >= cellCount) throw new ArgumentOutOfRangeException(nameof(cellCount), "Handoff cell is outside the grid.");

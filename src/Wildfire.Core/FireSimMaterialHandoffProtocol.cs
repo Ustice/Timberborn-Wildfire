@@ -105,13 +105,20 @@ public static class FireSimMaterialHandoffProtocol
     {
         if (receipt.Status != Accepted || receipt.Prior != request.Expected || receipt.Applied != request.Incoming)
             throw InvalidReceipt();
-        if (request.Mode == FireSimMaterialHandoffMode.Refresh)
+        if (request.Mode is FireSimMaterialHandoffMode.Refresh or FireSimMaterialHandoffMode.Rebuild)
         {
-            if (receipt.PriorCell != receipt.AppliedCell || receipt.PriorCompanion != receipt.AppliedCompanion ||
-                (receipt.PriorCell & (PackedMaterialMask & ~15u)) != request.PackedMaterial ||
+            if (((receipt.PriorCell ^ request.PackedMaterial) & (PackedMaterialMask & ~15u)) != 0 ||
                 (receipt.PriorCompanion & (CompanionMaterialMask & ~0xf000u)) != request.CompanionMaterial)
                 throw InvalidReceipt();
-            return;
+            if (request.Mode == FireSimMaterialHandoffMode.Refresh)
+            {
+                if (receipt.PriorCell != receipt.AppliedCell || receipt.PriorCompanion != receipt.AppliedCompanion)
+                    throw InvalidReceipt();
+                return;
+            }
+            if (FireSimSnapshotInspection.IsHot((ushort)receipt.PriorCell, 5) ||
+                (receipt.PriorCell & 15u) > (request.PackedMaterial & 15u))
+                throw InvalidReceipt();
         }
         uint material = request.PackedMaterial;
         uint companion = request.CompanionMaterial;

@@ -168,6 +168,42 @@ public sealed class MaterialHandoffShaderTests
     }
 
     [UnityShaderFact]
+    public void RebuildKeepsTheBuildingAndSurroundingsAndRefusesAnUnsafeUpperFloor()
+    {
+        var material = new FireSimMaterialDefinition(WildfireMaterialClass.Building, 15,
+            WildfireAshQuality.Fertile, WildfireContaminationBehavior.TaintIfSourceContaminated, 5, 1, 1);
+        var batch = new FireSimMaterialHandoffBatch(1,
+            [FireSimMaterialHandoffRequest.Rebuild(0, A0, material), FireSimMaterialHandoffRequest.Rebuild(1, A1, material)]);
+        var local = new WildfireMaterialFieldState(WildfireMaterialClass.Building, 15, 7, 3,
+            WildfireAshQuality.Fertile, WildfireContaminationBehavior.TaintIfSourceContaminated, 6);
+        ushort lower = PackedCell.Pack(0, 2, 1, 3, 1, 0);
+        ushort upper = PackedCell.Pack(3, 4, 1, 1, 1, 0);
+        var fixture = Fixture("building-in-place", batch) with
+        {
+            InitialCells = [lower, upper],
+            CompanionFields = [local.Pack(), local.Pack()],
+        };
+        var receipt = Receipt(Capture(fixture), batch);
+        Assert.True(receipt.Accepted);
+        Assert.Throws<InvalidOperationException>(() => receipt.ArchiveOutgoing(0));
+        Assert.All(receipt.Cells, row =>
+        {
+            Assert.Equal(row.Prior, row.Applied);
+            Assert.Equal((uint)PackedCell.SetFuel((ushort)row.PriorCell, 5), row.AppliedCell);
+            Assert.Equal((local with { BurnHistory = 0 }).Pack(), row.AppliedCompanion);
+        });
+        var unsafeFloor = fixture with { Scenario = "building-too-hot", InitialCells = [lower, PackedCell.SetHeat(upper, 5)] };
+        var rejected = Receipt(Capture(unsafeFloor), batch);
+        Assert.False(rejected.Accepted);
+        Assert.Equal(3u, rejected.Cells[1].Status);
+        Assert.All(rejected.Cells, row =>
+        {
+            Assert.Equal(row.PriorCell, row.AppliedCell);
+            Assert.Equal(row.PriorCompanion, row.AppliedCompanion);
+        });
+    }
+
+    [UnityShaderFact]
     public void RefreshKeepsExhaustedFuelAndHistoryAndProfileMismatchRejects()
     {
         var batch = new FireSimMaterialHandoffBatch(1, [FireSimMaterialHandoffRequest.Refresh(1, A1, Definition(0))]);

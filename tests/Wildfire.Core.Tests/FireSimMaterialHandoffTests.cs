@@ -8,6 +8,43 @@ public sealed class FireSimMaterialHandoffTests
     private static readonly FireSimMaterialIdentity B1 = new(2, 22);
 
     [Fact]
+    public void RebuildRequiresOneWholeExposedBuildingAndNoOtherKindOfTransfer()
+    {
+        var building = new FireSimMaterialDefinition(WildfireMaterialClass.Building, 15,
+            WildfireAshQuality.Fertile, WildfireContaminationBehavior.TaintIfSourceContaminated, 5, 1, 1);
+        var ground = FireSimMaterialHandoffRequest.Rebuild(0, A0, building);
+        var upper = FireSimMaterialHandoffRequest.Rebuild(1, A1, building);
+        var all = new FireSimMaterialHandoffBatch(72, [ground, upper]);
+        Assert.True(all.ValidateAdmission(3, 2, [A0, A1, B0], []));
+        Assert.False(all.ValidateAdmission(3, 1, [A0, A1], []));
+        Assert.Throws<ArgumentException>(() => all.ValidateAdmission(3, 2, [A0, A1], [CaptureReplacement().ArchiveOutgoing(0)]));
+        Assert.Throws<ArgumentException>(() => new FireSimMaterialHandoffBatch(72, [ground]).ValidateAdmission(3, 2, [A0, A1], []));
+        Assert.Throws<ArgumentException>(() => new FireSimMaterialHandoffBatch(72,
+            [ground, FireSimMaterialHandoffRequest.Rebuild(1, B0, building)]));
+        Assert.Throws<ArgumentException>(() => new FireSimMaterialHandoffBatch(72,
+            [FireSimMaterialHandoffRequest.Fresh(0, A0, B0, Definition()), upper]));
+        Assert.Throws<ArgumentException>(() => FireSimMaterialHandoffRequest.Rebuild(0, A0, Definition()));
+    }
+
+    [Fact]
+    public void RebuildReceiptCannotHideHeatFlamesFuelLossOrAChangedProfile()
+    {
+        var building = new FireSimMaterialDefinition(WildfireMaterialClass.Building, 15,
+            WildfireAshQuality.Fertile, WildfireContaminationBehavior.TaintIfSourceContaminated, 5, 1, 1);
+        var batch = new FireSimMaterialHandoffBatch(1, [FireSimMaterialHandoffRequest.Rebuild(0, A0, building)]);
+        uint companion = building.CompanionMaterial;
+        FireSimMaterialHandoffReceipt Read(ushort cell, uint prior) => Decode(batch,
+            Row(0, A0, cell, prior, A0, PackedCell.Pack(5, PackedCell.Heat(cell), 1, 2, 1, 0), companion));
+        ushort safe = PackedCell.Pack(0, 4, 1, 2, 1, 0);
+        Assert.True(Read(safe, companion).Accepted);
+        Assert.Throws<InvalidOperationException>(() => Read(PackedCell.SetHeat(safe, 5), companion));
+        Assert.Throws<InvalidOperationException>(() => Read(PackedCell.SetBurningLevel(safe, 1), companion));
+        Assert.Throws<InvalidOperationException>(() => Read(PackedCell.SetFuel(safe, 6), companion));
+        Assert.Throws<InvalidOperationException>(() => Read(PackedCell.SetFlammability(safe, 3), companion));
+        Assert.Throws<InvalidOperationException>(() => Read(safe, companion ^ 1u));
+    }
+
+    [Fact]
     public void WholeFootprintAdmissionRejectsPartialCapacityAndPreviouslyKnownFreshSlot()
     {
         FireSimMaterialHandoffBatch batch = Replacement();

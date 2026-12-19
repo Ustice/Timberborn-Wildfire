@@ -1281,14 +1281,22 @@ uint ValidateMaterialRequest(uint index, uint count)
     if (request.Reserved != 0u || (request.Material & ~MATERIAL_CELL_MASK) != 0u ||
         (request.Companion & ~MATERIAL_COMPANION_MASK) != 0u ||
         (request.Companion & 255u) > 10u || ((request.Companion >> 22u) & 7u) > 4u) return 4u;
-    if (request.Mode > 4u) return 8u;
+    if (request.Mode > 5u) return 8u;
+    if ((request.Mode == 5u) != (MaterialRequests[0].Mode == 5u) ||
+        (request.Mode == 5u && request.ExpectedTarget != MaterialRequests[0].ExpectedTarget)) return 3u;
     if (request.Mode != 3u && request.SourceIndex != 0xffffffffu) return 5u;
-    if (request.Mode == 0u)
+    if (request.Mode == 0u || request.Mode == 5u)
     {
         if (request.IncomingTarget == 0u || !MaterialIdentityEqual(request.ExpectedTarget, request.ExpectedSlot, request.IncomingTarget, request.IncomingSlot) ||
-            (request.Material & 15u) != 0u || (request.Companion & 0xf000u) != 0u ||
-            (prior.PriorCell & (MATERIAL_CELL_MASK & ~15u)) != request.Material ||
+            (request.Companion & 0xf000u) != 0u ||
+            ((prior.PriorCell ^ request.Material) & (MATERIAL_CELL_MASK & ~15u)) != 0u ||
             (prior.PriorCompanion & (MATERIAL_COMPANION_MASK & ~0xf000u)) != request.Companion) return 3u;
+        uint fuel = request.Material & 15u;
+        if (request.Mode == 0u && fuel != 0u) return 3u;
+        // Rebuild only a safe building. Keep water, heat, ash and soil at the site.
+        if (request.Mode == 5u && (CompanionMaterialClass(request.Companion) != 5u ||
+            fuel == 0u || fuel > ((request.Companion >> 8u) & 15u) || fuel < (prior.PriorCell & 15u) ||
+            (prior.PriorCell & 0xe000u) != 0u || ((prior.PriorCell >> 4u) & 15u) >= 5u)) return 3u;
     }
     else if (request.Mode == 4u)
     {
@@ -1304,7 +1312,7 @@ uint ValidateMaterialRequest(uint index, uint count)
             if (request.SourceIndex >= count || request.SourceIndex == index || request.Material != 0u || request.Companion != 0u) return 5u;
             MaterialReceiptGpu source = MaterialReceipts[request.SourceIndex + 1u];
             if (!MaterialIdentityEqual(source.PriorTarget, source.PriorSlot, request.IncomingTarget, request.IncomingSlot) ||
-                MaterialRequests[request.SourceIndex].Mode == 0u) return 5u;
+                MaterialRequests[request.SourceIndex].Mode == 0u || MaterialRequests[request.SourceIndex].Mode == 5u) return 5u;
             if ((source.Status & MATERIAL_SOURCE_USED) != 0u) return 6u;
             source.Status |= MATERIAL_SOURCE_USED;
             MaterialReceipts[request.SourceIndex + 1u] = source;
