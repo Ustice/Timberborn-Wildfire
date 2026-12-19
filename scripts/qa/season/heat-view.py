@@ -18,10 +18,15 @@ def audit(folder, source):
     start = Reading(source, size)
     with zipfile.ZipFile(source) as archive:
         terrain = json.loads(archive.read("world.json"))["Singletons"]["TerrainMap"]["Voxels"]["Array"].split()
+    # On loading the pinned mid-step Iron Teeth save the native day clock
+    # snaps from 142/768 to 141/768 before the first UI interaction.
+    if plume:
+        require(start.time == 216 * 768 + 142, "Unexpected Iron Teeth clock")
+    paused_time = 216 * 768 + 141 if plume else start.time
     for name in ("opening", "after-view"):
         saved = Reading(folder/f"{name}.timber", size)
-        require((saved.cells, saved.air, saved.tick, saved.time) ==
-                (start.cells, start.air, start.tick, start.time), "Paused simulation changed")
+        require((saved.cells, saved.air, saved.tick, saved.phase, saved.time) ==
+                (start.cells, start.air, start.tick, start.phase, paused_time), "Paused simulation changed")
     if plume:
         column = [(a >> 3 & 7, a >> 6 & 7, z)
                   for z, a in enumerate(start.air[65 + 54 * size::size * size]) if a & 56]
