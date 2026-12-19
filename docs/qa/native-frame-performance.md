@@ -187,3 +187,17 @@ On the Mac in Unity 6000.3.6f1 batch mode, we compared the 0.1.0.79 player DLLs 
 A synthetic 256×256×33 field with a deposit every 523 cells took 3.43 → 0.82 ms for ash. With deposits in every cell of a 36×36×33 field, ash took 3.79 → 3.85 ms. Dense fields leave little to skip.
 
 These operations run independently. Adding the rows would overstate the savings per frame. This test excludes GPU transfers, actual terrain queries, rendering and the rest of the game. It cannot establish whether a fresh colony stutters before ignition.
+
+### December 18 · Reusing unchanged damage records
+
+Wildfire owns all writes to the damage ledger. A hit, a restore write or replacement of the registered states invalidates a shared revision. Each lifecycle reader keeps its own last observed revision. An unchanged ledger can return the same immutable rows without a walk. Reading the ledger for a save still visits every state.
+
+We compared the 0.1.0.80 Mac package with three Release builds of the same revision change in Unity 6000.3.6f1 batch mode. We registered three cells per tree in a 128×128×3 grid. Each iteration hit a different tree for one damage unit and timed the first capture. Two independent readers had to match a full save capture, and the original snapshot had to remain intact. We then timed 16 unchanged reads as a group. The table shows the range of median times per call in microseconds across two baseline and three candidate runs. Each run used 16 warmups and 64 samples.
+
+| Targets | Unchanged before | Unchanged after | After a hit before | After a hit now |
+| ---: | ---: | ---: | ---: | ---: |
+| 911 | 10–11 | <0.1 | 14–15 | 14–16 |
+| 5,200 | 57–58 | <0.1 | 72–74 | 73–82 |
+| 12,450 | 135–139 | <0.1 | 174–178 | 176–197 |
+
+The repeated read uses a warm cache. The first read after a hit still has to compare the whole map and may take slightly longer. These timings exclude the hit, save comparison, native world checks and frame rendering. They say little about the recurring hitch on Plains.

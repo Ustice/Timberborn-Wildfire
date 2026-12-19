@@ -10,6 +10,7 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
     private readonly ITimberbornFireLogSink _logSink;
     private Dictionary<string, TimberbornBurnDamageDescriptor> _dynamicDescriptorsBySpecId =
         new(StringComparer.Ordinal);
+    // Only UpdateState and ReplaceStates may write to the published ledger.
     private Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState> _states = new();
     private Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget> _registrations = new();
     private FireGrid? _grid;
@@ -39,8 +40,9 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
 
     // A revision belongs to one ledger until the next hit, restore or
     // registration. Allocate once per observed version, not once per hit.
-    private object? _damageRevision;
-    internal object DamageRevision => _damageRevision ??= new();
+    internal sealed class DamageRevision { }
+    private DamageRevision? _damageRevision;
+    internal DamageRevision CurrentDamageRevision => _damageRevision ??= new();
 
     private void UpdateState(TimberbornBurnDamageTargetState state)
     {

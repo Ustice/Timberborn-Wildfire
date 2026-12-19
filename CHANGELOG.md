@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Between fires, Wildfire skips a repeat check of every damage record when none has changed.
+
 - Wildfire spends less time finding scattered ash deposits and updating the fire, heat and smoke views when a fire covers a small part of the map.
 
 - A Fire Bell now shows returning volunteers alongside keeper and closure warnings. If a worker changes jobs, turning off brigade duty at their previous workplace leaves their new trip alone.

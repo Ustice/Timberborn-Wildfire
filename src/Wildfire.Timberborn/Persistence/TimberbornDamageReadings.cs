@@ -18,11 +18,11 @@ internal sealed class TimberbornDamageReadings
 
     private TimberbornBurnDamagePersistenceEntry[] _rows = Array.Empty<TimberbornBurnDamagePersistenceEntry>();
     private TimberbornConsequencePersistenceSnapshot? _snapshot;
-    private object? _revision;
+    private TimberbornBurnDamageService.DamageRevision? _revision;
 
     internal TimberbornConsequencePersistenceSnapshot Capture(TimberbornBurnDamageService damage)
     {
-        var revision = damage.DamageRevision;
+        var revision = damage.CurrentDamageRevision;
         if (_snapshot is not null && ReferenceEquals(_revision, revision)) return _snapshot;
 
         var states = damage.States;

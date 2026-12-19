@@ -75,6 +75,48 @@ public sealed class BurnDamageBatchingTests
         Assert.Single(changed.BurnDamageStates);
     }
 
+    [Fact]
+    public void IndependentReadersSeeWritesEvenIfAnotherReaderAlreadyCapturedThem()
+    {
+        var service = Create();
+        var first = new TimberbornDamageReadings();
+        var second = new TimberbornDamageReadings();
+        var intact = first.Capture(service);
+        var untouched = second.Capture(service);
+        var revision = service.CurrentDamageRevision;
+        service.ApplyDamage(1, []);
+        Assert.Same(revision, service.CurrentDamageRevision);
+        Assert.Same(intact, first.Capture(service));
+
+        service.ApplyDamage(2, [Loss(0, 3), Loss(1, 4)]);
+        var damaged = second.Capture(service);
+        Assert.Equal(7, Assert.Single(damaged.BurnDamageStates).DamageTaken);
+        Assert.Equal(damaged.BurnDamageStates, first.Capture(service).BurnDamageStates);
+
+        // Reset the same key and count. Neither the previous hit nor a retired
+        // reader's version may leak through the replacement.
+        service.RegisterTargets(Grid, [new(Key, "Pine", [new TimberbornCellCoordinates(0, 0, 1)])]);
+        Assert.Equal(intact.BurnDamageStates, first.Capture(service).BurnDamageStates);
+        Assert.Equal(untouched.BurnDamageStates, second.Capture(service).BurnDamageStates);
+        Assert.Equal(7, Assert.Single(damaged.BurnDamageStates).DamageTaken);
+    }
+
+    [Fact]
+    public void RestoringEqualDamagePreservesRowsButLaterWritesRemainVisible()
+    {
+        var service = Create();
+        service.ApplyDamage(3, [Loss(0, 2)]);
+        var reader = new TimberbornDamageReadings();
+        var before = reader.Capture(service);
+        service.RestoreState(service.CaptureState());
+        Assert.Same(before, reader.Capture(service));
+        Assert.True(service.SuspendTarget(Key));
+        Assert.Same(before, reader.Capture(service));
+        service.RestoreState([service.CaptureState().Single() with { DamageTaken = 1 }]);
+        Assert.Equal(1, Assert.Single(reader.Capture(service).BurnDamageStates).DamageTaken);
+        Assert.Equal(2, Assert.Single(before.BurnDamageStates).DamageTaken);
+    }
+
     private static TimberbornBurnDamageService Create() => Create(Key);
 
     private static TimberbornBurnDamageService Create(TimberbornBurnDamageTargetKey key)
