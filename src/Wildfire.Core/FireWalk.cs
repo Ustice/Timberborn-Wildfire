@@ -73,10 +73,14 @@ public readonly struct WalkHazards
 public struct RouteExposure
 {
     private readonly int _limit;
+    private readonly double _distance;
     public bool Safe { get; private set; }
 
-    public RouteExposure(int initialRisk, bool escaping)
+    public RouteExposure(int initialRisk, bool escaping) : this(initialRisk, escaping, 1.5) { }
+
+    internal RouteExposure(int initialRisk, bool escaping, double distance)
     {
+        _distance = distance;
         _limit = escaping ? initialRisk : 1;
         Safe = initialRisk is >= 0 and < 2;
     }
@@ -85,7 +89,7 @@ public struct RouteExposure
     {
         if (risk < 0 || _limit < 0) return false;
         if (risk < 2) return Safe = true;
-        return !Safe && risk <= _limit && distance <= 1.5;
+        return !Safe && risk <= _limit && distance <= _distance;
     }
 }
 
@@ -101,12 +105,18 @@ public struct FireWalk
     public WalkPoint? Obstruction { get; private set; }
     public bool CanStop => _valid && _exposure.Safe;
 
-    public FireWalk(WalkHazards field, WalkPoint start, bool escaping)
+    public FireWalk(WalkHazards field, WalkPoint start, bool escaping) : this(field, start, escaping, false) { }
+
+    // A plume may be wider than a job's escape allowance. Only extend
+    // low-risk escapes, below even the weakest flame (risk 4).
+    public static FireWalk ForIdleRetreat(WalkHazards field, WalkPoint start) => new(field, start, true, true);
+
+    private FireWalk(WalkHazards field, WalkPoint start, bool escaping, bool idle)
     {
         _field = field;
         _from = start;
         int risk = field.Risk(start);
-        _exposure = new RouteExposure(risk, escaping);
+        _exposure = new RouteExposure(risk, escaping, idle && risk is 2 or 3 ? 6 : 1.5);
         _valid = _exposure.Accept(0, risk);
         Obstruction = null;
         Distance = 0;

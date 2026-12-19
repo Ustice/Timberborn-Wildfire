@@ -84,6 +84,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<CarryEmergencySession>().AsSingleton();
         Bind<WildfireCarryEmergencyExecutor>().AsTransient();
         Bind<CarryEmergencyInterrupter>().AsTransient();
+        Bind<IdleFireSafety>().AsTransient();
         Bind<NativeResourceCoordinator>().AsSingleton();
         Bind<FireSafetyField>().AsSingleton();
         Bind<HeatViewShortcut>().AsSingleton();
@@ -173,6 +174,7 @@ public sealed class WildfireConfigurator : Configurator
             builder.AddDecorator<AdultSpec, WardenGearPresentation>();
             builder.AddDecorator<AdultSpec, WildfireCarryEmergencyExecutor>();
             builder.AddDecorator<AdultSpec, CarryEmergencyInterrupter>();
+            builder.AddDecorator<BeaverSpec, IdleFireSafety>();
             return builder.Build();
         }
     }

@@ -261,6 +261,7 @@
       <HintPath>$(TimberbornManagedPath)/Timberborn.TemplateInstantiation.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Timberborn.Wandering"><HintPath>$(TimberbornManagedPath)/Timberborn.Wandering.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.WalkingSystem">
       <HintPath>$(TimberbornManagedPath)/Timberborn.WalkingSystem.dll</HintPath>
       <Private>false</Private>
