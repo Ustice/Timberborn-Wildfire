@@ -182,7 +182,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             LastLifecycleProfile += FormattableString.Invariant($" worker_ms={_damageDuration * ms:F3} overlap_ms={_damageOverlap * ms:F3}");
 #endif
         }
-        return prepared;
+        // Keep transient soil inputs out of the reusable layout and save-only plans.
+        return nativePlan && environment.SoilChanges(simulation) is { } soil
+            ? prepared with { SoilChanges = soil } : prepared;
     }
 
     private PreparedWorld ReuseNativeLayout(TimberbornOwnedConsequenceSnapshot history, TimberbornOwnedLifecycleObservation observation,

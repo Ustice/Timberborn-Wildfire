@@ -207,5 +207,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     private sealed record PreparedWorld(TimberbornNativeMaterialRegistry Registry,
         TimberbornBurnDamageService Damage, TimberbornOwnedDeltaConsumer Consumer, FireSimMaterialHandoffBatch? Handoff,
         IReadOnlyCollection<Guid> DetachedHarvests, IReadOnlyCollection<Guid> FreshHarvests,
-        OwnedHistoryAssociation Association);
+        OwnedHistoryAssociation Association)
+    {
+        internal IReadOnlyList<FireSimSoilChange>? SoilChanges { get; init; }
+    }
 }

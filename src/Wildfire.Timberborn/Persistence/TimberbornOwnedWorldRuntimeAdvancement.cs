@@ -1,5 +1,6 @@
 using Wildfire.Core;
 using Wildfire.Timberborn.Resources;
+using Wildfire.Timberborn.Simulation;
 
 namespace Wildfire.Timberborn.Persistence;
 
@@ -31,6 +32,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         {
             var flood = new List<FireSimChange>();
             var prepared = resources.CaptureDuringDispatch(() => PrepareNativeLifecycle(captureDuringScope, flood, repair));
+            if (Simulator is TimberbornComputeFireSimulator compute && prepared.SoilChanges is { } soil)
+                compute.RefreshSoil(soil);
             Publish(prepared);
             return Consumer.ConsumeRuntimeStep(() =>
             {

@@ -9,8 +9,17 @@ internal interface IPlanningSnapshotSource
 }
 
 public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSnapshotSimulator,
-    IFireSimInitialMaterialWriter, IFireSimSnapshotInspector, IFireSimSnapshotWriter, IPlanningSnapshotSource
+    IFireSimSoilWriter, IFireSimInitialMaterialWriter, IFireSimSnapshotInspector, IFireSimSnapshotWriter, IPlanningSnapshotSource
 {
+    internal void RefreshSoil(IReadOnlyList<FireSimSoilChange> edits)
+    {
+        ThrowIfDisposed();
+        _step.RefreshSoil(this, edits);
+    }
+
+    void IFireSimSoilWriter.UploadSoil(uint[] companions, int start, int count) =>
+        _materialFields.SetData(companions, start, start, count);
+
     private uint[]? _cellWords;
 #if WILDFIRE_STAGE_TRACE
     private int _planeReads;
