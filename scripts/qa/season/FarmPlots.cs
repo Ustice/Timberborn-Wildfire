@@ -79,7 +79,8 @@ internal sealed class FarmPlots
         var snapshot = IncidentWatch.ReadField(field);
         foreach (var plot in plants)
         {
-            bool pending = orders.HasFertilizeDesignation(plot.Cell);
+            bool pending = orders.HasFertilizeDesignation(plot.Cell) &&
+                (snapshot.TransportFields[plot.Cell] >> 9 & 63) != 1;
             string stage = !plot.Plant || !plot.Plant.Positioned ? "gone" : plot.Crop.IsGrown ? "ripe" : "growing";
             uint ash = (snapshot.TransportFields[plot.Cell] >> 9) & 63;
             string state = $"pending={pending} stage={stage} ash={ash}";

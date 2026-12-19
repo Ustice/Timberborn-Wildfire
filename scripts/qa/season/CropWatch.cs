@@ -135,7 +135,8 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
             }
         }
         int cargo = satchels.Count(s => s && s.Loaded);
-        bool pending = orders.HasFertilizeDesignation(Cell);
+        bool pending = orders.HasFertilizeDesignation(Cell) &&
+            (IncidentWatch.ReadField(field).TransportFields[Cell] >> 9 & 63) != 1;
         string state = $"pending={pending} stock={output.Inventory.AmountInStock("FertileAsh")} cargo={cargo}";
         if (state != last) { Debug.Log($"CROP {state}"); last = state; }
         if (delivery != null)

@@ -92,7 +92,7 @@ def check_survey(log):
     require(re.findall(r"^ASH_PIN frame=(\d+)", log, re.M) == ["110", "190", "270"] and
             "ASH_PIN retired" in log, "Missing or stale locator marker")
     reports = [line for line in log.splitlines() if line.startswith("ASH_PANEL ")]
-    require(reports and "Find fertile ash  ·  2 nearby" in reports[0] and "Living plants keep 25" in reports[0]
+    require(reports and "Find fertile ash  ·  2 nearby" in reports[0] and "Fertile ash protected in soil · 25" in reports[0]
             and any("Next fertile ash  ·  2 nearby" in line for line in reports), "Wrong flag counts or locator")
     return reports
 

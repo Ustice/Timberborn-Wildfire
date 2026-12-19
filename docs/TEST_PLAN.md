@@ -737,8 +737,12 @@ The other 103 damaged structures kept their recorded damage.
 
 Repeat the [warehouse recovery comparison](qa/settlement-season.md#december-19--from-a-warehouse-fire-to-a-carrot-field)
 with and without a fertilizer order. Reload after pickup. Check that the same
-farmer delivers once, that the order clears and that the crop matches the
+farmer delivers once, that the mark remains and that the crop matches the
 uninterrupted run at dawn. Account for replacement stock at the flags.
+Mark an empty planting area and a pine grove. Check planting by the same
+worker directly after application. Verify uninhibited planting with no ash.
+Follow a harvest with a nearby flag and check the protected dose, replanting,
+15-day depletion, next delivery and Shift-drag cancellation.
 
 For [workshop recovery](qa/owned-paid-rebuild.md#december-19--power-through-a-damaged-district)
 check both the old and replacement inventories while paused. Verify

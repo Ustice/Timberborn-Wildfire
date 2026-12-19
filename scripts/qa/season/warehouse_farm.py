@@ -72,7 +72,8 @@ def sample(path, *, ordered=False, carried=False, treated=False):
     world = read_world(path)
     entities = {e["Id"]: e for e in world["Entities"]}
     orders = world["Singletons"]["WildfireFertilizeDesignations"]
-    require(orders["CropDesignations"] == (str(CELL) if pending else "") and not orders["ForestryDesignations"],
+    require(orders.get("Maintained", "") == (str(CELL) if pending or treated else "") and
+            not orders["CropDesignations"] and not orders["ForestryDesignations"],
             f"Wrong orders at {path.stem}")
     carrot = at(entities, "Carrot", *SITE)
     growth = carrot["Components"]["Growable"]["GrowthProgress"]

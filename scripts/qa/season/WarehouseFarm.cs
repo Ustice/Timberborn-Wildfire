@@ -11,6 +11,7 @@ using Timberborn.TemplateSystem;
 using Timberborn.TimeSystem;
 using UnityEngine;
 using Wildfire.Timberborn.Fertilizer;
+using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Tools;
 
 namespace Wildfire.Research;
@@ -18,7 +19,7 @@ namespace Wildfire.Research;
 // After inspecting the repaired shaft, mark one existing crop using the player tool.
 // Leave the gathering flags, farm priorities, labor and field untouched.
 public sealed class WarehouseFarm(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
-    TimberbornFertilizeTool tool, TimberbornFertilizeDesignationService orders)
+    TimberbornFertilizeTool tool, TimberbornFertilizeDesignationService orders, FireSafetyField field)
 {
     private static readonly Vector3Int Position = new(81, 52, 5);
     private static readonly int Cell = Position.x + 128 * (Position.y + 128 * Position.z);
@@ -41,9 +42,9 @@ public sealed class WarehouseFarm(EntityRegistry entities, EntitySelectionServic
         selection.Select(plant);
         if (!carried && !finished)
         {
-            var apply = typeof(TimberbornFertilizeTool).GetMethod("ActionCallback", BindingFlags.NonPublic | BindingFlags.Instance)
+            var apply = typeof(TimberbornFertilizeTool).GetMethod("ApplyDesignations", BindingFlags.NonPublic | BindingFlags.Instance)
                 ?? throw new MissingMethodException("Fertilizer tool action");
-            apply.Invoke(tool, new object[] { new[] { plant }, Position, Position, false, true });
+            apply.Invoke(tool, new object[] { new[] { Position }, false });
         }
         if (orders.HasFertilizeDesignation(Cell) == finished) throw new InvalidDataException("Wrong carrot order");
         if (!carried) checkpoint("plot");
@@ -59,7 +60,8 @@ public sealed class WarehouseFarm(EntityRegistry entities, EntitySelectionServic
             checkpoint("satchel");
             speed.ChangeSpeed(3);
         }
-        if (orders.HasFertilizeDesignation(Cell)) return;
+        if (!orders.HasFertilizeDesignation(Cell)) throw new InvalidDataException("Lost carrot mark");
+        if ((IncidentWatch.ReadField(field).TransportFields[Cell] >> 9 & 63) != 1) return;
         if (!carried) throw new InvalidDataException("Lost order before pickup");
         finished = true;
         checkpoint("applied");

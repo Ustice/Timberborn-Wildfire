@@ -38,7 +38,7 @@ def sample(file):
     inbound = sum(e["Components"].get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount") == UNIT
                   for e in entities.values())
     require(field(reading) + stock(entities) + len(cargo) + inbound == 41, "Lost or duplicated ash")
-    return state, plant, reading, quantities, orders["CropDesignations"], cargo
+    return state, plant, reading, quantities, orders.get("Maintained", ""), cargo
 
 
 def check_restart(folder, source, log, cancelled):
@@ -55,7 +55,7 @@ def check_restart(folder, source, log, cancelled):
         require(not request and after == (0, 1, 0) and end.tick >= start.tick + 96, "Cancelled cargo changed")
         require(field(start) == field(end), "Cancelled application altered the field")
     else:
-        require(not request and after == (0, 0, 1), "Order did not complete after restart")
+        require(request == str(CELL) and after == (0, 0, 1), "Order did not complete after restart")
 
 
 def check_day(folder, source):
@@ -70,16 +70,16 @@ def check_day(folder, source):
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
     if mode == "brush":
         require(not marker and "SEASON erased day=219 fraction=0 " in log, "Clock advanced")
-        require("BRUSH ripe order canceled" in log and "wildfire_fertilize_tool_failed" not in log,
+        require("BRUSH ripe plot marked and erased" in log and "wildfire_fertilize_tool_failed" not in log,
                 "Missing ripe cancellation or failed callback")
-        require(re.findall(r"^wildfire_fertilize_tool_applied cell_count=(\d+)", log, re.M) == ["2"],
+        require(re.findall(r"^wildfire_fertilize_tool_applied cell_count=(\d+)", log, re.M) == ["3", "3"],
                 "Wrong new order count or duplicate notification")
         original, plants = world(source)
-        for tag, orders in (("painted", f"{CELL},{CELL+1}"), ("again", f"{CELL},{CELL+1}"), ("erased", "")):
+        for tag, orders in (("painted", f"{CELL},{CELL+1},{CELL+129}"), ("again", f"{CELL},{CELL+1},{CELL+129}"), ("erased", "")):
             state, plant, _, stock, pending, _ = sample(folder/(tag+".timber"))
             require(state == original and pending == orders and stock == (1, 0, 0) and
                     plant == at(plants, "Kohlrabi", 67, 52, 16), "Brush changed the field, plant, cargo or orders")
-        print("Two unique orders, zero duplicate orders, two cancellations, zero duplicate cancellations")
+        print("Three unique marks including a ripe crop, zero duplicate marks and three cancellations")
         return
     if mode == "route":
         require(not marker and "SEASON after-route day=219 fraction=0" in log, "Clock advanced")
@@ -92,7 +92,7 @@ def check_day(folder, source):
             require(saved.tick == start.tick and pending == order and held == stock and plant == same and
                     carrier[0]["Id"] == workers[0]["Id"], "Changed worker, plant or cargo")
         _, same, end, held, order, _ = sample(folder/"applied.timber")
-        require(end.tick > start.tick and plant["Id"] == same["Id"] and held == (0, 0, 1) and not order and
+        require(end.tick > start.tick and plant["Id"] == same["Id"] and held == (0, 0, 1) and order == str(CELL) and
                 field(end) == field(start) + 1, "Missing or duplicate delivery")
         return audit_walk(folder, log, mode)
     if mode in ("restart", "cancel"):
@@ -115,7 +115,7 @@ def check_day(folder, source):
         require(people[c["Worker"]["Workplace"]]["Template"] == "FarmHouse.IronTeeth" and
                 c["Wildfire.FertilizerJob"]["Source"] == flag["Id"] + ":Wildfire.FertileAshOutput", "Wrong source or workplace")
         _, plant, applied, held, request, _ = sample(folder / "applied.timber")
-        require(plant["Id"] == origin["Id"] and not request and held == (0, 0, 1), "Wrong application")
+        require(plant["Id"] == origin["Id"] and request == str(CELL) and held == (0, 0, 1), "Wrong application")
         require(applied.tick > pickup.tick and field(applied) == field(pickup) + 1, "Wrong field change")
         if delivery:
             _, original, crossing, at_crossing, request, loaded = sample(folder / "crossing.timber")
@@ -131,7 +131,7 @@ def check_day(folder, source):
                 require(crossing.tick > start.tick + 14 and "FARM_PLAN 8 blocked " in log, "No blocked plan")
             return audit_walk(folder, log, mode)
     _, plant, end, held, request, _ = sample(folder / ("day-220.timber" if follow else "end.timber"))
-    require(plant["Id"] == origin["Id"] and not request and held[1:] == (0, int(marked)), "Wrong finish")
+    require(plant["Id"] == origin["Id"] and request == (str(CELL) if marked else "") and held[1:] == (0, int(marked)), "Wrong finish")
     require(end.time == start.time + 768 and end.tick == 2365 and end.phase == 2_000_000, "Wrong day length")
     if follow:
         end = harvest(folder, origin, marked, finish)
@@ -146,7 +146,7 @@ def check_day(folder, source):
 def harvest(folder, origin, marked, finish):
     key = origin["Id"]
     _, before, dawn, held, request, _ = sample(folder / "day-221.timber")
-    require(before["Id"] == key and not request and held[1:] == (0, int(marked)), "Unexpected second dawn")
+    require(before["Id"] == key and request == (str(CELL) if marked else "") and held[1:] == (0, int(marked)), "Unexpected second dawn")
     ripe, end = [Reading(folder / (tag + ".timber"), 128) for tag in ("ripe", "end")]
     require(dawn.time <= ripe.time < end.time == finish * 768, "Unexpected crop sequence")
     _, plants = world(folder / "ripe.timber")
@@ -164,6 +164,12 @@ def harvest(folder, origin, marked, finish):
         removal = Reading(removed, 128)
         require(ripe.time < removal.time <= end.time, "Unexpected removal time")
         print("Removed after", removal.time - ripe.time, "ticks")
+    if marked:
+        for file in (ripe.path, end.path, *([removed] if removed.exists() else [])):
+            with zipfile.ZipFile(file) as archive:
+                marks = json.loads(archive.read("world.json"))["Singletons"]["WildfireFertilizeDesignations"]
+            require(marks["Maintained"] == str(CELL) and (Reading(file, 128).air[CELL] >> 9 & 63) == 1,
+                    "Lost mark or worked ash across harvest")
     return end
 
 

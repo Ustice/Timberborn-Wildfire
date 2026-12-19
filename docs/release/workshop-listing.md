@@ -30,7 +30,7 @@ Irrigation helps dry roots regain moisture, but a tree can still burn higher up.
 Dry dead plants and active workshops can start fires. You can also plan a burn. Check the wind, nearby fuel and crops downwind before you light it. A planned fire can cross your boundary. Smoke can block a rescue route, and sustained contact with flames can injure a beaver.
 
 [b]After the fire[/b]
-Salvage surviving timber and mark crops for fertilizer made from fertile ash. After a fire, select a damaged building to see if you can rebuild it. [b]Rebuild from scratch[/b] replaces an empty building at full cost. A scorched platform still holds up the workshop above it. Clear everything it supports before replacing it.
+Salvage surviving timber and mark fields and groves for farmers and foresters to fertilize with clean ash. After a fire, select a damaged building to see if you can rebuild it. [b]Rebuild from scratch[/b] replaces an empty building at full cost. A scorched platform still holds up the workshop above it. Clear everything it supports before replacing it.
 
 Contaminated ash can pollute soil and water. Folktails can turn it into soap for a Clean Fur bonus at the shower. Iron Teeth can turn it into firefighting foam.
 
