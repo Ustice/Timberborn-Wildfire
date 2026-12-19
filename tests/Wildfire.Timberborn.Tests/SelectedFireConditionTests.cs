@@ -8,6 +8,30 @@ public sealed class SelectedFireConditionTests
     private static readonly ushort Pine = PackedCell.Pack(8, 0, 3, 0, 1, 0);
 
     [Fact]
+    public void FloodAtOneEndDoesNotHideFireAtTheOtherEndOfAStockedWarehouse()
+    {
+        var reading = new SelectedFireCondition();
+        reading.Include(PackedCell.SetWater(Pine, 2), Pine, above: false, sharedStorage: true);
+        Assert.True(reading.IncludesStock);
+        Assert.Null(reading.StatusKey(false));
+        reading.Include(PackedCell.SetBurningLevel(Pine, 4), Pine, above: false);
+        Assert.Equal("Wildfire.Condition.BurningPartlyWet", reading.StatusKey(false));
+        Assert.True(reading.IncludesStock);
+    }
+
+    [Fact]
+    public void SharedStockShowsDangerWithoutClaimingTheBuildingIsBurnedOut()
+    {
+        var reading = new SelectedFireCondition();
+        reading.Include(PackedCell.SetFuel(Pine, 0), Pine, above: false, sharedStorage: true);
+        Assert.Null(reading.StatusKey(false));
+        reading.Include(PackedCell.SetHeat(Pine, 2), Pine, above: false, sharedStorage: true);
+        Assert.Equal("Wildfire.Condition.Hot", reading.StatusKey(false));
+        reading.Include(PackedCell.SetBurningLevel(Pine, 4), Pine, above: true, sharedStorage: true);
+        Assert.Equal("Wildfire.Condition.Above", reading.StatusKey(false));
+    }
+
+    [Fact]
     public void WarnAboutFireAboveWetWoodEvenIfTheBaseIsHot()
     {
         var reading = new SelectedFireCondition();

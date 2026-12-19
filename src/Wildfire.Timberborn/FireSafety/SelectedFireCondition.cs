@@ -9,10 +9,14 @@ internal struct SelectedFireCondition
     public int Capacity { get; private set; }
     private bool _wetBase, _dryBase, _hot, _burningBase, _burningAbove;
     private bool _upperMaterial, _upperFuel, _wetAbove;
+    // A shared tile has a reliable location and heat reading, but its fuel
+    // combines the building and its contents.
+    public bool IncludesStock { get; private set; }
     private bool PartlyWet => _wetBase && _dryBase;
 
-    public void Include(ushort cell, ushort definition, bool above)
+    public void Include(ushort cell, ushort definition, bool above, bool sharedStorage = false)
     {
+        IncludesStock |= sharedStorage;
         int capacity = PackedCell.Fuel(definition);
         if (capacity == 0) return;
         int fuel = PackedCell.Fuel(cell);
@@ -54,10 +58,11 @@ internal struct SelectedFireCondition
     public string? StatusKey(bool plant)
     {
         if (Capacity == 0 || Fuel > Capacity) return null;
-        if (_burningBase) return "Wildfire.Condition.Burning";
+        if (_burningBase) return PartlyWet ? "Wildfire.Condition.BurningPartlyWet" : "Wildfire.Condition.Burning";
         if (_burningAbove && PartlyWet) return "Wildfire.Condition.AbovePartlyWet";
         if (_burningAbove) return _wetBase ? "Wildfire.Condition.AboveWet" : "Wildfire.Condition.Above";
         if (_hot) return "Wildfire.Condition.Hot";
+        if (IncludesStock) return null;
         if (Fuel == 0) return "Wildfire.Condition.Spent";
         if (!_dryBase && !_wetBase && _upperFuel) return "Wildfire.Condition.BaseSpent";
         if (PartlyWet)

@@ -72,11 +72,9 @@ public sealed partial class TimberbornFireRuntime
         {
             if (!TimberbornEntityComponentCells.IsInsideGrid(p, grid)) return default;
             int i = grid.ToIndex(p.x, p.y, p.z);
-            // A stack and its building can share one cell. A combined reading
-            // would attribute stored goods to the building, so omit it.
-            if (SettledMaterialAt(i, entity) is not { HasSameEntityStorageComposite: false } material)
-                return default;
-            condition.Include(field.Cells[i], material.PackedDefinition, p.z > block.Coordinates.z);
+            if (SettledMaterialAt(i, entity) is not { } material) return default;
+            condition.Include(field.Cells[i], material.PackedDefinition, p.z > block.Coordinates.z,
+                material.HasSameEntityStorageComposite);
         }
         return condition;
     }

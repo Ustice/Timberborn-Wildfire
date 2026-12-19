@@ -118,10 +118,9 @@ public sealed class FireConditionFragment : IEntityPanelFragment
         string? status = reading.StatusKey(_plant);
         string? spark = reading.SparkKey(_source is null ? null : _ignition.ReadSelectedSource(_source));
         _hasCondition = status is not null || spark is not null;
-        // Stored goods can share the workshop's cell. The spark check is still
-        // meaningful when we cannot attribute a fuel amount to the building.
-        _gauge.style.display = status is null ? DisplayStyle.None : DisplayStyle.Flex;
-        if (status is not null)
+        bool showFuel = status is not null && !reading.IncludesStock;
+        _gauge.style.display = showFuel ? DisplayStyle.Flex : DisplayStyle.None;
+        if (showFuel)
         {
             _fuel.text = _loc.T("Wildfire.Condition.Fuel", reading.Fuel, reading.Capacity);
             _fill.style.width = Length.Percent(100f * reading.Fuel / reading.Capacity);
