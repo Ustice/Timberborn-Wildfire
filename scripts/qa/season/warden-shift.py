@@ -159,8 +159,9 @@ def audit(folder, source):
     if trial in ("closure-before", "closure"):
         check_closure(folder, log, loc, trial == "closure-before")
         return
-    late = trial in ("late", "late-empty")
-    shortage = trial in ("empty", "late-empty")
+    extra = trial == "late-extra"
+    late = extra or trial in ("late", "late-empty")
+    shortage = extra or trial in ("empty", "late-empty")
     missed = trial == "late-empty"
     idle = trial == "idle"
     mode = "standby" if late or idle else trial
@@ -292,7 +293,16 @@ def audit(folder, source):
                 "Unexpected visibility after response")
     phases = re.findall(r"^SHIFT_RUN age=(\d+) hours=(\w+) phase=(\w+)$", log, re.M)
     sprays = re.findall(r'^wildfire_warden .* phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
-    if late:
+    changes = re.findall(r"^SHIFT_EXTEND (.*)$", log, re.M)
+    require(changes == (["age=3 hours=17"] if extra else []), "Unexpected workday change")
+    if extra:
+        def hours(data):
+            return data["Singletons"]["WorkingHoursManager"]["WorkedPartOfDay"] * 24
+        require(abs(hours(saved) - 16) < .001 and abs(hours(world(end.path)) - 17) < .001,
+                "Expected one extra hour in the saved workday")
+        closing = next((int(age) for age, h, _ in phases if h == "False"), None)
+        require(closing in (25, 26), "Warden did not finish one hour later")
+    elif late:
         require(phases and phases[0] == ("0", "True", "Idle") and
                 next((int(age) for age, h, _ in phases if h == "False"), None) == 6,
                 "Expected a call six steps before closing")
@@ -333,7 +343,7 @@ def audit(folder, source):
     print(trial, "sprays", len(sprays), "peak flames", max(history), "after", len(history), "steps", history[-1],
           "oak fuel left", end.cells[root] & 15)
 
-    if trial in ("day", "empty", "late", "late-empty"):
+    if late or trial in ("day", "empty"):
         # Compare the actual pre-ignition snapshots, after withholding
         # water. On daytime calls the Warden can start away from the post.
         station, worker = assignment
@@ -350,19 +360,24 @@ def audit(folder, source):
 
 def compare(stocked, empty, source):
     modes = tuple((folder/"warden-shift").read_text() for folder in (stocked, empty))
-    require(modes in (("day", "empty"), ("late", "late-empty")), "Expected matched stocked and empty trials")
+    extension = modes == ("late-extra", "late-empty")
+    require(extension or modes in (("day", "empty"), ("late", "late-empty")), "Expected matched Warden trials")
     a, b = (audit(folder, source) for folder in (stocked, empty))
     require(digest(stocked/"player-package.json") == digest(empty/"player-package.json"), "Different packages")
     require(a.start == b.start and a.conditions == b.conditions,
             "Different Warden, task, starting position, clock or fire conditions")
-    require(a.closing == b.closing == (6 if modes[0] == "late" else 32), "Unexpected shift end")
-    require(a.spray is not None, "Missing stocked spray record")
+    if extension:
+        require(b.closing == 6 and a.closing in (25, 26) and a.spray is not None and a.spray > a.start + b.closing,
+                "The extra hour must enable a spray after normal closing")
+    else:
+        require(a.closing == b.closing == (6 if modes[0] == "late" else 32), "Unexpected shift end")
+    require(a.spray is not None, "Missing spray record")
     if modes[0] == "day":
         require(b.spray is not None and a.spray < b.spray < a.start + a.closing,
                 "Expected both daytime sprays in order before closing")
     require(a.steps.keys() == b.steps.keys() and
             next((tick for tick in a.steps if a.steps[tick] != b.steps[tick]), None) == a.spray,
-            "Expected the first active field difference on the stocked Warden's spray")
+            "Expected the first active field difference on the first Warden spray")
     print("Same watch and field until spray at", a.spray-a.start)
 
 

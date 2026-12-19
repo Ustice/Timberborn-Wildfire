@@ -25,11 +25,12 @@ namespace Wildfire.Research;
 
 // Use the district clock and normal assignments. The shortage trial removes water. The closure trial adds heat.
 public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
-    SpeedManager speed, IDayNightCycle clock, GroveBurn burn, WardenStationFragment panel, ILoc loc, FireSafetyField field, PlayerClock dispatches, TimberbornFireRuntime runtime)
+    SpeedManager speed, WorkingHoursManager hours, IDayNightCycle clock, GroveBurn burn, WardenStationFragment panel, ILoc loc, FireSafetyField field, PlayerClock dispatches, TimberbornFireRuntime runtime)
 {
     private static readonly string Marker = Path.Combine(GroveDrill.Directory, "warden-shift");
     private readonly string trial = File.Exists(Marker) ? File.ReadAllText(Marker) : null;
-    private bool late => trial is "late" or "late-empty";
+    private bool extended;
+    private bool late => trial is "late" or "late-empty" or "late-extra";
     private string mode => trial == "idle" || late ? "standby" : trial;
     private bool sawFlames;
     private readonly bool followTank = File.Exists(Path.Combine(GroveDrill.Directory, "warden-tank"));
@@ -80,6 +81,16 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
         }
         if (ignition is long start)
         {
+            if (trial == "late-extra" && !extended && field.Revision - start >= 3)
+            {
+                // Match the ordinary working hours control. Leave the worker,
+                // water deliveries and station on the native schedule.
+                if (!Working || field.Revision - start != 3 || Mathf.RoundToInt(hours.WorkedPartOfDay * 24) != 16)
+                    throw new InvalidDataException("Expected the original workday just after the alarm");
+                hours.WorkedPartOfDay = 17f / 24;
+                extended = true;
+                Debug.Log($"SHIFT_EXTEND age={field.Revision-start} hours={Mathf.RoundToInt(hours.WorkedPartOfDay * 24)}");
+            }
             if (trial == "idle" && !sawFlames && field.Revision >= start + 2)
             {
                 var renderer = Renderer;
@@ -148,7 +159,7 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
                     throw new InvalidDataException("Missed the late watch");
                 checkpoint("late-watch");
                 break;
-            case 10 when mode == "empty" || trial == "late-empty":
+            case 10 when mode == "empty" || trial is "late-empty" or "late-extra":
                 // Withhold the station reserve only in this disposable copy.
                 // No one is assigned a task and all deliveries use the district.
                 station.Inventory.TakeExisting(new GoodAmount(WardenEquipment.WaterId, 5));
