@@ -834,3 +834,31 @@ outgrew the small starting buffer. The following clean step used
 guards the isolated case. These figures describe temporary storage in
 one component. The Plains runs above had no collections, so this result
 does not explain the regular skips.
+
+### Rechecking Plains with the 0.1.0.83 download
+
+The same 13-resident Easy Folktails opening ran for 288 native ticks on
+Mac Experimental 1.1.2.9 at 1920×1080 with VSync. The recorder ran alone
+first, then with the 82 files from the public ZIP. Wildfire started at
+step zero with 5,195 owners on a 256×256×33 field. Neither run recorded
+a collection. Each row covers 57 complete scheduled windows and 38
+intervening windows at one speed. The control uses the same schedule.
+
+| Speed | Scheduled windows ≥25 ms, recorder / Wildfire | Intervening windows ≥25 ms, recorder / Wildfire | Added time on scheduled ticks | Added time between steps |
+| --- | ---: | ---: | ---: | ---: |
+| 1× | 4 / 55 | 4 / 7 | 9.38 ms | 0.16 ms |
+| 2× | 2 / 56 | 2 / 4 | 9.28 ms | 0.20 ms |
+| 3× | 0 / 52 | 0 / 3 | 8.86 ms | 0.14 ms |
+
+Added time is the median difference between the regular and scheduling
+callbacks at matching native ticks. On Wildfire, 162 of the 163 affected
+scheduled windows already ran long on the tick frame. Nine scheduled
+windows reached 50 ms. At 3× the entire sample averaged 2.89 Unity
+intervals of at least 25 ms per second.
+
+Against the second 0.1.0.77 run above, 92 of 171 scheduled callback
+intervals were shorter, with a paired median change of −0.19 ms. The
+median change in peak frame time was +0.01 ms. The two controls had
+different native tick costs. These results confirm the repeated hitch
+before ignition. They give no evidence of smoother playback on this
+opening from the intervening changes to building checks and active fires.
