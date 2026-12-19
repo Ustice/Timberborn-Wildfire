@@ -3122,3 +3122,9 @@ An unfinished Folktails vertical power shaft did not ignite directly. We injecte
 ### December 19 · One extra plant on load
 
 On a disposable Experimental settlement we inserted a single wheat plant from a later save into its vacant plot, leaving the entire earlier Wildfire snapshot untouched. The .101 playtest rejected the difference before the field became available. The .102 candidate loaded the identical file, admitted one wheat plant and preserved all 4,144 previous damage records, 801 ash entries and every packed simulation field at step 1,171. The observer saved again at step 1,187. Separate automated cases compare additions, retirements and replacements with the ordinary save path before and after a simulation step. They reject a missing live owner and a change in presence during restore.
+
+### December 19 · One oak cut between snapshots
+
+On a disposable Experimental settlement, we replaced a standing oak with the same oak from a later save after cutting. Its ID and location stayed the same. Seven logs remained. All other entities and the entire Wildfire snapshot stayed unchanged. Mac playtest 0.1.0.102 rejected the new ground inventory at startup even though it could already handle a new tree.
+
+The 0.1.0.103 candidate loaded that same file. At step 711 the paused save retained every packed field, 4,146 damage records, 809 ash entries and all seven logs. At step 727 the oak still had all seven logs and a single ground fuel cell. Neither upper cell remained active. The automated comparison checks that loading before the handoff matches saving a normal cut. It also rejects changing log counts during load and the return of an already harvested tree to standing timber.

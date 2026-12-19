@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.103", "Wildfire can now recover when a tree was cut while the simulation was unavailable. Load a copy of the affected settlement, check Heat view and look for ash on burned ground. Save under a new name and reload."],
   ["0.1.0.102", "Fixed a startup failure when new plants or other settlement changes were missing from Wildfire’s saved records. Try a copy of the affected save. Check Heat view, look for ash on burned ground, then save under a new name and reload."],
   ["0.1.0.101", "Try dragging the fertilizer brush across mature crops. Check that a farmer carrying ash when you save can plant the same plot after loading. Wildfire can now find its shaders in a renamed mod folder. If files are missing, Heat view explains how to fix the installation."],
   ["0.1.0.97", "Try a path on platforms above a burning pine. Both crews can now pour down onto the trunk through the tree’s own crown. A separate roof still blocks the drop. Folktails can fill from clean water on the other side of the path."],
