@@ -104,7 +104,7 @@ public sealed class TimberbornComputeShaderLoader : IDisposable
         }
 
         string bundleName = GetPlatformBundleName();
-        string bundlePath = GetBundlePath(bundleName);
+        string bundlePath = WildfireBundles.Resolve(bundleName);
         _logSink.Info($"wildfire_timberborn_compute_asset_load_started bundle={bundleName} path=\"{bundlePath}\"");
         _logSink.Info(
             $"wildfire_timberborn_compute_asset_context unity_version=\"{Application.unityVersion}\" platform={Application.platform} supports_compute_shaders={SystemInfo.supportsComputeShaders}");
@@ -172,8 +172,8 @@ public sealed class TimberbornComputeShaderLoader : IDisposable
     {
         string computeBundleName = GetPlatformBundleName();
         string diagnosticBundleName = GetPlatformDiagnosticBundleName();
-        string computeBundlePath = GetBundlePath(computeBundleName);
-        string diagnosticBundlePath = GetBundlePath(diagnosticBundleName);
+        string computeBundlePath = WildfireBundles.Resolve(computeBundleName);
+        string diagnosticBundlePath = WildfireBundles.Resolve(diagnosticBundleName);
         TimberbornAssetBundleFileProbe computeProbe = ProbeAssetBundleFile(computeBundlePath);
         TimberbornAssetBundleFileProbe diagnosticProbe = ProbeAssetBundleFile(diagnosticBundlePath);
 
@@ -256,7 +256,7 @@ public sealed class TimberbornComputeShaderLoader : IDisposable
     private void ProbeDiagnosticTextBundle()
     {
         string bundleName = GetPlatformDiagnosticBundleName();
-        string bundlePath = GetBundlePath(bundleName);
+        string bundlePath = WildfireBundles.Resolve(bundleName);
         _logSink.Info($"wildfire_timberborn_diagnostic_asset_load_started bundle={bundleName} path=\"{bundlePath}\"");
 
         if (!File.Exists(bundlePath))
@@ -357,80 +357,6 @@ public sealed class TimberbornComputeShaderLoader : IDisposable
         return value.Replace("\\", "\\\\").Replace("\"", "\\\"");
     }
 
-    private static string GetBundlePath(string bundleName)
-    {
-        string[] candidatePaths = GetCandidateModDirectories()
-            .Select(directory => Path.Combine(directory, PrivateBundleDirectoryName, bundleName))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
-        string? existingPath = candidatePaths.FirstOrDefault(File.Exists);
-        if (existingPath != null)
-        {
-            return existingPath;
-        }
-
-        return candidatePaths.FirstOrDefault() ??
-            throw new InvalidOperationException("Could not resolve a Wildfire compute shader AssetBundle path.");
-    }
-
-    private static IEnumerable<string> GetCandidateModDirectories()
-    {
-        string? assemblyDirectory = TryGetDirectoryName(typeof(WildfireConfigurator).Assembly.Location);
-        string? assemblyModDirectory = TryGetParentDirectory(assemblyDirectory);
-        if (assemblyModDirectory != null)
-        {
-            yield return assemblyModDirectory;
-        }
-
-        string? homeDirectory = Environment.GetEnvironmentVariable("HOME");
-        if (!string.IsNullOrWhiteSpace(homeDirectory))
-        {
-            yield return Path.Combine(homeDirectory, "Documents", "Timberborn", "Mods", "Wildfire");
-        }
-
-        string documentsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        if (!string.IsNullOrWhiteSpace(documentsDirectory))
-        {
-            yield return Path.Combine(documentsDirectory, "Timberborn", "Mods", "Wildfire");
-        }
-    }
-
-    private static string? TryGetDirectoryName(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return null;
-        }
-
-        try
-        {
-            string resolvedPath = Path.IsPathRooted(path) ? path : Path.GetFullPath(path);
-            string? directory = Path.GetDirectoryName(resolvedPath);
-            return string.IsNullOrWhiteSpace(directory) ? null : directory;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static string? TryGetParentDirectory(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return null;
-        }
-
-        try
-        {
-            return Directory.GetParent(path)?.FullName;
-        }
-        catch
-        {
-            return null;
-        }
-    }
 }
 
 public sealed record TimberbornComputeShaderBundleProbe(

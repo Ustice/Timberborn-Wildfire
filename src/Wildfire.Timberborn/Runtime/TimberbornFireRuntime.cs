@@ -2,6 +2,7 @@ using Wildfire.Timberborn.Resources;
 using Wildfire.Timberborn.FireResponse;
 using Timberborn.SingletonSystem;
 using Timberborn.Localization;
+using Timberborn.Modding;
 using Timberborn.LevelVisibilitySystem;
 using Timberborn.BlockSystem;
 using Timberborn.Characters;
@@ -80,6 +81,12 @@ public sealed partial class TimberbornFireRuntime :
     private readonly IBlockService _blocks;
     private readonly ILevelVisibilityService _levels;
 
+    private readonly ModRepository _mods;
+
+    internal bool MissingComputeBundle => _compatibilityReport.Results.Any(static result =>
+        result.Name == "compute_shader_bundle" && result.Status == TimberbornCompatibilityProbeStatus.Failed &&
+        result.Message.StartsWith("missing:", StringComparison.Ordinal));
+
     public TimberbornFireRuntime(
         ITimberbornGpuVisualFieldSurface visualFieldSurface,
         EntityRegistry entityRegistry,
@@ -100,8 +107,9 @@ public sealed partial class TimberbornFireRuntime :
         NativeResourceCoordinator resources,
         ILoc loc,
         FireResponseCoverage coverage,
-        StructureAtlas structureAtlas)
+        StructureAtlas structureAtlas, ModRepository mods)
     {
+        _mods = mods;
         _structureAtlas = structureAtlas;
         _coverage = coverage;
         _resources = resources;
@@ -166,6 +174,7 @@ public sealed partial class TimberbornFireRuntime :
         Initialization.Unload();
         if (_ownedStructures is { } structures) _resources.TransferInventory(structures.Release);
         ResetRuntimeSession();
+        WildfireBundles.Select(_mods);
         Initialization.Load();
         _isLoaded = true;
         LoadPersistentState();
@@ -185,6 +194,7 @@ public sealed partial class TimberbornFireRuntime :
             $"wildfire_timberborn_adapter_stopping game_update_id={_gameUpdateId} simulator_integrated={(_fireSystem is { IsInitialized: true }).ToString().ToLowerInvariant()}");
         Initialization.Unload();
         ResetRuntimeSession();
+        WildfireBundles.Clear();
         _logSink.Info("wildfire_timberborn_adapter_stopped");
         _logSink.Info("wildfire_timberborn_runtime_unloaded");
     }

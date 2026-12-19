@@ -17,6 +17,7 @@ public sealed class FireConstructionSite : BaseComponent, IAwakableComponent, IP
     private BlockObject _block = null!;
     private ConstructionFireBlock _closure = null!;
     private StatusToggle _status = null!;
+    private StatusToggle _offline = null!;
     public FireConstructionSite(ConstructionFireSafety safety) => _safety = safety;
     public event EventHandler? ValidationStateChanged;
     // Native IsOn consults this synchronously, including before the first update after reload.
@@ -30,7 +31,10 @@ public sealed class FireConstructionSite : BaseComponent, IAwakableComponent, IP
         _closure = new ConstructionFireBlock(GetComponent<BlockableObject>());
         _status = StatusToggle.CreatePriorityStatusWithFloatingIcon("WildfireBurningStatus",
             "Construction waits for fire to cool", delayInHours: 0f);
+        _offline = StatusToggle.CreatePriorityStatus("WildfireBurningStatus",
+            "Construction waiting for Wildfire. Check Heat view for details.");
         GetComponent<StatusSubject>().RegisterStatus(_status);
+        GetComponent<StatusSubject>().RegisterStatus(_offline);
         _safety.Add(this);
     }
 
@@ -44,11 +48,12 @@ public sealed class FireConstructionSite : BaseComponent, IAwakableComponent, IP
             .Any(cell => ConstructionFireBlock.Dangerous(field.Cells[grid.ToIndex(cell.x, cell.y, cell.z)]));
     }
 
-    internal void Apply(bool blocked)
+    internal void Apply(bool blocked, bool observed)
     {
+        _offline.Toggle(blocked && !observed);
+        _status.Toggle(blocked && observed);
         if (_closure.Blocked == blocked) return;
         _closure.SetBlocked(blocked);
-        if (blocked) _status.Activate(); else _status.Deactivate();
         ValidationStateChanged?.Invoke(this, EventArgs.Empty);
     }
 

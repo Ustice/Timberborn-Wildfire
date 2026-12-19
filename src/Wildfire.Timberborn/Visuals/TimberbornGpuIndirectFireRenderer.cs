@@ -344,7 +344,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
                 $"Wildfire effects AssetBundle is not packaged for Unity platform {Application.platform}."),
         };
 
-        string bundlePath = GetBundlePath(bundleName);
+        string bundlePath = WildfireBundles.Resolve(bundleName);
         _logSink.Info(
             $"wildfire_timberborn_effects_bundle_load_started bundle={bundleName} path=\"{bundlePath}\"");
 
@@ -639,80 +639,6 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
             $"reason=unity_teardown exception={exception.GetType().Name} " +
             $"message=\"{EscapeLogValue(exception.Message)}\"");
     }
-
-    private static string GetBundlePath(string bundleName)
-    {
-        string? assemblyDir = TryGetDirectoryName(typeof(WildfireConfigurator).Assembly.Location);
-        string? modDir = TryGetParentDirectory(assemblyDir);
-        if (modDir != null)
-        {
-            string candidate = Path.Combine(modDir, PrivateBundleDirectoryName, bundleName);
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
-
-        string home = Environment.GetEnvironmentVariable("HOME") ?? string.Empty;
-        if (!string.IsNullOrWhiteSpace(home))
-        {
-            string candidate = Path.Combine(
-                home, "Documents", "Timberborn", "Mods", "Wildfire",
-                PrivateBundleDirectoryName, bundleName);
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
-
-        string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        if (!string.IsNullOrWhiteSpace(docs))
-        {
-            return Path.Combine(
-                docs, "Timberborn", "Mods", "Wildfire",
-                PrivateBundleDirectoryName, bundleName);
-        }
-
-        throw new InvalidOperationException(
-            $"Could not resolve a path for Wildfire effects AssetBundle '{bundleName}'.");
-    }
-
-    private static string? TryGetDirectoryName(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return null;
-        }
-
-        try
-        {
-            string resolved = Path.IsPathRooted(path) ? path : Path.GetFullPath(path);
-            string? dir = Path.GetDirectoryName(resolved);
-            return string.IsNullOrWhiteSpace(dir) ? null : dir;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static string? TryGetParentDirectory(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return null;
-        }
-
-        try
-        {
-            return Directory.GetParent(path)?.FullName;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
     private static string EscapeLogValue(string value)
     {
         return value.Replace("\\", "\\\\").Replace("\"", "\\\"");

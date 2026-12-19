@@ -159,7 +159,8 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         {
             _tiles.style.display = DisplayStyle.None;
             ReadPointer(new Vector2(-1, -1));
-            _controls.Present(null);
+            _controls.Present(null, unavailable: _runtime.MissingComputeBundle ? "Wildfire.HeatView.MissingBundle" :
+                _runtime.InitializationFailure != null ? "Wildfire.HeatView.Failed" : null);
             if (_revision >= 0) _sparks.Reset(false, top);
             _revision = -1;
             return;

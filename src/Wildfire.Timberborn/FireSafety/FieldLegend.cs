@@ -112,13 +112,13 @@ internal sealed class FieldLegend
         Present(null);
     }
 
-    internal void Present(int? peak, int? hiddenFire = null)
+    internal void Present(int? peak, int? hiddenFire = null, string? unavailable = null)
     {
         bool available = peak > 0;
         _label.style.display = available ? DisplayStyle.None : DisplayStyle.Flex;
         _findPeak.style.display = available ? DisplayStyle.Flex : DisplayStyle.None;
         if (!peak.HasValue)
-            _label.text = _loc.T("Wildfire.HeatView.Wait");
+            _label.text = _loc.T(unavailable ?? "Wildfire.HeatView.Wait");
         else if (peak != _peak || hiddenFire != _hiddenFire)
         {
             string prefix = Layer == FieldLayer.Heat ? "Wildfire.HeatView." : $"Wildfire.HeatView.{Layer}";

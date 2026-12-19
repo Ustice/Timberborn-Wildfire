@@ -41,7 +41,7 @@ public sealed class ConstructionFireSafety : ILoadableSingleton, IUpdatableSingl
         _resources.TransferInventory(() =>
         {
             foreach (var site in _sites.ToArray())
-                if (site) site.Apply(site.NeedsBlock(enabled, observed ? field : null));
+                if (site) site.Apply(site.NeedsBlock(enabled, observed ? field : null), observed);
         });
         _enabled = enabled; _observed = observed; _revision = revision;
     }

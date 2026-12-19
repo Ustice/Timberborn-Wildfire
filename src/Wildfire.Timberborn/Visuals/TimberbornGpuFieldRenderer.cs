@@ -703,7 +703,7 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
             _ => throw new PlatformNotSupportedException(
                 $"Wildfire ash overlay AssetBundle is not packaged for Unity platform {Application.platform}."),
         };
-        string bundlePath = GetAssetBundlePath(bundleName);
+        string bundlePath = WildfireBundles.Resolve(bundleName);
         if (!File.Exists(bundlePath))
         {
             _logSink.Warning(
@@ -741,79 +741,6 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
             $"wildfire_timberborn_ash_overlay_shader_loaded bundle={bundleName} asset={shaderAssetName}");
         return shader;
     }
-
-    private static string GetAssetBundlePath(string bundleName)
-    {
-        string? assemblyDir = TryGetDirectoryName(typeof(WildfireConfigurator).Assembly.Location);
-        string? modDir = TryGetParentDirectory(assemblyDir);
-        if (modDir is not null)
-        {
-            string candidate = Path.Combine(modDir, TimberbornGpuIndirectFireRenderer.PrivateBundleDirectoryName, bundleName);
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
-
-        string home = Environment.GetEnvironmentVariable("HOME") ?? string.Empty;
-        if (!string.IsNullOrWhiteSpace(home))
-        {
-            string candidate = Path.Combine(
-                home, "Documents", "Timberborn", "Mods", "Wildfire",
-                TimberbornGpuIndirectFireRenderer.PrivateBundleDirectoryName, bundleName);
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
-
-        string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        if (!string.IsNullOrWhiteSpace(docs))
-        {
-            return Path.Combine(
-                docs, "Timberborn", "Mods", "Wildfire",
-                TimberbornGpuIndirectFireRenderer.PrivateBundleDirectoryName, bundleName);
-        }
-
-        throw new InvalidOperationException(
-            $"Could not resolve a path for Wildfire ash overlay AssetBundle '{bundleName}'.");
-    }
-
-    private static string? TryGetDirectoryName(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return null;
-        }
-
-        try
-        {
-            string resolved = Path.IsPathRooted(path) ? path : Path.GetFullPath(path);
-            return Path.GetDirectoryName(resolved);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static string? TryGetParentDirectory(string? path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            return null;
-        }
-
-        try
-        {
-            return Directory.GetParent(path)?.FullName;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
     private static string EscapeLogValue(string value)
     {
         return value.Replace("\\", "\\\\").Replace("\"", "\\\"");
