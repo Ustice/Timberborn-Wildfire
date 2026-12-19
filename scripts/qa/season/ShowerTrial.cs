@@ -28,7 +28,9 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
 #if WILDFIRE_SOAP_TRACE
     private int visits, pictures;
 #endif
-    private bool batch, paid, photographed, chain;
+    private bool batch, paid, photographed, chain, film;
+    private float nextFrame;
+    private int frame;
     private Manufactory mill;
     private bool milled, gathered;
     private FertileAshOutput flag;
@@ -39,6 +41,8 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
     public void Start(DistrictWatch district, Action<string> checkpoint, SpeedManager speed)
     {
         var mode = File.ReadAllText(Path.Combine(GroveDrill.Directory, "soap"));
+        film = mode == "suds";
+        if (film) mode = "paid";
         chain = mode == "chain";
         batch = chain || mode is "batch" or "paid" or "mill" or "supply";
         paid = mode == "paid";
@@ -58,7 +62,7 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
         if (mode == "visit") dish.Inventory.GiveExisting(new GoodAmount(SoapDish.Id, 1));
         else PrepareWorkshop(district, mode);
         camera.RestoreState(new CameraState(new Vector3(20.5f, 3.68f, 22.5f), -6.4f, -58, 18));
-        if (batch) selection.Select(dish.GetComponent<BlockObject>());
+        if (batch && !film) selection.Select(dish.GetComponent<BlockObject>());
         checkpoint("supplied");
         if (chain)
         {
@@ -71,7 +75,7 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
         if (mode == "field")
             runtime.RegisterChange(new Wildfire.Core.FireSimChange(new Wildfire.Core.FireGrid(50, 50, 33)
                 .ToIndex(28, 31, 3), SetAsh: 1, SetAshContamination: 5));
-        speed.ChangeSpeed(3);
+        speed.ChangeSpeed(film ? 1 : 3);
     }
 
     private void PrepareWorkshop(DistrictWatch district, string mode)
@@ -143,6 +147,12 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
             photographed = true;
             FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "suds.png"));
         }
+        else if (film && photographed && frame < 44 && Time.unscaledTime >= nextFrame)
+        {
+            nextFrame = Time.unscaledTime + .06f;
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"rise-{frame++:D2}.png"));
+            Debug.Log($"SUDS frame={frame} time={Time.unscaledTime:R} wet={visit.Progress:R}");
+        }
         if (photographed && !visit.Soapy)
         {
             checkpoint("after");
@@ -150,7 +160,7 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
             quit();
             return true;
         }
-        if (speed.CurrentSpeed == 0) speed.ChangeSpeed(3);
+        if (speed.CurrentSpeed == 0) speed.ChangeSpeed(film ? 1 : 3);
         return false;
     }
 

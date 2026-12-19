@@ -50,9 +50,9 @@ function stageSoap(probe: string) {
 const parent = Bun.argv[2];
 const mode = Bun.argv[3] ?? "check";
 const fromField = mode === "field" || mode === "gathered";
-const batch = ["batch", "paid", "mill", "chain", "supply"].includes(mode);
+const batch = ["batch", "paid", "mill", "chain", "supply", "suds"].includes(mode);
 if (!batch && !fromField && !["visit", "check", "workshop", "resume", "transit"].includes(mode))
-  throw new Error("Expected chain, supply, mill, batch, paid, check, visit, workshop, field, gathered, transit or resume");
+  throw new Error("Expected chain, supply, suds, mill, batch, paid, check, visit, workshop, field, gathered, transit or resume");
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "")) throw new Error("Expected the archived standby trial");
 if (mode === "chain" && !/^[0-9a-f]{64}$/.test(Bun.env.WILDFIRE_GROVE_SHADER_SHA256 ?? ""))
   throw new Error("Pin the packaged compute bundle");
@@ -62,6 +62,11 @@ if (fromField && (Bun.env.WildfireStageTrace !== "true" || Bun.env.WildfireVerif
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 function startingSave() {
+  if (mode === "suds") {
+    if (!Bun.env.WILDFIRE_QA_PACKAGE || !/^[0-9a-f]{64}$/.test(Bun.env.WILDFIRE_GROVE_SHADER_SHA256 ?? ""))
+      throw new Error("Suds comparison requires the pinned player package");
+    return ["paid.timber", "59cdd19789088cf191bb606e41b009caa3d25785c490fd35ac3a5bef3ea374ff"] as const;
+  }
   if (mode === "supply") {
     if (readFileSync(join(previous, "soap"), "utf8") !== "chain") throw new Error("Restart from the full soap chain");
     return ["milled.timber", checksum(join(previous, "milled.timber"))] as const;

@@ -57,7 +57,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   writeFileSync(join(path, marker), mode);
   writeFileSync(join(path, "season"), String(finishDay));
   const plots = marker === "crop" && (mode === "plots" || mode === "plots-control");
-  const soapPreview = marker === "soap" && mode === "check" && Bun.env.WILDFIRE_QA_PACKAGE;
+  const soapPreview = marker === "soap" && (mode === "check" || mode === "suds") && Bun.env.WILDFIRE_QA_PACKAGE;
   const soapChain = marker === "soap" && packagedSoap(previous, mode);
   const surfaces = marker === "platform" && (mode === "scorch" || mode === "scorch-finished");
   const survey = marker === "collect-ash" && ["ordinary", "ordinary-before", "ordinary-return", "survey", "survey-return", "berries", "pair", "pair-outbound", "pair-pending"].includes(mode);

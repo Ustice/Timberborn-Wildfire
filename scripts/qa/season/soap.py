@@ -14,6 +14,10 @@ def audit(folder, source):
     log = (folder/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
     mode = (folder/"soap").read_text()
+    if mode == "suds":
+        audit_batch(folder, source, log, "paid")
+        require(len(list(folder.glob("rise-*.png"))) >= 6, "Missing shower sequence")
+        return
     if mode in ("batch", "mill", "chain", "supply", "paid"):
         return audit_batch(folder, source, log, mode)
     if mode in ("workshop", "resume", "transit", "field", "gathered"):
