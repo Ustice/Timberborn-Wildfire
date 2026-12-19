@@ -103,7 +103,7 @@ If nobody can make a shore trip, one volunteer can fetch drinking
 water instead. Each pickup leaves at least half a tank of unreserved
 water. A full tank works too. The setting starts off at each bell.
 
-As Iron Teeth, staff a Warden station. Try setting “Stock up to” to five
+As Iron Teeth, staff a Warden Station. Try setting “Stock up to” to five
 water and wait for the station to fill. The Warden can fight fires with
 plain water. Firefighting foam from a Grease Factory is optional.
 
@@ -163,6 +163,14 @@ to locate the nearest loose deposit. If it’s on an unreachable ledge,
 click again to see the next site. Leave priority unset and watch the
 gatherer bring back loose ash alongside ordinary plant work. Try a
 specific ash priority to limit pickups to that grade.
+
+To collect contaminated ash, look for an isolated tree where a badtide
+has polluted the soil. Let the simulation run after loading an older
+save. Use “Plan a burn” to find a dry base and check the contaminated
+fuel warning. Nearby fuel can also trigger it. Keep smoke away from
+crops and homes. Once the fire is out, select “Contaminated ash” at a
+Gatherer Flag with a safe route to the deposits. Folktails can use it
+for soap at the Herbalist. Iron Teeth can make foam at the Grease Factory.
 
 Choose “Fertilize with ash” and mark a planting area or growing trees
 within reach of a farmhouse or forester. Workers can bring ash when

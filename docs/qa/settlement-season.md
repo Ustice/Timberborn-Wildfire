@@ -3208,3 +3208,26 @@ On the Experimental Herbalist with Soap selected, 20 contaminated ash, two sunfl
 The sound references were Jennifer Jerrett’s recordings of Yellowstone’s Maple Fire [close to the trees](https://acousticatlas.org/item.php?id=2367) and [from across the drainage](https://acousticatlas.org/item.php?id=2368). The [park’s listening notes](https://www.nps.gov/yell/learn/photosmultimedia/sounds-fire.htm) identify a flare-up around 14 seconds in the first recording. We measured both recordings mixed down to mono at 24 kHz. In the 14–19 second interval, the 60–140 Hz band was about 17 dB above 320–700 Hz. Across a 15-second synthesis at fixed crackle, roar and gust gains of 0.34, 0.68 and 0.34, the old gap was −1 dB and the new gap was 16 dB. This is one spectral comparison, not a listening score. All three loops are generated locally from noise. No field recording is distributed.
 
 The Iron Teeth rehearsal used the 0.1.0.112 candidate on Mac Experimental. During the five-oak fire, all three fire loops shared Timberborn’s Building group. At a fixed target the native mixer read −2.03 dB at zoom −6, −14.55 dB at 0, −80 dB at 5 and −2.00 dB on returning to −6. The check requires an active crackle source throughout. It measures the camera fader, not sound pressure at the player’s speakers.
+
+### December 19 · Badtide fuel and contaminated ash
+
+The Mac Experimental 1.1.2.9 player replay covered 711 fire steps from the
+same 100-beaver settlement in .109 and the .113 candidate. At the opening
+and day 453, every matched tree root agreed with the native soil on the
+presence of contamination. By day 454 the badtide had reached 169 birches,
+123 oaks and 28 pines that were clean at both earlier checks. The audit
+matched native IDs, coordinates, fuel and the soil surface at the exact
+height. The old build flagged 0 of those 320 roots. The candidate flagged
+all 320, including 263 with dry bases. Both replays took about 287 seconds
+from the opening checkpoint to the last. This compares elapsed time only.
+Two native tree sites differed in material. Wetness, heat, flame and
+transport readings matched across all three saved boundaries.
+
+On a copy of the .109 final save, one dead oak had a dry base and clean
+fuel over contaminated soil. The candidate restored the old field at step
+711. At 761 the base had picked up contamination and the production burn
+planner warned about it. Reviewing and confirming that oak alone produced
+contaminated smoke at 769 and two settled units of contaminated ash by 785.
+At 841 the oak was still burning, with 11 of 15 fuel left and three settled
+units nearby. Neither the native soil nor the Wildfire fields were seeded
+for this trial. Yield will vary with conditions.
