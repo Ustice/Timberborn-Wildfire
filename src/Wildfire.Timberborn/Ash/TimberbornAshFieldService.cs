@@ -189,12 +189,10 @@ public sealed class TimberbornAshFieldService
     {
         _washout.Clear();
         int newAshCells = 0;
-        for (int i = 0; i < transportFields.Length; i++)
+        for (int i = WildfireTransportFieldState.FindAsh(transportFields); i >= 0;
+             i = WildfireTransportFieldState.FindAsh(transportFields, i + 1))
         {
-            uint packed = transportFields[i];
-            if (packed == 0) continue;
-            var state = WildfireTransportFieldState.Unpack(packed);
-            if (state.Ash == 0) continue;
+            var state = WildfireTransportFieldState.Unpack(transportFields[i]);
             bool existing = _entries.TryGetValue(i, out var prior);
             if (!existing) newAshCells++;
             var entry = new TimberbornAshFieldEntry(

@@ -55,7 +55,8 @@ public static class PackedCell
         var groups = System.Runtime.InteropServices.MemoryMarshal.Cast<ushort, ulong>(cells);
         for (int group = start / 4; group < groups.Length; group++)
         {
-            if ((groups[group] & flames) == 0) continue;
+            group = PackedFieldScan.Find(groups, group, flames);
+            if (group == groups.Length) break;
             int offset = group * 4;
             for (int i = Math.Max(offset, start); i < offset + 4; i++)
                 if (HasBurningFuel(cells[i])) return i;

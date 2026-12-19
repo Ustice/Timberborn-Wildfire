@@ -38,12 +38,13 @@ public sealed class FieldColumns
             // Most of the map is cold. Test four words at once before doing
             // any coordinate arithmetic or asking the host about terrain.
             var groups = MemoryMarshal.Cast<ushort, ulong>(plane[..end]);
-            foreach (ulong group in groups)
+            int group = 0;
+            while ((group = PackedFieldScan.Find(groups, group, 0x00f000f000f000f0UL)) < groups.Length)
             {
-                if ((group & 0x00f000f000f000f0UL) != 0)
-                    for (int j = i; j < i + 4; j++) Check(j, plane[j]);
-                i += 4;
+                int first = 4 * group++;
+                for (int j = first; j < first + 4; j++) Check(j, plane[j]);
             }
+            i = groups.Length * 4;
         }
         for (; i < end; i++) Check(i, cells[i]);
 
@@ -84,15 +85,14 @@ public sealed class FieldColumns
         if (!plane.IsEmpty)
         {
             var groups = MemoryMarshal.Cast<uint, ulong>(plane[..end]);
-            foreach (ulong group in groups)
+            int group = 0;
+            while ((group = PackedFieldScan.Find(groups, group, 0x0000003800000038UL)) < groups.Length)
             {
-                if ((group & 0x0000003800000038UL) != 0)
-                {
-                    Check(i, plane[i]);
-                    Check(i + 1, plane[i + 1]);
-                }
-                i += 2;
+                int first = 2 * group++;
+                Check(first, plane[first]);
+                Check(first + 1, plane[first + 1]);
             }
+            i = groups.Length * 2;
         }
         for (; i < end; i++) Check(i, transport[i]);
 

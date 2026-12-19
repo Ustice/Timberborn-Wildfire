@@ -33,6 +33,21 @@ public readonly record struct WildfireTransportFieldState(
         contamination = density == 0 ? (byte)0 : (byte)((packed >> 6) & 0x7u);
     }
 
+    /// <summary>First cell with deposited ash in storage order, or -1.</summary>
+    public static int FindAsh(ReadOnlySpan<uint> transport, int start = 0)
+    {
+        if (start < 0) throw new ArgumentOutOfRangeException(nameof(start));
+        if (start >= transport.Length) return -1;
+        const uint ash = 7u << 9;
+        if ((transport[start] & ash) != 0) return start;
+        var pairs = System.Runtime.InteropServices.MemoryMarshal.Cast<uint, ulong>(transport);
+        const ulong mask = ash * 0x0000000100000001UL;
+        int pair = PackedFieldScan.Find(pairs, (start + 1) / 2, mask);
+        for (int i = Math.Max(pair * 2, start + 1); i < transport.Length; i++)
+            if ((transport[i] & ash) != 0) return i;
+        return -1;
+    }
+
     public static WildfireTransportFieldState Unpack(uint packed)
     {
         byte steam = (byte)(packed & 0x7u);
