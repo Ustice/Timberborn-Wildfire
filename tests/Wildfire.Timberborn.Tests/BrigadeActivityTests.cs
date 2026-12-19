@@ -5,6 +5,18 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class BrigadeActivityTests
 {
     [Fact]
+    public void WatchingCannotDenyTheFireShownByTheBellsLocator()
+    {
+        var quiet = new BrigadeReport(default, BellStandby.Watching, 0, false);
+        Assert.Equal(quiet, quiet.ForPanel(0));
+        Assert.Equal(BellStandby.Rechecking, quiet.ForPanel(1).Standby);
+        var vacant = quiet with { Standby = BellStandby.NoKeeper };
+        Assert.Equal(vacant, vacant.ForPanel(1));
+        var crew = quiet with { Crew = new BrigadeActivity(0, 1, 0) };
+        Assert.Equal(crew, crew.ForPanel(1));
+    }
+
+    [Fact]
     public void BetweenTankTripsOnlyShowACompleteSurvey()
     {
         var returning = new BrigadeActivity(0, 0, 1);

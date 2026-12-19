@@ -8,6 +8,12 @@ internal readonly record struct BrigadeReport(BrigadeActivity Crew, BellStandby 
 {
     internal bool FetchingTank { get; init; } = false;
 
+    // The panel sees new flames before the next search for volunteers.
+    // Leave the keeper's actual alarm and outstanding offers alone.
+    internal BrigadeReport ForPanel(int burningTiles) =>
+        burningTiles > 0 && Crew == default && Standby == BellStandby.Watching
+            ? this with { Standby = BellStandby.Rechecking } : this;
+
     // When the crew has its own message, keep the reason that the
     // bell cannot call another volunteer on a separate line.
     internal string? PostWarning => Crew != default && Standby is BellStandby.NoKeeper or

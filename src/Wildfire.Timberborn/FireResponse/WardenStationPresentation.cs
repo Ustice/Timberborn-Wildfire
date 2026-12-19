@@ -45,6 +45,10 @@ public static class WardenStationPresentation
         return state.Phase switch
         {
             WardenPhase.Idle when state.OffDuty => "Wildfire.Warden.OffDuty",
+            // The locator already sees the fire. The worker's last survey
+            // can still describe the quiet period just before ignition.
+            WardenPhase.Idle when fireInRange && state.Reason is WardenResponseReason.NoFire or WardenResponseReason.OutOfRange =>
+                state.WaterAvailable ? "Wildfire.Warden.FireInRange" : "Wildfire.Warden.NoWater",
             WardenPhase.Idle when !state.WaterAvailable &&
                 state.Reason is WardenResponseReason.None or WardenResponseReason.NoFire => "Wildfire.Warden.NoWater",
             WardenPhase.Idle when state.Reason == WardenResponseReason.NoWater && state.WaterAvailable =>

@@ -150,7 +150,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         bool donor = _donor is not null && _donor && _donor.Supported;
         if (!bell && !donor) { ClearFragment(); return; }
         _root.style.display = DisplayStyle.Flex;
-        _fires.Refresh();
+        var fires = _fires.Refresh();
         _volunteers.style.display = donor ? DisplayStyle.Flex : DisplayStyle.None;
         bool finishedBell = bell && _bell!.Finished;
         _tankBackup.style.display = finishedBell ? DisplayStyle.Flex : DisplayStyle.None;
@@ -159,7 +159,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         if (bell)
         {
             var station = _bell!;
-            var report = finishedBell ? _markers.Track(_mobilization, station) : default;
+            var report = finishedBell ? _markers.Track(_mobilization, station).ForPanel(fires.Tiles) : default;
             _showVolunteer.style.display = _markers.HasVolunteer ? DisplayStyle.Flex : DisplayStyle.None;
             _tankBackup.SetValueWithoutNotify(station.AllowTankWater);
             var closure = BrigadePanel.Closure(station.Finished, station.Operational, _fire?.Dangerous == true, _fire?.Damaged == true);

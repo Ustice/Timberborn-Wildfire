@@ -92,6 +92,10 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
             if (!focused && field.Revision > start && showFire?.panel != null &&
                 showFire.resolvedStyle.display == DisplayStyle.Flex && showFire.worldBound.width > 0)
             {
+                var watch = showFire.parent.Q<Label>("WildfireWardenStatus");
+                if (watch.text == loc.T("Wildfire.Warden.NoFire") || watch.text == loc.T("Wildfire.Warden.OutOfRange"))
+                    throw new InvalidDataException("Station denies the fire shown by its locator");
+                Debug.Log($"SHIFT_WATCH age={field.Revision-start} status={watch.text}");
                 focused = true;
                 using var click = EventBase<NavigationSubmitEvent>.GetPooled();
                 click.target = showFire;

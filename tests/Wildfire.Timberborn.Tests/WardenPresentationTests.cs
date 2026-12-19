@@ -16,6 +16,20 @@ public sealed class WardenPresentationTests
     private static readonly WardenStationViewState Ready = new(false, true, true, true, 1, false,
         WardenPhase.Idle, WardenResponseReason.None) { WaterAvailable = true };
 
+    [Theory]
+    [InlineData(WardenResponseReason.NoFire)]
+    [InlineData(WardenResponseReason.OutOfRange)]
+    public void NewlyVisibleFireSupersedesAnEarlierClearSurvey(WardenResponseReason reason)
+    {
+        var previous = Ready with { Reason = reason };
+        string Status(WardenStationViewState station) => WardenStationPresentation.StatusKey(station, fireInRange: true);
+        Assert.Equal("Wildfire.Warden." + reason, WardenStationPresentation.StatusKey(previous));
+        Assert.Equal("Wildfire.Warden.FireInRange", Status(previous));
+        Assert.Equal("Wildfire.Warden.NoWater", Status(previous with { WaterAvailable = false }));
+        Assert.Equal("Wildfire.Warden.OffDuty", Status(previous with { OffDuty = true }));
+        Assert.Equal("Wildfire.Warden.Approaching", Status(previous with { Phase = WardenPhase.Approaching }));
+    }
+
     [Fact]
     public void ADisconnectedStationExplainsThePathBeforeHiringWithoutHidingAReturnTrip()
     {
