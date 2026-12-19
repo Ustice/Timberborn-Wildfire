@@ -19,6 +19,21 @@ internal interface IBurnPreviewSource
     BlockObject? LinkedBlock(int cell);
 }
 
+// Hover and release use different observations, but explain them the same way.
+internal readonly record struct BurnSkips(int Wet, int Hot, int Empty)
+{
+    internal bool Any => Wet > 0 || Hot > 0 || Empty > 0;
+
+    internal string Counts(ILoc loc) => loc.T("Wildfire.Burn.Skipped", Wet, Hot, Empty);
+
+    internal string NoSites(ILoc loc, string separator)
+    {
+        if (Wet > 0 && Hot == 0 && Empty == 0) return loc.T("Wildfire.Burn.WetOnly", Wet);
+        string message = loc.T("Wildfire.Burn.NoSites");
+        return Any ? message + separator + Counts(loc) : message;
+    }
+}
+
 /// <summary>The picker still owns the rectangle. Only eligible targets get its orange highlight.</summary>
 internal sealed class BurnPreviewOverlay
 {
@@ -32,16 +47,16 @@ internal sealed class BurnPreviewOverlay
     private Readout _readout;
     private enum PreviewState { Empty, Waiting, Ready, Large }
     private readonly record struct Readout(PreviewState State, int Sparks = 0, int Linked = 0, bool Partial = false,
-        int Wet = 0, int Hot = 0, int Empty = 0)
+        BurnSkips Skipped = default)
     {
         internal string Describe(ILoc loc, BurnWind wind)
         {
             if (State == PreviewState.Empty) return string.Empty;
             if (State == PreviewState.Large) return loc.T("Wildfire.Burn.Large");
             if (State == PreviewState.Waiting) return loc.T("Wildfire.Burn.Unavailable");
-            string text = Sparks == 0 ? loc.T("Wildfire.Burn.NoSites") : loc.T("Wildfire.Burn.Preview", Sparks, Linked);
+            string text = Sparks == 0 ? Skipped.NoSites(loc, "\n") : loc.T("Wildfire.Burn.Preview", Sparks, Linked);
             if (Partial) text += "\n" + loc.T("Wildfire.Burn.Partial");
-            if (Wet + Hot + Empty > 0) text += "\n" + loc.T("Wildfire.Burn.Skipped", Wet, Hot, Empty);
+            if (Sparks > 0 && Skipped.Any) text += "\n" + Skipped.Counts(loc);
             if (Sparks > 0) text += "\n" + wind.Describe(loc);
             return text;
         }
@@ -68,7 +83,7 @@ internal sealed class BurnPreviewOverlay
         (_previous, _selection) = (_selection, _previous);
         _revision = revision;
         _readout = new(PreviewState.Ready, _highlights.Sparks.Count, _highlights.LinkedCount, _highlights.Limited,
-            preview.Wet, preview.Hot, preview.Empty);
+            new(preview.Wet, preview.Hot, preview.Empty));
         return _highlights.Sparks;
     }
 

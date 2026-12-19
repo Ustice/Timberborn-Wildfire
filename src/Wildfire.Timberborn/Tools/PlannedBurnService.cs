@@ -107,14 +107,14 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
             return;
         }
 
-        string skipped = _loc.T("Wildfire.Burn.Skipped", plan.Wet, plan.Hot, plan.Empty);
+        var skipped = new BurnSkips(plan.Wet, plan.Hot, plan.Empty);
         if (plan.Sites.Length == 0)
         {
-            _notices.SendWarningNotification(_loc.T("Wildfire.Burn.NoSites") + " " + skipped);
+            _notices.SendWarningNotification(skipped.NoSites(_loc, " "));
             return;
         }
         var lines = BurnWatch.Describe(plan, _loc, _hours, _clock);
-        if (plan.Wet + plan.Hot + plan.Empty > 0) lines.Add(skipped);
+        if (skipped.Any) lines.Add(skipped.Counts(_loc));
         lines.Add(_loc.T("Wildfire.Burn.Border", plan.BorderTiles, plan.DownwindTiles));
         if (plan.OverheadTiles > 0) lines.Add(_loc.T("Wildfire.Burn.Above", plan.OverheadTiles));
         if (plan.ConnectedTiles > plan.BorderTiles)

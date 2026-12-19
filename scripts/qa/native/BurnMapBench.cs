@@ -89,6 +89,7 @@ internal sealed class BurnMapBench : IBurnPreviewSource
             ["Wildfire.Burn.NoWind"] = "calm", ["Wildfire.Burn.WindRight"] = "right {0}",
             ["Wildfire.Burn.WindLeft"] = "left {0}", ["Wildfire.Burn.Skipped"] = "skip {0}/{1}/{2}",
             ["Wildfire.Burn.Preview"] = "{0}/{1}", ["Wildfire.Burn.NoSites"] = "none",
+            ["Wildfire.Burn.WetOnly"] = "wet bases {0}",
             ["Wildfire.Burn.Partial"] = "partial", ["Wildfire.Burn.Large"] = "large",
             ["Wildfire.Burn.Unavailable"] = "wait"
         });
@@ -157,7 +158,7 @@ internal sealed class BurnMapBench : IBurnPreviewSource
         section.UpdateCallback();
         Require(label.text == "large" && _reads == traces && Primary(0) == 0 && Linked(1) == 0,
             "Wide drag traced a partial selection or retained highlights");
-        Draw("none\nskip 1/0/0", wet);
+        Draw("wet bases 1", wet);
         Require(Primary(0) == 0 && Linked(1) == 0, "Wet-only drag retained highlights");
         var other = new Highlighter();
         other.HighlightSecondary(wet, Color.green);
