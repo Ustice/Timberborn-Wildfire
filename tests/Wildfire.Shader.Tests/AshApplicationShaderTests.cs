@@ -70,6 +70,25 @@ public sealed class AshApplicationShaderTests
     }
 
     [UnityShaderFact]
+    public void DisplacedAshJoinsExistingSoilOnceWhileActiveFalloutOnlySetsStrength()
+    {
+        static uint Ash(byte strength, byte taint = 0, bool active = false, byte smoke = 0) =>
+            new WildfireTransportFieldState(0, smoke, 0, strength, taint, active).Pack();
+        uint soil = FireSimBaselineDefinition.OpenSoil.CompanionMaterial;
+        // Existing deposit, capped dirty deposit, active source, fresh smoke and untouched control.
+        var fixture = new ShaderSnapshotFixture(1, "displaced-ash", 89,
+            new(5, 1, 2), new(0, 0, 5), new ushort[10],
+            InitialAtmosphericFields: [Ash(2), Ash(2), Ash(2), Ash(2), Ash(2),
+                Ash(1), Ash(2, 4), Ash(1, active: true), Ash(0, smoke: 4), 0],
+            CompanionFields: [soil, soil, soil, soil, soil, 0, 0, 0, 0, 0]);
+        var after = Capture(fixture, tickCount: 2).FinalAtmosphericFields!
+            .Select(WildfireTransportFieldState.Unpack).ToArray();
+        Assert.Equal(new byte[] { 3, 3, 2, 2, 2 }, after.Take(5).Select(cell => cell.Ash));
+        Assert.Equal(4, after[1].AshContamination);
+        Assert.All(after.Skip(5), cell => Assert.Equal(0, cell.Ash));
+    }
+
+    [UnityShaderFact]
     public void LaterFallingAshIsNotASecondApplicationReceipt()
     {
         var fixture = new ShaderSnapshotFixture(1, "ash-apply-before-fall", 89,

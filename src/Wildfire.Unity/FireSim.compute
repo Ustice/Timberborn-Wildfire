@@ -980,7 +980,13 @@ uint BuildAtmosphericField(uint index, uint3 coordinate, uint oldCell, uint newC
             uint fallingAshContamination = max(
                 AtmosphericAsh(aboveAtmospheric) == 0u ? 0u : AtmosphericAshContamination(aboveAtmospheric),
                 aboveAshSource == 0u ? 0u : AshSourceContamination(aboveCompanion, aboveAtmospheric));
-            ash = max(ash, fallingAsh);
+            // A displaced deposit is existing stock. If support changed (e.g. a
+            // canopy on load), add it once to the soil below. Active fallout is
+            // a strength reading, so repeated smoke still only raises the peak.
+            bool displaced = isAshLandingSurface && aboveAshSource == 0u &&
+                (aboveAtmospheric & 0x8000u) == 0u;
+            uint combined = displaced ? min(3u, ash + fallingAsh) : fallingAsh;
+            ash = max(ash, combined);
             ashContamination = max(ashContamination, fallingAsh == 0u ? 0u : fallingAshContamination);
             fallingAshSource = max(fallingAshSource, aboveAshSource);
         }
