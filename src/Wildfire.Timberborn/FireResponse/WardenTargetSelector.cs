@@ -54,7 +54,7 @@ public sealed class WardenTargetSelector
         _approachDistances.Clear();
         VolunteerAim? fallback = null;
         foreach (var fire in Nearby(start, bell, range, search))
-        foreach (var stop in WorkingPositions(fire.Position))
+        foreach (var stop in WorkingPositions(_field, fire.Position))
         {
             if (!InRange(stop, start, range)) continue;
             if (ApproachDistance(start, stop, out var blocked).HasValue)
@@ -150,7 +150,7 @@ public sealed class WardenTargetSelector
     {
         var start = FireSafetyField.Point(from);
         _stops.Clear();
-        foreach (var stop in RingStops(fire, ring))
+        foreach (var stop in RingStops(_field, fire, ring))
             _stops.Add((stop, start.DistanceTo(FireSafetyField.Point(stop)), _stops.Count));
         _stops.Sort(static (a, b) =>
         {
@@ -169,7 +169,7 @@ public sealed class WardenTargetSelector
         _approachDistances.Clear();
         double shortest = double.PositiveInfinity;
         foreach (var fire in Nearby(from, station, range))
-        foreach (var approach in WorkingPositions(fire.Position))
+        foreach (var approach in WorkingPositions(_field, fire.Position))
         {
             if ((approach - origin).sqrMagnitude > range * range ||
                 (approach - from).sqrMagnitude >= shortest * shortest) continue;
@@ -252,19 +252,19 @@ public sealed class WardenTargetSelector
         var approach = previous.Approach;
         if (standing is { } position && !_field.AtSafeEndpoint(position, approach)) return -1;
         if (!_field.SafePosition(approach) || !_field.TryObserve(out var field)) return -1;
-        return ClosestFlame(field, station, ResponseRange, approach, standing ?? approach, previous.CellIndex);
+        return ClosestFlame(_field, field, station, ResponseRange, approach, standing ?? approach, previous.CellIndex);
     }
 
-    internal static int ClosestFlame(FireFieldObservation observation, Vector3 station, float range,
+    internal static int ClosestFlame(FireSafetyField field, FireFieldObservation observation, Vector3 station, float range,
         Vector3 footing, Vector3 actual, int exclude = -1)
     {
         var grid = new FireGrid(observation.Width, observation.Height, observation.Depth);
         float best = float.PositiveInfinity;
         int chosen = -1;
-        // The local throw volume contains at most 75 cells.
+        // Lower floors still have to be inside the station's response sphere.
         const int radius = ThrowRadius;
         int sx = (int)footing.x, sy = (int)footing.z, sz = (int)footing.y;
-        for (int z = sz; z <= Math.Min(grid.Depth - 1, sz + VerticalReach); z++)
+        for (int z = Math.Min(grid.Depth - 1, sz + VerticalReach); z >= Math.Max(0, station.y - range); z--)
         for (int y = Math.Max(0, sy - radius); y <= Math.Min(grid.Height - 1, sy + radius); y++)
         for (int x = Math.Max(0, sx - radius); x <= Math.Min(grid.Width - 1, sx + radius); x++)
         {
@@ -273,7 +273,7 @@ public sealed class WardenTargetSelector
             var center = new Vector3(x + .5f, z, y + .5f);
             float distance = (center - actual).sqrMagnitude;
             if (distance >= best || (center - station).sqrMagnitude > range * range ||
-                !InReach(center, footing) || !InReach(center, actual)) continue;
+                !InReach(center, footing) || !InReach(center, actual) || !field.ClearDrop(center, footing)) continue;
             best = distance;
             chosen = index;
         }
@@ -283,24 +283,41 @@ public sealed class WardenTargetSelector
     internal static bool InReach(Vector3 target, Vector3 position)
     {
         var difference = target - position;
-        return difference.y >= -StoppingTolerance && difference.y <= VerticalReach + StoppingTolerance &&
+        // Never pour straight through the floor under the responder.
+        return float.IsFinite(difference.y) && difference.y <= VerticalReach + StoppingTolerance &&
+            (difference.y >= -StoppingTolerance || (int)position.x != (int)target.x || (int)position.z != (int)target.z) &&
             difference.x * difference.x + difference.z * difference.z <= (ThrowRadius + StoppingTolerance) * (ThrowRadius + StoppingTolerance);
     }
 
-    internal static IEnumerable<Vector3> WorkingPositions(Vector3 fire)
+    internal static IEnumerable<Vector3> WorkingPositions(FireSafetyField field, Vector3 fire)
     {
         // Prefer the outer edge at every height before closing the gap.
         // Never stand under the fire or plan with the arrival tolerance.
         foreach (var ring in ApproachRings)
-        foreach (var stop in RingStops(fire, ring))
+        foreach (var stop in RingStops(field, fire, ring))
             yield return stop;
     }
 
-    private static IEnumerable<Vector3> RingStops(Vector3 fire, Vector3[] ring)
+    private static IEnumerable<Vector3> RingStops(FireSafetyField field, Vector3 fire, Vector3[] ring)
     {
-        for (int below = 0; below <= VerticalReach; below++)
+        for (int below = 0; below <= VerticalReach && below <= fire.y; below++)
         foreach (var offset in ring)
             yield return fire + offset - new Vector3(0, below, 0);
+
+        // Only submit real elevated floors to the pathfinder. A roof above
+        // the flame rules out that level and everything higher.
+        if (!field.TryObserve(out var observation)) yield break;
+        for (int z = (int)fire.y + 1; z < observation.Depth; z++)
+        {
+            var level = new Vector3(fire.x, z, fire.z);
+            if (!field.ClearDrop(level - Vector3.up, level)) yield break;
+            foreach (var offset in ring)
+            {
+                var stop = level + offset;
+                if (stop.x >= 0 && stop.x < observation.Width && stop.z >= 0 && stop.z < observation.Height &&
+                    field.OnMesh(stop)) yield return stop;
+            }
+        }
     }
 
     private void RefreshFireTargets(FireFieldObservation field)

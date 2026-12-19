@@ -37,11 +37,12 @@ internal sealed class ResponseBoard : IGpuFireSimulator, ITimberbornCellFieldRea
     public GpuFireStepResult Tick() => throw new NotSupportedException();
     public IDisposable Subscribe(IFireSimListener listener) => throw new NotSupportedException();
 
-    internal FireSafetyField Field(NativeResourceCoordinator resources, INavigationService navigation = null)
+    internal FireSafetyField Field(NativeResourceCoordinator resources, INavigationService navigation = null,
+        BenchWaterMap world = null)
     {
         navigation ??= (INavigationService)FormatterServices.GetUninitializedObject(typeof(INavigationService).Assembly
             .GetType("Timberborn.Navigation.NavigationService", true));
-        return new FireSafetyField(Runtime(resources), navigation);
+        return new FireSafetyField(Runtime(resources), navigation, (world ?? new BenchWaterMap(new(9, 9, 5))).Ground, WalkRig.EmptyBlocks());
     }
 
     internal TimberbornFireRuntime Runtime(NativeResourceCoordinator resources)

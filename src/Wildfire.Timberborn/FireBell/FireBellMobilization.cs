@@ -344,7 +344,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         // must recheck the target and CanApply must verify it before spending.
         if (_failed || !Authorized(bell, donor) || bell.Access.Accesses.Count == 0 ||
             !_targets.TryCenter(saved.Cell, out var center) ||
-            !WardenTargetSelector.InReach(center, saved.Approach) ||
+            !WardenTargetSelector.InReach(center, saved.Approach) || !_field.ClearDrop(center, saved.Approach) ||
             (center - bell.Access.Accesses[0]).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange)
             return null;
         var intake = saved.Pickup as SavedIntake;

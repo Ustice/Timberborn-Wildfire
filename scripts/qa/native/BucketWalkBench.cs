@@ -66,6 +66,8 @@ internal sealed partial class BucketWalkBench : IDisposable
 
     private sealed class Lane(INavigationService navigation, int fireRow, Vector3? stop = null, bool cliff = false)
     {
+        internal Vector3? Departure { get; set; }
+        internal int? FireIndex { get; set; }
         internal INavigationService Navigation { get; } = navigation;
         internal bool Cliff { get; } = cliff;
         internal int FireRow { get; } = fireRow;
@@ -82,7 +84,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         var navigation = lane?.Navigation ?? new FlatNavigation();
         var registry = new EntityRegistry();
         references = new ReferenceSerializer(registry);
-        field = board.Field(resources, navigation);
+        field = board.Field(resources, navigation, pond?.World);
         var supply = pond?.Supply(registry, navigation) ?? default;
         bell = new FireBellStation(new FireBellMobilization(new FireBellRoster(), field, new WardenTargetSelector(field),
             supply.Sources, supply.Shore, resources));
@@ -106,6 +108,12 @@ internal sealed partial class BucketWalkBench : IDisposable
         }
 
         (actor, recovery, rig, speed) = StaffRunner(host, owner, bucket, workplace, navigation);
+        if (lane?.Departure is { } departure)
+        {
+            host.transform.position = departure;
+            foreach (var station in new[] { bell, spare })
+                Set(station.Access, "_accesses", new List<Vector3> { new(station.Access.Accesses[0].x, departure.y, .5f) });
+        }
         var manager = actor.GetComponent<BehaviorManager>();
         var worker = actor.GetComponent<Worker>();
         if (saved != null || !withSupply)
@@ -113,7 +121,7 @@ internal sealed partial class BucketWalkBench : IDisposable
             recovery.PrepareRecovery();
             Require(recovery.RecoveryPrepared, recovery.UnsupportedReason ?? "Missing recovery");
         }
-        if (lane != null) fire = ResponseBoard.Grid.ToIndex(4, lane.FireRow, 3);
+        if (lane != null) fire = lane.FireIndex ?? ResponseBoard.Grid.ToIndex(4, lane.FireRow, 3);
         board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
         if (withSupply)
         {
@@ -452,9 +460,11 @@ internal sealed partial class BucketWalkBench : IDisposable
         if (phase == "save")
         {
             Recruitment();
+            Catwalk(phase, directory, coverFire: true);
             BlockedDelivery(stillBurning: false);
             BlockedDelivery(stillBurning: true);
         }
+        if (phase != "verify") Catwalk(phase, directory, coverFire: false);
         TankTrip(phase, directory);
         OverflowTrip(phase, directory);
         string moving = Path.Combine(directory, "bucket-moving.json");

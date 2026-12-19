@@ -218,11 +218,25 @@ public sealed partial class WardenElevatedTargetTests
     [InlineData(2f, 1f, 4.5f, false)]
     [InlineData(2.5f, .5f, 4.5f, false)]
     [InlineData(4.5f, 4f, 4.5f, false)]
+    [InlineData(2.5f, 31f, 4.5f, true)]
     [InlineData(float.NaN, 1f, 4.5f, false)]
     public void ApplicationReachUsesActualPositionAndBoundedHeight(float x, float y, float z, bool expected)
     {
         var fixture = new Fixture(3);
         Assert.Equal(expected, fixture.InReach(x, y, z));
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(2, false)]
+    [InlineData(4, false)]
+    public void BothCrewsCanPourFromAnOpenDeckButNotThroughARoof(int? roof, bool open)
+    {
+        var f = new Fixture(1, onlyStop: (2, 4), deck: 4, roof: roof);
+        Assert.Equal(open, f.Find(out _));
+        Assert.Equal(open, f.VolunteerApproach(16) is not null);
+        Assert.Equal(open, f.Redirect(out _));
+        if (!open) Assert.Equal(0, f.PathQueries);
     }
 
     [Fact]

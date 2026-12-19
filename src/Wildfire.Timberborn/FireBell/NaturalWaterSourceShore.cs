@@ -14,7 +14,7 @@ namespace Wildfire.Timberborn.FireBell;
 
 internal readonly record struct BankSurvey(Vector3? Pickup, bool IntakeBlocked);
 
-// A deliberately narrow, fixed ground-level cardinal shoreline; the executor owns route/arrival.
+// Use any dry, walkable edge facing an open water column. The executor owns route and arrival.
 internal sealed class NaturalWaterSourceShore
 {
     private readonly ITerrainService _terrain;
@@ -51,17 +51,19 @@ internal sealed class NaturalWaterSourceShore
     // River availability may change between native withdrawal and credit. Dry, valid footing must not.
     internal bool IsSafeAccess(Vector3Int input, Vector3 point) =>
         TryGetShore(input, point, _map.TotalSize, out var shore) &&
-        _terrain.OnGround(input) && CleanColumn(input) && OpenBank(shore, point);
+        _terrain.OnGround(input) && CleanColumn(input) && OpenBank(shore, point) && OpenDrop(input, shore.z);
 
     private bool CleanColumn(Vector3Int input) =>
         _water.TryGetColumnFloor(input, out int floor) && floor == input.z &&
         _water.ColumnContamination(input) == 0;
 
-    // NavMesh can route through a workplace interior (including large piles).
-    // A volunteer needs open ground or a path, not a building's private access.
+    private bool OpenDrop(Vector3Int input, int deck) =>
+        deck < _water.ColumnCeiling(input) && new VerticalAccess(_terrain, _blocks).Clear(input, deck);
+
+    // NavMesh can also route through a workplace interior. Exclude private access.
     private bool OpenBank(Vector3Int shore, Vector3 point) =>
-        _terrain.OnGround(shore) && !_water.CellIsUnderwater(shore) &&
-        !_blocks.GetFirstObjectWithComponentAt<BuildingAccessible>(shore) && _navigation.IsOnNavMesh(point);
+        _navigation.IsOnNavMesh(point) && !_water.CellIsUnderwater(shore) &&
+        !_blocks.GetFirstObjectWithComponentAt<BuildingAccessible>(shore);
 
     internal static BankSurvey Nearest(Vector3 center, IEnumerable<(Vector3Int Input, Vector3 Shore)> candidates,
         Func<Vector3, bool> safe, Func<Vector3Int, Vector3, bool> usable)
@@ -96,42 +98,53 @@ internal sealed class NaturalWaterSourceShore
     private IEnumerable<(Vector3Int Input, Vector3 Shore)> Banks(Vector3 origin, int range, IEnumerable<Vector3Int> inputs)
     {
         var size = _map.TotalSize;
-        // A bank can face four intakes. Read the surface once per survey,
-        // even on flooded ground. Inputs reach one tile past the walking
-        // limit and their neighbours can reach one tile farther still.
+        // A column may have several accessible decks and face four intakes.
+        // Survey each stack just once, and only inside the worker's duty sphere.
         int padding = range + 2;
         int left = (int)origin.x - padding, bottom = (int)origin.z - padding;
         int stride = 2 * padding + 1;
-        var heights = ArrayPool<int>.Shared.Rent(stride * stride);
+        var heads = ArrayPool<int>.Shared.Rent(stride * stride);
+        var decks = new List<(Vector3 Point, int Next)>();
         try
         {
-            const int unknown = int.MinValue;
-            Array.Fill(heights, unknown, 0, stride * stride);
+            Array.Fill(heads, -1, 0, stride * stride);
             foreach (var input in inputs)
             {
-                // Inputs checked the ground. A live pickup still checks both
-                // tiles afresh, including the water quality and any buildings.
                 if (!CleanColumn(input)) continue;
                 foreach (var offset in Cardinal)
                 {
                     int x = input.x + offset.x, y = input.y + offset.y;
                     if (x < 0 || y < 0 || x >= size.x || y >= size.y) continue;
                     int i = (x - left) * stride + y - bottom;
-                    if (heights[i] == unknown) heights[i] = BankHeight(x, y);
-                    int z = heights[i];
-                    if (AtWaterHeight(input.z, z))
-                        yield return (input, new Vector3(x + .5f, z, y + .5f));
+                    if (heads[i] < 0) heads[i] = Survey(x, y);
+                    for (int j = heads[i]; j > 0; j = decks[j - 1].Next)
+                    {
+                        var point = decks[j - 1].Point;
+                        if (point.y >= input.z && OpenDrop(input, (int)point.y))
+                            yield return (input, point);
+                    }
                 }
             }
         }
-        finally { ArrayPool<int>.Shared.Return(heights); }
+        finally { ArrayPool<int>.Shared.Return(heads); }
 
-        int BankHeight(int x, int y)
+        int Survey(int x, int y)
         {
-            int z = _terrain.GetTerrainHeight(new Vector3Int(x, y, 0));
-            if (z < 0 || z >= size.z) return -1;
-            var point = new Vector3(x + .5f, z, y + .5f);
-            return (point - origin).sqrMagnitude <= range * range && OpenBank(new(x, y, z), point) ? z : -1;
+            float dx = x + .5f - origin.x, dy = y + .5f - origin.z;
+            float remaining = range * range - dx * dx - dy * dy;
+            if (remaining < 0) return 0;
+            float reach = MathF.Sqrt(remaining);
+            int low = Math.Max(0, (int)MathF.Ceiling(origin.y - reach));
+            int high = Math.Min(size.z - 1, (int)(origin.y + reach));
+            int head = 0;
+            for (int z = high; z >= low; z--)
+            {
+                var point = new Vector3(x + .5f, z, y + .5f);
+                if (!OpenBank(new(x, y, z), point)) continue;
+                decks.Add((point, head));
+                head = decks.Count;
+            }
+            return head;
         }
     }
 
@@ -177,14 +190,12 @@ internal sealed class NaturalWaterSourceShore
 
     private static readonly Vector2Int[] Cardinal = { new(1, 0), new(-1, 0), new(0, 1), new(0, -1) };
 
-    private static bool AtWaterHeight(int floor, float height) => height == floor || height == floor + 1;
-
     internal static bool TryGetShore(Vector3Int input, Vector3 point, Vector3Int size, out Vector3Int shore)
     {
         shore = default;
         if (!float.IsFinite(point.x) || !float.IsFinite(point.y) || !float.IsFinite(point.z) ||
             input.x < 0 || input.y < 0 || input.z < 0 || input.x >= size.x || input.y >= size.y || input.z >= size.z ||
-            point.x < 0 || point.z < 0 || point.x >= size.x || point.z >= size.y || !AtWaterHeight(input.z, point.y) || point.y >= size.z) return false;
+            point.x < 0 || point.z < 0 || point.x >= size.x || point.z >= size.y || point.y < input.z || point.y != (int)point.y || point.y >= size.z) return false;
         shore = new((int)point.x, (int)point.z, (int)point.y);
         return point.x == shore.x + .5f && point.z == shore.y + .5f &&
             Math.Abs((long)shore.x - input.x) + Math.Abs((long)shore.y - input.y) == 1;

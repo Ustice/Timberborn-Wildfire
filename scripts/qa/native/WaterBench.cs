@@ -41,6 +41,7 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
     private static object SingleEntry<T>(object entry) => ImmutableArray.Create((T)entry);
 
     internal NativeResourceCoordinator Resources => resources;
+    internal BenchWaterMap World => column.Terrain;
     internal float RemainingWater => column.Depth + Clean;
 
     internal WaterBench(float depth, float contamination) : this(Guid.NewGuid(), depth, new Vector3Int(7, 6, 1))

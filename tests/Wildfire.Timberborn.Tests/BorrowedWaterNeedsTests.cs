@@ -66,7 +66,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         Set(runtime, "_fireSystem", New("Runtime.TimberbornFireSystem", new TimberbornIncompleteDispatchTests.Simulator()));
         Set(runtime, "_observedCellsReader", NativePersistenceProxy.Create(mod.GetType("Wildfire.Timberborn.Simulation.ITimberbornCellFieldReader")!, (_, _) => new ushort[] { 0 }));
         Set(runtime, "_observedTransportReader", NativePersistenceProxy.Create(mod.GetType("Wildfire.Timberborn.Simulation.ITimberbornTransportFieldReader")!, (_, _) => new uint[] { 0 }));
-        var field = New("FireSafety.FireSafetyField", runtime, null);
+        var field = New("FireSafety.FireSafetyField", runtime, null, null, null);
         Assert.True((bool)f.Call(field, "get_ObservationAvailable")!);
         return field;
     }

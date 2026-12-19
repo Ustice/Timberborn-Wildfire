@@ -18,7 +18,7 @@ public sealed partial class WardenElevatedTargetTests
         private readonly uint[] _air = new uint[9 * 9 * 5];
         internal Fixture(int? height, bool blockPaths = false, bool unsafeGround = false, bool partialPath = false,
             bool cornerFire = false, ushort? fireCell = null, (int X, int Y, int Z)? secondFire = null, bool spentFirst = false,
-            (int X, int Z)? onlyStop = null)
+            (int X, int Z)? onlyStop = null, int deck = 1, int? roof = null)
         {
             _mod = _native.LoadMod();
             var grid = new FireGrid(9, 9, 5);
@@ -33,7 +33,7 @@ public sealed partial class WardenElevatedTargetTests
                 for (int x = 2; x <= 6; x++)
                     if (Math.Abs(x - 4) + Math.Abs(y - 4) is 1 or 2)
                         cells[grid.ToIndex(x, y, 1)] = PackedCell.Pack(1, 3, 0, 0, 1, 0);
-            bool OnMesh(object p) => Coordinate(p, "y") == 1 && (onlyStop is not { } stop ||
+            bool OnMesh(object p) => Coordinate(p, "y") == deck && (onlyStop is not { } stop ||
                 Coordinate(p, "x") == stop.X + .5f && Coordinate(p, "z") == stop.Z + .5f);
             var navigation = NativePersistenceProxy.Create(T("Timberborn.Navigation", "INavigationService"), (method, args) =>
             {
@@ -65,7 +65,12 @@ public sealed partial class WardenElevatedTargetTests
             Set(runtime, "_fireSystem", New("Runtime.TimberbornFireSystem", simulator));
             Set(runtime, "_observedCellsReader", NativePersistenceProxy.Create(Mod("Simulation.ITimberbornCellFieldReader"), (_, _) => cells));
             Set(runtime, "_observedTransportReader", NativePersistenceProxy.Create(Mod("Simulation.ITimberbornTransportFieldReader"), (_, _) => _air));
-            _safety = New("FireSafety.FireSafetyField", runtime, navigation);
+            var terrain = NativePersistenceProxy.Create(T("Timberborn.TerrainSystem", "ITerrainService"),
+                (method, _) => method.Name == "Contains");
+            var blocks = NativePersistenceProxy.Create(T("Timberborn.BlockSystem", "IBlockService"),
+                (method, args) => method.Name == "AnyObjectAt" && roof.HasValue &&
+                    (int)args[0]!.GetType().GetProperty("z")!.GetValue(args[0])! == roof);
+            _safety = New("FireSafety.FireSafetyField", runtime, navigation, terrain, blocks);
             _selector = New("FireResponse.WardenTargetSelector", _safety);
         }
         internal object? VolunteerAim(int range, float startZ = .5f) =>

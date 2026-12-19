@@ -107,7 +107,7 @@ public sealed class WardenReturningNeedsTests
             Set(runtime, "_observedCellsReader", NativePersistenceProxy.Create(_mod.GetType("Wildfire.Timberborn.Simulation.ITimberbornCellFieldReader")!,
                 (_, _) => new[] { PackedCell.Pack(1, unsafePosition ? 3 : 0, 1, 0, 0, 0) }));
             Set(runtime, "_observedTransportReader", NativePersistenceProxy.Create(_mod.GetType("Wildfire.Timberborn.Simulation.ITimberbornTransportFieldReader")!, (_, _) => new uint[] { 0 }));
-            var field = New("FireSafety.FireSafetyField", runtime, null);
+            var field = New("FireSafety.FireSafetyField", runtime, null, null, null);
             Assert.True((bool)Call(field, "get_ObservationAvailable")!);
             var position = Activator.CreateInstance(_native.LoadNative("UnityEngine.CoreModule").GetType("UnityEngine.Vector3")!)!;
             Assert.Equal(!unsafePosition, Call(field, "SafePosition", position));

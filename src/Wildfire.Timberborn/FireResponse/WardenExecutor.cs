@@ -309,6 +309,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         var position = Transform.position;
         return _targets.TryCenter(_target.CellIndex, out target) && _equipment.Loaded &&
             _field.AtSafeEndpoint(position, _target.Approach) && WardenTargetSelector.InReach(target, position) &&
+            _field.ClearDrop(target, _target.Approach) &&
             _field.CanSuppress(_target.CellIndex);
     }
 

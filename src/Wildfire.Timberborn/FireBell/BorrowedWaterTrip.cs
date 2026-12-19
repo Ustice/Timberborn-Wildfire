@@ -24,7 +24,8 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
     internal bool TargetUsable(FireSafetyField field) => TargetUsable(field, out _);
 
     internal bool TargetUsable(FireSafetyField field, out Vector3 center) =>
-        TryBurningCenter(field, out center) && WardenTargetSelector.InReach(center, Approach) && field.SafePosition(Approach);
+        TryBurningCenter(field, out center) && WardenTargetSelector.InReach(center, Approach) &&
+        field.ClearDrop(center, Approach) && field.SafePosition(Approach);
 
     private bool TryBurningCenter(FireSafetyField field, out Vector3 center)
     {
@@ -58,7 +59,7 @@ internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, Timb
         const float range = FireBellStation.ResponseRange;
         if ((footing - origin).sqrMagnitude > range * range || !field.SafePosition(footing) ||
             !field.TryObserve(out var observation)) return null;
-        int chosen = WardenTargetSelector.ClosestFlame(observation, station, range, footing, actual);
+        int chosen = WardenTargetSelector.ClosestFlame(field, observation, station, range, footing, actual);
         return chosen < 0 ? null : this with { FireCell = chosen, Approach = footing };
     }
 

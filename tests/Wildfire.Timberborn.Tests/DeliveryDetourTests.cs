@@ -227,7 +227,7 @@ public sealed class DeliveryDetourTests
                 ((IList)args[2]!).Add(Activator.CreateInstance(navigation.GetType("Timberborn.Navigation.PathCorner")!, args[1], 1f, 0));
                 return true;
             });
-        var safety = Activator.CreateInstance(Safety("FireSafetyField"), null, nav)!;
+        var safety = Activator.CreateInstance(Safety("FireSafetyField"), null, nav, null, null)!;
         var field = Activator.CreateInstance(Safety("FireFieldObservation"), _grid.Width, _grid.Height,
             _grid.Depth, new ushort[_grid.CellCount], _gas);
         return (safety, field!, vector);

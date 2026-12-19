@@ -18,7 +18,10 @@ public sealed class NativeNaturalWaterSourceQaTests
     [InlineData(5.5f, 4f, 6.5f, false)] // Diagonal cannot silently widen reach.
     [InlineData(6.5f, 4f, 5.5f, false)]
     [InlineData(5.5f, 5f, 5.5f, true)] // Adjacent one-level bank.
-    [InlineData(5.5f, 6f, 5.5f, false)]
+    [InlineData(5.5f, 6f, 5.5f, true)]
+    [InlineData(5.5f, 32f, 5.5f, true)]
+    [InlineData(5.5f, 33f, 5.5f, false)]
+    [InlineData(5.5f, 6.5f, 5.5f, false)]
     [InlineData(5.5f, 3f, 5.5f, false)]
     [InlineData(5.25f, 4f, 5.5f, false)]
     [InlineData(float.NaN, 4f, 5.5f, false)]

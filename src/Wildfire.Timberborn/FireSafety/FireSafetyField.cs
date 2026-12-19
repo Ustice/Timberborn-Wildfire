@@ -1,4 +1,6 @@
 using Timberborn.Navigation;
+using Timberborn.BlockSystem;
+using Timberborn.TerrainSystem;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.Runtime;
@@ -27,8 +29,19 @@ public sealed partial class FireSafetyField
     private readonly TimberbornFireRuntime _runtime;
     private readonly INavigationService _navigation;
     private readonly List<PathCorner> _path = new();
-    public FireSafetyField(TimberbornFireRuntime runtime, INavigationService navigation)
-    { _runtime = runtime; _navigation = navigation; }
+    private readonly VerticalAccess _vertical;
+    public FireSafetyField(TimberbornFireRuntime runtime, INavigationService navigation,
+        ITerrainService terrain, IBlockService blocks)
+    {
+        _runtime = runtime;
+        _navigation = navigation;
+        _vertical = new(terrain, blocks);
+    }
+
+    internal bool ClearDrop(Vector3 fire, Vector3 footing) =>
+        footing.y <= fire.y || _vertical.Clear(new((int)fire.x, (int)fire.z, (int)fire.y), (int)footing.y);
+
+    internal bool OnMesh(Vector3 point) => _navigation.IsOnNavMesh(point);
 
     public long Revision => _runtime.FireObservationRevision;
     public bool Ready => _runtime.FireResponseEnabled && ObservationAvailable;
