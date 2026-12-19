@@ -3200,3 +3200,11 @@ the late tick because Wet fur can rise one frame before the charge.
 At settlement zoom the brighter rims remained visible over the water. These observations
 cover a stocked and then empty dish. A delivery during the first tick can still change
 the purchase decision.
+
+### December 19 · Workshop inventory and fire audio
+
+On the Experimental Herbalist with Soap selected, 20 contaminated ash, two sunflower oil and two badwater each had their own hazard on hover. Water and soap had none. The separate warning row was hidden. Removing the ash and one oil updated the tooltips. After deselecting, reselecting and changing to Antidote, only the remaining oil and badwater had warnings. The recipe switch was part of the paused test.
+
+The sound references were Jennifer Jerrett’s recordings of Yellowstone’s Maple Fire [close to the trees](https://acousticatlas.org/item.php?id=2367) and [from across the drainage](https://acousticatlas.org/item.php?id=2368). The [park’s listening notes](https://www.nps.gov/yell/learn/photosmultimedia/sounds-fire.htm) identify a flare-up around 14 seconds in the first recording. We measured both recordings mixed down to mono at 24 kHz. In the 14–19 second interval, the 60–140 Hz band was about 17 dB above 320–700 Hz. Across a 15-second synthesis at fixed crackle, roar and gust gains of 0.34, 0.68 and 0.34, the old gap was −1 dB and the new gap was 16 dB. This is one spectral comparison, not a listening score. All three loops are generated locally from noise. No field recording is distributed.
+
+The Iron Teeth rehearsal used the 0.1.0.112 candidate on Mac Experimental. During the five-oak fire, all three fire loops shared Timberborn’s Building group. At a fixed target the native mixer read −2.03 dB at zoom −6, −14.55 dB at 0, −80 dB at 5 and −2.00 dB on returning to −6. The check requires an active crackle source throughout. It measures the camera fader, not sound pressure at the player’s speakers.
