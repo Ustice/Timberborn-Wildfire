@@ -117,4 +117,6 @@ Look at the highlighted power network. If the workshop is the only link between 
 
 **Rebuild from scratch** removes the old workshop immediately. Check the price and path access first. Builders must deliver the full cost again. The new workshop keeps the recipe and workplace settings. It loses the unfinished batch and fuel already in use.
 
+If the rebuilt workshop has workers and ingredients but stays idle, select it and check **Network power supply / demand**. The shafts can reconnect while the engines are still out of service.
+
 For a small comparison of your own, follow the [private playtest instructions](release/playtest.txt) on a separate save. Change one thing at a time and count surviving trees at dawn.

@@ -40,6 +40,7 @@ public sealed class SeasonConfiguration : Configurator
         Bind<AshWatch>().AsSingleton();
         Bind<ShaftWatch>().AsSingleton();
         Bind<WarehouseFarm>().AsSingleton();
+        Bind<MillWatch>().AsSingleton();
         Bind<PlatformWatch>().AsSingleton();
         Bind<SparkWatch>().AsSingleton();
         Bind<PlayerClock>().AsSingleton();
@@ -50,7 +51,8 @@ public sealed class SeasonConfiguration : Configurator
 // The optional planned burn is confined to explicitly marked private copies.
 public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparationFragment bellPanel, GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, WarehouseGate gate, OrchardWatch orchard, GroveBurn burn,
-    BrigadePanelWatch brigade, SparkWatch sparks, PlatformWatch platform, ShaftWatch shaft, AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
+    BrigadePanelWatch brigade, SparkWatch sparks, PlatformWatch platform, ShaftWatch shaft, MillWatch mill,
+    AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
     ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, PlayerClock playerClock, PlantSurfaceWatch surfaces, BellReviewWatch consent, WardenShiftWatch shift, HarvestCollision harvest) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
@@ -177,7 +179,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                     return;
                 }
                 if (crop.Active) { crop.Prepare(); return; }
-                if (platform.Active || shaft.Active) return;
+                if (platform.Active || shaft.Active || mill.Active) return;
                 if (ash.Active) { ash.Prepare(); if (ash.HoldAtOpening) return; }
                 if (File.Exists(FileAt("incident")))
                 {
@@ -197,7 +199,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             }
             else if (clock.DayNumber != day)
             {
-                bool finish = clock.DayNumber >= finishDay;
+                bool finish = clock.DayNumber >= finishDay || mill.Finished;
                 Checkpoint(finish ? "end" : $"day-{clock.DayNumber}");
                 if (finish)
                 {
@@ -263,6 +265,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             if (crop.Active && crop.Sample(Checkpoint, speed, Quit, field.Revision)) return;
             if (ash.Active) ash.Sample(Checkpoint, speed, Quit, field.Revision);
             if (shaft.Active) shaft.Sample(Checkpoint, speed, Quit, field.Revision);
+            if (mill.Active) mill.Sample(Checkpoint, speed);
             if (platform.Active && platform.Sample(Checkpoint, speed, Quit)) return;
             if (incident != null && orchardTrial) orchard.Observe(start + field.Revision);
             if (recoveryDay && lastRevision < 22 && field.Revision >= 22) speed.ChangeSpeed(3);

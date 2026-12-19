@@ -12,6 +12,38 @@ Preparation is read-only under the shared resource guard. Native mutation and id
 
 The player action resolves the exact selected Guid, settles native parallel work, and rechecks retained damage and every owned cell's heat before mutation. Normal paused saving admits the new native membership without advancing the GPU; the next step archives the retired material. This allows immediate save/reload after clicking rebuild. Housing retains player pause through native setters. The panel displays the exact native resource cost and gives specific refusal reasons for stock and structural dependents.
 
+## December 19 · Power through a damaged district
+
+We reopened the [day 456 Folktails district](settlement-season.md#december-19--from-a-warehouse-fire-to-a-carrot-field)
+from 0.1.0.86 in two private builds on Mac Experimental 1.1.2.9.
+Seven of its 103 damaged sites were wood or paper workshops. The installed
+blueprints and native tests cover eight additional faction templates,
+including the Industrial Lumber Mill. The two live trials were Folktails.
+Use the [workshop replay](../../scripts/qa/season/README.md#rebuilding-the-paper-district)
+to compare a fixed recipe with a selected recipe.
+
+The Paper Mill at (84, 63, 5) had consumed the ingredients for a batch
+that was 79% complete. Rebuilding left an empty site with the same flip,
+orientation, worker request and brigade preference. No salvage appeared.
+Builders delivered four gears first, then finished the full 15 gears,
+40 logs and 40 planks by fire step 1853. All five connections to the
+neighboring Lumber Mill, Gear Workshop and Triple Lodge returned. At dawn
+the mill held six fresh paper and the other 102 damage records were intact.
+
+The second build added the power warning. At 1920 × 1080 the Printing Press
+showed the cost and warning above **Rebuild from scratch**. The old press
+had consumed paper and was 6.875% through a book. The replacement started
+at zero with Books selected and two requested workers. By dawn it had
+12 of each material and 1.25 hours of work. Reloading kept the entire
+construction record, inventory and pending settings.
+
+By day 458 the site held 28 gears, 24 metal blocks and 24 planks. At
+fire step 2775 the press finished with 30 gears, 30 metal blocks and
+50 planks. All five connections to the adjacent press and shaft returned.
+At day 459 two workers had jobs there and the press held 12 paper.
+The original network showed zero supply. We saw no book production by
+the end of the trial. A restored connection alone cannot supply power.
+
 ## December 15 · Empty storage
 
 The panel covers all three sizes of warehouse and tank for both factions, both Folktails piles and both Iron Teeth industrial piles. The installed 1.1.2.9 blueprints confirm 16 paid templates. The Underground Pile cuts into terrain and stays excluded. The panel explains whether goods, an incoming delivery reservation or someone inside is holding up replacement. The native adapter repeats the checks before preparing the order and before disabling recovery.

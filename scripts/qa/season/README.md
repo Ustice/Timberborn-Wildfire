@@ -1123,6 +1123,27 @@ the amount in the flag, then compare crop growth through day 456. Workers
 can replace stock during the trial. Include soil, both flags, gatherers'
 hands and fertilizer satchels when counting ash.
 
+### Rebuilding the paper district
+
+Start from the marked carrot trial at dawn on day 456. Keep the same compute
+bundle. Use a player package with workshop recovery and keep it fixed across
+each pair. Each run starts a new process on a copy.
+
+```sh
+bun scripts/qa/season/mill.ts MARKED mill
+bun scripts/qa/season/mill.ts MILL_RUN mill-resume
+bun scripts/qa/season/mill.ts MARKED press
+bun scripts/qa/season/mill.ts PRESS_RUN press-resume
+```
+
+Check the cost, power warning and button in each original `before.png`.
+The mill uses a fixed recipe. Reload after the first delivery and check for
+fresh paper by dawn. The press has Books selected and needs metal from
+across the settlement. Its first run stops after one day of deliveries.
+Reload that dawn and follow the site through completion, allowing up to
+four more days. Check that the old batch disappears, the replacement
+reconnects to the same neighbors and only that site loses its damage record.
+
 ### Find and collect ash at the Gatherer Flag
 
 For the no-priority comparison run `bun scripts/qa/season/ash.ts GROVE ordinary-before`

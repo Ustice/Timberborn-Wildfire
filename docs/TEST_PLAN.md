@@ -738,6 +738,12 @@ with and without a fertilizer order. Reload after pickup. Check that the same
 farmer delivers once, that the order clears and that the crop matches the
 uninterrupted run at dawn. Account for replacement stock at the flags.
 
+For [workshop recovery](qa/owned-paid-rebuild.md#december-19--power-through-a-damaged-district)
+check both the old and replacement inventories while paused. Verify
+the interrupted batch is gone and the recipe survives. Reload during
+construction, then compare the paid materials and each power connection.
+Look for actual production where the network has power.
+
 ### Gatherer Flag and ash deposits
 
 Use the [day 218 Iron Teeth copies](../scripts/qa/season/README.md#find-and-collect-ash-at-the-gatherer-flag)

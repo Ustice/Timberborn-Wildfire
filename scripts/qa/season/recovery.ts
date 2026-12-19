@@ -30,7 +30,7 @@ export async function withPrivateFixture(script: string, mode: string, input: st
 
 const playerTrials = new Set([
   "brigade-panel", "bakery", "ash-loss", "plant-surfaces", "bell-review", "bell-backup", "bell-spread", "tank", "heat-view",
-  "factory-day", "cooling", "warehouse", "shaft", "warden-shift",
+  "factory-day", "cooling", "warehouse", "shaft", "mill", "warden-shift",
 ]);
 
 export function packagedSoap(previous: string, mode: string) {
