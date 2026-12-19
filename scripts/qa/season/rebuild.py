@@ -88,6 +88,9 @@ def check_order(before, after, log, *, salvage=False):
     hits = [line for line in records if line.startswith(f"BURN\t{target}\t")]
     require(len(hits) == 1 and int(hits[0].split("\t")[2]) > 0, "Missing original structure damage")
     records.remove(hits[0])
+    if salvage:
+        pile_key = base64.b64encode(f"recovered_stock:entity:{next(iter(piles))}".encode()).decode()
+        records.append(f"BURN\t{pile_key}\t0\t0")
     require(Counter(records) == Counter(replacement["Snapshot"].splitlines()[2:]),
             "Expected only the replaced owner's damage record to retire")
     return changed[new]

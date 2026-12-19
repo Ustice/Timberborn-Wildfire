@@ -35,6 +35,8 @@ class RebuildTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "independent"):
             check_order(self.before, self.after, self.receipt, salvage=True)
         pile = {"Inventory:GoodStack": inventory("Water", 1200)}
+        pile_key = base64.b64encode(b"recovered_stock:entity:pile").decode()
+        self.after[0]["Snapshot"] += f"BURN\t{pile_key}\t0\t0\n"
         self.after[1]["pile"] = {"Template": "RecoveredGoodStack", "Components": pile}
         check_order(self.before, self.after, self.receipt, salvage=True)
         for good, amount in (("Log", 5), ("Water", 1199), ("Water", 1201)):

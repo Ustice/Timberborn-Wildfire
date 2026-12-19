@@ -59,7 +59,13 @@ def audit(folder, source):
             warehouse = at(current, "LargeWarehouse.Folktails", x, y, 5)
             goods = warehouse["Components"]["Inventory:Stockpile"]["Storage"]["Goods"]
             require(goods == [dict(Good=good, Amount=1200)], "Warehouse no longer full")
-    check_elapsed(Reading(opening, 128), Reading(ordered, 128), observed_steps(folder, log))
+    # Both saves can now be made before the first unpaused tick.
+    start, end = Reading(opening, 128), Reading(ordered, 128)
+    if start.time == end.time:
+        require((folder / "player-dispatch.tsv").read_bytes() == b"", "Dispatch while paused")
+        check_elapsed(start, end, [])
+    else:
+        check_elapsed(start, end, observed_steps(folder, log))
     check_order(stocked, ordered, folder/"game.log", 128, salvage=True)
     before = world(stocked)[1][owner]["Components"]
     site = at(world(ordered)[1], "Bakery.Folktails", 49, 42, 5)["Components"]
