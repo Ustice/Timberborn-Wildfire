@@ -26,6 +26,22 @@ class RebuildTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "retire"):
             check_order(self.before, self.after, self.receipt)
 
+    def test_salvage_accounts_for_stock_only_and_requires_a_distinct_pile(self):
+        def inventory(good, amount):
+            return {"Storage": {"Goods": [{"Good": good, "Amount": amount}]}}
+        owner = self.before[1]["old"]["Components"]
+        owner["Inventory:ConstructionSite"] = inventory("Log", 5)
+        owner["Inventory:Stockpile"] = inventory("Water", 1200)
+        with self.assertRaisesRegex(ValueError, "independent"):
+            check_order(self.before, self.after, self.receipt, salvage=True)
+        pile = {"Inventory:GoodStack": inventory("Water", 1200)}
+        self.after[1]["pile"] = {"Template": "RecoveredGoodStack", "Components": pile}
+        check_order(self.before, self.after, self.receipt, salvage=True)
+        for good, amount in (("Log", 5), ("Water", 1199), ("Water", 1201)):
+            pile["Inventory:GoodStack"] = inventory(good, amount)
+            with self.assertRaisesRegex(ValueError, "duplicated"):
+                check_order(self.before, self.after, self.receipt, salvage=True)
+
     def test_wrong_owner_or_refund_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "receipt"):
             check_order(self.before, self.after, self.receipt.replace("old", "other"))

@@ -38,6 +38,7 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     private Manufactory? _workshop;
     private Dwelling? _home;
     private Enterable? _entrance;
+    private bool _hasStock;
     private string? _blocker;
     private bool _checkedSupports;
     private bool _supporting;
@@ -154,6 +155,12 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
             _blocker = blocker;
             _result.text = blocker is null ? "" : _loc.T("Wildfire.Recovery." + blocker);
         }
+        bool hasStock = _storage?.Inventory is { IsEmpty: false } || _workshop?.Inventory is { IsEmpty: false };
+        if (_hasStock != hasStock)
+        {
+            _hasStock = hasStock;
+            _button.text = _loc.T(hasStock ? "Wildfire.Recovery.Salvage" : "Wildfire.Recovery.Rebuild");
+        }
         bool enabled = _supported && blocker is null && !_status.Dangerous && _runtime.CanRebuildOwnedStructure;
         _button.SetEnabled(enabled);
         _button.style.opacity = enabled ? 1f : .45f;
@@ -164,6 +171,7 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     private void CheckSupports(BlockObject block)
     {
         _checkedSupports = true;
+        _hasStock = false;
         _blocker = null;
         _result.text = "";
         BlockObject? example = null;

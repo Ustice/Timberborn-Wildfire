@@ -1,5 +1,8 @@
 ID,Text,Comment
 Wildfire.Recovery.Rebuild,Rebuild from scratch,
+Wildfire.Recovery.Salvage,Set goods aside and rebuild,
+Wildfire.Recovery.NoPile,Clear space nearby for a pile of recovered goods.,
+Wildfire.Recovery.Outgoing,Waiting for a pickup.,
 Wildfire.Recovery.FullCost,Cost · {0}. Old materials are lost.,
 Wildfire.Recovery.Housing,Cost · {0} for {1} beds. Old materials are lost.,
 Wildfire.Recovery.Occupied,Wait for all residents to move out and leave.,
@@ -12,7 +15,7 @@ Wildfire.Recovery.NoAccess,No builder access. Rebuilding removes this structure 
 Wildfire.Recovery.Unsupported,Recovery controls for this building are not yet available.,
 Wildfire.Recovery.Unavailable,Rebuilding is unavailable while fire simulation is disabled or the world is busy. Try again once it settles.,
 Wildfire.Recovery.Started,Rebuilding started.,
-Wildfire.Recovery.Refused,Rebuilding could not start. The building must be cold and damaged with no stored goods or objects supported above it.,
+Wildfire.Recovery.Refused,Rebuilding could not start. The building must be cold and damaged with nothing supported above it.,
 Wildfire.Recovery.Failed,Rebuilding was interrupted. Reload your last save before continuing.,
 Wildfire.Recovery.StoredGoods,Empty storage before rebuilding.,
 Wildfire.Recovery.Incoming,Wait for reserved deliveries to clear.,

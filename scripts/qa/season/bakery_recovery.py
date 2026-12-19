@@ -1,4 +1,4 @@
-"""Follow the surviving stock of a damaged Bakery through native hauling and a full-cost replacement."""
+"""Follow the surviving stock of a damaged Bakery through native salvage and a full-cost replacement."""
 import re
 import sys
 from pathlib import Path
@@ -50,19 +50,18 @@ def audit(folder, source):
     require(set(original) == {"Bread", "WheatFlour"} and min(original.values()) > 0, "Expected surviving goods")
     damage = building_damage(read_world(source))
     require(damage.get("structure:entity:" + owner, 0) > 0, "No Bakery damage")
-    opening, room, empty, ordered = [folder/f"{name}.timber" for name in ("opening", "room", "empty", "ordered")]
-    for save in (opening, room, empty):
+    opening, stocked, ordered = [folder/f"{name}.timber" for name in ("opening", "stocked", "ordered")]
+    for save in (opening, stocked):
         require(building_damage(read_world(save)) == damage, "Damage changed before replacement")
-    for save, count in ((opening, 1200), (room, 800)):
         current = world(save)[1]
         require(stock(current, owner) == original, "Bakery stock edited")
         for x, y, good in ((45, 44, "WheatFlour"), (43, 47, "Bread")):
             warehouse = at(current, "LargeWarehouse.Folktails", x, y, 5)
             goods = warehouse["Components"]["Inventory:Stockpile"]["Storage"]["Goods"]
-            require(goods == [dict(Good=good, Amount=count)], "Wrong warehouse capacity")
+            require(goods == [dict(Good=good, Amount=1200)], "Warehouse no longer full")
     check_elapsed(Reading(opening, 128), Reading(ordered, 128), observed_steps(folder, log))
-    check_order(empty, ordered, folder/"game.log", 128)
-    before = world(empty)[1][owner]["Components"]
+    check_order(stocked, ordered, folder/"game.log", 128, salvage=True)
+    before = world(stocked)[1][owner]["Components"]
     site = at(world(ordered)[1], "Bakery.Folktails", 49, 42, 5)["Components"]
     for key in ("Workplace", "WorkplaceWorkerType", "WorkplacePriority", "Wildfire.FireBrigadeWorkplace", "HaulPrioritizable"):
         require(before.get(key) == site.get(key), f"Lost {key}")
@@ -71,7 +70,7 @@ def audit(folder, source):
     require(before["Manufactory"]["CurrentRecipe"] == machine["CurrentRecipe"] == "Bread", "Lost recipe")
     require(not machine["ProductionProgress"] and not machine["IngredientsConsumed"] and not machine.get("FuelRemaining"),
             "Replacement inherited a batch or fuel")
-    print("Cleared", original, "through native hauling. Recipe retained. No stock, fuel or work transferred.")
+    print("Cleared", original, "through native salvage. Recipe retained. No stock, fuel or work transferred.")
 
 
 if __name__ == "__main__":

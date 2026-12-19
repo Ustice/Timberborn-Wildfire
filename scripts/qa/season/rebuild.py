@@ -43,10 +43,27 @@ def world(file):
     return data["Singletons"]["WildfireRuntime"], entities
 
 
-def check_order(before, after, log):
+def loose_stock(components):
+    goods = Counter()
+    for key, inventory in components.items():
+        if not key.startswith("Inventory:") or key == "Inventory:ConstructionSite":
+            continue
+        for item in inventory.get("Storage", {}).get("Goods", ()):
+            goods[item["Good"]] += item["Amount"]
+    return goods
+
+
+def check_order(before, after, log, *, salvage=False):
     original, current = before
     replacement, changed = after
     removed, added = current.keys() - changed.keys(), changed.keys() - current.keys()
+    if salvage:
+        piles = {key for key in added if changed[key]["Template"] == "RecoveredGoodStack"}
+        require(len(piles) == 1 and len(removed) == 1, "Expected one independent pile")
+        contents = loose_stock(current[next(iter(removed))]["Components"])
+        require(contents and loose_stock(changed[next(iter(piles))]["Components"]) == contents,
+                "Lost, duplicated or refunded goods")
+        added -= piles
     require(len(removed) == len(added) == 1, "Expected exactly one replacement")
     old, new = next(iter(removed)), next(iter(added))
     require(f"wildfire_owned_player_rebuild original={old} replacement={new} full_cost=True" in log,
@@ -60,7 +77,8 @@ def check_order(before, after, log):
             "Original already under construction")
     require(not site["BlockObjectState"]["Finished"] and site["ConstructionSite"]["BuildTimeProgressInHours"] == 0,
             "Replacement must start unfinished at zero progress")
-    check_empty(prior, original=True)
+    if not salvage:
+        check_empty(prior, original=True)
     check_empty(site, original=False)
     family = "stockpile" if current[old]["Template"] in STORAGE else "structure"
     if family == "stockpile":
@@ -80,8 +98,8 @@ def check_paused(before, after):
             (after.tick, after.phase, after.time, after.seed, after.cells, after.air), "Paused field changed")
 
 
-def audit(before, after, game_log, size):
-    site = check_order(world(before), world(after), game_log.read_text())
+def audit(before, after, game_log, size, *, salvage=False):
+    site = check_order(world(before), world(after), game_log.read_text(), salvage=salvage)
     check_paused(Reading(before, size), Reading(after, size))
     print(site["Template"], "replacement started empty, other entities and fire fields unchanged")
 

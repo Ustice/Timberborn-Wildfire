@@ -339,7 +339,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         !_mortal.Dead && !_mortal.ShouldDie && !_resources.IsIndeterminate && !_cargo.HasAnyReservation &&
         _behavior.IsRunningExecutor<AshHarvestExecutor>() && _cargo.IsOwnedUnit;
 
-    internal void TrySetDownAsh(NativeAshPile pile)
+    internal void TrySetDownAsh(NativeRecoveryPile pile)
     {
         var place = pile.At(Transform.position);
         if (place == null) return;

@@ -60,7 +60,11 @@ public sealed class NativeWorkshopRebuildTests
         Assert.Equal("Incoming", Read());
         Call(stock, "UnreserveCapacity", good);
         Call(stock, "GiveProduced", good);
-        Assert.Equal("ClearWorkshop", Read());
+        Assert.Null(Read());
+        Call(stock, "ReserveStock", good);
+        Assert.Equal("Outgoing", Read());
+        Call(stock, "UnreserveStock", good);
+        Assert.Null(Read());
         Call(stock, "TakeExisting", good);
         Assert.Null(Read());
     }

@@ -57,7 +57,11 @@ public sealed class NativeStorageRebuildTests
         Call(stock, "UnreserveCapacity", amount);
         Assert.Null(Read());
         Call(stock, "GiveProduced", amount);
-        Assert.Equal("StoredGoods", Read());
+        Assert.Null(Read());
+        Call(stock, "ReserveStock", amount);
+        Assert.Equal("Outgoing", Read());
+        Call(stock, "UnreserveStock", amount);
+        Assert.Null(Read());
         Assert.Equal(1, water.Stock(stock));
     }
 }

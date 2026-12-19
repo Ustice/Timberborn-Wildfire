@@ -2,8 +2,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using Timberborn.EntitySystem;
-using Timberborn.ConstructionSites;
-using Timberborn.TerrainPhysics;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.Resources;
@@ -27,11 +25,11 @@ internal sealed class TimberbornOwnedQaSession : IDisposable
 
     internal TimberbornOwnedQaSession(FireGrid grid, TimberbornInitialWorldProjectionProvider capture,
         NativeResourceCoordinator guard, EntityRegistry entities, EntityService entityService, ITimberbornFireLogSink log,
-        ConstructionFactory construction, ITerrainPhysicsService physics, TimberbornWildfirePersistenceSnapshot? saved = null)
+        TimberbornOwnedStructureRebuildApi rebuild, TimberbornWildfirePersistenceSnapshot? saved = null)
     {
         _capture = capture; _guard = guard; _log = log; _loader = new(log);
         _structures = new(entities);
-        _rebuild = new(entities, entityService, construction, physics);
+        _rebuild = rebuild;
         var trees = TimberbornTextureTreeBurnConsequenceApi.CreateOwned(entities, log);
         var crops = new TimberbornTextureCropBurnConsequenceApi(entities, entityService, log);
         _presentation = new(trees, crops);

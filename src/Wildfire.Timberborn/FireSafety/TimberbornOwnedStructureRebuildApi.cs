@@ -1,3 +1,4 @@
+using Bindito.Core;
 using Timberborn.Automation;
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
@@ -16,17 +17,19 @@ using UnityEngine;
 
 namespace Wildfire.Timberborn.FireSafety;
 
-/// <summary>Full-cost rebuild of supported empty buildings without structural dependents or material salvage.</summary>
+/// <summary>Full-cost rebuild of supported buildings without structural dependents or material salvage.</summary>
 public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructureRebuildApi
 {
+    private readonly IContainer _container;
+    private readonly IBlockService _blocks;
     private readonly EntityRegistry _entities;
     private readonly EntityService _service;
     private readonly ConstructionFactory _construction;
     private readonly ITerrainPhysicsService _physics;
 
     public TimberbornOwnedStructureRebuildApi(EntityRegistry entities, EntityService service,
-        ConstructionFactory construction, ITerrainPhysicsService physics)
-    { _entities = entities; _service = service; _construction = construction; _physics = physics; }
+        ConstructionFactory construction, ITerrainPhysicsService physics, IContainer container, IBlockService blocks)
+    { _entities = entities; _service = service; _construction = construction; _physics = physics; _container = container; _blocks = blocks; }
 
     private enum Family { Unsupported, HaulingPost, Storage, Housing, Platform, Shaft, Workshop, Geothermal }
 
@@ -73,12 +76,14 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         if (request.Profile.SpecId != block.Name || !TimberbornConstructionMaterials.Read(building.Spec)
                 .SequenceEqual(request.Profile.ConstructionResources) || request.Profile.ConstructionResources.Count == 0)
             throw new InvalidOperationException("Native rebuild cost differs from the retained original construction definition.");
-        RequireEmptyStandalone(block);
+        var goods = RequireStandalone(block);
         var rebuild = TimberbornConstructionRebuild.Prepare(block);
         var placement = block.Placement;
         var restoreSettings = CaptureSettings(block);
         var recovery = block.AllComponents.OfType<RecoverableGoodProvider>().ToArray();
         if (recovery.Length == 0) throw new InvalidOperationException("Native construction recovery provider is missing.");
+        var salvage = goods is { IsEmpty: false }
+            ? new NativeRecoveryPile(_container, _blocks).PrepareSalvage(block, goods) : null;
         bool attempted = false;
         return () =>
         {
@@ -86,7 +91,9 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
             attempted = true;
             if (!ReferenceEquals(entity, Resolve(request.EntityId)) || !Equals(placement, block.Placement))
                 throw new InvalidOperationException("Native rebuild owner or placement changed after preparation.");
-            RequireEmptyStandalone(block);
+            if (!ReferenceEquals(RequireStandalone(block), goods) || (salvage is null && goods is { IsEmpty: false }))
+                throw new InvalidOperationException("Storage changed after preparation.");
+            salvage?.Invoke();
             foreach (var provider in recovery) provider.DisableGoodRecovery();
             _service.Delete(block);
             var replacement = rebuild.CreateUnfinished(_construction);
@@ -130,8 +137,9 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         return entity;
     }
 
-    private void RequireEmptyStandalone(BlockObject block)
+    private Inventory? RequireStandalone(BlockObject block)
     {
+        Inventory? goods = null;
         var family = Classify(block.GetComponent<TemplateSpec>().TemplateName);
         if (HasWiring(block.GetComponent<Automator>()))
             throw new TimberbornStructureRebuildRefusal("Wired", "Rebuilding would disconnect a live automation link.");
@@ -139,9 +147,10 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         if (family is Family.Workshop or Family.Storage)
         {
             var entrance = block.GetComponent<Enterable>();
-            var reason = family == Family.Workshop
-                ? WorkshopBlocker(block.GetComponent<Manufactory>()?.Inventory, entrance)
-                : StorageBlocker(block.GetComponent<Stockpile>()?.Inventory, entrance);
+            goods = family == Family.Workshop
+                ? block.GetComponent<Manufactory>()?.Inventory
+                : block.GetComponent<Stockpile>()?.Inventory;
+            var reason = family == Family.Workshop ? WorkshopBlocker(goods, entrance) : StorageBlocker(goods, entrance);
             if (reason is not null)
                 throw new TimberbornStructureRebuildRefusal(reason, "Building cannot be replaced while in use.");
         }
@@ -154,8 +163,8 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         }
         var construction = block.GetComponent<ConstructionSite>();
         if (!block.IsFinished || construction is null || block.AllComponents.OfType<Inventory>()
-                .Any(inventory => !ReferenceEquals(inventory, construction.Inventory) && !inventory.IsEmpty))
-            throw new TimberbornStructureRebuildRefusal("StoredGoods", "Full-cost reconstruction requires a finished building with no surviving inventory.");
+                .Any(inventory => !ReferenceEquals(inventory, construction.Inventory) && !ReferenceEquals(inventory, goods) && !inventory.IsEmpty))
+            throw new TimberbornStructureRebuildRefusal("StoredGoods", "Full-cost reconstruction requires a finished building with no unhandled inventory.");
         // Finished sites retain their already-paid construction backing. This is body material,
         // not withdrawable stock or salvage. Native deletion discards it with recovery disabled.
         var backing = construction.Inventory.Stock.Select(item => new TimberbornBurnDamageResourceStack(item.GoodId, item.Amount))
@@ -163,6 +172,7 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         RequireDiscardableBacking(backing, TimberbornConstructionMaterials.Read(block.GetComponent<Building>().Spec));
         if (SupportsOthers(block, out _))
             throw new TimberbornStructureRebuildRefusal("Dependents", "Owned reconstruction of structural dependents requires separate accounting.");
+        return goods;
     }
 
     // The panel can name an example. The safety decision never depends on localization.
@@ -203,17 +213,18 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
     }
 
     internal static string? WorkshopBlocker(Inventory? stock, Enterable? entrance) =>
-        entrance is null ? "Unsupported" : InventoryBlocker(stock, entrance, "ClearWorkshop");
+        entrance is null ? "Unsupported" : InventoryBlocker(stock, entrance);
 
     internal static string? StorageBlocker(Inventory? stock, Enterable? entrance) =>
-        InventoryBlocker(stock, entrance, "StoredGoods");
+        InventoryBlocker(stock, entrance);
 
     // An empty building can still own the destination of a hauler's trip.
     // Do not retire its native identity until both goods and claims are gone.
-    private static string? InventoryBlocker(Inventory? stock, Enterable? entrance, string stocked)
+    private static string? InventoryBlocker(Inventory? stock, Enterable? entrance)
     {
         if (stock is null) return "Unsupported";
-        if (!stock.IsEmpty) return stocked;
+        foreach (var item in stock.Stock)
+            if (!stock.HasUnreservedStock(item)) return "Outgoing";
         if (stock.ReservedCapacity().Count > 0) return "Incoming";
         if (entrance is { NumberOfEnterersInside: > 0 }) return "Inside";
         return null;

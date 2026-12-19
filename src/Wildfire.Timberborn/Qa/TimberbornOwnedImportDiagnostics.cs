@@ -1,8 +1,7 @@
 #if WILDFIRE_DEVELOPMENT_QA
+using Wildfire.Timberborn.FireSafety;
 using Bindito.Core;
 using Timberborn.EntitySystem;
-using Timberborn.ConstructionSites;
-using Timberborn.TerrainPhysics;
 using Timberborn.MapIndexSystem;
 using Timberborn.MapStateSystem;
 using Timberborn.SingletonSystem;
@@ -37,7 +36,7 @@ public sealed partial class TimberbornOwnedImportDiagnostics : IUpdatableSinglet
         IThreadSafeColumnTerrainMap columns, ISoilMoistureService moisture,
         ISoilContaminationService contamination, IThreadSafeWaterMap water,
         ITickableSingletonService ticks, NativeResourceCoordinator guard, ISingletonLoader singletonLoader,
-        ConstructionFactory construction, ITerrainPhysicsService physics)
+        TimberbornOwnedStructureRebuildApi rebuild)
     {
         _singletonLoader = singletonLoader;
         _runtime = runtime; _map = map; _ticks = ticks; _log = new UnityTimberbornFireLogSink();
@@ -45,8 +44,8 @@ public sealed partial class TimberbornOwnedImportDiagnostics : IUpdatableSinglet
             map, voxels, terrain, indices, columns, moisture, contamination, water, ticks), guard);
         _inventory = new(entities);
         _verifySession = domain => TimberbornOwnedSessionDiagnostics.Verify(domain.WorldGrid, _capture, guard, entities, entityService, _log);
-        _startSession = () => new(TimberbornNativeWorldDomain.Read(_map).WorldGrid, _capture, guard, entities, entityService, _log, construction, physics);
-        _restoreSession = snapshot => new(TimberbornNativeWorldDomain.Read(_map).WorldGrid, _capture, guard, entities, entityService, _log, construction, physics, snapshot);
+        _startSession = () => new(TimberbornNativeWorldDomain.Read(_map).WorldGrid, _capture, guard, entities, entityService, _log, rebuild);
+        _restoreSession = snapshot => new(TimberbornNativeWorldDomain.Read(_map).WorldGrid, _capture, guard, entities, entityService, _log, rebuild, snapshot);
     }
 
     internal TimberbornQaCommandResult ExecuteSession(string commandText)
