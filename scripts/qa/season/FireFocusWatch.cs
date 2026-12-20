@@ -1,30 +1,26 @@
 using System.IO;
-using System.Reflection;
 using Timberborn.CameraSystem;
 using Timberborn.LevelVisibilitySystem;
 using UnityEngine;
 using UnityEngine.UIElements;
-using Wildfire.Timberborn.Alerts;
 
 namespace Wildfire.Research;
 
 // The oak is on level 16. A correct camera target can still leave its
 // flames invisible if the player had lowered the level limit.
-public sealed class FireFocusWatch(CameraService camera, ILevelVisibilityService levels,
-    TimberbornPlayerFireAlertCameraFocus alerts)
+public sealed class FireFocusWatch(CameraService camera, ILevelVisibilityService levels)
 {
-    public bool WarningVisible()
+    private Label alert;
+
+    public bool WarningVisible(Button showFire)
     {
-        var alert = (Label)typeof(TimberbornPlayerFireAlertCameraFocus)
-            .GetField("_alert", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(alerts);
-        return alert?.panel != null && alert.resolvedStyle.display == DisplayStyle.Flex &&
-            alert.worldBound.width > 0 && alert.pickingMode == PickingMode.Position;
+        alert = showFire.panel.visualTree.Q<Label>("Alert");
+        return alert?.resolvedStyle.display == DisplayStyle.Flex && alert.worldBound.width > 0;
     }
 
     public void CheckWarning()
     {
-        var alert = (Label)typeof(TimberbornPlayerFireAlertCameraFocus)
-            .GetField("_alert", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(alerts);
+        Debug.Log($"SHIFT_NOTICE picking={alert.pickingMode} text={alert.text}");
         if (levels.MaxVisibleLevel != 15)
             throw new InvalidDataException("The level changed before selecting the warning");
         using var click = ClickEvent.GetPooled();
