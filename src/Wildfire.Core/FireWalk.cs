@@ -19,13 +19,23 @@ public readonly struct WalkHazards
     private readonly FireGrid _grid;
     private readonly IReadOnlyList<ushort> _cells;
     private readonly IReadOnlyList<uint> _transport;
+    private readonly int? _retreatFrom;
 
     public WalkHazards(FireGrid grid, IReadOnlyList<ushort> cells, IReadOnlyList<uint> transport)
     {
         _grid = grid;
         _cells = cells;
         _transport = transport;
+        _retreatFrom = null;
     }
+
+    private WalkHazards(WalkHazards field, int origin) : this(field._grid, field._cells, field._transport)
+    {
+        _retreatFrom = origin;
+    }
+
+    internal WalkHazards ForRetreat(WalkPoint start) => Risk(start) >= 2
+        ? new(this, _grid.ToIndex((int)start.X, (int)start.Y, (int)start.Z)) : this;
 
     internal bool Contains(WalkPoint p) =>
         p.X >= 0 && p.X < _grid.Width && p.Y >= 0 && p.Y < _grid.Height && p.Z >= 0 && p.Z < _grid.Depth;
@@ -58,6 +68,17 @@ public readonly struct WalkHazards
         WildfireTransportFieldState.ReadSmoke(_transport[index], out byte smoke, out byte contamination);
         int burning = PackedCell.BurningLevel(cell);
         int heat = burning * 4 + PackedCell.Heat(cell);
+        if (_retreatFrom is { } origin)
+        {
+            // An idle beaver can cross a low heat pocket to get clear. Never
+            // let a cool flame look like warm air, even above the path.
+            if (burning > 0)
+            {
+                cause = RouteHazard.Flames;
+                return index == origin || index == origin + _grid.Width * _grid.Height ? 16 : 17;
+            }
+            if (heat is >= 2 and <= 5) heat = 2;
+        }
         int air = contamination > 0 ? 3 : smoke >= 3 ? 2 : 0;
         if (air > 0 && air >= heat)
         {
@@ -105,18 +126,20 @@ public struct FireWalk
     public WalkPoint? Obstruction { get; private set; }
     public bool CanStop => _valid && _exposure.Safe;
 
-    public FireWalk(WalkHazards field, WalkPoint start, bool escaping) : this(field, start, escaping, false) { }
+    public FireWalk(WalkHazards field, WalkPoint start, bool escaping)
+        : this(field, start, escaping, 1.5) { }
 
-    // A plume may be wider than a job's escape allowance. Only extend
-    // low-risk escapes, below even the weakest flame (risk 4).
-    public static FireWalk ForIdleRetreat(WalkHazards field, WalkPoint start) => new(field, start, true, true);
+    // Evacuation may cross a wider patch of heat or smoke than an ordinary
+    // work trip. The first clear tile still ends the allowance.
+    public static FireWalk ForIdleRetreat(WalkHazards field, WalkPoint start) =>
+        new(field.ForRetreat(start), start, true, 6);
 
-    private FireWalk(WalkHazards field, WalkPoint start, bool escaping, bool idle)
+    private FireWalk(WalkHazards field, WalkPoint start, bool escaping, double escapeDistance)
     {
         _field = field;
         _from = start;
         int risk = field.Risk(start);
-        _exposure = new RouteExposure(risk, escaping, idle && risk is 2 or 3 ? 6 : 1.5);
+        _exposure = new RouteExposure(risk, escaping, escapeDistance);
         _valid = _exposure.Accept(0, risk);
         Obstruction = null;
         Distance = 0;

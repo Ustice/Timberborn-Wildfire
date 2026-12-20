@@ -64,6 +64,25 @@ public class FireWalkTests
     }
 
     [Fact]
+    public void AlreadyHotWandererCanCrossWarmAirButNotNewFlames()
+    {
+        WalkPoint start = new(1.5, 4.5, 1), end = new(4.5, 4.5, 1);
+        int current = Grid.ToIndex(1, 4, 1), next = Grid.ToIndex(2, 4, 2);
+        _cells[current] = PackedCell.Pack(0, 3, 0, 0, 0, 0);
+        _cells[next] = PackedCell.Pack(0, 5, 0, 0, 0, 0);
+        Assert.True(FireWalk.ForIdleRetreat(Field, start).Advance(end));
+        Assert.False(new FireWalk(Field, start, true).Advance(end));
+        _cells[next] = PackedCell.Pack(0, 6, 0, 0, 0, 0);
+        Assert.False(FireWalk.ForIdleRetreat(Field, start).Advance(end));
+        _cells[next] = PackedCell.Pack(1, 0, 1, 0, 0, 1);
+        Assert.False(FireWalk.ForIdleRetreat(Field, start).Advance(end));
+        Ignite(1, 4);
+        Assert.False(FireWalk.ForIdleRetreat(Field, start).Advance(end));
+        _cells[next] = 0;
+        Assert.True(FireWalk.ForIdleRetreat(Field, start).Advance(end));
+    }
+
+    [Fact]
     public void ARouteMarkerAppearsExactlyWhenStandingHereWouldBeUnsafe()
     {
         var random = new Random(3227);
