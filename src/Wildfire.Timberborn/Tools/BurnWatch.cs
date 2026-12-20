@@ -14,6 +14,10 @@ internal static class BurnWatch
             lines.Add(loc.T("Wildfire.Burn.Disconnected", plan.SitesWithoutDistrict));
         if (plan.InRangeWithoutStaff > 0)
             lines.Add(loc.T("Wildfire.Burn.Unstaffed", plan.InRangeWithoutStaff));
+        if (plan.SitesOffDuty > 0)
+            lines.Add(loc.T("Wildfire.Burn.OffDuty", plan.SitesOffDuty));
+        if (plan.SitesAwaitingKeeper > 0)
+            lines.Add(loc.T("Wildfire.Burn.AwaitingKeeper", plan.SitesAwaitingKeeper));
         if (plan.SitesWithoutBrigade > 0)
             lines.Add(loc.T("Wildfire.Burn.NoBrigade", plan.SitesWithoutBrigade));
         if (plan.SitesWithoutBrigadeStaff > 0)
@@ -33,5 +37,6 @@ internal static class BurnWatch
     // or volunteers can still miss a call before the workday ends.
     internal static bool EndingSoon(PlannedBurn plan, float workedPartOfDay, float hoursLeft) =>
         workedPartOfDay is > 0 and < 1 && hoursLeft is > 0 and <= 1 &&
-        plan.Sites.Length > plan.OutsideResponseRange + plan.SitesWithoutDistrict + plan.InRangeWithoutStaff;
+        plan.Sites.Length > plan.OutsideResponseRange + plan.SitesWithoutDistrict +
+            plan.InRangeWithoutStaff + plan.SitesOffDuty + plan.SitesAwaitingKeeper;
 }

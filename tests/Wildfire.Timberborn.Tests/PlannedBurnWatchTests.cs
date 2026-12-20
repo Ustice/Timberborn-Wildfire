@@ -26,6 +26,8 @@ public sealed class PlannedBurnWatchTests
             OutsideResponseRange = 1, SitesWithoutDistrict = 1, InRangeWithoutStaff = 1
         };
         Assert.False(Ending(unattended));
+        Assert.False(Ending(unattended with { InRangeWithoutStaff = 0, SitesOffDuty = 1 }));
+        Assert.False(Ending(unattended with { InRangeWithoutStaff = 0, SitesAwaitingKeeper = 1 }));
         Assert.True(Ending(unattended with { InRangeWithoutStaff = 0, SitesWithoutWardenWater = 1 }));
         Assert.True(Ending(unattended with { InRangeWithoutStaff = 0, SitesWithoutBrigadeStaff = 1 }));
 

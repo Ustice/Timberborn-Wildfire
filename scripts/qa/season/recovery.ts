@@ -7,7 +7,7 @@ import { layout, launch, newTrial } from "../forest/launch";
 import { checksum } from "../forest/session";
 
 export function needsWardenBundle(mode: string) {
-  return ["day", "empty", "late", "late-empty", "late-extra", "late-reopen"].includes(mode) || mode.startsWith("closure");
+  return ["day", "night", "empty", "late", "late-empty", "late-extra", "late-reopen"].includes(mode) || mode.startsWith("closure");
 }
 
 export function markFieldAudit(path: string) {

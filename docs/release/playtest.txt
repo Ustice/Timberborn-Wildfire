@@ -115,8 +115,8 @@ choose “Plan a burn”. Hover over a grove before you click. Orange marks
 targets that can take a spark. Violet marks other objects connected by
 fuel. Check the wind as you turn the camera. Find an isolated tree and
 click it to review. Check that “Outside response range” shows zero.
-If the review says nobody is on watch, check working hours. Wait for
-the keeper to reach the bell or for the Warden’s shift to start.
+Staff vacant fire posts. If the crew is off duty, wait for working hours.
+A keeper needs to reach the Fire Bell before the brigade can respond.
 If the keeper has no brigade, allow brigade duty in the same district.
 If the bell has no nearby pickup, check the blue markers in Fire risk.
 Try allowing tank water as backup and review the same tree again.

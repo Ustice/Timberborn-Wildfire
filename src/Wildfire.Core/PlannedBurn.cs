@@ -17,6 +17,8 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
     public int OutsideResponseRange { get; init; }
     public int SitesWithoutDistrict { get; init; }
     public int InRangeWithoutStaff { get; init; }
+    public int SitesOffDuty { get; init; }
+    public int SitesAwaitingKeeper { get; init; }
     public int SitesWithoutBrigade { get; init; }
     public int SitesWithoutBrigadeStaff { get; init; }
     public int SitesWithoutBucketStorage { get; init; }

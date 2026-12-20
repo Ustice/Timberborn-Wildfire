@@ -190,8 +190,12 @@ def audit(folder, source):
         if "Wildfire.Burn.NoWater" in loc:
             require((loc["Wildfire.Burn.NoWater"].format(1) in review) == shortage,
                     "Wrong water warning at the reviewed oak")
+        # Archived builds used the same message for a vacant post and the end of a shift.
+        off_duty = loc.get("Wildfire.Burn.OffDuty", loc["Wildfire.Burn.Unstaffed"])
         require(loc["Wildfire.Burn.Sites"].format(1, 0) in review and
-                (loc["Wildfire.Burn.Unstaffed"].format(1) in review) == night, "Wrong staffed coverage")
+                (off_duty.format(1) in review) == night, "Wrong staffed coverage")
+        if "Wildfire.Burn.OffDuty" in loc:
+            require(loc["Wildfire.Burn.Unstaffed"].format(1) not in review, "Assigned Warden reported vacant")
 
     opening = Reading(folder/"opening.timber", 128)
     clock = (479, 809) if mode == "resume" else (459, 797)
@@ -279,7 +283,9 @@ def audit(folder, source):
     require(before.cells[root] == 0x110f and steps[alarm+1][root][0] >> 13, "Expected the dry oak to catch")
     # Older player kits only showed the generic fire message.
     if "Wildfire.FireAlert.Warden" in loc:
-        key = "Wildfire.FireAlert.Warden" if daytime else "Wildfire.FireAlert.Unstaffed"
+        after_hours = "Wildfire.FireAlert.WardenOffDuty"
+        key = "Wildfire.FireAlert.Warden" if daytime else (
+            after_hours if after_hours in loc else "Wildfire.FireAlert.Unstaffed")
         if shortage:
             key = "Wildfire.FireAlert.NoWater"
         warning = [line for line in log.splitlines() if line.startswith("wildfire_timberborn_player_fire_alert_updated ")

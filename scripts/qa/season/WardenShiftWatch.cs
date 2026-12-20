@@ -318,7 +318,8 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
         string text = string.Join(" ", dialog.GetPanel().Query<Label>().ToList().Select(l => l.text));
         Debug.Log($"SHIFT hours={Working} status={status.text} review={text.Replace("\n", " | ")}");
         if (!text.Contains(loc.T("Wildfire.Burn.Sites", 1, 0)) ||
-            text.Contains(loc.T("Wildfire.Burn.Unstaffed", 1)) != offDuty)
+            text.Contains(loc.T("Wildfire.Burn.Unstaffed", 1)) ||
+            text.Contains(loc.T("Wildfire.Burn.OffDuty", 1)) != offDuty)
             throw new InvalidDataException("Burn review missed staffing change");
     }
 

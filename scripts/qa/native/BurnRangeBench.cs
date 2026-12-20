@@ -133,6 +133,13 @@ internal static class BurnRangeBench
             Require(Review() == covered with { InRangeWithoutStaff = 1 }, "On-shift Warden missed shared edge");
             Require(Alert(1) == "Wildfire.FireAlert.Warden" && Alert(0) == "Wildfire.FireAlert.NoKeeper",
                 "An unstaffed bell hid the overlapping Warden");
+            var wardenHours = wardens[0].GetComponent<WorkerWorkingHours>();
+            BucketWalkBench.EndKeeperShift(wardenHours);
+            Require(Review() == covered with { InRangeWithoutStaff = 1, SitesOffDuty = 2 } &&
+                Alert(1) == "Wildfire.FireAlert.WardenOffDuty" &&
+                coverage.AlertKey(grid, sites[3].Cell, true) == "Wildfire.BuildingFire.WardenOffDuty",
+                "A stocked station after hours looked vacant or ready");
+            Set(wardenHours, "_ignoreWorkingHours", true);
             supply.TakeExisting(WardenEquipment.Bucket);
             pack.GiveExisting(WardenEquipment.Bucket);
             Require(Review() == covered with { InRangeWithoutStaff = 1 } && Alert(3) == "Wildfire.FireAlert.Warden",
@@ -141,10 +148,15 @@ internal static class BurnRangeBench
             keepers.Add(Assign(keeperHost, bellJobs, gate));
             var entryKeeper = keepers[0].GetComponent<Enterer>();
             Set(entryKeeper, "<CurrentBuilding>k__BackingField", null);
-            Require(Alert(0) == "Wildfire.FireAlert.AwaitingKeeper" && Review().InRangeWithoutStaff == 1 &&
+            Require(Alert(0) == "Wildfire.FireAlert.AwaitingKeeper" && Review().SitesAwaitingKeeper == 1 &&
                 coverage.AlertKey(grid, sites[0].Cell, true) == "Wildfire.BuildingFire.AwaitingKeeper",
                 "An assigned keeper away from the bell looked vacant or ready");
             Set(entryKeeper, "<CurrentBuilding>k__BackingField", gate);
+            var keeperHours = keepers[0].GetComponent<WorkerWorkingHours>();
+            BucketWalkBench.EndKeeperShift(keeperHours);
+            Require(Review() == covered with { SitesOffDuty = 1, SitesWithoutWardenWater = 2 },
+                "A keeper still inside the bell after hours looked ready or hid a staffed station");
+            Set(keeperHours, "_ignoreWorkingHours", true);
             var donor = new FireBrigadeWorkplace(roster);
             var donorJobs = Empty<Workplace>();
             var crew = new List<Worker>();
@@ -234,6 +246,12 @@ internal static class BurnRangeBench
             Require(Alert(0) == "Wildfire.FireAlert.Keeper" && surveys == 1, "Survey ran during a live alert");
             bank = true;
             Require(Alert(0) == "Wildfire.FireAlert.Keeper", "Fire warning missed the keeper");
+            var stationPause = station.GetComponent<PausableBuilding>();
+            Set(stationPause, "<Paused>k__BackingField", true);
+            Require(Outside() == 2 && Alert(3) == "Wildfire.FireAlert.StationClosed" &&
+                coverage.AlertKey(grid, sites[3].Cell, true) == "Wildfire.BuildingFire.StationClosed" &&
+                Alert(1) == "Wildfire.FireAlert.Keeper", "Paused station counted or hid an available keeper");
+            Set(stationPause, "<Paused>k__BackingField", false);
             var closure = new ConstructionFireBlock(stationBlock);
             closure.SetBlocked(true);
             stationFire.Apply(false, true);
