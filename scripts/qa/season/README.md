@@ -1337,6 +1337,12 @@ reopens it. Check that the flag reports full through the break and refills
 one freed slot. Compare stock-1.png (ash only) with stock-5.png (mixed
 grades and berries). The last checkpoint adds test goods to check layout.
 
+Run `bun scripts/qa/season/ash.ts GROVE clearance` with a pinned package.
+The observer pauses gathering and holds a platform preview over one unit
+of fertile ash. It then places the unfinished platform on that tile. Compare
+the hover, placement and later saves. Only the source and one nearby tile
+on the same level should change, with 41 units still on the ground.
+
 Run `bun scripts/qa/season/ash.ts GROVE pair` with the same grove save
 to resume the neighboring flag and prioritize fertile ash at both.
 The workers choose their own destinations. Inspect the outbound and
