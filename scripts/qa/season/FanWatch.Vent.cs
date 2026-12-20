@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Timberborn.CameraSystem;
+using Timberborn.Goods;
 using Timberborn.Coordinates;
 using Timberborn.Buildings;
 using Timberborn.PrioritySystem;
@@ -18,6 +19,7 @@ public sealed partial class FanWatch
 {
     private WardenStation post;
     private Worker warden;
+    private bool Shortage => mode is "vent-across-water" or "vent-across-foam";
     private bool Across => mode.StartsWith("vent-across", StringComparison.Ordinal);
 
     private void StaffWheel(int x, int y)
@@ -65,7 +67,16 @@ public sealed partial class FanWatch
             fan = building ? (Across ? AcrossStreet() : AlongStreet())
                 : entities.Entities.Select(e => e.GetComponent<SmokeFan>()).Single(f => f);
             if (mode.EndsWith("-stop", StringComparison.Ordinal)) fan.GetComponent<PausableBuilding>().Pause();
-            selection.Select(fan);
+            if (Shortage)
+            {
+                var stock = post.Inventory;
+                if (stock.AmountInStock("Water") != 5 || stock.AmountInStock(WardenStation.FoamId) != 0)
+                    throw new InvalidDataException("Unexpected supplies at the station");
+                stock.TakeExisting(new GoodAmount("Water", 4));
+                if (mode == "vent-across-foam") stock.GiveExisting(new GoodAmount(WardenStation.FoamId, 1));
+                selection.Select(post);
+            }
+            else selection.Select(fan);
             camera.RestoreState(new CameraState(new Vector3(64, 16, 60), 0, 10, 45));
             deadline = Time.realtimeSinceStartup + 100;
             speed.ChangeSpeed(building ? 3 : 1);
@@ -102,6 +113,13 @@ public sealed partial class FanWatch
         {
             route.Follow(warden, clock.LastTick);
             runtime.RegisterChange(new FireSimChange(root, Ignite: true));
+        }
+        if (Shortage)
+        {
+            int neighbor = grid.ToIndex(64, 56, 16);
+            if (step == 7) runtime.RegisterChange(new FireSimChange(neighbor, Ignite: true));
+            int foam = post.Inventory.AmountInStock(WardenStation.FoamId);
+            Debug.Log($"SUPPLY tick={clock.LastTick} foam={foam} restocking={post.Restocking} first={data.Cells[root]} second={data.Cells[neighbor]}");
         }
         var line = new int[FanDraft.Reach];
         var grades = new int[line.Length];

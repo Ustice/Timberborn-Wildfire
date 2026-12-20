@@ -5,7 +5,7 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 import { watchRecovery, withPrivateFixture } from "./recovery";
 
 const [parent, mode, ...extra] = Bun.argv.slice(2);
-const modes = ["build", "run", "stop", "across", "across-run", "across-stop"];
+const modes = ["build", "run", "stop", "across", "across-run", "across-stop", "across-water", "across-foam"];
 if (extra.length || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) ||
     !modes.includes(mode) || !Bun.env.WILDFIRE_QA_PACKAGE || !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)
   throw new Error("Expected an archived Warden trial, a ventilation trial mode and pinned player package");

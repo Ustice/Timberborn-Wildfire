@@ -1896,3 +1896,12 @@ the street. For the [observed return](../../../docs/qa/settlement-season.md#dece
 whether smoke arrived after the Warden reached the outlet and whether
 the next movement tick ended in clear air. This last check requires
 that specific encounter.
+
+For two nearby ignitions at the end of the workday, continue the
+`across` checkpoint with `across-water` and `across-foam`. Both start
+with one station water. The latter adds one finished cartridge. The
+second oak catches six fire steps after the first request. Use
+`vent.py compare WATER_DIR FOAM_DIR` to check both wet impacts, station
+and equipment stock, the full-power plume and the drop in power. The
+smoke counts cover the first 16 readings. Later, smoke from an
+uncontrolled tree can mix with the test plume.

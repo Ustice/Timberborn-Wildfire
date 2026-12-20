@@ -30,6 +30,18 @@ class VentTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "paid spray"):
             response(samples)
 
+    def test_foam_retains_the_last_water_through_the_first_impact(self):
+        samples = trip()
+        for s in samples:
+            s["water"] = str(int(s["water"]) - 4)
+        samples.insert(4, dict(samples[4], phase="Retargeting", loaded="True"))
+        self.assertEqual(response(samples, initial=1, foam=True)["spray"], 5)
+        with self.assertRaisesRegex(ValueError, "Missed oak"):
+            response(samples, initial=1)
+        samples[4]["water"] = "1"
+        with self.assertRaisesRegex(ValueError, "debit"):
+            response(samples, initial=1, foam=True)
+
     def test_reject_missing_return(self):
         with self.assertRaisesRegex(ValueError, "unfinished"):
             response(trip()[:-1])

@@ -4213,3 +4213,21 @@ no hazardous readings at the Warden's position.
 Both fans cleared the target tile faster. Neither shortened the
 response in these trials. Check the outlet and the return trip when
 choosing a location.
+
+### December 20 · One water before the wheel stops
+
+We reloaded the crosswise fan setup twice with just one unit of water at
+the station. One copy also received one foam cartridge. The fan pushed
+the same four pulses of contaminated smoke off the crossing. We lit a
+second oak six fire steps after the first. Both Wardens loaded at step 3
+and put out the first oak at 11.
+
+With foam the Warden kept the water and sprayed the second oak at 13.
+It finished the trial with all 15 fuel. With plain water the Warden
+returned to fetch supplies. At step 23 the station was back up to five
+water and the wheel stopped powering the fan. The second oak was still
+burning at the last reading, step 47, with 11 fuel left.
+
+This shows how one cartridge can save a return trip near closing time.
+Both runs lost fan power after the first response. The trial cannot
+isolate the effect of that power loss on the second oak.

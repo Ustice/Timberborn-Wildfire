@@ -7,7 +7,6 @@ from check import check_archive, check_package, digest, require, Reading, player
 from incident import write_advanced, verify_advanced
 from district import world
 from district_weather import match_plume_wind
-from waterfalls import supply
 
 
 def calm(data):
@@ -28,7 +27,8 @@ def workers(save):
         return {e["Id"] for e in entities if e["Components"].get("Worker", {}).get("Workplace") == building["Id"]}
 
     warden, = employees(post)
-    return warden, employees(wheel), supply(post)
+    goods = post["Components"].get("Inventory:Wildfire.WardenStation", {}).get("Storage", {}).get("Goods", [])
+    return warden, employees(wheel), {g["Good"]: g["Amount"] for g in goods}
 
 
 def readings(log, prefix="VENT tick="):
@@ -58,17 +58,18 @@ def count_smoke(samples, across):
     return total, verge
 
 
-def response(samples):
+def response(samples, *, initial=5, foam=False):
     require(samples[0]["fire"] == "0" and int(samples[1]["fire"]) > 0, "Expected the oak to ignite")
-    require((samples[0]["water"], samples[0]["loaded"]) == ("5", "False"), "Unprepared station")
+    require(samples[0]["loaded"] == "False", "Unprepared station")
     loaded = [i for i, s in enumerate(samples) if s["loaded"] == "True"]
     require(loaded and loaded == list(range(loaded[0], loaded[-1] + 1)), "Expected one tank load")
     hit = loaded[-1] + 1
     require(hit < len(samples) and samples[hit]["reason"] == "Applied" and samples[hit]["loaded"] == "False",
             "Expected one paid spray")
-    require(all(s["water"] == ("5" if i < loaded[0] else "4") for i, s in enumerate(samples[:hit + 1])),
+    require(all(int(s["water"]) == initial - int(i >= loaded[0]) for i, s in enumerate(samples[:hit + 1])),
             "Did not debit station at pickup")
-    require(samples[hit]["fire"] == "0" and int(samples[hit - 1]["fire"]) > 0, "Missed oak")
+    if not foam:
+        require(samples[hit]["fire"] == "0" and int(samples[hit - 1]["fire"]) > 0, "Missed oak")
     require(samples[hit]["phase"] == "Returning", "Missing return")
     idle = next((i for i, s in enumerate(samples) if i > hit and s["phase"] == "Idle"), None)
     require(idle is not None, "Return unfinished")
@@ -99,6 +100,37 @@ def outlet_contact(samples, route):
     raise ValueError("Missing route at smoke update")
 
 
+def shortage(samples, foam, warden, log):
+    supply = readings(log, "SUPPLY tick=")
+    require([s["tick"] for s in supply] == [s["tick"] for s in samples], "Missing supply reading")
+    require(all(int(s["power"]) == 1000 for s in samples[:16]) and samples[-1]["power"] == "0",
+            "Expected full fan power during the plume, then loss of power")
+    # After the wheel stops the second burning oak can emit a different grade.
+    smoke = count_smoke(samples[:16], True)
+    result = response(samples, initial=1, foam=foam)
+    pickup = next(i for i, s in enumerate(samples) if s["loaded"] == "True")
+    require(all(int(s["foam"]) == int(foam and i < pickup) for i, s in enumerate(supply)), "Cartridge mismatch")
+    shots = re.findall(r'^wildfire_warden beaver=(\S+) phase=\w+ cell=(\d+) status="(Foam|Water) applied"$', log, re.M)
+    expected = [(warden, str(OAK), "Water")]
+    if foam:
+        expected = [(warden, str(OAK), "Foam"), (warden, str(OAK - 1), "Water")]
+    require(shots == expected, "Wrong target or water charge")
+    first = [int(s["first"]) for s in supply]
+    second = [int(s["second"]) for s in supply]
+    require(not second[6] >> 13 and second[7] >> 13, "Missing second ignition")
+    hits = []
+    for cells in ((first, second) if foam else (first,)):
+        wet = [i for i, (prev, now) in enumerate(zip(cells, cells[1:]), 1)
+               if prev >> 13 and (now >> 13) == 0 and now & 0xc00]
+        require(len(wet) == 1 and samples[wet[0]]["reason"] == "Applied", "Expected one wet impact per spray")
+        hits.append(wet[0])
+    require(hits[-1] == result["spray"], "Tank did not empty on final spray")
+    if foam:
+        require(hits[0] < hits[1] and samples[hits[0]]["phase"] == "Retargeting", "Missing follow-up")
+    return dict(hits=hits, water=int(samples[-1]["water"]), fuel=second[-1] & 15,
+                burning=bool(second[-1] >> 13), smoke=smoke)
+
+
 def audit(trial, source):
     check_archive(trial)
     check_package(trial, "SeasonObserver")
@@ -111,7 +143,8 @@ def audit(trial, source):
     end = Reading(trial / ("ready.timber" if setup else "after.timber"), 128)
     ticks = [tick for _, tick in player_steps(trial)]
     require(ticks == list(range(before.tick + 1, end.tick + 1)), "Missing step")
-    warden, crew, water = workers(end.path)
+    warden, crew, stock = workers(end.path)
+    water = stock.get("Water", 0)
     if setup:
         require(f"VENT powered={len(ticks)} reach={2 if across else 7}" in log and water == 5 and crew,
                 "Expected staffed wheel and stocked station")
@@ -119,12 +152,15 @@ def audit(trial, source):
         return end.tick
     samples = readings(log)
     require(len(samples) == 48 and [int(s["tick"]) for s in samples] == ticks, "Missing street reading")
-    require(workers(source) == (warden, crew, 5), "Crew changed")
+    require(workers(source) == (warden, crew, {"Water": 5}), "Crew or supplies changed")
+    require(water == int(samples[-1]["water"]), "Missing station water")
+    if mode in ("vent-across-water", "vent-across-foam"):
+        require(not stock.get("WildfireFoam", 0), "Unspent cartridge in save")
+        return shortage(samples, mode.endswith("-foam"), warden, log)
     result = response(samples)
     expected = 0 if mode.endswith("-stop") else 1000
     duration = max(16, result["idle"] + 1)
     require(all(int(s["power"]) == expected for s in samples[:duration]), "Wrong power during plume or response")
-    require(water == int(samples[-1]["water"]), "Missing station water")
     shots = re.findall(r'^wildfire_warden beaver=(\S+) phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
     require(shots == [(warden, str(OAK))], "Wrong Warden or spray")
     return dict(result, smoke=count_smoke(samples, across))
@@ -133,9 +169,12 @@ def audit(trial, source):
 def compare(left, right):
     results = {}
     identities = []
-    for trial, command in ((left, "stop"), (right, "run")):
+    limited = (left / "fan").read_text() == "vent-across-water"
+    commands = ("water", "foam") if limited else ("stop", "run")
+    for trial, command in zip((left, right), commands):
         layout, flag = (trial / "fan").read_text().rsplit("-", 1)
-        require(layout in ("vent", "vent-across") and flag == command, "Expected stopped then running trials")
+        layouts = ("vent-across",) if limited else ("vent", "vent-across")
+        require(layout in layouts and flag == command, "Expected matched ventilation runs")
         source = trial / "copy" / (trial.name + ".timber")
         results[command] = audit(trial, source)
         identities.append((layout, digest(source), digest(trial / "steam-build.json"), check_package(trial, "SeasonObserver")))
