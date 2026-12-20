@@ -3280,3 +3280,32 @@ after reaching safety. Both were asleep at the end. Each replay logged 80
 consecutive fire steps and 79 position samples per resident including the
 opening frame. This is a check of idle movement on one save. It does not
 establish safe routes for native jobs or errands.
+
+### Through the next shift on the public Mac packages
+
+We repeated the Iron Teeth fire on the downloaded .113 and .114 packages.
+This time the observer checked all 18 original residents at load and
+after every one of 270 consecutive fire steps through the following
+morning. Both runs started from identical bytes. No new hazards, jobs or
+movement orders were staged.
+
+| After load, excluding the opening snapshot | .113 | .114 |
+| --- | ---: | ---: |
+| Residents sampled on a hazardous tile | 7 | 2 |
+| Heat readings | 18 | 6 |
+| Flame readings | 2 | 0 |
+| Residents who started clear and entered danger | 5 | 0 |
+
+Each reading counts one resident at one fire step, using the strongest
+route warning at foot or head height. All hazardous readings occurred
+while wandering. The two residents already in danger on .114 first
+reached safety at steps 3 and 5. The finer sampling caught short waits
+during the initial escape that the earlier frame observations missed.
+Neither returned to danger. Both slept and kept their jobs. The farmer
+planted and harvested, and the Fermenter worker carried goods and waited
+at work. All 18 survived in both runs. The one native Injury visible the
+next morning was already present at load and had improved.
+
+The native wander choices varied between replays. These runs show
+less exposure here. They do not measure general injury rates or test the safety
+of walking to a workplace behind an active fire.
