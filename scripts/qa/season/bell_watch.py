@@ -36,7 +36,7 @@ def check_call(log, expected, rows, pours, *, prepared=False):
                    ("Participating workplaces in district", "Workplaces allowing brigade duty in this district"))
 
     def fetching(message):
-        return "collecting water" in message.lower() or re.search(r"Fetching [1-3] ·", message)
+        return "collecting water" in message.lower() or re.search(r"Fetching [1-3] ·|\b[1-3] fetching\b", message)
 
     if not expected:
         require(any(age == "0" and participating(message) and "Enable fire brigade duty" in message

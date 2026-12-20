@@ -165,20 +165,13 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         var activity = report.Crew;
         var key = activity.Message(report.Standby, report.Pending, report.Burning);
         if (report.FetchingTank && key == "Wildfire.FireBell.Fetching") return loc.T("Wildfire.FireBell.FetchingTank");
-        if (key is "Wildfire.FireBell.Crew" or "Wildfire.FireBell.CrewWithWater")
-        {
-            object delivering = activity.Detouring > 0
-                ? loc.T("Wildfire.FireBell.CrewDetour", activity.Delivering, activity.Detouring)
-                : activity.Delivering;
-            object returning = activity.WithWater > 0
-                ? loc.T("Wildfire.FireBell.CrewWithWater", activity.Returning, activity.WithWater)
-                : activity.Returning;
-            return loc.T("Wildfire.FireBell.Crew", activity.Fetching, delivering, returning);
-        }
         return key switch
         {
+            "Wildfire.FireBell.Crew" or "Wildfire.FireBell.CrewWithWater" => BrigadePanel.DescribeCrew(activity, loc),
             "Wildfire.FireBell.OutOfRange" => loc.T(key, FireBellStation.ResponseRange),
             "Wildfire.FireBell.AllReturning" => loc.T(key, activity.Returning),
+            "Wildfire.FireBell.AllReturningWithWater" when activity.WithWater == activity.Returning =>
+                loc.T("Wildfire.FireBell.AllCarrying", activity.Returning),
             "Wildfire.FireBell.AllReturningWithWater" => loc.T(key, activity.Returning, activity.WithWater),
             _ => loc.T(key)
         };

@@ -402,16 +402,27 @@ internal sealed partial class BucketWalkBench : IDisposable
         loc.Initialize(new Dictionary<string, string>
         {
             ["Wildfire.FireBell.Detour"] = "Bypassing",
-            ["Wildfire.FireBell.Crew"] = "{0} / {1} / {2}",
-            ["Wildfire.FireBell.CrewDetour"] = "{0} ({1} bypass)",
-            ["Wildfire.FireBell.CrewWithWater"] = "{0} ({1} full)"
+            ["Wildfire.FireBell.Crew"] = "{0} / {1}",
+            ["Wildfire.FireBell.CrewFetching"] = "Fetch {0}",
+            ["Wildfire.FireBell.CrewDelivering"] = "Deliver {0}",
+            ["Wildfire.FireBell.CrewReturning"] = "Return {0}",
+            ["Wildfire.FireBell.CrewCarrying"] = "Full {0}",
+            ["Wildfire.FireBell.AllCarrying"] = "All {0} full",
+            ["Wildfire.FireBell.CrewDetour"] = "Deliver {0} ({1} bypass)",
+            ["Wildfire.FireBell.CrewWithWater"] = "Return {0} ({1} full)"
         });
         var report = bell.Mobilization.Observe(bell);
         Require(FireBellMobilization.Describe(report, loc) == "Bypassing", "Saved detour missing from panel");
         var mixed = report.Crew.Include(BorrowedDutyPhase.AwaitingApplication)
             .Include(BorrowedDutyPhase.Returning, hasWater: true);
-        Require(FireBellMobilization.Describe(report with { Crew = mixed }, loc) == "0 / 2 (1 bypass) / 1 (1 full)",
+        Require(FireBellMobilization.Describe(report with { Crew = mixed }, loc) == "Deliver 2 (1 bypass) / Full 1",
             "Bell double-counted a detour or lost the full bucket on its way home");
+        string Panel(BrigadeActivity crew) => FireBellMobilization.Describe(
+            new BrigadeReport(crew, BellStandby.NoVolunteer, 0, true), loc);
+        Require(Panel(new(3, 0, 0)) == "Fetch 3", "Empty phases should stay hidden");
+        Require(Panel(new(1, 1, 1)) == "Fetch 1 / Deliver 1 / Return 1", "Missing active phase");
+        Require(Panel(new(0, 1, 2, 1)) == "Deliver 1 / Return 2 (1 full)", "Lost a partial water count");
+        Require(Panel(new(0, 0, 3, 3)) == "All 3 full", "Repeated the full crew count");
     }
 
     private void Save(string path)

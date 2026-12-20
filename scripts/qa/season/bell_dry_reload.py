@@ -42,11 +42,13 @@ def check_work(rows, returning, production, *, opening_phase="ApproachingFire"):
 
 def check_panel(log):
     panels = re.findall(r"^BELL_PANEL age=\d+ update=\d+ text=(.*)$", log, re.M)
-    require(panels and "Fetching 1 · Delivering 2 · Returning 0" in panels[0],
+    expected = ("1 fetching · 2 delivering", "Fetching 1 · Delivering 2 · Returning 0")
+    require(panels and panels[0].split(" / ")[0] in expected,
             "The opening panel lost the saved bucket assignments")
     smoke = "Smoke blocked a throwing spot."
+    recall = ("All 3 volunteers are returning with water.", "All 3 volunteers are returning (3 with water).")
     retreat = next((i for i, text in enumerate(panels)
-                    if "All 3 volunteers are returning (3 with water)" in text and smoke in text), None)
+                    if any(label in text for label in recall) and smoke in text), None)
     require(retreat is not None, "The bell did not explain the smoke retreat")
     fresh = next((text for text in panels[retreat + 1:] if "collecting water at the shore" in text.lower()), None)
     require(fresh and smoke not in fresh, "Missing new pickup or stale smoke warning")

@@ -53,6 +53,10 @@ class AfterThrowTests(unittest.TestCase):
         next_step = f"INCIDENT tick={START+1} flames=2"
         log = "\n".join([panel, focus, alert, next_step])
         check_opening(log, [0, 8192])
+        compact = log.replace("Fetching 0 · Delivering 1 · Returning 1", "1 delivering · 1 returning")
+        check_opening(compact, [0, 8192])
+        with self.assertRaises(ValueError):
+            check_opening(compact.replace("1 returning", "1 returning with water"), [0, 8192])
         for wrong in (log.replace("Returning 1", "Returning 0"), log.replace("cell_index=1", "cell_index=0"),
                       log.replace("cell=1", "cell=0"), "\n".join([panel, next_step, focus, alert])):
             with self.subTest(wrong=wrong), self.assertRaises(ValueError):

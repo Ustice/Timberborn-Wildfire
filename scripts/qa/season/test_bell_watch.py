@@ -63,6 +63,9 @@ class BellWatchTests(unittest.TestCase):
         current = log.replace("Workplaces allowing brigade duty in this district", "Participating workplaces in district")
         current = current.replace("A volunteer is collecting water", "Fetching 2 · Delivering 1 · Returning 0")
         self.assertIn("Fetching 2", current)
+        compact = current.replace("Fetching 2 · Delivering 1 · Returning 0", "2 fetching · 1 delivering")
+        with redirect_stdout(StringIO()):
+            check_call(compact, 13, rows, [])
         with redirect_stdout(StringIO()):
             check_call(current, 13, rows, [])
             counts = current.replace("Participating workplaces in district · 13", "Brigade workplaces · 13 opted in · 9 staffed")

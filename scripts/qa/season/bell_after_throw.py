@@ -58,7 +58,8 @@ def roles(bell, assignments):
 def check_opening(log, cells):
     early = restored_warning(log, START, cells)
     panel = re.search(r"^BELL_PANEL age=(\d+) update=\d+ text=(.*)$", early, re.M)
-    require(panel and panel[1] == "40" and "Fetching 0 · Delivering 1 · Returning 1" in panel[2],
+    expected = ("1 delivering · 1 returning", "Fetching 0 · Delivering 1 · Returning 1")
+    require(panel and panel[1] == "40" and panel[2].split(" / ")[0] in expected,
             "Bell panel lost the walk home or counted the independent return")
 
 

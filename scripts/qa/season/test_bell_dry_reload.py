@@ -34,6 +34,11 @@ class DryReloadTests(unittest.TestCase):
         smoke = " / Smoke blocked a throwing spot."
         fresh = "BELL_PANEL age=27 update=94 text=A volunteer is collecting water at the shore."
         check_panel("\n".join([opening, turn + smoke, fresh]))
+        compact = opening.split("text=")[0] + "text=1 fetching · 2 delivering / Staffed workplaces 9/13 · Water at bell 0/3"
+        recall = turn.replace("(3 with water)", "with water")
+        check_panel("\n".join([compact, recall + smoke, fresh]))
+        with self.assertRaises(ValueError):
+            check_panel("\n".join([compact.replace("2 delivering", "1 delivering"), recall + smoke, fresh]))
         for messages in ([turn + smoke, fresh], [opening, turn, fresh], [opening, turn + smoke, fresh + smoke]):
             with self.subTest(messages=messages), self.assertRaises(ValueError):
                 check_panel("\n".join(messages))

@@ -1,3 +1,5 @@
+using Timberborn.Localization;
+
 namespace Wildfire.Timberborn.FireBell;
 
 // Higher values take precedence when inspecting one of several runners.
@@ -10,6 +12,29 @@ internal static class BrigadePanel
         hot ? "Wildfire.FireBell.Hot" :
         damaged ? "Wildfire.FireBell.Damaged" :
         !operational ? "Wildfire.FireBell.Paused" : null;
+
+    // Format only occupied phases. A detour is still a delivery, and
+    // unused water belongs to the runners on their way back.
+    internal static string DescribeCrew(BrigadeActivity crew, ILoc loc)
+    {
+        string line = string.Empty;
+        void Add(string text) => line = line.Length == 0 ? text : loc.T("Wildfire.FireBell.Crew", line, text);
+
+        if (crew.Fetching > 0)
+            Add(loc.T("Wildfire.FireBell.CrewFetching", crew.Fetching));
+        if (crew.Delivering > 0)
+            Add(crew.Detouring > 0
+                ? loc.T("Wildfire.FireBell.CrewDetour", crew.Delivering, crew.Detouring)
+                : loc.T("Wildfire.FireBell.CrewDelivering", crew.Delivering));
+        if (crew.Returning > 0)
+            Add(crew.WithWater switch
+            {
+                0 => loc.T("Wildfire.FireBell.CrewReturning", crew.Returning),
+                var n when n == crew.Returning => loc.T("Wildfire.FireBell.CrewCarrying", n),
+                _ => loc.T("Wildfire.FireBell.CrewWithWater", crew.Returning, crew.WithWater)
+            });
+        return line;
+    }
 
     // A change of staff can happen while the dispatch survey is paused.
     // Never show an old arrival message next to a vacant post.
