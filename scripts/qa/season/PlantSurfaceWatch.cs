@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Timberborn.BlockSystem;
 using Timberborn.CameraSystem;
+using Timberborn.LevelVisibilitySystem;
 using Timberborn.EntitySystem;
 using Timberborn.TemplateSystem;
 using UnityEngine;
@@ -11,14 +12,39 @@ using UnityEngine;
 namespace Wildfire.Research;
 
 // Inspect the actual renderer slots. Reading Renderer.material would itself create a copy.
-public sealed class PlantSurfaceWatch(EntityRegistry entities, CameraService camera)
+public sealed class PlantSurfaceWatch(EntityRegistry entities, CameraService camera, ILevelVisibilityService levels)
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "plant-surfaces"));
     private int frame;
+    private bool scar;
+
+    // The dense-map survey predates saved heat marks. Use a later factory
+    // fire here, with 522 saved marks across four hundred lowland tiles.
+    private void Scar(Action<string> checkpoint, Action quit)
+    {
+        switch (frame)
+        {
+            case 1:
+                checkpoint("restored");
+                camera.RestoreState(new CameraState(new Vector3(91, 5, 66), .4f, 19, 58));
+                break;
+            case 45: Capture("street"); break;
+            case 60: levels.SetMaxVisibleLevel(4); break;
+            case 90: Capture("below"); break;
+            case 100:
+                levels.SetMaxVisibleLevel(9);
+                camera.RestoreState(new CameraState(new Vector3(91, 5, 66), .4f, 8, 53));
+                break;
+            case 140: Capture("near"); break;
+            case 165: quit(); break;
+        }
+    }
 
     public void Observe(Action<string> checkpoint, Action quit)
     {
-        switch (++frame)
+        if (++frame == 1) scar = File.ReadAllText(Path.Combine(GroveDrill.Directory, "plant-surfaces")) == "scar";
+        if (scar) { Scar(checkpoint, quit); return; }
+        switch (frame)
         {
             case 1:
                 checkpoint("restored");
