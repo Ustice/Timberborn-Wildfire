@@ -4,6 +4,8 @@ Compare two uninterrupted replays from the same disposable copy source. The cont
 
 This is a local Mac harness. It uses the shared QA lock, normal Steam launch and the pinned Folktails save at day 452. The optional Hats, Camera Bookmarks and Wildfire Asset Preview flags must already exist on this machine. The harness journals their initial values, disables them while holding the lock and restores the values before returning the original mod. The archive check rejects any extra enabled mod. The launcher never sends a command to an existing Timberborn process. Keep saves, logs and traces private.
 
+Set `WILDFIRE_QA_BRANCH=experimental` on both launches to pin the Steam build. The control must load the exact save with Frame Recorder alone and finish recording. The Wildfire run still requires all compatibility checks. The comparison checks both Steam receipts for the same branch, build, Mac depot and managed assemblies. Older pairs without either receipt still use the game version from both logs.
+
 Run the following commands in order. Use the intended Mac compute and effects bundles for the Wildfire run. The same private bundle overrides as the season trials are supported. Leave unrelated environment flags unset.
 
 ```sh

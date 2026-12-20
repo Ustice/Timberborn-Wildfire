@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { hasSteamApp } from "../scripts/qa/forest/mac-session";
-import { checkStartup, installedBuild } from "../scripts/qa/forest/steam";
+import { checkRecorderStartup, checkStartup, installedBuild } from "../scripts/qa/forest/steam";
 
 const stable = `"AppState"
 {
@@ -94,4 +94,29 @@ test("report distinct managed assembly failures without repeating player paths o
 test("multiple game or mod version entries are ambiguous even when the versions match", () => {
   for (const repeat of opening.split("\n").slice(0, 2))
     expect(() => checkStartup(repeat + "\n" + opening, target)).toThrow("Multiple");
+});
+
+test("the recorder control needs an isolated capture on the expected colony", () => {
+  const control = [
+    "Starting game version 1.1.2.9",
+    "Modded: true, official",
+    "- Frame Recorder (v0.1.0.0)",
+    "Opening file: " + target,
+    "BASELINE start 1920x1080 vsync=1",
+    "BASELINE complete ticks=288 frames=6701",
+  ].join("\n");
+  expect(checkRecorderStartup(control.replaceAll("\n", "\r\n"), target))
+    .toEqual({ version: "1.1.2.9", recorder: "0.1.0.0" });
+  expect(() => checkStartup(control, target)).toThrow("Wildfire version");
+  for (const invalid of [
+    control.replace("Frame Recorder", "Wildfire"),
+    control.replace("0.1.0.0", "0..0"),
+    control.replace("Opening file:", "- Another mod (v1)\nOpening file:"),
+    control.replace(target, "unrelated"),
+    control.replace("BASELINE complete", "BASELINE failed"),
+    control + "\nwildfire_timberborn_runtime_ready",
+    control + "\nLoading assembly failed: test",
+    control + "\nStarting game version 1.1.2.9",
+    control + "\nBASELINE complete ticks=288 frames=6701",
+  ]) expect(() => checkRecorderStartup(invalid, target)).toThrow();
 });

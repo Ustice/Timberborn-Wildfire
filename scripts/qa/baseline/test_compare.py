@@ -12,6 +12,32 @@ def trace(points):
 
 
 class FrameTests(unittest.TestCase):
+    def test_steam_pair_requires_matching_depot_and_assemblies_if_either_run_is_pinned(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from compare import check_steam_pair
+        with TemporaryDirectory() as directory:
+            control, wildfire = (Path(directory) / role for role in ("control", "wildfire"))
+            control.mkdir()
+            wildfire.mkdir()
+            check_steam_pair(control, wildfire)
+            common = dict(branch="experimental", build="123", manifest="234",
+                          managedSha256="a"*64, managedCount=345, version="1.1.2.9")
+            (control / "steam-build.json").write_text(json.dumps(dict(common, recorder="0.1.0.0")))
+            with self.assertRaises(ValueError):
+                check_steam_pair(control, wildfire)
+            treatment = dict(common, mod="0.1.0.127", probes=10)
+            target = wildfire / "steam-build.json"
+            target.write_text(json.dumps(treatment))
+            check_steam_pair(control, wildfire)
+            for change in (dict(branch="public"), dict(build="124"), dict(manifest="235"),
+                           dict(managedSha256="b"*64), dict(managedCount=344), dict(version="1.0"),
+                           dict(recorder="0.1.0.0")):
+                target.write_text(json.dumps({**treatment, **change}))
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    check_steam_pair(control, wildfire)
+
     def test_control_accepts_empty_roots_but_no_other_content(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory

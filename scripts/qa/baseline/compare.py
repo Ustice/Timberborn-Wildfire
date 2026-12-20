@@ -503,7 +503,23 @@ def speed_groups(rows):
             for speed, group in enumerate(groups, 1)]
 
 
+def check_steam_pair(control, wildfire):
+    # Earlier recordings only have the game version in the log. Never mix
+    # those with pinned trials or compare across a silent Steam update.
+    paths = [folder / "steam-build.json" for folder in (control, wildfire)]
+    if not any(path.exists() for path in paths):
+        return
+    require(all(path.is_file() for path in paths), "Missing paired Steam receipt")
+    a, b = (json.loads(path.read_text()) for path in paths)
+    fields = {"branch", "build", "manifest", "managedSha256", "managedCount", "version"}
+    require(isinstance(a, dict) and isinstance(b, dict) and a.keys() == fields | {"recorder"}
+            and b.keys() == fields | {"mod", "probes"}, "Wrong Steam recording roles")
+    require(all(a[key] and a[key] == b[key] for key in fields),
+            "Different Steam builds or game assemblies")
+
+
 def compare_local(control, wildfire):
+    check_steam_pair(control, wildfire)
     seal = (control / "local-source").read_text()
     require(re.fullmatch("[0-9a-f]{64}", seal) and (wildfire / "local-source").read_text() == seal,
             "Different local sources")
@@ -542,6 +558,7 @@ def compare_local(control, wildfire):
 def compare(control, wildfire):
     if (control / "local-source").exists() or (wildfire / "local-source").exists():
         return compare_local(control, wildfire)
+    check_steam_pair(control, wildfire)
     period = 6 if (wildfire / "paired-ticks").exists() else 5
     settings, a = audit(control, "control", period=period)
     other, b = audit(wildfire, "wildfire", period=period)

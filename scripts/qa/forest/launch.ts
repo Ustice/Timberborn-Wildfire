@@ -1,5 +1,5 @@
 import { requireGameAndEditorClosed, requireIdle, running } from "./mac-session";
-import { installedBuild, checkStartup, saveDirectory } from "./steam";
+import { installedBuild, checkStartup, checkRecorderStartup, saveDirectory } from "./steam";
 import { managedGame } from "./managed-game";
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -28,7 +28,14 @@ export function newTrial() {
   return "QA-Wildfire-" + crypto.randomUUID().replaceAll("-", "");
 }
 
-export async function launch(name: string, instructions: string, setup?: () => () => void, start: TrialStart = "copy") {
+type LaunchOptions = {
+  setup?: () => () => void;
+  start?: TrialStart;
+  payload?: "wildfire" | "recorder";
+};
+
+export async function launch(name: string, instructions: string, options: LaunchOptions = {}) {
+  const { setup, start = "copy", payload = "wildfire" } = options;
   const path = join(layout.runs, name);
   requireIdle();
   const requested = Bun.env.WILDFIRE_QA_BRANCH;
@@ -81,7 +88,8 @@ export async function launch(name: string, instructions: string, setup?: () => (
     if (before.managedSha256 !== after.managedSha256)
       throw new Error("Game assemblies changed during the trial");
     const target = start === "new" ? name : join(saves, name, name + ".timber");
-    const observed = checkStartup(readFileSync(join(path, "game.log"), "utf8"), target);
+    const verify = payload === "recorder" ? checkRecorderStartup : checkStartup;
+    const observed = verify(readFileSync(join(path, "game.log"), "utf8"), target);
     const receipt = { ...before, ...observed };
     writeFileSync(join(path, "steam-build.json"), JSON.stringify(receipt), { flag: "wx" });
     console.log("Steam startup", receipt);

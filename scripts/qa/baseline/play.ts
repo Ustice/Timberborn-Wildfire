@@ -80,7 +80,10 @@ if (mode === "control") {
 renameSync(join(path, "build/FrameRecorder.dll"), join(probe, "Scripts/FrameRecorder.dll"));
 
 if (verify) Bun.env.WildfireVerifyProjection = "true";
-await launch(name, "Following native ticks in a disposable colony.", () => isolateRecorder(path));
+await launch(name, "Following native ticks in a disposable colony.", {
+  setup: () => isolateRecorder(path),
+  payload: mode === "control" ? "recorder" : "wildfire",
+});
 requireArchivedProbe(path);
 if (!existsSync(copy) || checksum(copy) !== seal || checksum(source) !== seal) throw new Error("Source or copy changed");
 const log = readFileSync(join(path, "game.log"), "utf8");

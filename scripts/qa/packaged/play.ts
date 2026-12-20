@@ -40,7 +40,7 @@ cpSync(dir, probe, { recursive: true, errorOnExist: true, force: false });
 if (inventory(probe) !== packageSeal) throw new Error("Package staging mismatch");
 const action = input ? "Load game and select" : "Choose New game and name the settlement";
 const saves = await launch(name, `Enable only Wildfire. ${action} ${name}, save as package and quit.`,
-  () => isolateRecorder(path), input ? "copy" : "new");
+  { setup: () => isolateRecorder(path), start: input ? "copy" : "new" });
 requireArchivedProbe(path);
 if (input && (checksum(copy) !== input.seal || checksum(input.source) !== input.seal))
   throw new Error("The original or disposable checkpoint changed");

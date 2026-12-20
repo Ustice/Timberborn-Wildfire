@@ -97,3 +97,22 @@ export function checkStartup(log: string, target: string) {
     throw new Error("Missing compatible runtime initialization");
   return { version, mod, probes };
 }
+
+// The control deliberately replaces Wildfire with the recorder. Accept it
+// only when the caller explicitly staged that control and it ran alone.
+export function checkRecorderStartup(log: string, target: string) {
+  checkAssemblyLoads(log, false);
+  const text = log.replaceAll("\r\n", "\n");
+  const versions = [...text.matchAll(/^Starting game version (\S+)/gm)];
+  if (versions.length !== 1) throw new Error("Expected one game version");
+  const lists = [...text.matchAll(/^Modded: true[^\n]*\n((?:- [^\n]+(?:\n|$))+)/gm)];
+  const recorder = lists.length === 1 && /^- Frame Recorder \(v(\d+(?:\.\d+){3})\)$/.exec(lists[0][1].trim());
+  if (!recorder || /^wildfire_|^BASELINE failed|Exception:|Shader error/m.test(text))
+    throw new Error("Expected an isolated Frame Recorder run");
+  const session = worldSession(text, target);
+  const events = session.match(/^BASELINE (?:start|complete) .*$/gm) ?? [];
+  if (events.length !== 2 || !events[0].startsWith("BASELINE start ") ||
+      !/^BASELINE complete ticks=[1-9]\d* frames=[1-9]\d*$/.test(events[1]))
+    throw new Error("Expected one completed recording");
+  return { version: versions[0][1], recorder: recorder[1] };
+}
