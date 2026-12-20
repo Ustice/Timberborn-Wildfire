@@ -8,6 +8,14 @@ from check import check_archive, observed_steps, require
 from idle_fire import DANGER
 
 
+def windows(rows, direction):
+    """Possible starts after dosing at one tile per step, separate from observed trips."""
+    width = len(rows[0])
+    travel = range(width) if direction == 1 else range(width - 1, -1, -1)
+    return sum(all(rows[t + dt][tile] < 2 for dt, tile in enumerate(travel))
+               for t in range(1, len(rows) - width + 1))
+
+
 class Reading(NamedTuple):
     tile: str
     site: str

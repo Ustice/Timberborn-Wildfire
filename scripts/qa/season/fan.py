@@ -6,10 +6,8 @@ from pathlib import Path
 import sys
 from zipfile import ZipFile
 
-
-def require(ok, reason):
-    if not ok:
-        raise ValueError(reason)
+from check import require
+from traffic import audit as audit_traffic, windows
 
 
 def fraction(path, *, paused=None):
@@ -23,13 +21,6 @@ def fraction(path, *, paused=None):
     result = fan["Wildfire.SmokeFan"]["Fraction"]
     require(0 <= result < 1000, "Invalid fan fraction")
     return result
-
-
-def windows(rows, direction):
-    """Probe one path tile per fire step. This does not measure actual trips."""
-    travel = range(4) if direction == 1 else range(3, -1, -1)
-    return sum(all(rows[t + dt][tile] < 2 for dt, tile in enumerate(travel))
-               for t in range(1, len(rows) - 3))
 
 
 def score(samples, powered, grade):
@@ -144,7 +135,6 @@ def compare(first, second):
     control = next(r for mode, r in results.items() if mode.startswith("stop"))
     require(control["blocked"] > 0, "No baseline crossing hazard")
     if None not in traces:
-        from traffic import audit as audit_traffic
         for trial in (first, second):
             ticks = [s["tick"] for s in records((trial/"game.log").read_text())]
             results[(trial/"fan").read_text()]["observed"] = passages(audit_traffic(trial), ticks)

@@ -31,7 +31,8 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
     private int before, frames, picture;
     private bool protect, held;
     private bool repeat;
-    private int budget, exposure, initialAsh;
+    private int budget, exposure;
+    private readonly int[] road = new int[MistCurtain.Width];
     private GoodAmount reserved;
 
     public void Observe(Action<string> checkpoint, Action quit)
@@ -111,6 +112,9 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
         }
         var data = IncidentWatch.ReadField(field);
         int mass = 0, fallout = 0, wet = 0, foot = 0, source = 0;
+        var hazards = new WalkHazards(grid, data.Cells, data.TransportFields);
+        int dose = 0;
+        bool inject = repeat ? pulses < 12 && pulses % 2 == 0 : !loaded && !paid && pulses % 4 == 0;
         for (int i = 0; i < MistCurtain.Width; i++)
         {
             var p = start + across * i;
@@ -124,18 +128,11 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             if (floor.Ash > 0 && floor.AshContamination != 5) throw new InvalidDataException("Changed grade");
             fallout += floor.Ash;
             wet += PackedCell.Water(data.Cells[lower]) + PackedCell.Water(data.Cells[upper]);
-            // A shallow plume over and around the street. Three units stay
-            // below the natural fallout threshold, isolating tower fallout.
-            if (repeat ? pulses < 12 && pulses % 2 == 0 : !loaded && !paid && pulses % 4 == 0)
-                for (int dy = -2; dy <= 2; dy++)
-                {
-                    int at = upper + dy * grid.Width;
-                    if (PackedCell.Terrain(data.Cells[at]) == 0)
-                        runtime.RegisterChange(new FireSimChange(at, SetSmoke: 3, SetSmokeContamination: 5));
-                }
+            road[i] = hazards.Risk(new WalkPoint(p.x, p.y, p.z));
+            if (inject) dose |= Emit(data, upper, i);
         }
-        Debug.Log($"MIST sample={pulses} present={tower.Staffed} water={stock} state={tower.Cloud.Packed} smoke={mass} foot={foot} sources={source} ash={fallout} wet={wet}");
-        if (pulses == 0) initialAsh = fallout;
+        Debug.Log($"MIST sample={pulses} present={tower.Staffed} water={stock} state={tower.Cloud.Packed} smoke={mass} foot={foot} sources={source} ash={fallout} wet={wet} " +
+            $"revision={revision} dose={dose} road={string.Join(",", road)}");
         if (++pulses > 20) throw new InvalidDataException("Missing spray");
         if (repeat)
         {
@@ -143,8 +140,9 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             exposure += mass;
             if (pulses < 16) return;
             tower.Tank.UnreserveStock(reserved);
-            if (tower.Cloud.Active || stock != before - budget || (budget == 0 ? fallout != initialAsh : fallout <= initialAsh))
-                throw new InvalidDataException("Unexpected fallout or debit");
+            // A sustained plume can cause natural fallout even in the control.
+            if (tower.Cloud.Active || stock != before - budget)
+                throw new InvalidDataException("Unexpected cloud or debit");
             Debug.Log($"MIST repeated budget={budget} massSteps={exposure} ash={fallout} remaining={stock}");
             checkpoint("final");
             quit();
@@ -162,6 +160,26 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
         checkpoint("paid");
         selection.Unselect();
         camera.RestoreState(new CameraState(new Vector3(26, 4, 26.6f), -4.5f, 4.5f, 28));
+    }
+
+    // A matched pair needs the same new smoke, even when a previous
+    // spray left the two streets with different residual concentrations.
+    private int Emit(FireFieldObservation data, int upper, int slot)
+    {
+        int mask = 0;
+        for (int dy = -2; dy <= 2; dy++)
+        {
+            int at = upper + dy * grid.Width;
+            if (PackedCell.Terrain(data.Cells[at]) != 0) continue;
+            var air = WildfireTransportFieldState.Unpack(data.TransportFields[at]);
+            if (air.Smoke != 0 && air.SmokeContamination != 5)
+                throw new InvalidDataException("Cannot mix the injected smoke with another grade");
+            int next = repeat ? air.Smoke + 3 : 3;
+            if (next > 7) throw new InvalidDataException("Cannot supply equal smoke doses");
+            runtime.RegisterChange(new FireSimChange(at, SetSmoke: (byte)next, SetSmokeContamination: 5));
+            mask |= 1 << (5 * slot + dy + 2);
+        }
+        return mask;
     }
 }
 #endif

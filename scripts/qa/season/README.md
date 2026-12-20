@@ -1526,6 +1526,21 @@ The field can change before arrival. A failed search rules out only the
 tested paths. The observer cannot establish whether a replacement path
 would preserve special entrance or transport behavior.
 
+### Folktails misting tower
+
+Use the pinned package, compute bundle and day 80 opening with
+`mist.ts <trial> reserve` to check both refilling and spraying. Run
+`reload` from the paid checkpoint. Run `reserved` and `limited` from
+that same reload to compare zero and one available water.
+
+Use `python3 -B scripts/qa/season/mist.py compare <reserved-dir> <limited-dir>`.
+Both streets get three additional smoke bands per open source cell every
+other step for six pulses. A saturated cell invalidates the test. Compare
+the sum of head-height smoke, possible six-tile crossings in each direction
+at one tile per step, and peak and final ash. Smoke can drop ash on its own.
+The crossing counts describe opportunities. They cannot establish how
+many beavers made it through.
+
 ### Iron Teeth smoke fan
 
 With the local player package and shader pinned, run `fan.ts <trial> wheel`

@@ -1,8 +1,12 @@
 """Check native payment and cloud lifetime independently from the live observer."""
 import json
 import sys
+import re
 from pathlib import Path
 from zipfile import ZipFile
+
+from check import check_archive, check_package, digest, require
+from traffic import windows
 
 
 def tower_state(path):
@@ -14,19 +18,78 @@ def tower_state(path):
     return water, tower["Wildfire.MistTower"]["Droplets"], tower["Wildfire.MistTower"]["Reserve"]
 
 
-trial = Path(sys.argv[1])
-mode = (trial / "mist").read_text()
-street = mode in ("street", "reserve")
-name = "paid" if street else "after" if mode == "reload" else "final"
-water, droplets, reserve = tower_state(trial / (name + ".timber"))
-if street:
-    assert reserve == (40 if mode == "reserve" else 0)
-    assert water == 3 and droplets >> 12 == 2, (water, droplets)
-elif mode == "reload":
-    previous, charge, prior_reserve = tower_state(Path(sys.argv[2]))
-    assert reserve == prior_reserve
-    assert water == previous and charge and not droplets, (previous, charge, water, droplets)
-else:
-    assert tower_state(Path(sys.argv[2])) == (3, 0, reserve)
-    assert (water, droplets) == (3 - int(mode == "limited"), 0)
-print("MIST verified", name, water, droplets)
+def repeated(log, budget):
+    samples = [dict(item.split("=") for item in line.split()[1:])
+               for line in log.splitlines() if line.startswith("MIST sample=")]
+    require(len(samples) == 16, "Expected 16 readings")
+    require("MIST line=(28, 27, 3) along=(-1, 0, 0)" in log, "Wrong crossing")
+    require("dose" in samples[0], "Older trials reset smoke density instead of adding equal doses")
+    mask = int(samples[0]["dose"])
+    require(0 < mask < 1 << 30, "Missing plume")
+    road, ash, water = [], [], []
+    total = 0
+    for i, s in enumerate(samples):
+        require(int(s["sample"]) == i and int(s["revision"]) == int(samples[0]["revision"]) + i,
+                "Skipped step")
+        require(s["present"] == "True", "Operator left the tower")
+        require(int(s["dose"]) == (mask if i < 12 and i % 2 == 0 else 0), "Unequal smoke dose")
+        risks = list(map(int, s["road"].split(",")))
+        require(len(risks) == 6 and all(0 <= risk <= 3 for risk in risks), "Unexpected road hazard")
+        road.append(risks)
+        water.append(int(s["water"]))
+        ash.append(int(s["ash"]))
+        total += int(s["smoke"])
+    require(water[0] == 3 and water[-1] == 3-budget and water == sorted(water, reverse=True),
+            "Unexplained water change")
+    require(total > 0 and f"MIST repeated budget={budget} massSteps={total} ash={ash[-1]} remaining={water[-1]}" in log,
+            "Trace does not match observed totals")
+    # The strip starts on the east side. Ambient fallout can affect both arms.
+    return dict(mask=mask, water=budget, smoke=total, initial=ash[0], peak=max(ash), final=ash[-1],
+                blocked=sum(max(row) >= 2 for row in road), west=windows(road, 1), east=windows(road, -1))
+
+
+def audit(trial, source):
+    mode = (trial / "mist").read_text()
+    log = (trial/"game.log").read_text()
+    require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
+    expected = ",".join(f"({x}, 27, 3)" for x in range(28, 22, -1))
+    require(f"MIST coverage {expected}" in log.splitlines(), "Expected six visible street tiles")
+    if mode in ("street", "reserve"):
+        water, droplets, reserve = tower_state(trial/"paid.timber")
+        require(reserve == (40 if mode == "reserve" else 0) and water == 3 and droplets >> 12 == 2,
+                "Expected a single paid spray")
+        return dict(water=water, droplets=droplets, reserve=reserve)
+    previous, charge, reserve = tower_state(source)
+    if mode == "reload":
+        require(charge and tower_state(trial/"after.timber") == (previous, 0, reserve), "Unexpected recharge")
+        return dict(water=previous, reserve=reserve)
+    require(mode in ("reserved", "limited"), "Unknown mist trial")
+    budget = int(mode == "limited")
+    require((previous, charge) == (3, 0) and tower_state(trial/"final.timber") == (3-budget, 0, reserve),
+            "Repeated spray changed reserve or overspent")
+    return repeated(log, budget)
+
+
+def compare(left, right):
+    results = {}
+    baseline = None
+    for trial in (left, right):
+        check_archive(trial)
+        package = check_package(trial, "SeasonObserver")
+        source = trial/"copy"/(trial.name+".timber")
+        traffic = (trial/"traffic").read_text() if (trial/"traffic").exists() else None
+        identity = digest(source), digest(trial/"steam-build.json"), package, traffic
+        if baseline is None:
+            baseline = identity
+        require(identity == baseline, "Mismatched starting colony, build or instrumentation")
+        results[(trial/"mist").read_text()] = audit(trial, source)
+    require(set(results) == {"limited", "reserved"}, "Expected one run with and one without water available")
+    require(len({(r["mask"], r["initial"]) for r in results.values()}) == 1, "Different plume or initial ash")
+    return results
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "compare":
+        print(compare(*map(Path, sys.argv[2:])))
+    else:
+        print("MIST verified", audit(*map(Path, sys.argv[1:])))

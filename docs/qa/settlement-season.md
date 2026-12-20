@@ -3620,6 +3620,13 @@ steps finished with three water and all three deposits still present.
 | All three water reserved | 0 | 94 | 3 |
 | One water available | 1 | 83 | 13 |
 
+The .125 observer set the density to three at each pulse. Before the
+second pulse the control street still had six bands of smoke and the
+treated street had zero. Resetting both streets to the same density added
+more smoke to the treated street. The table describes those resets.
+The [new paired test](../../scripts/qa/season/README.md#folktails-misting-tower)
+adds the same amount to both streets and still needs an in-game run.
+
 The second run peaked at 15 ash. Both trials allowed ordinary settlement
 activity throughout. This is a small local improvement over one street.
 The injected smoke arrived intermittently and the test did not count
