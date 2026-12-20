@@ -106,6 +106,8 @@ In [two trials with five burning oaks](qa/settlement-season.md#december-15--what
 
 ## What to do with ash
 
+Pale patches are fertile ash. Violet patches are contaminated ash. Hover over a pile on bare ground to light it up, then click to keep it selected. The panel shows how much is left and when the next unit will disappear. Fertile ash loses one unit every 15 days and contaminated ash every 30. A dark scorch mark can remain after gatherers clear the pile.
+
 A **Gatherer Flag** with no priority collects both kinds of loose ash. After each ash trip, workers get a chance to gather plants. Set a plant priority to give ordinary gathering first choice. Choose **Fertile ash** or **Contaminated ash** to collect only that grade of ash. If it runs out, workers can still gather plants.
 
 Hover over **Ash storage** for the number of units of each grade at the flag. The flag skips fertile ash beneath living plants and ash worked into the soil.

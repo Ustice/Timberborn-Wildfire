@@ -11,6 +11,27 @@ public sealed class AshGatheringAreaTests
         new(cell, quality, 1, TimberbornAshSourceKind.Tree, 1, 1, TimberbornAshFieldEntry.CurrentPersistenceVersion);
 
     [Fact]
+    public void HoverFindsLooseAshOnThePickedLevelWithoutReadingTransport()
+    {
+        var grid = new FireGrid(2, 1, 3);
+        var ash = new TimberbornAshFieldService();
+        var soil = Candidate(0) with { SourceKind = TimberbornAshSourceKind.WorkedSoil };
+        ash.RestoreSnapshot(1, new(TimberbornAshFieldEntry.CurrentPersistenceVersion, [
+            soil, Candidate(1) with { IsActiveSource = true },
+            Candidate(2, WildfireAshQuality.Tainted), soil with { CellIndex = 3, Strength = 2 }
+        ]));
+        Assert.False(ash.HasLooseAsh(grid, new(0, 0, 0)));
+        Assert.False(ash.HasLooseAsh(grid, new(1, 0, 0)));
+        Assert.True(ash.HasLooseAsh(grid, new(0, 0, 1)));
+        Assert.True(ash.HasLooseAsh(grid, new(1, 0, 1)));
+        Assert.False(ash.HasLooseAsh(grid, new(0, 0, 2)));
+        Assert.False(ash.HasLooseAsh(grid, new(2, 0, 0)));
+        Assert.False(ash.HasLooseAsh(grid, new(-1, 0, 0)));
+        ash.Clear();
+        Assert.False(ash.HasLooseAsh(grid, new(0, 0, 1)));
+    }
+
+    [Fact]
     public void InspectOnlyLooseUnitsOnTheClickedLevel()
     {
         uint one = (WildfireTransportFieldState.Empty with { Ash = 1 }).Pack();

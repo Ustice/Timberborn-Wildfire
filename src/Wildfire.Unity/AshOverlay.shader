@@ -62,7 +62,7 @@ Shader "Wildfire/AshOverlay"
             int _WildfireVisualRegionCount;
             int _WildfireVisualRegionStride;
             float _WildfireTime;
-            static const float AshBoundaryWarpCells = 0.25;
+            static const float AshBoundaryWarpCells = 0.13;
             static const uint FireChannel = 1u;
             static const uint SmokeChannel = 2u;
             static const uint SteamChannel = 4u;
@@ -120,7 +120,7 @@ Shader "Wildfire/AshOverlay"
                 uint companion = _CompanionFields[CompanionIndex(x, y, z)];
                 return float2(
                     (float)((companion >> 16) & 0x3u) / 3.0,
-                    (float)((companion >> 18) & 0x3u) / 3.0);
+                    ((companion >> 18) & 0x3u) != 0u ? 1.0 : 0.0);
             }
 
             uint CompanionMaterialClass(int x, int y, int z)
@@ -152,7 +152,7 @@ Shader "Wildfire/AshOverlay"
 
             float2 AtmosphericFalloutAshAndContamination(int x, int y, int z)
             {
-                if (_UseAtmosphericAsh <= 0.5 || x < 0 || y < 0 || z < 0 || x >= _GridWidth || y >= _GridHeight || z >= _GridDepth)
+                if (x < 0 || y < 0 || z < 0 || x >= _GridWidth || y >= _GridHeight || z >= _GridDepth)
                 {
                     return float2(0.0, 0.0);
                 }
@@ -161,58 +161,56 @@ Shader "Wildfire/AshOverlay"
                 uint ash = (atmospheric >> 9) & 0x7u;
                 uint contamination = (atmospheric >> 12) & 0x7u;
                 float ashLevel = (float)min(3u, ash) / 3.0;
-                float contaminationLevel = (float)min(7u, contamination) / 7.0;
-                return float2(ashLevel, contaminationLevel);
+                return float2(ashLevel, contamination != 0u ? 1.0 : 0.0);
             }
 
-            float2 AshBoundaryWarp(float2 worldXz)
+            float2 AshBoundaryWarp(float2 tileUv, float2 dx, float2 dy)
             {
-                float2 tileUv = worldXz / 16.0;
                 float2 broad = float2(
-                    tex2D(_MaskTex, tileUv + float2(0.173, 0.619)).r,
-                    tex2D(_MaskTex, tileUv + float2(0.731, 0.281)).r) - 0.5;
+                    tex2Dgrad(_MaskTex, tileUv + float2(0.173, 0.619), dx, dy).r,
+                    tex2Dgrad(_MaskTex, tileUv + float2(0.731, 0.281), dx, dy).r) - 0.5;
                 float2 detail = float2(
-                    tex2D(_MaskTex, (tileUv * 2.0) + float2(0.417, 0.137)).r,
-                    tex2D(_MaskTex, (tileUv * 2.0) + float2(0.269, 0.853)).r) - 0.5;
+                    tex2Dgrad(_MaskTex, tileUv * 2.0 + float2(0.417, 0.137), dx * 2.0, dy * 2.0).r,
+                    tex2Dgrad(_MaskTex, tileUv * 2.0 + float2(0.269, 0.853), dx * 2.0, dy * 2.0).r) - 0.5;
                 return ((broad * 0.68) + (detail * 0.32)) * (AshBoundaryWarpCells * 2.0);
             }
 
-            float AshBoundaryBlend(float t)
+            // The picker and the gatherer classify the exact tile. Feather the
+            // amount across like deposits without mixing their resource grades.
+            float2 DepositAt(int2 tile, int z)
             {
-                return smoothstep(0.22, 0.78, t);
+                return _UseAtmosphericAsh > 0.5
+                    ? AtmosphericFalloutAshAndContamination(tile.x, tile.y, z)
+                    : CompanionAshAndContamination(tile.x, tile.y, z);
             }
 
-            float2 FeatheredCompanionAsh(float3 worldPos, int z)
+            float LikeAsh(int2 tile, int z, float grade)
             {
-                float2 samplePoint = worldPos.xz + AshBoundaryWarp(worldPos.xz) - 0.5;
-                int x = (int)floor(samplePoint.x);
-                int y = (int)floor(samplePoint.y);
-                if (!IsAshLandingSurface(x, y, z))
+                float2 nearby = DepositAt(tile, z);
+                return nearby.y == grade ? nearby.x : 0.0;
+            }
+
+            float2 FeatheredAsh(v2f i, float2 dx, float2 dy)
+            {
+                int z = (int)floor(i.uv2.y + .5);
+                int2 tile = (int2)floor(i.worldPos.xz);
+                float2 source = DepositAt(tile, z);
+                float2 deposit = float2(0.0, 0.0);
+                UNITY_BRANCH
+                if (source.x > 0.0 && IsAshLandingSurface(tile.x, tile.y, z))
                 {
-                    return float2(0.0, 0.0);
+                    float grade = source.y;
+                    float2 offset = frac(i.worldPos.xz) - .5;
+                    int2 side = (int2)step(0.0, offset) * 2 - 1;
+                    float2 reach = abs(offset) + AshBoundaryWarp(i.uv, dx, dy);
+                    float2 blend = smoothstep(.20, .52, reach);
+                    float across = LikeAsh(tile + int2(side.x, 0), z, grade);
+                    float along = LikeAsh(tile + int2(0, side.y), z, grade);
+                    float corner = LikeAsh(tile + side, z, grade);
+                    float amount = lerp(lerp(source.x, across, blend.x), lerp(along, corner, blend.x), blend.y);
+                    deposit = float2(amount, grade);
                 }
-
-                float2 blend = float2(
-                    AshBoundaryBlend(frac(samplePoint.x)),
-                    AshBoundaryBlend(frac(samplePoint.y)));
-                float2 lower = lerp(
-                    CompanionAshAndContamination(x, y, z),
-                    CompanionAshAndContamination(x + 1, y, z),
-                    blend.x);
-                float2 upper = lerp(
-                    CompanionAshAndContamination(x, y + 1, z),
-                    CompanionAshAndContamination(x + 1, y + 1, z),
-                    blend.x);
-                float2 atmosphericLower = lerp(
-                    AtmosphericFalloutAshAndContamination(x, y, z),
-                    AtmosphericFalloutAshAndContamination(x + 1, y, z),
-                    blend.x);
-                float2 atmosphericUpper = lerp(
-                    AtmosphericFalloutAshAndContamination(x, y + 1, z),
-                    AtmosphericFalloutAshAndContamination(x + 1, y + 1, z),
-                    blend.x);
-
-                return max(lerp(lower, upper, blend.y), lerp(atmosphericLower, atmosphericUpper, blend.y));
+                return deposit;
             }
 
             float CoverageForAsh(float ash)
@@ -556,7 +554,7 @@ Shader "Wildfire/AshOverlay"
                 float2 dy = ddy(i.uv);
                 bool useCompanionAsh = _UseCompanionAsh > 0.5 && i.uv2.x >= 0.0;
                 float2 deposit = useCompanionAsh
-                    ? FeatheredCompanionAsh(i.worldPos, (int)floor(i.uv2.y + 0.5))
+                    ? FeatheredAsh(i, dx, dy)
                     : float2(saturate(i.color.a), 0.0);
                 UNITY_BRANCH
                 if (deposit.x <= 0.0) return 0.0;
@@ -570,9 +568,16 @@ Shader "Wildfire/AshOverlay"
                 float depth = smoothstep(.33, 1.0, deposit.x);
                 float threshold = 1.0 - CoverageForAsh(deposit.x) * lerp(1.0, .87, depth) + (.5 - gaps) * .30;
                 float coverage = smoothstep(threshold - _CoverageSoftness, threshold + _CoverageSoftness, mask);
-                float opacity = lerp(.65, 1.0, smoothstep(.17, .69, gaps));
+                // Leave a broken core even where the mask removes a thin drift.
+                float2 local = frac(i.worldPos.xz) - .5;
+                float2 shift = (float2(ash, mask) - .5) * .19;
+                float edge = length((local + shift) * float2(1.1, .87)) + (.5 - gaps) * .21;
+                float core = 1.0 - smoothstep(.095, .26, edge);
+                coverage = max(coverage, core);
+                float opacity = lerp(.65, 1.0, max(core, smoothstep(.17, .69, gaps)));
                 float3 mineral = lerp(float3(.49, .45, .42), float3(.92, .90, .83), ash);
-                mineral *= lerp(1.0, float3(.46, .61, .19), saturate(deposit.y));
+                float3 tainted = lerp(float3(.32, .22, .38), float3(.78, .60, .86), ash);
+                mineral = lerp(mineral, tainted, deposit.y);
                 return fixed4(mineral * i.effectData.rgb, saturate(coverage * _MaxOpacity * opacity));
             }
             ENDCG

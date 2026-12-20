@@ -10,7 +10,7 @@ assignees: ''
 
 **What happened?**
 
-What did you expect instead? Include a cropped screenshot for a visual problem.
+What did you expect instead? If a video won't attach, describe what changed or add cropped before and after screenshots. Keep logs and saves private.
 
 **How can we reproduce it?**
 

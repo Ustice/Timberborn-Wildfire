@@ -17,9 +17,9 @@ internal readonly record struct NearbyAsh(int Index, int DistanceSquared, byte S
 
 internal readonly record struct AshGatheringArea(FireGrid Grid, int X, int Y, int Z, IReadOnlyList<uint> Transport)
 {
-    internal int? IndexOf(Vector3Int tile) =>
-        (uint)tile.x < Grid.Width && (uint)tile.y < Grid.Height && (uint)tile.z < Grid.Depth
-            ? Grid.ToIndex(tile.x, tile.y, tile.z) : null;
+    internal static int? IndexOf(FireGrid grid, Vector3Int tile) =>
+        (uint)tile.x < grid.Width && (uint)tile.y < grid.Height && (uint)tile.z < grid.Depth
+            ? grid.ToIndex(tile.x, tile.y, tile.z) : null;
 
     internal NearbyAsh? AtCenter(TimberbornAshFieldEntry entry) =>
         ReadCurrent(entry) is { DistanceSquared: 0 } deposit && deposit.Loose(entry) is { Strength: > 0 } loose
@@ -77,7 +77,7 @@ internal readonly record struct AshGatheringArea(FireGrid Grid, int X, int Y, in
             {
                 while (_positions.MoveNext())
                 {
-                    if (_area.IndexOf(_positions.Current) is not { } index || !_lookup.TryGetValue(index, out entry) ||
+                    if (IndexOf(_area.Grid, _positions.Current) is not { } index || !_lookup.TryGetValue(index, out entry) ||
                         !_candidates.Accepts(entry.Quality) || _area.ReadCurrent(entry) is not { } found) continue;
                     deposit = found;
                     return true;

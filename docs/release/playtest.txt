@@ -181,18 +181,19 @@ height controls how far it opens. It does not guarantee a reserve.
 After the smoke clears
 
 Look at the same burned patch in daylight and at night. Can you tell
-pale ash from the darker scorch marks at settlement zoom? Look for a
-green tint on contaminated ash and a full brown square under a plant
-after a farmer applies fertilizer. Lower the visible level below the
-burn and check that the marks disappear with the ground.
+pale fertile ash, violet contaminated ash and dark scorch marks apart
+at settlement zoom? A farmer's fertilizer covers a whole brown square.
+Lower the visible level below the burn. The marks should disappear.
 
 Can you pick out burned trees and roofs from that distance? Zoom in
 to check the bark and the seams between boards. Windows and painted
 trim should keep their color.
 
-Click loose ash on bare ground. Check the amount and decay timer in
-the side panel. Use the eye to find that tile again. Scorched ground
-can stay dark after you clear a stump. The heat stain fades over time.
+Hover over loose ash on bare ground, click it and move the pointer away.
+The selected tile should stay lit. The timer counts down to the loss
+of one unit every 15 days for fertile ash and 30 for contaminated ash.
+Pause with one pile selected. Its count and timer should stay the same.
+Scorched ground can stay dark after you clear a stump.
 
 Try placing a platform over loose ash with bare ground beside it.
 After you place the site and resume play, the pile should shift to
@@ -245,7 +246,9 @@ Check existing reports first. GitHub issues are public.
 Include the ZIP filename, Timberborn and macOS versions, Mac model, faction,
 population and game speed. What did you expect? What happened? A short
 recording or screenshot helps. For pauses, mention whether a fire was
-active. Please keep your saves and logs private.
+active. Please keep your saves and logs private. If a video won't
+attach, describe what happens or include cropped before and after
+screenshots. Private testers can send files directly to their host.
 
 To return to your regular game, quit Timberborn, move the test folder out
 of Mods, restore your prior mod setup and use the untouched original save.

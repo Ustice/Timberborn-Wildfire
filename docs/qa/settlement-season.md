@@ -3958,3 +3958,23 @@ instead of 5. In both runs the farmer applied the dose 16 native
 ticks after pickup at fire step 1,184 with identical ash fields.
 The extra tick before dawn brought growth to 25.84 percentage points
 in the reload. This measures one plant over one day.
+
+### December 20 · Following a selected ash deposit
+
+On Mac Experimental .130, selecting adjacent deposits while paused
+showed different counts and timers. Holding either selection kept the
+same count and time. We found no decay while paused in this replay.
+The shader blended the contamination of neighboring cells, so weakly
+contaminated ash could look fertile.
+
+With the candidate, we checked the same ground in daylight and at
+night. The cursor lit up loose ash. Clicking a fertile pile and then
+a contaminated pile moved the highlight with the panel. The selected
+tile stayed lit when the cursor moved over the panel. Lowering the
+cutaway below the deposit cleared both. A dead birch still took click
+priority over ash at its roots.
+
+In a separate Iron Teeth settlement, the flag locator reached both
+nearby tiles. The gatherer moved three of 41 units into storage by dawn.
+Reloading after the first pickup restored the worker's cargo and reserved
+space, then delivered one unit without a second withdrawal.

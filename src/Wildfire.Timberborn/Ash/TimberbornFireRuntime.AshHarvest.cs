@@ -14,10 +14,15 @@ public sealed partial class TimberbornFireRuntime
         return new(grid, center.x, center.y, center.z, field.TransportFields);
     }
 
+    // Hover runs every input frame. Only a click or an open panel needs
+    // to validate the sparse index against the current transport field.
+    internal bool HasLooseAsh(Vector3Int tile) =>
+        InitializedGrid is { } grid && _ashFieldService.HasLooseAsh(grid, tile);
+
     internal AshDepositReading? LooseAshAt(Vector3Int tile)
     {
         if (!IsWildfireEnabled() || GatheringArea(tile) is not { } area ||
-            area.IndexOf(tile) is not { } index) return null;
+            AshGatheringArea.IndexOf(area.Grid, tile) is not { } index) return null;
         if (!_ashFieldService.TryGetEntry(index, out var entry) || area.AtCenter(entry) is not { } loose)
             return null;
         return new(loose.Strength, loose.Contamination > 0, entry.UpdatedDayNumber, entry.DecayInterval);

@@ -64,6 +64,10 @@ public sealed class TimberbornAshFieldService
         return _entries.TryGetValue(cellIndex, out entry);
     }
 
+    internal bool HasLooseAsh(FireGrid grid, Vector3Int tile) =>
+        AshGatheringArea.IndexOf(grid, tile) is { } index && _entries.TryGetValue(index, out var entry) &&
+        !entry.IsActiveSource && entry.LooseStrength > 0;
+
     public TimberbornAshGrowthBonusRequest[] CaptureGrowthRequests() => _entries.Values
         .Where(static entry => entry.GrantsGrowth)
         .Select(static entry => new TimberbornAshGrowthBonusRequest(

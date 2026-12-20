@@ -18,7 +18,7 @@ The [Mac installer](scripts/playtest/Update-Wildfire.command) downloads the late
 
 The installer checks Steam’s library list, including games on external drives. If it asks you to confirm the branch, check **Game Versions & Betas** in Steam first. Type `y` and press Return only when Experimental is selected and the update is complete. Press Return alone to cancel.
 
-Enable **Wildfire** in Mods and restart if prompted. Use a separate save. For a manual install, the [download page](https://ustice.github.io/Timberborn-Wildfire/playtest/) links to the matching guide and [earlier builds](https://github.com/Ustice/Timberborn-Wildfire/releases). Include the build number and Steam branch in bug reports. Keep saves and logs private.
+Enable **Wildfire** in Mods and restart if prompted. Use a separate save. For a manual install, the [download page](https://ustice.github.io/Timberborn-Wildfire/playtest/) links to the matching guide and [earlier builds](https://github.com/Ustice/Timberborn-Wildfire/releases). [Report a problem](docs/release/support.md) with the build number and Steam branch. Keep saves and logs private.
 
 For the Folktails, try **Water → Misting Tower** beside a busy path. The operator uses water to cool the street and settle smoke as ash. [See how to aim it and protect drinking water](docs/firefighting.md#keeping-a-street-clear).
 
