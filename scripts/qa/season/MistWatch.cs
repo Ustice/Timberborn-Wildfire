@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Timberborn.BlockObjectTools;
 using Timberborn.Automation;
 using Timberborn.AutomationBuildings;
 using Timberborn.CameraSystem;
@@ -30,7 +31,7 @@ namespace Wildfire.Research;
 
 public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
     TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera,
-    PlayerClock clock, MistFragment panel, ILoc loc)
+    PlayerClock clock, MistFragment panel, ILoc loc, PreviewFactory previews)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("mist"));
@@ -149,6 +150,8 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
                 BuildStreet();
             if (!tower) throw new InvalidDataException("No tower");
             if (protect) tower.SetReserve(200);
+            if (fresh) district.CheckAirPreview(previews, "Wildfire.MistTower.Folktails",
+                new Vector3Int(25, 25, 3), new Vector3Int(25, 25, 4), "Wildfire.MistTower.NoGround");
             selection.Select(tower);
             camera.RestoreState(new CameraState(new Vector3(26, 4, 26), .4f, 6, 35));
             Debug.Log("MIST coverage " + string.Join(",", tower.GetComponent<MistRange>().GetBlocksInRange()));

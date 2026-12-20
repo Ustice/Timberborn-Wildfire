@@ -28,7 +28,7 @@ public sealed class MistRangeTests
         });
         var water = NativePersistenceProxy.Create(T("WaterSystem.IThreadSafeWaterMap"), (m, args) =>
             m.Name == "CellIsUnderwater" ? flooded && At(3).Equals(args[0]) : throw new InvalidOperationException(m.Name));
-        var range = Activator.CreateInstance(Mod("Mist.MistRange"), terrain, water, levels)!;
+        var range = Activator.CreateInstance(Mod("Mist.MistRange"), terrain, water, levels, null)!;
         object[] Outline() => ((IEnumerable)Call(range, "VisibleStrip", At(-1), At(1, 0))).Cast<object>().ToArray();
 
         Assert.Equal([At(0), At(4)], Outline());
@@ -37,5 +37,7 @@ public sealed class MistRangeTests
         ceiling = 3;
         Assert.Empty(Outline());
         Assert.True((bool)Call(range, "CanSpray", At(3)));
+        Assert.True((bool)Call(range, "HasGround", At(-1), At(1, 0)));
+        Assert.False((bool)Call(range, "HasGround", At(0, 6), At(1, 0)));
     }
 }

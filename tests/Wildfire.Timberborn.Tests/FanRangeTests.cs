@@ -25,7 +25,7 @@ public sealed class FanRangeTests
             m.Name == "AnyObjectAt" ? At(building).Equals(args[0]) : throw new InvalidOperationException(m.Name));
         var water = NativePersistenceProxy.Create(T("WaterSystem.IThreadSafeWaterMap"), (m, args) =>
             m.Name == "CellIsUnderwater" ? At(flood).Equals(args[0]) : throw new InvalidOperationException(m.Name));
-        var range = Activator.CreateInstance(Mod("Fan.FanRange"), terrain, blocks, water, null)!;
+        var range = Activator.CreateInstance(Mod("Fan.FanRange"), terrain, blocks, water, null, null)!;
         void Check(int length)
         {
             var line = Call(range, "OpenLine", At(0), Vector(dx, dy, 0));

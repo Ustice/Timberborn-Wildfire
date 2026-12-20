@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Timberborn.BlockObjectTools;
 using Timberborn.Buildings;
 using Timberborn.BuilderPrioritySystem;
 using Timberborn.Carrying;
@@ -25,7 +26,7 @@ namespace Wildfire.Research;
 
 public sealed partial class FanWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
     TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera,
-    PlayerClock clock)
+    PlayerClock clock, PreviewFactory previews)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("fan"));
@@ -94,6 +95,8 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
                 if (drive.Paused != (mode == "resume")) throw new InvalidDataException("Wrong saved wheel state");
                 if (mode is not ("share" or "resume")) ConnectSensor();
             }
+            if (mode == "wheel") district.CheckAirPreview(previews, "Wildfire.SmokeFan.IronTeeth",
+                new Vector3Int(70, 56, 16), new Vector3Int(70, 55, 16), "Wildfire.SmokeFan.NoOutlet");
             selection.Select(fan);
             camera.RestoreState(new CameraState(new Vector3(70.5f, 16, 57), .5f, 6, 39));
             rotor = fan.Transform.Find("#Finished/Rotor");

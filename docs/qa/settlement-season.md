@@ -3978,3 +3978,17 @@ In a separate Iron Teeth settlement, the flag locator reached both
 nearby tiles. The gatherer moved three of 41 units into storage by dawn.
 Reloading after the first pickup restored the worker's cargo and reserved
 space, then delivered one unit without a second withdrawal.
+
+### December 20 · Smoke management placement warnings
+
+On Mac Experimental we moved the same native building preview from a
+working position to an ineffective one and back. The Smoke Fan warned
+when pointed at a two-block-high fan on the next tile. The Misting Tower
+warned one level above its street. Both messages cleared on return.
+These checks read Timberborn’s preview validator, independently of
+other placement restrictions and the final tooltip layout.
+
+The finished fan reached five air cells at 50 HP, with four path tiles
+in the outline. The tower still covered six paths. Its operator waited
+at a reserve of 200, fetched four water when permitted and spent one
+on a spray with the reserve at 40.

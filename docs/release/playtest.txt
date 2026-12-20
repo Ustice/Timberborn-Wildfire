@@ -71,6 +71,10 @@ to prevent a spark from the selected plant or workshop?
 
 Try a small fire
 
+Try rotating a Smoke Fan toward a wall or placing a Misting Tower
+above a canal. Does the warning clear when you move to a usable site?
+You can still place the building if you plan to clear the way later.
+
 As Folktails, try Water → Misting Tower beside a busy path. Rotate it
 to cover the path. An operator fetches water and sprays when the street
 gets hot or smoke can settle. Set a district water reserve to protect

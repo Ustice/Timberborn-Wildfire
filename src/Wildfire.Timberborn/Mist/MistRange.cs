@@ -1,8 +1,7 @@
-using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
-using Timberborn.BuildingRange;
 using Timberborn.LevelVisibilitySystem;
+using Timberborn.Localization;
 using Timberborn.TerrainSystem;
 using Timberborn.WaterSystem;
 using UnityEngine;
@@ -13,20 +12,21 @@ namespace Wildfire.Timberborn.Mist;
 
 // Placement and the live tower share a single strip centred on the two
 // front pillars. The door occupies one of the two middle tiles.
-public sealed class MistRange : BaseComponent, IBuildingWithRange
+public sealed class MistRange : AirflowRange
 {
     private readonly ITerrainService _terrain;
     private readonly IThreadSafeWaterMap _water;
     private readonly ILevelVisibilityService _levels;
 
-    public MistRange(ITerrainService terrain, IThreadSafeWaterMap water, ILevelVisibilityService levels)
+    public MistRange(ITerrainService terrain, IThreadSafeWaterMap water, ILevelVisibilityService levels,
+        ILoc loc) : base(loc, "Wildfire.MistTower.NoGround")
     {
         _terrain = terrain;
         _water = water;
         _levels = levels;
     }
 
-    public string RangeName => "Wildfire.MistTower.Street";
+    public override string RangeName => "Wildfire.MistTower.Street";
 
     internal bool TryLine(out Vector3Int start, out Vector3Int across)
     {
@@ -55,7 +55,7 @@ public sealed class MistRange : BaseComponent, IBuildingWithRange
             !_terrain.Underground(head) && !_water.CellIsUnderwater(floor);
     }
 
-    public IEnumerable<Vector3Int> GetBlocksInRange() =>
+    public override IEnumerable<Vector3Int> GetBlocksInRange() =>
         TryLine(out var first, out var across) ? VisibleStrip(first, across) : Array.Empty<Vector3Int>();
 
     internal IEnumerable<Vector3Int> VisibleStrip(Vector3Int first, Vector3Int across)
@@ -68,5 +68,12 @@ public sealed class MistRange : BaseComponent, IBuildingWithRange
         }
     }
 
-    public IEnumerable<BaseComponent> GetObjectsInRange() => Array.Empty<BaseComponent>();
+    protected override bool HasCoverage() => TryLine(out var first, out var across) && HasGround(first, across);
+
+    internal bool HasGround(Vector3Int first, Vector3Int across)
+    {
+        for (int i = 0; i < MistCurtain.Width; ++i)
+            if (CanSpray(first + across * i)) return true;
+        return false;
+    }
 }

@@ -1576,6 +1576,13 @@ would preserve special entrance or transport behavior.
 
 ### Folktails misting tower
 
+Use a player kit with placement warnings for the tower and fan setup
+trials. The observer moves one native preview from the street to an
+unusable position and back. It reads the range validator directly,
+independently of other placement rules. Check for `AIR_PREVIEW` in
+the private game log. The tower moves one level above its ground.
+The fan moves behind its two-block-high neighbor in the wheel trial.
+
 Use the pinned package, compute bundle and day 80 opening with
 `mist.ts <trial> reserve` to check both refilling and spraying. Run
 `reload` from the paid checkpoint. Run `reserved` and `limited` from

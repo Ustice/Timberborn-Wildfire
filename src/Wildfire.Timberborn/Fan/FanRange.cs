@@ -1,10 +1,10 @@
-using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
-using Timberborn.BuildingRange;
+using Timberborn.Localization;
 using Timberborn.TerrainSystem;
 using Timberborn.WaterSystem;
 using UnityEngine;
 using Wildfire.Core;
+using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Timberborn.Fan;
 
@@ -16,14 +16,15 @@ internal readonly record struct FanLine(Vector3Int First, Vector3Int Direction, 
 
 // The fan blows horizontally at head height, including over trenches.
 // Use the same obstruction test for the range outline and the simulation.
-public sealed class FanRange : BaseComponent, IBuildingWithRange
+public sealed class FanRange : AirflowRange
 {
     private readonly ITerrainService _terrain;
     private readonly IBlockService _blocks;
     private readonly IThreadSafeWaterMap _water;
     private readonly StackableBlockService _surfaces;
 
-    public FanRange(ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, StackableBlockService surfaces)
+    public FanRange(ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, StackableBlockService surfaces,
+        ILoc loc) : base(loc, "Wildfire.SmokeFan.NoOutlet")
     {
         _terrain = terrain;
         _blocks = blocks;
@@ -31,7 +32,7 @@ public sealed class FanRange : BaseComponent, IBuildingWithRange
         _surfaces = surfaces;
     }
 
-    public string RangeName => "Wildfire.SmokeFan.Air";
+    public override string RangeName => "Wildfire.SmokeFan.Air";
 
     public int Trace(Span<Vector3Int> cells)
     {
@@ -62,7 +63,7 @@ public sealed class FanRange : BaseComponent, IBuildingWithRange
         return new(first, direction, FanDraft.Reach);
     }
 
-    public IEnumerable<Vector3Int> GetBlocksInRange()
+    public override IEnumerable<Vector3Int> GetBlocksInRange()
     {
         var line = CurrentLine();
         if (line.Count == 0) yield break;
@@ -79,5 +80,5 @@ public sealed class FanRange : BaseComponent, IBuildingWithRange
         }
     }
 
-    public IEnumerable<BaseComponent> GetObjectsInRange() => Array.Empty<BaseComponent>();
+    protected override bool HasCoverage() => CurrentLine().Outlet.HasValue;
 }

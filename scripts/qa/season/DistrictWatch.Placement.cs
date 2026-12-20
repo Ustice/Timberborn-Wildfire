@@ -1,6 +1,8 @@
 using System.IO;
 using System.Linq;
+using Timberborn.BlockObjectTools;
 using Timberborn.BlockSystem;
+using Timberborn.BuildingRange;
 using Timberborn.Buildings;
 using Timberborn.BuildingsNavigation;
 using Timberborn.Coordinates;
@@ -12,6 +14,30 @@ namespace Wildfire.Research;
 
 public sealed partial class DistrictWatch
 {
+    // Exercise the native preview independently of the finished building.
+    // Moving the same ghost back to a usable site must clear the warning.
+    internal void CheckAirPreview(PreviewFactory previews, string name, Vector3Int open, Vector3Int blocked, string key)
+    {
+        var spec = templates.GetTemplate(name).Blueprint.Specs.OfType<PlaceableBlockObjectSpec>().Single();
+        var preview = previews.Create(spec);
+        if (preview.GetComponent<IBuildingWithRange>() is not IPreviewValidator range)
+            throw new InvalidDataException($"Missing {name} placement check");
+        var warning = loc.T(key);
+        if (string.IsNullOrWhiteSpace(warning) || warning == key)
+            throw new InvalidDataException($"Missing {key} localization");
+        void Check(Vector3Int site, bool expected)
+        {
+            preview.Reposition(new Placement(site));
+            if (range.IsValid(out var message) != expected || message != (expected ? string.Empty : warning))
+                throw new InvalidDataException($"Unexpected {name} range at {site}: {message}");
+        }
+        Check(open, true);
+        Check(blocked, false);
+        Check(open, true);
+        preview.Hide();
+        Debug.Log($"AIR_PREVIEW {name} warning={warning} cleared=True");
+    }
+
     internal BlockObject StartSite(string name, Vector3Int position)
     {
         var placement = new Placement(position);

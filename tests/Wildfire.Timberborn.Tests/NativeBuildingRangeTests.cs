@@ -42,9 +42,14 @@ public sealed class NativeBuildingRangeTests
         var types = f.Components($"{building}.{faction}", f.Mod.GetType($"Wildfire.Timberborn.{spec}")!,
             providerType.GetMethod("Get")!.Invoke(provider, null)!, f.NativeModule("RangedEffectBuildingUI"));
         var contract = f.T("Timberborn.BuildingRange", "IBuildingWithRange");
-        Assert.Single(types, contract.IsAssignableFrom);
-        Assert.Contains(f.Mod.GetType($"Wildfire.Timberborn.{rangeType}")!, types);
+        var range = Assert.Single(types, contract.IsAssignableFrom);
+        Assert.Equal(f.Mod.GetType($"Wildfire.Timberborn.{rangeType}"), range);
         Assert.Single(types, t => t == f.T("Timberborn.RangedEffectBuildingUI", "BuildingWithRangePreviewUpdater"));
+        if (building is "SmokeFan" or "MistTower")
+        {
+            Assert.True(f.T("Timberborn.BlockSystem", "IPreviewValidator").IsAssignableFrom(range));
+            Assert.False(f.T("Timberborn.BlockSystem", "IBlockObjectValidator").IsAssignableFrom(range));
+        }
         if (building == "SmokeFan")
         {
             var marker = Assert.Single(types, t => t == f.Mod.GetType("Wildfire.Timberborn.Fan.FanOutletMarker"));
