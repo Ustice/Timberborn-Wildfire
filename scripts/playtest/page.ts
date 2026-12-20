@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.116", "Gatherer Flags now count and collect ash inside the highlighted area. Leave priority unset in a burned grove to check that workers keep collecting without an idle warning between trips."],
   ["0.1.0.115", "Select a Fire Bell during a fire. It now lists only active trips. Compare the returning volunteers’ blue buckets with Water at bell, which counts water already stored there."],
   ["0.1.0.114", "Watch off-duty beavers near fire. They check their walks for danger and can leave a risky spot before their usual wait ends."],
   ["0.1.0.112", "Listen to a fire up close and zoom out. Hover over a good at the Herbalist or another workshop to see its fire hazard."],

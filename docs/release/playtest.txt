@@ -161,9 +161,10 @@ height controls how far it opens. It does not guarantee a reserve.
 After the smoke clears
 
 Select a nearby Gatherer Flag. If you see “Find fertile ash”, click it
-to locate the nearest loose deposit. If it’s on an unreachable ledge,
-click again to see the next site. Leave priority unset and watch the
-gatherer bring back loose ash alongside ordinary plant work. Try a
+to locate a loose deposit in the highlighted area. Two flags covering
+the same tiles should count the same ash while paused. Leave priority
+unset and watch a gatherer make consecutive trips in a burned grove.
+“Nothing to do in range” should stay off between pickups. Try a
 specific ash priority to limit pickups to that grade.
 
 To collect contaminated ash, look for an isolated tree where a badtide

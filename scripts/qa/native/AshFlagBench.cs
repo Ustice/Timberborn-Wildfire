@@ -134,6 +134,13 @@ internal static class AshFlagBench
         ash.SyncFromTransportFields(2, board.Air);
         Require(Refresh() == "Stock 0/20" && panel.StorageTip().Contains("Automatic") && view.Query<Button>().ToList().Single(Visible).text == "Find 1",
             "Loose and protected ash must be separate");
+        var otherCenter = new Vector3Int(3, 2, 1);
+        Require(runtime.SurveyAsh(otherCenter, range.GetRange(), null) is { Fertile: 1, Protected: 2 },
+            "Moving the flag within an identical terrain range changed the count");
+        tiles.Remove(new Vector3Int(3, 3, 1));
+        Require(Refresh() == "", "A deposit outside the current terrain range remained visible");
+        tiles.Add(new Vector3Int(3, 3, 1));
+        Require(Refresh() == "Stock 0/20", "A newly accessible deposit remained hidden");
         priority.PrioritizeGatherable(Choice("BlueberryBush"));
         Require(Refresh() == "Stock 0/20" && panel.StorageTip().Contains("Plants first"), "Stale automatic order");
         priority.PrioritizeGatherable(Choice("ContaminatedAshField"));

@@ -153,7 +153,7 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
         }
         // A ground marker remains valid until the worker picks up the unit.
         // Earlier builds targeted a falling particle that settled on step one.
-        if (!checkedMarker && inspection > 360 && (delivered || label == "hidden" || inspection > 1200))
+        if (!checkedMarker && inspection > 360 && (delivered || label == "hidden"))
         {
             bool pinned = status.panel.visualTree.Q<VisualElement>("WildfireAshLocator") != null;
             if (delivered && pinned) throw new InvalidDataException("Obsolete locator survived delivery");

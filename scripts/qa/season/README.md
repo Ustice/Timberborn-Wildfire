@@ -1306,6 +1306,14 @@ One kohlrabi tile may become bare before the first return. Run
 `bun scripts/qa/season/ash.ts ORDINARY_TRIAL ordinary-return` with the
 same updated package to reload the worker mid-delivery.
 
+Run `bun scripts/qa/season/ash.ts GROVE ash-only` to reproduce a flag with
+no priority and no plants. In the disposable copy the observer clears the
+flag’s plant cache once. The settlement keeps its plants, and a later range
+refresh can restore them to the flag. Check the native warning on every
+phase or warning change through the final deposit. The terrain outline
+includes the farther ground tile at (70, 53, 16) and excludes the airborne
+unit at (65, 54, 17). Check the two camera targets against that outline.
+
 With a pinned player package, run `bun scripts/qa/season/ash.ts GROVE survey`
 and `bun scripts/qa/season/ash.ts GROVE berries` against the same unedited
 Iron Teeth day 218 archive. The first gives the flag fertile ash priority.

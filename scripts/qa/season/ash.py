@@ -95,11 +95,12 @@ def check_settling(folder, start):
     return settled
 
 
-def check_survey(log):
+def check_survey(log, *, legacy=False):
     readings = re.findall(r"^ASH_FOCUS frame=(\d+) target=\(([^)]+)\)", log, re.M)
     targets = [(int(frame), tuple(map(float, position.split(", ")))) for frame, position in readings]
     near = (66.5, 16, 51.5)
-    first, second = (near, (70.5, 16, 53.5)) if "ASH_RANGE " in log else ((65.5, 17, 54.5), near)
+    original = legacy or "ASH_RANGE " not in log
+    first, second = ((65.5, 17, 54.5), near) if original else (near, (70.5, 16, 53.5))
     if "ASH_RANGE " in log:
         require("ASH_RANGE ground=True far=True above=False" in log, "Unexpected native range")
     require(targets == [(30, (59.5, 16, 65.5)), (110, first), (190, second), (270, first)],
@@ -110,6 +111,19 @@ def check_survey(log):
     require(reports and "Find fertile ash  ·  2 nearby" in reports[0] and "protected" not in reports[0].lower() and "Ash storage  0/20" in reports[0]
             and any("Next fertile ash  ·  2 nearby" in line for line in reports), "Wrong flag counts or locator")
     return reports
+
+
+def check_work_warning(log):
+    # Timberborn can restore the berries on a subsequent range refresh.
+    rows = re.findall(r"^ASH_ONLY revision=\d+ phase=(\w+) stored=(\d+) warning=(\w+)$", log, re.M)
+    departures = [i for i, row in enumerate(rows) if row[0] == "Approaching"]
+    require("ASH_ONLY plants=" in log and len(departures) >= 2, "Missing consecutive default trips")
+    deliveries = sum(phase == "Returning" for phase, _, _ in rows)
+    require(deliveries == len(departures), "Missing collected ash")
+    finish = ("Idle", str(deliveries), "True")
+    require(finish in rows, "Idle warning did not return after depletion")
+    require(all(warning == "False" for _, _, warning in rows[departures[0]:rows.index(finish)]),
+            "No-work status interrupted consecutive ash trips")
 
 
 def check_trips(folder, start, end, log):
@@ -177,21 +191,12 @@ def audit(folder, source, *, blocked=False):
             state = Reading(file, 128)
             print(tag, state.tick, "field", field(state), "flag", stock(world(file)[1]))
     if ordinary or mode in ("survey", "berries"):
-        reports = check_survey(observed)
+        reports = check_survey(observed, legacy=mode == "ordinary-before")
         start = check_settling(folder, start)
         if ordinary:
             produce = re.findall(r"^ASH_BERRIES amount=([1-9]\d*) stock=[1-9]\d* type=Produced$", observed, re.M)
             if mode == "ash-only":
-                # A later range refresh can restore berries. Test the interval
-                # from the first empty plant search to the next assignment.
-                changes = re.findall(r"^ASH_ONLY revision=\d+ phase=(\w+) stored=(\d+) warning=(\w+)$", observed, re.M)
-                first = changes.index(("Approaching", "0", "False"))
-                second = changes.index(("Approaching", "1", "False"))
-                require("ASH_ONLY plants=" in observed and first < second and
-                        all(warning == "False" for _, _, warning in changes[first:second]),
-                        "No-work status interrupted two consecutive ash trips")
-                require(any(phase == "Idle" and warning == "True" for phase, _, warning in changes[second:]),
-                        "Genuine no-work status did not return after the last trip")
+                check_work_warning(observed)
             else:
                 require(produce, "Expected native berry gathering alongside the ash opportunity")
             print("Berries produced", sum(map(int, produce)))

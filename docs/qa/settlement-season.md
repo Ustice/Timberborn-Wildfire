@@ -3348,3 +3348,30 @@ and route button remained visible. Across 54 panel changes, idle phases
 stayed hidden. The first three deposits left Water at bell at 0/3.
 It rose to 1/3 at step 77 and 2/3 at 98. By dawn the crew had drawn 15
 buckets from shore, thrown five, deposited ten and kept none.
+
+### Civilian traffic on the delayed warehouse release
+
+On public Mac .115 the gate opened after step 15 and water reached the
+paper at 17. The [traffic observer](../../scripts/qa/season/README.md#traffic-during-an-active-fire)
+sampled the 100 original residents for 250 consecutive fire steps. Of the
+41 exposed residents, 30 moved from clear ground onto a tile that was
+already hazardous at the previous sample. The 44 recorded entries included
+20 on inventory errands, 16 seeking sleep, five seeking an attraction and
+three carrying goods. At 35 entries the final path corner was clear.
+These are sampled entries, not injuries or proof that an alternate route
+existed. The player build still uses native routing for these trips.
+
+### Ash gathering without plant targets
+
+In the [ash-only comparison](../../scripts/qa/season/README.md#find-and-collect-ash-at-the-gatherer-flag)
+the day 218 flag kept its default priority. The observer cleared the flag’s
+plant list once. On .115 the first deposit at step 34 raised the native idle
+warning. The next ash job cleared it at 37. In the .116 candidate, at both 34
+and 61, each deposit and the next trip shared a step. The warning
+appeared at 93 after the third delivery. The native plant list later
+refreshed and the gatherer brought back berries.
+
+The two versions initially showed two fertile units apiece. The .115 locator
+visited a falling unit above an oak. The candidate located both ground
+deposits, including the one beyond the old 16-tile radius. The native
+terrain range included both ground tiles and excluded the suspended unit.
