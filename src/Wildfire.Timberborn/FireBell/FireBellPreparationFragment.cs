@@ -1,7 +1,6 @@
 using Timberborn.TooltipSystem;
 using Timberborn.CharacterModelSystem;
 using Timberborn.CoreUI;
-using Timberborn.CameraSystem;
 using Timberborn.SelectionSystem;
 using Timberborn.EntitySystem;
 using Wildfire.Timberborn.FireSafety;
@@ -34,7 +33,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
     private FireBrigadeWorkplace? _donor;
 
     private readonly FireBellMobilization _mobilization;
-    private readonly CameraService _camera;
+    private readonly WildfireCamera _camera;
     private readonly EntitySelectionService _selection;
     private Button _showVolunteer = null!;
     private readonly FireSafetyField _field;
@@ -42,7 +41,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
     private ApproachLocator _locator = null!;
     private ResponseFireLocator _fires = null!;
 
-    public FireBellPreparationFragment(ILoc loc, FireBellMobilization mobilization, FireSafetyField field, CameraService camera,
+    public FireBellPreparationFragment(ILoc loc, FireBellMobilization mobilization, FireSafetyField field, WildfireCamera camera,
         WardenTargetSelector targets, EntitySelectionService selection, BrigadeMarkers markers, ResourceMarker marker,
         ITooltipRegistrar tips)
     {
@@ -67,12 +66,12 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         _tips.Register(_status, BellDetails);
         _root.Add(_status);
         _fires = new(_loc, _targets, () => _bell is { Finished: true } post && post && post.Access.Accesses.Count > 0
-            ? post.Access.Accesses[0] : null, FireBellStation.ResponseRange, point => _camera.MoveTargetTo(point));
+            ? post.Access.Accesses[0] : null, FireBellStation.ResponseRange, _camera.Focus);
         _root.Add(_fires.Button);
         _showVolunteer = FirePanel.ActionButton(_loc.T("Wildfire.FireBell.ShowVolunteer"), ShowVolunteer);
         _showVolunteer.name = "WildfireShowVolunteer";
         _root.Add(_showVolunteer);
-        _locator = new(_loc, _field, point => _camera.MoveTargetTo(point));
+        _locator = new(_loc, _field, _camera.Focus);
         _root.Add(_locator.Button);
         _volunteers = AddToggle("Wildfire.FireBell.Volunteers");
         _volunteers.RegisterValueChangedCallback(change => _donor?.SetVolunteers(change.newValue));
@@ -85,7 +84,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
             _bell.AllowTankWater = change.newValue;
             UpdateFragment();
         });
-        _backup = new(_root, _loc, point => _camera.MoveTargetTo(point));
+        _backup = new(_root, _loc, _camera.Focus);
         ClearFragment();
         return _root;
     }
@@ -102,7 +101,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         var model = actor.GetComponent<CharacterModel>();
         var position = model && model.Model ? model.CameraTargetPosition : entity.GameObject.transform.position;
         _selection.Select(entity);
-        _camera.MoveTargetTo(position);
+        _camera.Focus(position);
     }
 
     private Toggle AddToggle(string key)

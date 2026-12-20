@@ -239,8 +239,10 @@ internal static class ApproachLocatorBench
             new NativeResourceCoordinator());
         var host = new GameObject("Bell panel");
         var keeper = new GameObject("Bell keeper");
-        var fragment = new FireBellPreparationFragment(loc, crew, field, camera, targets, null, new BrigadeMarkers(null, null),
-            new ResourceMarker(null, null, null, camera), Tips(loc));
+        var levels = AlertBench.Levels(map, 1);
+        var view = new WildfireCamera(camera, levels);
+        var fragment = new FireBellPreparationFragment(loc, crew, field, view, targets, null, new BrigadeMarkers(null, null),
+            new ResourceMarker(null, null, view), Tips(loc));
         var panel = fragment.InitializeFragment();
         root.Add(panel);
         try
@@ -372,7 +374,9 @@ internal static class ApproachLocatorBench
             Require(fire.style.display == DisplayStyle.Flex && fire.text == "Show fire · 1 tile burning", "No local fire at bell");
             using var focus = EventBase<NavigationSubmitEvent>.GetPooled();
             focus.target = fire;
+            Require(levels.MaxVisibleLevel == 1, "Bell refresh changed the cutaway");
             fire.SendEvent(focus);
+            Require(levels.MaxVisibleLevel == 3, "Bell left the burning tile hidden");
             Require(camera.Target == new Vector3(8.5f, 3, 4.5f), $"Wrong flame target {camera.Target}");
             var tank = panel.Q<Toggle>("Wildfire.FireBell.AllowTank");
             var caption = tank.Q<Label>();
@@ -400,6 +404,7 @@ internal static class ApproachLocatorBench
             using var click = EventBase<NavigationSubmitEvent>.GetPooled();
             click.target = show;
             show.SendEvent(click);
+            Require(levels.MaxVisibleLevel == 3, "A lower route hid the fire");
             Require(camera.Target == new Vector3(3.5f, 2, 4.5f), $"Wrong camera target {camera.Target}");
             station.Obstruction = null;
             fragment.UpdateFragment();

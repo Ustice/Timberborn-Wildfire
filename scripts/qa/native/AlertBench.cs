@@ -1,5 +1,7 @@
 using System.Runtime.Serialization;
 using Timberborn.CameraSystem;
+using Timberborn.LevelVisibilitySystem;
+using Wildfire.Timberborn.FireSafety;
 using Timberborn.Coordinates;
 using Timberborn.MapStateSystem;
 using Timberborn.QuickNotificationSystem;
@@ -16,6 +18,21 @@ namespace Wildfire.Research;
 
 internal static class AlertBench
 {
+    internal static ILevelVisibilityService Levels(MapSize map, int top)
+    {
+        var levels = (ILevelVisibilityService)FormatterServices.GetUninitializedObject(
+            typeof(ILevelVisibilityService).Assembly.GetType("Timberborn.LevelVisibilitySystem.LevelVisibilityService", true));
+        var events = new global::Timberborn.SingletonSystem.EventBus();
+        events.PostLoad();
+        Set(map, "<TotalSize>k__BackingField", map.TerrainSize);
+        Set(levels, "_mapSize", map);
+        Set(levels, "_eventBus", events);
+        Set(levels, "_isLoaded", true);
+        Set(levels, "_maxLevelHidingAnything", map.TerrainSize.z - 1);
+        Set(levels, "<MaxVisibleLevel>k__BackingField", top);
+        return levels;
+    }
+
     internal static void Run()
     {
         var host = new GameObject("Warning bench");
@@ -50,7 +67,9 @@ internal static class AlertBench
         Set(camera, "_mapSize", map);
         Set(camera, "_cameraServiceSpec", FormatterServices.GetUninitializedObject(
             typeof(CameraService).Assembly.GetType("Timberborn.CameraSystem.CameraServiceSpec", true)));
-        var focus = new TimberbornPlayerFireAlertCameraFocus(layout, camera, notifications);
+        var levels = Levels(map, 0);
+        var view = new WildfireCamera(camera, levels);
+        var focus = new TimberbornPlayerFireAlertCameraFocus(layout, view, notifications);
         var sink = new TimberbornPlayerFireAlertSink(focus, new UnityTimberbornFireLogSink());
         var grid = new FireGrid(12, 12, 4);
         focus.Load();
@@ -60,9 +79,14 @@ internal static class AlertBench
             sink.ConfigureGrid(grid);
             sink.PublishSmokeWarning(40, grid, new(1, 4, 1, false, RespiratoryHazard.Smoke, 2), "Coughing");
             sink.PublishSmokeWarning(41, grid, new(2, 4, 1, false, RespiratoryHazard.Smoke, 1), "Another cough");
+            Require(sink.SentWarningAt(40) && !sink.SentWarningAt(41), "Throttling lost the displayed warning tick");
+            Require(levels.MaxVisibleLevel == 0, "Smoke opened the cutaway without a click");
             CheckTarget("Coughing", new(1, 4, 1));
             sink.PublishSmokeWarning(42, grid, new(5, 2, 2, true, RespiratoryHazard.ContaminatedSmoke, 1), "Choking");
             CheckTarget("Choking", new(5, 2, 2));
+            Require(levels.MaxVisibleLevel == 2, "Smoke warning left the target hidden");
+            view.Focus(new Vector3(3, 2.25f, 4));
+            Require(levels.MaxVisibleLevel == 3, "A runner on stairs remained above the cutaway");
             notifications.SendWarningNotification("Choking");
             Require(label.pickingMode == PickingMode.Ignore, "Replacement retained stale focus");
             Debug.Log("BENCH smoke warnings focused both floors and released the shared alert");

@@ -1,6 +1,4 @@
 using Timberborn.AssetSystem;
-using Timberborn.CameraSystem;
-using Timberborn.LevelVisibilitySystem;
 using Timberborn.UILayoutSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -12,18 +10,16 @@ namespace Wildfire.Timberborn.FireSafety;
 public sealed class ResourceMarker
 {
     private readonly UILayout _layout;
-    private readonly ILevelVisibilityService _levels;
     private readonly IAssetLoader _assets;
-    private readonly CameraService _camera;
+    private readonly WildfireCamera _camera;
     private readonly VisualElement _pin;
     private readonly Image _icon;
     private readonly VisualElement _tip;
     private Vector3 _target;
 
-    public ResourceMarker(UILayout layout, ILevelVisibilityService levels, IAssetLoader assets, CameraService camera)
+    public ResourceMarker(UILayout layout, IAssetLoader assets, WildfireCamera camera)
     {
         _layout = layout;
-        _levels = levels;
         _assets = assets;
         _camera = camera;
         _pin = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -62,7 +58,7 @@ public sealed class ResourceMarker
             // Leave the pin in the native overlay if the layout has no outer layer.
             _pin.parent?.parent?.Insert(0, _pin);
         }
-        _camera.MoveTargetTo(target);
+        _camera.Focus(target);
         Track();
     }
 
@@ -73,7 +69,7 @@ public sealed class ResourceMarker
         if (_pin.parent == null) return;
         var camera = Camera.main;
         var point = camera ? camera.WorldToViewportPoint(_target) : Vector3.zero;
-        bool visible = point.z > 0 && _target.y <= _levels.MaxVisibleLevel &&
+        bool visible = point.z > 0 && _camera.IsVisible(_target) &&
             point.x is >= 0 and <= 1 && point.y is >= 0 and <= 1;
         var style = _pin.style;
         style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;

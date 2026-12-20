@@ -1,5 +1,4 @@
 using Timberborn.TooltipSystem;
-using Timberborn.CameraSystem;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Resources;
 using Timberborn.BaseComponentSystem;
@@ -21,14 +20,14 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     private Label _status = null!, _reason = null!, _reserve = null!, _foam = null!;
     private WardenStation? _station;
     private readonly VisualElementLoader _views;
-    private readonly CameraService _camera;
+    private readonly WildfireCamera _camera;
     private ApproachLocator _locator = null!;
     private ResponseFireLocator _fires = null!;
     private PreciseSlider _target = null!;
     private Label _targetLabel = null!;
 
     public WardenStationFragment(ILoc loc, NativeResourceCoordinator delivery, FireSafetyField field, VisualElementLoader views,
-        WardenTargetSelector targets, CameraService camera, ITooltipRegistrar tips)
+        WardenTargetSelector targets, WildfireCamera camera, ITooltipRegistrar tips)
     { _tips = tips; _loc = loc; _delivery = delivery; _field = field; _views = views; _targets = targets; _camera = camera; }
 
     public VisualElement InitializeFragment()
@@ -41,9 +40,9 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         _status = AddLabel("");
         _status.name = "WildfireWardenStatus";
         _fires = new(_loc, _targets, () => _station is { Finished: true } post && post && post.Access.Accesses.Count > 0
-            ? post.Access.Accesses[0] : null, WardenTargetSelector.ResponseRange, point => _camera.MoveTargetTo(point));
+            ? post.Access.Accesses[0] : null, WardenTargetSelector.ResponseRange, _camera.Focus);
         _root.Add(_fires.Button);
-        _locator = new(_loc, _field, point => _camera.MoveTargetTo(point));
+        _locator = new(_loc, _field, _camera.Focus);
         _root.Add(_locator.Button);
         _reason = AddLabel("");
         _reserve = AddLabel("");

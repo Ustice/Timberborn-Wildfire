@@ -1,5 +1,5 @@
 using Timberborn.QuickNotificationSystem;
-using Timberborn.CameraSystem;
+using Wildfire.Timberborn.FireSafety;
 using Timberborn.Coordinates;
 using Timberborn.SingletonSystem;
 using Timberborn.UILayoutSystem;
@@ -15,7 +15,7 @@ public sealed class TimberbornPlayerFireAlertCameraFocus : ILoadableSingleton,
     IUnloadableSingleton, ITimberbornPlayerNotificationSink
 {
     private readonly UILayout _layout;
-    private readonly CameraService _cameraService;
+    private readonly WildfireCamera _camera;
     private readonly QuickNotificationService _notifications;
     private readonly ITimberbornFireLogSink _logSink = new UnityTimberbornFireLogSink();
     private FireGrid? _grid;
@@ -24,11 +24,11 @@ public sealed class TimberbornPlayerFireAlertCameraFocus : ILoadableSingleton,
     private PickingMode _originalPicking;
     private int _cellIndex;
 
-    public TimberbornPlayerFireAlertCameraFocus(UILayout layout, CameraService cameraService,
+    public TimberbornPlayerFireAlertCameraFocus(UILayout layout, WildfireCamera camera,
         QuickNotificationService notifications)
     {
         _layout = layout;
-        _cameraService = cameraService;
+        _camera = camera;
         _notifications = notifications;
     }
 
@@ -97,7 +97,7 @@ public sealed class TimberbornPlayerFireAlertCameraFocus : ILoadableSingleton,
         {
             (int x, int y, int z) = grid.FromIndex(cellIndex);
             Vector3 worldPosition = CoordinateSystem.GridToWorldCentered(new Vector3Int(x, y, z));
-            _cameraService.MoveTargetTo(worldPosition);
+            _camera.Focus(worldPosition);
             _logSink.Info(
                 "wildfire_timberborn_player_fire_alert_focused " +
                 $"cell_index={cellIndex} " +
