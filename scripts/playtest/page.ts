@@ -1,6 +1,8 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.115", "Select a Fire Bell during a fire. It now lists only active trips. Compare the returning volunteers’ blue buckets with Water at bell, which counts water already stored there."],
+  ["0.1.0.114", "Watch off-duty beavers near fire. They check their walks for danger and can leave a risky spot before their usual wait ends."],
   ["0.1.0.112", "Listen to a fire up close and zoom out. Hover over a good at the Herbalist or another workshop to see its fire hazard."],
   ["0.1.0.111", "Shower bubbles drift up from the fur and pop independently. Watch a wash with soap, try pausing, then check an ordinary shower without soap."],
   ["0.1.0.110", "Click loose ash to check its grade and amount. Rebuild a cooled building with stock and find the goods in a nearby pile. Fire risk shows wind streaks and post counts. Burned plants leave dark ground beneath pale ash. The Shower preview explains soap."],

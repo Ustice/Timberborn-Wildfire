@@ -57,7 +57,8 @@ def check_panel(log, staffed, *, prepared=False):
                   and 0 < int(m[1]) <= 58]
         if prepared:
             require(any("collecting water at the shore" in s for s in active), "Missing shore dispatch")
-            require(any("delivering 1" in s for s in active), "Missing shore delivery")
+            require(any(re.search(r"\b(?:delivering 1|1 delivering)\b", s) for s in active),
+                    "Missing shore delivery")
             return
         for phase in ("collecting spare water", "carrying water", "returning from duty"):
             require(any(phase in s for s in active), "Missing staffed trip phase " + phase)

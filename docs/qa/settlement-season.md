@@ -3338,3 +3338,13 @@ uninterrupted run and 39 on reload. Both peaked at 12 burning cells.
 The last flames appeared at 99 and 100 respectively. The test checks
 continuity of the saved duties and accounts for every bucket. Later
 volunteer choices and the resulting fires can differ.
+
+### Active Fire Bell trips
+
+The .115 candidate DLLs and English text ran on the .114 Mac assets in
+the same shore-only trial. At step 20 the 1920×1080 panel fit
+“2 delivering · 1 returning with water” on one line. The smoke warning
+and route button remained visible. Across 54 panel changes, idle phases
+stayed hidden. The first three deposits left Water at bell at 0/3.
+It rose to 1/3 at step 77 and 2/3 at 98. By dawn the crew had drawn 15
+buckets from shore, thrown five, deposited ten and kept none.

@@ -33,6 +33,8 @@ Once the bakery catches, get water to the burning floor. Wheat flour burns immed
 
 The keeper stays at the bell to call volunteers. Select the **Fire Bell** to see bucket markers above its runners. An empty outline means the bucket is empty. A blue fill means the worker has water. If two volunteers share a path, their markers spread apart.
 
+The bell lists only active trips. **1 fetching · 2 delivering** means one volunteer is heading to water and two have full buckets. **Water at bell** counts the water stored in this building. A volunteer can also return an unused bucket to a tank, so that number can stay at zero even after a successful return.
+
 Click **Show volunteer** to find a runner even in smoke. The panel tells you whether the beaver is fetching water, delivering it or bringing an unused bucket back. Their regular workplace stays the same. When you deselect the crew, look for **yellow buckets with a dark zigzag**.
 
 Select a participating workplace to see how many assigned workers are away on brigade duty. Its **Show volunteer** button takes you to one of its own workers. The count clears when the last worker finishes the trip.

@@ -42,6 +42,15 @@ class WarehousePanelTests(TestCase):
         with self.assertRaisesRegex(ValueError, "open bell"):
             check_panel(WATCH.split("WAREHOUSE_PANEL tick=211")[0], False)
 
+    def test_active_shore_delivery_must_be_visible(self):
+        watch = WATCH.split("BELL_LINK tick=84")[0]
+        staff = " / Staffed workplaces 9/58 · Water at bell 0/3\n"
+        watch += "WAREHOUSE_PANEL tick=8 text=Collecting water at the shore." + staff
+        watch += "WAREHOUSE_PANEL tick=9 text=1 delivering · 2 returning with water" + staff
+        check_panel(watch, True, prepared=True)
+        with self.assertRaisesRegex(ValueError, "Missing shore delivery"):
+            check_panel(watch.replace("1 delivering", "1 fetching"), True, prepared=True)
+
     def test_bell_return_needs_a_deposit_and_saved_water(self):
         log = "".join(f"WAREHOUSE_PANEL tick={t} text=Returned water at the bell · {t}/3 / Range\n" for t in (0, 1))
         bell = {"Template": "Wildfire.FireBell.Folktails", "Components": {}}
@@ -51,6 +60,7 @@ class WarehousePanelTests(TestCase):
         with self.assertRaisesRegex(ValueError, "reserve"):
             check_reserve(log, [bell], 0)
         check_reserve(log, [bell], 1)
+        check_reserve(log.replace("Returned water at the bell ·", "Water at bell"), [bell], 1)
 
     def test_water_camera_target_must_be_a_dry_bank_with_a_marker(self):
         log = ("BANK_SURVEY tick=3 moved=True target=96.50,5.00,68.50 icon=True "
