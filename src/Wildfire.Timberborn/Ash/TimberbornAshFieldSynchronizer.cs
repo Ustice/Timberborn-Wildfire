@@ -46,6 +46,16 @@ public sealed class TimberbornAshFieldSynchronizer
             $"wildfire_ash_sync_profile tick={tick} settled={!settled.IsEmpty} read_ms={(readAt - started) * milliseconds:F3} model_ms={(Stopwatch.GetTimestamp() - readAt) * milliseconds:F3}"));
     }
 
+    internal void QueueDayDecay(ITimberbornFireChangeQueue system, uint tick, int dayNumber)
+    {
+        const string source = "ash_day_decay";
+        var due = _ashFieldService.PrepareDayDecay(tick, dayNumber);
+        if (due.Count == 0) return;
+        foreach (var removal in due)
+            system.RegisterChange(TimberbornAshFieldService.DecayChange(removal), source, shouldLog: false);
+        system.LogRegisteredChanges(source, due.Count);
+    }
+
     public void Clear()
     {
         _lastSyncTick = null;

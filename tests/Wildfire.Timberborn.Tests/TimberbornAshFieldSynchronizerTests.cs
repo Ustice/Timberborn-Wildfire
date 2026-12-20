@@ -5,6 +5,48 @@ namespace Wildfire.Core.Tests;
 public sealed class TimberbornAshFieldSynchronizerTests
 {
     [Fact]
+    public void NewFertilePilesCanAgeBeforeOlderTaintedAshAndLogOncePerBatch()
+    {
+        TimberbornAshFieldService ash = new();
+        TimberbornAshFieldSynchronizer synchronizer = new(ash);
+        DecayQueue queue = new();
+        ash.SyncFromTransportFields(1, [Ash(3, 5), 0, 0], 5);
+        ash.SyncFromTransportFields(2, [Ash(3, 5), Ash(2), Ash(1)], 6);
+        synchronizer.QueueDayDecay(queue, 2, 20);
+        Assert.Empty(queue.Changes);
+        Assert.Empty(queue.Reports);
+
+        synchronizer.QueueDayDecay(queue, 2, 21);
+        synchronizer.QueueDayDecay(queue, 2, 21);
+        Assert.Equal([new FireSimChange(1, RemoveAsh: 1), new FireSimChange(2, RemoveAsh: 1)], queue.Changes);
+        Assert.Equal(("ash_day_decay", 2), Assert.Single(queue.Reports));
+
+        ash.SyncFromTransportFields(3, [Ash(3, 5), Ash(1), 0], 21);
+        synchronizer.QueueDayDecay(queue, 3, 34);
+        Assert.Single(queue.Reports);
+        synchronizer.QueueDayDecay(queue, 3, 35);
+        Assert.Equal(3, queue.Changes.Count);
+        Assert.Equal(new FireSimChange(0, RemoveAsh: 1), queue.Changes[2]);
+        Assert.Equal(("ash_day_decay", 1), queue.Reports[1]);
+    }
+
+    private sealed class DecayQueue : ITimberbornFireChangeQueue
+    {
+        public List<FireSimChange> Changes { get; } = [];
+        public List<(string Source, int Count)> Reports { get; } = [];
+        public int RegisteredChangeCountSinceLastDispatch => Changes.Count;
+
+        public void RegisterChange(FireSimChange change, string source, bool shouldLog = true)
+        {
+            Assert.False(shouldLog);
+            Assert.Equal("ash_day_decay", source);
+            Changes.Add(change);
+        }
+
+        public void LogRegisteredChanges(string source, int count) => Reports.Add((source, count));
+    }
+
+    [Fact]
     public void RuntimeSynchronizationReadsTransportWithoutCapturingPersistence()
     {
         RecordingTransportSimulator simulator = new() { TransportFields = [Ash(2, contamination: 6)] };

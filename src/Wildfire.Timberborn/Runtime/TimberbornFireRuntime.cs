@@ -407,7 +407,7 @@ public sealed partial class TimberbornFireRuntime :
 
         try
         {
-            _ashFieldService.ApplyDayDecay(tick, CurrentDayNumber(), QueueDecayedAshRemoval);
+            if (_fireSystem is { } fire) _ashFieldSynchronizer.QueueDayDecay(fire, tick, CurrentDayNumber());
         }
         catch (Exception exception)
         {
@@ -1409,9 +1409,6 @@ public sealed partial class TimberbornFireRuntime :
             ReadModelStrength: null,
             ReadModelQuality: null);
     }
-
-    private void QueueDecayedAshRemoval(TimberbornAshFieldCollectionRemoval removal) =>
-        _fireSystem?.RegisterChange(TimberbornAshFieldService.DecayChange(removal), "ash_day_decay");
 
     private int CurrentDayNumber()
     {

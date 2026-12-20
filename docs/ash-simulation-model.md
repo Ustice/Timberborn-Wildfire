@@ -17,9 +17,11 @@ Clean ash at a live plant's native soil base adds up to 10% to elapsed growth (t
 
 Tainted ash contributes a transient source to native soil contamination at its exact terrain ceiling, respecting contamination barriers and preserving stronger native contamination. Native soil owns spread, level equalization, persistence, plant dying timers and rendering. Removing ash or disabling Wildfire stops further contributions; existing soil contamination decays through the native simulation. Re-enabling resumes contributions from retained ash. The version-bound adapter leaves unsupported native versions or conflicting scheduler layouts unavailable. See [native soil source and live plant recovery](qa/native-ash-soil-source.md) for dose, lifecycle and verification limits.
 
-## Saving during decay
+## Aging and saving ash
 
-A pile loses one unit every 15 days for fertile ash or 30 days for contaminated ash. The simulator can save the removal in its queue before the pile shrinks. When loading, the [ash service](../src/Wildfire.Timberborn/Ash/TimberbornAshFieldService.cs) matches a standalone removal to the amount due from the saved history. It keeps the original pile and any worked dose intact until the next fire step. That step advances the decay date by the elapsed intervals, so the surviving units keep their remaining time. No extra removal is queued on load.
+A pile loses one unit every 15 days for fertile ash or 30 days for contaminated ash. The deposit index tracks the earliest day any pile can lose a unit. Until then, a fire step can skip the decay scan. When several piles age together, the game queues one change per affected cell and logs one count for the batch.
+
+The simulator can save the removal in its queue before the pile shrinks. When loading, the [ash service](../src/Wildfire.Timberborn/Ash/TimberbornAshFieldService.cs) matches a standalone removal to the amount due from the saved history. It keeps the original pile and any worked dose intact until the next fire step. That step advances the decay date by the elapsed intervals, so the surviving units keep their remaining time. No extra removal is queued on load.
 
 ## Fertilizer orders
 

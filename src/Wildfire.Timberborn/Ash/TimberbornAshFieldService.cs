@@ -22,6 +22,7 @@ public sealed class TimberbornAshFieldService
     private FireSimStepCoordinator.StationarySequence? _indexedSequence;
     private readonly Dictionary<int, int> _pendingDecayDays = new();
     private uint _decayQueuedAt;
+    private long _earliestDecayDay = long.MaxValue;
     private readonly ITimberbornFireLogSink _logSink;
     private int _persistenceSaveCount;
     private int _persistenceLoadCount;
@@ -74,8 +75,7 @@ public sealed class TimberbornAshFieldService
         _indexedSequence = null;
         WorkedSoil = Array.Empty<int>();
         _applications.Clear();
-        _worked.Clear();
-        _washout.Clear();
+        ResetDepositIndex();
         _entries.Clear();
         _pendingDecayDays.Clear();
         _relocated.Clear();
@@ -109,27 +109,35 @@ public sealed class TimberbornAshFieldService
         int dayNumber,
         Action<TimberbornAshFieldCollectionRemoval>? onDecayedCell = null)
     {
-        if (_pendingDecayDays.Count > 0 && _decayQueuedAt == tick) return LastSummary;
-        // Snapshot only the due removals before invoking callbacks. Most
-        // steps have none, even when a whole grove has burned down.
-        List<TimberbornAshFieldCollectionRemoval>? due = null;
-        foreach (var entry in _entries.Values)
-            if (DecayEntryByDay(entry, dayNumber) is { } removal)
-                (due ??= new()).Add(removal);
+        var due = PrepareDayDecay(tick, dayNumber);
+        if (onDecayedCell is not null)
+            foreach (var removal in due) onDecayedCell(removal);
+        return LastSummary;
+    }
 
-        if (due is null && LastSummary.Tick == tick) return LastSummary;
-        if (due is not null)
+    internal IReadOnlyList<TimberbornAshFieldCollectionRemoval> PrepareDayDecay(uint tick, int dayNumber)
+    {
+        if (_pendingDecayDays.Count > 0 && _decayQueuedAt == tick)
+            return Array.Empty<TimberbornAshFieldCollectionRemoval>();
+
+        // The deposit index already knows when the first pile is due.
+        // A normal step has just published its summary for this tick.
+        if (dayNumber < _earliestDecayDay)
         {
-            _decayQueuedAt = tick;
-            foreach (var removal in due)
-            {
-                if (_entries.TryGetValue(removal.CellIndex, out var entry))
-                    _pendingDecayDays[removal.CellIndex] = NextDecayDay(entry, dayNumber, removal.StrengthRemoved);
-                onDecayedCell?.Invoke(removal);
-            }
+            if (LastSummary.Tick != tick) UpdateSummary(tick, 0, 0, 0);
+            return Array.Empty<TimberbornAshFieldCollectionRemoval>();
         }
 
-        return UpdateSummary(tick, sourceEventCount: 0, newAshCells: 0, decayedAshCells: due?.Count ?? 0);
+        var due = new List<TimberbornAshFieldCollectionRemoval>();
+        _decayQueuedAt = tick;
+        foreach (var entry in _entries.Values)
+        {
+            if (DecayEntryByDay(entry, dayNumber) is not { } removal) continue;
+            _pendingDecayDays[entry.CellIndex] = NextDecayDay(entry, dayNumber, removal.StrengthRemoved);
+            due.Add(removal);
+        }
+        UpdateSummary(tick, sourceEventCount: 0, newAshCells: 0, decayedAshCells: due.Count);
+        return due;
     }
 
     public TimberbornAshFieldCollectionRemoval CalculateCollectedFertileStrengthRemoval(
@@ -232,8 +240,7 @@ public sealed class TimberbornAshFieldService
 
     private int ReadDeposits(uint tick, ReadOnlySpan<uint> transportFields, int dayNumber)
     {
-        _worked.Clear();
-        _washout.Clear();
+        ResetDepositIndex();
         int newAshCells = 0;
         for (int i = WildfireTransportFieldState.FindAsh(transportFields); i >= 0;
              i = WildfireTransportFieldState.FindAsh(transportFields, i + 1))
@@ -248,9 +255,9 @@ public sealed class TimberbornAshFieldService
             if (!existing) newAshCells++;
             bool applied = _applications.Contains(i);
             // A same-tick inspection still sees the soil before the queued removal.
-            int decayDay = prior.UpdatedDayNumber;
-            bool decayed = tick != _decayQueuedAt && _pendingDecayDays.TryGetValue(i, out decayDay);
-            bool bound = state.AshContamination == 0 && (applied || prior.BoundStrength > 0 && !decayed);
+            if (tick != _decayQueuedAt && _pendingDecayDays.TryGetValue(i, out int decayDay))
+                prior = prior with { UpdatedDayNumber = decayDay, SourceKind = TimberbornAshSourceKind.Unknown };
+            bool bound = state.AshContamination == 0 && (applied || prior.BoundStrength > 0);
             var entry = new TimberbornAshFieldEntry(
                 i,
                 state.AshContamination > 0 ? WildfireAshQuality.Tainted : WildfireAshQuality.Fertile,
@@ -260,7 +267,7 @@ public sealed class TimberbornAshFieldService
                 UpdatedTick: tick,
                 TimberbornAshFieldEntry.CurrentPersistenceVersion,
                 CreatedDayNumber: existing ? prior.CreatedDayNumber : dayNumber,
-                UpdatedDayNumber: applied || !existing ? dayNumber : decayed ? decayDay : prior.UpdatedDayNumber,
+                UpdatedDayNumber: existing && !applied ? prior.UpdatedDayNumber : dayNumber,
                 IsActiveSource: state.Source);
             _next.Add(entry);
             IndexDeposit(entry);
@@ -280,8 +287,16 @@ public sealed class TimberbornAshFieldService
         WorkedSoil = _worked.ToArray();
     }
 
+    private void ResetDepositIndex()
+    {
+        _worked.Clear();
+        _washout.Clear();
+        _earliestDecayDay = long.MaxValue;
+    }
+
     private void IndexDeposit(TimberbornAshFieldEntry entry)
     {
+        _earliestDecayDay = Math.Min(_earliestDecayDay, (long)entry.UpdatedDayNumber + entry.DecayInterval);
         if (entry.BoundStrength > 0) _worked.Add(entry.CellIndex);
         if (!entry.IsActiveSource && entry.Strength > 0)
             _washout.Add(new(entry.CellIndex, StrengthToAshUnits(entry.Strength)));
