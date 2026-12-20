@@ -90,7 +90,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             Debug.Log($"FAN paid step={step} power={fan.Power} input={node.Actuals.PowerInput} reach={reach}");
             checkpoint("ready");
             selection.Unselect();
-            camera.RestoreState(new CameraState(new Vector3(70.5f, 16, 56.5f), .45f, 4, 30));
+            camera.RestoreState(new CameraState(new Vector3(70.5f, 17, 56.5f), -5.5f, 4, 30));
             coast = 1;
             return;
         }

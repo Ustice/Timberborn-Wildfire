@@ -3582,11 +3582,23 @@ that confounder. Keep testing fast plumes with the untreated comparison.
 Run the season plant-surfaces observer with the factory end save and
 `scar`. It requires all 522 saved heat marks and the same dawn clock after
 reopening. Check the settlement, lower the ceiling to level 4 below the
-lowest burned tile at 5, then restore visibility through level 9 for the
-close view. The original ground material left loose ash and black scars
+lowest burned tile at 5, then restore visibility through level 9 for a
+second wide view. The original ground material left loose ash and black scars
 on the exposed cross section. With the level limit passed to the ground
 shader the cross section was clean and raising the ceiling showed the
 scar again. This check covers the Mac shader and a paused camera.
+
+The old `near` frame changed angle at the same zoom. New trials also
+request close views of the lodges and damaged birches. Use the factory
+save to judge mature bark. The separate pine trial has only stumps and
+immature trees among its damaged pines.
+
+Run `python3 -B scripts/qa/season/scar.py compare LEFT RIGHT` on two
+archived trials of the same scene before judging a visual bundle change.
+It checks the starting world, paused reload, game build, player files,
+camera readings and image dimensions. Use `legacy` in place of `compare`
+only to review old wide shots with unverified camera positions. Inspect
+the images for visibility and material detail in both cases.
 
 ### December 20 · Playable Folktails Misting Tower
 

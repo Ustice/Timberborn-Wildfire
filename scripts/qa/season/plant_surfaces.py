@@ -8,7 +8,8 @@ import re
 import sys
 import zipfile
 
-from check import check_archive, digest, require
+from check import require
+from scar import review
 
 
 def world(path):
@@ -21,16 +22,9 @@ def pines(data):
 
 
 def audit(folder, source):
-    check_archive(folder)
-    require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Source changed")
-    log = (folder/"game.log").read_text()
-    require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
-    initial, restored = world(source), world(folder/"restored.timber")
-    require(initial["Singletons"]["WildfireRuntime"] == restored["Singletons"]["WildfireRuntime"],
-            "Wildfire changed during reload")
-    trees = pines(initial)
-    require(trees == pines(restored), "Pine state changed")
-    check_surfaces(folder, log, initial)
+    trial = review(folder, "pine", source)
+    require(pines(trial.initial) == pines(trial.restored), "Pine state changed")
+    check_surfaces(folder, trial.log, trial.initial)
 
 
 def check_surfaces(folder, log, initial):

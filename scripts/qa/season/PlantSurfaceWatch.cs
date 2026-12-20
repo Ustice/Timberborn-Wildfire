@@ -36,7 +36,18 @@ public sealed class PlantSurfaceWatch(EntityRegistry entities, CameraService cam
                 camera.RestoreState(new CameraState(new Vector3(91, 5, 66), .4f, 8, 53));
                 break;
             case 140: Capture("near"); break;
-            case 165: quit(); break;
+            // Keep the old wide views intact. CameraState takes zoom as
+            // its second argument. Changing the third only rotates the shot.
+            case 150:
+                camera.RestoreState(new CameraState(new Vector3(92, 6.6f, 62), -4.75f, 14, 39));
+                break;
+            case 190: Capture("timber"); break;
+            case 200:
+                levels.SetMaxVisibleLevel(16);
+                camera.RestoreState(new CameraState(new Vector3(103, 8.8f, 66.5f), -6, -12, 30));
+                break;
+            case 240: Capture("bark"); break;
+            case 258: quit(); break;
         }
     }
 
@@ -52,7 +63,9 @@ public sealed class PlantSurfaceWatch(EntityRegistry entities, CameraService cam
                 break;
             case 30: Capture("grove"); break;
             case 40:
-                camera.RestoreState(new CameraState(new Vector3(70.5f, 5, 80.5f), .4f, 4, 44));
+                // The pine at (70,80) is a stump. Its neighbor at (70,81)
+                // is a dead sapling with no enabled cuttable yield.
+                camera.RestoreState(new CameraState(new Vector3(70.5f, 5.45f, 81), -6, 36, 34));
                 break;
             case 70: Capture("close"); break;
             case 90:
@@ -100,6 +113,15 @@ public sealed class PlantSurfaceWatch(EntityRegistry entities, CameraService cam
         Debug.Log($"PLANT_SURFACES loaded={loaded.Length} copies={copies}");
     }
 
-    private static void Capture(string name) =>
+    private void Capture(string name)
+    {
+        var state = camera.GetCurrentState();
+        var p = state.Target;
+        var screen = Camera.main.WorldToViewportPoint(p);
+        if (screen.z <= 0 || Math.Abs(screen.x - .5f) > .08f || Math.Abs(screen.y - .5f) > .08f)
+            throw new InvalidDataException("Camera did not settle on " + name);
+        Debug.Log(FormattableString.Invariant(
+            $"SURFACE {name} target={p.x:R},{p.y:R},{p.z:R} zoom={state.ZoomLevel:R} yaw={state.HorizontalAngle:R} pitch={state.VerticalAngle:R} top={levels.MaxVisibleLevel}"));
         FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, name + ".png"));
+    }
 }

@@ -161,7 +161,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
         paid = true;
         checkpoint("paid");
         selection.Unselect();
-        camera.RestoreState(new CameraState(new Vector3(26, 4, 26.6f), .43f, 4.5f, 28));
+        camera.RestoreState(new CameraState(new Vector3(26, 4, 26.6f), -4.5f, 4.5f, 28));
     }
 }
 #endif
