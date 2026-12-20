@@ -8,7 +8,7 @@ from deck import at
 from district_weather import match_plume_wind
 from mill import stock
 from rebuild import world
-from traffic import audit as audit_traffic, require_paths, street_passages, windows
+from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_passages, windows
 
 
 STEPS = 24
@@ -70,15 +70,7 @@ def west_bank_job(entities):
     site = at(entities, "Dam.Folktails", 21, 28, 3)
     require("ConstructionSite" in site["Components"] and not stock(site), "Expected an unpaid dam")
     logs = stock(at(entities, "LargePile.Folktails", 29, 27, 3), "Stockpile").get("Log", 0)
-    moving = 0
-    for e in entities.values():
-        c = e["Components"]
-        goods = c.get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount", {})
-        if goods.get("Good") != "Log":
-            continue
-        order = c.get("GoodReserver", {}).get("CapacityReservation", {})
-        if order.get("Inventory") == site["Id"] + ":ConstructionSite" and order.get("GoodAmount") == goods:
-            moving += goods["Amount"]
+    moving = logs_in_transit(entities, site)
     require(moving > 0 and moving + logs == 20, "Expected a log pickup for the west bank")
     return moving
 

@@ -7,8 +7,11 @@ import sys
 from zipfile import ZipFile
 
 from check import require
+from deck import at
 from district_weather import match_plume_wind
-from traffic import audit as audit_traffic, require_paths, street_passages, windows
+from mill import stock
+from rebuild import world
+from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_passages, windows
 
 
 def saved_drive(path, *, stopped=False, wheel_paused=None):
@@ -79,6 +82,14 @@ def audit(trial, source):
         require((trial / "fan.png").is_file(), "Missing live fan view")
         credit, _ = saved_drive(trial / "ready.timber")
         return dict(fraction=credit)
+    if mode == "builders":
+        ready = trial / "ready.timber"
+        require(saved_drive(source) == saved_drive(ready), "Wheel staffing or power credit changed")
+        _, entities = world(ready)
+        site = at(entities, "Dam.IronTeeth", 69, 57, 16)
+        moving = logs_in_transit(entities, site)
+        require(moving and not stock(site) and "ConstructionSite" in site["Components"], "Expected first log trip")
+        return dict(inTransit=moving)
     if mode in ("share", "resume"):
         resume = mode == "resume"
         shared = re.findall(r"^FAN shared supply=(\d+) demand=(\d+) fan=(\d+) load=(\d+) power=(\d+) "
@@ -106,7 +117,16 @@ def audit(trial, source):
     require(assigned == crew, "Wheel crew changed")
     require(final == initial, "Unexpected fractional change at constant full or zero power")
     grade = 0 if mode.endswith("-clean") else 5
-    return score(list(records(log)), powered, grade)
+    result = score(list(records(log)), powered, grade)
+    _, opening = world(source)
+    if any(e["Template"] == "Dam.IronTeeth" and e["Components"]["BlockObject"]["Coordinates"] ==
+           {"X": 69, "Y": 57, "Z": 16} for e in opening.values()):
+        site = at(opening, "Dam.IronTeeth", 69, 57, 16)
+        _, end = world(trial / "after.timber")
+        result["inTransit"] = logs_in_transit(opening, site)
+        result["delivered"] = stock(end[site["Id"]]).get("Log", 0)
+        require(result["inTransit"] and not stock(site), "Expected first log trip")
+    return result
 
 
 def passages(lines, ticks):

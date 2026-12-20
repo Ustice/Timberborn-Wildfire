@@ -18,6 +18,20 @@ def require_paths(entities, tiles):
     require(not missing, f"Missing street tiles {sorted(missing)}")
 
 
+def logs_in_transit(entities, site):
+    """Only logs actually carried with a matching reservation count."""
+    moving = 0
+    for e in entities.values():
+        c = e["Components"]
+        goods = c.get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount", {})
+        if goods.get("Good") != "Log":
+            continue
+        order = c.get("GoodReserver", {}).get("CapacityReservation", {})
+        if order.get("Inventory") == site["Id"] + ":ConstructionSite" and order.get("GoodAmount") == goods:
+            moving += goods["Amount"]
+    return moving
+
+
 def windows(rows, direction):
     """Possible starts after dosing at one tile per step, separate from observed trips."""
     width = len(rows[0])

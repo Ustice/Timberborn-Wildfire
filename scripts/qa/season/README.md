@@ -1610,6 +1610,13 @@ trial ID as the parent for `run` and `stop` (contaminated smoke), then
 Pausing the wheel can send its workers onto the road under test. Both runs
 must keep the same crew assigned to the wheel. Their movements may differ.
 
+For a working route, run `fan.ts <wheel-trial> builders` before the
+comparison. A high priority dam beside the crossing draws builders from
+the north. The observer waits for logs bound for that site and saves
+before the first delivery. Use this new trial as the parent for both
+branches and set `WILDFIRE_TRAFFIC=1`. Check the saved logs delivered
+alongside worker samples on the crossing and both outlet tiles.
+
 Inspect `wheel.png` for the selected fan's flow arrow at the end of the
 air stream. The range fill should stay on the road even if the arrow
 reaches over the canal. Check that the arrow disappears in `fan.png`.

@@ -5,15 +5,20 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 import { watchRecovery } from "./recovery";
 
 const [parent, mode] = Bun.argv.slice(2);
-if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) || !["wheel", "share", "resume", "run", "stop", "run-clean", "stop-clean"].includes(mode) ||
+const crossing = ["run", "stop", "run-clean", "stop-clean"].includes(mode);
+if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) || !(crossing || ["wheel", "builders", "share", "resume"].includes(mode)) ||
     !Bun.env.WILDFIRE_QA_PACKAGE || !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)
-  throw new Error("Supply archived trial, wheel, share, resume, run or stop (optionally -clean) and a pinned local player package");
+  throw new Error("Supply archived trial, wheel, builders, share, resume, run or stop (optionally -clean) and a pinned local player package");
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 const fresh = mode === "wheel" || mode === "share";
 const expected = mode === "resume" ? "share" : "wheel";
-if (!fresh && readFileSync(join(previous, "fan"), "utf8") !== expected)
-  throw new Error(`Expected a ${expected} checkpoint for ${mode}`);
+if (!fresh) {
+  const origin = readFileSync(join(previous, "fan"), "utf8");
+  if (crossing && origin === "builders") {
+    if (Bun.env.WILDFIRE_TRAFFIC !== "1") throw new Error("Record the builders crossing");
+  } else if (origin !== expected) throw new Error(`Expected a ${expected} checkpoint for ${mode}`);
+}
 const file = join(previous, fresh ? "opening.timber" : mode === "resume" ? "partial.timber" : "ready.timber");
 const seal = fresh ? "8061bdafd89144e3ecff864e5ec3b09fcc4e72bf0c3660e386be96a493017947" : checksum(file);
 await watchRecovery(previous, file, seal, "fan", mode, 217, "fan.py", probe => {

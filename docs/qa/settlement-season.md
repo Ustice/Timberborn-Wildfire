@@ -3786,3 +3786,18 @@ it appeared at sample 10 and cleared at sample 20. All 25 street
 readings including the opening, water charges and delivered logs
 matched the unrestricted .127 run. Individual positions elsewhere
 in the colony varied.
+
+### December 20 · Iron Teeth builders at the fan outlet
+
+On Mac Experimental .128 the [fan trial](../../scripts/qa/season/README.md#iron-teeth-smoke-fan)
+saved a loaded builder approaching the bend from the north. The same
+wheel crew worked through both runs. With the 50 HP fan running or
+paused, ten logs reached the dam. Both runs recorded 15 worker samples
+on the street and seven along the outlet. None showed smoke exposure.
+
+The wind carried most of the six contaminated pulses past the intake.
+Only the last pulse made the street hazardous. The western tile was
+hazardous on two readings in both runs. The running fan also recorded
+one hazardous reading east of the crossing. This layout put workers
+on both parts of the route, but cannot establish that the fan protects
+them. A sustained plume reaching the intake remains an open test.

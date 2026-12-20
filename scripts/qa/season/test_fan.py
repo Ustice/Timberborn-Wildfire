@@ -71,16 +71,16 @@ class FanTest(TestCase):
                 entities = [
                     {"Template": "LargePowerWheel.IronTeeth", "Id": "wheel",
                      "Components": {"PausableBuilding": {"Paused": wheel_paused}}},
-                    {"Template": "Wildfire.SmokeFan.IronTeeth",
+                    {"Template": "Wildfire.SmokeFan.IronTeeth", "Id": "fan",
                      "Components": {"Wildfire.SmokeFan": {"Fraction": 125}, "PausableBuilding": {"Paused": stopped}}},
                     {"Template": "BeaverAdult", "Id": "other", "Components": {"Worker": {"Workplace": "wheel"}}},
                     {"Template": "BeaverAdult", "Id": operator, "Components": {"Worker": {"Workplace": "wheel"}}},
                 ]
                 for x, y in [(69, 58), (70, 58), (71, 58), (72, 58), (70, 59), (70, 60)]:
                     pos = {"X": x, "Y": y, "Z": 16}
-                    entities.append({"Template": "Path", "Components": {"BlockObject": {"Coordinates": pos}}})
+                    entities.append({"Template": "Path", "Id": f"{x},{y}", "Components": {"BlockObject": {"Coordinates": pos}}})
                 with ZipFile(path, "w") as archive:
-                    archive.writestr("world.json", json.dumps({"Entities": entities}))
+                    archive.writestr("world.json", json.dumps({"Entities": entities, "Singletons": {"WildfireRuntime": {}}}))
             save(root / "wheel.timber")
             data = (root / "wheel.timber").read_bytes()
             run, stop = root / "run", root / "stop"

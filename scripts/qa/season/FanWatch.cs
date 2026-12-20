@@ -3,6 +3,10 @@ using System;
 using System.IO;
 using System.Linq;
 using Timberborn.Buildings;
+using Timberborn.BuilderPrioritySystem;
+using Timberborn.Carrying;
+using Timberborn.ConstructionSites;
+using Timberborn.InventorySystem;
 using Timberborn.CameraSystem;
 using Timberborn.SelectionSystem;
 using Timberborn.EntitySystem;
@@ -38,6 +42,26 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
     private Worker[] crew;
     private byte grade;
     private float deadline;
+    private ConstructionSite dam;
+    private GoodCarrier[] carriers;
+
+    private void PrepareDelivery()
+    {
+        // Keep the upwind source at (68,58) clear. The yard is just
+        // beyond the turn from the outlet path into the fan's street.
+        var site = district.StartSite("Dam.IronTeeth", new Vector3Int(69, 57, 16));
+        site.GetComponent<BuilderPrioritizable>().SetPriority(Priority.VeryHigh);
+        dam = site.GetComponent<ConstructionSite>();
+        carriers = entities.Entities.Select(e => e.GetComponent<GoodCarrier>()).Where(c => c).ToArray();
+    }
+
+    private bool Approaching(GoodCarrier carrier)
+    {
+        if (!carrier || !carrier.IsCarrying || carrier.CarriedGood.GoodAmount.GoodId != "Log") return false;
+        var position = Vector3Int.FloorToInt(carrier.Transform.position);
+        return position.x >= 65 && position.z >= 62 &&
+            carrier.GetComponent<GoodReserver>().CapacityReservation.Inventory == dam.Inventory;
+    }
 
     public void Observe(Action<string> checkpoint, Action quit)
     {
@@ -47,6 +71,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             fan = mode is "wheel" or "share" ? BuildStreet() :
                 entities.Entities.Select(e => e.GetComponent<SmokeFan>()).Single(t => t);
             if (!fan) throw new InvalidDataException("No smoke fan");
+            if (mode == "builders") PrepareDelivery();
             var wheel = entities.Entities.Single(e => e.GetComponent<TemplateSpec>()?.TemplateName == "LargePowerWheel.IronTeeth");
             wheel.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
             stopped = mode.StartsWith("stop", StringComparison.Ordinal);
@@ -73,7 +98,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             rotor = fan.Transform.Find("#Finished/Rotor");
             if (!rotor) throw new InvalidDataException("Missing fan rotor");
             Debug.Log($"FAN start credit={fan.Draft.Remainder} rotor={rotor.position}");
-            speed.ChangeSpeed(mode == "wheel" ? 3 : 1);
+            speed.ChangeSpeed(mode is "wheel" or "builders" ? 3 : 1);
             deadline = Time.realtimeSinceStartup + 130;
         }
         if (Time.realtimeSinceStartup > deadline) throw new InvalidDataException("Fan timeout");
@@ -114,6 +139,13 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         }
         if (wheelPost.NumberOfAssignedWorkers != crew.Length || wheelPost.AssignedWorkers.Except(crew).Any())
             throw new InvalidDataException("Wheel crew changed during the crossing");
+        if (dam)
+        {
+            if (fan.Power != FanDraft.FullPower || !carriers.Any(Approaching)) return;
+            checkpoint("ready");
+            quit();
+            return;
+        }
         if (step < 4) return;
         if (stopped != (fan.Power == 0)) throw new InvalidDataException("Unexpected fan power");
         // A rising canal can shorten the line after the first reading.
