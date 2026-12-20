@@ -4139,3 +4139,35 @@ We saved after the first dose and reloaded. Both runs finished at
 the same step with each deposit removed once and the same quantities
 in the pools to within 0.00001. The first dose triggered one warning.
 Reloading and the second dose produced no duplicate warning.
+
+### December 20 · A Fire Bell and a Misting Tower on the same hill
+
+In the [hillside trial](../../scripts/qa/season/README.md#a-tower-and-a-fire-bell-on-the-same-hill)
+a dead pine caught fire as the operator stocked the new tower. Three
+volunteers were already fetching water when we saved. We loaded the same
+alarm twice on Mac Experimental .138 with identical wind for 80 fire steps.
+The tower covered six path tiles. The Fire Bell could draw on stored water.
+
+| District reserve at the tower | Sprays | Smoke | Heat | Peak ash | Bucket throws |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 200 | 0 | 66 | 1,126 | 2 | 5 |
+| 0 | 8 | 58 | 1,034 | 4 | 5 |
+
+Smoke and heat sum the readings at ground and head height along the path.
+The tower spent its four water, went unattended for 26 steps and sprayed
+again on the very step its operator delivered four more. The first pine
+burned for 47 of the 80 readings in both runs. This comparison shows
+a cooler, clearer path. It gives no evidence of a shorter fire.
+
+Every bucket came from shore. With the tower spraying, volunteers filled
+15 buckets, threw five, returned six unused and still carried four at the
+last save. With the tower holding water, they filled 13, threw five,
+returned four and carried four.
+
+In a third copy we contaminated the clean water columns before reload,
+closing every bank while the first volunteers were on their way. The
+crew switched to tanks. They filled six buckets, threw five and still
+carried one. Every withdrawal left at least 15 of the tank's 30 units
+unreserved. One reached that limit exactly. The operator still refilled
+the tower and made eight sprays. We checked individual stock changes
+because drinking and hauling continued during the alarm.

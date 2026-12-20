@@ -35,6 +35,7 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
     PlayerClock clock, MistFragment panel, ILoc loc, PreviewFactory previews, ToolButtonService buttons)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
+    private readonly string modeName = File.Exists(FileAt("mist")) ? File.ReadAllText(FileAt("mist")) : "";
     public bool Active { get; } = File.Exists(FileAt("mist"));
     private MistTower tower;
     private bool loaded, emitted, paid;
@@ -172,9 +173,10 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
 
     public void Observe(Action<string> checkpoint, Action quit)
     {
+        if (modeName.StartsWith("hill-", StringComparison.Ordinal)) { ObserveHill(checkpoint, quit); return; }
         if (!tower)
         {
-            var mode = File.ReadAllText(FileAt("mist"));
+            var mode = modeName;
             hold = mode == "hold";
             refill = hold || mode is "refill" or "carry";
             carrying = mode == "carry";

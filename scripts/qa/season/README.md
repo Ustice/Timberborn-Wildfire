@@ -1728,6 +1728,36 @@ or passing both ends with at least one interior observation. These are
 possible crossings. A detour between samples can go unseen. Never add the
 two counts or infer exposure on skipped tiles.
 
+#### A tower and a Fire Bell on the same hill
+
+Use the pinned player package and shader as above. Start with the archived
+day 80 dry crossing trial that contains the staffed district's `built.timber`.
+The observer enables tank backup, clears four pines, adds one finished
+tower facing the existing path and gives the job high priority. Ordinary
+workers fill it. The fire starts from a natural spark.
+
+```sh
+bun scripts/qa/season/hill.ts DRY_TRIAL_ID setup
+bun scripts/qa/season/hill.ts SETUP_ID hold
+bun scripts/qa/season/hill.ts SETUP_ID spray
+python3 -B scripts/qa/season/hill.py compare HOLD_DIRECTORY SPRAY_DIRECTORY
+```
+
+Use the same setup ID for both continuations. One raises the district
+reserve to 200 before the first step. The other leaves it at zero.
+The audit checks the wind and colony, matches tower payments against
+inventory changes, and reconciles bucket trips with the final save.
+Read heat and smoke as sums over the six path cells and the air directly
+above them across 80 steps. Ash is the peak stock on the path. None of
+these measurements counts individual beavers affected by smoke.
+
+For a separate supply interruption, run `bun scripts/qa/season/hill.ts SETUP_ID tank`.
+It starts from a private copy of that same alarm and sets contamination
+to 0.2 in clean, wet columns. It preserves depths, stock and pending trips.
+The volunteers must use tank backup. The audit checks the unreserved half
+of each tank immediately after each bucket pickup. This isolates the loss
+of clean banks. A natural badtide would spread over time.
+
 ### Iron Teeth smoke fan
 
 With the local player package and shader pinned, run `fan.ts <trial> wheel`
