@@ -3500,8 +3500,31 @@ one spray. The Warden returned at 21 and the station had five water
 again at 28. The oak retained 13 fuel at step 60.
 
 At closing the other station still had the same worker and five water.
-The station, burn review and fire alert all identified an off-duty crew.
+The station and burn review identified an off-duty crew. The log recorded
+an off-duty fire warning, but the ignition count replaced it on screen.
 The fire locator centered the oak. No spray followed and the oak burned
 for all 60 observed steps, ending with seven fuel. The trials differ by
 32 steps of ordinary settlement activity before ignition, so this checks
 the shift boundary and player feedback rather than isolating damage.
+
+### Following a fire above the visible levels
+
+We lowered the limit to 15 before lighting the level 16 oak. On the
+public Mac 0.1.0.122 package, the log recorded a successful alert but
+Timberborn displayed “Ignition points now burning: 1.” Clicking it did
+nothing. **Show fire** moved the camera to the oak but left level 16
+hidden.
+
+On the .123 candidate we checked the displayed notification in the day
+and night trials. It identified the on-duty and off-duty Warden
+respectively. We clicked the notification, lowered the view again and
+used **Show fire**. Both actions raised the limit to 16. The oak was
+centered at (0.50, 0.50) by the third fire step on both shifts. The night
+trial also checked that the pointer hit the notification at its center.
+We discarded one run after Documents sync added a directory and repeated
+it with a clean installation.
+
+All 60 daytime observations of active fire cells and air matched the
+.122 replay. The Warden put the fire out at step 17. After hours the
+oak was still burning at step 60. Separate Unity checks covered the
+Fire Bell, a lower route, stair height and smoke warnings.
