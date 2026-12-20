@@ -7,7 +7,8 @@ import { watchRecovery } from "./recovery";
 const [parent, mode] = Bun.argv.slice(2);
 const circuit = ["auto-wide", "taint-wide", "fixed-wide"].includes(mode);
 const wide = mode === "run-wide" || mode === "stop-wide";
-const crossing = wide || ["run", "stop", "run-clean", "stop-clean"].includes(mode);
+const fire = mode === "run-fire" || mode === "stop-fire";
+const crossing = wide || fire || ["run", "stop", "run-clean", "stop-clean"].includes(mode);
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) || !(crossing || circuit || ["wheel", "blocked", "builders", "share", "resume", "wire"].includes(mode)) ||
     !Bun.env.WILDFIRE_QA_PACKAGE || !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)
   throw new Error("Supply archived trial, fan mode (see season README) and a pinned local player package");
@@ -18,7 +19,7 @@ const expected = mode === "resume" ? "share" : circuit ? "wire" : "wheel";
 if (circuit && Bun.env.WILDFIRE_TRAFFIC !== "1") throw new Error("Record the circuit crossing");
 if (!fresh) {
   const origin = readFileSync(join(previous, "fan"), "utf8");
-  if (wide && origin !== "builders") throw new Error("Use the builders checkpoint for the sustained plume");
+  if ((wide || fire) && origin !== "builders") throw new Error("Use the builders checkpoint for this plume");
   if (crossing && origin === "builders") {
     if (Bun.env.WILDFIRE_TRAFFIC !== "1") throw new Error("Record the builders crossing");
   } else if (origin !== expected) throw new Error(`Expected a ${expected} checkpoint for ${mode}`);

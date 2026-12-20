@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from zipfile import ZipFile
 
-from fan import audit, circuit, compare, passages, records, score, windows
+from fan import audit, circuit, compare, passages, warehouse_fire, records, score, windows
 
 
 class FanTest(TestCase):
@@ -17,6 +17,25 @@ class FanTest(TestCase):
 
     def samples(self, power=1000):
         return list(records(self.log(power)))
+
+    def test_fire_needs_actual_burning_fuel_and_no_injected_smoke(self):
+        fire = [dict(fire=i, fuel=4, burning=0, hot=0, smoky=0, gas=0, heat=0, water=3) for i in range(31)]
+        with self.assertRaisesRegex(ValueError, "did not burn"):
+            warehouse_fire(fire)
+        fire[1].update(burning=2, smoky=1, heat=15, water=0)
+        fire[-1].update(fuel=0)
+        with self.assertRaisesRegex(ValueError, "produces smoke"):
+            warehouse_fire(fire)
+        fire[1].update(gas=5)
+        self.assertEqual(warehouse_fire(fire), dict(burning=1, heatSamples=0, smokeSamples=1))
+        samples = self.samples()
+        for row in samples:
+            row.update(source=[68, 58, 16], grade=0)
+        with self.assertRaisesRegex(ValueError, "smoke dose"):
+            score(samples, True, 0, fire=True)
+        for row in samples:
+            row.update(emitted=0)
+        self.assertEqual(score(samples, True, 0, fire=True)["outlet"], 1)
 
     def test_direction_depends_on_when_smoke_reaches_each_tile(self):
         # Tile zero closes right after an eastbound traveler has left it.

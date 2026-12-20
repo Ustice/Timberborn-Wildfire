@@ -8,6 +8,7 @@ using Timberborn.ToolButtonSystem;
 using Timberborn.Buildings;
 using Timberborn.BuilderPrioritySystem;
 using Timberborn.Carrying;
+using Timberborn.Coordinates;
 using Timberborn.ConstructionSites;
 using Timberborn.InventorySystem;
 using Timberborn.CameraSystem;
@@ -76,10 +77,15 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
                 entities.Entities.Select(e => e.GetComponent<SmokeFan>()).Single(t => t);
             if (!fan) throw new InvalidDataException("No smoke fan");
             if (mode == "builders") PrepareDelivery();
+            if (WarehouseFire)
+            {
+                district.ClearPlot("Kohlrabi", 68, 58, 1, 1);
+                district.AddBlock("SmallWarehouse.IronTeeth", new Vector3Int(68, 58, 16), Orientation.Cw90);
+            }
             var wheel = entities.Entities.Single(e => e.GetComponent<TemplateSpec>()?.TemplateName == "LargePowerWheel.IronTeeth");
             wheel.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
             stopped = mode.StartsWith("stop", StringComparison.Ordinal);
-            grade = mode.EndsWith("-clean", StringComparison.Ordinal) ? (byte)0 : (byte)5;
+            grade = WarehouseFire || mode.EndsWith("-clean", StringComparison.Ordinal) ? (byte)0 : (byte)5;
             if (mode is not ("wheel" or "blocked" or "share" or "resume" or "wire"))
             {
                 // Pausing the wheel releases its crew, changing traffic
@@ -224,6 +230,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         runtime.RegisterChange(new FireSimChange(index, SetSmoke: (byte)level, SetSmokeContamination: contamination));
     }
 
+    private bool WarehouseFire => mode.EndsWith("-fire", StringComparison.Ordinal);
     private bool Wide => mode.EndsWith("-wide", StringComparison.Ordinal);
 
     // Leave a clear interval so the circuit has to restart. In this
@@ -239,12 +246,17 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         var data = IncidentWatch.ReadField(field);
         var grid = new FireGrid(data.Width, data.Height, data.Depth);
         var hazards = new WalkHazards(grid, data.Cells, data.TransportFields);
+        int hot = 0, smoky = 0;
         int Risk(int x, int y)
         {
             var feet = new WalkPoint(x, y, 16);
             var cause = hazards.Inspect(feet)?.Hazard;
             if (cause is RouteHazard.Heat or RouteHazard.Flames)
-                throw new InvalidDataException("Cannot isolate smoke on a burning road");
+            {
+                if (!WarehouseFire) throw new InvalidDataException("Cannot isolate smoke on a burning road");
+                hot++;
+            }
+            if (cause is RouteHazard.Smoke or RouteHazard.TaintedSmoke) smoky++;
             return hazards.Risk(feet);
         }
         for (int i = 0; i < road.Length; i++) road[i] = Risk(69 + i, 58);
@@ -260,9 +272,17 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             if (i < 2) near += gas.Smoke;
             else downstream += gas.Smoke;
         }
-        var source = UpwindSource;
+        var source = WarehouseFire ? new Vector3Int(68, 58, 16) : UpwindSource;
         int radius = Wide ? 1 : 0;
-        int emitted = PulseDue() ? 5 : 0;
+        int emitted = !WarehouseFire && PulseDue() ? 5 : 0;
+        if (WarehouseFire)
+        {
+            int index = grid.ToIndex(source.x, source.y, source.z);
+            ushort cell = data.Cells[index];
+            if (sample == 0)
+                runtime.RegisterChange(new FireSimChange(index, SetWater: 0, SetHeat: 15, SetBurningLevel: 7));
+            Debug.Log($"FAN fire={sample} fuel={PackedCell.Fuel(cell)} burning={PackedCell.BurningLevel(cell)} hot={hot} smoky={smoky} water={PackedCell.Water(cell)} heat={PackedCell.Heat(cell)} gas={WildfireTransportFieldState.Unpack(data.TransportFields[index]).Smoke}");
+        }
         if (emitted > 0)
             for (int offset = -radius; offset <= radius; offset++)
                 Emit(data, source + Vector3Int.up * offset, (byte)emitted, grade);

@@ -4074,3 +4074,26 @@ by step 90 in both runs. Neither loose pile returned.
 The readings agreed to within 0.000001 after reload. The soil took
 time to clear after the pile disappeared. Recovery time can vary with
 conditions and other pollution sources.
+
+### December 20 · A warehouse fire beside a Smoke Fan
+
+In .137 we placed an empty Small Warehouse two tiles upwind of an Iron
+Teeth fan and started one dry fire while builders carried logs to a dam.
+The fire produced all the smoke. We compared the same 31 fire steps
+with the fan paused and powered. Wind, fuel, flame, heat, water and
+smoke at the source matched throughout.
+
+| Reading | Paused | Powered |
+| --- | ---: | ---: |
+| Sum of smoke readings at the first two fan cells | 30 | 25 |
+| Tile readings where smoke was the main hazard | 6 | 5 |
+| Tile readings where heat or flame was the main hazard | 10 | 10 |
+| Steps with a hazardous street tile | 12 | 12 |
+| Exposed beaver observations on the street | 4 of 16 | 4 of 15 |
+| Exposed beaver observations at the bend | 0 of 8 | 0 of 8 |
+| Logs delivered | 10 | 10 |
+
+The fan moved some smoke, but this placement gave no measurable
+improvement in deliveries or worker exposure. Three beavers accounted
+for the four exposed observations in each run. Builders turned at the
+crossing, so this route did not test full eastbound or westbound trips.

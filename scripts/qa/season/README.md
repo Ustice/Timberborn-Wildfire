@@ -1729,6 +1729,14 @@ The observer rejects any dose that would overwrite a different grade or
 overflow a cell. The comparison requires observed traffic on both parts
 of the route and actual street exposure in the paused control.
 
+For a fire instead of injected smoke, use `run-fire` and `stop-fire`
+with the same builders checkpoint and traffic setting. Both copies
+replace the kohlrabi at (68,58,16) with an empty Small Warehouse. Start
+one dry fire at maximum heat and flame, leaving the building's fuel and
+flammability intact. Compare with the same command below. Check the
+source's fuel, flame and emitted smoke history, alongside heat and smoke
+on the route.
+
 Inspect `wheel.png` for the selected fan's flow arrow at the end of the
 air stream. The range fill should stay on the road even if the arrow
 reaches over the canal. Check that the arrow disappears in `fan.png`.
