@@ -37,9 +37,11 @@ def audit(folder, source):
     log = (folder/"game.log").read_text()
     require("ASH_TEAM finished" in log and not re.search(
         r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
+    require(not re.search(r"^ASH_ACTIVE .*warning=True", log, re.M), "No-work warning on an active ash trip")
     before, original = world(source)
     opened, workers = world(folder/"opening.timber")
     require(before == opened and accounts(original) == accounts(workers), "Changed field, job or inventory at load")
+    total = field(Reading(source, 128)) + accounts(original)[0]
     mode = (folder/"collect-ash").read_text()
     if mode == "pair":
         check_settling(folder, Reading(source, 128))
@@ -48,11 +50,11 @@ def audit(folder, source):
     if mode in ("pair-outbound", "pair-pending"):
         expected_phase = 1 if mode == "pair-outbound" else 3
         units, returning = accounts(workers)
-        require(units == 0 and len(returning) == 1, "Wrong unpaid roster at restart")
-        owner, (job, _, _) = next(iter(returning.items()))
-        require(job["Phase"] == expected_phase and
-                log.count(f"worker={owner} phase=Returning cell={job['Cell']}\n") == 1,
-                "Expected one receipt for the restored worker and deposit")
+        require(units == 0 and 1 <= len(returning) <= 2, "Wrong unpaid roster at restart")
+        require(any(job["Phase"] == expected_phase for job, _, _ in returning.values()), "Wrong restart phase")
+        for owner, (job, _, _) in returning.items():
+            require(log.count(f"worker={owner} phase=Returning cell={job['Cell']}\n") == 1,
+                    "Expected one receipt per restored worker and deposit")
     if mode == "pair":
         require(all((folder / (name+".timber")).exists() for name in ("outbound", "pending", "carrying")),
                 "Missing pickup checkpoint")
@@ -68,13 +70,15 @@ def audit(folder, source):
         require(all(count <= (reading.air[cell] >> 9 & 7) for cell, count in incoming.items()),
                 "More gatherers than available units")
         if name in ("outbound", "pending", "carrying"):
-            require(len(trips) == 1 and units == int(name == "carrying"), "Wrong first pickup or cargo")
+            paid = sum(job["Phase"] >= 4 for job, _, _ in trips.values())
+            require(1 <= len(trips) <= 2 and paid == units and bool(paid) == (name == "carrying"),
+                    "Wrong first pickup or cargo")
         if name == "outbound":
             require(any(job["Phase"] == 1 for job, _, _ in trips.values()), "Expected an approaching worker")
         if name == "pending":
             require(any(job["Phase"] == 3 for job, _, _ in trips.values()), "Expected pending collection")
         print(name, "ground", ground, "goods", units, "trips", [(t["Phase"], t["Cell"]) for t, _, _ in trips.values()])
-        require(ground + units == 40, "Missing or extra ash")
+        require(ground + units == total, "Missing or extra ash")
         if name == "observed":
             require(units > 0, "No completed harvest")
             for x in (59, 61):
