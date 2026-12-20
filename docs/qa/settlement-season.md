@@ -4024,3 +4024,31 @@ fan blocked the outlet. It showed a warning and no arrow. Replacing the
 obstruction with a path cleared the warning and restored the arrow five
 tiles away. Both buildings stayed selected through their respective
 repairs. Neither test relied on toggling the building or reloading.
+
+### December 20 · Running the Misting Tower dry
+
+The [street replay](../../scripts/qa/season/README.md#folktails-misting-tower)
+on Mac Experimental .136 started with three water left from an earlier
+spray. We heated open air at one end of the road three times, six fire
+steps apart. Both copies had the same weather and the same fire in the
+grove. Heating the whole road continuously in an earlier trial left the
+tower without an operator. We kept these pulses away from the entrance.
+
+| First 18 fire steps | Reserve 200 | Reserve 40 |
+| --- | ---: | ---: |
+| Water spent | 0 | 3 |
+| Peak heat out of 15 | 6 | 6 |
+| Steps with heat of at least 4 somewhere on the strip | 6 | 3 |
+| Sum of heat readings | 120 | 103 |
+| Sum of wetness readings | 268 | 441 |
+
+The sums include all six tiles at foot and head height on each update.
+The tower shortened the hot periods. Both copies still reached the
+same peak before a spray could respond.
+
+The empty tower’s operator reserved four water and went to fetch them.
+We raised the reserve to 200 after pickup and saved. The same operator
+delivered four water after eight more fire steps without reloading and
+nine after reloading. Each tank stayed full through another heat pulse.
+Returning the reserve to 40 let the next pulse trigger one spray. Both
+saves ended with three water and two spray steps remaining.

@@ -29,7 +29,7 @@ using Wildfire.Timberborn.Mist;
 
 namespace Wildfire.Research;
 
-public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
+public sealed partial class MistWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
     TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera,
     PlayerClock clock, MistFragment panel, ILoc loc, PreviewFactory previews)
 {
@@ -174,6 +174,9 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
         if (!tower)
         {
             var mode = File.ReadAllText(FileAt("mist"));
+            hold = mode == "hold";
+            refill = hold || mode is "refill" or "carry";
+            carrying = mode == "carry";
             protect = mode == "reserve";
             loaded = mode == "reload";
             repeat = mode is "reserved" or "limited" or "open" or "automatic" or "manual";
@@ -184,7 +187,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             tower = !fresh ? entities.Entities.Select(e => e.GetComponent<MistTower>()).Single(t => t) :
                 BuildStreet();
             if (!tower) throw new InvalidDataException("No tower");
-            if (protect) tower.SetReserve(200);
+            if (protect || hold) tower.SetReserve(200);
             if (fresh && !raised) district.CheckAirPreview(previews, "Wildfire.MistTower.Folktails",
                 new Vector3Int(25, 25, 3), new Vector3Int(25, 25, 4), "Wildfire.MistTower.NoGround");
             selection.Select(tower);
@@ -192,7 +195,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             Debug.Log("MIST coverage " + string.Join(",", tower.GetComponent<MistRange>().GetBlocksInRange()));
             before = tower.Tank.AmountInStock("Water");
             recovery = mode is "sweep" or "clogged";
-            if (loaded != tower.Cloud.Active || before != (fresh ? 0 : recovery ? 1 : 3))
+            if (loaded != tower.Cloud.Active || before != (fresh || carrying ? 0 : recovery ? 1 : 3))
                 throw new InvalidDataException("Unexpected starting charge");
             if (recovery) StartRecovery(mode == "clogged");
             if (repeat)
@@ -208,7 +211,8 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             }
             Debug.Log($"MIST start loaded={loaded} water={before} state={tower.Cloud.Packed}");
             deadline = Time.realtimeSinceStartup + 100;
-            speed.ChangeSpeed(fresh ? 3 : 1);
+            if (carrying) checkpoint("restored");
+            speed.ChangeSpeed(fresh || refill ? 3 : 1);
         }
         if (Time.realtimeSinceStartup > deadline) throw new InvalidDataException("Mist timeout");
         if (paid)
@@ -229,6 +233,11 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             return;
         }
         if (step == 1) Debug.Log($"MIST line={start} along={across}");
+        if (refill)
+        {
+            ObserveRefill(start, across, stock, checkpoint, quit);
+            return;
+        }
         if (sensor)
         {
             // Allow the native circuit to settle before introducing smoke.

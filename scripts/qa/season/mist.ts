@@ -6,10 +6,11 @@ import { watchRecovery } from "./recovery";
 
 const [parent, mode] = Bun.argv.slice(2);
 const setup = mode === "street" || mode === "reserve" || mode === "raised";
+const refill = ["refill", "carry", "hold"].includes(mode);
 const circuit = mode === "automatic" || mode === "manual";
 const recovery = mode === "sweep" || mode === "clogged";
 const repeat = circuit || mode === "reserved" || mode === "limited" || mode === "open";
-if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) || !(setup || repeat || recovery || mode === "reload" || mode === "builders") ||
+if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) || !(setup || refill || repeat || recovery || mode === "reload" || mode === "builders") ||
     !Bun.env.WILDFIRE_QA_PACKAGE || !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)
   throw new Error("Supply archived trial, mist mode (see season README) and a pinned local package");
 const previous = join(layout.runs, parent);
@@ -18,6 +19,10 @@ requireArchivedProbe(previous);
 function checkpoint() {
   if (setup) return "opening.timber";
   const origin = readFileSync(join(previous, "mist"), "utf8");
+  if (mode === "carry") {
+    if (origin !== "refill") throw new Error("Use the operator’s loaded return trip");
+    return "carrying.timber";
+  }
   if (recovery) {
     if (origin !== "manual") throw new Error("Expected the saturated street after two plumes");
     return "final.timber";

@@ -1,10 +1,33 @@
 from unittest import TestCase
 
-from mist import Fallout, check_cleanup, hauling_legs, passages, repeated, warning_window, west_bank_job
+from mist import (Fallout, check_cleanup, confirm_delivery, hauling_legs, heat_window, passages,
+                  repeated, warning_window, west_bank_job)
 from traffic import require_paths
 
 
 class MistTest(TestCase):
+    def test_empty_tank_requires_a_new_paid_spray_after_each_heat_pulse(self):
+        rows = [dict(water="3", state="0", staffed="True", heat="0", wet="1", peak="0", reserve="40")
+                for _ in range(19)]
+        for n, pulse in enumerate((1, 7, 13)):
+            rows[pulse].update(heat="5", peak="5")
+            for i, row in enumerate(rows[pulse + 1:pulse + 7]):
+                row.update(water=str(2 - n), state=str(max(0, 2 - i) << 12))
+        self.assertEqual(heat_window(rows, False), dict(spent=3, peak=5, hot=3, wet=18, heat=15))
+        rows[14]["water"] = "1"
+        with self.assertRaisesRegex(ValueError, "debit"):
+            heat_window(rows, False)
+
+    def test_a_returning_operator_must_keep_the_load_and_wait_for_the_reserve(self):
+        trip = dict(water="0", reserved="4", cargo="4", reserve="200", peak="0", state="0")
+        full = dict(trip, water="4", reserved="0", cargo="0")
+        rows = [trip, trip.copy(), full, dict(full, peak="5"), full, full, full, full,
+                dict(full, reserve="40", peak="5"), dict(full, reserve="40", water="3", state="8192")]
+        self.assertEqual(confirm_delivery(rows, resumed=True), 2)
+        for i, bad in [(1, dict(cargo="0")), (2, dict(reserved="4")), (4, dict(water="3"))]:
+            with self.subTest(i=i), self.assertRaises(ValueError):
+                confirm_delivery(rows[:i] + [dict(rows[i], **bad)] + rows[i+1:], resumed=True)
+
     def test_road_ash_is_already_in_the_field_total_and_cargo_counts_once(self):
         start = Fallout(18, 34, 6, 1)
         check_cleanup(start, Fallout(12, 23, 17, 1), False)

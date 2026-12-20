@@ -1611,6 +1611,21 @@ that same reload to compare zero and one available water. Start with
 a fresh setup. A platform now links the six spray tiles to the levee road
 on the west side. Earlier checkpoints end in a carrot field.
 
+To test heat without injecting more smoke, run `mist.ts <reload-trial> hold`
+and `mist.ts <reload-trial> refill` from that same `reserve` → `reload` chain.
+One keeps all three water in the tower. The other lets the operator spend
+them. Use `mist.py compare` with the two trial directories. The comparison
+checks source, package, weather and the first 18 updates on the six tiles.
+It reports peak heat, updates at or above the spray threshold, and the
+sum of heat and wetness across the foot and head cells.
+
+Run `mist.ts <refill-trial> carry` to reload the operator in transit with
+four water. The observer raises the reserve after pickup and lowers it
+after another heat pulse. The audit checks the actual worker and native
+reservation in the saves. Compare the number of fire steps until the
+tank refills with the uninterrupted trip. A different return time alone
+doesn’t mean the load was lost.
+
 To test a working road, run `mist.ts <reload-trial> builders`. This adds
 20 logs to the empty eastern pile and orders a high priority dam west
 of the tower. The checkpoint must contain a carrier with logs reserved

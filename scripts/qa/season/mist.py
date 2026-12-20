@@ -6,7 +6,7 @@ from typing import NamedTuple
 
 from check import Reading, check_archive, check_package, digest, player_steps, require
 from deck import at
-from district_weather import match_plume_wind
+from district_weather import match_plume_wind, read_wind
 from mill import stock
 from rebuild import world
 from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_passages, windows
@@ -166,10 +166,103 @@ def recovery(trial, source, log, paused):
                 smoke=int(rows[63]["smoke"]), fallout=end.total - mid.total)
 
 
+def heat_window(rows, protected):
+    # One opening observation, followed by 18 consecutive fire updates.
+    require(len(rows) == 19, "Incomplete heat exposure window")
+    starts = [] if protected else [2, 8, 14]
+    for i, row in enumerate(rows):
+        expected_water = 3 - sum(start <= i for start in starts)
+        duration = sum(max(0, 2 - (i - start)) for start in starts if start <= i)
+        require(int(row["water"]) == expected_water and int(row["state"]) >> 12 == duration,
+                "Unexpected spray timing or water debit")
+        require(int(row["reserve"]) == (200 if protected else 40), "Wrong reserve during heat pulses")
+        if i <= 14:
+            require(row["staffed"] == "True", "Unstaffed during the three pulses")
+    peaks = [int(row["peak"]) for row in rows[1:]]
+    require(all(peaks[i] >= 4 for i in (0, 6, 12)), "Missed a pulse at the tower threshold")
+    return dict(spent=len(starts), heat=sum(int(r["heat"]) for r in rows[1:]),
+                peak=max(peaks), hot=sum(v >= 4 for v in peaks), wet=sum(int(r["wet"]) for r in rows[1:]))
+
+
+def confirm_delivery(rows, resumed):
+    # While raising the reserve, the existing trip may finish but the
+    # operator cannot spend the load until the player releases it.
+    filled = next((i for i, r in enumerate(rows) if r["water"] == "4"), None)
+    require(filled is not None and 0 < filled <= len(rows) - 8, "Missing loaded return or reserve interval")
+    for row in rows[:filled]:
+        require((row["cargo"], row["reserved"], row["water"]) == ("4", "4", "0"), "Water lost in transit")
+    for row in rows[filled:]:
+        require(row["cargo"] == row["reserved"] == "0", "Duplicate delivery")
+    require(all(r["water"] == "4" and r["state"] == "0" for r in rows[filled:-1]), "Premature spray")
+    # The observer records before moving the slider. The carrying save
+    # includes the new reserve, while the departure sample still shows 40.
+    for i, row in enumerate(rows):
+        raised = (resumed or i > 0) and i <= filled + 5
+        require(row["reserve"] == ("200" if raised else "40"), "Missing reserve transition")
+    require(int(rows[filled + 1]["peak"]) >= 4 and int(rows[-2]["peak"]) >= 4, "Missing heat challenge")
+    require(rows[-1]["water"] == "3" and int(rows[-1]["state"]) >> 12 == 2, "Wrong first spray")
+    return filled
+
+
+def refill_worker(path, loaded):
+    _, entities = world(path)
+    tower, = (e for e in entities.values() if e["Template"] == "Wildfire.MistTower.Folktails")
+    worker, = (e for e in entities.values() if e["Components"].get("Worker", {}).get("Workplace") == tower["Id"])
+    c = worker["Components"]
+    target = tower["Id"] + ":Wildfire.MistWater"
+    reservations = [e["Id"] for e in entities.values() if
+                    e["Components"].get("GoodReserver", {}).get("CapacityReservation", {}).get("Inventory") == target]
+    require(reservations == ([worker["Id"]] if loaded else []), "Unexpected tower capacity reservations")
+    if loaded:
+        goods = c["GoodCarrier"]["CarriedGood"]["GoodAmount"]
+        require(goods == {"Good": "Water", "Amount": 4} == c["GoodReserver"]["CapacityReservation"]["GoodAmount"],
+                "Wrong cargo or destination amount")
+    else:
+        require("GoodCarrier" not in c, "Operator still carrying after delivery")
+    return tower["Id"], worker["Id"]
+
+
+def audit_refill(trial, source, mode, log):
+    rows = [dict(item.split("=") for item in line.split()[1:]) for line in log.splitlines()
+            if line.startswith("MIST refill=")]
+    require(rows and [int(row["refill"]) for row in rows] == list(range(1, len(rows) + 1)), "Missing refill samples")
+    ticks = [tick for _, tick in player_steps(trial)]
+    opening = Reading(source).tick
+    require(ticks == list(range(opening + 1, opening + len(rows))), "Missing or repeated fire step")
+    require(digest(source) == digest(trial / "copy" / (trial.name + ".timber")), "Changed starting save")
+    if mode == "carry":
+        require(tower_state(source) == (0, 0, 200), "Unexpected carrying save")
+        worker = refill_worker(source, True)
+        result = {}
+        loaded = trial / "restored.timber"
+    else:
+        require(tower_state(source) == (3, 0, 40), "Wrong opening reserve")
+        worker = refill_worker(source, False)
+        result = heat_window(rows[:19], mode == "hold")
+        if mode == "hold":
+            require(len(rows) == 19 and tower_state(trial / "held.timber") == (3, 0, 200), "Spent protected water")
+            return result
+        loaded = trial / "carrying.timber"
+    require(tower_state(loaded) == (0, 0, 200) and refill_worker(loaded, True) == worker, "Wrong refill trip")
+    start = Reading(loaded).tick - opening
+    require(0 <= start < len(rows) and (start == 0) == (mode == "carry"), "Wrong carrying checkpoint tick")
+    filled = confirm_delivery(rows[start:], mode == "carry")
+    result["returnSteps"] = Reading(trial / "full.timber").tick - Reading(loaded).tick
+    require(result["returnSteps"] == filled, "Delivery time differs from save")
+    for key, amount, reserve, duration in (("full", 4, 200, 0), ("spray", 3, 40, 2)):
+        path = trial / (key + ".timber")
+        water, state, setting = tower_state(path)
+        require((water, setting, state >> 12) == (amount, reserve, duration), "Wrong tank after delivery")
+        require(refill_worker(path, False) == worker, "Tower or operator changed during refill")
+    return result
+
+
 def audit(trial, source):
     mode = (trial / "mist").read_text()
     log = (trial/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
+    if mode in ("hold", "refill", "carry"):
+        return audit_refill(trial, source, mode, log)
     if mode == "raised":
         require("MIST raised staffed=True warning=True reserved=0" in log.splitlines(), "Missing tower warning")
         require(tower_state(trial / "raised.timber") == (0, 0, 0), "Raised tower drew water")
@@ -284,6 +377,14 @@ def compare(left, right):
             baseline = identity
         require(identity == baseline, "Mismatched starting colony, build or instrumentation")
         results[(trial/"mist").read_text()] = audit(trial, source)
+    if results.keys() == {"refill", "hold"}:
+        # The refill trial runs longer to follow the actual operator.
+        def weather(folder):
+            ticks = [tick for _, tick in player_steps(folder)]
+            readings = read_wind((folder / "wind.tsv").read_text(), ticks, held=False)
+            return list(readings.items())[:18]
+        require(weather(left) == weather(right), "Different wind during heat comparison")
+        return results
     if results.keys() == {"sweep", "clogged"}:
         match_plume_wind(left, right, minimum_ticks=70)
         require(results["sweep"]["smoke"] < results["clogged"]["smoke"] and
