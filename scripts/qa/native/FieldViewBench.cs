@@ -1,3 +1,4 @@
+using Timberborn.BlockSystem;
 using Timberborn.Localization;
 using Timberborn.MapIndexSystem;
 using Timberborn.MapStateSystem;
@@ -54,8 +55,54 @@ internal static class FieldViewBench
         }
     }
 
+    private static void OverlappingPosts()
+    {
+        var first = new GameObject("First post");
+        var second = new GameObject("Second post");
+        try
+        {
+            var a = Post(first);
+            var b = Post(second);
+            // A fully covered layer has posts but no tiles to draw.
+            var layer = new FireRiskView.Layer(null, FireRiskView.Check);
+            layer.Begin();
+            layer.NextPosts.Add(a);
+            layer.NextPosts.Add(b);
+            layer.Show();
+            Require(layer.NextPost(null) == a && layer.NextPost(a) == b && layer.NextPost(b) == a,
+                "Hidden posts did not cycle");
+            layer.Begin();
+            layer.NextPosts.Add(a);
+            Require(layer.NextPost(a) == b, "Partial survey changed the visit order");
+            Set(b, "<AddedToService>k__BackingField", false);
+            Require(layer.NextPost(a) == a, "Locator visited a demolished post");
+            layer.Show();
+            Require(layer.Posts.Count == 1, "An unchanged tile set retained the previous list");
+            layer.Hide();
+            Require(layer.NextPost(null) == null, "Closed overlay retained posts");
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(first);
+            UnityEngine.Object.DestroyImmediate(second);
+        }
+
+        static BlockObject Post(GameObject host)
+        {
+            var block = Empty<BlockObject>();
+            Bind(host, block);
+            var state = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(
+                typeof(BlockObject).Assembly.GetType("Timberborn.BlockSystem.BlockObjectState", true));
+            SetState(state, "_state", "Finished");
+            Set(block, "_blockObjectState", state);
+            Set(block, "<AddedToService>k__BackingField", true);
+            return block;
+        }
+    }
+
     private static void Check(Camera camera, VisualElement root)
     {
+        OverlappingPosts();
         var loc = (ILoc)Activator.CreateInstance(typeof(ILoc).Assembly.GetType("Timberborn.Localization.Loc", true), true);
         var words = new Dictionary<string, string>();
         foreach (string name in new[] { "Heat", "Fire", "Smoke", "Contamination" })

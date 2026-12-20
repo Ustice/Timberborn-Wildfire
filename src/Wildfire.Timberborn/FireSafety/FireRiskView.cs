@@ -49,19 +49,9 @@ public sealed class FireRiskView
     internal int ReadyPosts => _coverage.Posts.Count;
     internal int CheckPosts => _check.Posts.Count;
 
-    internal BlockObject? NextPost(bool ready, SelectableObject? current)
-    {
-        // Use the same survey as the counts, even when a green area completely
-        // covers an amber one. A building can disappear between surveys.
-        var posts = (ready ? _coverage : _check).Posts;
-        int start = current is not null && current ? posts.IndexOf(current.GetComponent<BlockObject>()) + 1 : 0;
-        for (int i = 0; i < posts.Count; i++)
-        {
-            var post = posts[(start + i) % posts.Count];
-            if (post && post.AddedToService && post.IsFinished) return post;
-        }
-        return null;
-    }
+    internal BlockObject? NextPost(bool ready, SelectableObject? current) =>
+        (ready ? _coverage : _check).NextPost(current is not null && current ? current.GetComponent<BlockObject>() : null);
+
     internal bool HasBells => _posts.Bells.Count > 0;
 
     internal void Advance(int top)
@@ -173,7 +163,7 @@ public sealed class FireRiskView
         _check.Hide();
     }
 
-    private sealed class Layer
+    internal sealed class Layer
     {
         private readonly AreaTileDrawerFactory _factory;
         private readonly Color _color;
@@ -185,6 +175,19 @@ public sealed class FireRiskView
 
         internal List<BlockObject> Posts { get; private set; } = new();
         internal List<BlockObject> NextPosts { get; private set; } = new();
+
+        // Coverage can hide every amber tile under green. Keep navigation
+        // independent of drawn tiles and skip posts removed since the survey.
+        internal BlockObject? NextPost(BlockObject? current)
+        {
+            int start = current is null ? 0 : Posts.IndexOf(current) + 1;
+            for (int i = 0; i < Posts.Count; i++)
+            {
+                var post = Posts[(start + i) % Posts.Count];
+                if (post && post.AddedToService && post.IsFinished) return post;
+            }
+            return null;
+        }
 
         internal void Begin()
         {

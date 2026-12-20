@@ -59,12 +59,13 @@ To change the shortcut, find “Toggle heat view” under Key bindings
 → User interface. Hover over the button to check the current key.
 
 Open Fire risk. Select a Fire Bell or Warden Station to see its range.
-Green means a post is on watch. Check amber posts for staff and water.
+Click “Check posts” to visit each amber post and check staff and water.
+Click “On watch” to visit the green posts. Try this while paused.
 Blue marks potential water pickup points near Fire Bells. A volunteer
 still needs a safe route from their own position to the water and fire.
 
-On the Fire risk tab, choose “Dead plants” or
-“Workshops” under “Spark risks”. Click again to visit the next risk.
+On the Fire risk tab, choose “Dead plants” or “Workshops”.
+Click again to visit the next risk.
 Try lowering the cutaway to check the floors below. Can you tell how
 to prevent a spark from the selected plant or workshop?
 

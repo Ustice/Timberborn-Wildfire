@@ -645,6 +645,11 @@ For the Warden regression, compare the original farm-facing trial with a fresh `
 
 With `WILDFIRE_QA_BRANCH=experimental`, `WILDFIRE_QA_PACKAGE` pointing to the extracted Mac player build and `WILDFIRE_GROVE_SHADER_SHA256` pinned to its compute bundle, run `bun scripts/qa/season/bell-review.ts STANDBY_ID`. Use the archived day 80 standby trial with the original pine already burning.
 
+Before opening the burn review, the observer visits the bell through
+**Check posts**, then allows a staffed pump to volunteer and enables
+tank backup. **On watch** should select the same bell. Each visit starts
+with no selection and checks the post in the camera viewport.
+
 On a paused copy, review a second tree while all workplaces are protected. Cancel and allow brigade duty at the forester. Open a fresh review. The observer withdraws that permission just before confirming. Check the saved order queue before accepting another review. Only this last confirmation should queue a spark. Inspect the alert for the new flame and check that the keeper stayed at the bell throughout.
 
 ### Does the brigade have workers?
@@ -703,6 +708,7 @@ Set `WILDFIRE_QA_BRANCH=experimental` and `WILDFIRE_QA_PACKAGE` to the extracted
 
 - `watch` opens and cancels the same oak review before and after the shift. Check the mounted station, warning, worker, five water, clock and saved state. Pin `WILDFIRE_GROVE_SHADER_SHA256` when comparing a newer package to the original save.
 - `late` and `late-empty` review and light the oak 26 fire steps into the same shift trial. Pin the player compute bundle for both. The second copy withholds the five water after recording the staffed watch. Run `python3 -B scripts/qa/season/warden-shift.py compare STOCKED_FOLDER EMPTY_FOLDER SOURCE/fire-797.timber` to check both player packages, clock, worker, position and starting field. Check that the first difference in the active field coincides with the paid spray, and that the empty station receives its delivery only after closing.
+- `posts` adds the Fire risk controls to the `empty` trial. While paused, visit the stocked station through **On watch**. Withhold its five water and use **Check posts** to return to it. Both buttons must center the station within 5% of the viewport center. Check the empty panel and continue through the normal oak fire.
 - `day` confirms the review while the Warden is on shift. Pin the package compute bundle with `WILDFIRE_GROVE_SHADER_SHA256` for both `day` and `empty`. Check the pack transfer and paid spray at the selected oak.
 - `late-extra` repeats `late-empty` and changes the settlement workday from 16 to 17 hours at fire age 3 through the native working hours manager. Pin the same player bundle. Run the late comparison above with `late-extra` first and `late-empty` second. Check the workday in both final saves, equal delivery times and the first field difference on the spray between the two closing times.
 - `late-reopen` makes the same workday change at fire age 12, six steps after the Warden goes off duty. Use the same pinned bundle and compare against `late-empty`. Require the station to show the off-duty Warden with five water already delivered before changing the hours. Follow the same worker through the second closing time. If a trip starts, check the pack and paid spray even if the Warden finishes after hours. If the Warden stays idle, the five water and the active fire fields must match the control.
