@@ -79,7 +79,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             emitted = true;
         }
         var data = IncidentWatch.ReadField(field);
-        int mass = 0, fallout = 0, wet = 0;
+        int mass = 0, fallout = 0, wet = 0, foot = 0, source = 0;
         for (int i = 0; i < MistCurtain.Width; i++)
         {
             var p = start + across * i;
@@ -88,13 +88,22 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             var floor = WildfireTransportFieldState.Unpack(data.TransportFields[lower]);
             var gas = WildfireTransportFieldState.Unpack(data.TransportFields[upper]);
             mass += gas.Smoke;
+            foot += floor.Smoke;
+            if (floor.Source) source++;
             if (floor.Ash > 0 && floor.AshContamination != 5) throw new InvalidDataException("Changed grade");
             fallout += floor.Ash;
             wet += PackedCell.Water(data.Cells[lower]) + PackedCell.Water(data.Cells[upper]);
+            // A shallow plume over and around the street. Three units stay
+            // below the vanilla fallout threshold, isolating tower fallout.
             if (!loaded && !paid && pulses % 4 == 0)
-                runtime.RegisterChange(new FireSimChange(upper, SetSmoke: 7, SetSmokeContamination: 5));
+                for (int dy = -2; dy <= 2; dy++)
+                {
+                    int at = upper + dy * grid.Width;
+                    if (PackedCell.Terrain(data.Cells[at]) == 0)
+                        runtime.RegisterChange(new FireSimChange(at, SetSmoke: 3, SetSmokeContamination: 5));
+                }
         }
-        Debug.Log($"MIST sample={pulses} present={tower.Staffed} water={stock} state={tower.Cloud.Packed} smoke={mass} ash={fallout} wet={wet}");
+        Debug.Log($"MIST sample={pulses} present={tower.Staffed} water={stock} state={tower.Cloud.Packed} smoke={mass} foot={foot} sources={source} ash={fallout} wet={wet}");
         if (++pulses > 20) throw new InvalidDataException("Missing spray");
         if (loaded)
         {
