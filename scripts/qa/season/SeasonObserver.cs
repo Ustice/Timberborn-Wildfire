@@ -30,6 +30,7 @@ public sealed class SeasonConfiguration : Configurator
         Bind<PlantSurfaceWatch>().AsSingleton();
         Bind<BellReviewWatch>().AsSingleton();
         Bind<BrigadePanelWatch>().AsSingleton();
+        Bind<FireFocusWatch>().AsSingleton();
         Bind<WardenShiftWatch>().AsSingleton();
         Bind<WardenRouteWatch>().AsSingleton();
         Bind<SmokeSpeedWatch>().AsSingleton();
