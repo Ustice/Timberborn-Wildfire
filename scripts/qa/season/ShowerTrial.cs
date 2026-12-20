@@ -155,6 +155,9 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
         }
         else if (film && photographed && frame < 44 && Time.unscaledTime >= nextFrame)
         {
+            // Preserve the opening sequence, then inspect the selected
+            // Shower's actual stock and washing indicator during the visit.
+            if (frame == 6) selection.Select(dish.GetComponent<BlockObject>());
             nextFrame = Time.unscaledTime + .06f;
             FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"rise-{frame++:D2}.png"));
             Debug.Log($"SUDS frame={frame} time={Time.unscaledTime:R} wet={visit.Progress:R}");
