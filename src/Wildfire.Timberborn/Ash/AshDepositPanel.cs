@@ -65,8 +65,8 @@ public sealed class AshDepositPanel
         dismiss.clicked += close;
         _tips.Register(focus, _loc.T("EntityPanel.Focus"));
         _tips.RegisterWithKeyBinding(dismiss, _loc.T("EntityPanel.Close"), "Cancel");
-        actions.Add(focus);
         actions.Add(dismiss);
+        actions.Add(focus);
 
         var description = Root.Q("EntityDescription");
         var text = _views.LoadVisualElement("Game/EntityDescription/DescriptionText");

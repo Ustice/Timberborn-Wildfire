@@ -106,6 +106,13 @@ public sealed partial class TimberbornFireRuntime
             _observedCellsReader = session.Simulator;
             _observedTransportReader = session.Simulator;
             ConfigureAlertGrid(grid);
+            _onGround = index =>
+            {
+                var (x, y, z) = grid.FromIndex(index);
+                return z > 0 && _scorchTerrain.GetTerrainHeightBelow(new UnityEngine.Vector3Int(x, y, z)) == z;
+            };
+            if (_savedScorch is not null && !_gpuFieldRenderer.Scorch.Restore(_savedScorch, grid.CellCount))
+                _logSink.Warning("wildfire_ignored_invalid_ground_scorch");
             _gpuFieldRenderer.RefreshSoil(system.LastTick ?? 0, _ashFieldService.WorkedSoil, initial: true);
             _bindings = bindings; _ownedSession = session; _ownedDependencies = dependencies; _ownedStructures = native.Structures;
             _fireSystem = system; _gpuIndirectRenderer = renderer; _dispatcher = dispatcher;

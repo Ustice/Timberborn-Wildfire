@@ -114,7 +114,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             }
             if (burn.BadtideTrial)
             {
-                burn.ObserveBadtide(field, Checkpoint, () => { playerClock.Finish(); Quit(); });
+                burn.ObserveBadtide(camera, field, Checkpoint, () => { playerClock.Finish(); Quit(); });
                 return;
             }
             if (herbalist) { sparks.InspectHerbalist(district, Quit); return; }

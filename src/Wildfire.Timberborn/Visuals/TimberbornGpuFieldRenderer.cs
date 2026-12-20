@@ -129,7 +129,7 @@ public readonly record struct TimberbornGpuFieldRendererPresentation(
     int GridHeight = 0,
     int GridDepth = 0)
 {
-    internal int[] ScorchedSoil { get; init; } = Array.Empty<int>();
+    internal ScorchMark[] ScorchedSoil { get; init; } = Array.Empty<ScorchMark>();
     internal int[] WorkedSoil { get; init; } = Array.Empty<int>();
     public object? CompanionFieldsBuffer => MaterialFieldsBuffer;
 
@@ -260,7 +260,7 @@ public sealed class TimberbornGpuFieldRendererSink :
     {
     }
 
-    internal ScorchedRoots Scorch { get; } = new();
+    internal GroundScorch Scorch { get; } = new();
     private int[] _workedSoil = Array.Empty<int>();
 
     internal void RefreshSoil(uint tick, int[] cells, bool initial = false)
@@ -373,7 +373,7 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
     private AssetBundle? _shaderBundle;
     private GameObject? _root;
     private Mesh? _mesh;
-    private (int Width, int Height, int Depth, int[]? Soil, int[] Scorch)? _geometry;
+    private (int Width, int Height, int Depth, int[]? Soil, ScorchMark[] Scorch)? _geometry;
     private MeshRenderer? _renderer;
     private Material? _material;
     private Texture2D? _ashOverlayTexture;

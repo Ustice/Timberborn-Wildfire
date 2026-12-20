@@ -28,16 +28,16 @@ internal readonly record struct AshOverlayGeometry(
             new Vector2[count], new int[checked(quads * 6)]);
         var color = new Color(1, 1, 1, debug ? .42f : 0);
         int next = 0;
-        foreach (int cell in roots) Tile(cell, Layer.Scorch);
+        foreach (var mark in roots) Tile(mark.Index, Layer.Scorch, mark.Level);
         for (int layer = 0; layer < field.GridDepth; layer++)
             Add(0, 0, layer, Layer.Fallout);
         foreach (int cell in soil) Tile(cell, Layer.Fertilizer);
         return result;
 
-        void Tile(int cell, Layer kind) =>
-            Add(cell % field.GridWidth, cell % area / field.GridWidth, cell / area, kind);
+        void Tile(int cell, Layer kind, int level = 0) =>
+            Add(cell % field.GridWidth, cell % area / field.GridWidth, cell / area, kind, level);
 
-        void Add(int left, int bottom, int layer, Layer kind)
+        void Add(int left, int bottom, int layer, Layer kind, int level = 0)
         {
             int quad = next++;
             int width = kind == Layer.Fallout ? field.GridWidth : 1;
@@ -53,7 +53,7 @@ internal readonly record struct AshOverlayGeometry(
                 float z = bottom + (corner < 2 ? -pad : height + pad);
                 result.Vertices[index] = new Vector3(x, layer + heightOffset, z);
                 result.Colors[index] = kind == Layer.Scorch
-                    ? new Color(corner & 1, corner >> 1, 0, 1) : color;
+                    ? new Color(corner & 1, corner >> 1, level / 6f, 1) : color;
                 result.Pattern[index] = new Vector2(x / TextureSizeInCells, z / TextureSizeInCells);
                 result.Layers[index] = new Vector2((float)kind, layer);
             }

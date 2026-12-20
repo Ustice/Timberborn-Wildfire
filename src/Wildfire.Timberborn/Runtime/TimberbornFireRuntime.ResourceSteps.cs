@@ -27,6 +27,9 @@ public sealed partial class TimberbornFireRuntime
     private void CompleteFireStep(GpuFireStepResult step)
     {
         long start = Stopwatch.GetTimestamp();
+        if (_onGround is not null && _ownedSession is { } session &&
+            session.Simulator.TryObserveSettledField(out var cells, out _))
+            _gpuFieldRenderer.Scorch.Advance(step.ReadDeltas(), cells, CurrentDayNumber(), _onGround);
         SyncAshReadModelFromSimulator(step.Tick);
         long ash = Stopwatch.GetTimestamp();
         TryApplyAshWorldEffects(step.Tick);

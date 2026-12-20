@@ -39,7 +39,7 @@ public sealed class TimberbornGpuFieldRendererTests
     [Fact]
     public void ScorchFollowsBurnedRootsIndependentlyOfLooseAshOrReplanting()
     {
-        var marks = new ScorchedRoots();
+        var marks = new GroundScorch();
         var tree = Guid.NewGuid();
         int at = new FireGrid(32, 12, 3).ToIndex(7, 11, 2);
         marks.Record(tree, at);

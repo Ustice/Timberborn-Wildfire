@@ -79,6 +79,9 @@ public sealed partial class TimberbornFireRuntime :
     private readonly TimberbornRuntimePersistence _persistence = new();
     private readonly StructureAtlas _structureAtlas;
     private readonly IBlockService _blocks;
+    private readonly ITerrainService _scorchTerrain;
+    private Func<int, bool>? _onGround;
+    private string? _savedScorch;
     private readonly ILevelVisibilityService _levels;
 
     private readonly ModRepository _mods;
@@ -114,6 +117,7 @@ public sealed partial class TimberbornFireRuntime :
         _coverage = coverage;
         _resources = resources;
         _blocks = blockService;
+        _scorchTerrain = terrainService;
         _levels = levels;
         _visualFieldSurface = visualFieldSurface ?? throw new ArgumentNullException(nameof(visualFieldSurface));
         _releaseSettings = releaseSettings ?? throw new ArgumentNullException(nameof(releaseSettings));
@@ -258,6 +262,8 @@ public sealed partial class TimberbornFireRuntime :
 
         var state = singletonSaver.GetSingleton(TimberbornWildfirePersistenceKeys.Singleton);
         state.Set(TimberbornWildfirePersistenceKeys.Snapshot, encoded);
+        if ((_ownedSession is null ? _savedScorch : _gpuFieldRenderer.Scorch.Encode()) is { } scorch)
+            state.Set(TimberbornWildfirePersistenceKeys.GroundScorch, scorch);
         if (_flameInjuries.Encode() is { } contacts)
             state.Set(TimberbornWildfirePersistenceKeys.FlameContacts, contacts);
         int? phase = _ownedSession is null ? _savedFirePhase : checked((int)_dispatcher!.Remainder.Ticks);
@@ -1487,6 +1493,8 @@ public sealed partial class TimberbornFireRuntime :
         {
             if (!_singletonLoader.TryGetSingleton(TimberbornWildfirePersistenceKeys.Singleton, out var loader) ||
                 !loader.Has(TimberbornWildfirePersistenceKeys.Snapshot)) return null;
+            _savedScorch = loader.Has(TimberbornWildfirePersistenceKeys.GroundScorch)
+                ? loader.Get(TimberbornWildfirePersistenceKeys.GroundScorch) : null;
             if (loader.Has(TimberbornWildfirePersistenceKeys.FlameContacts))
                 _flameInjuries.Restore(loader.Get(TimberbornWildfirePersistenceKeys.FlameContacts));
             if (loader.Has(TimberbornWildfirePersistenceKeys.FirePhaseTicks))

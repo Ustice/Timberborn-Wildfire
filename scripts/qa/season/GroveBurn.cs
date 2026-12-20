@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Timberborn.BlockSystem;
+using Timberborn.CameraSystem;
 using Timberborn.EntitySystem;
 using Timberborn.CoreUI;
 using UnityEngine.UIElements;
@@ -73,12 +74,13 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
     private float deadline;
     private long nextCheck = 150;
 
-    internal void ObserveBadtide(FireSafetyField field, Action<string> save, Action quit)
+    internal void ObserveBadtide(CameraService camera, FireSafetyField field, Action<string> save, Action quit)
     {
         long revision = field.Revision;
         if (loadedAt is null)
         {
             save("opening");
+            camera.RestoreState(new CameraState(new Vector3(12.5f, 12f, 108.5f), -2.8f, 9, 52));
             loadedAt = revision;
             deadline = Time.realtimeSinceStartup + 480;
             speed.ChangeSpeed(3);
@@ -110,6 +112,7 @@ public sealed class GroveBurn(EntityRegistry entities, PlannedBurnService orders
             return;
         }
         else return;
+        FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"burn-{checkpoint}.png"));
         checkpoint++;
         speed.ChangeSpeed(3);
     }

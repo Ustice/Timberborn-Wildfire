@@ -511,11 +511,12 @@ Shader "Wildfire/AshOverlay"
                         return fixed4(0, 0, 0, 0);
                     float grain = tex2D(_AshTex, i.uv * 1.8).r;
                     float breakup = tex2D(_MaskTex, i.uv * 2.3).r;
+                    float dose = saturate(i.color.b);
                     float edge = length(root) + (breakup - 0.5) * 0.28;
                     float scar = (1.0 - smoothstep(0.43, 0.96, edge)) *
                         (1.0 - smoothstep(0.88, 1.0, max(root.x, root.y)));
                     float3 charcoal = lerp(float3(0.017, 0.012, 0.011), float3(0.105, 0.063, 0.035), grain);
-                    return fixed4(charcoal, scar * _MaxOpacity);
+                    return fixed4(charcoal, scar * _MaxOpacity * sqrt(dose));
                 }
 
                 // An applied dose covers the tile corner to corner. Loose fallout
