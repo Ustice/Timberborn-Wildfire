@@ -1,4 +1,4 @@
-import { requireIdle, running } from "./mac-session";
+import { requireGameAndEditorClosed, requireIdle, running } from "./mac-session";
 import { installedBuild, checkStartup, saveDirectory } from "./steam";
 import { managedGame } from "./managed-game";
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -13,6 +13,7 @@ const library = join(home, "Library");
 const game = join(home, "Documents/Timberborn");
 const locks = join(library, "Application Support/Timberborn/WildfireQA/locks");
 export const layout = {
+  requireClosed: requireGameAndEditorClosed,
   mod: join(game, "Mods/Wildfire"),
   saves: join(game, "ExperimentalSaves"),
   lock: join(locks, "build-deploy.lock"),

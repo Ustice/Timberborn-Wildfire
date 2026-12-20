@@ -66,7 +66,7 @@ function digestTree(folder: string, backup?: string, emptyMirrors?: string[]) {
   return digest.digest("hex");
 }
 
-type Layout = { mod: string; saves: string; lock: string; runs: string };
+type Layout = { mod: string; saves: string; lock: string; runs: string; requireClosed(): void };
 function readJournal(path: string, name: string) {
   const record: unknown = JSON.parse(readFileSync(path, "utf8"));
   if (!record || typeof record !== "object" || !("task" in record) || record.task !== "forest-drill" ||
@@ -114,6 +114,7 @@ export function install(layout: Layout, name: string, start: TrialStart = "copy"
   if (existsSync(p.settlement) || existsSync(p.backup) || !preparedSave) {
     throw new Error("Expected one fresh disposable copy");
   }
+  layout.requireClosed();
   const prepared = join(p.dir, "lock.json");
   writeFileSync(prepared, JSON.stringify(journal, null, 2), { flag: "wx" });
   // mkdir, unlike rename, cannot replace somebody else's empty lock.
@@ -159,6 +160,7 @@ export async function preservePrelaunchMirrors(layout: Layout, name: string, wai
   }
   if (!mirrors) throw new Error("Trial installation changed before launch");
   if (!mirrors.length) return false;
+  layout.requireClosed();
   const archive = join(p.dir, "sync-before-launch");
   mkdirSync(archive);
   for (const key of mirrors) {
@@ -202,16 +204,19 @@ export function restore(layout: Layout, name: string) {
   }
   if (existsSync(p.backup)) {
     if (inventory(p.backup) !== journal.original) throw new Error("Original mod backup differs");
-    if (existsSync(layout.mod)) {
-      if (inventory(layout.mod) !== journal.staged) {
-        if (digestTree(layout.mod, p.backup) !== journal.staged) throw new Error("Another mod replaced the probe");
-        console.warn("Verified all probe files. Preserving extra copies in the private trial archive.");
-      }
-      move(layout.mod, p.stage);
+    const staged = existsSync(layout.mod);
+    if (staged && inventory(layout.mod) !== journal.staged) {
+      if (digestTree(layout.mod, p.backup) !== journal.staged) throw new Error("Another mod replaced the probe");
+      console.warn("Verified all probe files. Preserving extra copies in the private trial archive.");
     }
+    // Steam can reopen the game while a synchronized installation is being hashed.
+    // Keep both mod renames together so an interrupted recovery remains resumable.
+    layout.requireClosed();
+    if (staged) move(layout.mod, p.stage);
     move(p.backup, layout.mod);
   }
   if (inventory(layout.mod) !== journal.original) throw new Error("Restored mod differs");
+  layout.requireClosed();
   if (!existsSync(p.copy) && existsSync(p.settlement)) move(p.settlement, p.copy);
   move(layout.lock, join(p.dir, "completed-lock"));
 }

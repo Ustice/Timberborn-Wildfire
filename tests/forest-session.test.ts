@@ -10,7 +10,10 @@ const temp: string[] = [];
 function setup() {
   const path = mkdtempSync(join(tmpdir(), "drill-test-"));
   temp.push(path);
-  const layout = { mod: join(path, "Wildfire"), saves: join(path, "saves"), lock: join(path, "lock"), runs: path };
+  const layout = {
+    mod: join(path, "Wildfire"), saves: join(path, "saves"), lock: join(path, "lock"), runs: path,
+    requireClosed() {},
+  };
   const run = join(path, name);
   for (const d of [layout.mod, layout.saves, join(run, "copy"), join(run, "probe")]) mkdirSync(d, { recursive: true });
   writeFileSync(join(layout.mod, "manifest.json"), "normal");
@@ -35,6 +38,30 @@ test("restore verifies the original and archives only this trial and its autosav
   requireArchivedProbe(run);
   expect(readFileSync(join(run, "copy", "auto"), "utf8")).toBe("new");
   expect(readFileSync(join(layout.saves, "player"), "utf8")).toBe("keep");
+});
+
+test("reopening during a slow inventory leaves the live install and disposable save alone", () => {
+  const { layout, run, before } = setup();
+  const busy = () => { throw new Error("Game reopened"); };
+  expect(() => install({ ...layout, requireClosed: busy }, name)).toThrow("Game reopened");
+  expect(existsSync(layout.lock)).toBe(false);
+  expect(inventory(layout.mod)).toBe(before);
+
+  install(layout, name);
+  const staged = inventory(layout.mod);
+  expect(() => restore({ ...layout, requireClosed: busy }, name)).toThrow("Game reopened");
+  expect(inventory(layout.mod)).toBe(staged);
+  expect(inventory(join(run, "original"))).toBe(before);
+
+  // A restart after the mod swap must still block the disposable save move.
+  const reopened = { ...layout, requireClosed() { if (!existsSync(join(run, "original"))) busy(); } };
+  expect(() => restore(reopened, name)).toThrow("Game reopened");
+  expect(inventory(layout.mod)).toBe(before);
+  expect(existsSync(join(layout.saves, name))).toBe(true);
+  expect(existsSync(layout.lock)).toBe(true);
+  restore(layout, name);
+  expect(existsSync(layout.lock)).toBe(false);
+  expect(existsSync(join(run, "copy", name + ".timber"))).toBe(true);
 });
 
 test("a shared QA lock prevents any installation even when empty", () => {
