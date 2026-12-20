@@ -11,7 +11,7 @@ class FanTest(TestCase):
     def log(self, power):
         return "\n".join(
             f"FAN sample={i} tick={i + 10} revision={i + 4} power={power} angle={10 if power else 0} "
-            f"reach=6 grade=5 emitted={5 if i < 30 and i % 5 == 0 else 0} near=2 downstream=1 "
+            f"reach=6 grade=5 source=68,58,17 emitted={5 if i < 30 and i % 5 == 0 else 0} near=2 downstream=1 "
             f"outlet={3 if i == 4 else 0},0 road=0,{3 if i == 5 else 0},0,0"
             for i in range(31))
 
@@ -53,7 +53,7 @@ class FanTest(TestCase):
         for key, value, reason in [("emitted", 5, "dose"), ("revision", 30, "Skipped"), ("tick", 55, "Skipped"),
                                    ("grade", 0, "grade"), ("reach", 7, "Outlet"),
                                    ("power", 0, "power"), ("outlet", [-1, 0], "outlet"), ("outlet", [0], "outlet"),
-                                   ("downstream", 29, "smoke reading")]:
+                                   ("source", [70, 58, 17], "upwind"), ("downstream", 29, "smoke reading")]:
             with self.subTest(key=key):
                 rows = self.samples()
                 rows[3][key] = value

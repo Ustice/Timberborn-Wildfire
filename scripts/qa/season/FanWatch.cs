@@ -169,21 +169,22 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             if (i < 2) near += gas.Smoke;
             else downstream += gas.Smoke;
         }
-        // A three-band injection decays to two before a walker can see it.
-        // Dose the crossing only, after sampling every tile in the settled field.
+        // The day 216 gust carries a new parcel one or two tiles east before
+        // a fan can see it. Feed the street from upwind of the crossing.
+        var source = air[1] + new Vector3Int(-2, 0, 0);
         int emitted = sample < 30 && sample % 5 == 0 ? 5 : 0;
         if (emitted > 0)
         {
-            var p = air[1];
-            int index = grid.ToIndex(p.x, p.y, p.z);
-            int smoke = WildfireTransportFieldState.Unpack(data.TransportFields[index]).Smoke + emitted;
-            if (smoke > 7) throw new InvalidDataException("Cannot supply equal smoke doses");
-            runtime.RegisterChange(new FireSimChange(index, SetSmoke: (byte)smoke, SetSmokeContamination: grade));
+            int index = grid.ToIndex(source.x, source.y, source.z);
+            var existing = WildfireTransportFieldState.Unpack(data.TransportFields[index]);
+            if (existing.Smoke != 0 || PackedCell.Terrain(data.Cells[index]) != 0)
+                throw new InvalidDataException("Expected clear air at the upwind source");
+            runtime.RegisterChange(new FireSimChange(index, SetSmoke: (byte)emitted, SetSmokeContamination: grade));
         }
         int angle = Mathf.RoundToInt(Quaternion.Angle(previous, rotor.localRotation));
         previous = rotor.localRotation;
         Debug.Log($"FAN sample={sample} tick={clock.LastTick} revision={revision} power={fan.Power} angle={angle} reach={reach} " +
-            $"grade={grade} emitted={emitted} near={near} downstream={downstream} outlet={bend},{approach} road={string.Join(",", road)}");
+            $"grade={grade} source={source.x},{source.y},{source.z} emitted={emitted} near={near} downstream={downstream} outlet={bend},{approach} road={string.Join(",", road)}");
     }
 }
 #endif

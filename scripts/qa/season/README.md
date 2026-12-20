@@ -1575,7 +1575,10 @@ can establish visibility and direction.
 
 Use `python3 -B scripts/qa/season/fan.py compare <run-dir> <stop-dir>` for
 each pair. The audit checks the same starting save, packaged files, outlet
-length at each step and six equal doses of five smoke bands at the crossing. The stopped
+length at each step and six equal doses of five smoke bands at (68,58,17).
+This source is two tiles west of the crossing. The day 216 gust moves smoke
+east before the fan can sample it. Both runs must record smoke in the
+first two cells of the air stream after transport. The stopped
 control must actually obstruct the crossing. Compare steps with any blocked
 tile on the crossing (blocked) and on the next two path tiles (outlet).
 East and west count possible starts across four tiles at one tile per fire step.

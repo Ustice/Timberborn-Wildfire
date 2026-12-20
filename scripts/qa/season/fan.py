@@ -41,6 +41,7 @@ def score(samples, powered, grade):
         require(s["sample"] == i and s["revision"] == samples[0]["revision"] + i and
                 s["tick"] == samples[0]["tick"] + i, "Skipped fire step")
         require(s["reach"] == reach and s["grade"] == grade, "Outlet or smoke grade changed")
+        require(s.get("source") == [68, 58, 17], "Wrong upwind source")
         require(s["emitted"] == (5 if i < 30 and i % 5 == 0 else 0), "Unequal smoke dose")
         require(s["power"] == (1000 if powered else 0), "Fan did not hold the requested power")
         require(0 <= s["near"] <= 14 and 0 <= s["downstream"] <= 7 * (reach - 2), "Impossible smoke reading")
@@ -65,7 +66,7 @@ def records(log):
     for line in log.splitlines():
         if line.startswith("FAN sample="):
             fields = dict(pair.split("=") for pair in line.split()[1:])
-            yield {k: list(map(int, v.split(","))) if k in ("road", "outlet") else int(v) for k, v in fields.items()}
+            yield {k: list(map(int, v.split(","))) if k in ("road", "outlet", "source") else int(v) for k, v in fields.items()}
 
 
 def audit(trial, source):
