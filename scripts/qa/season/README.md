@@ -1432,10 +1432,13 @@ commands require the extracted player package as above. Keep saves private.
 Set `WILDFIRE_QA_PACKAGE` to the extracted player mod and run
 `bun scripts/qa/season/idle-fire.ts /path/to/private-copy.timber`.
 Use a settlement with at least one off-duty beaver already exposed.
-The observer follows those residents for 80 fire steps at triple speed.
+The observer follows the opening population for 270 fire steps at triple speed.
 It makes no changes to the field, work assignments or native decisions.
 Compare first clear positions, later exposure and unsafe waits on the same
-input across builds. Positions are sampled once per observed revision.
-A frame can span multiple steps. The audit checks continuity separately
-and reports outcomes without assuming every settlement has an exit.
+input across builds. Each resident gets a row at load and after every
+committed fire step, including steps in the same frame. The audit checks the
+rows against the player clock. It distinguishes building entry and missing
+residents from outdoor hazards. A hazard is the strongest route warning at
+foot or head height. Exposure alone does not imply injury or a bad decision.
+Older replays retain their frame-based summaries.
 Keep all saves and traces private.

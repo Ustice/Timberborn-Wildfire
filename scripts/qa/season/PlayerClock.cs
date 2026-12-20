@@ -12,7 +12,7 @@ namespace Wildfire.Research;
 // Player builds omit routine per-step logs. Observe the same committed event as
 // normal gameplay and write once after the final checkpoint. Never synthesize ticks.
 public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField field,
-    ITimberbornWindProvider wind, WarehouseGate gate) : ILoadableSingleton, IUnloadableSingleton
+    ITimberbornWindProvider wind, WarehouseGate gate, IdleFireWatch idle) : ILoadableSingleton, IUnloadableSingleton
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
     private readonly List<(long Update, uint Tick)> steps = new(1024);
@@ -44,6 +44,7 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
         windSamples?.Add((step.Tick, wind.CurrentWind.Normalized()));
         cooling?.Observe(step.Tick);
         gate.Observe(step.Tick);
+        if (idle.Active) idle.OnFireStep(step.Tick);
         if (observingPost) UnityEngine.Debug.Log($"WATERFALLS settled={step.Tick}");
     }
 
