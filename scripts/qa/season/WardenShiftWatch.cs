@@ -57,6 +57,7 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
     private int frame;
     private float deadline;
     private bool focused;
+    private bool CheckCutaway => trial is "day" or "night";
     private Button showFire;
     private bool Working => worker.GetComponent<WorkerWorkingHours>().AreWorkingHours;
 
@@ -95,10 +96,10 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
                 Debug.Log($"SHIFT_RENDER flames={args[1]}");
                 sawFlames = true;
             }
-            if (!focused && trial == "day" && field.Revision == start + 5)
+            if (!focused && CheckCutaway && field.Revision >= start + 5)
                 throw new InvalidDataException($"Missed warning post={showFire?.panel != null}");
             if (!focused && field.Revision > start && showFire?.panel != null &&
-                (trial != "day" || focus.WarningVisible(showFire)) &&
+                (!CheckCutaway || focus.WarningVisible(showFire)) &&
                 showFire.resolvedStyle.display == DisplayStyle.Flex && showFire.worldBound.width > 0)
             {
                 var watch = showFire.parent.Q<Label>("WildfireWardenStatus");
@@ -106,14 +107,15 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
                     throw new InvalidDataException("Station denies the fire shown by its locator");
                 Debug.Log($"SHIFT_WATCH age={field.Revision-start} status={watch.text}");
                 focused = true;
-                if (trial == "day") focus.CheckWarning();
+                if (CheckCutaway) focus.CheckWarning();
                 using var click = EventBase<NavigationSubmitEvent>.GetPooled();
                 click.target = showFire;
                 showFire.SendEvent(click);
-                if (trial == "day") focus.Record("station");
+                if (CheckCutaway) focus.Record("station");
                 Debug.Log($"SHIFT_FOCUS age={field.Revision-start} target={camera.Target} label={showFire.text}");
                 Capture("focused");
             }
+            if (CheckCutaway && focused && focus.Centered(field.Revision - start)) Capture("revealed");
             var phase = worker.GetComponent<WardenExecutor>().Phase;
             var current = $"hours={Working} phase={phase}";
             if (current != prior) Debug.Log($"SHIFT_RUN age={field.Revision - start} {current}");
@@ -205,7 +207,7 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
             if (!confirm) { dialog.OnUICancelled(); return; }
             ignition = field.Revision;
             dialog.OnUIConfirmed();
-            if (trial == "day") focus.HideOak();
+            if (CheckCutaway) focus.HideOak();
             speed.ChangeSpeed(1);
         }
 

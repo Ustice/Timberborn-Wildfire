@@ -292,6 +292,12 @@ def audit(folder, source):
                    and f" tick={alarm+1} " in line and " notification_sent=true " in line]
         require(len(warning) == 1 and f" focus_cell_index={root} " in warning[0] and
                 f'message="{loc[key]}"' in warning[0], "Wrong watch or location in the ignition warning")
+        if "SHIFT_NOTICE " in log:
+            require(re.findall(r"^SHIFT_NOTICE picking=Position text=(.+)$", log, re.M) == [loc[key]],
+                    "The visible warning was replaced or not clickable")
+            require(re.findall(r"^SHIFT_CUTAWAY action=(\w+) top=16 target=\(65.50, 16.00, 56.50\)$", log, re.M)
+                    == ["warning", "station"] and "SHIFT_REVEALED " in log and (folder/"revealed.png").is_file(),
+                    "The warning or station left the burning oak hidden")
     phases = re.findall(r"^SHIFT_RUN age=(\d+) hours=(\w+) phase=(\w+)$", log, re.M)
     sprays = re.findall(r'^wildfire_warden .* phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
     missed = trial == "late-empty" or (reopen and not sprays)

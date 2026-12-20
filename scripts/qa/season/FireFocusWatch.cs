@@ -11,6 +11,8 @@ namespace Wildfire.Research;
 public sealed class FireFocusWatch(CameraService camera, ILevelVisibilityService levels)
 {
     private Label alert;
+    private bool captured;
+    private static readonly Vector3 Oak = new(65.5f, 16, 56.5f);
 
     public bool WarningVisible(Button showFire)
     {
@@ -38,6 +40,25 @@ public sealed class FireFocusWatch(CameraService camera, ILevelVisibilityService
         camera.MoveTargetTo(new Vector3(67, 15, 67));
     }
 
-    public void Record(string action) =>
+    public void Record(string action)
+    {
         Debug.Log($"SHIFT_CUTAWAY action={action} top={levels.MaxVisibleLevel} target={camera.Target}");
+        if (levels.MaxVisibleLevel != 16 || camera.Target != Oak)
+            throw new InvalidDataException($"Hidden oak after {action}");
+    }
+
+    public bool Centered(long age)
+    {
+        if (captured || age < 3) return false;
+        var screen = Camera.main.WorldToViewportPoint(Oak);
+        if (screen.z > 0 && Mathf.Abs(screen.x - .5f) < .05f && Mathf.Abs(screen.y - .5f) < .05f &&
+            levels.MaxVisibleLevel == 16)
+        {
+            captured = true;
+            Debug.Log($"SHIFT_REVEALED age={age} screen={screen}");
+            return true;
+        }
+        if (age >= 10) throw new InvalidDataException($"Oak still off screen at {screen}");
+        return false;
+    }
 }
