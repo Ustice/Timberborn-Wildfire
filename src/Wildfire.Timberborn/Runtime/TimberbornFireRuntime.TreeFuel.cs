@@ -1,4 +1,3 @@
-using Timberborn.WaterSystem;
 using Timberborn.BlockSystem;
 using System.Diagnostics;
 
@@ -16,7 +15,7 @@ public sealed partial class TimberbornFireRuntime
         _changedNativeEntities.Add(entityId);
     }
 
-    internal void AttachNativeFireInputs(IThreadSafeWaterMap water, Func<IEnumerable<TimberbornCellSource>> observeSources,
+    internal void AttachNativeFireInputs(Func<IEnumerable<TimberbornCellSource>> observeSources,
         Action<IReadOnlyCollection<Guid>> refreshDamageMembership)
     {
         var system = RequireFireSystem();
@@ -24,7 +23,6 @@ public sealed partial class TimberbornFireRuntime
         system.PrepareNativeInputs = () =>
         {
             long started = Stopwatch.GetTimestamp();
-            ClearSiteAsh(water);
             bool membershipChanged = _changedNativeEntities.Count > 0;
             if (membershipChanged)
             {

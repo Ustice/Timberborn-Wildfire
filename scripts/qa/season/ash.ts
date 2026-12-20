@@ -26,7 +26,8 @@ if (team) {
 } else if (survey) {
   if (returning && readFileSync(join(previous, "collect-ash"), "utf8") !== mode.slice(0, -7))
     throw new Error("Expected an archived survey with a paid pickup");
-  await watchRecovery(previous, file, returning ? checksum(file) : dawn, "collect-ash", mode, 219, mode === "capacity" ? "ash_capacity.py" : mode === "clearance" ? "ash_clearance.py" : "ash.py");
+  const audit = ["capacity", "clearance"].includes(mode) ? `ash_${mode}.py` : "ash.py";
+  await watchRecovery(previous, file, returning ? checksum(file) : dawn, "collect-ash", mode, 219, audit);
 } else if (cleanup) {
   if (Bun.env.WildfireStageTrace !== "true" || Bun.env.WildfireVerifyProjection === "true")
     throw new Error("The ash balance needs WildfireStageTrace=true without projection verification");

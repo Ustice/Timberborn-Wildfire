@@ -13,13 +13,14 @@ namespace Wildfire.Research;
 public sealed partial class AshWatch
 {
     private bool clearance;
+    private int placementStage;
     private BlockObject preview;
     private BlockObject site;
 
     private void CheckClearance(Action<string> save, SpeedManager speed, Action quit, long revision)
     {
         var placement = new Placement(new Vector3Int(66, 51, 16));
-        if (stage == 0)
+        if (placementStage == 0)
         {
             output.GetComponent<PausableBuilding>().Pause();
             var spec = templates.GetTemplate("Platform.IronTeeth").Blueprint.Specs.OfType<BlockObjectSpec>().Single();
@@ -27,9 +28,9 @@ public sealed partial class AshWatch
             preview = factory.CreateAsPreview(spec, null, placement);
             if (!preview.IsPreview || preview.AddedToService) throw new InvalidDataException("Invalid preview");
             speed.ChangeSpeed(1);
-            stage++;
+            placementStage++;
         }
-        if (stage == 1 && revision >= 2)
+        if (placementStage == 1 && revision >= 2)
         {
             save("hover");
             UnityEngine.Object.Destroy(preview.GameObject);
@@ -37,14 +38,14 @@ public sealed partial class AshWatch
             if (!site.IsUnfinished || !site.AddedToService) throw new InvalidDataException("Expected a construction site");
             save("placed");
             speed.ChangeSpeed(1);
-            stage++;
+            placementStage++;
         }
-        if (stage == 2 && revision >= 4)
+        if (placementStage == 2 && revision >= 4)
         {
             save("cleared");
             Debug.Log($"ASH_CLEAR unfinished={site.IsUnfinished}");
             quit();
-            stage++;
+            placementStage++;
         }
     }
 }
