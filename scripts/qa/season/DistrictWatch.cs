@@ -378,7 +378,12 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     private readonly Dictionary<Guid, string> history = new();
 
     // Exercise the real translated fragment without changing the selected entity.
-    private readonly WardenStationFragment panel = new(loc, delivery, field, views, targets, camera, tips);
+    // Reuse the live camera dependency so comparison runs can also load
+    // packages predating cutaway support, which took CameraService directly.
+    private readonly WardenStationFragment panel = (WardenStationFragment)Activator.CreateInstance(
+        typeof(WardenStationFragment), loc, delivery, field, views, targets,
+        typeof(WardenStationFragment).GetField("_camera", BindingFlags.Instance | BindingFlags.NonPublic)
+            .GetValue(livePanel), tips);
     private Label status, waterLabel;
     private Button fireButton;
     private string lastFireLabel;
