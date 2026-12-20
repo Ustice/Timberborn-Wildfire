@@ -41,6 +41,9 @@ public sealed class SeasonConfiguration : Configurator
 #if MIST_TRIAL
         Bind<MistWatch>().AsSingleton();
 #endif
+#if FAN_TRIAL
+        Bind<FanWatch>().AsSingleton();
+#endif
         Bind<SoapWatch>().AsSingleton();
         Bind<CropWatch>().AsSingleton();
         Bind<AshWatch>().AsSingleton();
@@ -62,6 +65,9 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, PlayerClock playerClock, PlantSurfaceWatch surfaces, BellReviewWatch consent, WardenShiftWatch shift, HarvestCollision harvest
 #if MIST_TRIAL
     , MistWatch mist
+#endif
+#if FAN_TRIAL
+    , FanWatch fan
 #endif
     ) : IUpdatableSingleton
 {
@@ -104,6 +110,9 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             }
 #if MIST_TRIAL
             if (mist.Active) { mist.Observe(Checkpoint, Quit); return; }
+#endif
+#if FAN_TRIAL
+            if (fan.Active) { fan.Observe(Checkpoint, Quit); return; }
 #endif
             if (brigade.Active) { brigade.Observe(Checkpoint, speed, Quit, field.Revision, bellPanel); return; }
             if (sparks.BakeryTrial) { sparks.ObserveBakery(Checkpoint, speed, Quit, field.Revision, playerClock); return; }
