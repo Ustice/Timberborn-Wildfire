@@ -1562,9 +1562,11 @@ fine. A missed tile can hide a trip, so zero trips is inconclusive.
 Compare smoke exposure against total beaver samples separately on the road
 and the two outlet tiles. Keep this trace private.
 
-For partial power use `share` with the same opening. A 600 HP Numbercruncher
+For partial power use `share` with the same opening. A 500 HP Numbercruncher
 and 50 HP fan share the 300 HP wheel. The trial pauses the wheel after
 the first fractional movement and saves after four stopped observations.
 Use this trial as parent for `resume`. It checks the saved fraction with
-power off before resuming the wheel. At 462 thousandths of rated power
-the first two eligible strokes should leave 924 and 848 thousandths.
+power off before resuming the wheel. Check that both consumers share the
+wheel's network and account for all demand. At 300 HP supplied against
+550 HP demand, the fan runs at 545 thousandths of rated power. The first
+two eligible strokes should leave 90 and 180 thousandths.

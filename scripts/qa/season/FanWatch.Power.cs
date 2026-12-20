@@ -13,6 +13,7 @@ namespace Wildfire.Research;
 public sealed partial class FanWatch
 {
     private PausableBuilding drive;
+    private MechanicalNode load;
     private int startingCredit, held, suppliedAt;
 
     private SmokeFan BuildStreet()
@@ -36,7 +37,7 @@ public sealed partial class FanWatch
     }
 
     // Never set the power level or the saved credit. Let a working wheel
-    // and the native 600 HP consumer establish the shortage on their own.
+    // and the native Numbercruncher establish the shortage on their own.
     private void WatchSharedShaft(MechanicalNode node, Action<string> checkpoint, Action quit)
     {
         int credit = fan.Draft.Remainder;
@@ -55,8 +56,16 @@ public sealed partial class FanWatch
             return;
         }
         if (fan.Power == 0 && suppliedAt == 0) return;
-        if (node.Graph.PowerSupply != 300 || node.Graph.PowerDemand != 650 || fan.Power != 462)
-            throw new InvalidDataException("The Numbercruncher and fan must share one 300 HP wheel");
+        var wheel = drive.GetComponent<MechanicalNode>();
+        var graph = node.Graph;
+        int input = node.Actuals.PowerInput;
+        int demand = load.Actuals.PowerInput;
+        if (graph == null || graph != wheel.Graph || graph != load.Graph ||
+            graph.PowerSupply != 300 || wheel.Actuals.PowerOutput != graph.PowerSupply ||
+            input != 50 || demand != load.GetComponent<MechanicalNodeSpec>().PowerInput ||
+            graph.PowerDemand != input + demand || graph.PowerDemand <= graph.PowerSupply ||
+            graph.PowerEfficiency != (float)graph.PowerSupply / graph.PowerDemand)
+            throw new InvalidDataException($"Expected one shared wheel, got output={wheel.Actuals.PowerOutput} fan={input} load={demand}");
         if (suppliedAt == 0)
         {
             TraceOutlet();
@@ -72,7 +81,7 @@ public sealed partial class FanWatch
         if (credit == startingCredit && step - suppliedAt <= 10) return;
         if (credit != (startingCredit + 2 * fan.Power) % FanDraft.FullPower)
             throw new InvalidDataException("Expected exactly one fractional advance");
-        Debug.Log($"FAN shared supply={node.Graph.PowerSupply} demand={node.Graph.PowerDemand} power={fan.Power} " +
+        Debug.Log($"FAN shared supply={graph.PowerSupply} demand={graph.PowerDemand} fan={input} load={demand} power={fan.Power} " +
             $"before={startingCredit} after={credit}");
         if (mode == "share")
         {

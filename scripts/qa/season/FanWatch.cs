@@ -53,6 +53,8 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             if (mode is "share" or "resume")
             {
                 drive = wheel.GetComponent<PausableBuilding>();
+                load = entities.Entities.Single(e => e.GetComponent<TemplateSpec>()?.TemplateName == "Numbercruncher.IronTeeth")
+                    .GetComponent<MechanicalNode>();
                 startingCredit = fan.Draft.Remainder;
                 if (drive.Paused != (mode == "resume")) throw new InvalidDataException("Wrong saved wheel state");
             }

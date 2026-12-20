@@ -115,28 +115,31 @@ class FanTest(TestCase):
         with TemporaryDirectory() as tmp:
             trial = Path(tmp)
             partial, after = trial / "partial.timber", trial / "after.timber"
-            save(partial, 924, True)
-            save(after, 848, False)
-            held = "FAN held=4 credit=924 power=0"
-            shared = "FAN shared supply=300 demand=650 power=462"
+            save(partial, 90, True)
+            save(after, 180, False)
+            held = "FAN held=4 credit=90 power=0"
+            shared = "FAN shared supply=300 demand=550 fan=50 load=500 power=545"
             log = trial / "game.log"
             (trial / "fan").write_text("share")
-            log.write_text(f"FAN start credit=0 rotor=(0,0,0)\n{shared} before=0 after=924\n{held}\n")
-            self.assertEqual(audit(trial, None), dict(before=0, after=924))
+            log.write_text(f"FAN start credit=0 rotor=(0,0,0)\n{shared} before=0 after=90\n{held}\n")
+            self.assertEqual(audit(trial, None), dict(before=0, after=90))
             (trial / "fan").write_text("resume")
-            resumed = f"FAN start credit=924 rotor=(0,0,0)\n{held}\n{shared} before=924 after=848\n"
+            resumed = f"FAN start credit=90 rotor=(0,0,0)\n{held}\n{shared} before=90 after=180\n"
             log.write_text(resumed)
-            self.assertEqual(audit(trial, partial), dict(before=924, after=848))
-            for reason, change in [("Fraction", ("start credit=924", "start credit=0")),
-                                   ("shared stroke", ("power=462", "power=1000")),
+            self.assertEqual(audit(trial, partial), dict(before=90, after=180))
+            for reason, change in [("Fraction", ("start credit=90", "start credit=0")),
+                                   ("share of power", ("power=545", "power=1000")),
+                                   ("overloaded wheel", ("demand=550", "demand=650")),
+                                   ("overloaded wheel", ("load=500", "load=600")),
+                                   ("stroke after load", ("after=180", "after=90")),
                                    ("shared stroke", ("held=4", "held=1"))]:
                 log.write_text(resumed.replace(*change))
                 with self.assertRaisesRegex(ValueError, reason):
                     audit(trial, partial)
             log.write_text(resumed)
-            save(after, 924, False)
+            save(after, 90, False)
             with self.assertRaisesRegex(ValueError, "stroke after load"):
                 audit(trial, partial)
-            save(partial, 924, False)
+            save(partial, 90, False)
             with self.assertRaisesRegex(ValueError, "wheel"):
                 audit(trial, partial)

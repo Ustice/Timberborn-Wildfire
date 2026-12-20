@@ -64,14 +64,21 @@ def audit(trial, source):
         return dict(fraction=fraction(trial / "ready.timber"))
     if mode in ("share", "resume"):
         resume = mode == "resume"
+        shared = re.findall(r"^FAN shared supply=(\d+) demand=(\d+) fan=(\d+) load=(\d+) power=(\d+) "
+                            r"before=(\d+) after=(\d+)$", log, re.M)
+        require(len(shared) == 1, "Expected one shared stroke")
+        supply, demand, fan, load, power, before, after = map(int, shared[0])
+        require(supply == 300 and fan == 50 and demand == fan + load and demand > supply,
+                "Expected the fan and Numbercruncher on one overloaded wheel")
+        require(power == round(supply * 1000 / demand), "Wrong share of power")
+        partial = 2 * power % 1000
         initial = fraction(source, paused=True) if resume else 0
-        require(initial == (924 if resume else 0), "Missing partial stroke")
-        require(f"FAN start credit={initial} " in log, "Fraction not restored")
+        require(partial and initial == (partial if resume else 0), "Missing partial stroke")
+        require(before == initial and f"FAN start credit={initial} " in log, "Fraction not restored")
         final = fraction(trial / ("after.timber" if resume else "partial.timber"), paused=not resume)
-        require(final == (initial + 924) % 1000, "Unexpected stroke after load")
-        held = "FAN held=4 credit=924 power=0"
-        shared = f"FAN shared supply=300 demand=650 power=462 before={initial} after={final}"
-        require(log.count(held) == log.count(shared) == 1 and (log.index(held) < log.index(shared)) == resume,
+        require(final == after == (initial + partial) % 1000, "Unexpected stroke after load")
+        held = f"FAN held=4 credit={partial} power=0"
+        require(log.count(held) == log.count("FAN shared ") == 1 and (log.index(held) < log.index("FAN shared ")) == resume,
                 "Expected one shared stroke and four stopped steps in order")
         return dict(before=initial, after=final)
     require(mode in ("run", "stop", "run-clean", "stop-clean"), "Unknown fan treatment")
