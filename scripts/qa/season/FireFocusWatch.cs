@@ -13,13 +13,20 @@ namespace Wildfire.Research;
 public sealed class FireFocusWatch(CameraService camera, ILevelVisibilityService levels,
     TimberbornPlayerFireAlertCameraFocus alerts)
 {
-    public void CheckWarning()
+    public bool WarningVisible()
     {
-        HideOak();
         var alert = (Label)typeof(TimberbornPlayerFireAlertCameraFocus)
             .GetField("_alert", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(alerts);
-        if (alert?.panel == null || alert.pickingMode != PickingMode.Position)
-            throw new InvalidDataException("Missing clickable warning");
+        return alert?.panel != null && alert.resolvedStyle.display == DisplayStyle.Flex &&
+            alert.worldBound.width > 0 && alert.pickingMode == PickingMode.Position;
+    }
+
+    public void CheckWarning()
+    {
+        var alert = (Label)typeof(TimberbornPlayerFireAlertCameraFocus)
+            .GetField("_alert", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(alerts);
+        if (levels.MaxVisibleLevel != 15)
+            throw new InvalidDataException("The level changed before selecting the warning");
         using var click = ClickEvent.GetPooled();
         typeof(ClickEvent).GetProperty("button").SetValue(click, 0);
         click.target = alert;
@@ -28,7 +35,7 @@ public sealed class FireFocusWatch(CameraService camera, ILevelVisibilityService
         HideOak();
     }
 
-    private void HideOak()
+    public void HideOak()
     {
         levels.SetMaxVisibleLevel(15);
         if (levels.MaxVisibleLevel != 15) throw new InvalidDataException("Could not hide the oak");

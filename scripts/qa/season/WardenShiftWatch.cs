@@ -95,7 +95,10 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
                 Debug.Log($"SHIFT_RENDER flames={args[1]}");
                 sawFlames = true;
             }
+            if (!focused && trial == "day" && field.Revision == start + 5)
+                throw new InvalidDataException($"Missed warning visible={focus.WarningVisible()} post={showFire?.panel != null}");
             if (!focused && field.Revision > start && showFire?.panel != null &&
+                (trial != "day" || focus.WarningVisible()) &&
                 showFire.resolvedStyle.display == DisplayStyle.Flex && showFire.worldBound.width > 0)
             {
                 var watch = showFire.parent.Q<Label>("WildfireWardenStatus");
@@ -202,6 +205,7 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
             if (!confirm) { dialog.OnUICancelled(); return; }
             ignition = field.Revision;
             dialog.OnUIConfirmed();
+            if (trial == "day") focus.HideOak();
             speed.ChangeSpeed(1);
         }
 
