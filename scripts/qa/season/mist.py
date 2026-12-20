@@ -2,8 +2,9 @@
 import sys
 import re
 from pathlib import Path
+from typing import NamedTuple
 
-from check import check_archive, check_package, digest, player_steps, require
+from check import Reading, check_archive, check_package, digest, player_steps, require
 from deck import at
 from district_weather import match_plume_wind
 from mill import stock
@@ -95,12 +96,84 @@ def west_bank_job(entities):
     return moving
 
 
+class Fallout(NamedTuple):
+    road: int
+    loose: int
+    stored: int
+    carried: int
+    district: int = 0
+
+    @property
+    def total(self):
+        # The six paths are part of the loose ash on the whole map.
+        return self.loose + self.stored + self.carried + self.district
+
+
+def fallout(path):
+    field = Reading(path)
+    _, entities = world(path)
+    flags = [e for e in entities.values() if e["Template"] == "GathererFlag.Folktails"]
+    require(len(flags) == 3, "Expected the same three Gatherer Flags")
+    stored = sum(stock(e, "Wildfire.FertileAshOutput").get("ContaminatedAsh", 0) for e in flags)
+    # A gatherer whose flag closes mid-trip returns the good to the district.
+    center, = (e for e in entities.values() if e["Template"] == "DistrictCenter.Folktails")
+    district = stock(center, "SimpleOutputInventory").get("ContaminatedAsh", 0)
+    hands = [e["Components"].get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount", {})
+             for e in entities.values()]
+    carried = sum(item["Amount"] for item in hands if item.get("Good") == "ContaminatedAsh")
+    loose = sum((v >> 9) & 7 for v in field.air if (v >> 12) & 7 == 5)
+    west = 23 + 50 * (27 + 50 * 3)
+    road = sum((v >> 9) & 7 for v in field.air[west:west+6] if (v >> 12) & 7 == 5)
+    return Fallout(road, loose, stored, carried, district)
+
+
+def check_cleanup(start, mid, paused):
+    require(start == Fallout(18, 34, 6, 1), "Expected a full road and one returning gatherer")
+    require(start.total == mid.total, "Lost or duplicated ash while the street cleared")
+    if paused:
+        require(mid == Fallout(18, 34, 6, 0, 1), "Expected the interrupted delivery at the district")
+    else:
+        require(mid.road < start.road and mid.stored > start.stored, "No road cleanup or deposit")
+
+
+def recovery(trial, source, log, paused):
+    swept = trial/"swept.timber"
+    final = trial/"final.timber"
+    start = fallout(source)
+    mid = fallout(swept)
+    end = fallout(final)
+    print(start, mid, end)
+    check_cleanup(start, mid, paused)
+    rows = [dict(item.split("=") for item in line.split()[1:])
+            for line in log.splitlines() if line.startswith("MIST sample=")]
+    require(len(rows) == 71 and all(int(r["sample"]) == i and int(r["revision"]) == int(rows[0]["revision"]) + i
+                                    for i, r in enumerate(rows)), "Missing sweep reading")
+    require([int(rows[i]["ash"]) for i in (0, 60, 70)] == [start.road, mid.road, end.road], "Saved road differs")
+    # Natural fallout marks each path as a source for one step. The tower
+    # can first use those columns when the source clears on the next step.
+    require([(r["smoke"], r["sources"]) for r in rows[60:63]] ==
+            [("0", "0"), ("18", "6"), ("12", "0")], "Unequal smoke challenge")
+    require(all(r["present"] == "True" for r in rows[60:63]), "Operator left before the challenge")
+    sprays = [i for i, r in enumerate(rows) if int(r["state"]) >> 12 == 2]
+    require(sprays == ([] if paused else [63]), "Unexpected spray after gathering")
+    require(int(rows[62]["water"]) - int(rows[63]["water"]) == len(sprays), "Wrong water debit")
+    require(Reading(swept).tick - Reading(source).tick == 60 and
+            Reading(final).tick - Reading(swept).tick == 10, "Wrong challenge duration")
+    for file, index in ((source, 0), (swept, 60), (final, 70)):
+        require(tower_state(file, through_road=True) == (int(rows[index]["water"]), 0, 40),
+                "Unexpected stored water, spray or reserve")
+    return dict(sprays=sprays, road=mid.road, deposited=mid.stored - start.stored,
+                smoke=int(rows[63]["smoke"]), fallout=end.total - mid.total)
+
+
 def audit(trial, source):
     mode = (trial / "mist").read_text()
     log = (trial/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
     expected = ",".join(f"({x}, 27, 3)" for x in range(28, 22, -1))
     require(f"MIST coverage {expected}" in log.splitlines(), "Expected six visible street tiles")
+    if mode in ("sweep", "clogged"):
+        return recovery(trial, source, log, mode == "clogged")
     if mode in ("street", "reserve"):
         water, droplets, reserve = tower_state(trial/"paid.timber")
         require(reserve == (40 if mode == "reserve" else 0) and water == 3 and droplets >> 12 == 2,
@@ -205,6 +278,12 @@ def compare(left, right):
             baseline = identity
         require(identity == baseline, "Mismatched starting colony, build or instrumentation")
         results[(trial/"mist").read_text()] = audit(trial, source)
+    if results.keys() == {"sweep", "clogged"}:
+        match_plume_wind(left, right, minimum_ticks=70)
+        require(results["sweep"]["smoke"] < results["clogged"]["smoke"] and
+                results["sweep"]["fallout"] > results["clogged"]["fallout"] == 0,
+                "Expected less smoke and fresh fallout where the paths were cleared")
+        return results
     require(len(results) == 2 and (results.keys() <= BUDGETS.keys() or results.keys() == CIRCUITS),
             "Expected two different water budgets or matched tower circuits")
     if "manual" in results:

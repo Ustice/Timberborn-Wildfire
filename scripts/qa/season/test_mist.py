@@ -1,10 +1,22 @@
 from unittest import TestCase
 
-from mist import hauling_legs, passages, repeated, warning_window, west_bank_job
+from mist import Fallout, check_cleanup, hauling_legs, passages, repeated, warning_window, west_bank_job
 from traffic import require_paths
 
 
 class MistTest(TestCase):
+    def test_road_ash_is_already_in_the_field_total_and_cargo_counts_once(self):
+        start = Fallout(18, 34, 6, 1)
+        check_cleanup(start, Fallout(12, 23, 17, 1), False)
+        check_cleanup(start, Fallout(18, 34, 6, 0, 1), True)
+        with self.assertRaisesRegex(ValueError, "interrupted delivery"):
+            check_cleanup(start, Fallout(18, 34, 7, 0), True)
+        for lost in (Fallout(12, 23, 17, 0), Fallout(12, 23, 18, 1)):
+            with self.assertRaisesRegex(ValueError, "Lost or duplicated"):
+                check_cleanup(start, lost, False)
+        with self.assertRaisesRegex(ValueError, "No road cleanup"):
+            check_cleanup(start, Fallout(18, 23, 17, 1), False)
+
     def test_hauling_requires_both_ends_and_a_carrier_on_the_street(self):
         west, east = "22,27,3", "29,26,3"
         def arrivals(trip, behavior="CarryRootBehavior"):

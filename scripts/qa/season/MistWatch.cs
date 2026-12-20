@@ -7,6 +7,7 @@ using Timberborn.AutomationBuildings;
 using Timberborn.CameraSystem;
 using Timberborn.BlockSystem;
 using Timberborn.BuilderPrioritySystem;
+using Timberborn.Buildings;
 using Timberborn.Stockpiles;
 using Timberborn.PrioritySystem;
 using Timberborn.SelectionSystem;
@@ -19,6 +20,7 @@ using Timberborn.WorkSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Core;
+using Wildfire.Timberborn.Ash;
 using Wildfire.Timberborn.Automation;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Runtime;
@@ -49,6 +51,17 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
     private bool blocked, sawBlock;
     private AirQualitySensor sensor;
     private bool automatic;
+    private bool recovery;
+
+    // Start with full ash on all six paths and a gatherer already carrying
+    // the previous plume's fallout. Only change the flags in the control.
+    private void StartRecovery(bool pause)
+    {
+        var flags = entities.Entities.Select(e => e.GetComponent<FertileAshOutput>()).Where(f => f).ToArray();
+        if (flags.Length != 3 || !tower.Staffed) throw new InvalidDataException("Unexpected street crew");
+        if (pause)
+            foreach (var flag in flags) flag.GetComponent<PausableBuilding>().Pause();
+    }
 
     private void SetUpSensor(bool connect)
     {
@@ -140,7 +153,10 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             camera.RestoreState(new CameraState(new Vector3(26, 4, 26), .4f, 6, 35));
             Debug.Log("MIST coverage " + string.Join(",", tower.GetComponent<MistRange>().GetBlocksInRange()));
             before = tower.Tank.AmountInStock("Water");
-            if (loaded != tower.Cloud.Active || before != (fresh ? 0 : 3)) throw new InvalidDataException("Unexpected starting charge");
+            recovery = mode is "sweep" or "clogged";
+            if (loaded != tower.Cloud.Active || before != (fresh ? 0 : recovery ? 1 : 3))
+                throw new InvalidDataException("Unexpected starting charge");
+            if (recovery) StartRecovery(mode == "clogged");
             if (repeat)
             {
                 if (before != 3 || !tower.Staffed) throw new InvalidDataException("Expected a staffed tower with three water");
@@ -205,7 +221,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             if (pulses <= 4 && (tower.Cloud.Active || stock != before)) throw new InvalidDataException("Spray bypassed reserve");
             if (pulses == 4) tower.SetReserve(40);
         }
-        if (!emitted && !loaded)
+        if (!emitted && !loaded && !recovery)
         {
             if (step % 25 == 1) Debug.Log($"MIST step={step} water={stock} present={tower.Staffed}");
             if (tower.Cloud.Active) throw new InvalidDataException("Idle spray");
@@ -220,7 +236,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
         int mass = 0, fallout = 0, wet = 0, foot = 0, source = 0;
         var hazards = new WalkHazards(grid, data.Cells, data.TransportFields);
         int dose = 0;
-        int bands = SmokeDose();
+        int bands = recovery ? 0 : SmokeDose();
         for (int i = 0; i < MistCurtain.Width; i++)
         {
             var p = start + across * i;
@@ -240,6 +256,24 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
         Debug.Log($"MIST sample={pulses} present={tower.Staffed} water={stock} state={tower.Cloud.Packed} smoke={mass} foot={foot} sources={source} ash={fallout} wet={wet} " +
             $"revision={revision} completed={clock.CompletedSteps} dose={dose} bands={bands} road={string.Join(",", road)}");
         pulses++;
+        if (recovery)
+        {
+            if (pulses == 61)
+            {
+                if (tower.Cloud.Active || stock < 1 || !tower.Staffed || mass + foot > 0)
+                    throw new InvalidDataException("Street not ready for fresh smoke");
+                checkpoint("swept");
+                for (int i = 0; i < MistCurtain.Width; i++)
+                {
+                    var p = start + across * i;
+                    runtime.RegisterChange(new FireSimChange(grid.ToIndex(p.x, p.y, p.z + 1),
+                        SetSmoke: 4, SetSmokeContamination: 5));
+                }
+                speed.ChangeSpeed(1);
+            }
+            if (pulses == 71) { checkpoint("final"); quit(); }
+            return;
+        }
         if (!repeat && pulses > 20) throw new InvalidDataException("Missing spray");
         if (repeat)
         {

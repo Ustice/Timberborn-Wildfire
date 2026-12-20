@@ -3875,3 +3875,24 @@ The staffed tower sprayed on steps 2 and 6. Its ash piles were full
 before the second plume, so keeping a worker at the tower still left a
 need for gathering. The denominators differ because beavers moved
 differently. These are observations of exposure, not injury counts.
+
+### December 20 · Clearing fallout between plumes
+
+On Mac Experimental .129 we reloaded the staffed tower after the two
+plumes above. The six paths held 18 contaminated ash, the maximum.
+Both copies had one water in the tower, a district reserve of 40 and
+one gatherer carrying ash. We paused the three Gatherer Flags in one
+copy and left the other running with no priority selected.
+
+After 60 fire steps the working flags had gained 11 ash. Six units
+came off the road, leaving two clear paths. In the paused colony the
+interrupted gatherer returned one ash to the District Center. Both
+colonies still accounted for all 41 units across the map, flags,
+district and workers.
+
+We added four bands of grade-five smoke above each path. At step 62
+both streets had a total head-height reading of 12. At step 63 the
+tower over the cleared paths spent its last water and the reading fell
+to 3. The tower over full piles kept its water and the reading fell
+to 5. Both streets cleared by step 64. The staffed flags made room for
+another spray, with a small benefit during this short plume.

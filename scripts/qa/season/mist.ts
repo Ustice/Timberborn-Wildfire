@@ -7,8 +7,9 @@ import { watchRecovery } from "./recovery";
 const [parent, mode] = Bun.argv.slice(2);
 const setup = mode === "street" || mode === "reserve";
 const circuit = mode === "automatic" || mode === "manual";
+const recovery = mode === "sweep" || mode === "clogged";
 const repeat = circuit || mode === "reserved" || mode === "limited" || mode === "open";
-if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) || !(setup || repeat || mode === "reload" || mode === "builders") ||
+if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) || !(setup || repeat || recovery || mode === "reload" || mode === "builders") ||
     !Bun.env.WILDFIRE_QA_PACKAGE || !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)
   throw new Error("Supply archived trial, mist mode (see season README) and a pinned local package");
 const previous = join(layout.runs, parent);
@@ -17,6 +18,10 @@ requireArchivedProbe(previous);
 function checkpoint() {
   if (setup) return "opening.timber";
   const origin = readFileSync(join(previous, "mist"), "utf8");
+  if (recovery) {
+    if (origin !== "manual") throw new Error("Expected the saturated street after two plumes");
+    return "final.timber";
+  }
   if (mode === "reload") {
     if (origin !== "street" && origin !== "reserve") throw new Error("Expected paid spray");
     return "paid.timber";

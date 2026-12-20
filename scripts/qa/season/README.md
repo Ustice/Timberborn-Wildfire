@@ -1603,6 +1603,15 @@ with `mist.py compare`. Check signal, operator presence, paid sprays and
 ash separately. A sensor can switch on before a worker arrives, and a
 full ash pile can prevent further settling even with a worker present.
 
+To test whether the tower can recover, start `sweep` and `clogged`
+from the same `manual` trial with all six paths full. The starting
+save includes a gatherer carrying contaminated ash. Only `clogged`
+pauses all three Gatherer Flags. Both let the settlement run for 60
+fire steps, save and add four bands of grade-five smoke above each
+path. Use `mist.py compare` on the two directories. Check the balance
+of loose, carried and stored ash before the new plume, then check the
+spray and water debit over the following ten steps.
+
 For both buildings, `observed.east` and `observed.west` require every
 tile. A beaver can move several tiles between samples. The separate
 `observed.spans` counts include those complete trips and also runs of
