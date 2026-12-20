@@ -17,7 +17,7 @@ IRON.update({key: 'BaseMetal.IronTeeth' for key in ('metal', 'iron', 'glass')})
 IRON.update({key: 'Paper.IronTeeth' for key in ('rope',)})
 IRON.update(earth='DirtCommon', stone='Plaster_White.IronTeeth', greenroof='RoofPlanks.IronTeeth',
             canvas='Details.IronTeeth', cloth='Details.IronTeeth', uniform='Details.IronTeeth',
-            red='Plaster_Orange.IronTeeth', rust='Plaster_Orange.IronTeeth', brass='BaseMetal.Folktails')
+            red='Plaster_Orange.IronTeeth', rust='Plaster_Orange.IronTeeth', brass='BaseMetal.IronTeeth')
 
 
 def assign_native_materials(obj, mapping):

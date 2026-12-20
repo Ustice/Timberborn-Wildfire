@@ -18,8 +18,6 @@ from timbermesh_exporter import Exporter, ExportSettings
 from native_materials import IRON, assign_native_materials
 import model_pb2
 
-mapping = {key: ('BaseMetal.IronTeeth' if value == 'BaseMetal.Folktails' else value)
-           for key, value in IRON.items()}
 output = ROOT / 'src/Wildfire.Timberborn/Data/Equipment/FireResponse'
 output.mkdir(parents=True, exist_ok=True)
 report = []
@@ -28,7 +26,7 @@ for name in ('WardenTank', 'WardenWand', 'WardenHose'):
     bpy.ops.import_scene.gltf(filepath=str(ROOT / 'art/fire-response/attachments' / (name + '.glb')))
     meshes = [obj for obj in bpy.context.scene.objects if obj.type == 'MESH']
     for obj in meshes:
-        assign_native_materials(obj, mapping)
+        assign_native_materials(obj, IRON)
     bpy.context.view_layer.update()
     target = output / (name + '.IronTeeth.timbermesh')
     # Keep source origin; attachment wrappers, not source geometry, will own fitting.
@@ -37,7 +35,7 @@ for name in ('WardenTank', 'WardenWand', 'WardenHose'):
     model = model_pb2.Model()
     model.ParseFromString(zlib.decompress(target.read_bytes()))
     materials = sorted({mesh.material for node in model.nodes for mesh in node.meshes})
-    assert materials and set(materials) <= set(mapping.values())
+    assert materials and set(materials) <= set(IRON.values())
     assert all(not node.vertexAnimations and not node.nodeAnimations for node in model.nodes)
     triangles = sum(len(mesh.indices) // 3 for node in model.nodes for mesh in node.meshes)
     report.append({'model': name, 'triangles': triangles, 'materials': materials})

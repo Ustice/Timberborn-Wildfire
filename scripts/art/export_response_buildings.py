@@ -70,5 +70,5 @@ export('FireBell_Folktails.glb', 'FireBell.Folktails', 2, dict(FOLK, ochre='Base
            ('#AlarmStriker', bell.HINGE, bell.STRIKER_PARTS, '#AlarmYoke'),
            ('#AlarmPull', bell.PULL, bell.ROPE_PARTS, '#AlarmYoke'),
        ])
-export('WardenStation_Ironteeth.glb', 'WardenStation.IronTeeth', 3, dict(IRON, brass='BaseMetal.IronTeeth'),
+export('WardenStation_Ironteeth.glb', 'WardenStation.IronTeeth', 3, IRON,
        gauge.add_gauge, [('#WaterLevel', gauge.FOOT, ['Float tab'], None)])
