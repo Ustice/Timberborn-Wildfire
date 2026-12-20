@@ -119,7 +119,7 @@ In an Iron Teeth colony, a controlled smoke patch moved across the direct path a
 
 ### Managing smoke
 
-Folktails emphasize prevention. Iron Teeth emphasize suppression.
+Folktails emphasize prevention. Iron Teeth emphasize suppression. The [airflow design](https://github.com/Ustice/Timberborn-Wildfire/issues/57) follows the [faction response plan](https://github.com/Ustice/Timberborn-Wildfire/issues/53).
 
 - **Folktails** can build a Misting Tower in Water for 100 science, 15 logs and 8 planks. Its spray covers up to six unflooded ground tiles in front of the entrance. Paths on platforms and roofs cannot hold the ash and are outside the strip. The operator fetches up to four water when the tank is empty. The district reserve applies to both refilling and starting a spray. Keep water available at a public source and check that the operator has returned to the tower.
 - **Iron Teeth** have a Smoke Fan prototype in Power. It draws 50 HP and blows at head height along a strip up to seven tiles long. A wall or water at that height stops the strip. With fewer than two clear tiles, the fan has no outlet and shows no range. When placing or selecting a fan, the arrow marks the last air cell even if it hangs over a canal. Aim across a busy path toward open ground. The next road can become unsafe as the first one clears. Filters that collect ash remain an open idea.
@@ -129,11 +129,13 @@ The [first street comparison](qa/settlement-season.md#december-15--where-the-smo
 
 With [repeated smoke](qa/settlement-season.md#december-18--repeated-smoke-on-a-street), a gentle fan kept a clean-smoke street open throughout the trial. With contaminated smoke the median longest opening was just two fire steps. In the [volunteer replay](qa/settlement-season.md#december-18--can-a-volunteer-finish-the-crossing), pushing toxic smoke toward the farther junction let more workers start but fewer finish. Show where the air goes and check the return route too.
 
-At full power the [fan](../src/Wildfire.Core/FanDraft.cs) shifts up to two density bands from each tile to its neighbor before wind and decay. It preserves the contamination of each parcel. A full outlet backs up the flow. With insufficient power the fan saves fractional progress across steps. The [shared wheel and crossing checks](../scripts/qa/season/README.md#iron-teeth-smoke-fan) still need in-game validation.
+At full power the [fan](../src/Wildfire.Core/FanDraft.cs) shifts up to two density bands from each tile to its neighbor before wind and decay. The fan moves clean and contaminated smoke at the same rate. Smoke of a different grade or a full cell can block the next transfer. The fan runs on shaft power alone. It conserves smoke during each transfer and leaves heat, wind and ignition unchanged. With insufficient power the fan saves fractional progress across steps. The [shared wheel and crossing checks](../scripts/qa/season/README.md#iron-teeth-smoke-fan) still need in-game validation.
 
 The Misting Tower covers a six-tile strip across its entrance. Heat or smoke that can settle triggers one spray when the operator is on duty inside the tower. One water wets the exposed strip and leaves droplets for three fire steps, including the first. The cloud finishes even if the shift ends or the game reloads. Each column can settle up to two deposits, each converting two units of overhead smoke to one ash of the same contamination. A full pile, protected soil, another ash grade or a gatherer's claim can prevent fallout. Clear the street to keep it working.
 
-The [sensor experiment](qa/settlement-season.md#december-18--mist-between-sprays) favored lingering droplets. Test the cost in a drought and whether a worker can complete the return trip. An Air Quality Sensor link and a cleanup warning remain open questions.
+The [sensor experiment](qa/settlement-season.md#december-18--mist-between-sprays) favored lingering droplets. Test the cost in a drought and whether a worker can complete the return trip. A cleanup warning remains an open question.
+
+[Native template tests](../tests/Wildfire.Timberborn.Tests/NativeBuildingRangeTests.cs) confirm that the fan and tower receive Timberborn’s standard automation input. Test an Air Quality Sensor at the intake with the fan on a shared shaft. Check whether clearing the intake cuts power too early while smoke remains on the road. For the tower, check whether the operator returns in time for the next plume. Both circuits still need a live test.
 
 Compare the same ignition and weather with the same preparation budget. Record heat before ignition, viable access routes, work interrupted, water, power, fallout and structural losses. Keep automation player-built through the existing sensors and logic.
 
