@@ -209,6 +209,10 @@
       <HintPath>$(TimberbornManagedPath)/Timberborn.InventorySystem.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Timberborn.InventorySystemUI">
+      <HintPath>$(TimberbornManagedPath)/Timberborn.InventorySystemUI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Timberborn.Goods">
       <HintPath>$(TimberbornManagedPath)/Timberborn.Goods.dll</HintPath>
       <Private>false</Private>

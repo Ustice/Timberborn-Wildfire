@@ -26,6 +26,7 @@ public sealed class FertilizerWorkplaceOrderTests
         list.Add(offer); list.Add(idle); list.Add(routine);
         NativeFertilizerSatchelFixture.Set(workplace, "_workplaceBehaviors", list);
         f.AttachCache(workplace, offer, routine, output,
+            RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.WorkSystem", "NothingToDoInRangeStatus")),
             RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.Gathering", "GatherablePrioritizer")),
             RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.BlockSystem", "BlockObject")));
         f.Call(offer, "Awake"); f.Call(routine, "Awake");

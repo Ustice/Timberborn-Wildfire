@@ -124,7 +124,7 @@ Wildfire.Ash.Choose,Workers gather loose ash automatically. Prioritize a grade t
 Wildfire.Ash.Unavailable,Ash readings unavailable.,
 Wildfire.Ash.NoFertile,No loose fertile ash in range.,
 Wildfire.Ash.NoTainted,No loose contaminated ash in range.,
-Wildfire.Ash.Full,Ash storage full. Assign a warehouse and provide haulers.,
+Wildfire.Ash.Full,Ash storage full.,
 Wildfire.Ash.Ready,Ready to collect ash.,
 Wildfire.Ash.Approaching,Walking to an ash deposit.,
 Wildfire.Ash.Harvesting,Collecting ash.,

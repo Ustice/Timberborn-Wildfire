@@ -3,6 +3,7 @@ using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
 using Timberborn.EntityPanelSystem;
 using Timberborn.Gathering;
+using Timberborn.InventorySystemUI;
 using Timberborn.Localization;
 using Timberborn.TooltipSystem;
 using Timberborn.CoreUI;
@@ -18,6 +19,7 @@ namespace Wildfire.Timberborn.Ash;
 public sealed class AshHarvestFragment : IEntityPanelFragment
 {
     private readonly ILoc _loc;
+    private readonly AshStockRows _stock;
     private readonly NativeResourceCoordinator _resources;
     private readonly TimberbornFireRuntime _runtime;
     private readonly ResourceMarker _marker;
@@ -38,8 +40,9 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         WildfireAshQuality Priority, bool PlantsFirst, AshSurvey? Ground);
 
     public AshHarvestFragment(ILoc loc, NativeResourceCoordinator resources, TimberbornFireRuntime runtime,
-        ResourceMarker marker, ITooltipRegistrar tips)
+        ResourceMarker marker, ITooltipRegistrar tips, InformationalRowsFactory rows)
     {
+        _stock = new AshStockRows(rows);
         _tips = tips;
         _loc = loc;
         _resources = resources;
@@ -75,6 +78,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         _output = entity.GetComponent<FertileAshOutput>();
         if (_output)
         {
+            _stock.Attach(_root.parent, _output!.Inventory);
             _priority = entity.GetComponent<GatherablePrioritizer>();
             _center = TimberbornFertileAshFieldWorkplaceBehavior.Center(entity.GetComponent<BlockObject>());
         }
@@ -83,6 +87,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
 
     public void ClearFragment()
     {
+        _stock.Clear();
         _executor = null;
         _output = null;
         _priority = null;
@@ -140,6 +145,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         if (reading.Ground is not { Located: true }) _marker.Clear();
         if (_shown == reading) return;
         _shown = reading;
+        _stock.Refresh();
 
         int stock = reading.Fertile + reading.Tainted;
         int reserved = reading.IncomingFertile + reading.IncomingTainted;

@@ -18,6 +18,7 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
     private GatherablePrioritizer _prioritizer = null!;
     private Inventory _inventory = null!;
     private Workplace _workplace = null!;
+    private NothingToDoInRangeStatus? _noWork;
     private BlockObject _block = null!;
     private readonly AshGatheringPolicy _policy = new();
     private readonly List<Yielder> _plants = new();
@@ -28,13 +29,20 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         _prioritizer = GetComponent<GatherablePrioritizer>();
         _inventory = GetComponent<FertileAshOutput>().Inventory;
         _workplace = GetComponent<Workplace>();
+        _noWork = GetComponent<NothingToDoInRangeStatus>();
         _block = GetComponent<BlockObject>();
     }
 
     // With a berry or other native priority let Timberborn offer its jobs
     // first. It releases immediately if no native gathering is possible.
-    public void Update() => TimberbornWorkplaceBehaviors.PrioritizeRoutine(_workplace, this,
-        nativeFirst: AshHarvestGoods.Order(_prioritizer).PlantsFirst);
+    public void Update()
+    {
+        TimberbornWorkplaceBehaviors.PrioritizeRoutine(_workplace, this,
+            nativeFirst: AshHarvestGoods.Order(_prioritizer).PlantsFirst);
+        // A full ash bin yields to the plant search, which may raise its
+        // own warning even when ash is in range. Keep plant jobs available.
+        if (_inventory is { Enabled: true, IsFull: true }) _noWork?.DeactivateStatus();
+    }
 
     internal static Vector3Int? Center(BlockObject block)
     {
@@ -78,7 +86,7 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         {
             // Native gathering only knows about plant searches. A reserved,
             // reachable ash job supersedes its last unsuccessful search.
-            _workplace.GetComponent<NothingToDoInRangeStatus>()?.DeactivateStatus();
+            _noWork?.DeactivateStatus();
             _policy.Started(automatic);
             return agent.GetComponent<AshHarvestBehavior>().Own(executor);
         }
