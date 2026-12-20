@@ -3800,4 +3800,27 @@ Only the last pulse made the street hazardous. The western tile was
 hazardous on two readings in both runs. The running fan also recorded
 one hazardous reading east of the crossing. This layout put workers
 on both parts of the route, but cannot establish that the fan protects
-them. A sustained plume reaching the intake remains an open test.
+them.
+
+### December 20 · Sustained crosswind at the fan
+
+From the same loaded builder checkpoint, eleven pulses across three
+upwind cells supplied 165 bands of grade-five smoke per run. The wind,
+wheel crew, game, package and 31 sampling ticks matched. Ten logs reached
+the dam in each run.
+
+| .128 observation | Paused | 50 HP |
+| --- | ---: | ---: |
+| Sum of smoke readings in first two fan cells | 41 | 34 |
+| Hazardous street readings out of 31 | 4 | 7 |
+| Hazardous bend readings out of 31 | 1 | 1 |
+| Exposed worker samples on the street | 1/15 | 1/15 |
+| Exposed worker samples at the bend | 1/8 | 1/7 |
+| Possible eastbound / westbound starts out of 28 | 23 / 23 | 21 / 20 |
+
+Both exposures happened at the same places and ticks. At full power
+the tile just east of the fan line became hazardous three extra times.
+The wind carried diverted smoke across that tile. Lower smoke at the
+intake alone would have overstated the benefit. These builders turn at
+the junction, so the east and west counts describe possible starts,
+not measured trips across all four tiles.

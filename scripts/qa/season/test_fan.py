@@ -49,6 +49,18 @@ class FanTest(TestCase):
                              dict(reach=6, near=62, downstream=31, blocked=1, outlet=1, east=26, west=26,
                                   toWheel=25, fromWheel=24))
 
+    def test_sustained_source_requires_all_three_cells_and_a_clearance_window(self):
+        rows = self.samples()
+        for i, row in enumerate(rows):
+            row.update(radius=1, emitted=5 if i < 22 and i % 2 == 0 else 0)
+        self.assertEqual(score(rows, True, 5, wide=True)["near"], 62)
+        for i, key, value, reason in [(7, "radius", 0, "width"), (20, "emitted", 0, "dose"),
+                                      (22, "emitted", 5, "dose")]:
+            with self.assertRaisesRegex(ValueError, reason):
+                score([s if j != i else {**s, key: value} for j, s in enumerate(rows)], True, 5, wide=True)
+        with self.assertRaisesRegex(ValueError, "width"):
+            score(rows, True, 5)
+
     def test_rejects_unmatched_streets_or_false_power(self):
         for key, value, reason in [("emitted", 5, "dose"), ("revision", 30, "Skipped"), ("tick", 55, "Skipped"),
                                    ("grade", 0, "grade"), ("reach", 7, "Outlet"),

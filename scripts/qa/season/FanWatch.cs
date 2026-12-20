@@ -184,10 +184,14 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         var grid = new FireGrid(data.Width, data.Height, data.Depth);
         int index = grid.ToIndex(source.x, source.y, source.z);
         var existing = WildfireTransportFieldState.Unpack(data.TransportFields[index]);
-        if (existing.Smoke != 0 || PackedCell.Terrain(data.Cells[index]) != 0)
-            throw new InvalidDataException("Expected clear air at the upwind source");
-        runtime.RegisterChange(new FireSimChange(index, SetSmoke: amount, SetSmokeContamination: contamination));
+        int level = existing.Smoke + amount;
+        if (PackedCell.Terrain(data.Cells[index]) != 0 || level > LocalReadings.MaximumSmoke ||
+            existing.Smoke != 0 && (existing.SmokeContamination != contamination || !Wide))
+            throw new InvalidDataException($"Cannot add {amount} at {source} with {existing.Smoke} smoke");
+        runtime.RegisterChange(new FireSimChange(index, SetSmoke: (byte)level, SetSmokeContamination: contamination));
     }
+
+    private bool Wide => mode.EndsWith("-wide", StringComparison.Ordinal);
 
     private void RecordStreet()
     {
@@ -216,12 +220,15 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             else downstream += gas.Smoke;
         }
         var source = UpwindSource;
-        int emitted = sample < 30 && sample % 5 == 0 ? 5 : 0;
-        if (emitted > 0) Emit(data, source, (byte)emitted, grade);
+        int radius = Wide ? 1 : 0;
+        int emitted = sample < (Wide ? 22 : 30) && sample % (Wide ? 2 : 5) == 0 ? 5 : 0;
+        if (emitted > 0)
+            for (int offset = -radius; offset <= radius; offset++)
+                Emit(data, source + Vector3Int.up * offset, (byte)emitted, grade);
         int angle = Mathf.RoundToInt(Quaternion.Angle(previous, rotor.localRotation));
         previous = rotor.localRotation;
         Debug.Log($"FAN sample={sample} tick={clock.LastTick} revision={revision} power={fan.Power} angle={angle} reach={reach} " +
-            $"grade={grade} source={source.x},{source.y},{source.z} emitted={emitted} near={near} downstream={downstream} outlet={bend},{approach} road={string.Join(",", road)}");
+            $"grade={grade} source={source.x},{source.y},{source.z} radius={radius} emitted={emitted} near={near} downstream={downstream} outlet={bend},{approach} road={string.Join(",", road)}");
     }
 }
 #endif

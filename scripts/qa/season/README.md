@@ -1617,6 +1617,14 @@ before the first delivery. Use this new trial as the parent for both
 branches and set `WILDFIRE_TRAFFIC=1`. Check the saved logs delivered
 alongside worker samples on the crossing and both outlet tiles.
 
+For a sustained plume, use `run-wide` and `stop-wide` from the same
+`builders` checkpoint. Each even sample through 20 adds five bands of
+grade-five smoke to each of three adjacent cells at head height, two
+tiles west of the fan line. Observe ten more steps without new smoke.
+The observer rejects any dose that would overwrite a different grade or
+overflow a cell. The comparison requires observed traffic on both parts
+of the route and actual street exposure in the paused control.
+
 Inspect `wheel.png` for the selected fan's flow arrow at the end of the
 air stream. The range fill should stay on the road even if the arrow
 reaches over the canal. Check that the arrow disappears in `fan.png`.

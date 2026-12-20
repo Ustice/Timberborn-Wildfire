@@ -36,7 +36,7 @@ def saved_drive(path, *, stopped=False, wheel_paused=None):
     return result, crew
 
 
-def score(samples, powered, grade):
+def score(samples, powered, grade, *, wide=False):
     require(len(samples) == 31, "Incomplete fan trace")
     reach = samples[0]["reach"]
     require(4 <= reach <= 7, "Fan stops before the crossing")
@@ -45,7 +45,9 @@ def score(samples, powered, grade):
                 s["tick"] == samples[0]["tick"] + i, "Skipped fire step")
         require(s["reach"] == reach and s["grade"] == grade, "Outlet or smoke grade changed")
         require(s.get("source") == [68, 58, 17], "Wrong upwind source")
-        require(s["emitted"] == (5 if i < 30 and i % 5 == 0 else 0), "Unequal smoke dose")
+        require(s.get("radius", 0) == int(wide), "Wrong source width")
+        inject = (i < 22 and i % 2 == 0) if wide else (i < 30 and i % 5 == 0)
+        require(s["emitted"] == (5 if inject else 0), "Unequal smoke dose")
         require(s["power"] == (1000 if powered else 0), "Fan did not hold the requested power")
         require(0 <= s["near"] <= 14 and 0 <= s["downstream"] <= 7 * (reach - 2), "Impossible smoke reading")
         require(len(s["outlet"]) == 2 and all(0 <= v <= 3 for v in s["outlet"]), "Invalid outlet risk")
@@ -109,7 +111,7 @@ def audit(trial, source):
         require(log.count(held) == log.count("FAN shared ") == 1 and (log.index(held) < log.index("FAN shared ")) == resume,
                 "Expected one shared stroke and four stopped steps in order")
         return dict(before=initial, after=final)
-    require(mode in ("run", "stop", "run-clean", "stop-clean"), "Unknown fan treatment")
+    require(mode in ("run", "stop", "run-clean", "stop-clean", "run-wide", "stop-wide"), "Unknown fan treatment")
     initial, crew = saved_drive(source)
     require(f"FAN start credit={initial} " in log, "Fraction not restored")
     powered = mode.startswith("run")
@@ -117,7 +119,8 @@ def audit(trial, source):
     require(assigned == crew, "Wheel crew changed")
     require(final == initial, "Unexpected fractional change at constant full or zero power")
     grade = 0 if mode.endswith("-clean") else 5
-    result = score(list(records(log)), powered, grade)
+    wide = mode.endswith("-wide")
+    result = score(list(records(log)), powered, grade, wide=wide)
     _, opening = world(source)
     if any(e["Template"] == "Dam.IronTeeth" and e["Components"]["BlockObject"]["Coordinates"] ==
            {"X": 69, "Y": 57, "Z": 16} for e in opening.values()):
@@ -126,6 +129,8 @@ def audit(trial, source):
         result["inTransit"] = logs_in_transit(opening, site)
         result["delivered"] = stock(end[site["Id"]]).get("Log", 0)
         require(result["inTransit"] and not stock(site), "Expected first log trip")
+    if wide:
+        require("inTransit" in result and (trial / "traffic").is_file(), "Missing builders or traffic")
     return result
 
 
@@ -150,7 +155,8 @@ def compare(first, second):
         mode = (trial / "fan").read_text()
         results[mode] = audit(trial, source)
     require(len(sources) == 1, "Different starting settlements")
-    require(set(results) in ({"run", "stop"}, {"run-clean", "stop-clean"}), "Expected matching on/off trials")
+    require(set(results) in ({"run", "stop"}, {"run-clean", "stop-clean"}, {"run-wide", "stop-wide"}),
+            "Expected matching on/off trials")
     ticks = match_plume_wind(first, second, minimum_ticks=31)[-31:]
     require(len({r["reach"] for r in results.values()}) == 1, "Different outlet distances")
     control = next(r for mode, r in results.items() if mode.startswith("stop"))
@@ -159,6 +165,11 @@ def compare(first, second):
         require(ticks == [s["tick"] for s in records((trial/"game.log").read_text())], "Wrong sampling window")
         if None not in traces:
             results[(trial/"fan").read_text()]["observed"] = passages(audit_traffic(trial), ticks)
+    if "stop-wide" in results:
+        for result in results.values():
+            traffic = result["observed"]
+            require(traffic["roadSamples"] and traffic["outletSamples"], "Builders missed the crossing")
+        require(control["observed"]["roadExposed"] > 0, "No baseline street exposure")
     return results
 
 
