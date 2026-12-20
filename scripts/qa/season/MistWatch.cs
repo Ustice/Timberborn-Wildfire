@@ -31,7 +31,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
     private int before, frames, picture;
     private bool protect, held;
     private bool repeat;
-    private int budget, exposure;
+    private int budget, exposure, initialAsh;
     private GoodAmount reserved;
 
     public void Observe(Action<string> checkpoint, Action quit)
@@ -135,6 +135,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
                 }
         }
         Debug.Log($"MIST sample={pulses} present={tower.Staffed} water={stock} state={tower.Cloud.Packed} smoke={mass} foot={foot} sources={source} ash={fallout} wet={wet}");
+        if (pulses == 0) initialAsh = fallout;
         if (++pulses > 20) throw new InvalidDataException("Missing spray");
         if (repeat)
         {
@@ -142,7 +143,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             exposure += mass;
             if (pulses < 16) return;
             tower.Tank.UnreserveStock(reserved);
-            if (tower.Cloud.Active || stock != before - budget || (budget == 0 ? fallout != 6 : fallout <= 6))
+            if (tower.Cloud.Active || stock != before - budget || (budget == 0 ? fallout != initialAsh : fallout <= initialAsh))
                 throw new InvalidDataException("Unexpected fallout or debit");
             Debug.Log($"MIST repeated budget={budget} massSteps={exposure} ash={fallout} remaining={stock}");
             checkpoint("final");
