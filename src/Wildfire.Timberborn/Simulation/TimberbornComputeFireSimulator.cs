@@ -411,7 +411,7 @@ public sealed partial class TimberbornComputeFireSimulator :
     private readonly ITimberbornFireLogSink _logSink;
     private ITimberbornGpuVisualFieldSurface _visualFieldSurface;
     private readonly FireSimStepCoordinator _step;
-    internal FireSimStepCoordinator MistSteps => _step;
+    internal FireSimStepCoordinator AirSteps => _step;
     private readonly uint _seed;
     private readonly ComputeBuffer _currentCells;
     private readonly ComputeBuffer _nextCells;

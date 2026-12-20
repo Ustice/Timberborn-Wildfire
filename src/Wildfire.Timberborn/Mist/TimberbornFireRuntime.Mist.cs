@@ -16,8 +16,8 @@ public sealed partial class TimberbornFireRuntime
     private void PrepareMist(IThreadSafeWaterMap water)
     {
         if (_ownedSession is not { } session) return;
-        var steps = session.Simulator.MistSteps;
-        steps.ClearMistOffers();
+        var steps = session.Simulator.AirSteps;
+        steps.ClearAirOffers();
         if (_towers.Count == 0 || !FireResponseEnabled || _onGround is null ||
             CurrentGrid() is not { } grid) return;
         FireFieldObservation? field = null;

@@ -1,0 +1,43 @@
+namespace Wildfire.Core;
+
+public readonly record struct FanCell(int Index, WildfireTransportFieldState Air);
+
+// A gust advances each parcel one cell at most, keeping its grade.
+// Power is in thousandths of rated demand. Only fractional work carries over.
+public readonly record struct FanDraft
+{
+    public const int Reach = 7;
+    public const int FullPower = 1000;
+    public int Remainder { get; }
+
+    public FanDraft(int remainder)
+    {
+        if ((uint)remainder >= FullPower) throw new ArgumentOutOfRangeException(nameof(remainder));
+        Remainder = remainder;
+    }
+
+    internal FanDraft Advance(int power, ReadOnlySpan<FanCell> line, List<FireSimChange> edits)
+    {
+        int work = Remainder + 2 * power;
+        int limit = work / FullPower;
+        if (limit == 0) return new(work);
+        Span<WildfireTransportFieldState> air = stackalloc WildfireTransportFieldState[line.Length];
+        for (int i = 0; i < line.Length; i++) air[i] = line[i].Air;
+        // Resolve downstream first. A saturated outlet backs up the line.
+        for (int i = air.Length - 1; i > 0; i--)
+        {
+            var inlet = air[i - 1];
+            var outlet = air[i];
+            if (outlet.Smoke > 0 && outlet.SmokeContamination != inlet.SmokeContamination) continue;
+            int n = Math.Min(limit, Math.Min(inlet.Smoke, 7 - outlet.Smoke));
+            if (n == 0) continue;
+            air[i] = outlet with { Smoke = (byte)(outlet.Smoke + n), SmokeContamination = inlet.SmokeContamination };
+            air[i - 1] = inlet with { Smoke = (byte)(inlet.Smoke - n),
+                SmokeContamination = n == inlet.Smoke ? (byte)0 : inlet.SmokeContamination };
+        }
+        for (int i = 0; i < line.Length; ++i)
+            if (air[i] != line[i].Air)
+                edits.Add(new(line[i].Index, SetSmoke: air[i].Smoke, SetSmokeContamination: air[i].SmokeContamination));
+        return new(work % FullPower);
+    }
+}
