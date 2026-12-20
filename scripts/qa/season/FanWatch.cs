@@ -143,6 +143,20 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             if (!coverage.Contains(new Vector3Int(70, y, 16))) throw new InvalidDataException("Missing fan coverage on path");
     }
 
+    // The day 216 gust carries a new parcel one or two tiles east before
+    // a fan can see it. Feed the street from upwind of the crossing.
+    private Vector3Int UpwindSource => air[1] + new Vector3Int(-2, 0, 0);
+
+    private void Emit(FireFieldObservation data, Vector3Int source, byte amount, byte contamination)
+    {
+        var grid = new FireGrid(data.Width, data.Height, data.Depth);
+        int index = grid.ToIndex(source.x, source.y, source.z);
+        var existing = WildfireTransportFieldState.Unpack(data.TransportFields[index]);
+        if (existing.Smoke != 0 || PackedCell.Terrain(data.Cells[index]) != 0)
+            throw new InvalidDataException("Expected clear air at the upwind source");
+        runtime.RegisterChange(new FireSimChange(index, SetSmoke: amount, SetSmokeContamination: contamination));
+    }
+
     private void RecordStreet()
     {
         var data = IncidentWatch.ReadField(field);
@@ -169,18 +183,9 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             if (i < 2) near += gas.Smoke;
             else downstream += gas.Smoke;
         }
-        // The day 216 gust carries a new parcel one or two tiles east before
-        // a fan can see it. Feed the street from upwind of the crossing.
-        var source = air[1] + new Vector3Int(-2, 0, 0);
+        var source = UpwindSource;
         int emitted = sample < 30 && sample % 5 == 0 ? 5 : 0;
-        if (emitted > 0)
-        {
-            int index = grid.ToIndex(source.x, source.y, source.z);
-            var existing = WildfireTransportFieldState.Unpack(data.TransportFields[index]);
-            if (existing.Smoke != 0 || PackedCell.Terrain(data.Cells[index]) != 0)
-                throw new InvalidDataException("Expected clear air at the upwind source");
-            runtime.RegisterChange(new FireSimChange(index, SetSmoke: (byte)emitted, SetSmokeContamination: grade));
-        }
+        if (emitted > 0) Emit(data, source, (byte)emitted, grade);
         int angle = Mathf.RoundToInt(Quaternion.Angle(previous, rotor.localRotation));
         previous = rotor.localRotation;
         Debug.Log($"FAN sample={sample} tick={clock.LastTick} revision={revision} power={fan.Power} angle={angle} reach={reach} " +

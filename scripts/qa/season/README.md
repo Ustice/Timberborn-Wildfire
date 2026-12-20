@@ -1600,7 +1600,12 @@ Use this trial as parent for `resume`. It checks the saved fraction with
 power off before resuming the wheel. Check that both consumers share the
 wheel's network and account for all demand. Use actual output, which depends
 on how many of the four workers are inside and their movement bonuses.
-Wait for three steady readings before dosing and reject power changes during
-a stroke. At 300 HP supplied against 550 HP demand, the fan runs at 545
-thousandths of rated power. Its first stroke leaves 90 thousandths. At
-315 HP after reload the next stroke would leave 236.
+Wait for all four workers inside and eight steady readings before dosing.
+Reject a change of crew size or supply during a stroke. Supply smoke from the same upwind tile as the crossing test.
+A gust can lift smoke over the fan, so allow up to six five-band doses
+at five-step intervals. Stop dosing on the first fractional movement.
+Check the wheel's output against the total network supply, both consumers'
+combined demand and the fan's actual share rounded to thousandths.
+At 315 HP supplied against 550 HP demand, the fan runs at 573
+thousandths of rated power. Its first stroke leaves 146 thousandths.
+A second stroke at the same power leaves 292.

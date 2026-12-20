@@ -3633,3 +3633,50 @@ The injected smoke arrived intermittently and the test did not count
 walkers or measure injuries. The placement menu and other orientations
 still need player checks. The native clipboard test covers both creating
 a copy with the reserve and pasting a changed reserve.
+
+### December 20 · Iron Teeth Smoke Fan in a crosswind
+
+A Large Power Wheel brought the Smoke Fan to its full 50 HP on step 17.
+The selected fan outlined four path tiles. Its arrow marked a fifth air
+cell over the canal and disappeared when deselected.
+
+On Experimental 1.1.2.9, a day 216 crosswind carried the first test plume
+past the fan before its first reading. The [paired trials](../../scripts/qa/season/README.md#iron-teeth-smoke-fan)
+instead released six equal doses two tiles west of the crossing. Each pair
+reloaded the same save with the same four workers assigned to the wheel.
+The control paused only the fan. Both treatments recorded the same wind
+at 83% strength, blowing mostly east.
+
+| Smoke | Fan | Unsafe crossing samples out of 31 | Safe eastbound starts out of 27 | Safe westbound starts out of 27 |
+| --- | --- | ---: | ---: | ---: |
+| Clean | Off | 3 | 25 | 25 |
+| Clean | On | 2 | 26 | 26 |
+| Contaminated | Off | 3 | 25 | 25 |
+| Contaminated | On | 5 | 24 | 23 |
+
+Smoke summed over the two nearest air cells fell from 18 to 13 density
+bands with the fan on in both pairs. Dilute contaminated smoke still
+makes a tile hazardous. The extra unsafe samples occurred farther east
+along the road. The two path tiles beyond the crossing in the fan's
+direction stayed clear in all four runs.
+
+Safe starts assume one tile per fire step. Neither pair captured a whole
+trip. The clean pair recorded four beaver observations on the street and
+two on the outlet path per run. The contaminated pair recorded none on
+either. This measures one layout and wind direction. The effect on actual
+traffic and injuries remains open.
+
+### December 20 · Pausing a shared wheel and reloading
+
+The same colony powered a 50 HP fan and a 500 HP Numbercruncher from
+one Large Power Wheel. At 315 HP the fan received 57.3% of rated power.
+The first movement left 146 thousandths of a band. The wheel then stopped.
+The fan retained 146 through four stopped steps and a save. Reloading
+showed 146 before the wheel restarted and throughout four more stopped
+steps. At 315 HP the next movement left 292, as expected.
+
+An earlier restart measured a power change during the stroke. Several
+steady readings can occur between workers entering the wheel. The
+successful restart waited for all four beavers inside before testing.
+The crosswind carried several smoke pulses past the fan. Neither this
+test nor the street comparison establishes performance in calm air.

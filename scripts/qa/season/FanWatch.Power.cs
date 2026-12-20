@@ -1,6 +1,8 @@
 #if FAN_TRIAL
 using System;
 using System.IO;
+using System.Linq;
+using Timberborn.EnterableSystem;
 using Timberborn.Buildings;
 using Timberborn.Coordinates;
 using Timberborn.MechanicalSystem;
@@ -60,31 +62,41 @@ public sealed partial class FanWatch
         var graph = node.Graph;
         int input = node.Actuals.PowerInput;
         int demand = load.Actuals.PowerInput;
-        if (graph == null || graph != wheel.Graph || graph != load.Graph ||
-            graph.PowerSupply <= 0 || wheel.Actuals.PowerOutput != graph.PowerSupply ||
-            input != 50 || demand != load.GetComponent<MechanicalNodeSpec>().PowerInput ||
-            graph.PowerDemand != input + demand || graph.PowerDemand <= graph.PowerSupply ||
-            graph.PowerEfficiency != (float)graph.PowerSupply / graph.PowerDemand)
-            throw new InvalidDataException($"Expected one shared wheel, got output={wheel.Actuals.PowerOutput} fan={input} load={demand}");
+        if (graph == null || graph != wheel.Graph || graph != load.Graph)
+            throw new InvalidDataException("Wheel and both consumers must share one shaft");
+        if (graph.PowerSupply <= 0 || wheel.Actuals.PowerOutput != graph.PowerSupply ||
+            Math.Round(graph.PowerEfficiency * graph.PowerDemand) != graph.PowerSupply ||
+            input != 50 || demand != 500 || graph.PowerDemand != input + demand || graph.PowerDemand <= graph.PowerSupply)
+            throw new InvalidDataException($"Unexpected network supply={graph.PowerSupply} efficiency={graph.PowerEfficiency:R} " +
+                $"output={wheel.Actuals.PowerOutput} demand={graph.PowerDemand} fan={input} load={demand}");
+        int expected = (int)Math.Round((double)graph.PowerSupply * FanDraft.FullPower / graph.PowerDemand);
+        if (fan.Power != expected)
+            throw new InvalidDataException($"Expected {expected} thousandths of rated fan power, got {fan.Power}");
+        // Several identical readings can occur between worker arrivals.
+        // The wheel starts producing as soon as the first beaver gets inside.
+        int inside = drive.GetComponent<Enterable>().EnterersInside.Count();
         if (suppliedAt == 0)
         {
-            // The wheel's 300 HP is nominal. Up to four workers arrive at
-            // different times and their movement bonuses scale actual output.
+            if (inside != 4) { steady = 0; return; }
             if (credit != startingCredit) throw new InvalidDataException("Fan moved before the test plume");
             if (supply != graph.PowerSupply) { supply = graph.PowerSupply; steady = 0; }
-            if (++steady < 3 || 2 * fan.Power % FanDraft.FullPower == 0) return;
+            if (++steady < 8 || 2 * fan.Power % FanDraft.FullPower == 0) return;
             TraceOutlet();
-            var data = IncidentWatch.ReadField(field);
-            var p = air[0];
-            int index = new FireGrid(data.Width, data.Height, data.Depth).ToIndex(p.x, p.y, p.z);
-            if (WildfireTransportFieldState.Unpack(data.TransportFields[index]).Smoke != 0)
-                throw new InvalidDataException("Expected a clear intake");
-            runtime.RegisterChange(new FireSimChange(index, SetSmoke: 6, SetSmokeContamination: 5));
+            Emit(IncidentWatch.ReadField(field), UpwindSource, 5, 5);
             suppliedAt = step;
             return;
         }
-        if (graph.PowerSupply != supply) throw new InvalidDataException("Wheel output changed during the stroke");
-        if (credit == startingCredit && step - suppliedAt <= 10) return;
+        if (inside != 4 || graph.PowerSupply != supply)
+            throw new InvalidDataException($"Wheel changed during the stroke, crew={inside} supply={supply}->{graph.PowerSupply}");
+        // A crosswind can lift the entire parcel over the air stream.
+        // Retry only once the previous five-band dose has dispersed.
+        if (credit == startingCredit && step - suppliedAt <= 30)
+        {
+            int elapsed = step - suppliedAt;
+            if (elapsed < 30 && elapsed % 5 == 0)
+                Emit(IncidentWatch.ReadField(field), UpwindSource, 5, 5);
+            return;
+        }
         if (credit != (startingCredit + 2 * fan.Power) % FanDraft.FullPower)
             throw new InvalidDataException("Expected exactly one fractional advance");
         Debug.Log($"FAN shared supply={graph.PowerSupply} demand={graph.PowerDemand} fan={input} load={demand} power={fan.Power} " +
