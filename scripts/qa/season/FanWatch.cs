@@ -12,6 +12,7 @@ using Timberborn.Coordinates;
 using Timberborn.ConstructionSites;
 using Timberborn.InventorySystem;
 using Timberborn.CameraSystem;
+using Timberborn.UILayoutSystem;
 using Timberborn.SelectionSystem;
 using Timberborn.EntitySystem;
 using Timberborn.PrioritySystem;
@@ -29,7 +30,7 @@ namespace Wildfire.Research;
 
 public sealed partial class FanWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
     TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera,
-    PlayerClock clock, PreviewFactory previews, ToolButtonService buttons, WardenRouteWatch route)
+    PlayerClock clock, PreviewFactory previews, ToolButtonService buttons, WardenRouteWatch route, UIVisibilityManager ui)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("fan"));
@@ -132,6 +133,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
                     throw new InvalidDataException("Fan outlet still marked after deselection");
                 FrameWatch.Screenshot(FileAt("fan.png"));
             }
+            if (coast == 15) FrameWatch.SetInterface(ui, true);
             if (coast == 17) district.ShowBuildingGroup(buttons, "Wildfire.SmokeFan.IronTeeth");
             if (coast == 28) FrameWatch.Screenshot(FileAt("power.png"));
             if (coast == 36) quit();
@@ -176,6 +178,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             selection.Unselect();
             camera.RestoreState(new CameraState(new Vector3(70.5f, 17, 56.5f), -5.5f, 4, 30));
             coast = 1;
+            FrameWatch.SetInterface(ui, false);
             return;
         }
         if (wheelPost.NumberOfAssignedWorkers != crew.Length || wheelPost.AssignedWorkers.Except(crew).Any())

@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { checkWorkshop, stageWorkshop } from "../scripts/qa/packaged/workshop";
 import { preparePlaytest } from "../scripts/package-playtest.ts";
 import { releaseManifestIdentity } from "../scripts/release-manifest.ts";
 import { validateTimberbornModArtifact } from "../scripts/release-package-validation.ts";
@@ -54,6 +55,18 @@ function stagePlaytest() {
   const kit = preparePlaytest(root, kits);
   return { root, artifact, kits, pack, original, kit };
 }
+
+test("Workshop staging reuses the verified ZIP and catches stale Steam content", () => {
+  const { root, artifact, kit } = stagePlaytest();
+  const content = join(root, "content");
+  const zip = join(kit.directory, kit.filename);
+  expect(stageWorkshop(content, zip, artifact).manifest.Version).toBe(releaseManifestIdentity.Version);
+  expect(() => stageWorkshop(content, zip, artifact)).toThrow();
+  writeFileSync(join(content, "version-1.0/Scripts/Wildfire.Core.dll"), "earlier build");
+  expect(() => checkWorkshop(content, zip)).toThrow("zip");
+  mkdirSync(join(content, "version-1.1"));
+  expect(() => checkWorkshop(content, zip)).toThrow("only the Workshop version folder");
+});
 
 test("private playtest keeps the exact tested ZIP and preserves local additions", () => {
   const { root, kits, original, kit } = stagePlaytest();

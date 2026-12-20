@@ -19,12 +19,12 @@ Wildfire brings fire, smoke and ash to Timberborn. You decide where to store wat
 
 [b]Two factions, two ways to fight fire[/b]
 [list]
-[*][b]Folktails[/b] — Staff a Fire Bell and allow brigade duty at nearby workplaces. Volunteers leave their jobs to carry buckets from a clean shoreline. The bell can hold three unused buckets, so a shore brigade can work without a tank.
-[*][b]Iron Teeth[/b] — Staff a Warden station and keep it supplied with clean water. Add firefighting foam from the Grease Factory so a Warden can tackle a second fire on the same trip.
+[*][b]Folktails[/b] — Staff a Fire Bell and allow brigade duty at nearby workplaces. Volunteers carry water from clean shores. You can allow tank water as backup. A staffed Misting Tower cools a busy path and settles smoke as ash. Keep its spray away from crops when the smoke is contaminated.
+[*][b]Iron Teeth[/b] — Stock a Warden Station with clean water. Foam from the Grease Factory lets a Warden spray twice on one trip. Power a Smoke Fan to clear a crossing. Aim it away from the Warden’s return route.
 [/list]
 
 [b]Connect a floodgate to a Heat Sensor[/b]
-Irrigation helps dry roots regain moisture, but a tree can still burn higher up. Open Heat view to find hot spots, follow smoke or locate airborne contamination. Let a Heat Sensor open a floodgate above the fire. Add a water depth sensor and a relay to protect your reserve. An Air Quality Sensor can signal on smoke or airborne contamination.
+Irrigation helps dry roots regain moisture, but a tree can still burn higher up. Use Heat view to spot flames, check smoke and see which neighborhoods have fire coverage. Let a Heat Sensor open a floodgate above the fire. Add a water depth sensor and a relay to protect your reserve. An Air Quality Sensor can signal on smoke or airborne contamination.
 
 [b]Choose what burns[/b]
 Dry dead plants and active workshops can start fires. You can also plan a burn. Check the wind, nearby fuel and crops downwind before you light it. A planned fire can cross your boundary. Smoke can block a rescue route, and sustained contact with flames can injure a beaver.
@@ -42,14 +42,15 @@ Very dense settlements can pause during fire updates, even when nothing is burni
 
 ## Change note
 
-This Mac playtest adds autonomous firefighting for both factions, heat and air quality sensors, planned burns, and recovery through salvage and ash collection. Plant roots now gradually regain moisture when irrigation returns after a drought.
+Folktails can staff Misting Towers and set aside drinking water. Iron Teeth can power Smoke Fans and use Air Quality Sensors to switch them on. The Fire risk tab shows coverage and potential water pickups.
 
 ## Listing notes
 
 - Suggested search terms include gameplay, water management, automation, fire, Folktails and Iron Teeth. Select only matching tags offered by the Workshop editor.
 - Use the [existing cover illustration](../../release/workshop/wildfire-workshop-thumbnail.jpg) for the thumbnail. Its [provenance](../../release/workshop/thumbnail-provenance.md) describes the generated artwork. Keep it separate from the gameplay gallery.
-- Use the gallery order below. Shots 1, 3, 4 and 8 are close views. The others show the full game interface. Shots 6 through 8 show private Mac packages running with only Wildfire enabled. The burn review uses a test grove with deliberately contaminated oaks. The first five shots come from staged development trials. The gallery does not represent typical fire frequency.
-- Before publication, recheck the sensor panel and the full-cost rebuild offer on a damaged home in the installed candidate. Replace the playtest paragraph with confirmed release compatibility and update the change note. The local dry run can prepare a private draft from this text. Review the title, copy, target item and visibility before any upload.
+- The [gallery](asset-sources.md#workshop-gallery) shows staged gameplay from several Mac builds. It illustrates how to respond to a fire. It does not establish how often fires start.
+- The private install test used the tags Mod, New content, Buildings and Goods. Confirm compatible game versions before adding compatibility tags. Update the playtest paragraph and change note before a public release.
+- Review the full-cost rebuild offer on a damaged home in the release candidate.
 
 ## Gallery order and captions
 
@@ -57,7 +58,9 @@ This Mac playtest adds autonomous firefighting for both factions, heat and air q
 2. **Across the treetops** Smoke rolls over the workshop district as the grove burns. A path can be clear of flames and still be too smoky for a responder.
 3. **Who can leave work?** The Fire Bell calls volunteers from participating workplaces. Decide which workshops can spare a pair of paws when the bell rings.
 4. **Every trip counts** A Folktails volunteer throws a bucket of water. A short path to a clean shoreline can buy time for a second trip.
-5. **Watch the air** This Air Quality Sensor reads smoke at 3 and contamination at 0. Choose which reading drives its signal.
-6. **Look below the smoke** Select Find peak heat to jump to the hottest visible tile. Here the fire has reached the treetops at level 5, with a reading of 15 out of 15.
-7. **Before you light it** Five oaks are ready to burn. Fuel connects them to 62 more tiles, and 48 of 49 nearby crops lie downwind of toxic smoke. Would you wait?
-8. **From ash to soap** A Folktails beaver washes with soap made from contaminated ash and sunflower oil. The shower now gives Clean Fur as well as Wet Fur.
+5. **Cool the crossing** A Folktails Misting Tower sprays over a farm path. Smoke settles as ash, so watch where contaminated smoke lands.
+6. **Make your own wind** Two beavers power an Iron Teeth Smoke Fan. Aim it away from the routes beavers use to get home.
+7. **Where’s the fire?** The flames show where the grove is burning. The red shading shows how far the heat has spread.
+8. **Can the crew get through?** Switch to Smoke to see the same grove. Even a path clear of flames can be too smoky to cross.
+9. **After the fire** Gatherers can collect the pale ash. The dark scorch marks stay behind.
+10. **From ash to soap** A Folktails beaver washes with soap made from contaminated ash and sunflower oil. A soapy shower gives Clean Fur as well as Wet Fur.

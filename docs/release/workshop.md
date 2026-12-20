@@ -16,6 +16,25 @@ additional scripts, missing files and unexpected ZIP files. It also compares the
 
 Review the [asset sources and pending attribution checks](asset-sources.md) before publishing. Use the [draft copy and gallery order](workshop-listing.md) for the two-faction playtest. The local dry run uses its title, description and change note when there is no reviewed VDF. Keep screenshots, cover art and copy outside the installable mod folder.
 
+## Testing the verified ZIP through Steam
+
+On December 20 a new **private** Workshop item delivered the Mac Experimental playtest on Steam build 26732583. We used the signed-in desktop client and Steamworks. The private item has its own ID. The contest item was untouched.
+
+- The clean subscription delivered all 93 files from .138 under `version-1.0/`. With the development mod moved aside and only the Workshop copy active, the game loaded a disposable .88 settlement at fire step 3678. All four bundles loaded. We advanced the settlement and saved at 3684.
+- We installed the verified .137 package on that same subscription, then updated to .138. All 93 installed files matched their respective ZIPs. Twelve files changed, including the assemblies, four bundles and Misting Tower icon.
+- We relaunched through Steam with only the updated Workshop mod enabled. The save reopened at 3684 with 785 ash entries and 4,148 owners. We advanced and saved again at 3688. We removed the test subscription and verified the original local installation and mod settings.
+- This covers one settlement on Mac Experimental. Windows, stable and saves from other versions still need independent checks.
+
+To stage a numbered ZIP, check out its exact source revision and set the build number. Supply an unused output directory, the trusted ZIP and the extracted Wildfire folder. The last command verifies a downloaded Workshop item in place. Point it at the item root containing `version-1.0/`.
+
+```sh
+export WILDFIRE_PLAYTEST_BUILD=138
+bun scripts/qa/packaged/workshop.ts "$new_content" "$zip" "$extracted_wildfire"
+bun scripts/qa/packaged/workshop.ts "$installed_item" "$zip"
+```
+
+These commands never contact Steam. Use the single-version check only on playtest items. A multi-version public item may have other legitimate folders. Keep the item ID and all trial paths in private records.
+
 ## Workshop staging
 
 Keep `release/` as local Steam Workshop staging output. The durable Workshop thumbnail source and final upload preview live at:

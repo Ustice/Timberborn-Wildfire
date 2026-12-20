@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using Timberborn.BlockSystem;
 using Timberborn.CameraSystem;
 using Timberborn.LevelVisibilitySystem;
@@ -21,18 +20,9 @@ public sealed class PlantSurfaceWatch(EntityRegistry entities, CameraService cam
     private int frame;
     private bool scar;
 
-    // Use Timberborn's own hide-UI action so status icons leave the view too.
-    // Only the observer in a paused disposable settlement calls this.
     private void SetInterface(bool visible)
     {
-        if (ui.GUIVisible != visible)
-        {
-            var toggle = typeof(UIVisibilityManager).GetMethod("ToggleGUIVisibility",
-                BindingFlags.NonPublic | BindingFlags.Instance);
-            if (toggle is null) throw new MissingMethodException("ToggleGUIVisibility");
-            toggle.Invoke(ui, null);
-        }
-        if (ui.GUIVisible != visible) throw new InvalidDataException("Failed to change UI visibility");
+        FrameWatch.SetInterface(ui, visible);
         Debug.Log($"SCAR interface={visible}");
     }
 

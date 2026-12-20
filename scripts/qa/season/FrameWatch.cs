@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Reflection;
+using Timberborn.UILayoutSystem;
 using UnityEngine;
 using Stopwatch = System.Diagnostics.Stopwatch;
 
@@ -30,6 +32,19 @@ internal static class FrameWatch
 #if WILDFIRE_FRAME_TRACE
         capture |= 1;
 #endif
+    }
+
+    // Use Timberborn's own hide-UI action so status icons leave the view too.
+    internal static void SetInterface(UIVisibilityManager ui, bool visible)
+    {
+        if (ui.GUIVisible != visible)
+        {
+            var toggle = typeof(UIVisibilityManager).GetMethod("ToggleGUIVisibility",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            if (toggle is null) throw new MissingMethodException("ToggleGUIVisibility");
+            toggle.Invoke(ui, null);
+        }
+        if (ui.GUIVisible != visible) throw new InvalidDataException("Failed to change UI visibility");
     }
 
     internal static void Screenshot(string path)

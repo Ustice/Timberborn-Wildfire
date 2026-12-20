@@ -58,3 +58,7 @@ dotnet run --project src/Wildfire.Cli -- --scenario=single-ignition --layer=0
 ```
 
 The portable suite runs the checked-in Core, CLI, and compute-contract tests without Timberborn. Shader tests are reported as skipped unless explicitly enabled. The full `dotnet test Wildfire.slnx` suite additionally requires compatible installed Timberborn managed assemblies. Shader execution needs a licensed Unity Editor and compute-capable graphics. See the [validation runbook](docs/TEST_PLAN.md) for commands and the limits of each check.
+
+## Credits
+
+See [Wildfire credits](NOTICE.md) and the [release asset inventory](docs/release/asset-sources.md).

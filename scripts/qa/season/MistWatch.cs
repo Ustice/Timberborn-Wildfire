@@ -6,6 +6,7 @@ using Timberborn.BlockObjectTools;
 using Timberborn.Automation;
 using Timberborn.AutomationBuildings;
 using Timberborn.CameraSystem;
+using Timberborn.UILayoutSystem;
 using Timberborn.BlockSystem;
 using Timberborn.BuilderPrioritySystem;
 using Timberborn.Buildings;
@@ -32,7 +33,7 @@ namespace Wildfire.Research;
 
 public sealed partial class MistWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
     TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera,
-    PlayerClock clock, MistFragment panel, ILoc loc, PreviewFactory previews, ToolButtonService buttons)
+    PlayerClock clock, MistFragment panel, ILoc loc, PreviewFactory previews, ToolButtonService buttons, UIVisibilityManager ui)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private readonly string modeName = File.Exists(FileAt("mist")) ? File.ReadAllText(FileAt("mist")) : "";
@@ -221,6 +222,7 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
         if (paid)
         {
             if (++picture == 10) FrameWatch.Screenshot(FileAt("spray.png"));
+            if (picture == 12) FrameWatch.SetInterface(ui, true);
             if (picture == 18)
             {
                 selection.Unselect();
@@ -361,6 +363,7 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
         if (paid || !tower.Cloud.Active) return;
         if (stock != before - 1 || fallout < 1) throw new InvalidDataException("Missing paid fallout");
         paid = true;
+        FrameWatch.SetInterface(ui, false);
         checkpoint("paid");
         selection.Unselect();
         camera.RestoreState(new CameraState(new Vector3(26, 4, 26.6f), -4.5f, 4.5f, 28));
