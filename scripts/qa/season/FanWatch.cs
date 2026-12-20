@@ -29,7 +29,7 @@ namespace Wildfire.Research;
 
 public sealed partial class FanWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
     TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera,
-    PlayerClock clock, PreviewFactory previews, ToolButtonService buttons)
+    PlayerClock clock, PreviewFactory previews, ToolButtonService buttons, WardenRouteWatch route)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("fan"));
@@ -70,9 +70,10 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
 
     public void Observe(Action<string> checkpoint, Action quit)
     {
+        mode ??= File.ReadAllText(FileAt("fan"));
+        if (mode.StartsWith("vent-", StringComparison.Ordinal)) { ObserveVent(checkpoint, quit); return; }
         if (++frame == 1)
         {
-            mode = File.ReadAllText(FileAt("fan"));
             fan = mode is "wheel" or "blocked" or "share" or "wire" ? BuildStreet() :
                 entities.Entities.Select(e => e.GetComponent<SmokeFan>()).Single(t => t);
             if (!fan) throw new InvalidDataException("No smoke fan");

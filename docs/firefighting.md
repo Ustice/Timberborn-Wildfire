@@ -27,7 +27,7 @@ Gather the ash. A full pile or ash of a different kind can stop more smoke from 
 
 As Iron Teeth, open **Power → Smoke Fan**. Give it at least two clear tiles and connect it to a power network. At 50 HP it pushes smoke at full speed. With less power it moves less smoke. The arrow marks the end of the air stream, up to seven tiles away. Walls and high water can shorten it. If the arrow disappears, select the fan to check for a blockage. Pause a blocked fan to free up power.
 
-Aim across a busy path toward open ground. Check **Smoke** view when the wind changes. A fan can spread contaminated smoke across a second path even as the air near the fan clears.
+Aim across a busy path toward a spot beavers rarely cross. A Warden can take a shortcut over open ground on the way back. Check the arrow and nearby routes in **Smoke** view, especially when the wind changes. If smoke blows onto the return route, try pausing the fan.
 
 ### Using an Air Quality Sensor
 
@@ -37,13 +37,17 @@ Keep a **Misting Tower** staffed where quick responses matter. Switching it off 
 
 ## Reading the fire
 
-Press **H** or click the Heat view button beside the other view controls. Switch between **Heat**, **Fire**, **Smoke** and **Contamination**. The arrow shows which way the wind blows. Lower the cutaway to check for heat beneath a platform or smoke along a path.
+Press **H** or click the Heat view button beside the other view controls. The arrow shows which way the wind blows. Lower the cutaway to check beneath platforms.
+
+- **Heat** shows hot tiles. Flame markers show where a fire is still burning.
+- **Smoke** shows smoke density in blue. Purple outlines mark contaminated smoke. Any contamination or a density of 3 or more can block responders.
+- **Fire risk** shows spark risks, coverage and potential water pickups for Fire Bell volunteers. Check amber posts for missing staff or water.
 
 Press **H** again to close the view. To choose a different key, go to **Key bindings → User interface → Toggle heat view**. Hover over the button to see the current shortcut.
 
 ## Protecting a bakery
 
-Check **Heat → Workshops** for a dry, working Bakery. Pause it to prevent a spark there. A full output inventory also stops production, but a hauler can make room for a new batch at any time.
+Check **Fire risk → Workshops** for a dry, working Bakery. Pause it to prevent a spark there. A full output inventory also stops production, but a hauler can make room for a new batch at any time.
 
 Once the bakery catches, get water to the burning floor. Wheat flour burns immediately and can explode if the fire uses up the fuel on a burning tile. The same risk follows flour into a warehouse or a pile of recovered goods. Explosives and fireworks can explode as soon as they burn.
 

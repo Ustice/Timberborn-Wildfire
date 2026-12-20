@@ -1863,3 +1863,36 @@ separately. The sensor must switch on for both plumes and off between
 them. The paired runs must agree on supply, weather and the saved
 starting conditions. `offDuringHazard` counts hazardous street readings
 that coincide with zero fan power.
+
+#### A Smoke Fan on a Warden route
+
+Use the archived day 216 Iron Teeth trial with `fire-797.timber` used
+by `warden-shift.ts`. Pin the extracted player folder with
+`WILDFIRE_QA_PACKAGE` and its Mac compute bundle digest with
+`WILDFIRE_GROVE_SHADER_SHA256`. The original comparison used
+`WILDFIRE_QA_BRANCH=experimental` and `WILDFIRE_PLAYTEST_BUILD=138`.
+Keep the same package through setup and both continuations.
+
+Run `bun scripts/qa/season/vent.ts PARENT_ID MODE` once per launch.
+Wait for the original mod to be restored between launches.
+
+| Start from the archived day | Continue from that setup ID twice | Fan placement |
+| --- | --- | --- |
+| `build` | `stop`, `run` | Seven tiles along the street |
+| `across` | `across-stop`, `across-run` | Two tiles across to open ground |
+
+Setup lowers wind strength on a private copy and saves once the wheel
+powers the fan. Both continuations reload that save. The control pauses
+only the fan. The observer ignites an oak and adds four identical smoke
+pulses. It records the Warden every game tick and samples the street,
+station and equipment for 48 fire steps.
+
+Run `python3 -B scripts/qa/season/vent.py compare STOP_DIR RUN_DIR`
+per layout. This checks the package, save, weather, power during the
+pulses, tank debit, spray target and return to idle. Smoke counts cover
+the seven street tiles and, for the crosswise pair, the outlet beside
+the street. For the [observed return](../../../docs/qa/settlement-season.md#december-20--a-smoke-fan-on-a-warden-route),
+`python3 -B scripts/qa/season/vent.py contact ACROSS_RUN_DIR` checks
+whether smoke arrived after the Warden reached the outlet and whether
+the next movement tick ended in clear air. This last check requires
+that specific encounter.

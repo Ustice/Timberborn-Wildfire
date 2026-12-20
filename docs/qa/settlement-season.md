@@ -4178,3 +4178,38 @@ The tower operator collected four units from a tank. Two beavers put
 their buckets into the space that opened up. The other two returned
 theirs to the Fire Bell. All four deposits completed within 41 fire
 steps. No volunteer drew another bucket or threw one after recall.
+
+### December 20 · A Smoke Fan on a Warden route
+
+We tried two layouts in an Iron Teeth settlement on Mac Experimental
+.138. Each pair started from its own save with a staffed Large Power
+Wheel, a Warden and five water. We paused only the fan for each control.
+Power reached 50 HP during both active responses.
+
+We set light wind, ignited an oak and added four pulses of contaminated
+smoke to the same street tile, four fire steps apart. Each pulse added
+four density bands at contamination 5. The Warden chose the route and
+spent one water on the oak in every run.
+
+| Fan | Contaminated readings on the target tile | One tile farther along the airflow | Spray step | First idle step after spray |
+| --- | ---: | ---: | ---: | ---: |
+| Along the street, paused | 12 | 0 | 9 | 15 |
+| Along the street, powered | 4 | 4 | 10 | 16 |
+| Across the street, paused | 12 | 0 | 9 | 14 |
+| Across the street, powered | 4 | 4 | 12 | 18 |
+
+Each column of smoke counts covers 48 readings. Step zero is when the
+observer requested ignition. Compare each powered run with its own
+control. Buildings and starting times differ between the layouts.
+
+**Open ground can be a return route.** The crosswise fan blew smoke
+off the street onto the Warden's shortcut. We repeated that run and
+checked movement every game tick. The Warden reached the outlet while
+it was clear. The air changed at the same position on the next fire
+update. The Warden reached clear air on the next movement tick. The
+along-street run showed one unsafe route reading before the spray and
+no hazardous readings at the Warden's position.
+
+Both fans cleared the target tile faster. Neither shortened the
+response in these trials. Check the outlet and the return trip when
+choosing a location.
