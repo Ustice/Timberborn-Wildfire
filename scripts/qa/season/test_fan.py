@@ -10,7 +10,7 @@ from fan import audit, compare, passages, records, score, windows
 class FanTest(TestCase):
     def log(self, power):
         return "\n".join(
-            f"FAN sample={i} revision={i + 4} power={power} angle={10 if power else 0} "
+            f"FAN sample={i} tick={i + 10} revision={i + 4} power={power} angle={10 if power else 0} "
             f"reach=6 grade=5 emitted={5 if i < 30 and i % 5 == 0 else 0} near=2 downstream=1 "
             f"outlet={3 if i == 4 else 0} road=0,{3 if i == 5 else 0},0,0"
             for i in range(31))
@@ -48,7 +48,7 @@ class FanTest(TestCase):
                              dict(reach=6, near=62, downstream=31, blocked=1, outlet=1, east=26, west=26))
 
     def test_rejects_unmatched_streets_or_false_power(self):
-        for key, value, reason in [("emitted", 5, "dose"), ("revision", 30, "Skipped"),
+        for key, value, reason in [("emitted", 5, "dose"), ("revision", 30, "Skipped"), ("tick", 55, "Skipped"),
                                    ("grade", 0, "grade"), ("reach", 7, "Outlet"),
                                    ("power", 0, "power"), ("outlet", -1, "outlet"),
                                    ("downstream", 29, "smoke reading")]:
@@ -76,11 +76,20 @@ class FanTest(TestCase):
                 (trial / "copy").mkdir(parents=True)
                 (trial / "copy" / (trial.name + ".timber")).write_bytes(data)
                 (trial / "after.timber").write_bytes(data)
+                (trial / "player-dispatch.tsv").write_text("".join(f"{3*i}\t{i}\n" for i in range(7, 41)))
+                (trial / "wind.tsv").write_text("".join(f"{i}\t1\t0\t0.6\n" for i in range(7, 41)))
                 (trial / "fan").write_text(trial.name)
+                (trial / "steam-build.json").write_text('{"build":"same"}')
                 (trial / "player-package.json").write_text('{"Scripts/Wildfire.Core.dll":"a"}')
                 (trial / "game.log").write_text("FAN start credit=125 rotor=(1,2,3)\n" +
                                                 self.log(1000 if trial == run else 0))
             self.assertEqual(set(compare(run, stop)), {"run", "stop"})
+            wind = stop / "wind.tsv"
+            original_wind = wind.read_text()
+            wind.write_text(original_wind.replace("15\t1\t0", "15\t0\t1"))
+            with self.assertRaisesRegex(ValueError, "wind during plume"):
+                compare(run, stop)
+            wind.write_text(original_wind)
             trace = run / "traffic"
             trace.write_text("1")
             with self.assertRaisesRegex(ValueError, "traffic instrumentation"):

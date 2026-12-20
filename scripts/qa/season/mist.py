@@ -5,7 +5,8 @@ import re
 from pathlib import Path
 from zipfile import ZipFile
 
-from check import check_archive, check_package, digest, require
+from check import check_archive, check_package, digest, player_steps, require
+from district_weather import match_plume_wind
 from traffic import windows
 
 
@@ -18,7 +19,7 @@ def tower_state(path):
     return water, tower["Wildfire.MistTower"]["Droplets"], tower["Wildfire.MistTower"]["Reserve"]
 
 
-def repeated(log, budget):
+def repeated(log, budget, completed):
     samples = [dict(item.split("=") for item in line.split()[1:])
                for line in log.splitlines() if line.startswith("MIST sample=")]
     require(len(samples) == 16, "Expected 16 readings")
@@ -31,6 +32,7 @@ def repeated(log, budget):
     for i, s in enumerate(samples):
         require(int(s["sample"]) == i and int(s["revision"]) == int(samples[0]["revision"]) + i,
                 "Skipped step")
+        require(int(s["completed"]) == completed - 15 + i, "Mist reading outside the final 15 fire steps")
         require(s["present"] == "True", "Operator left the tower")
         require(int(s["dose"]) == (mask if i < 12 and i % 2 == 0 else 0), "Unequal smoke dose")
         risks = list(map(int, s["road"].split(",")))
@@ -67,7 +69,7 @@ def audit(trial, source):
     budget = int(mode == "limited")
     require((previous, charge) == (3, 0) and tower_state(trial/"final.timber") == (3-budget, 0, reserve),
             "Repeated spray changed reserve or overspent")
-    return repeated(log, budget)
+    return repeated(log, budget, len(player_steps(trial)))
 
 
 def compare(left, right):
@@ -84,6 +86,8 @@ def compare(left, right):
         require(identity == baseline, "Mismatched starting colony, build or instrumentation")
         results[(trial/"mist").read_text()] = audit(trial, source)
     require(set(results) == {"limited", "reserved"}, "Expected one run with and one without water available")
+    # The opening reading may be the restored field before the first dispatch.
+    match_plume_wind(left, right, minimum_ticks=15)
     require(len({(r["mask"], r["initial"]) for r in results.values()}) == 1, "Different plume or initial ash")
     return results
 

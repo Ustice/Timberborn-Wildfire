@@ -29,9 +29,11 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
     public void Load()
     {
         if (!File.Exists(Path.Combine(GroveDrill.Directory, "player-package.json"))) return;
-        if (File.Exists(Path.Combine(GroveDrill.Directory, "factory-day")) ||
-            File.Exists(Path.Combine(GroveDrill.Directory, "warehouse"))) windSamples = new(512);
-        if (windSamples != null || File.Exists(Path.Combine(GroveDrill.Directory, "bakery")) ||
+        bool district = File.Exists(Path.Combine(GroveDrill.Directory, "factory-day")) ||
+            File.Exists(Path.Combine(GroveDrill.Directory, "warehouse"));
+        if (district || File.Exists(Path.Combine(GroveDrill.Directory, "fan")) ||
+            File.Exists(Path.Combine(GroveDrill.Directory, "mist"))) windSamples = new(512);
+        if (district || File.Exists(Path.Combine(GroveDrill.Directory, "bakery")) ||
             File.Exists(Path.Combine(GroveDrill.Directory, "cooling")) ||
             File.Exists(Path.Combine(GroveDrill.Directory, "warden-shift"))) cooling = new CoolingWatch(field);
         string trafficMode = Path.Combine(GroveDrill.Directory, "traffic");
@@ -57,6 +59,7 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
         if (observingPost) UnityEngine.Debug.Log($"WATERFALLS settled={step.Tick}");
     }
 
+    internal int CompletedSteps => steps.Count;
     internal uint LastTick => steps.Count > 0 ? steps[steps.Count - 1].Tick
         : throw new InvalidOperationException("No completed player step");
 

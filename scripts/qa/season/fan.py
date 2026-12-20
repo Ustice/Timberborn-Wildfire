@@ -7,6 +7,7 @@ import sys
 from zipfile import ZipFile
 
 from check import require
+from district_weather import match_plume_wind
 from traffic import audit as audit_traffic, windows
 
 
@@ -28,7 +29,8 @@ def score(samples, powered, grade):
     reach = samples[0]["reach"]
     require(4 <= reach <= 7, "Fan stops before the crossing")
     for i, s in enumerate(samples):
-        require(s["sample"] == i and s["revision"] == samples[0]["revision"] + i, "Skipped fire step")
+        require(s["sample"] == i and s["revision"] == samples[0]["revision"] + i and
+                s["tick"] == samples[0]["tick"] + i, "Skipped fire step")
         require(s["reach"] == reach and s["grade"] == grade, "Outlet or smoke grade changed")
         require(s["emitted"] == (5 if i < 30 and i % 5 == 0 else 0), "Unequal smoke dose")
         require(s["power"] == (1000 if powered else 0), "Wheel did not hold the requested power")
@@ -128,6 +130,8 @@ def compare(first, second):
     package = json.loads((first / "player-package.json").read_text())
     require(package and package == json.loads((second / "player-package.json").read_text()),
             "Different player packages")
+    require((first / "steam-build.json").read_bytes() == (second / "steam-build.json").read_bytes(),
+            "Different game builds")
     traces = {(p/"traffic").read_text() if (p/"traffic").exists() else None for p in (first, second)}
     require(len(traces) == 1, "Different traffic instrumentation")
     results, sources = {}, set()
@@ -138,12 +142,13 @@ def compare(first, second):
         results[mode] = audit(trial, source)
     require(len(sources) == 1, "Different starting settlements")
     require(set(results) in ({"run", "stop"}, {"run-clean", "stop-clean"}), "Expected matching on/off trials")
+    ticks = match_plume_wind(first, second, minimum_ticks=31)[-31:]
     require(len({r["reach"] for r in results.values()}) == 1, "Different outlet distances")
     control = next(r for mode, r in results.items() if mode.startswith("stop"))
     require(control["blocked"] > 0, "No baseline crossing hazard")
-    if None not in traces:
-        for trial in (first, second):
-            ticks = [s["tick"] for s in records((trial/"game.log").read_text())]
+    for trial in (first, second):
+        require(ticks == [s["tick"] for s in records((trial/"game.log").read_text())], "Wrong sampling window")
+        if None not in traces:
             results[(trial/"fan").read_text()]["observed"] = passages(audit_traffic(trial), ticks)
     return results
 

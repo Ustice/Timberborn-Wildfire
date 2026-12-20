@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 import zipfile
 
-from check import require
+from check import player_steps, require
 from factory_day import audit, BELL_MODES, GATE_MODES, PAPER
 
 # Original world.json inside the private Day 452 save. The held copy may differ
@@ -37,6 +37,19 @@ def read_wind(trace, ticks, held):
     if held:
         require(len(set(samples.values())) == 1, "Wind changed in held trial")
     return samples
+
+
+def match_plume_wind(left, right, minimum_ticks):
+    """Check the weather from the common reload through the last street sample."""
+    def trace(folder):
+        ticks = [tick for _, tick in player_steps(folder)]
+        require(len(ticks) >= minimum_ticks and ticks == list(range(ticks[0], ticks[0] + len(ticks))),
+                "Incomplete fire clock during plume")
+        return read_wind((folder / "wind.tsv").read_text(), ticks, held=False)
+
+    wind = trace(left)
+    require(wind == trace(right), "Different fire ticks or wind during plume")
+    return list(wind)
 
 
 def read_trial(folder):

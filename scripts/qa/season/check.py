@@ -288,6 +288,10 @@ def observed_steps(folder, log):
         return messages
     check_player(folder)
     require(not messages, "Player package emitted routine step logs")
+    return player_steps(folder)
+
+
+def player_steps(folder):
     rows = (folder / "player-dispatch.tsv").read_text().splitlines()
     require(rows and all(re.fullmatch(r"\d+\t\d+", row) for row in rows), "Invalid player clock")
     return [tuple(map(int, row.split("\t"))) for row in rows]

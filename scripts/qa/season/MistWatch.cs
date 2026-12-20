@@ -18,7 +18,8 @@ using Wildfire.Timberborn.Mist;
 namespace Wildfire.Research;
 
 public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
-    TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera)
+    TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera,
+    PlayerClock clock)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("mist"));
@@ -132,7 +133,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             if (inject) dose |= Emit(data, upper, i);
         }
         Debug.Log($"MIST sample={pulses} present={tower.Staffed} water={stock} state={tower.Cloud.Packed} smoke={mass} foot={foot} sources={source} ash={fallout} wet={wet} " +
-            $"revision={revision} dose={dose} road={string.Join(",", road)}");
+            $"revision={revision} completed={clock.CompletedSteps} dose={dose} road={string.Join(",", road)}");
         if (++pulses > 20) throw new InvalidDataException("Missing spray");
         if (repeat)
         {

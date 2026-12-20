@@ -10,21 +10,22 @@ class MistTest(TestCase):
             # The easternmost tile is hazardous just after the first pulse.
             road = "3,0,0,0,0,0" if i == 1 else "0,0,0,0,0,0"
             dose = 17 if i < 12 and i % 2 == 0 else 0
-            lines.append(f"MIST sample={i} revision={i+5} present=True water={3 - (i >= 2)*budget} "
+            lines.append(f"MIST sample={i} revision={i+5} completed={i} present=True water={3 - (i >= 2)*budget} "
                          f"dose={dose} smoke={int(i == 1)} ash={3 + (i >= 2)} road={road}")
         return "\n".join(lines + [f"MIST repeated budget={budget} massSteps=1 ash=4 remaining={3-budget}"])
 
     def test_allow_natural_fallout_and_count_both_directions(self):
         for budget in (0, 1):
-            self.assertEqual(repeated(self.plume(budget), budget),
+            self.assertEqual(repeated(self.plume(budget), budget, 15),
                              dict(mask=17, water=budget, initial=3, peak=4, final=4, smoke=1,
                                   blocked=1, west=9, east=10))
 
     def test_fail_on_unmatched_input_or_missing_treatment(self):
         for before, after, message in [("revision=8 ", "revision=9 ", "Skipped"),
                                        ("dose=17 ", "dose=7 ", "dose"),
+                                       ("completed=8 ", "completed=9 ", "fire steps"),
                                        ("present=True", "present=False", "Operator"),
                                        ("water=3", "water=2", "water"),
                                        ("massSteps=1", "massSteps=9", "totals")]:
             with self.assertRaisesRegex(ValueError, message):
-                repeated(self.plume().replace(before, after, 1), 1)
+                repeated(self.plume().replace(before, after, 1), 1, 15)

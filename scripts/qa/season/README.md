@@ -1534,6 +1534,10 @@ Use the pinned package, compute bundle and day 80 opening with
 that same reload to compare zero and one available water.
 
 Use `python3 -B scripts/qa/season/mist.py compare <reserved-dir> <limited-dir>`.
+Both the mist and fan comparisons require the same game build, consecutive
+fire steps and identical recorded wind from reload to the last sample.
+Wind may change during a trial if it changes the same way in both runs.
+
 Both streets get three additional smoke bands per open source cell every
 other step for six pulses. A saturated cell invalidates the test. Compare
 the sum of head-height smoke, possible six-tile crossings in each direction
@@ -1556,7 +1560,7 @@ can establish visibility and direction.
 
 Use `python3 -B scripts/qa/season/fan.py compare <run-dir> <stop-dir>` for
 each pair. The audit checks the same starting save, packaged files, outlet
-length and six equal doses of five smoke bands at the crossing. The stopped
+length at each step and six equal doses of five smoke bands at the crossing. The stopped
 control must actually obstruct the crossing. Compare steps with any blocked
 tile on the crossing (blocked) and on the next two path tiles (outlet).
 East and west count possible starts across four tiles at one tile per fire step.

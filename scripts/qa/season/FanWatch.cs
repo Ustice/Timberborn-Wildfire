@@ -104,24 +104,23 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         }
         if (step < 4) return;
         if (stopped != (fan.Power == 0)) throw new InvalidDataException("Unexpected fan power");
-        if (sample == 0)
-        {
-            TraceOutlet();
-            previous = rotor.localRotation;
-        }
+        // A rising canal can shorten the line after the first reading.
+        TraceOutlet(checkOutline: sample == 0);
+        if (sample == 0) previous = rotor.localRotation;
         RecordStreet();
         if (++sample < 31) return;
         checkpoint("after");
         quit();
     }
 
-    private void TraceOutlet()
+    private void TraceOutlet(bool checkOutline = true)
     {
         var range = fan.GetComponent<FanRange>();
         reach = range.Trace(air);
         if (reach < 4) throw new InvalidDataException("Fan does not reach past crossing");
         for (int i = 0; i < reach; i++)
             if (air[i] != new Vector3Int(70, 57 + i, 17)) throw new InvalidDataException("Fan faces away from road");
+        if (!checkOutline) return;
         // Only the first four cells have paths. The air may continue over
         // the canal, but the ground outline must stay on the road level.
         var coverage = range.GetBlocksInRange().ToArray();
