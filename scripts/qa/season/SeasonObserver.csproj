@@ -4,6 +4,7 @@
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
+    <DefineConstants Condition="'$(PlayerPackage)' == '' Or Exists('$(ForestDrill)/mist')">$(DefineConstants);MIST_TRIAL</DefineConstants>
     <DefineConstants>$(DefineConstants);FOREST_DRILL;SEASON_WATCH</DefineConstants>
     <DefineConstants Condition="'$(WildfireFrameTrace)' == 'true'">$(DefineConstants);WILDFIRE_FRAME_TRACE</DefineConstants>
     <DefineConstants Condition="'$(WildfireIncidentFilm)' == 'true'">$(DefineConstants);WILDFIRE_INCIDENT_FILM</DefineConstants>

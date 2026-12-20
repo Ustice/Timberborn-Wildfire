@@ -1,3 +1,4 @@
+#if MIST_TRIAL
 using System;
 using System.IO;
 using System.Linq;
@@ -145,3 +146,4 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
         quit();
     }
 }
+#endif
