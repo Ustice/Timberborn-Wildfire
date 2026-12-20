@@ -11,8 +11,9 @@ class FanTest(TestCase):
     def log(self, power):
         return "\n".join(
             f"FAN sample={i} revision={i + 4} power={power} angle={10 if power else 0} "
-            f"reach=6 grade=5 emitted={6 if i < 18 and i % 3 == 0 else 0} near=2 downstream=1 road=0,0,0,0"
-            for i in range(20))
+            f"reach=6 grade=5 emitted={5 if i < 30 and i % 5 == 0 else 0} near=2 downstream=1 "
+            f"outlet={3 if i == 4 else 0} road=0,{3 if i == 5 else 0},0,0"
+            for i in range(31))
 
     def samples(self, power=1000):
         return list(records(self.log(power)))
@@ -27,12 +28,13 @@ class FanTest(TestCase):
     def test_checks_each_treatment_and_counts_exposure_beyond_the_crossing(self):
         for power in [0, 1000]:
             self.assertEqual(score(self.samples(power), power > 0, 5),
-                             dict(reach=6, near=40, downstream=20, east=16, west=16))
+                             dict(reach=6, near=62, downstream=31, blocked=1, outlet=1, east=26, west=26))
 
     def test_rejects_unmatched_streets_or_false_power(self):
         for key, value, reason in [("emitted", 5, "dose"), ("revision", 30, "Skipped"),
                                    ("grade", 0, "grade"), ("reach", 7, "Outlet"),
-                                   ("power", 0, "power"), ("downstream", 22, "smoke reading")]:
+                                   ("power", 0, "power"), ("outlet", -1, "outlet"),
+                                   ("downstream", 29, "smoke reading")]:
             with self.subTest(key=key):
                 rows = self.samples()
                 rows[3][key] = value
@@ -66,6 +68,9 @@ class FanTest(TestCase):
             original = log.read_text()
             log.write_text(original.replace("credit=125", "credit=0"))
             with self.assertRaisesRegex(ValueError, "Fraction"):
+                compare(run, stop)
+            log.write_text(original.replace("road=0,3,0,0", "road=0,0,0,0"))
+            with self.assertRaisesRegex(ValueError, "baseline"):
                 compare(run, stop)
             log.write_text(original)
             (stop / "copy" / "stop.timber").write_bytes(data + b"different")

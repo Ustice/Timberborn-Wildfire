@@ -33,21 +33,25 @@ def windows(rows, direction):
 
 
 def score(samples, powered, grade):
-    require(len(samples) == 20, "Incomplete fan trace")
+    require(len(samples) == 31, "Incomplete fan trace")
     reach = samples[0]["reach"]
     require(4 <= reach <= 7, "Fan stops before the crossing")
     for i, s in enumerate(samples):
         require(s["sample"] == i and s["revision"] == samples[0]["revision"] + i, "Skipped fire step")
         require(s["reach"] == reach and s["grade"] == grade, "Outlet or smoke grade changed")
-        require(s["emitted"] == (6 if i < 18 and i % 3 == 0 else 0), "Unequal smoke dose")
+        require(s["emitted"] == (5 if i < 30 and i % 5 == 0 else 0), "Unequal smoke dose")
         require(s["power"] == (1000 if powered else 0), "Wheel did not hold the requested power")
-        require(0 <= s["near"] <= 21 and 0 <= s["downstream"] <= 7 * (reach - 3), "Impossible smoke reading")
+        require(0 <= s["near"] <= 14 and 0 <= s["downstream"] <= 7 * (reach - 2), "Impossible smoke reading")
+        require(0 <= s["outlet"] <= 3, "Invalid outlet risk")
         require(len(s["road"]) == 4 and all(0 <= v <= 3 for v in s["road"]), "Invalid path readings")
     require(any(s["angle"] > 0 for s in samples) == powered, "Rotor does not follow shaft power")
     near = sum(s["near"] for s in samples)
     require(near > 0, "No plume reached the intake")
     road = [s["road"] for s in samples]
-    return dict(reach=reach, near=near, downstream=sum(s["downstream"] for s in samples),
+    require(max(road[0]) < 2 and samples[0]["outlet"] < 2, "Street unsafe before injection")
+    return dict(blocked=sum(max(row) >= 2 for row in road),
+                outlet=sum(s["outlet"] >= 2 for s in samples),
+                reach=reach, near=near, downstream=sum(s["downstream"] for s in samples),
                 east=windows(road, 1), west=windows(road, -1))
 
 
@@ -101,6 +105,8 @@ def compare(first, second):
     require(len(sources) == 1, "Different starting settlements")
     require(set(results) in ({"run", "stop"}, {"run-clean", "stop-clean"}), "Expected matching on/off trials")
     require(len({r["reach"] for r in results.values()}) == 1, "Different outlet distances")
+    control = next(r for mode, r in results.items() if mode.startswith("stop"))
+    require(control["blocked"] > 0, "No baseline crossing hazard")
     return results
 
 

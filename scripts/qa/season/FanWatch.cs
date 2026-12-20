@@ -102,7 +102,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             previous = rotor.localRotation;
         }
         RecordStreet();
-        if (++sample < 20) return;
+        if (++sample < 31) return;
         checkpoint("after");
         quit();
     }
@@ -120,34 +120,42 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         var data = IncidentWatch.ReadField(field);
         var grid = new FireGrid(data.Width, data.Height, data.Depth);
         var hazards = new WalkHazards(grid, data.Cells, data.TransportFields);
-        for (int i = 0; i < road.Length; i++)
+        int Risk(int x, int y)
         {
-            var feet = new WalkPoint(69 + i, 58, 16);
+            var feet = new WalkPoint(x, y, 16);
             var cause = hazards.Inspect(feet)?.Hazard;
             if (cause is RouteHazard.Heat or RouteHazard.Flames)
                 throw new InvalidDataException("Cannot isolate smoke on a burning road");
-            road[i] = hazards.Risk(feet);
+            return hazards.Risk(feet);
         }
-        int near = 0, downstream = 0, emitted = 0;
+        for (int i = 0; i < road.Length; i++) road[i] = Risk(69 + i, 58);
+        // The existing path bends north here. Both tiles are beyond the crossing.
+        int outlet = Math.Max(Risk(70, 59), Risk(70, 60));
+        int near = 0, downstream = 0;
         for (int i = 0; i < reach; ++i)
         {
             var p = air[i];
             int index = grid.ToIndex(p.x, p.y, p.z);
             var gas = WildfireTransportFieldState.Unpack(data.TransportFields[index]);
             if (gas.Smoke > 0 && gas.SmokeContamination != grade) throw new InvalidDataException("Mixed grade");
-            if (i < 3) near += gas.Smoke;
+            if (i < 2) near += gas.Smoke;
             else downstream += gas.Smoke;
-            // Add a fixed mass at the intake. Never overwrite residual smoke or
-            // put new smoke over the wheel or the outlet being measured.
-            if (i > 1 || sample >= 18 || sample % 3 != 0) continue;
-            if (gas.Smoke > 4) throw new InvalidDataException("Cannot supply equal smoke doses");
-            runtime.RegisterChange(new FireSimChange(index, SetSmoke: (byte)(gas.Smoke + 3), SetSmokeContamination: grade));
-            emitted += 3;
+        }
+        // A three-band injection decays to two before a walker can see it.
+        // Dose the crossing only, after sampling every tile in the settled field.
+        int emitted = sample < 30 && sample % 5 == 0 ? 5 : 0;
+        if (emitted > 0)
+        {
+            var p = air[1];
+            int index = grid.ToIndex(p.x, p.y, p.z);
+            int smoke = WildfireTransportFieldState.Unpack(data.TransportFields[index]).Smoke + emitted;
+            if (smoke > 7) throw new InvalidDataException("Cannot supply equal smoke doses");
+            runtime.RegisterChange(new FireSimChange(index, SetSmoke: (byte)smoke, SetSmokeContamination: grade));
         }
         int angle = Mathf.RoundToInt(Quaternion.Angle(previous, rotor.localRotation));
         previous = rotor.localRotation;
         Debug.Log($"FAN sample={sample} revision={revision} power={fan.Power} angle={angle} reach={reach} " +
-            $"grade={grade} emitted={emitted} near={near} downstream={downstream} road={string.Join(",", road)}");
+            $"grade={grade} emitted={emitted} near={near} downstream={downstream} outlet={outlet} road={string.Join(",", road)}");
     }
 }
 #endif

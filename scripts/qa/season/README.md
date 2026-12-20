@@ -1535,8 +1535,10 @@ trial ID as the parent for `run` and `stop` (contaminated smoke), then
 
 Use `python3 -B scripts/qa/season/fan.py compare <run-dir> <stop-dir>` for
 each pair. The audit checks the same starting save, packaged files, outlet
-length and six equal smoke doses. Compare smoke at the crossing and farther
-down the outlet together. East and west count possible starts across four
+length and six equal doses of five smoke bands at the crossing. The stopped
+control must actually obstruct the crossing. Compare steps with any blocked
+tile on the crossing (blocked) and on the next two path tiles (outlet).
+East and west count possible starts across four
 tiles at one tile per fire step. Actual beaver trips require separate observation.
 
 For partial power use `share` with the same opening. A 600 HP Numbercruncher
