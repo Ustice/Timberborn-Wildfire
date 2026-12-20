@@ -23,15 +23,13 @@ public sealed partial class FireSimStepCoordinator
         if (commit is null) throw new ArgumentNullException(nameof(commit));
         if ((uint)power > FanDraft.FullPower) throw new ArgumentOutOfRangeException(nameof(power));
         if (line.Length > FanDraft.Reach) throw new ArgumentOutOfRangeException(nameof(line));
-        bool smoke = false;
         for (int i = 0; i < line.Length; ++i)
         {
             if ((uint)line[i].Index >= _cellCount) throw new ArgumentOutOfRangeException(nameof(line));
             for (int j = 0; j < i; ++j)
                 if (line[i].Index == line[j].Index) throw new ArgumentException("Repeated fan cell.");
-            smoke |= i < line.Length - 1 && line[i].Air.Smoke != 0;
         }
-        if (!smoke || power == 0) return;
+        if (power == 0 || !FanDraft.CanMove(line)) return;
         (_fans ??= new()).Add(new(current, power, line.ToArray(), commit));
     }
 
@@ -118,9 +116,10 @@ public sealed partial class FireSimStepCoordinator
             // Never push through another edit, even across an unchanged middle cell.
             int count = 0;
             while (count < offer.Line.Length && !used.Contains(offer.Line[count].Index)) count++;
-            if (count < 2) continue;
+            var open = offer.Line.AsSpan(0, count);
+            if (count < offer.Line.Length && !FanDraft.CanMove(open)) continue;
             int start = edits.Count;
-            var next = offer.Current.Advance(offer.Power, offer.Line.AsSpan(0, count), edits);
+            var next = offer.Current.Advance(offer.Power, open, edits);
             if (edits.Count > _changeCapacity - pending)
             {
                 edits.RemoveRange(start, edits.Count - start);

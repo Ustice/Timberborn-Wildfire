@@ -69,6 +69,38 @@ public sealed partial class FireSimStepCoordinatorTests
         Assert.Equal([Puff(pending, 2)], backend.AppliedChanges);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void StalledOutletOrPendingEditPreservesThePartialStroke(int obstacle)
+    {
+        var step = new FireSimStepCoordinator(12, 5);
+        var backend = new RecordingBackend();
+        FanCell[] line = [Gas(0), Gas(1, 2), obstacle switch
+        {
+            0 => Gas(2, 7),
+            1 => Gas(2, 1, 0),
+            _ => Gas(2)
+        }];
+        step.OfferFan(new(500), 250, line, _ => Assert.Fail("Spent a stroke without a free destination"));
+        if (obstacle == 2) step.RegisterChange(Puff(2, 3));
+        step.Tick(backend);
+        if (obstacle == 2) Assert.Equal([Puff(2, 3)], backend.AppliedChanges);
+        else Assert.Empty(backend.AppliedChanges);
+    }
+
+    [Fact]
+    public void OpposingFansCannotPushTheSameCloudTwice()
+    {
+        var step = new FireSimStepCoordinator(12, 6);
+        var backend = new RecordingBackend();
+        step.OfferFan(default, 1000, [Gas(1), Gas(2, 3), Gas(3)], _ => { });
+        step.OfferFan(default, 750, [Gas(3), Gas(2, 3), Gas(1)], _ => Assert.Fail("Second fan won the same parcel"));
+        step.Tick(backend);
+        Assert.Equal([Puff(2, 1), Puff(3, 2)], backend.AppliedChanges);
+    }
+
     [Fact]
     public void FractionalWorkDoesNotAdvanceOnFailedDispatch()
     {

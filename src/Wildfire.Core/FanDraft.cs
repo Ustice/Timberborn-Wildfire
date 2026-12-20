@@ -16,6 +16,19 @@ public readonly record struct FanDraft
         Remainder = remainder;
     }
 
+    private static int Capacity(WildfireTransportFieldState inlet, WildfireTransportFieldState outlet)
+    {
+        if (outlet.Smoke > 0 && outlet.SmokeContamination != inlet.SmokeContamination) return 0;
+        return Math.Min(inlet.Smoke, 7 - outlet.Smoke);
+    }
+
+    internal static bool CanMove(ReadOnlySpan<FanCell> line)
+    {
+        for (int i = 1; i < line.Length; ++i)
+            if (Capacity(line[i - 1].Air, line[i].Air) > 0) return true;
+        return false;
+    }
+
     internal FanDraft Advance(int power, ReadOnlySpan<FanCell> line, List<FireSimChange> edits)
     {
         int work = Remainder + 2 * power;
@@ -28,8 +41,7 @@ public readonly record struct FanDraft
         {
             var inlet = air[i - 1];
             var outlet = air[i];
-            if (outlet.Smoke > 0 && outlet.SmokeContamination != inlet.SmokeContamination) continue;
-            int n = Math.Min(limit, Math.Min(inlet.Smoke, 7 - outlet.Smoke));
+            int n = Math.Min(limit, Capacity(inlet, outlet));
             if (n == 0) continue;
             air[i] = outlet with { Smoke = (byte)(outlet.Smoke + n), SmokeContamination = inlet.SmokeContamination };
             air[i - 1] = inlet with { Smoke = (byte)(inlet.Smoke - n),
