@@ -23,6 +23,8 @@ public sealed partial class AshWatch
         if (placementStage == 0)
         {
             output.GetComponent<PausableBuilding>().Pause();
+            // Make one dry landing tile available in the planted grove.
+            ClearDeadOak(63);
             var spec = templates.GetTemplate("Platform.IronTeeth").Blueprint.Specs.OfType<BlockObjectSpec>().Single();
             if (!validator.BlocksValid(spec, placement)) throw new InvalidDataException("Cannot place the test platform");
             preview = factory.CreateAsPreview(spec, null, placement);

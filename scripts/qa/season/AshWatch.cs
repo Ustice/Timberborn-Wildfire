@@ -213,13 +213,7 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
             // the disposable copy after the unrelated canopy fallout lands.
             removeStumps = false;
             foreach (var x in new[] { 72, 73, 63 })
-            {
-                var stump = entities.Entities.Select(e => e.GetComponent<BlockObject>())
-                    .Single(b => b && b.Positioned && !b.IsPreview && b.Coordinates == new Vector3Int(x, 52, 16)
-                        && b.GetComponent<TemplateSpec>().TemplateName == "Oak"
-                        && b.GetComponent<LivingNaturalResource>().IsDead);
-                service.Delete(stump);
-            }
+                ClearDeadOak(x);
             removedStumps = true;
         }
         else if (removedStumps && revision >= 10)
@@ -279,5 +273,14 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
                 speed.ChangeSpeed(3);
             }
         }
+    }
+
+    private void ClearDeadOak(int x)
+    {
+        var stump = entities.Entities.Select(e => e.GetComponent<BlockObject>())
+            .Single(b => b && b.Positioned && !b.IsPreview && b.Coordinates == new Vector3Int(x, 52, 16)
+                && b.GetComponent<TemplateSpec>().TemplateName == "Oak"
+                && b.GetComponent<LivingNaturalResource>().IsDead);
+        service.Delete(stump);
     }
 }
