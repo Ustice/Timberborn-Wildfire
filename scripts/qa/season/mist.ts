@@ -31,5 +31,5 @@ await watchRecovery(previous, file, seal, "mist", mode, 81, "mist.py", probe => 
   collection.TemplateCollectionSpec["Blueprints#append"].push("Buildings/FireResponse/MistTower.Folktails.blueprint");
   writeFileSync(path, JSON.stringify(collection));
   appendFileSync(join(probe, "Localizations/enUS.csv"),
-    "\nWildfire.MistTower.Name,Misting Tower,\nWildfire.MistTower.Description,Uses water to cool the street and settle smoke into ash.,\n");
+    "Wildfire.MistTower.Name,Misting Tower,\nWildfire.MistTower.Description,Uses water to cool the street and settle smoke into ash.,\n");
 });
