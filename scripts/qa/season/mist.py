@@ -15,12 +15,16 @@ def tower_state(path):
 
 
 trial = Path(sys.argv[1])
-street = (trial / "mist").read_text() == "street"
-name = "paid" if street else "after"
+mode = (trial / "mist").read_text()
+street = mode == "street"
+name = "paid" if street else "after" if mode == "reload" else "final"
 water, droplets = tower_state(trial / (name + ".timber"))
 if street:
     assert water == 3 and droplets >> 12 == 2, (water, droplets)
-else:
+elif mode == "reload":
     previous, charge = tower_state(Path(sys.argv[2]))
     assert water == previous and charge and not droplets, (previous, charge, water, droplets)
+else:
+    assert tower_state(Path(sys.argv[2])) == (3, 0)
+    assert (water, droplets) == (3 - int(mode == "limited"), 0)
 print("MIST verified", name, water, droplets)

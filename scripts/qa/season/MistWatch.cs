@@ -5,6 +5,7 @@ using Bindito.Core;
 using Timberborn.Emptying;
 using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
+using Timberborn.Goods;
 using Timberborn.TemplateInstantiation;
 using Timberborn.TimeSystem;
 using Timberborn.WorkSystem;
@@ -43,20 +44,33 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
     private float deadline;
     private readonly FireGrid grid = new(50, 50, 33);
     private int before;
+    private bool repeat;
+    private int budget, exposure;
+    private GoodAmount reserved;
 
     public void Observe(Action<string> checkpoint, Action quit)
     {
         if (!tower)
         {
-            loaded = File.ReadAllText(FileAt("mist")) == "reload";
-            tower = loaded ? entities.Entities.Select(e => e.GetComponent<MistTower>()).Single(t => t) :
+            var mode = File.ReadAllText(FileAt("mist"));
+            loaded = mode == "reload";
+            repeat = mode == "reserved" || mode == "limited";
+            budget = mode == "limited" ? 1 : 0;
+            tower = loaded || repeat ? entities.Entities.Select(e => e.GetComponent<MistTower>()).Single(t => t) :
                 district.AddMistTower().GetComponent<MistTower>();
             if (!tower) throw new InvalidDataException("No tower");
             before = tower.Tank.AmountInStock("Water");
-            if (loaded != tower.Cloud.Active || (!loaded && before != 0)) throw new InvalidDataException("Unexpected starting charge");
+            if (loaded != tower.Cloud.Active || (!loaded && !repeat && before != 0)) throw new InvalidDataException("Unexpected starting charge");
+            if (repeat)
+            {
+                if (before != 3 || !tower.Staffed) throw new InvalidDataException("Expected a staffed tower with three water");
+                reserved = new GoodAmount("Water", before - budget);
+                tower.Tank.ReserveStock(reserved);
+                emitted = true;
+            }
             Debug.Log($"MIST start loaded={loaded} water={before} state={tower.Cloud.Packed}");
             deadline = Time.realtimeSinceStartup + 100;
-            speed.ChangeSpeed(loaded ? 1 : 3);
+            speed.ChangeSpeed(loaded || repeat ? 1 : 3);
         }
         if (Time.realtimeSinceStartup > deadline) throw new InvalidDataException("Mist timeout");
         if (revision == field.Revision) return;
@@ -94,8 +108,8 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             fallout += floor.Ash;
             wet += PackedCell.Water(data.Cells[lower]) + PackedCell.Water(data.Cells[upper]);
             // A shallow plume over and around the street. Three units stay
-            // below the vanilla fallout threshold, isolating tower fallout.
-            if (!loaded && !paid && pulses % 4 == 0)
+            // below the natural fallout threshold, isolating tower fallout.
+            if (repeat ? pulses < 12 && pulses % 2 == 0 : !loaded && !paid && pulses % 4 == 0)
                 for (int dy = -2; dy <= 2; dy++)
                 {
                     int at = upper + dy * grid.Width;
@@ -105,6 +119,19 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
         }
         Debug.Log($"MIST sample={pulses} present={tower.Staffed} water={stock} state={tower.Cloud.Packed} smoke={mass} foot={foot} sources={source} ash={fallout} wet={wet}");
         if (++pulses > 20) throw new InvalidDataException("Missing spray");
+        if (repeat)
+        {
+            if (stock < before - budget) throw new InvalidDataException("Spent reserved stock");
+            exposure += mass;
+            if (pulses < 16) return;
+            tower.Tank.UnreserveStock(reserved);
+            if (tower.Cloud.Active || stock != before - budget || (budget == 0 ? fallout != 6 : fallout <= 6))
+                throw new InvalidDataException("Unexpected fallout or debit");
+            Debug.Log($"MIST repeated budget={budget} massSteps={exposure} ash={fallout} remaining={stock}");
+            checkpoint("final");
+            quit();
+            return;
+        }
         if (loaded)
         {
             if (stock != before) throw new InvalidDataException("Recharged on reload");
