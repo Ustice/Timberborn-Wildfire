@@ -3171,6 +3171,8 @@ Across 922 steps, farmers treated three growing kohlrabi. The fourth ripened fir
 
 The Folktails drought replay showed 419 warm columns, 60 with active fire. At cutaway 5, 102 warm columns remained and no flame markers. The full Smoke view showed 293 smoky columns and no contamination. The separate Iron Teeth replay showed 27 smoky columns, 19 contaminated. The hover at (65, 54) reported density 7 and contamination 7 at level 16, then density 1 and contamination 7 at level 18. At cutaway 15 only five smoky columns remained, all clean.
 
+Run `heat-view.ts <archived-drought-trial>` with the pinned fire at tick 16420. Check the white wind and cutaway text in `lowHeat.png` and the labels in `risk.png`. The observer checks resolved label colors in the mounted HUD because the same text class inherits a different color in an entity panel.
+
 For the second check run `heat-view.ts <archived-tainted-oak-trial> plume` with the pinned fire at tick 607. The original native day progress reads 142/768 and the paused opening already reads 141/768. Both paused checkpoints must match that opening clock. Fire tick, phase, cell and transport data must match the original throughout. Compare full, faded and restored frames with the maps closed. In the .107 candidate the building behind the plume became visible, the bright flame cores dimmed and the active fire stayed visible.
 
 On the test Mac, Shift+H triggered Heat during scripted keyboard input. With J for fade and H for maps, live input J, H, J, H produced fade only, both, map only, then neither. Both bindings are configurable under User interface.

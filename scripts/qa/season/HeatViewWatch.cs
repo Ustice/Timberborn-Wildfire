@@ -84,7 +84,13 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
                 camera.RestoreState(new CameraState(new Vector3(39, 6, 22), .25f, 83, 51));
                 break;
             case 216: Capture("turned"); break;
-            case 220: toggle.value = false; break;
+            case 218: Select("Risk"); break;
+            case 225:
+                CheckLabels("risk");
+                FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "risk.png"));
+                break;
+            case 227: Select("Heat"); break;
+            case 229: toggle.value = false; break;
             case 236: Capture("off"); break;
             case 241:
                 checkpoint("after-view");
@@ -140,22 +146,34 @@ public sealed class HeatViewWatch(HeatView view, CameraService camera, ILevelVis
         FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, name + ".png"));
     }
 
+    private VisualElement Legend => (VisualElement)typeof(HeatView).GetField("_legend", Private).GetValue(view);
+
     private void Select(string layer)
     {
-        var legend = (VisualElement)typeof(HeatView).GetField("_legend", Private).GetValue(view);
-        var button = legend.Q<Button>("WildfireLayer" + layer);
+        var button = Legend.Q<Button>("WildfireLayer" + layer);
         if (button?.panel == null) throw new InvalidDataException($"Missing {layer} button");
         using var click = EventBase<NavigationSubmitEvent>.GetPooled();
         click.target = button;
         button.SendEvent(click);
     }
 
+    private void CheckLabels(string name)
+    {
+        if (name == "risk" && Legend.Q("WildfireRiskKey").worldBound.width <= 0)
+            throw new InvalidDataException("Risk legend did not open");
+        // Check the computed HUD style. The same native text class inherits
+        // different foregrounds here and in the selection panel.
+        foreach (var label in Legend.Query<Label>().ToList())
+            if (label.worldBound.width > 0 && label.worldBound.height > 0 && label.resolvedStyle.color.grayscale < .65f)
+                throw new InvalidDataException($"Dark legend label at {name}: {label.text}");
+    }
+
     // Compare the actual rotated visual element to the projected map vector,
     // independently of the burn preview's direction names and angle calculation.
     private void CheckWind(string name)
     {
-        var legend = (VisualElement)typeof(HeatView).GetField("_legend", Private).GetValue(view);
-        var row = legend.Q("WildfireWind");
+        CheckLabels(name);
+        var row = Legend.Q("WildfireWind");
         var arrow = row[0];
         var sample = wind.CurrentWind;
         var cam = Camera.main;

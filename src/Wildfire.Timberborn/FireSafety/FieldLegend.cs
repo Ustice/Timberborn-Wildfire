@@ -31,6 +31,8 @@ internal sealed class FieldLegend
     {
         _loc = loc;
         _onChanged = onChanged;
+        // The HUD lacks the light foreground inherited inside native entity panels.
+        Root.style.color = Color.white;
         Root.pickingMode = PickingMode.Ignore;
         Root.style.position = Position.Absolute;
         Root.style.top = 36; // Leave the native resources row visible.
