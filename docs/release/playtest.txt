@@ -160,6 +160,10 @@ height controls how far it opens. It does not guarantee a reserve.
 
 After the smoke clears
 
+Click loose ash on bare ground. Check the amount and decay timer in
+the side panel. Use the eye to find that tile again. Scorched ground
+can stay dark after you clear a stump. The heat stain fades over time.
+
 Select a nearby Gatherer Flag. If you see “Find fertile ash”, click it
 to locate a loose deposit in the highlighted area. Two flags covering
 the same tiles should count the same ash while paused. Leave priority

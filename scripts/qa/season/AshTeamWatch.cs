@@ -9,6 +9,7 @@ using Timberborn.EntitySystem;
 using Timberborn.Gathering;
 using Timberborn.PrioritySystem;
 using Timberborn.TemplateSystem;
+using Timberborn.StatusSystem;
 using Timberborn.TimeSystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
@@ -24,6 +25,8 @@ internal sealed class AshTeamWatch
     private readonly Dictionary<Guid, AshHarvestPhase> phases = new();
     private readonly AshHarvestExecutor[] workers;
     private readonly bool resume;
+    private readonly Dictionary<BlockObject, StatusToggle> warnings = new();
+    private readonly Dictionary<BlockObject, bool> lastWarning = new();
     private bool started, settled, outbound, pending, returning;
 
     internal AshTeamWatch(EntityRegistry entities, BlockObject flag, GatherableSpec grade,
@@ -35,6 +38,10 @@ internal sealed class AshTeamWatch
             .Single(b => b && b.Positioned && !b.IsPreview && b.IsFinished &&
                 b.GetComponent<TemplateSpec>().TemplateName == "GathererFlag.IronTeeth" &&
                 b.Coordinates == new Vector3Int(61, 65, 16));
+        var status = typeof(NothingToDoInRangeStatus).GetField("_nothingToDoInRangeStatus",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        foreach (var b in new[] { flag, neighbor })
+            warnings.Add(b, (StatusToggle)status.GetValue(b.GetComponent<NothingToDoInRangeStatus>()));
         if (resume) return;
         foreach (var workplace in new[] { flag, neighbor })
         {
@@ -47,6 +54,13 @@ internal sealed class AshTeamWatch
     internal void Observe(Action<string> save, SpeedManager speed, Action quit, long revision)
     {
         if (!started) { started = true; speed.ChangeSpeed(1); }
+        foreach (var pair in warnings)
+        {
+            bool idle = pair.Value.IsActive;
+            if (lastWarning.TryGetValue(pair.Key, out bool wasIdle) && idle == wasIdle) continue;
+            lastWarning[pair.Key] = idle;
+            Debug.Log($"ASH_FLAG step={revision} x={pair.Key.Coordinates.x} warning={idle}");
+        }
         int active = 0;
         bool ready = false, paid = false;
         foreach (var worker in workers)
@@ -60,6 +74,11 @@ internal sealed class AshTeamWatch
             phases.TryGetValue(id, out var last);
             if (last == phase) continue;
             phases[id] = phase;
+            if (phase != AshHarvestPhase.Idle)
+            {
+                var job = worker.GetComponent<Worker>().Workplace.GetComponent<BlockObject>();
+                Debug.Log($"ASH_ACTIVE step={revision} x={job.Coordinates.x} warning={warnings[job].IsActive} phase={phase}");
+            }
             Debug.Log($"ASH_TEAM step={revision} worker={id} phase={phase} cell={Cell.GetValue(worker)}");
         }
         if (revision >= 96)
