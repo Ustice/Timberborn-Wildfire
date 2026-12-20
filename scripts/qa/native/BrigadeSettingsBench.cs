@@ -6,6 +6,7 @@ using Timberborn.WorkSystem;
 using UnityEngine;
 using Wildfire.Timberborn.FireBell;
 using Wildfire.Timberborn.FireResponse;
+using Wildfire.Timberborn.Mist;
 using static Wildfire.Research.NativeBench;
 
 namespace Wildfire.Research;
@@ -41,6 +42,20 @@ internal static class BrigadeSettingsBench
             target = Site(copy, "IronTeeth");
             duplicator.Duplicate(source, target);
             Require(!target.IsDuplicable && !target.Volunteers, "Non-volunteer workplace recruited");
+
+            var tower = new MistTower(null);
+            var second = new MistTower(null);
+            Bind(original, tower);
+            tower.SetReserve(40);
+            CreateWithSettings(tower, second);
+            Require(second.Reserve == 40, "New mist tower lost the district water reserve");
+            tower.SetReserve(200);
+            duplicator.Duplicate(tower, second);
+            Require(second.Reserve == 200, "Pasted tower reserve did not change");
+            var operatorSite = new FireBrigadeWorkplace(new FireBellRoster());
+            Bind(original, operatorSite, tower, new TemplateSpec { TemplateName = "Wildfire.MistTower.Folktails" }, Empty<Workplace>());
+            operatorSite.Awake();
+            Require(!operatorSite.IsDuplicable, "The tower operator can be recruited away during a fire");
 
             var bell = new FireBellStation(null) { AllowTankWater = true };
             var next = new FireBellStation(null);

@@ -160,6 +160,7 @@ public static class NativeBench
             typeof(global::Timberborn.WalkingSystem.IWaterPenaltyModifier),
             typeof(global::Wildfire.Timberborn.Fertilizer.FertilizerSatchel),
             typeof(global::Wildfire.Timberborn.FireBell.FireBellStation),
+            typeof(global::Wildfire.Timberborn.Mist.MistTower),
             typeof(global::Wildfire.Timberborn.FireResponse.WardenExecutor),
             typeof(global::Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior)
         };
