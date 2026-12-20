@@ -1,3 +1,5 @@
+using Wildfire.Core;
+
 namespace Wildfire.Timberborn.Mapping;
 
 // First failed reuse check, not a count of all simultaneous changes.
@@ -26,6 +28,35 @@ internal sealed class MaterialLayoutUpdates
 
     internal bool RefreshBaseline { get; set; }
     internal bool Any => RefreshBaseline || MaterialChanges.Count != 0;
+
+    // Called only on a reconciled field, immediately after WithUpdates
+    // checked placement and generation and resolved the changed footprints.
+    // Restocking can change the desired fuel and hazard without transferring
+    // any live slot. Replacing the slot would refill spent fuel.
+    internal bool KeepsBuildingSlots(TimberbornNativeMaterialRegistry prior,
+        TimberbornNativeMaterialRegistry next, FireSimSnapshot field)
+    {
+        if (RefreshBaseline || Buildings == 0 || Buildings != MaterialChanges.Count ||
+            !ReferenceEquals(prior.Baseline, next.Baseline) ||
+            !ReferenceEquals(prior.CaptureBindings(), next.CaptureBindings())) return false;
+        foreach (var body in MaterialChanges)
+        {
+            if (body.Shape is not (TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile))
+                return false;
+            foreach (var slot in body.Footprint)
+            {
+                int cell = slot.CellIndex;
+                if (!prior.DesiredCells.TryGetValue(cell, out var before) ||
+                    !next.DesiredCells.TryGetValue(cell, out var after) ||
+                    before.Contributors.Count != 1 || after.Contributors.Count != 1 ||
+                    after.Owner is not { } owner || owner.EntityId != body.EntityId ||
+                    before.Owner != owner || !next.IsBound(owner) ||
+                    field.TargetIds[cell] != owner.TargetId || field.SlotIds[cell] != owner.SlotId)
+                    return false;
+            }
+        }
+        return true;
+    }
 }
 
 /// <summary>Complete current world plus exact registry presence for every historical owner.</summary>

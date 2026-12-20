@@ -479,6 +479,51 @@ public sealed class DesiredMaterialReconciliationTests
         Assert.Equal(0, probe.Captures);
     }
 
+    [Fact]
+    public void RestockingBothWarehousesKeepsSpentFuelAndMatchesTheFullPlan()
+    {
+        var prior = Registry(2);
+        prior.Reconcile([Warehouse(A, 0, 1).Material, Warehouse(B, 1, 2).Material], []);
+        using var simulator = Sim(2, [0, 0], [0, 0], [0, 0], [0, 0], []);
+        Apply(simulator, Planner.Plan(prior, Owners(A, B), simulator, [A, B])!);
+        simulator.RegisterChange(new(0, SetFuel: 1));
+        simulator.Tick();
+        var field = simulator.CaptureSnapshot();
+        var changes = new MaterialLayoutUpdates();
+        changes.RefreshMaterial(Warehouse(A, 0, 2));
+        changes.RefreshMaterial(Warehouse(B, 1, 1));
+        var next = prior.WithUpdates(changes, new(prior.Grid, [], [], []));
+        Assert.True(changes.KeepsBuildingSlots(prior, next, field));
+        Assert.Null(Planner.Plan(next, Owners(A, B), simulator, []));
+        Assert.Equal(1, PackedCell.Fuel(field.Cells[0]));
+
+        // A mismatch even on the final owner invalidates the entire shortcut.
+        Assert.False(changes.KeepsBuildingSlots(prior, next, field with { TargetIds = [1, 1] }));
+        Assert.False(changes.KeepsBuildingSlots(prior, next, field with { SlotIds = [1, 2] }));
+        changes.RefreshBaseline = true;
+        Assert.False(changes.KeepsBuildingSlots(prior, next, field));
+    }
+
+    [Fact]
+    public void RestockingAboveAHiddenContributorRequiresFullValidation()
+    {
+        var prior = Registry(1);
+        prior.Reconcile([Warehouse(A, 0, 1).Material, Projection(B, 0)], []);
+        using var simulator = Sim(1, [0], [0], [0], [0], []);
+        Apply(simulator, Planner.Plan(prior, Owners(A, B), simulator, [A, B])!);
+        var changes = new MaterialLayoutUpdates();
+        changes.RefreshMaterial(Warehouse(A, 0, 2));
+        var next = prior.WithUpdates(changes, new(prior.Grid, [], [], []));
+        Assert.False(changes.KeepsBuildingSlots(prior, next, simulator.CaptureSnapshot()));
+        Assert.Equal(2, next.ResolveCell(0).Contributors.Count);
+        Assert.Null(Planner.Plan(next, Owners(A, B), simulator, []));
+    }
+
+    private static TimberbornInitialMaterialBody Warehouse(Guid id, int cell, int count) =>
+        new(id, "SmallWarehouse.IronTeeth", TimberbornInitialBodyShape.Stockpile,
+            [new(new(0, 0, 0), cell)], [], [new(new(TimberbornNativeInventoryRole.Stockpile, "Stockpile"),
+                true, [new("Log", count)])], [new("Log", 3)]);
+
     private static void Apply(RetiredDetachmentSimulatorFixture simulator, FireSimMaterialHandoffBatch plan) =>
         Assert.NotNull(simulator.TryHandoffMaterial(plan, receipt => Assert.True(receipt.Accepted)));
 

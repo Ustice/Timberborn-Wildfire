@@ -107,9 +107,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 #if WILDFIRE_DAMAGE_WORKER
         _damageDuration = _damageOverlap = 0;
 #endif
-        bool grew = false;
+        var local = LocalMaterialPlan.None;
         var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates, association,
-            unchanged || scanned, out grew) :
+            unchanged || scanned, out local) :
             StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences),
                 observation.Current, membership.FreshEligibleOwners, requireExistingBindings: false, checkStagedHistory: finishMatched is not null);
         bool compared = false;
@@ -117,8 +117,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         compared = reuse;
 #elif WILDFIRE_AUDIT_FIELD_DELTAS
         // Full projection audits can prevent the field from resting between
-        // dispatches. Check the single-tree shortcut when it actually runs.
-        compared = grew;
+        // dispatches. Audit both local plans when they actually run.
+        compared = local != LocalMaterialPlan.None;
 #endif
 #if WILDFIRE_VERIFY_PROJECTION || WILDFIRE_AUDIT_FIELD_DELTAS
         if (compared)
@@ -169,7 +169,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         if (TimberbornStepLog.Enabled)
         {
             double ms = 1000d / Stopwatch.Frequency;
-            LastLifecycleProfile = FormattableString.Invariant($"history_reused={reusedHistory} stationary_reconciled={unchanged && !updates.Any} scanned_reconciled={scanned && !updates.Any} tree_growth_planned={grew} layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} layout_compared={compared} refreshed_plants={(reuse ? updates.Plants : 0)} refreshed_piles={(reuse ? updates.Piles : 0)} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3} baseline_reused={ReferenceEquals(Registry.Baseline, prepared.Registry.Baseline)} damage_map_reused={ReferenceEquals(Damage.TargetKeyByCellIndex, prepared.Damage.TargetKeyByCellIndex)}");
+            LastLifecycleProfile = FormattableString.Invariant($"history_reused={reusedHistory} stationary_reconciled={unchanged && !updates.Any} scanned_reconciled={scanned && !updates.Any} tree_growth_planned={local == LocalMaterialPlan.Growth} building_slots_kept={local == LocalMaterialPlan.Stock} layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} layout_compared={compared} refreshed_plants={(reuse ? updates.Plants : 0)} refreshed_piles={(reuse ? updates.Piles : 0)} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3} baseline_reused={ReferenceEquals(Registry.Baseline, prepared.Registry.Baseline)} damage_map_reused={ReferenceEquals(Damage.TargetKeyByCellIndex, prepared.Damage.TargetKeyByCellIndex)}");
 #if WILDFIRE_STAGE_TRACE || WILDFIRE_VERIFY_PROJECTION
             LastLifecycleProfile += MaterialProfile(simulation, prepared.Handoff, unchanged && !updates.Any);
 #endif
@@ -187,10 +187,12 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             ? prepared with { SoilChanges = soil } : prepared;
     }
 
+    private enum LocalMaterialPlan { None, Stock, Growth }
+
     private PreparedWorld ReuseNativeLayout(TimberbornOwnedConsequenceSnapshot history, TimberbornOwnedLifecycleObservation observation,
-        FireSimSnapshot simulation, MaterialLayoutUpdates updates, OwnedHistoryAssociation association, bool previousMatched, out bool grew)
+        FireSimSnapshot simulation, MaterialLayoutUpdates updates, OwnedHistoryAssociation association, bool previousMatched, out LocalMaterialPlan local)
     {
-        grew = false;
+        local = LocalMaterialPlan.None;
         observation.RequireSameMembership(history);
         var previous = _nativeLayout!.World;
         // Either the field rested or both passes of the exact scan matched.
@@ -204,8 +206,13 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         if (previousMatched && updates.Any && Simulator is TimberbornComputeFireSimulator compute &&
             compute.IsPlanningSnapshot(simulation))
         {
+            if (updates.KeepsBuildingSlots(Registry, registry, simulation))
+            {
+                local = LocalMaterialPlan.Stock;
+                return previous with { Registry = registry, Handoff = null, Association = association };
+            }
             batch = TimberbornTreeGrowth.Plan(Registry, registry, updates, observation.Current, simulation, compute);
-            grew = batch is not null;
+            if (batch is not null) local = LocalMaterialPlan.Growth;
         }
         if (batch is null)
         {

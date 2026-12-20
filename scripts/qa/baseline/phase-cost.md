@@ -93,6 +93,33 @@ scheduled ticks makes it especially important to repeat comparisons
 under similar load. These runs show regular skipping before ignition.
 They cannot isolate a regression or establish smoother play.
 
+## Restocking in a working district
+
+On Mac Experimental 1.1.2.9 a day 452 colony with 100 beavers ran for
+288 native ticks at 1920×1080 with VSync. In the recorder-only run 2 of
+171 scheduled windows reached 25 ms. With the downloaded .130 kit 170
+did. Between scheduled steps each run had one such window. The paired
+median extra time from the regular callback to scheduling was 12.12,
+9.74 and 8.79 ms at the three speeds, all below 0.05 ms between steps.
+
+Two separate normal-speed `local-trace` runs measured building stock
+changes. Exclude the first six fire steps and pair steps by tick and
+the counts of refreshed buildings, plants, piles and newly captured
+bodies. Both runs used the same source, compute and effects bundles.
+The second had extra timers around the native reads. These are stage
+measurements on diagnostic builds.
+
+| 19 matching stock changes | Full planning | Check affected slots first | Faster pairs |
+| --- | ---: | ---: | ---: |
+| Median material planning | 2.53 ms | 0.58 ms | 19 |
+| Median world advance including capture | 9.90 ms | 7.83 ms | 17 |
+
+The second run retained all active slots on 22 of 23 building refresh
+steps after startup. In a separate `WildfireAuditFieldDeltas=true` run
+all 25 local stock plans matched complete rebuilds and 145 field
+publications passed. Steps without stock changes still spend several
+milliseconds reading the settlement. Measure frame pacing separately.
+
 ## How often would a player notice a skip?
 
 The `pacing` entry at each speed in `frameWindows.control` and
