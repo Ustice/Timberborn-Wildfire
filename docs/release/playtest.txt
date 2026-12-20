@@ -3,7 +3,8 @@ Wildfire for Timberborn · Mac playtest
 This playtest is for Timberborn Experimental Mode on macOS. We tested
 Folktails and Iron Teeth on version 1.1.2.9 Experimental. The stable
 branch can crash even if it shows the same game version.
-The Windows build is still to come.
+For the separate Windows test, see the Windows section of the README.
+https://github.com/Ustice/Timberborn-Wildfire#windows-x64-playtest
 
 Start a new Experimental settlement with only Wildfire enabled. If you
 prefer an existing Experimental save, use a separate copy and keep its
@@ -126,9 +127,12 @@ If nobody can make a shore trip, one volunteer can fetch drinking
 water instead. Each pickup leaves at least half a tank of unreserved
 water. A full tank works too. The setting starts off at each bell.
 
-As Iron Teeth, staff a Warden Station. Try setting “Stock up to” to five
-water and wait for the station to fill. The Warden can fight fires with
-plain water. Firefighting foam from a Grease Factory is optional.
+As Iron Teeth, staff a Warden Station. Set “Water target” to five
+and wait for the water to arrive. Create a second station with
+settings. Check that it also requests five water. Change the target
+on the first station and paste its settings onto the second one.
+Only the order should change. The district still has to deliver the
+water. Firefighting foam from a Grease Factory is optional.
 
 Save the test settlement under a new name. Open the demolition menu and
 choose “Plan a burn”. Hover over a grove before you click. Orange marks

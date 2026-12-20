@@ -4,6 +4,7 @@ using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.BlueprintSystem;
 using Timberborn.EntitySystem;
+using Timberborn.DuplicationSystem;
 using Timberborn.Goods;
 using Timberborn.InventorySystem;
 using Timberborn.Navigation;
@@ -20,7 +21,8 @@ namespace Wildfire.Timberborn.FireResponse;
 
 public sealed record WildfireWardenStationSpec : ComponentSpec;
 
-public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFinishedStateListener, IGoodProcessor, IPersistentEntity
+public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFinishedStateListener, IGoodProcessor,
+    IPersistentEntity, IDuplicable<WardenStation>
 {
     private static readonly List<GoodAmount> NoProcessedGoods = new();
     public ReadOnlyList<GoodAmount> ProcessedGoods => NoProcessedGoods.AsReadOnlyList();
@@ -64,6 +66,8 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     public int ReserveTarget { get; private set; } = 1;
 
     public void SetReserveTarget(int units) => ReserveTarget = WardenReserve.Target(units);
+
+    public void DuplicateFrom(WardenStation source) => SetReserveTarget(source.ReserveTarget);
 
     public void Save(IEntitySaver saver) => saver.GetComponent(Key).Set(TargetKey, ReserveTarget);
 

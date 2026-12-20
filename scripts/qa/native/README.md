@@ -1,5 +1,7 @@
 # Native component checks
 
+[BrigadeSettingsBench](BrigadeSettingsBench.cs) uses Timberborn’s duplication initializer for new buildings and its duplicator for existing ones. It checks brigade permission, Fire Bell tank backup, the Misting Tower reserve and the Warden Station water target. The Warden check failed on Mac 0.1.0.138 when a new station kept the default target of one instead of five. The test also pastes the maximum and then the default into an existing station. It runs on isolated components without an inventory or haulers.
+
 Run `bun scripts/qa/native/check.ts` on the development Mac with Timberborn and Unity closed. The check needs a licensed Unity editor and the installed Timberborn 1.1.2.9 managed assemblies. Optional paths are `WILDFIRE_UNITY_EXECUTABLE` and `TIMBERBORN_MANAGED`. Each run writes a new directory under `artifacts/grove/native-*`. After all three phases and the independent audit pass, it keeps the logs, evidence and assembly hashes in `SHA256.txt` and removes its temporary `build` directory. Failed runs keep that directory for diagnosis. It never launches the game, deploys a mod or opens a settlement.
 
 By default the bench builds the project from source. To exercise a trusted extracted player build instead, set `WILDFIRE_QA_PACKAGE` to the folder containing `manifest.json`. The bench validates the folder, compiles against both supplied DLLs and checks the build copies byte for byte before opening Unity. Each editor process checks where both assemblies actually loaded. Unset the variable to return to source builds.

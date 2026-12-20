@@ -102,7 +102,7 @@ If the station is waiting for water, extending the workday can buy time. It cost
 
 A full station still needs time to respond. In [two daytime trials](qa/settlement-season.md#december-19--when-the-warden-starts-away-from-the-station), the Warden had to walk back to load the pack. Starting with water in stock saved just three fire steps because the district delivered water during that walk. Both Wardens put out the oak.
 
-Put a station near the stand you want to protect. A Warden with an empty pack plans the spray route from the station entrance. A Warden who still has water can go straight to a safe stop. **Stock up to** starts at one unit of water. Try five for a grove and check how much has actually arrived. If the Warden spends the emergency fetching supplies, shorten the trip from storage or increase the reserve ahead of time.
+Put a station near the stand you want to protect. A Warden with an empty pack plans the spray route from the station entrance. A Warden who still has water can go straight to a safe stop. **Water target** starts at one unit. Try five for a grove and check how much has actually arrived. Starting with Mac playtest 0.1.0.139, copying settings to a new or existing Warden Station copies this target. The district still has to deliver the water. Lowering the target leaves existing stock and deliveries in place. If the Warden spends the emergency fetching supplies, shorten the trip from storage or increase the reserve ahead of time.
 
 Warden gear buys one extra fire step before a burn injury, the same protection Wet Fur gives a volunteer. The two benefits do not stack. A Warden still needs a safe route through the smoke.
 

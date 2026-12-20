@@ -34,7 +34,7 @@ With the game closed, extract the ZIP and copy only the `Wildfire` folder into `
 
 ## Development builds
 
-The [Mac playtest guide](docs/release/playtest.txt) predates the Windows test. Use the [Windows instructions](docs/release/windows-test.txt) for that build. The [firefighting guide](docs/firefighting.md) covers both factions. If you received a newer ZIP directly, use the instructions that came with it.
+Follow the [Mac playtest guide](docs/release/playtest.txt) or the [Windows instructions](docs/release/windows-test.txt) for your download. The [firefighting guide](docs/firefighting.md) covers both factions. If you received a newer ZIP directly, use the instructions that came with it.
 
 Development happens on `main`. Read the [gameplay design](docs/DESIGN.md) for intent and the [architecture](docs/ARCHITECTURE.md) for the existing implementation. The [Forest Watch playtest](scripts/qa/forest/README.md#play-forest-watch) follows an autonomous water delivery in a disposable settlement on the development Mac. [Explore the recorded trials](https://ustice.github.io/Timberborn-Wildfire/).
 

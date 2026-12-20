@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.139", "Iron Teeth Warden Stations now copy the water target. Set it to five, create another station with settings and check its order. Try pasting a different target while water is on the way."],
   ["0.1.0.134", "A full Gatherer Flag now names the ash filling it. Hover over the count for storage help. Haulers need a warehouse that accepts the ash already at the flag."],
   ["0.1.0.133", "Try aiming a Smoke Fan into a wall or a Misting Tower over water. Move the preview back to a clear street and check that the warning disappears."],
   ["0.1.0.130", "Can you spot scorched roofs and trees at settlement zoom, both in daylight and after dark? Zoom in to check the bark, boards and painted trim."],
