@@ -17,6 +17,21 @@ Timberborn UI is compact, image-backed, and class-composed. Native-looking UI co
 - Use Timberborn background classes instead of custom colors.
 - Use modifiers for state; do not duplicate base classes with new names.
 
+## Selected buildings
+
+Look at a comparable building in the installed game first. For example,
+WorkplaceFragment and HaulCandidateFragment both use green subpanels.
+The cream backing should show at dividers and borders. Use FirePanel.Section
+and FirePanel.Text for sections built in C#. Let toggle captions inherit
+the same style as Prioritized by haulers.
+
+Show current quantities, interruptions and actions directly. Register
+explanations on the relevant label or control with ITooltipRegistrar,
+as the native worker count does. Prefer InformationalRowsFactory to
+formatted stock labels. AshStockRows joins the existing berry list,
+while SupplyRows handles dedicated inputs on showers and stations.
+Keep temporary diagnostics inside the test harness.
+
 ## UXML File Shape
 
 Every new Timberborn-facing UXML should follow this order:

@@ -3528,3 +3528,25 @@ All 60 daytime observations of active fire cells and air matched the
 .122 replay. The Warden put the fire out at step 17. After hours the
 oak was still burning at step 60. Separate Unity checks covered the
 Fire Bell, a lower route, stair height and smoke warnings.
+
+### Native supplies and response panels
+
+On Mac Experimental 1.1.2.9, the .124 candidate used Timberborn's green
+workplace sections and hauling toggle styles. The Warden Station's two
+native input rows matched the station inventory, including icons, limits
+and arrows. Water started at 5/20 and foam at 0/4. The Warden collected
+water at step 11, sprayed at 17 and refilled by 28. The alert and station
+button both located the fire above the cutaway.
+
+With tank backup off, the Folktails trial recorded 15 shore pickups and
+no tank withdrawals. The selected Fire Bell showed a volunteer returning
+with water when smoke blocked a throw. The reserve filled from 0/3 to
+3/3 before the keeper was back on watch at step 99. No fire or smoke
+remained at dawn. The public .123 replay also finished with 61 ash and
+three returned units, with 14 pickups. The exact trip count varied.
+
+In the pinned Shower replay, selecting the building during the wash
+showed the native Soap input row at 3/4 with the washing status. The
+saved visit ended with three bars, one badwater and one Clean fur visitor.
+The ordinary paid-restart test requires a matching package, so this
+cross-version comparison used the saved suds fixture instead.
