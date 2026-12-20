@@ -3,6 +3,24 @@ namespace Wildfire.Core.Tests;
 public sealed class AshClearanceTests
 {
     [Fact]
+    public void StackingDoesNotRefreshTheDecayClockOrBuryWorkedSoil()
+    {
+        var service = new TimberbornAshFieldService();
+        uint single = (WildfireTransportFieldState.Empty with { Ash = 1 }).Pack();
+        uint both = (WildfireTransportFieldState.Empty with { Ash = 2 }).Pack();
+        service.SyncFromTransportFields(1, [single, single], 7);
+        var pile = service.Entries[0];
+        Assert.True(pile.CanStackWith(service.Entries[1]));
+        Assert.False(pile.CanStackWith(pile with { UpdatedDayNumber = 8 }));
+        Assert.False(pile.CanStackWith(pile with { SourceKind = TimberbornAshSourceKind.WorkedSoil }));
+        Assert.False(pile.CanStackWith(pile with { IsActiveSource = true }));
+        service.RecordMove(0, 1);
+        service.SyncFromTransportFields(2, [0, both], 12);
+        Assert.Equal(2, service.Entries[1].LooseStrength);
+        Assert.Equal(7, service.Entries[1].UpdatedDayNumber);
+    }
+
+    [Fact]
     public void ARelocatedPileKeepsItsDecayDateAndNeverTakesTheBoundDose()
     {
         var service = new TimberbornAshFieldService();

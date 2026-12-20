@@ -45,7 +45,11 @@ public sealed partial class TimberbornFireRuntime
                 !_onGround(index) || water.CellIsUnderwater(Position(index))) continue;
             var cell = WildfireTransportFieldState.Unpack(field.TransportFields[index]);
             if (cell.Ash != entry.Strength || trips.Reserved(index, cell.AshContamination)) continue;
-            var move = LooseAshMove.Plan(grid, field.TransportFields, index, (byte)entry.BoundStrength, Available);
+            bool CanCombine(int target) =>
+                _ashFieldService.TryGetEntry(target, out var other) && entry.CanStackWith(other) &&
+                !trips.Reserved(target, cell.AshContamination);
+            var move = LooseAshMove.Plan(grid, field.TransportFields, index, (byte)entry.BoundStrength,
+                Available, CanCombine);
             if (move is not { } plan) continue;
             used.Add(plan.Destination);
             moves.Add(plan);

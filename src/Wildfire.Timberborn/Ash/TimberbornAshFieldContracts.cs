@@ -41,6 +41,11 @@ public readonly record struct TimberbornAshFieldEntry(
     // A worker mixes one unit into the soil. Later fallout above it is still loose.
     internal int BoundStrength => SourceKind == TimberbornAshSourceKind.WorkedSoil && GrantsGrowth ? 1 : 0;
     internal int LooseStrength => Strength - BoundStrength;
+    // Transport also checks the exact contamination band and remaining space.
+    internal bool CanStackWith(TimberbornAshFieldEntry other) =>
+        !other.IsActiveSource && other.BoundStrength == 0 && other.Quality == Quality &&
+        other.UpdatedDayNumber == UpdatedDayNumber;
+
     internal int DecayInterval => Quality == WildfireAshQuality.Tainted
         ? TimberbornAshFieldService.TaintedAshDecayDays : TimberbornAshFieldService.FertileAshDecayDays;
 
