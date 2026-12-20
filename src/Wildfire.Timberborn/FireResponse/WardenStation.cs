@@ -100,10 +100,7 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
                 good = FoamId;
                 missing = FoamCapacity - Inventory.AmountInStock(good) - Inventory.ReservedCapacity(good);
             }
-            if (missing > 0 &&
-                !agent.GetComponent<GoodCarrier>().IsCarrying &&
-                agent.GetComponent<GoodReserver>().StockReservation.Inventory is null &&
-                agent.GetComponent<GoodReserver>().CapacityReservation.Inventory is null &&
+            if (missing > 0 && ResponseWorkplace.CanFetchSupplies(agent, Inventory) &&
                 agent.GetComponent<CarrierInventoryFinder>().TryCarryFromAnyInventoryLimited(good, Inventory, missing))
                 Status = good == FoamId ? "Fetching foam" : "Fetching reserve water";
             return Decision.ReleaseNow();

@@ -20,3 +20,9 @@ The private WardenEquipment inventory retains neither public flag. Native `Distr
 Two focused tests pass. Full native suite: 1,312 passed, zero failed/skipped on the final source. Logs and native IL evidence are under `/tmp/wildfire-warden-staffing-audit`.
 
 This is native managed contract proof, not a new game run, navigation test, complete native lifecycle proof, or successful live staffing claim. The live exception contains no destination inventory identity; the station is the newly introduced matching invalid public input, and the managed counterexample proves this concrete defect. The controller must repeat connected no-fire staffing/hauling on the corrected build before claiming the live failure resolved.
+
+## Operators fetching supplies
+
+A Warden fetching water or foam and a Misting Tower operator fetching water both pass a destination to `CarrierInventoryFinder`. The finder looks for a source. It skips the district picker’s destination check because the caller already chose the post. [ResponseWorkplace](../../src/Wildfire.Timberborn/FireResponse/ResponseWorkplace.cs) checks the destination’s native `IInventoryValidator.ValidInventory` before allowing either worker to start a trip. A mark for emptying stops new orders. The native carrier keeps any existing reservation.
+
+The [managed test](../../tests/Wildfire.Timberborn.Tests/NativeWardenPublicInventoryTests.cs) uses each post’s inventory initializer, marks the destination for emptying, clears the mark and reserves a unit of capacity. This checks the decision to start a trip. In a live settlement, check the transition from emptying back to work and watch for duplicate deliveries after a reload.

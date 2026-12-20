@@ -1,6 +1,9 @@
+using Timberborn.BehaviorSystem;
 using Timberborn.BlockingSystem;
+using Timberborn.Carrying;
 using Timberborn.Buildings;
 using Timberborn.GameDistricts;
+using Timberborn.InventorySystem;
 using Timberborn.WorkSystem;
 
 namespace Wildfire.Timberborn.FireResponse;
@@ -16,6 +19,16 @@ internal static class ResponseWorkplace
     // Both response posts have a native blocker. Donor jobs have their own rules.
     internal static bool PostAvailable(Workplace workplace) =>
         Available(workplace) && workplace.GetComponent<BlockableObject>().IsUnblocked;
+
+    internal static bool CanFetchSupplies(BehaviorAgent agent, Inventory destination)
+    {
+        // CarrierInventoryFinder picks the source. We supply the destination,
+        // so honor the same emptying check as the district's hauler picker.
+        if (!destination.GetComponent<IInventoryValidator>().ValidInventory ||
+            agent.GetComponent<GoodCarrier>().IsCarrying) return false;
+        var reserver = agent.GetComponent<GoodReserver>();
+        return reserver.StockReservation.Inventory is null && reserver.CapacityReservation.Inventory is null;
+    }
 
     // Enabled can remain true after pausing, including on the first tick
     // after a reload. A workplace without a pause control can still serve.

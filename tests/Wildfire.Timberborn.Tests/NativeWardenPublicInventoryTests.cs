@@ -6,6 +6,10 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class NativeWardenPublicInventoryTests
 {
+    private const string Station = "FireResponse.WardenStation";
+    private const string Tower = "Mist.MistTower";
+    private const string Equipment = "FireResponse.WardenEquipment";
+
     [Fact]
     public void PublicStationInputUsesNativeEmptyingAndBlockingAdmission()
     {
@@ -14,7 +18,7 @@ public sealed class NativeWardenPublicInventoryTests
         foreach (string name in new[] { "Emptiable", "EmptyInventoriesWorkplaceBehavior", "RemoveUnwantedStockWorkplaceBehavior", "EmptiableHaulBehaviorProvider", "UnwantedStockHaulBehaviorProvider" })
             Assert.Single(components, t => t == f.T("Timberborn.Emptying", name));
         Assert.Contains(f.T("Timberborn.BlockingSystem", "BlockableObject"), components);
-        var inventory = f.Inventory(station: true, includeValidator: true);
+        var inventory = f.Inventory(Station);
         f.VerifyHaulProviders();
         Assert.Equal("Wildfire.WardenStation", f.Get(inventory, "ComponentName"));
         Assert.True((bool)f.Get(inventory, "PublicInput")!);
@@ -41,16 +45,35 @@ public sealed class NativeWardenPublicInventoryTests
         Assert.Equal(0, f.Call(inventory, "AmountInStock", "Water"));
     }
 
+    [Theory]
+    [InlineData(Station)]
+    [InlineData(Tower)]
+    public void OperatorDoesNotRefillAnEmptyingPostOrReplaceAReservation(string post)
+    {
+        using var f = new Fixture();
+        var inventory = f.Inventory(post);
+        var (canFetch, reserver) = f.Operator(inventory);
+        Assert.True(canFetch());
+        f.Call(f.Emptiable!, "MarkForEmptyingWithoutStatus");
+        Assert.False(canFetch());
+        f.Set(f.Emptiable!, "<IsMarkedForEmptying>k__BackingField", false);
+        Assert.True(canFetch());
+
+        f.Call(reserver, "ReserveCapacity", inventory, f.Amount(1));
+        Assert.False(canFetch());
+        Assert.Equal(1, f.Call(inventory, "ReservedCapacity", "Water"));
+    }
+
     [Fact]
     public void MissingValidatorReproducesActualPickerFailureWhilePrivateEquipmentIsNeverCandidate()
     {
         using var f = new Fixture();
-        var station = f.Inventory(station: true, includeValidator: false);
+        var station = f.Inventory(Station, includeValidator: false);
         f.Call(f.District, "Add", station);
         Assert.Contains(station, f.Capacity());
         var failure = Assert.Throws<TargetInvocationException>(() => f.IsTaking(station));
         Assert.IsType<NullReferenceException>(failure.InnerException);
-        var equipment = f.Inventory(station: false, includeValidator: false);
+        var equipment = f.Inventory(Equipment, includeValidator: false);
         Assert.False((bool)f.Get(equipment, "PublicInput")!);
         Assert.False((bool)f.Get(equipment, "PublicOutput")!);
         f.Call(f.District, "Add", equipment);
@@ -137,12 +160,22 @@ public sealed class NativeWardenPublicInventoryTests
             Call(District, "Add", inventory);
             return (inventory, blockable);
         }
-        internal object Inventory(bool station, bool includeValidator)
+        internal (Func<bool> CanFetch, object Reserver) Operator(object inventory)
+        {
+            var agent = RuntimeHelpers.GetUninitializedObject(T("Timberborn.BehaviorSystem", "BehaviorAgent"));
+            var carrier = RuntimeHelpers.GetUninitializedObject(T("Timberborn.Carrying", "GoodCarrier"));
+            var reserver = RuntimeHelpers.GetUninitializedObject(T("Timberborn.InventorySystem", "GoodReserver"));
+            Cache([agent, carrier, reserver]);
+            var canFetch = Mod("Wildfire.Timberborn.FireResponse.ResponseWorkplace")
+                .GetMethod("CanFetchSupplies", BindingFlags.Static | BindingFlags.NonPublic)!;
+            return (() => (bool)canFetch.Invoke(null, [agent, inventory])!, reserver);
+        }
+        internal object Inventory(string type, bool includeValidator = true)
         {
             var inventory = BareInventory();
-            var owner = RuntimeHelpers.GetUninitializedObject(Mod("Wildfire.Timberborn.FireResponse." + (station ? "WardenStation" : "WardenEquipment")));
+            var owner = RuntimeHelpers.GetUninitializedObject(Mod("Wildfire.Timberborn." + type));
             var components = new List<object> { inventory, owner, Activator.CreateInstance(T("Timberborn.InventorySystem", "Inventories"))! };
-            if (station)
+            if (type != Equipment)
             {
                 Blockable = Activator.CreateInstance(T("Timberborn.BlockingSystem", "BlockableObject"))!;
                 components.Add(Blockable);
@@ -156,8 +189,8 @@ public sealed class NativeWardenPublicInventoryTests
                 components.AddRange(_emptying);
             }
             Cache(components);
-            var initializer = Activator.CreateInstance(Mod("Wildfire.Timberborn.FireResponse." +
-                (station ? "WardenStationInventoryInitializer" : "WardenEquipmentInventoryInitializer")), _factory)!;
+            var initializerType = type == Tower ? "Mist.MistTankInitializer" : type + "InventoryInitializer";
+            var initializer = Activator.CreateInstance(Mod("Wildfire.Timberborn." + initializerType), _factory)!;
             Call(initializer, "Initialize", owner, inventory);
             SetBase(inventory, "<Enabled>k__BackingField", true);
             if (Emptiable is not null) SetBase(Emptiable, "<Enabled>k__BackingField", true);

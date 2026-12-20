@@ -144,9 +144,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     {
         // Use normal carrier reservations. A beaver out fetching water cannot spray.
         const string water = WardenEquipment.WaterId;
-        if (Online && Tank.AmountInStock(water) == 0 && !agent.GetComponent<GoodCarrier>().IsCarrying &&
-            agent.GetComponent<GoodReserver>().StockReservation.Inventory is null &&
-            agent.GetComponent<GoodReserver>().CapacityReservation.Inventory is null)
+        if (Online && Tank.AmountInStock(water) == 0 && ResponseWorkplace.CanFetchSupplies(agent, Tank))
         {
             int missing = Capacity - Tank.ReservedCapacity(water);
             int fetch = missing > 0 ? Surplus(missing) : 0;
