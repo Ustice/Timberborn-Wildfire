@@ -38,10 +38,8 @@ internal sealed class AshTeamWatch
             .Single(b => b && b.Positioned && !b.IsPreview && b.IsFinished &&
                 b.GetComponent<TemplateSpec>().TemplateName == "GathererFlag.IronTeeth" &&
                 b.Coordinates == new Vector3Int(61, 65, 16));
-        var status = typeof(NothingToDoInRangeStatus).GetField("_nothingToDoInRangeStatus",
-            BindingFlags.Instance | BindingFlags.NonPublic);
         foreach (var b in new[] { flag, neighbor })
-            warnings.Add(b, (StatusToggle)status.GetValue(b.GetComponent<NothingToDoInRangeStatus>()));
+            warnings.Add(b, AshWatch.NoWorkWarning(b));
         if (resume) return;
         foreach (var workplace in new[] { flag, neighbor })
         {

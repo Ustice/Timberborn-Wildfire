@@ -1284,7 +1284,18 @@ growing carrot on day 455. Only MARKED uses the fertilizer tool. RESUMED
 starts with the farmer already carrying the ash. Check the saved job and
 the amount in the flag, then compare crop growth through day 456. Workers
 can replace stock during the trial. Include soil, both flags, gatherers'
-hands and fertilizer satchels when counting ash.
+hands and fertilizer satchels when counting ash. Balance each checkpoint
+against the same district's post-fire stock. Check that the unit on the
+upper shaft joins the two below during reconstruction. In each farm run
+watch both flags through the end of the shift. A full flag must never
+show “Nothing to do in range” in these trials.
+
+Compare elapsed ticks from the pickup and the paused opening. A saved
+fraction just below a tick boundary can reopen one native tick earlier.
+Require the same Wildfire clock at load and application, the same ash
+field at application and the full dispatch schedule through dawn. Only
+allow a growth difference when the opening clock actually shifted, bounded
+by one tick of the control crop with the maximum fertilizer bonus.
 
 ### Rebuilding the paper district
 

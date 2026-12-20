@@ -67,7 +67,7 @@ public sealed class ShaftWatch(EntityRegistry entities, EntitySelectionService s
         typeof(StructureRecoveryFragment).GetMethod("Rebuild", Private).Invoke(panel, null);
         var result = Control<Label>("_result").text;
         Debug.Log($"SHAFT result={result}");
-        if (result != loc.T("Wildfire.Recovery." + expected))
+        if (result != expected)
             throw new InvalidDataException("Unexpected shaft order result");
     }
 
@@ -120,7 +120,13 @@ public sealed class ShaftWatch(EntityRegistry entities, EntitySelectionService s
                 break;
             case 33: Select(97, 62, 5); break;
             case 56:
-                Order("Dependents");
+                var upper = Shaft(97, 62, 6);
+                var name = loc.T(upper.GetComponent<LabeledEntitySpec>().DisplayNameLocKey);
+                var warning = loc.T("Wildfire.Recovery.Supports", name);
+                if (Control<Button>("_button").text != loc.T("Wildfire.Recovery.CheckSupports") ||
+                    Control<Label>("_result").text != warning)
+                    throw new InvalidDataException("Expected the supported shaft to be named before rechecking");
+                Order(warning);
                 if (Id(Shaft(97, 62, 5)) != original) throw new InvalidDataException("Shaft stack disturbed");
                 checkpoint("refused");
                 break;
@@ -134,7 +140,7 @@ public sealed class ShaftWatch(EntityRegistry entities, EntitySelectionService s
                 FrameWatch.Screenshot(FileAt("before.png"));
                 break;
             case 106:
-                Order("Started");
+                Order(loc.T("Wildfire.Recovery.Started"));
                 site = Shaft(96, 62, 6);
                 if (Id(site) == original || !site.IsUnfinished || !site.GetComponent<ConstructionSite>().Inventory.IsEmpty)
                     throw new InvalidDataException("Expected a fresh empty shaft order");

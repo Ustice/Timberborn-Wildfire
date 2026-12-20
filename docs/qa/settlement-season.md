@@ -3932,3 +3932,29 @@ units. Over 461 steps the district went from 842 ash cells holding 1,647
 units to 825 holding 1,615. Seventeen cells cleared. Two Gatherer Flags
 each gained 16 fertile ash, accounting for the 32 units removed. The
 factory and recovery reports now give both counts.
+
+### December 20 · From the damaged warehouse to the carrot field
+
+Continuing the same .131 settlement, the recovery panel named the
+Vertical Power Shaft resting on a damaged support. Rechecking left
+the stack intact. On another span builders used one gear from the
+damaged warehouse, two logs and two planks. Both connections came
+back at step 42 and survived reload. The ash on top fell onto two
+units below, leaving three in the lower cell. At reconnection the
+ground held 1,611 units, the two flags held 34 and gatherers carried
+two. By dawn the flags held 20 each.
+
+On day 455 a farmer took one unit from a full flag and treated a
+growing carrot. A gatherer replaced the unit. Neither flag raised
+“Nothing to do in range” during the observed withdrawal, refill or
+off hours. Across the marked plot, untreated control and mid-trip
+reload, the ground, flags, satchel and carried goods accounted for
+all 1,647 units at each checkpoint.
+
+The carrot grew 25.81 percentage points with ash and 25.00 without.
+Reloading with the satchel full preserved the job, inventory and
+Wildfire clock. The native clock reopened at tick 4 of the day
+instead of 5. In both runs the farmer applied the dose 16 native
+ticks after pickup at fire step 1,184 with identical ash fields.
+The extra tick before dawn brought growth to 25.84 percentage points
+in the reload. This measures one plant over one day.

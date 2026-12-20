@@ -45,6 +45,12 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
     private bool checkedMarker;
     private string shown;
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    internal static StatusToggle NoWorkWarning(BlockObject flag) =>
+        typeof(NothingToDoInRangeStatus).GetField("_nothingToDoInRangeStatus", Private)
+            ?.GetValue(flag.GetComponent<NothingToDoInRangeStatus>()) as StatusToggle
+        ?? throw new InvalidDataException("Missing Gatherer Flag range status");
+
     private T Control<T>(string name) => (T)typeof(AshHarvestFragment).GetField(name, Private).GetValue(panel);
     private FertileAshOutput output;
     private Inventory ordinary;
@@ -84,15 +90,12 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
                 .GetField("_yieldersInRange", Private).GetValue(range);
             Debug.Log($"ASH_ONLY plants={plants.Count}");
             plants.Clear();
-            bareWarning = (StatusToggle)typeof(NothingToDoInRangeStatus)
-                .GetField("_nothingToDoInRangeStatus", Private).GetValue(flag.GetComponent<NothingToDoInRangeStatus>());
+            bareWarning = NoWorkWarning(flag);
         }
         if (mode == "survey")
         {
             // Recreate a failed plant search before the player switches to ash.
-            var native = flag.GetComponent<NothingToDoInRangeStatus>();
-            noWork = (StatusToggle)typeof(NothingToDoInRangeStatus)
-                .GetField("_nothingToDoInRangeStatus", Private).GetValue(native);
+            noWork = NoWorkWarning(flag);
             flag.GetComponent<YieldStatus>().UpdateStatus(YielderSearchResult.CreateNoYielderInRange());
             if (!noWork.IsActive) throw new InvalidDataException("Plant search did not raise the no-work warning");
         }
