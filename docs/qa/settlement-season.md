@@ -3264,3 +3264,19 @@ again held four bars and one badwater. Both runs recorded every fire step.
 Later conditions differed. Only the replay reported runoff and it ended
 with 11 settled units. These checkpoints establish continuity on load and
 a successful handoff. They do not establish identical subsequent yields.
+
+### Outdoor wandering during an Iron Teeth fire
+
+On Mac Experimental 1.1.2.9, two exposed adults were off duty in the
+native wander wait. The [idle replay](../../scripts/qa/season/README.md#idle-beavers-on-dangerous-ground)
+used identical private inputs and no staged fires, barriers or jobs.
+
+With the downloaded .113 package both first appeared clear at fire step
+3 after load. One wandered back onto hot ground at 14, waited at 15–17
+and was still crossing danger at 18. With the candidate assemblies at
+`5e51aec4` one reached safety by 2 and the other took a turn and was clear
+by 5. Neither was sampled waiting in danger after load or returning to it
+after reaching safety. Both were asleep at the end. Each replay logged 80
+consecutive fire steps and 79 position samples per resident including the
+opening frame. This is a check of idle movement on one save. It does not
+establish safe routes for native jobs or errands.

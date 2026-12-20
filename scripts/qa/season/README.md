@@ -1426,3 +1426,16 @@ Use `bun scripts/qa/season/badtide-burn.ts TRIAL resume` with the archived
 gatherer carrying ash. The observer only watches. Check the restored fields,
 gathering priority, cargo, reservation, handoff and finished batch. Both
 commands require the extracted player package as above. Keep saves private.
+
+### Idle beavers on dangerous ground
+
+Set `WILDFIRE_QA_PACKAGE` to the extracted player mod and run
+`bun scripts/qa/season/idle-fire.ts /path/to/private-copy.timber`.
+Use a settlement with at least one off-duty beaver already exposed.
+The observer follows those residents for 80 fire steps at triple speed.
+It makes no changes to the field, work assignments or native decisions.
+Compare first clear positions, later exposure and unsafe waits on the same
+input across builds. Positions are sampled once per observed revision.
+A frame can span multiple steps. The audit checks continuity separately
+and reports outcomes without assuming every settlement has an exit.
+Keep all saves and traces private.

@@ -21,3 +21,6 @@ writeFileSync(join(path, "idle-fire"), "1");
 stagePlayerObserver(path, "season");
 await launch(name, "Following exposed idle beavers.");
 if (checksum(copy) !== seal || checksum(source) !== seal) throw new Error("Input changed");
+const audit = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "idle_fire.py"), path],
+  { stdout: "inherit", stderr: "inherit" });
+if (!audit.success) throw new Error("Idle fire replay could not be verified");
