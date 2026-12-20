@@ -10,6 +10,7 @@ using Timberborn.SimpleOutputBuildings;
 using Timberborn.Stockpiles;
 using Timberborn.Workshops;
 using Wildfire.Timberborn.FireResponse;
+using Wildfire.Timberborn.Mist;
 using Wildfire.Timberborn.FireBell;
 using Wildfire.Timberborn.Ash;
 
@@ -38,6 +39,7 @@ internal static partial class TimberbornNativeInventoryRoles
         Add<RecoveredGoodStack>(TimberbornNativeInventoryRole.RecoveredGoodStack, role => role.Inventory);
         Add<FireBellStation>(TimberbornNativeInventoryRole.BucketReturns, role => role.Returns);
         Add<WardenStation>(TimberbornNativeInventoryRole.WardenStation, role => role.Inventory);
+        Add<MistTower>(TimberbornNativeInventoryRole.MistWater, role => role.Inventory);
         Add<FertileAshOutput>(TimberbornNativeInventoryRole.FertileAshOutput, role => role.Inventory);
         Add<SoapDish>(TimberbornNativeInventoryRole.SoapDish, role => role.Inventory);
         Add<ConstructionSite>(TimberbornNativeInventoryRole.ConstructionSite, role => role.Inventory);
