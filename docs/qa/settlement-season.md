@@ -3386,3 +3386,34 @@ remained. At x 63 the stump’s two remaining fuel bands disappeared and
 the ground stayed bare. All ash amounts and contamination matched between
 steps 1 and 10, before pickup. This checks the removal event. A screenshot
 from a different camera distance cannot establish a change in quantity.
+
+### Full Gatherer Flags and shift changes
+
+The Mac .116 day 218 Iron Teeth replay started with 41 fertile ash.
+Two neighboring flags collected four units between them in 96 steps,
+leaving 37 on the ground. With a shortened shift and a break, the
+same pair collected five by step 165. Neither flag reported idle on
+those runs. Both workers can reserve different units at the same time.
+
+With no plant targets, a separate flag at 20/20 on .116 showed both
+“No goods in stock” and “Nothing to do in range”. The idle warning
+stayed through closing and reopening. Freeing one slot brought in one
+unit and the warning returned. The [capacity replay](../../scripts/qa/season/README.md#find-and-collect-ash-at-the-gatherer-flag)
+uses a shortened shift on a copy, not a full overnight wait.
+
+In the .117 candidate the flag showed full storage and neither false
+message through the same break. One collection took the ground total
+from 41 to 40 and restored the flag to 20. Pausing for the last check
+kept a hauler from taking the berries before the panel refreshed.
+The goods list showed 3/20 berries, 18 fertile ash and 2 contaminated
+ash together, with one shared 20/20 ash total.
+
+### Heat marks beside an oak
+
+On the Folktails day 454 badtide burn, the first threshold (5/15)
+marked only the oak’s tile. With a threshold of 2/15 the same burn
+left a strong mark at the root and six lighter marks nearby by step
+310. The material and transport fields matched through the deposits
+checkpoint at step 130. By step 310 three material cells and one
+transport cell differed, with seven versus eight ash units. This
+is a visual calibration check, not proof of identical replays.
