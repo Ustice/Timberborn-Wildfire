@@ -5,7 +5,7 @@ import sys
 
 from bell_backup import verify_water
 from bell_dry_reload import check_work
-from bell_resume import check_runner_limit, rejoin
+from bell_resume import check_runner_limit, rejoin, restored_warning
 from check import check_player, require
 from district import duties, workplaces, world
 from incident import PINE
@@ -56,16 +56,10 @@ def roles(bell, assignments):
 
 
 def check_opening(log, cells):
-    early, marker, _ = log.partition(f"INCIDENT tick={START+1} ")
+    early = restored_warning(log, START, cells)
     panel = re.search(r"^BELL_PANEL age=(\d+) update=\d+ text=(.*)$", early, re.M)
     require(panel and panel[1] == "40" and "Fetching 0 · Delivering 1 · Returning 1" in panel[2],
             "Bell panel lost the walk home or counted the independent return")
-    alerts = re.findall(r"^wildfire_restored_fire_alert tick=(\d+) cell=(\d+)$", log, re.M)
-    require(len(alerts) == 1 and int(alerts[0][0]) == START, "Expected one warning for the loaded fire")
-    cell = int(alerts[0][1])
-    require(marker and f"wildfire_timberborn_player_fire_alert_focus_ready cell_index={cell}\n" in early and
-            f"wildfire_restored_fire_alert tick={START} cell={cell}\n" in early and
-            cell < len(cells) and cells[cell] >> 13, "Warning did not target an opening flame in time")
 
 
 def check_calls(rows, workers):

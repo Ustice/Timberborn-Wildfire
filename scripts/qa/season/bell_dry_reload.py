@@ -1,10 +1,11 @@
 """Trace a saved shore bucket back to storage and its carrier back to production."""
+import json
 from pathlib import Path
 import re
 import sys
 
 from bell_backup import verify_water
-from bell_resume import START, check_runner_limit, crew, rejoin
+from bell_resume import START, check_runner_limit, crew, rejoin, restored_warning
 from check import check_player, require
 from district import duties
 
@@ -56,6 +57,9 @@ def audit(folder, source):
             (folder / "bell-backup").read_text() == "resume-dry", "Wrong crossing")
     require(check_player(source.parent) == check_player(folder), "Changed player package on reload")
     _, opening, _, log = rejoin(folder, source)
+    version = json.loads((folder / "probe/manifest.json").read_text())["Version"]
+    if tuple(map(int, version.split("."))) >= (0, 1, 0, 92):
+        restored_warning(log, START, opening.cells)
     check_panel(log)
     saved = crew(source)
     require(saved == crew(opening.path), "Saved crew, intake, bucket, consent or return plan changed")

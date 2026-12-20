@@ -14,6 +14,18 @@ from incident import PINE, wind
 START = PINE.hit + 10
 
 
+def restored_warning(log, start, cells):
+    """Require the camera target on a loaded flame before the next fire update."""
+    early, marker, _ = log.partition(f"INCIDENT tick={start+1} ")
+    alerts = re.findall(r"^wildfire_restored_fire_alert tick=(\d+) cell=(\d+)$", log, re.M)
+    require(len(alerts) == 1 and int(alerts[0][0]) == start, "Expected one warning for the loaded fire")
+    cell = int(alerts[0][1])
+    require(marker and f"wildfire_timberborn_player_fire_alert_focus_ready cell_index={cell}\n" in early and
+            f"wildfire_restored_fire_alert tick={start} cell={cell}\n" in early and
+            cell < len(cells) and cells[cell] >> 13, "Warning did not target an opening flame in time")
+    return early
+
+
 def check_runner_limit(rows, *, unassigned=()):
     """Count the bell's runners at each observation, including empty trips home."""
     crew = set()

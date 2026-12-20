@@ -244,10 +244,10 @@ the Fire Bell's explanation when smoke stops the throws, every unit of
 water through dawn and a saved carrier producing at the original workplace
 after returning the bucket. Tank backup stays off.
 
-On builds from 0.1.0.92, inspect the first screenshots after unpausing.
-Check that the red warning appears over the settlement and that its camera
-target matches a burning cell from the opening save. A startup log alone
-cannot show whether the warning was visible.
+From 0.1.0.92 the audit requires a single restored warning and a camera
+target on an opening flame before the first fire update. Inspect the first
+screenshots after unpausing as well. A startup log alone cannot show
+whether the red warning was visible over the settlement.
 
 ### Reload just after the first throw
 

@@ -1,6 +1,7 @@
 import unittest
 
 from bell_dry_reload import check_panel, check_work
+from bell_resume import START, restored_warning
 from bell_water import audit_water, check_buckets
 
 ACTOR = "a" * 32
@@ -16,6 +17,17 @@ ROWS = [DELIVERY, RETREAT, RELEASE]
 
 
 class DryReloadTests(unittest.TestCase):
+    def test_the_loaded_warning_must_match_the_actual_mid_trip_checkpoint(self):
+        focus = "wildfire_timberborn_player_fire_alert_focus_ready cell_index=1"
+        alert = f"wildfire_restored_fire_alert tick={START} cell=1"
+        step = f"INCIDENT tick={START+1} flames=1"
+        opening = f"{focus}\n{alert}\n"
+        self.assertEqual(restored_warning(opening + step, START, [0, 8192]), opening)
+        for wrong in (opening + opening + step, opening + step + "\n" + alert, alert + "\n" + step,
+                      opening.replace(str(START), str(START-10)) + step):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                restored_warning(wrong, START, [0, 8192])
+
     def test_selected_bell_tracks_saved_deliveries_then_explains_and_clears_the_retreat(self):
         opening = "BELL_PANEL age=10 update=66 text=Fetching 1 · Delivering 2 · Returning 0"
         turn = "BELL_PANEL age=20 update=82 text=All 3 volunteers are returning (3 with water)."
