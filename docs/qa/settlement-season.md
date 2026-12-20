@@ -3417,3 +3417,14 @@ left a strong mark at the root and six lighter marks nearby by step
 checkpoint at step 130. By step 310 three material cells and one
 transport cell differed, with seven versus eight ash units. This
 is a visual calibration check, not proof of identical replays.
+
+### Building over loose ash
+
+On the Iron Teeth day 218 grove copy with gathering paused, an
+unfinished platform left the ash in place when the search found no
+open destination. We repeated placement after clearing one dead oak
+on bare soil. The cursor preview left the unit under the footprint.
+Two fire steps after placement the platform was still unfinished and
+the unit was on the cleared tile four steps away. All 41 units were
+accounted for and every other tile retained its amount and grade.
+This test used the Mac .118 candidate on Experimental 1.1.2.9.

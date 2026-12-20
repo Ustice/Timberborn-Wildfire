@@ -21,9 +21,7 @@ def audit(folder, source):
     print("changes", changes)
     require(field(hover) == field(cleared) == 41 and changes.pop(origin, None) == (1, 0)
             and list(changes.values()) == [(0, 1)], "Expected one intact relocation")
-    target = next(iter(changes))
-    require(target // 16384 == 16 and abs(target % 128 - 66) + abs(target // 128 % 128 - 51) <= 8,
-            "Expected nearby open ground on this terrace")
+    require(next(iter(changes)) == 63 + 128 * (52 + 128 * 16), "Expected the cleared oak tile")
 
 
 if __name__ == "__main__":
