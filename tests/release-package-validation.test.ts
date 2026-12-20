@@ -39,9 +39,12 @@ test("the staged payload contains fire response buildings for both factions", ()
   expect(files).toContain(stationModel);
   expect(files).toContain("Buildings/FireResponse/MistTower.Folktails.timbermesh");
   expect(files).toContain("Buildings/FireResponse/MistTower.Folktails.blueprint.json");
+  expect(files).toContain("Buildings/FireResponse/SmokeFan.IronTeeth.timbermesh");
+  expect(files).toContain("Buildings/FireResponse/SmokeRotor.IronTeeth.timbermesh");
+  expect(files).toContain("Buildings/FireResponse/SmokeFan.IronTeeth.blueprint.json");
 });
 
-test("private playtest keeps the exact tested ZIP and identifies it independently of manifest version", () => {
+function stagePlaytest() {
   const { root, artifact } = stagePackage();
   const kits = join(root, "testers");
   const zip = join(root, `Wildfire-${releaseManifestIdentity.Version}.zip`);
@@ -49,6 +52,11 @@ test("private playtest keeps the exact tested ZIP and identifies it independentl
   pack();
   const original = readFileSync(zip);
   const kit = preparePlaytest(root, kits);
+  return { root, artifact, kits, pack, original, kit };
+}
+
+test("private playtest keeps the exact tested ZIP and preserves local additions", () => {
+  const { root, kits, original, kit } = stagePlaytest();
   expect(preparePlaytest(root, kits)).toEqual(kit);
   expect(readFileSync(join(kit.directory, kit.filename)).equals(original)).toBe(true);
   const hash = new Bun.CryptoHasher("sha256").update(original).digest("hex");
@@ -59,7 +67,10 @@ test("private playtest keeps the exact tested ZIP and identifies it independentl
   writeFileSync(notes, "private");
   expect(() => preparePlaytest(root, kits)).toThrow("Preserved");
   expect(readFileSync(notes, "utf8")).toBe("private");
+});
 
+test("repacking the same manifest version gives each build its own download", () => {
+  const { root, artifact, kits, pack, original, kit } = stagePlaytest();
   writeFileSync(join(artifact, "Scripts/Wildfire.Core.dll"), "second build");
   expect(() => preparePlaytest(root, kits)).toThrow("Wildfire.Core.dll");
   expect(readdirSync(kits)).toHaveLength(1);
