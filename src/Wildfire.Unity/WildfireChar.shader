@@ -33,13 +33,20 @@ Shader "Wildfire/Char"
                 #if defined(UNITY_COLORSPACE_GAMMA)
                     rgb = GammaToLinearSpace(rgb);
                 #endif
+                // Follow the grain of the source so dark cracks in bark and
+                // joints between planks still read through the char.
                 float wood = sqrt(saturate(dot(rgb, float3(.213, .715, .072))));
-                float ridges = grain(i.uv * float2(96, 27));
-                float flecks = grain(i.uv * 215);
-                float ash = smoothstep(.61, .87, .48 * ridges + .26 * flecks + .26 * wood);
-                float3 soot = lerp(float3(.009, .008, .010), float3(.105, .070, .045),
-                    saturate(wood * .95 + (ridges - .5) * .4));
-                float3 baked = lerp(soot, float3(.34, .315, .269), ash);
+                float ridges = grain(i.uv * float2(91, 43));
+                float patches = grain(i.uv * float2(14, 19) + ridges * .42);
+                float scar = smoothstep(.20, .80, .60 * patches + .40 * ridges);
+                float3 charcoal = float3(.005, .006, .007) + float3(.061, .058, .057) * wood * wood;
+                float3 timber = float3(.010, .008, .006) + float3(.090, .060, .038) * wood;
+                float3 soot = lerp(charcoal, timber, .55 * (1 - scar));
+                // A lighter crust at high-contrast edges keeps the shape of
+                // boards at night without covering them in white flecks.
+                float edge = saturate(fwidth(wood) * 6);
+                float crest = smoothstep(.40, .80, .57 * wood + .30 * ridges + .13 * patches);
+                float3 baked = soot + float3(.196, .186, .176) * crest * (.30 + .70 * edge);
                 #if defined(UNITY_COLORSPACE_GAMMA)
                     baked = LinearToGammaSpace(baked);
                 #endif

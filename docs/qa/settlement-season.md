@@ -3600,6 +3600,25 @@ camera readings and image dimensions. Use `legacy` in place of `compare`
 only to review old wide shots with unverified camera positions. Inspect
 the images for visibility and material detail in both cases.
 
+### Scorched wood in daylight and at night
+
+On Mac Experimental 26732583, compare the .129 player kit with the
+same kit using the revised char shader. Run `scar-day` and `scar-night`
+separately. Both pairs matched all five camera poses and 522 heat marks.
+At settlement zoom the roofs looked darker with fewer bright specks.
+The close views showed uneven soot along the boards and lighter ridges
+on birch bark. At level 4 the street and its ash disappeared in both
+lighting conditions. These are paused views of one settlement.
+
+At each light level the Folktails check sampled 784 points per atlas
+region. All six wood and thatch regions changed at 783 or more points.
+None of the other nine had any RGB channel change by more than 4/255.
+In the Iron Teeth platform trial only the three wood regions changed.
+Ordering a rebuild cleared the middle platform’s char and repair icon
+while both neighbors kept theirs on the full and cutaway models.
+The observer reads these samples after capture. The player mod only
+bakes the texture.
+
 ### December 20 · Playable Folktails Misting Tower
 
 On Mac Experimental 1.1.2.9, replay the day 80 opening with the season

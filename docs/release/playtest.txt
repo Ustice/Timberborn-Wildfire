@@ -186,6 +186,10 @@ green tint on contaminated ash and a full brown square under a plant
 after a farmer applies fertilizer. Lower the visible level below the
 burn and check that the marks disappear with the ground.
 
+Can you pick out burned trees and roofs from that distance? Zoom in
+to check the bark and the seams between boards. Windows and painted
+trim should keep their color.
+
 Click loose ash on bare ground. Check the amount and decay timer in
 the side panel. Use the eye to find that tile again. Scorched ground
 can stay dark after you clear a stump. The heat stain fades over time.
