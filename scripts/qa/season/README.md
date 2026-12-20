@@ -1758,6 +1758,12 @@ The volunteers must use tank backup. The audit checks the unreserved half
 of each tank immediately after each bucket pickup. This isolates the loss
 of clean banks. A natural badtide would spread over time.
 
+Run `bun scripts/qa/season/hill.ts SPRAY_ID recall` on the result of the
+spray run if the four tanks are full and volunteers have unused water.
+This withdraws workplace permission on reload. The tower keeps working.
+The audit requires physical credits for the saved buckets and at least
+one return to the bell. No new bucket may be filled or thrown.
+
 ### Iron Teeth smoke fan
 
 With the local player package and shader pinned, run `fan.ts <trial> wheel`

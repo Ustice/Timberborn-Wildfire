@@ -22,6 +22,22 @@ public sealed partial class MistWatch
         Debug.Log($"HILL transfer={change.StockChangeType} water={tower.Tank.AmountInStock("Water")}");
     }
 
+    private Inventory bellReturns;
+
+    private void ObserveReturns(object sender, InventoryStockChangedEventArgs change) =>
+        Debug.Log($"HILL bell={bellReturns.AmountInStock("Water")}");
+
+    private void Recall()
+    {
+        // End participation at workplaces. Leave the bell open to deposits.
+        var bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
+        bellReturns = bell.Returns;
+        bellReturns.InventoryStockChanged += ObserveReturns;
+        foreach (var entity in entities.Entities)
+            if (entity.GetComponent<FireBrigadeWorkplace>() is { Supported: true } donor)
+                donor.SetVolunteers(false);
+    }
+
     private void StartHill(bool setup)
     {
         district.Prepare("rejoin");
@@ -38,6 +54,7 @@ public sealed partial class MistWatch
         {
             tower = entities.Entities.Select(e => e.GetComponent<MistTower>()).Single(t => t);
             if (modeName == "hill-hold") tower.SetReserve(200);
+            if (modeName == "hill-recall") Recall();
         }
         tower.Tank.InventoryStockChanged += WaterChanged;
         selection.Select(tower);
@@ -82,6 +99,7 @@ public sealed partial class MistWatch
         if (step == 20) FrameWatch.Screenshot(FileAt("street.png"));
         if (step < 80) return;
         tower.Tank.InventoryStockChanged -= WaterChanged;
+        if (bellReturns) bellReturns.InventoryStockChanged -= ObserveReturns;
         checkpoint("end");
         quit();
     }

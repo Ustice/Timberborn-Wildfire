@@ -4171,3 +4171,10 @@ carried one. Every withdrawal left at least 15 of the tank's 30 units
 unreserved. One reached that limit exactly. The operator still refilled
 the tower and made eight sprays. We checked individual stock changes
 because drinking and hauling continued during the alarm.
+
+We also reloaded the spray run with all four tanks full and withdrew
+brigade permission at every workplace. Four beavers had unused water.
+The tower operator collected four units from a tank. Two beavers put
+their buckets into the space that opened up. The other two returned
+theirs to the Fire Bell. All four deposits completed within 41 fire
+steps. No volunteer drew another bucket or threw one after recall.

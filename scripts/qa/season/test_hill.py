@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from hill import pollute, verify_sprays
+from hill import pollute, tank_returns, verify_sprays
 
 
 def spray(remaining):
@@ -12,6 +12,11 @@ def transfers(*levels):
 
 
 class HillsideTest(TestCase):
+    def test_unrelated_tank_refills_cannot_account_for_another_bucket(self):
+        rows = ["tank t Open 30 26 -", "tank t None 26 26 -", "bucket a None 0 0 -",
+                "tank t None 27 27 -", "bucket b None 0 0 -", "tank t None 30 30 -"]
+        self.assertEqual(tank_returns(rows), 1)
+
     def test_lost_bank_fixture_changes_only_clean_wet_columns(self):
         header = b'{"WaterColumns":{"Array":"'
         trailer = b'"},"FirePhaseTicks":2}'

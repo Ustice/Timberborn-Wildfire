@@ -9,6 +9,7 @@ from check import Reading, check_archive, check_package, digest, player_steps, r
 from district import duties, water_trips, world
 from district_weather import match_plume_wind
 from incident import PINE, verify_advanced, write_advanced
+from mill import stock
 from mist import tower_state
 
 
@@ -77,6 +78,60 @@ def verify_sprays(log, samples):
     return charges, refills
 
 
+def carried(entities):
+    loaded = set()
+    for entity in entities:
+        cargo = stock(entity, "Wildfire.WardenEquipment")
+        if not cargo:
+            continue
+        require(cargo == {"Water": 1} and
+                entity["Components"]["Wildfire.BorrowedReturn"]["Assigned"], "Unbound bucket")
+        loaded.add(entity["Id"].replace("-", ""))
+    return loaded
+
+
+def tank_returns(lines):
+    # The same tank can lose and gain unrelated water while the crew
+    # walks back. Count only a direct bucket debit and one-unit credit.
+    amounts = {}
+    debit = False
+    count = 0
+    for line in lines:
+        kind, owner, change, stock_after, _, _ = line.split()
+        if kind == "tank":
+            if debit and change == "None" and int(stock_after) == amounts[owner] + 1:
+                count += 1
+            amounts[owner] = int(stock_after)
+        debit = kind == "bucket" and change == "None" and stock_after == "0"
+    return count
+
+
+def recall(trial, source, end, log):
+    before, after = (world(save)["Entities"] for save in (source, end))
+    opening = carried(before)
+    require(opening and list(tanks(before).values()) == [30] * 4, "Expected unused water and full tanks")
+    require(not any(e["Components"].get("Wildfire.FireBrigadeWorkplace", {}).get("Volunteers") for e in after),
+            "Expected withdrawal of workplace permission")
+    lines = (trial / "bell-water.txt").read_text().splitlines()
+    flow = audit_water(lines, tanks(before), tanks(after), allow_tank=False, saved_shore=opening)
+    rows = duties(log)
+    check_buckets(flow, rows, [])
+    require(not flow.pickups and flow.opening == opening and not flow.throws, "New duty after recall")
+    require(flow.carried.keys() == carried(after), "Saved water missing or duplicated")
+    require(set(flow.deposits) == opening and not flow.carried, "Unused water still in transit")
+
+    def bell_stock(entities):
+        bell, = [e for e in entities if e["Template"] == "Wildfire.FireBell.Folktails"]
+        return stock(bell, "Wildfire.BucketReturns").get("Water", 0)
+
+    levels = [bell_stock(before)] + [int(n) for n in re.findall(r"^HILL bell=(\d+)$", log, re.M)]
+    require(levels[-1] == bell_stock(after), "Bell inventory disagrees with save")
+    received = sum(max(0, b - a) for a, b in zip(levels, levels[1:]))
+    credits = tank_returns(lines)
+    require(received and credits + received == len(opening), "Missing bell fallback or storage credit")
+    return dict(recovered=len(opening), bell=received, tanks=credits)
+
+
 def audit(trial, source):
     check_archive(trial)
     check_package(trial, "SeasonObserver")
@@ -92,6 +147,9 @@ def audit(trial, source):
         require("DISTRICT site=(34, 22, 4) orientation=Cw90 access=(36, 22, 4)" in log, "Wrong hillside frontage")
         require(tower_state(end) == (4, 0, 0) and finish.cells[PINE.cell] >> 13, "Expected full tank and burning pine")
         return finish.tick
+    if mode == "hill-recall":
+        require(len(ticks) == 80, "Incomplete return window")
+        return recall(trial, source, end, log)
     require(mode in ("hill-hold", "hill-spray", "hill-tank") and tower_state(source) == (4, 0, 0), "Wrong starting tower")
     samples = [dict(item.split("=") for item in line.split()[1:]) for line in log.splitlines()
                if line.startswith("HILL tick=")]
