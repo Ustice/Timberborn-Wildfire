@@ -1,0 +1,111 @@
+using System;
+using System.IO;
+using System.Linq;
+using Bindito.Core;
+using Timberborn.Emptying;
+using Timberborn.EntitySystem;
+using Timberborn.InventorySystem;
+using Timberborn.TemplateInstantiation;
+using Timberborn.TimeSystem;
+using Timberborn.WorkSystem;
+using UnityEngine;
+using Wildfire.Core;
+using Wildfire.Timberborn.FireSafety;
+using Wildfire.Timberborn.Runtime;
+using Wildfire.Timberborn.Mist;
+
+namespace Wildfire.Research;
+
+public sealed class MistModule(MistTankInitializer supply) : IProvider<TemplateModule>
+{
+    public TemplateModule Get()
+    {
+        var builder = new TemplateModule.Builder();
+        builder.AddDecorator<WildfireMistTowerSpec, MistTower>();
+        builder.AddDedicatedDecorator<MistTower, Inventory>(supply);
+        builder.AddDecorator<MistTower, Emptiable>();
+        builder.AddDecorator<MistTower, EmptyInventoriesWorkplaceBehavior>();
+        builder.AddDecorator<MistTower, RemoveUnwantedStockWorkplaceBehavior>();
+        builder.AddDecorator<MistTower, WaitInsideIdlyWorkplaceBehavior>();
+        return builder.Build();
+    }
+}
+
+public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
+    TimberbornFireRuntime runtime, SpeedManager speed)
+{
+    private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
+    public bool Active { get; } = File.Exists(FileAt("mist"));
+    private MistTower tower;
+    private bool loaded, emitted, paid;
+    private long revision = -1;
+    private int step, pulses;
+    private float deadline;
+    private readonly FireGrid grid = new(50, 50, 33);
+    private int before;
+
+    public void Observe(Action<string> checkpoint, Action quit)
+    {
+        if (!tower)
+        {
+            loaded = File.ReadAllText(FileAt("mist")) == "reload";
+            tower = loaded ? entities.Entities.Select(e => e.GetComponent<MistTower>()).Single(t => t) :
+                district.AddMistTower().GetComponent<MistTower>();
+            if (!tower) throw new InvalidDataException("No tower");
+            before = tower.Tank.AmountInStock("Water");
+            if (loaded != tower.Cloud.Active || (!loaded && before != 0)) throw new InvalidDataException("Unexpected starting charge");
+            Debug.Log($"MIST start loaded={loaded} water={before} state={tower.Cloud.Packed}");
+            deadline = Time.realtimeSinceStartup + 100;
+            speed.ChangeSpeed(loaded ? 1 : 3);
+        }
+        if (Time.realtimeSinceStartup > deadline) throw new InvalidDataException("Mist timeout");
+        if (revision == field.Revision) return;
+        revision = field.Revision;
+        step++;
+        int stock = tower.Tank.AmountInStock("Water");
+        if (!tower.TryLine(out var start, out var across))
+        {
+            if (step > 10) throw new InvalidDataException("Missing tower frontage");
+            return;
+        }
+        if (step == 1) Debug.Log($"MIST line={start} along={across}");
+        if (!emitted && !loaded)
+        {
+            if (step % 25 == 1) Debug.Log($"MIST step={step} water={stock} present={tower.Staffed}");
+            if (tower.Cloud.Active) throw new InvalidDataException("Idle spray");
+            if (stock == 0 || !tower.Staffed) return;
+            speed.ChangeSpeed(1);
+            before = stock;
+            emitted = true;
+        }
+        var data = IncidentWatch.ReadField(field);
+        int mass = 0, fallout = 0, wet = 0;
+        for (int i = 0; i < MistCurtain.Width; i++)
+        {
+            var p = start + across * i;
+            int lower = grid.ToIndex(p.x, p.y, p.z);
+            int upper = lower + grid.Width * grid.Height;
+            var floor = WildfireTransportFieldState.Unpack(data.TransportFields[lower]);
+            var gas = WildfireTransportFieldState.Unpack(data.TransportFields[upper]);
+            mass += gas.Smoke;
+            if (floor.Ash > 0 && floor.AshContamination != 5) throw new InvalidDataException("Changed grade");
+            fallout += floor.Ash;
+            wet += PackedCell.Water(data.Cells[lower]) + PackedCell.Water(data.Cells[upper]);
+            if (!loaded && !paid && pulses % 4 == 0)
+                runtime.RegisterChange(new FireSimChange(upper, SetSmoke: 7, SetSmokeContamination: 5));
+        }
+        Debug.Log($"MIST sample={pulses} present={tower.Staffed} water={stock} state={tower.Cloud.Packed} smoke={mass} ash={fallout} wet={wet}");
+        if (++pulses > 20) throw new InvalidDataException("Missing spray");
+        if (loaded)
+        {
+            if (stock != before) throw new InvalidDataException("Recharged on reload");
+            if (!tower.Cloud.Active) { checkpoint("after"); quit(); }
+            return;
+        }
+        if (paid || !tower.Cloud.Active) return;
+        if (stock != before - 1 || fallout < 1) throw new InvalidDataException("Missing paid fallout");
+        paid = true;
+        checkpoint("paid");
+        quit();
+    }
+}

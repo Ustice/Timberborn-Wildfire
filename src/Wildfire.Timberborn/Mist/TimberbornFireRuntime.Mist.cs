@@ -1,0 +1,50 @@
+using Timberborn.WaterSystem;
+using UnityEngine;
+using Wildfire.Core;
+using Wildfire.Timberborn.Mist;
+
+namespace Wildfire.Timberborn.Runtime;
+
+public sealed partial class TimberbornFireRuntime
+{
+    private readonly List<MistTower> _towers = new();
+    internal void AddTower(MistTower tower) => _towers.Add(tower);
+    internal void RemoveTower(MistTower tower) => _towers.Remove(tower);
+
+    private void PrepareMist(IThreadSafeWaterMap water)
+    {
+        if (_ownedSession is not { } session) return;
+        var steps = session.Simulator.MistSteps;
+        steps.ClearMistOffers();
+        if (_towers.Count == 0 || !FireResponseEnabled || _onGround is null ||
+            CurrentGrid() is not { } grid || !TryObserveFireField(out var field)) return;
+        var trips = _resources.ReadAshTrips();
+        Span<MistColumn> strip = stackalloc MistColumn[MistCurtain.Width];
+        int first = (int)(steps.CurrentTick % (uint)_towers.Count);
+        for (int n = 0; n < _towers.Count; n++)
+        {
+            var tower = _towers[(first + n) % _towers.Count];
+            if (!tower.Cloud.Active && !tower.Ready) continue;
+            strip.Clear();
+            if (tower.TryLine(out var start, out var across))
+            {
+                for (int i = 0; i < strip.Length; i++)
+                {
+                    var p = start + across * i;
+                    if (!TimberbornEntityComponentCells.IsInsideGrid(p, grid) || p.z + 1 >= grid.Depth) continue;
+                    int lower = grid.ToIndex(p.x, p.y, p.z);
+                    int upper = lower + grid.Width * grid.Height;
+                    if (PackedCell.Terrain(field.Cells[upper]) != 0 || !_onGround(lower) ||
+                        water.CellIsUnderwater(p)) continue;
+                    var floor = WildfireTransportFieldState.Unpack(field.TransportFields[lower]);
+                    var head = WildfireTransportFieldState.Unpack(field.TransportFields[upper]);
+                    bool available = (!_ashFieldService.TryGetEntry(lower, out var entry) || entry.BoundStrength == 0) &&
+                        !trips.Reserved(lower, floor.AshContamination);
+                    bool hot = PackedCell.Heat(field.Cells[lower]) >= 4 || PackedCell.Heat(field.Cells[upper]) >= 4;
+                    strip[i] = new(lower, upper, floor, head, hot, available);
+                }
+            }
+            steps.OfferMist(tower.Cloud, strip, tower.Commit);
+        }
+    }
+}

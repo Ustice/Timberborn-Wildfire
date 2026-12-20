@@ -38,6 +38,13 @@ public sealed class SeasonConfiguration : Configurator
         Bind<SparkFinderWatch>().AsSingleton();
         Bind<HeatViewWatch>().AsSingleton();
         Bind<ShowerTrial>().AsSingleton();
+        Bind<MistWatch>().AsSingleton();
+        if (File.Exists(Path.Combine(GroveDrill.Directory, "mist")))
+        {
+            Bind<Wildfire.Timberborn.Mist.MistTower>().AsTransient();
+            Bind<Wildfire.Timberborn.Mist.MistTankInitializer>().AsSingleton();
+            MultiBind<global::Timberborn.TemplateInstantiation.TemplateModule>().ToProvider<MistModule>().AsSingleton();
+        }
         Bind<SoapWatch>().AsSingleton();
         Bind<CropWatch>().AsSingleton();
         Bind<AshWatch>().AsSingleton();
@@ -56,7 +63,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, WarehouseGate gate, OrchardWatch orchard, GroveBurn burn,
     IdleFireWatch idle, BadtideSoap soapTrial, BrigadePanelWatch brigade, SparkWatch sparks, PlatformWatch platform, ShaftWatch shaft, MillWatch mill,
     AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
-    ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, PlayerClock playerClock, PlantSurfaceWatch surfaces, BellReviewWatch consent, WardenShiftWatch shift, HarvestCollision harvest) : IUpdatableSingleton
+    ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, PlayerClock playerClock, PlantSurfaceWatch surfaces, BellReviewWatch consent, WardenShiftWatch shift, HarvestCollision harvest, MistWatch mist) : IUpdatableSingleton
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private IncidentWatch incident;
@@ -95,6 +102,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 if (frame < 600 && day == 0) return;
                 throw new InvalidDataException("Fire field unavailable");
             }
+            if (mist.Active) { mist.Observe(Checkpoint, Quit); return; }
             if (brigade.Active) { brigade.Observe(Checkpoint, speed, Quit, field.Revision, bellPanel); return; }
             if (sparks.BakeryTrial) { sparks.ObserveBakery(Checkpoint, speed, Quit, field.Revision, playerClock); return; }
             if (ash.DestinationTest) { ash.ObserveDestination(Checkpoint, speed, Quit, field.Revision); return; }

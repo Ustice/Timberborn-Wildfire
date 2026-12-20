@@ -39,7 +39,7 @@ public sealed class FireBrigadeWorkplace : BaseComponent, IAwakableComponent, IP
     {
         Workplace = GetComponent<Workplace>();
         Supported = GetComponent<TemplateSpec>().TemplateName.EndsWith(".Folktails", StringComparison.Ordinal) &&
-            GetComponent<FireBellStation>() is null;
+            GetComponent<FireBellStation>() is null && GetComponent<Wildfire.Timberborn.Mist.MistTower>() is null;
     }
 
     public void OnEnterFinishedState()

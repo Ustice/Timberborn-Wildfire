@@ -75,6 +75,7 @@ public sealed partial class TimberbornFireRuntime
                     openingFire = -1;
                 }
                 ClearSiteAsh(dependencies.Water);
+                PrepareMist(dependencies.Water);
                 PreparingFireTick?.Invoke(preparedSystem);
             };
             if (saved is not null)

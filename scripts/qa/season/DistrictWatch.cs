@@ -158,6 +158,19 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         AddBlock("LargePowerWheel.IronTeeth", new Vector3Int(73, 57, 16), Orientation.Cw180);
     }
 
+    internal BlockObject AddMistTower()
+    {
+        ClearPlot("Carrot", 25, 24, 3, 5, 3);
+        for (int x = 25; x <= 27; x++)
+        {
+            AddBlock("Path", new Vector3Int(x, 24, 3));
+            AddBlock("Path", new Vector3Int(x, 27, 3));
+        }
+        var tower = AddBlock("Wildfire.MistTower.Folktails", new Vector3Int(25, 25, 3));
+        tower.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
+        return tower;
+    }
+
     public void AddOilMill()
     {
         ClearPlot("Carrot", 25, 24, 3, 5, 3);
