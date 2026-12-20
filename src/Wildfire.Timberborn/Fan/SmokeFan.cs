@@ -1,7 +1,7 @@
 using Bindito.Core;
 using Timberborn.BaseComponentSystem;
 using Timberborn.BlueprintSystem;
-using Timberborn.Buildings;
+using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
 using Timberborn.MechanicalSystem;
 using Timberborn.Persistence;
