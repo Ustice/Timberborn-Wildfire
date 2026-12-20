@@ -139,10 +139,12 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
             case 3 when posts != null: posts.Show(true); break;
             case 5 when posts != null: posts.OpenRisk(); break;
             case 8 when posts != null: if (!posts.Visit(true)) frame--; break;
-            case 9 when posts != null: posts.Verify(station.GetComponent<BlockObject>(), "Watch"); break;
+            case 9 when posts != null:
+                if (!posts.Centered(station.GetComponent<BlockObject>(), "Watch")) frame--;
+                break;
             case 12 when posts != null: if (!posts.Visit(false)) frame--; break;
             case 16 when posts != null:
-                posts.Verify(station.GetComponent<BlockObject>(), "Check");
+                if (!posts.Centered(station.GetComponent<BlockObject>(), "Check")) { frame--; break; }
                 Capture("risk");
                 break;
             case 18 when posts != null: posts.Show(false); break;

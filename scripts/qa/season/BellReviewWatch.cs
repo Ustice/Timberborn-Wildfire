@@ -150,7 +150,7 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
             case 20: posts.OpenRisk(); break;
             case 49: if (!posts.Visit(false)) planning--; break;
             case 53:
-                posts.Verify(bell.GetComponent<BlockObject>(), "Check");
+                if (!posts.Centered(bell.GetComponent<BlockObject>(), "Check")) { planning--; break; }
                 if (legend.Q("WildfireRiskKey").resolvedStyle.display != DisplayStyle.Flex)
                     throw new InvalidDataException("Missing coverage key");
                 if (Tiles("_check") == 0 || Tiles("_coverage") != 0)
@@ -174,7 +174,7 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
                 break;
             case 57: if (!posts.Visit(true)) planning--; break;
             case 59:
-                posts.Verify(bell.GetComponent<BlockObject>(), "Watch");
+                if (!posts.Centered(bell.GetComponent<BlockObject>(), "Watch")) { planning--; break; }
                 Capture("watch");
                 break;
             case 62:

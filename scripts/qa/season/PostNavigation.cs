@@ -42,11 +42,20 @@ internal sealed class PostNavigation(HeatView view, EntitySelectionService selec
         return true;
     }
 
-    public void Verify(BlockObject post, string group)
+    public bool Centered(BlockObject post, string group)
     {
         if (!selection.SelectedObject || selection.SelectedObject.GetComponent<BlockObject>() != post)
             throw new InvalidDataException("Post button missed the target for " + group);
-        Debug.Log("POST_FOCUS " + group);
+        var position = selection.SelectedObject.CameraTargetPosition;
+        var screen = Camera.main.WorldToViewportPoint(position);
+        if (screen.z <= 0 || Mathf.Abs(screen.x - .5f) > .05f || Mathf.Abs(screen.y - .5f) > .05f)
+        {
+            if (Time.unscaledTime > deadline)
+                throw new InvalidDataException($"Selected post off center {group} world={position} screen={screen}");
+            return false;
+        }
+        Debug.Log($"POST_FOCUS {group} world={position} screen={screen}");
+        return true;
     }
 
     private static void Click(Button button)

@@ -1,4 +1,5 @@
 using Timberborn.AssetSystem;
+using Timberborn.BlockSystem;
 using Timberborn.CameraSystem;
 using Timberborn.CoreUI;
 using Timberborn.InputSystem;
@@ -158,7 +159,14 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     private void FindPost(bool ready)
     {
         _sparks.Cancel();
-        _risk.FindPost(ready, _selection);
+        if (_risk.NextPost(ready, _selection.SelectedObject) is not { } post) return;
+        if (_levels.MaxVisibleLevel < post.Coordinates.z) _levels.SetMaxVisibleLevel(post.Coordinates.z);
+        _selection.Select(post);
+        // Native focus projects onto level zero. At close zoom on high
+        // terrain that can leave the selected station behind the camera.
+        var selected = _selection.SelectedObject;
+        if (selected && selected.GetComponent<BlockObject>() == post)
+            _camera.MoveTargetTo(selected.CameraTargetPosition);
     }
 
     private void FindPeak(bool marker)

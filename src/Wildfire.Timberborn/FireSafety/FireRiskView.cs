@@ -49,20 +49,18 @@ public sealed class FireRiskView
     internal int ReadyPosts => _coverage.Posts.Count;
     internal int CheckPosts => _check.Posts.Count;
 
-    internal void FindPost(bool ready, EntitySelectionService selection)
+    internal BlockObject? NextPost(bool ready, SelectableObject? current)
     {
         // Use the same survey as the counts, even when a green area completely
-        // covers an amber one. Native focus raises the cutaway if necessary.
+        // covers an amber one. A building can disappear between surveys.
         var posts = (ready ? _coverage : _check).Posts;
-        var current = selection.SelectedObject;
-        int start = current ? posts.IndexOf(current.GetComponent<BlockObject>()) + 1 : 0;
+        int start = current is not null && current ? posts.IndexOf(current.GetComponent<BlockObject>()) + 1 : 0;
         for (int i = 0; i < posts.Count; i++)
         {
             var post = posts[(start + i) % posts.Count];
-            if (!post || !post.AddedToService || !post.IsFinished) continue;
-            selection.SelectAndFocusOn(post);
-            return;
+            if (post && post.AddedToService && post.IsFinished) return post;
         }
+        return null;
     }
     internal bool HasBells => _posts.Bells.Count > 0;
 
