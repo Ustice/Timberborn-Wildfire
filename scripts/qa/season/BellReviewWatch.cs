@@ -155,7 +155,9 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
                     button.SendEvent(click);
                 }
                 break;
+            case 49: VisitPost("Check", "Watch"); break;
             case 53:
+                VerifyPost("Check");
                 if (legend.Q("WildfireRiskKey").resolvedStyle.display != DisplayStyle.Flex)
                     throw new InvalidDataException("Missing coverage key");
                 if (Tiles("_check") == 0 || Tiles("_coverage") != 0)
@@ -177,13 +179,35 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
                 if (Tiles("_check") != 0) throw new InvalidDataException("Stale amber coverage");
                 Debug.Log($"BELL_COVERAGE watch={Tiles("_coverage")} water={Tiles("_water")}");
                 break;
-            case 59: Capture("watch"); break;
+            case 57: VisitPost("Watch", "Check"); break;
+            case 59:
+                VerifyPost("Watch");
+                Capture("watch");
+                break;
             case 62:
                 toggle.value = false;
                 if (Tiles("_coverage") != 0 || Tiles("_water") != 0) throw new InvalidDataException("Stale coverage");
                 SetBackup(false);
                 Pump().SetVolunteers(false);
                 break;
+        }
+
+        void VisitPost(string active, string idle)
+        {
+            selection.Unselect();
+            var button = legend.Q<Button>("WildfireFind" + active);
+            if (!button.enabledSelf || legend.Q<Button>("WildfireFind" + idle).enabledSelf)
+                throw new InvalidDataException("Wrong post controls for " + active);
+            using var click = EventBase<NavigationSubmitEvent>.GetPooled();
+            click.target = button;
+            button.SendEvent(click);
+        }
+
+        void VerifyPost(string key)
+        {
+            if (!selection.SelectedObject || selection.SelectedObject.GetComponent<FireBellStation>() != bell)
+                throw new InvalidDataException("Post button missed the bell for " + key);
+            Debug.Log("BELL_FOCUS " + key);
         }
 
         int Tiles(string name)

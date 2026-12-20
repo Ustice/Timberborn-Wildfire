@@ -90,10 +90,11 @@ internal static class FieldViewBench
         var center = new Vector3(3.5f, 2.05f, 3.5f);
         int switches = 0;
         var visits = new List<bool>();
-        var panel = new FieldLegend(loc, visits.Add, () => switches++, new VisualElement());
+        var posts = new List<bool>();
+        var panel = new FieldLegend(loc, visits.Add, posts.Add, () => switches++, new VisualElement());
         root.Add(panel.Root);
         var buttons = panel.Root.Query<Button>().ToList();
-        Require(buttons.Count == 5, "Missing layer tabs or locator");
+        Require(buttons.Count == 7, "Missing layer tabs or locator");
         var detail = panel.Root.Query<Label>().ToList().Last();
         static void Click(Button button)
         {
@@ -149,7 +150,18 @@ internal static class FieldViewBench
         var keyPanel = panel.Root.Q("WildfireRiskKey");
         Require(keyPanel.style.display.value == DisplayStyle.Flex && buttons[3].style.display.value == DisplayStyle.None &&
             buttons[4].style.display.value == DisplayStyle.None, "Fire risk retained a stale locator");
+        var watch = keyPanel.Q<Button>("WildfireFindWatch");
+        var check = keyPanel.Q<Button>("WildfireFindCheck");
+        Require(!watch.enabledSelf && !check.enabledSelf, "Empty post buttons enabled");
+        panel.ShowCoverage(0, 2);
+        Require(!watch.enabledSelf && check.enabledSelf && check.text.EndsWith("2"), "Missing amber post count");
+        Click(check);
+        panel.ShowCoverage(1, 0);
+        Require(watch.enabledSelf && !check.enabledSelf, "Stale amber count after staffing");
+        Click(watch);
+        Require(posts.SequenceEqual(new[] { false, true }) && visits.Count == 2, "Post locators crossed");
         Click(buttons[(int)FieldMap.Heat]);
+        Require(!watch.enabledSelf && !check.enabledSelf, "Hidden post targets retained");
         Require(keyPanel.style.display.value == DisplayStyle.None, "Risk key survived a layer change");
 
         cells[At(2)] = PackedCell.SetHeat(cells[At(2)], 0);

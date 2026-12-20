@@ -20,14 +20,14 @@ internal sealed class FieldLegend
     private readonly VisualElement _scale = new() { pickingMode = PickingMode.Ignore };
     private readonly VisualElement _risk = new();
     private readonly VisualElement _water;
-    private readonly Label _readyPosts, _checkPosts;
+    private readonly Button _readyPosts, _checkPosts;
     private (int Ready, int Check) _posts = (-1, -1);
     private FieldPeaks? _peaks;
 
     internal VisualElement Root { get; } = FirePanel.Section("WildfireHeatLegend");
     internal FieldMap Layer { get; private set; }
 
-    internal FieldLegend(ILoc loc, Action<bool> findPeak, Action onChanged, VisualElement prevention)
+    internal FieldLegend(ILoc loc, Action<bool> findPeak, Action<bool> findPost, Action onChanged, VisualElement prevention)
     {
         _loc = loc;
         _onChanged = onChanged;
@@ -57,12 +57,16 @@ internal sealed class FieldLegend
         _risk.name = "WildfireRiskKey";
         _risk.style.flexDirection = FlexDirection.Row;
         _risk.style.flexWrap = Wrap.Wrap;
-        var watch = Key("Watch", FireRiskView.Coverage);
-        var check = Key("Check", FireRiskView.Check);
-        _readyPosts = watch.Q<Label>();
-        _checkPosts = check.Q<Label>();
-        _risk.Add(watch);
-        _risk.Add(check);
+        _readyPosts = PostButton("Watch", FireRiskView.Coverage, () => findPost(true));
+        _checkPosts = PostButton("Check", FireRiskView.Check, () => findPost(false));
+        var posts = new VisualElement();
+        posts.style.width = Length.Percent(100);
+        posts.style.flexDirection = FlexDirection.Row;
+        posts.style.marginBottom = 3;
+        posts.Add(_readyPosts);
+        posts.Add(_checkPosts);
+        _risk.Add(posts);
+        ShowCoverage(0, 0);
         _risk.Add(Key("Spark", FireRiskView.Spark));
         _water = Key("Water", FireRiskView.Water);
         _risk.Add(_water);
@@ -72,6 +76,17 @@ internal sealed class FieldLegend
         _detail.style.marginTop = 4;
         Root.Add(_detail);
         SetLayer(FieldMap.Heat);
+    }
+
+    private static Button PostButton(string key, Color color, Action onClick)
+    {
+        var button = Target(onClick);
+        button.name = "WildfireFind" + key;
+        button.style.flexBasis = 0;
+        color.a = 1;
+        button.style.borderLeftColor = color;
+        button.style.borderLeftWidth = 9;
+        return button;
     }
 
     private VisualElement Key(string key, Color color)
@@ -96,6 +111,8 @@ internal sealed class FieldLegend
     {
         if (_posts == (ready, check)) return;
         _posts = (ready, check);
+        _readyPosts.SetEnabled(ready > 0);
+        _checkPosts.SetEnabled(check > 0);
         _readyPosts.text = $"{_loc.T("Wildfire.Risk.Watch")} · {ready}";
         _checkPosts.text = $"{_loc.T("Wildfire.Risk.Check")} · {check}";
     }
@@ -180,6 +197,7 @@ internal sealed class FieldLegend
     {
         if (peaks.HasValue && peaks == _peaks) return;
         _risk.style.display = DisplayStyle.None;
+        ShowCoverage(0, 0);
         _peaks = peaks;
         var p = peaks.GetValueOrDefault();
         bool heat = Layer == FieldMap.Heat;

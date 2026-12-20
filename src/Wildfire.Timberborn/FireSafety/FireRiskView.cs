@@ -46,8 +46,24 @@ public sealed class FireRiskView
         _check = new(factory, Check);
     }
 
-    internal int ReadyPosts { get; private set; }
-    internal int CheckPosts { get; private set; }
+    internal int ReadyPosts => _coverage.Posts.Count;
+    internal int CheckPosts => _check.Posts.Count;
+
+    internal void FindPost(bool ready, EntitySelectionService selection)
+    {
+        // Use the same survey as the counts, even when a green area completely
+        // covers an amber one. Native focus raises the cutaway if necessary.
+        var posts = (ready ? _coverage : _check).Posts;
+        var current = selection.SelectedObject;
+        int start = current ? posts.IndexOf(current.GetComponent<BlockObject>()) + 1 : 0;
+        for (int i = 0; i < posts.Count; i++)
+        {
+            var post = posts[(start + i) % posts.Count];
+            if (!post || !post.AddedToService || !post.IsFinished) continue;
+            selection.SelectAndFocusOn(post);
+            return;
+        }
+    }
     internal bool HasBells => _posts.Bells.Count > 0;
 
     internal void Advance(int top)
@@ -72,9 +88,8 @@ public sealed class FireRiskView
 
     private IEnumerable<bool> Survey(int top)
     {
-        int readyCount = 0, checkCount = 0;
-        _coverage.Next.Clear();
-        _check.Next.Clear();
+        _coverage.Begin();
+        _check.Begin();
         _nextWater.Clear();
         // Post membership can change between frames. Do one post per frame.
         foreach (var bell in _posts.Bells.ToArray())
@@ -88,30 +103,29 @@ public sealed class FireRiskView
                 var cell = new Vector3Int(Mathf.FloorToInt(bank.x), Mathf.FloorToInt(bank.z), Mathf.RoundToInt(bank.y));
                 if (cell.z <= top) _nextWater.Add(cell);
             }
-            Add(center, FireBellStation.ResponseRange, supply && FireResponseCoverage.OnWatch(bell));
+            Add(bell.GetComponent<BlockObject>(), center, FireBellStation.ResponseRange, supply && FireResponseCoverage.OnWatch(bell));
             yield return true;
         }
         foreach (var station in _posts.Wardens.ToArray())
         {
             if (!station || !station.Finished || station.Access.Accesses.Count == 0) continue;
-            Add(station.Access.Accesses[0], WardenTargetSelector.ResponseRange, FireResponseCoverage.OnWatch(station));
+            Add(station.GetComponent<BlockObject>(), station.Access.Accesses[0],
+                WardenTargetSelector.ResponseRange, FireResponseCoverage.OnWatch(station));
             yield return true;
         }
         _check.Next.ExceptWith(_coverage.Next);
         _coverage.Next.ExceptWith(_nextWater);
         _check.Next.ExceptWith(_nextWater);
         if (!_water.SetEquals(_nextWater)) (_water, _nextWater) = (_nextWater, _water);
-        ReadyPosts = readyCount;
-        CheckPosts = checkCount;
         _coverage.Show();
         _check.Show();
 
-        void Add(Vector3 center, int radius, bool ready)
+        void Add(BlockObject post, Vector3 center, int radius, bool ready)
         {
-            if (ready) readyCount++; else checkCount++;
-            var tiles = ready ? _coverage.Next : _check.Next;
+            var layer = ready ? _coverage : _check;
+            layer.NextPosts.Add(post);
             foreach (var cell in FireResponseCoverage.Surfaces(_surfaces, _map.TotalSize, center, radius))
-                if (cell.z <= top) tiles.Add(cell);
+                if (cell.z <= top) layer.Next.Add(cell);
         }
     }
 
@@ -148,7 +162,6 @@ public sealed class FireRiskView
     {
         if (!_top.HasValue) return;
         _top = null;
-        ReadyPosts = CheckPosts = 0;
         _ranges?.Dispose();
         _ranges = null;
         _sources?.Dispose();
@@ -172,10 +185,20 @@ public sealed class FireRiskView
         private HashSet<Vector3Int> _shown = new();
         internal HashSet<Vector3Int> Next { get; private set; } = new();
 
+        internal List<BlockObject> Posts { get; private set; } = new();
+        internal List<BlockObject> NextPosts { get; private set; } = new();
+
+        internal void Begin()
+        {
+            Next.Clear();
+            NextPosts.Clear();
+        }
+
         internal void Show()
         {
+            (Posts, NextPosts) = (NextPosts, Posts);
             if (_shown.SetEquals(Next)) return;
-            if (Next.Count == 0) { Hide(); return; }
+            if (Next.Count == 0) { HideTiles(); return; }
             _tiles ??= _factory.Create(_color, new GameObject("Wildfire.Risk"));
             _tiles.UpdateArea(Next);
             _tiles.ShowAllTiles();
@@ -183,6 +206,13 @@ public sealed class FireRiskView
         }
 
         internal void Hide()
+        {
+            Posts.Clear();
+            NextPosts.Clear();
+            HideTiles();
+        }
+
+        private void HideTiles()
         {
             _tiles?.HideAllTiles();
             _shown.Clear();

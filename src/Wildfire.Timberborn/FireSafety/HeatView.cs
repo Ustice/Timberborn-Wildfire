@@ -28,6 +28,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     private readonly CameraService _camera;
     private readonly SparkFinder _sparks;
     private readonly FireRiskView _risk;
+    private readonly EntitySelectionService _selection;
     private readonly WindStreaks _streaks = new();
     private FieldLegend _controls = null!;
     private readonly ILevelVisibilityService _levels;
@@ -56,6 +57,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         ITimberbornWindProvider wind, HeatViewShortcut shortcut, FireRiskView risk)
     {
         _risk = risk;
+        _selection = selection;
         _shortcut = shortcut;
         _wind = wind;
         _sparks = new SparkFinder(ignition, selection, camera, loc);
@@ -83,7 +85,7 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
         }
         _fadeToggle.SetValueWithoutNotify(false);
         _tiles = new FieldTiles(_terrain);
-        _controls = new FieldLegend(_loc, FindPeak, ChangeLayer, _sparks.CreateRow(_tips));
+        _controls = new FieldLegend(_loc, FindPeak, FindPost, ChangeLayer, _sparks.CreateRow(_tips));
         _controls.RegisterTips(_tips);
         _legend = _controls.Root;
         _toggle.SetValueWithoutNotify(false);
@@ -151,6 +153,12 @@ public sealed class HeatView : ILoadableSingleton, IUpdatableSingleton, IUnloada
     {
         Show(_toggle.value);
         if (_shown && _toggle.value && _runtime.IsWildfireEnabled()) Refresh(_levels.MaxVisibleLevel);
+    }
+
+    private void FindPost(bool ready)
+    {
+        _sparks.Cancel();
+        _risk.FindPost(ready, _selection);
     }
 
     private void FindPeak(bool marker)
