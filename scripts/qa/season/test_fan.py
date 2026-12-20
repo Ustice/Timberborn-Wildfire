@@ -32,10 +32,21 @@ class FanTest(TestCase):
         for row in samples:
             row.update(source=[68, 58, 16], grade=0)
         with self.assertRaisesRegex(ValueError, "smoke dose"):
-            score(samples, True, 0, fire=True)
+            score(samples, True, 0, fire_lane=70)
         for row in samples:
             row.update(emitted=0)
-        self.assertEqual(score(samples, True, 0, fire=True)["outlet"], 1)
+        self.assertEqual(score(samples, True, 0, fire_lane=70)["outlet"], 1)
+
+    def test_short_outlet_reaches_the_discharge_only_in_near_lane(self):
+        samples = self.samples()
+        for row in samples:
+            row.update(reach=3, downstream=0, source=[68, 58, 16], grade=0, emitted=0)
+        self.assertEqual(score(samples, True, 0, fire_lane=69)["reach"], 3)
+        with self.assertRaisesRegex(ValueError, "reach"):
+            score(samples, True, 0, fire_lane=70)
+        samples[2]["downstream"] = 8
+        with self.assertRaisesRegex(ValueError, "Impossible smoke"):
+            score(samples, True, 0, fire_lane=69)
 
     def test_direction_depends_on_when_smoke_reaches_each_tile(self):
         # Tile zero closes right after an eastbound traveler has left it.

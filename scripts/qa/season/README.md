@@ -1737,6 +1737,13 @@ flammability intact. Compare with the same command below. Check the
 source's fuel, flame and emitted smoke history, alongside heat and smoke
 on the route.
 
+Use `run-near` and `stop-near` on that same builders checkpoint to test
+one tile closer to the warehouse. Both trials pause the original fan
+and add another beside it on the same shaft. The new fan blows across
+the street to the discharge, where the tank cuts its reach to three
+tiles. Compare this pair separately. The bend readings still measure
+the builders’ route, even though the outlet has moved one tile west.
+
 Inspect `wheel.png` for the selected fan's flow arrow at the end of the
 air stream. The range fill should stay on the road even if the arrow
 reaches over the canal. Check that the arrow disappears in `fan.png`.

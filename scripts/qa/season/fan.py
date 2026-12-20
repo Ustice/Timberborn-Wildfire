@@ -14,11 +14,18 @@ from rebuild import world
 from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_passages, windows
 
 
-def saved_drive(path, *, stopped=False, wheel_paused=None):
+def saved_drive(path, *, stopped=False, wheel_paused=None, near=False):
     with ZipFile(path) as save:
         world = json.loads(save.read("world.json"))
     wheel, = (e for e in world["Entities"] if e["Template"] == "LargePowerWheel.IronTeeth")
-    fan, = (e["Components"] for e in world["Entities"] if e["Template"] == "Wildfire.SmokeFan.IronTeeth")
+    fans = [e["Components"] for e in world["Entities"] if e["Template"] == "Wildfire.SmokeFan.IronTeeth"]
+    if near:
+        fan, parked = sorted(fans, key=lambda f: f["BlockObject"]["Coordinates"]["X"])
+        for unit, x in [(fan, 69), (parked, 70)]:
+            require(unit["BlockObject"]["Coordinates"] == dict(X=x, Y=56, Z=16), "Fan moved")
+        require(parked.get("PausableBuilding", {}).get("Paused") is True, "Original fan should be paused")
+    else:
+        fan, = fans
     require(fan.get("PausableBuilding", {}).get("Paused", False) is stopped, "Wrong saved fan state")
     paused = wheel["Components"].get("PausableBuilding", {}).get("Paused", False)
     require(paused is bool(wheel_paused), "Wrong saved wheel state")
@@ -47,11 +54,12 @@ def warehouse_fire(rows):
                 smokeSamples=sum(r["smoky"] for r in rows))
 
 
-def score(samples, powered, grade, *, wide=False, shaft=None, fire=False):
+def score(samples, powered, grade, *, wide=False, shaft=None, fire_lane=None):
     require(len(samples) == 31, "Incomplete fan trace")
     reach = samples[0]["reach"]
+    fire = fire_lane is not None
     max_risk = 7 * 4 + 15 if fire else 3  # WalkHazards includes flame and heat on a burning street.
-    require(4 <= reach <= 7, "Fan stops before the crossing")
+    require((reach == 3 if fire_lane == 69 else 4 <= reach <= 7), "Unexpected fan reach at crossing")
     for i, s in enumerate(samples):
         require(s["sample"] == i and s["revision"] == samples[0]["revision"] + i and
                 s["tick"] == samples[0]["tick"] + i, "Skipped fire step")
@@ -170,12 +178,13 @@ def audit(trial, source):
                 "Expected one shared stroke and four stopped steps in order")
         return dict(before=initial, after=final)
     wired = mode in ("auto-wide", "taint-wide", "fixed-wide")
-    fire = mode in ("run-fire", "stop-fire")
+    fire_lane = {"run-near": 69, "stop-near": 69, "run-fire": 70, "stop-fire": 70}.get(mode)
+    fire = fire_lane is not None
     require(wired or fire or mode in ("run", "stop", "run-clean", "stop-clean", "run-wide", "stop-wide"), "Unknown fan treatment")
     initial, crew = saved_drive(source)
     require(f"FAN start credit={initial} " in log, "Fraction not restored")
     powered = wired or mode.startswith("run")
-    final, assigned = saved_drive(trial / "after.timber", stopped=not powered)
+    final, assigned = saved_drive(trial / "after.timber", stopped=not powered, near=fire_lane == 69)
     require(assigned == crew, "Wheel crew changed")
     shaft = None
     if wired:
@@ -185,7 +194,7 @@ def audit(trial, source):
     grade = 0 if fire or mode.endswith("-clean") else 5
     wide = mode.endswith("-wide")
     samples = list(records(log))
-    result = score(samples, powered, grade, wide=wide, shaft=shaft, fire=fire)
+    result = score(samples, powered, grade, wide=wide, shaft=shaft, fire_lane=fire_lane)
     if fire:
         source_rows = list(records(log, "fire"))
         result.update(warehouse_fire(source_rows))
@@ -232,7 +241,7 @@ def compare(first, second):
         mode = (trial / "fan").read_text()
         results[mode] = audit(trial, source)
     require(len(sources) == 1, "Different starting settlements")
-    require(set(results) in ({"run", "stop"}, {"run-clean", "stop-clean"}, {"run-wide", "stop-wide"}, {"run-fire", "stop-fire"},
+    require(set(results) in ({"run", "stop"}, {"run-clean", "stop-clean"}, {"run-wide", "stop-wide"}, {"run-fire", "stop-fire"}, {"run-near", "stop-near"},
                              {"auto-wide", "fixed-wide"}, {"taint-wide", "fixed-wide"}),
             "Expected matching on/off trials")
     ticks = match_plume_wind(first, second, minimum_ticks=31)[-31:]
@@ -241,7 +250,7 @@ def compare(first, second):
         supplies = [[r["supply"] for r in records((p/"game.log").read_text(), "circuit")] for p in (first, second)]
         require(supplies[0] == supplies[1], "Different wheel supply")
     control = next(r for mode, r in results.items() if mode.startswith("stop") or mode == "fixed-wide")
-    if "stop-fire" in results:
+    if {"stop-fire", "stop-near"} & results.keys():
         require(control["blocked"] + control["outlet"] > 0, "No hazard on either branch")
         histories = [list(records((p/"game.log").read_text(), "fire")) for p in (first, second)]
         fields = ("burning", "fuel", "water", "heat", "gas")
@@ -253,7 +262,7 @@ def compare(first, second):
         require(ticks == [s["tick"] for s in records((trial/"game.log").read_text())], "Wrong sampling window")
         if None not in traces:
             results[(trial/"fan").read_text()]["observed"] = passages(audit_traffic(trial), ticks)
-    if {"stop-wide", "fixed-wide", "stop-fire"} & results.keys():
+    if {"stop-wide", "fixed-wide", "stop-fire", "stop-near"} & results.keys():
         for result in results.values():
             traffic = result["observed"]
             require(traffic["roadSamples"] and traffic["outletSamples"], "Builders missed the crossing")

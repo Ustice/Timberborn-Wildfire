@@ -7,7 +7,7 @@ import { watchRecovery } from "./recovery";
 const [parent, mode] = Bun.argv.slice(2);
 const circuit = ["auto-wide", "taint-wide", "fixed-wide"].includes(mode);
 const wide = mode === "run-wide" || mode === "stop-wide";
-const fire = mode === "run-fire" || mode === "stop-fire";
+const fire = ["run-fire", "stop-fire", "run-near", "stop-near"].includes(mode);
 const crossing = wide || fire || ["run", "stop", "run-clean", "stop-clean"].includes(mode);
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) || !(crossing || circuit || ["wheel", "blocked", "builders", "share", "resume", "wire"].includes(mode)) ||
     !Bun.env.WILDFIRE_QA_PACKAGE || !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)

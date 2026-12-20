@@ -4097,3 +4097,18 @@ The fan moved some smoke, but this placement gave no measurable
 improvement in deliveries or worker exposure. Three beavers accounted
 for the four exposed observations in each run. Builders turned at the
 crossing, so this route did not test full eastbound or westbound trips.
+
+### December 20 · Shifting the fan one tile toward the fire
+
+We repeated the warehouse fire in .137 with a second fan on the same
+shaft, one tile closer to the warehouse. The original fan stayed paused
+in both copies. The new fan reached three tiles, ending above the
+discharge before the tank. The powered run drew 50 HP.
+
+The closer fan gave no measurable benefit at this site. With or without
+power the sum of smoke readings at its first two tiles was 28. The road
+was hazardous on 12 of 31 steps. Builders delivered ten logs in each
+run. There were four exposed street observations out of 15 with the fan
+paused and four out of 17 with it powered. No exposure occurred at the
+bend in either run. The short outlet and the strong crosswind limit
+what this comparison tells us about siting a fan on an open street.

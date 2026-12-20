@@ -33,7 +33,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("fan"));
-    private SmokeFan fan;
+    private SmokeFan fan, parked;
     private string mode;
     private long revision = -1;
     private int frame, step, sample, coast, reach;
@@ -77,6 +77,13 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
                 entities.Entities.Select(e => e.GetComponent<SmokeFan>()).Single(t => t);
             if (!fan) throw new InvalidDataException("No smoke fan");
             if (mode == "builders") PrepareDelivery();
+            if (NearFan)
+            {
+                // Keep the original on the shaft to feed the adjacent fan.
+                parked = fan;
+                parked.GetComponent<PausableBuilding>().Pause();
+                fan = district.AddBlock("Wildfire.SmokeFan.IronTeeth", new Vector3Int(69, 56, 16)).GetComponent<SmokeFan>();
+            }
             if (WarehouseFire)
             {
                 district.ClearPlot("Kohlrabi", 68, 58, 1, 1);
@@ -185,6 +192,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             return;
         }
         if (step < 4) return;
+        if (parked && parked.Power != 0) throw new InvalidDataException("Wrong fan powered");
         if (sensor) RecordCircuit(node);
         else if (stopped != (fan.Power == 0)) throw new InvalidDataException("Unexpected fan power");
         // A rising canal can shorten the line after the first reading.
@@ -200,18 +208,21 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
     {
         var range = fan.GetComponent<FanRange>();
         reach = range.Trace(air);
-        if (reach < 4) throw new InvalidDataException("Fan does not reach past crossing");
+        int x = NearFan ? 69 : 70;
+        // The short line ends above the discharge, just before the tank.
+        if (NearFan ? reach != 3 : reach < 4)
+            throw new InvalidDataException($"Fan at {x} stops after {reach} tiles");
         for (int i = 0; i < reach; i++)
-            if (air[i] != new Vector3Int(70, 57 + i, 17)) throw new InvalidDataException("Fan faces away from road");
+            if (air[i] != new Vector3Int(x, 57 + i, 17)) throw new InvalidDataException("Fan faces away from road");
         if (!checkOutline) return;
-        // Only the first four cells have paths. The air may continue over
-        // the canal, but the ground outline must stay on the road level.
+        // Both positions cross the same street. Only the original crosses the bend.
         var coverage = range.GetBlocksInRange().ToArray();
         Debug.Log("FAN coverage " + string.Join(",", coverage));
-        if (coverage.Any(p => p.x != 70 || p.z != 16 || p.y < 57 || p.y >= 57 + reach))
+        if (coverage.Any(p => p.x != x || p.z != 16 || p.y < 57 || p.y >= 57 + reach))
             throw new InvalidDataException("Fan outline extends outside the air stream");
-        for (int y = 57; y <= 60; y++)
-            if (!coverage.Contains(new Vector3Int(70, y, 16))) throw new InvalidDataException("Missing fan coverage on path");
+        int pathLength = NearFan ? 1 : 4;
+        foreach (int y in Enumerable.Range(NearFan ? 58 : 57, pathLength))
+            if (!coverage.Contains(new Vector3Int(x, y, 16))) throw new InvalidDataException("Missing fan coverage on path");
     }
 
     // The day 216 gust carries a new parcel one or two tiles east before
@@ -230,7 +241,8 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         runtime.RegisterChange(new FireSimChange(index, SetSmoke: (byte)level, SetSmokeContamination: contamination));
     }
 
-    private bool WarehouseFire => mode.EndsWith("-fire", StringComparison.Ordinal);
+    private bool NearFan => mode.EndsWith("-near", StringComparison.Ordinal);
+    private bool WarehouseFire => NearFan || mode.EndsWith("-fire", StringComparison.Ordinal);
     private bool Wide => mode.EndsWith("-wide", StringComparison.Ordinal);
 
     // Leave a clear interval so the circuit has to restart. In this
