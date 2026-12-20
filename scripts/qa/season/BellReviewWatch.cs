@@ -78,6 +78,11 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
             quit();
             return;
         }
+        if (mode == "water" && frame > 1)
+        {
+            WaterReview(checkpoint);
+            return;
+        }
         if (mode == "staff" && frame > 1)
         {
             StaffReview(checkpoint);
@@ -221,6 +226,24 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
     private FireBrigadeWorkplace Pump() =>
         entities.Entities.Single(e => e.GetComponent<TemplateSpec>()?.TemplateName == "WaterPump.Folktails")
             .GetComponent<FireBrigadeWorkplace>();
+
+    // Only tank permission changes during either confirmation. Keep
+    // the keeper, volunteer, shore, water stocks and return capacity fixed.
+    private void WaterReview(Action<string> checkpoint)
+    {
+        switch (frame)
+        {
+            case 10: donor = Pump(); donor.SetVolunteers(true); SetBackup(true); break;
+            case 20: checkpoint("supplied"); Review(); break;
+            case 30: SetBackup(false); dialog.OnUIConfirmed(); break;
+            case 40: checkpoint("dry"); Review(); break;
+            case 50: Capture("dry"); break;
+            case 55: SetBackup(true); dialog.OnUIConfirmed(); break;
+            case 65: checkpoint("restored"); Review(); break;
+            case 75: dialog.OnUIConfirmed(); break;
+            case 90: checkpoint("queued"); speed.ChangeSpeed(1); break;
+        }
+    }
 
     private void StorageReview(Action<string> checkpoint)
     {

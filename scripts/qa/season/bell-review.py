@@ -12,7 +12,7 @@ from cooling import check_elapsed
 ROOT = 39 + 50 * (8 + 50 * 4)
 
 
-def check_tanks(entities, station, storage):
+def check_tanks(entities, station, storage, *, backup=False):
     tanks = [e["Components"] for e in entities if e["Template"] == "SmallTank.Folktails"]
     amounts = []
     destinations = []
@@ -27,11 +27,11 @@ def check_tanks(entities, station, storage):
     require(sorted(amounts) == [23 if storage == "opening" else 20, 28, 30, 30], "Review moved water")
     expected = {"opening": [23, 28, 30, 30], "full": [30]}.get(storage, [])
     require(sorted(destinations) == expected, "Wrong water filters")
-    require(station["Components"]["Wildfire.FireBell"]["AllowTankWater"] == (storage == "backup"),
+    require(station["Components"]["Wildfire.FireBell"]["AllowTankWater"] == (storage == "backup" or backup),
             "Unexpected permission to draw drinking water")
 
 
-def inspect(save, donor, pending, storage=None, *, paused=False):
+def inspect(save, donor, pending, storage=None, *, paused=False, backup=False):
     with zipfile.ZipFile(save.path) as archive:
         world = json.loads(archive.read("world.json"))
     entities = world["Entities"]
@@ -49,7 +49,7 @@ def inspect(save, donor, pending, storage=None, *, paused=False):
         staffed = donor == "WaterPump.Folktails" and not paused
         require(assigned == (["BeaverAdult"] if staffed else []), "Unexpected brigade staffing")
     if storage:
-        check_tanks(entities, station, storage)
+        check_tanks(entities, station, storage, backup=backup)
     order = world["Singletons"].get("WildfirePlannedBurn", {}).get("Sites", "")
     if pending:
         birch, = [e for e in entities if e["Template"] == "Birch" and
@@ -72,18 +72,23 @@ def audit(folder, source):
         loc = {r[0]: r[1] for r in csv.reader(file) if len(r) >= 2}
     rows = re.findall(r"^BELL_REVIEW volunteers=(\w+) review=(.*)$", log, re.M)
     mode = (folder/"bell-review").read_text()
-    require(mode in ("consent", "storage", "staff"), "Unknown review mode")
+    require(mode in ("consent", "storage", "staff", "water"), "Unknown review mode")
     storage = mode == "storage"
     staff = mode == "staff"
+    water = mode == "water"
     # Archived storage runs used the empty forester before the staffing check.
     staffing = "Wildfire.Burn.NoCrew" in loc
     require(not staff or staffing, "Missing staffing warning in player package")
-    expected = {"storage": ["True"]*5, "staff": ["True"]*3, "consent": ["False", "True", "False"]}[mode]
+    expected = {"water": ["True"]*3, "storage": ["True"]*5, "staff": ["True"]*3, "consent": ["False", "True", "False"]}[mode]
     require([flag for flag, _ in rows] == expected, "Missing consent change")
     for i, (flag, review) in enumerate(rows):
         no_crew = (staff and i != 1) or (mode == "consent" and i == 1)
         if staffing:
             require((loc["Wildfire.Burn.NoCrew"].format(1) in review) == no_crew, "Wrong staffing warning")
+        if water:
+            require((loc["Wildfire.Burn.NoPickup"].format(1) in review) == (i == 1),
+                    "Tank permission did not change the water warning")
+            require(loc["Wildfire.Burn.NoBucketStorage"].format(1) not in review, "Missed the empty bell")
         if storage:
             require((loc["Wildfire.Burn.NoBucketStorage"].format(1) in review) == (i in (1, 4)),
                     "Incorrect bucket storage warning")
@@ -93,17 +98,19 @@ def audit(folder, source):
                 "Wrong brigade warning")
     opened = Reading(folder/"opening.timber")
     require(opened.tick == 16320 and opened.cells[ROOT] == 0x1102, "Unexpected opening")
-    crew = inspect(opened, None, False, "opening" if storage or mode == "consent" else None)
-    phases = {"storage": ("closed", "backup", "full", "queued"),
+    crew = inspect(opened, None, False, "opening" if water or storage or mode == "consent" else None)
+    phases = {"water": ("supplied", "dry", "restored", "queued"),
+              "storage": ("closed", "backup", "full", "queued"),
               "staff": ("empty", "staffed", "paused", "queued"),
               "consent": ("allowed", "withdrawn", "queued")}[mode]
     final_donor = None
-    if storage or staff:
+    if storage or staff or water:
         final_donor = "WaterPump.Folktails" if staffing else "Forester.Folktails"
     for name in phases:
         saved = Reading(folder/(name+".timber"))
         donor = "Forester.Folktails" if name in ("empty", "allowed") else final_donor
-        require(inspect(saved, donor, name == "queued", name if storage else None,
+        stock = "opening" if water else name if storage else None
+        require(inspect(saved, donor, name == "queued", stock, backup=water and name != "dry",
                         paused=staff and name in ("paused", "queued")) == crew, "Keeper changed")
         require((saved.tick, saved.time, saved.phase, saved.cells, saved.air) ==
                 (opened.tick, opened.time, opened.phase, opened.cells, opened.air), "Field or clock changed")
@@ -112,7 +119,7 @@ def audit(folder, source):
     require(end.tick == opened.tick+1 and end.cells[ROOT] >> 13 and
             inspect(end, final_donor, False, paused=staff) == crew, "Expected the re-confirmed birch to catch")
     notices = [line for line in log.splitlines() if line.startswith("BELL_ALERT ")]
-    warning = {"storage": "Wildfire.FireAlert.NoBucketStorage", "staff": "Wildfire.FireBell.NoCrew",
+    warning = {"water": "Wildfire.FireAlert.Keeper", "storage": "Wildfire.FireAlert.NoBucketStorage", "staff": "Wildfire.FireBell.NoCrew",
                "consent": "Wildfire.FireBell.NoParticipation"}[mode]
     restored = re.findall(r"^wildfire_restored_fire_alert tick=(\d+) cell=(\d+)$", log, re.M)
     require(len(restored) == 1 and int(restored[0][0]) == opened.tick and
