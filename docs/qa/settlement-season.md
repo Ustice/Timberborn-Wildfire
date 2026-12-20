@@ -3487,3 +3487,21 @@ delivered at step 14. The Warden put out the oak at 20, returned at 24
 and had five water in stock again at 31. The oak retained 13 fuel at 60.
 Each colony had one post. A separate Unity check exercised cycling two
 posts with no visible tiles, an incomplete survey and demolition.
+
+### Does a stocked Warden Station cover the night?
+
+On Mac Experimental 0.1.0.122, two copies of the day 216 Iron Teeth
+settlement started with the same clock, field, air, seed, Warden and
+five water. We lit the same oak immediately in one copy and let the
+other settlement run until the shift ended before lighting it.
+
+The on-duty Warden loaded at step 11 and put out the oak at 17 with
+one spray. The Warden returned at 21 and the station had five water
+again at 28. The oak retained 13 fuel at step 60.
+
+At closing the other station still had the same worker and five water.
+The station, burn review and fire alert all identified an off-duty crew.
+The fire locator centered the oak. No spray followed and the oak burned
+for all 60 observed steps, ending with seven fuel. The trials differ by
+32 steps of ordinary settlement activity before ignition, so this checks
+the shift boundary and player feedback rather than isolating damage.
