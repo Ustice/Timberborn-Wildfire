@@ -3758,3 +3758,31 @@ at default priority. Ground ash fell from 41 to 38 and all three units
 reached the flag. The idle warning stayed off during those trips. It
 appeared after the last available deposit was collected and cleared when
 plant work resumed. The gatherer also produced three berries.
+
+### December 20 · Builders crossing a misted street
+
+Two Folktails builders had a high priority dam to supply west of the
+tower. Their log pile was east of it. The [trial](../../scripts/qa/season/README.md#folktails-misting-tower)
+saved after one picked up two logs. Three copies on Mac Experimental
+.127 received the same six pulses of grade 5 smoke and the same wind
+over 24 fire steps. The operator stayed at the tower throughout.
+
+| Water available | Water spent | Head-height smoke summed over time | Road samples in smoke | Final contaminated ash |
+| --- | ---: | ---: | ---: | ---: |
+| None | 0 | 234 | 18 of 31 | 6 |
+| One | 1 | 96 | 11 of 31 | 16 |
+| All three | 2 | 82 | 10 of 31 | 18 |
+
+The tower stopped with one water left when all six tiles were full.
+Each run recorded three arrivals at the dam and three at the pile
+after crossing the road. Eight logs reached the dam in each run.
+The opening pickup was already partway across when sampling began.
+The observations count repeated exposure of the same beavers.
+Four residents encountered contaminated smoke in all three runs.
+
+In .127 the **No room for ash** line appeared and vanished three
+times as the plume thinned between pulses. With the panel change
+it appeared at sample 10 and cleared at sample 20. All 25 street
+readings including the opening, water charges and delivered logs
+matched the unrestricted .127 run. Individual positions elsewhere
+in the colony varied.

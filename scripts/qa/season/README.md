@@ -1560,6 +1560,21 @@ that same reload to compare zero and one available water. Start with
 a fresh setup. A platform now links the six spray tiles to the levee road
 on the west side. Earlier checkpoints end in a carrot field.
 
+To test a working road, run `mist.ts <reload-trial> builders`. This adds
+20 logs to the empty eastern pile and orders a high priority dam west
+of the tower. The checkpoint must contain a carrier with logs reserved
+for that dam. Other construction orders can compete for the same logs.
+Set `WILDFIRE_TRAFFIC=1` and use the builders trial as the parent for
+`reserved`, `limited` and `open`. These leave zero, one or all three units
+of water available. The open trial makes no tank reservations.
+
+Compare any two different budgets. The arrivals count needs both ends of
+the haul and a carrier on the street between them. A carrier can turn south
+into the log pile between samples. Count the logs that reached the dam
+from its saved construction inventory. For the full street in the open
+trial, run `python3 -B scripts/qa/season/mist.py panel <open-dir>` to verify
+the selected tower showed the ash warning once and eventually cleared it.
+
 Use `python3 -B scripts/qa/season/mist.py compare <reserved-dir> <limited-dir>`.
 Both the mist and fan comparisons require the same game build, consecutive
 fire steps and identical recorded wind from reload to the last sample.

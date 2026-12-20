@@ -36,7 +36,7 @@ namespace Wildfire.Research;
 
 // A prepared district pays for a keeper through the ordinary job scheduler.
 // No worker picks or forced trips. Only the explicit tank comparison spends stock.
-public sealed class DistrictWatch(ConstructionFactory construction, TemplateNameMapper templates,
+public sealed partial class DistrictWatch(ConstructionFactory construction, TemplateNameMapper templates,
     BlockValidator validator, EntityRegistry entities, EntityService service, FireBellMobilization response, ILoc loc,
     ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, IWaterService liquid,
     NativeResourceCoordinator delivery, FireSafetyField field, EntitySelectionService selection, CameraService camera, VisualElementLoader views,
@@ -201,30 +201,6 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         AddBlock("Stairs.Folktails", new Vector3Int(33, 27, 4), Orientation.Cw90);
     }
 
-    internal BlockObject AddBlock(string name, Vector3Int position, Orientation orientation = Orientation.Cw0)
-    {
-        var blueprint = templates.GetTemplate(name).Blueprint;
-        var placement = new Placement(position, orientation, default);
-        if (!validator.BlocksValid(blueprint.Specs.OfType<BlockObjectSpec>().Single(), placement))
-            throw new InvalidDataException($"Invalid {name} at {position}");
-        var block = construction.CreateAsFinished(new EntitySetup.Builder(blueprint), placement);
-        Debug.Log($"DISTRICT added={name} at={position}");
-        return block;
-    }
-
-    internal void ClearPlot(string template, int x, int y, int width, int height, int z = 16)
-    {
-        var occupants = entities.Entities.Select(e => e.GetComponent<BlockObject>())
-            .Where(b => b && b.Positioned && !b.IsPreview && b.GetComponent<TemplateSpec>().TemplateName == template)
-            .Where(b => b.Coordinates.x >= x && b.Coordinates.x < x + width &&
-                b.Coordinates.y >= y && b.Coordinates.y < y + height && b.Coordinates.z == z)
-            .ToArray();
-        if (occupants.Select(b => b.Coordinates).Distinct().Count() != width * height || occupants.Length != width * height)
-            throw new InvalidDataException($"Incomplete {template} plot at ({x}, {y})");
-        foreach (var item in occupants) service.Delete(item);
-        Debug.Log($"DISTRICT cleared={occupants.Length} template={template}");
-    }
-
     // Waterfalls starts without infrastructure. The two copies receive the
     // same path and twenty water. Only the workplace pause differs.
     public void PrepareWaterfalls(string mode)
@@ -335,34 +311,6 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             foreach (var donor in donors) donor.SetVolunteers(true);
         Debug.Log($"DISTRICT mode={choice} workplaces={donors.Length} opted={donors.Count(d => d.Volunteers)}");
         initialized = true;
-    }
-
-    internal BlockObject AddByRoad(string name, Vector3Int access)
-    {
-        var blueprint = templates.GetTemplate(name).Blueprint;
-        var site = FindSite(blueprint.Specs.OfType<BlockObjectSpec>().Single(), access, access);
-        return construction.CreateAsFinished(new EntitySetup.Builder(blueprint), site);
-    }
-
-    private Placement FindSite(BlockObjectSpec spec, Vector3Int center, Vector3Int preferred, bool exact = false)
-    {
-        var roads = entities.Entities.Select(e => e.GetComponent<BlockObject>())
-            .Where(b => b && b.GetComponent<TemplateSpec>().TemplateName == "Path")
-            .Select(b => b.Coordinates)
-            .Where(c => exact ? c == preferred : (c - center).sqrMagnitude <= 16 * 16)
-            .OrderBy(c => (c - preferred).sqrMagnitude).ToArray();
-        var blocks = spec.GetBlocks();
-        foreach (var access in roads)
-        foreach (var orientation in new[] { Orientation.Cw90, Orientation.Cw270, Orientation.Cw180, Orientation.Cw0 })
-        {
-            var basis = new Placement(Vector3Int.zero, orientation, default);
-            var offset = PositionedEntrance.From(blocks, spec.Entrance, basis).Coordinates;
-            var placement = new Placement(access - offset, orientation, default);
-            if (!validator.BlocksValid(spec, placement)) continue;
-            Debug.Log($"DISTRICT site={placement.Coordinates} orientation={orientation} access={access}");
-            return placement;
-        }
-        throw new InvalidDataException($"No valid site along {roads.Length} roads");
     }
 
     private static PropertyInfo Receipt(string name) => typeof(BorrowedDutyExecutor).GetProperty(name,

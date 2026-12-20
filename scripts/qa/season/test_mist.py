@@ -1,10 +1,53 @@
 from unittest import TestCase
 
-from mist import passages, repeated
+from mist import hauling_legs, passages, repeated, warning_window, west_bank_job
 from traffic import require_paths
 
 
 class MistTest(TestCase):
+    def test_hauling_requires_both_ends_and_a_carrier_on_the_street(self):
+        west, east = "22,27,3", "29,26,3"
+        def arrivals(trip, behavior="CarryRootBehavior"):
+            lines = [f"{t}\t0\t{tile}\tClear\t-\t-\t{behavior}\t-" for t, tile in enumerate(trip)]
+            return hauling_legs(lines, range(len(lines)))
+
+        trip = [west, "24,27,3", "28,26,3", east, "25,27,3", west]
+        self.assertEqual(arrivals(trip), dict(dam=1, pile=1))
+        self.assertEqual(arrivals(trip, "Wander"), dict(dam=0, pile=0))
+        for gap in ([], ["25,27,3", "-"], ["24,27,4"], ["28,26,3"]):
+            self.assertEqual(arrivals([west, *gap, east]), dict(dam=0, pile=0))
+
+    def test_warning_stays_visible_between_pulses_and_clears_afterwards(self):
+        start = "MIST ashWarning=True sample=10"
+        stop = "MIST ashWarning=False sample=20"
+        finish = "MIST panel warned=True visible=False"
+        self.assertEqual(warning_window("\n".join([start, stop, finish])), (10, 20))
+        for transitions in ([stop], [start], [stop, start], [start, stop, start, stop]):
+            with self.assertRaises(ValueError):
+                warning_window("\n".join([*transitions, finish]))
+
+    def test_pickup_has_to_supply_the_test_site(self):
+        def building(template, x, y, **components):
+            components["BlockObject"] = dict(Coordinates=dict(X=x, Y=y, Z=3))
+            return dict(Id=template, Template=template + ".Folktails", Components=components)
+
+        site = building("Dam", 21, 28, ConstructionSite={})
+        stock = dict(Storage=dict(Goods=[dict(Good="Log", Amount=18)]))
+        pile = building("LargePile", 29, 27, **{"Inventory:Stockpile": stock})
+        logs = dict(Good="Log", Amount=2)
+        order = dict(Inventory="Lodge:ConstructionSite", GoodAmount=logs)
+        worker = dict(Template="BeaverAdult", Components=dict(
+            GoodCarrier=dict(CarriedGood=dict(GoodAmount=logs)),
+            GoodReserver=dict(CapacityReservation=order)))
+        entities = dict(pile=pile, site=site, worker=worker)
+        with self.assertRaisesRegex(ValueError, "west bank"):
+            west_bank_job(entities)
+        order["Inventory"] = "Dam:ConstructionSite"
+        self.assertEqual(west_bank_job(entities), 2)
+        order["GoodAmount"] = dict(Good="Log", Amount=1)
+        with self.assertRaisesRegex(ValueError, "west bank"):
+            west_bank_job(entities)
+
     def plume(self, budget=1):
         lines = ["MIST line=(28, 27, 3) along=(-1, 0, 0)"]
         for i in range(25):
@@ -12,7 +55,8 @@ class MistTest(TestCase):
             road = "3,0,0,0,0,0" if i == 1 else "0,0,0,0,0,0"
             bands = [3, 3, 3, 2, 2, 2][i // 2] if i < 12 and i % 2 == 0 else 0
             dose = 17 if bands else 0
-            lines.append(f"MIST sample={i} revision={i+5} completed={i} present=True water={3 - (i >= 2)*budget} "
+            state = {2: 8192, 3: 4096}.get(i, 0) if budget else 0
+            lines.append(f"MIST sample={i} revision={i+5} completed={i} present=True state={state} water={3 - (i >= 2)*budget} "
                          f"dose={dose} bands={bands} smoke={int(i == 1)} ash={3 + (i >= 2)} road={road}")
         return "\n".join(lines + [f"MIST repeated budget={budget} massSteps=1 ash=4 remaining={3-budget}"])
 
@@ -28,6 +72,7 @@ class MistTest(TestCase):
                                        ("bands=2 ", "bands=3 ", "bands"),
                                        ("completed=8 ", "completed=9 ", "fire steps"),
                                        ("present=True", "present=False", "Operator"),
+                                       ("state=4096", "state=0", "duration"),
                                        ("water=3", "water=2", "water"),
                                        ("massSteps=1", "massSteps=9", "totals")]:
             with self.assertRaisesRegex(ValueError, message):

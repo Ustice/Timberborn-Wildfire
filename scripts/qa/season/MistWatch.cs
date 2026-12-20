@@ -3,14 +3,19 @@ using System;
 using System.IO;
 using System.Linq;
 using Timberborn.CameraSystem;
+using Timberborn.BlockSystem;
+using Timberborn.BuilderPrioritySystem;
+using Timberborn.Stockpiles;
 using Timberborn.PrioritySystem;
 using Timberborn.SelectionSystem;
 using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
 using Timberborn.Goods;
+using Timberborn.Localization;
 using Timberborn.TimeSystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
+using UnityEngine.UIElements;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Runtime;
@@ -20,7 +25,7 @@ namespace Wildfire.Research;
 
 public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
     TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera,
-    PlayerClock clock)
+    PlayerClock clock, MistFragment panel, ILoc loc)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("mist"));
@@ -36,6 +41,43 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
     private int budget, exposure;
     private readonly int[] road = new int[MistCurtain.Width];
     private GoodAmount reserved;
+    private Inventory logs;
+    private Label status;
+    private bool blocked, sawBlock;
+
+    private void CheckStatus()
+    {
+        // The selected fragment refreshes four times per second, independently
+        // of smoke. Read the displayed label between steps without forcing it.
+        status ??= (Label)typeof(MistFragment).GetField("_status",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(panel);
+        if (status?.panel == null)
+        {
+            if (pulses > 3) throw new InvalidDataException("Missing selected tower panel");
+            return;
+        }
+        bool visible = status.resolvedStyle.display == DisplayStyle.Flex && status.worldBound.height > 0
+            && status.text == loc.T("Wildfire.MistTower.AshBlocked");
+        if (visible == blocked) return;
+        blocked = visible;
+        Debug.Log($"MIST ashWarning={visible} sample={pulses - 1}");
+        if (visible && !sawBlock) FrameWatch.Screenshot(FileAt("blocked.png"));
+        sawBlock |= visible;
+    }
+
+    // A delivery from the east stockpile to the west bank gives builders a
+    // reason to cross twice. Let the district assign all jobs and routes.
+    private Inventory PrepareHaul()
+    {
+        var pile = entities.Entities.Select(e => e.GetComponent<Stockpile>())
+            .Single(s => s && s.GetComponent<BlockObject>().Coordinates == new Vector3Int(29, 27, 3));
+        if (pile.Inventory.AmountInStock("Log") != 0) throw new InvalidDataException("Expected empty log pile");
+        district.ClearPlot("Carrot", 21, 28, 1, 1, 3);
+        var dam = district.StartSite("Dam.Folktails", new Vector3Int(21, 28, 3));
+        dam.GetComponent<BuilderPrioritizable>().SetPriority(Priority.VeryHigh);
+        pile.Inventory.GiveProduced(new GoodAmount("Log", 20));
+        return pile.Inventory;
+    }
 
     private MistTower BuildStreet()
     {
@@ -58,9 +100,11 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             var mode = File.ReadAllText(FileAt("mist"));
             protect = mode == "reserve";
             loaded = mode == "reload";
-            repeat = mode == "reserved" || mode == "limited";
-            budget = mode == "limited" ? 1 : 0;
-            tower = loaded || repeat ? entities.Entities.Select(e => e.GetComponent<MistTower>()).Single(t => t) :
+            repeat = mode is "reserved" or "limited" or "open";
+            budget = mode switch { "limited" => 1, "open" => 3, _ => 0 };
+            bool fresh = mode is "street" or "reserve";
+            if (mode == "builders") logs = PrepareHaul();
+            tower = !fresh ? entities.Entities.Select(e => e.GetComponent<MistTower>()).Single(t => t) :
                 BuildStreet();
             if (!tower) throw new InvalidDataException("No tower");
             if (protect) tower.SetReserve(200);
@@ -68,17 +112,20 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             camera.RestoreState(new CameraState(new Vector3(26, 4, 26), .4f, 6, 35));
             Debug.Log("MIST coverage " + string.Join(",", tower.GetComponent<MistRange>().GetBlocksInRange()));
             before = tower.Tank.AmountInStock("Water");
-            if (loaded != tower.Cloud.Active || (!loaded && !repeat && before != 0)) throw new InvalidDataException("Unexpected starting charge");
+            if (loaded != tower.Cloud.Active || before != (fresh ? 0 : 3)) throw new InvalidDataException("Unexpected starting charge");
             if (repeat)
             {
                 if (before != 3 || !tower.Staffed) throw new InvalidDataException("Expected a staffed tower with three water");
-                reserved = new GoodAmount("Water", before - budget);
-                tower.Tank.ReserveStock(reserved);
+                if (budget < before)
+                {
+                    reserved = new GoodAmount("Water", before - budget);
+                    tower.Tank.ReserveStock(reserved);
+                }
                 emitted = true;
             }
             Debug.Log($"MIST start loaded={loaded} water={before} state={tower.Cloud.Packed}");
             deadline = Time.realtimeSinceStartup + 100;
-            speed.ChangeSpeed(loaded || repeat ? 1 : 3);
+            speed.ChangeSpeed(fresh ? 3 : 1);
         }
         if (Time.realtimeSinceStartup > deadline) throw new InvalidDataException("Mist timeout");
         if (paid)
@@ -88,6 +135,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             return;
         }
         if (++frames == 20) FrameWatch.Screenshot(FileAt("tower.png"));
+        if (repeat && budget == before) CheckStatus();
         if (revision == field.Revision) return;
         revision = field.Revision;
         step++;
@@ -98,6 +146,13 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             return;
         }
         if (step == 1) Debug.Log($"MIST line={start} along={across}");
+        if (logs)
+        {
+            if (logs.AmountInStock("Log") == 20) return;
+            checkpoint("haul");
+            quit();
+            return;
+        }
         if (protect && step <= 35)
         {
             if (stock > 0 || tower.Tank.ReservedCapacity("Water") > 0) throw new InvalidDataException("Refilled below the reserve");
@@ -156,9 +211,10 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             if (stock < before - budget) throw new InvalidDataException("Spent reserved stock");
             exposure += mass;
             if (pulses < 25) return;
-            tower.Tank.UnreserveStock(reserved);
+            if (budget == before) Debug.Log($"MIST panel warned={sawBlock} visible={blocked}");
+            if (budget < before) tower.Tank.UnreserveStock(reserved);
             // A sustained plume can cause natural fallout even in the control.
-            if (tower.Cloud.Active || stock != before - budget)
+            if (tower.Cloud.Active || (budget < before && stock != before - budget))
                 throw new InvalidDataException("Unexpected cloud or debit");
             Debug.Log($"MIST repeated budget={budget} massSteps={exposure} ash={fallout} remaining={stock}");
             checkpoint("final");
