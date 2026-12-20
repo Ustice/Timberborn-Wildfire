@@ -2,7 +2,7 @@ import io
 import unittest
 from contextlib import redirect_stdout
 
-from idle_fire import report
+from idle_fire import recovery, report
 
 
 class IdleFireTests(unittest.TestCase):
@@ -35,3 +35,18 @@ class IdleFireTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as out:
             report(rows, self.ticks)
         self.assertIn("0 first safe None", out.getvalue())
+
+    def test_births_do_not_mask_a_loss_or_move_a_job_to_another_resident(self):
+        def worker(job, injury):
+            return {"Worker": {"Workplace": job}, "NeedManager": {"Needs": [{"Name": "Injury", "Points": injury}]}}
+
+        roster = {0: [("Heat", "WanderRootBehavior", "WaitExecutor")], 1: [("Inside", "-", "-")]}
+        before = {"c": worker("farm", 0), "b": worker("mill", -.2)}
+        after = {"a": worker("farm", 0), "b": worker("mill", -.1)}
+        with redirect_stdout(io.StringIO()):
+            result = recovery(roster, before, after)
+        self.assertEqual(result, {"survived": 1, "missing": 1, "exposed wanderers retaining jobs": 1})
+        after["b"] = worker("farm", -.25)
+        with redirect_stdout(io.StringIO()):
+            result = recovery(roster, before, after)
+        self.assertEqual(result, {"survived": 1, "missing": 1, "worse injury": 1})

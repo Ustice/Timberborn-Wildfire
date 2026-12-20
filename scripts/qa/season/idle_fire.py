@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from check import check_archive, observed_steps, require
+from district import world
 
 
 def audit(folder):
@@ -17,7 +18,8 @@ def audit(folder):
             "Incomplete fire clock")
     trace = folder / "residents.tsv"
     if trace.exists():
-        return report(trace.read_text().splitlines(), [tick for _, tick in steps])
+        cohort = report(trace.read_text().splitlines(), [tick for _, tick in steps])
+        return recovery(cohort, residents_at(folder / "opening.timber"), residents_at(folder / "end.timber"))
     # Pre-cohort replays sampled only the exposed pair on rendered frames.
     residents = defaultdict(list)
     for age, index, safe, behavior, action in re.findall(
@@ -60,6 +62,39 @@ def report(lines, ticks):
         later = [age for age, *_ in danger if clear is not None and age > clear]
         print(i, "first safe", clear, "later exposures", len(later), "final", rows[-1],
               "exposure after load", Counter(row[1:] for row in danger))
+    return cohort
+
+
+def residents_at(path):
+    return {e["Id"]: e["Components"] for e in world(path)["Entities"]
+            if e["Template"] in ("BeaverAdult", "BeaverChild") and e["Components"]["Character"]["Alive"]}
+
+
+def recovery(cohort, opening, end):
+    # The observer indexes the opening roster by GUID. Births can change
+    # that order, so match the end checkpoint by identity, never by index.
+    require(len(opening) == len(cohort), "Opening population mismatch")
+    outcomes = Counter()
+    for i, key in enumerate(sorted(opening)):
+        before = opening[key]
+        after = end.get(key)
+        if after is None:
+            outcomes["missing"] += 1
+            continue
+        outcomes["survived"] += 1
+        if injury(after) < injury(before):
+            outcomes["worse injury"] += 1
+        if cohort[i][0][0] in DANGER and cohort[i][0][1] == "WanderRootBehavior":
+            job = before.get("Worker", {}).get("Workplace")
+            if job and job == after.get("Worker", {}).get("Workplace"):
+                outcomes["exposed wanderers retaining jobs"] += 1
+            print(i, "activities after load", sorted({row[1] for row in cohort[i][1:]}))
+    print("opening roster at last checkpoint", outcomes)
+    return outcomes
+
+
+def injury(resident):
+    return next((n["Points"] for n in resident["NeedManager"]["Needs"] if n["Name"] == "Injury"), 0)
 
 
 if __name__ == "__main__":
