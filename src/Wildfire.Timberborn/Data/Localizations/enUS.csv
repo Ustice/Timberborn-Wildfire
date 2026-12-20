@@ -283,6 +283,7 @@ Wildfire.FireAlert.Warden,Fire spotted in range of an on-duty Warden. Check the 
 Wildfire.Burn.NoBrigade,Ignition points with a keeper but no brigade: {0}. Allow fire brigade duty at a district workplace.,
 Wildfire.Burn.NoCrew,Ignition points without a staffed brigade workplace: {0}. Assign workers outside the planned burn.,
 Wildfire.Burn.NoBucketStorage,Ignition points with no storage for unused buckets: {0}. Leave a usable Fire Bell or water tank out of the burn.,
+Wildfire.Burn.NoPickup,Ignition points with no water pickup near a Fire Bell: {0},
 Wildfire.Burn.NoWater,Ignition points with a Warden but no water: {0},
 Wildfire.Burn.ShiftEnding,Last hour of work. New fire calls may have to wait until morning.,
 Wildfire.Burn.Disconnected,Ignition points covered only by disconnected fire stations: {0}. Connect a path to the district.,

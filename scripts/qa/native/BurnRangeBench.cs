@@ -99,7 +99,9 @@ internal static class BurnRangeBench
             var sites = new[] { Site(15), Site(16), Site(16, 3), Site(17) };
             var plan = new PlannedBurn(sites, 0, 0, 0, 0, 0, 0, default, false);
             var covered = plan with { OutsideResponseRange = 1 };
-            PlannedBurn Review() => coverage.Review(grid, plan);
+            bool bank = true;
+            int surveys = 0;
+            PlannedBurn Review() => coverage.Review(grid, plan, (_, _) => { surveys++; return bank; });
             int Outside() => Review().OutsideResponseRange;
             string Alert(int site) => coverage.AlertKey(grid, sites[site].Cell);
             Require(Outside() == 4 && Alert(1) == "Wildfire.FireAlert.Outside", "Unfinished ranges counted");
@@ -195,7 +197,7 @@ internal static class BurnRangeBench
                 "A paused donor counted between bell surveys");
             Set(donorPause, "<Paused>k__BackingField", false);
             var donorBurn = plan with { Sites = new[] { new BurnSite(donorId, sites[0].Cell) } };
-            Require(coverage.Review(grid, donorBurn) == donorBurn with { SitesWithoutBrigadeStaff = 1 },
+            Require(coverage.Review(grid, donorBurn, (_, _) => throw new InvalidOperationException("Surveyed an unstaffed bell")) == donorBurn with { SitesWithoutBrigadeStaff = 1 },
                 "An ignition target supplied its own volunteers");
             Require(Review() == covered with { SitesWithoutWardenWater = 1 } &&
                 Alert(0) == "Wildfire.FireAlert.Keeper" &&
@@ -225,6 +227,12 @@ internal static class BurnRangeBench
                 "A dry Warden hid the staffed bell");
             supply.GiveExisting(WardenEquipment.Bucket);
             Require(Review() == covered, "Keeper at the bell overlooked");
+            bank = false;
+            surveys = 0;
+            Require(Review() == covered with { SitesWithoutNearbyPickup = 1 } && surveys == 1,
+                "The shared edge has Warden water but the bell alone has no pickup");
+            Require(Alert(0) == "Wildfire.FireAlert.Keeper" && surveys == 1, "Survey ran during a live alert");
+            bank = true;
             Require(Alert(0) == "Wildfire.FireAlert.Keeper", "Fire warning missed the keeper");
             var closure = new ConstructionFireBlock(stationBlock);
             closure.SetBlocked(true);
@@ -261,7 +269,7 @@ internal static class BurnRangeBench
             stationRange.OnExitFinishedState();
             Require(Outside() == 2, "Retired station counted");
             var targeted = plan with { Sites = new[] { new BurnSite(bellId, grid.ToIndex(0, 4, 2)) } };
-            Require(coverage.Review(grid, targeted) == targeted with { OutsideResponseRange = 1 },
+            Require(coverage.Review(grid, targeted, (_, _) => throw new InvalidOperationException("Surveyed a targeted bell")) == targeted with { OutsideResponseRange = 1 },
                 "A targeted bell protected its own burn");
             coverage.Unload();
             Require(Outside() == 4, "Retained ranges after unload");

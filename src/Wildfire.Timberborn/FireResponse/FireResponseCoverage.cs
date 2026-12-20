@@ -24,19 +24,22 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
     private enum Watch
     {
         Outside, BellClosed, BellDamaged, BellHot, StationDamaged, StationHot, Disconnected, Unstaffed, NoKeeper,
-        KeeperOffDuty, AwaitingKeeper, NoBrigade, NoCrew, NoBucketStorage, NoWater, Keeper, Warden
+        KeeperOffDuty, AwaitingKeeper, NoBrigade, NoCrew, NoBucketStorage, NoPickup, NoWater, Keeper, Warden
     }
 
     // Read entrances once per review or visible warning. A station in
     // the proposed ignition set cannot protect its own planned burn.
-    private List<Range> ResponseRanges(HashSet<Guid>? targets)
+    private List<Range> ResponseRanges(HashSet<Guid>? targets, Func<FireBellStation, bool>? waterCheck = null)
     {
         var ranges = new List<Range>(Bells.Count + Wardens.Count);
         foreach (var bell in Bells)
             if (bell && bell.Finished && (targets is null || bell.Operational) && bell.Access.Accesses.Count > 0 &&
                 targets?.Contains(bell.GetComponent<EntityComponent>().EntityId) != true)
-                ranges.Add(new(bell.Access.Accesses[0], FireBellStation.ResponseRange,
-                    BellWatch(bell, targets)));
+            {
+                var watch = BellWatch(bell, targets);
+                if (watch == Watch.Keeper && waterCheck?.Invoke(bell) == false) watch = Watch.NoPickup;
+                ranges.Add(new(bell.Access.Accesses[0], FireBellStation.ResponseRange, watch));
+            }
         foreach (var station in Wardens)
         {
             if (!station || !station.Finished || station.Access.Accesses.Count == 0 ||
@@ -132,10 +135,26 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
         _ => building ? "Wildfire.BuildingFire.Outside" : "Wildfire.FireAlert.Outside"
     };
 
-    internal PlannedBurn Review(FireGrid grid, PlannedBurn plan)
+    internal PlannedBurn Review(FireGrid grid, PlannedBurn plan,
+        Func<FireBellStation, HashSet<Guid>, bool> hasPickup)
     {
-        List<Range> ranges = plan.Sites.Length == 0 || Bells.Count + Wardens.Count == 0
-            ? new() : ResponseRanges(plan.Sites.Select(site => site.Owner).ToHashSet());
+        if (plan.Sites.Length == 0) return plan;
+        var targets = plan.Sites.Select(site => site.Owner).ToHashSet();
+        // A bank survey can visit many columns. Only run it once per staffed
+        // bell covering a proposed spark, never for a routine live alert.
+        bool CheckWater(FireBellStation bell)
+        {
+            var access = bell.Access.Accesses[0];
+            foreach (var site in plan.Sites)
+            {
+                var (x, y, z) = grid.FromIndex(site.Cell);
+                if (Contains(access, new Vector3Int(x, y, z), FireBellStation.ResponseRange))
+                    return hasPickup(bell, targets);
+            }
+            return true;
+        }
+        var ranges = ResponseRanges(targets, CheckWater);
+        int noPickup = 0;
         int outside = 0, unstaffed = 0, noWater = 0, noBrigade = 0, noCrew = 0, disconnected = 0, noStorage = 0;
         foreach (var site in plan.Sites)
         {
@@ -147,6 +166,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
                 case Watch.NoKeeper:
                 case Watch.KeeperOffDuty:
                 case Watch.AwaitingKeeper: unstaffed++; break;
+                case Watch.NoPickup: noPickup++; break;
                 case Watch.NoWater: noWater++; break;
                 case Watch.NoBrigade: noBrigade++; break;
                 case Watch.NoCrew: noCrew++; break;
@@ -161,6 +181,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
             SitesWithoutBrigade = noBrigade,
             SitesWithoutBrigadeStaff = noCrew,
             SitesWithoutBucketStorage = noStorage,
+            SitesWithoutNearbyPickup = noPickup,
             SitesWithoutWardenWater = noWater
         };
     }

@@ -1,5 +1,6 @@
 using Timberborn.InventorySystem;
 using Timberborn.GameDistricts;
+using Timberborn.EntitySystem;
 using Timberborn.Localization;
 using Timberborn.SingletonSystem;
 using Timberborn.WorkSystem;
@@ -295,7 +296,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
 
     // Planning uses a fixed bell origin. Each actual trip starts at its
     // volunteer and still needs a safe journey there, to the fire and back.
-    internal IEnumerable<Vector3> WaterAccess(FireBellStation bell, Vector3 center)
+    internal IEnumerable<Vector3> WaterAccess(FireBellStation bell, Vector3 center, HashSet<Guid>? targets = null)
     {
         if (_failed || !_field.Ready) yield break;
         const int range = FireBellStation.ResponseRange;
@@ -309,6 +310,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         var registry = district.GetComponent<DistrictInventoryRegistry>();
         foreach (var tank in registry.ActiveInventoriesWithStock(WardenEquipment.WaterId))
         {
+            if (targets?.Contains(tank.GetComponent<EntityComponent>().EntityId) == true) continue;
             pending.TryGetValue(tank, out int ahead);
             if (!BorrowedDutyExecutor.HasSpareWater(tank, ahead) ||
                 !BorrowedDutyExecutor.OpenInDistrict(tank, district)) continue;

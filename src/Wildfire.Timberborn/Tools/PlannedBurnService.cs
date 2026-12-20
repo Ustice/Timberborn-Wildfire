@@ -161,7 +161,8 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
         if (_runtime.CreateBurnMaterialReader() is not { } materialAt) return null;
         var plan = PlannedBurn.Inspect(grid, field.Cells, _wind.CurrentWind,
             Footprints(owners, grid), materialAt, LivePlants(grid));
-        return _coverage.Review(grid, plan);
+        return _coverage.Review(grid, plan, static (bell, targets) =>
+            bell.Mobilization.WaterAccess(bell, bell.Access.Accesses[0], targets).Any());
     }
 
     // Evaluated only during review and confirmation of a contaminated burn.

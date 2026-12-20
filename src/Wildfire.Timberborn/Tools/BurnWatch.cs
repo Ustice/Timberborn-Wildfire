@@ -20,6 +20,8 @@ internal static class BurnWatch
             lines.Add(loc.T("Wildfire.Burn.NoCrew", plan.SitesWithoutBrigadeStaff));
         if (plan.SitesWithoutBucketStorage > 0)
             lines.Add(loc.T("Wildfire.Burn.NoBucketStorage", plan.SitesWithoutBucketStorage));
+        if (plan.SitesWithoutNearbyPickup > 0)
+            lines.Add(loc.T("Wildfire.Burn.NoPickup", plan.SitesWithoutNearbyPickup));
         if (plan.SitesWithoutWardenWater > 0)
             lines.Add(loc.T("Wildfire.Burn.NoWater", plan.SitesWithoutWardenWater));
         if (hours.AreWorkingHours && EndingSoon(plan, hours.WorkedPartOfDay, hours.EndHours - clock.HoursPassedToday))
