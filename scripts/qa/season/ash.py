@@ -78,6 +78,21 @@ def check_return(folder, log, source):
     print("Returning job, cargo and reservation matched. One delivered after restart.")
 
 
+def check_stumps(folder, settled):
+    before = world(folder / "settled.timber")[1]
+    after = world(folder / "cleared.timber")[1]
+    cleared = Reading(folder / "cleared.timber", 128)
+    for x, expected in ((72, 1), (73, 1), (63, 0)):
+        stump = at(before, "Oak", x, 52, 16)
+        c = stump["Components"]
+        require(c["LivingNaturalResource"]["IsDead"] and c["Yielder:Cuttable"]["Yield"]["Amount"] == 0
+                and stump["Id"] not in after, "Expected removal of a dead stump")
+        i = x + 128*(52 + 128*16)
+        require((settled.air[i] >> 9) & 7 == expected, "Unexpected initial ash at stump")
+    require(cleared.tick > settled.tick and same_ash(settled, cleared), "Ash changed during stump removal")
+    print("Three stumps removed, all ash amounts and contamination unchanged")
+
+
 def check_settling(folder, start):
     # The first step settles the suspended unit into the existing deposit
     # below the oak. No worker has removed any ash yet.
@@ -156,7 +171,7 @@ def audit(folder, source, *, blocked=False):
     log = (folder / "game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
     mode = (folder / "collect-ash").read_text()
-    ordinary = mode in ("ash-only", "ordinary", "ordinary-before", "ordinary-return")
+    ordinary = mode in ("stumps", "ash-only", "ordinary", "ordinary-before", "ordinary-return")
     if ordinary:
         require("ASH priority=none" in log, "Expected the unchanged default priority")
         for name in ("opening", "delivered", "end"):
@@ -193,6 +208,8 @@ def audit(folder, source, *, blocked=False):
     if ordinary or mode in ("survey", "berries"):
         reports = check_survey(observed, legacy=mode == "ordinary-before")
         start = check_settling(folder, start)
+        if mode == "stumps":
+            check_stumps(folder, start)
         if ordinary:
             produce = re.findall(r"^ASH_BERRIES amount=([1-9]\d*) stock=[1-9]\d* type=Produced$", observed, re.M)
             if mode == "ash-only":

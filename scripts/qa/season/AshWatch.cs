@@ -11,6 +11,7 @@ using Timberborn.CameraSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Gathering;
 using Timberborn.InventorySystem;
+using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.SimpleOutputBuildings;
 using Timberborn.SingletonSystem;
 using Timberborn.SelectionSystem;
@@ -31,6 +32,7 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
     CameraService camera, EntitySelectionService selection, AshHarvestFragment panel, AshDepositInspector inspector) : IUnloadableSingleton
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "collect-ash"));
+    private bool removeStumps, removedStumps;
     private bool restart, filling, settled;
     private string good = "FertileAsh";
     private AshTeamWatch team;
@@ -59,8 +61,9 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
                 b.Coordinates == new Vector3Int(59, 65, 16));
         if (flag.GetComponent<PausableBuilding>().Paused) throw new InvalidDataException("Flag paused");
         var mode = File.ReadAllText(Path.Combine(GroveDrill.Directory, "collect-ash"));
-        bool defaults = mode is "ash-only" or "ordinary" or "ordinary-before" or "ordinary-return";
-        Survey = mode is "ash-only" or "survey" or "berries" or "ordinary" or "ordinary-before";
+        removeStumps = mode == "stumps";
+        bool defaults = mode is "stumps" or "ash-only" or "ordinary" or "ordinary-before" or "ordinary-return";
+        Survey = mode is "stumps" or "ash-only" or "survey" or "berries" or "ordinary" or "ordinary-before";
         filling = mode == "cleanup-range";
         bool cleanup = filling || mode is "cleanup" or "cleanup-return" or "berries";
         if (cleanup) good = "ContaminatedAsh";
@@ -195,6 +198,27 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
             if (revision != 1) throw new InvalidDataException("Missed first step");
             settled = true;
             checkpoint("settled");
+            speed.ChangeSpeed(3);
+        }
+        if (removeStumps && revision >= 2)
+        {
+            // Two stumps over ash and a third over bare soil. Delete on
+            // the disposable copy after the unrelated canopy fallout lands.
+            removeStumps = false;
+            foreach (var x in new[] { 72, 73, 63 })
+            {
+                var stump = entities.Entities.Select(e => e.GetComponent<BlockObject>())
+                    .Single(b => b && b.Positioned && !b.IsPreview && b.Coordinates == new Vector3Int(x, 52, 16)
+                        && b.GetComponent<TemplateSpec>().TemplateName == "Oak"
+                        && b.GetComponent<LivingNaturalResource>().IsDead);
+                service.Delete(stump);
+            }
+            removedStumps = true;
+        }
+        else if (removedStumps && revision >= 10)
+        {
+            removedStumps = false;
+            checkpoint("cleared");
             speed.ChangeSpeed(3);
         }
         if (delivered && restart)

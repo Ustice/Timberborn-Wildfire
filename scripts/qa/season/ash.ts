@@ -6,7 +6,7 @@ import { watchRecovery } from "./recovery";
 
 const [parent, mode = "flag", ...extra] = Bun.argv.slice(2);
 const team = ["pair", "pair-outbound", "pair-pending"].includes(mode);
-const survey = ["survey", "survey-return", "berries", "ash-only", "ordinary-before", "ordinary", "ordinary-return"].includes(mode);
+const survey = ["survey", "survey-return", "berries", "ash-only", "stumps", "ordinary-before", "ordinary", "ordinary-return"].includes(mode);
 if ((team || survey) && !Bun.env.WILDFIRE_QA_PACKAGE) throw new Error("Use a pinned Mac player package");
 const cleanup = ["cleanup", "cleanup-control", "cleanup-return", "cleanup-range"].includes(mode);
 if ((!team && !cleanup && !survey && !["flag", "return"].includes(mode)) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length || Bun.env.WildfireTripTiming?.toLowerCase() === "true")
