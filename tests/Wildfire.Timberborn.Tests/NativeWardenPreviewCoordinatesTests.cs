@@ -10,7 +10,7 @@ public sealed class NativeWardenPreviewCoordinatesTests
     public void FireBellComposesTheSameNativePreviewAsAnOrdinaryTwoByTwoBuilding()
     {
         using var f = new Fixture();
-        using var bell = JsonDocument.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(StationPath())!, "FireBell.Folktails.blueprint.json")));
+        using var bell = FireResponseBlueprint.Open("FireBell.Folktails");
         using var zip = ZipFile.OpenRead(Path.Combine(f.ManagedPath, "../StreamingAssets/Modding/Blueprints.zip"));
         using var stream = zip.GetEntry("Buildings/Housing/Lodge/Lodge.Folktails.blueprint.json")!.Open();
         using var ordinary = JsonDocument.Parse(stream);
@@ -22,7 +22,7 @@ public sealed class NativeWardenPreviewCoordinatesTests
     public void PackagedStationComposesNativeGroundPreviewUsingOrdinaryCenteredPivot()
     {
         using var f = new Fixture();
-        using var station = JsonDocument.Parse(File.ReadAllText(StationPath()));
+        using var station = FireResponseBlueprint.Open("WardenStation.IronTeeth");
         var placeable = f.Spec(station.RootElement, "PlaceableBlockObjectSpec");
         var block = f.Spec(station.RootElement, "BlockObjectSpec");
         // Execute the exact native failing method, rather than merely asserting a JSON key.
@@ -81,15 +81,5 @@ public sealed class NativeWardenPreviewCoordinatesTests
              (int)value.GetType().GetProperty("z")!.GetValue(value)!);
         private Type T(string assembly, string name) => _native.LoadNative(assembly).GetType(assembly + "." + name)!;
         public void Dispose() => _native.Dispose();
-    }
-
-    private static string StationPath()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            string path = Path.Combine(directory.FullName, "src/Wildfire.Timberborn/Data/Buildings/FireResponse/WardenStation.IronTeeth.blueprint.json");
-            if (File.Exists(path)) return path;
-        }
-        throw new FileNotFoundException("Packaged Warden station blueprint was not found.");
     }
 }

@@ -11,7 +11,7 @@ public sealed class NativeWardenDoorstepContractTests
     public void StationSuppliesDistinctUnfinishedParentForNativeDoorstepCreation()
     {
         using var native = new NativeManagedTestContext();
-        using var station = JsonDocument.Parse(File.ReadAllText(StationPath()));
+        using var station = FireResponseBlueprint.Open("WardenStation.IronTeeth");
         // The actual native admission predicate ignores PlaceFinished. An entrance at
         // BaseZ requires a doorstep parent even for this immediately finished QA station.
         Assert.True(CanSpawnDoorstep(native, station.RootElement));
@@ -82,16 +82,6 @@ public sealed class NativeWardenDoorstepContractTests
         native.LoadNative("Newtonsoft.Json").GetType("Newtonsoft.Json.JsonConvert")!
             .GetMethod("DeserializeObject", [typeof(string), typeof(Type)])!
             .Invoke(null, [json.GetRawText(), native.LoadNative(assembly).GetType(assembly + "." + name)!])!;
-
-    private static string StationPath()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            string path = Path.Combine(directory.FullName, "src/Wildfire.Timberborn/Data/Buildings/FireResponse/WardenStation.IronTeeth.blueprint.json");
-            if (File.Exists(path)) return path;
-        }
-        throw new FileNotFoundException("Packaged Warden station blueprint was not found.");
-    }
 
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
 }

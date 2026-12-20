@@ -21,7 +21,8 @@ public sealed class SmokeFanPowerTests
 
         int supply = Rating("LargePowerWheel", "PowerOutput");
         int load = Rating("Numbercruncher", "PowerInput");
-        int input = FanDemand();
+        using var fanBlueprint = FireResponseBlueprint.Open("SmokeFan.IronTeeth");
+        int input = fanBlueprint.RootElement.GetProperty("MechanicalNodeSpec").GetProperty("PowerInput").GetInt32();
         var clock = Proxy("TimeSystem.IDayNightCycle", m => m.Name == "get_FixedDeltaTimeInHours"
             ? .01f : throw new InvalidOperationException(m.Name));
         var graph = New("MechanicalSystem.MechanicalGraph", null, null, clock);
@@ -43,17 +44,5 @@ public sealed class SmokeFanPowerTests
         Assert.Equal(1000, Get(fan, "Power"));
         Set(actuals, "<PowerInput>k__BackingField", 0);
         Assert.Equal(0, Get(fan, "Power"));
-    }
-
-    private static int FanDemand()
-    {
-        for (var root = new DirectoryInfo(AppContext.BaseDirectory); root != null; root = root.Parent)
-        {
-            string path = Path.Combine(root.FullName, "src/Wildfire.Timberborn/Data/Buildings/FireResponse/SmokeFan.IronTeeth.blueprint.json");
-            if (!File.Exists(path)) continue;
-            using var json = JsonDocument.Parse(File.ReadAllText(path));
-            return json.RootElement.GetProperty("MechanicalNodeSpec").GetProperty("PowerInput").GetInt32();
-        }
-        throw new FileNotFoundException("Smoke Fan blueprint missing");
     }
 }

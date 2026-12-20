@@ -58,7 +58,7 @@ public sealed class NativeFireResponsePreviewAccessTests
         internal Fixture(bool fireBell)
         {
             _fireBell = fireBell;
-            using var document = JsonDocument.Parse(File.ReadAllText(FindStationBlueprint(fireBell)));
+            using var document = FireResponseBlueprint.Open(fireBell ? "FireBell.Folktails" : "WardenStation.IronTeeth");
             var blockData = document.RootElement.GetProperty("BlockObjectSpec");
             var accessData = document.RootElement.GetProperty("BuildingAccessibleSpec");
             ShippingFlippable = blockData.GetProperty("Flippable").GetBoolean();
@@ -149,14 +149,5 @@ public sealed class NativeFireResponsePreviewAccessTests
     private static void Set(object owner, string field, object value) => owner.GetType().GetField(field, Flags)!.SetValue(owner, value);
     private static object Get(object owner, string property) => owner.GetType().GetProperty(property, Flags)!.GetValue(owner)!;
     private static object Call(object owner, string method, params object[] args) => owner.GetType().GetMethod(method, Flags)!.Invoke(owner, args)!;
-    private static string FindStationBlueprint(bool fireBell)
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            string path = Path.Combine(directory.FullName, "src/Wildfire.Timberborn/Data/Buildings/FireResponse/" + (fireBell ? "FireBell.Folktails.blueprint.json" : "WardenStation.IronTeeth.blueprint.json"));
-            if (File.Exists(path)) return path;
-        }
-        throw new FileNotFoundException("Station blueprint not found.");
-    }
     private const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 }

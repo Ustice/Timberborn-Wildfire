@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Reflection;
-using System.Text.Json;
 using System.Runtime.CompilerServices;
 
 namespace Wildfire.Timberborn.Tests;
@@ -76,8 +75,7 @@ public sealed class NativeWardenAccessTests
         modules.SetValue(providerType.GetMethod("Get")!.Invoke(provider, null), 2);
         var factory = Activator.CreateInstance(T("Timberborn.TemplateInstantiation", "Timberborn.TemplateInstantiation.TemplateInstantiatorProvider"), null, null, modules)!;
         var instantiator = factory.GetType().GetMethod("Get")!.Invoke(factory, null)!;
-        var source = FindStationBlueprint();
-        using var definition = JsonDocument.Parse(File.ReadAllText(source));
+        using var definition = FireResponseBlueprint.Open("WardenStation.IronTeeth");
         Assert.True(definition.RootElement.TryGetProperty("BuildingSpec", out _));
         Assert.True(definition.RootElement.TryGetProperty("BuildingAccessibleSpec", out _));
         Assert.True(definition.RootElement.TryGetProperty("EnterableSpec", out _));
@@ -97,16 +95,6 @@ public sealed class NativeWardenAccessTests
             Assert.Single(types, type => type.FullName == "Timberborn.BuildingsNavigation.ConstructionSiteAccessible");
             Assert.Equal(2, types.Count(type => type.FullName == "Timberborn.Navigation.Accessible"));
         }
-    }
-
-    private static string FindStationBlueprint()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            string path = Path.Combine(directory.FullName, "src/Wildfire.Timberborn/Data/Buildings/FireResponse/WardenStation.IronTeeth.blueprint.json");
-            if (File.Exists(path)) return path;
-        }
-        throw new FileNotFoundException("Station blueprint not found.");
     }
 
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
