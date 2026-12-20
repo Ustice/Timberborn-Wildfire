@@ -66,13 +66,13 @@ as the preview. Keep the static preview mod separate.
 ```
 
 The construction menu uses original gold line drawings. Compare the Smoke
-Fan beside the other Power tools at game size, especially with the lock badge
-over the lower left. Keep the blades outlined so they stay distinct from the hub.
+Fan in Power and the Misting Tower in Water at game size. Keep the fan blades
+outlined and the tower nozzle and drop clear of the lower-left lock badge.
 To render the transparent sprites with librsvg from the repo root, keep the
 adjacent sprite metadata in place and run
 
 ```sh
-for name in FireBell WardenStation SmokeFan
+for name in FireBell WardenStation SmokeFan MistTower
 do
   rsvg-convert "art/fire-response/icons/$name.svg" -o "src/Wildfire.Timberborn/Data/Sprites/FireResponse/$name.png"
 done

@@ -29,7 +29,7 @@ namespace Wildfire.Research;
 
 public sealed partial class FanWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
     TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera,
-    PlayerClock clock, PreviewFactory previews, ToolButtonService buttons, TemplateNameMapper templates)
+    PlayerClock clock, PreviewFactory previews, ToolButtonService buttons)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("fan"));
@@ -112,7 +112,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
                 if (mode is not ("share" or "resume")) ConnectSensor();
             }
             if (mode == "wheel") district.CheckAirPreview(previews, "Wildfire.SmokeFan.IronTeeth",
-                new Vector3Int(70, 56, 16), new Vector3Int(70, 55, 16), "Wildfire.SmokeFan.NoOutlet");
+                new Vector3Int(70, 56, 16), new Vector3Int(70, 55, 16), "Wildfire.SmokeFan.NoOutlet", AirPreview.Fan);
             selection.Select(fan);
             camera.RestoreState(new CameraState(new Vector3(70.5f, 16, 57), .5f, 6, 39));
             rotor = fan.Transform.Find("#Finished/Rotor");
@@ -131,12 +131,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
                     throw new InvalidDataException("Fan outlet still marked after deselection");
                 FrameWatch.Screenshot(FileAt("fan.png"));
             }
-            if (coast == 17)
-            {
-                var spec = templates.GetTemplate("Wildfire.SmokeFan.IronTeeth").Blueprint.Specs.OfType<PlaceableBlockObjectSpec>().Single();
-                var button = buttons.ToolButtons.First(b => b.Tool is BlockObjectTool tool && tool.Template == spec);
-                buttons.GetToolGroupButton(button).Select();
-            }
+            if (coast == 17) district.ShowBuildingGroup(buttons, "Wildfire.SmokeFan.IronTeeth");
             if (coast == 28) FrameWatch.Screenshot(FileAt("power.png"));
             if (coast == 36) quit();
             return;

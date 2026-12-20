@@ -10,6 +10,7 @@ using Timberborn.BuildingsNavigation;
 using Timberborn.Coordinates;
 using Timberborn.EntitySystem;
 using Timberborn.TemplateSystem;
+using Timberborn.ToolButtonSystem;
 using UnityEngine;
 
 namespace Wildfire.Research;
@@ -18,10 +19,11 @@ public sealed partial class DistrictWatch
 {
     // Exercise the native preview independently of the finished building.
     // Moving the same ghost back to a usable site must clear the warning.
-    internal void CheckAirPreview(PreviewFactory previews, string name, Vector3Int open, Vector3Int blocked, string key)
+    internal void CheckAirPreview(PreviewFactory previews, string name, Vector3Int open, Vector3Int blocked, string key,
+        System.Action<Preview, IPreviewValidator, BlockObjectSpec, Vector3Int> rotate)
     {
-        var spec = templates.GetTemplate(name).Blueprint.Specs.OfType<PlaceableBlockObjectSpec>().Single();
-        var preview = previews.Create(spec);
+        var specs = templates.GetTemplate(name).Blueprint.Specs;
+        var preview = previews.Create(specs.OfType<PlaceableBlockObjectSpec>().Single());
         if (preview.GetComponent<IBuildingWithRange>() is not IPreviewValidator range)
             throw new InvalidDataException($"Missing {name} placement check");
         var warning = loc.T(key);
@@ -34,10 +36,18 @@ public sealed partial class DistrictWatch
                 throw new InvalidDataException($"Unexpected {name} range at {site}: {message}");
         }
         Check(open, true);
+        rotate(preview, range, specs.OfType<BlockObjectSpec>().Single(), open);
         Check(blocked, false);
         Check(open, true);
         preview.Hide();
         Debug.Log($"AIR_PREVIEW {name} warning={warning} cleared=True");
+    }
+
+    internal void ShowBuildingGroup(ToolButtonService buttons, string name)
+    {
+        var spec = templates.GetTemplate(name).Blueprint.Specs.OfType<PlaceableBlockObjectSpec>().Single();
+        var button = buttons.ToolButtons.Single(b => b.Tool is BlockObjectTool tool && tool.Template == spec);
+        buttons.GetToolGroupButton(button).Select();
     }
 
     internal void BridgeMistStreet()

@@ -3651,8 +3651,8 @@ adds the same amount to both streets. See the December 20 results below.
 The second run peaked at 15 ash. Both trials allowed ordinary settlement
 activity throughout. This is a small local improvement over one street.
 The injected smoke arrived intermittently and the test did not count
-walkers or measure injuries. The placement menu and other orientations
-still need player checks. The native clipboard test covers both creating
+walkers or measure injuries. See the later [placement checks](#december-20--smoke-management-placement-warnings)
+for the menus and rotated ranges. The native clipboard test covers both creating
 a copy with the reserve and pasting a changed reserve.
 
 ### December 20 · Iron Teeth Smoke Fan in a crosswind
@@ -3994,6 +3994,17 @@ The finished fan reached five air cells at 50 HP, with four path tiles
 in the outline. The tower still covered six paths. Its operator waited
 at a reserve of 200, fetched four water when permitted and spent one
 on a spray with the reserve at 40.
+
+On .137 the same tower preview rotated through four orientations at a
+fixed doorway. Each strip covered six tiles along the front, including
+the doorway. The fan rotated in place over a single frame. Its outlet
+reached five tiles, disappeared against the wheel, then reached three
+and four tiles on the remaining turns. Deselecting cleared the arrow.
+
+We checked the actual Water and Power menus at 1920 × 1080. The revised
+tower kept the spray and droplet visible beside the lock. Both tower
+trials used one water for the spray. The wind differed between runs,
+so the fallout quantities cannot be compared.
 
 ### December 20 · Empty warehouse beside a full flag
 

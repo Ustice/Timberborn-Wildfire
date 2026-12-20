@@ -17,6 +17,7 @@ using Timberborn.InventorySystem;
 using Timberborn.Goods;
 using Timberborn.Localization;
 using Timberborn.TimeSystem;
+using Timberborn.ToolButtonSystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -31,7 +32,7 @@ namespace Wildfire.Research;
 
 public sealed partial class MistWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
     TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera,
-    PlayerClock clock, MistFragment panel, ILoc loc, PreviewFactory previews)
+    PlayerClock clock, MistFragment panel, ILoc loc, PreviewFactory previews, ToolButtonService buttons)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("mist"));
@@ -189,7 +190,7 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
             if (!tower) throw new InvalidDataException("No tower");
             if (protect || hold) tower.SetReserve(200);
             if (fresh && !raised) district.CheckAirPreview(previews, "Wildfire.MistTower.Folktails",
-                new Vector3Int(25, 25, 3), new Vector3Int(25, 25, 4), "Wildfire.MistTower.NoGround");
+                new Vector3Int(25, 25, 3), new Vector3Int(25, 25, 4), "Wildfire.MistTower.NoGround", AirPreview.Tower);
             selection.Select(tower);
             camera.RestoreState(new CameraState(new Vector3(26, 4, 26), .4f, 6, 35));
             Debug.Log("MIST coverage " + string.Join(",", tower.GetComponent<MistRange>().GetBlocksInRange()));
@@ -218,7 +219,13 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
         if (paid)
         {
             if (++picture == 10) FrameWatch.Screenshot(FileAt("spray.png"));
-            if (picture == 28) quit();
+            if (picture == 18)
+            {
+                selection.Unselect();
+                district.ShowBuildingGroup(buttons, "Wildfire.MistTower.Folktails");
+            }
+            if (picture == 29) FrameWatch.Screenshot(FileAt("water.png"));
+            if (picture == 38) quit();
             return;
         }
         if (++frames == 20) FrameWatch.Screenshot(FileAt("tower.png"));

@@ -1,11 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256" viewBox="0 0 56 56">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="96" height="96" viewBox="0 0 56 56">
   <defs>
-    <g id="tower" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linejoin="round" stroke-linecap="round">
-      <path d="M9 15 Q19 12 26 4 H30 Q37 12 47 15 Z M14 16 V30 H42 V16 M15 20 H41 M11 26 H45 M17 31 L13 49 M39 31 L43 49 M16 35 L24 42 M40 35 L32 42 M9 49 H47"/>
-      <path d="M28 32 Q19 42 28 44 Q37 42 28 32Z" fill="currentColor"/>
-      <path d="M8 28 L5 30 M11 32 L9 36 M48 28 L51 30 M45 32 L47 36 M7 53 L9 51 M14 53 L16 51 M21 53 L23 51 M28 53 L30 51 M35 53 L37 51 M42 53 L44 51" stroke-width="2.5"/>
+    <g id="tower" fill="none" stroke="currentColor" stroke-width="1.32" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M8 16 Q12 12 20 9 L20 6.7 L25 6.7 L25 9 Q33 12 37 15.8 Q22 17.3 8 16 Z"/>
+      <path d="M12 16.5 L12.5 30 Q22 32 32.5 30 L33 16.5 M11.5 20 Q22 21.5 33.5 20 M12 26.5 Q23 28 33 26.5"/>
+      <path d="M15 30.5 L12.5 44 M30 30.5 L33 44 M15 35 L19 39 M31 35 L27 39 M9 44.5 Q23 44 36 44.5"/>
+      <path d="M34 22.8 H38 L39 21.3 V25 L38 24 H34 M42 20 L46 18 M42.5 23 H49 M42 26 L46 28"/>
+      <path d="M39.5 39 C39.5 36 43.5 31.5 43.5 31.5 C43.5 31.5 47.7 36.5 47.7 39 A4.1 4.1 0 0 1 39.5 39" fill="currentColor" stroke="none"/>
+      <path d="M9 49 L11 47 M15 49 L17 47 M21 49 L23 47 M27 49 L29 47 M33 49 L35 47"/>
     </g>
   </defs>
   <use xlink:href="#tower" color="#201608" opacity=".88" y="1.8"/>
-  <use xlink:href="#tower" color="#e5c581"/>
+  <use xlink:href="#tower" color="#bca26c"/>
 </svg>

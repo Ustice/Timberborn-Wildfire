@@ -1624,7 +1624,11 @@ Use a player kit with placement warnings for the tower and fan setup
 trials. The observer moves one native preview from the street to an
 unusable position and back. It reads the range validator directly,
 independently of other placement rules. Check for `AIR_PREVIEW` in
-the private game log. The tower moves one level above its ground.
+the private game log. The same ghost turns through all four orientations.
+Check the six spray tiles relative to the tower entrance and the outlet
+arrow relative to the fan. Inspect the Water group in `water.png` after
+the paid spray and the Power group in `power.png` after the wheel starts.
+The tower moves one level above its ground.
 The fan moves behind its two-block-high neighbor in the wheel trial.
 
 To check obstruction after construction, run these with the same opening
