@@ -44,7 +44,7 @@ The [documentation index](docs/INDEX.md) includes the original [simulation speci
 
 ## Development
 
-Use Bun and .NET 10. The portable starting checks are:
+Use Bun and .NET 10. The packaging tests also use `zip` and Python 3.8 or newer. Run these checks from the repository root.
 
 ```bash
 bun install --frozen-lockfile

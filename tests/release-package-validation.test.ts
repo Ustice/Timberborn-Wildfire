@@ -139,6 +139,44 @@ test("the ZIP must match the tested files even when the version, names and sizes
   expect(() => validateTimberbornModArtifact(artifact, "Wildfire", zip)).toThrow("Wildfire.Core.dll");
 });
 
+test("a matching sequence of bytes cannot stand in for a regular file in the ZIP", () => {
+  const { root, artifact } = stagePackage();
+  const library = join(artifact, "Scripts/Wildfire.Core.dll");
+  rmSync(library);
+  symlinkSync("fixture", library);
+  const zip = join(root, "link.zip");
+  execFileSync("zip", ["-qry", zip, "Wildfire"], { cwd: root });
+  rmSync(library);
+  writeFileSync(library, "fixture");
+  expect(() => validateTimberbornModArtifact(artifact, "Wildfire", zip)).toThrow("Wildfire.Core.dll");
+});
+
+test("the ZIP must pass member CRC checks even when staged bytes match", () => {
+  const { root, artifact } = stagePackage();
+  const library = join(artifact, "Scripts/Wildfire.Core.dll");
+  const marker = "wildfire-unique-stored-member";
+  writeFileSync(library, marker);
+  const zip = join(root, "damaged.zip");
+  execFileSync("zip", ["-0qr", zip, "Wildfire"], { cwd: root });
+  const bytes = readFileSync(zip);
+  const offset = bytes.indexOf(marker);
+  expect(offset).toBeGreaterThan(0);
+  bytes[offset] ^= 1;
+  writeFileSync(zip, bytes);
+  writeFileSync(library, bytes.subarray(offset, offset + marker.length));
+  expect(() => validateTimberbornModArtifact(artifact, "Wildfire", zip)).toThrow("CRC");
+});
+
+test("a repeated member name fails even when both entries match", () => {
+  const { root, artifact } = stagePackage();
+  const zip = join(root, "duplicate.zip");
+  execFileSync("zip", ["-qr", zip, "Wildfire"], { cwd: root });
+  execFileSync("python3", ["-I", "-Wignore", "-c",
+    'from zipfile import ZipFile; ZipFile("duplicate.zip", "a").write("Wildfire/Scripts/Wildfire.Core.dll")',
+  ], { cwd: root });
+  expect(() => validateTimberbornModArtifact(artifact, "Wildfire", zip)).toThrow("duplicate");
+});
+
 test("the ZIP must retain every validated data file", () => {
   const { root, artifact } = stagePackage();
   const zipPath = join(root, "incomplete.zip");

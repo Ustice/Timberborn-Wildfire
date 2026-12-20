@@ -1,5 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { releaseManifestIdentity } from "./release-manifest.ts";
 
@@ -210,48 +209,17 @@ const validateBundleManifestText = (artifactDir: string): void => {
     });
 };
 
-// With Bun 1.3.8 on macOS a fast unzip process can leave a pipe empty on
-// exit 0. Use a distinct scratch file for each read, never an archive path.
-function readZip(zipPath: string, output: string, entry?: string) {
-  const args = entry ? ["-p", zipPath, entry.replace(/[?*\[]/gu, "\\$&")] : ["-Z1", zipPath];
-  const result = Bun.spawnSync(["unzip", ...args], {
-    cwd: repoRoot,
-    stdout: Bun.file(output),
-    stderr: "pipe",
-  });
-  if (result.exitCode !== 0) fail(`Could not inspect release zip ${zipPath}: ${result.stderr.toString()}`);
-  return readFileSync(output);
-}
-
-function validateZipEntries(entries: string[], required: string[]) {
-  const blocked = entries.filter((entry) => entry.startsWith("__MACOSX/") || entry.includes("/._"));
-  if (blocked.length > 0) fail(`Release zip contains macOS resource-fork entries: ${blocked.join(", ")}`);
-  validatePlatformLayout(entries);
-  const missing = new Set(required);
-  for (const entry of entries) {
-    if (entry.endsWith("/")) continue;
-    if (!missing.delete(entry)) fail(`Unexpected or duplicate release zip entry: ${entry}`);
-  }
-  for (const entry of missing) fail(`Release zip is missing ${entry}`);
-}
-
+// One reader checks names, file types, contents and CRCs. Spawning unzip once
+// per member made the cost of verifying several kits dominate the script suite.
 function validateZip(zipPath: string, artifactDir: string, artifactName: string, files: string[]) {
   requireFile(zipPath);
-  const dir = mkdtempSync(join(tmpdir(), "wildfire-zip-"));
-  try {
-    const listing = readZip(zipPath, join(dir, "entries"));
-    const required = files.map((path) => `${artifactName}/${path.replaceAll("\\", "/")}`);
-    validateZipEntries(listing.toString("utf8").split(/\r?\n/u).filter(Boolean), required);
-
-    // A previous build can have the same version and all the right names.
-    // Compare each member separately so unzip also checks its CRC.
-    for (const [i, entry] of required.entries()) {
-      const bytes = readZip(zipPath, join(dir, String(i)), entry);
-      if (!bytes.equals(readFileSync(join(artifactDir, files[i])))) fail(`Release zip differs from staged file: ${entry}`);
-    }
-  } finally {
-    rmSync(dir, { force: true, recursive: true });
-  }
+  const verifier = join(import.meta.dir, "verify-release-zip.py");
+  const paths = files.map(path => path.replaceAll("\\", "/"));
+  const result = Bun.spawnSync(["python3", "-I", verifier, zipPath, artifactDir, artifactName], {
+    stdin: Buffer.from(JSON.stringify(paths)),
+    stderr: "pipe",
+  });
+  if (!result.success) fail(`Could not inspect release zip ${zipPath}: ${result.stderr.toString().trim()}`);
 }
 
 export const validateTimberbornModArtifact = (

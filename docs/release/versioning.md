@@ -2,6 +2,11 @@
 
 ## Automatic Mac playtests
 
+Building a ZIP requires `zip` and Python 3.8 or newer on the build machine.
+The [verifier](../../scripts/verify-release-zip.py) uses only the Python
+standard library. It reads each member directly, checks its CRC and compares
+its bytes with the staged files. Players do not need Python to install Wildfire.
+
 The [current Mac download](https://ustice.github.io/Timberborn-Wildfire/playtest/)
 points to a numbered prerelease. The Wildfire development automation on
 the Mac mini runs `bun run playtest:publish` after pushing changes and
