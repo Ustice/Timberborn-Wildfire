@@ -1445,3 +1445,21 @@ whether the originally exposed wanderers kept their workplaces. Compare by
 opening identity so births cannot hide losses. Older replays retain their
 frame-based summaries.
 Keep all saves and traces private.
+
+### Traffic during an active fire
+
+Set `WILDFIRE_TRAFFIC=1` on a player-package settlement trial that uses
+`watchRecovery`, for example the warehouse `paper-open-15` or `farm-burn`
+trial. The observer records the opening group from the first committed fire
+step. At each step it remembers the foot and head hazards for each outdoor
+beaver's tile and eight neighbors on that level. It reads the current path
+endpoint without requesting a route. It never changes a destination.
+
+The traffic audit runs after the scenario checks. To repeat just the count
+run `python3 -B scripts/qa/season/traffic.py TRIAL_FOLDER`. An entry requires
+a move from clear ground to a different tile that was hazardous at both
+samples. Unknown previous readings, building exits and danger that developed
+underfoot stay out of this count. The total is a lower bound. Between samples
+a worker may pass through danger or change tasks. The endpoint column shows
+the current path's last corner and a dash means no active path. Keep the
+trace private. Use uninstrumented runs for performance comparisons.
