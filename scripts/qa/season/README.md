@@ -1427,6 +1427,23 @@ Wildfire state, field orders and time at both checkpoints, as well as the
 individual piles. A second batch on reload fails even if the resulting
 amounts look right.
 
+To check the **last** unit, start with the settled save from the queue
+trial. The fixture leaves one dose on each side of the farm and one in
+the marked soil. It puts all three on the eve of expiry without editing
+the game's soil contamination levels.
+
+```sh
+bun scripts/qa/season/ash-dawn.ts QUEUE_ID last
+bun scripts/qa/season/ash-dawn.ts LAST_ID last-resume
+python3 -B scripts/qa/season/ash_expiry.py compare LAST_FOLDER LAST_RESUME_FOLDER
+```
+
+The observer checks the growth multiplier and saves the first step
+after removal, then steps 5, 30 and 90. The comparison checks the native
+soil layer at the original contaminated pile, the field order and a
+freshly worked dose on the marked tile. The beaver can arrive at
+different times after a reload.
+
 ### Demolish a flag before the gatherer returns
 
 Use the extracted Mac package and pin its compute bundle as for the

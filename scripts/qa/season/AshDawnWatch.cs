@@ -6,6 +6,7 @@ using Timberborn.CameraSystem;
 using Timberborn.TimeSystem;
 using UnityEngine;
 using Wildfire.Core;
+using Wildfire.Timberborn.Ash;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Runtime;
 
@@ -18,7 +19,9 @@ public sealed class AshDawnWatch(TimberbornFireRuntime runtime, FireSafetyField 
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("ash-dawn"));
-    private bool started;
+    private bool started, last;
+    private TimberbornAshFieldService ash;
+    private const int Clean = 271039, Tainted = 271042, Worked = 271296;
     private IDictionary due;
     private long queued = -1;
     private int frames;
@@ -36,13 +39,21 @@ public sealed class AshDawnWatch(TimberbornFireRuntime runtime, FireSafetyField 
         {
             started = true;
             startRevision = field.Revision;
-            deadline = Time.realtimeSinceStartup + 60;
-            due = (IDictionary)Read(Read(runtime, "_ashFieldService"), "_pendingDecayDays");
-            if (File.ReadAllText(FileAt("ash-dawn")) == "resume")
+            deadline = Time.realtimeSinceStartup + 100;
+            var mode = File.ReadAllText(FileAt("ash-dawn"));
+            last = mode is "last" or "last-resume";
+            ash = (TimberbornAshFieldService)Read(runtime, "_ashFieldService");
+            due = (IDictionary)Read(ash, "_pendingDecayDays");
+            if (mode is "resume" or "last-resume")
             {
                 CheckPending();
                 queued = field.Revision;
                 save("restored");
+            }
+            else if (last)
+            {
+                if (clock.DayNumber != 221 || due.Count != 0) throw new InvalidDataException("Wrong eve of final decay");
+                CheckGrowth(true);
             }
             else
             {
@@ -71,6 +82,23 @@ public sealed class AshDawnWatch(TimberbornFireRuntime runtime, FireSafetyField 
             speed.ChangeSpeed(1);
             return;
         }
+        if (last)
+        {
+            if (field.Revision == queued) return;
+            if (due.Count != 0) throw new InvalidDataException("Pending after final decay");
+            var elapsed = field.Revision - queued;
+            if (elapsed is 1 or 5 or 30 or 90)
+            {
+                if (elapsed <= frames) return;
+                frames = (int)elapsed;
+                if (elapsed is 1 or 30) CheckGrowth(false);
+                if (elapsed == 90) CheckGrowth(false, renewed: true);
+                save("soil-" + elapsed);
+                if (elapsed == 90) quit();
+                else speed.ChangeSpeed(3);
+            }
+            return;
+        }
         if (field.Revision < queued + 5) return;
         if (due.Count != 0) throw new InvalidDataException("Unsettled ash removal");
         if (++frames == 1) save("settled");
@@ -78,8 +106,28 @@ public sealed class AshDawnWatch(TimberbornFireRuntime runtime, FireSafetyField 
         if (frames == 38) quit();
     }
 
+    private void CheckGrowth(bool active, bool renewed = false)
+    {
+        foreach (int tile in new[] { Clean, Tainted, Worked })
+        {
+            bool present = active || (renewed && tile == Worked);
+            if (ash.TryGetEntry(tile, out var entry) != present)
+                throw new InvalidDataException($"Unexpected ash at {tile}");
+            float expected = present && tile != Tainted ? 1f + .1f / 3 : 1f;
+            if (Math.Abs(entry.GrowthMultiplier() - expected) > .00001f)
+                throw new InvalidDataException($"Wrong growth at {tile}");
+        }
+    }
+
     private void CheckPending()
     {
+        if (last)
+        {
+            if (clock.DayNumber != 222 || due.Count != 3 || !due.Contains(Clean) || !due.Contains(Tainted) || !due.Contains(Worked))
+                throw new InvalidDataException($"Missing final decay on day {clock.DayNumber} count={due.Count}");
+            CheckGrowth(true);
+            return;
+        }
         if (clock.DayNumber != 221 || due.Count != 2 || !due.Contains(269120) || !due.Contains(269121))
             throw new InvalidDataException($"Unexpected queued decay on day {clock.DayNumber} count={due.Count}");
     }

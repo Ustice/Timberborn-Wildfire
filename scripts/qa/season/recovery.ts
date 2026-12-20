@@ -79,7 +79,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   // Fresh comparison runs can use a new, explicitly pinned shader against
   // the same archived input. Continuations retain the parent shader.
   const comparison = (marker === "plant-surfaces" && (mode === "scar" || mode === "pine")) ||
-    (marker === "ash-dawn" && mode === "queue") || marker === "mist" || marker === "fan" || shower || marker === "brigade-panel" ||
+    (marker === "ash-dawn" && (mode === "queue" || mode === "last")) || marker === "mist" || marker === "fan" || shower || marker === "brigade-panel" ||
     marker === "bakery" || marker === "ash-loss" || surfaces || plots ||
     (survey && ["ordinary", "ash-only", "mismatch", "capacity", "clearance", "stacked", "stumps", "ordinary-before", "survey", "berries", "pair"].includes(mode)) ||
     (marker === "heat-view" && (mode === "air" || mode === "plume")) ||

@@ -4054,3 +4054,23 @@ delivered four water after eight more fire steps without reloading and
 nine after reloading. Each tank stayed full through another heat pulse.
 Returning the reserve to 40 let the next pulse trigger one spray. Both
 saves ended with three water and two spray steps remaining.
+
+### December 20 · The last unit of ash
+
+In Mac playtest .137, we advanced the ages of three single units on a
+copy of the day 221 farm. Loose fertile ash, a farmer’s applied dose
+and a contaminated pile were all due to expire at dawn. We left
+Timberborn’s soil contamination levels untouched. We ran through dawn
+and also reloaded a save with all three removals pending.
+
+Both clean tiles lost their +3.3% growth bonus on the first fire step
+after removal. The field order survived. A farmer applied a fresh unit
+by step 90 in both runs. Neither loose pile returned.
+
+| Fire steps after the dawn order | 0 | 1 | 5 | 30 | 90 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Soil contamination under the pile | 0.744 | 0.738 | 0.696 | 0.444 | 0 |
+
+The readings agreed to within 0.000001 after reload. The soil took
+time to clear after the pile disappeared. Recovery time can vary with
+conditions and other pollution sources.

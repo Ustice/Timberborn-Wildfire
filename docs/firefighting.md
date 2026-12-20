@@ -118,7 +118,7 @@ Use **Find fertile ash** or **Find contaminated ash** to visit a loose deposit. 
 
 If you demolish a flag or change a warehouse filter during delivery, the gatherer looks for another safe destination. A warehouse switching to ash needs its previous goods cleared first. If the gatherer has nowhere to deliver, look for a recovered goods pile near the worker.
 
-**Fertile ash** starts helping as soon as it settles at a growing plant’s roots. Each unit that decays reduces the bonus. Bare soil doesn’t store a bonus for later. Choose **Fertilize with ash** in Fields or Forestry and drag over a planting area, crop, tree or bush. Open the tool again to see maintained plots in gold, even between harvests. On stacked farms, lower the cutaway to see the floor you want.
+**Fertile ash** starts helping as soon as it settles at a growing plant’s roots. Each unit that decays reduces the bonus. When the last unit disappears, the bonus ends. Marked plots still request fresh ash. Choose **Fertilize with ash** in Fields or Forestry and drag over a planting area, crop, tree or bush. Open the tool again to see maintained plots in gold, even between harvests. On stacked farms, lower the cutaway to see the floor you want.
 
 Farmers and foresters bring one unit of fertile ash when planting or visit growing plants later. Clean ash already on the ground counts. Check the nearby farmhouse or forester for deliveries and district supply. Workers replenish depleted soil after harvest without a new mark. Gatherers leave the applied dose in place.
 
@@ -126,7 +126,7 @@ Shift-drag to remove marks or select a plant and choose **Stop fertilizing**. Th
 
 Select the plant after delivery to see its growth bonus. One unit gives **+3.3%** and three give **+10%**. In a [Folktails field test](qa/settlement-season.md#december-19--from-a-warehouse-fire-to-a-carrot-field), a farmer took ash straight from a Gatherer Flag and a gatherer refilled it before dawn.
 
-**Contaminated ash** can pollute soil while the pile is still there. Removing it stops that source, but polluted soil takes time to recover. Collect the ash before a flood washes it into the water. Each faction can process ten units with one water. Leave room for one badwater at the workshop.
+**Contaminated ash** can pollute soil while the pile is still there. Once the last unit decays or is gathered, that source stops. [Polluted soil recovers gradually](qa/settlement-season.md#december-20--the-last-unit-of-ash) if nothing else is polluting it. Collect the ash before a flood washes it into the water. Each faction can process ten units with one water. Leave room for one badwater at the workshop.
 
 - **Folktails** also need sunflower oil. Press one seed at a powered Gristmill, then select **Soap** at the Herbalist. A batch fills the Shower’s four-bar dish. Look for bubbles and **Clean Fur** (+1 wellbeing). A bar delivered during a wash waits for the next eligible visitor. An empty dish still gives Wet Fur.
 - **Iron Teeth** can select **Firefighting foam** at a powered Grease Factory. One batch makes four cartridges. Check that a Warden station has water too. Foam lets a Warden spray twice on one fill.
