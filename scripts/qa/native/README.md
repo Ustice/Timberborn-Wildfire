@@ -1,6 +1,6 @@
 # Native component checks
 
-Run `bun scripts/qa/native/check.ts` on the development Mac with Timberborn and Unity closed. The check needs a licensed Unity editor and the installed Timberborn 1.1.2.9 managed assemblies. Optional paths are `WILDFIRE_UNITY_EXECUTABLE` and `TIMBERBORN_MANAGED`. Each run writes a new directory under `artifacts/grove/native-*`. It never launches the game, deploys a mod or opens a settlement.
+Run `bun scripts/qa/native/check.ts` on the development Mac with Timberborn and Unity closed. The check needs a licensed Unity editor and the installed Timberborn 1.1.2.9 managed assemblies. Optional paths are `WILDFIRE_UNITY_EXECUTABLE` and `TIMBERBORN_MANAGED`. Each run writes a new directory under `artifacts/grove/native-*`. After all three phases and the independent audit pass, it keeps the logs, evidence and assembly hashes in `SHA256.txt` and removes its temporary `build` directory. Failed runs keep that directory for diagnosis. It never launches the game, deploys a mod or opens a settlement.
 
 By default the bench builds the project from source. To exercise a trusted extracted player build instead, set `WILDFIRE_QA_PACKAGE` to the folder containing `manifest.json`. The bench validates the folder, compiles against both supplied DLLs and checks the build copies byte for byte before opening Unity. Each editor process checks where both assemblies actually loaded. Unset the variable to return to source builds.
 

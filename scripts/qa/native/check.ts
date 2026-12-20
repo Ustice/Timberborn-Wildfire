@@ -1,6 +1,6 @@
 // Synthetic components only. Never install a mod, start the game or open player saves.
 import { requireIdle } from "../forest/mac-session";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { validateTimberbornModArtifact } from "../../release-package-validation";
@@ -59,3 +59,12 @@ for (const phase of ["save", "load", "verify"]) {
   console.log(text.split("\n").filter(line => line.startsWith("BENCH ")).join("\n"));
 }
 run(["python3", "-B", join(import.meta.dir, "audit.py"), output], { TIMBERBORN_MANAGED: managed });
+// Only the three editor processes need this private compilation. Keep
+// failure output intact and retain the exact assembly identities on success.
+const assemblies = ["Wildfire.Core", "Wildfire.Timberborn", "Wildfire.Timberborn.UnityTests"];
+const hashes = assemblies.map(name => {
+  const file = name + ".dll";
+  return new Bun.CryptoHasher("sha256").update(readFileSync(join(build, file))).digest("hex") + "  " + file;
+});
+writeFileSync(join(output, "SHA256.txt"), hashes.join("\n") + "\n");
+rmSync(build, { recursive: true });
