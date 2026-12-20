@@ -12,7 +12,7 @@ namespace Wildfire.Research;
 
 public sealed partial class AshWatch
 {
-    private bool clearance;
+    private bool clearance, stacked;
     private int placementStage;
     private BlockObject preview;
     private BlockObject site;
@@ -24,7 +24,7 @@ public sealed partial class AshWatch
         {
             output.GetComponent<PausableBuilding>().Pause();
             // Make one dry landing tile available in the planted grove.
-            ClearDeadOak(63);
+            if (!stacked) ClearDeadOak(63);
             var spec = templates.GetTemplate("Platform.IronTeeth").Blueprint.Specs.OfType<BlockObjectSpec>().Single();
             if (!validator.BlocksValid(spec, placement)) throw new InvalidDataException("Cannot place the test platform");
             preview = factory.CreateAsPreview(spec, null, placement);

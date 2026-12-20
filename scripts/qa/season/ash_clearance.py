@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 
 from ash import field, same_ash
+from district import world
 from check import Reading, check_archive, check_package, digest, require
 
 
@@ -19,9 +20,15 @@ def audit(folder, source):
     changes = {i: (a >> 9 & 63, b >> 9 & 63) for i, (a, b) in enumerate(zip(placed.air, cleared.air))
                if (a ^ b) & (63 << 9)}
     print("changes", changes)
-    require(field(hover) == field(cleared) == 41 and changes.pop(origin, None) == (1, 0)
-            and list(changes.values()) == [(0, 1)], "Expected one intact relocation")
-    require(next(iter(changes)) == 63 + 128 * (52 + 128 * 16), "Expected the cleared oak tile")
+    stacked = (folder/"collect-ash").read_text() == "stacked"
+    destination = 70 + 128 * (53 + 128 * 16) if stacked else 63 + 128 * (52 + 128 * 16)
+    require(field(hover) == field(cleared) == 41 and
+            changes == {origin: (1, 0), destination: (1, 2) if stacked else (0, 1)},
+            "Expected one intact relocation")
+    for name, tile in (("placed", origin), ("cleared", destination)):
+        snapshot = world(folder/(name+".timber"))["Singletons"]["WildfireRuntime"]["Snapshot"]
+        days = [row.split("\t")[-1] for row in snapshot.splitlines() if row.startswith(f"ASH\t{tile}\t")]
+        require(days == ["216"], "Moving ash reset its decay date")
 
 
 if __name__ == "__main__":
