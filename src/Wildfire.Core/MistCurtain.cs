@@ -23,16 +23,18 @@ public readonly record struct MistCurtain
 
     private int Left(int slot) => (Packed >> (slot * 2)) & 3;
 
+    // Recheck after resolving collisions with other field edits.
+    internal static bool NeedsSpray(ReadOnlySpan<MistColumn> strip)
+    {
+        foreach (var column in strip)
+            if (column.Exposed && (column.CanSettle || column.Hot)) return true;
+        return false;
+    }
+
     internal MistCurtain Advance(ReadOnlySpan<MistColumn> strip, List<FireSimChange> edits)
     {
         bool spray = !Active;
-        if (spray)
-        {
-            bool useful = false;
-            foreach (var column in strip)
-                if (column.Exposed && (column.CanSettle || column.Hot)) useful = true;
-            if (!useful) return default;
-        }
+        if (spray && !NeedsSpray(strip)) return default;
         int next = spray ? 2 : Steps - 1;
         int state = next << Shift;
         byte? water = spray ? (byte)1 : null;
