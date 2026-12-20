@@ -57,6 +57,44 @@ public sealed class AshGatheringAreaTests
         Assert.Equal(new NearbyAsh(1, 1, 2, 4), area.Read(Candidate(1, WildfireAshQuality.Tainted), tiles));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RemoteAshCannotChangeCountsGradeOrLocatorOrder(bool dense)
+    {
+        var grid = new FireGrid(8, 3, 2);
+        var clean = WildfireTransportFieldState.Empty with { Ash = 3 };
+        var transport = Enumerable.Repeat(clean.Pack(), grid.CellCount).ToArray();
+        var area = new AshGatheringArea(grid, 2, 0, 0, transport);
+        var tiles = new HashSet<Vector3Int>
+        {
+            new(3, 0, 0), new(1, 0, 0), new(2, 0, 1), new(4, 0, 0), new(5, 0, 0), new(6, 0, 0),
+            new(-1, 1, 0), new(8, 0, 0), new(0, 3, 0), new(0, 0, -1), new(1, 0, 2)
+        }.AsReadOnlyHashSet();
+        int upper = grid.ToIndex(2, 0, 1);
+        var entries = new[] { 1, 2, 3, 4, 5, 6, upper }.ToDictionary(i => i, i => Candidate(i));
+        if (dense)
+            for (int i = 7; i < upper; i++) entries.Add(i, Candidate(i));
+        entries[upper] = Candidate(upper, WildfireAshQuality.Tainted);
+        transport[upper] = (clean with { Ash = 2, AshContamination = 4 }).Pack();
+        transport[4] = 0;
+        transport[5] = (clean with { Source = true }).Pack();
+        transport[6] = transport[upper];
+
+        var survey = new AshSurvey(new NearbyAsh(1, 1, 3, 0));
+        var all = new AshGatheringArea.Search(area, tiles, entries, new(WildfireAshQuality.None, true, true));
+        while (all.TryNext(out var entry, out var deposit)) survey.Include(deposit, false, entry);
+        Assert.Equal((6, 2), (survey.Fertile, survey.Tainted));
+        Assert.Equal(1, survey.NearestFertile?.Index);
+        Assert.Equal(3, survey.Locate(WildfireAshQuality.Fertile)?.Index);
+
+        var onlyTainted = new AshGatheringArea.Search(area, tiles, entries, new(WildfireAshQuality.Tainted, true, true));
+        Assert.True(onlyTainted.TryNext(out var selected, out var site));
+        Assert.Equal(upper, selected.CellIndex);
+        Assert.Equal(new NearbyAsh(upper, 1, 2, 4), site);
+        Assert.False(onlyTainted.TryNext(out _, out _));
+    }
+
     [Fact]
     public void CountUnitsAndLocateEachGradeWithoutTakingFertilizerFromLivingPlants()
     {

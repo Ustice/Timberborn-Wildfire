@@ -17,6 +17,10 @@ internal readonly record struct NearbyAsh(int Index, int DistanceSquared, byte S
 
 internal readonly record struct AshGatheringArea(FireGrid Grid, int X, int Y, int Z, IReadOnlyList<uint> Transport)
 {
+    internal int? IndexOf(Vector3Int tile) =>
+        (uint)tile.x < Grid.Width && (uint)tile.y < Grid.Height && (uint)tile.z < Grid.Depth
+            ? Grid.ToIndex(tile.x, tile.y, tile.z) : null;
+
     internal NearbyAsh? AtCenter(TimberbornAshFieldEntry entry) =>
         ReadCurrent(entry) is { DistanceSquared: 0 } deposit && deposit.Loose(entry) is { Strength: > 0 } loose
             ? loose : null;
@@ -28,6 +32,61 @@ internal readonly record struct AshGatheringArea(FireGrid Grid, int X, int Y, in
         if ((uint)entry.CellIndex >= Grid.CellCount) return null;
         var (x, y, z) = Grid.FromIndex(entry.CellIndex);
         return tiles.Contains(new Vector3Int(x, y, z)) ? ReadCurrent(entry) : null;
+    }
+
+    // A flag in a burned forest should only probe its own outline. On a
+    // nearly clean map it's cheaper to check the few deposits instead.
+    // Keep both enumerators unboxed and scoped to one survey or job search.
+    internal struct Search
+    {
+        private readonly AshGatheringArea _area;
+        private readonly ReadOnlyHashSet<Vector3Int> _tiles;
+        private readonly AshCandidates _candidates;
+        private readonly Dictionary<int, TimberbornAshFieldEntry>? _lookup;
+        private HashSet<Vector3Int>.Enumerator _positions;
+        private Dictionary<int, TimberbornAshFieldEntry>.ValueCollection.Enumerator _entries;
+
+        internal Search(AshGatheringArea area, ReadOnlyHashSet<Vector3Int> tiles,
+            Dictionary<int, TimberbornAshFieldEntry> entries, AshCandidates candidates) : this()
+        {
+            _area = area;
+            _tiles = tiles;
+            _candidates = candidates;
+            if (entries.Count == 0 || entries.Count < tiles.Count)
+                _entries = entries.Values.GetEnumerator();
+            else
+            {
+                _lookup = entries;
+                _positions = tiles.GetEnumerator();
+            }
+        }
+
+        internal bool TryNext(out TimberbornAshFieldEntry entry, out NearbyAsh deposit)
+        {
+            if (_lookup is null)
+            {
+                while (_entries.MoveNext())
+                {
+                    entry = _entries.Current;
+                    if (!_candidates.Accepts(entry.Quality) || _area.Read(entry, _tiles) is not { } found) continue;
+                    deposit = found;
+                    return true;
+                }
+            }
+            else
+            {
+                while (_positions.MoveNext())
+                {
+                    if (_area.IndexOf(_positions.Current) is not { } index || !_lookup.TryGetValue(index, out entry) ||
+                        !_candidates.Accepts(entry.Quality) || _area.ReadCurrent(entry) is not { } found) continue;
+                    deposit = found;
+                    return true;
+                }
+            }
+            entry = default;
+            deposit = default;
+            return false;
+        }
     }
 
     private NearbyAsh? ReadCurrent(TimberbornAshFieldEntry entry)

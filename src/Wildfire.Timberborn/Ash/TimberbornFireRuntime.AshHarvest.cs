@@ -17,9 +17,7 @@ public sealed partial class TimberbornFireRuntime
     internal AshDepositReading? LooseAshAt(Vector3Int tile)
     {
         if (!IsWildfireEnabled() || GatheringArea(tile) is not { } area ||
-            (uint)tile.x >= area.Grid.Width || (uint)tile.y >= area.Grid.Height || (uint)tile.z >= area.Grid.Depth)
-            return null;
-        int index = area.Grid.ToIndex(tile.x, tile.y, tile.z);
+            area.IndexOf(tile) is not { } index) return null;
         if (!_ashFieldService.TryGetEntry(index, out var entry) || area.AtCenter(entry) is not { } loose)
             return null;
         return new(loose.Strength, loose.Contamination > 0, entry.UpdatedDayNumber, entry.DecayInterval);
@@ -29,9 +27,9 @@ public sealed partial class TimberbornFireRuntime
     {
         if (!IsWildfireEnabled() || GatheringArea(center) is not { } area) return null;
         var survey = new AshSurvey(previous);
-        foreach (var entry in _ashFieldService.Entries.Values)
+        var search = _ashFieldService.Search(area, tiles, new(WildfireAshQuality.None, true, true));
+        while (search.TryNext(out var entry, out var deposit))
         {
-            if (area.Read(entry, tiles) is not { } deposit) continue;
             var (x, y, z) = area.Grid.FromIndex(deposit.Index);
             survey.Include(deposit, ProtectedFertilizer(x, y, z, deposit.Contamination), entry);
         }
@@ -49,9 +47,9 @@ public sealed partial class TimberbornFireRuntime
         NearbyAsh? best = null;
         AshTripSurvey? trips = null;
         long revision = FireObservationRevision;
-        foreach (var candidate in _ashFieldService.Entries.Values)
+        var search = _ashFieldService.Search(area, tiles, candidates);
+        while (search.TryNext(out var candidate, out var deposit))
         {
-            if (!candidates.Accepts(candidate.Quality) || area.Read(candidate, tiles) is not { } deposit) continue;
             deposit = deposit.Loose(candidate);
             if (deposit.Strength == 0) continue;
             if (!failedRoutes.Prefer(deposit, best, revision)) continue;

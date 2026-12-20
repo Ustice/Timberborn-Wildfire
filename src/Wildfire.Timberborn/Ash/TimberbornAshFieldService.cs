@@ -1,3 +1,5 @@
+using Timberborn.Common;
+using UnityEngine;
 using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Ash;
@@ -32,6 +34,9 @@ public sealed class TimberbornAshFieldService
     }
 
     public IReadOnlyDictionary<int, TimberbornAshFieldEntry> Entries => _entries;
+
+    internal AshGatheringArea.Search Search(AshGatheringArea area, ReadOnlyHashSet<Vector3Int> tiles,
+        AshCandidates candidates) => new(area, tiles, _entries, candidates);
 
     // This view follows the same lifetime as Entries. Only ash is indexed.
     // The native water level can change independently on every check.
