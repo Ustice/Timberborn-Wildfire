@@ -4,7 +4,8 @@
     "Blueprints#append": [
       "Buildings/FireResponse/WardenStation.IronTeeth.blueprint",
       "Buildings/FireResponse/HeatSensor.IronTeeth.blueprint",
-      "Buildings/FireResponse/AirQualitySensor.IronTeeth.blueprint"
+      "Buildings/FireResponse/AirQualitySensor.IronTeeth.blueprint",
+      "Buildings/FireResponse/SmokeFan.IronTeeth.blueprint"
     ]
   }
 }

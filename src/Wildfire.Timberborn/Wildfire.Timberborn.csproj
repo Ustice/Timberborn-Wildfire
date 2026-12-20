@@ -123,6 +123,7 @@
       <Private>false</Private>
     </Reference>
     <Reference Include="Timberborn.BuildingRange"><HintPath>$(TimberbornManagedPath)/Timberborn.BuildingRange.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Timberborn.MechanicalSystem"><HintPath>$(TimberbornManagedPath)/Timberborn.MechanicalSystem.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.BlockObjectAccesses"><HintPath>$(TimberbornManagedPath)/Timberborn.BlockObjectAccesses.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Timberborn.BlockSystem">
       <HintPath>$(TimberbornManagedPath)/Timberborn.BlockSystem.dll</HintPath>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256" viewBox="0 0 56 56">
+  <defs>
+    <path id="blade" d="M19 24Q8 18 13 12Q16 9 21 12L21 22Z"/>
+    <g id="fan" fill="currentColor">
+      <path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" d="M10 38L6 47H36L32 38M40 20H48Q54 20 52 15Q51 13 48 14M41 26H51M40 32H46Q51 32 50 36Q49 39 46 38"/>
+      <circle cx="21" cy="25" r="17" fill="none" stroke="currentColor" stroke-width="2.4"/>
+      <circle cx="21" cy="25" r="2.6"/>
+      <use xlink:href="#blade"/><use xlink:href="#blade" transform="rotate(72 21 25)"/>
+      <use xlink:href="#blade" transform="rotate(144 21 25)"/><use xlink:href="#blade" transform="rotate(216 21 25)"/>
+      <use xlink:href="#blade" transform="rotate(288 21 25)"/>
+    </g>
+  </defs>
+  <use xlink:href="#fan" color="#201608" opacity=".88" y="1.8"/>
+  <use xlink:href="#fan" color="#e5c581"/>
+</svg>
