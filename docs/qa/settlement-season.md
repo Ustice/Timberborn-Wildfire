@@ -3714,3 +3714,27 @@ the six tiles during either run. Across the whole colony, each run
 recorded two contaminated smoke observations on one resident. This
 comparison measures street conditions and fallout. The effect on
 commuters still needs a busier crossing.
+
+### December 20 · Saving while ash decays
+
+The [day-boundary trial](../../scripts/qa/season/README.md#save-while-ash-is-due-to-decay)
+uses a copy of the Iron Teeth farm with a fertilized kohlrabi plot.
+The observer moved the clock near dawn, aged two existing piles to
+their first decay and added two fresh deposits near the plot. On Mac
+Experimental .126, day 221 began with two removals queued at fire
+step 2380. The game saved before the next fire step applied them.
+
+| Site | At save | Five steps later | Five steps after reloading |
+| --- | ---: | ---: | ---: |
+| First pile due | 2 | 1 | 1 |
+| Second pile due | 3 | 2 | 2 |
+| Worked soil | 1 | 1 | 1 |
+| Fresh fertile ash | 3 | 3 | 3 |
+| Fresh contaminated ash, grade 5 | 3 | 3 | 3 |
+
+Reloading issued no second batch. The serialized fire state, fertilizer
+orders and game clock matched at both checkpoints. The worked dose
+retained its original day and each older pile advanced its decay date
+once. This exercises a save during the short interval before settlement.
+The ages and day fraction were set on a private copy to reach that
+interval without waiting fifteen days.

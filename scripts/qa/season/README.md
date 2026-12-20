@@ -1371,6 +1371,31 @@ loss from the field against native hands and inventory. Reload each
 checkpoint with the pair archive ID and `pair-outbound` or `pair-pending`
 on the same package.
 
+### Save while ash is due to decay
+
+Use the pinned Iron Teeth day 220 checkpoint from the marked plots trial
+and the same player package in both runs. Set `WILDFIRE_QA_PACKAGE`,
+`WILDFIRE_QA_BRANCH=experimental` and `WILDFIRE_GROVE_SHADER_SHA256`
+before launching.
+
+```sh
+bun scripts/qa/season/ash-dawn.ts PLOTS_ID queue
+bun scripts/qa/season/ash-dawn.ts QUEUE_ID resume
+python3 -B scripts/qa/season/ash_dawn.py compare QUEUE_FOLDER RESUME_FOLDER
+```
+
+The first run advances the day fraction on a temporary copy and ages
+two loose piles to just before their first loss. It adds clean and
+contaminated ash on either side of a previously fertilized plot. Compare
+`night.png` with `field.png` at dawn. Look for a brown square of worked
+soil above two irregular patches, pale on the left and green on the right.
+
+The observer pauses when both removals are queued, saves and continues
+for five fire steps. The second run loads that save. Check the full
+Wildfire state, field orders and time at both checkpoints, as well as the
+individual piles. A second batch on reload fails even if the resulting
+amounts look right.
+
 ### Demolish a flag before the gatherer returns
 
 Use the extracted Mac package and pin its compute bundle as for the

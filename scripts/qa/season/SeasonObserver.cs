@@ -47,6 +47,7 @@ public sealed class SeasonConfiguration : Configurator
         Bind<SoapWatch>().AsSingleton();
         Bind<CropWatch>().AsSingleton();
         Bind<AshWatch>().AsSingleton();
+        Bind<AshDawnWatch>().AsSingleton();
         Bind<ShaftWatch>().AsSingleton();
         Bind<WarehouseFarm>().AsSingleton();
         Bind<MillWatch>().AsSingleton();
@@ -61,7 +62,7 @@ public sealed class SeasonConfiguration : Configurator
 public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparationFragment bellPanel, GameLoader loader, SpeedManager speed, FireSafetyField field,
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, WarehouseGate gate, OrchardWatch orchard, GroveBurn burn,
     IdleFireWatch idle, BadtideSoap soapTrial, BrigadePanelWatch brigade, SparkWatch sparks, PlatformWatch platform, ShaftWatch shaft, MillWatch mill,
-    AshWatch ash, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
+    AshWatch ash, AshDawnWatch ashDawn, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
     ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, PlayerClock playerClock, PlantSurfaceWatch surfaces, BellReviewWatch consent, WardenShiftWatch shift, HarvestCollision harvest
 #if MIST_TRIAL
     , MistWatch mist
@@ -116,6 +117,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
 #endif
             if (brigade.Active) { brigade.Observe(Checkpoint, speed, Quit, field.Revision, bellPanel); return; }
             if (sparks.BakeryTrial) { sparks.ObserveBakery(Checkpoint, speed, Quit, field.Revision, playerClock); return; }
+            if (ashDawn.Active) { ashDawn.Observe(Checkpoint, Quit); return; }
             if (ash.DestinationTest) { ash.ObserveDestination(Checkpoint, speed, Quit, field.Revision); return; }
             if (harvest.Active) { harvest.Observe(Checkpoint, Quit); return; }
             if (surfaces.Active) { surfaces.Observe(Checkpoint, Quit); return; }
