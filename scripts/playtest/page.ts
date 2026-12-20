@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.134", "A full Gatherer Flag now names the ash filling it. Hover over the count for storage help. Haulers need a warehouse that accepts the ash already at the flag."],
   ["0.1.0.133", "Try aiming a Smoke Fan into a wall or a Misting Tower over water. Move the preview back to a clear street and check that the warning disappears."],
   ["0.1.0.130", "Can you spot scorched roofs and trees at settlement zoom, both in daylight and after dark? Zoom in to check the bark, boards and painted trim."],
   ["0.1.0.129", "Select a Fire Bell while a volunteer brings unused water back. The (+1) beside Water at bell means one bucket is on the way. Try Show volunteer after reloading."],

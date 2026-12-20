@@ -68,6 +68,12 @@ internal static class AshFlagBench
             ["Carrying.Carry"] = "Carrying: {0}",
             ["Wildfire.Fertilizer.Carried"] = "{0} × Fertile ash",
             ["Wildfire.Ash.Stored"] = "Stock {0}/{1}",
+            ["Wildfire.Ash.Full"] = "Mixed {0}/{1}",
+            ["Wildfire.Ash.FullFertile"] = "Fertile {0}/{1}",
+            ["Wildfire.Ash.FullTainted"] = "Tainted {0}/{1}",
+            ["Wildfire.Ash.FullHelp"] = "Store either",
+            ["Wildfire.Ash.FullFertileHelp"] = "Store fertile",
+            ["Wildfire.Ash.FullTaintedHelp"] = "Store tainted",
             ["Wildfire.Ash.Grades"] = "Clean {0} dirty {1}",
             ["Wildfire.Ash.Range"] = "Range",
             ["Wildfire.Ash.FindFertile"] = "Find {0}",
@@ -141,6 +147,20 @@ internal static class AshFlagBench
         Require(Refresh() == "", "A deposit outside the current terrain range remained visible");
         tiles.Add(new Vector3Int(3, 3, 1));
         Require(Refresh() == "Stock 0/20", "A newly accessible deposit remained hidden");
+        // A warehouse accepting the requested grade cannot clear a flag
+        // already filled with the other one. Check both orders and a mix.
+        priority.PrioritizeGatherable(Choice("FertileAshField"));
+        store.GiveProduced(new GoodAmount("ContaminatedAsh", 20));
+        Require(Refresh() == "Tainted 20/20" && panel.StorageTip().Contains("Store tainted"), "Wrong full flag grade");
+        store.TakeConsumed(new GoodAmount("ContaminatedAsh", 1));
+        Require(Refresh() == "Stock 19/20" && !panel.StorageTip().Contains("Store tainted"), "Stale full warning");
+        store.GiveProduced(new GoodAmount("FertileAsh", 1));
+        Require(Refresh() == "Mixed 20/20" && panel.StorageTip().Contains("Store either"), "Lost mixed stock");
+        store.TakeConsumed(new GoodAmount("ContaminatedAsh", 19));
+        store.GiveProduced(new GoodAmount("FertileAsh", 19));
+        priority.PrioritizeGatherable(Choice("ContaminatedAshField"));
+        Require(Refresh() == "Fertile 20/20" && panel.StorageTip().Contains("Store fertile"), "Stale priority warning");
+        store.TakeConsumed(new GoodAmount("FertileAsh", 20));
         priority.PrioritizeGatherable(Choice("BlueberryBush"));
         Require(Refresh() == "Stock 0/20" && panel.StorageTip().Contains("Plants first"), "Stale automatic order");
         priority.PrioritizeGatherable(Choice("ContaminatedAshField"));

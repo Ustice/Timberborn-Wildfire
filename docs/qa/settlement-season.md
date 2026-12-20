@@ -3992,3 +3992,16 @@ The finished fan reached five air cells at 50 HP, with four path tiles
 in the outline. The tower still covered six paths. Its operator waited
 at a reserve of 200, fetched four water when permitted and spent one
 on a spray with the reserve at 40.
+
+### December 20 · Empty warehouse beside a full flag
+
+In the [Iron Teeth grove](../../scripts/qa/season/README.md), an empty
+Medium Warehouse accepted fertile ash. The Gatherer Flag prioritized
+fertile ash but held 20 contaminated ash. On both Mac playtests .130
+and .133 all 41 loose units remained after 55 fire steps.
+
+Changing just the warehouse filter to contaminated ash let the haulers
+clear the flag. At step 111 the warehouse held all 20 contaminated
+units. The flag held one fertile ash and the ground held 40. This
+reproduces the inventory mismatch in [#96](https://github.com/Ustice/Timberborn-Wildfire/issues/96)
+in a separate settlement with available haulers.

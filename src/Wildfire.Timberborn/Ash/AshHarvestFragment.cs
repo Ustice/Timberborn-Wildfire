@@ -36,7 +36,16 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
     private string? _workerKey;
 
     private readonly record struct FlagReading(int Fertile, int Tainted, int IncomingFertile, int IncomingTainted,
-        WildfireAshQuality Priority, bool PlantsFirst, AshSurvey? Ground);
+        WildfireAshQuality Priority, bool PlantsFirst, AshSurvey? Ground)
+    {
+        internal int Stock => Fertile + Tainted;
+        internal bool Full => Stock >= FertileAshOutput.Capacity;
+
+        // The order controls the next pickup, never what haulers must move.
+        internal string StorageKey => !Full ? "Wildfire.Ash.Stored" :
+            Fertile == 0 ? "Wildfire.Ash.FullTainted" :
+            Tainted == 0 ? "Wildfire.Ash.FullFertile" : "Wildfire.Ash.Full";
+    }
 
     public AshHarvestFragment(ILoc loc, NativeResourceCoordinator resources, TimberbornFireRuntime runtime,
         ResourceMarker marker, ITooltipRegistrar tips, InformationalRowsFactory rows)
@@ -144,22 +153,20 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         _shown = reading;
         _stock.Refresh();
 
-        int stock = reading.Fertile + reading.Tainted;
         int reserved = reading.IncomingFertile + reading.IncomingTainted;
         var ground = reading.Ground.GetValueOrDefault();
         bool nearby = ground.Fertile + ground.Tainted > 0;
         bool selected = priority != WildfireAshQuality.None;
-        bool collecting = selected || stock > 0 || reserved > 0 || nearby;
+        bool collecting = selected || reading.Stock > 0 || reserved > 0 || nearby;
         _root.style.display = collecting ? DisplayStyle.Flex : DisplayStyle.None;
         ShowDeposit(_clean, ground.MoreFertile ? "Wildfire.Ash.NextFertile" : "Wildfire.Ash.FindFertile", ground.Fertile);
         ShowDeposit(_tainted, ground.MoreTainted ? "Wildfire.Ash.NextTainted" : "Wildfire.Ash.FindTainted", ground.Tainted);
         if (!collecting) return;
 
         _status.style.display = DisplayStyle.Flex;
-        bool full = stock >= FertileAshOutput.Capacity;
-        _status.text = _loc.T(full ? "Wildfire.Ash.Full" : "Wildfire.Ash.Stored", stock, FertileAshOutput.Capacity);
+        _status.text = _loc.T(reading.StorageKey, reading.Stock, FertileAshOutput.Capacity);
         if (reserved > 0) _status.text += " · " + _loc.T("Wildfire.Ash.Reserved", reserved);
-        string? warning = full ? null :
+        string? warning = reading.Full ? null :
             reading.Ground is null ? "Wildfire.Ash.Unavailable" : priority switch
             {
                 WildfireAshQuality.Fertile when ground.Fertile == 0 && reading.IncomingFertile == 0 => "Wildfire.Ash.NoFertile",
@@ -174,6 +181,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
     {
         if (_shown is not { } reading) return string.Empty;
         var grades = _loc.T("Wildfire.Ash.Grades", reading.Fertile, reading.Tainted);
+        if (reading.Full) return grades + "\n" + _loc.T(reading.StorageKey + "Help");
         return reading.Priority == WildfireAshQuality.None
             ? grades + "\n" + _loc.T(reading.PlantsFirst ? "Wildfire.Ash.PlantsFirst" : "Wildfire.Ash.Choose")
             : grades;

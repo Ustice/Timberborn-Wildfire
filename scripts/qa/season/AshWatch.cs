@@ -71,7 +71,8 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
         var mode = File.ReadAllText(Path.Combine(GroveDrill.Directory, "collect-ash"));
         removeStumps = mode == "stumps";
         bool defaults = mode is "clearance" or "stacked" or "capacity" or "stumps" or "ash-only" or "ordinary" or "ordinary-before" or "ordinary-return";
-        Survey = mode is "clearance" or "stacked" or "capacity" or "stumps" or "ash-only" or "survey" or "berries" or "ordinary" or "ordinary-before";
+        mismatch = mode == "mismatch";
+        Survey = mismatch || mode is "clearance" or "stacked" or "capacity" or "stumps" or "ash-only" or "survey" or "berries" or "ordinary" or "ordinary-before";
         filling = mode == "cleanup-range";
         bool cleanup = filling || mode is "cleanup" or "cleanup-return" or "berries";
         if (cleanup) good = "ContaminatedAsh";
@@ -201,6 +202,7 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
     public void Sample(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
     {
         if (clearance) { CheckClearance(checkpoint, speed, quit, revision); return; }
+        if (mismatch) { CheckMismatch(checkpoint, speed, quit, revision); return; }
         if (capacity) { CheckCapacity(checkpoint, speed, quit, revision); return; }
         if (team != null) { team.Observe(checkpoint, speed, quit, revision); return; }
         if (Survey && Inspect(speed)) return;

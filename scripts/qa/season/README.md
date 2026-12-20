@@ -1377,6 +1377,14 @@ reopens it. Check that the flag reports full through the break and refills
 one freed slot. Compare stock-1.png (ash only) with stock-5.png (mixed
 grades and berries). The last checkpoint adds test goods to check layout.
 
+Run `bun scripts/qa/season/ash.ts GROVE mismatch` with the same parent
+to check hauling. The disposable flag starts with 20 contaminated ash,
+prioritizing fertile ash. The observer empties the nearby Medium Warehouse
+of its 64 kohlrabies and sets it to accept fertile ash. After 55 steps it
+changes only the warehouse filter. Compare the two screenshots and saves.
+All 20 contaminated units must reach storage and the flag must start
+bringing in fertile ash without any change in priority.
+
 Run `bun scripts/qa/season/ash.ts GROVE clearance` with a pinned package.
 The observer pauses gathering, clears one dead oak on bare soil and holds
 a platform preview over one unit of fertile ash. It then places the unfinished platform on that tile. Compare

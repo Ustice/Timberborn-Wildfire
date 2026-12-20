@@ -61,7 +61,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   const shower = marker === "soap" && ["check", "suds", "visitors", "herbalist"].includes(mode) && Bun.env.WILDFIRE_QA_PACKAGE;
   const soapChain = marker === "soap" && packagedSoap(previous, mode);
   const surfaces = marker === "platform" && (mode === "scorch" || mode === "scorch-finished");
-  const survey = marker === "collect-ash" && ["ordinary", "ash-only", "capacity", "clearance", "stacked", "stumps", "ordinary-before", "ordinary-return", "survey", "survey-return", "berries", "pair", "pair-outbound", "pair-pending"].includes(mode);
+  const survey = marker === "collect-ash" && ["ordinary", "ash-only", "mismatch", "capacity", "clearance", "stacked", "stumps", "ordinary-before", "ordinary-return", "survey", "survey-return", "berries", "pair", "pair-outbound", "pair-pending"].includes(mode);
   const sparkPanel = marker === "factory" && mode === "hold" && Bun.env.WILDFIRE_SPARK_WATCH === "1" &&
     Bun.env.WILDFIRE_QA_PACKAGE;
   if (sparkPanel && !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)
@@ -81,7 +81,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   const comparison = (marker === "plant-surfaces" && (mode === "scar" || mode === "pine")) ||
     (marker === "ash-dawn" && mode === "queue") || marker === "mist" || marker === "fan" || shower || marker === "brigade-panel" ||
     marker === "bakery" || marker === "ash-loss" || surfaces || plots ||
-    (survey && ["ordinary", "ash-only", "capacity", "clearance", "stacked", "stumps", "ordinary-before", "survey", "berries", "pair"].includes(mode)) ||
+    (survey && ["ordinary", "ash-only", "mismatch", "capacity", "clearance", "stacked", "stumps", "ordinary-before", "survey", "berries", "pair"].includes(mode)) ||
     (marker === "heat-view" && (mode === "air" || mode === "plume")) ||
     (marker === "warden-shift" && (["watch", "idle"].includes(mode) || needsWardenBundle(mode))) ||
     marker === "factory-day" || marker === "bell-review" || marker === "bell-backup" || (marker === "bell-spread" && mode === "seeded") ||
