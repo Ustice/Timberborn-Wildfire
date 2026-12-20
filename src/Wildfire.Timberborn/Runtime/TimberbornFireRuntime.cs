@@ -1410,20 +1410,8 @@ public sealed partial class TimberbornFireRuntime :
             ReadModelQuality: null);
     }
 
-    private void QueueDecayedAshRemoval(TimberbornAshFieldCollectionRemoval removal)
-    {
-        byte ashAmount = TimberbornAshFieldService.StrengthToAshUnits(removal.StrengthRemoved);
-        if (ashAmount == 0)
-        {
-            return;
-        }
-
-        _fireSystem?.RegisterChange(
-            new FireSimChange(
-                CellIndex: removal.CellIndex,
-                RemoveAsh: ashAmount),
-            "ash_day_decay");
-    }
+    private void QueueDecayedAshRemoval(TimberbornAshFieldCollectionRemoval removal) =>
+        _fireSystem?.RegisterChange(TimberbornAshFieldService.DecayChange(removal), "ash_day_decay");
 
     private int CurrentDayNumber()
     {

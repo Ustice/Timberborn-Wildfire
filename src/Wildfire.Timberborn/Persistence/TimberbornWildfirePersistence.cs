@@ -254,6 +254,7 @@ public static class TimberbornWildfirePersistenceCodec
             var simulation = owned.CaptureSimulation();
             ash.RestoreSnapshot(simulation.Tick, snapshot.AshField, dayNumber);
             ash.SyncFromTransportFields(simulation.Tick, simulation.TransportFields, dayNumber);
+            ash.RestorePendingDecay(simulation.Tick, dayNumber, simulation.PendingChanges);
             return;
         }
         ash.RestoreSnapshot(snapshot.FireSim?.Tick ?? 0, snapshot.AshField, dayNumber);

@@ -47,6 +47,49 @@ public sealed class AshPersistenceReconciliationTests
     }
 
     [Fact]
+    public void ReloadBetweenDayDecayAndTheNextFireStepDoesNotAgeTheSurvivingAshTwice()
+    {
+        // A worked dose under two loose units and a slower, contaminated pile.
+        static uint[] Tiles(byte clean, byte tainted) =>
+        [
+            (WildfireTransportFieldState.Empty with { Ash = clean }).Pack(),
+            (WildfireTransportFieldState.Empty with { Ash = tainted, AshContamination = 5 }).Pack()
+        ];
+        var live = new TimberbornAshFieldService();
+        live.RecordApplication(0);
+        live.SyncFromTransportFields(36, Tiles(3, 3), 5);
+        live.SyncFromTransportFields(37, Tiles(3, 3), 36);
+        var queue = new List<FireSimChange>();
+        live.ApplyDayDecay(37, 36, removal => queue.Add(new(removal.CellIndex,
+            RemoveAsh: TimberbornAshFieldService.StrengthToAshUnits(removal.StrengthRemoved))));
+        Assert.Equal([new FireSimChange(0, RemoveAsh: 2), new FireSimChange(1, RemoveAsh: 1)], queue.ToArray());
+
+        var save = Wildfire.Timberborn.Tests.OwnedMaterialPersistenceTests.Fixture();
+        var material = save.OwnedMaterial!;
+        var simulation = material.CaptureSimulation() with { TransportFields = Tiles(3, 3), PendingChanges = queue.ToArray() };
+        save = save with { AshField = live.SaveSnapshot(), OwnedMaterial = new(simulation, material.Bindings, material.History) };
+        var copy = TimberbornWildfirePersistenceCodec.Decode(TimberbornWildfirePersistenceCodec.Encode(save));
+        var loaded = new TimberbornAshFieldService();
+        TimberbornWildfirePersistenceCodec.RestoreAshState(loaded, copy, 36);
+        var restored = copy.OwnedMaterial!.CaptureSimulation();
+        Assert.Equal(simulation.PendingChanges, restored.PendingChanges);
+        loaded.SyncFromTransportFields(37, restored.TransportFields, 36);
+        Assert.Equal(live.SaveSnapshot().Entries, loaded.SaveSnapshot().Entries);
+        loaded.ApplyDayDecay(37, 36, _ => Assert.Fail("Requeued a saved decay edit"));
+
+        // Both simulations apply the same two queued edits on their next step.
+        live.SyncFromTransportFields(38, Tiles(1, 2), 36);
+        loaded.SyncFromTransportFields(38, Tiles(1, 2), 36);
+        Assert.Equal(0, loaded.ApplyDayDecay(38, 36).DecayedAshCellCount);
+        Assert.Equal(live.SaveSnapshot().Entries, loaded.SaveSnapshot().Entries);
+        Assert.Empty(loaded.WorkedSoil);
+        Assert.Equal(35, loaded.Entries[0].UpdatedDayNumber);
+        Assert.Equal(35, loaded.Entries[1].UpdatedDayNumber);
+        Assert.Equal(0, loaded.ApplyDayDecay(39, 49).DecayedAshCellCount);
+        Assert.Equal(1, loaded.ApplyDayDecay(40, 50).DecayedAshCellCount);
+    }
+
+    [Fact]
     public void EmptyAuthoritativeTransportCannotResurrectSavedCollectibleAsh()
     {
         TimberbornAshFieldService restored = new();
