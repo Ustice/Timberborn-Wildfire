@@ -16,7 +16,7 @@ namespace Wildfire.Research;
 // Sample the previous field near outdoor residents. The live observation
 // buffers can change in place. Never infer a pre-existing fire from a later
 // reading, or ask the pathfinder for routes while observing native traffic.
-internal sealed class TrafficWatch(EntityRegistry entities, FireSafetyField field)
+internal sealed class TrafficWatch(EntityRegistry entities, FireSafetyField field, TrafficBypass bypass)
 {
     private BehaviorManager[] residents;
     private Dictionary<Vector3Int, string> previous = new(), current = new();
@@ -47,7 +47,10 @@ internal sealed class TrafficWatch(EntityRegistry entities, FireSafetyField fiel
             var walker = b.GetComponent<Walker>();
             string end = "-";
             if (!walker.Stopped() && walker.PathCorners.Count > 0)
+            {
+                bypass?.Observe(tick, i, walker, risks);
                 end = Site(Vector3Int.FloorToInt(walker.PathCorners[walker.PathCorners.Count - 1].Position));
+            }
             previous.TryGetValue(tile, out var prior);
             rows.Add($"{tick}\t{i}\t{tile.x},{tile.z},{tile.y}\t{current[tile]}\t{prior ?? "-"}\t{end}\t{b.RunningBehavior.Name ?? "-"}\t{b.RunningExecutor.Name ?? "-"}");
         }
@@ -60,5 +63,9 @@ internal sealed class TrafficWatch(EntityRegistry entities, FireSafetyField fiel
         }
     }
 
-    public void Finish() => File.WriteAllLines(Path.Combine(GroveDrill.Directory, "traffic.tsv"), rows);
+    public void Finish()
+    {
+        File.WriteAllLines(Path.Combine(GroveDrill.Directory, "traffic.tsv"), rows);
+        bypass?.Finish();
+    }
 }

@@ -67,10 +67,11 @@ export async function watchRecovery(previous: string, source: string, seal: stri
     throw new Error("Pin the player compute bundle for the spark panel check");
   if ((plots && Bun.env.WILDFIRE_QA_PACKAGE) || soapChain || shower || surfaces || survey || sparkPanel || playerTrials.has(marker)) stagePlayerObserver(path, "season");
   else stageResponse(path, "season");
-  const traffic = Bun.env.WILDFIRE_TRAFFIC === "1";
-  if (traffic) {
+  const traffic = Bun.env.WILDFIRE_TRAFFIC;
+  const traceTraffic = traffic === "1" || traffic === "bypass";
+  if (traceTraffic) {
     if (!existsSync(join(path, "player-package.json"))) throw new Error("Traffic sampling needs a player trial");
-    writeFileSync(join(path, "traffic"), "1");
+    writeFileSync(join(path, "traffic"), traffic);
   }
   prepare?.(join(path, "probe"));
   const bundle = "ComputeShaders/wildfire_compute_mac";
@@ -93,7 +94,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, audit), path, source],
     { stdout: "inherit", stderr: "inherit" });
   if (!result.success) throw new Error("Recovery audit failed");
-  if (traffic) {
+  if (traceTraffic) {
     const report = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "traffic.py"), path],
       { stdout: "inherit", stderr: "inherit" });
     if (!report.success) throw new Error("Traffic audit failed");

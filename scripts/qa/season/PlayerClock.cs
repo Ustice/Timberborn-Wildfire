@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using Timberborn.EntitySystem;
+using Timberborn.Navigation;
 using Timberborn.SingletonSystem;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireSafety;
@@ -13,7 +14,8 @@ namespace Wildfire.Research;
 // Player builds omit routine per-step logs. Observe the same committed event as
 // normal gameplay and write once after the final checkpoint. Never synthesize ticks.
 public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField field,
-    ITimberbornWindProvider wind, WarehouseGate gate, IdleFireWatch idle, EntityRegistry entities) : ILoadableSingleton, IUnloadableSingleton
+    ITimberbornWindProvider wind, WarehouseGate gate, IdleFireWatch idle, EntityRegistry entities,
+    INavigationService navigation) : ILoadableSingleton, IUnloadableSingleton
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
     private readonly List<(long Update, uint Tick)> steps = new(1024);
@@ -32,7 +34,10 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
         if (windSamples != null || File.Exists(Path.Combine(GroveDrill.Directory, "bakery")) ||
             File.Exists(Path.Combine(GroveDrill.Directory, "cooling")) ||
             File.Exists(Path.Combine(GroveDrill.Directory, "warden-shift"))) cooling = new CoolingWatch(field);
-        if (File.Exists(Path.Combine(GroveDrill.Directory, "traffic"))) traffic = new TrafficWatch(entities, field);
+        string trafficMode = Path.Combine(GroveDrill.Directory, "traffic");
+        if (File.Exists(trafficMode))
+            traffic = new TrafficWatch(entities, field,
+                File.ReadAllText(trafficMode) == "bypass" ? new TrafficBypass(navigation) : null);
         observingPost = File.Exists(Path.Combine(GroveDrill.Directory, "waterfalls-post"));
         update = typeof(TimberbornFireRuntime).GetField("_gameUpdateId", Private)
             ?? throw new MissingFieldException("Fire update counter unavailable");
