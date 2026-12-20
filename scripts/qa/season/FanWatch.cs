@@ -34,6 +34,8 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
     private Transform rotor;
     private Quaternion previous;
     private bool stopped;
+    private Workplace wheelPost;
+    private Worker[] crew;
     private byte grade;
     private float deadline;
 
@@ -49,7 +51,15 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             wheel.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
             stopped = mode.StartsWith("stop", StringComparison.Ordinal);
             grade = mode.EndsWith("-clean", StringComparison.Ordinal) ? (byte)0 : (byte)5;
-            if (stopped) wheel.GetComponent<PausableBuilding>().Pause();
+            if (mode is not ("wheel" or "share" or "resume"))
+            {
+                // Pausing the wheel releases its crew, changing traffic
+                // on the street under test. Pause only the fan in the control.
+                wheelPost = wheel.GetComponent<Workplace>();
+                crew = wheelPost.AssignedWorkers.ToArray();
+                if (crew.Length == 0) throw new InvalidDataException("Wheel is unstaffed");
+                if (stopped) fan.GetComponent<PausableBuilding>().Pause();
+            }
             if (mode is "share" or "resume")
             {
                 drive = wheel.GetComponent<PausableBuilding>();
@@ -102,6 +112,8 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             coast = 1;
             return;
         }
+        if (wheelPost.NumberOfAssignedWorkers != crew.Length || wheelPost.AssignedWorkers.Except(crew).Any())
+            throw new InvalidDataException("Wheel crew changed during the crossing");
         if (step < 4) return;
         if (stopped != (fan.Power == 0)) throw new InvalidDataException("Unexpected fan power");
         // A rising canal can shorten the line after the first reading.

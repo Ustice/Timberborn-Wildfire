@@ -1561,7 +1561,9 @@ two counts or infer exposure on skipped tiles.
 With the local player package and shader pinned, run `fan.ts <trial> wheel`
 on the sealed day 216 opening to save a powered crossing. Use its archived
 trial ID as the parent for `run` and `stop` (contaminated smoke), then
-`run-clean` and `stop-clean`. Only the stop cases pause the power wheel.
+`run-clean` and `stop-clean`. The stop cases pause only the fan.
+Pausing the wheel can send its workers onto the road under test. Both runs
+must keep the same crew assigned to the wheel. Their movements may differ.
 
 Inspect `wheel.png` for the selected fan's flow arrow at the end of the
 air stream. The range fill should stay on the road even if the arrow
@@ -1584,10 +1586,13 @@ Compare smoke exposure against total beaver samples separately on the road
 and the two outlet tiles. Keep this trace private.
 
 For partial power use `share` with the same opening. A 500 HP Numbercruncher
-and 50 HP fan share the 300 HP wheel. The trial pauses the wheel after
+and 50 HP fan share a Large Power Wheel. The trial pauses the wheel after
 the first fractional movement and saves after four stopped observations.
 Use this trial as parent for `resume`. It checks the saved fraction with
 power off before resuming the wheel. Check that both consumers share the
-wheel's network and account for all demand. At 300 HP supplied against
-550 HP demand, the fan runs at 545 thousandths of rated power. The first
-two eligible strokes should leave 90 and 180 thousandths.
+wheel's network and account for all demand. Use actual output, which depends
+on how many of the four workers are inside and their movement bonuses.
+Wait for three steady readings before dosing and reject power changes during
+a stroke. At 300 HP supplied against 550 HP demand, the fan runs at 545
+thousandths of rated power. Its first stroke leaves 90 thousandths. At
+315 HP after reload the next stroke would leave 236.

@@ -14,7 +14,7 @@ public sealed partial class FanWatch
 {
     private PausableBuilding drive;
     private MechanicalNode load;
-    private int startingCredit, held, suppliedAt;
+    private int startingCredit, held, suppliedAt, supply, steady;
 
     private SmokeFan BuildStreet()
     {
@@ -55,19 +55,24 @@ public sealed partial class FanWatch
             }
             return;
         }
-        if (fan.Power == 0 && suppliedAt == 0) return;
+        if (fan.Power == 0 && suppliedAt == 0) { steady = 0; return; }
         var wheel = drive.GetComponent<MechanicalNode>();
         var graph = node.Graph;
         int input = node.Actuals.PowerInput;
         int demand = load.Actuals.PowerInput;
         if (graph == null || graph != wheel.Graph || graph != load.Graph ||
-            graph.PowerSupply != 300 || wheel.Actuals.PowerOutput != graph.PowerSupply ||
+            graph.PowerSupply <= 0 || wheel.Actuals.PowerOutput != graph.PowerSupply ||
             input != 50 || demand != load.GetComponent<MechanicalNodeSpec>().PowerInput ||
             graph.PowerDemand != input + demand || graph.PowerDemand <= graph.PowerSupply ||
             graph.PowerEfficiency != (float)graph.PowerSupply / graph.PowerDemand)
             throw new InvalidDataException($"Expected one shared wheel, got output={wheel.Actuals.PowerOutput} fan={input} load={demand}");
         if (suppliedAt == 0)
         {
+            // The wheel's 300 HP is nominal. Up to four workers arrive at
+            // different times and their movement bonuses scale actual output.
+            if (credit != startingCredit) throw new InvalidDataException("Fan moved before the test plume");
+            if (supply != graph.PowerSupply) { supply = graph.PowerSupply; steady = 0; }
+            if (++steady < 3 || 2 * fan.Power % FanDraft.FullPower == 0) return;
             TraceOutlet();
             var data = IncidentWatch.ReadField(field);
             var p = air[0];
@@ -78,6 +83,7 @@ public sealed partial class FanWatch
             suppliedAt = step;
             return;
         }
+        if (graph.PowerSupply != supply) throw new InvalidDataException("Wheel output changed during the stroke");
         if (credit == startingCredit && step - suppliedAt <= 10) return;
         if (credit != (startingCredit + 2 * fan.Power) % FanDraft.FullPower)
             throw new InvalidDataException("Expected exactly one fractional advance");

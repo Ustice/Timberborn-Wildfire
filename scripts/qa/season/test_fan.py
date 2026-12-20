@@ -66,17 +66,24 @@ class FanTest(TestCase):
     def test_compare_checks_reload_and_same_package_and_colony(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
-            with ZipFile(root / "wheel.timber", "w") as save:
-                save.writestr("world.json", json.dumps({"Entities": [{
-                    "Template": "Wildfire.SmokeFan.IronTeeth",
-                    "Components": {"Wildfire.SmokeFan": {"Fraction": 125}}
-                }]}))
+            def save(path, stopped=False, wheel_paused=False, operator="worker"):
+                entities = [
+                    {"Template": "LargePowerWheel.IronTeeth", "Id": "wheel",
+                     "Components": {"PausableBuilding": {"Paused": wheel_paused}}},
+                    {"Template": "Wildfire.SmokeFan.IronTeeth",
+                     "Components": {"Wildfire.SmokeFan": {"Fraction": 125}, "PausableBuilding": {"Paused": stopped}}},
+                    {"Template": "BeaverAdult", "Id": "other", "Components": {"Worker": {"Workplace": "wheel"}}},
+                    {"Template": "BeaverAdult", "Id": operator, "Components": {"Worker": {"Workplace": "wheel"}}},
+                ]
+                with ZipFile(path, "w") as archive:
+                    archive.writestr("world.json", json.dumps({"Entities": entities}))
+            save(root / "wheel.timber")
             data = (root / "wheel.timber").read_bytes()
             run, stop = root / "run", root / "stop"
             for trial in run, stop:
                 (trial / "copy").mkdir(parents=True)
                 (trial / "copy" / (trial.name + ".timber")).write_bytes(data)
-                (trial / "after.timber").write_bytes(data)
+                save(trial / "after.timber", stopped=trial == stop)
                 (trial / "player-dispatch.tsv").write_text("".join(f"{3*i}\t{i}\n" for i in range(7, 41)))
                 (trial / "wind.tsv").write_text("".join(f"{i}\t1\t0\t0.6\n" for i in range(7, 41)))
                 (trial / "fan").write_text(trial.name)
@@ -85,6 +92,17 @@ class FanTest(TestCase):
                 (trial / "game.log").write_text("FAN start credit=125 rotor=(1,2,3)\n" +
                                                 self.log(1000 if trial == run else 0))
             self.assertEqual(set(compare(run, stop)), {"run", "stop"})
+            after = stop / "after.timber"
+            save(after, stopped=True, wheel_paused=True)
+            with self.assertRaisesRegex(ValueError, "wheel state"):
+                compare(run, stop)
+            save(after, stopped=True, operator="replacement")
+            with self.assertRaisesRegex(ValueError, "crew changed"):
+                compare(run, stop)
+            save(after)
+            with self.assertRaisesRegex(ValueError, "fan state"):
+                compare(run, stop)
+            save(after, stopped=True)
             wind = stop / "wind.tsv"
             original_wind = wind.read_text()
             wind.write_text(original_wind.replace("15\t1\t0", "15\t0\t1"))
@@ -137,8 +155,16 @@ class FanTest(TestCase):
             resumed = f"FAN start credit=90 rotor=(0,0,0)\n{held}\n{shared} before=90 after=180\n"
             log.write_text(resumed)
             self.assertEqual(audit(trial, partial), dict(before=90, after=180))
+            # A different crew can supply a different fraction after reloading.
+            boosted = resumed.replace("supply=300", "supply=315").replace("power=545", "power=573")
+            log.write_text(boosted.replace("after=180", "after=236"))
+            save(after, 236, False)
+            self.assertEqual(audit(trial, partial), dict(before=90, after=236))
+            save(after, 180, False)
             for reason, change in [("Fraction", ("start credit=90", "start credit=0")),
                                    ("share of power", ("power=545", "power=1000")),
+                                   ("overloaded wheel", ("supply=300", "supply=550")),
+                                   ("overloaded wheel", ("supply=300", "supply=0")),
                                    ("overloaded wheel", ("demand=550", "demand=650")),
                                    ("overloaded wheel", ("load=500", "load=600")),
                                    ("stroke after load", ("after=180", "after=90")),

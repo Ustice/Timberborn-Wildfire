@@ -30,7 +30,8 @@ public sealed class SmokeFanPowerTests
         var actuals = New("MechanicalSystem.MechanicalNodeActuals");
         Set(node, "<Actuals>k__BackingField", actuals);
         Set(node, "<Graph>k__BackingField", graph);
-        Set(node, "_blockableObject", New("BlockingSystem.BlockableObject"));
+        var blocker = New("BlockingSystem.BlockableObject");
+        Set(node, "_blockableObject", blocker);
 
         var fan = Activator.CreateInstance(Mod("Fan.SmokeFan"), new object?[] { null })!;
         Set(fan, "_node", node);
@@ -40,7 +41,18 @@ public sealed class SmokeFanPowerTests
         Assert.Equal(0, Get(fan, "Power"));
         Set(graph, "<PowerSupply>k__BackingField", supply);
         Assert.Equal(545, Get(fan, "Power"));
+        Set(graph, "<PowerSupply>k__BackingField", supply / 2);
+        Assert.Equal(273, Get(fan, "Power"));
+        Set(graph, "<PowerSupply>k__BackingField", supply + 15);
+        Assert.Equal(573, Get(fan, "Power"));
         Set(graph, "<PowerDemand>k__BackingField", input);
+        Assert.Equal(1000, Get(fan, "Power"));
+        // The native pause switch blocks the consumer. Keep the shaft and
+        // demand live to catch a fan that responds only to network efficiency.
+        var pause = New("Buildings.PausableBuilding", (object?)null);
+        Call(blocker, "Block", pause);
+        Assert.Equal(0, Get(fan, "Power"));
+        Call(blocker, "Unblock", pause);
         Assert.Equal(1000, Get(fan, "Power"));
         Set(actuals, "<PowerInput>k__BackingField", 0);
         Assert.Equal(0, Get(fan, "Power"));

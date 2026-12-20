@@ -11,17 +11,24 @@ from district_weather import match_plume_wind
 from traffic import audit as audit_traffic, street_passages, windows
 
 
-def fraction(path, *, paused=None):
+def saved_drive(path, *, stopped=False, wheel_paused=None):
     with ZipFile(path) as save:
         world = json.loads(save.read("world.json"))
-    if paused is not None:
-        wheel, = (e["Components"] for e in world["Entities"] if e["Template"] == "LargePowerWheel.IronTeeth")
-        require(wheel.get("PausableBuilding", {}).get("Paused", False) is paused, "Wrong saved wheel state")
-        require(any(e["Template"] == "Numbercruncher.IronTeeth" for e in world["Entities"]), "Missing power load")
+    wheel, = (e for e in world["Entities"] if e["Template"] == "LargePowerWheel.IronTeeth")
     fan, = (e["Components"] for e in world["Entities"] if e["Template"] == "Wildfire.SmokeFan.IronTeeth")
+    require(fan.get("PausableBuilding", {}).get("Paused", False) is stopped, "Wrong saved fan state")
+    paused = wheel["Components"].get("PausableBuilding", {}).get("Paused", False)
+    require(paused is bool(wheel_paused), "Wrong saved wheel state")
+    crew = set()
+    if wheel_paused is not None:
+        require(any(e["Template"] == "Numbercruncher.IronTeeth" for e in world["Entities"]), "Missing power load")
+    else:
+        crew = {e["Id"] for e in world["Entities"]
+                if e["Components"].get("Worker", {}).get("Workplace") == wheel["Id"]}
+        require(crew, "Wheel is unstaffed")
     result = fan["Wildfire.SmokeFan"]["Fraction"]
     require(0 <= result < 1000, "Invalid fan fraction")
-    return result
+    return result, crew
 
 
 def score(samples, powered, grade):
@@ -33,7 +40,7 @@ def score(samples, powered, grade):
                 s["tick"] == samples[0]["tick"] + i, "Skipped fire step")
         require(s["reach"] == reach and s["grade"] == grade, "Outlet or smoke grade changed")
         require(s["emitted"] == (5 if i < 30 and i % 5 == 0 else 0), "Unequal smoke dose")
-        require(s["power"] == (1000 if powered else 0), "Wheel did not hold the requested power")
+        require(s["power"] == (1000 if powered else 0), "Fan did not hold the requested power")
         require(0 <= s["near"] <= 14 and 0 <= s["downstream"] <= 7 * (reach - 2), "Impossible smoke reading")
         require(0 <= s["outlet"] <= 3, "Invalid outlet risk")
         require(len(s["road"]) == 4 and all(0 <= v <= 3 for v in s["road"]), "Invalid path readings")
@@ -63,31 +70,34 @@ def audit(trial, source):
         require(re.search(r"^FAN paid step=\d+ power=1000 input=50 reach=[4-7]$", log, re.MULTILINE),
                 "Expected 50 HP on a working shaft with a clear outlet")
         require((trial / "fan.png").is_file(), "Missing live fan view")
-        return dict(fraction=fraction(trial / "ready.timber"))
+        credit, _ = saved_drive(trial / "ready.timber")
+        return dict(fraction=credit)
     if mode in ("share", "resume"):
         resume = mode == "resume"
         shared = re.findall(r"^FAN shared supply=(\d+) demand=(\d+) fan=(\d+) load=(\d+) power=(\d+) "
                             r"before=(\d+) after=(\d+)$", log, re.M)
         require(len(shared) == 1, "Expected one shared stroke")
         supply, demand, fan, load, power, before, after = map(int, shared[0])
-        require(supply == 300 and fan == 50 and demand == fan + load and demand > supply,
+        require(0 < supply < demand and fan == 50 and load == 500 and demand == fan + load,
                 "Expected the fan and Numbercruncher on one overloaded wheel")
         require(power == round(supply * 1000 / demand), "Wrong share of power")
         partial = 2 * power % 1000
-        initial = fraction(source, paused=True) if resume else 0
-        require(partial and initial == (partial if resume else 0), "Missing partial stroke")
+        initial = saved_drive(source, wheel_paused=True)[0] if resume else 0
+        require(partial and (not resume or initial), "Missing partial stroke")
         require(before == initial and f"FAN start credit={initial} " in log, "Fraction not restored")
-        final = fraction(trial / ("after.timber" if resume else "partial.timber"), paused=not resume)
+        final, _ = saved_drive(trial / ("after.timber" if resume else "partial.timber"), wheel_paused=not resume)
         require(final == after == (initial + partial) % 1000, "Unexpected stroke after load")
-        held = f"FAN held=4 credit={partial} power=0"
+        held = f"FAN held=4 credit={initial if resume else final} power=0"
         require(log.count(held) == log.count("FAN shared ") == 1 and (log.index(held) < log.index("FAN shared ")) == resume,
                 "Expected one shared stroke and four stopped steps in order")
         return dict(before=initial, after=final)
     require(mode in ("run", "stop", "run-clean", "stop-clean"), "Unknown fan treatment")
-    initial = fraction(source)
+    initial, crew = saved_drive(source)
     require(f"FAN start credit={initial} " in log, "Fraction not restored")
-    require(fraction(trial / "after.timber") == initial, "Unexpected fractional change at constant full or zero power")
     powered = mode.startswith("run")
+    final, assigned = saved_drive(trial / "after.timber", stopped=not powered)
+    require(assigned == crew, "Wheel crew changed")
+    require(final == initial, "Unexpected fractional change at constant full or zero power")
     grade = 0 if mode.endswith("-clean") else 5
     return score(list(records(log)), powered, grade)
 
