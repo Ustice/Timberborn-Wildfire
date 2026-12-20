@@ -3467,3 +3467,23 @@ left the saved queue empty. The clock, fire field and water stocks
 held steady. A fresh confirmation with backup enabled queued one
 order. The birch caught on step 16321. This checks the planning
 warning and ignition, with no claim about a volunteer's route.
+
+### Finding a response post from the Fire risk view
+
+On Mac Experimental 0.1.0.121 we cleared the selection before each
+click. In the paused Folktails colony, **Check posts** located a bell
+without volunteers. Allowing a staffed pump to participate and enabling
+tank backup moved the bell to **On watch**. The survey showed 794 green
+tiles and four pickup tiles. Both buttons centered the bell at level 4.
+
+In the Iron Teeth trial, the first version selected the station at
+level 16 but left it off screen at close zoom. Using the building's
+own camera target centered the station both with five water and after
+we withheld the five units. In both colonies the target projected to
+(0.50, 0.50) in the viewport before and after the readiness change.
+
+The empty station reported the shortage. After ignition the district
+delivered at step 14. The Warden put out the oak at 20, returned at 24
+and had five water in stock again at 31. The oak retained 13 fuel at 60.
+Each colony had one post. A separate Unity check exercised cycling two
+posts with no visible tiles, an incomplete survey and demolition.
