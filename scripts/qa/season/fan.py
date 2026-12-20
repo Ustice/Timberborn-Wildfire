@@ -1,21 +1,95 @@
-"""Confirm saved shaft state independently from runtime readings."""
+"""Check power, input dose, and potential crossing windows in native fan trials."""
+import hashlib
 import json
+import re
 from pathlib import Path
 import sys
 from zipfile import ZipFile
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
 
 
 def fraction(path):
     with ZipFile(path) as save:
         world = json.loads(save.read("world.json"))
     fan, = (e["Components"] for e in world["Entities"] if e["Template"] == "Wildfire.SmokeFan.IronTeeth")
-    return fan["Wildfire.SmokeFan"]["Fraction"]
+    result = fan["Wildfire.SmokeFan"]["Fraction"]
+    require(0 <= result < 1000, "Invalid fan fraction")
+    return result
 
 
-trial = Path(sys.argv[1])
-mode = (trial / "fan").read_text()
-state = fraction(trial / ("ready.timber" if mode == "wheel" else "after.timber"))
-assert 0 <= state < 1000
-if mode == "stop":
-    assert state == fraction(Path(sys.argv[2]))
-print("FAN verified", mode, state)
+def windows(rows, direction):
+    """Probe one path tile per fire step. This does not measure actual trips."""
+    travel = range(4) if direction == 1 else range(3, -1, -1)
+    return sum(all(rows[t + dt][tile] < 2 for dt, tile in enumerate(travel))
+               for t in range(1, len(rows) - 3))
+
+
+def score(samples, powered, grade):
+    require(len(samples) == 20, "Incomplete fan trace")
+    reach = samples[0]["reach"]
+    require(4 <= reach <= 7, "Fan stops before the crossing")
+    for i, s in enumerate(samples):
+        require(s["sample"] == i and s["revision"] == samples[0]["revision"] + i, "Skipped fire step")
+        require(s["reach"] == reach and s["grade"] == grade, "Outlet or smoke grade changed")
+        require(s["emitted"] == (6 if i < 18 and i % 3 == 0 else 0), "Unequal smoke dose")
+        require(s["power"] == (1000 if powered else 0), "Wheel did not hold the requested power")
+        require(0 <= s["near"] <= 21 and 0 <= s["downstream"] <= 7 * (reach - 3), "Impossible smoke reading")
+        require(len(s["road"]) == 4 and all(0 <= v <= 3 for v in s["road"]), "Invalid path readings")
+    require(any(s["angle"] > 0 for s in samples) == powered, "Rotor does not follow shaft power")
+    near = sum(s["near"] for s in samples)
+    require(near > 0, "No plume reached the intake")
+    road = [s["road"] for s in samples]
+    return dict(reach=reach, near=near, downstream=sum(s["downstream"] for s in samples),
+                east=windows(road, 1), west=windows(road, -1))
+
+
+def records(log):
+    for line in log.splitlines():
+        if line.startswith("FAN sample="):
+            fields = dict(pair.split("=") for pair in line.split()[1:])
+            yield {k: list(map(int, v.split(","))) if k == "road" else int(v) for k, v in fields.items()}
+
+
+def audit(trial, source):
+    mode = (trial / "fan").read_text()
+    log = (trial / "game.log").read_text()
+    require("SEASON failed" not in log and "Exception:" not in log, "Native failure")
+    if mode == "wheel":
+        require(re.search(r"^FAN paid step=\d+ power=1000 input=50 reach=[4-7]$", log, re.MULTILINE),
+                "Expected 50 HP on a working shaft with a clear outlet")
+        require((trial / "fan.png").is_file(), "Missing live fan view")
+        return dict(fraction=fraction(trial / "ready.timber"))
+    require(mode in ("run", "stop", "run-clean", "stop-clean"), "Unknown fan treatment")
+    initial = fraction(source)
+    require(f"FAN start credit={initial} " in log, "Fraction not restored")
+    require(fraction(trial / "after.timber") == initial, "Unexpected fractional change at constant full or zero power")
+    powered = mode.startswith("run")
+    grade = 0 if mode.endswith("-clean") else 5
+    return score(list(records(log)), powered, grade)
+
+
+def compare(first, second):
+    package = json.loads((first / "player-package.json").read_text())
+    require(package and package == json.loads((second / "player-package.json").read_text()),
+            "Different player packages")
+    results, sources = {}, set()
+    for trial in (first, second):
+        source = trial / "copy" / (trial.name + ".timber")
+        sources.add(hashlib.sha256(source.read_bytes()).digest())
+        mode = (trial / "fan").read_text()
+        results[mode] = audit(trial, source)
+    require(len(sources) == 1, "Different starting settlements")
+    require(set(results) in ({"run", "stop"}, {"run-clean", "stop-clean"}), "Expected matching on/off trials")
+    require(len({r["reach"] for r in results.values()}) == 1, "Different outlet distances")
+    return results
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "compare":
+        print(compare(Path(sys.argv[2]), Path(sys.argv[3])))
+    else:
+        print("FAN verified", audit(Path(sys.argv[1]), Path(sys.argv[2])))

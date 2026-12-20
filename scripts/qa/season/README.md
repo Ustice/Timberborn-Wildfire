@@ -1525,3 +1525,16 @@ exact tile entered. A successful query is a candidate at that instant.
 The field can change before arrival. A failed search rules out only the
 tested paths. The observer cannot establish whether a replacement path
 would preserve special entrance or transport behavior.
+
+### Iron Teeth smoke fan
+
+With the local player package and shader pinned, run `fan.ts <trial> wheel`
+on the sealed day 216 opening to save a powered crossing. Use its archived
+trial ID as the parent for `run` and `stop` (contaminated smoke), then
+`run-clean` and `stop-clean`. Only the stop cases pause the power wheel.
+
+Use `python3 -B scripts/qa/season/fan.py compare <run-dir> <stop-dir>` for
+each pair. The audit checks the same starting save, packaged files, outlet
+length and six equal smoke doses. Compare smoke at the crossing and farther
+down the outlet together. East and west count possible starts across four
+tiles at one tile per fire step. Actual beaver trips require separate observation.

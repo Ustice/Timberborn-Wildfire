@@ -27,7 +27,13 @@ public sealed class FanWatch(DistrictWatch district, EntityRegistry entities, Fi
     private SmokeFan fan;
     private string mode;
     private long revision = -1;
-    private int frame, step, sample, coast, crossing, outlet;
+    private int frame, step, sample, coast, reach;
+    private readonly Vector3Int[] air = new Vector3Int[FanDraft.Reach];
+    private readonly int[] road = new int[4];
+    private Transform rotor;
+    private Quaternion previous;
+    private bool stopped;
+    private byte grade;
     private float deadline;
 
     public void Observe(Action<string> checkpoint, Action quit)
@@ -40,11 +46,15 @@ public sealed class FanWatch(DistrictWatch district, EntityRegistry entities, Fi
             if (!fan) throw new InvalidDataException("No smoke fan");
             var wheel = entities.Entities.Single(e => e.GetComponent<TemplateSpec>()?.TemplateName == "LargePowerWheel.IronTeeth");
             wheel.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
-            if (mode == "stop") wheel.GetComponent<PausableBuilding>().Pause();
+            stopped = mode.StartsWith("stop", StringComparison.Ordinal);
+            grade = mode.EndsWith("-clean", StringComparison.Ordinal) ? (byte)0 : (byte)5;
+            if (stopped) wheel.GetComponent<PausableBuilding>().Pause();
             selection.Select(fan);
             camera.RestoreState(new CameraState(new Vector3(70.5f, 16, 57), .5f, 6, 39));
             Debug.Log("FAN coverage " + string.Join(",", fan.GetComponent<FanRange>().GetBlocksInRange()));
-            Debug.Log("FAN rotor=" + (fan.Transform.Find("#Finished/Rotor") != null));
+            rotor = fan.Transform.Find("#Finished/Rotor");
+            if (!rotor) throw new InvalidDataException("Missing fan rotor");
+            Debug.Log($"FAN start credit={fan.Draft.Remainder} rotor={rotor.position}");
             speed.ChangeSpeed(mode == "wheel" ? 3 : 1);
             deadline = Time.realtimeSinceStartup + 130;
         }
@@ -52,7 +62,8 @@ public sealed class FanWatch(DistrictWatch district, EntityRegistry entities, Fi
         if (frame == 30) FrameWatch.Screenshot(FileAt("wheel.png"));
         if (coast != 0)
         {
-            if (++coast == 14) FrameWatch.Screenshot(FileAt("fan.png"));
+            if (++coast == 14)
+                FrameWatch.Screenshot(FileAt("fan.png"));
             if (coast == 36) quit();
             return;
         }
@@ -63,8 +74,9 @@ public sealed class FanWatch(DistrictWatch district, EntityRegistry entities, Fi
         if (step % 15 == 1) Debug.Log($"FAN step={step} power={fan.Power} input={node.Actuals.PowerInput} efficiency={node.PowerEfficiency}");
         if (mode == "wheel")
         {
-            if (fan.Power == 0 || frame < 32) return;
-            Debug.Log($"FAN paid step={step} power={fan.Power}");
+            if (fan.Power != FanDraft.FullPower || frame < 32) return;
+            TraceOutlet();
+            Debug.Log($"FAN paid step={step} power={fan.Power} input={node.Actuals.PowerInput} reach={reach}");
             checkpoint("ready");
             selection.Unselect();
             camera.RestoreState(new CameraState(new Vector3(70.5f, 16, 56.5f), .45f, 4, 30));
@@ -72,28 +84,59 @@ public sealed class FanWatch(DistrictWatch district, EntityRegistry entities, Fi
             return;
         }
         if (step < 4) return;
-        if ((mode == "run") != (fan.Power > 0)) throw new InvalidDataException("Unexpected fan power");
-        var data = IncidentWatch.ReadField(field);
-        var grid = new FireGrid(data.Width, data.Height, data.Depth);
-        var line = new int[7];
-        for (int i = 0; i < line.Length; ++i)
+        if (stopped != (fan.Power == 0)) throw new InvalidDataException("Unexpected fan power");
+        if (sample == 0)
         {
-            int index = grid.ToIndex(70, 57 + i, 17);
-            var gas = WildfireTransportFieldState.Unpack(data.TransportFields[index]);
-            line[i] = gas.Smoke;
-            if (gas.Smoke > 0 && gas.SmokeContamination != 5) throw new InvalidDataException("Mixed grade");
-            if (i < 3) crossing += gas.Smoke;
-            else outlet += gas.Smoke;
+            TraceOutlet();
+            previous = rotor.localRotation;
         }
-        Debug.Log($"FAN sample={sample} power={fan.Power} smoke={string.Join(",", line)}");
-        if (sample < 12 && sample % 2 == 0)
-            for (int x = 69; x <= 71; ++x)
-                for (int y = 57; y <= 59; ++y)
-                    runtime.RegisterChange(new FireSimChange(grid.ToIndex(x, y, 17), SetSmoke: 3, SetSmokeContamination: 5));
-        if (++sample < 16) return;
-        Debug.Log($"FAN repeated crossing={crossing} outlet={outlet}");
+        RecordStreet();
+        if (++sample < 20) return;
         checkpoint("after");
         quit();
+    }
+
+    private void TraceOutlet()
+    {
+        reach = fan.GetComponent<FanRange>().Trace(air);
+        if (reach < 4) throw new InvalidDataException("Fan does not reach past crossing");
+        for (int i = 0; i < reach; i++)
+            if (air[i] != new Vector3Int(70, 57 + i, 17)) throw new InvalidDataException("Fan faces away from road");
+    }
+
+    private void RecordStreet()
+    {
+        var data = IncidentWatch.ReadField(field);
+        var grid = new FireGrid(data.Width, data.Height, data.Depth);
+        var hazards = new WalkHazards(grid, data.Cells, data.TransportFields);
+        for (int i = 0; i < road.Length; i++)
+        {
+            var feet = new WalkPoint(69 + i, 58, 16);
+            var cause = hazards.Inspect(feet)?.Hazard;
+            if (cause is RouteHazard.Heat or RouteHazard.Flames)
+                throw new InvalidDataException("Cannot isolate smoke on a burning road");
+            road[i] = hazards.Risk(feet);
+        }
+        int near = 0, downstream = 0, emitted = 0;
+        for (int i = 0; i < reach; ++i)
+        {
+            var p = air[i];
+            int index = grid.ToIndex(p.x, p.y, p.z);
+            var gas = WildfireTransportFieldState.Unpack(data.TransportFields[index]);
+            if (gas.Smoke > 0 && gas.SmokeContamination != grade) throw new InvalidDataException("Mixed grade");
+            if (i < 3) near += gas.Smoke;
+            else downstream += gas.Smoke;
+            // Add a fixed mass at the intake. Never overwrite residual smoke or
+            // put new smoke over the wheel or the outlet being measured.
+            if (i > 1 || sample >= 18 || sample % 3 != 0) continue;
+            if (gas.Smoke > 4) throw new InvalidDataException("Cannot supply equal smoke doses");
+            runtime.RegisterChange(new FireSimChange(index, SetSmoke: (byte)(gas.Smoke + 3), SetSmokeContamination: grade));
+            emitted += 3;
+        }
+        int angle = Mathf.RoundToInt(Quaternion.Angle(previous, rotor.localRotation));
+        previous = rotor.localRotation;
+        Debug.Log($"FAN sample={sample} revision={revision} power={fan.Power} angle={angle} reach={reach} " +
+            $"grade={grade} emitted={emitted} near={near} downstream={downstream} road={string.Join(",", road)}");
     }
 }
 #endif

@@ -27,8 +27,9 @@ public sealed class FanRange : BaseComponent, IBuildingWithRange
 
     public string RangeName => "Wildfire.SmokeFan.Air";
 
-    internal int Trace(Span<Vector3Int> cells)
+    public int Trace(Span<Vector3Int> cells)
     {
+        if (cells.Length < FanDraft.Reach) throw new ArgumentException("Expected space for the outlet.", nameof(cells));
         var block = GetComponent<BlockObject>();
         if (!block.Positioned) return 0;
         for (int i = 0; i < FanDraft.Reach; ++i)

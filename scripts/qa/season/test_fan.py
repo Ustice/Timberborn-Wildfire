@@ -1,0 +1,76 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from zipfile import ZipFile
+
+from fan import compare, records, score, windows
+
+
+class FanTest(TestCase):
+    def log(self, power):
+        return "\n".join(
+            f"FAN sample={i} revision={i + 4} power={power} angle={10 if power else 0} "
+            f"reach=6 grade=5 emitted={6 if i < 18 and i % 3 == 0 else 0} near=2 downstream=1 road=0,0,0,0"
+            for i in range(20))
+
+    def samples(self, power=1000):
+        return list(records(self.log(power)))
+
+    def test_direction_depends_on_when_smoke_reaches_each_tile(self):
+        # Tile zero closes right after an eastbound traveler has left it.
+        road = [[0] * 4 for _ in range(5)]
+        road[4][0] = 3
+        self.assertEqual(windows(road, 1), 1)
+        self.assertEqual(windows(road, -1), 0)
+
+    def test_checks_each_treatment_and_counts_exposure_beyond_the_crossing(self):
+        for power in [0, 1000]:
+            self.assertEqual(score(self.samples(power), power > 0, 5),
+                             dict(reach=6, near=40, downstream=20, east=16, west=16))
+
+    def test_rejects_unmatched_streets_or_false_power(self):
+        for key, value, reason in [("emitted", 5, "dose"), ("revision", 30, "Skipped"),
+                                   ("grade", 0, "grade"), ("reach", 7, "Outlet"),
+                                   ("power", 0, "power"), ("downstream", 22, "smoke reading")]:
+            with self.subTest(key=key):
+                rows = self.samples()
+                rows[3][key] = value
+                with self.assertRaisesRegex(ValueError, reason):
+                    score(rows, True, 5)
+        stopped = self.samples(0)
+        stopped[-1]["angle"] = 1
+        with self.assertRaisesRegex(ValueError, "Rotor"):
+            score(stopped, False, 5)
+
+    def test_compare_checks_reload_and_same_package_and_colony(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with ZipFile(root / "wheel.timber", "w") as save:
+                save.writestr("world.json", json.dumps({"Entities": [{
+                    "Template": "Wildfire.SmokeFan.IronTeeth",
+                    "Components": {"Wildfire.SmokeFan": {"Fraction": 125}}
+                }]}))
+            data = (root / "wheel.timber").read_bytes()
+            run, stop = root / "run", root / "stop"
+            for trial in run, stop:
+                (trial / "copy").mkdir(parents=True)
+                (trial / "copy" / (trial.name + ".timber")).write_bytes(data)
+                (trial / "after.timber").write_bytes(data)
+                (trial / "fan").write_text(trial.name)
+                (trial / "player-package.json").write_text('{"Scripts/Wildfire.Core.dll":"a"}')
+                (trial / "game.log").write_text("FAN start credit=125 rotor=(1,2,3)\n" +
+                                                self.log(1000 if trial == run else 0))
+            self.assertEqual(set(compare(run, stop)), {"run", "stop"})
+            log = stop / "game.log"
+            original = log.read_text()
+            log.write_text(original.replace("credit=125", "credit=0"))
+            with self.assertRaisesRegex(ValueError, "Fraction"):
+                compare(run, stop)
+            log.write_text(original)
+            (stop / "copy" / "stop.timber").write_bytes(data + b"different")
+            with self.assertRaisesRegex(ValueError, "settlements"):
+                compare(run, stop)
+            (stop / "player-package.json").write_text('{"Scripts/Wildfire.Core.dll":"b"}')
+            with self.assertRaisesRegex(ValueError, "packages"):
+                compare(run, stop)
