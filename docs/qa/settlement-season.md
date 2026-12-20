@@ -3309,3 +3309,32 @@ next morning was already present at load and had improved.
 The native wander choices varied between replays. These runs show
 less exposure here. They do not measure general injury rates or test the safety
 of walking to a workplace behind an active fire.
+
+### A shore crew through dawn on 0.1.0.114
+
+We ran the [dry crossing](../../scripts/qa/season/README.md#reload-while-two-shore-buckets-are-in-transit)
+with tank backup off, then reloaded step 10 on the same Mac package.
+The warning appeared over the settlement in both runs and registered a
+camera target on the burning pine before the next fire step. The selected
+bell showed one volunteer fetching and two delivering at the checkpoint.
+At step 20 all three turned back with water. The panel blamed smoke and
+cleared that message on the next call. The same three volunteers deposited
+at steps 23, 25 and 26 in both runs. In the reload, the inventor who
+returned the last bucket resumed production at the original shop at 28.
+
+| Water from the start of each run to dawn | Uninterrupted | Reload |
+| --- | ---: | ---: |
+| Full buckets at start | 0 | 2 |
+| New shore pickups | 14 | 15 |
+| Tank pickups | 0 | 0 |
+| Throws | 5 | 5 |
+| Deposits | 9 | 12 |
+| Still carried | 0 | 0 |
+
+All heat and flame values matched from reload through step 38. One
+water-filled cell differed in its terrain bit at step 35 only. The next
+call recruited a different worker. The first throw landed at 40 in the
+uninterrupted run and 39 on reload. Both peaked at 12 burning cells.
+The last flames appeared at 99 and 100 respectively. The test checks
+continuity of the saved duties and accounts for every bucket. Later
+volunteer choices and the resulting fires can differ.
