@@ -3375,3 +3375,14 @@ The two versions initially showed two fertile units apiece. The .115 locator
 visited a falling unit above an oak. The candidate located both ground
 deposits, including the one beyond the old 16-tile radius. The native
 terrain range included both ground tiles and excluded the suspended unit.
+
+### Clearing burned stumps
+
+On Mac playtest .116 the [stumps trial](../../scripts/qa/season/README.md#find-and-collect-ash-at-the-gatherer-flag)
+started with 41 fertile ash. The first step moved one unit down from above
+a different oak. After it settled, the observer removed three dead, cut
+oaks at y 52, z 16. At x 72 and 73 the existing unit under each stump
+remained. At x 63 the stump’s two remaining fuel bands disappeared and
+the ground stayed bare. All ash amounts and contamination matched between
+steps 1 and 10, before pickup. This checks the removal event. A screenshot
+from a different camera distance cannot establish a change in quantity.

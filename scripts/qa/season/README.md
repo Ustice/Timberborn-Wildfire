@@ -1306,6 +1306,13 @@ One kohlrabi tile may become bare before the first return. Run
 `bun scripts/qa/season/ash.ts ORDINARY_TRIAL ordinary-return` with the
 same updated package to reload the worker mid-delivery.
 
+Run `bun scripts/qa/season/ash.ts GROVE stumps` on the day 218 archive to
+check whether demolition creates ash. The observer waits for a suspended
+deposit to land, deletes three dead oak stumps through the native entity
+service, then saves again before the first pickup. Compare every cell’s
+ash and contamination, including the empty tile where the stump still
+had fuel. This skips the builder trip and does not test the rendering.
+
 Run `bun scripts/qa/season/ash.ts GROVE ash-only` to reproduce a flag with
 no priority and no plants. In the disposable copy the observer clears the
 flag’s plant cache once. The settlement keeps its plants, and a later range

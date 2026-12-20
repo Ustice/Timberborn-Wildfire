@@ -82,13 +82,15 @@ def check_stumps(folder, settled):
     before = world(folder / "settled.timber")[1]
     after = world(folder / "cleared.timber")[1]
     cleared = Reading(folder / "cleared.timber", 128)
-    for x, expected in ((72, 1), (73, 1), (63, 0)):
+    for x, ash, fuel in ((72, 1, 0), (73, 1, 0), (63, 0, 2)):
         stump = at(before, "Oak", x, 52, 16)
         c = stump["Components"]
         require(c["LivingNaturalResource"]["IsDead"] and c["Yielder:Cuttable"]["Yield"]["Amount"] == 0
                 and stump["Id"] not in after, "Expected removal of a dead stump")
         i = x + 128*(52 + 128*16)
-        require((settled.air[i] >> 9) & 7 == expected, "Unexpected initial ash at stump")
+        require(((settled.air[i] >> 9) & 7) == ash, "Unexpected initial ash at stump")
+        require((settled.cells[i] & 15) == fuel and (cleared.cells[i] & 15) == 0,
+                "Expected remaining stump fuel to leave with the tree")
     require(cleared.tick > settled.tick and same_ash(settled, cleared), "Ash changed during stump removal")
     print("Three stumps removed, all ash amounts and contamination unchanged")
 
