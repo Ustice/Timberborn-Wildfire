@@ -1342,6 +1342,9 @@ The observer pauses gathering, clears one dead oak on bare soil and holds
 a platform preview over one unit of fertile ash. It then places the unfinished platform on that tile. Compare
 the hover, placement and later saves. Only the source and one nearby tile
 on the same level should change, with 41 units still on the ground.
+Repeat with `stacked` to leave the oak in place. The unit must now join the
+nearby matching pile and keep its next decay date. Both runs use the
+same parent.
 
 Run `bun scripts/qa/season/ash.ts GROVE pair` with the same grove save
 to resume the neighboring flag and prioritize fertile ash at both.

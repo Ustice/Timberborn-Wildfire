@@ -3428,3 +3428,27 @@ Two fire steps after placement the platform was still unfinished and
 the unit was on the cleared tile four steps away. All 41 units were
 accounted for and every other tile retained its amount and grade.
 This test used the Mac .118 candidate on Experimental 1.1.2.9.
+
+In the .119 candidate we left the oak in place. The unit under the
+unfinished platform joined a matching deposit six steps away. The
+destination went from one to two units. The two saves retained day 216
+as the basis for decay and held 41 units in total. No other tile changed
+amount or contamination. A combined pile decays one unit at a time.
+
+### Could a short detour have avoided the warehouse fire?
+
+We replayed the delayed gate on public Mac .118 for 250 fire steps.
+Water reached the paper at step 17. The observer saw 26 of the 100
+residents enter a previously hazardous tile, with 39 recorded entries.
+It also inspected 59 nearby obstructions on active walks starting on
+clear ground. In 18 samples the destination itself was unsafe. Across
+the remaining 41 samples, 263 native path queries found no safe direct
+route or single bend within four extra tiles of the original walk.
+
+Only five entries matched the preceding obstruction exactly. Two had
+unsafe destinations and three had no short bypass. In 23 cases the
+walker reached a different tile by the next sample, sometimes several
+tiles beyond the first obstruction. Eleven entries had no prior probe.
+These samples cannot rule out an earlier turn at a junction or a longer
+route. We left ordinary Timberborn routing unchanged. The extra queries
+run only in the optional observer.

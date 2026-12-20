@@ -166,7 +166,8 @@ can stay dark after you clear a stump. The heat stain fades over time.
 
 Try placing a platform over loose ash with bare ground beside it.
 After you place the site and resume play, the pile should shift to
-open ground nearby. Hovering alone leaves the pile in place.
+open ground nearby. If space is tight it can join another pile of
+the same grade and age. Hovering alone leaves the pile in place.
 
 Select a nearby Gatherer Flag. If you see “Find fertile ash”, click it
 to locate a loose deposit in the highlighted area. Two flags covering
