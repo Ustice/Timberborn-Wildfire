@@ -34,7 +34,11 @@ internal static class PlatformSurface
                 .Where(s => s.StatusDescription == warning && s.IsPriorityStatus && s.IsVisible()).ToArray();
             if (warnings.Length != (damaged ? 1 : 0))
                 throw new InvalidDataException($"Platform warning disagrees with damage at {x}, {y}");
-            if (warnings.Any(s => s.ShowFloatingIcon)) markers++;
+            // These decks occupy three distinct columns. Only vertically
+            // stacked repairs can share a marker once the deck has cooled.
+            if (damaged && !warnings[0].ShowFloatingIcon)
+                throw new InvalidDataException($"Missing repair icon at {x}, {y}");
+            if (damaged) markers++;
             int full = Inspect(model.FinishedModel, damaged);
             int cutaway = Inspect(model.FinishedUncoveredModel, damaged);
             if (middle && phase == "ordered") Inspect(model.UnfinishedModel, false);
@@ -42,8 +46,7 @@ internal static class PlatformSurface
         }
 
         Debug.Log($"SURFACE {phase} markers={markers}");
-        if (markers > 1) throw new InvalidDataException("Neighboring platforms have overlapping warnings");
-        CheckAtlas(atlas, charred);
+        ScorchAtlasCheck.IronTeeth(atlas, charred);
 
         int Inspect(GameObject root, bool expected)
         {
@@ -76,51 +79,6 @@ internal static class PlatformSurface
             }
             if (slots == 0 && expected) throw new InvalidDataException($"Missing native wood in {root.name}");
             return slots;
-        }
-    }
-
-    // Read only two tiny projections in the paused observer. The shipped mod
-    // never reads these textures back. Tile numbers follow the 1.1.2.9 blueprint.
-    private static void CheckAtlas(Texture normal, Texture burned)
-    {
-        var before = Sample(normal);
-        var after = Sample(burned);
-        static int Luma(Color32 c) => (54 * c.r + 183 * c.g + 19 * c.b) / 256;
-        bool valid = true;
-        for (int tile = 0; tile < 13; tile++)
-        {
-            int darkened = 0, changed = 0;
-            for (int y = 2; y < 30; y++)
-            for (int x = 2; x < 30; x++)
-            {
-                int i = tile % 4 * 32 + x + (tile / 4 * 32 + y) * 128;
-                if (Luma(before[i]) > Luma(after[i]) + 8) darkened++;
-                if (Math.Abs(before[i].r - after[i].r) > 4 || Math.Abs(before[i].g - after[i].g) > 4 ||
-                    Math.Abs(before[i].b - after[i].b) > 4) changed++;
-            }
-            Debug.Log($"DECK_ATLAS tile={tile} darkened={darkened} changed={changed}");
-            valid &= tile is 1 or 4 or 6 ? changed > 700 && darkened > 100 : changed <= 16;
-        }
-        if (!valid) throw new InvalidDataException("Unexpected faction atlas changes");
-    }
-
-    private static Color32[] Sample(Texture texture)
-    {
-        var previous = RenderTexture.active;
-        var target = RenderTexture.GetTemporary(128, 128, 0);
-        var sample = new Texture2D(128, 128, TextureFormat.RGBA32, false);
-        try
-        {
-            Graphics.Blit(texture, target);
-            RenderTexture.active = target;
-            sample.ReadPixels(new Rect(0, 0, 128, 128), 0, 0);
-            return sample.GetPixels32();
-        }
-        finally
-        {
-            RenderTexture.active = previous;
-            RenderTexture.ReleaseTemporary(target);
-            UnityEngine.Object.Destroy(sample);
         }
     }
 }

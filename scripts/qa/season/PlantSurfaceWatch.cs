@@ -2,21 +2,39 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Timberborn.BlockSystem;
 using Timberborn.CameraSystem;
 using Timberborn.LevelVisibilitySystem;
 using Timberborn.EntitySystem;
 using Timberborn.TemplateSystem;
+using Timberborn.UILayoutSystem;
 using UnityEngine;
 
 namespace Wildfire.Research;
 
 // Inspect the actual renderer slots. Reading Renderer.material would itself create a copy.
-public sealed class PlantSurfaceWatch(EntityRegistry entities, CameraService camera, ILevelVisibilityService levels)
+public sealed class PlantSurfaceWatch(EntityRegistry entities, CameraService camera, ILevelVisibilityService levels,
+    UIVisibilityManager ui)
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "plant-surfaces"));
     private int frame;
     private bool scar;
+
+    // Use Timberborn's own hide-UI action so status icons leave the view too.
+    // Only the observer in a paused disposable settlement calls this.
+    private void SetInterface(bool visible)
+    {
+        if (ui.GUIVisible != visible)
+        {
+            var toggle = typeof(UIVisibilityManager).GetMethod("ToggleGUIVisibility",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            if (toggle is null) throw new MissingMethodException("ToggleGUIVisibility");
+            toggle.Invoke(ui, null);
+        }
+        if (ui.GUIVisible != visible) throw new InvalidDataException("Failed to change UI visibility");
+        Debug.Log($"SCAR interface={visible}");
+    }
 
     // The dense-map survey predates saved heat marks. Use a later factory
     // fire here, with 522 saved marks across four hundred lowland tiles.
@@ -28,6 +46,11 @@ public sealed class PlantSurfaceWatch(EntityRegistry entities, CameraService cam
                 checkpoint("restored");
                 camera.RestoreState(new CameraState(new Vector3(91, 5, 66), .4f, 19, 58));
                 break;
+            case 30:
+                if (!ui.GUIVisible) throw new InvalidDataException("Expected the ordinary interface");
+                FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "alerts.png"));
+                break;
+            case 35: SetInterface(false); break;
             case 45: Capture("street"); break;
             case 60: levels.SetMaxVisibleLevel(4); break;
             case 90: Capture("below"); break;
@@ -47,6 +70,10 @@ public sealed class PlantSurfaceWatch(EntityRegistry entities, CameraService cam
                 camera.RestoreState(new CameraState(new Vector3(103, 8.8f, 66.5f), -6, -12, 30));
                 break;
             case 240: Capture("bark"); break;
+            case 250:
+                SetInterface(true);
+                ScorchAtlasCheck.Folktails(entities);
+                break;
             case 258: quit(); break;
         }
     }
@@ -115,6 +142,7 @@ public sealed class PlantSurfaceWatch(EntityRegistry entities, CameraService cam
 
     private void Capture(string name)
     {
+        if (scar && ui.GUIVisible) throw new InvalidDataException("Interface visible in " + name);
         var state = camera.GetCurrentState();
         var p = state.Target;
         var screen = Camera.main.WorldToViewportPoint(p);

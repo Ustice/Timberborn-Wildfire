@@ -14,6 +14,24 @@ from check import check_archive, check_package, digest, require
 SHOTS = {"scar": {"street": .4, "below": .4, "near": .4, "timber": -4.75, "bark": -6},
          "pine": {"grove": .4, "close": -6}}
 VISUALS = {"ComputeShaders/wildfire_effects_mac", "ComputeShaders/wildfire_visual_mac"}
+CLOCK = {"scar-day": b"0.5", "scar-night": b"0.875"}
+
+
+def set_lighting(raw, mode):
+    # Retain all other bytes including native floating point data. Only
+    # accept the dawn clock from the archived day 453 factory fire.
+    dawn = rb'("DayNightCycle"\s*:\s*\{\s*"DayNumber"\s*:\s*453,\s*"DayProgress"\s*:\s*)0(?:\.0+)?(?=\s*\})'
+    changed, count = re.subn(dawn, lambda m: m[1] + CLOCK[mode], raw)
+    require(count == 1, "Expected one dawn clock")
+    return changed
+
+
+def prepare(mode, source, output):
+    with ZipFile(source) as original, ZipFile(output, "x") as copy:
+        require(original.namelist().count("world.json") == 1, "Expected one world")
+        for entry in original.infolist():
+            raw = original.read(entry)
+            copy.writestr(entry, set_lighting(raw, mode) if entry.filename == "world.json" else raw)
 
 
 def cameras(log, scene):
@@ -76,6 +94,11 @@ def review(folder, scene, source=None, legacy=False):
     else:
         poses = cameras(log, scene)
         names = SHOTS[scene]
+        if (folder/"alerts.png").exists() or "SCAR interface=" in log:
+            ui = [line for line in log.splitlines() if line.startswith("SCAR interface=")]
+            require(scene == "scar" and ui == ["SCAR interface=False", "SCAR interface=True"],
+                    "Expected a clean view and restored interface")
+            names = [*names, "alerts"]
     dimensions = {size(folder/(name+".png")) for name in names}
     require(len(dimensions) == 1, "Resolution changed within trial")
     # The observer embeds the trial directory, so compare its camera readings
@@ -97,6 +120,8 @@ def compare(left, right, legacy=False):
     b = review(right, scene, legacy=legacy)
     require(a.world == b.world, "Different world")
     require(a.build == b.build, "Different game build")
+    require(("SCAR interface=False" in a.log) == ("SCAR interface=False" in b.log),
+            "Different interface visibility")
     require(a.poses == b.poses, "Different camera")
     require(a.resolution == b.resolution, "Different resolution")
     compare_packages(a.files, b.files)
@@ -105,7 +130,9 @@ def compare(left, right, legacy=False):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] in ("compare", "legacy"):
+    if sys.argv[1] in CLOCK:
+        prepare(sys.argv[1], *map(Path, sys.argv[2:]))
+    elif sys.argv[1] in ("compare", "legacy"):
         compare(*map(Path, sys.argv[2:]), legacy=sys.argv[1] == "legacy")
     else:
         folder, source = map(Path, sys.argv[1:])
