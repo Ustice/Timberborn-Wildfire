@@ -159,9 +159,10 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         if (!collecting) return;
 
         _status.style.display = DisplayStyle.Flex;
-        _status.text = _loc.T("Wildfire.Ash.Stored", stock, FertileAshOutput.Capacity);
+        bool full = stock >= FertileAshOutput.Capacity;
+        _status.text = _loc.T(full ? "Wildfire.Ash.Full" : "Wildfire.Ash.Stored", stock, FertileAshOutput.Capacity);
         if (reserved > 0) _status.text += " · " + _loc.T("Wildfire.Ash.Reserved", reserved);
-        string? warning = stock >= FertileAshOutput.Capacity ? "Wildfire.Ash.Full" :
+        string? warning = full ? null :
             reading.Ground is null ? "Wildfire.Ash.Unavailable" : priority switch
             {
                 WildfireAshQuality.Fertile when ground.Fertile == 0 && reading.IncomingFertile == 0 => "Wildfire.Ash.NoFertile",
