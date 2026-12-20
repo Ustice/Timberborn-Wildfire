@@ -2,7 +2,7 @@ using Wildfire.Core;
 
 namespace Wildfire.Core.Tests;
 
-public sealed class FireSimStepCoordinatorTests
+public sealed partial class FireSimStepCoordinatorTests
 {
     [Fact]
     public void StepAppliesSimulatesReadsSwapsThenNotifiesInOrder()

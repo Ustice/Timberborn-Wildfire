@@ -63,6 +63,7 @@ public sealed partial class FireSimStepCoordinator
     public void RestoreTick(uint tick)
     {
         InvalidateSettledField();
+        ClearMistOffers();
         CurrentTick = tick;
     }
 
@@ -201,6 +202,7 @@ public sealed partial class FireSimStepCoordinator
         IFireSimStepBackend backend, FireSimChangeQueue.Batch batch, FireSimChange[] changes,
         Action? commitInput, MaterialTransfer? transfer = null, ColdEdit? cold = null)
     {
+        var commitMist = PrepareMist(ref changes, cold is null && batch.Changes.Length == _changes.Count);
         bool unedited = changes.Length == 0 && _changes.Count == 0 && commitInput is null;
         bool materialOnly = transfer is not null && changes.Length == 1 && _changes.Count == 0;
         var rest = unedited && ReferenceEquals(_restPlan?.Backend, backend) ? _restPlan : null;
@@ -254,6 +256,7 @@ public sealed partial class FireSimStepCoordinator
                 rest.Backend.CompleteRest(dispatchTick);
             }
             commitInput?.Invoke();
+            commitMist?.Invoke();
             outcome = FireSimStepInputOutcome.Committed;
             foreach (IFireSimListener listener in _listeners.ToArray())
             {
