@@ -1,15 +1,11 @@
-using Timberborn.AssetSystem;
 using Timberborn.CursorToolSystem;
 using Timberborn.InputSystem;
 using Timberborn.LevelVisibilitySystem;
-using Timberborn.Localization;
 using Timberborn.SelectionSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.ToolSystem;
 using Timberborn.UILayoutSystem;
 using UnityEngine;
-using UnityEngine.UIElements;
-using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.Ash;
 
@@ -26,19 +22,13 @@ public sealed class AshDepositInspector
     private readonly TimberbornFireRuntime _runtime;
     private readonly UILayout _layout;
     private readonly ILevelVisibilityService _levels;
-    private readonly ILoc _loc;
-    private readonly IAssetLoader _assets;
-    private readonly VisualElement _card = FirePanel.Section("WildfireAshDeposit");
-    private readonly Image _icon = new();
-    private readonly Label _name = FirePanel.Text();
-    private readonly Label _count = FirePanel.Text();
+    private readonly AshDepositPanel _panel;
     private Vector3Int? _tile;
-    private NearbyAsh? _shown;
     private long _revision;
 
     public AshDepositInspector(InputService input, ToolService tools, CursorCoordinatesPicker picker,
     SelectableObjectRaycaster raycaster, EntitySelectionService selection, TimberbornFireRuntime runtime,
-    UILayout layout, ILevelVisibilityService levels, ILoc loc, IAssetLoader assets)
+    UILayout layout, ILevelVisibilityService levels, AshDepositPanel panel)
     {
         _input = input;
         _tools = tools;
@@ -48,29 +38,10 @@ public sealed class AshDepositInspector
         _runtime = runtime;
         _layout = layout;
         _levels = levels;
-        _loc = loc;
-        _assets = assets;
+        _panel = panel;
     }
 
-    public void Load()
-    {
-        var style = _card.style;
-        style.position = Position.Absolute;
-        style.flexDirection = FlexDirection.Row;
-        style.alignItems = Align.Center;
-        style.left = style.top = 0;
-        style.borderBottomWidth = 2;
-        style.borderBottomColor = (Color)new Color32(211, 177, 109, 255);
-        _icon.style.width = _icon.style.height = 30;
-        _icon.style.marginRight = _count.style.marginLeft = 10;
-        _count.style.color = (Color)new Color32(255, 214, 129, 255);
-        _card.Add(_icon);
-        _card.Add(_name);
-        _card.Add(_count);
-        foreach (var child in _card.Children()) child.pickingMode = PickingMode.Ignore;
-        _card.pickingMode = PickingMode.Ignore;
-        _input.AddInputProcessor((IPriorityInputProcessor)this);
-    }
+    public void Load() => _input.AddInputProcessor((IPriorityInputProcessor)this);
 
     void IPriorityInputProcessor.ProcessInput()
     {
@@ -92,22 +63,9 @@ public sealed class AshDepositInspector
         if (_runtime.LooseAshAt(tile) is not { } deposit) return;
         _tile = tile;
         _revision = _runtime.FireObservationRevision;
-        Show(deposit);
-        _layout.AddAbsoluteItem(_card);
+        _panel.Show(tile, deposit, Clear);
+        _layout.AddAbsoluteItem(_panel.Root);
         _input.AddInputProcessor((IInputProcessor)this);
-    }
-
-    private void Show(NearbyAsh deposit)
-    {
-        bool toxic = deposit.Contamination > 0;
-        string good = toxic ? "ContaminatedAsh" : "FertileAsh";
-        if (_shown?.Contamination != deposit.Contamination)
-        {
-            _icon.sprite = _assets.Load<Sprite>($"Sprites/Goods/{good}Icon");
-            _name.text = _loc.T($"Good.{good}.DisplayName");
-        }
-        _count.text = deposit.Strength.ToString();
-        _shown = deposit;
     }
 
     public void LateUpdateSingleton()
@@ -120,24 +78,16 @@ public sealed class AshDepositInspector
         {
             _revision = _runtime.FireObservationRevision;
             if (_runtime.LooseAshAt(tile) is not { } next) { Clear(); return; }
-            if (_shown != next) Show(next);
+            _panel.Update(next);
         }
-        var camera = Camera.main;
-        var p = camera ? camera.WorldToViewportPoint(new Vector3(tile.x + .5f, tile.z, tile.y + .5f)) : Vector3.zero;
-        bool visible = p.z > 0 && p.x is >= 0 and <= 1 && p.y is >= 0 and <= 1;
-        _card.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
-        if (!visible || float.IsNaN(_card.layout.width)) return;
-        var size = _card.parent.contentRect.size;
-        float x = Mathf.Clamp(p.x * size.x - _card.layout.width / 2, 0, Mathf.Max(0, size.x - _card.layout.width));
-        _card.style.translate = new Translate(x, Mathf.Max(0, (1 - p.y) * size.y - _card.layout.height - 16), 0);
+        _panel.Tick();
     }
 
     private void Clear()
     {
         if (_tile == null) return;
         _tile = null;
-        _shown = null;
         _input.RemoveInputProcessor(this);
-        _card.RemoveFromHierarchy();
+        _panel.Hide();
     }
 }

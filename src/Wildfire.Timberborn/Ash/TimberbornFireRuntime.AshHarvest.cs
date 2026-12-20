@@ -14,13 +14,15 @@ public sealed partial class TimberbornFireRuntime
         return new(grid, center.x, center.y, center.z, field.TransportFields);
     }
 
-    internal NearbyAsh? LooseAshAt(Vector3Int tile)
+    internal AshDepositReading? LooseAshAt(Vector3Int tile)
     {
         if (!IsWildfireEnabled() || GatheringArea(tile) is not { } area ||
             (uint)tile.x >= area.Grid.Width || (uint)tile.y >= area.Grid.Height || (uint)tile.z >= area.Grid.Depth)
             return null;
         int index = area.Grid.ToIndex(tile.x, tile.y, tile.z);
-        return _ashFieldService.TryGetEntry(index, out var entry) ? area.AtCenter(entry) : null;
+        if (!_ashFieldService.TryGetEntry(index, out var entry) || area.AtCenter(entry) is not { } loose)
+            return null;
+        return new(loose.Strength, loose.Contamination > 0, entry.UpdatedDayNumber, entry.DecayInterval);
     }
 
     internal AshSurvey? SurveyAsh(Vector3Int center, ReadOnlyHashSet<Vector3Int> tiles, NearbyAsh? previous)

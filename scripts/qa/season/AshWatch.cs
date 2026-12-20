@@ -174,8 +174,9 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
         if (noWork != null && inspection == 276)
         {
             var card = status.panel.visualTree.Q("WildfireAshDeposit");
-            if (card == null || card.resolvedStyle.display == DisplayStyle.None || !card.Q<Image>().sprite ||
-                !card.Query<Label>().ToList().Any(l => int.TryParse(l.text, out var n) && n > 0))
+            if (card == null || card.resolvedStyle.display == DisplayStyle.None || !card.Q<Image>("Image").sprite ||
+                !int.TryParse(card.Q<Label>("Amount").text, out var n) || n < 1 ||
+                !card.Q<Label>("Durability").text.Contains("days") || card.worldBound.width < 260)
                 throw new InvalidDataException("Loose ash was unavailable at the locator");
             FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "deposit.png"));
         }

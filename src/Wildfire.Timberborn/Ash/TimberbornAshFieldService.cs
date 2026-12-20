@@ -332,9 +332,7 @@ public sealed class TimberbornAshFieldService
             return null;
         }
 
-        int intervalDays = entry.Quality == WildfireAshQuality.Tainted
-            ? TaintedAshDecayDays
-            : FertileAshDecayDays;
+        int intervalDays = entry.DecayInterval;
         int elapsedDays = Math.Max(0, dayNumber - entry.UpdatedDayNumber);
         int strengthToRemove = Math.Min(entry.Strength, elapsedDays / intervalDays);
         return strengthToRemove <= 0
@@ -347,9 +345,7 @@ public sealed class TimberbornAshFieldService
 
     private static int NextDecayDay(TimberbornAshFieldEntry entry, int dayNumber, int strengthRemoved)
     {
-        int intervalDays = entry.Quality == WildfireAshQuality.Tainted
-            ? TaintedAshDecayDays
-            : FertileAshDecayDays;
+        int intervalDays = entry.DecayInterval;
         return Math.Min(dayNumber, entry.UpdatedDayNumber + (strengthRemoved * intervalDays));
     }
 
