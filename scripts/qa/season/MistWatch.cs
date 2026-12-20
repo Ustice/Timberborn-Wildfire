@@ -2,6 +2,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using Timberborn.Automation;
+using Timberborn.AutomationBuildings;
 using Timberborn.CameraSystem;
 using Timberborn.BlockSystem;
 using Timberborn.BuilderPrioritySystem;
@@ -17,6 +19,7 @@ using Timberborn.WorkSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Core;
+using Wildfire.Timberborn.Automation;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Runtime;
 using Wildfire.Timberborn.Mist;
@@ -44,6 +47,31 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
     private Inventory logs;
     private Label status;
     private bool blocked, sawBlock;
+    private AirQualitySensor sensor;
+    private bool automatic;
+
+    private void SetUpSensor(bool connect)
+    {
+        automatic = connect;
+        district.ClearPlot("Carrot", 26, 29, 1, 1, 3);
+        sensor = district.AddBlock("Wildfire.AirQualitySensor.Folktails", new Vector3Int(26, 29, 3))
+            .GetComponent<AirQualitySensor>();
+        sensor.SelectMetric(AirMetric.Contamination);
+        sensor.Configure(NumericComparisonMode.GreaterOrEqual, 1);
+        if (automatic) tower.GetComponent<Automatable>().SetInput(sensor.GetComponent<Automator>());
+    }
+
+    private void RecordSignal()
+    {
+        var input = tower.GetComponent<Automatable>();
+        var output = sensor.GetComponent<Automator>();
+        if (automatic ? input.Input != output : input.IsAutomated)
+            throw new InvalidDataException("Wrong tower wiring");
+        if (sensor.Readings is not { } readings ||
+            output.State != (readings.Contamination > 0 ? AutomatorState.On : AutomatorState.Off))
+            throw new InvalidDataException("Invalid tower signal");
+        Debug.Log($"MIST circuit={pulses} taint={readings.Contamination} signal={output.State}");
+    }
 
     private void CheckStatus()
     {
@@ -100,8 +128,8 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             var mode = File.ReadAllText(FileAt("mist"));
             protect = mode == "reserve";
             loaded = mode == "reload";
-            repeat = mode is "reserved" or "limited" or "open";
-            budget = mode switch { "limited" => 1, "open" => 3, _ => 0 };
+            repeat = mode is "reserved" or "limited" or "open" or "automatic" or "manual";
+            budget = mode switch { "limited" => 1, "open" or "automatic" or "manual" => 3, _ => 0 };
             bool fresh = mode is "street" or "reserve";
             if (mode == "builders") logs = PrepareHaul();
             tower = !fresh ? entities.Entities.Select(e => e.GetComponent<MistTower>()).Single(t => t) :
@@ -116,6 +144,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             if (repeat)
             {
                 if (before != 3 || !tower.Staffed) throw new InvalidDataException("Expected a staffed tower with three water");
+                if (mode is "automatic" or "manual") SetUpSensor(mode == "automatic");
                 if (budget < before)
                 {
                     reserved = new GoodAmount("Water", before - budget);
@@ -135,7 +164,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             return;
         }
         if (++frames == 20) FrameWatch.Screenshot(FileAt("tower.png"));
-        if (repeat && budget == before) CheckStatus();
+        if (repeat && budget == before && !sensor) CheckStatus();
         if (revision == field.Revision) return;
         revision = field.Revision;
         step++;
@@ -146,6 +175,12 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             return;
         }
         if (step == 1) Debug.Log($"MIST line={start} along={across}");
+        if (sensor)
+        {
+            // Allow the native circuit to settle before introducing smoke.
+            if (step <= 4) return;
+            RecordSignal();
+        }
         if (logs)
         {
             if (logs.AmountInStock("Log") == 20) return;
@@ -210,8 +245,8 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
         {
             if (stock < before - budget) throw new InvalidDataException("Spent reserved stock");
             exposure += mass;
-            if (pulses < 25) return;
-            if (budget == before) Debug.Log($"MIST panel warned={sawBlock} visible={blocked}");
+            if (pulses < (sensor ? 33 : 25)) return;
+            if (budget == before && !sensor) Debug.Log($"MIST panel warned={sawBlock} visible={blocked}");
             if (budget < before) tower.Tank.UnreserveStock(reserved);
             // A sustained plume can cause natural fallout even in the control.
             if (tower.Cloud.Active || (budget < before && stock != before - budget))
@@ -238,6 +273,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
     private int SmokeDose()
     {
         if (!repeat) return !loaded && !paid && pulses % 4 == 0 ? 3 : 0;
+        if (sensor) return pulses is 0 or 2 or 4 or 12 or 14 or 16 ? 3 : 0;
         // In still air one band dissipates per step. Build the plume,
         // then replace only what dissipates between pulses in the control.
         return pulses switch

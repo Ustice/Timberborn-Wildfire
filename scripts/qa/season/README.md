@@ -1593,6 +1593,16 @@ both runs to also count observed trips and smoke exposure during the final
 all six tiles in sequence, with pauses allowed. A zero count over this short
 window cannot establish that a route was impassable.
 
+To check operator travel, run `manual` and `automatic` from the same
+`builders` checkpoint with `WILDFIRE_TRAFFIC=1`. Both add an Air Quality
+Sensor beside the street, set to smoke contamination of at least one.
+Only `automatic` connects its output to the tower. Allow four readings for
+the workplace to settle. Each plume adds three bands to the same open
+cells at steps 0, 2 and 4, then 12, 14 and 16. Compare through step 32
+with `mist.py compare`. Check signal, operator presence, paid sprays and
+ash separately. A sensor can switch on before a worker arrives, and a
+full ash pile can prevent further settling even with a worker present.
+
 For both buildings, `observed.east` and `observed.west` require every
 tile. A beaver can move several tiles between samples. The separate
 `observed.spans` counts include those complete trips and also runs of

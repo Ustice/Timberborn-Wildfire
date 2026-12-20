@@ -27,6 +27,12 @@ As Iron Teeth, open **Power → Smoke Fan**. Give it at least two clear tiles an
 
 Aim across a busy path toward open ground. Check **Smoke** view when the wind changes. A fan can spread contaminated smoke across a second path even as the air near the fan clears.
 
+### Using an Air Quality Sensor
+
+Place the sensor within two tiles of the crossing and connect it to the fan to free up power when the air clears. The default **Smoke density** threshold can miss thin contaminated smoke. To catch it, try **Smoke contamination** at **1 or higher**. That setting ignores clean smoke.
+
+Keep a **Misting Tower** staffed where quick responses matter. Switching it off sends the operator away. By the time a sensor calls someone back, the smoke may already have crossed the path. Use the water reserve to limit spending while keeping the operator on duty.
+
 ## Reading the fire
 
 Press **H** or click the Heat view button beside the other view controls. Switch between **Heat**, **Fire**, **Smoke** and **Contamination**. The arrow shows which way the wind blows. Lower the cutaway to check for heat beneath a platform or smoke along a path.

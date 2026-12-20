@@ -6,10 +6,11 @@ import { watchRecovery } from "./recovery";
 
 const [parent, mode] = Bun.argv.slice(2);
 const setup = mode === "street" || mode === "reserve";
-const repeat = mode === "reserved" || mode === "limited" || mode === "open";
+const circuit = mode === "automatic" || mode === "manual";
+const repeat = circuit || mode === "reserved" || mode === "limited" || mode === "open";
 if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) || !(setup || repeat || mode === "reload" || mode === "builders") ||
     !Bun.env.WILDFIRE_QA_PACKAGE || !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)
-  throw new Error("Supply archived trial, street, reserve, reload, builders, reserved, limited or open and a pinned local package");
+  throw new Error("Supply archived trial, mist mode (see season README) and a pinned local package");
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 
@@ -24,6 +25,7 @@ function checkpoint() {
     if (Bun.env.WILDFIRE_TRAFFIC !== "1") throw new Error("Record the builders crossing");
     return "haul.timber";
   }
+  if (circuit) throw new Error("The sensor trial needs a builders checkpoint");
   if (origin !== "reload") throw new Error("Expected expired spray");
   return "after.timber";
 }

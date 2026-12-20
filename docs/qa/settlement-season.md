@@ -3850,3 +3850,28 @@ trigger would miss clean smoke.
 All three branches delivered ten logs with zero exposed readings among
 15 street and 12 bend observations. The comparison measures power demand
 and street conditions. It cannot establish an injury reduction.
+
+### December 20 · Calling a tower operator back
+
+Two grade-five plumes crossed the same six-tile Folktails street on
+Mac Experimental .128. An Air Quality Sensor beside the street read
+contamination of at least one on steps 2–11 and 14–25 in both runs.
+We connected its output to the Misting Tower in one run. The other
+tower stayed staffed. The same builders’ order started with two logs
+in transit and received twelve logs in both runs.
+
+| Over 32 steps | Kept staffed | Switched by sensor |
+| --- | ---: | ---: |
+| Water spent | 2 | 0 |
+| Sum of head-height smoke readings | 143 | 210 |
+| Street readings with a hazardous tile | 14 | 18 |
+| Exposed beaver samples on the street | 10/37 | 18/42 |
+| Initial → final ash | 2 → 18 | 2 → 6 |
+
+The wired tower had an operator inside and ready only at steps 10 and
+11. The first plume had already cleared the street. The signal dropped
+at step 12, and no operator was ready during the second plume.
+The staffed tower sprayed on steps 2 and 6. Its ash piles were full
+before the second plume, so keeping a worker at the tower still left a
+need for gathering. The denominators differ because beavers moved
+differently. These are observations of exposure, not injury counts.

@@ -66,6 +66,27 @@ class MistTest(TestCase):
                              dict(mask=17, water=budget, initial=3, peak=4, final=4, smoke=1,
                                   blocked=1, west=18, east=19))
 
+    def test_automatic_tower_can_miss_both_plumes_while_restaffing(self):
+        lines = ["MIST line=(28, 27, 3) along=(-1, 0, 0)"]
+        for i in range(33):
+            on = i in (2, 3, 14, 15)
+            dose = i in (0, 2, 4, 12, 14, 16)
+            lines.append(f"MIST circuit={i} taint={5 if on else 0} signal={'On' if on else 'Off'}")
+            lines.append(f"MIST sample={i} revision={i+4} completed={i+4} present=False state=0 water=3 "
+                         f"dose={17 if dose else 0} bands={3 if dose else 0} smoke={int(on)} ash=2 road=0,0,0,0,0,0")
+        log = "\n".join(lines + ["MIST repeated budget=3 massSteps=4 ash=2 remaining=3"])
+        result = repeated(log, 3, 36, circuit="automatic")
+        self.assertEqual((result["sprays"], result["staffed"], result["active"]), ([], [], [2, 3, 14, 15]))
+        with self.assertRaisesRegex(ValueError, "Operator"):
+            repeated(log, 3, 36, circuit="manual")
+        with self.assertRaisesRegex(ValueError, "signal"):
+            repeated(log.replace("taint=5", "taint=0"), 3, 36, circuit="automatic")
+        with self.assertRaisesRegex(ValueError, "Incomplete circuit"):
+            repeated(log.replace("circuit=21 ", "circuit=20 "), 3, 36, circuit="automatic")
+        with self.assertRaisesRegex(ValueError, "Unstaffed spray"):
+            repeated(log.replace("completed=6 present=False state=0", "completed=6 present=False state=8192"),
+                     3, 36, circuit="automatic")
+
     def test_fail_on_unmatched_input_or_missing_treatment(self):
         for before, after, message in [("revision=8 ", "revision=9 ", "Skipped"),
                                        ("dose=17 ", "dose=7 ", "dose"),
