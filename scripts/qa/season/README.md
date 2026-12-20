@@ -1603,6 +1603,8 @@ in the private `tower.png` and `wheel.png` images.
   The powered fan must have a warning and no marked outlet. The test
   replaces the obstruction with a path. Check for a clear status row and
   a marker on the final air cell without reselecting the fan.
+  After deselection, inspect `power.png` for the fan alongside the native
+  tools. The observer opens the group containing the actual fan button.
 
 Use the pinned package, compute bundle and day 80 opening with
 `mist.ts <trial> reserve` to check both refilling and spraying. Run

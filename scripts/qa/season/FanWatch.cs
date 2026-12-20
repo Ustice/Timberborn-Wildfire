@@ -3,6 +3,8 @@ using System;
 using System.IO;
 using System.Linq;
 using Timberborn.BlockObjectTools;
+using Timberborn.BlockSystem;
+using Timberborn.ToolButtonSystem;
 using Timberborn.Buildings;
 using Timberborn.BuilderPrioritySystem;
 using Timberborn.Carrying;
@@ -26,7 +28,7 @@ namespace Wildfire.Research;
 
 public sealed partial class FanWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
     TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera,
-    PlayerClock clock, PreviewFactory previews)
+    PlayerClock clock, PreviewFactory previews, ToolButtonService buttons, TemplateNameMapper templates)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("fan"));
@@ -116,6 +118,13 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
                     throw new InvalidDataException("Fan outlet still marked after deselection");
                 FrameWatch.Screenshot(FileAt("fan.png"));
             }
+            if (coast == 17)
+            {
+                var spec = templates.GetTemplate("Wildfire.SmokeFan.IronTeeth").Blueprint.Specs.OfType<PlaceableBlockObjectSpec>().Single();
+                var button = buttons.ToolButtons.First(b => b.Tool is BlockObjectTool tool && tool.Template == spec);
+                buttons.GetToolGroupButton(button).Select();
+            }
+            if (coast == 28) FrameWatch.Screenshot(FileAt("power.png"));
             if (coast == 36) quit();
             return;
         }

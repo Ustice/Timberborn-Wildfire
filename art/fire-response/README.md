@@ -65,12 +65,14 @@ as the preview. Keep the static preview mod separate.
 /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 --python scripts/art/export_response_buildings.py
 ```
 
-The construction menu uses original gold line drawings sized for the other
-Water tools. To render the transparent sprites with librsvg from the repo root,
-keep the adjacent sprite metadata in place and run
+The construction menu uses original gold line drawings. Compare the Smoke
+Fan beside the other Power tools at game size, especially with the lock badge
+over the lower left. Keep the blades outlined so they stay distinct from the hub.
+To render the transparent sprites with librsvg from the repo root, keep the
+adjacent sprite metadata in place and run
 
 ```sh
-for name in FireBell WardenStation
+for name in FireBell WardenStation SmokeFan
 do
   rsvg-convert "art/fire-response/icons/$name.svg" -o "src/Wildfire.Timberborn/Data/Sprites/FireResponse/$name.png"
 done
