@@ -134,7 +134,7 @@ internal sealed class FieldLegend
 
     private static Button Target(Action onClick)
     {
-        var button = FirePanel.ActionButton(string.Empty, onClick);
+        var button = FirePanel.LegendButton(string.Empty, onClick);
         button.style.marginTop = button.style.marginBottom = 0;
         button.style.flexGrow = 1;
         button.style.height = 24;
@@ -143,7 +143,7 @@ internal sealed class FieldLegend
 
     private Button Tab(FieldMap layer)
     {
-        var tab = FirePanel.ActionButton(_loc.T("Wildfire.HeatView." + layer), () => Select(layer));
+        var tab = FirePanel.LegendButton(_loc.T("Wildfire.HeatView." + layer), () => Select(layer));
         tab.name = "WildfireLayer" + layer;
         tab.style.flexGrow = 1;
         tab.style.marginTop = tab.style.marginBottom = 0;

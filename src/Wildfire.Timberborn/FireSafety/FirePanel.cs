@@ -1,3 +1,4 @@
+using Timberborn.CoreUI;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -7,18 +8,47 @@ internal static class FirePanel
 {
     public static VisualElement Section(string name)
     {
-        var panel = new VisualElement { name = name };
-        var style = panel.style;
-        style.backgroundColor = (Color)new Color32(32, 50, 44, 255);
-        style.paddingLeft = style.paddingRight = 10;
-        style.paddingTop = style.paddingBottom = 6;
-        style.marginTop = style.marginLeft = style.marginRight = 1;
-        style.borderTopLeftRadius = style.borderTopRightRadius = 2;
-        style.borderBottomLeftRadius = style.borderBottomRightRadius = 2;
+        var panel = new NineSliceVisualElement { name = name };
+        panel.AddToClassList("entity-sub-panel");
+        panel.AddToClassList("bg-sub-box--green");
         return panel;
     }
 
-    public static Button ActionButton(string text, Action onClick)
+    public static Label Text(string? name = null)
+    {
+        var label = new Label();
+        if (name != null) label.name = name;
+        label.AddToClassList("entity-panel__text");
+        label.style.whiteSpace = WhiteSpace.Normal;
+        return label;
+    }
+
+    public static Button ActionButton(string text, Action onClick) => new PanelButton(onClick) { text = text };
+
+    // NineSliceButton is internal. Use Timberborn's public renderer behind
+    // the caption so the game's style sheet also owns hover and press.
+    private sealed class PanelButton : Button
+    {
+        private readonly NineSliceBackground _background = new();
+
+        internal PanelButton(Action onClick) : base(onClick)
+        {
+            AddToClassList("entity-panel__text");
+            AddToClassList("entity-fragment__button");
+            AddToClassList("entity-fragment__button--green");
+            RegisterCallback<CustomStyleResolvedEvent>(_ =>
+            {
+                _background.GetDataFromStyle(customStyle);
+                MarkDirtyRepaint();
+            });
+            generateVisualContent = Draw + generateVisualContent;
+        }
+
+        private void Draw(MeshGenerationContext context) => _background.GenerateVisualContent(context, paddingRect);
+    }
+
+    // Compact map tabs use the current layer color to mark selection.
+    public static Button LegendButton(string text, Action onClick)
     {
         var button = new Button(onClick) { text = text };
         button.style.height = 28;
@@ -30,14 +60,5 @@ internal static class FirePanel
         button.style.borderTopColor = button.style.borderBottomColor = new Color(.55f, .43f, .24f);
         button.style.borderLeftColor = button.style.borderRightColor = new Color(.55f, .43f, .24f);
         return button;
-    }
-
-    public static Label Text()
-    {
-        var label = new Label();
-        label.AddToClassList("entity-panel__text");
-        label.style.whiteSpace = WhiteSpace.Normal;
-        label.style.color = (Color)new Color32(235, 228, 207, 255);
-        return label;
     }
 }

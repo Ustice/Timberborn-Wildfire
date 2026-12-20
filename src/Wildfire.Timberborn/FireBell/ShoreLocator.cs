@@ -1,3 +1,4 @@
+using Timberborn.TooltipSystem;
 using Timberborn.Localization;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -23,14 +24,14 @@ internal sealed class ShoreLocator
         _marker = marker;
     }
 
-    internal void Attach(VisualElement panel)
+    internal void Attach(VisualElement panel, ITooltipRegistrar tips)
     {
         _button = FirePanel.ActionButton(_loc.T("Wildfire.FireBell.CheckBank"), Check);
         _button.name = "WildfireCheckBank";
         _button.style.display = DisplayStyle.None;
+        tips.Register(_button, () => _loc.T("Wildfire.FireBell.BankHelp"));
         panel.Add(_button);
-        _result = new Label { name = "WildfireBankResult" };
-        _result.style.whiteSpace = WhiteSpace.Normal;
+        _result = FirePanel.Text("WildfireBankResult");
         _result.style.display = DisplayStyle.None;
         panel.Add(_result);
     }

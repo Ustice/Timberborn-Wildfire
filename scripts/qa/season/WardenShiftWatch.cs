@@ -319,6 +319,8 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
         if (status.panel == null || status.worldBound.width <= 0 || station.Workplace.AssignedWorkers.Single() != worker ||
             !station.Operational || Working == offDuty || (status.text == loc.T("Wildfire.Warden.OffDuty")) != offDuty)
             throw new InvalidDataException("Unexpected Warden status " + status.text);
+        if (status.parent.Q<Label>("WildfireWardenIncoming") != null)
+            Debug.Log("SHIFT supplies=" + StationSupplies.Read(status.parent, station));
         showFire = status.parent.Q<Button>("WildfireShowFire");
         if (showFire != null && showFire.resolvedStyle.display != DisplayStyle.None)
             throw new InvalidDataException("Fire locator appeared before ignition");

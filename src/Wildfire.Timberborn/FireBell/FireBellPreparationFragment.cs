@@ -1,6 +1,5 @@
 using Timberborn.TooltipSystem;
 using Timberborn.CharacterModelSystem;
-using Timberborn.CoreUI;
 using Timberborn.SelectionSystem;
 using Timberborn.EntitySystem;
 using Wildfire.Timberborn.FireSafety;
@@ -58,10 +57,8 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
 
     public VisualElement InitializeFragment()
     {
-        _root = new NineSliceVisualElement { name = "WildfireFireBellPreparation" };
-        _root.AddToClassList("entity-sub-panel");
-        _status = new Label { name = "WildfireFireBellStatus" };
-        _status.style.whiteSpace = WhiteSpace.Normal;
+        _root = FirePanel.Section("WildfireFireBellPreparation");
+        _status = FirePanel.Text("WildfireFireBellStatus");
         _status.pickingMode = PickingMode.Position;
         _tips.Register(_status, BellDetails);
         _root.Add(_status);
@@ -75,7 +72,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         _root.Add(_locator.Button);
         _volunteers = AddToggle("Wildfire.FireBell.Volunteers");
         _volunteers.RegisterValueChangedCallback(change => _donor?.SetVolunteers(change.newValue));
-        _bank.Attach(_root);
+        _bank.Attach(_root, _tips);
         _tankBackup = AddToggle("Wildfire.FireBell.AllowTank");
         _tips.Register(_tankBackup, () => _loc.T("Wildfire.FireBell.TankHelp"));
         _tankBackup.RegisterValueChangedCallback(change =>
@@ -110,12 +107,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         toggle.AddToClassList("game-toggle");
         toggle.AddToClassList("entity-panel__text");
         toggle.AddToClassList("entity-panel__toggle");
-        // The bell has a light details panel. Workplaces use the native hauling toggle skin.
-        if (key == "Wildfire.FireBell.AllowTank" && toggle.Q<Label>() is { } caption)
-        {
-            caption.style.color = new UnityEngine.Color(.10f, .08f, .06f);
-            caption.style.whiteSpace = WhiteSpace.Normal;
-        }
+        if (toggle.Q<Label>() is { } caption) caption.style.whiteSpace = WhiteSpace.Normal;
         _root.Add(toggle);
         return toggle;
     }
@@ -127,8 +119,6 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         _shownWorkplace = null;
         _backup.Reset();
         _bell = entity.GetComponent<FireBellStation>();
-        _root.EnableInClassList("bg-sub-box--green", !_bell);
-        _status.EnableInClassList("entity-panel__text", !_bell);
         _status.style.display = _bell ? DisplayStyle.Flex : DisplayStyle.None;
         _fire = _bell ? entity.GetComponent<OwnedStructureFireStatus>() : null;
         _donor = entity.GetComponent<FireBrigadeWorkplace>();

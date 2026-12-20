@@ -380,9 +380,13 @@ internal static class ApproachLocatorBench
             Require(camera.Target == new Vector3(8.5f, 3, 4.5f), $"Wrong flame target {camera.Target}");
             var tank = panel.Q<Toggle>("Wildfire.FireBell.AllowTank");
             var caption = tank.Q<Label>();
-            Require(caption?.text == tank.text && caption.style.color.value.grayscale < .2f &&
-                caption.style.color.value.a == 1 && caption.style.whiteSpace == WhiteSpace.Normal,
-                "Unreadable backup policy caption");
+            Require(panel.ClassListContains("entity-sub-panel") && panel.ClassListContains("bg-sub-box--green") &&
+                summary.ClassListContains("entity-panel__text") && panel.Q<Label>("WildfireTankHelp").ClassListContains("entity-panel__text"),
+                "Bell should share the workplace background and text styles");
+            Require(tank.ClassListContains("game-toggle") && tank.ClassListContains("entity-panel__toggle") &&
+                caption?.text == tank.text && caption.style.color.keyword == StyleKeyword.Null &&
+                caption.style.whiteSpace == WhiteSpace.Normal, "Backup toggle overrides the hauling toggle skin");
+            Require(fire.ClassListContains("entity-fragment__button--green"), "Missing native fire action style");
             Require(!tank.value && !station.AllowTankWater, "Tank access should start disabled");
             var help = panel.Q<Label>("WildfireTankHelp");
             Require(help.style.display == DisplayStyle.None, "Disabled backup showed a report");

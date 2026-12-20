@@ -61,9 +61,8 @@ internal sealed class BackupTankPanel
     {
         _loc = loc;
         _move = move;
-        _help = new Label { name = "WildfireTankHelp" };
+        _help = FirePanel.Text("WildfireTankHelp");
         _help.style.display = DisplayStyle.None;
-        _help.style.whiteSpace = WhiteSpace.Normal;
         _show = FirePanel.ActionButton(string.Empty, Focus);
         _show.name = "WildfireShowClosedTank";
         _show.style.display = DisplayStyle.None;

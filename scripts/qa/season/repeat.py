@@ -127,7 +127,8 @@ def reload_trial(folder, previous):
     log, frames = audit_day(folder, source, 216, 3, SECOND, SECOND)
     require("GROVE tick=" not in log and "wildfire_natural_ignition_result" not in log, "Unexpected new ignition")
     require(("STATION_WATER tick=637 label=Station water: 0/20  ·  Incoming: 2" in log or
-             "STATION_WATER tick=637 label=Water 0/20 · Incoming 2" in log) and re.search(
+             "STATION_WATER tick=637 label=Water 0/20 · Incoming 2" in log or
+             "STATION_WATER tick=637 label=Water 0/20 · Water on the way · 2" in log) and re.search(
         r"^WARDEN tick=637 staff=1 stock=0 fetching=True .*panel=Fire in range[.] The Warden is fetching water[.]$",
         log, re.M), "Station did not explain the saved delivery")
     require((folder / "delivery.png").is_file(), "No visible panel capture")

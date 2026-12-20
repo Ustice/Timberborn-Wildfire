@@ -6,7 +6,6 @@ using Timberborn.Gathering;
 using Timberborn.InventorySystemUI;
 using Timberborn.Localization;
 using Timberborn.TooltipSystem;
-using Timberborn.CoreUI;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Core;
@@ -52,9 +51,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
 
     public VisualElement InitializeFragment()
     {
-        _root = new NineSliceVisualElement { name = "WildfireAshHarvest" };
-        _root.AddToClassList("entity-sub-panel");
-        _root.AddToClassList("bg-sub-box--green");
+        _root = FirePanel.Section("WildfireAshHarvest");
         _status = FirePanel.Text();
         _info = FirePanel.Text();
         _clean = FirePanel.ActionButton(string.Empty, () => Focus(WildfireAshQuality.Fertile));

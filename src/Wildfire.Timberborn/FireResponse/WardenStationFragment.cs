@@ -1,3 +1,4 @@
+using Timberborn.InventorySystemUI;
 using Timberborn.TooltipSystem;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Resources;
@@ -17,7 +18,8 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     private readonly FireSafetyField _field;
     private readonly WardenTargetSelector _targets;
     private VisualElement _root = null!;
-    private Label _status = null!, _reason = null!, _reserve = null!, _foam = null!;
+    private Label _status = null!, _reason = null!, _incoming = null!, _tank = null!;
+    private readonly SupplyRows _supplies;
     private WardenStation? _station;
     private readonly VisualElementLoader _views;
     private readonly WildfireCamera _camera;
@@ -27,27 +29,30 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     private Label _targetLabel = null!;
 
     public WardenStationFragment(ILoc loc, NativeResourceCoordinator delivery, FireSafetyField field, VisualElementLoader views,
-        WardenTargetSelector targets, WildfireCamera camera, ITooltipRegistrar tips)
-    { _tips = tips; _loc = loc; _delivery = delivery; _field = field; _views = views; _targets = targets; _camera = camera; }
+        WardenTargetSelector targets, WildfireCamera camera, ITooltipRegistrar tips, InformationalRowsFactory rows)
+    {
+        _tips = tips;
+        _loc = loc;
+        _delivery = delivery;
+        _field = field;
+        _views = views;
+        _targets = targets;
+        _camera = camera;
+        _supplies = new(rows);
+    }
 
     public VisualElement InitializeFragment()
     {
-        _root = new VisualElement { name = "WildfireWardenStation" };
-        _root.style.paddingLeft = 8;
-        _root.style.paddingRight = 8;
-        _root.style.paddingTop = 6;
-        _root.style.paddingBottom = 6;
-        _status = AddLabel("");
-        _status.name = "WildfireWardenStatus";
+        _root = FirePanel.Section("WildfireWardenStation");
+        _status = AddLabel("WildfireWardenStatus");
         _fires = new(_loc, _targets, () => _station is { Finished: true } post && post && post.Access.Accesses.Count > 0
             ? post.Access.Accesses[0] : null, WardenTargetSelector.ResponseRange, _camera.Focus);
         _root.Add(_fires.Button);
         _locator = new(_loc, _field, _camera.Focus);
         _root.Add(_locator.Button);
-        _reason = AddLabel("");
-        _reserve = AddLabel("");
-        _reserve.name = "WildfireWardenWater";
-        _targetLabel = AddLabel("");
+        _reason = AddLabel();
+        _tank = AddLabel();
+        _targetLabel = AddLabel();
         _target = _views.LoadVisualElement("Game/EntityPanel/WaterSensorFragment").Q<PreciseSlider>("ThresholdSlider");
         _target.name = "WildfireWardenReserve";
         _target.SetStepWithoutNotify(1f);
@@ -59,11 +64,11 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         });
         _root.Add(_target);
 
-        _foam = AddLabel("");
-        _foam.name = "WildfireWardenFoam";
+        _root.Add(_supplies.Root);
+        _incoming = AddLabel("WildfireWardenIncoming");
         _tips.Register(_status, () => _loc.T("Wildfire.Warden.Coverage", WardenTargetSelector.ResponseRange));
         _tips.Register(_targetLabel, () => _loc.T("Wildfire.Warden.TargetHelp"));
-        _tips.Register(_foam, () => _loc.T("Wildfire.Warden.FoamHelp"));
+        _tips.Register(_supplies.Root, () => _loc.T("Wildfire.Warden.FoamHelp"));
         ClearFragment();
         return _root;
     }
@@ -77,6 +82,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
     public void ClearFragment()
     {
         _station = null;
+        _supplies.Clear();
         _fires.Refresh();
         _locator.Show(null);
         _root.style.display = DisplayStyle.None;
@@ -111,16 +117,13 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         _reason.style.display = state.Phase == WardenPhase.Returning && state.Reason != WardenResponseReason.None && !state.UnsafeResourceState
             ? DisplayStyle.Flex : DisplayStyle.None;
         _reason.text = _loc.T(WardenStationPresentation.ReasonKey(state.Reason, "Ready"));
-        int stock = _station.Inventory.AmountInStock(WardenEquipment.WaterId);
+        _supplies.Show(_station.Inventory);
         int incoming = _station.Inventory.ReservedCapacity(WardenEquipment.WaterId);
-        _reserve.text = incoming > 0
-            ? _loc.T("Wildfire.Warden.ReserveIncoming", stock, WardenStation.WaterCapacity, incoming)
-            : _loc.T("Wildfire.Warden.Reserve", stock, WardenStation.WaterCapacity);
+        _incoming.style.display = incoming > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        _incoming.text = incoming > 0 ? _loc.T("Wildfire.Warden.Incoming", incoming) : string.Empty;
+        _tank.style.display = equipment?.Loaded == true ? DisplayStyle.Flex : DisplayStyle.None;
+        _tank.text = _loc.T(equipment?.Primed == true ? "Wildfire.Warden.TankFoam" : "Wildfire.Warden.TankWater");
         RefreshTarget();
-        _foam.text = _loc.T(equipment?.Primed == true ? "Wildfire.Warden.Primed" : "Wildfire.Warden.Foam",
-            _station.Inventory.AmountInStock(WardenStation.FoamId), WardenStation.FoamCapacity);
-        if (equipment?.Loaded == true && !equipment.Primed)
-            _foam.text += " · " + _loc.T("Wildfire.Warden.TankWater");
     }
 
     private void RefreshTarget()
@@ -130,10 +133,10 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         _targetLabel.text = _loc.T("Wildfire.Warden.Target", _station.ReserveTarget);
     }
 
-    private Label AddLabel(string text)
+    private Label AddLabel(string? name = null)
     {
-        var label = new Label(text) { pickingMode = PickingMode.Position };
-        label.style.whiteSpace = WhiteSpace.Normal;
+        var label = FirePanel.Text(name);
+        label.pickingMode = PickingMode.Position;
         _root.Add(label);
         return label;
     }

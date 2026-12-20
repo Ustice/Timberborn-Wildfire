@@ -14,6 +14,7 @@ using Timberborn.Cutting;
 using Timberborn.EntitySystem;
 using Timberborn.Localization;
 using Timberborn.InventorySystem;
+using Timberborn.InventorySystemUI;
 using Timberborn.Goods;
 using Timberborn.PrioritySystem;
 using Timberborn.TemplateSystem;
@@ -39,7 +40,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     BlockValidator validator, EntityRegistry entities, EntityService service, FireBellMobilization response, ILoc loc,
     ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, IWaterService liquid,
     NativeResourceCoordinator delivery, FireSafetyField field, EntitySelectionService selection, CameraService camera, VisualElementLoader views,
-    ITooltipRegistrar tips, WardenRouteWatch route, RecipeSpecService recipes,
+    ITooltipRegistrar tips, InformationalRowsFactory rows, WardenRouteWatch route, RecipeSpecService recipes,
     WardenStationFragment livePanel, WardenTargetSelector targets, Wildfire.Timberborn.Runtime.TimberbornFireRuntime runtime)
 {
     internal void CheckMarkers(long tick) => DistrictMarkers.Check(tick, entities, loc);
@@ -380,11 +381,18 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
     // Exercise the real translated fragment without changing the selected entity.
     // Reuse the live camera dependency so comparison runs can also load
     // packages predating cutaway support, which took CameraService directly.
-    private readonly WardenStationFragment panel = (WardenStationFragment)Activator.CreateInstance(
-        typeof(WardenStationFragment), loc, delivery, field, views, targets,
+    private readonly WardenStationFragment panel = CreatePanel(rows, loc, delivery, field, views, targets,
         typeof(WardenStationFragment).GetField("_camera", BindingFlags.Instance | BindingFlags.NonPublic)
             .GetValue(livePanel), tips);
-    private Label status, waterLabel;
+    private static WardenStationFragment CreatePanel(InformationalRowsFactory rows, params object[] args)
+    {
+        var type = typeof(WardenStationFragment);
+        if (type.GetConstructors().Single().GetParameters().Last().ParameterType == typeof(InformationalRowsFactory))
+            args = args.Append(rows).ToArray();
+        return (WardenStationFragment)Activator.CreateInstance(type, args);
+    }
+
+    private Label status, waterLabel, incoming;
     private Button fireButton;
     private string lastFireLabel;
 
@@ -449,6 +457,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
             var root = panel.InitializeFragment();
             status = root.Q<Label>("WildfireWardenStatus");
             waterLabel = root.Q<Label>("WildfireWardenWater");
+            incoming = root.Q<Label>("WildfireWardenIncoming");
             if (File.Exists(Path.Combine(GroveDrill.Directory, "waterfalls-post")))
                 fireButton = root.Q<Button>("WildfireShowFire");
         }
@@ -460,10 +469,12 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
                 Debug.Log($"WATERFALLS panel={tick} entrance={station.Access.Accesses[0]} label={label}");
             lastFireLabel = label;
         }
-        var reading = summary + "|" + status.text + "|" + waterLabel.text;
+        var water = waterLabel?.text ?? StationSupplies.Read(status.parent, station) +
+            (incoming.style.display == DisplayStyle.None ? "" : " · " + incoming.text);
+        var reading = summary + "|" + status.text + "|" + water;
         if (reading == previous) return;
         previous = reading;
-        Debug.Log($"STATION_WATER tick={tick} label={waterLabel.text}");
+        Debug.Log($"STATION_WATER tick={tick} label={water}");
         Debug.Log($"WARDEN tick={tick} {summary} panel={status.text}");
         if (executor?.Phase is WardenPhase.Applying or WardenPhase.AwaitingApplication)
         {

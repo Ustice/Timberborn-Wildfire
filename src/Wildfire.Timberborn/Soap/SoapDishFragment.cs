@@ -1,4 +1,6 @@
 using Timberborn.TooltipSystem;
+using Timberborn.InventorySystemUI;
+using Wildfire.Timberborn.FireSafety;
 using Timberborn.BaseComponentSystem;
 using Timberborn.EntityPanelSystem;
 using Timberborn.Localization;
@@ -9,37 +11,37 @@ namespace Wildfire.Timberborn.Soap;
 
 public sealed class SoapDishFragment : IEntityPanelFragment
 {
+    private readonly SupplyRows _supplies;
+    private readonly ITooltipRegistrar _tips;
     private readonly ILoc _loc;
-    private Label _status = null!;
+    private VisualElement _root = null!;
+    private Label _washing = null!;
     private SoapDish? _dish;
     private ShowerVisit? _visit;
-    private (int Stock, bool Soapy) _shown;
 
-    private readonly ITooltipRegistrar _tips;
-
-    public SoapDishFragment(ILoc loc, ITooltipRegistrar tips)
+    public SoapDishFragment(ILoc loc, ITooltipRegistrar tips, InformationalRowsFactory rows)
     {
         _loc = loc;
         _tips = tips;
+        _supplies = new(rows);
     }
 
     public VisualElement InitializeFragment()
     {
-        _status = new Label { name = "WildfireSoapDish" };
-        _status.pickingMode = PickingMode.Position;
-        _tips.Register(_status, () => _loc.T("Wildfire.Soap.Help"));
-        _status.style.whiteSpace = WhiteSpace.Normal;
-        _status.style.paddingLeft = 8;
-        _status.style.paddingRight = 8;
+        _root = FirePanel.Section("WildfireSoapDish");
+        _root.Add(_supplies.Root);
+        _tips.Register(_supplies.Root, () => _loc.T("Wildfire.Soap.Help"));
+        _washing = FirePanel.Text();
+        _washing.text = _loc.T("Wildfire.Soap.Washing");
+        _root.Add(_washing);
         ClearFragment();
-        return _status;
+        return _root;
     }
 
     public void ShowFragment(BaseComponent entity)
     {
         _dish = entity.GetComponent<SoapDish>();
         _visit = _dish ? entity.GetComponent<ShowerVisit>() : null;
-        _shown = (-1, false);
         UpdateFragment();
     }
 
@@ -47,22 +49,19 @@ public sealed class SoapDishFragment : IEntityPanelFragment
     {
         _dish = null;
         _visit = null;
-        _status.style.display = DisplayStyle.None;
+        _supplies.Clear();
+        _root.style.display = DisplayStyle.None;
     }
 
     public void UpdateFragment()
     {
         if (!_dish || !_visit || _dish!.Inventory is not { Enabled: true } inventory)
         {
-            _status.style.display = DisplayStyle.None;
+            _root.style.display = DisplayStyle.None;
             return;
         }
-        _status.style.display = DisplayStyle.Flex;
-        int count = inventory.AmountInStock(SoapDish.Id);
-        bool soapy = _visit!.Soapy;
-        if (_shown == (count, soapy)) return;
-        _status.text = _loc.T("Wildfire.Soap.Stock", count.ToString(), SoapDish.Capacity.ToString());
-        if (soapy) _status.text += " · " + _loc.T("Wildfire.Soap.Washing");
-        _shown = (count, soapy);
+        _root.style.display = DisplayStyle.Flex;
+        _supplies.Show(inventory);
+        _washing.style.display = _visit!.Soapy ? DisplayStyle.Flex : DisplayStyle.None;
     }
 }

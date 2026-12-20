@@ -61,7 +61,7 @@ internal sealed class SparkFinder
 
         void Add(string key, NaturalIgnitionKind kind)
         {
-            var button = FirePanel.ActionButton(_loc.T("Wildfire.Find." + key), () => Start(kind));
+            var button = FirePanel.LegendButton(_loc.T("Wildfire.Find." + key), () => Start(kind));
             button.name = "WildfireFind" + key;
             button.style.height = 24;
             button.style.marginBottom = 0;
