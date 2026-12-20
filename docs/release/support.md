@@ -14,9 +14,12 @@ Check **Game Versions & Betas** in Steam against the branch listed on the downlo
 
 If the same branch also fails with mods disabled, try [Steam’s game file check](https://help.steampowered.com/en/faqs/view/0C48-FCBD-DA71-93EB). Report which combination starts successfully. A branch switch may replace game files, so success after a switch leaves more than one possible explanation.
 
-## Check the Mac log
+## Check the game log
 
-Before starting Timberborn again, press Shift-Command-G in Finder and open `~/Library/Logs/Mechanistry/Timberborn/Player.log` in a text editor.
+Before starting Timberborn again, open the [game log](https://timberborn.wiki.gg/wiki/Game_Directories) in a text editor.
+
+- On Windows, paste `%USERPROFILE%\AppData\LocalLow\Mechanistry\Timberborn` into File Explorer’s address bar and open `Player.log`.
+- On Mac, press Shift-Command-G in Finder and enter `~/Library/Logs/Mechanistry/Timberborn/Player.log`.
 
 1. Look for `Wildfire (v` in the mod list to check which version loaded.
 2. Search for `wildfire_timberborn_compatibility_probe_result` and check for a failed probe. If the game stopped, look for the first error near that point.

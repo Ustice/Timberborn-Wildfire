@@ -29,7 +29,8 @@ test("select numeric Mac releases independently of ordering and resume only the 
   const previous = { ...release, tag_name: "0.1.0.10" };
   const draft = { ...release, draft: true, tag_name: "0.1.0.11" };
   const stable = { ...release, tag_name: "v0.1.0.80", prerelease: false };
-  expect(channel([stable, previous, draft, release])).toEqual({ previous, draft, version: "0.1.0.11" });
+  const windows = { ...release, tag_name: "windows-test-0.1.0.138" };
+  expect(channel([windows, stable, previous, draft, release])).toEqual({ previous, draft, version: "0.1.0.11" });
   expect(() => channel([draft, release])).toThrow();
   expect(() => channel([stable])).toThrow();
   expect(() => channel([{...release, prerelease: false}])).toThrow();

@@ -27,4 +27,6 @@ If possible, try a new settlement with only Wildfire enabled. What changed? Keep
 
 **Clues from Player.log**
 
-On Mac, use Finder’s Go to Folder with `~/Library/Logs/Mechanistry/Timberborn/Player.log`. Did Wildfire appear in the mod list? Summarize the first error or failed compatibility check, omitting file paths, names and IDs.
+On Mac, use Finder’s Go to Folder with `~/Library/Logs/Mechanistry/Timberborn/Player.log`. On Windows, open `%USERPROFILE%\AppData\LocalLow\Mechanistry\Timberborn\Player.log` in File Explorer.
+
+Did Wildfire appear in the mod list? Summarize the first error or failed compatibility check, omitting file paths, names and IDs.

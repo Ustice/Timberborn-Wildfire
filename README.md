@@ -2,7 +2,7 @@
 
 [Wildfire](https://steamcommunity.com/sharedfiles/filedetails/?id=3730392791) brings fire into Timberborn’s water management, settlement planning and recovery.
 
-[Install or update the Mac playtest](#mac-playtest) · [Manual download](https://ustice.github.io/Timberborn-Wildfire/playtest/) · [Report a problem](docs/release/support.md)
+[Install or update the Mac playtest](#mac-playtest) · [Windows x64 test](#windows-x64-playtest) · [Manual Mac download](https://ustice.github.io/Timberborn-Wildfire/playtest/) · [Report a problem](docs/release/support.md)
 
 ## Mac playtest
 
@@ -24,9 +24,17 @@ For the Folktails, try **Water → Misting Tower** beside a busy path. The opera
 
 For the Iron Teeth, try **Power → Smoke Fan**. Connect 50 HP and aim across the path. Check **Smoke** view for drifting smoke where Wardens walk back, even on open ground.
 
+## Windows x64 playtest
+
+[Download the Windows ZIP](https://github.com/Ustice/Timberborn-Wildfire/releases/download/windows-test-0.1.0.138/Wildfire-0.1.0.138-Windows-x64-Experimental.zip) · [Instructions and first test](docs/release/windows-test.txt) · [Checksum and release notes](https://github.com/Ustice/Timberborn-Wildfire/releases/tag/windows-test-0.1.0.138)
+
+**We need Windows testers.** Build 0.1.0.138 targets Timberborn 1.1.2.9 on **Steam Experimental**. We compiled the Direct3D shaders and checked the package on a Mac. In-game Windows testing is still pending. The stable branch can crash, even with the same version number.
+
+With the game closed, extract the ZIP and copy only the `Wildfire` folder into `Documents\Timberborn\Mods`. Enable Wildfire in Mods and restart if prompted. Use a new settlement. [Tell us how it went](https://github.com/Ustice/Timberborn-Wildfire/issues), including your graphics card and whether you could see fire and smoke and reload a save. Keep logs and saves private.
+
 ## Development builds
 
-The [development playtest](docs/release/playtest.txt) and [current firefighting guide](docs/firefighting.md) track the development branch. If you received a newer ZIP directly, use the instructions that came with it.
+The [Mac playtest guide](docs/release/playtest.txt) predates the Windows test. Use the [Windows instructions](docs/release/windows-test.txt) for that build. The [firefighting guide](docs/firefighting.md) covers both factions. If you received a newer ZIP directly, use the instructions that came with it.
 
 Development happens on `main`. Read the [gameplay design](docs/DESIGN.md) for intent and the [architecture](docs/ARCHITECTURE.md) for the existing implementation. The [Forest Watch playtest](scripts/qa/forest/README.md#play-forest-watch) follows an autonomous water delivery in a disposable settlement on the development Mac. [Explore the recorded trials](https://ustice.github.io/Timberborn-Wildfire/).
 

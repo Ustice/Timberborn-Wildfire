@@ -1,0 +1,40 @@
+Wildfire for Timberborn | Windows x64 playtest
+
+First Windows test. Built for Steam Experimental 1.1.2.9 (build 26732583).
+The Windows shaders compiled on a Mac. This package still needs its first
+in-game Windows test. The stable branch can crash even if its version
+looks identical. Use a new settlement. Keep your usual saves untouched.
+
+Install
+1. In Steam, open Timberborn's Properties, then Game Versions & Betas.
+   Select Experimental. Wait for the download, start the game once
+   without mods, check that the menu appears and quit.
+2. Right-click the Windows ZIP and choose Extract All. Open the extracted
+   folder. Find the Wildfire folder containing manifest.json.
+3. In File Explorer, open Documents, then Timberborn, then Mods. Create
+   Mods if needed. Move any older Wildfire folder outside Mods first.
+   Copy just the Wildfire folder here. Check the final path
+   Documents\Timberborn\Mods\Wildfire\manifest.json
+   Use your actual Documents folder even if OneDrive manages it.
+4. Start Timberborn. Enable only Wildfire in Mods and restart if prompted.
+   Check the version in the mod list against the ZIP filename.
+
+First test
+- Start a new Folktails settlement. Pause and press H. Does Heat view
+  open without an error? Press H again to close it.
+- Try Plan a burn on one isolated orange target away from the colony.
+  Check for flames, drifting smoke and ash. Look for missing or pink
+  effects. Can you see the same fire in Heat view?
+- Save in a fresh slot. Quit to desktop, relaunch and load that save.
+  Check the overlay again. Does the settlement keep running?
+
+Tell us how far you got, even if everything worked. Include the Windows
+version, graphics card, Steam branch and build, Wildfire version and any
+other mods enabled. Report issues at
+https://github.com/Ustice/Timberborn-Wildfire/issues
+Keep logs and saves private. If it crashes, keep a copy of Player.log
+before restarting. In File Explorer's address bar, enter
+%USERPROFILE%\AppData\LocalLow\Mechanistry\Timberborn
+
+To remove the test, close Timberborn and move Wildfire outside Mods.
+Restore your previous mod setup before returning to your original saves.

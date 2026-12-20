@@ -1,5 +1,20 @@
 # Wildfire Release Versions
 
+## Windows x64 test builds
+
+Use a clean checkout with the same `src` and `build` as the published Mac playtest. The two platforms share the game data and managed assemblies. The Windows package replaces the four Unity bundles, their manifests and the platform description. It adds a guide and license files outside the mod folder.
+
+On the development Mac, use the project’s licensed Unity editor with **Windows Build Support (Mono)**. Close Timberborn and Unity. Install Bun, uv and the GitHub CLI. Choose fresh output directories. For example, with the path to the Unity executable in `UNITY` and the downloaded numbered Mac ZIP in `MAC_ZIP`, run
+
+```sh
+bun scripts/playtest/windows-bundles.ts "$UNITY" artifacts/win-138
+uv run --script scripts/playtest/windows.py 0.1.0.138 "$MAC_ZIP" artifacts/win-138/bundles artifacts/win-138/kit
+```
+
+The builder keeps graphics enabled for the editor probes. The packager verifies the published Mac digest, file inventory and source revision, checks both DLLs for AnyCPU, then reads the Windows bundles to verify target, asset names, CRCs and Direct3D kernels. It checks each ZIP member against staging. The tools only create local files.
+
+A Windows test release uses a separate `windows-test-<version>` prerelease tag. Keep the numbered Mac channel and Workshop separate. Verify the downloaded ZIP against `SHA256.txt`. Collect [in-game Windows results](windows-test.txt) before claiming Windows support.
+
 ## Automatic Mac playtests
 
 Building a ZIP requires `zip` and Python 3.8 or newer on the build machine.
