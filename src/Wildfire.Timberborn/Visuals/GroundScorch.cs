@@ -9,7 +9,7 @@ internal readonly record struct ScorchMark(int Index, int Level);
 // ground and weathers away even if the plant has already been removed.
 internal sealed class GroundScorch
 {
-    private const int Threshold = 5;
+    private const int Threshold = 2;
     private const int DailyLoss = 8;
     private const int MaxDose = 48;
     private readonly Dictionary<Guid, int> _roots = new();
@@ -71,8 +71,11 @@ internal sealed class GroundScorch
                 continue;
             }
             int before = _dose.GetValueOrDefault(index);
-            int after = Math.Min(MaxDose, before + heat - Threshold + 1);
-            if (before == after) continue;
+            // Weak heat beside the fire can leave a light stain, but even
+            // prolonged warmth must never blacken it or bleach an older burn.
+            int ceiling = Math.Min(MaxDose, heat * DailyLoss);
+            if (before >= ceiling) continue;
+            int after = Math.Min(ceiling, before + Math.Max(1, heat - 4));
             _dose[index] = after;
             if (Level(before) != Level(after)) _cells = null;
         }
@@ -130,7 +133,7 @@ internal sealed class GroundScorch
         for (int i = 4; i < data.Length; i += 5)
         {
             int index = BitConverter.ToInt32(data, i);
-            if (index <= previous || index >= count || (data[i+4] & 127) is 0 or > MaxDose) return false;
+            if (index <= previous || index >= count || (data[i + 4] & 127) is 0 or > MaxDose) return false;
             previous = index;
         }
         _day = day;
@@ -139,8 +142,8 @@ internal sealed class GroundScorch
         for (int i = 4; i < data.Length; i += 5)
         {
             int index = BitConverter.ToInt32(data, i);
-            _dose.Add(index, data[i+4] & 127);
-            if ((data[i+4] & 128) != 0) _hot.Add(index);
+            _dose.Add(index, data[i + 4] & 127);
+            if ((data[i + 4] & 128) != 0) _hot.Add(index);
         }
         _cells = null;
         return true;

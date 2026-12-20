@@ -7,7 +7,7 @@ public sealed class GroundScorchTests
     {
         var scorch = new GroundScorch();
         ushort hot = PackedCell.Pack(0, 12, 0, 0, 0, 0);
-        ushort[] field = [hot, hot, PackedCell.SetWater(hot, 1), PackedCell.SetHeat(hot, 4)];
+        ushort[] field = [hot, hot, PackedCell.SetWater(hot, 1), PackedCell.SetHeat(hot, 1)];
         CellDelta[] changes = [new(0,0,hot), new(0,0,hot), new(1,0,hot), new(2,0,field[2]), new(3,0,field[3])];
         scorch.Advance(changes, field, 5, i => i != 1);
         Assert.Equal(new ScorchMark(0, 1), Assert.Single(scorch.Cells));
@@ -26,6 +26,24 @@ public sealed class GroundScorchTests
         loaded.Advance([], field, 11, _ => true);
         Assert.Empty(loaded.Cells);
         Assert.Null(loaded.Encode());
+    }
+
+    [Fact]
+    public void SustainedHeatBesideTheFireLeavesOnlyALightStainAndPreservesDeeperCharring()
+    {
+        var scorch = new GroundScorch();
+        ushort edge = PackedCell.SetHeat(0, 2);
+        ushort flame = PackedCell.SetHeat(0, 15);
+        ushort[] field = [edge, flame];
+        scorch.Advance([new(0, 0, edge), new(1, 0, flame)], field, 1, _ => true);
+        for (int i = 0; i < 5; i++) scorch.Advance([], field, 1, _ => true);
+        field[1] = edge;
+        for (int i = 0; i < 200; i++) scorch.Advance([], field, 1, _ => true);
+        Assert.Contains(new ScorchMark(0, 2), scorch.Cells);
+        Assert.Contains(new ScorchMark(1, 6), scorch.Cells);
+        scorch.Advance([], [0, 0], 1, _ => true);
+        scorch.Advance([], [0, 0], 3, _ => true);
+        Assert.Equal(new ScorchMark(1, 4), Assert.Single(scorch.Cells));
     }
 
     [Fact]
