@@ -71,6 +71,12 @@ to prevent a spark from the selected plant or workshop?
 
 Try a small fire
 
+As Folktails, try Water → Misting Tower beside a busy path. Rotate it
+to cover the path. An operator fetches water and sprays when the street
+gets hot or smoke can settle. Set a district water reserve to protect
+drinking water. Contaminated smoke leaves contaminated ash. Can workers
+cross in both directions? Check again after gathering the ash.
+
 As Folktails, staff a Fire Bell. Wait for the keeper to arrive during
 working hours. The keeper stays at the bell. Select a staffed workplace
 in the same district and turn on “Allow fire brigade duty”. Give those

@@ -20,6 +20,8 @@ The installer checks Steam’s library list, including games on external drives.
 
 Enable **Wildfire** in Mods and restart if prompted. Use a separate save. For a manual install, the [download page](https://ustice.github.io/Timberborn-Wildfire/playtest/) links to the matching guide and [earlier builds](https://github.com/Ustice/Timberborn-Wildfire/releases). Include the build number and Steam branch in bug reports. Keep saves and logs private.
 
+For the Folktails, try **Water → Misting Tower** beside a busy path. The operator uses water to cool the street and settle smoke as ash. [See how to aim it and protect drinking water](docs/firefighting.md#keeping-a-street-clear).
+
 ## Development builds
 
 The [development playtest](docs/release/playtest.txt) and [current firefighting guide](docs/firefighting.md) track the development branch. If you received a newer ZIP directly, use the instructions that came with it.

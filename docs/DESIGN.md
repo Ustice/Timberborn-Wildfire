@@ -119,17 +119,19 @@ In an Iron Teeth colony, a controlled smoke patch moved across the direct path a
 
 ### Managing smoke
 
-Faction direction for future playtests. Folktails emphasize prevention. Iron Teeth emphasize suppression. Both still need ways to manage an existing fire and to reduce risks before ignition.
+Folktails emphasize prevention. Iron Teeth emphasize suppression.
 
-- **Folktails** run misting towers with beaver labor and water. Mist lowers heat and brings smoke down as ash. Preserve its contamination when it settles. Test the tradeoff between a clearer street and fallout on nearby farms. Measure water and work hours used during a drought, including before any flame appears.
-- **Iron Teeth** use powered fans to direct smoke through the shared air simulation. Track the plume at the outlet. Test whether a route opens at the cost of pushing smoke into another neighborhood. Filters that capture ash are an open idea. If tested, account for collected material and full storage.
+- **Folktails** can build a Misting Tower in Water for 100 science, 15 logs and 8 planks. Its operator fetches up to four water when the tank is empty. The district reserve applies to both refilling and starting a spray. Keep water available at a public source and check that the operator has returned to the tower.
+- **Iron Teeth** powered fans are planned. Track the plume at the outlet. Test whether a route opens at the cost of pushing smoke into another neighborhood. Filters that capture ash are an open idea. If tested, account for collected material and full storage.
 - **Emberpelts** should tolerate more smoke. No dedicated building is planned yet. Decide separately how much protection extends to toxic exposure.
 
 The [first street comparison](qa/settlement-season.md#december-15--where-the-smoke-goes) favors showing the outlet in the fan placement preview. A short, strong push can transfer the entire hazard to a junction. Try aiming across a road toward an unoccupied tile and compare the risk along the whole route. Mist needs a visible fallout footprint, particularly near farms. These are experimental designs.
 
 With [repeated smoke](qa/settlement-season.md#december-18--repeated-smoke-on-a-street), a gentle fan kept a clean-smoke street open throughout the trial. With contaminated smoke the median longest opening was just two fire steps. In the [volunteer replay](qa/settlement-season.md#december-18--can-a-volunteer-finish-the-crossing), pushing toxic smoke toward the farther junction let more workers start but fewer finish. Show where the air goes and check the return route too.
 
-For the Folktails, test mist that **hangs in the air between sprays**. A [sensor experiment](qa/settlement-season.md#december-18--mist-between-sprays) more than doubled deliveries through clean smoke when droplets could catch the next puff. Contaminated smoke still blocked most trips. Show the wet area and the fallout together. Let players link an Air Quality Sensor to the tower and set a drinking water reserve. A charge should require an on-duty operator and unreserved water. Pause new sprays at the reserve. Finish the paid cloud on the simulation clock, including across a save. Check whether a cloud over a full ash pile needs a cleanup warning.
+The Misting Tower covers a six-tile strip across its entrance. Heat or smoke that can settle triggers one spray when the operator is on duty inside the tower. One water wets the exposed strip and leaves droplets for three fire steps, including the first. The cloud finishes even if the shift ends or the game reloads. Each column can settle up to two deposits, each converting two units of overhead smoke to one ash of the same contamination. A full pile, protected soil, another ash grade or a gatherer's claim can prevent fallout. Clear the street to keep it working.
+
+The [sensor experiment](qa/settlement-season.md#december-18--mist-between-sprays) favored lingering droplets. Test the cost in a drought and whether a worker can complete the return trip. An Air Quality Sensor link and a cleanup warning remain open questions.
 
 Compare the same ignition and weather with the same preparation budget. Record heat before ignition, viable access routes, work interrupted, water, power, fallout and structural losses. Keep automation player-built through the existing sensors and logic.
 

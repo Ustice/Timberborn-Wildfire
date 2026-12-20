@@ -3551,14 +3551,13 @@ saved visit ended with three bars, one badwater and one Clean fur visitor.
 The ordinary paid-restart test requires a matching package, so this
 cross-version comparison used the saved suds fixture instead.
 
-### Folktails misting tower, private trial
+### Folktails misting tower, first prototype
 
-The season observer registers the prototype in the disposable mod copy only.
+This trial used a temporary bell model and the original delivery rules.
 Start `mist.ts` in `street` mode on the day 80 opening shared with the soap
 trial, then `reload` its paid checkpoint. Feed the same expired save to
 `limited` and `reserved`. Each run checks native inventory and serialized
-droplets independently of the runtime observer. Do not distribute the
-placeholder tower blueprint.
+droplets independently of the runtime observer. The current observer uses the playable tower.
 
 A staffed workplace filled from zero to four through normal deliveries.
 A six-tile street with 12 units of head-height smoke had six deposits of
@@ -3588,3 +3587,30 @@ close view. The original ground material left loose ash and black scars
 on the exposed cross section. With the level limit passed to the ground
 shader the cross section was clean and raising the ceiling showed the
 scar again. This check covers the Mac shader and a paused camera.
+
+### December 20 · Playable Folktails Misting Tower
+
+On Mac Experimental 1.1.2.9, replay the day 80 opening with the season
+observer in `mist.ts` mode `reserve`. Use its paid checkpoint for `reload`
+and the same resulting save for both `reserved` and `limited`. The observer
+places the finished building, supplies smoke and changes the slider setting
+through the tower. The game assigns the worker, who brings real water.
+
+The empty tower stayed empty during 35 steps at a reserve of 200. At
+40 the operator fetched four. Raising the reserve to 200 blocked the
+first spray even with a full tank. Lowering it to 40 allowed one spray
+across the six tiles in front of the entrance. Three grade 5 deposits
+appeared. After reload, the reserve was still 40 and the remaining two
+steps finished with three water and all three deposits still present.
+
+| Six shallow plumes over 16 readings | Water spent | Sum of head-height smoke readings | Final ash |
+| --- | ---: | ---: | ---: |
+| All three water reserved | 0 | 94 | 3 |
+| One water available | 1 | 83 | 13 |
+
+The second run peaked at 15 ash. Both trials allowed ordinary settlement
+activity throughout. This is a small local improvement over one street.
+The injected smoke arrived intermittently and the test did not count
+walkers or measure injuries. The placement menu and other orientations
+still need player checks. The native clipboard test covers both creating
+a copy with the reserve and pasting a changed reserve.

@@ -33,9 +33,12 @@ function stagePackage() {
   return { root, artifact };
 }
 
-test("a complete staged payload includes the source station model", () => {
+test("the staged payload contains fire response buildings for both factions", () => {
   const { artifact } = stagePackage();
-  expect(validateTimberbornModArtifact(artifact, "Wildfire").files).toContain(stationModel);
+  const { files } = validateTimberbornModArtifact(artifact, "Wildfire");
+  expect(files).toContain(stationModel);
+  expect(files).toContain("Buildings/FireResponse/MistTower.Folktails.timbermesh");
+  expect(files).toContain("Buildings/FireResponse/MistTower.Folktails.blueprint.json");
 });
 
 test("private playtest keeps the exact tested ZIP and identifies it independently of manifest version", () => {

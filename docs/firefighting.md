@@ -15,6 +15,14 @@ In the Mac playtest, **Folktails benefit from a short trip to the bank. Iron Tee
 
 Both crews can throw water up to two levels above the path. During a large fire they check up to 32 burning cells at a time. If the nearest flames are too high, give the crew time to find a lower part of the fire. A path up the hillside can put more of the fire within reach.
 
+## Keeping a street clear
+
+As Folktails, open **Water → Misting Tower**. Rotate the tower so its outline crosses a busy path. Smoke can settle on the six marked tiles, so keep the strip away from crops if the smoke might be contaminated.
+
+One operator fetches up to four water and sprays when the street gets hot or smoke can settle. Each spray costs one water. Set **District water reserve** to protect drinking water. At the reserve the operator stops refilling and starting sprays. Mist already in the air finishes settling.
+
+Gather the ash. A full pile or ash of a different kind can stop more smoke from settling on that tile. Check both ends of the path before relying on a clear crossing.
+
 ## Reading the fire
 
 Press **H** or click the Heat view button beside the other view controls. Switch between **Heat**, **Fire**, **Smoke** and **Contamination**. The arrow shows which way the wind blows. Lower the cutaway to check for heat beneath a platform or smoke along a path.
