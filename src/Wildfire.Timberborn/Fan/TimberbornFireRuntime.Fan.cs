@@ -11,11 +11,8 @@ public sealed partial class TimberbornFireRuntime
     internal void AddFan(SmokeFan fan) => _fans.Add(fan);
     internal void RemoveFan(SmokeFan fan) => _fans.Remove(fan);
 
-    private void PrepareFans()
+    private void PrepareFans(FireSimStepCoordinator steps, FireGrid grid)
     {
-        if (_fans.Count == 0 || _ownedSession is not { } session ||
-            !FireResponseEnabled || CurrentGrid() is not { } grid) return;
-        var steps = session.Simulator.AirSteps;
         FireFieldObservation? field = null;
         Span<Vector3Int> positions = stackalloc Vector3Int[FanDraft.Reach];
         Span<FanCell> line = stackalloc FanCell[FanDraft.Reach];

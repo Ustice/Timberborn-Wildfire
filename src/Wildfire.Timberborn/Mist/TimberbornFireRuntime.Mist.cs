@@ -13,12 +13,18 @@ public sealed partial class TimberbornFireRuntime
     internal void AddTower(MistTower tower) => _towers.Add(tower);
     internal void RemoveTower(MistTower tower) => _towers.Remove(tower);
 
-    private void PrepareMist(IThreadSafeWaterMap water)
+    private void AgeMist(FireSimStepCoordinator steps)
     {
-        if (_ownedSession is not { } session) return;
-        var steps = session.Simulator.AirSteps;
-        if (_towers.Count == 0 || !FireResponseEnabled || _onGround is null ||
-            CurrentGrid() is not { } grid) return;
+        if (_towers.Count == 0) return;
+        Span<MistColumn> empty = stackalloc MistColumn[MistCurtain.Width];
+        empty.Clear();
+        foreach (var tower in _towers)
+            if (tower.Cloud.Active) steps.OfferMist(tower.Cloud, empty, tower.Commit);
+    }
+
+    private void PrepareMist(FireSimStepCoordinator steps, FireGrid grid, IThreadSafeWaterMap water)
+    {
+        if (_onGround is null) return;
         FireFieldObservation? field = null;
         AshTripSurvey? trips = null;
         Span<MistColumn> strip = stackalloc MistColumn[MistCurtain.Width];

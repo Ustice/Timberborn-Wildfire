@@ -1,3 +1,4 @@
+using Timberborn.WaterSystem;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireSafety;
 using System.Diagnostics;
@@ -75,9 +76,7 @@ public sealed partial class TimberbornFireRuntime
                     openingFire = -1;
                 }
                 ClearSiteAsh(dependencies.Water);
-                _ownedSession?.Simulator.AirSteps.ClearAirOffers();
-                PrepareMist(dependencies.Water);
-                PrepareFans();
+                PrepareAir(dependencies.Water);
                 PreparingFireTick?.Invoke(preparedSystem);
             };
             if (saved is not null)
@@ -132,6 +131,27 @@ public sealed partial class TimberbornFireRuntime
             throw;
         }
         finally { _initializingGrid = null; }
+    }
+
+    private void PrepareAir(IThreadSafeWaterMap water)
+    {
+        if (_ownedSession is not { } session) return;
+        var simulator = session.Simulator;
+        var steps = simulator.AirSteps;
+        steps.ClearAirOffers();
+        if ((_fans.Count == 0 && _towers.Count == 0) || !FireResponseEnabled) return;
+
+        // A stationary publication proves both zero heat and zero smoke.
+        // Skip the district stock survey and all range queries, but let
+        // previously paid droplets age on the same successful step as usual.
+        if (simulator.HasStationaryField())
+        {
+            AgeMist(steps);
+            return;
+        }
+        if (CurrentGrid() is not { } grid) return;
+        if (_towers.Count > 0) PrepareMist(steps, grid, water);
+        if (_fans.Count > 0) PrepareFans(steps, grid);
     }
 
     private TimberbornOwnedStepDelivery? AdvanceOwnedRuntime(TimberbornOwnedWorldSession<TimberbornComputeFireSimulator> session,

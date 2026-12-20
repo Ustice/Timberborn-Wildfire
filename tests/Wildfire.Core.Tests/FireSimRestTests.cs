@@ -215,6 +215,28 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     }
 
     [Fact]
+    public void PaidDropletsExpireWithoutWakingAStationaryField()
+    {
+        var source = Quiet();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new Backend(source);
+        var cloud = new MistCurtain((2 << (2 * MistCurtain.Width)) | 2);
+        var empty = new MistColumn[MistCurtain.Width];
+        for (int i = 0; i < 2; i++)
+        {
+            step.StageSettledField(backend, 5);
+            step.SettledTransport(backend, step.CurrentTick, out var sequence);
+            Assert.NotNull(sequence);
+            Assert.True(cloud.Active);
+            step.OfferMist(cloud, empty, next => cloud = next);
+            step.PlanSettledField(backend, _ => true);
+            step.Tick(backend);
+            Assert.Equal(i + 1, backend.Rested.Count);
+        }
+        Assert.False(cloud.Active);
+    }
+
+    [Fact]
     public void StationarySequenceSurvivesOnlyACompletedRest()
     {
         var source = Quiet();
