@@ -71,7 +71,11 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         if (coast != 0)
         {
             if (++coast == 14)
+            {
+                if (fan.GetComponent<FanOutletMarker>().Outlet.HasValue)
+                    throw new InvalidDataException("Fan outlet still marked after deselection");
                 FrameWatch.Screenshot(FileAt("fan.png"));
+            }
             if (coast == 36) quit();
             return;
         }
@@ -89,6 +93,8 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         {
             if (fan.Power != FanDraft.FullPower || frame < 32) return;
             TraceOutlet();
+            if (fan.GetComponent<FanOutletMarker>().Outlet != air[reach - 1])
+                throw new InvalidDataException("Selected fan arrow does not mark the final air cell");
             Debug.Log($"FAN paid step={step} power={fan.Power} input={node.Actuals.PowerInput} reach={reach}");
             checkpoint("ready");
             selection.Unselect();

@@ -432,4 +432,4 @@ Wildfire.MistTower.ReserveHelp,The operator leaves this much drinking water in t
 Wildfire.MistTower.TankHelp,The operator fetches water when the tank is empty. Each spray uses one water.,
 Wildfire.MistTower.Holding,Protecting water reserve,
 Wildfire.SmokeFan.Name,Smoke Fan,
-Wildfire.SmokeFan.Description,Needs two clear tiles to move smoke. Aim the outlet away from busy paths.,
+Wildfire.SmokeFan.Description,Needs two clear tiles to push smoke. Aim the arrow away from busy paths.,

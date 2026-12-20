@@ -21,6 +21,7 @@ public sealed class FanConfigurator : Configurator
     {
         Bind<SmokeFan>().AsTransient();
         Bind<FanRange>().AsTransient();
+        Bind<FanOutletMarker>().AsTransient();
         Bind<FanRotor>().AsTransient();
         MultiBind<TemplateModule>().ToProvider<Module>().AsSingleton();
     }
@@ -32,6 +33,7 @@ public sealed class FanConfigurator : Configurator
             var builder = new TemplateModule.Builder();
             builder.AddDecorator<WildfireSmokeFanSpec, SmokeFan>();
             builder.AddDecorator<SmokeFan, FanRange>();
+            builder.AddDecorator<SmokeFan, FanOutletMarker>();
             builder.AddDecorator<SmokeFan, FanRotor>();
             return builder.Build();
         }

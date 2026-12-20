@@ -1548,6 +1548,12 @@ on the sealed day 216 opening to save a powered crossing. Use its archived
 trial ID as the parent for `run` and `stop` (contaminated smoke), then
 `run-clean` and `stop-clean`. Only the stop cases pause the power wheel.
 
+Inspect `wheel.png` for the selected fan's flow arrow at the end of the
+air stream. The range fill should stay on the road even if the arrow
+reaches over the canal. Check that the arrow disappears in `fan.png`.
+The observer checks the marker's target and deselection. Only the images
+can establish visibility and direction.
+
 Use `python3 -B scripts/qa/season/fan.py compare <run-dir> <stop-dir>` for
 each pair. The audit checks the same starting save, packaged files, outlet
 length and six equal doses of five smoke bands at the crossing. The stopped
