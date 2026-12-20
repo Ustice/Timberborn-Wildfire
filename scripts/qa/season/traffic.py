@@ -16,6 +16,41 @@ def windows(rows, direction):
                for t in range(1, len(rows) - width + 1))
 
 
+def street_passages(lines, ticks, road, outlet=()):
+    """Count full trips on an eastbound sequence of tiles using audited traffic rows."""
+    require(ticks and ticks == list(range(ticks[0], ticks[-1]+1)), "Missing traffic ticks")
+    result = dict(east=0, west=0, roadSamples=0, roadExposed=0)
+    if outlet:
+        result.update(outletSamples=0, outletExposed=0)
+    west = road[::-1]
+    seen = set()
+    paths = {}
+    for line in lines:
+        tick, actor, tile, site, *_ = line.split("\t")
+        if not ticks[0] <= int(tick) <= ticks[-1]:
+            continue
+        seen.add(int(tick))
+        smoke = site in ("Smoke", "TaintedSmoke")
+        if tile in outlet:
+            result["outletSamples"] += 1
+            result["outletExposed"] += smoke
+        if tile not in road:
+            paths.pop(actor, None)
+            continue
+        result["roadSamples"] += 1
+        result["roadExposed"] += smoke
+        path = paths.get(actor, ())
+        if path and path[-1] == tile:
+            continue
+        path = paths[actor] = (*path, tile)[-len(road):]
+        if path == road:
+            result["east"] += 1
+        elif path == west:
+            result["west"] += 1
+    require(seen == set(ticks), "Traffic missing during dosing")
+    return result
+
+
 class Reading(NamedTuple):
     tile: str
     site: str

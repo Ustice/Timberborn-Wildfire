@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from mist import repeated
+from mist import passages, repeated
 
 
 class MistTest(TestCase):
@@ -29,3 +29,19 @@ class MistTest(TestCase):
                                        ("massSteps=1", "massSteps=9", "totals")]:
             with self.assertRaisesRegex(ValueError, message):
                 repeated(self.plume().replace(before, after, 1), 1, 15)
+
+    def test_observed_trips_exclude_the_opening_reading_and_require_every_tile(self):
+        east = [23, 24, 25, 25, 26, 27, 28]
+        rows = []
+        for tick in range(16):
+            for actor, trip in enumerate([[None] + east, east, [28, 27, 26, 24, 23]]):
+                x = trip[tick] if tick < len(trip) else None
+                tile = f"{x},27,3" if x else "-"
+                site = "TaintedSmoke" if tick <= 1 else "Clear"
+                rows.append(f"{tick}\t{actor}\t{tile}\t{site}")
+        ticks = list(range(1, 16))
+        self.assertEqual(passages(rows, ticks), dict(east=1, west=0, roadSamples=17, roadExposed=3))
+        with self.assertRaisesRegex(ValueError, "Missing mist ticks"):
+            passages(rows, ticks[1:])
+        with self.assertRaisesRegex(ValueError, "Traffic missing"):
+            passages(rows[:-3], ticks)

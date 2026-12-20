@@ -7,7 +7,7 @@ from zipfile import ZipFile
 
 from check import check_archive, check_package, digest, player_steps, require
 from district_weather import match_plume_wind
-from traffic import windows
+from traffic import audit as audit_traffic, street_passages, windows
 
 
 def tower_state(path):
@@ -72,6 +72,13 @@ def audit(trial, source):
     return repeated(log, budget, len(player_steps(trial)))
 
 
+def passages(lines, ticks):
+    require(len(ticks) == 15, "Missing mist ticks")
+    # The tower surveys from east to west, while traffic is in world coordinates.
+    road = tuple(f"{x},27,3" for x in range(23, 29))
+    return street_passages(lines, ticks, road)
+
+
 def compare(left, right):
     results = {}
     baseline = None
@@ -87,8 +94,11 @@ def compare(left, right):
         results[(trial/"mist").read_text()] = audit(trial, source)
     require(set(results) == {"limited", "reserved"}, "Expected one run with and one without water available")
     # The opening reading may be the restored field before the first dispatch.
-    match_plume_wind(left, right, minimum_ticks=15)
+    ticks = match_plume_wind(left, right, minimum_ticks=15)[-15:]
     require(len({(r["mask"], r["initial"]) for r in results.values()}) == 1, "Different plume or initial ash")
+    if (left/"traffic").exists():
+        for trial in (left, right):
+            results[(trial/"mist").read_text()]["observed"] = passages(audit_traffic(trial), ticks)
     return results
 
 

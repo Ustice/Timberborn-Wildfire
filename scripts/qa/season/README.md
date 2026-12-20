@@ -1542,8 +1542,11 @@ Both streets get three additional smoke bands per open source cell every
 other step for six pulses. A saturated cell invalidates the test. Compare
 the sum of head-height smoke, possible six-tile crossings in each direction
 at one tile per step, and peak and final ash. Smoke can drop ash on its own.
-The crossing counts describe opportunities. They cannot establish how
-many beavers made it through.
+These crossing counts describe opportunities. Set `WILDFIRE_TRAFFIC=1` on
+both runs to also count observed trips and smoke exposure during the final
+15 completed fire steps. The opening reading is excluded. A trip must visit
+all six tiles in sequence, with pauses allowed. A zero count over this short
+window cannot establish that a route was impassable.
 
 ### Iron Teeth smoke fan
 

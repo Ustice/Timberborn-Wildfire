@@ -8,7 +8,7 @@ from zipfile import ZipFile
 
 from check import require
 from district_weather import match_plume_wind
-from traffic import audit as audit_traffic, windows
+from traffic import audit as audit_traffic, street_passages, windows
 
 
 def fraction(path, *, paused=None):
@@ -93,37 +93,9 @@ def audit(trial, source):
 
 
 def passages(lines, ticks):
-    """Lower bound on full traversals during dosing, using validated traffic rows."""
-    require(len(ticks) == 31 and ticks == list(range(ticks[0], ticks[0]+31)), "Missing fan ticks")
+    require(len(ticks) == 31, "Missing fan ticks")
     road = tuple(f"{x},58,16" for x in range(69, 73))
-    outlet = {"70,59,16", "70,60,16"}
-    result = dict(east=0, west=0, roadSamples=0, roadExposed=0, outletSamples=0, outletExposed=0)
-    seen = set()
-    paths = {}
-    for line in lines:
-        tick, actor, tile, site, *_ = line.split("\t")
-        if not ticks[0] <= int(tick) <= ticks[-1]:
-            continue
-        seen.add(int(tick))
-        smoke = site in ("Smoke", "TaintedSmoke")
-        if tile in outlet:
-            result["outletSamples"] += 1
-            result["outletExposed"] += smoke
-        if tile not in road:
-            paths.pop(actor, None)
-            continue
-        result["roadSamples"] += 1
-        result["roadExposed"] += smoke
-        path = paths.get(actor, ())
-        if path and path[-1] == tile:
-            continue
-        path = paths[actor] = (*path[-3:], tile)
-        if path == road:
-            result["east"] += 1
-        elif path == road[::-1]:
-            result["west"] += 1
-    require(seen == set(ticks), "Traffic missing during dosing")
-    return result
+    return street_passages(lines, ticks, road, {"70,59,16", "70,60,16"})
 
 
 def compare(first, second):
