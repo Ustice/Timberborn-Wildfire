@@ -1,6 +1,6 @@
 # Wildfire release asset sources
 
-This inventory traces the Mac tester package to the original models, sounds and sprites. Confirm the intended license and scope with the owner as part of [issue 11](https://github.com/Ustice/Timberborn-Wildfire/issues/11). No license file was present on the development branch or in the inspected default branch tree.
+This inventory traces the Mac tester package to the original models, sounds and sprites. The [MIT License](../../LICENSE) covers original code and tools only. See [credits and scope](../../NOTICE.md) and [issue 11](https://github.com/Ustice/Timberborn-Wildfire/issues/11).
 
 ## Player package
 
@@ -9,7 +9,7 @@ This inventory traces the Mac tester package to the original models, sounds and 
 - Four Mac bundles and their manifests contain the fire simulation, diagnostic text, ash overlay and fire effects. The manifests list only Wildfire-generated inputs and no additional bundle dependencies. See the [shader sources](../../src/Wildfire.Unity).
 - The Mac .138 package has nine building meshes and six equipment meshes. The [fire response art project](../../art/fire-response/README.md) covers the original structures and gear. The [Misting Tower exporter](../../scripts/art/export_mist_tower.py) builds one mesh. The [Smoke Fan exporter](../../scripts/art/export_smoke_fan.py) builds the stationary housing and separate rotor. The [export notes](../../art/fire-response/GAME-ASSETS.md) identify Mechanistry’s Timbermesh exporter and explain how the models use materials provided by Timberborn. The [Warden attachment notes](../../art/fire-response/attachments/README.md) trace the split sprayer parts.
 - Six building sprites, five goods sprites and five status sprites ship with metadata. Their [source check](#sprite-sources) covers every PNG in the mod.
-- The rest includes Timberborn blueprint data, localization and the mod manifest. Keep exported game references, development fixtures and the art preview mod out of the distribution. Check the repository’s reference assets separately before choosing the scope of a source license.
+- The rest includes Timberborn blueprint data, localization and the mod manifest. Keep exported game references, development fixtures and the art preview mod out of the distribution. Keep game reference assets outside the code license.
 
 The full sprayer and prototype coat are preserved with the [art studies](../../art/fire-response/README.md). Neither is an attachment on a resident. The [equipment test](../../tests/response-materials.test.ts) compares the actual files with the attachment list in the adult blueprint.
 
@@ -25,7 +25,7 @@ All sixteen PNGs in the downloaded .138 playtest matched their sources byte for 
 | Burned paw, burning structure and coughing | `status-burned.png`, `status-burning.png` and `status-coughing.png` from [7b29c127](https://github.com/Ustice/Timberborn-Wildfire/commit/7b29c1271d147529e376a7bf1feb48927b2c561d). All three carry the title “Status icon template”. The same change added the [Affinity document](../../image-templates/status-icon.afphoto) and [PSD](../../image-templates/status-icon.psd). |
 | Fertile and contaminated ash | `FertileAshIcon.png` and `ContaminatedAshIcon.png` from `b63dd9bb`, alongside the [ash artwork](../../image-templates/ash-types.afphoto) and [PSD](../../image-templates/ash-types.psd) |
 
-The layered documents still match those commits. The checks establish which exports shipped. Confirm the rights to any imported source layers before choosing a license.
+The layered documents still match those commits. The checks establish which exports shipped. Confirm the origin of imported layers before a public Workshop release.
 
 ## Workshop gallery
 

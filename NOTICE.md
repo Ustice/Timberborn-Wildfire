@@ -5,3 +5,11 @@
 Wildfire adds a fire simulation, smoke effects, procedural sounds and [fire response models](art/fire-response/README.md). The models use Mechanistry’s Timbermesh exporter for Blender. The game supplies its own assemblies. The Mac playtest includes the two Wildfire assemblies, compiled Unity bundles and mod data. The exporter and development tools stay outside the download.
 
 The [Workshop cover](release/workshop/thumbnail-provenance.md) is an AI-generated illustration created for this project. The gallery consists of actual gameplay in staged settlements. See [asset sources](docs/release/asset-sources.md) for model exports, icon artwork and screenshot credits.
+
+## License scope
+
+The [MIT License](LICENSE) applies only to Jason Kleinberg’s original Wildfire code and tools, including the simulation, shader programs, game integration, tests and development scripts.
+
+The grant excludes game data and assets, artwork, models, icons, screenshots, recordings, promotional material and third-party content. This includes those materials in source projects, reference folders, generated files and compiled bundles. The license on a tool does not grant rights to its inputs or to artwork it exports.
+
+Retain the copyright and permission notice when redistributing the covered software. See the [release inventory](docs/release/asset-sources.md) for the provenance of non-code assets.
