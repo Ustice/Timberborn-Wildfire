@@ -68,7 +68,9 @@ public sealed class MistRange : AirflowRange
         }
     }
 
-    protected override bool HasCoverage() => TryLine(out var first, out var across) && HasGround(first, across);
+    internal bool CanReachGround => TryLine(out var first, out var across) && HasGround(first, across);
+
+    protected override bool HasCoverage() => CanReachGround;
 
     internal bool HasGround(Vector3Int first, Vector3Int across)
     {

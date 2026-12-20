@@ -23,7 +23,7 @@ public sealed partial class FanWatch
         district.ClearPlot("Kohlrabi", 69, 55, 5, 3);
         district.ClearPlot("Kohlrabi", 69, 58, 4, 1);
         for (int x = 69; x <= 72; x++) district.AddBlock("Path", new Vector3Int(x, 58, 16));
-        district.AddBlock("Path", new Vector3Int(70, 57, 16));
+        district.AddBlock(mode == "blocked" ? "Wildfire.SmokeFan.IronTeeth" : "Path", new Vector3Int(70, 57, 16));
         district.AddBlock("LargePowerWheel.IronTeeth", new Vector3Int(73, 57, 16), Orientation.Cw180);
         if (mode is "share" or "wire")
         {

@@ -39,6 +39,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
     private Transform rotor;
     private Quaternion previous;
     private bool stopped;
+    private float reopenedAt;
     private Workplace wheelPost;
     private Worker[] crew;
     private byte grade;
@@ -69,7 +70,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         if (++frame == 1)
         {
             mode = File.ReadAllText(FileAt("fan"));
-            fan = mode is "wheel" or "share" or "wire" ? BuildStreet() :
+            fan = mode is "wheel" or "blocked" or "share" or "wire" ? BuildStreet() :
                 entities.Entities.Select(e => e.GetComponent<SmokeFan>()).Single(t => t);
             if (!fan) throw new InvalidDataException("No smoke fan");
             if (mode == "builders") PrepareDelivery();
@@ -77,7 +78,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             wheel.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
             stopped = mode.StartsWith("stop", StringComparison.Ordinal);
             grade = mode.EndsWith("-clean", StringComparison.Ordinal) ? (byte)0 : (byte)5;
-            if (mode is not ("wheel" or "share" or "resume" or "wire"))
+            if (mode is not ("wheel" or "blocked" or "share" or "resume" or "wire"))
             {
                 // Pausing the wheel releases its crew, changing traffic
                 // on the street under test. Pause only the fan in the control.
@@ -102,7 +103,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             rotor = fan.Transform.Find("#Finished/Rotor");
             if (!rotor) throw new InvalidDataException("Missing fan rotor");
             Debug.Log($"FAN start credit={fan.Draft.Remainder} rotor={rotor.position}");
-            speed.ChangeSpeed(mode is "wheel" or "builders" or "wire" ? 3 : 1);
+            speed.ChangeSpeed(mode is "wheel" or "blocked" or "builders" or "wire" ? 3 : 1);
             deadline = Time.realtimeSinceStartup + 130;
         }
         if (Time.realtimeSinceStartup > deadline) throw new InvalidDataException("Fan timeout");
@@ -133,9 +134,22 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             WatchSharedShaft(node, checkpoint, quit);
             return;
         }
-        if (mode == "wheel")
+        if (mode is "wheel" or "blocked")
         {
             if (fan.Power != FanDraft.FullPower || frame < 32) return;
+            if (mode == "blocked" && reopenedAt == 0)
+            {
+                district.CheckAirStatus(fan, "Wildfire.SmokeFan.NoOutlet", true);
+                if (fan.GetComponent<FanOutletMarker>().Outlet.HasValue || fan.GetComponent<FanRange>().Trace(air) != 0)
+                    throw new InvalidDataException("Blocked fan still has an outlet");
+                Debug.Log($"FAN blocked power={fan.Power} warning=True");
+                district.ClearPlot("Wildfire.SmokeFan.IronTeeth", 70, 57, 1, 1);
+                district.AddBlock("Path", new Vector3Int(70, 57, 16));
+                reopenedAt = Time.unscaledTime;
+                return;
+            }
+            if (Time.unscaledTime - reopenedAt < .5f) return;
+            district.CheckAirStatus(fan, "Wildfire.SmokeFan.NoOutlet", false);
             TraceOutlet();
             if (fan.GetComponent<FanOutletMarker>().Outlet != air[reach - 1])
                 throw new InvalidDataException("Selected fan arrow does not mark the final air cell");

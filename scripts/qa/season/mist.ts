@@ -5,7 +5,7 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 import { watchRecovery } from "./recovery";
 
 const [parent, mode] = Bun.argv.slice(2);
-const setup = mode === "street" || mode === "reserve";
+const setup = mode === "street" || mode === "reserve" || mode === "raised";
 const circuit = mode === "automatic" || mode === "manual";
 const recovery = mode === "sweep" || mode === "clogged";
 const repeat = circuit || mode === "reserved" || mode === "limited" || mode === "open";

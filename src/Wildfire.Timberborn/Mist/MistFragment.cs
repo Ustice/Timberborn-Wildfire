@@ -86,12 +86,14 @@ public sealed class MistFragment : IEntityPanelFragment
         _root.style.display = DisplayStyle.Flex;
         if (_tower.Finished) _supplies.Show(_tower.Tank);
         else _supplies.Clear();
-        bool holding = _tower.Finished && _tower.Holding;
+        bool blocked = _tower.Finished && !_tower.Range.CanReachGround;
+        _tower.Range.ShowObstruction(blocked);
+        bool holding = !blocked && _tower.Finished && _tower.Holding;
         // Smoke can dip below the settling threshold between gusts. Keep
         // the help target still long enough to read it, even at high speed.
         if (_tower.LastDemand == MistDemand.AshBlocked)
             _ashWarningUntil = now + 3.5f;
-        if (now < _ashWarningUntil && (holding || !_tower.CanShowAshWarning))
+        if (now < _ashWarningUntil && (blocked || holding || !_tower.CanShowAshWarning))
             _ashWarningUntil = 0;
         bool show = holding || now < _ashWarningUntil;
         _status.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
@@ -102,6 +104,7 @@ public sealed class MistFragment : IEntityPanelFragment
 
     public void ClearFragment()
     {
+        if (_tower is { } tower && tower) tower.Range.ShowObstruction(false);
         _tower = null;
         _supplies.Clear();
         _root.style.display = DisplayStyle.None;

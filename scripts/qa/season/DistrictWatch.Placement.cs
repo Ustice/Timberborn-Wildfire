@@ -1,5 +1,7 @@
 using System.IO;
 using System.Linq;
+using Timberborn.BaseComponentSystem;
+using Timberborn.StatusSystem;
 using Timberborn.BlockObjectTools;
 using Timberborn.BlockSystem;
 using Timberborn.BuildingRange;
@@ -36,6 +38,32 @@ public sealed partial class DistrictWatch
         Check(open, true);
         preview.Hide();
         Debug.Log($"AIR_PREVIEW {name} warning={warning} cleared=True");
+    }
+
+    internal void BridgeMistStreet()
+    {
+        var trench = Enumerable.Range(22, 6).Select(x => new Vector3Int(x, 27, 2)).ToHashSet();
+        if (trench.Any(p => !terrain.OnGround(p + Vector3Int.forward) || blocks.AnyObjectAt(p + Vector3Int.forward)))
+            throw new InvalidDataException("Unexpected terrain on mist street");
+        terrain.UnsetTerrain(trench);
+        for (int x = 22; x <= 27; x++) AddBlock("Platform.Folktails", new Vector3Int(x, 27, 2));
+    }
+
+    internal void RestoreMistGround()
+    {
+        ClearPlot("Path", 22, 27, 1, 1, 3);
+        ClearPlot("Platform.Folktails", 22, 27, 1, 1, 2);
+        terrain.SetTerrain(new Vector3Int(22, 27, 2));
+        AddBlock("Path", new Vector3Int(22, 27, 3));
+    }
+
+    internal void CheckAirStatus(BaseComponent entity, string key, bool blocked)
+    {
+        string warning = loc.T(key);
+        var matching = entity.GetComponent<StatusSubject>().ActiveStatuses
+            .Where(s => s.StatusDescription == warning && s.IsVisible()).ToArray();
+        if (matching.Length != (blocked ? 1 : 0) || matching.Any(s => s.IsPriorityStatus))
+            throw new InvalidDataException($"Expected {key} blocked={blocked}");
     }
 
     internal BlockObject StartSite(string name, Vector3Int position)

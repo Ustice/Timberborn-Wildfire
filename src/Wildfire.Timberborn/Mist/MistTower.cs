@@ -147,8 +147,11 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         if (Online && Tank.AmountInStock(water) == 0 && ResponseWorkplace.CanFetchSupplies(agent, Tank))
         {
             int missing = Capacity - Tank.ReservedCapacity(water);
-            int fetch = missing > 0 ? Surplus(missing) : 0;
-            if (fetch > 0) agent.GetComponent<CarrierInventoryFinder>().TryCarryFromAnyInventoryLimited(water, Tank, fetch);
+            // Don't survey district stock or send a carrier if the entire
+            // strip is flooded or elevated. Deliveries in transit still finish.
+            int fetch = missing > 0 && Range.CanReachGround ? Surplus(missing) : 0;
+            if (fetch > 0)
+                agent.GetComponent<CarrierInventoryFinder>().TryCarryFromAnyInventoryLimited(water, Tank, fetch);
         }
         return Decision.ReleaseNow();
     }

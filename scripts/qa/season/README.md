@@ -1591,6 +1591,19 @@ independently of other placement rules. Check for `AIR_PREVIEW` in
 the private game log. The tower moves one level above its ground.
 The fan moves behind its two-block-high neighbor in the wheel trial.
 
+To check obstruction after construction, run these with the same opening
+trials used for the respective setup cases. Inspect the native status row
+in the private `tower.png` and `wheel.png` images.
+
+- `mist.ts <trial> raised` bridges all six spray cells over a trench.
+  The operator must be inside for 15 readings without drawing or reserving
+  water. The test restores ground under one path while the tower remains
+  selected. Check the warning clears and the saved tank fills to four.
+- `fan.ts <trial> blocked` places a second fan in front of the first.
+  The powered fan must have a warning and no marked outlet. The test
+  replaces the obstruction with a path. Check for a clear status row and
+  a marker on the final air cell without reselecting the fan.
+
 Use the pinned package, compute bundle and day 80 opening with
 `mist.ts <trial> reserve` to check both refilling and spraying. Run
 `reload` from the paid checkpoint. Run `reserved` and `limited` from

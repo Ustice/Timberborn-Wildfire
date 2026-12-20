@@ -42,7 +42,8 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
     private float deadline;
     private readonly FireGrid grid = new(50, 50, 33);
     private int before, frames, picture;
-    private bool protect, held;
+    private bool protect, held, raised;
+    private int staffedSteps;
     private bool repeat;
     private int budget, exposure;
     private readonly int[] road = new int[MistCurtain.Width];
@@ -121,6 +122,32 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
         return pile.Inventory;
     }
 
+    private void CheckRaisedStreet(int stock, Action<string> checkpoint, Action quit)
+    {
+        if (step > 120) throw new InvalidDataException("No staffed tower refill on the repaired street");
+        if (staffedSteps < 15)
+        {
+            int reservedWater = tower.Tank.ReservedCapacity("Water");
+            if (stock != 0 || reservedWater != 0)
+                throw new InvalidDataException($"Fetched water without a spray area at step {step}, stored={stock} reserved={reservedWater}");
+            if (tower.Staffed) staffedSteps++;
+            if (staffedSteps < 15) return;
+            district.CheckAirStatus(tower, "Wildfire.MistTower.NoGround", true);
+            Debug.Log("MIST raised staffed=True warning=True reserved=0");
+            checkpoint("raised");
+            district.RestoreMistGround();
+            speed.ChangeSpeed(3);
+            return;
+        }
+        if (stock == 0 || !tower.Staffed) return;
+        if (tower.GetComponent<MistRange>().GetBlocksInRange().Single() != new Vector3Int(22, 27, 3))
+            throw new InvalidDataException("Wrong ground after repairing the street");
+        district.CheckAirStatus(tower, "Wildfire.MistTower.NoGround", false);
+        Debug.Log($"MIST restored warning=False water={stock}");
+        checkpoint("restored");
+        quit();
+    }
+
     private MistTower BuildStreet()
     {
         // The original frontage ended in carrots at x=24. Bridge one
@@ -128,9 +155,16 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
         district.ClearPlot("Carrot", 25, 24, 3, 5, 3);
         district.ClearPlot("Carrot", 21, 27, 4, 1, 3);
         district.AddBlock("Platform.Folktails", new Vector3Int(20, 27, 2));
+        // Move the tower one tile west so the test crosses only the
+        // new road and leaves the original path at x=28 intact.
+        if (raised)
+        {
+            district.ClearPlot("Carrot", 24, 25, 1, 2, 3);
+            district.BridgeMistStreet();
+        }
         for (int x = 20; x <= 27; x++) district.AddBlock("Path", new Vector3Int(x, 27, 3));
         for (int x = 25; x <= 27; x++) district.AddBlock("Path", new Vector3Int(x, 24, 3));
-        var tower = district.AddBlock("Wildfire.MistTower.Folktails", new Vector3Int(25, 25, 3));
+        var tower = district.AddBlock("Wildfire.MistTower.Folktails", new Vector3Int(raised ? 24 : 25, 25, 3));
         tower.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
         return tower.GetComponent<MistTower>();
     }
@@ -144,13 +178,14 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             loaded = mode == "reload";
             repeat = mode is "reserved" or "limited" or "open" or "automatic" or "manual";
             budget = mode switch { "limited" => 1, "open" or "automatic" or "manual" => 3, _ => 0 };
-            bool fresh = mode is "street" or "reserve";
+            raised = mode == "raised";
+            bool fresh = raised || mode is "street" or "reserve";
             if (mode == "builders") logs = PrepareHaul();
             tower = !fresh ? entities.Entities.Select(e => e.GetComponent<MistTower>()).Single(t => t) :
                 BuildStreet();
             if (!tower) throw new InvalidDataException("No tower");
             if (protect) tower.SetReserve(200);
-            if (fresh) district.CheckAirPreview(previews, "Wildfire.MistTower.Folktails",
+            if (fresh && !raised) district.CheckAirPreview(previews, "Wildfire.MistTower.Folktails",
                 new Vector3Int(25, 25, 3), new Vector3Int(25, 25, 4), "Wildfire.MistTower.NoGround");
             selection.Select(tower);
             camera.RestoreState(new CameraState(new Vector3(26, 4, 26), .4f, 6, 35));
@@ -207,6 +242,11 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             quit();
             return;
         }
+        if (raised)
+        {
+            CheckRaisedStreet(stock, checkpoint, quit);
+            return;
+        }
         if (protect && step <= 35)
         {
             if (stock > 0 || tower.Tank.ReservedCapacity("Water") > 0) throw new InvalidDataException("Refilled below the reserve");
@@ -214,6 +254,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             if (step == 35)
             {
                 if (!held) throw new InvalidDataException("No operator to test the water reserve");
+                district.CheckAirStatus(tower, "Wildfire.MistTower.NoGround", false);
                 Debug.Log("MIST empty on duty at reserve 200");
                 tower.SetReserve(40);
             }

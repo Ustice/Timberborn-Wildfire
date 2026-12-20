@@ -21,9 +21,11 @@ As Folktails, open **Water → Misting Tower**. Rotate the tower so its outline 
 
 One operator fetches up to four water and sprays when the street gets hot or smoke can settle. Each spray costs one water. Set **District water reserve** to protect drinking water. At the reserve the operator stops refilling and starting sprays. Mist already in the air finishes settling.
 
+If the operator stops fetching water, select the tower. It needs at least one unflooded ground tile at its own level. A path on a platform won’t catch ash.
+
 Gather the ash. A full pile or ash of a different kind can stop more smoke from settling on that tile. Check both ends of the path before relying on a clear crossing.
 
-As Iron Teeth, open **Power → Smoke Fan**. Give it at least two clear tiles and connect it to a power network. At 50 HP it pushes smoke at full speed. With less power it moves less smoke. The arrow marks the end of the air stream, up to seven tiles away. Walls and high water can shorten it.
+As Iron Teeth, open **Power → Smoke Fan**. Give it at least two clear tiles and connect it to a power network. At 50 HP it pushes smoke at full speed. With less power it moves less smoke. The arrow marks the end of the air stream, up to seven tiles away. Walls and high water can shorten it. If the arrow disappears, select the fan to check for a blockage. Pause a blocked fan to free up power.
 
 Aim across a busy path toward open ground. Check **Smoke** view when the wind changes. A fan can spread contaminated smoke across a second path even as the air near the fan clears.
 

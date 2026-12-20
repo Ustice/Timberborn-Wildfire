@@ -49,6 +49,7 @@ public sealed class FanOutletMarker : BaseComponent, IAwakableComponent, IUpdata
     {
         DisableComponent();
         Outlet = null;
+        _range.ShowObstruction(false);
     }
 
     public void Update()
@@ -59,6 +60,7 @@ public sealed class FanOutletMarker : BaseComponent, IAwakableComponent, IUpdata
         {
             _refreshAt = Time.unscaledTime + .25f;
             Outlet = _range.CurrentLine().Outlet;
+            if (!_block.IsPreview) _range.ShowObstruction(_block.IsFinished && !Outlet.HasValue);
             if (Outlet is { } p)
             {
                 var center = CoordinateSystem.GridToWorld(new Vector3(p.x + .5f, p.y + .5f, p.z + .05f));

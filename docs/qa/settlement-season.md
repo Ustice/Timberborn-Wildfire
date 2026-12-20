@@ -4005,3 +4005,22 @@ clear the flag. At step 111 the warehouse held all 20 contaminated
 units. The flag held one fertile ash and the ground held 40. This
 reproduces the inventory mismatch in [#96](https://github.com/Ustice/Timberborn-Wildfire/issues/96)
 in a separate settlement with available haulers.
+
+### December 20 · Blocked smoke control after construction
+
+We built a staffed Misting Tower beside six paths on platforms over a
+trench. There was nowhere for ash to land. The reserve was zero and
+public water was available. On Mac Experimental 0.1.0.134 the operator
+reserved four water on the seventh fire step. The candidate showed a
+warning on the selected tower and kept all four water available for the
+district through 15 readings with the operator inside.
+
+We then replaced the platform under one path with ground. The warning
+cleared and the operator filled the tank to four. The other five tiles
+stayed outside the spray area.
+
+In a separate Iron Teeth settlement a Smoke Fan drew 50 HP while another
+fan blocked the outlet. It showed a warning and no arrow. Replacing the
+obstruction with a path cleared the warning and restored the arrow five
+tiles away. Both buildings stayed selected through their respective
+repairs. Neither test relied on toggling the building or reloading.

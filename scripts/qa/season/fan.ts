@@ -8,12 +8,12 @@ const [parent, mode] = Bun.argv.slice(2);
 const circuit = ["auto-wide", "taint-wide", "fixed-wide"].includes(mode);
 const wide = mode === "run-wide" || mode === "stop-wide";
 const crossing = wide || ["run", "stop", "run-clean", "stop-clean"].includes(mode);
-if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) || !(crossing || circuit || ["wheel", "builders", "share", "resume", "wire"].includes(mode)) ||
+if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) || !(crossing || circuit || ["wheel", "blocked", "builders", "share", "resume", "wire"].includes(mode)) ||
     !Bun.env.WILDFIRE_QA_PACKAGE || !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)
   throw new Error("Supply archived trial, fan mode (see season README) and a pinned local player package");
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
-const fresh = mode === "wheel" || mode === "share" || mode === "wire";
+const fresh = mode === "wheel" || mode === "blocked" || mode === "share" || mode === "wire";
 const expected = mode === "resume" ? "share" : circuit ? "wire" : "wheel";
 if (circuit && Bun.env.WILDFIRE_TRAFFIC !== "1") throw new Error("Record the circuit crossing");
 if (!fresh) {

@@ -118,7 +118,9 @@ def audit(trial, source):
     mode = (trial / "fan").read_text()
     log = (trial / "game.log").read_text()
     require("SEASON failed" not in log and "Exception:" not in log, "Native failure")
-    if mode == "wheel":
+    if mode == "blocked":
+        require("FAN blocked power=1000 warning=True" in log.splitlines(), "No warning under load")
+    if mode in ("wheel", "blocked"):
         require(re.search(r"^FAN paid step=\d+ power=1000 input=50 reach=[4-7]$", log, re.MULTILINE),
                 "Expected 50 HP on a working shaft with a clear outlet")
         require((trial / "fan.png").is_file(), "Missing live fan view")

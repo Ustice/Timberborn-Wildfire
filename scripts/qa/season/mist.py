@@ -170,6 +170,12 @@ def audit(trial, source):
     mode = (trial / "mist").read_text()
     log = (trial/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
+    if mode == "raised":
+        require("MIST raised staffed=True warning=True reserved=0" in log.splitlines(), "Missing tower warning")
+        require(tower_state(trial / "raised.timber") == (0, 0, 0), "Raised tower drew water")
+        require("MIST restored warning=False water=4" in log.splitlines(), "No recovery after restoring one tile")
+        require(tower_state(trial / "restored.timber") == (4, 0, 0), "Expected a full tank after repair")
+        return dict(raised=True, water=0, restored=4)
     expected = ",".join(f"({x}, 27, 3)" for x in range(28, 22, -1))
     require(f"MIST coverage {expected}" in log.splitlines(), "Expected six visible street tiles")
     if mode in ("sweep", "clogged"):
