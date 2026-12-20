@@ -124,8 +124,8 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     // Only the latest strip survey informs the panel. A save restores real
     // stock and paid droplets, never a stale reason for idling.
     internal MistDemand LastDemand { get; set; }
-    internal bool AshBlocked => LastDemand == MistDemand.AshBlocked && _runtime.FireResponseEnabled &&
-        !Cloud.Active && Supplied;
+    internal bool CanShowAshWarning => _runtime.FireResponseEnabled && Finished && !Cloud.Active &&
+        LastDemand != MistDemand.Spray && Supplied;
 
     public bool TryLine(out Vector3Int start, out Vector3Int across) =>
         Range.TryLine(out start, out across);

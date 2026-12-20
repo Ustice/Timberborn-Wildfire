@@ -6,6 +6,7 @@ using Timberborn.Localization;
 using Timberborn.TooltipSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Wildfire.Core;
 using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.Mist;
@@ -21,6 +22,7 @@ public sealed class MistFragment : IEntityPanelFragment
     private Label _reserve = null!, _status = null!;
     private PreciseSlider _slider = null!;
     private float _nextRefresh;
+    private float _ashWarningUntil;
     private int _shownReserve;
     private string _statusHelp = "Wildfire.MistTower.ReserveHelp";
 
@@ -63,6 +65,7 @@ public sealed class MistFragment : IEntityPanelFragment
     {
         _tower = entity.GetComponent<MistTower>();
         _shownReserve = -1;
+        _ashWarningUntil = 0;
         UpdateFragment();
     }
 
@@ -78,14 +81,21 @@ public sealed class MistFragment : IEntityPanelFragment
             _slider.UpdateValuesWithoutNotify(_shownReserve, 0, MistTower.MaxReserve);
         }
         else if (Time.unscaledTime < _nextRefresh) return;
-        _nextRefresh = Time.unscaledTime + .25f;
+        float now = Time.unscaledTime;
+        _nextRefresh = now + .25f;
         _root.style.display = DisplayStyle.Flex;
         if (_tower.Finished) _supplies.Show(_tower.Tank);
         else _supplies.Clear();
         bool holding = _tower.Finished && _tower.Holding;
-        bool blocked = !holding && _tower.Finished && _tower.AshBlocked;
-        _status.style.display = holding || blocked ? DisplayStyle.Flex : DisplayStyle.None;
-        if (!holding && !blocked) return;
+        // Smoke can dip below the settling threshold between gusts. Keep
+        // the help target still long enough to read it, even at high speed.
+        if (_tower.LastDemand == MistDemand.AshBlocked)
+            _ashWarningUntil = now + 3.5f;
+        if (now < _ashWarningUntil && (holding || !_tower.CanShowAshWarning))
+            _ashWarningUntil = 0;
+        bool show = holding || now < _ashWarningUntil;
+        _status.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+        if (!show) return;
         _status.text = _loc.T(holding ? "Wildfire.MistTower.Holding" : "Wildfire.MistTower.AshBlocked");
         _statusHelp = holding ? "Wildfire.MistTower.ReserveHelp" : "Wildfire.MistTower.AshHelp";
     }

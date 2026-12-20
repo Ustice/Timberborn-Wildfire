@@ -6,6 +6,7 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- The Misting Tower keeps its ash warning visible between gusts so you can hover for gathering advice.
 - Scorched ground now shows the terrain through the burn. Pale ash settles in broken patches and takes on the color of the evening light. Fertilized soil still covers the whole planting tile.
 - Iron Teeth can build a Smoke Fan under Power. It draws 50 HP at full speed. Aim across a road toward open ground and check for contaminated smoke downwind.
 - Fixed a case where a pile of ash could decay twice after saving and reloading. The game now skips the decay scan until the next pile is due to lose ash.
