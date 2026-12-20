@@ -3915,3 +3915,20 @@ tower over the cleared paths spent its last water and the reading fell
 to 3. The tower over full piles kept its water and the reading fell
 to 5. Both streets cleared by step 64. The staffed flags made room for
 another spray, with a small benefit during this short plume.
+
+### December 20 · Restocking during a warehouse fire
+
+On Mac Experimental .131 the day 452 paper warehouse trial started with
+a dry basin and 1,159 water in tanks. Two volunteers took four buckets
+from tanks, threw three and returned one. The fire peaked at 171 burning
+cells. At dawn three were still burning.
+
+Reloading matched the full fire state, native stock and mod components.
+The last flame was at step 16. All 104 damaged buildings and stockpiles
+retained their 280 damage points through the next dawn.
+
+Counting occupied cells understates gathering when a pile holds several
+units. Over 461 steps the district went from 842 ash cells holding 1,647
+units to 825 holding 1,615. Seventeen cells cleared. Two Gatherer Flags
+each gained 16 fertile ash, accounting for the 32 units removed. The
+factory and recovery reports now give both counts.

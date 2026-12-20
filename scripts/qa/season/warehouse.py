@@ -58,7 +58,7 @@ def audit(folder, source):
             "Missing or incorrect committed observations")
     read_wind((folder/"wind.tsv").read_text(), fields, False)
     states = [summarize(projection(opened)), *map(summarize, fields.values())]
-    for key in ("fire", "flash", "smoke", "heat", "ash"):
+    for key in ("fire", "flash", "smoke", "heat", "ash_tiles", "ash_units"):
         values = [s[key] for s in states]
         print(key, "opening", values[0], "peak", max(values), "last active step",
               max((i for i, value in enumerate(values) if value), default=None), "dawn", values[-1])

@@ -14,7 +14,7 @@ class CoolingTests(unittest.TestCase):
         data = (row(31) + row(31, 9, 0x2070) + row(31, 10, 0x4001) +
                 row(31, 11, 0, 3 << 3 | 2 << 9) + row(32))
         steps = decode(data)
-        self.assertEqual(summarize(steps[31]), dict(fire=1, flash=1, heat=1, peak=7, smoke=1, ash=1))
+        self.assertEqual(summarize(steps[31]), dict(fire=1, flash=1, heat=1, peak=7, smoke=1, ash_tiles=1, ash_units=2))
         self.assertEqual(steps[32], {})
 
     def test_reject_silent_overwrites_and_cross_step_rows(self):

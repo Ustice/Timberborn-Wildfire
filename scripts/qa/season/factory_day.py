@@ -90,7 +90,7 @@ def audit(folder, source):
         require(len(factories) == 3 and factories - survivors, "No loss of a native factory")
         print("Factories lost", len(factories - survivors))
     history = {tick: summarize(rows) for tick, rows in fields.items()}
-    for key in ("fire", "flash", "heat", "smoke", "ash"):
+    for key in ("fire", "flash", "heat", "smoke", "ash_tiles", "ash_units"):
         peak = max(history, key=lambda t: history[t][key])
         last = max((t for t, row in history.items() if row[key]), default=0)
         print(key, "peak", history[peak][key], "at", peak, "last", last, "at dawn", history[end.tick][key])
@@ -98,7 +98,7 @@ def audit(folder, source):
         audit_gate(folder, log, mode, start, initial, fields, final)
     # A quick water release can remove the first ash before dawn.
     if not gate or mode == "paper-closed":
-        require(history[end.tick]["ash"] and max(row["fire"] for row in history.values()) > 1,
+        require(history[end.tick]["ash_tiles"] and max(row["fire"] for row in history.values()) > 1,
                 "Expected spread and residual ash")
     # The warehouse and housing district can still be burning at midnight. Measure
     # that ongoing incident separately from the two-factory cooling check.

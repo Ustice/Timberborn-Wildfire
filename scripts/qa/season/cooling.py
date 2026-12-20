@@ -46,7 +46,8 @@ def summarize(rows):
                 heat=sum(bool(c & 240) for c in cells),
                 peak=max((c >> 4 & 15 for c in cells), default=0),
                 smoke=sum(bool(t >> 3 & 7) for t in air),
-                ash=sum(bool(t >> 9 & 7) for t in air))
+                ash_tiles=sum(bool(t >> 9 & 7) for t in air),
+                ash_units=sum(t >> 9 & 7 for t in air))
 
 
 def check_clock(start, opened, end, observed):
@@ -107,7 +108,7 @@ def audit(folder, source):
         peak = max(history, key=lambda t: history[t][key])
         last = max((t for t in history if history[t][key]), default=None)
         print(key, "peak", history[peak][key], "at", peak, "last", last)
-    require(history[start.tick]["fire"] and history[end.tick]["ash"], "Missing ignition or ash")
+    require(history[start.tick]["fire"] and history[end.tick]["ash_tiles"], "Missing ignition or ash")
     require(all(not any(row[k] for k in ("fire", "flash", "heat", "smoke"))
                 for tick, row in history.items() if tick > end.tick-60), "Expected 60 clear fire steps before dawn")
     # Earlier captures predate the surface observer. The current unmodified
