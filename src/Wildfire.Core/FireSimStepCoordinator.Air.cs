@@ -41,7 +41,7 @@ public sealed partial class FireSimStepCoordinator
         foreach (var c in strip)
             if (c.Exposed && ((uint)c.Lower >= _cellCount || (uint)c.Upper >= _cellCount))
                 throw new ArgumentOutOfRangeException(nameof(strip));
-        if (!current.Active && !MistCurtain.NeedsSpray(strip)) return;
+        if (!current.Active && MistCurtain.Assess(strip) != MistDemand.Spray) return;
         (_mist ??= new()).Add(new(current, strip.ToArray(), commit));
     }
 

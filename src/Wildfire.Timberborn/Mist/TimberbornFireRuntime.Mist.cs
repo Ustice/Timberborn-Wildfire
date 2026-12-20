@@ -22,6 +22,7 @@ public sealed partial class TimberbornFireRuntime
         for (int n = 0; n < _towers.Count; n++)
         {
             var tower = _towers.At(steps.CurrentTick, n);
+            tower.LastDemand = MistDemand.None;
             if (tower.Cloud.Active) steps.OfferMist(tower.Cloud, empty, tower.Commit);
         }
     }
@@ -34,7 +35,8 @@ public sealed partial class TimberbornFireRuntime
         for (int n = 0; n < _towers.Count; n++)
         {
             var tower = _towers.At(steps.CurrentTick, n);
-            if (!tower.Cloud.Active && !tower.Ready) continue;
+            tower.LastDemand = MistDemand.None;
+            if (!tower.Cloud.Active && !tower.Supplied) continue;
             if (field is null && !TryObserveFireField(out field)) return;
             strip.Clear();
             if (tower.TryLine(out var start, out var across))
@@ -48,12 +50,19 @@ public sealed partial class TimberbornFireRuntime
                     if (PackedCell.Terrain(field.Cells[upper]) != 0 || !tower.Range.CanSpray(p)) continue;
                     var floor = WildfireTransportFieldState.Unpack(field.TransportFields[lower]);
                     var head = WildfireTransportFieldState.Unpack(field.TransportFields[upper]);
-                    bool available = head.Smoke > 0 &&
+                    bool available = head.Smoke >= MistColumn.SmokePerDeposit &&
                         (!_ashFieldService.TryGetEntry(lower, out var entry) || entry.BoundStrength == 0) &&
                         !(trips ??= _resources.ReadAshTrips()).Reserved(lower, floor.AshContamination);
                     bool hot = PackedCell.Heat(field.Cells[lower]) >= 4 || PackedCell.Heat(field.Cells[upper]) >= 4;
                     strip[i] = new(lower, upper, floor, head, hot, available);
                 }
+            }
+            // A distant fire should not trigger a district stock scan at every
+            // staffed tower. Already-paid droplets still work during shortages.
+            if (!tower.Cloud.Active)
+            {
+                tower.LastDemand = MistCurtain.Assess(strip);
+                if (tower.LastDemand != MistDemand.Spray || tower.Holding) continue;
             }
             steps.OfferMist(tower.Cloud, strip, tower.Commit);
         }

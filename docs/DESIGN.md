@@ -133,7 +133,7 @@ At full power the [fan](../src/Wildfire.Core/FanDraft.cs) shifts up to two densi
 
 The Misting Tower covers a six-tile strip across its entrance. Heat or smoke that can settle triggers one spray when the operator is on duty inside the tower. One water wets the exposed strip and leaves droplets for three fire steps, including the first. The cloud finishes even if the shift ends or the game reloads. Each column can settle up to two deposits, each converting two units of overhead smoke to one ash of the same contamination. A full pile, protected soil, another ash grade or a gatherer's claim can prevent fallout. Clear the street to keep it working.
 
-The [sensor experiment](qa/settlement-season.md#december-18--mist-between-sprays) favored lingering droplets. Test the cost in a drought and whether a worker can complete the return trip. A cleanup warning remains an open question.
+The [sensor experiment](qa/settlement-season.md#december-18--mist-between-sprays) favored lingering droplets. Test the cost in a drought and whether a worker can complete the return trip. When ash is the only thing preventing a spray, the selected tower shows **No room for ash**. Hover for gathering advice. A usable tile or heat elsewhere on the strip still triggers a spray. The reserve warning takes priority.
 
 [Native template tests](../tests/Wildfire.Timberborn.Tests/NativeBuildingRangeTests.cs) confirm that the fan and tower receive Timberborn’s standard automation input. Test an Air Quality Sensor at the intake with the fan on a shared shaft. Check whether clearing the intake cuts power too early while smoke remains on the road. For the tower, check whether the operator returns in time for the next plume. Both circuits still need a live test.
 

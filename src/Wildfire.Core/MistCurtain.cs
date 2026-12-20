@@ -1,5 +1,7 @@
 namespace Wildfire.Core;
 
+public enum MistDemand { None, AshBlocked, Spray }
+
 /// <summary>One discharge wets six columns once. Droplets catch up to two
 /// deposits per column over three fire steps, even if the operator leaves.</summary>
 public readonly record struct MistCurtain
@@ -23,18 +25,24 @@ public readonly record struct MistCurtain
 
     private int Left(int slot) => (Packed >> (slot * 2)) & 3;
 
-    // Recheck after resolving collisions with other field edits.
-    internal static bool NeedsSpray(ReadOnlySpan<MistColumn> strip)
+    // A single useful column justifies the whole spray. Only explain a
+    // blockage if clearing ash could actually start a stopped tower.
+    public static MistDemand Assess(ReadOnlySpan<MistColumn> strip)
     {
+        var demand = MistDemand.None;
         foreach (var column in strip)
-            if (column.Exposed && (column.CanSettle || column.Hot)) return true;
-        return false;
+        {
+            if (!column.Exposed) continue;
+            if (column.Hot || column.CanSettle) return MistDemand.Spray;
+            if (column.HasFallout) demand = MistDemand.AshBlocked;
+        }
+        return demand;
     }
 
     internal MistCurtain Advance(ReadOnlySpan<MistColumn> strip, List<FireSimChange> edits)
     {
         bool spray = !Active;
-        if (spray && !NeedsSpray(strip)) return default;
+        if (spray && Assess(strip) != MistDemand.Spray) return default;
         int next = spray ? 2 : Steps - 1;
         int state = next << Shift;
         byte? water = spray ? (byte)1 : null;
@@ -49,8 +57,8 @@ public readonly record struct MistCurtain
                 edits.Add(new(column.Lower, AddWater: water, AddAsh: settle ? (byte)1 : null,
                     SetAshContamination: settle ? grade : null));
                 edits.Add(new(column.Upper, AddWater: water,
-                    SetSmoke: settle ? (byte)(column.Head.Smoke - 2) : null,
-                    SetSmokeContamination: settle ? (column.Head.Smoke == 2 ? (byte)0 : grade) : null));
+                    SetSmoke: settle ? (byte)(column.Head.Smoke - MistColumn.SmokePerDeposit) : null,
+                    SetSmokeContamination: settle ? (column.Head.Smoke == MistColumn.SmokePerDeposit ? (byte)0 : grade) : null));
             }
             if (next > 0) state |= (left - (settle ? 1 : 0)) << (i * 2);
         }
@@ -63,7 +71,8 @@ public readonly record struct MistCurtain
 public readonly record struct MistColumn(int Lower, int Upper, WildfireTransportFieldState Floor,
     WildfireTransportFieldState Head, bool Hot, bool DepositAllowed)
 {
+    public const int SmokePerDeposit = 2;
     internal bool Exposed => Lower != Upper;
-    internal bool CanSettle => DepositAllowed && !Floor.Source && Head.Smoke >= 2 &&
-        Floor.Ash < 3 && (Floor.Ash == 0 || Floor.AshContamination == Head.SmokeContamination);
+    internal bool HasFallout => DepositAllowed && !Floor.Source && Head.Smoke >= SmokePerDeposit;
+    internal bool CanSettle => HasFallout && Floor.Ash < 3 && (Floor.Ash == 0 || Floor.AshContamination == Head.SmokeContamination);
 }

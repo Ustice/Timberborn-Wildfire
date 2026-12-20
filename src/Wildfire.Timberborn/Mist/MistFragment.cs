@@ -18,10 +18,11 @@ public sealed class MistFragment : IEntityPanelFragment
     private readonly SupplyRows _supplies;
     private MistTower? _tower;
     private VisualElement _root = null!;
-    private Label _reserve = null!, _holding = null!;
+    private Label _reserve = null!, _status = null!;
     private PreciseSlider _slider = null!;
     private float _nextRefresh;
     private int _shownReserve;
+    private string _statusHelp = "Wildfire.MistTower.ReserveHelp";
 
     public MistFragment(ILoc loc, VisualElementLoader views, ITooltipRegistrar tips, InformationalRowsFactory rows)
     {
@@ -45,13 +46,14 @@ public sealed class MistFragment : IEntityPanelFragment
             _tower.SetReserve((int)Math.Round(value));
             UpdateFragment();
         });
-        _holding = FirePanel.Text("WildfireMistHolding");
-        _holding.text = _loc.T("Wildfire.MistTower.Holding");
+        _status = FirePanel.Text("WildfireMistStatus");
+        _status.pickingMode = PickingMode.Position;
         _root.Add(_reserve);
         _root.Add(_slider);
         _root.Add(_supplies.Root);
-        _root.Add(_holding);
+        _root.Add(_status);
         _tips.Register(_reserve, () => _loc.T("Wildfire.MistTower.ReserveHelp"));
+        _tips.Register(_status, () => _loc.T(_statusHelp));
         _tips.Register(_supplies.Root, () => _loc.T("Wildfire.MistTower.TankHelp"));
         ClearFragment();
         return _root;
@@ -80,7 +82,12 @@ public sealed class MistFragment : IEntityPanelFragment
         _root.style.display = DisplayStyle.Flex;
         if (_tower.Finished) _supplies.Show(_tower.Tank);
         else _supplies.Clear();
-        _holding.style.display = _tower.Finished && _tower.Holding ? DisplayStyle.Flex : DisplayStyle.None;
+        bool holding = _tower.Finished && _tower.Holding;
+        bool blocked = !holding && _tower.Finished && _tower.AshBlocked;
+        _status.style.display = holding || blocked ? DisplayStyle.Flex : DisplayStyle.None;
+        if (!holding && !blocked) return;
+        _status.text = _loc.T(holding ? "Wildfire.MistTower.Holding" : "Wildfire.MistTower.AshBlocked");
+        _statusHelp = holding ? "Wildfire.MistTower.ReserveHelp" : "Wildfire.MistTower.AshHelp";
     }
 
     public void ClearFragment()

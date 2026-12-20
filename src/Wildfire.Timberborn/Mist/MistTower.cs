@@ -80,6 +80,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     {
         _runtime.RemoveTower(this);
         Finished = false;
+        LastDemand = MistDemand.None;
         Tank.Disable();
     }
 
@@ -118,7 +119,13 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     }
 
     internal bool Holding => Reserve > 0 && Surplus(1) == 0;
-    internal bool Ready => Staffed && Tank.HasUnreservedStock(WardenEquipment.Bucket) && !Holding;
+    internal bool Supplied => Staffed && Tank.HasUnreservedStock(WardenEquipment.Bucket);
+
+    // Only the latest strip survey informs the panel. A save restores real
+    // stock and paid droplets, never a stale reason for idling.
+    internal MistDemand LastDemand { get; set; }
+    internal bool AshBlocked => LastDemand == MistDemand.AshBlocked && _runtime.FireResponseEnabled &&
+        !Cloud.Active && Supplied;
 
     public bool TryLine(out Vector3Int start, out Vector3Int across) =>
         Range.TryLine(out start, out across);

@@ -15,6 +15,39 @@ public sealed partial class FireSimStepCoordinatorTests
     }
 
     [Fact]
+    public void AFullStreetOnlyAsksForCleanupUntilAnotherColumnCanUseWater()
+    {
+        var strip = Plume(ash: 3, ashGrade: 5);
+        Assert.Equal(MistDemand.AshBlocked, MistCurtain.Assess(strip));
+        strip[4] = Plume(ash: 1, ashGrade: 0)[2] with { Lower = 2, Upper = 6 };
+        Assert.Equal(MistDemand.AshBlocked, MistCurtain.Assess(strip));
+        strip[4] = strip[4] with { Hot = true };
+        Assert.Equal(MistDemand.Spray, MistCurtain.Assess(strip));
+        strip[4] = strip[4] with { Hot = false, Floor = WildfireTransportFieldState.Empty };
+        Assert.Equal(MistDemand.Spray, MistCurtain.Assess(strip));
+        var coordinator = new FireSimStepCoordinator(12, 4);
+        int paid = 0;
+        coordinator.OfferMist(default, strip, _ => paid++);
+        var backend = new RecordingBackend();
+        coordinator.Tick(backend);
+        Assert.Equal(1, paid);
+        Assert.Equal(4, backend.AppliedChanges.Length);
+        Assert.Null(backend.AppliedChanges[0].AddAsh);
+        Assert.Equal((byte)1, backend.AppliedChanges[2].AddAsh);
+        Assert.Equal((byte)5, backend.AppliedChanges[2].SetAshContamination);
+    }
+
+    [Fact]
+    public void ThinSmokeSourcesAndProtectedOrClaimedAshDoNotAskForCleanup()
+    {
+        Assert.Equal(MistDemand.None, MistCurtain.Assess(Plume(smoke: 1, ash: 3)));
+        Assert.Equal(MistDemand.None, MistCurtain.Assess(Plume(ash: 3, allowed: false)));
+        var street = Plume(ash: 3);
+        street[2] = street[2] with { Floor = street[2].Floor with { Source = true } };
+        Assert.Equal(MistDemand.None, MistCurtain.Assess(street));
+    }
+
+    [Fact]
     public void MistCommitsOnceAfterSwapAndAgesAcrossRestoredSteps()
     {
         var coordinator = new FireSimStepCoordinator(12, 3);
