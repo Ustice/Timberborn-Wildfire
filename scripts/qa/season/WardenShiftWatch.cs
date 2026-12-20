@@ -25,10 +25,12 @@ namespace Wildfire.Research;
 
 // Use the district clock and normal assignments. The shortage trial removes water. The closure trial adds heat.
 public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
-    SpeedManager speed, WorkingHoursManager hours, IDayNightCycle clock, GroveBurn burn, WardenStationFragment panel, ILoc loc, FireSafetyField field, PlayerClock dispatches, TimberbornFireRuntime runtime)
+    SpeedManager speed, WorkingHoursManager hours, IDayNightCycle clock, GroveBurn burn, WardenStationFragment panel, ILoc loc, FireSafetyField field, PlayerClock dispatches, TimberbornFireRuntime runtime, HeatView heat)
 {
     private static readonly string Marker = Path.Combine(GroveDrill.Directory, "warden-shift");
     private readonly string trial = File.Exists(Marker) ? File.ReadAllText(Marker) : null;
+    private readonly PostNavigation posts = File.Exists(Path.Combine(GroveDrill.Directory, "warden-posts"))
+        ? new(heat, selection) : null;
     private bool extended;
     private int? ExtensionAge => trial switch { "late-extra" => 3, "late-reopen" => 12, _ => null };
     private bool late => trial is "late" or "late-empty" || ExtensionAge.HasValue;
@@ -132,6 +134,18 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
         }
         switch (++frame)
         {
+            // In the posts trial, compare both buttons before and after the
+            // five units are withheld at frame 10. The clock remains paused.
+            case 3 when posts != null: posts.Show(true); break;
+            case 5 when posts != null: posts.OpenRisk(); break;
+            case 8 when posts != null: if (!posts.Visit(true)) frame--; break;
+            case 9 when posts != null: posts.Verify(station.GetComponent<BlockObject>(), "Watch"); break;
+            case 12 when posts != null: if (!posts.Visit(false)) frame--; break;
+            case 16 when posts != null:
+                posts.Verify(station.GetComponent<BlockObject>(), "Check");
+                Capture("risk");
+                break;
+            case 18 when posts != null: posts.Show(false); break;
             // Allow ordinary daytime work before the same oak review.
             case 5 when mode == "standby": speed.ChangeSpeed(1); break;
             // Unity delta time is zero while paused. Let the normal clock

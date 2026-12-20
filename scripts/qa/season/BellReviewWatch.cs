@@ -35,6 +35,7 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
         ? File.ReadAllText(Path.Combine(GroveDrill.Directory, "bell-review")) : "";
     private SingleGoodAllower[] tanks;
     private int frame;
+    private readonly PostNavigation posts = new(heat, selection);
     private int planning;
     private float surveyDeadline;
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -136,7 +137,6 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
     private void CheckRange()
     {
         if (speed.CurrentSpeed != 0) throw new InvalidDataException("Planning clock moved");
-        var toggle = (Toggle)typeof(HeatView).GetField("_toggle", Private).GetValue(heat);
         var legend = (VisualElement)typeof(HeatView).GetField("_legend", Private).GetValue(heat);
         switch (++planning)
         {
@@ -146,18 +146,11 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
                 selection.Select(bell.GetComponent<BlockObject>());
                 break;
             case 12: Capture("outline"); break;
-            case 14: toggle.value = true; break;
-            case 20:
-                var button = legend.Q<Button>("WildfireLayerRisk");
-                using (var click = EventBase<NavigationSubmitEvent>.GetPooled())
-                {
-                    click.target = button;
-                    button.SendEvent(click);
-                }
-                break;
-            case 49: VisitPost("Check", "Watch"); break;
+            case 14: posts.Show(true); break;
+            case 20: posts.OpenRisk(); break;
+            case 49: if (!posts.Visit(false)) planning--; break;
             case 53:
-                VerifyPost("Check");
+                posts.Verify(bell.GetComponent<BlockObject>(), "Check");
                 if (legend.Q("WildfireRiskKey").resolvedStyle.display != DisplayStyle.Flex)
                     throw new InvalidDataException("Missing coverage key");
                 if (Tiles("_check") == 0 || Tiles("_coverage") != 0)
@@ -179,35 +172,17 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
                 if (Tiles("_check") != 0) throw new InvalidDataException("Stale amber coverage");
                 Debug.Log($"BELL_COVERAGE watch={Tiles("_coverage")} water={Tiles("_water")}");
                 break;
-            case 57: VisitPost("Watch", "Check"); break;
+            case 57: if (!posts.Visit(true)) planning--; break;
             case 59:
-                VerifyPost("Watch");
+                posts.Verify(bell.GetComponent<BlockObject>(), "Watch");
                 Capture("watch");
                 break;
             case 62:
-                toggle.value = false;
+                posts.Show(false);
                 if (Tiles("_coverage") != 0 || Tiles("_water") != 0) throw new InvalidDataException("Stale coverage");
                 SetBackup(false);
                 Pump().SetVolunteers(false);
                 break;
-        }
-
-        void VisitPost(string active, string idle)
-        {
-            selection.Unselect();
-            var button = legend.Q<Button>("WildfireFind" + active);
-            if (!button.enabledSelf || legend.Q<Button>("WildfireFind" + idle).enabledSelf)
-                throw new InvalidDataException("Wrong post controls for " + active);
-            using var click = EventBase<NavigationSubmitEvent>.GetPooled();
-            click.target = button;
-            button.SendEvent(click);
-        }
-
-        void VerifyPost(string key)
-        {
-            if (!selection.SelectedObject || selection.SelectedObject.GetComponent<FireBellStation>() != bell)
-                throw new InvalidDataException("Post button missed the bell for " + key);
-            Debug.Log("BELL_FOCUS " + key);
         }
 
         int Tiles(string name)
