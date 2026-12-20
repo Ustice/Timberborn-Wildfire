@@ -169,7 +169,9 @@ to locate a loose deposit in the highlighted area. Two flags covering
 the same tiles should count the same ash while paused. Leave priority
 unset and watch a gatherer make consecutive trips in a burned grove.
 “Nothing to do in range” should stay off between pickups. Try a
-specific ash priority to limit pickups to that grade.
+specific ash priority to limit pickups to that grade. Both ash grades
+appear alongside berries and share 20 slots. When those slots fill,
+check that the flag reports full storage even after a shift change.
 
 To collect contaminated ash, look for an isolated tree where a badtide
 has polluted the soil. Let the simulation run after loading an older

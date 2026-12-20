@@ -1331,6 +1331,12 @@ field. Check berries through native output events since haulers can take
 them away before dawn. Use `bun scripts/qa/season/ash.ts SURVEY survey-return`
 with the survey archive to reload the saved carrier before delivery.
 
+Run `bun scripts/qa/season/ash.ts GROVE capacity` on a disposable copy.
+The observer fills the flag with 20 fertile ash, shortens the shift, then
+reopens it. Check that the flag reports full through the break and refills
+one freed slot. Compare stock-1.png (ash only) with stock-5.png (mixed
+grades and berries). The last checkpoint adds test goods to check layout.
+
 Run `bun scripts/qa/season/ash.ts GROVE pair` with the same grove save
 to resume the neighboring flag and prioritize fertile ash at both.
 The workers choose their own destinations. Inspect the outbound and

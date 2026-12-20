@@ -29,7 +29,7 @@ namespace Wildfire.Research;
 
 // Use the already working gatherer in the grove colony. Leave its staff and access unchanged.
 public sealed partial class AshWatch(EntityRegistry entities, EntityService service, TemplateNameMapper templates,
-    CameraService camera, EntitySelectionService selection, AshHarvestFragment panel, AshDepositInspector inspector) : IUnloadableSingleton
+    CameraService camera, EntitySelectionService selection, AshHarvestFragment panel, AshDepositInspector inspector, WorkingHoursManager hours) : IUnloadableSingleton
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "collect-ash"));
     private bool removeStumps, removedStumps;
@@ -62,14 +62,15 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
         if (flag.GetComponent<PausableBuilding>().Paused) throw new InvalidDataException("Flag paused");
         var mode = File.ReadAllText(Path.Combine(GroveDrill.Directory, "collect-ash"));
         removeStumps = mode == "stumps";
-        bool defaults = mode is "stumps" or "ash-only" or "ordinary" or "ordinary-before" or "ordinary-return";
-        Survey = mode is "stumps" or "ash-only" or "survey" or "berries" or "ordinary" or "ordinary-before";
+        bool defaults = mode is "capacity" or "stumps" or "ash-only" or "ordinary" or "ordinary-before" or "ordinary-return";
+        Survey = mode is "capacity" or "stumps" or "ash-only" or "survey" or "berries" or "ordinary" or "ordinary-before";
         filling = mode == "cleanup-range";
         bool cleanup = filling || mode is "cleanup" or "cleanup-return" or "berries";
         if (cleanup) good = "ContaminatedAsh";
         var ash = templates.GetTemplate(cleanup ? "ContaminatedAshField" : TimberbornFireRuntime.FertileAshFieldGatherableTemplateName)
             .Blueprint.Specs.OfType<GatherableSpec>().Single();
-        if (mode == "ash-only")
+        capacity = mode == "capacity";
+        if (capacity || mode == "ash-only")
         {
             // Model a flag with no plants, without removing live vegetation
             // from the settlement or changing the deposited ash.
@@ -192,6 +193,7 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
 
     public void Sample(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
     {
+        if (capacity) { CheckCapacity(checkpoint, speed, quit, revision); return; }
         if (team != null) { team.Observe(checkpoint, speed, quit, revision); return; }
         if (Survey && Inspect(speed)) return;
         if (Survey && !settled && revision > 0)

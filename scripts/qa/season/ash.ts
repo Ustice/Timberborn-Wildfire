@@ -6,7 +6,7 @@ import { watchRecovery } from "./recovery";
 
 const [parent, mode = "flag", ...extra] = Bun.argv.slice(2);
 const team = ["pair", "pair-outbound", "pair-pending"].includes(mode);
-const survey = ["survey", "survey-return", "berries", "ash-only", "stumps", "ordinary-before", "ordinary", "ordinary-return"].includes(mode);
+const survey = ["survey", "survey-return", "berries", "ash-only", "capacity", "stumps", "ordinary-before", "ordinary", "ordinary-return"].includes(mode);
 if ((team || survey) && !Bun.env.WILDFIRE_QA_PACKAGE) throw new Error("Use a pinned Mac player package");
 const cleanup = ["cleanup", "cleanup-control", "cleanup-return", "cleanup-range"].includes(mode);
 if ((!team && !cleanup && !survey && !["flag", "return"].includes(mode)) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") || extra.length || Bun.env.WildfireTripTiming?.toLowerCase() === "true")
@@ -26,7 +26,7 @@ if (team) {
 } else if (survey) {
   if (returning && readFileSync(join(previous, "collect-ash"), "utf8") !== mode.slice(0, -7))
     throw new Error("Expected an archived survey with a paid pickup");
-  await watchRecovery(previous, file, returning ? checksum(file) : dawn, "collect-ash", mode, 219, "ash.py");
+  await watchRecovery(previous, file, returning ? checksum(file) : dawn, "collect-ash", mode, 219, mode === "capacity" ? "ash_capacity.py" : "ash.py");
 } else if (cleanup) {
   if (Bun.env.WildfireStageTrace !== "true" || Bun.env.WildfireVerifyProjection === "true")
     throw new Error("The ash balance needs WildfireStageTrace=true without projection verification");
