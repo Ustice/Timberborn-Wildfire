@@ -4,6 +4,7 @@ Shader "Wildfire/AshOverlay"
     {
         _AshTex ("Ash Texture", 2D) = "white" {}
         _MaskTex ("Mask Texture", 2D) = "white" {}
+        _MaxVisibleLevel ("Highest visible ground level", Float) = 65535
         _MaxOpacity ("Max Opacity", Range(0, 1)) = 0.9
         _Level1Coverage ("Level 1 Coverage", Range(0, 1)) = 0.30
         _Level2Coverage ("Level 2 Coverage", Range(0, 1)) = 0.65
@@ -42,6 +43,7 @@ Shader "Wildfire/AshOverlay"
             int _GridWidth;
             int _GridHeight;
             int _GridDepth;
+            float _MaxVisibleLevel;
             float _MaxOpacity;
             float _Level1Coverage;
             float _Level2Coverage;
@@ -387,7 +389,9 @@ Shader "Wildfire/AshOverlay"
                     return o;
                 }
 
-                o.vertex = UnityObjectToClipPos(v.vertex);
+                // Each ground quad has one integral level. Collapse hidden
+                // quads before rasterization, including worked soil and roots.
+                o.vertex = v.uv2.y > _MaxVisibleLevel ? float4(0, 0, 0, 1) : UnityObjectToClipPos(v.vertex);
                 o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
                 return o;
             }

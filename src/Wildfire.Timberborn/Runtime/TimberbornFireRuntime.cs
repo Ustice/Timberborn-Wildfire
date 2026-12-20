@@ -288,7 +288,7 @@ public sealed partial class TimberbornFireRuntime :
 
         float visualIntensity = _releaseSettings.VisualIntensityScale;
         _gpuIndirectRenderer?.SetVisualIntensityScale(visualIntensity, FadeFireEffects);
-        _gpuFieldRenderer.SetVisualIntensityScale(visualIntensity);
+        _gpuFieldRenderer.SetView(visualIntensity, _levels.MaxVisibleLevel);
 
         if (_dispatcher is null || _ownedSession is not null)
         {

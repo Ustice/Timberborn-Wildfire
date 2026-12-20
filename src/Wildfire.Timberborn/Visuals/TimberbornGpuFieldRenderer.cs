@@ -138,7 +138,7 @@ public readonly record struct TimberbornGpuFieldRendererPresentation(
 
 public interface ITimberbornGpuFieldRendererPresenter
 {
-    void SetVisualIntensityScale(float scale);
+    void SetView(float scale, int maxVisibleLevel);
     TimberbornGpuFieldRendererPresenterState State { get; }
 
     TimberbornGpuFieldRendererPresentationResult RenderRegions(
@@ -224,7 +224,7 @@ public sealed class TimberbornGpuFieldRendererSink :
     }
 
     public TimberbornGpuFieldRendererOptions Options { get; }
-    internal void SetVisualIntensityScale(float scale) => _presenter.SetVisualIntensityScale(scale);
+    internal void SetView(float scale, int maxVisibleLevel) => _presenter.SetView(scale, maxVisibleLevel);
 
     public TimberbornGpuFieldRendererCounters Counters => new(
         RendererEnabled: _presenter.State.RendererEnabled,
@@ -360,9 +360,16 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
 
     private readonly ITimberbornFireLogSink _logSink;
     private float _visualIntensityScale;
+    private static readonly int MaxVisibleLevelPropertyId = Shader.PropertyToID("_MaxVisibleLevel");
+    private int _maxVisibleLevel = int.MaxValue;
 
-    public void SetVisualIntensityScale(float scale)
+    public void SetView(float scale, int maxVisibleLevel)
     {
+        if (_maxVisibleLevel != maxVisibleLevel)
+        {
+            _maxVisibleLevel = maxVisibleLevel;
+            if (_material != null) _material.SetFloat(MaxVisibleLevelPropertyId, maxVisibleLevel);
+        }
         if (scale == _visualIntensityScale) return;
         _visualIntensityScale = scale;
         if (_material != null)
@@ -636,6 +643,7 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
         _material.SetTexture(AshTexturePropertyId, _ashOverlayTexture);
         _material.SetTexture(MaskTexturePropertyId, _ashOverlayMaskTexture);
         _material.SetFloat(MaxOpacityPropertyId, Math.Clamp(AshOverlayMaxOpacity * _visualIntensityScale, 0f, 1f));
+        _material.SetFloat(MaxVisibleLevelPropertyId, _maxVisibleLevel);
         _material.SetFloat(Level1CoveragePropertyId, AshOverlayLevel1Coverage);
         _material.SetFloat(Level2CoveragePropertyId, AshOverlayLevel2Coverage);
         _material.SetFloat(Level3CoveragePropertyId, AshOverlayLevel3Coverage);
@@ -779,7 +787,7 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
 
 public sealed class NullTimberbornGpuFieldRendererPresenter : ITimberbornGpuFieldRendererPresenter
 {
-    public void SetVisualIntensityScale(float scale) { }
+    public void SetView(float scale, int maxVisibleLevel) { }
     public static readonly NullTimberbornGpuFieldRendererPresenter Instance = new();
 
     private NullTimberbornGpuFieldRendererPresenter()

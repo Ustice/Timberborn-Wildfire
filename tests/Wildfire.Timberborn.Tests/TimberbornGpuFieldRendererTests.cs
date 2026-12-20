@@ -549,7 +549,7 @@ public sealed class TimberbornGpuFieldRendererTests
 
     private sealed class RecordingGpuFieldRendererPresenter : ITimberbornGpuFieldRendererPresenter
     {
-        public void SetVisualIntensityScale(float scale) { }
+        public void SetView(float scale, int maxVisibleLevel) { }
         public TimberbornGpuFieldRendererPresenterState State { get; } = new(
             RendererEnabled: true,
             MaterialReady: true);
@@ -579,7 +579,7 @@ public sealed class TimberbornGpuFieldRendererTests
 
     private sealed class ThrowingClearGpuFieldRendererPresenter : ITimberbornGpuFieldRendererPresenter
     {
-        public void SetVisualIntensityScale(float scale) { }
+        public void SetView(float scale, int maxVisibleLevel) { }
         public TimberbornGpuFieldRendererPresenterState State { get; } = new(
             RendererEnabled: true,
             MaterialReady: true);
