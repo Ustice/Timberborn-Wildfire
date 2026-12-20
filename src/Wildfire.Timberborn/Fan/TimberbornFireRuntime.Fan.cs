@@ -1,3 +1,4 @@
+using Timberborn.EntitySystem;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.Fan;
@@ -7,19 +8,20 @@ namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornFireRuntime
 {
-    private readonly List<SmokeFan> _fans = new();
-    internal void AddFan(SmokeFan fan) => _fans.Add(fan);
-    internal void RemoveFan(SmokeFan fan) => _fans.Remove(fan);
+    private readonly AirResponseOrder<SmokeFan> _fans = new();
+    internal void AddFan(SmokeFan fan) =>
+        _fans.Register(fan.GetComponent<EntityComponent>().EntityId, fan);
+    internal void RemoveFan(SmokeFan fan) =>
+        _fans.Remove(fan.GetComponent<EntityComponent>().EntityId, fan);
 
     private void PrepareFans(FireSimStepCoordinator steps, FireGrid grid)
     {
         FireFieldObservation? field = null;
         Span<Vector3Int> positions = stackalloc Vector3Int[FanDraft.Reach];
         Span<FanCell> line = stackalloc FanCell[FanDraft.Reach];
-        int first = (int)(steps.CurrentTick % (uint)_fans.Count);
         for (int n = 0; n < _fans.Count; ++n)
         {
-            var fan = _fans[(first + n) % _fans.Count];
+            var fan = _fans.At(steps.CurrentTick, n);
             int power = fan.Power;
             if (power == 0) continue;
             int length = fan.Range.Trace(positions);

@@ -1,3 +1,4 @@
+using Timberborn.EntitySystem;
 using Wildfire.Core;
 using Wildfire.Timberborn.Ash;
 using Wildfire.Timberborn.FireSafety;
@@ -7,17 +8,22 @@ namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornFireRuntime
 {
-    private readonly List<MistTower> _towers = new();
-    internal void AddTower(MistTower tower) => _towers.Add(tower);
-    internal void RemoveTower(MistTower tower) => _towers.Remove(tower);
+    private readonly AirResponseOrder<MistTower> _towers = new();
+    internal void AddTower(MistTower tower) =>
+        _towers.Register(tower.GetComponent<EntityComponent>().EntityId, tower);
+    internal void RemoveTower(MistTower tower) =>
+        _towers.Remove(tower.GetComponent<EntityComponent>().EntityId, tower);
 
     private void AgeMist(FireSimStepCoordinator steps)
     {
         if (_towers.Count == 0) return;
         Span<MistColumn> empty = stackalloc MistColumn[MistCurtain.Width];
         empty.Clear();
-        foreach (var tower in _towers)
+        for (int n = 0; n < _towers.Count; n++)
+        {
+            var tower = _towers.At(steps.CurrentTick, n);
             if (tower.Cloud.Active) steps.OfferMist(tower.Cloud, empty, tower.Commit);
+        }
     }
 
     private void PrepareMist(FireSimStepCoordinator steps, FireGrid grid)
@@ -25,10 +31,9 @@ public sealed partial class TimberbornFireRuntime
         FireFieldObservation? field = null;
         AshTripSurvey? trips = null;
         Span<MistColumn> strip = stackalloc MistColumn[MistCurtain.Width];
-        int first = (int)(steps.CurrentTick % (uint)_towers.Count);
         for (int n = 0; n < _towers.Count; n++)
         {
-            var tower = _towers[(first + n) % _towers.Count];
+            var tower = _towers.At(steps.CurrentTick, n);
             if (!tower.Cloud.Active && !tower.Ready) continue;
             if (field is null && !TryObserveFireField(out field)) return;
             strip.Clear();
