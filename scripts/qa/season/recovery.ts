@@ -33,7 +33,7 @@ export async function withPrivateFixture(script: string, mode: string, input: st
 }
 
 const playerTrials = new Set([
-  "fan", "mist", "ash-dawn",
+  "fan", "mist", "ash-dawn", "runoff",
   "brigade-panel", "bakery", "ash-loss", "plant-surfaces", "bell-review", "bell-backup", "bell-spread", "tank", "heat-view",
   "factory-day", "cooling", "warehouse", "shaft", "mill", "warden-shift",
 ]);
@@ -79,7 +79,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   // Fresh comparison runs can use a new, explicitly pinned shader against
   // the same archived input. Continuations retain the parent shader.
   const comparison = (marker === "plant-surfaces" && (mode === "scar" || mode === "pine")) ||
-    (marker === "ash-dawn" && (mode === "queue" || mode === "last")) || marker === "mist" || marker === "fan" || shower || marker === "brigade-panel" ||
+    (marker === "ash-dawn" && (mode === "queue" || mode === "last")) || marker === "mist" || marker === "runoff" || marker === "fan" || shower || marker === "brigade-panel" ||
     marker === "bakery" || marker === "ash-loss" || surfaces || plots ||
     (survey && ["ordinary", "ash-only", "mismatch", "capacity", "clearance", "stacked", "stumps", "ordinary-before", "survey", "berries", "pair"].includes(mode)) ||
     (marker === "heat-view" && (mode === "air" || mode === "plume")) ||

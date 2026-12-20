@@ -1,0 +1,24 @@
+from unittest import TestCase
+
+from runoff import AREA, POOLS, water
+
+
+class RunoffTest(TestCase):
+    def measure(self, first=.06, neighbor=.02, separate=.12, below=0):
+        # Each half-tile of water only contains half its concentration in volume.
+        columns = ["0"] * (2 * AREA)
+        for i, concentration in zip(POOLS, (first, neighbor, separate)):
+            columns[i] = f"1:{below}:0:2:1"
+            columns[AREA + i] = f".5:{concentration}:0:14:.5"
+        return water({"WaterMapNew": {"WaterColumns": {"Array": " ".join(columns)}}}, 6)
+
+    def test_flow_between_neighbors_keeps_both_doses_in_their_own_pools(self):
+        self.assertEqual(self.measure(first=.04, neighbor=.04), [.02, .02, .06])
+        with self.assertRaisesRegex(ValueError, "connected pool"):
+            self.measure(first=.04, separate=.14)
+        with self.assertRaisesRegex(ValueError, "No flow"):
+            self.measure(first=.08, neighbor=0)
+        with self.assertRaisesRegex(ValueError, "separate pool"):
+            self.measure(separate=.24)
+        with self.assertRaisesRegex(ValueError, "underground"):
+            self.measure(below=.02)

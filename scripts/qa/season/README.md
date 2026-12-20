@@ -1444,6 +1444,25 @@ soil layer at the original contaminated pile, the field order and a
 freshly worked dose on the marked tile. The beaver can arrive at
 different times after a reload.
 
+### Save during runoff above another river
+
+Use the Iron Teeth Smoke Fan builders checkpoint on day 216 and the
+same packaged build with `WILDFIRE_QA_BRANCH=experimental` for the Steam
+build comparison. The check looks for three flooded tiles on level
+14 with clean water on level 2 below them. The first two share a pool.
+The third is separate. Leave the pumps and builders running.
+
+```sh
+bun scripts/qa/season/runoff.ts BUILDERS_ID start
+bun scripts/qa/season/runoff.ts START_ID resume
+python3 -B scripts/qa/season/runoff.py compare START_FOLDER RESUME_FOLDER
+```
+
+Only the first run adds ash. Save after the first contaminated dose,
+then follow a clean deposit and another contaminated dose. Compare
+the saved ash, native water in both layers, washout order, contamination
+volume and the number of new runoff warnings across reload.
+
 ### Demolish a flag before the gatherer returns
 
 Use the extracted Mac package and pin its compute bundle as for the

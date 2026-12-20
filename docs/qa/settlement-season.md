@@ -4112,3 +4112,19 @@ run. There were four exposed street observations out of 15 with the fan
 paused and four out of 17 with it powered. No exposure occurred at the
 bend in either run. The short outlet and the strong crosswind limit
 what this comparison tells us about siting a fan on an open street.
+
+### December 20 · Ash runoff above an underground river
+
+In a copy of the .137 Iron Teeth district, we placed ash in three
+flooded cells while the pumps and builders kept working. All three
+were on level 14, above water on level 2. The game removed two
+contaminated units, one fertile unit and three contaminated units
+on consecutive fire steps.
+
+The first pool received 0.04 units of contamination. The fertile ash
+added none. The separate pool received 0.06. Pollution spread to the
+neighboring cell in the first pool and the river below stayed clear.
+We saved after the first dose and reloaded. Both runs finished at
+the same step with each deposit removed once and the same quantities
+in the pools to within 0.00001. The first dose triggered one warning.
+Reloading and the second dose produced no duplicate warning.
