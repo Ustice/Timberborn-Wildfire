@@ -3550,3 +3550,41 @@ showed the native Soap input row at 3/4 with the washing status. The
 saved visit ended with three bars, one badwater and one Clean fur visitor.
 The ordinary paid-restart test requires a matching package, so this
 cross-version comparison used the saved suds fixture instead.
+
+### Folktails misting tower, private trial
+
+The season observer registers the prototype in the disposable mod copy only.
+Start `mist.ts` in `street` mode on the day 80 opening shared with the soap
+trial, then `reload` its paid checkpoint. Feed the same expired save to
+`limited` and `reserved`. Each run checks native inventory and serialized
+droplets independently of the runtime observer. Do not distribute the
+placeholder tower blueprint.
+
+A staffed workplace filled from zero to four through normal deliveries.
+A six-tile street with 12 units of head-height smoke had six deposits of
+grade 5 after the spray. The tower kept three water. On restart both
+remaining steps ran, no second water was taken and all six deposits remained.
+
+The matched repeat injected six shallow plumes every other step. Both
+runs had a worker inside, three water and six initial deposits. With all
+stock reserved, the sum of smoke readings along the street over 16 samples
+was 94. One available water lowered it to 85 and raised local ash from
+6 to 17. The treated street cleared earlier on the first two passes.
+The remaining four passes were identical. Neither run spent reserved water.
+This measures the local field only. It does not measure respiratory effects
+on walkers or establish a suitable water cost.
+
+The first dense pulse at seven smoke caused natural fallout and moved
+out of the tower's sampling strip before it could spray. Three smoke avoids
+that confounder. Keep testing fast plumes with the untreated comparison.
+
+### Paused cutaway after the factory fire
+
+Run the season plant-surfaces observer with the factory end save and
+`scar`. It requires all 522 saved heat marks and the same dawn clock after
+reopening. Check the settlement, lower the ceiling to level 4 below the
+lowest burned tile at 5, then restore visibility through level 9 for the
+close view. The original ground material left loose ash and black scars
+on the exposed cross section. With the level limit passed to the ground
+shader the cross section was clean and raising the ceiling showed the
+scar again. This check covers the Mac shader and a paused camera.

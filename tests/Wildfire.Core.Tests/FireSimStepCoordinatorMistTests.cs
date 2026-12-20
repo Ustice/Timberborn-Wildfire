@@ -96,4 +96,50 @@ public sealed partial class FireSimStepCoordinatorTests
             foreach (var edit in edits) FireSimGpuProtocol.EncodeChange(edit);
         }
     }
+
+    [Fact]
+    public void LingeringMistExpiresEvenWhenTheStreetBecomesBlocked()
+    {
+        var coordinator = new FireSimStepCoordinator(12, 2);
+        var backend = new RecordingBackend();
+        MistCurtain cloud = default;
+        var hotOnly = Plume(smoke: 0, hot: true);
+        coordinator.OfferMist(default, hotOnly, next => cloud = next);
+        coordinator.Tick(backend);
+        Assert.Equal([new FireSimChange(1, AddWater: 1), new FireSimChange(5, AddWater: 1)], backend.AppliedChanges);
+        Assert.True(cloud.Active);
+        coordinator.OfferMist(cloud, Plume(), next => cloud = next);
+        coordinator.RegisterChange(new FireSimChange(8, SetWater: 2));
+        coordinator.Tick(backend);
+        Assert.Equal([new FireSimChange(8, SetWater: 2)], backend.AppliedChanges);
+        Assert.True(cloud.Active);
+        coordinator.OfferMist(cloud, new MistColumn[MistCurtain.Width], next => cloud = next);
+        coordinator.Tick(backend);
+        Assert.False(cloud.Active);
+        Assert.DoesNotContain("apply:3", backend.Events);
+    }
+
+    [Fact]
+    public void OverlappingTowersCannotCountTheSameSmokeTwice()
+    {
+        var coordinator = new FireSimStepCoordinator(12, 8);
+        var backend = new RecordingBackend();
+        int paid = 0;
+        coordinator.OfferMist(default, Plume(), _ => paid++);
+        coordinator.OfferMist(default, Plume(), _ => paid++);
+        coordinator.Tick(backend);
+        Assert.Equal(1, paid);
+        Assert.Equal(2, backend.AppliedChanges.Length);
+    }
+
+    [Fact]
+    public void RestoringTickDropsAnUnpaidOffer()
+    {
+        var coordinator = new FireSimStepCoordinator(12, 8);
+        var backend = new RecordingBackend();
+        coordinator.OfferMist(default, Plume(), _ => Assert.Fail("Replayed an unpaid spray"));
+        coordinator.RestoreTick(42);
+        coordinator.Tick(backend);
+        Assert.Empty(backend.AppliedChanges);
+    }
 }
