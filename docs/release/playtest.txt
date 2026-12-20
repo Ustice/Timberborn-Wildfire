@@ -125,7 +125,8 @@ Confirm that crews have a route and water. One pine can set a grove
 alight even across a gap. The preview can show only part of a forest.
 Keep the test clear of tanks holding canola oil, sunflower oil
 or biofuel. A burning tank can flare up and heat nearby buildings.
-Click a fire warning to move the camera to the incident.
+Click a fire warning to visit the incident. Try hiding the fire with
+the level controls. “Show fire” at the post should reveal it again.
 Pause and press J to fade smoke and flames together. Check whether
 you can see the workers. Press it again to restore the effects.
 Open Heat view and click “Find fire”.

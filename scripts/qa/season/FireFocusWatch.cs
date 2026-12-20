@@ -17,7 +17,8 @@ public sealed class FireFocusWatch(CameraService camera, ILevelVisibilityService
     public bool WarningVisible(Button showFire)
     {
         alert = showFire.panel.visualTree.Q<Label>("Alert");
-        return alert?.resolvedStyle.display == DisplayStyle.Flex && alert.worldBound.width > 0;
+        return alert?.resolvedStyle.display == DisplayStyle.Flex && alert.worldBound.width > 0 &&
+            alert.panel.Pick(alert.worldBound.center) == alert;
     }
 
     public void CheckWarning()

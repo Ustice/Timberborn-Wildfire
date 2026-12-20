@@ -295,7 +295,7 @@ def audit(folder, source):
         if "SHIFT_NOTICE " in log:
             require(re.findall(r"^SHIFT_NOTICE picking=Position text=(.+)$", log, re.M) == [loc[key]],
                     "The visible warning was replaced or not clickable")
-            require(re.findall(r"^SHIFT_CUTAWAY action=(\w+) top=16 target=\(65.50, 16.00, 56.50\)$", log, re.M)
+            require(re.findall(r"^SHIFT_CUTAWAY action=(\w+) top=16 target=\(65\.50, 16\.00, 56\.50\)$", log, re.M)
                     == ["warning", "station"] and "SHIFT_REVEALED " in log and (folder/"revealed.png").is_file(),
                     "The warning or station left the burning oak hidden")
     phases = re.findall(r"^SHIFT_RUN age=(\d+) hours=(\w+) phase=(\w+)$", log, re.M)
