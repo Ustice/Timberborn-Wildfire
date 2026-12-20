@@ -1548,6 +1548,14 @@ both runs to also count observed trips and smoke exposure during the final
 all six tiles in sequence, with pauses allowed. A zero count over this short
 window cannot establish that a route was impassable.
 
+For both buildings, `observed.east` and `observed.west` require every
+tile. A beaver can move several tiles between samples. The separate
+`observed.spans` counts include those complete trips and also runs of
+samples moving in one direction along the same row and level, reaching
+or passing both ends with at least one interior observation. These are
+possible crossings. A detour between samples can go unseen. Never add the
+two counts or infer exposure on skipped tiles.
+
 ### Iron Teeth smoke fan
 
 With the local player package and shader pinned, run `fan.ts <trial> wheel`

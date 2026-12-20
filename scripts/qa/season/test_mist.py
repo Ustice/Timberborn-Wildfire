@@ -40,8 +40,28 @@ class MistTest(TestCase):
                 site = "TaintedSmoke" if tick <= 1 else "Clear"
                 rows.append(f"{tick}\t{actor}\t{tile}\t{site}")
         ticks = list(range(1, 16))
-        self.assertEqual(passages(rows, ticks), dict(east=1, west=0, roadSamples=17, roadExposed=3))
+        self.assertEqual(passages(rows, ticks), dict(east=1, west=0, roadSamples=17, roadExposed=3,
+                                                   spans=dict(east=1, west=0)))
         with self.assertRaisesRegex(ValueError, "Missing mist ticks"):
             passages(rows, ticks[1:])
         with self.assertRaisesRegex(ValueError, "Traffic missing"):
             passages(rows[:-3], ticks)
+
+    def test_spans_need_interior_samples_and_reset_on_turns_and_level_changes(self):
+        trips = [
+            [21, 24, 24, 27, 29, 28, 26, 23],  # Skips some tiles in each direction.
+            [22, 29],                         # No interior sample.
+            [23, 26, 24, 28],                 # Turns back inside.
+            [23, 25, "26,27,4", 27, 28],      # Different height.
+            [23, 24, "25,28,3", 27, 29],      # Parallel street.
+            [23, 25, "-", 26, 29],            # Went indoors.
+        ]
+        rows = []
+        for tick in range(15):
+            for actor, trip in enumerate(trips):
+                x = trip[tick] if tick < len(trip) else "-"
+                tile = f"{x},27,3" if isinstance(x, int) else x
+                rows.append(f"{tick}\t{actor}\t{tile}\tClear")
+        result = passages(rows, list(range(15)))
+        self.assertEqual(result["spans"], dict(east=1, west=1))
+        self.assertEqual((result["east"], result["west"]), (0, 0))

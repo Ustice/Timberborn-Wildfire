@@ -16,6 +16,31 @@ def windows(rows, direction):
                for t in range(1, len(rows) - width + 1))
 
 
+def street_spans(positions, road):
+    """Count aligned samples spanning the road, even when some tiles were skipped."""
+    lo, row = road[0].split(",", 1)
+    lo = int(lo)
+    hi = lo + len(road) - 1
+    east = west = 0
+    runs = {}
+    for actor, tile in positions:
+        x, _, axis = tile.partition(",")
+        if axis != row:
+            runs.pop(actor, None)
+            continue
+        x = int(x)
+        start, last = runs.get(actor, (x, x))
+        if (last - start) * (x - last) < 0:
+            start = last
+        # Require an actual interior observation. A leap between the two
+        # endpoints alone cannot establish that the beaver entered the road.
+        if lo < last < hi:
+            east += start <= lo and x >= hi
+            west += start >= hi and x <= lo
+        runs[actor] = start, x
+    return dict(east=east, west=west)
+
+
 def street_passages(lines, ticks, road, outlet=()):
     """Count full trips on an eastbound sequence of tiles using audited traffic rows."""
     require(ticks and ticks == list(range(ticks[0], ticks[-1]+1)), "Missing traffic ticks")
@@ -25,11 +50,13 @@ def street_passages(lines, ticks, road, outlet=()):
     west = road[::-1]
     seen = set()
     paths = {}
+    positions = []
     for line in lines:
         tick, actor, tile, site, *_ = line.split("\t")
         if not ticks[0] <= int(tick) <= ticks[-1]:
             continue
         seen.add(int(tick))
+        positions.append((actor, tile))
         smoke = site in ("Smoke", "TaintedSmoke")
         if tile in outlet:
             result["outletSamples"] += 1
@@ -48,6 +75,7 @@ def street_passages(lines, ticks, road, outlet=()):
         elif path == west:
             result["west"] += 1
     require(seen == set(ticks), "Traffic missing during dosing")
+    result["spans"] = street_spans(positions, road)
     return result
 
 

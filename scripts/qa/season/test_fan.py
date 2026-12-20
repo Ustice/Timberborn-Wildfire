@@ -38,7 +38,8 @@ class FanTest(TestCase):
                 rows.append(f"{tick}\t{actor}\t{tile}\t{site}")
         ticks = list(range(31))
         self.assertEqual(passages(rows, ticks), dict(east=1, west=1, roadSamples=18, roadExposed=4,
-                                                    outletSamples=1, outletExposed=1))
+                                                    outletSamples=1, outletExposed=1,
+                                                    spans=dict(east=2, west=1)))
         with self.assertRaisesRegex(ValueError, "Traffic missing"):
             passages(rows[4:], ticks)
 
