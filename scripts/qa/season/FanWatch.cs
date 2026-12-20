@@ -60,7 +60,6 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             }
             selection.Select(fan);
             camera.RestoreState(new CameraState(new Vector3(70.5f, 16, 57), .5f, 6, 39));
-            Debug.Log("FAN coverage " + string.Join(",", fan.GetComponent<FanRange>().GetBlocksInRange()));
             rotor = fan.Transform.Find("#Finished/Rotor");
             if (!rotor) throw new InvalidDataException("Missing fan rotor");
             Debug.Log($"FAN start credit={fan.Draft.Remainder} rotor={rotor.position}");
@@ -112,10 +111,19 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
 
     private void TraceOutlet()
     {
-        reach = fan.GetComponent<FanRange>().Trace(air);
+        var range = fan.GetComponent<FanRange>();
+        reach = range.Trace(air);
         if (reach < 4) throw new InvalidDataException("Fan does not reach past crossing");
         for (int i = 0; i < reach; i++)
             if (air[i] != new Vector3Int(70, 57 + i, 17)) throw new InvalidDataException("Fan faces away from road");
+        // Only the first four cells have paths. The air may continue over
+        // the canal, but the ground outline must stay on the road level.
+        var coverage = range.GetBlocksInRange().ToArray();
+        Debug.Log("FAN coverage " + string.Join(",", coverage));
+        if (coverage.Any(p => p.x != 70 || p.z != 16 || p.y < 57 || p.y >= 57 + reach))
+            throw new InvalidDataException("Fan outline extends outside the air stream");
+        for (int y = 57; y <= 60; y++)
+            if (!coverage.Contains(new Vector3Int(70, y, 16))) throw new InvalidDataException("Missing fan coverage on path");
     }
 
     private void RecordStreet()

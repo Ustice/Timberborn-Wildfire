@@ -32,12 +32,21 @@ public sealed class FanRange : BaseComponent, IBuildingWithRange
         if (cells.Length < FanDraft.Reach) throw new ArgumentException("Expected space for the outlet.", nameof(cells));
         var block = GetComponent<BlockObject>();
         if (!block.Positioned) return 0;
+        var first = block.TransformCoordinates(new Vector3Int(0, 1, 1));
+        var direction = block.TransformCoordinates(new Vector3Int(0, 2, 1)) - first;
+        int count = OpenLength(first, direction);
+        for (int i = 0; i < count; ++i) cells[i] = first + direction * i;
+        return count;
+    }
+
+    internal int OpenLength(Vector3Int first, Vector3Int direction)
+    {
+        // A single clear cell has no outlet. Never advertise it as protected.
         for (int i = 0; i < FanDraft.Reach; ++i)
         {
-            var p = block.TransformCoordinates(new Vector3Int(0, 1 + i, 1));
+            var p = first + direction * i;
             if (!_terrain.Contains(p) || _terrain.Underground(p) || _blocks.AnyObjectAt(p) ||
-                _water.CellIsUnderwater(p)) return i;
-            cells[i] = p;
+                _water.CellIsUnderwater(p)) return i < 2 ? 0 : i;
         }
         return FanDraft.Reach;
     }
