@@ -4,6 +4,7 @@ using Timberborn.EntityPanelSystem;
 using Timberborn.InventorySystemUI;
 using Timberborn.Localization;
 using Timberborn.TooltipSystem;
+using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Timberborn.FireSafety;
 
@@ -19,6 +20,8 @@ public sealed class MistFragment : IEntityPanelFragment
     private VisualElement _root = null!;
     private Label _reserve = null!, _holding = null!;
     private PreciseSlider _slider = null!;
+    private float _nextRefresh;
+    private int _shownReserve;
 
     public MistFragment(ILoc loc, VisualElementLoader views, ITooltipRegistrar tips, InformationalRowsFactory rows)
     {
@@ -57,15 +60,24 @@ public sealed class MistFragment : IEntityPanelFragment
     public void ShowFragment(BaseComponent entity)
     {
         _tower = entity.GetComponent<MistTower>();
+        _shownReserve = -1;
         UpdateFragment();
     }
 
     public void UpdateFragment()
     {
         if (_tower is null || !_tower) { ClearFragment(); return; }
+        // Reflect edits immediately. Only the selected panel samples district
+        // stock on this clock. Refilling and spraying always check live stock.
+        if (_shownReserve != _tower.Reserve)
+        {
+            _shownReserve = _tower.Reserve;
+            _reserve.text = _loc.T("Wildfire.MistTower.Reserve", _shownReserve);
+            _slider.UpdateValuesWithoutNotify(_shownReserve, 0, MistTower.MaxReserve);
+        }
+        else if (Time.unscaledTime < _nextRefresh) return;
+        _nextRefresh = Time.unscaledTime + .25f;
         _root.style.display = DisplayStyle.Flex;
-        _reserve.text = _loc.T("Wildfire.MistTower.Reserve", _tower.Reserve);
-        _slider.UpdateValuesWithoutNotify(_tower.Reserve, 0, MistTower.MaxReserve);
         if (_tower.Finished) _supplies.Show(_tower.Tank);
         else _supplies.Clear();
         _holding.style.display = _tower.Finished && _tower.Holding ? DisplayStyle.Flex : DisplayStyle.None;

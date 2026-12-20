@@ -58,6 +58,31 @@ public sealed class NativeWardenPublicInventoryTests
         Assert.Same(station, Assert.Single(f.Capacity()));
     }
 
+    [Fact]
+    public void MistReserveExcludesWaterInABellClosedByFire()
+    {
+        using var f = new Fixture();
+        var tower = f.MistTower();
+        var (open, _) = f.BellWithWater(2);
+        var (closed, blockable) = f.BellWithWater(3);
+        int Surplus() => (int)f.Call(tower, "Surplus", 4)!;
+        f.Call(tower, "SetReserve", 2);
+        Assert.Equal(3, Surplus());
+        var fire = new object();
+        f.Call(blockable, "Block", fire);
+        Assert.Equal(3, f.Call(closed, "AmountInStock", "Water"));
+        Assert.Equal(0, Surplus());
+        Assert.True((bool)f.Get(tower, "Holding")!);
+
+        f.Call(blockable, "Unblock", fire);
+        Assert.False((bool)f.Get(tower, "Holding")!);
+        f.Call(tower, "SetReserve", 0);
+        Assert.Equal(4, Surplus());
+        f.Call(tower, "SetReserve", 2);
+        f.Call(open, "ReserveStock", f.Amount(1));
+        Assert.Equal(2, Surplus());
+    }
+
     // Actual native initializer, component cache, registry and picker methods over supplied managed
     // component state. No GameObject, navigation path, complete lifecycle or live hauling is claimed.
     private sealed class Fixture : IDisposable
@@ -81,12 +106,40 @@ public sealed class NativeWardenPublicInventoryTests
         internal Type T(string assembly, string name) => _native.LoadNative(assembly).GetType(assembly + "." + name)!;
         private Type Mod(string name) => _mod.GetType(name)!;
         internal object Amount(int amount, string good = "Water") => Activator.CreateInstance(T("Timberborn.Goods", "GoodAmount"), good, amount)!;
-        internal object Inventory(bool station, bool includeValidator)
+        private object BareInventory()
         {
             var inventory = RuntimeHelpers.GetUninitializedObject(T("Timberborn.InventorySystem", "Inventory"));
             foreach (string field in new[] { "_storage", "_reservedStock", "_reservedCapacity" })
                 Set(inventory, field, Activator.CreateInstance(T("Timberborn.Goods", "GoodRegistry"))!);
             Set(inventory, "_allowedGoods", Activator.CreateInstance(T("Timberborn.Goods", "StorableGoodRegistry"))!);
+            return inventory;
+        }
+        internal object MistTower()
+        {
+            var center = RuntimeHelpers.GetUninitializedObject(T("Timberborn.GameDistricts", "DistrictCenter"));
+            Cache([center, District]);
+            var building = RuntimeHelpers.GetUninitializedObject(T("Timberborn.GameDistricts", "DistrictBuilding"));
+            Set(building, "<District>k__BackingField", center);
+            var tower = Activator.CreateInstance(Mod("Wildfire.Timberborn.Mist.MistTower"), new object?[1])!;
+            Cache([tower, building]);
+            return tower;
+        }
+        internal (object Inventory, object Blockable) BellWithWater(int amount)
+        {
+            var inventory = BareInventory();
+            var bell = RuntimeHelpers.GetUninitializedObject(Mod("Wildfire.Timberborn.FireBell.FireBellStation"));
+            var blockable = Activator.CreateInstance(T("Timberborn.BlockingSystem", "BlockableObject"))!;
+            Cache([bell, inventory, blockable, Activator.CreateInstance(T("Timberborn.InventorySystem", "Inventories"))!]);
+            var init = Activator.CreateInstance(Mod("Wildfire.Timberborn.FireBell.FireBellReturnsInitializer"), _factory)!;
+            Call(init, "Initialize", bell, inventory);
+            SetBase(inventory, "<Enabled>k__BackingField", true);
+            Call(inventory, "GiveExisting", Amount(amount));
+            Call(District, "Add", inventory);
+            return (inventory, blockable);
+        }
+        internal object Inventory(bool station, bool includeValidator)
+        {
+            var inventory = BareInventory();
             var owner = RuntimeHelpers.GetUninitializedObject(Mod("Wildfire.Timberborn.FireResponse." + (station ? "WardenStation" : "WardenEquipment")));
             var components = new List<object> { inventory, owner, Activator.CreateInstance(T("Timberborn.InventorySystem", "Inventories"))! };
             if (station)

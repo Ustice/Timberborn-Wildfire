@@ -1,5 +1,6 @@
 using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
+using Timberborn.BlockingSystem;
 using Timberborn.BlueprintSystem;
 using Timberborn.Buildings;
 using Timberborn.EnterableSystem;
@@ -106,7 +107,10 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         int total = 0;
         foreach (var stock in registry.ActiveInventoriesWithStock(WardenEquipment.WaterId))
         {
-            if (!stock.Enabled || !stock.PublicOutput || !stock.Gives(WardenEquipment.WaterId)) continue;
+            // A fire closure can leave water in the public stock index. Counting
+            // it would let the operator draw down the last open drinking supply.
+            if (!stock.Enabled || !stock.PublicOutput || !stock.Gives(WardenEquipment.WaterId) ||
+                stock.GetComponent<BlockableObject>() is not { IsUnblocked: true }) continue;
             total += Math.Max(0, stock.UnreservedAmountInStock(WardenEquipment.WaterId));
             if (total >= Reserve + limit) return limit;
         }
