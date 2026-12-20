@@ -45,6 +45,10 @@ public sealed class TimberbornPlayerFireAlertSink : ITimberbornWorldConsequenceF
 
     public TimberbornPlayerFireAlertCounters Counters { get; private set; }
 
+    // Later feedback in the same step can be throttled. Counters only
+    // describes that last dispatch, not the warning already on screen.
+    internal bool SentWarningAt(uint tick) => _lastNotificationTick == tick;
+
     internal void SendLocationWarning(int cell, string message) =>
         _notificationSink.SendWarning(new TimberbornPlayerFireNotification(message, cell));
 

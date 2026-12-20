@@ -199,9 +199,13 @@ public sealed class PlannedBurnService : ILoadableSingleton, IUnloadableSingleto
     private void Complete(GpuFireStepResult step)
     {
         if (_submitted.Length == 0) return;
-        int started = step.Deltas.Count(delta => PackedCell.BurningLevel(delta.OldCell) == 0 &&
-            PackedCell.BurningLevel(delta.NewCell) > 0 && Array.BinarySearch(_submitted, delta.CellIndex) >= 0);
+        var submitted = _submitted;
         _submitted = Array.Empty<int>();
+        // Timberborn reuses one notification label. Sending a count here
+        // would replace the fire warning and remove its click target.
+        if (_runtime.SentWarningAt(step.Tick)) return;
+        int started = step.Deltas.Count(delta => PackedCell.BurningLevel(delta.OldCell) == 0 &&
+            PackedCell.BurningLevel(delta.NewCell) > 0 && Array.BinarySearch(submitted, delta.CellIndex) >= 0);
         _notices.SendNotification(_loc.T("Wildfire.Burn.Started", started));
     }
 }
