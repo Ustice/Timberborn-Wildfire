@@ -499,15 +499,21 @@ Shader "Wildfire/AshOverlay"
                     return fixed4(color * (1.0 + intensity * 0.35), alpha * i.color.a);
                 }
 
-                // A fire scar belongs to a burned root, never to smoke fallout.
-                // Keep the irregular edge inside the tile, including at cliff edges.
+                // Only the burned root owns this stain. The soft fringe can
+                // cross onto adjacent ground, never hang in air over a cliff.
                 if (i.uv2.x > 1.5)
                 {
-                    float2 root = abs(frac(i.worldPos.xz) * 2.0 - 1.0);
+                    float2 root = abs(i.color.rg * 2.0 - 1.0);
+                    int2 tile = (int2)floor(i.worldPos.xz);
+                    int layer = (int)floor(i.uv2.y + 0.5);
+                    uint kind = CompanionMaterialClass(tile.x, tile.y, layer);
+                    if (kind > 4u || !IsAshLandingSurface(tile.x, tile.y, layer))
+                        return fixed4(0, 0, 0, 0);
                     float grain = tex2D(_AshTex, i.uv * 1.8).r;
-                    float breakup = tex2D(_MaskTex, i.uv * 3.0).r;
-                    float edge = lerp(length(root), max(root.x, root.y), 0.52);
-                    float scar = 1.0 - smoothstep(0.55, 1.0, edge + (breakup - 0.5) * 0.28);
+                    float breakup = tex2D(_MaskTex, i.uv * 2.3).r;
+                    float edge = length(root) + (breakup - 0.5) * 0.28;
+                    float scar = (1.0 - smoothstep(0.43, 0.96, edge)) *
+                        (1.0 - smoothstep(0.88, 1.0, max(root.x, root.y)));
                     float3 charcoal = lerp(float3(0.017, 0.012, 0.011), float3(0.105, 0.063, 0.035), grain);
                     return fixed4(charcoal, scar * _MaxOpacity);
                 }

@@ -42,14 +42,18 @@ internal readonly record struct AshOverlayGeometry(
             int quad = next++;
             int width = kind == Layer.Fallout ? field.GridWidth : 1;
             int height = kind == Layer.Fallout ? field.GridHeight : 1;
+            // A charred root darkens a little over two tiles across. Its local
+            // coordinates travel in RG so the edge can fade across tile seams.
+            float pad = kind == Layer.Scorch ? .625f : 0f;
             int start = quad * 4;
             for (int corner = 0; corner < 4; corner++)
             {
                 int index = start + corner;
-                float x = left + ((corner & 1) == 0 ? 0 : width);
-                float z = bottom + (corner < 2 ? 0 : height);
+                float x = left + ((corner & 1) == 0 ? -pad : width + pad);
+                float z = bottom + (corner < 2 ? -pad : height + pad);
                 result.Vertices[index] = new Vector3(x, layer + heightOffset, z);
-                result.Colors[index] = color;
+                result.Colors[index] = kind == Layer.Scorch
+                    ? new Color(corner & 1, corner >> 1, 0, 1) : color;
                 result.Pattern[index] = new Vector2(x / TextureSizeInCells, z / TextureSizeInCells);
                 result.Layers[index] = new Vector2((float)kind, layer);
             }

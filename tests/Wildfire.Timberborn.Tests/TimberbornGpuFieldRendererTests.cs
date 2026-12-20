@@ -54,7 +54,12 @@ public sealed class TimberbornGpuFieldRendererTests
         Assert.All(mesh.Layers.Take(4), uv => Assert.Equal((2f, 2f), (uv.x, uv.y)));
         Assert.All(mesh.Layers.Skip(4).Take(12), uv => Assert.Equal(0f, uv.x));
         Assert.All(mesh.Layers.Skip(16), uv => Assert.Equal((1f, 2f), (uv.x, uv.y)));
-        Assert.Equal(mesh.Vertices.Take(4), mesh.Vertices.Skip(16));
+        Assert.Equal((6.375f, 10.375f), (mesh.Vertices[0].x, mesh.Vertices[0].z));
+        Assert.Equal((8.625f, 12.625f), (mesh.Vertices[3].x, mesh.Vertices[3].z));
+        Assert.Equal((0f, 0f), (mesh.Colors[0].r, mesh.Colors[0].g));
+        Assert.Equal((1f, 1f), (mesh.Colors[3].r, mesh.Colors[3].g));
+        Assert.Equal((7f, 11f), (mesh.Vertices[16].x, mesh.Vertices[16].z));
+        Assert.Equal((8f, 12f), (mesh.Vertices[19].x, mesh.Vertices[19].z));
 
         marks.Remove(Guid.NewGuid());
         Assert.False(marks.Dirty);
