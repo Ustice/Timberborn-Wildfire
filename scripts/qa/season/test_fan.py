@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from zipfile import ZipFile
 
-from fan import audit, compare, records, score, windows
+from fan import audit, compare, passages, records, score, windows
 
 
 class FanTest(TestCase):
@@ -24,6 +24,23 @@ class FanTest(TestCase):
         road[4][0] = 3
         self.assertEqual(windows(road, 1), 1)
         self.assertEqual(windows(road, -1), 0)
+
+    def test_count_actual_passages_separately_from_possible_starts(self):
+        rows = []
+        for tick in range(32):
+            for actor, trip in enumerate([[69, 70, 70, 71, 72, 71, 70, 69], [69, 70, None, 71, 72],
+                                          [69, 71, 72], [72, 71, 70]]):
+                x = trip[tick] if tick < len(trip) else None
+                tile = f"{x},58,16" if x else "-"
+                site = "TaintedSmoke" if tick == 1 else "Clear"
+                if actor == 1 and tick == 2:
+                    tile, site = "70,59,16", "Smoke"
+                rows.append(f"{tick}\t{actor}\t{tile}\t{site}")
+        ticks = list(range(31))
+        self.assertEqual(passages(rows, ticks), dict(east=1, west=1, roadSamples=18, roadExposed=4,
+                                                    outletSamples=1, outletExposed=1))
+        with self.assertRaisesRegex(ValueError, "Traffic missing"):
+            passages(rows[4:], ticks)
 
     def test_checks_each_treatment_and_counts_exposure_beyond_the_crossing(self):
         for power in [0, 1000]:
@@ -64,6 +81,11 @@ class FanTest(TestCase):
                 (trial / "game.log").write_text("FAN start credit=125 rotor=(1,2,3)\n" +
                                                 self.log(1000 if trial == run else 0))
             self.assertEqual(set(compare(run, stop)), {"run", "stop"})
+            trace = run / "traffic"
+            trace.write_text("1")
+            with self.assertRaisesRegex(ValueError, "traffic instrumentation"):
+                compare(run, stop)
+            trace.unlink()
             log = stop / "game.log"
             original = log.read_text()
             log.write_text(original.replace("credit=125", "credit=0"))

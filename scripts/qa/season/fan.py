@@ -1,4 +1,4 @@
-"""Check power, input dose, and potential crossing windows in native fan trials."""
+"""Check power, dose, crossing windows and observed street traffic in native fan trials."""
 import hashlib
 import json
 import re
@@ -92,10 +92,46 @@ def audit(trial, source):
     return score(list(records(log)), powered, grade)
 
 
+def passages(lines, ticks):
+    """Lower bound on full traversals during dosing, using validated traffic rows."""
+    require(len(ticks) == 31 and ticks == list(range(ticks[0], ticks[0]+31)), "Missing fan ticks")
+    road = tuple(f"{x},58,16" for x in range(69, 73))
+    outlet = {"70,59,16", "70,60,16"}
+    result = dict(east=0, west=0, roadSamples=0, roadExposed=0, outletSamples=0, outletExposed=0)
+    seen = set()
+    paths = {}
+    for line in lines:
+        tick, actor, tile, site, *_ = line.split("\t")
+        if not ticks[0] <= int(tick) <= ticks[-1]:
+            continue
+        seen.add(int(tick))
+        smoke = site in ("Smoke", "TaintedSmoke")
+        if tile in outlet:
+            result["outletSamples"] += 1
+            result["outletExposed"] += smoke
+        if tile not in road:
+            paths.pop(actor, None)
+            continue
+        result["roadSamples"] += 1
+        result["roadExposed"] += smoke
+        path = paths.get(actor, ())
+        if path and path[-1] == tile:
+            continue
+        path = paths[actor] = (*path[-3:], tile)
+        if path == road:
+            result["east"] += 1
+        elif path == road[::-1]:
+            result["west"] += 1
+    require(seen == set(ticks), "Traffic missing during dosing")
+    return result
+
+
 def compare(first, second):
     package = json.loads((first / "player-package.json").read_text())
     require(package and package == json.loads((second / "player-package.json").read_text()),
             "Different player packages")
+    traces = {(p/"traffic").read_text() if (p/"traffic").exists() else None for p in (first, second)}
+    require(len(traces) == 1, "Different traffic instrumentation")
     results, sources = {}, set()
     for trial in (first, second):
         source = trial / "copy" / (trial.name + ".timber")
@@ -107,6 +143,11 @@ def compare(first, second):
     require(len({r["reach"] for r in results.values()}) == 1, "Different outlet distances")
     control = next(r for mode, r in results.items() if mode.startswith("stop"))
     require(control["blocked"] > 0, "No baseline crossing hazard")
+    if None not in traces:
+        from traffic import audit as audit_traffic
+        for trial in (first, second):
+            ticks = [s["tick"] for s in records((trial/"game.log").read_text())]
+            results[(trial/"fan").read_text()]["observed"] = passages(audit_traffic(trial), ticks)
     return results
 
 

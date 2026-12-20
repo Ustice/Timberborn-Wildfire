@@ -57,6 +57,9 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
         if (observingPost) UnityEngine.Debug.Log($"WATERFALLS settled={step.Tick}");
     }
 
+    internal uint LastTick => steps.Count > 0 ? steps[steps.Count - 1].Tick
+        : throw new InvalidOperationException("No completed player step");
+
     public void Finish()
     {
         if (completed == null) return;

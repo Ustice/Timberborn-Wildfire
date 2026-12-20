@@ -1538,8 +1538,14 @@ each pair. The audit checks the same starting save, packaged files, outlet
 length and six equal doses of five smoke bands at the crossing. The stopped
 control must actually obstruct the crossing. Compare steps with any blocked
 tile on the crossing (blocked) and on the next two path tiles (outlet).
-East and west count possible starts across four
-tiles at one tile per fire step. Actual beaver trips require separate observation.
+East and west count possible starts across four tiles at one tile per fire step.
+
+Set `WILDFIRE_TRAFFIC=1` on both runs of a pair to add actual beaver
+movement. The `observed` counts cover the 31 fan samples. A trip requires
+one outdoor beaver seen on all four tiles in order. Waiting on a tile is
+fine. A missed tile can hide a trip, so zero trips is inconclusive.
+Compare smoke exposure against total beaver samples separately on the road
+and the two outlet tiles. Keep this trace private.
 
 For partial power use `share` with the same opening. A 600 HP Numbercruncher
 and 50 HP fan share the 300 HP wheel. The trial pauses the wheel after

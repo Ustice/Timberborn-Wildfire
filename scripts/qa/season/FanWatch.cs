@@ -20,7 +20,8 @@ using Wildfire.Timberborn.Fan;
 namespace Wildfire.Research;
 
 public sealed partial class FanWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
-    TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera)
+    TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera,
+    PlayerClock clock)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("fan"));
@@ -154,7 +155,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         }
         int angle = Mathf.RoundToInt(Quaternion.Angle(previous, rotor.localRotation));
         previous = rotor.localRotation;
-        Debug.Log($"FAN sample={sample} revision={revision} power={fan.Power} angle={angle} reach={reach} " +
+        Debug.Log($"FAN sample={sample} tick={clock.LastTick} revision={revision} power={fan.Power} angle={angle} reach={reach} " +
             $"grade={grade} emitted={emitted} near={near} downstream={downstream} outlet={outlet} road={string.Join(",", road)}");
     }
 }

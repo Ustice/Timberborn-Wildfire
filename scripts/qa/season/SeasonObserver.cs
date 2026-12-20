@@ -109,10 +109,10 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 throw new InvalidDataException("Fire field unavailable");
             }
 #if MIST_TRIAL
-            if (mist.Active) { mist.Observe(Checkpoint, Quit); return; }
+            if (mist.Active) { mist.Observe(Checkpoint, FinishTrial); return; }
 #endif
 #if FAN_TRIAL
-            if (fan.Active) { fan.Observe(Checkpoint, Quit); return; }
+            if (fan.Active) { fan.Observe(Checkpoint, FinishTrial); return; }
 #endif
             if (brigade.Active) { brigade.Observe(Checkpoint, speed, Quit, field.Revision, bellPanel); return; }
             if (sparks.BakeryTrial) { sparks.ObserveBakery(Checkpoint, speed, Quit, field.Revision, playerClock); return; }
@@ -126,15 +126,15 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 sparks.ObserveTank(speed, burn, field.Revision, Checkpoint, Quit);
                 return;
             }
-            if (idle.Active) { idle.Observe(Checkpoint, () => { playerClock.Finish(); Quit(); }); return; }
+            if (idle.Active) { idle.Observe(Checkpoint, FinishTrial); return; }
             if (soapTrial.Active)
             {
-                soapTrial.Observe(field.Revision, Checkpoint, () => { playerClock.Finish(); Quit(); });
+                soapTrial.Observe(field.Revision, Checkpoint, FinishTrial);
                 return;
             }
             if (burn.BadtideTrial)
             {
-                burn.ObserveBadtide(camera, field, Checkpoint, () => { playerClock.Finish(); Quit(); });
+                burn.ObserveBadtide(camera, field, Checkpoint, FinishTrial);
                 return;
             }
             if (herbalist) { sparks.InspectHerbalist(district, Quit); return; }
@@ -390,6 +390,12 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
 
     private void Report(string tag) => Debug.Log(FormattableString.Invariant(
         $"SEASON {tag} day={clock.DayNumber} fraction={clock.DayProgress:R} hazard={weather.IsHazardousWeather} revision={field.Revision} elapsed={Time.realtimeSinceStartup:R} speed={speed.CurrentSpeed:R}"));
+
+    private void FinishTrial()
+    {
+        playerClock.Finish();
+        Quit();
+    }
 
     private void Quit()
     {

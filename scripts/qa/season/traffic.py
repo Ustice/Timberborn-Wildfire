@@ -90,8 +90,10 @@ def audit(folder):
     require("SEASON failed" not in log and "Exception:" not in log, "Settlement trial failed")
     steps = observed_steps(folder, log)
     probe = (folder / "traffic").read_text() == "bypass"
-    report((folder / "traffic.tsv").read_text().splitlines(), [tick for _, tick in steps],
+    lines = (folder / "traffic.tsv").read_text().splitlines()
+    report(lines, [tick for _, tick in steps],
            (folder / "bypass.tsv").read_text().splitlines() if probe else None)
+    return lines
 
 
 if __name__ == "__main__":
