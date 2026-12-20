@@ -1538,3 +1538,10 @@ each pair. The audit checks the same starting save, packaged files, outlet
 length and six equal smoke doses. Compare smoke at the crossing and farther
 down the outlet together. East and west count possible starts across four
 tiles at one tile per fire step. Actual beaver trips require separate observation.
+
+For partial power use `share` with the same opening. A 600 HP Numbercruncher
+and 50 HP fan share the 300 HP wheel. The trial pauses the wheel after
+the first fractional movement and saves after four stopped observations.
+Use this trial as parent for `resume`. It checks the saved fraction with
+power off before resuming the wheel. At 462 thousandths of rated power
+the first two eligible strokes should leave 924 and 848 thousandths.

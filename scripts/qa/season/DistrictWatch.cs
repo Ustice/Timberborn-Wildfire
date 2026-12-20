@@ -147,16 +147,6 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         ClearPlot("Pine", 35, 22, 1, 3, 4);
     }
 
-    public BlockObject AddFan()
-    {
-        ClearPlot("Kohlrabi", 69, 55, 5, 3);
-        ClearPlot("Kohlrabi", 69, 58, 4, 1);
-        for (int x = 69; x <= 72; x++) AddBlock("Path", new Vector3Int(x, 58, 16));
-        AddBlock("Path", new Vector3Int(70, 57, 16));
-        AddBlock("LargePowerWheel.IronTeeth", new Vector3Int(73, 57, 16), Orientation.Cw180);
-        return AddBlock("Wildfire.SmokeFan.IronTeeth", new Vector3Int(70, 56, 16));
-    }
-
     public void AddGreaseFactory()
     {
         // Extend the existing path south from (70,59). Align the side
@@ -235,7 +225,7 @@ public sealed class DistrictWatch(ConstructionFactory construction, TemplateName
         return block;
     }
 
-    private void ClearPlot(string template, int x, int y, int width, int height, int z = 16)
+    internal void ClearPlot(string template, int x, int y, int width, int height, int z = 16)
     {
         var occupants = entities.Entities.Select(e => e.GetComponent<BlockObject>())
             .Where(b => b && b.Positioned && !b.IsPreview && b.GetComponent<TemplateSpec>().TemplateName == template)

@@ -19,7 +19,7 @@ using Wildfire.Timberborn.Fan;
 
 namespace Wildfire.Research;
 
-public sealed class FanWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
+public sealed partial class FanWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
     TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
@@ -41,7 +41,7 @@ public sealed class FanWatch(DistrictWatch district, EntityRegistry entities, Fi
         if (++frame == 1)
         {
             mode = File.ReadAllText(FileAt("fan"));
-            fan = mode == "wheel" ? district.AddFan().GetComponent<SmokeFan>() :
+            fan = mode is "wheel" or "share" ? BuildStreet() :
                 entities.Entities.Select(e => e.GetComponent<SmokeFan>()).Single(t => t);
             if (!fan) throw new InvalidDataException("No smoke fan");
             var wheel = entities.Entities.Single(e => e.GetComponent<TemplateSpec>()?.TemplateName == "LargePowerWheel.IronTeeth");
@@ -49,6 +49,12 @@ public sealed class FanWatch(DistrictWatch district, EntityRegistry entities, Fi
             stopped = mode.StartsWith("stop", StringComparison.Ordinal);
             grade = mode.EndsWith("-clean", StringComparison.Ordinal) ? (byte)0 : (byte)5;
             if (stopped) wheel.GetComponent<PausableBuilding>().Pause();
+            if (mode is "share" or "resume")
+            {
+                drive = wheel.GetComponent<PausableBuilding>();
+                startingCredit = fan.Draft.Remainder;
+                if (drive.Paused != (mode == "resume")) throw new InvalidDataException("Wrong saved wheel state");
+            }
             selection.Select(fan);
             camera.RestoreState(new CameraState(new Vector3(70.5f, 16, 57), .5f, 6, 39));
             Debug.Log("FAN coverage " + string.Join(",", fan.GetComponent<FanRange>().GetBlocksInRange()));
@@ -72,6 +78,11 @@ public sealed class FanWatch(DistrictWatch district, EntityRegistry entities, Fi
         step++;
         var node = fan.GetComponent<MechanicalNode>();
         if (step % 15 == 1) Debug.Log($"FAN step={step} power={fan.Power} input={node.Actuals.PowerInput} efficiency={node.PowerEfficiency}");
+        if (drive)
+        {
+            WatchSharedShaft(node, checkpoint, quit);
+            return;
+        }
         if (mode == "wheel")
         {
             if (fan.Power != FanDraft.FullPower || frame < 32) return;

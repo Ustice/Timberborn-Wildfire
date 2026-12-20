@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from zipfile import ZipFile
 
-from fan import compare, records, score, windows
+from fan import audit, compare, records, score, windows
 
 
 class FanTest(TestCase):
@@ -74,3 +74,42 @@ class FanTest(TestCase):
             (stop / "player-package.json").write_text('{"Scripts/Wildfire.Core.dll":"b"}')
             with self.assertRaisesRegex(ValueError, "packages"):
                 compare(run, stop)
+
+    def test_real_shortage_requires_saved_wheel_and_nonzero_fraction_across_reload(self):
+        def save(path, credit, paused):
+            entities = [
+                {"Template": "Numbercruncher.IronTeeth"},
+                {"Template": "LargePowerWheel.IronTeeth", "Components": {"PausableBuilding": {"Paused": paused}}},
+                {"Template": "Wildfire.SmokeFan.IronTeeth", "Components": {"Wildfire.SmokeFan": {"Fraction": credit}}},
+            ]
+            with ZipFile(path, "w") as archive:
+                archive.writestr("world.json", json.dumps({"Entities": entities}))
+
+        with TemporaryDirectory() as tmp:
+            trial = Path(tmp)
+            partial, after = trial / "partial.timber", trial / "after.timber"
+            save(partial, 924, True)
+            save(after, 848, False)
+            held = "FAN held=4 credit=924 power=0"
+            shared = "FAN shared supply=300 demand=650 power=462"
+            log = trial / "game.log"
+            (trial / "fan").write_text("share")
+            log.write_text(f"FAN start credit=0 rotor=(0,0,0)\n{shared} before=0 after=924\n{held}\n")
+            self.assertEqual(audit(trial, None), dict(before=0, after=924))
+            (trial / "fan").write_text("resume")
+            resumed = f"FAN start credit=924 rotor=(0,0,0)\n{held}\n{shared} before=924 after=848\n"
+            log.write_text(resumed)
+            self.assertEqual(audit(trial, partial), dict(before=924, after=848))
+            for reason, change in [("Fraction", ("start credit=924", "start credit=0")),
+                                   ("shared stroke", ("power=462", "power=1000")),
+                                   ("shared stroke", ("held=4", "held=1"))]:
+                log.write_text(resumed.replace(*change))
+                with self.assertRaisesRegex(ValueError, reason):
+                    audit(trial, partial)
+            log.write_text(resumed)
+            save(after, 924, False)
+            with self.assertRaisesRegex(ValueError, "stroke after load"):
+                audit(trial, partial)
+            save(partial, 924, False)
+            with self.assertRaisesRegex(ValueError, "wheel"):
+                audit(trial, partial)

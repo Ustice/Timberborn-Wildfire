@@ -12,9 +12,13 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
-def fraction(path):
+def fraction(path, *, paused=None):
     with ZipFile(path) as save:
         world = json.loads(save.read("world.json"))
+    if paused is not None:
+        wheel, = (e["Components"] for e in world["Entities"] if e["Template"] == "LargePowerWheel.IronTeeth")
+        require(wheel.get("PausableBuilding", {}).get("Paused", False) is paused, "Wrong saved wheel state")
+        require(any(e["Template"] == "Numbercruncher.IronTeeth" for e in world["Entities"]), "Missing power load")
     fan, = (e["Components"] for e in world["Entities"] if e["Template"] == "Wildfire.SmokeFan.IronTeeth")
     result = fan["Wildfire.SmokeFan"]["Fraction"]
     require(0 <= result < 1000, "Invalid fan fraction")
@@ -63,6 +67,18 @@ def audit(trial, source):
                 "Expected 50 HP on a working shaft with a clear outlet")
         require((trial / "fan.png").is_file(), "Missing live fan view")
         return dict(fraction=fraction(trial / "ready.timber"))
+    if mode in ("share", "resume"):
+        resume = mode == "resume"
+        initial = fraction(source, paused=True) if resume else 0
+        require(initial == (924 if resume else 0), "Missing partial stroke")
+        require(f"FAN start credit={initial} " in log, "Fraction not restored")
+        final = fraction(trial / ("after.timber" if resume else "partial.timber"), paused=not resume)
+        require(final == (initial + 924) % 1000, "Unexpected stroke after load")
+        held = "FAN held=4 credit=924 power=0"
+        shared = f"FAN shared supply=300 demand=650 power=462 before={initial} after={final}"
+        require(log.count(held) == log.count(shared) == 1 and (log.index(held) < log.index(shared)) == resume,
+                "Expected one shared stroke and four stopped steps in order")
+        return dict(before=initial, after=final)
     require(mode in ("run", "stop", "run-clean", "stop-clean"), "Unknown fan treatment")
     initial = fraction(source)
     require(f"FAN start credit={initial} " in log, "Fraction not restored")
