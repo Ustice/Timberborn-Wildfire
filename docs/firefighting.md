@@ -23,6 +23,10 @@ One operator fetches up to four water and sprays when the street gets hot or smo
 
 Gather the ash. A full pile or ash of a different kind can stop more smoke from settling on that tile. Check both ends of the path before relying on a clear crossing.
 
+As Iron Teeth, open **Power → Smoke Fan**. Give it at least two clear tiles and connect it to a power network. At 50 HP it pushes smoke at full speed. With less power it moves less smoke. The arrow marks the end of the air stream, up to seven tiles away. Walls and high water can shorten it.
+
+Aim across a busy path toward open ground. Check **Smoke** view when the wind changes. A fan can spread contaminated smoke across a second path even as the air near the fan clears.
+
 ## Reading the fire
 
 Press **H** or click the Heat view button beside the other view controls. Switch between **Heat**, **Fire**, **Smoke** and **Contamination**. The arrow shows which way the wind blows. Lower the cutaway to check for heat beneath a platform or smoke along a path.

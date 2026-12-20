@@ -22,6 +22,8 @@ Enable **Wildfire** in Mods and restart if prompted. Use a separate save. For a 
 
 For the Folktails, try **Water → Misting Tower** beside a busy path. The operator uses water to cool the street and settle smoke as ash. [See how to aim it and protect drinking water](docs/firefighting.md#keeping-a-street-clear).
 
+For the Iron Teeth, try **Power → Smoke Fan**. Connect 50 HP and aim the arrow across the path toward open ground. Check the next junction for drifting smoke.
+
 ## Development builds
 
 The [development playtest](docs/release/playtest.txt) and [current firefighting guide](docs/firefighting.md) track the development branch. If you received a newer ZIP directly, use the instructions that came with it.

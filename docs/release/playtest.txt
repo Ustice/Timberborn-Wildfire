@@ -77,6 +77,13 @@ gets hot or smoke can settle. Set a district water reserve to protect
 drinking water. Contaminated smoke leaves contaminated ash. Can workers
 cross in both directions? Check again after gathering the ash.
 
+As Iron Teeth, try Power → Smoke Fan. Connect it to a wheel and aim the
+arrow across a path toward open ground. Watch Smoke view with the fan
+running, then pause the fan. Can beavers cross in both directions?
+Follow contaminated smoke downwind and check the next junction.
+Try sharing the wheel with another machine. Does the fan slow down?
+Keep a save from before placing the fan if you return to an older build.
+
 As Folktails, staff a Fire Bell. Wait for the keeper to arrive during
 working hours. The keeper stays at the bell. Select a staffed workplace
 in the same district and turn on “Allow fire brigade duty”. Give those

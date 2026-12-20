@@ -6,6 +6,10 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Iron Teeth can build a Smoke Fan under Power. It draws 50 HP at full speed. Aim across a road toward open ground and check for contaminated smoke downwind.
+- Fixed a case where a pile of ash could decay twice after saving and reloading. The game now skips the decay scan until the next pile is due to lose ash.
+- Misting Towers preserve the drinking water reserve when fire cuts off a water supply. Wardens and mist operators wait for emptying to finish before fetching more supplies.
+
 - Trees now pick up contamination as badwater spreads through the soil and lose it when the soil recovers. Older saves catch up as the simulation runs. Check **Plan a burn** for the contaminated fuel warning.
 
 - Workplaces show just the brigade checkbox until a worker leaves to fight a fire. Gatherer Flags show ash storage and loose deposits. Hover for details. Fertilizer stays in the soil and no longer appears in the flag’s counts.

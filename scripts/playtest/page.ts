@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.126", "Iron Teeth can build a Smoke Fan under Power. Connect 50 HP and aim across a path toward open ground. Check for contaminated smoke downwind. Keep a save from before placing the fan if you switch back."],
   ["0.1.0.116", "Gatherer Flags now count and collect ash inside the highlighted area. Leave priority unset in a burned grove to check that workers keep collecting without an idle warning between trips."],
   ["0.1.0.115", "Select a Fire Bell during a fire. It now lists only active trips. Compare the returning volunteers’ blue buckets with Water at bell, which counts water already stored there."],
   ["0.1.0.114", "Watch off-duty beavers near fire. They check their walks for danger and can leave a risky spot before their usual wait ends."],
