@@ -10,6 +10,10 @@ from district_weather import match_plume_wind
 from traffic import audit as audit_traffic, require_paths, street_passages, windows
 
 
+STEPS = 24
+DOSES = {0: 3, 2: 3, 4: 3, 6: 2, 8: 2, 10: 2}
+
+
 def tower_state(path, *, through_road=False):
     with ZipFile(path) as save:
         world = json.loads(save.read("world.json"))
@@ -24,7 +28,7 @@ def tower_state(path, *, through_road=False):
 def repeated(log, budget, completed):
     samples = [dict(item.split("=") for item in line.split()[1:])
                for line in log.splitlines() if line.startswith("MIST sample=")]
-    require(len(samples) == 16, "Expected 16 readings")
+    require(len(samples) == STEPS + 1, "Expected an opening reading and 24 fire steps")
     require("MIST line=(28, 27, 3) along=(-1, 0, 0)" in log, "Wrong crossing")
     require("dose" in samples[0], "Older trials reset smoke density instead of adding equal doses")
     mask = int(samples[0]["dose"])
@@ -34,9 +38,10 @@ def repeated(log, budget, completed):
     for i, s in enumerate(samples):
         require(int(s["sample"]) == i and int(s["revision"]) == int(samples[0]["revision"]) + i,
                 "Skipped step")
-        require(int(s["completed"]) == completed - 15 + i, "Mist reading outside the final 15 fire steps")
+        require(int(s["completed"]) == completed - STEPS + i, "Mist reading outside the final 24 fire steps")
         require(s["present"] == "True", "Operator left the tower")
-        require(int(s["dose"]) == (mask if i < 12 and i % 2 == 0 else 0), "Unequal smoke dose")
+        require(int(s.get("bands", -1)) == DOSES.get(i, 0), "Unequal smoke bands")
+        require(int(s["dose"]) == (mask if i in DOSES else 0), "Unequal smoke dose")
         risks = list(map(int, s["road"].split(",")))
         require(len(risks) == 6 and all(0 <= risk <= 3 for risk in risks), "Unexpected road hazard")
         road.append(risks)
@@ -76,7 +81,7 @@ def audit(trial, source):
 
 
 def passages(lines, ticks):
-    require(len(ticks) == 15, "Missing mist ticks")
+    require(len(ticks) == STEPS, "Missing mist ticks")
     # The tower surveys from east to west, while traffic is in world coordinates.
     road = tuple(f"{x},27,3" for x in range(23, 29))
     return street_passages(lines, ticks, road)
@@ -97,7 +102,7 @@ def compare(left, right):
         results[(trial/"mist").read_text()] = audit(trial, source)
     require(set(results) == {"limited", "reserved"}, "Expected one run with and one without water available")
     # The opening reading may be the restored field before the first dispatch.
-    ticks = match_plume_wind(left, right, minimum_ticks=15)[-15:]
+    ticks = match_plume_wind(left, right, minimum_ticks=STEPS)[-STEPS:]
     require(len({(r["mask"], r["initial"]) for r in results.values()}) == 1, "Different plume or initial ash")
     if (left/"traffic").exists():
         for trial in (left, right):

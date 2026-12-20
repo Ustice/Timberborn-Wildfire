@@ -130,7 +130,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
         int mass = 0, fallout = 0, wet = 0, foot = 0, source = 0;
         var hazards = new WalkHazards(grid, data.Cells, data.TransportFields);
         int dose = 0;
-        bool inject = repeat ? pulses < 12 && pulses % 2 == 0 : !loaded && !paid && pulses % 4 == 0;
+        int bands = SmokeDose();
         for (int i = 0; i < MistCurtain.Width; i++)
         {
             var p = start + across * i;
@@ -145,16 +145,17 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             fallout += floor.Ash;
             wet += PackedCell.Water(data.Cells[lower]) + PackedCell.Water(data.Cells[upper]);
             road[i] = hazards.Risk(new WalkPoint(p.x, p.y, p.z));
-            if (inject) dose |= Emit(data, upper, i);
+            if (bands > 0) dose |= Emit(data, upper, i, bands);
         }
         Debug.Log($"MIST sample={pulses} present={tower.Staffed} water={stock} state={tower.Cloud.Packed} smoke={mass} foot={foot} sources={source} ash={fallout} wet={wet} " +
-            $"revision={revision} completed={clock.CompletedSteps} dose={dose} road={string.Join(",", road)}");
-        if (++pulses > 20) throw new InvalidDataException("Missing spray");
+            $"revision={revision} completed={clock.CompletedSteps} dose={dose} bands={bands} road={string.Join(",", road)}");
+        pulses++;
+        if (!repeat && pulses > 20) throw new InvalidDataException("Missing spray");
         if (repeat)
         {
             if (stock < before - budget) throw new InvalidDataException("Spent reserved stock");
             exposure += mass;
-            if (pulses < 16) return;
+            if (pulses < 25) return;
             tower.Tank.UnreserveStock(reserved);
             // A sustained plume can cause natural fallout even in the control.
             if (tower.Cloud.Active || stock != before - budget)
@@ -178,9 +179,22 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
         camera.RestoreState(new CameraState(new Vector3(26, 4, 26.6f), -4.5f, 4.5f, 28));
     }
 
+    private int SmokeDose()
+    {
+        if (!repeat) return !loaded && !paid && pulses % 4 == 0 ? 3 : 0;
+        // In still air one band dissipates per step. Build the plume,
+        // then replace only what dissipates between pulses in the control.
+        return pulses switch
+        {
+            0 or 2 or 4 => 3,
+            6 or 8 or 10 => 2,
+            _ => 0
+        };
+    }
+
     // A matched pair needs the same new smoke, even when a previous
     // spray left the two streets with different residual concentrations.
-    private int Emit(FireFieldObservation data, int upper, int slot)
+    private int Emit(FireFieldObservation data, int upper, int slot, int bands)
     {
         int mask = 0;
         for (int dy = -2; dy <= 2; dy++)
@@ -190,7 +204,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             var air = WildfireTransportFieldState.Unpack(data.TransportFields[at]);
             if (air.Smoke != 0 && air.SmokeContamination != 5)
                 throw new InvalidDataException("Cannot mix the injected smoke with another grade");
-            int next = repeat ? air.Smoke + 3 : 3;
+            int next = repeat ? air.Smoke + bands : bands;
             if (next > 7) throw new InvalidDataException("Cannot supply equal smoke doses");
             runtime.RegisterChange(new FireSimChange(at, SetSmoke: (byte)next, SetSmokeContamination: 5));
             mask |= 1 << (5 * slot + dy + 2);

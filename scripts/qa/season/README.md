@@ -1540,13 +1540,16 @@ Both the mist and fan comparisons require the same game build, consecutive
 fire steps and identical recorded wind from reload to the last sample.
 Wind may change during a trial if it changes the same way in both runs.
 
-Both streets get three additional smoke bands per open source cell every
-other step for six pulses. A saturated cell invalidates the test. Compare
+Each open source cell gets the same six pulses two steps apart. The first
+three add three smoke bands each. The last three add two each, replacing
+what dissipates in still air. Adding three each time overflowed the control
+on pulse six. Any overflow still invalidates the test. Watch the recovery
+through step 24 after the last dose at step 10. Compare
 the sum of head-height smoke, possible six-tile crossings in each direction
 at one tile per step, and peak and final ash. Smoke can drop ash on its own.
 These crossing counts describe opportunities. Set `WILDFIRE_TRAFFIC=1` on
 both runs to also count observed trips and smoke exposure during the final
-15 completed fire steps. The opening reading is excluded. A trip must visit
+24 completed fire steps. The opening reading is excluded. A trip must visit
 all six tiles in sequence, with pauses allowed. A zero count over this short
 window cannot establish that a route was impassable.
 

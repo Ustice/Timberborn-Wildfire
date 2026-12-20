@@ -3625,7 +3625,7 @@ second pulse the control street still had six bands of smoke and the
 treated street had zero. Resetting both streets to the same density added
 more smoke to the treated street. The table describes those resets.
 The [new paired test](../../scripts/qa/season/README.md#folktails-misting-tower)
-adds the same amount to both streets and still needs an in-game run.
+adds the same amount to both streets. See the December 20 results below.
 
 The second run peaked at 15 ash. Both trials allowed ordinary settlement
 activity throughout. This is a small local improvement over one street.
@@ -3680,3 +3680,37 @@ steady readings can occur between workers entering the wheel. The
 successful restart waited for all four beavers inside before testing.
 The crosswind carried several smoke pulses past the fan. Neither this
 test nor the street comparison establishes performance in calm air.
+
+### December 20 · Folktails Misting Tower on a through road
+
+On Mac Experimental .126 the operator waited 35 steps with an empty
+tank and a district reserve of 200. At 40 the operator brought four
+water. Restoring the higher reserve prevented spraying even with water
+in the tower. Lowering it to 40 allowed one spray. Saving mid-spray and
+reloading preserved the reserve, three water and four units of grade 5
+ash. The last two spray steps finished without charging again.
+
+Two copies of that checkpoint after the spray finished tested a six-tile
+crossing connected to the levee road. The observer reserved either all
+three water or just two in the tower inventory. Wind strength stayed at
+9%. Six pulses added the same 15 bands of grade 5 smoke per open source
+cell in both runs. The first attempt overflowed the control, so the
+[revised test](../../scripts/qa/season/README.md#folktails-misting-tower)
+reduced the final three pulses equally and rejected any overflow.
+
+| Water spent | Sum of head-height smoke readings | Unsafe steps out of 24 | Safe starts out of 19 in each direction | Final ash |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 234 | 14 | 5 | 6 |
+| 1 | 96 | 10 | 7 | 16 |
+
+One water reduced cumulative smoke by 59% but left ten extra units of
+contaminated ash on the street. The first two clear readings during
+spraying were too brief for a full crossing. Smoke returned after the
+spray ended and the street stayed clear from step 13 onward, compared
+with step 15 in the control.
+
+Safe starts assume one tile per fire step. No beaver was recorded on
+the six tiles during either run. Across the whole colony, each run
+recorded two contaminated smoke observations on one resident. This
+comparison measures street conditions and fallout. The effect on
+commuters still needs a busier crossing.
