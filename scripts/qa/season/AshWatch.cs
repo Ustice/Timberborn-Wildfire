@@ -18,6 +18,7 @@ using Timberborn.TimeSystem;
 using Timberborn.StatusSystem;
 using Timberborn.WorkSystem;
 using Timberborn.YielderFinding;
+using Timberborn.Yielding;
 using UnityEngine;
 using Wildfire.Timberborn.Ash;
 using Wildfire.Timberborn.Runtime;
@@ -42,7 +43,8 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
     private T Control<T>(string name) => (T)typeof(AshHarvestFragment).GetField(name, Private).GetValue(panel);
     private FertileAshOutput output;
     private Inventory ordinary;
-    private StatusToggle noWork;
+    private StatusToggle noWork, bareWarning;
+    private bool? lastWarning;
     private AshHarvestExecutor[] workers;
     private AshHarvestPhase last;
     private int stock;
@@ -56,13 +58,26 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
                 b.Coordinates == new Vector3Int(59, 65, 16));
         if (flag.GetComponent<PausableBuilding>().Paused) throw new InvalidDataException("Flag paused");
         var mode = File.ReadAllText(Path.Combine(GroveDrill.Directory, "collect-ash"));
-        bool defaults = mode is "ordinary" or "ordinary-before" or "ordinary-return";
-        Survey = mode is "survey" or "berries" or "ordinary" or "ordinary-before";
+        bool defaults = mode is "ash-only" or "ordinary" or "ordinary-before" or "ordinary-return";
+        Survey = mode is "ash-only" or "survey" or "berries" or "ordinary" or "ordinary-before";
         filling = mode == "cleanup-range";
         bool cleanup = filling || mode is "cleanup" or "cleanup-return" or "berries";
         if (cleanup) good = "ContaminatedAsh";
         var ash = templates.GetTemplate(cleanup ? "ContaminatedAshField" : TimberbornFireRuntime.FertileAshFieldGatherableTemplateName)
             .Blueprint.Specs.OfType<GatherableSpec>().Single();
+        if (mode == "ash-only")
+        {
+            // Model a flag with no plants, without removing live vegetation
+            // from the settlement or changing the deposited ash.
+            var range = flag.GetComponent<InRangeYielders>();
+            range.GetYields(new System.Collections.Generic.HashSet<string>());
+            var plants = (System.Collections.IList)typeof(InRangeYielders)
+                .GetField("_yieldersInRange", Private).GetValue(range);
+            Debug.Log($"ASH_ONLY plants={plants.Count}");
+            plants.Clear();
+            bareWarning = (StatusToggle)typeof(NothingToDoInRangeStatus)
+                .GetField("_nothingToDoInRangeStatus", Private).GetValue(flag.GetComponent<NothingToDoInRangeStatus>());
+        }
         if (mode == "survey")
         {
             // Recreate a failed plant search before the player switches to ash.
@@ -183,6 +198,11 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
         var worker = workers.SingleOrDefault(w => w && w.Phase != AshHarvestPhase.Idle);
         var phase = worker ? worker.Phase : AshHarvestPhase.Idle;
         int count = output.Inventory.AmountInStock(good);
+        if (bareWarning != null && (phase != last || lastWarning != bareWarning.IsActive))
+        {
+            lastWarning = bareWarning.IsActive;
+            Debug.Log($"ASH_ONLY revision={revision} phase={phase} stored={count} warning={lastWarning}");
+        }
         if (phase == last && count == stock) return;
         if (noWork != null)
         {

@@ -136,7 +136,7 @@ def audit(folder, source, *, blocked=False):
     log = (folder / "game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native failure")
     mode = (folder / "collect-ash").read_text()
-    ordinary = mode in ("ordinary", "ordinary-before", "ordinary-return")
+    ordinary = mode in ("ash-only", "ordinary", "ordinary-before", "ordinary-return")
     if ordinary:
         require("ASH priority=none" in log, "Expected the unchanged default priority")
         for name in ("opening", "delivered", "end"):
@@ -175,7 +175,10 @@ def audit(folder, source, *, blocked=False):
         start = check_settling(folder, start)
         if ordinary:
             produce = re.findall(r"^ASH_BERRIES amount=([1-9]\d*) stock=[1-9]\d* type=Produced$", observed, re.M)
-            require(produce, "Expected native berry gathering alongside the ash opportunity")
+            if mode == "ash-only":
+                require(not produce and "ASH_ONLY plants=" in observed, "Unexpected native harvest")
+            else:
+                require(produce, "Expected native berry gathering alongside the ash opportunity")
             print("Berries produced", sum(map(int, produce)))
             if mode == "ordinary-before":
                 require("ASH phase=" not in observed and same_ash(end, start) and stock(world(folder/"end.timber")[1]) == 0,
