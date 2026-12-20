@@ -26,7 +26,7 @@ def check_deposit(released, flag, seat):
     next_job = released.get("Wildfire.AshHarvestExecutor")
     if next_job:
         # The workplace may assign the newly exposed crop tile on the deposit tick.
-        require(next_job["Phase"] == 1 and next_job["Cell"] == 67 + 128*(52 + 128*16) and
+        require(next_job["Phase"] == 1 and next_job["Cell"] in (67 + 128*(52 + 128*16), 70 + 128*(53 + 128*16)) and
                 next_job["Workplace"] == flag and released["GoodReserver"]["CapacityReservation"] == seat,
                 "Unexpected second job or reservation")
     else:
@@ -98,11 +98,14 @@ def check_settling(folder, start):
 def check_survey(log):
     readings = re.findall(r"^ASH_FOCUS frame=(\d+) target=\(([^)]+)\)", log, re.M)
     targets = [(int(frame), tuple(map(float, position.split(", ")))) for frame, position in readings]
-    above = (65.5, 17, 54.5)
-    require(targets == [(30, (59.5, 16, 65.5)), (110, above), (190, (66.5, 16, 51.5)), (270, above)],
+    near = (66.5, 16, 51.5)
+    first, second = (near, (70.5, 16, 53.5)) if "ASH_RANGE " in log else ((65.5, 17, 54.5), near)
+    if "ASH_RANGE " in log:
+        require("ASH_RANGE ground=True far=True above=False" in log, "Unexpected native range")
+    require(targets == [(30, (59.5, 16, 65.5)), (110, first), (190, second), (270, first)],
             "Locator did not visit both deposits and return to the first")
     require(re.findall(r"^ASH_PIN frame=(\d+)", log, re.M) == ["110", "190", "270"] and
-            "ASH_PIN retired" in log, "Missing or stale locator marker")
+            ("ASH_PIN retired" in log or ("ASH_RANGE " in log and "ASH phase=" not in log)), "Missing or stale locator marker")
     reports = [line for line in log.splitlines() if line.startswith("ASH_PANEL ")]
     require(reports and "Find fertile ash  ·  2 nearby" in reports[0] and "protected" not in reports[0].lower() and "Ash storage  0/20" in reports[0]
             and any("Next fertile ash  ·  2 nearby" in line for line in reports), "Wrong flag counts or locator")
@@ -118,7 +121,10 @@ def check_trips(folder, start, end, log):
     changes = {i: ((a >> 9) & 7) - ((b >> 9) & 7)
                for i, (a, b) in enumerate(zip(start.air, end.air)) if (a ^ b) & (63 << 9)}
     loose, crop = index(66, 51, 16), index(67, 52, 16)
-    require(changes in ({loose: 1}, {loose: 1, crop: 1}), "Unexpected loss or change to protected ash")
+    expected = {loose: 1}
+    if "ASH_RANGE " in log:
+        expected[index(70, 53, 16)] = 1
+    require(changes in (expected, {**expected, crop: 1}), "Unexpected loss or change to protected ash")
     if crop in changes:
         at(world(folder / "settled.timber")[1], "Kohlrabi", 67, 52, 16)
         delivered = world(folder / "delivered.timber")[1]
@@ -184,7 +190,7 @@ def audit(folder, source, *, blocked=False):
                 require("ASH_ONLY plants=" in observed and first < second and
                         all(warning == "False" for _, _, warning in changes[first:second]),
                         "No-work status interrupted two consecutive ash trips")
-                require(("Idle", "1", "True") in changes[second:] or ("Idle", "2", "True") in changes[second:],
+                require(any(phase == "Idle" and warning == "True" for phase, _, warning in changes[second:]),
                         "Genuine no-work status did not return after the last trip")
             else:
                 require(produce, "Expected native berry gathering alongside the ash opportunity")

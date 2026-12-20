@@ -6,6 +6,7 @@ using Wildfire.Core;
 using System.Linq;
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
+using Timberborn.BuildingsNavigation;
 using Timberborn.CameraSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Gathering;
@@ -87,6 +88,11 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
             flag.GetComponent<YieldStatus>().UpdateStatus(YielderSearchResult.CreateNoYielderInRange());
             if (!noWork.IsActive) throw new InvalidDataException("Plant search did not raise the no-work warning");
         }
+        if (Survey)
+        {
+            var tiles = flag.GetComponent<BuildingTerrainRange>().GetRange();
+            Debug.Log($"ASH_RANGE ground={tiles.Contains(new Vector3Int(66,51,16))} far={tiles.Contains(new Vector3Int(70,53,16))} above={tiles.Contains(new Vector3Int(65,54,17))}");
+        }
         var choice = flag.GetComponent<GatherablePrioritizer>();
         restart = mode is "return" or "cleanup-return" or "survey-return" or "ordinary-return";
         if (!defaults && !restart && !filling && !mode.StartsWith("pair-")) choice.PrioritizeGatherable(ash);
@@ -145,12 +151,14 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
             if (pin != null) Debug.Log($"ASH_PIN frame={inspection} bounds={pin.worldBound}");
             FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"flag-{inspection}.png"));
         }
-        if (!checkedMarker && inspection > 360)
+        // A ground marker remains valid until the worker picks up the unit.
+        // Earlier builds targeted a falling particle that settled on step one.
+        if (!checkedMarker && inspection > 360 && (delivered || label == "hidden" || inspection > 1200))
         {
-            if (status.panel.visualTree.Q<VisualElement>("WildfireAshLocator") != null)
-                throw new InvalidDataException("Obsolete locator survived settling");
-            checkedMarker = true;
-            Debug.Log("ASH_PIN retired");
+            bool pinned = status.panel.visualTree.Q<VisualElement>("WildfireAshLocator") != null;
+            if (delivered && pinned) throw new InvalidDataException("Obsolete locator survived delivery");
+            checkedMarker = delivered || !pinned;
+            if (checkedMarker) Debug.Log("ASH_PIN retired");
         }
         if (noWork != null && inspection == 271)
         {
