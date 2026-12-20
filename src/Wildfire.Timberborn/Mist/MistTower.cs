@@ -6,7 +6,9 @@ using Timberborn.EnterableSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
 using Timberborn.InventorySystem;
-using Timberborn.Navigation;
+using Timberborn.GameDistricts;
+using Timberborn.DuplicationSystem;
+using Timberborn.BuildingsNavigation;
 using Timberborn.TemplateInstantiation;
 using Timberborn.WorkSystem;
 using Timberborn.BehaviorSystem;
@@ -24,14 +26,19 @@ namespace Wildfire.Timberborn.Mist;
 
 public sealed record WildfireMistTowerSpec : ComponentSpec;
 
-public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinishedStateListener, IGoodProcessor, IPersistentEntity
+public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinishedStateListener, IGoodProcessor, IPersistentEntity, IDuplicable<MistTower>
 {
     private static readonly ComponentKey Key = new("Wildfire.MistTower");
     private static readonly PropertyKey<int> State = new("Droplets");
     private readonly TimberbornFireRuntime _runtime;
     private Workplace _post = null!;
     private Enterable _gate = null!;
-    private Accessible _access = null!;
+    private static readonly PropertyKey<int> ReserveKey = new("Reserve");
+    internal const int MaxReserve = 200;
+    public int Reserve { get; private set; }
+    public void SetReserve(int amount) => Reserve = Math.Clamp(amount, 0, MaxReserve);
+    public void DuplicateFrom(MistTower source) => SetReserve(source.Reserve);
+    public bool Finished { get; private set; }
     public Inventory Tank { get; internal set; } = null!;
     public MistCurtain Cloud { get; private set; }
     public const int Capacity = 4;
@@ -43,15 +50,25 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     {
         _post = GetComponent<Workplace>();
         _gate = GetComponent<Enterable>();
-        _access = GetComponent<BuildingAccessible>().Accessible;
     }
 
-    public void Save(IEntitySaver saver) => saver.GetComponent(Key).Set(State, Cloud.Packed);
-    public void Load(IEntityLoader loader) =>
-        Cloud = loader.TryGetComponent(Key, out var data) && data.Has(State) ? new(data.Get(State)) : default;
+    public void Save(IEntitySaver saver)
+    {
+        var data = saver.GetComponent(Key);
+        data.Set(State, Cloud.Packed);
+        data.Set(ReserveKey, Reserve);
+    }
+
+    public void Load(IEntityLoader loader)
+    {
+        if (!loader.TryGetComponent(Key, out var data)) return;
+        Cloud = data.Has(State) ? new(data.Get(State)) : default;
+        SetReserve(data.Has(ReserveKey) ? data.Get(ReserveKey) : 0);
+    }
 
     public void OnEnterFinishedState()
     {
+        Finished = true;
         Tank.Enable();
         _runtime.AddTower(this);
     }
@@ -59,6 +76,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     public void OnExitFinishedState()
     {
         _runtime.RemoveTower(this);
+        Finished = false;
         Tank.Disable();
     }
 
@@ -77,31 +95,33 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         }
     }
 
-    internal bool Ready => Staffed && Tank.HasUnreservedStock(WardenEquipment.Bucket);
-
-    // Locate the facade from the building's actual door, including rotated placements.
-    public bool TryLine(out Vector3Int start, out Vector3Int across)
+    // Public output is the district's available supply. The tower has a
+    // private input so ordinary haulers cannot top it up past the reserve.
+    internal int Surplus(int limit)
     {
-        start = across = default;
-        if (_access.Accesses.Count == 0) return false;
-        var point = _access.Accesses[0];
-        var door = new Vector3Int(Mathf.FloorToInt(point.x), Mathf.FloorToInt(point.z), Mathf.RoundToInt(point.y));
-        foreach (var p in TimberbornEntityComponentCells.OccupiedCoordinates(GetComponent<BlockObject>()))
+        var registry = GetComponent<DistrictBuilding>()?.District?.GetComponent<DistrictInventoryRegistry>();
+        if (registry is null) return 0;
+        int total = 0;
+        foreach (var stock in registry.ActiveInventoriesWithStock(WardenEquipment.WaterId))
         {
-            var outward = door - p;
-            if (outward.z != 0 || outward.sqrMagnitude != 1) continue;
-            across = new Vector3Int(-outward.y, outward.x, 0);
-            start = door - across * 2;
-            return true;
+            if (!stock.Enabled || !stock.PublicOutput || !stock.Gives(WardenEquipment.WaterId)) continue;
+            total += Math.Max(0, stock.UnreservedAmountInStock(WardenEquipment.WaterId));
+            if (total >= Reserve + limit) return limit;
         }
-        return false;
+        return Math.Max(0, total - Reserve);
     }
+
+    internal bool Holding => Reserve > 0 && Surplus(1) == 0;
+    internal bool Ready => Staffed && Tank.HasUnreservedStock(WardenEquipment.Bucket) && !Holding;
+
+    public bool TryLine(out Vector3Int start, out Vector3Int across) =>
+        GetComponent<MistRange>().TryLine(out start, out across);
 
     internal void Commit(MistCurtain next)
     {
         if (!Cloud.Active)
         {
-            if (!Ready) throw new InvalidOperationException("Mist supply changed during a fire step.");
+            if (!Tank.HasUnreservedStock(WardenEquipment.Bucket)) throw new InvalidOperationException("Mist supply changed during a fire step.");
             Tank.TakeExisting(WardenEquipment.Bucket);
         }
         Cloud = next;
@@ -116,7 +136,8 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
             agent.GetComponent<GoodReserver>().CapacityReservation.Inventory is null)
         {
             int missing = Capacity - Tank.ReservedCapacity(water);
-            if (missing > 0) agent.GetComponent<CarrierInventoryFinder>().TryCarryFromAnyInventoryLimited(water, Tank, missing);
+            int fetch = missing > 0 ? Surplus(missing) : 0;
+            if (fetch > 0) agent.GetComponent<CarrierInventoryFinder>().TryCarryFromAnyInventoryLimited(water, Tank, fetch);
         }
         return Decision.ReleaseNow();
     }
@@ -130,7 +151,6 @@ public sealed class MistTankInitializer : IDedicatedDecoratorInitializer<MistTow
     {
         var init = _factory.Create(inventory, MistTower.Capacity, "Wildfire.MistWater");
         init.AddAllowedGood(new StorableGoodAmount(StorableGood.CreateAsGivable(WardenEquipment.WaterId), MistTower.Capacity));
-        init.HasPublicInput();
         init.Initialize();
         tower.Tank = inventory;
     }

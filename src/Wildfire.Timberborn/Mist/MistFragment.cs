@@ -1,0 +1,80 @@
+using Timberborn.BaseComponentSystem;
+using Timberborn.CoreUI;
+using Timberborn.EntityPanelSystem;
+using Timberborn.InventorySystemUI;
+using Timberborn.Localization;
+using Timberborn.TooltipSystem;
+using UnityEngine.UIElements;
+using Wildfire.Timberborn.FireSafety;
+
+namespace Wildfire.Timberborn.Mist;
+
+public sealed class MistFragment : IEntityPanelFragment
+{
+    private readonly ILoc _loc;
+    private readonly VisualElementLoader _views;
+    private readonly ITooltipRegistrar _tips;
+    private readonly SupplyRows _supplies;
+    private MistTower? _tower;
+    private VisualElement _root = null!;
+    private Label _reserve = null!, _holding = null!;
+    private PreciseSlider _slider = null!;
+
+    public MistFragment(ILoc loc, VisualElementLoader views, ITooltipRegistrar tips, InformationalRowsFactory rows)
+    {
+        _loc = loc;
+        _views = views;
+        _tips = tips;
+        _supplies = new(rows);
+    }
+
+    public VisualElement InitializeFragment()
+    {
+        _root = FirePanel.Section("WildfireMistTower");
+        _reserve = FirePanel.Text("WildfireMistReserve");
+        _reserve.pickingMode = PickingMode.Position;
+        _slider = _views.LoadVisualElement("Game/EntityPanel/WaterSensorFragment").Q<PreciseSlider>("ThresholdSlider");
+        _slider.name = "WildfireMistReserveSlider";
+        _slider.SetStepWithoutNotify(1f);
+        _slider.SetValueChangedCallback(value =>
+        {
+            if (_tower is null || !_tower) return;
+            _tower.SetReserve((int)Math.Round(value));
+            UpdateFragment();
+        });
+        _holding = FirePanel.Text("WildfireMistHolding");
+        _holding.text = _loc.T("Wildfire.MistTower.Holding");
+        _root.Add(_reserve);
+        _root.Add(_slider);
+        _root.Add(_supplies.Root);
+        _root.Add(_holding);
+        _tips.Register(_reserve, () => _loc.T("Wildfire.MistTower.ReserveHelp"));
+        _tips.Register(_supplies.Root, () => _loc.T("Wildfire.MistTower.TankHelp"));
+        ClearFragment();
+        return _root;
+    }
+
+    public void ShowFragment(BaseComponent entity)
+    {
+        _tower = entity.GetComponent<MistTower>();
+        UpdateFragment();
+    }
+
+    public void UpdateFragment()
+    {
+        if (_tower is null || !_tower) { ClearFragment(); return; }
+        _root.style.display = DisplayStyle.Flex;
+        _reserve.text = _loc.T("Wildfire.MistTower.Reserve", _tower.Reserve);
+        _slider.UpdateValuesWithoutNotify(_tower.Reserve, 0, MistTower.MaxReserve);
+        if (_tower.Finished) _supplies.Show(_tower.Tank);
+        else _supplies.Clear();
+        _holding.style.display = _tower.Finished && _tower.Holding ? DisplayStyle.Flex : DisplayStyle.None;
+    }
+
+    public void ClearFragment()
+    {
+        _tower = null;
+        _supplies.Clear();
+        _root.style.display = DisplayStyle.None;
+    }
+}

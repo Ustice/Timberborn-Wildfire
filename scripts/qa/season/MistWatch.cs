@@ -2,12 +2,11 @@
 using System;
 using System.IO;
 using System.Linq;
-using Bindito.Core;
-using Timberborn.Emptying;
+using Timberborn.CameraSystem;
+using Timberborn.SelectionSystem;
 using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
 using Timberborn.Goods;
-using Timberborn.TemplateInstantiation;
 using Timberborn.TimeSystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
@@ -18,23 +17,8 @@ using Wildfire.Timberborn.Mist;
 
 namespace Wildfire.Research;
 
-public sealed class MistModule(MistTankInitializer supply) : IProvider<TemplateModule>
-{
-    public TemplateModule Get()
-    {
-        var builder = new TemplateModule.Builder();
-        builder.AddDecorator<WildfireMistTowerSpec, MistTower>();
-        builder.AddDedicatedDecorator<MistTower, Inventory>(supply);
-        builder.AddDecorator<MistTower, Emptiable>();
-        builder.AddDecorator<MistTower, EmptyInventoriesWorkplaceBehavior>();
-        builder.AddDecorator<MistTower, RemoveUnwantedStockWorkplaceBehavior>();
-        builder.AddDecorator<MistTower, WaitInsideIdlyWorkplaceBehavior>();
-        return builder.Build();
-    }
-}
-
 public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
-    TimberbornFireRuntime runtime, SpeedManager speed)
+    TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("mist"));
@@ -44,7 +28,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
     private int step, pulses;
     private float deadline;
     private readonly FireGrid grid = new(50, 50, 33);
-    private int before;
+    private int before, frames;
     private bool repeat;
     private int budget, exposure;
     private GoodAmount reserved;
@@ -60,6 +44,9 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             tower = loaded || repeat ? entities.Entities.Select(e => e.GetComponent<MistTower>()).Single(t => t) :
                 district.AddMistTower().GetComponent<MistTower>();
             if (!tower) throw new InvalidDataException("No tower");
+            selection.Select(tower);
+            camera.RestoreState(new CameraState(new Vector3(26, 4, 26), -2.84f, 6, 35));
+            Debug.Log("MIST coverage " + string.Join(",", tower.GetComponent<MistRange>().GetBlocksInRange()));
             before = tower.Tank.AmountInStock("Water");
             if (loaded != tower.Cloud.Active || (!loaded && !repeat && before != 0)) throw new InvalidDataException("Unexpected starting charge");
             if (repeat)
@@ -74,6 +61,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             speed.ChangeSpeed(loaded || repeat ? 1 : 3);
         }
         if (Time.realtimeSinceStartup > deadline) throw new InvalidDataException("Mist timeout");
+        if (++frames == 20) FrameWatch.Screenshot(FileAt("tower.png"));
         if (revision == field.Revision) return;
         revision = field.Revision;
         step++;
@@ -91,6 +79,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             if (stock == 0 || !tower.Staffed) return;
             speed.ChangeSpeed(1);
             before = stock;
+            FrameWatch.Screenshot(FileAt("ready.png"));
             emitted = true;
         }
         var data = IncidentWatch.ReadField(field);

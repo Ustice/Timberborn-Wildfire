@@ -2,6 +2,7 @@
   "TemplateCollectionSpec": {
     "CollectionId": "Buildings.Folktails",
     "Blueprints#append": [
+      "Buildings/FireResponse/MistTower.Folktails.blueprint",
       "Buildings/FireResponse/FireBell.Folktails.blueprint",
       "Buildings/FireResponse/HeatSensor.Folktails.blueprint",
       "Buildings/FireResponse/AirQualitySensor.Folktails.blueprint"

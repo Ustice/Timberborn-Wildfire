@@ -40,12 +40,6 @@ public sealed class SeasonConfiguration : Configurator
         Bind<ShowerTrial>().AsSingleton();
 #if MIST_TRIAL
         Bind<MistWatch>().AsSingleton();
-        if (File.Exists(Path.Combine(GroveDrill.Directory, "mist")))
-        {
-            Bind<Wildfire.Timberborn.Mist.MistTower>().AsTransient();
-            Bind<Wildfire.Timberborn.Mist.MistTankInitializer>().AsSingleton();
-            MultiBind<global::Timberborn.TemplateInstantiation.TemplateModule>().ToProvider<MistModule>().AsSingleton();
-        }
 #endif
         Bind<SoapWatch>().AsSingleton();
         Bind<CropWatch>().AsSingleton();
