@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stagePlayerObserver } from "../field/player";
@@ -67,8 +67,9 @@ export async function watchRecovery(previous: string, source: string, seal: stri
     throw new Error("Pin the player compute bundle for the spark panel check");
   if ((plots && Bun.env.WILDFIRE_QA_PACKAGE) || soapChain || shower || surfaces || survey || sparkPanel || playerTrials.has(marker)) stagePlayerObserver(path, "season");
   else stageResponse(path, "season");
-  if (Bun.env.WILDFIRE_TRAFFIC === "1") {
-    if (!playerTrials.has(marker)) throw new Error("Traffic sampling needs a player trial");
+  const traffic = Bun.env.WILDFIRE_TRAFFIC === "1";
+  if (traffic) {
+    if (!existsSync(join(path, "player-package.json"))) throw new Error("Traffic sampling needs a player trial");
     writeFileSync(join(path, "traffic"), "1");
   }
   prepare?.(join(path, "probe"));
@@ -92,4 +93,9 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   const result = Bun.spawnSync(["python3", "-B", join(import.meta.dir, audit), path, source],
     { stdout: "inherit", stderr: "inherit" });
   if (!result.success) throw new Error("Recovery audit failed");
+  if (traffic) {
+    const report = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "traffic.py"), path],
+      { stdout: "inherit", stderr: "inherit" });
+    if (!report.success) throw new Error("Traffic audit failed");
+  }
 }
