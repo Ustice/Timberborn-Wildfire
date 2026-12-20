@@ -67,6 +67,10 @@ export async function watchRecovery(previous: string, source: string, seal: stri
     throw new Error("Pin the player compute bundle for the spark panel check");
   if ((plots && Bun.env.WILDFIRE_QA_PACKAGE) || soapChain || shower || surfaces || survey || sparkPanel || playerTrials.has(marker)) stagePlayerObserver(path, "season");
   else stageResponse(path, "season");
+  if (Bun.env.WILDFIRE_TRAFFIC === "1") {
+    if (!playerTrials.has(marker)) throw new Error("Traffic sampling needs a player trial");
+    writeFileSync(join(path, "traffic"), "1");
+  }
   prepare?.(join(path, "probe"));
   const bundle = "ComputeShaders/wildfire_compute_mac";
   // Fresh comparison runs can use a new, explicitly pinned shader against
