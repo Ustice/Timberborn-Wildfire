@@ -1,3 +1,5 @@
+using Timberborn.Common;
+using UnityEngine;
 using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Ash;
@@ -15,19 +17,25 @@ internal readonly record struct NearbyAsh(int Index, int DistanceSquared, byte S
 
 internal readonly record struct AshGatheringArea(FireGrid Grid, int X, int Y, int Z, IReadOnlyList<uint> Transport)
 {
-    internal const int Radius = TimberbornGathererPostFertileAshCollectionAdapter.MaxCollectionRangeCells;
-
     internal NearbyAsh? AtCenter(TimberbornAshFieldEntry entry) =>
-        Read(entry) is { DistanceSquared: 0 } deposit && deposit.Loose(entry) is { Strength: > 0 } loose
+        ReadCurrent(entry) is { DistanceSquared: 0 } deposit && deposit.Loose(entry) is { Strength: > 0 } loose
             ? loose : null;
 
-    internal NearbyAsh? Read(TimberbornAshFieldEntry entry)
+    // Membership follows Timberborn's terrain outline. Distance only
+    // orders deposits already inside it. The inspector checks one tile.
+    internal NearbyAsh? Read(TimberbornAshFieldEntry entry, ReadOnlyHashSet<Vector3Int> tiles)
+    {
+        if ((uint)entry.CellIndex >= Grid.CellCount) return null;
+        var (x, y, z) = Grid.FromIndex(entry.CellIndex);
+        return tiles.Contains(new Vector3Int(x, y, z)) ? ReadCurrent(entry) : null;
+    }
+
+    private NearbyAsh? ReadCurrent(TimberbornAshFieldEntry entry)
     {
         int index = entry.CellIndex;
         if (entry.Strength <= 0 || entry.Quality is not (WildfireAshQuality.Fertile or WildfireAshQuality.Tainted) ||
             (uint)index >= Grid.CellCount || (uint)index >= Transport.Count) return null;
         var (x, y, z) = Grid.FromIndex(index);
-        if (!TimberbornBoundedCellRange.IsWithinRange(X, Y, Z, x, y, z, Grid, Radius)) return null;
 
         // The sparse index locates candidates. A change of grade, washout or
         // active source in the settled field takes precedence.

@@ -1,3 +1,5 @@
+using Timberborn.BuildingsNavigation;
+using Timberborn.Yielding;
 using Timberborn.BaseComponentSystem;
 using Timberborn.BehaviorSystem;
 using Timberborn.BlockSystem;
@@ -18,6 +20,7 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
     private Workplace _workplace = null!;
     private BlockObject _block = null!;
     private readonly AshGatheringPolicy _policy = new();
+    private readonly List<Yielder> _plants = new();
     private string? _lastWait;
     public TimberbornFertileAshFieldWorkplaceBehavior(TimberbornFireRuntime runtime) => _runtime = runtime;
     public void Awake()
@@ -55,10 +58,14 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
             _inventory.HasUnreservedCapacity(AshHarvestGoods.Unit(WildfireAshQuality.Tainted)));
         if (!candidates.Any) return YieldToGathering("no_ash_capacity");
         long revision = _runtime.FireObservationRevision;
-        if (!_policy.ShouldSearch(automatic, revision)) return Decision.ReleaseNow();
+        // A turn for plants with no plants in range would start the native
+        // idle wait and raise the no-work warning between two ash trips.
+        bool plants = automatic && _policy.OfferPlants && HasPlantTargets();
+        if (!_policy.ShouldSearch(automatic, revision, plants)) return Decision.ReleaseNow();
         if (Center(_block) is not { } center) return YieldToGathering("no_occupied_blocks");
         var executor = agent.GetComponent<AshHarvestExecutor>();
-        if (!_runtime.TryFindAshHarvestTarget(center, candidates, executor.FailedRoutes, out var target))
+        var tiles = GetComponent<BuildingTerrainRange>().GetRange();
+        if (!_runtime.TryFindAshHarvestTarget(center, tiles, candidates, executor.FailedRoutes, out var target))
         {
             if (automatic)
             {
@@ -82,6 +89,13 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
             return Decision.ReleaseNextTick();
         }
         return YieldToGathering(executor.AdmissionStatus);
+    }
+
+    private bool HasPlantTargets()
+    {
+        bool found = GetComponent<InRangeYielders>().GetYielders(_plants);
+        _plants.Clear();
+        return found;
     }
 
     private Decision YieldToGathering(string reason)

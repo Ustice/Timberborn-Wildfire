@@ -1,3 +1,4 @@
+using Timberborn.BuildingsNavigation;
 using System.Collections.Immutable;
 using System.Reflection;
 using Timberborn.BlockSystem;
@@ -68,12 +69,12 @@ internal static class AshFlagBench
             ["Wildfire.Fertilizer.Carried"] = "{0} × Fertile ash",
             ["Wildfire.Ash.Stored"] = "Stock {0}/{1}",
             ["Wildfire.Ash.Grades"] = "Clean {0} dirty {1}",
-            ["Wildfire.Ash.Range"] = "Range {0}",
+            ["Wildfire.Ash.Range"] = "Range",
             ["Wildfire.Ash.FindFertile"] = "Find {0}",
             ["Wildfire.Ash.FindTainted"] = "Clean up {0}",
             ["Wildfire.Ash.Choose"] = "Automatic",
-            ["Wildfire.Ash.NoFertile"] = "No fertile ash {0}",
-            ["Wildfire.Ash.NoTainted"] = "No dirty ash {0}",
+            ["Wildfire.Ash.NoFertile"] = "No fertile ash",
+            ["Wildfire.Ash.NoTainted"] = "No dirty ash",
             ["Wildfire.Ash.PlantsFirst"] = "Plants first",
             ["Wildfire.Ash.Reserved"] = "Reserved {0}"
         });
@@ -95,7 +96,11 @@ internal static class AshFlagBench
         var store = Empty<Inventory>();
         var building = Empty<EntityComponent>();
         SetState(building, "_entityState", "Initialized");
-        BindWithLookups(flag, new[] { typeof(AshHarvestExecutor) }, building, At(new(1, 3, 1)),
+        var range = new BuildingTerrainRange(null, null, null);
+        var tiles = (HashSet<Vector3Int>)typeof(BuildingTerrainRange).GetField("_range", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(range);
+        tiles.Add(soil);
+        tiles.Add(new Vector3Int(3, 3, 1));
+        BindWithLookups(flag, new[] { typeof(AshHarvestExecutor) }, building, At(new(1, 3, 1)), range,
             priority, store, output, new Inventories());
         var goods = Goods("FertileAsh", "ContaminatedAsh");
         PrepareStorage(store, goods);
@@ -107,7 +112,7 @@ internal static class AshFlagBench
         board.Air[bed] = clean.Pack();
         ash.SyncFromTransportFields(1, board.Air);
         var center = new Vector3Int(1, 3, 1);
-        Require(runtime.SurveyAsh(center, null) is { Protected: 2, Fertile: 0, Tainted: 0 }, "Expected fertilizer under a living plant");
+        Require(runtime.SurveyAsh(center, range.GetRange(), null) is { Protected: 2, Fertile: 0, Tainted: 0 }, "Expected fertilizer under a living plant");
         var panel = new AshHarvestFragment(words, resources, runtime, new ResourceMarker(null, null, null, null), Tips(words));
         var view = panel.InitializeFragment();
         root.Add(view);
@@ -218,15 +223,15 @@ internal static class AshFlagBench
         ash.RecordApplication(loose);
         board.Air[loose] = (clean with { Ash = 1 }).Pack();
         ash.SyncFromTransportFields(7, board.Air);
-        Require(!runtime.IsAshAvailable(loose, 0) && runtime.SurveyAsh(center, null) is { Protected: 1, Fertile: 0 },
+        Require(!runtime.IsAshAvailable(loose, 0) && runtime.SurveyAsh(center, range.GetRange(), null) is { Protected: 1, Fertile: 0 },
             "Worked ash became collectible between plantings");
         board.Air[loose] = clean.Pack();
         ash.SyncFromTransportFields(8, board.Air);
-        Require(runtime.IsAshAvailable(loose, 0) && runtime.SurveyAsh(center, null) is { Protected: 1, Fertile: 1 },
+        Require(runtime.IsAshAvailable(loose, 0) && runtime.SurveyAsh(center, range.GetRange(), null) is { Protected: 1, Fertile: 1 },
             "Fresh fallout on fertilized soil was hidden");
         board.Air[loose] = (clean with { Ash = 1, AshContamination = 4 }).Pack();
         ash.SyncFromTransportFields(9, board.Air);
-        Require(runtime.IsAshAvailable(loose, 4) && runtime.SurveyAsh(center, null) is { Protected: 0, Tainted: 1 },
+        Require(runtime.IsAshAvailable(loose, 4) && runtime.SurveyAsh(center, range.GetRange(), null) is { Protected: 0, Tainted: 1 },
             "Tainted soil could not be cleaned");
         panel.ClearFragment();
         view.RemoveFromHierarchy();

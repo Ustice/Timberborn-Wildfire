@@ -1,3 +1,4 @@
+using Timberborn.Common;
 using UnityEngine;
 using Wildfire.Core;
 
@@ -22,13 +23,13 @@ public sealed partial class TimberbornFireRuntime
         return _ashFieldService.TryGetEntry(index, out var entry) ? area.AtCenter(entry) : null;
     }
 
-    internal AshSurvey? SurveyAsh(Vector3Int center, NearbyAsh? previous)
+    internal AshSurvey? SurveyAsh(Vector3Int center, ReadOnlyHashSet<Vector3Int> tiles, NearbyAsh? previous)
     {
         if (!IsWildfireEnabled() || GatheringArea(center) is not { } area) return null;
         var survey = new AshSurvey(previous);
         foreach (var entry in _ashFieldService.Entries.Values)
         {
-            if (area.Read(entry) is not { } deposit) continue;
+            if (area.Read(entry, tiles) is not { } deposit) continue;
             var (x, y, z) = area.Grid.FromIndex(deposit.Index);
             survey.Include(deposit, ProtectedFertilizer(x, y, z, deposit.Contamination), entry);
         }
@@ -37,7 +38,7 @@ public sealed partial class TimberbornFireRuntime
 
     internal bool HasAshDeposits => _ashFieldService.Entries.Count != 0;
 
-    internal bool TryFindAshHarvestTarget(Vector3Int center, AshCandidates candidates,
+    internal bool TryFindAshHarvestTarget(Vector3Int center, ReadOnlyHashSet<Vector3Int> tiles, AshCandidates candidates,
         AshRouteFailures failedRoutes, out AshHarvestTarget target)
     {
         target = default;
@@ -48,7 +49,7 @@ public sealed partial class TimberbornFireRuntime
         long revision = FireObservationRevision;
         foreach (var candidate in _ashFieldService.Entries.Values)
         {
-            if (!candidates.Accepts(candidate.Quality) || area.Read(candidate) is not { } deposit) continue;
+            if (!candidates.Accepts(candidate.Quality) || area.Read(candidate, tiles) is not { } deposit) continue;
             deposit = deposit.Loose(candidate);
             if (deposit.Strength == 0) continue;
             if (!failedRoutes.Prefer(deposit, best, revision)) continue;

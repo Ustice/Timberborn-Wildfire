@@ -19,13 +19,13 @@ internal readonly record struct AshCandidates(WildfireAshQuality Priority, bool 
 // Transient scheduling only. The executor still owns every trip and receipt.
 internal sealed class AshGatheringPolicy
 {
-    private bool _offerPlants;
+    internal bool OfferPlants { get; private set; }
     private long _miss = -1;
 
-    internal bool ShouldSearch(bool automatic, long revision)
+    internal bool ShouldSearch(bool automatic, long revision, bool plantsInRange)
     {
-        bool plants = _offerPlants;
-        _offerPlants = false;
+        bool plants = OfferPlants && plantsInRange;
+        OfferPlants = false;
         if (!automatic) return true;
         // Avoid scanning every loose deposit on every idle worker tick.
         return !plants && (_miss < 0 || revision < _miss || revision - _miss >= 6);
@@ -35,7 +35,7 @@ internal sealed class AshGatheringPolicy
 
     internal void Started(bool automatic)
     {
-        _offerPlants = automatic;
+        OfferPlants = automatic;
         _miss = -1;
     }
 }

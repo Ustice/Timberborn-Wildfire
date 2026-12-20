@@ -176,7 +176,16 @@ def audit(folder, source, *, blocked=False):
         if ordinary:
             produce = re.findall(r"^ASH_BERRIES amount=([1-9]\d*) stock=[1-9]\d* type=Produced$", observed, re.M)
             if mode == "ash-only":
-                require(not produce and "ASH_ONLY plants=" in observed, "Unexpected native harvest")
+                # A later range refresh can restore berries. Test the interval
+                # from the first empty plant search to the next assignment.
+                changes = re.findall(r"^ASH_ONLY revision=\d+ phase=(\w+) stored=(\d+) warning=(\w+)$", observed, re.M)
+                first = changes.index(("Approaching", "0", "False"))
+                second = changes.index(("Approaching", "1", "False"))
+                require("ASH_ONLY plants=" in observed and first < second and
+                        all(warning == "False" for _, _, warning in changes[first:second]),
+                        "No-work status interrupted two consecutive ash trips")
+                require(("Idle", "1", "True") in changes[second:] or ("Idle", "2", "True") in changes[second:],
+                        "Genuine no-work status did not return after the last trip")
             else:
                 require(produce, "Expected native berry gathering alongside the ash opportunity")
             print("Berries produced", sum(map(int, produce)))

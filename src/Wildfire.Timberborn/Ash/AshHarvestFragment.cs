@@ -1,3 +1,4 @@
+using Timberborn.BuildingsNavigation;
 using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
 using Timberborn.EntityPanelSystem;
@@ -134,7 +135,8 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
             inventory.AmountInStock(AshHarvestGoods.Contaminated),
             inventory.ReservedCapacity(TimberbornAshFieldService.FertileAshGoodId),
             inventory.ReservedCapacity(AshHarvestGoods.Contaminated), priority, plantsFirst,
-            _center is { } center ? _runtime.SurveyAsh(center, _previous) : null);
+            _center is { } center && _output.GetComponent<BuildingTerrainRange>() is { } range
+                ? _runtime.SurveyAsh(center, range.GetRange(), _previous) : null);
         if (reading.Ground is not { Located: true }) _marker.Clear();
         if (_shown == reading) return;
         _shown = reading;
@@ -161,7 +163,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
                 _ => null,
             };
         _info.style.display = warning is null ? DisplayStyle.None : DisplayStyle.Flex;
-        _info.text = warning is null ? string.Empty : _loc.T(warning, AshGatheringArea.Radius);
+        _info.text = warning is null ? string.Empty : _loc.T(warning);
     }
 
     internal string StorageTip()
@@ -173,7 +175,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
             : grades;
     }
 
-    private string RangeTip() => _loc.T("Wildfire.Ash.Range", AshGatheringArea.Radius);
+    private string RangeTip() => _loc.T("Wildfire.Ash.Range");
 
     private void ShowDeposit(Button button, string key, int units)
     {

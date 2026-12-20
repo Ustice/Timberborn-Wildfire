@@ -1,3 +1,5 @@
+using Timberborn.Common;
+using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.Ash;
 
@@ -24,16 +26,21 @@ public sealed class AshGatheringAreaTests
     }
 
     [Fact]
-    public void MeasureFromTheFlagInThreeDimensionsIncludingTheOuterEdge()
+    public void IdenticalOutlinesIncludeTheSameAshRegardlessOfFlagPosition()
     {
-        var grid = new FireGrid(19, 3, 2);
+        var grid = new FireGrid(23, 3, 2);
         uint clean = (WildfireTransportFieldState.Empty with { Ash = 3 }).Pack();
-        var area = new AshGatheringArea(grid, 1, 1, 0, Enumerable.Repeat(clean, grid.CellCount).ToArray());
-        int edge = grid.ToIndex(17, 1, 0);
-        Assert.Equal(new NearbyAsh(edge, 256, 3, 0), area.Read(Candidate(edge)));
-        Assert.Null(area.Read(Candidate(grid.ToIndex(17, 1, 1))));
-        Assert.Null(area.Read(Candidate(edge + 1)));
-        Assert.Null(area.Read(Candidate(-1)));
+        var a = new AshGatheringArea(grid, 1, 1, 0, Enumerable.Repeat(clean, grid.CellCount).ToArray());
+        var b = a with { X = 6 };
+        var tiles = new HashSet<Vector3Int> { new(21, 1, 0) }.AsReadOnlyHashSet();
+        var far = Candidate(grid.ToIndex(21, 1, 0));
+        Assert.Equal(400, a.Read(far, tiles)?.DistanceSquared);
+        Assert.Equal(225, b.Read(far, tiles)?.DistanceSquared);
+        Assert.Equal((byte)3, a.Read(far, tiles)?.Strength);
+        Assert.Equal((byte)3, b.Read(far, tiles)?.Strength);
+        Assert.Null(a.Read(Candidate(grid.ToIndex(2, 1, 0)), tiles));
+        Assert.Null(a.Read(Candidate(grid.ToIndex(21, 1, 1)), tiles));
+        Assert.Null(a.Read(Candidate(-1), tiles));
     }
 
     [Fact]
@@ -41,12 +48,13 @@ public sealed class AshGatheringAreaTests
     {
         var state = WildfireTransportFieldState.Empty with { Ash = 2, AshContamination = 4 };
         uint[] transport = [0, state.Pack(), (state with { Source = true }).Pack(), 7u << 9];
+        var tiles = Enumerable.Range(0, 4).Select(x => new Vector3Int(x, 0, 0)).ToHashSet().AsReadOnlyHashSet();
         var area = new AshGatheringArea(new(4, 1, 1), 0, 0, 0, transport);
-        Assert.Null(area.Read(Candidate(0)));
-        Assert.Null(area.Read(Candidate(1)));
-        Assert.Null(area.Read(Candidate(2, WildfireAshQuality.Tainted)));
-        Assert.Null(area.Read(Candidate(3)));
-        Assert.Equal(new NearbyAsh(1, 1, 2, 4), area.Read(Candidate(1, WildfireAshQuality.Tainted)));
+        Assert.Null(area.Read(Candidate(0), tiles));
+        Assert.Null(area.Read(Candidate(1), tiles));
+        Assert.Null(area.Read(Candidate(2, WildfireAshQuality.Tainted), tiles));
+        Assert.Null(area.Read(Candidate(3), tiles));
+        Assert.Equal(new NearbyAsh(1, 1, 2, 4), area.Read(Candidate(1, WildfireAshQuality.Tainted), tiles));
     }
 
     [Fact]

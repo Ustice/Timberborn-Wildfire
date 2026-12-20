@@ -31,20 +31,30 @@ public sealed class AshGatheringPolicyTests
     }
 
     [Fact]
+    public void NoPlantTargetsMeansAnotherAshSearchWithoutAnIdleTurn()
+    {
+        var policy = new AshGatheringPolicy();
+        policy.Started(true);
+        Assert.True(policy.ShouldSearch(true, 10, false));
+        policy.NoTarget(10);
+        Assert.False(policy.ShouldSearch(true, 11, false));
+    }
+
+    [Fact]
     public void AutomaticAshGivesPlantsATurnAndSkipsRepeatedEmptySurveys()
     {
         var policy = new AshGatheringPolicy();
-        Assert.True(policy.ShouldSearch(true, 0));
+        Assert.True(policy.ShouldSearch(true, 0, true));
         policy.Started(true);
-        Assert.False(policy.ShouldSearch(true, 50));
-        Assert.True(policy.ShouldSearch(true, 50));
+        Assert.False(policy.ShouldSearch(true, 50, true));
+        Assert.True(policy.ShouldSearch(true, 50, true));
         policy.NoTarget(50);
-        Assert.False(policy.ShouldSearch(true, 50));
-        Assert.True(policy.ShouldSearch(false, 50));
-        Assert.True(policy.ShouldSearch(true, 56));
+        Assert.False(policy.ShouldSearch(true, 50, true));
+        Assert.True(policy.ShouldSearch(false, 50, true));
+        Assert.True(policy.ShouldSearch(true, 56, true));
         policy.Started(true);
-        Assert.True(policy.ShouldSearch(false, 56));
+        Assert.True(policy.ShouldSearch(false, 56, true));
         policy.Started(false);
-        Assert.True(policy.ShouldSearch(false, 56));
+        Assert.True(policy.ShouldSearch(false, 56, true));
     }
 }
