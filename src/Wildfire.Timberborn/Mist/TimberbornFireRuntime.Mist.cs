@@ -1,5 +1,3 @@
-using Timberborn.WaterSystem;
-using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.Ash;
 using Wildfire.Timberborn.FireSafety;
@@ -22,9 +20,8 @@ public sealed partial class TimberbornFireRuntime
             if (tower.Cloud.Active) steps.OfferMist(tower.Cloud, empty, tower.Commit);
     }
 
-    private void PrepareMist(FireSimStepCoordinator steps, FireGrid grid, IThreadSafeWaterMap water)
+    private void PrepareMist(FireSimStepCoordinator steps, FireGrid grid)
     {
-        if (_onGround is null) return;
         FireFieldObservation? field = null;
         AshTripSurvey? trips = null;
         Span<MistColumn> strip = stackalloc MistColumn[MistCurtain.Width];
@@ -43,8 +40,7 @@ public sealed partial class TimberbornFireRuntime
                     if (!TimberbornEntityComponentCells.IsInsideGrid(p, grid) || p.z + 1 >= grid.Depth) continue;
                     int lower = grid.ToIndex(p.x, p.y, p.z);
                     int upper = lower + grid.Width * grid.Height;
-                    if (PackedCell.Terrain(field.Cells[upper]) != 0 || !_onGround(lower) ||
-                        water.CellIsUnderwater(p)) continue;
+                    if (PackedCell.Terrain(field.Cells[upper]) != 0 || !tower.Range.CanSpray(p)) continue;
                     var floor = WildfireTransportFieldState.Unpack(field.TransportFields[lower]);
                     var head = WildfireTransportFieldState.Unpack(field.TransportFields[upper]);
                     bool available = head.Smoke > 0 &&

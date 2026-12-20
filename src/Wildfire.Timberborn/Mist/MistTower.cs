@@ -40,6 +40,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     public void DuplicateFrom(MistTower source) => SetReserve(source.Reserve);
     public bool Finished { get; private set; }
     public Inventory Tank { get; internal set; } = null!;
+    internal MistRange Range { get; private set; } = null!;
     public MistCurtain Cloud { get; private set; }
     public const int Capacity = 4;
     public Inventory Inventory => Tank;
@@ -50,6 +51,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     {
         _post = GetComponent<Workplace>();
         _gate = GetComponent<Enterable>();
+        Range = GetComponent<MistRange>();
     }
 
     public void Save(IEntitySaver saver)
@@ -115,7 +117,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     internal bool Ready => Staffed && Tank.HasUnreservedStock(WardenEquipment.Bucket) && !Holding;
 
     public bool TryLine(out Vector3Int start, out Vector3Int across) =>
-        GetComponent<MistRange>().TryLine(out start, out across);
+        Range.TryLine(out start, out across);
 
     internal void Commit(MistCurtain next)
     {

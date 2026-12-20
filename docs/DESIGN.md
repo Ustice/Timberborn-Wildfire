@@ -121,7 +121,7 @@ In an Iron Teeth colony, a controlled smoke patch moved across the direct path a
 
 Folktails emphasize prevention. Iron Teeth emphasize suppression.
 
-- **Folktails** can build a Misting Tower in Water for 100 science, 15 logs and 8 planks. Its operator fetches up to four water when the tank is empty. The district reserve applies to both refilling and starting a spray. Keep water available at a public source and check that the operator has returned to the tower.
+- **Folktails** can build a Misting Tower in Water for 100 science, 15 logs and 8 planks. Its spray covers up to six unflooded ground tiles in front of the entrance. Paths on platforms and roofs cannot hold the ash and are outside the strip. The operator fetches up to four water when the tank is empty. The district reserve applies to both refilling and starting a spray. Keep water available at a public source and check that the operator has returned to the tower.
 - **Iron Teeth** have a Smoke Fan prototype in Power. It draws 50 HP and blows at head height along a strip up to seven tiles long. A wall or water at that height stops the strip. Aim across a busy path toward open ground. The next road can become unsafe as the first one clears. Filters that collect ash remain an open idea.
 - **Emberpelts** should tolerate more smoke. No dedicated building is planned yet. Decide separately how much protection extends to toxic exposure.
 

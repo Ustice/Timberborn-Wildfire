@@ -2,7 +2,9 @@ using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.BuildingRange;
-using Timberborn.MapStateSystem;
+using Timberborn.LevelVisibilitySystem;
+using Timberborn.TerrainSystem;
+using Timberborn.WaterSystem;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.Runtime;
@@ -13,9 +15,17 @@ namespace Wildfire.Timberborn.Mist;
 // front pillars. The door occupies one of the two middle tiles.
 public sealed class MistRange : BaseComponent, IBuildingWithRange
 {
-    private readonly MapSize _map;
-    private readonly StackableBlockService _surfaces;
-    public MistRange(MapSize map, StackableBlockService surfaces) { _map = map; _surfaces = surfaces; }
+    private readonly ITerrainService _terrain;
+    private readonly IThreadSafeWaterMap _water;
+    private readonly ILevelVisibilityService _levels;
+
+    public MistRange(ITerrainService terrain, IThreadSafeWaterMap water, ILevelVisibilityService levels)
+    {
+        _terrain = terrain;
+        _water = water;
+        _levels = levels;
+    }
+
     public string RangeName => "Wildfire.MistTower.Street";
 
     internal bool TryLine(out Vector3Int start, out Vector3Int across)
@@ -36,20 +46,25 @@ public sealed class MistRange : BaseComponent, IBuildingWithRange
         return false;
     }
 
-    public IEnumerable<Vector3Int> GetBlocksInRange()
+    // Fallout needs terrain at the operator's level. A roof can support a
+    // path but cannot hold a soil deposit. Cutaways only affect the outline.
+    internal bool CanSpray(Vector3Int floor)
     {
-        if (!TryLine(out var first, out var direction)) yield break;
-        foreach (var p in _surfaces.GetGroundOrStackableBlocks(Columns(first, direction), true))
-            if (p.z == first.z) yield return p;
+        var head = floor + new Vector3Int(0, 0, 1);
+        return floor.z > 0 && _terrain.Contains(head) && _terrain.OnGround(floor) &&
+            !_terrain.Underground(head) && !_water.CellIsUnderwater(floor);
     }
 
-    private IEnumerable<Vector2Int> Columns(Vector3Int first, Vector3Int direction)
+    public IEnumerable<Vector3Int> GetBlocksInRange() =>
+        TryLine(out var first, out var across) ? VisibleStrip(first, across) : Array.Empty<Vector3Int>();
+
+    internal IEnumerable<Vector3Int> VisibleStrip(Vector3Int first, Vector3Int across)
     {
-        var size = _map.TotalSize;
+        if (first.z > _levels.MaxVisibleLevel) yield break;
         for (int i = 0; i < MistCurtain.Width; ++i)
         {
-            var p = first + i * direction;
-            if ((uint)p.x < size.x && (uint)p.y < size.y) yield return new Vector2Int(p.x, p.y);
+            var floor = first + across * i;
+            if (CanSpray(floor)) yield return floor;
         }
     }
 

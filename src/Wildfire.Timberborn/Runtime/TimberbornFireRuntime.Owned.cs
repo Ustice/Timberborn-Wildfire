@@ -1,4 +1,3 @@
-using Timberborn.WaterSystem;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireSafety;
 using System.Diagnostics;
@@ -76,7 +75,7 @@ public sealed partial class TimberbornFireRuntime
                     openingFire = -1;
                 }
                 ClearSiteAsh(dependencies.Water);
-                PrepareAir(dependencies.Water);
+                PrepareAir();
                 PreparingFireTick?.Invoke(preparedSystem);
             };
             if (saved is not null)
@@ -133,7 +132,7 @@ public sealed partial class TimberbornFireRuntime
         finally { _initializingGrid = null; }
     }
 
-    private void PrepareAir(IThreadSafeWaterMap water)
+    private void PrepareAir()
     {
         if (_ownedSession is not { } session) return;
         var simulator = session.Simulator;
@@ -150,7 +149,7 @@ public sealed partial class TimberbornFireRuntime
             return;
         }
         if (CurrentGrid() is not { } grid) return;
-        if (_towers.Count > 0) PrepareMist(steps, grid, water);
+        if (_towers.Count > 0) PrepareMist(steps, grid);
         if (_fans.Count > 0) PrepareFans(steps, grid);
     }
 
