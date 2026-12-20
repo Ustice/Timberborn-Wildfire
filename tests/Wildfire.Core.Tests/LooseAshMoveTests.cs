@@ -42,4 +42,16 @@ public sealed class LooseAshMoveTests
         Assert.Equal(1, first.Destination);
         Assert.Equal(3, LooseAshMove.Plan(Grid, _air, 2, 0, available.Contains)!.Value.Destination);
     }
+
+    [Fact]
+    public void BothCommandsFitTogetherAndWaitForOlderAshEdits()
+    {
+        var step = new FireSimStepCoordinator(8, 4);
+        Assert.True(step.CanQueueAshMoves(2));
+        step.RegisterChange(new FireSimChange(1, SetWater: 0));
+        Assert.False(step.CanQueueAshMoves(2));
+        Assert.True(step.CanQueueAshMoves(1));
+        step.RegisterChange(new FireSimChange(0, RemoveAsh: 1));
+        Assert.False(step.CanQueueAshMoves(1));
+    }
 }

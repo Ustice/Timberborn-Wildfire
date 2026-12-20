@@ -1,3 +1,4 @@
+using Timberborn.WaterSystem;
 using System.Linq.Expressions;
 using Wildfire.Timberborn.Resources;
 using Timberborn.BlockSystem;
@@ -30,6 +31,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
     private readonly ITimberbornFireSimulatorFactory _simulatorFactory;
     private readonly MapSize _mapSize;
     private readonly ITerrainService _terrainService;
+    private readonly IThreadSafeWaterMap _waterMap;
     private readonly ISoilMoistureService _soilMoistureService;
     private readonly IThreadSafeColumnTerrainMap _columns;
     private readonly ISoilContaminationService _soilContaminationService;
@@ -50,7 +52,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
         TimberbornFireRuntime runtime,
         ITimberbornFireSimulatorFactory simulatorFactory,
         MapSize mapSize,
-        ITerrainService terrainService,
+        ITerrainService terrainService, IThreadSafeWaterMap waterMap,
         ISoilMoistureService soilMoistureService, IThreadSafeColumnTerrainMap columns,
         ISoilContaminationService soilContaminationService,
         MapIndexService mapIndexService,
@@ -70,6 +72,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
         _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
         _simulatorFactory = simulatorFactory ?? throw new ArgumentNullException(nameof(simulatorFactory));
         _mapSize = mapSize ?? throw new ArgumentNullException(nameof(mapSize));
+        _waterMap = waterMap;
         _terrainService = terrainService ?? throw new ArgumentNullException(nameof(terrainService));
         _soilMoistureService = soilMoistureService ?? throw new ArgumentNullException(nameof(soilMoistureService));
         _soilContaminationService = soilContaminationService ?? throw new ArgumentNullException(nameof(soilContaminationService));
@@ -216,7 +219,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
         _logSink.Info(
             $"wildfire_timberborn_runtime_initialize_started width={grid.Width} height={grid.Height} depth={grid.Depth} {importResult.Summary.StatusToken}");
         _runtime.Initialize(grid, sources, importResult.MaterialFields, importResult.Summary, _simulatorFactory, bindings);
-        _runtime.AttachNativeFireInputs(() => providers.SelectMany(provider => provider.Import(grid).Sources), changedIds =>
+        _runtime.AttachNativeFireInputs(_waterMap, () => providers.SelectMany(provider => provider.Import(grid).Sources), changedIds =>
         {
             long started = Stopwatch.GetTimestamp();
             EntityComponent[] changedEntities = changedIds.Select(id => _entityRegistry.GetEntity(id))

@@ -1,3 +1,4 @@
+using Timberborn.WaterSystem;
 using Timberborn.BlockSystem;
 using UnityEngine;
 using Wildfire.Core;
@@ -15,7 +16,7 @@ public sealed partial class TimberbornFireRuntime
         if (block && !block.IsPreview && block.IsUnfinished) _ashSites.Add(block);
     }
 
-    private void ClearSiteAsh()
+    private void ClearSiteAsh(IThreadSafeWaterMap water)
     {
         if (_ashSites.Count == 0) return;
         if (!HasAshDeposits) { _ashSites.Clear(); return; }
@@ -41,7 +42,7 @@ public sealed partial class TimberbornFireRuntime
         foreach (int index in footprint)
         {
             if (!_ashFieldService.TryGetEntry(index, out var entry) || entry.LooseStrength <= 0 ||
-                !_onGround(index) || PackedCell.Water(field.Cells[index]) > 0) continue;
+                !_onGround(index) || water.CellIsUnderwater(Position(index))) continue;
             var cell = WildfireTransportFieldState.Unpack(field.TransportFields[index]);
             if (cell.Ash != entry.Strength || trips.Reserved(index, cell.AshContamination)) continue;
             var move = LooseAshMove.Plan(grid, field.TransportFields, index, (byte)entry.BoundStrength, Available);
@@ -55,10 +56,15 @@ public sealed partial class TimberbornFireRuntime
 
         bool Available(int index)
         {
-            if (footprint.Contains(index) || used.Contains(index) || PackedCell.Water(field.Cells[index]) > 0 ||
-                !_onGround(index)) return false;
+            if (footprint.Contains(index) || used.Contains(index) || !_onGround(index)) return false;
+            var tile = Position(index);
+            return !_blocks.AnyObjectAt(tile) && !water.CellIsUnderwater(tile);
+        }
+
+        Vector3Int Position(int index)
+        {
             var (x, y, z) = grid.FromIndex(index);
-            return !_blocks.AnyObjectAt(new Vector3Int(x, y, z));
+            return new Vector3Int(x, y, z);
         }
     }
 }
