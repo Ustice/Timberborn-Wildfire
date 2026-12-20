@@ -3452,3 +3452,18 @@ tiles beyond the first obstruction. Eleven entries had no prior probe.
 These samples cannot rule out an earlier turn at a junction or a longer
 route. We left ordinary Timberborn routing unchanged. The extra queries
 run only in the optional observer.
+
+### A staffed Fire Bell with nowhere nearby to fill a bucket
+
+On Mac Experimental 0.1.0.120, we reviewed one birch in range on a
+paused day 80 settlement. The keeper was present, the water pump
+permitted brigade duty and the bell had all three return slots free.
+Turning off tank backup left no qualifying pickup within 16 tiles.
+Only that review warned about water. The dialog still showed zero
+points outside response range.
+
+Changing permission in either direction while the dialog was open
+left the saved queue empty. The clock, fire field and water stocks
+held steady. A fresh confirmation with backup enabled queued one
+order. The birch caught on step 16321. This checks the planning
+warning and ignition, with no claim about a volunteer's route.

@@ -117,6 +117,8 @@ click it to review. Check that “Outside response range” shows zero.
 If the review says nobody is on watch, check working hours. Wait for
 the keeper to reach the bell or for the Warden’s shift to start.
 If the keeper has no brigade, allow brigade duty in the same district.
+If the bell has no nearby pickup, check the blue markers in Fire risk.
+Try allowing tank water as backup and review the same tree again.
 If a Warden is out of water, wait for a delivery and review again.
 Confirm that crews have a route and water. One pine can set a grove
 alight even across a gap. The preview can show only part of a forest.
