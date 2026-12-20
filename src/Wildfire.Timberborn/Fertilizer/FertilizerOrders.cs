@@ -14,6 +14,7 @@ internal sealed class FertilizerOrders
 
     private readonly Dictionary<int, Order> _pending = new();
     private int[]? _cells;
+    internal long Revision { get; private set; }
     internal IReadOnlyList<int> Cells => _cells ??= _pending.Keys.OrderBy(cell => cell).ToArray();
     internal bool Maintained(int cell) => _pending.TryGetValue(cell, out var order) && order.Maintained;
     internal byte Limit(int cell) => Maintained(cell) ? (byte)1 : (byte)3;
@@ -36,11 +37,16 @@ internal sealed class FertilizerOrders
         }
         else _pending.Add(cell, new Order { Maintained = maintain });
         // Converting a legacy order changes the visible area even at the same count.
-        _cells = null;
+        MarksChanged();
     }
     internal void Remove(int cell)
     {
-        if (_pending.Remove(cell)) _cells = null;
+        if (_pending.Remove(cell)) MarksChanged();
+    }
+    private void MarksChanged()
+    {
+        _cells = null;
+        Revision++;
     }
     internal Lease? TryClaim(int cell)
     {

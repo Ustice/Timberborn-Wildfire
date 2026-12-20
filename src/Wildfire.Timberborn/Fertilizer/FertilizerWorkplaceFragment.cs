@@ -1,6 +1,5 @@
 using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
-using Timberborn.BuildingsNavigation;
 using Timberborn.EntityPanelSystem;
 using Timberborn.GameDistricts;
 using Timberborn.InventorySystem;
@@ -87,15 +86,14 @@ public sealed class FertilizerWorkplaceFragment : IEntityPanelFragment
     {
         if (_designations.FertilizeDesignationCount == 0 || !_runtime.IsWildfireEnabled() ||
             _runtime.InitializedGrid is not { } grid ||
-            planter.GetComponent<BuildingTerrainRange>() is not { } area) return null;
-        var range = area.GetRange();
+            planter.GetComponent<FertilizerDesignationWorkplaceBehavior>() is not { } work) return null;
+        var plots = work.LocalPlots(grid);
         int count = 0, trips = 0, due = 0;
-        foreach (int cell in _designations.Orders.Cells)
+        for (int i = 0; i < plots.Count; i++)
         {
-            if ((uint)cell >= grid.CellCount) continue;
+            int cell = plots[i];
             var (x, y, z) = grid.FromIndex(cell);
             var point = new Vector3Int(x, y, z);
-            if (!range.Contains(point)) continue;
             var plant = _blocks.GetBottomObjectComponentAt<Plantable>(point);
             string? species = plant?.GetComponent<PlantableSpec>()?.TemplateName ?? _planting.GetResourceAt(point);
             if (species is null || !planter.CanPlant(species)) continue;

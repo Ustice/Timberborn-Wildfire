@@ -17,7 +17,7 @@ using Wildfire.Timberborn.Tools;
 namespace Wildfire.Timberborn.Fertilizer;
 
 /// <summary>A marked plant offers one physical trip to its farmer or forester, with a bounded retry interval.</summary>
-public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, IAwakableComponent, IUpdatableComponent
+public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, IAwakableComponent, IUpdatableComponent, IFinishedStateListener
 {
     private readonly TimberbornFertilizeDesignationService _designations;
     private readonly TimberbornFireRuntime _runtime;
@@ -26,6 +26,8 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
     private readonly PlantingService _planting;
     private NativePlanting? _finder;
     private Workplace _workplace = null!;
+    private BuildingTerrainRange? _area;
+    private FertilizerPlots _plots = null!;
     private float _nextSearchDay;
     private string? _lastWait;
     private readonly List<Inventory> _sources = new();
@@ -36,7 +38,18 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
     {
         _workplace = GetComponent<Workplace>();
         _finder = NativePlanting.For(_workplace);
+        _plots = new(_designations.Orders);
+        _area = GetComponent<BuildingTerrainRange>();
+        if (_area is not null) _area.RangeChanged += (_, _) => _plots.Invalidate();
     }
+
+    // Native range changes on completion do not raise RangeChanged.
+    public void OnEnterFinishedState() => _plots.Invalidate();
+    public void OnExitFinishedState() => _plots.Invalidate();
+
+    internal IReadOnlyList<int> LocalPlots(FireGrid grid) =>
+        _area is null ? Array.Empty<int>() : _plots.InRange(grid, _area.GetRange());
+
     public void Update() => TimberbornWorkplaceBehaviors.PrioritizeRoutine(_workplace, this);
     public override Decision Decide(BehaviorAgent agent)
     {
@@ -69,6 +82,9 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
             trip = new PlantingTrip(_planting, _finder, spot);
         }
 
+        var plots = trip is null ? LocalPlots(grid) : Array.Empty<int>();
+        if (trip is null && plots.Count == 0) return Wait("no_eligible_trip");
+
         _sources.Clear();
         if (satchel.Loaded)
         {
@@ -83,7 +99,7 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         }
         if (_sources.Count == 0) return Wait("no_source_stock");
 
-        bool launched = trip is null ? VisitGrowingPlant(executor, grid) :
+        bool launched = trip is null ? VisitGrowingPlant(executor, grid, plots) :
             Launch(executor, grid.ToIndex(trip.Ground.x, trip.Ground.y, trip.Ground.z), null, trip);
         _sources.Clear();
         if (!launched) return Wait("no_eligible_trip");
@@ -92,16 +108,15 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         return agent.GetComponent<FertilizerBehavior>().Own(executor);
     }
 
-    private bool VisitGrowingPlant(FertilizerExecutor executor, FireGrid grid)
+    private bool VisitGrowingPlant(FertilizerExecutor executor, FireGrid grid, IReadOnlyList<int> plots)
     {
-        var range = _workplace.GetComponent<BuildingTerrainRange>().GetRange();
         var planter = _workplace.GetComponent<PlanterBuilding>();
-        foreach (int cell in _designations.Orders.Cells)
+        for (int i = 0; i < plots.Count; i++)
         {
-            if ((uint)cell >= grid.CellCount || !_runtime.CanAcceptFertileAsh(cell, _designations.Orders.Limit(cell))) continue;
+            int cell = plots[i];
+            if (!_runtime.CanAcceptFertileAsh(cell, _designations.Orders.Limit(cell))) continue;
             var (x, y, z) = grid.FromIndex(cell);
             var position = new Vector3Int(x, y, z);
-            if (!range.Contains(position)) continue;
             var plant = _blocks.GetBottomObjectComponentAt<Plantable>(position);
             if (plant?.GetComponent<Growable>()?.GrowthInProgress != true ||
                 plant.GetComponent<PlantableSpec>() is not { } spec || !planter.CanPlant(spec.TemplateName)) continue;
