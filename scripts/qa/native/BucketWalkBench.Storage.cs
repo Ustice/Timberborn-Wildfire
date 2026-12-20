@@ -37,7 +37,13 @@ internal sealed partial class BucketWalkBench
         var coverage = new FireResponseCoverage();
         coverage.Bells.Add(bell);
         var plan = new PlannedBurn(new[] { new BurnSite(target, fire) }, 0, 0, 0, 0, 0, 0, default, false);
-        var review = coverage.Review(ResponseBoard.Grid, plan);
+        // The runner already has a shore option in this scenario. Only the
+        // ability to return a bucket should depend on the tank being spared.
+        var review = coverage.Review(ResponseBoard.Grid, plan, (station, targets) =>
+        {
+            Require(station == bell && targets.SetEquals(new[] { target }), "Wrong water survey exclusions");
+            return true;
+        });
         Require(review == plan || review == plan with { SitesWithoutBucketStorage = 1 },
             "Unexpected change outside the storage review");
         return review.SitesWithoutBucketStorage == 0;
