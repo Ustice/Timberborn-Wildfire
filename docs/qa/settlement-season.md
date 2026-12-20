@@ -3738,3 +3738,23 @@ retained its original day and each older pile advanced its decay date
 once. This exercises a save during the short interval before settlement.
 The ages and day fraction were set on a private copy to reach that
 interval without waiting fifteen days.
+
+### December 20 · Ash and heat marks in changing light
+
+The Mac visual comparison kept the same 522 heat marks, terrain, camera
+poses, resolution, wood textures and simulation as .126. Each pair used
+the same time of day. Only the ground shader bundle differed. At dawn
+the terrain cracks remained visible between pale drifts around the factory.
+At night the ash picked up the blue light. The level 4 cutaway was clear
+in both pairs. These checks used a paused scene.
+
+In the Iron Teeth farm replay the worked square remained brown and the
+fresh deposits were pale and green. The new shader and .126 produced
+identical saved fire states, field orders and clocks at steps 2380 and
+2385. The separate tree and building texture experiments remain private.
+
+An Iron Teeth flag with its initial plant cache cleared took three trips
+at default priority. Ground ash fell from 41 to 38 and all three units
+reached the flag. The idle warning stayed off during those trips. It
+appeared after the last available deposit was collected and cleared when
+plant work resumed. The gatherer also produced three berries.

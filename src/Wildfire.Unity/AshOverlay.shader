@@ -34,6 +34,16 @@ Shader "Wildfire/AshOverlay"
             #pragma fragment frag
             #include "UnityCG.cginc"
 
+            half4 _MainLightColor;
+
+            // Every ground plane faces up. Sample the main light and ambient
+            // sky once per vertex, with a cool minimum for moonlit ground.
+            float3 GroundLight()
+            {
+                float3 sky = max(0.0, ShadeSH9(float4(0,1,0,1)));
+                return clamp(.91 * _MainLightColor.rgb + .55 * sky, float3(.31,.40,.63), 1.);
+            }
+
             sampler2D _AshTex;
             sampler2D _MaskTex;
             StructuredBuffer<uint> _CompanionFields;
@@ -89,7 +99,7 @@ Shader "Wildfire/AshOverlay"
                 float2 uv : TEXCOORD0;
                 float2 uv2 : TEXCOORD1;
                 float3 worldPos : TEXCOORD2;
-                float4 fireData : TEXCOORD3;
+                float4 effectData : TEXCOORD3;
             };
 
             uint CompanionIndex(int x, int y, int z)
@@ -307,7 +317,6 @@ Shader "Wildfire/AshOverlay"
                 o.color = v.color;
                 o.uv = v.uv;
                 o.uv2 = v.uv2;
-                o.fireData = 0.0;
                 float3 objectPosition = v.vertex.xyz;
                 if (IsMarker(v.uv2.y, BufferFireMarker) > 0.5)
                 {
@@ -344,7 +353,7 @@ Shader "Wildfire/AshOverlay"
                         region.PositionAndRadius.z + rotated.y * baseWidth);
                     objectPosition = active ? objectPosition : float3(0.0, 0.0, 0.0);
                     o.color = float4(intensity, radius, seed, active ? 1.0 : 0.0);
-                    o.fireData = float4(intensity, seed, sparkEligible, active ? 1.0 : 0.0);
+                    o.effectData = float4(intensity, seed, sparkEligible, active ? 1.0 : 0.0);
                     o.worldPos = objectPosition;
                     o.vertex = UnityObjectToClipPos(float4(objectPosition, 1.0));
                     return o;
@@ -383,12 +392,13 @@ Shader "Wildfire/AshOverlay"
                         region.PositionAndRadius.z + v.vertex.z * scale + downwind.y * windDrift);
                     objectPosition = active ? objectPosition : float3(0.0, 0.0, 0.0);
                     o.color = float4(intensity, contamination, seed, active ? fade : 0.0);
-                    o.fireData = float4(isSteam ? 2.0 : 1.0, seed, fade, active ? 1.0 : 0.0);
+                    o.effectData = float4(isSteam ? 2.0 : 1.0, seed, fade, active ? 1.0 : 0.0);
                     o.worldPos = objectPosition;
                     o.vertex = UnityObjectToClipPos(float4(objectPosition, 1.0));
                     return o;
                 }
 
+                o.effectData = float4(GroundLight(), 0.0);
                 // Each ground quad has one integral level. Collapse hidden
                 // quads before rasterization, including worked soil and roots.
                 o.vertex = v.uv2.y > _MaxVisibleLevel ? float4(0, 0, 0, 1) : UnityObjectToClipPos(v.vertex);
@@ -402,8 +412,8 @@ Shader "Wildfire/AshOverlay"
                 {
                     clip(i.color.a - 0.001);
                     float intensity = saturate(i.color.r);
-                    float seed = saturate(i.fireData.y);
-                    float sparkEligible = saturate(i.fireData.z);
+                    float seed = saturate(i.effectData.y);
+                    float sparkEligible = saturate(i.effectData.z);
                     float height = saturate(i.uv.y);
                     float edge = 1.0 - smoothstep(0.48, 0.82, abs(i.uv.x - 0.5));
                     float3 dualMasks = FireDualMaskData(i.uv, height, seed, intensity);
@@ -429,7 +439,7 @@ Shader "Wildfire/AshOverlay"
                 if (IsMarker(i.uv2.y, BufferSmokePuffMarker) > 0.5 || IsMarker(i.uv2.y, BufferSteamPuffMarker) > 0.5)
                 {
                     clip(i.color.a - 0.001);
-                    bool isSteam = i.fireData.x > 1.5;
+                    bool isSteam = i.effectData.x > 1.5;
                     float intensity = saturate(i.color.r);
                     float contamination = isSteam ? 0.0 : saturate(i.color.g);
                     float seed = saturate(i.color.b);
@@ -516,11 +526,19 @@ Shader "Wildfire/AshOverlay"
                     float grain = tex2D(_AshTex, i.uv * 1.8).r;
                     float breakup = tex2D(_MaskTex, i.uv * 2.3).r;
                     float dose = saturate(i.color.b);
-                    float edge = length(root) + (breakup - 0.5) * 0.28;
-                    float scar = (1.0 - smoothstep(0.43, 0.96, edge)) *
-                        (1.0 - smoothstep(0.88, 1.0, max(root.x, root.y)));
-                    float3 charcoal = lerp(float3(0.017, 0.012, 0.011), float3(0.105, 0.063, 0.035), grain);
-                    return fixed4(charcoal, scar * _MaxOpacity * sqrt(dose));
+                    // Align the bare patches across adjacent roots so that
+                    // overlapping glazes leave some ground texture showing.
+                    float flecks = tex2D(_MaskTex, i.uv * float2(5.3, 4.7) + .32).r;
+                    float stain = smoothstep(.21, .77, 0.65 * breakup + .35 * flecks);
+                    float edge = length(root) + (breakup - .50) * .28;
+                    float scar = (1.0 - smoothstep(.44, .91 + .18 * dose, edge)) *
+                        (1.0 - smoothstep(.84, 1.0, max(root.x, root.y)));
+                    float charred = smoothstep(.24, .94, dose) * (.52 + .48 * stain);
+                    float3 umber = float3(.27,.17,.11);
+                    float3 coal = float3(.105,.094,.096);
+                    float3 tint = lerp(umber, coal, charred) * (.74 + .54 * grain);
+                    float density = lerp(.24, .79, stain) * (.78 + .26 * flecks);
+                    return fixed4(tint * i.effectData.rgb, scar * _MaxOpacity * sqrt(dose) * density);
                 }
 
                 // An applied dose covers the tile corner to corner. Loose fallout
@@ -529,25 +547,33 @@ Shader "Wildfire/AshOverlay"
                 {
                     float grain = tex2D(_AshTex, i.uv).r;
                     float3 soil = lerp(float3(0.14, 0.065, 0.025), float3(0.38, 0.22, 0.085), grain);
-                    return fixed4(soil, saturate(_MaxOpacity * 0.73));
+                    return fixed4(soil * i.effectData.rgb, saturate(_MaxOpacity * 0.73));
                 }
 
+                // Compute the gradients before skipping empty pixels. A quad
+                // spans a whole level, even if only one tile holds ash.
+                float2 dx = ddx(i.uv);
+                float2 dy = ddy(i.uv);
                 bool useCompanionAsh = _UseCompanionAsh > 0.5 && i.uv2.x >= 0.0;
-                float2 companionAsh = useCompanionAsh
+                float2 deposit = useCompanionAsh
                     ? FeatheredCompanionAsh(i.worldPos, (int)floor(i.uv2.y + 0.5))
                     : float2(saturate(i.color.a), 0.0);
-                float ash = saturate(companionAsh.x);
-                fixed4 ashTexel = tex2D(_AshTex, i.uv);
-                float mask = tex2D(_MaskTex, i.uv).r;
-                float targetCoverage = CoverageForAsh(ash);
-                float threshold = 1.0 - targetCoverage;
-                float coverage = targetCoverage <= 0.0
-                    ? 0.0
-                    : smoothstep(threshold - _CoverageSoftness, threshold + _CoverageSoftness, mask);
-                // Pale mineral ash contrasts with the charcoal on burned plants and timber.
-                float3 visibleAsh = lerp(float3(0.46, 0.45, 0.42), float3(0.94, 0.93, 0.89), ashTexel.r);
-                visibleAsh *= lerp(1.0, float3(0.46, 0.61, 0.19), saturate(companionAsh.y));
-                return fixed4(visibleAsh, saturate(coverage * _MaxOpacity));
+                UNITY_BRANCH
+                if (deposit.x <= 0.0) return 0.0;
+
+                float ash = tex2Dgrad(_AshTex, i.uv, dx, dy).r;
+                float mask = tex2Dgrad(_MaskTex, i.uv, dx, dy).r;
+                // Keep sparse deposits visible. Leave gaps in deeper drifts
+                // to show the heat scar and underlying terrain.
+                float2 scale = float2(3.8, 2.4);
+                float gaps = tex2Dgrad(_MaskTex, i.uv * scale + float2(.29, .43), dx * scale, dy * scale).r;
+                float depth = smoothstep(.33, 1.0, deposit.x);
+                float threshold = 1.0 - CoverageForAsh(deposit.x) * lerp(1.0, .87, depth) + (.5 - gaps) * .30;
+                float coverage = smoothstep(threshold - _CoverageSoftness, threshold + _CoverageSoftness, mask);
+                float opacity = lerp(.65, 1.0, smoothstep(.17, .69, gaps));
+                float3 mineral = lerp(float3(.49, .45, .42), float3(.92, .90, .83), ash);
+                mineral *= lerp(1.0, float3(.46, .61, .19), saturate(deposit.y));
+                return fixed4(mineral * i.effectData.rgb, saturate(coverage * _MaxOpacity * opacity));
             }
             ENDCG
         }

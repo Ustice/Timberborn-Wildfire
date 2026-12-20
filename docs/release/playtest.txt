@@ -177,6 +177,12 @@ height controls how far it opens. It does not guarantee a reserve.
 
 After the smoke clears
 
+Look at the same burned patch in daylight and at night. Can you tell
+pale ash from the darker scorch marks at settlement zoom? Look for a
+green tint on contaminated ash and a full brown square under a plant
+after a farmer applies fertilizer. Lower the visible level below the
+burn and check that the marks disappear with the ground.
+
 Click loose ash on bare ground. Check the amount and decay timer in
 the side panel. Use the eye to find that tile again. Scorched ground
 can stay dark after you clear a stump. The heat stain fades over time.
