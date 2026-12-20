@@ -122,12 +122,14 @@ In an Iron Teeth colony, a controlled smoke patch moved across the direct path a
 Folktails emphasize prevention. Iron Teeth emphasize suppression.
 
 - **Folktails** can build a Misting Tower in Water for 100 science, 15 logs and 8 planks. Its operator fetches up to four water when the tank is empty. The district reserve applies to both refilling and starting a spray. Keep water available at a public source and check that the operator has returned to the tower.
-- **Iron Teeth** powered fans are planned. Track the plume at the outlet. Test whether a route opens at the cost of pushing smoke into another neighborhood. Filters that capture ash are an open idea. If tested, account for collected material and full storage.
+- **Iron Teeth** have a Smoke Fan prototype in Power. It draws 50 HP and blows at head height along a strip up to seven tiles long. A wall or water at that height stops the strip. Aim across a busy path toward open ground. The next road can become unsafe as the first one clears. Filters that collect ash remain an open idea.
 - **Emberpelts** should tolerate more smoke. No dedicated building is planned yet. Decide separately how much protection extends to toxic exposure.
 
 The [first street comparison](qa/settlement-season.md#december-15--where-the-smoke-goes) favors showing the outlet in the fan placement preview. A short, strong push can transfer the entire hazard to a junction. Try aiming across a road toward an unoccupied tile and compare the risk along the whole route. Mist needs a visible fallout footprint, particularly near farms. These are experimental designs.
 
 With [repeated smoke](qa/settlement-season.md#december-18--repeated-smoke-on-a-street), a gentle fan kept a clean-smoke street open throughout the trial. With contaminated smoke the median longest opening was just two fire steps. In the [volunteer replay](qa/settlement-season.md#december-18--can-a-volunteer-finish-the-crossing), pushing toxic smoke toward the farther junction let more workers start but fewer finish. Show where the air goes and check the return route too.
+
+At full power the [fan](../src/Wildfire.Core/FanDraft.cs) shifts up to two density bands from each tile to its neighbor before wind and decay. It preserves the contamination of each parcel. A full outlet backs up the flow. With insufficient power the fan saves fractional progress across steps. The [shared wheel and crossing checks](../scripts/qa/season/README.md#iron-teeth-smoke-fan) still need in-game validation.
 
 The Misting Tower covers a six-tile strip across its entrance. Heat or smoke that can settle triggers one spray when the operator is on duty inside the tower. One water wets the exposed strip and leaves droplets for three fire steps, including the first. The cloud finishes even if the shift ends or the game reloads. Each column can settle up to two deposits, each converting two units of overhead smoke to one ash of the same contamination. A full pile, protected soil, another ash grade or a gatherer's claim can prevent fallout. Clear the street to keep it working.
 
