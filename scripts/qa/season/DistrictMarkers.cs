@@ -21,8 +21,10 @@ internal static class DistrictMarkers
         var hot = new HashSet<string> { loc.T("Wildfire.Status.Hot"), loc.T("Wildfire.Status.GateHot"),
             loc.T("Wildfire.Status.PathHot") };
         var repair = new HashSet<string> { loc.T("Wildfire.Status.Damage"), loc.T("Wildfire.Status.GateDamage") };
-        int heat = 0, damage = 0, paths = 0, heatIcons = 0, damageIcons = 0;
-        var icons = new List<(int X, int Y, bool Hot)>();
+        int heat = 0, damage = 0, paths = 0;
+        var hotSpots = new List<(int X, int Y)>();
+        var repairSites = new HashSet<(int X, int Y)>();
+        var repairPins = new HashSet<(int X, int Y)>();
         foreach (var entity in registry.Entities)
         {
             if (entity.Deleted || !entity.Initialized || !entity.TryGetComponent<OwnedStructureFireStatus>(out var owner)) continue;
@@ -42,19 +44,26 @@ internal static class DistrictMarkers
                     paths++;
                     continue;
                 }
-                if (isHot) heat++; else damage++;
-                if (!status.ShowFloatingIcon) continue;
                 var p = entity.GetComponent<BlockObject>().Coordinates;
-                foreach (var icon in icons)
-                    if (icon.Hot == isHot && Math.Abs(p.x - icon.X) < 4 && Math.Abs(p.y - icon.Y) < 4)
-                        throw new InvalidDataException("Crowded structure warnings");
-                icons.Add((p.x, p.y, isHot));
-                if (isHot) heatIcons++; else damageIcons++;
+                if (!isHot)
+                {
+                    damage++;
+                    repairSites.Add((p.x, p.y));
+                    if (status.ShowFloatingIcon && !repairPins.Add((p.x, p.y)))
+                        throw new InvalidDataException("Duplicate repair icon on stacked buildings");
+                    continue;
+                }
+                heat++;
+                if (!status.ShowFloatingIcon) continue;
+                foreach (var icon in hotSpots)
+                    if (Math.Abs(p.x - icon.X) < 4 && Math.Abs(p.y - icon.Y) < 4)
+                        throw new InvalidDataException("Crowded heat warnings");
+                hotSpots.Add((p.x, p.y));
             }
             if (count != (closed ? 1 : 0)) throw new InvalidDataException("Missing or duplicate structure status");
         }
-        if ((heat > 0 && heatIcons == 0) || (damage > 0 && damageIcons == 0))
+        if ((heat > 0 && hotSpots.Count == 0) || !repairSites.SetEquals(repairPins))
             throw new InvalidDataException("No marker for active district warnings");
-        UnityEngine.Debug.Log($"DISTRICT markers tick={tick} hot={heat} icons={heatIcons} repair={damage} icons={damageIcons} paths={paths}");
+        UnityEngine.Debug.Log($"DISTRICT markers tick={tick} hot={heat} icons={hotSpots.Count} repair={damage} icons={repairPins.Count} paths={paths}");
     }
 }
