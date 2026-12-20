@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="256" viewBox="0 0 56 56">
+  <defs>
+    <g id="tower" fill="none" stroke="currentColor" stroke-width="1.95" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M9 15 Q19 12 26 4 H30 Q37 12 47 15 Z M14 16 V30 H42 V16 M15 20 H41 M11 26 H45 M17 31 L13 49 M39 31 L43 49 M16 35 L24 42 M40 35 L32 42 M9 49 H47"/>
+      <path d="M28 32 Q19 42 28 44 Q37 42 28 32Z" fill="currentColor"/>
+      <path d="M8 28 L5 30 M11 32 L9 36 M48 28 L51 30 M45 32 L47 36 M7 53 L9 51 M14 53 L16 51 M21 53 L23 51 M28 53 L30 51 M35 53 L37 51 M42 53 L44 51" stroke-width="2.5"/>
+    </g>
+  </defs>
+  <use xlink:href="#tower" color="#201608" opacity=".88" y="1.8"/>
+  <use xlink:href="#tower" color="#e5c581"/>
+</svg>
