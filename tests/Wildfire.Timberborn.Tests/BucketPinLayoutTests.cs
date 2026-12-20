@@ -5,6 +5,16 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class BucketPinLayoutTests
 {
     [Fact]
+    public void AFullCrewAndThreeIndependentReturnsFitAtOneEntrance()
+    {
+        var pins = Enumerable.Range(0, 6).Select(i => new BucketPinLayout(0, 100, i >= 3)).ToArray();
+        var centers = new float[pins.Length];
+        Assert.True(BucketPinLayout.TrySpread(pins, centers, 800));
+        Assert.Equal(new float[] { 16, 53, 90, 127, 164, 201 }, centers);
+        Assert.Equal(new[] { false, false, false, true, true, true }, pins.Select(p => p.Full));
+    }
+
+    [Fact]
     public void OverlappingVolunteersRemainDistinctAndCenteredOnTheirSharedPosition()
     {
         BucketPinLayout[] pins = [new(200, 60, false), new(200, 60, true), new(200, 60, false)];

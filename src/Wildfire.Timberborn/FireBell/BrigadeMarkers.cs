@@ -63,7 +63,8 @@ public sealed class BrigadeMarkers
         if (_crew.Count == 0) { Trim(0); return; }
         var camera = Camera.main;
         int count = 0;
-        Span<BucketPinLayout> positions = stackalloc BucketPinLayout[FireBellStation.BrigadeLimit];
+        // Up to three active runners and one independent return per storage slot.
+        Span<BucketPinLayout> positions = stackalloc BucketPinLayout[_crew.Count];
         foreach (var (actor, duty) in _crew)
         {
             if (!actor) continue;
@@ -73,7 +74,7 @@ public sealed class BrigadeMarkers
             if (feet.y > _levels.MaxVisibleLevel) continue;
             var point = camera.WorldToViewportPoint(feet + Vector3.up * .72f);
             if (point.z <= 0 || point.x is < 0 or > 1 || point.y is < 0 or > 1) continue;
-            if (count == positions.Length || Pin(count).parent is not { } parent) break;
+            if (Pin(count).parent is not { } parent) break;
             var size = parent.contentRect.size;
             positions[count++] = new(point.x * size.x, (1 - point.y) * size.y, duty.Full());
         }

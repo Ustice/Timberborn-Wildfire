@@ -213,8 +213,12 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         if (state.Closure is null)
             status += "\n" + _loc.T("Wildfire.FireBell.Staffed", state.Staffing.Staffed, state.Staffing.Participants);
         if (state.Returns is { } water && (state.Closure is null || water > 0))
-            status += (state.Closure is null ? " · " : "\n") +
-                _loc.T("Wildfire.FireBell.Returns", water, FireBellStation.BrigadeLimit);
+        {
+            status += state.Closure is null ? " · " : "\n";
+            status += response.Incoming > 0
+                ? _loc.T("Wildfire.FireBell.Incoming", water, FireBellStation.BrigadeLimit, response.Incoming)
+                : _loc.T("Wildfire.FireBell.Returns", water, FireBellStation.BrigadeLimit);
+        }
         return status;
     }
 }

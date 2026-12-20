@@ -12,6 +12,10 @@ internal sealed class PendingWaterReturns
 {
     private readonly Dictionary<BorrowedDutyExecutor, Inventory> _walking = new();
 
+    // A selected store can inspect just the walks in progress without
+    // copying the ledger or polling every beaver in the district.
+    public Dictionary<BorrowedDutyExecutor, Inventory>.Enumerator GetEnumerator() => _walking.GetEnumerator();
+
     internal bool HasRoom(Inventory destination)
     {
         int free = destination.UnreservedCapacity(WardenEquipment.WaterId);

@@ -99,6 +99,9 @@ fills up, let the district use the water or add a tank set to Water.
 During the fire, select the bell. Look for bucket markers above the
 volunteers. Blue means the bucket holds water. Compare the active trips
 with the markers. “Water at bell” counts only water stored in that bell.
+An extra (+1) means a volunteer is bringing one bucket back here. Save
+and reload during the walk. Check that the blue marker returns when
+the worker resumes the trip and disappears after the deposit.
 Click “Show volunteer” to find a runner. Can you tell when they fill the
 bucket, throw the water or bring it back? If unsafe heat closes the bell,
 check Heat view.

@@ -144,7 +144,7 @@ uninterrupted run had one extra newly sprouted birch, 33 tiles away
 on the map’s Y axis. Its base was the only different fuel cell.
 The delivery comparison reports these births separately and requires a
 new native sapling on a previously empty, cold, dry tile outside the
-incident. Transport must match exactly. The paused return trial still
+incident. Transport must match exactly. The ordinary paused return trial still
 requires identical fields under steady wind.
 
 With the revised warning on the same kit, selecting the staffed bell
@@ -193,6 +193,22 @@ singleton in addition to the tank and wind changes above. It keeps the
 district, bell, workers and fuel sources. The observer checks that the pine
 starts cold and requests one conditional ignition. Check for new-world
 initialization, then saved-world initialization on reload.
+
+Set `WILDFIRE_BELL_INCOMING=1` for the `resume` and `held` commands
+to inspect the receiving bell. While the volunteer has a loaded return
+route, the observer selects that bell, checks the incoming count and a
+single blue pin, then uses **Show volunteer** to find the same beaver.
+The `resume` branch also checks that the button, pin and incoming count
+clear after one Water arrives. Keep the local captures private.
+
+This extra UI review pauses the game twice. In two fresh comparisons
+Timberborn grew a distant pine on only one side, once in the control
+and once in the restart. The review reports raw differences before
+checking them. For this review of a fresh start only, a cold, empty
+tile may gain the exact fuel bits of a new distant pine or birch in
+the native save. Its water must match the checkpoint in both runs.
+All transport cells still have to agree. Leave the option off to run
+the original exact comparison.
 
 On Mac Experimental 1.1.2.9 with playtest 0.1.0.39 the worker had a paid
 bucket at step 9. Both runs ended at step 25 with one Water in the bell,

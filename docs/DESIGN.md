@@ -83,6 +83,8 @@ At the bank, check that the chosen destination can still accept returns. A tank 
 
 When returning unused water, volunteers and former Wardens count other return trips already headed for each tank. If only one spot is free, the next worker can look elsewhere. Haulers can still take the space. Only a worker at the entrance can reserve it for a deposit. After loading a save, workers plan their returns again.
 
+The receiving Fire Bell shows incoming buckets in parentheses beside stored water. A volunteer on a separate return trip has a full bucket marker and can be followed from that bell, including after a reload or a change of destination. These trips leave the three brigade places free. A worker still waiting for a route shows the bucket only when selected.
+
 Both factions need safe access, finite water, sensible retreat and a way to return unused supplies and resume work. A successful trip matters if it changes what survives.
 
 **Burns and Wet Fur.** A beaver in direct contact with a fueled flame for two consecutive fire steps suffers a native Injury. Wet Fur or Warden gear buys one extra step under continuous exposure. They do not stack. Gear stays on during a response and while bringing back the tank. Wardens still avoid unsafe routes. A regular shower helps just as much as a soapy one. Leaving the flame breaks the sequence. Both the foot and head cells count. Nearby heat can close a route without causing a burn. Smoke, contamination and retreat rules still apply. Test these timings against different colony layouts before release.

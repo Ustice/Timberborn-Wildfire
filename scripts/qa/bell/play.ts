@@ -43,6 +43,9 @@ function steady(operation: "verify" | "create", file: string, fixture: "bell" | 
 
 const control = id ? join(layout.runs, id) : undefined;
 const delivery = command === "delivery" || (control !== undefined && existsSync(join(control, "delivery")));
+const incoming = Bun.env.WILDFIRE_BELL_INCOMING === "1";
+if (incoming && (delivery || !["resume", "held"].includes(mode) || Bun.env.WILDFIRE_GEAR_REVIEW === "1"))
+  throw new Error("Review incoming water on a returned bucket with resume or held");
 if (delivery && replay && (mode !== "resume" || Bun.env.WILDFIRE_GEAR_REVIEW === "1"))
   throw new Error("Use resume alone with a delivery checkpoint");
 let source = original;
@@ -74,7 +77,8 @@ if (control && mode === "held") {
   if (entries.length !== 1 || /Exception:|Shader error|BELL failed/.test(log)) throw new Error("Missing clean checkpoint");
   remaining -= Number(entries[0]![1]);
   if (!(remaining > 0 && remaining < 25)) throw new Error("Invalid remaining time");
-  if (mode !== "resume" && !existsSync(join(control, "shore"))) throw new Error("Expected a shore trial");
+  if ((mode !== "resume" || incoming) && !existsSync(join(control, "shore")))
+    throw new Error("Expected a shore trial");
   source = join(control, delivery ? "delivery.timber" : mode === "salvage" ? "after.timber" : "return.timber");
   digest = checksum(source);
 }
@@ -94,6 +98,7 @@ if (command === "steady" || shore) {
   if (checksum(copy) !== digest) throw new Error("Fixture copy differs");
 }
 writeFileSync(join(path, "bell"), mode);
+if (incoming) writeFileSync(join(path, "incoming"), "1");
 if (delivery) writeFileSync(join(path, "delivery"), "review");
 if (film) writeFileSync(join(path, "film"), "review");
 if (workplace) writeFileSync(join(path, "workplace"), "review");

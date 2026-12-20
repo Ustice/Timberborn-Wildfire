@@ -162,6 +162,7 @@ Wildfire.FireBell.BankMissing,No pickup within {0} tiles. Water must be deeper t
 Wildfire.FireBell.BankUnavailable,Cannot check nearby banks right now.,
 Wildfire.FireBell.Keepers,Keepers assigned: {0}/{1}.,
 Wildfire.FireBell.Returns,Water at bell {0}/{1},
+Wildfire.FireBell.Incoming,Water at bell {0}/{1} (+{2}),
 Wildfire.FireBell.IntakeName,Brigade water intake,
 Wildfire.FireBell.IntakeDescription,Shared river pickup point. Building here replaces the intake; carried water remains with its worker.,
 Wildfire.FireBell.Coverage,Range · {0} tiles    Crew limit · {1}. Volunteers need safe routes to water and fire.,

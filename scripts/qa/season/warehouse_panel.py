@@ -71,7 +71,8 @@ def check_reserve(log, closing, deposits):
     bell, = [e for e in closing if e["Template"] == "Wildfire.FireBell.Folktails"]
     reserve = bell["Components"].get("Inventory:Wildfire.BucketReturns", {})
     goods = reserve.get("Storage", {}).get("Goods", [])
-    displayed = re.findall(r"^WAREHOUSE_PANEL .*(?:Water at bell|Returned water(?: at the bell ·)?) ([0-3])/3(?: /|$)", log, re.M)
+    displayed = re.findall(r"^WAREHOUSE_PANEL .*(?:Water at bell|Returned water(?: at the bell ·)?) "
+                           r"([0-3])/3(?: \(\+[1-3]\))?(?: /|$)", log, re.M)
     require(displayed and displayed[0] == "0", "Missing empty bell at opening")
     water = int(displayed[-1])
     require(water <= deposits and goods == ([{"Good": "Water", "Amount": water}] if water else []),

@@ -128,7 +128,28 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             priority = duty;
             if (priority == BucketDuty.Deliver) break;
         }
-        return best;
+        if (priority >= BucketDuty.ReturnWater) return best;
+        return IncomingBuckets(bell, null).First ?? best;
+    }
+
+    // The receiving bell may be a replacement. Only a live walk to this
+    // inventory counts. A held bucket with no route stays on the worker.
+    private (int Count, BorrowedDutyExecutor? First) IncomingBuckets(FireBellStation bell,
+        List<(BorrowedDutyExecutor Actor, BucketDuty Duty)>? pins)
+    {
+        int count = 0;
+        BorrowedDutyExecutor? first = null;
+        foreach (var (actor, destination) in _resources.WaterReturns)
+        {
+            if (!ReferenceEquals(destination, bell.Returns) || !actor || actor.CurrentBucketDuty != BucketDuty.ReturnWater)
+                continue;
+            first ??= actor;
+            count++;
+            // A cancelled trip can still be in the crew until the next survey.
+            if (pins is not null && (!_active.TryGetValue(actor, out var station) || !ReferenceEquals(station, bell)))
+                pins.Add((actor, BucketDuty.ReturnWater));
+        }
+        return (count, first);
     }
 
     // A selected bell gathers pins in the same pass as the trip report.
@@ -158,7 +179,12 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         bool burning = activity.Returning == FireBellStation.BrigadeLimit &&
             bell.AlarmCell >= 0 && _field.Ready && _field.CanSuppress(bell.AlarmCell);
         var standby = BrigadePanel.CurrentStandby(bell.Standby, bell.KeeperIssue, ResponseWorkplace.HasDistrict(bell.Workplace));
-        return new(activity, standby, PendingCount(bell), burning) { FetchingTank = fetchingTank, Turnback = turnback };
+        return new(activity, standby, PendingCount(bell), burning)
+        {
+            FetchingTank = fetchingTank,
+            Turnback = turnback,
+            Incoming = pins is null ? 0 : IncomingBuckets(bell, pins).Count
+        };
     }
 
     internal static string Describe(BrigadeReport report, ILoc loc)

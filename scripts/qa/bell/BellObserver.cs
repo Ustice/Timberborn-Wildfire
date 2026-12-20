@@ -152,6 +152,7 @@ public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, 
                 if (flagCheck == FlagCheck.Disabled) speed.ChangeSpeed(2);
                 return;
             }
+            if (reviewIncoming && InspectReceivingBell()) return;
             if (recovery != Recovery.None)
             {
                 ObserveHeldBucket();

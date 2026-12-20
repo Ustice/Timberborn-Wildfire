@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.129", "Select a Fire Bell while a volunteer brings unused water back. The (+1) beside Water at bell means one bucket is on the way. Try Show volunteer after reloading."],
   ["0.1.0.127", "Look at a burned grove in daylight and at night. Can you tell loose ash from scorched soil at normal zoom? Try gathering a patch and check what remains."],
   ["0.1.0.126", "Iron Teeth can build a Smoke Fan under Power. Connect 50 HP and aim across a path toward open ground. Check for contaminated smoke downwind. Keep a save from before placing the fan if you switch back."],
   ["0.1.0.116", "Gatherer Flags now count and collect ash inside the highlighted area. Leave priority unset in a burned grove to check that workers keep collecting without an idle warning between trips."],

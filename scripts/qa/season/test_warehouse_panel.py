@@ -61,6 +61,10 @@ class WarehousePanelTests(TestCase):
             check_reserve(log, [bell], 0)
         check_reserve(log, [bell], 1)
         check_reserve(log.replace("Returned water at the bell ·", "Water at bell"), [bell], 1)
+        incoming = log.replace("Returned water at the bell ·", "Water at bell").replace("1/3", "1/3 (+2)")
+        check_reserve(incoming, [bell], 1)
+        with self.assertRaisesRegex(ValueError, "reserve"):
+            check_reserve(incoming, [bell], 0)
 
     def test_water_camera_target_must_be_a_dry_bank_with_a_marker(self):
         log = ("BANK_SURVEY tick=3 moved=True target=96.50,5.00,68.50 icon=True "

@@ -9,7 +9,7 @@ internal readonly record struct BucketPinLayout(float X, float Y, bool Full)
 
     internal static bool TrySpread(Span<BucketPinLayout> pins, Span<float> centers, float width)
     {
-        // At most one brigade. No sorting or scratch storage for a lone worker.
+        // No sorting or scratch storage for a lone worker.
         if (pins.Length == 0) return true;
         // The overlay can report zero or NaN during its first layout.
         if (!(width >= 2 * HalfWidth + (pins.Length - 1) * Spacing)) return false;

@@ -95,6 +95,22 @@ def loaded_volunteer(entities):
     return next(iter(holders))
 
 
+def check_receiving_bell(folder, worker, replacement=False):
+    if not (folder / "incoming").exists():
+        return
+    lines = (folder / "game.log").read_text().splitlines()
+    observed = [line for line in lines if line.startswith("BELL receiving ")]
+    phases = [False] if replacement else [False, True]
+    require(observed == [f"BELL receiving stored={stored} actor={worker}" for stored in phases],
+            "Wrong receiving bell selection or deposit")
+    for stored in phases:
+        stage = "stored" if stored else "incoming"
+        full = int(not stored)
+        require((folder / f"bell-{stage}.png").is_file() and
+                sum(line.startswith(f"BELL pin={stage} ") and line.endswith(f" full={full} empty=0 visible={full}")
+                    for line in lines) == 1, "Wrong receiving bell pin")
+
+
 def check_held(folder, control, remove):
     require(control and (control / "bell").read_text() == ("pause" if remove else "remove"), "Wrong source trial")
     source = control / ("return.timber" if remove else "after.timber")
@@ -126,6 +142,7 @@ def check_held(folder, control, remove):
     print("Volunteer kept one bucket without an active trip or destination", start, end)
     if remove:
         return
+    check_receiving_bell(folder, worker, replacement=True)
     final, tick, _ = world(folder / "after.timber")
     destination, count = rack(final)
     bell = destination.split(":")[0]
@@ -263,6 +280,7 @@ def check(folder, control=None):
     (worker,) = [k for k,e in original.items() if e["Components"].get("Worker", {}).get("Workplace") == flag]
     # Older recordings kept the bell selected. The volunteer camera logs
     # each stable phase against the actor selected from the restored save.
+    check_receiving_bell(folder, worker)
     recovery = [line for line in log.splitlines() if line.startswith("BELL recovery ")]
     if recovery:
         require(resume and all(line.startswith(f"BELL recovery actor={worker} phase=") for line in recovery),
@@ -362,10 +380,11 @@ def compare_resume(folder, source, worker):
         winds = [weather(file) for file in (source / "copy" / (source.name + ".timber"), checkpoint,
                                             source / "after.timber", folder / "after.timber")]
         require(all(w == winds[0] for w in winds) and winds[0]["NextWindChangeTime"] == 4, "Wind changed")
-        if (source / "delivery").exists() and counts[0]:
-            require(counts[1] == 0, "Transport field changed on delivery replay")
+        incoming = (folder / "incoming").exists() and (source / "fresh").exists()
+        if ((source / "delivery").exists() or incoming) and counts[0]:
+            require(counts[1] == 0, "Transport field changed on replay")
             check_growth((world(checkpoint)[0], fields(read_save(checkpoint))[1]),
-                         (end, reference[1]), (restarted, result[1]))
+                         (end, reference[1]), (restarted, result[1]), incoming=incoming)
         else:
             require(counts == [0, 0], "Fire or transport field changed in steady wind")
     else:

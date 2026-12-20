@@ -23,6 +23,8 @@ internal enum BellStandby { NoKeeper, Disconnected, OffDuty, AwaitingKeeper, NoE
 internal readonly record struct BrigadeReport(BrigadeActivity Crew, BellStandby Standby, int Pending, bool Burning)
 {
     internal bool FetchingTank { get; init; } = false;
+    // Independent water returns use storage space, never a brigade slot.
+    internal int Incoming { get; init; } = 0;
     internal BlockedThrow? Turnback { get; init; } = null;
 
     // The panel sees new flames before the next search for volunteers.
