@@ -7,12 +7,14 @@ from zipfile import ZipFile
 
 from check import check_archive, check_package, digest, player_steps, require
 from district_weather import match_plume_wind
-from traffic import audit as audit_traffic, street_passages, windows
+from traffic import audit as audit_traffic, require_paths, street_passages, windows
 
 
-def tower_state(path):
+def tower_state(path, *, through_road=False):
     with ZipFile(path) as save:
         world = json.loads(save.read("world.json"))
+    if through_road:
+        require_paths(world["Entities"], ((x, 27, 3) for x in range(19, 29)))
     tower, = (e["Components"] for e in world["Entities"] if e["Template"] == "Wildfire.MistTower.Folktails")
     stock = tower["Inventory:Wildfire.MistWater"]["Storage"]["Goods"]
     water = sum(item["Amount"] for item in stock if item["Good"] == "Water")
@@ -61,13 +63,14 @@ def audit(trial, source):
         require(reserve == (40 if mode == "reserve" else 0) and water == 3 and droplets >> 12 == 2,
                 "Expected a single paid spray")
         return dict(water=water, droplets=droplets, reserve=reserve)
-    previous, charge, reserve = tower_state(source)
+    previous, charge, reserve = tower_state(source, through_road=mode in ("reserved", "limited"))
     if mode == "reload":
         require(charge and tower_state(trial/"after.timber") == (previous, 0, reserve), "Unexpected recharge")
         return dict(water=previous, reserve=reserve)
     require(mode in ("reserved", "limited"), "Unknown mist trial")
     budget = int(mode == "limited")
-    require((previous, charge) == (3, 0) and tower_state(trial/"final.timber") == (3-budget, 0, reserve),
+    require((previous, charge) == (3, 0) and
+            tower_state(trial/"final.timber", through_road=True) == (3-budget, 0, reserve),
             "Repeated spray changed reserve or overspent")
     return repeated(log, budget, len(player_steps(trial)))
 

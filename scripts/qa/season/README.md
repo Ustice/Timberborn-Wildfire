@@ -1531,7 +1531,9 @@ would preserve special entrance or transport behavior.
 Use the pinned package, compute bundle and day 80 opening with
 `mist.ts <trial> reserve` to check both refilling and spraying. Run
 `reload` from the paid checkpoint. Run `reserved` and `limited` from
-that same reload to compare zero and one available water.
+that same reload to compare zero and one available water. Start with
+a fresh setup. A platform now links the six spray tiles to the levee road
+on the west side. Earlier checkpoints end in a carrot field.
 
 Use `python3 -B scripts/qa/season/mist.py compare <reserved-dir> <limited-dir>`.
 Both the mist and fan comparisons require the same game build, consecutive
@@ -1577,6 +1579,9 @@ length at each step and six equal doses of five smoke bands at the crossing. The
 control must actually obstruct the crossing. Compare steps with any blocked
 tile on the crossing (blocked) and on the next two path tiles (outlet).
 East and west count possible starts across four tiles at one tile per fire step.
+The wheel crew would approach from the north and turn east. Compare
+`toWheel` and `fromWheel` over that five-tile bend as well. Smoke displaced
+from the crossing can block the approach.
 
 Set `WILDFIRE_TRAFFIC=1` on both runs of a pair to add actual beaver
 movement. The `observed` counts cover the 31 fan samples. A trip requires

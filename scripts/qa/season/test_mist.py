@@ -1,6 +1,7 @@
 from unittest import TestCase
 
 from mist import passages, repeated
+from traffic import require_paths
 
 
 class MistTest(TestCase):
@@ -65,3 +66,13 @@ class MistTest(TestCase):
         result = passages(rows, list(range(15)))
         self.assertEqual(result["spans"], dict(east=1, west=1))
         self.assertEqual((result["east"], result["west"]), (0, 0))
+
+    def test_street_needs_both_ends_connected_at_the_same_level(self):
+        def path(x, z=3):
+            coords = {"X": x, "Y": 27, "Z": z}
+            return {"Template": "Path", "Components": {"BlockObject": {"Coordinates": coords}}}
+        street = [(x, 27, 3) for x in range(19, 29)]
+        entities = [path(x) for x in range(19, 29) if x != 20]
+        with self.assertRaisesRegex(ValueError, "Missing street tiles"):
+            require_paths(entities + [path(20, 2)], street)
+        require_paths(entities + [path(20)], street)

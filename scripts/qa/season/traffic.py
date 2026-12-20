@@ -8,6 +8,16 @@ from check import check_archive, observed_steps, require
 from idle_fire import DANGER
 
 
+def require_paths(entities, tiles):
+    paths = set()
+    for entity in entities:
+        if entity["Template"] == "Path":
+            c = entity["Components"]["BlockObject"]["Coordinates"]
+            paths.add((c["X"], c["Y"], c["Z"]))
+    missing = set(tiles) - paths
+    require(not missing, f"Missing street tiles {sorted(missing)}")
+
+
 def windows(rows, direction):
     """Possible starts after dosing at one tile per step, separate from observed trips."""
     width = len(rows[0])

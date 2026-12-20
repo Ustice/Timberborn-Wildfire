@@ -12,7 +12,7 @@ class FanTest(TestCase):
         return "\n".join(
             f"FAN sample={i} tick={i + 10} revision={i + 4} power={power} angle={10 if power else 0} "
             f"reach=6 grade=5 emitted={5 if i < 30 and i % 5 == 0 else 0} near=2 downstream=1 "
-            f"outlet={3 if i == 4 else 0} road=0,{3 if i == 5 else 0},0,0"
+            f"outlet={3 if i == 4 else 0},0 road=0,{3 if i == 5 else 0},0,0"
             for i in range(31))
 
     def samples(self, power=1000):
@@ -46,12 +46,13 @@ class FanTest(TestCase):
     def test_checks_each_treatment_and_counts_exposure_beyond_the_crossing(self):
         for power in [0, 1000]:
             self.assertEqual(score(self.samples(power), power > 0, 5),
-                             dict(reach=6, near=62, downstream=31, blocked=1, outlet=1, east=26, west=26))
+                             dict(reach=6, near=62, downstream=31, blocked=1, outlet=1, east=26, west=26,
+                                  toWheel=25, fromWheel=24))
 
     def test_rejects_unmatched_streets_or_false_power(self):
         for key, value, reason in [("emitted", 5, "dose"), ("revision", 30, "Skipped"), ("tick", 55, "Skipped"),
                                    ("grade", 0, "grade"), ("reach", 7, "Outlet"),
-                                   ("power", 0, "power"), ("outlet", -1, "outlet"),
+                                   ("power", 0, "power"), ("outlet", [-1, 0], "outlet"), ("outlet", [0], "outlet"),
                                    ("downstream", 29, "smoke reading")]:
             with self.subTest(key=key):
                 rows = self.samples()
@@ -75,6 +76,9 @@ class FanTest(TestCase):
                     {"Template": "BeaverAdult", "Id": "other", "Components": {"Worker": {"Workplace": "wheel"}}},
                     {"Template": "BeaverAdult", "Id": operator, "Components": {"Worker": {"Workplace": "wheel"}}},
                 ]
+                for x, y in [(69, 58), (70, 58), (71, 58), (72, 58), (70, 59), (70, 60)]:
+                    pos = {"X": x, "Y": y, "Z": 16}
+                    entities.append({"Template": "Path", "Components": {"BlockObject": {"Coordinates": pos}}})
                 with ZipFile(path, "w") as archive:
                     archive.writestr("world.json", json.dumps({"Entities": entities}))
             save(root / "wheel.timber")

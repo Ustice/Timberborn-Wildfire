@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Timberborn.CameraSystem;
+using Timberborn.PrioritySystem;
 using Timberborn.SelectionSystem;
 using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
@@ -36,6 +37,20 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
     private readonly int[] road = new int[MistCurtain.Width];
     private GoodAmount reserved;
 
+    private MistTower BuildStreet()
+    {
+        // The original frontage ended in carrots at x=24. Bridge one
+        // channel tile to join the existing levee road and district path.
+        district.ClearPlot("Carrot", 25, 24, 3, 5, 3);
+        district.ClearPlot("Carrot", 21, 27, 4, 1, 3);
+        district.AddBlock("Platform.Folktails", new Vector3Int(20, 27, 2));
+        for (int x = 20; x <= 27; x++) district.AddBlock("Path", new Vector3Int(x, 27, 3));
+        for (int x = 25; x <= 27; x++) district.AddBlock("Path", new Vector3Int(x, 24, 3));
+        var tower = district.AddBlock("Wildfire.MistTower.Folktails", new Vector3Int(25, 25, 3));
+        tower.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
+        return tower.GetComponent<MistTower>();
+    }
+
     public void Observe(Action<string> checkpoint, Action quit)
     {
         if (!tower)
@@ -46,7 +61,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             repeat = mode == "reserved" || mode == "limited";
             budget = mode == "limited" ? 1 : 0;
             tower = loaded || repeat ? entities.Entities.Select(e => e.GetComponent<MistTower>()).Single(t => t) :
-                district.AddMistTower().GetComponent<MistTower>();
+                BuildStreet();
             if (!tower) throw new InvalidDataException("No tower");
             if (protect) tower.SetReserve(200);
             selection.Select(tower);

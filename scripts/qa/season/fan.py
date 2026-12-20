@@ -8,7 +8,7 @@ from zipfile import ZipFile
 
 from check import require
 from district_weather import match_plume_wind
-from traffic import audit as audit_traffic, street_passages, windows
+from traffic import audit as audit_traffic, require_paths, street_passages, windows
 
 
 def saved_drive(path, *, stopped=False, wheel_paused=None):
@@ -23,6 +23,8 @@ def saved_drive(path, *, stopped=False, wheel_paused=None):
     if wheel_paused is not None:
         require(any(e["Template"] == "Numbercruncher.IronTeeth" for e in world["Entities"]), "Missing power load")
     else:
+        require_paths(world["Entities"], [(69, 58, 16), (70, 58, 16), (71, 58, 16), (72, 58, 16),
+                                          (70, 59, 16), (70, 60, 16)])
         crew = {e["Id"] for e in world["Entities"]
                 if e["Components"].get("Worker", {}).get("Workplace") == wheel["Id"]}
         require(crew, "Wheel is unstaffed")
@@ -42,24 +44,28 @@ def score(samples, powered, grade):
         require(s["emitted"] == (5 if i < 30 and i % 5 == 0 else 0), "Unequal smoke dose")
         require(s["power"] == (1000 if powered else 0), "Fan did not hold the requested power")
         require(0 <= s["near"] <= 14 and 0 <= s["downstream"] <= 7 * (reach - 2), "Impossible smoke reading")
-        require(0 <= s["outlet"] <= 3, "Invalid outlet risk")
+        require(len(s["outlet"]) == 2 and all(0 <= v <= 3 for v in s["outlet"]), "Invalid outlet risk")
         require(len(s["road"]) == 4 and all(0 <= v <= 3 for v in s["road"]), "Invalid path readings")
     require(any(s["angle"] > 0 for s in samples) == powered, "Rotor does not follow shaft power")
     near = sum(s["near"] for s in samples)
     require(near > 0, "No plume reached the intake")
     road = [s["road"] for s in samples]
-    require(max(road[0]) < 2 and samples[0]["outlet"] < 2, "Street unsafe before injection")
+    # The wheel entrance is at (72,58). The district approaches from
+    # (70,60), passing the outlet before turning east at the crossing.
+    wheel = [s["outlet"][::-1] + s["road"][1:] for s in samples]
+    require(max(road[0]) < 2 and max(wheel[0]) < 2, "Street unsafe before injection")
     return dict(blocked=sum(max(row) >= 2 for row in road),
-                outlet=sum(s["outlet"] >= 2 for s in samples),
+                outlet=sum(max(s["outlet"]) >= 2 for s in samples),
                 reach=reach, near=near, downstream=sum(s["downstream"] for s in samples),
-                east=windows(road, 1), west=windows(road, -1))
+                east=windows(road, 1), west=windows(road, -1),
+                toWheel=windows(wheel, 1), fromWheel=windows(wheel, -1))
 
 
 def records(log):
     for line in log.splitlines():
         if line.startswith("FAN sample="):
             fields = dict(pair.split("=") for pair in line.split()[1:])
-            yield {k: list(map(int, v.split(","))) if k == "road" else int(v) for k, v in fields.items()}
+            yield {k: list(map(int, v.split(","))) if k in ("road", "outlet") else int(v) for k, v in fields.items()}
 
 
 def audit(trial, source):

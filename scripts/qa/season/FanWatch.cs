@@ -158,7 +158,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         }
         for (int i = 0; i < road.Length; i++) road[i] = Risk(69 + i, 58);
         // The existing path bends north here. Both tiles are beyond the crossing.
-        int outlet = Math.Max(Risk(70, 59), Risk(70, 60));
+        int bend = Risk(70, 59), approach = Risk(70, 60);
         int near = 0, downstream = 0;
         for (int i = 0; i < reach; ++i)
         {
@@ -183,7 +183,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         int angle = Mathf.RoundToInt(Quaternion.Angle(previous, rotor.localRotation));
         previous = rotor.localRotation;
         Debug.Log($"FAN sample={sample} tick={clock.LastTick} revision={revision} power={fan.Power} angle={angle} reach={reach} " +
-            $"grade={grade} emitted={emitted} near={near} downstream={downstream} outlet={outlet} road={string.Join(",", road)}");
+            $"grade={grade} emitted={emitted} near={near} downstream={downstream} outlet={bend},{approach} road={string.Join(",", road)}");
     }
 }
 #endif
