@@ -3824,3 +3824,29 @@ The wind carried diverted smoke across that tile. Lower smoke at the
 intake alone would have overstated the benefit. These builders turn at
 the junction, so the east and west counts describe possible starts,
 not measured trips across all four tiles.
+
+### December 20 · Two plumes on an automated shaft
+
+On .128 a Large Power Wheel supplied 315 HP to a 500 HP Numbercruncher
+and a 50 HP Smoke Fan. Builders were bringing four logs to the dam when
+the game saved. The Air Quality Sensor beside the bend stayed connected
+across reload. We replayed two grade-five plumes from that checkpoint,
+including a control with the wire removed. Wind and supply matched on
+all 31 samples.
+
+| Fan control | Powered samples | Hazardous street samples | Hazardous bend samples |
+| --- | ---: | ---: | ---: |
+| Continuous | 31 | 5 | 1 |
+| Smoke density ≥ 3 | 14 | 7 | 1 |
+| Smoke contamination ≥ 1 | 17 | 5 | 1 |
+
+At sample 21 the sensor read density two. The default circuit switched
+off while the junction was hazardous. The contamination circuit read
+five and stayed on. With that setting, the street and bend hazards and
+both smoke totals matched continuous power sample for sample. Shaft
+demand fell from 550 to 500 HP on 14 readings. A contamination-only
+trigger would miss clean smoke.
+
+All three branches delivered ten logs with zero exposed readings among
+15 street and 12 bend observations. The comparison measures power demand
+and street conditions. It cannot establish an injury reduction.

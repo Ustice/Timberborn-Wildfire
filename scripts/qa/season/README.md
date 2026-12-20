@@ -1667,3 +1667,21 @@ combined demand and the fan's actual share rounded to thousandths.
 At 315 HP supplied against 550 HP demand, the fan runs at 573
 thousandths of rated power. Its first stroke leaves 146 thousandths.
 A second stroke at the same power leaves 292.
+
+For a sensor-controlled fan, run `wire` on the day 216 opening. This
+connects a native Air Quality Sensor beside the bend, waits for all four
+wheel workers and the 500 HP load, and saves with a delivery underway.
+Set `WILDFIRE_TRAFFIC=1` and restart that checkpoint for each branch.
+
+* `fixed-wide` disconnects the sensor and runs the fan continuously.
+* `auto-wide` keeps the default smoke threshold of three.
+* `taint-wide` switches the same sensor to smoke contamination of at
+  least one.
+
+Compare each sensor branch with `fixed-wide` using `fan.py compare`.
+Two plumes each deliver four five-band pulses across three cells at
+two-step intervals. Inspect signal, shaft demand, power and route hazards
+separately. The sensor must switch on for both plumes and off between
+them. The paired runs must agree on supply, weather and the saved
+starting conditions. `offDuringHazard` counts hazardous street readings
+that coincide with zero fan power.

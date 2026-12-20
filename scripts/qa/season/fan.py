@@ -36,7 +36,7 @@ def saved_drive(path, *, stopped=False, wheel_paused=None):
     return result, crew
 
 
-def score(samples, powered, grade, *, wide=False):
+def score(samples, powered, grade, *, wide=False, shaft=None):
     require(len(samples) == 31, "Incomplete fan trace")
     reach = samples[0]["reach"]
     require(4 <= reach <= 7, "Fan stops before the crossing")
@@ -47,8 +47,11 @@ def score(samples, powered, grade, *, wide=False):
         require(s.get("source") == [68, 58, 17], "Wrong upwind source")
         require(s.get("radius", 0) == int(wide), "Wrong source width")
         inject = (i < 22 and i % 2 == 0) if wide else (i < 30 and i % 5 == 0)
+        if shaft is not None:
+            inject = i % 16 in (0, 2, 4, 6)
         require(s["emitted"] == (5 if inject else 0), "Unequal smoke dose")
-        require(s["power"] == (1000 if powered else 0), "Fan did not hold the requested power")
+        expected = shaft[i] if shaft is not None else (1000 if powered else 0)
+        require(s["power"] == expected, "Fan did not hold the requested power")
         require(0 <= s["near"] <= 14 and 0 <= s["downstream"] <= 7 * (reach - 2), "Impossible smoke reading")
         require(len(s["outlet"]) == 2 and all(0 <= v <= 3 for v in s["outlet"]), "Invalid outlet risk")
         require(len(s["road"]) == 4 and all(0 <= v <= 3 for v in s["road"]), "Invalid path readings")
@@ -67,11 +70,48 @@ def score(samples, powered, grade, *, wide=False):
                 toWheel=windows(wheel, 1), fromWheel=windows(wheel, -1))
 
 
-def records(log):
+def records(log, first="sample"):
     for line in log.splitlines():
-        if line.startswith("FAN sample="):
+        if line.startswith(f"FAN {first}="):
             fields = dict(pair.split("=") for pair in line.split()[1:])
             yield {k: list(map(int, v.split(","))) if k in ("road", "outlet", "source") else int(v) for k, v in fields.items()}
+
+
+def check_wire(entities, connected, taint=False):
+    sensor = at(entities, "Wildfire.AirQualitySensor.IronTeeth", 71, 59, 16)
+    data = sensor["Components"]["Wildfire.AirQualitySensor"]
+    expected = ("Contamination", 1) if taint else ("Smoke", 3)
+    require((data["Metric"], data["Threshold"]) == expected and data["Mode"] == "GreaterOrEqual",
+            "Unexpected Air Quality Sensor settings")
+    fan = at(entities, "Wildfire.SmokeFan.IronTeeth", 70, 56, 16)
+    source = fan["Components"].get("Automatable", {}).get("Input")
+    require(source == (sensor["Id"] if connected else None), "Wrong fan input")
+    require(data["Smoke"] == 0 and sensor["Components"]["Automator"]["State"] == "Off", "Expected clean air")
+
+
+def circuit(rows, automatic, final, *, taint=False):
+    require(len(rows) == 31, "Incomplete circuit")
+    shaft = []
+    for i, row in enumerate(rows):
+        if taint:
+            require(row.get("taint") == (5 if row["smoke"] else 0), "Missing or mixed contamination")
+        active = row["taint"] >= 1 if taint else row["smoke"] >= 3
+        require(row["circuit"] == i and 0 <= row["smoke"] <= 7 and row["signal"] == int(active),
+                "Invalid sensor output")
+        supply, demand, load = row["supply"], row["demand"], row["input"]
+        require(0 < supply < 500 and load in (0, 50) and demand == 500 + load, "Wrong circuit load")
+        require(0 <= row["credit"] < 1000, "Invalid circuit credit")
+        shaft.append(round(1000 * supply / demand) if load else 0)
+    require(rows[-1]["credit"] == final, "Circuit credit lost on save")
+    def cycles(values):
+        return not values[0] and any(values[1:12]) and not values[16] and any(values[17:28]) and not values[-1]
+
+    require(cycles([r["signal"] for r in rows]), "Missing smoke transition")
+    if automatic:
+        require(cycles(shaft), "Expected automatic start and stop for each plume")
+    else:
+        require(all(shaft), "Fixed fan stopped")
+    return shaft
 
 
 def audit(trial, source):
@@ -84,10 +124,14 @@ def audit(trial, source):
         require((trial / "fan.png").is_file(), "Missing live fan view")
         credit, _ = saved_drive(trial / "ready.timber")
         return dict(fraction=credit)
-    if mode == "builders":
+    if mode in ("builders", "wire"):
         ready = trial / "ready.timber"
-        require(saved_drive(source) == saved_drive(ready), "Wheel staffing or power credit changed")
         _, entities = world(ready)
+        if mode == "builders":
+            require(saved_drive(source) == saved_drive(ready), "Wheel staffing or power credit changed")
+        else:
+            check_wire(entities, True)
+            require(saved_drive(ready, wheel_paused=False)[0] == 0, "Unexpected starting credit")
         site = at(entities, "Dam.IronTeeth", 69, 57, 16)
         moving = logs_in_transit(entities, site)
         require(moving and not stock(site) and "ConstructionSite" in site["Components"], "Expected first log trip")
@@ -111,21 +155,33 @@ def audit(trial, source):
         require(log.count(held) == log.count("FAN shared ") == 1 and (log.index(held) < log.index("FAN shared ")) == resume,
                 "Expected one shared stroke and four stopped steps in order")
         return dict(before=initial, after=final)
-    require(mode in ("run", "stop", "run-clean", "stop-clean", "run-wide", "stop-wide"), "Unknown fan treatment")
+    wired = mode in ("auto-wide", "taint-wide", "fixed-wide")
+    require(wired or mode in ("run", "stop", "run-clean", "stop-clean", "run-wide", "stop-wide"), "Unknown fan treatment")
     initial, crew = saved_drive(source)
     require(f"FAN start credit={initial} " in log, "Fraction not restored")
-    powered = mode.startswith("run")
+    powered = wired or mode.startswith("run")
     final, assigned = saved_drive(trial / "after.timber", stopped=not powered)
     require(assigned == crew, "Wheel crew changed")
-    require(final == initial, "Unexpected fractional change at constant full or zero power")
+    shaft = None
+    if wired:
+        shaft = circuit(list(records(log, "circuit")), mode != "fixed-wide", final, taint=mode == "taint-wide")
+    else:
+        require(final == initial, "Unexpected fractional change at constant full or zero power")
     grade = 0 if mode.endswith("-clean") else 5
     wide = mode.endswith("-wide")
-    result = score(list(records(log)), powered, grade, wide=wide)
+    samples = list(records(log))
+    result = score(samples, powered, grade, wide=wide, shaft=shaft)
+    if wired:
+        result["powered"] = sum(bool(p) for p in shaft)
+        result["offDuringHazard"] = sum(not p and max(s["road"]) >= 2 for p, s in zip(shaft, samples))
     _, opening = world(source)
     if any(e["Template"] == "Dam.IronTeeth" and e["Components"]["BlockObject"]["Coordinates"] ==
            {"X": 69, "Y": 57, "Z": 16} for e in opening.values()):
         site = at(opening, "Dam.IronTeeth", 69, 57, 16)
         _, end = world(trial / "after.timber")
+        if wired:
+            check_wire(opening, True)
+            check_wire(end, mode != "fixed-wide", taint=mode == "taint-wide")
         result["inTransit"] = logs_in_transit(opening, site)
         result["delivered"] = stock(end[site["Id"]]).get("Log", 0)
         require(result["inTransit"] and not stock(site), "Expected first log trip")
@@ -155,20 +211,25 @@ def compare(first, second):
         mode = (trial / "fan").read_text()
         results[mode] = audit(trial, source)
     require(len(sources) == 1, "Different starting settlements")
-    require(set(results) in ({"run", "stop"}, {"run-clean", "stop-clean"}, {"run-wide", "stop-wide"}),
+    require(set(results) in ({"run", "stop"}, {"run-clean", "stop-clean"}, {"run-wide", "stop-wide"},
+                             {"auto-wide", "fixed-wide"}, {"taint-wide", "fixed-wide"}),
             "Expected matching on/off trials")
     ticks = match_plume_wind(first, second, minimum_ticks=31)[-31:]
     require(len({r["reach"] for r in results.values()}) == 1, "Different outlet distances")
-    control = next(r for mode, r in results.items() if mode.startswith("stop"))
+    if "fixed-wide" in results:
+        supplies = [[r["supply"] for r in records((p/"game.log").read_text(), "circuit")] for p in (first, second)]
+        require(supplies[0] == supplies[1], "Different wheel supply")
+    control = next(r for mode, r in results.items() if mode.startswith("stop") or mode == "fixed-wide")
     require(control["blocked"] > 0, "No baseline crossing hazard")
     for trial in (first, second):
         require(ticks == [s["tick"] for s in records((trial/"game.log").read_text())], "Wrong sampling window")
         if None not in traces:
             results[(trial/"fan").read_text()]["observed"] = passages(audit_traffic(trial), ticks)
-    if "stop-wide" in results:
+    if "stop-wide" in results or "fixed-wide" in results:
         for result in results.values():
             traffic = result["observed"]
             require(traffic["roadSamples"] and traffic["outletSamples"], "Builders missed the crossing")
+    if "stop-wide" in results:
         require(control["observed"]["roadExposed"] > 0, "No baseline street exposure")
     return results
 

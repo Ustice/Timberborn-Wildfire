@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from zipfile import ZipFile
 
-from fan import audit, compare, passages, records, score, windows
+from fan import audit, circuit, compare, passages, records, score, windows
 
 
 class FanTest(TestCase):
@@ -75,6 +75,33 @@ class FanTest(TestCase):
         stopped[-1]["angle"] = 1
         with self.assertRaisesRegex(ValueError, "Rotor"):
             score(stopped, False, 5)
+
+    def test_shared_automation_checks_the_sensor_and_the_shaft_independently(self):
+        def sample(i, hp):
+            return dict(circuit=i, smoke=3 if i in (4, 20) else 0, signal=int(i in (4, 20)),
+                        input=hp, supply=315, demand=500 + hp, credit=0)
+        fixed = [sample(i, 50) for i in range(31)]
+        auto = [sample(i, 50 if i in (5, 21) else 0) for i in range(31)]
+        self.assertEqual(circuit(fixed, False, 0), [573] * 31)
+        self.assertEqual(circuit(auto, True, 0), [0] * 5 + [573] + [0] * 15 + [573] + [0] * 9)
+        thin = [dict(row, smoke=row["signal"], taint=5 * row["signal"]) for row in auto]
+        self.assertEqual(circuit(thin, True, 0, taint=True), circuit(auto, True, 0))
+        with self.assertRaisesRegex(ValueError, "output"):
+            circuit(thin, True, 0)
+        with self.assertRaisesRegex(ValueError, "contamination"):
+            circuit(auto, True, 0, taint=True)
+        with self.assertRaisesRegex(ValueError, "automatic"):
+            circuit(auto[:21] + [sample(21, 0)] + auto[22:], True, 0)
+        with self.assertRaisesRegex(ValueError, "Fixed"):
+            circuit(auto, False, 0)
+        with self.assertRaisesRegex(ValueError, "automatic"):
+            circuit(fixed, True, 0)
+        with self.assertRaisesRegex(ValueError, "credit"):
+            circuit(auto, True, 146)
+        for key, value, reason in [("demand", 550, "load"), ("supply", 0, "load"),
+                                   ("signal", 0, "output"), ("smoke", 2, "output")]:
+            with self.assertRaisesRegex(ValueError, reason):
+                circuit(auto[:4] + [{**auto[4], key: value}] + auto[5:], True, 0)
 
     def test_compare_checks_reload_and_same_package_and_colony(self):
         with TemporaryDirectory() as tmp:

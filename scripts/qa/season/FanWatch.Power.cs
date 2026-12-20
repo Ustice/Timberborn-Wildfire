@@ -25,7 +25,7 @@ public sealed partial class FanWatch
         for (int x = 69; x <= 72; x++) district.AddBlock("Path", new Vector3Int(x, 58, 16));
         district.AddBlock("Path", new Vector3Int(70, 57, 16));
         district.AddBlock("LargePowerWheel.IronTeeth", new Vector3Int(73, 57, 16), Orientation.Cw180);
-        if (mode == "share")
+        if (mode is "share" or "wire")
         {
             // The Numbercruncher's four corners are empty at all heights.
             // Fit the fan into the NE corner to share its wheel and keep the same outlet.

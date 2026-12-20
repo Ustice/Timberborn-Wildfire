@@ -68,7 +68,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         if (++frame == 1)
         {
             mode = File.ReadAllText(FileAt("fan"));
-            fan = mode is "wheel" or "share" ? BuildStreet() :
+            fan = mode is "wheel" or "share" or "wire" ? BuildStreet() :
                 entities.Entities.Select(e => e.GetComponent<SmokeFan>()).Single(t => t);
             if (!fan) throw new InvalidDataException("No smoke fan");
             if (mode == "builders") PrepareDelivery();
@@ -76,7 +76,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             wheel.GetComponent<WorkplacePriority>().SetPriority(Priority.VeryHigh);
             stopped = mode.StartsWith("stop", StringComparison.Ordinal);
             grade = mode.EndsWith("-clean", StringComparison.Ordinal) ? (byte)0 : (byte)5;
-            if (mode is not ("wheel" or "share" or "resume"))
+            if (mode is not ("wheel" or "share" or "resume" or "wire"))
             {
                 // Pausing the wheel releases its crew, changing traffic
                 // on the street under test. Pause only the fan in the control.
@@ -85,20 +85,21 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
                 if (crew.Length == 0) throw new InvalidDataException("Wheel is unstaffed");
                 if (stopped) fan.GetComponent<PausableBuilding>().Pause();
             }
-            if (mode is "share" or "resume")
+            if (mode is "share" or "resume" or "wire" or "auto-wide" or "taint-wide" or "fixed-wide")
             {
                 drive = wheel.GetComponent<PausableBuilding>();
                 load = entities.Entities.Single(e => e.GetComponent<TemplateSpec>()?.TemplateName == "Numbercruncher.IronTeeth")
                     .GetComponent<MechanicalNode>();
                 startingCredit = fan.Draft.Remainder;
                 if (drive.Paused != (mode == "resume")) throw new InvalidDataException("Wrong saved wheel state");
+                if (mode is not ("share" or "resume")) ConnectSensor();
             }
             selection.Select(fan);
             camera.RestoreState(new CameraState(new Vector3(70.5f, 16, 57), .5f, 6, 39));
             rotor = fan.Transform.Find("#Finished/Rotor");
             if (!rotor) throw new InvalidDataException("Missing fan rotor");
             Debug.Log($"FAN start credit={fan.Draft.Remainder} rotor={rotor.position}");
-            speed.ChangeSpeed(mode is "wheel" or "builders" ? 3 : 1);
+            speed.ChangeSpeed(mode is "wheel" or "builders" or "wire" ? 3 : 1);
             deadline = Time.realtimeSinceStartup + 130;
         }
         if (Time.realtimeSinceStartup > deadline) throw new InvalidDataException("Fan timeout");
@@ -119,7 +120,12 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         step++;
         var node = fan.GetComponent<MechanicalNode>();
         if (step % 15 == 1) Debug.Log($"FAN step={step} power={fan.Power} input={node.Actuals.PowerInput} efficiency={node.PowerEfficiency}");
-        if (drive)
+        if (mode == "wire")
+        {
+            WaitForDelivery(node, checkpoint, quit);
+            return;
+        }
+        if (drive && !sensor)
         {
             WatchSharedShaft(node, checkpoint, quit);
             return;
@@ -147,7 +153,8 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             return;
         }
         if (step < 4) return;
-        if (stopped != (fan.Power == 0)) throw new InvalidDataException("Unexpected fan power");
+        if (sensor) RecordCircuit(node);
+        else if (stopped != (fan.Power == 0)) throw new InvalidDataException("Unexpected fan power");
         // A rising canal can shorten the line after the first reading.
         TraceOutlet(checkOutline: sample == 0);
         if (sample == 0) previous = rotor.localRotation;
@@ -193,6 +200,14 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
 
     private bool Wide => mode.EndsWith("-wide", StringComparison.Ordinal);
 
+    // Leave a clear interval so the circuit has to restart. In this
+    // wind a longer uninterrupted series can saturate the upwind cell.
+    private bool PulseDue()
+    {
+        if (sensor) return sample % 16 is 0 or 2 or 4 or 6;
+        return Wide ? sample < 22 && sample % 2 == 0 : sample < 30 && sample % 5 == 0;
+    }
+
     private void RecordStreet()
     {
         var data = IncidentWatch.ReadField(field);
@@ -221,7 +236,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         }
         var source = UpwindSource;
         int radius = Wide ? 1 : 0;
-        int emitted = sample < (Wide ? 22 : 30) && sample % (Wide ? 2 : 5) == 0 ? 5 : 0;
+        int emitted = PulseDue() ? 5 : 0;
         if (emitted > 0)
             for (int offset = -radius; offset <= radius; offset++)
                 Emit(data, source + Vector3Int.up * offset, (byte)emitted, grade);
