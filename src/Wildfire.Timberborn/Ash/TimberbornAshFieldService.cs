@@ -41,6 +41,11 @@ public sealed class TimberbornAshFieldService
 
     // Accepted receipts arrive during the step. Bind only ash that actually settles.
     private readonly HashSet<int> _applications = new();
+    // A move is queued immediately before dispatch, with no intervening save.
+    // Adopt its age only if the destination survived the transport step.
+    private readonly Dictionary<int, TimberbornAshFieldEntry> _relocated = new();
+    internal void RecordMove(int from, int to) => _relocated[to] = _entries[from];
+
     internal void RecordApplication(int cell) => _applications.Add(cell);
 
     internal bool CanAcceptFertileAsh(int cellIndex, byte limit) =>
@@ -67,6 +72,7 @@ public sealed class TimberbornAshFieldService
         _washout.Clear();
         _entries.Clear();
         _pendingDecayDays.Clear();
+        _relocated.Clear();
         LastSummary = TimberbornAshFieldSummary.Empty;
     }
 
@@ -180,7 +186,7 @@ public sealed class TimberbornAshFieldService
         // contaminated ash. Ticks and pending decay dates still advance.
         _next.Clear();
         int newAshCells = 0;
-        if (_applications.Count == 0 && sequence?.SharesTransportWith(_indexedSequence) == true)
+        if (_applications.Count == 0 && _relocated.Count == 0 && sequence?.SharesTransportWith(_indexedSequence) == true)
         {
             foreach (var entry in _entries.Values)
                 _next.Add(entry with { UpdatedTick = tick, UpdatedDayNumber = DecayDay(entry) });
@@ -192,6 +198,7 @@ public sealed class TimberbornAshFieldService
         _entries.Clear();
         foreach (var entry in _next) _entries.Add(entry.CellIndex, entry);
         _pendingDecayDays.Clear();
+        _relocated.Clear();
         _applications.Clear();
         _indexedSequence = sequence;
         return UpdateSummary(tick, sourceEventCount: 0, newAshCells, decayedAshCells: 0);
@@ -207,6 +214,11 @@ public sealed class TimberbornAshFieldService
         {
             var state = WildfireTransportFieldState.Unpack(transportFields[i]);
             bool existing = _entries.TryGetValue(i, out var prior);
+            if (!existing && _relocated.TryGetValue(i, out var moved))
+            {
+                existing = true;
+                prior = moved with { CellIndex = i, SourceKind = TimberbornAshSourceKind.Unknown };
+            }
             if (!existing) newAshCells++;
             bool applied = _applications.Contains(i);
             bool bound = state.AshContamination == 0 && (applied ||

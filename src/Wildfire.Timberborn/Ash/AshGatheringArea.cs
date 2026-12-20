@@ -123,6 +123,8 @@ internal sealed class AshTripSurvey
         _incoming[key] = count + 1;
     }
 
+    internal bool Reserved(int cell, byte band) => _incoming.ContainsKey((cell, band));
+
     internal bool Covered(NearbyAsh site) =>
         _incoming.TryGetValue((site.Index, site.Contamination), out int count) && count >= site.Strength;
 }

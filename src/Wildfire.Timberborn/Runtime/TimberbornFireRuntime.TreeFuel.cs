@@ -23,6 +23,7 @@ public sealed partial class TimberbornFireRuntime
         system.PrepareNativeInputs = () =>
         {
             long started = Stopwatch.GetTimestamp();
+            ClearSiteAsh();
             bool membershipChanged = _changedNativeEntities.Count > 0;
             if (membershipChanged)
             {

@@ -9,6 +9,14 @@ public sealed class FireSimChangeQueue
 
     internal FireSimChange[] CapturePending() => _changes.ToArray();
 
+    internal bool HasAshWrites()
+    {
+        foreach (var change in _changes)
+            if (change.SetAsh.HasValue || change.SetAshContamination.HasValue ||
+                change.AddAsh.HasValue || change.RemoveAsh.HasValue) return true;
+        return false;
+    }
+
     public void Add(FireSimChange change)
     {
         _changes.Add(change);

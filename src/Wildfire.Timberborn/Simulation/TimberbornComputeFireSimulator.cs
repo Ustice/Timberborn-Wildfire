@@ -720,6 +720,17 @@ public sealed partial class TimberbornComputeFireSimulator :
         return Math.Clamp(value, 0f, 1f);
     }
 
+    internal bool QueueAshMoves(IReadOnlyList<LooseAshMove> moves)
+    {
+        if (!_step.CanQueueAshMoves(moves.Count)) return false;
+        foreach (var move in moves)
+        {
+            RegisterChange(move.Lift);
+            RegisterChange(move.Drop);
+        }
+        return true;
+    }
+
     public void RegisterChange(FireSimChange change)
     {
         _step.RegisterChange(change);

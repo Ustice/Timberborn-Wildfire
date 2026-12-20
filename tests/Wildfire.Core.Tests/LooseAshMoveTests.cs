@@ -1,0 +1,45 @@
+namespace Wildfire.Core.Tests;
+
+public sealed class LooseAshMoveTests
+{
+    private static readonly FireGrid Grid = new(6, 4, 2);
+    private readonly uint[] _air = new uint[Grid.CellCount];
+
+    private static uint Pile(byte amount, byte band = 0) =>
+        (WildfireTransportFieldState.Empty with { Ash = amount, AshContamination = band }).Pack();
+
+    [Fact]
+    public void PreservesWholePileAndBandAndSkipsOccupiedTiles()
+    {
+        int from = Grid.ToIndex(0, 0, 1);
+        _air[from] = Pile(3, 6);
+        _air[from + 1] = Pile(1);
+        int target = Grid.ToIndex(2, 0, 1);
+        var move = LooseAshMove.Plan(Grid, _air, from, 0, i => i != from + Grid.Width);
+        Assert.Equal(new FireSimChange(from, SetAsh: 0, SetAshContamination: 0), move!.Value.Lift);
+        Assert.Equal(new FireSimChange(target, SetAsh: 3, SetAshContamination: 6), move.Value.Drop);
+        Assert.Equal(Pile(3, 6), _air[from]);
+    }
+
+    [Fact]
+    public void LeavesWorkedSoilInPlaceAndNeverInventsAnExit()
+    {
+        _air[0] = Pile(1);
+        Assert.Null(LooseAshMove.Plan(Grid, _air, 0, 1, _ => true));
+        _air[0] = Pile(3);
+        Assert.Null(LooseAshMove.Plan(Grid, _air, 0, 1, i => i >= Grid.Width * Grid.Height));
+        var move = LooseAshMove.Plan(Grid, _air, 0, 1, _ => true);
+        Assert.Equal(new LooseAshMove(0, 1, 2, 0, 1), move);
+    }
+
+    [Fact]
+    public void NeighboringSitesCannotShareADestination()
+    {
+        _air[0] = _air[2] = Pile(1);
+        var available = new HashSet<int> { 1, 3 };
+        var first = LooseAshMove.Plan(Grid, _air, 0, 0, available.Contains)!.Value;
+        available.Remove(first.Destination);
+        Assert.Equal(1, first.Destination);
+        Assert.Equal(3, LooseAshMove.Plan(Grid, _air, 2, 0, available.Contains)!.Value.Destination);
+    }
+}

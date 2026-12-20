@@ -35,7 +35,7 @@ public sealed class FireConstructionSite : BaseComponent, IAwakableComponent, IP
             "Construction waiting for Wildfire. Check Heat view for details.");
         GetComponent<StatusSubject>().RegisterStatus(_status);
         GetComponent<StatusSubject>().RegisterStatus(_offline);
-        _safety.Add(this);
+        _safety.Add(this, _block);
     }
 
     internal bool NeedsBlock(bool enabled, FireFieldObservation? field)

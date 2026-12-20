@@ -223,6 +223,7 @@ public sealed partial class TimberbornFireRuntime :
         _playerFireAlerts.Clear();
         _playerFireAlertCameraFocus.Clear();
         _beaverFieldBehaviorDispatcher.Clear();
+        _ashSites.Clear();
         _ashFieldService.Clear();
         _taintedAshSoilPoisoningService.Clear();
         _ashWaterWashoutSummary = TimberbornAshWaterWashoutSummary.Empty;
@@ -566,6 +567,7 @@ public sealed partial class TimberbornFireRuntime :
         _playerFireAlerts.Clear();
         _playerFireAlertCameraFocus.Clear();
         _beaverFieldBehaviorDispatcher.Clear();
+        _ashSites.Clear();
         _ashFieldService.Clear();
         _ashFieldSynchronizer.Clear();
     }

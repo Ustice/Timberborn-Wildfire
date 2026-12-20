@@ -1,3 +1,4 @@
+using Timberborn.BlockSystem;
 using Timberborn.SingletonSystem;
 using Wildfire.Core;
 using Wildfire.Timberborn.Resources;
@@ -19,7 +20,12 @@ public sealed class ConstructionFireSafety : ILoadableSingleton, IUpdatableSingl
 
     public void Load() => _runtime.CompletedFireTick += Complete;
     public void Unload() { _runtime.CompletedFireTick -= Complete; _sites.Clear(); }
-    internal void Add(FireConstructionSite site) { _sites.Add(site); _dirty = true; }
+    internal void Add(FireConstructionSite site, BlockObject block)
+    {
+        _sites.Add(site);
+        _dirty = true;
+        _runtime.CheckSiteForAsh(block);
+    }
     internal void Remove(FireConstructionSite site) { _sites.Remove(site); _dirty = true; }
     internal void Dirty() => _dirty = true;
     private void Complete(GpuFireStepResult _) { _dirty = true; UpdateSingleton(); }

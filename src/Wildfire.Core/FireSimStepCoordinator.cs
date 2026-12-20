@@ -56,6 +56,10 @@ public sealed partial class FireSimStepCoordinator
         _activeResult = completed;
     }
 
+    // Never split lift and drop over two ticks or overtake a decay edit.
+    public bool CanQueueAshMoves(int count) => count > 0 &&
+        count <= (_changeCapacity - _changes.Count) / 2 && !_changes.HasAshWrites();
+
     public void RestoreTick(uint tick)
     {
         InvalidateSettledField();
