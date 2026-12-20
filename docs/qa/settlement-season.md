@@ -4231,3 +4231,32 @@ burning at the last reading, step 47, with 11 fuel left.
 This shows how one cartridge can save a return trip near closing time.
 Both runs lost fan power after the first response. The trial cannot
 isolate the effect of that power loss on the second oak.
+
+### December 20 · When the fan itself gets hot
+
+We loaded two copies of the same Iron Teeth street in Mac .139. The
+crosswise fan had a two-tile air stream and a staffed wheel. We paused
+the Warden station in both copies. Wind strength stayed at 8%. We put
+seven units of smoke with contamination level five at the inlet after
+steps 1 and 10. After steps 1 through 4 we set heat to 15 at the base
+of each fan. In one copy we also forced burning level seven there.
+
+| Observation | Heat alone | Heat and forced flames |
+| --- | --- | --- |
+| Heat after simulation, steps 2–5 | 1, 1, 2, 2 | 5, 5, 5, 5 |
+| Fan input at step 4 | Full | 0 HP with 237 HP available |
+| Outlet smoke, steps 2–5 | 0, 1, 2, 1 | 0, 0, 0, 0 |
+| Outlet smoke after cooling, steps 11–14 | 0, 1, 2, 1 | 0, 1, 2, 1 |
+
+The closed fan kept its outlet arrow. Its panel showed **Closed: unsafe
+fire heat**. The fan stopped consuming power for all four hot readings,
+then resumed at step 6 without a change to the player’s pause setting.
+The panel showed 50/50 HP at step 11. Smoke at the outlet retained its
+contamination level in both runs.
+
+This tests shutdown and recovery under imposed heat. The forced flames
+did not sustain themselves. The finished fan had zero body fuel, even
+though it cost eight logs, six planks and four gears. The current fuel
+catalog also gives the Fire Bell, Misting Tower and Warden Station no
+body fuel. Inventory contents are evaluated separately. These trials
+do not establish how often a nearby fire will close the fan.

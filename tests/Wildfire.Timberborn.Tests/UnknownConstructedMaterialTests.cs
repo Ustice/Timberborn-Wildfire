@@ -23,7 +23,8 @@ public sealed class UnknownConstructedMaterialTests
         Assert.Equal(body.BodyProfile, descriptor.BurnableProfile);
         Assert.Equal(body.ConstructionResources, descriptor.ConstructionResources);
         Assert.Equal(WildfireMaterialClass.Unknown, Assert.Single(compiled.Projections[0].Parts).MaterialClass);
-        Assert.Throws<NotSupportedException>(() => Compile(body, TimberbornInitialAccountingBasis.NativeResourceAmounts));
+        var invalid = new TimberbornInitialBodySelection(body.EntityId, TimberbornInitialAccountingBasis.NativeResourceAmounts, [], []);
+        Assert.Throws<NotSupportedException>(() => Compile(body, invalid));
     }
 
     [Fact]
@@ -73,12 +74,27 @@ public sealed class UnknownConstructedMaterialTests
         Assert.True(WildfireMaterialFieldState.FromMaterialProfile(cell.Profile).EmitsTaintedSmoke);
     }
 
+    [Theory]
+    [InlineData("FireBell.Folktails")]
+    [InlineData("MistTower.Folktails")]
+    [InlineData("SmokeFan.IronTeeth")]
+    public void PaidLumberDoesNotSupplyFuelToFinishedResponseBuildings(string building)
+    {
+        var body = ResponseBuilding(building, []);
+        var compiled = Compile(body);
+        var registry = new TimberbornNativeMaterialRegistry(Grid, []);
+        registry.Reconcile(compiled.Projections, []);
+        Assert.Equal(0, PackedCell.Fuel(registry.ResolveCell(0).PackedDefinition));
+        Assert.Equal(0, Assert.Single(compiled.CreateDamage(Grid).States).Value.DamageCapacity);
+    }
+
     [Fact]
     public void WardenWaterAndPaidConstructionStockDoNotBecomeExtraFuel()
     {
         var station = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.WardenStation, "Wildfire.WardenStation");
         var site = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.ConstructionSite, "ConstructionSite");
-        var body = Body("WardenStation.IronTeeth", [new(station, true, [new("Water", 20)]), new(site, false, [new("Log", 20)])]);
+        var body = ResponseBuilding("WardenStation.IronTeeth",
+            [new(station, true, [new("Water", 20)]), new(site, false, [new("Log", 20)])]);
         var declarations = new TimberbornInventoryDeclarationCapture([new(body.EntityId, [station, site])]);
         declarations.RequireSupportedMaterialBodies([body]);
         var compiled = Compile(body);
@@ -120,11 +136,23 @@ public sealed class UnknownConstructedMaterialTests
             throw new InvalidOperationException("Nonburnable station water must never reach native withdrawal.");
     }
 
+    private static TimberbornInitialMaterialBody ResponseBuilding(string building, TimberbornInventoryMaterial[] inventories)
+    {
+        using var blueprint = FireResponseBlueprint.Open(building);
+        var root = blueprint.RootElement;
+        var name = root.GetProperty("TemplateSpec").GetProperty("TemplateName").GetString()!;
+        var costs = root.GetProperty("BuildingSpec").GetProperty("BuildingCost").EnumerateArray()
+            .Select(item => new TimberbornBurnDamageResourceStack(item.GetProperty("Id").GetString()!,
+                item.GetProperty("Amount").GetInt32())).ToArray();
+        Assert.Contains(costs, cost => cost.ResourceId == "Log" && cost.Amount > 0);
+        return new(Guid.NewGuid(), name, TimberbornInitialBodyShape.Structure,
+            [new(new(0, 0, 0), 0)], [], inventories, costs);
+    }
+
     private static TimberbornInitialMaterialBody Body(string spec, TimberbornInventoryMaterial[] inventories) =>
         new(Guid.NewGuid(), spec, TimberbornInitialBodyShape.Structure, [new(new(0, 0, 0), 0)], [], inventories, [new("Log", 20), new("Plank", 10)]);
     private static TimberbornCompiledInitialBodies Compile(TimberbornInitialMaterialBody body,
-        TimberbornInitialAccountingBasis basis = TimberbornInitialAccountingBasis.CatalogBodyProfile) =>
+        TimberbornInitialBodySelection? selection = null) =>
         TimberbornInitialBodyCompiler.Compile(new(Grid, [body], [], [], new(Grid, [], [], [])),
-            [new(body.EntityId, basis, [], body.Inventories.Select(inventory =>
-                new TimberbornInitialInventorySelection(inventory.Declaration, TimberbornInitialInventoryUse.Excluded)))]);
+            [selection ?? TimberbornNativeInitialAccounting.Select(body)]);
 }

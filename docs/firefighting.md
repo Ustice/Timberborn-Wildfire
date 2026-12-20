@@ -25,7 +25,9 @@ If the operator stops fetching water, select the tower. It needs at least one un
 
 Gather the ash. A full pile or ash of a different kind can stop more smoke from settling on that tile. Check both ends of the path before relying on a clear crossing.
 
-As Iron Teeth, open **Power → Smoke Fan**. Give it at least two clear tiles and connect it to a power network. At 50 HP it pushes smoke at full speed. With less power it moves less smoke. The arrow marks the end of the air stream, up to seven tiles away. Walls and high water can shorten it. If the arrow disappears, select the fan to check for a blockage. Pause a blocked fan to free up power.
+As Iron Teeth, open **Power → Smoke Fan**. Give it at least two clear tiles and connect it to a power network. At 50 HP it pushes smoke at full speed. With less power it moves less smoke. The arrow marks the end of the air stream, up to seven tiles away. Walls and high water can shorten it. If the arrow disappears, select the fan to check for a blockage. Pause a fan with a blocked outlet to free up power.
+
+A fan can also stop when the machinery gets too hot. If you see **Closed: unsafe fire heat**, the fan stops drawing power until it cools. Leave it switched on to restart automatically. The arrow still shows where smoke will go when the fan restarts.
 
 Aim across a busy path toward a spot beavers rarely cross. A Warden can take a shortcut over open ground on the way back. Check the arrow and nearby routes in **Smoke** view, especially when the wind changes. If smoke blows onto the return route, try pausing the fan.
 
