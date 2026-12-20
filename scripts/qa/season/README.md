@@ -1490,3 +1490,18 @@ underfoot stay out of this count. The total is a lower bound. Between samples
 a worker may pass through danger or change tasks. The endpoint column shows
 the current path's last corner and a dash means no active path. Keep the
 trace private. Use uninstrumented runs for performance comparisons.
+
+Use `WILDFIRE_TRAFFIC=bypass` to ask whether a nearby obstacle on a
+beaver’s remaining path could be avoided. The private observer also writes
+`bypass.tsv`. Only walkers starting clear with a blocked tile within three
+tiles of their position qualify. For a clear endpoint on the navigation
+mesh, try a fresh path and up to eight bends one or two tiles beside the
+obstruction. Check every leg at foot and head height. Allow up to four
+extra tiles of walking. These probes make native path queries and leave
+the actual walk and task alone.
+
+The audit matches a probe only to that resident’s next sample and the
+exact tile entered. A successful query is a candidate at that instant.
+The field can change before arrival. A failed search rules out only the
+tested paths. The observer cannot establish whether a replacement path
+would preserve special entrance or transport behavior.

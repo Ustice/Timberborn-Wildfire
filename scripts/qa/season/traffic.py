@@ -17,13 +17,38 @@ class Reading(NamedTuple):
     action: str
 
 
-def report(lines, ticks):
+def read_probes(lines, ticks, size):
+    probes = {}
+    limits = {"BlockedEnd": (0, 0), "OffMesh": (0, 0), "Direct": (1, 1), "Bend": (3, 17), "NoBypass": (1, 17)}
+    for line in lines:
+        tick, actor, tile, result, queries = line.split("\t")
+        key = int(tick), int(actor)
+        require(ticks[0] <= key[0] <= ticks[-1] and 0 <= key[1] < size and key not in probes,
+                "Invalid bypass sample")
+        require(result in limits and limits[result][0] <= int(queries) <= limits[result][1],
+                "Invalid bypass outcome or path query count")
+        probes[key] = tile, result
+    return probes
+
+
+def approach(probes, tick, actor, row):
+    # Match the path just before entry, never a replacement launched after exposure.
+    probe = probes.get((tick - 1, actor))
+    if not probe:
+        return "NoSample"
+    tile, result = probe
+    return result if tile == row.tile else "DifferentTile"
+
+
+def report(lines, ticks, bypass=None):
     require(ticks and ticks == list(range(ticks[0], ticks[-1]+1)), "Incomplete fire clock")
     readings = Counter()
     entries = Counter()
     exposed, crossed = set(), set()
     require(len(lines) and len(lines) % len(ticks) == 0, "Incomplete traffic trace")
     size = len(lines) // len(ticks)
+    probes = read_probes(bypass, ticks, size) if bypass is not None else None
+    outcomes = Counter()
     last = [None] * size
     states = DANGER | {"Clear", "Outside", "-"}
     sites = DANGER | {"Clear", "Outside", "Absent"}
@@ -46,12 +71,16 @@ def report(lines, ticks):
         # exposed and the fire reaching a stationary beaver are distinct.
         if not before or before.site != "Clear" or before.tile == row.tile or row.prior not in DANGER:
             continue
+        if probes is not None:
+            outcomes[approach(probes, int(tick), index, row)] += 1
         crossed.add(index)
         entries[row.prior, row.site, row.end, row.behavior, row.action] += 1
     print(size, "residents over", len(ticks), "steps,", len(exposed), "exposed", readings)
     print(len(crossed), "entered previously hazardous tiles from safety,", sum(entries.values()), "entries")
     for key, count in entries.most_common():
         print(count, *key)
+    if probes is not None:
+        print("One step before entry", dict(outcomes))
     return readings, entries
 
 
@@ -60,7 +89,9 @@ def audit(folder):
     log = (folder / "game.log").read_text()
     require("SEASON failed" not in log and "Exception:" not in log, "Settlement trial failed")
     steps = observed_steps(folder, log)
-    report((folder / "traffic.tsv").read_text().splitlines(), [tick for _, tick in steps])
+    probe = (folder / "traffic").read_text() == "bypass"
+    report((folder / "traffic.tsv").read_text().splitlines(), [tick for _, tick in steps],
+           (folder / "bypass.tsv").read_text().splitlines() if probe else None)
 
 
 if __name__ == "__main__":
