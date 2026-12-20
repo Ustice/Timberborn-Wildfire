@@ -19,6 +19,8 @@ public readonly record struct MistCurtain
             if (Left(i) > 2) throw new ArgumentOutOfRangeException(nameof(packed));
     }
 
+    public bool HasDroplets(int slot) => (uint)slot < Width && Left(slot) > 0;
+
     private int Left(int slot) => (Packed >> (slot * 2)) & 3;
 
     internal MistCurtain Advance(ReadOnlySpan<MistColumn> strip, List<FireSimChange> edits)

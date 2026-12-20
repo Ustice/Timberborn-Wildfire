@@ -123,8 +123,14 @@ cistern()
 spray_bar()
 scene = bpy.context.scene
 bpy.context.view_layer.update()
+# Timbermesh maps Blender +Y to world -Z. Turn the entire assembly
+# so the spray bar faces the blueprint entrance (+Z).
 for obj in scene.objects:
+    obj.location.x *= -1
+    obj.location.y *= -1
+    obj.rotation_euler.z += pi
     assign_native_materials(obj, PALETTE)
+bpy.context.view_layer.update()
 Exporter.export_collection(scene.collection, str(OUTPUT), ExportSettings(bpy.context, True, False, False))
 model = model_pb2.Model()
 model.ParseFromString(zlib.decompress(OUTPUT.read_bytes()))

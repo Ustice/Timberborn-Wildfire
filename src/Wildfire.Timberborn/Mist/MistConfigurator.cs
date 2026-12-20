@@ -13,6 +13,7 @@ public sealed class MistConfigurator : Configurator
     protected override void Configure()
     {
         Bind<MistTower>().AsTransient();
+        Bind<MistPresentation>().AsTransient();
         Bind<MistRange>().AsTransient();
         Bind<MistTankInitializer>().AsSingleton();
         Bind<MistFragment>().AsSingleton();
@@ -30,6 +31,7 @@ public sealed class MistConfigurator : Configurator
             var builder = new TemplateModule.Builder();
             builder.AddDecorator<WildfireMistTowerSpec, MistTower>();
             builder.AddDecorator<MistTower, MistRange>();
+            builder.AddDecorator<MistTower, MistPresentation>();
             builder.AddDedicatedDecorator<MistTower, Inventory>(_supply);
             builder.AddDecorator<MistTower, Emptiable>();
             builder.AddDecorator<MistTower, EmptyInventoriesWorkplaceBehavior>();
