@@ -28,7 +28,8 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
     private int step, pulses;
     private float deadline;
     private readonly FireGrid grid = new(50, 50, 33);
-    private int before, frames;
+    private int before, frames, picture;
+    private bool protect, held;
     private bool repeat;
     private int budget, exposure;
     private GoodAmount reserved;
@@ -38,14 +39,16 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
         if (!tower)
         {
             var mode = File.ReadAllText(FileAt("mist"));
+            protect = mode == "reserve";
             loaded = mode == "reload";
             repeat = mode == "reserved" || mode == "limited";
             budget = mode == "limited" ? 1 : 0;
             tower = loaded || repeat ? entities.Entities.Select(e => e.GetComponent<MistTower>()).Single(t => t) :
                 district.AddMistTower().GetComponent<MistTower>();
             if (!tower) throw new InvalidDataException("No tower");
+            if (protect) tower.SetReserve(200);
             selection.Select(tower);
-            camera.RestoreState(new CameraState(new Vector3(26, 4, 26), -2.84f, 6, 35));
+            camera.RestoreState(new CameraState(new Vector3(26, 4, 26), .4f, 6, 35));
             Debug.Log("MIST coverage " + string.Join(",", tower.GetComponent<MistRange>().GetBlocksInRange()));
             before = tower.Tank.AmountInStock("Water");
             if (loaded != tower.Cloud.Active || (!loaded && !repeat && before != 0)) throw new InvalidDataException("Unexpected starting charge");
@@ -61,6 +64,12 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             speed.ChangeSpeed(loaded || repeat ? 1 : 3);
         }
         if (Time.realtimeSinceStartup > deadline) throw new InvalidDataException("Mist timeout");
+        if (paid)
+        {
+            if (++picture == 10) FrameWatch.Screenshot(FileAt("spray.png"));
+            if (picture == 28) quit();
+            return;
+        }
         if (++frames == 20) FrameWatch.Screenshot(FileAt("tower.png"));
         if (revision == field.Revision) return;
         revision = field.Revision;
@@ -72,6 +81,23 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             return;
         }
         if (step == 1) Debug.Log($"MIST line={start} along={across}");
+        if (protect && step <= 35)
+        {
+            if (stock > 0 || tower.Tank.ReservedCapacity("Water") > 0) throw new InvalidDataException("Refilled below the reserve");
+            held |= tower.Staffed;
+            if (step == 35)
+            {
+                if (!held) throw new InvalidDataException("No operator to test the water reserve");
+                Debug.Log("MIST empty on duty at reserve 200");
+                tower.SetReserve(40);
+            }
+            return;
+        }
+        if (protect && emitted)
+        {
+            if (pulses <= 4 && (tower.Cloud.Active || stock != before)) throw new InvalidDataException("Spray bypassed reserve");
+            if (pulses == 4) tower.SetReserve(40);
+        }
         if (!emitted && !loaded)
         {
             if (step % 25 == 1) Debug.Log($"MIST step={step} water={stock} present={tower.Staffed}");
@@ -80,6 +106,7 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
             speed.ChangeSpeed(1);
             before = stock;
             FrameWatch.Screenshot(FileAt("ready.png"));
+            if (protect) tower.SetReserve(200);
             emitted = true;
         }
         var data = IncidentWatch.ReadField(field);
@@ -132,7 +159,8 @@ public sealed class MistWatch(DistrictWatch district, EntityRegistry entities, F
         if (stock != before - 1 || fallout < 1) throw new InvalidDataException("Missing paid fallout");
         paid = true;
         checkpoint("paid");
-        quit();
+        selection.Unselect();
+        camera.RestoreState(new CameraState(new Vector3(26, 4, 26.6f), .43f, 4.5f, 28));
     }
 }
 #endif

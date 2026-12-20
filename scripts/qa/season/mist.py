@@ -9,6 +9,8 @@ def tower_state(path):
     with ZipFile(path) as save:
         world = json.loads(save.read("world.json"))
     tower, = (e["Components"] for e in world["Entities"] if e["Template"] == "Wildfire.MistTower.Folktails")
+    if mode == "reserve":
+        assert tower["Wildfire.MistTower"]["Reserve"] == 40
     stock = tower["Inventory:Wildfire.MistWater"]["Storage"]["Goods"]
     water = sum(item["Amount"] for item in stock if item["Good"] == "Water")
     return water, tower["Wildfire.MistTower"]["Droplets"]
@@ -16,7 +18,7 @@ def tower_state(path):
 
 trial = Path(sys.argv[1])
 mode = (trial / "mist").read_text()
-street = mode == "street"
+street = mode in ("street", "reserve")
 name = "paid" if street else "after" if mode == "reload" else "final"
 water, droplets = tower_state(trial / (name + ".timber"))
 if street:
