@@ -3,7 +3,7 @@ import copy
 from types import SimpleNamespace
 import unittest
 
-from rebuild import check_order, check_paused
+from rebuild import check_delivery_reload, check_order, check_paused
 
 
 class RebuildTest(unittest.TestCase):
@@ -100,6 +100,46 @@ class RebuildTest(unittest.TestCase):
         prior["Inventory:Stockpile"] = {"Storage": {"Goods": [{"Good": "Log", "Amount": 1}]}}
         with self.assertRaisesRegex(ValueError, "Original still had stock"):
             check_order(self.before, self.after, self.receipt)
+
+    def test_unchanged_dwellers_cannot_reference_a_retired_home_or_unfinished_site(self):
+        for home in ("old", "new"):
+            resident = {"Components": {"Dweller": {"Home": home}}}
+            for _, entities in (self.before, self.after):
+                entities["child"] = resident
+            with self.subTest(home=home), self.assertRaisesRegex(ValueError, "resident"):
+                check_order(self.before, self.after, self.receipt)
+
+    def test_reload_preserves_partial_payment_carrier_and_destination(self):
+        amount = {"Good": "Log", "Amount": 2}
+        self.order["Inventory:ConstructionSite"] = {"Storage": {"Goods": [amount]}}
+        self.order["ConstructionSite"]["BuildTimeProgressInHours"] = 0.0375
+        self.after[1]["builder"] = {"Components": {
+            "GoodCarrier": {"CarriedGood": {"GoodAmount": amount}},
+            "GoodReserver": {"CapacityReservation": {"Inventory": "new:ConstructionSite", "GoodAmount": amount}}
+        }}
+        saved = self.after[1]
+        check_delivery_reload(saved, copy.deepcopy(saved), "new")
+        restored = copy.deepcopy(saved)
+        del restored["new"]["Components"]["Inventory:ConstructionSite"]
+        with self.assertRaisesRegex(ValueError, "site changed"):
+            check_delivery_reload(saved, restored, "new")
+        with self.assertRaisesRegex(ValueError, "already delivered"):
+            check_delivery_reload(restored, restored, "new")
+
+        restored = copy.deepcopy(saved)
+        restored["other"] = restored.pop("builder")
+        with self.assertRaisesRegex(ValueError, "Carrier"):
+            check_delivery_reload(saved, restored, "new")
+
+        restored = copy.deepcopy(saved)
+        worker = restored["builder"]["Components"]
+        worker["GoodReserver"]["CapacityReservation"]["Inventory"] = "old:ConstructionSite"
+        with self.assertRaisesRegex(ValueError, "reservation changed"):
+            check_delivery_reload(saved, restored, "new")
+
+        del saved["builder"]["Components"]["GoodCarrier"]
+        with self.assertRaisesRegex(ValueError, "loaded builder"):
+            check_delivery_reload(saved, saved, "new")
 
     def test_pause_covers_smoke_and_clock_phase(self):
         prior = SimpleNamespace(tick=7, phase=1, time=10, seed=11, cells=(0,), air=(1,))

@@ -50,7 +50,7 @@ Folktails can staff Misting Towers and set aside drinking water. Iron Teeth can 
 - Use the [existing cover illustration](../../release/workshop/wildfire-workshop-thumbnail.jpg) for the thumbnail. Its [provenance](../../release/workshop/thumbnail-provenance.md) describes the generated artwork. Keep it separate from the gameplay gallery.
 - The [gallery](asset-sources.md#workshop-gallery) shows staged gameplay from several Mac builds. It illustrates how to respond to a fire. It does not establish how often fires start.
 - The private install test used the tags Mod, New content, Buildings and Goods. Confirm compatible game versions before adding compatibility tags. Update the playtest paragraph and change note before a public release.
-- Review the full-cost rebuild offer on a damaged home in the release candidate.
+- Repeat the [Mac .141 housing check](../qa/owned-paid-rebuild.md#december-20--rehousing-a-family-after-a-grove-fire) on the release candidate. Confirm the full cost and bed count before ordering replacement.
 
 ## Gallery order and captions
 

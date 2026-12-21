@@ -114,12 +114,53 @@ The installed 1.1.2.9 blueprints have four Folktails dwellings and four Iron Tee
 
 The native assembly checks exercised adult assignment, child assignment and physical presence separately. Each blocked replacement until cleared. An offline review of 318 archived end saves found 2,295 finished housing observations across four templates with matching construction stock and structure identities. All 63 with positive damage were Folktails Lodges without assigned residents. These observations include repeated copies of the same colony. They cannot establish physical vacancy or a successful replacement.
 
-For a live trial, use a disposable day 81 Folktails dawn with a damaged Lodge at (39, 13, 4). Check three beds and the 12-log price. Make a paused save immediately before and after ordering replacement. Check identity, orientation, pause state, empty construction stock, other entities and the fire fields, then reload before advancing time. Check construction and reassignment after delivery. Repeat with an occupied or load-bearing refusal and an Iron Teeth Rowhouse. The earlier live Barrack result below predates the occupancy checks.
+## December 20 · Rehousing a family after a grove fire
+
+On Mac Experimental .141 we loaded a disposable day 81 Folktails dawn
+with 11 burning cells on the far hillside. The empty Lodge at (39, 13, 4)
+was cool and closed for damage. Its panel offered three beds for 12 logs.
+A private observer called the same **Rebuild from scratch** handler as the
+button. The replacement showed 0/12 logs and 0% progress. At fire step
+16,751 the original damage record was gone. Other entities, smoke, fuel
+and the two clocks stayed unchanged. We reloaded the new site before
+unpausing and set construction priority to very high.
+
+The large pile was empty. The Lumber Mill had 13 logs in its input stock.
+After 465 fire steps the site still had no logs. In a second copy we added
+12 logs to the pile before unpausing. Builders made six deliveries of two
+logs each. The home reopened 147 steps after the order. Five steps later
+two adults and a kit had beds.
+
+We also reloaded the second copy after the first delivery. The site kept
+its identity, priority, two logs and 0.0375 hours of work. The same builder
+carried the next two logs with the same reservation. Eight logs remained
+in the pile. The paused fire and smoke fields matched exactly. The Lodge
+finished one native tick earlier in this run, at fire step 16,897 versus
+16,898. The same three residents moved in. The fields differed at these
+two completion times.
+
+This checks one freestanding Lodge with the Mac player package and a
+separate observer. Repeat the offer on the release candidate and test a
+Rowhouse, occupied-home refusal and load-bearing refusal separately.
+
+### Checking the saves
 
 Run the paused comparison locally with two saves from the same load. The final argument is the width of a square map. Use 50 for the Lodge trial and 128 for the earlier platform. The check requires the original damage to retire, the replacement to be empty and unpaid, and the other entities and fire fields to stay unchanged. It also checks orientation, pause setting and the native receipt. Check the actual panel and resupply separately.
 
 ```sh
 python3 -B scripts/qa/season/rebuild.py before.timber ordered.timber game.log 50
+```
+
+For a partially supplied replacement, save with a second delivery on the
+way. Reload and save again before advancing time. Use the replacement ID
+from the original `wildfire_owned_player_rebuild` log entry. The check
+requires a loaded carrier with a matching reservation. It compares the
+site, its incoming reservations and cargo, and the paused fields and clock.
+Both checks reject resident assignments to an unfinished home. Check for
+beavers physically inside the old home separately in the game.
+
+```sh
+python3 -B scripts/qa/season/rebuild.py --delivery partial.timber restart.timber "$replacement" 50
 ```
 
 ## Normal player control and paused save

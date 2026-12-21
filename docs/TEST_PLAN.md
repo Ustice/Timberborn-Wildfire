@@ -761,6 +761,12 @@ even when its signal is off. Disconnect the wire and check that the order
 can proceed. Follow builders through reload and check the restored network
 for power and fresh books at the press.
 
+For a [damaged Lodge](qa/owned-paid-rebuild.md#december-20--rehousing-a-family-after-a-grove-fire),
+compare a district with only workshop inputs to one with 12 logs in a
+pile. Check the offer and empty site while paused. Save again after
+the first delivery with another builder carrying logs. Run the delivery
+check after reload, then follow construction and resident assignments.
+
 For [stacked housing](qa/owned-paid-rebuild.md#december-19--when-homes-support-other-buildings),
 select a burned lodge with a path on top and a separate freestanding lodge.
 Check that only the first names a supported object before any click. A
