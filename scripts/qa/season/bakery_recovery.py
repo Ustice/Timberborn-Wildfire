@@ -66,16 +66,12 @@ def audit(folder, source):
         check_elapsed(start, end, [])
     else:
         check_elapsed(start, end, observed_steps(folder, log))
-    check_order(stocked, ordered, folder/"game.log", 128, salvage=True)
-    before = world(stocked)[1][owner]["Components"]
-    site = at(world(ordered)[1], "Bakery.Folktails", 49, 42, 5)["Components"]
-    for key in ("Workplace", "WorkplaceWorkerType", "WorkplacePriority", "Wildfire.FireBrigadeWorkplace", "HaulPrioritizable"):
-        require(before.get(key) == site.get(key), f"Lost {key}")
+    replacement = check_order(stocked, ordered, folder/"game.log", 128, salvage=True)
+    site = replacement["Components"]
+    require(replacement["Template"] == rows[owner]["Template"] and
+            site["BlockObject"] == rows[owner]["Components"]["BlockObject"], "Wrong workshop rebuilt")
     require(site["WorkplacePriority"]["Priority"] == "VeryHigh", "Priority test did not exercise an override")
-    machine = site["Manufactory"]
-    require(before["Manufactory"]["CurrentRecipe"] == machine["CurrentRecipe"] == "Bread", "Lost recipe")
-    require(not machine["ProductionProgress"] and not machine["IngredientsConsumed"] and not machine.get("FuelRemaining"),
-            "Replacement inherited a batch or fuel")
+    require(site["Manufactory"]["CurrentRecipe"] == "Bread", "Expected a bread order")
     print("Cleared", original, "through native salvage. Recipe retained. No stock, fuel or work transferred.")
 
 

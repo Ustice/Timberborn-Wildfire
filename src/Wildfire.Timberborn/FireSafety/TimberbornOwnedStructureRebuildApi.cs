@@ -35,7 +35,7 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
 
     private static Family Classify(string template) => template switch
     {
-        "Bakery.Folktails" or "Grill.Folktails" => Family.Workshop,
+        "Bakery.Folktails" or "Grill.Folktails" or "Herbalist.Folktails" => Family.Workshop,
         "GeothermalEngine.Folktails" or "GeothermalEngine.IronTeeth" => Family.Geothermal,
         _ when IsPoweredWorkshop(template) => Family.Workshop,
         "HaulingPost.Folktails" or "HaulingPost.IronTeeth" => Family.HaulingPost,
@@ -58,7 +58,7 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         "LumberMill.Folktails" or "IndustrialLumberMill.IronTeeth" or
         "GearWorkshop.Folktails" or "GearWorkshop.IronTeeth" or
         "WoodWorkshop.Folktails" or "WoodWorkshop.IronTeeth" or
-        "PaperMill.Folktails" or "PrintingPress.Folktails";
+        "PaperMill.Folktails" or "PrintingPress.Folktails" or "GreaseFactory.IronTeeth";
 
     internal static bool Supports(string template) => Classify(template) != Family.Unsupported;
     internal static bool IsStorage(string template) => Classify(template) == Family.Storage;

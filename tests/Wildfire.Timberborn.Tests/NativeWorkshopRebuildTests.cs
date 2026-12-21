@@ -15,6 +15,7 @@ public sealed class NativeWorkshopRebuildTests
         using var archive = ZipFile.OpenRead(Path.Combine(native.ManagedPath, "../StreamingAssets/Modding/Blueprints.zip"));
         string[] names = [
             "Bakery.Folktails", "Grill.Folktails", "Smelter.Folktails", "Smelter.IronTeeth",
+            "Herbalist.Folktails", "GreaseFactory.IronTeeth",
             "LumberMill.Folktails", "IndustrialLumberMill.IronTeeth",
             "GearWorkshop.Folktails", "GearWorkshop.IronTeeth",
             "WoodWorkshop.Folktails", "WoodWorkshop.IronTeeth",
@@ -36,6 +37,8 @@ public sealed class NativeWorkshopRebuildTests
             Assert.NotEmpty(spec.GetProperty("ManufactorySpec").GetProperty("ProductionRecipeIds").EnumerateArray());
         }
         Assert.False(TimberbornOwnedStructureRebuildApi.Supports("Bakery.Custom"));
+        Assert.False(TimberbornOwnedStructureRebuildApi.Supports("Herbalist.IronTeeth"));
+        Assert.False(TimberbornOwnedStructureRebuildApi.Supports("GreaseFactory.Folktails"));
         Assert.False(TimberbornOwnedStructureRebuildApi.Supports("PaperMill.Custom"));
         Assert.False(TimberbornOwnedStructureRebuildApi.Supports("LumberMill.IronTeeth"));
         Assert.False(TimberbornOwnedStructureRebuildApi.Supports("ExplosivesFactory.Folktails"));

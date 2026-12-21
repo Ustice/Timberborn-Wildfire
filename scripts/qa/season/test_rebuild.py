@@ -26,6 +26,32 @@ class RebuildTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "retire"):
             check_order(self.before, self.after, self.receipt)
 
+    def test_workshops_retain_the_order_but_discard_the_batch(self):
+        prior = self.before[1]["old"]
+        for template, recipe in (("Herbalist.Folktails", "WildfireSoap"),
+                                 ("GreaseFactory.IronTeeth", "WildfireFoam")):
+            prior["Template"] = self.after[1]["new"]["Template"] = template
+            prior["Components"]["Manufactory"] = {
+                "CurrentRecipe": recipe, "ProductionProgress": 0.6, "IngredientsConsumed": True}
+            settings = {"Workplace": {"DesiredWorkers": 1}, "WorkplacePriority": {"Priority": "VeryHigh"},
+                        "HaulPrioritizable": {"Prioritized": True}}
+            prior["Components"].update(settings)
+            self.order.update(settings)
+            self.order["Manufactory"] = {
+                "CurrentRecipe": recipe, "ProductionProgress": 0, "IngredientsConsumed": False}
+            check_order(self.before, self.after, self.receipt)
+            for key, value in (("CurrentRecipe", None), ("ProductionProgress", 0.6),
+                               ("IngredientsConsumed", True), ("FuelRemaining", 1)):
+                with self.subTest(recipe=recipe, key=key):
+                    after = copy.deepcopy(self.after)
+                    after[1]["new"]["Components"]["Manufactory"][key] = value
+                    with self.assertRaisesRegex(ValueError, "recipe|batch"):
+                        check_order(self.before, after, self.receipt)
+            after = copy.deepcopy(self.after)
+            del after[1]["new"]["Components"]["HaulPrioritizable"]
+            with self.assertRaisesRegex(ValueError, "HaulPrioritizable"):
+                check_order(self.before, after, self.receipt)
+
     def test_salvage_accounts_for_stock_only_and_requires_a_distinct_pile(self):
         def inventory(good, amount):
             return {"Storage": {"Goods": [{"Good": good, "Amount": amount}]}}

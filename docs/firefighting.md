@@ -199,13 +199,17 @@ The pine and oak trials used different terrain and fires, so their results canno
 
 ## Getting a workshop running again
 
-Both factions can rebuild damaged Smelters, Gear Workshops and Wood Workshops. The Folktails can also rebuild Lumber Mills, Paper Mills, Printing Presses, Bakeries and Grills. The Iron Teeth can rebuild Industrial Lumber Mills.
+Both factions can rebuild damaged Smelters, Gear Workshops and Wood Workshops. The Folktails can also rebuild Lumber Mills, Paper Mills, Printing Presses, Bakeries, Grills and Herbalists. The Iron Teeth can rebuild Industrial Lumber Mills and Grease Factories.
 
-Select the damaged workshop. Wait for the fire to cool and make room in nearby storage for both ingredients and finished goods. A full bread warehouse can keep even a cold Bakery closed. Let haulers clear the workshop and check for anything built on top.
+Select the damaged workshop. Wait until the fire cools, everyone leaves and pending pickups and deliveries finish. Check for anything built on top and disconnect automation before rebuilding.
+
+If ingredients or finished goods remain, **Set goods aside and rebuild** puts them in a nearby pile. Leave space for the pile and protect it from further fires. An empty workshop offers **Rebuild from scratch**.
 
 Look at the highlighted power network. If the workshop is the only link between an engine and the rest of the district, build a bypass with Power Shafts first. The connection through the workshop disappears during construction.
 
-**Rebuild from scratch** removes the old workshop immediately. Check the price and path access first. Builders must deliver the full cost again. The new workshop keeps the recipe and workplace settings. It loses the unfinished batch and fuel already in use.
+Both options remove the old workshop immediately. Check the price and path access first. Builders must deliver the full cost again. The new workshop keeps the recipe and workplace settings, including the pause setting. It loses the unfinished batch and fuel already in use. Reconnect any automation afterward.
+
+**Materials sitting in rubble?** Check for storage that accepts them. Builders need somewhere to put recovered goods even when a nearby construction site needs the same materials. In our [Grease Factory trial](qa/settlement-season.md#december-21--rebuilding-the-herbalist-and-grease-factory), setting two empty piles to accept metal blocks and treated planks got construction moving again.
 
 If the rebuilt workshop has workers and ingredients but stays idle, select it and check **Network power supply / demand**. The shafts can reconnect while the engines are still out of service.
 

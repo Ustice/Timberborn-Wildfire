@@ -59,6 +59,17 @@ def check_resident_assignments(entities, *homes):
         require(home not in homes, "A resident still references the retired home or unfinished site")
 
 
+def check_workshop(prior, site):
+    for key in ("Workplace", "WorkplaceWorkerType", "WorkplacePriority",
+                "Wildfire.FireBrigadeWorkplace", "HaulPrioritizable"):
+        require(prior.get(key) == site.get(key), f"Lost {key}")
+    machine = site.get("Manufactory")
+    require(machine is not None and machine.get("CurrentRecipe") == prior["Manufactory"].get("CurrentRecipe"),
+            "Lost workshop recipe")
+    require(not machine["ProductionProgress"] and not machine["IngredientsConsumed"] and not machine.get("FuelRemaining"),
+            "Replacement inherited a batch or fuel")
+
+
 def check_order(before, after, log, *, salvage=False):
     original, current = before
     replacement, changed = after
@@ -90,6 +101,8 @@ def check_order(before, after, log, *, salvage=False):
     family = "stockpile" if current[old]["Template"] in STORAGE else "structure"
     if family == "stockpile":
         require(storage_preferences(prior) == storage_preferences(site), "Storage preferences changed")
+    if "Manufactory" in prior:
+        check_workshop(prior, site)
     target = base64.b64encode(f"{family}:entity:{old}".encode()).decode()
     records = original["Snapshot"].splitlines()[2:]
     hits = [line for line in records if line.startswith(f"BURN\t{target}\t")]
@@ -138,6 +151,7 @@ def audit(before, after, game_log, size, *, salvage=False):
     site = check_order(world(before), world(after), game_log.read_text(), salvage=salvage)
     check_paused(Reading(before, size), Reading(after, size))
     print(site["Template"], "replacement started empty, other entities and fire fields unchanged")
+    return site
 
 
 if __name__ == "__main__":

@@ -4070,6 +4070,30 @@ ticks after pickup at fire step 1,184 with identical ash fields.
 The extra tick before dawn brought growth to 25.84 percentage points
 in the reload. This measures one plant over one day.
 
+### December 21 · Rebuilding the Herbalist and Grease Factory
+
+On Mac Experimental we paused each workshop, dried one floor tile
+and ignited it on a disposable copy. A pending pickup kept the
+Herbalist’s rebuild button disabled until the last bar of soap left.
+Both workshops were empty by the time the orders went through.
+The [paused comparisons](../../scripts/qa/season/rebuild.py) found a
+new, unpaid site in the same orientation. Only the old building’s
+damage retired. The recipe, pause, staffing and hauling settings
+survived, including brigade duty at the Herbalist.
+
+We reloaded both orders, resumed construction at very high priority
+and placed the full cost of each in nearby rubble. The Herbalist took
+10 planks and 20 gears. Builders finished it with Soap selected after
+135 fire steps.
+
+At the Grease Factory the site held 30 gears and 9 metal blocks after
+700 steps. The rubble still held 10 metal blocks and 20 treated planks.
+After reloading, we set two empty piles to accept metal blocks and
+treated planks. We added no materials. Builders finished 326 steps
+later with 30 gears, 10 metal blocks and 20 treated planks paid.
+The rubble was gone and Firefighting foam was still selected. These
+checks ended at completion, before either workshop made a new batch.
+
 ### December 20 · Following a selected ash deposit
 
 On Mac Experimental .130, selecting adjacent deposits while paused
