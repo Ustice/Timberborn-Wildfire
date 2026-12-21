@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Wildfire.Core;
 using Wildfire.Timberborn.Ash;
+using Wildfire.Timberborn.Mapping;
 using Wildfire.Timberborn.Persistence;
 
 // Run against an extracted player package. No game process, game assemblies or save writes.
@@ -17,6 +18,17 @@ if (package is null || !Path.IsPathFullyQualified(package) ||
     !Matches(package, typeof(FireSimSnapshot)) || !Matches(package, typeof(TimberbornWildfirePersistenceCodec)))
 {
     Console.Error.WriteLine("Assembly mismatch. Use an absolute WILDFIRE_QA_PACKAGE and rebuild the check.");
+    return 2;
+}
+
+TimberbornBurnableCatalog catalog;
+try
+{
+    catalog = PackageCatalog();
+}
+catch (Exception error)
+{
+    Console.Error.WriteLine($"Cannot read packaged fuel profiles ({error.GetType().Name})");
     return 2;
 }
 
@@ -41,6 +53,9 @@ for (int i = 0; i < args.Length; i++)
         stage = "round-trip snapshot";
         if (TimberbornWildfirePersistenceCodec.Encode(saved) != raw) throw new InvalidDataException();
 
+        stage = "compare retained fuel profiles";
+        int checkedBodies = CheckProfiles(saved.OwnedMaterial.History, catalog);
+
         // Restore rebuilds transient source flags from transport. Compare the persisted
         // bytes first, then check that a second restore also keeps those flags stable.
         stage = "reconcile ash";
@@ -56,7 +71,7 @@ for (int i = 0; i < args.Length; i++)
         int worked = ash.Entries.Count(e => e.SourceKind == TimberbornAshSourceKind.WorkedSoil);
         Console.WriteLine($"Save {i + 1} tick={simulation.Tick} pending={simulation.PendingChanges.Length} " +
             $"burning={burning} smoke={smoke} ash={ash.Entries.Sum(e => e.Strength)} worked={worked} " +
-            $"activeMist={mist} fractionalFans={fans}");
+            $"activeMist={mist} fractionalFans={fans} checkedBodies={checkedBodies}");
     }
     catch (Exception error)
     {
@@ -65,6 +80,45 @@ for (int i = 0; i < args.Length; i++)
     }
 }
 return failed == 0 ? 0 : 1;
+
+// The default resolver can find the checkout's blueprints even when we loaded
+// a different release. Give the package parser only its own embedded files.
+static TimberbornBurnableCatalog PackageCatalog()
+{
+    var assembly = typeof(TimberbornBurnableCatalog).Assembly;
+    var root = Directory.CreateTempSubdirectory("wildfire-fuel-");
+    try
+    {
+        foreach (var name in assembly.GetManifestResourceNames())
+        {
+            if (!name.Contains(".Blueprints.", StringComparison.Ordinal) ||
+                name.Contains(".Goods.", StringComparison.Ordinal) ||
+                !name.EndsWith(".blueprint.json", StringComparison.Ordinal)) continue;
+            if (Path.GetFileName(name) != name) throw new InvalidDataException();
+            using var input = assembly.GetManifestResourceStream(name) ?? throw new InvalidDataException();
+            using var output = File.Open(Path.Combine(root.FullName, name), FileMode.CreateNew);
+            input.CopyTo(output);
+        }
+        if (!root.EnumerateFiles().Any()) throw new InvalidDataException();
+        return TimberbornBurnableCatalog.FromBlueprintRoot(root.FullName);
+    }
+    finally { root.Delete(recursive: true); }
+}
+
+static int CheckProfiles(TimberbornOwnedConsequenceSnapshot? history, TimberbornBurnableCatalog catalog)
+{
+    if (history?.NativeDefinitions is not { } definitions) throw new InvalidDataException();
+    int checkedBodies = 0;
+    for (int i = 0; i < history.Owners.Count; i++)
+    {
+        if (history.Owners[i].Retention != OwnedBodyRetention.RetainedBody) continue;
+        // Legacy definitions omit retired owners, just as in native restore.
+        var body = definitions.Definitions[definitions.HasInventoryDeclarations ? i : checkedBodies];
+        if (catalog.Lookup(body.SpecId) != body.BodyProfile) throw new InvalidDataException();
+        checkedBodies++;
+    }
+    return checkedBodies;
+}
 
 static bool Matches(string package, Type type)
 {

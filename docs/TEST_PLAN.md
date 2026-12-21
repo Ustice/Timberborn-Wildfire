@@ -271,9 +271,22 @@ The check prints both assembly hashes and numbers the saves in argument
 order. It requires an exact round trip of the version 2 Wildfire snapshot,
 restores ash from transport twice and checks for changes to the ash history.
 It also reads saved Misting Tower droplets and Smoke Fan power fractions
-through their packed value constructors. A nonzero exit identifies a
-package mismatch or a failed check. A migrated save can legitimately
-change format, so investigate any difference before calling it damage.
+through their packed value constructors.
+
+`checkedBodies` counts retained objects whose saved fuel profiles match
+the package. The check extracts the DLL’s building and plant blueprints
+into a temporary directory so a local checkout cannot mask a change.
+Retired objects are skipped. A missing definition history or a changed
+profile fails the check, even when the snapshot still round-trips.
+Investigate any planned migration in Timberborn before treating a
+difference as save damage.
+
+On December 21, the Mac .149 and Windows .138 assemblies agreed on
+175,198 retained objects across 76 saves, including repeat observations
+of the same colonies. We changed one Misting Tower’s saved fuel profile
+in a disposable copy. Both packages still decoded and re-encoded it
+exactly, but the profile check caught the change. Both checks ran on
+macOS. Windows gameplay still needs a Windows tester.
 
 For a second package, change the environment variable and repeat with
 the same copies. Compare the numbered rows. Keep the native trials for
