@@ -5,7 +5,7 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 import { watchRecovery } from "./recovery";
 
 const [parent, mode] = Bun.argv.slice(2);
-const circuit = ["auto-wide", "taint-wide", "fixed-wide"].includes(mode);
+const circuit = ["auto-wide", "taint-wide", "fixed-wide", "auto-fire", "high-fire", "fixed-fire"].includes(mode);
 const wide = mode === "run-wide" || mode === "stop-wide";
 const fire = ["run-fire", "stop-fire", "run-near", "stop-near"].includes(mode);
 const crossing = wide || fire || ["run", "stop", "run-clean", "stop-clean"].includes(mode);

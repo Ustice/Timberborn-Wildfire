@@ -14,6 +14,8 @@ namespace Wildfire.Research;
 public sealed partial class FanWatch
 {
     private AirQualitySensor sensor;
+    private bool Continuous => mode is "fixed-wide" or "fixed-fire";
+    private int SensorThreshold => mode switch { "taint-wide" => 1, "high-fire" => 7, _ => 3 };
 
     private void ConnectSensor()
     {
@@ -29,12 +31,10 @@ public sealed partial class FanWatch
         sensor = entities.Entities.Select(e => e.GetComponent<AirQualitySensor>()).Single(s => s);
         if (!input.IsAutomated || input.Input != sensor.GetComponent<Automator>())
             throw new InvalidDataException("Lost fan wiring on load");
-        if (mode == "fixed-wide") input.SetInput(null);
-        if (mode == "taint-wide")
-        {
-            sensor.SelectMetric(AirMetric.Contamination);
-            sensor.Configure(NumericComparisonMode.GreaterOrEqual, 1);
-        }
+        if (Continuous) input.SetInput(null);
+        if (mode == "taint-wide") sensor.SelectMetric(AirMetric.Contamination);
+        if (mode is "taint-wide" or "high-fire")
+            sensor.Configure(NumericComparisonMode.GreaterOrEqual, SensorThreshold);
     }
 
     private void WaitForDelivery(MechanicalNode node, Action<string> checkpoint, Action quit)
@@ -65,10 +65,10 @@ public sealed partial class FanWatch
         var input = fan.GetComponent<Automatable>();
         bool taint = mode == "taint-wide";
         if (sensor.Metric != (taint ? AirMetric.Contamination : AirMetric.Smoke) ||
-            sensor.Threshold != (taint ? 1 : 3) || sensor.Mode != NumericComparisonMode.GreaterOrEqual ||
+            sensor.Threshold != SensorThreshold || sensor.Mode != NumericComparisonMode.GreaterOrEqual ||
             sensor.Readings is not { } readings ||
             output.State != (sensor.Measurement >= sensor.Threshold ? AutomatorState.On : AutomatorState.Off) ||
-            (mode == "fixed-wide" ? input.IsAutomated : input.Input != output))
+            (Continuous ? input.IsAutomated : input.Input != output))
             throw new InvalidDataException("Unexpected circuit configuration or signal");
         Debug.Log($"FAN circuit={sample} smoke={readings.Smoke} taint={readings.Contamination} signal={(output.State == AutomatorState.On ? 1 : 0)} " +
             $"supply={graph.PowerSupply} demand={graph.PowerDemand} input={node.Actuals.PowerInput} credit={fan.Draft.Remainder}");

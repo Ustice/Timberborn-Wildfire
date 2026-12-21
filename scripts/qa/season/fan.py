@@ -97,10 +97,13 @@ def records(log, first="sample"):
             yield {k: list(map(int, v.split(","))) if k in ("road", "outlet", "source") else int(v) for k, v in fields.items()}
 
 
-def check_wire(entities, connected, taint=False):
+FIRE_CIRCUITS = {"auto-fire", "high-fire", "fixed-fire"}
+
+
+def check_wire(entities, connected, taint=False, threshold=3):
     sensor = at(entities, "Wildfire.AirQualitySensor.IronTeeth", 71, 59, 16)
     data = sensor["Components"]["Wildfire.AirQualitySensor"]
-    expected = ("Contamination", 1) if taint else ("Smoke", 3)
+    expected = ("Contamination", 1) if taint else ("Smoke", threshold)
     require((data["Metric"], data["Threshold"]) == expected and data["Mode"] == "GreaterOrEqual",
             "Unexpected Air Quality Sensor settings")
     fan = at(entities, "Wildfire.SmokeFan.IronTeeth", 70, 56, 16)
@@ -109,13 +112,13 @@ def check_wire(entities, connected, taint=False):
     require(data["Smoke"] == 0 and sensor["Components"]["Automator"]["State"] == "Off", "Expected clean air")
 
 
-def circuit(rows, automatic, final, *, taint=False):
+def circuit(rows, automatic, final, *, taint=False, fire_threshold=None):
     require(len(rows) == 31, "Incomplete circuit")
     shaft = []
     for i, row in enumerate(rows):
         if taint:
             require(row.get("taint") == (5 if row["smoke"] else 0), "Missing or mixed contamination")
-        active = row["taint"] >= 1 if taint else row["smoke"] >= 3
+        active = row["taint"] >= 1 if taint else row["smoke"] >= (fire_threshold or 3)
         require(row["circuit"] == i and 0 <= row["smoke"] <= 7 and row["signal"] == int(active),
                 "Invalid sensor output")
         supply, demand, load = row["supply"], row["demand"], row["input"]
@@ -123,6 +126,18 @@ def circuit(rows, automatic, final, *, taint=False):
         require(0 <= row["credit"] < 1000, "Invalid circuit credit")
         shaft.append(round(1000 * supply / demand) if load else 0)
     require(rows[-1]["credit"] == final, "Circuit credit lost on save")
+    if fire_threshold is not None:
+        # A single warehouse fire can sustain smoke across the whole middle
+        # of the run. The two-pulse timing test below only fits injected smoke.
+        require(all(row["taint"] == 0 for row in rows), "Unexpected contamination")
+        require(any(r["smoke"] for r in rows), "Warehouse smoke missed the sensor")
+        signal = [r["signal"] for r in rows]
+        require(not signal[0] and not signal[-1] and any(signal) == (fire_threshold < 7),
+                "Missing warehouse control or unexpected high-threshold activation")
+        require(all(bool(power) == (not automatic or bool(on)) for power, on in zip(shaft, signal)),
+                "Warehouse supply did not follow the sensor setting")
+        return shaft
+
     def cycles(values):
         return not values[0] and any(values[1:12]) and not values[16] and any(values[17:28]) and not values[-1]
 
@@ -177,8 +192,12 @@ def audit(trial, source):
         require(log.count(held) == log.count("FAN shared ") == 1 and (log.index(held) < log.index("FAN shared ")) == resume,
                 "Expected one shared stroke and four stopped steps in order")
         return dict(before=initial, after=final)
-    wired = mode in ("auto-wide", "taint-wide", "fixed-wide")
+    wired = mode in FIRE_CIRCUITS or mode in ("auto-wide", "taint-wide", "fixed-wide")
+    automatic = mode not in ("fixed-wide", "fixed-fire")
+    threshold = 7 if mode == "high-fire" else 3
     fire_lane = {"run-near": 69, "stop-near": 69, "run-fire": 70, "stop-fire": 70}.get(mode)
+    if mode in FIRE_CIRCUITS:
+        fire_lane = 70
     fire = fire_lane is not None
     require(wired or fire or mode in ("run", "stop", "run-clean", "stop-clean", "run-wide", "stop-wide"), "Unknown fan treatment")
     initial, crew = saved_drive(source)
@@ -188,13 +207,14 @@ def audit(trial, source):
     require(assigned == crew, "Wheel crew changed")
     shaft = None
     if wired:
-        shaft = circuit(list(records(log, "circuit")), mode != "fixed-wide", final, taint=mode == "taint-wide")
+        shaft = circuit(list(records(log, "circuit")), automatic, final, taint=mode == "taint-wide",
+                        fire_threshold=threshold if fire else None)
     else:
         require(final == initial, "Unexpected fractional change at constant full or zero power")
     grade = 0 if fire or mode.endswith("-clean") else 5
     wide = mode.endswith("-wide")
     samples = list(records(log))
-    result = score(samples, powered, grade, wide=wide, shaft=shaft, fire_lane=fire_lane)
+    result = score(samples, any(shaft) if wired else powered, grade, wide=wide, shaft=shaft, fire_lane=fire_lane)
     if fire:
         source_rows = list(records(log, "fire"))
         result.update(warehouse_fire(source_rows))
@@ -211,7 +231,15 @@ def audit(trial, source):
         _, end = world(trial / "after.timber")
         if wired:
             check_wire(opening, True)
-            check_wire(end, mode != "fixed-wide", taint=mode == "taint-wide")
+            check_wire(end, automatic, taint=mode == "taint-wide", threshold=threshold)
+            if fire:
+                require(len(crew) == 4, "Missing wheel workers")
+                machine, = (e for e in end.values() if e["Template"] == "Numbercruncher.IronTeeth")
+                result["productionProgress"] = machine["Components"]["Manufactory"].get("ProductionProgress", 0)
+                with ZipFile(trial / "after.timber") as save:
+                    singletons = json.loads(save.read("world.json"))["Singletons"]
+                result["clock"] = singletons["DayNightCycle"]
+                result["science"] = singletons["ScienceService"]["SciencePoints"]
         result["inTransit"] = logs_in_transit(opening, site)
         result["delivered"] = stock(end[site["Id"]]).get("Log", 0)
         require(result["inTransit"] and not stock(site), "Expected first log trip")
@@ -245,15 +273,20 @@ def compare(first, second):
         results[mode] = audit(trial, source)
     require(len(sources) == 1, "Different starting settlements")
     require(set(results) in ({"run", "stop"}, {"run-clean", "stop-clean"}, {"run-wide", "stop-wide"}, {"run-fire", "stop-fire"}, {"run-near", "stop-near"},
-                             {"auto-wide", "fixed-wide"}, {"taint-wide", "fixed-wide"}),
+                             {"auto-wide", "fixed-wide"}, {"taint-wide", "fixed-wide"},
+                             {"auto-fire", "fixed-fire"}, {"auto-fire", "high-fire"}),
             "Expected matching on/off trials")
     ticks = match_plume_wind(first, second, minimum_ticks=31)[-31:]
     require(len({r["reach"] for r in results.values()}) == 1, "Different outlet distances")
-    if "fixed-wide" in results:
+    control = next(r for mode, r in results.items()
+                   if mode.startswith("stop") or mode in ("fixed-wide", "fixed-fire", "high-fire"))
+    if "auto-fire" in results:
+        require(results["auto-fire"]["clock"] == control["clock"],
+                "Different production time")
+    if "fixed-wide" in results or "auto-fire" in results:
         supplies = [[r["supply"] for r in records((p/"game.log").read_text(), "circuit")] for p in (first, second)]
         require(supplies[0] == supplies[1], "Different wheel supply")
-    control = next(r for mode, r in results.items() if mode.startswith("stop") or mode == "fixed-wide")
-    if {"stop-fire", "stop-near"} & results.keys():
+    if {"stop-fire", "stop-near", "auto-fire"} & results.keys():
         require(control["blocked"] + control["outlet"] > 0, "No hazard on either branch")
         histories = [list(records((p/"game.log").read_text(), "fire")) for p in (first, second)]
         fields = ("burning", "fuel", "water", "heat", "gas")
@@ -270,7 +303,7 @@ def compare(first, second):
             result["observed"] = passages(lines, ticks)
             result["entries"] = street_entries(lines, ticks, FAN_ROAD, [s["road"] for s in samples])
             result["outletEntries"] = street_entries(lines, ticks, FAN_OUTLET, [s["outlet"] for s in samples])
-    if {"stop-wide", "fixed-wide", "stop-fire", "stop-near"} & results.keys():
+    if {"stop-wide", "fixed-wide", "stop-fire", "stop-near", "auto-fire"} & results.keys():
         for result in results.values():
             traffic = result["observed"]
             require(traffic["roadSamples"] and traffic["outletSamples"], "Builders missed the crossing")

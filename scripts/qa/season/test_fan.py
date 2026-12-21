@@ -133,6 +133,28 @@ class FanTest(TestCase):
             with self.assertRaisesRegex(ValueError, reason):
                 circuit(auto[:4] + [{**auto[4], key: value}] + auto[5:], True, 0)
 
+    def test_warehouse_compares_the_same_fire_with_continuous_automatic_and_idle_fans(self):
+        def readings(threshold, fixed=False):
+            rows = []
+            for i in range(31):
+                smoke = 4 if 3 <= i < 25 else 2 if i == 25 else 0
+                signal = int(smoke >= threshold)
+                hp = 50 if fixed or signal else 0
+                rows.append(dict(circuit=i, smoke=smoke, taint=0, signal=signal, input=hp,
+                                 supply=315, demand=500 + hp, credit=0))
+            return rows
+
+        automatic = readings(3)
+        self.assertEqual(circuit(automatic, True, 0, fire_threshold=3), [0]*3 + [573]*22 + [0]*6)
+        self.assertEqual(circuit(readings(3, True), False, 0, fire_threshold=3), [573]*31)
+        self.assertEqual(circuit(readings(7), True, 0, fire_threshold=7), [0]*31)
+        with self.assertRaisesRegex(ValueError, "sensor output"):
+            circuit(automatic, True, 0, fire_threshold=7)
+        with self.assertRaisesRegex(ValueError, "supply did not follow"):
+            circuit(readings(3, True), True, 0, fire_threshold=3)
+        with self.assertRaisesRegex(ValueError, "missed the sensor"):
+            circuit([dict(row, smoke=0) for row in readings(7)], True, 0, fire_threshold=7)
+
     def test_compare_checks_reload_and_same_package_and_colony(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

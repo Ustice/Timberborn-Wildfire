@@ -104,7 +104,8 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
                 if (crew.Length == 0) throw new InvalidDataException("Wheel is unstaffed");
                 if (stopped) fan.GetComponent<PausableBuilding>().Pause();
             }
-            if (mode is "share" or "resume" or "wire" or "auto-wide" or "taint-wide" or "fixed-wide")
+            if (mode is "share" or "resume" or "wire" or "auto-wide" or "taint-wide" or "fixed-wide"
+                or "auto-fire" or "high-fire" or "fixed-fire")
             {
                 drive = wheel.GetComponent<PausableBuilding>();
                 load = entities.Entities.Single(e => e.GetComponent<TemplateSpec>()?.TemplateName == "Numbercruncher.IronTeeth")

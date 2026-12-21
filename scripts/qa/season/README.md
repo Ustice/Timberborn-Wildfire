@@ -1923,6 +1923,26 @@ them. The paired runs must agree on supply, weather and the saved
 starting conditions. `offDuringHazard` counts hazardous street readings
 that coincide with zero fan power.
 
+#### Warehouse fire on a shared wheel
+
+Use the same `wire` checkpoint with four wheel workers, builders on
+the way to the dam, and the same pinned player package in each run.
+Keep `WILDFIRE_TRAFFIC=1`. Run `fan.ts WIRE_TRIAL_ID MODE` once per mode.
+These runs ignite the same dry warehouse and inject no smoke.
+
+* `fixed-fire` disconnects the input and leaves the fan running.
+* `auto-fire` keeps the saved smoke threshold of three.
+* `high-fire` sets the threshold to seven. This control requires a
+  plume that reaches the sensor without reaching seven.
+
+Run `python3 -B scripts/qa/season/fan.py compare AUTO_FOLDER FIXED_FOLDER`,
+then compare the same automatic run with HIGH_FOLDER. The audit matches
+wheel supply, ignition history and settlement time as well as the
+package, wind and starting save. Compare Numbercruncher cycle progress
+alongside science points because the progress resets after production.
+Check the road and outlet separately. A powered fan can move smoke
+without making a hot tile safe.
+
 #### A Smoke Fan on a Warden route
 
 Use the archived day 216 Iron Teeth trial with `fire-797.timber` used

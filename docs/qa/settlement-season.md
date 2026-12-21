@@ -4764,3 +4764,39 @@ and two with fractional fan power. These groups overlap. Both packages
 reported identical counts for every save. The Windows .138 assemblies
 also matched the Mac .138 assemblies byte for byte. Windows still needs
 an in-game test of loading, rendering, worker behavior and saving.
+
+### December 21 · Sharing a wheel during a warehouse fire
+
+Mac Experimental .158, Iron Teeth. We reloaded one wired settlement with
+four workers in a Large Power Wheel and builders carrying logs to a dam.
+The wheel supplied 315 HP. A Numbercruncher demanded 500 HP, plus 50 HP
+when the Smoke Fan switched on. We ignited an empty Small Warehouse two
+tiles upwind. The fire produced all the smoke. No smoke was injected.
+
+The Air Quality Sensor beside the crossing peaked at 4. Its usual
+threshold of 3 switched the fan on for 22 of 31 readings. Raising it to
+7 kept the fan idle. Disconnecting the input left it running continuously.
+All three runs matched on the starting save, build, package, weather,
+wheel supply, source burn, outlet length and final game time.
+
+| Measurement | Continuous | Smoke ≥ 3 | Smoke ≥ 7 |
+| --- | ---: | ---: | ---: |
+| Readings with a 50 HP fan demand | 31 | 22 | 0 |
+| Sum of smoke bands at the two nearest air cells | 46 | 46 | 51 |
+| Tile readings where smoke was the main hazard | 6 | 6 | 8 |
+| Tile readings where heat or fire was the main hazard | 19 | 19 | 19 |
+| Steps with a hazardous street tile | 21 | 21 | 21 |
+| Possible safe starts toward the wheel out of 26 | 21 | 21 | 20 |
+| Possible safe starts from the wheel out of 26 | 21 | 21 | 19 |
+| Numbercruncher progress in its current cycle at the end | 87.7% | 89.8% | 96.5% |
+
+In this layout, switching on at 3 matched the continuously powered
+fan on smoke while freeing part of the shaft capacity for nine readings.
+Science rose from 238 to 249 in all three runs. The progress difference
+had yet to yield another science point. All three groups delivered ten
+logs, with one exposed street observation out of 15 and none out of 11
+beyond the crossing. Safe starts assume one tile per fire step. We saw
+no full eastbound or westbound crossing. This trial does not establish
+that an automatic fan will protect more workers or replace a safe detour.
+
+Replay with the [linked fan scenarios](../../scripts/qa/season/README.md#warehouse-fire-on-a-shared-wheel).
