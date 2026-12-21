@@ -4512,3 +4512,18 @@ the operator picked up four water on a clear route. Raising the
 reserve during the trip allowed that delivery to finish. The tower
 held all four through another heat pulse and spent one when we lowered
 the reserve.
+
+### December 21 · Reading saved fires with both playtest packages
+
+On the Mac we ran the [offline save check](../TEST_PLAN.md#check-a-package-against-saved-fires-offline)
+using the managed assemblies from the Windows x64 .138 ZIP and then
+the macOS .149 ZIP. Both read the same 61 private settlement saves.
+These contained 44 distinct Wildfire snapshots. Each encoded exactly
+as saved and kept its ash history through two restores.
+
+The set included twelve saves with burning fuel, eight with fertilized
+soil, six with pending fire changes, five with mist still in the air
+and two with fractional fan power. These groups overlap. Both packages
+reported identical counts for every save. The Windows .138 assemblies
+also matched the Mac .138 assemblies byte for byte. Windows still needs
+an in-game test of loading, rendering, worker behavior and saving.

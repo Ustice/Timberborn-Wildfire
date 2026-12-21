@@ -256,6 +256,29 @@ python3 -B scripts/qa/season/midgame.py PUBLIC_TRIAL_FOLDER --experimental EXPER
 
 The private observer checks the stock warnings, burn review, badtide, fire clock and saves. Compare any differences in field contents against native changes. This exercises one settlement with the observer present. On each branch also do the clean package trial below, including a new settlement, an active fire and a save/reload with each faction. Leave compatibility open for any branch missing these checks. Restore the original installation and verify its build and mod files.
 
+### Check a package against saved fires offline
+
+Use .NET 10 and an extracted, trusted player ZIP. This runs the package’s
+managed code locally. It needs neither Steam nor a game installation.
+Use absolute paths and keep saves and output private.
+
+```sh
+export WILDFIRE_QA_PACKAGE="/path/to/extracted/Wildfire"
+dotnet run --project scripts/qa/packaged/save -c Release -- "/private/fire.timber" "/private/after.timber"
+```
+
+The check prints both assembly hashes and numbers the saves in argument
+order. It requires an exact round trip of the version 2 Wildfire snapshot,
+restores ash from transport twice and checks for changes to the ash history.
+It also reads saved Misting Tower droplets and Smoke Fan power fractions
+through their packed value constructors. A nonzero exit identifies a
+package mismatch or a failed check. A migrated save can legitimately
+change format, so investigate any difference before calling it damage.
+
+For a second package, change the environment variable and repeat with
+the same copies. Compare the numbered rows. Keep the native trials for
+actual entity binding, worker reservations, graphics, and the next fire step.
+
 ### Mac package trial
 
 On the QA Mac, verify the ZIP checksum and extract it into a fresh directory outside Mods. Use only a trusted local build. The assembly test executes managed code from the package. From the matching checkout, run the regular development tests first, then check the extracted files. For numbered playtests set `WILDFIRE_PLAYTEST_BUILD` to the last component of the package version in the same shell (for example, `export WILDFIRE_PLAYTEST_BUILD=55` for 0.1.0.55). Leave it unset for the default release candidate.

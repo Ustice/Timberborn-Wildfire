@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(WILDFIRE_QA_PACKAGE)/Scripts/Wildfire.Core.dll;$(WILDFIRE_QA_PACKAGE)/Scripts/Wildfire.Timberborn.dll" />
+  </ItemGroup>
+  <Target Name="RequirePackage" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(WILDFIRE_QA_PACKAGE)/Scripts/Wildfire.Core.dll') Or !Exists('$(WILDFIRE_QA_PACKAGE)/Scripts/Wildfire.Timberborn.dll')"
+           Text="Set WILDFIRE_QA_PACKAGE to the absolute path of the trusted extracted Wildfire folder." />
+  </Target>
+</Project>
