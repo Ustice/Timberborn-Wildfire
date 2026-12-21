@@ -3,11 +3,13 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Timberborn.BehaviorSystem;
 using Timberborn.CameraSystem;
 using Timberborn.InventorySystem;
 using Timberborn.PrioritySystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
+using UnityEngine.UIElements;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireBell;
 using Wildfire.Timberborn.Mist;
@@ -16,6 +18,8 @@ namespace Wildfire.Research;
 
 public sealed partial class MistWatch
 {
+    private bool FollowRefill => modeName is "hill-route" or "hill-route-tank";
+
     private void WaterChanged(object sender, InventoryStockChangedEventArgs change)
     {
         // A delivery and the first spray can both occur between two field samples.
@@ -47,8 +51,21 @@ public sealed partial class MistWatch
         tower.Tank.InventoryStockChanged += WaterChanged;
         selection.Select(tower);
         camera.RestoreState(new CameraState(new Vector3(35, 4, 22), .4f, 8, 39));
-        deadline = Time.realtimeSinceStartup + 120;
-        speed.ChangeSpeed(setup || modeName == "hill-settle" ? 3 : 1);
+        deadline = Time.realtimeSinceStartup + (FollowRefill ? 240 : 120);
+        speed.ChangeSpeed(setup || modeName == "hill-settle" ? 3 : FollowRefill ? 2 : 1);
+    }
+
+    private string RefillStatus()
+    {
+        var worker = tower.GetComponent<Workplace>().AssignedWorkers.Single();
+        int actor = clock.TrafficIndex(worker.GetComponent<BehaviorManager>());
+        if (actor < 0) throw new InvalidDataException("Tower operator missing from traffic");
+        var status = TowerStatus;
+        bool waiting = status?.panel != null && status.worldBound.height > 0 &&
+            status.resolvedStyle.display == DisplayStyle.Flex && status.text == loc.T("Wildfire.MistTower.NoRoute");
+        if (waiting && !sawBlock) FrameWatch.Screenshot(FileAt("route.png"));
+        sawBlock |= waiting;
+        return $" actor={actor} waiting={waiting}";
     }
 
     private void ObserveHill(Action<string> checkpoint, Action quit)
@@ -83,9 +100,10 @@ public sealed partial class MistWatch
             smoke += floor.Smoke + WildfireTransportFieldState.Unpack(data.TransportFields[head]).Smoke;
         }
         int flame = PackedCell.BurningLevel(data.Cells[grid.ToIndex(34, 23, 4)]);
-        Debug.Log($"HILL tick={clock.LastTick} flame={flame} heat={heat} smoke={smoke} ash={ash} water={stock} present={tower.Staffed} cloud={tower.Cloud.Packed}");
+        string refill = FollowRefill ? RefillStatus() : "";
+        Debug.Log($"HILL tick={clock.LastTick} flame={flame} heat={heat} smoke={smoke} ash={ash} water={stock} present={tower.Staffed} cloud={tower.Cloud.Packed}{refill}");
         if (step == 20) FrameWatch.Screenshot(FileAt("street.png"));
-        if (step < (modeName == "hill-settle" ? 240 : 80)) return;
+        if (step < (modeName == "hill-settle" ? 240 : FollowRefill ? 160 : 80)) return;
         tower.Tank.InventoryStockChanged -= WaterChanged;
         checkpoint("end");
         quit();

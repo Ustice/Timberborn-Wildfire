@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from hill import pollute, recall_opening, return_credits, verify_sprays
+from hill import pollute, recall_opening, return_credits, verify_refill_route, verify_sprays
 
 
 def spray(remaining):
@@ -12,6 +12,26 @@ def transfers(*levels):
 
 
 class HillsideTest(TestCase):
+    def test_only_the_assigned_operator_must_wait_walk_clear_and_deliver(self):
+        samples = [dict(tick=str(i), actor="1", present=str(i != 2), water="0", cloud="0", waiting=str(i == 1))
+                   for i in (1, 2, 3)]
+        samples[-1]["cloud"] = str(2 << 12)  # Spent the delivery immediately.
+        rows = ["1\t1\t-\tAbsent\t-\t-\tWork\t-",
+                "2\t0\t5,3,4\tHeat\t-\t-\tCarryRootBehavior\tWalk",
+                "2\t1\t3,3,4\tClear\t-\t-\tCarryRootBehavior\tWalk",
+                "3\t1\t-\tAbsent\t-\t-\tWork\t-"]
+        self.assertEqual(verify_refill_route(samples, rows), dict(wait=1, departure=2, delivered=3, clear_samples=1))
+        with self.assertRaisesRegex(ValueError, "operator traffic"):
+            verify_refill_route(samples, rows[:-1])
+        with self.assertRaisesRegex(ValueError, "crossed a hazard"):
+            verify_refill_route(samples, [r.replace("Clear", "Flames") for r in rows])
+        for index, change in ((0, dict(waiting="False")), (1, dict(actor="0")),
+                              (2, dict(waiting="True")), (2, dict(cloud="0"))):
+            altered = samples.copy()
+            altered[index] = dict(samples[index], **change)
+            with self.assertRaises(ValueError):
+                verify_refill_route(altered, rows)
+
     def test_unrelated_tank_refill_after_a_bell_return_is_not_a_second_deposit(self):
         rows = ["tank t Open 29 29 -", "tank bell Open 0 0 -", "bucket a Open 1 1 -",
                 "bucket a None 0 0 -", "tank bell None 1 1 -", "tank t None 30 30 -"]

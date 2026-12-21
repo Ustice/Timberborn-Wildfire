@@ -10,7 +10,7 @@ from district import duties, saved_buckets, water_trips, world
 from district_weather import match_plume_wind
 from incident import PINE, verify_advanced, write_advanced
 from mill import stock
-from mist import tower_state
+from mist import refill_worker, tower_state
 
 
 def pollute(data):
@@ -76,6 +76,29 @@ def verify_sprays(log, samples):
         water, remaining = stock, steps
     require(expected == events, "Tower payments disagree with inventory events")
     return charges, refills
+
+
+def verify_refill_route(samples, traffic):
+    """Check actual outdoor positions even when the previous tile was several steps away."""
+    actor = samples[0]["actor"]
+    require(all(s["actor"] == actor for s in samples), "Tower operator changed")
+    fields = (line.split("\t") for line in traffic)
+    rows = [row for row in fields if row[1] == actor]
+    require([row[0] for row in rows] == [s["tick"] for s in samples], "Missing operator traffic")
+    waits, walks = [], []
+    for step, (s, row) in enumerate(zip(samples, rows), 1):
+        if s["waiting"] == "True" and s["present"] == "True" and s["water"] == "0":
+            waits.append(step)
+        if row[6] == "CarryRootBehavior":
+            require(row[3] == "Clear", "Operator crossed a hazard during refill")
+            walks.append(step)
+    require(waits and walks and waits[0] < walks[0], "Missing route warning before pickup")
+    # A delivery can pay for a spray before the same step's stock sample.
+    delivery = next((step for step, s in enumerate(samples, 1) if step > waits[0]
+                     and (s["water"] != "0" or int(s["cloud"]) >> 12 == 2)), None)
+    require(delivery and walks[0] < delivery, "No delivery after the route reopened")
+    require(samples[-1]["waiting"] == "False", "Route warning did not clear")
+    return dict(wait=waits[0], departure=walks[0], delivered=delivery, clear_samples=len(walks))
 
 
 def return_credits(lines):
@@ -161,16 +184,21 @@ def audit(trial, source):
     if mode in ("hill-recall", "hill-settle"):
         require(len(ticks) == (240 if mode == "hill-settle" else 80), "Incomplete return window")
         return recall(trial, source, end, log, mode == "hill-settle")
-    require(mode in ("hill-hold", "hill-spray", "hill-tank") and tower_state(source) == (4, 0, 0), "Wrong starting tower")
+    route = mode in ("hill-route", "hill-route-tank")
+    require((route or mode in ("hill-hold", "hill-spray", "hill-tank")) and tower_state(source) == (4, 0, 0),
+            "Wrong starting tower")
     samples = [dict(item.split("=") for item in line.split()[1:]) for line in log.splitlines()
                if line.startswith("HILL tick=")]
-    require(len(samples) == 80 and [int(s["tick"]) for s in samples] == ticks, "Missing street sample")
+    require(len(samples) == (160 if route else 80) and [int(s["tick"]) for s in samples] == ticks, "Missing street sample")
     charges, refills = verify_sprays(log, samples)
     hold = mode == "hill-hold"
     require((charges == 0) == hold, "Unexpected reserve behavior")
     final = int(samples[-1]["water"]), int(samples[-1]["cloud"]), 200 if hold else 0
     require(tower_state(end) == final, "Tower save mismatch")
-    buckets = check_bell(trial, source, end, log, mode == "hill-tank")
+    if route:
+        require(refill_worker(source, False) == refill_worker(end, False), "Tower assignment changed across saves")
+        print("Tower refill", verify_refill_route(samples, (trial / "traffic.tsv").read_text().splitlines()))
+    buckets = check_bell(trial, source, end, log, mode.endswith("-tank"))
     return dict(buckets=buckets, sprays=charges, refill=refills,
                 heat=sum(int(s["heat"]) for s in samples), smoke=sum(int(s["smoke"]) for s in samples),
                 ash=max(int(s["ash"]) for s in samples), pine_steps=sum(int(s["flame"]) > 0 for s in samples))

@@ -3801,6 +3801,17 @@ The opening pickup was already partway across when sampling began.
 The observations count repeated exposure of the same beavers.
 Four residents encountered contaminated smoke in all three runs.
 
+We rechecked the same recordings against the six street tiles on the
+preceding fire step. Workers moved from clear ground onto an already
+hazardous road tile five times with no water, three times with one
+water and twice with all three available. The original traffic probe
+missed the earlier reading on eight of those ten moves because it
+sampled only the worker's immediate surroundings. In each run with
+water, three more moves ended on tiles that became hazardous between
+samples. We cannot tell whether the worker or the smoke arrived first.
+These counts describe movement in this crossing and exclude standing
+still in smoke.
+
 In .127 the **No room for ash** line appeared and vanished three
 times as the plume thinned between pulses. With the panel change
 it appeared at sample 10 and cleared at sample 20. All 25 street

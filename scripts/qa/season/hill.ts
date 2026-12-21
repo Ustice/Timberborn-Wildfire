@@ -5,9 +5,12 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 import { watchRecovery, withPrivateFixture } from "./recovery";
 
 const [parent, mode, ...extra] = Bun.argv.slice(2);
-if (extra.length || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) || !["setup", "spray", "hold", "tank", "recall", "settle"].includes(mode)
+const modes = ["setup", "spray", "hold", "tank", "recall", "settle", "route", "route-tank"];
+if (extra.length || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) || !modes.includes(mode)
     || !Bun.env.WILDFIRE_QA_PACKAGE || !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)
-  throw new Error("Expected parent trial, setup/spray/hold/tank/recall/settle and pinned package");
+  throw new Error(`Expected parent trial, ${modes.join("/")} and pinned package`);
+if (mode.startsWith("route") && Bun.env.WILDFIRE_TRAFFIC !== "1")
+  throw new Error("Record the tower operator with WILDFIRE_TRAFFIC=1");
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 const setup = mode === "setup";
@@ -28,5 +31,5 @@ async function run(file: string) {
   });
 }
 
-if (mode === "tank") await withPrivateFixture("hill.py", "pollute", source, run);
+if (mode === "tank" || mode === "route-tank") await withPrivateFixture("hill.py", "pollute", source, run);
 else await run(source);

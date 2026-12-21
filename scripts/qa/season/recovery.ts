@@ -99,7 +99,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
     { stdout: "inherit", stderr: "inherit" });
   if (!result.success) throw new Error("Recovery audit failed");
   if (traceTraffic) {
-    const report = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "traffic.py"), path],
+    const report = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "traffic.py"), path, "--complete"],
       { stdout: "inherit", stderr: "inherit" });
     if (!report.success) throw new Error("Traffic audit failed");
   }

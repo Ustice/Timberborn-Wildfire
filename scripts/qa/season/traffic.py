@@ -40,6 +40,35 @@ def windows(rows, direction):
                for t in range(1, len(rows) - width + 1))
 
 
+def street_entries(lines, ticks, tiles, risks):
+    """Cross-check traffic against independent, time-aligned street readings."""
+    require(len(ticks) == len(risks) and all(len(row) == len(tiles) for row in risks),
+            "Missing street readings")
+    danger = {(tick, tile): value >= 2 for tick, row in zip(ticks, risks) for tile, value in zip(tiles, row)}
+    last = {}
+    existing = new = recovered = 0
+    for line in lines:
+        tick, actor, tile, site, prior, *_ = line.split("\t")
+        tick = int(tick)
+        before = last.get(actor)
+        last[actor] = tile, site
+        if (tick, tile) not in danger:
+            continue
+        require((site in DANGER) == danger[tick, tile], "Traffic disagrees with street hazard")
+        if (tick - 1, tile) not in danger:
+            continue
+        previous = danger[tick - 1, tile]
+        require(prior == "-" or (prior in DANGER) == previous, "Traffic disagrees with prior street hazard")
+        if site not in DANGER or not before or before[1] != "Clear" or before[0] == tile:
+            continue
+        if previous:
+            existing += 1
+            recovered += prior == "-"
+        else:
+            new += 1
+    return dict(existing=existing, new=new, recovered=recovered)
+
+
 def street_spans(positions, road):
     """Count aligned samples spanning the road, even when some tiles were skipped."""
     lo, row = road[0].split(",", 1)
@@ -135,7 +164,7 @@ def approach(probes, tick, actor, row):
     return result if tile == row.tile else "DifferentTile"
 
 
-def report(lines, ticks, bypass=None):
+def report(lines, ticks, bypass=None, *, complete=False):
     require(ticks and ticks == list(range(ticks[0], ticks[-1]+1)), "Incomplete fire clock")
     readings = Counter()
     entries = Counter()
@@ -144,6 +173,7 @@ def report(lines, ticks, bypass=None):
     size = len(lines) // len(ticks)
     probes = read_probes(bypass, ticks, size) if bypass is not None else None
     outcomes = Counter()
+    unknown = 0
     last = [None] * size
     states = DANGER | {"Clear", "Outside", "-"}
     sites = DANGER | {"Clear", "Outside", "Absent"}
@@ -154,6 +184,9 @@ def report(lines, ticks, bypass=None):
         row = Reading(*fields)
         require(row.site in sites and row.prior in states and row.end in states,
                 "Unknown traffic hazard")
+        if complete:
+            require((row.prior == "-") == (frame == 0 or row.site == "Absent"),
+                    "Missing or unexpected previous field sample")
         before = last[index]
         if before and before.tile == row.tile and row.tile != "-":
             require(before.site == row.prior, "Wrong prior reading for unchanged tile")
@@ -164,7 +197,10 @@ def report(lines, ticks, bypass=None):
         exposed.add(index)
         # Require two outdoor samples. Coming through a door, remaining
         # exposed and the fire reaching a stationary beaver are distinct.
-        if not before or before.site != "Clear" or before.tile == row.tile or row.prior not in DANGER:
+        if not before or before.site != "Clear" or before.tile == row.tile:
+            continue
+        if row.prior not in DANGER:
+            unknown += row.prior == "-"
             continue
         if probes is not None:
             outcomes[approach(probes, int(tick), index, row)] += 1
@@ -172,6 +208,8 @@ def report(lines, ticks, bypass=None):
         entries[row.prior, row.site, row.end, row.behavior, row.action] += 1
     print(size, "residents over", len(ticks), "steps,", len(exposed), "exposed", readings)
     print(len(crossed), "entered previously hazardous tiles from safety,", sum(entries.values()), "entries")
+    if unknown:
+        print("Moves into danger with no earlier reading at the destination", unknown)
     for key, count in entries.most_common():
         print(count, *key)
     if probes is not None:
@@ -179,7 +217,7 @@ def report(lines, ticks, bypass=None):
     return readings, entries
 
 
-def audit(folder):
+def audit(folder, *, complete=False):
     check_archive(folder)
     log = (folder / "game.log").read_text()
     require("SEASON failed" not in log and "Exception:" not in log, "Settlement trial failed")
@@ -187,9 +225,9 @@ def audit(folder):
     probe = (folder / "traffic").read_text() == "bypass"
     lines = (folder / "traffic.tsv").read_text().splitlines()
     report(lines, [tick for _, tick in steps],
-           (folder / "bypass.tsv").read_text().splitlines() if probe else None)
+           (folder / "bypass.tsv").read_text().splitlines() if probe else None, complete=complete)
     return lines
 
 
 if __name__ == "__main__":
-    audit(Path(sys.argv[1]))
+    audit(Path(sys.argv[1]), complete="--complete" in sys.argv[2:])

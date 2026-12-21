@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using Timberborn.BehaviorSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Navigation;
 using Timberborn.SingletonSystem;
@@ -60,6 +61,7 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
     }
 
     internal int CompletedSteps => steps.Count;
+    internal int TrafficIndex(BehaviorManager resident) => traffic?.IndexOf(resident) ?? -1;
     internal uint LastTick => steps.Count > 0 ? steps[steps.Count - 1].Tick
         : throw new InvalidOperationException("No completed player step");
 

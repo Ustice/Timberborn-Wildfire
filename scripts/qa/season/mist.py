@@ -9,7 +9,7 @@ from deck import at
 from district_weather import match_plume_wind, read_wind
 from mill import stock
 from rebuild import world
-from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_passages, windows
+from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_entries, street_passages, windows
 
 
 STEPS = 24
@@ -384,11 +384,12 @@ def check_panel(trial):
     return warning_window((trial/"game.log").read_text())
 
 
+MIST_ROAD = tuple(f"{x},27,3" for x in range(23, 29))
+
+
 def passages(lines, ticks, count=STEPS):
     require(len(ticks) == count, "Missing mist ticks")
-    # The tower surveys from east to west, while traffic is in world coordinates.
-    road = tuple(f"{x},27,3" for x in range(23, 29))
-    return street_passages(lines, ticks, road)
+    return street_passages(lines, ticks, MIST_ROAD)
 
 
 def hauling_legs(lines, ticks):
@@ -457,6 +458,10 @@ def compare(left, right):
             result = results[(trial/"mist").read_text()]
             lines = audit_traffic(trial)
             result["observed"] = passages(lines, ticks, count)
+            # Skip the opening field. The tower surveys from east to west.
+            samples = mist_samples((trial/"game.log").read_text())[1:]
+            risks = [list(map(int, s["road"].split(","))) for s in samples]
+            result["entries"] = street_entries(lines, ticks, MIST_ROAD[::-1], risks)
             if "inTransit" in result:
                 result["arrivals"] = hauling_legs(lines, ticks)
     return results

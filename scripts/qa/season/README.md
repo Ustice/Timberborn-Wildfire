@@ -1593,9 +1593,11 @@ Keep all saves and traces private.
 Set `WILDFIRE_TRAFFIC=1` on a player-package settlement trial that uses
 `watchRecovery`, for example the warehouse `paper-open-15` or `farm-burn`
 trial. The observer records the opening group from the first committed fire
-step. At each step it remembers the foot and head hazards for each outdoor
-beaver's tile and eight neighbors on that level. It reads the current path
-endpoint without requesting a route. It never changes a destination.
+step. It keeps the previous published field for one step and checks each
+outdoor beaver's current tile at foot and head height in both fields.
+This works even when the beaver changes levels or moves several tiles
+between readings. It reads the current path endpoint without requesting
+a route. It never changes a destination.
 
 The traffic audit runs after the scenario checks. To repeat just the count
 run `python3 -B scripts/qa/season/traffic.py TRIAL_FOLDER`. An entry requires
@@ -1605,6 +1607,16 @@ underfoot stay out of this count. The total is a lower bound. Between samples
 a worker may pass through danger or change tasks. The endpoint column shows
 the current path's last corner and a dash means no active path. Keep the
 trace private. Use uninstrumented runs for performance comparisons.
+
+New trials pass `--complete` to require a previous reading at every
+outdoor position after the first step. Omit it on older archives that
+only sampled adjacent tiles. The Misting Tower and Smoke Fan comparisons
+also check traffic against the independent street readings. In `entries`
+and `outletEntries`, `existing` counts moves from clear ground into an
+existing hazard. The `recovered` subset had no prior reading in the
+traffic trace. The street record supplies that reading. The `new` count
+covers moves where the destination became hazardous between samples.
+The order of arrival and hazard onset in that interval is unknown.
 
 Use `WILDFIRE_TRAFFIC=bypass` to ask whether a nearby obstacle on a
 beaver’s remaining path could be avoided. The private observer also writes
@@ -1776,6 +1788,20 @@ to 0.2 in clean, wet columns. It preserves depths, stock and pending trips.
 The volunteers must use tank backup. The audit checks the unreserved half
 of each tank immediately after each bucket pickup. This isolates the loss
 of clean banks. A natural badtide would spread over time.
+
+To follow the tower operator through the first refill on .149 or later,
+use the same setup with either open or contaminated banks.
+
+```sh
+WILDFIRE_TRAFFIC=1 bun scripts/qa/season/hill.ts SETUP_ID route
+WILDFIRE_TRAFFIC=1 bun scripts/qa/season/hill.ts SETUP_ID route-tank
+```
+
+Each run covers 160 fire steps at speed 2. The selected tower must show
+**No safe route to water** while empty and staffed. The audit follows
+the assigned operator by roster index, checks for clear ground at each
+observed carry step, verifies a delivery and checks that the warning
+clears. It also checks the brigade's water sources and returns.
 
 Run `bun scripts/qa/season/hill.ts SPRAY_ID recall` or use a `hold` trial
 as the parent. Start with four full tanks, an empty Fire Bell and unused

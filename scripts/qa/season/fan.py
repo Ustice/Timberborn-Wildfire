@@ -11,7 +11,7 @@ from deck import at
 from district_weather import match_plume_wind
 from mill import stock
 from rebuild import world
-from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_passages, windows
+from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_entries, street_passages, windows
 
 
 def saved_drive(path, *, stopped=False, wheel_paused=None, near=False):
@@ -220,10 +220,13 @@ def audit(trial, source):
     return result
 
 
+FAN_ROAD = tuple(f"{x},58,16" for x in range(69, 73))
+FAN_OUTLET = ("70,59,16", "70,60,16")
+
+
 def passages(lines, ticks):
     require(len(ticks) == 31, "Missing fan ticks")
-    road = tuple(f"{x},58,16" for x in range(69, 73))
-    return street_passages(lines, ticks, road, {"70,59,16", "70,60,16"})
+    return street_passages(lines, ticks, FAN_ROAD, FAN_OUTLET)
 
 
 def compare(first, second):
@@ -259,9 +262,14 @@ def compare(first, second):
     else:
         require(control["blocked"] > 0, "No baseline crossing hazard")
     for trial in (first, second):
-        require(ticks == [s["tick"] for s in records((trial/"game.log").read_text())], "Wrong sampling window")
+        samples = list(records((trial/"game.log").read_text()))
+        require(ticks == [s["tick"] for s in samples], "Wrong sampling window")
         if None not in traces:
-            results[(trial/"fan").read_text()]["observed"] = passages(audit_traffic(trial), ticks)
+            result = results[(trial/"fan").read_text()]
+            lines = audit_traffic(trial)
+            result["observed"] = passages(lines, ticks)
+            result["entries"] = street_entries(lines, ticks, FAN_ROAD, [s["road"] for s in samples])
+            result["outletEntries"] = street_entries(lines, ticks, FAN_OUTLET, [s["outlet"] for s in samples])
     if {"stop-wide", "fixed-wide", "stop-fire", "stop-near"} & results.keys():
         for result in results.values():
             traffic = result["observed"]
