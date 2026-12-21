@@ -4538,6 +4538,37 @@ went above the station’s water target of five. A hauler emptying the
 factory brought two spare water to the station. The target controls
 refill requests. Timberborn can still move surplus goods there.
 
+### December 21 · Foam on the near side of the smoke
+
+We reloaded the day 217 Iron Teeth settlement with one Warden and five
+haulers. On each copy we added a small warehouse on the station side
+of the crossing and set the initial wind strength to 8%. We sent
+contaminated smoke across six approaches every other fire step through
+step 22. At step 4 we raised the station’s water target from five to 16
+and put four foam cartridges in the warehouse.
+
+At step 7 on Mac .155, both the Warden and a hauler had a safe round
+trip to the foam. All five water sources showed blocked trips for both
+workers. Neither supply had been ordered. The elevated tank’s approach
+cleared briefly at step 9.
+
+| Build | Foam reserved | Foam delivered | Water reserved | Water delivered |
+| --- | ---: | ---: | ---: | ---: |
+| Mac .155 | 10 | 23 | 10 | 39 |
+| Local candidate | 5 | 18 | 10 | 39 |
+
+The table shows the first observed fire step for each event. Haulers
+made both deliveries. The candidate checked the foam trip when the
+water trip failed. It got four cartridges five steps earlier with no
+change in the arrival of the 11 water. Wind matched through step 47.
+Smoke can move back onto a road after a carrier has booked the trip.
+
+We also reloaded the candidate at step 5 with all four cartridges
+reserved in the warehouse and stopped adding smoke. A hauler delivered
+all four at the same simulation tick as before. Another hauler used
+a different tank once the smoke dispersed. The station finished with
+16 water and four cartridges.
+
 ### December 21 · Crossing Smoke Fans
 
 We replayed the same Iron Teeth save for 43 fire steps on Mac

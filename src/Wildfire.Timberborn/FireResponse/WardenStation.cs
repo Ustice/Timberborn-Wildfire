@@ -127,7 +127,12 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
         if (!_supplies.TryReserve(agent, Inventory, order.Good, order.Missing, out var blocked))
         {
             if (onWatch && order.Good == WardenEquipment.WaterId) WaterObstruction = blocked;
-            return Decision.ReleaseNow();
+            // The district can list water that this carrier cannot safely reach.
+            // A failed reservation leaves the carrier free for one alternate trip.
+            if (!order.CanFetchFoamInstead(allowFoam)) return Decision.ReleaseNow();
+            order = Order(FoamId, FoamCapacity);
+            if (order.Missing <= 0 || !_supplies.TryReserve(agent, Inventory, FoamId, order.Missing, out _))
+                return Decision.ReleaseNow();
         }
 
         if (onWatch) Status = order.Good == FoamId ? "Fetching foam" : "Fetching reserve water";
@@ -157,6 +162,8 @@ internal readonly record struct WardenOrder(string Good, int Target, int Stored,
 {
     internal int Missing => WardenReserve.Missing(Target, Stored, Incoming);
     internal float Weight => (float)Missing / Target;
+    internal bool CanFetchFoamInstead(bool allowFoam) =>
+        allowFoam && Good == WardenEquipment.WaterId && Stored > 0;
 }
 
 internal static class WardenReserve

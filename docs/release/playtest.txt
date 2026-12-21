@@ -143,7 +143,8 @@ Only the order should change. The district still has to deliver the
 water. Firefighting foam from a Grease Factory is optional.
 
 If the district runs short of water, watch a station that has some
-water but less than its target. When all other water is spoken for,
+water but less than its target. Put foam near the station. When
+all other water is spoken for or smoke blocks every refill route,
 haulers can still bring foam. The Warden can fetch it between fires.
 
 Try two water tanks on different roads. When smoke blocks the shorter

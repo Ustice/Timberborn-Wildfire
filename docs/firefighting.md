@@ -124,7 +124,7 @@ Warden gear buys one extra fire step before a burn injury, the same protection W
 
 A Grease Factory can turn contaminated ash and water into **Firefighting foam**. The first shot spends the cartridge. If another safe target is available, the Warden can spend the water on a second shot before heading home. A safe path beside several burning trees can let the Warden reach two from one spot. Each hit wets the target as much as a plain spray. Consider foam where the trip back to the station is long.
 
-Keep a few cartridges in storage before a drought. A station with two water and a target of five normally asks for three more water first. If the district has no unreserved water left to send, the station can request foam for the water it already has. An empty station still needs water for its first spray.
+Keep a few cartridges in storage before a drought. A station with two water and a target of five normally asks for three more water first. If the district runs out of available water or the carrier can’t reach it safely, the station can request foam for the water it already has. Keep the foam warehouse on the station side of a smoke-prone crossing. An empty station still needs water for its first spray.
 
 In [two trials with five burning oaks](qa/settlement-season.md#december-15--what-does-one-foam-cartridge-buy), all five trees survived to dawn both times. One Warden drew five units of water from the station. The other used four and a cartridge. Producing the cartridge costs water too. The plain trial included a smoke detour, so the difference in travel time cannot tell us how much faster foam makes the crew.
 

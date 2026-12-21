@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- When smoke cuts off the water supply, Warden Stations can still order foam for the water they have. Carriers check the trip to the foam warehouse and back before setting out.
+
 - Wardens and haulers fetching supplies for a Warden Station now check the route out and back. They try another source if heat, fire or smoke blocks the trip.
 
 - If a Misting Tower operator can’t reach water and get back safely, click the hazard button to see where heat, flames or smoke blocked the trip.
