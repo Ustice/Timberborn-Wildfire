@@ -1,4 +1,5 @@
 using Timberborn.TooltipSystem;
+using Timberborn.RangedEffectBuildingUI;
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -41,7 +42,7 @@ public sealed partial class DistrictWatch(ConstructionFactory construction, Temp
     ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, IWaterService liquid,
     NativeResourceCoordinator delivery, FireSafetyField field, EntitySelectionService selection, CameraService camera, VisualElementLoader views,
     ITooltipRegistrar tips, InformationalRowsFactory rows, WardenRouteWatch route, RecipeSpecService recipes,
-    WardenStationFragment livePanel, WardenTargetSelector targets, Wildfire.Timberborn.Runtime.TimberbornFireRuntime runtime)
+    RangeTileMarkerService rangeMarkers, WardenStationFragment livePanel, WardenTargetSelector targets, Wildfire.Timberborn.Runtime.TimberbornFireRuntime runtime)
 {
     internal void CheckMarkers(long tick) => DistrictMarkers.Check(tick, entities, loc);
 

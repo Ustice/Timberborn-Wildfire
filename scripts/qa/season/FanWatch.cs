@@ -215,6 +215,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             if (air[i] != new Vector3Int(x, 57 + i, 17)) throw new InvalidDataException("Fan faces away from road");
         if (!checkOutline) return;
         // Both positions cross the same street. Only the original crosses the bend.
+        if (NearFan) district.CheckAirTiles(range);
         var coverage = range.GetBlocksInRange().ToArray();
         Debug.Log("FAN coverage " + string.Join(",", coverage));
         if (coverage.Any(p => p.x != x || p.z != 16 || p.y < 57 || p.y >= 57 + reach))

@@ -3,6 +3,8 @@ using Timberborn.BlockSystem;
 using Timberborn.BuildingRange;
 using Timberborn.Common;
 using Timberborn.Localization;
+using Timberborn.RangedEffectBuildingUI;
+using Timberborn.SelectionSystem;
 using Timberborn.StatusSystem;
 using UnityEngine;
 
@@ -15,17 +17,46 @@ public abstract class AirflowRange : BaseComponent, IBuildingWithRange, IPreview
     private static readonly ReadOnlyHashSet<BaseComponent> None = new HashSet<BaseComponent>().AsReadOnlyHashSet();
 
     private readonly ILoc _loc;
+    private readonly EntitySelectionService _selection;
+    private readonly RangeTileMarkerService _markers;
     private readonly string _warningKey;
+    private Vector3Int[]? _shown;
     private StatusToggle? _obstruction;
 
-    protected AirflowRange(ILoc loc, string warningKey)
+    protected AirflowRange(ILoc loc, EntitySelectionService selection, RangeTileMarkerService markers, string warningKey)
     {
         _loc = loc;
+        _selection = selection;
+        _markers = markers;
         _warningKey = warningKey;
     }
 
     public abstract string RangeName { get; }
-    public abstract IEnumerable<Vector3Int> GetBlocksInRange();
+    protected abstract IEnumerable<Vector3Int> Surfaces();
+
+    // Placement compares nearby buildings. Selection should show only
+    // the strip belonging to the selected arrow or operator.
+    public IEnumerable<Vector3Int> GetBlocksInRange()
+    {
+        if (_selection.SelectedObject?.GetComponent<AirflowRange>() is { } selected &&
+            selected != this && !GetComponent<BlockObject>().IsPreview)
+            return Array.Empty<Vector3Int>();
+        return Surfaces();
+    }
+
+    // Native markers can outlive the surfaces they mark. Use the same
+    // quarter-second refresh as the outlet arrow and obstruction status.
+    internal void UpdateSelection(bool blocked)
+    {
+        ShowObstruction(blocked);
+        if (_selection.SelectedObject?.GetComponent<AirflowRange>() != this) return;
+        var current = Surfaces();
+        if (_shown != null && _shown.SequenceEqual(current)) return;
+        _shown = current.ToArray();
+        _markers.RecalculateArea(RangeName);
+        _markers.DrawArea();
+    }
+
     public IEnumerable<BaseComponent> GetObjectsInRange() => Array.Empty<BaseComponent>();
 
     // The visible outline alone misses air over canals and hidden levels.

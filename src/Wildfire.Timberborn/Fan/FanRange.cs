@@ -1,5 +1,7 @@
 using Timberborn.BlockSystem;
 using Timberborn.Localization;
+using Timberborn.RangedEffectBuildingUI;
+using Timberborn.SelectionSystem;
 using Timberborn.TerrainSystem;
 using Timberborn.WaterSystem;
 using UnityEngine;
@@ -24,7 +26,8 @@ public sealed class FanRange : AirflowRange
     private readonly StackableBlockService _surfaces;
 
     public FanRange(ITerrainService terrain, IBlockService blocks, IThreadSafeWaterMap water, StackableBlockService surfaces,
-        ILoc loc) : base(loc, "Wildfire.SmokeFan.NoOutlet")
+        ILoc loc, EntitySelectionService selection, RangeTileMarkerService markers)
+        : base(loc, selection, markers, "Wildfire.SmokeFan.NoOutlet")
     {
         _terrain = terrain;
         _blocks = blocks;
@@ -63,7 +66,7 @@ public sealed class FanRange : AirflowRange
         return new(first, direction, FanDraft.Reach);
     }
 
-    public override IEnumerable<Vector3Int> GetBlocksInRange()
+    protected override IEnumerable<Vector3Int> Surfaces()
     {
         var line = CurrentLine();
         if (line.Count == 0) yield break;

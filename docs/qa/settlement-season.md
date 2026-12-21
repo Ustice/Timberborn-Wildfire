@@ -4343,3 +4343,21 @@ showed its six logs and no ash. The kohlrabi kept the growth bonus.
 Removing three stumps left every ash amount and contamination level
 unchanged in both runs. By dawn the flag had taken three of the 41
 units on the ground and produced three berries.
+
+### December 20 · Smoke coverage during construction and flooding
+
+On day 216 with Mac .142, two stacked levees cut off a selected Smoke
+Fan. Its arrow vanished, but all four road tiles stayed highlighted.
+Forcing a redraw cleared the tiles. Replacing the levees with the path
+brought back the arrow alone. With a second fan alongside, selecting
+either one highlighted all seven tiles.
+
+The corrected build showed four tiles, then none, then four again without
+reselection or a forced redraw. Switching between the two fans showed
+four, three and four tiles. The fifth air cell of the original fan was
+over water and still had an outlet arrow.
+
+On the day 80 Folktails street, adding 2.9 units of clean water to the
+path flooded one spray tile and then the rest. Mac .142 kept all six
+tiles highlighted. With the fix, Timberborn’s highlighted tiles matched
+the selected Misting Tower’s six, five and finally zero dry tiles.

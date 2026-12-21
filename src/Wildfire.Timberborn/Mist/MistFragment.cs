@@ -87,7 +87,7 @@ public sealed class MistFragment : IEntityPanelFragment
         if (_tower.Finished) _supplies.Show(_tower.Tank);
         else _supplies.Clear();
         bool blocked = _tower.Finished && !_tower.Range.CanReachGround;
-        _tower.Range.ShowObstruction(blocked);
+        _tower.Range.UpdateSelection(blocked);
         bool holding = !blocked && _tower.Finished && _tower.Holding;
         // Smoke can dip below the settling threshold between gusts. Keep
         // the help target still long enough to read it, even at high speed.

@@ -1636,7 +1636,11 @@ The fan moves behind its two-block-high neighbor in the wheel trial.
 
 To check obstruction after construction, run these with the same opening
 trials used for the respective setup cases. Inspect the native status row
-in the private `tower.png` and `wheel.png` images.
+in the private `tower.png` and `wheel.png` images. At each warning check
+the observer also compares Timberborn’s highlighted tiles with the selected
+building’s range. It reads the markers without forcing a redraw. The
+`run-near` and `stop-near` trials check that the adjacent fan’s tiles stay
+out of the selection.
 
 - `mist.ts <trial> raised` bridges all six spray cells over a trench.
   The operator must be inside for 15 readings without drawing or reserving

@@ -2,6 +2,8 @@ using Timberborn.BlockSystem;
 using Timberborn.Buildings;
 using Timberborn.LevelVisibilitySystem;
 using Timberborn.Localization;
+using Timberborn.RangedEffectBuildingUI;
+using Timberborn.SelectionSystem;
 using Timberborn.TerrainSystem;
 using Timberborn.WaterSystem;
 using UnityEngine;
@@ -19,7 +21,8 @@ public sealed class MistRange : AirflowRange
     private readonly ILevelVisibilityService _levels;
 
     public MistRange(ITerrainService terrain, IThreadSafeWaterMap water, ILevelVisibilityService levels,
-        ILoc loc) : base(loc, "Wildfire.MistTower.NoGround")
+        ILoc loc, EntitySelectionService selection, RangeTileMarkerService markers)
+        : base(loc, selection, markers, "Wildfire.MistTower.NoGround")
     {
         _terrain = terrain;
         _water = water;
@@ -55,7 +58,7 @@ public sealed class MistRange : AirflowRange
             !_terrain.Underground(head) && !_water.CellIsUnderwater(floor);
     }
 
-    public override IEnumerable<Vector3Int> GetBlocksInRange() =>
+    protected override IEnumerable<Vector3Int> Surfaces() =>
         TryLine(out var first, out var across) ? VisibleStrip(first, across) : Array.Empty<Vector3Int>();
 
     internal IEnumerable<Vector3Int> VisibleStrip(Vector3Int first, Vector3Int across)

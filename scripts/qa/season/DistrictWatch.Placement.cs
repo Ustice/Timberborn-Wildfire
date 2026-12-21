@@ -1,7 +1,8 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Timberborn.BaseComponentSystem;
-using Timberborn.StatusSystem;
 using Timberborn.BlockObjectTools;
 using Timberborn.BlockSystem;
 using Timberborn.BuildingRange;
@@ -9,6 +10,8 @@ using Timberborn.Buildings;
 using Timberborn.BuildingsNavigation;
 using Timberborn.Coordinates;
 using Timberborn.EntitySystem;
+using Timberborn.RangedEffectBuildingUI;
+using Timberborn.StatusSystem;
 using Timberborn.TemplateSystem;
 using Timberborn.ToolButtonSystem;
 using UnityEngine;
@@ -74,6 +77,16 @@ public sealed partial class DistrictWatch
             .Where(s => s.StatusDescription == warning && s.IsVisible()).ToArray();
         if (matching.Length != (blocked ? 1 : 0) || matching.Any(s => s.IsPriorityStatus))
             throw new InvalidDataException($"Expected {key} blocked={blocked}");
+        CheckAirTiles(entity.GetComponent<IBuildingWithRange>());
+    }
+
+    // The correct obstruction warning and arrow can coexist with old gold
+    // tiles. Inspect the native drawing set without forcing a redraw.
+    internal void CheckAirTiles(IBuildingWithRange range)
+    {
+        var field = typeof(RangeTileMarkerService).GetField("_showableRange", BindingFlags.Instance | BindingFlags.NonPublic);
+        if (field?.GetValue(rangeMarkers) is not HashSet<Vector3Int> drawn || !drawn.SetEquals(range.GetBlocksInRange()))
+            throw new InvalidDataException($"Selected {range.RangeName} disagrees with native range tiles");
     }
 
     internal BlockObject StartSite(string name, Vector3Int position)
