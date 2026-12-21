@@ -110,11 +110,17 @@ public sealed class WardenStationFragment : IEntityPanelFragment
                 OffDuty = _station.WardenOnShift is null,
                 Detouring = executor?.Detouring == true,
                 FetchingFoam = supply == WardenStation.FoamId,
+                WaterRouteBlocked = _station.WaterObstruction is not null,
                 WaterAvailable = equipment?.Loaded == true || _station.Inventory.HasUnreservedStock(WardenEquipment.Bucket)
             };
         var status = WardenStationPresentation.StatusKey(state, fires.Tiles > 0);
         _status.text = _loc.T(status);
-        _locator.Show(status == "Wildfire.Warden.NoSafeFire" ? _station.Obstruction : null);
+        _locator.Show(status switch
+        {
+            "Wildfire.Warden.NoSafeFire" => _station.Obstruction,
+            "Wildfire.Warden.UnsafeWater" => _station.WaterObstruction,
+            _ => null
+        });
         _reason.style.display = state.Phase == WardenPhase.Returning && state.Reason != WardenResponseReason.None && !state.UnsafeResourceState
             ? DisplayStyle.Flex : DisplayStyle.None;
         _reason.text = _loc.T(WardenStationPresentation.ReasonKey(state.Reason, "Ready"));

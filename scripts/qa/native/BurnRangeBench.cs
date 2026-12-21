@@ -68,7 +68,7 @@ internal static class BurnRangeBench
             bellJobs.EnableComponent();
             bellRange.Awake();
 
-            var station = new WardenStation();
+            var station = new WardenStation(null);
             var stationRange = new WardenStationRange(null, null, coverage);
             var supply = Empty<Inventory>();
             var jobs = Empty<Workplace>();

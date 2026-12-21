@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Wardens and haulers fetching supplies for a Warden Station now check the route out and back. They try another source if heat, fire or smoke blocks the trip.
+
 - If a Misting Tower operator can’t reach water and get back safely, click the hazard button to see where heat, flames or smoke blocked the trip.
 
 - Two Smoke Fans running at quarter power now take turns moving smoke at a crossing. Previously, one fan could win every gust.

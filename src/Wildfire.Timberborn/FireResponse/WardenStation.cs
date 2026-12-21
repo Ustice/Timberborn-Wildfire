@@ -29,6 +29,9 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     private static readonly List<GoodAmount> NoProcessedGoods = new();
     public ReadOnlyList<GoodAmount> ProcessedGoods => NoProcessedGoods.AsReadOnlyList();
     public Inventory Inventory { get; private set; } = null!;
+    private readonly SupplyRoutes _supplies;
+    public WardenStation(SupplyRoutes supplies) => _supplies = supplies;
+    internal BlockedApproach? WaterObstruction { get; private set; }
     internal BlockedApproach? Obstruction { get; set; }
     public Workplace Workplace { get; private set; } = null!;
     public Accessible Access { get; private set; } = null!;
@@ -106,6 +109,7 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
         bool allowFoam = true;
         if (onWatch)
         {
+            WaterObstruction = null;
             var executor = agent.GetComponent<WardenExecutor>();
             if (executor.TryLaunch(this))
             {
@@ -118,9 +122,13 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
 
         // Another carrier may already have reserved the last space.
         var order = NextOrder(allowFoam);
-        if (order.Missing <= 0 || !ResponseWorkplace.CanFetchSupplies(agent, Inventory) ||
-            !agent.GetComponent<CarrierInventoryFinder>().TryCarryFromAnyInventoryLimited(order.Good, Inventory, order.Missing))
+        if (order.Missing <= 0 || !ResponseWorkplace.CanFetchSupplies(agent, Inventory))
             return Decision.ReleaseNow();
+        if (!_supplies.TryReserve(agent, Inventory, order.Good, order.Missing, out var blocked))
+        {
+            if (onWatch && order.Good == WardenEquipment.WaterId) WaterObstruction = blocked;
+            return Decision.ReleaseNow();
+        }
 
         if (onWatch) Status = order.Good == FoamId ? "Fetching foam" : "Fetching reserve water";
         return Decision.ReleaseNextTick();

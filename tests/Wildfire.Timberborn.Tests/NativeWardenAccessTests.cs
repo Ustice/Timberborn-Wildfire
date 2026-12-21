@@ -17,7 +17,7 @@ public sealed class NativeWardenAccessTests
         var buildingType = native.LoadNative("Timberborn.Buildings").GetType("Timberborn.Buildings.BuildingAccessible")!;
         var workplaceType = native.LoadNative("Timberborn.WorkSystem").GetType("Timberborn.WorkSystem.Workplace")!;
         var stationType = native.LoadMod().GetType("Wildfire.Timberborn.FireResponse.WardenStation")!;
-        var station = Activator.CreateInstance(stationType)!;
+        var station = Activator.CreateInstance(stationType, new object?[1])!;
         var workplace = RuntimeHelpers.GetUninitializedObject(workplaceType);
         var building = Activator.CreateInstance(buildingType)!;
         var constructionType = native.LoadNative("Timberborn.BuildingsNavigation")

@@ -173,7 +173,7 @@ public sealed class NativeWardenPublicInventoryTests
         }
         internal object MistTower()
         {
-            var tower = Activator.CreateInstance(Mod("Wildfire.Timberborn.Mist.MistTower"), new object?[3])!;
+            var tower = Activator.CreateInstance(Mod("Wildfire.Timberborn.Mist.MistTower"), new object?[2])!;
             Cache([tower, DistrictBuilding()]);
             return tower;
         }

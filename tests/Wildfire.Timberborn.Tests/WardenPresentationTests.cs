@@ -166,6 +166,28 @@ public sealed class WardenPresentationTests
     }
 
     [Fact]
+    public void UnsafeWaterOnlyExplainsAnEmptyStationWaitingForASafeRefill()
+    {
+        var blocked = Ready with
+        {
+            Reason = WardenResponseReason.NoWater, WaterAvailable = false, WaterRouteBlocked = true
+        };
+        Assert.Equal("Wildfire.Warden.UnsafeWater", WardenStationPresentation.StatusKey(blocked));
+        Assert.Equal("Wildfire.Warden.UnsafeWater", WardenStationPresentation.StatusKey(
+            blocked with { Reason = WardenResponseReason.NoFire }, fireInRange: true));
+        Assert.Equal("Wildfire.Warden.NoWater", WardenStationPresentation.StatusKey(
+            blocked with { WaterRouteBlocked = false }));
+        Assert.Equal("Wildfire.Warden.WaterAvailable", WardenStationPresentation.StatusKey(
+            blocked with { WaterAvailable = true }));
+        Assert.Equal("Wildfire.Warden.Restocking", WardenStationPresentation.StatusKey(
+            blocked with { Restocking = true }));
+        Assert.Equal("Wildfire.Warden.OffDuty", WardenStationPresentation.StatusKey(
+            blocked with { OffDuty = true }));
+        Assert.Equal("Wildfire.Warden.NoSafeFire", WardenStationPresentation.StatusKey(
+            blocked with { Reason = WardenResponseReason.NoSafeFire }));
+    }
+
+    [Fact]
     public void RestockingExplainsNativeCarryWorkInsteadOfStaleTargetFailure()
     {
         Assert.Equal("Wildfire.Warden.Restocking", WardenStationPresentation.StatusKey(

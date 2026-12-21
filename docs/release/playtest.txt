@@ -146,6 +146,11 @@ If the district runs short of water, watch a station that has some
 water but less than its target. When all other water is spoken for,
 haulers can still bring foam. The Warden can fetch it between fires.
 
+Try two water tanks on different roads. When smoke blocks the shorter
+trip, watch which tank the Warden picks for the next refill. If both
+roads are unsafe and the station is empty, look for “No safe route
+to water” and click the hazard button to find the blockage.
+
 Save the test settlement under a new name. Open the demolition menu and
 choose “Plan a burn”. Hover over a grove before you click. Orange marks
 targets that can take a spark. Violet marks other objects connected by

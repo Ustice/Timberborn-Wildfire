@@ -43,8 +43,8 @@ internal static class BrigadeSettingsBench
             duplicator.Duplicate(source, target);
             Require(!target.IsDuplicable && !target.Volunteers, "Non-volunteer workplace recruited");
 
-            var station = new WardenStation();
-            var other = new WardenStation();
+            var station = new WardenStation(null);
+            var other = new WardenStation(null);
             Bind(original, station);
             station.SetReserveTarget(5);
             CreateWithSettings(station, other);
@@ -56,8 +56,8 @@ internal static class BrigadeSettingsBench
             duplicator.Duplicate(station, other);
             Require(other.ReserveTarget == 1, "Pasting the default stock target did not clear the old order");
 
-            var tower = new MistTower(null, null, null);
-            var second = new MistTower(null, null, null);
+            var tower = new MistTower(null, null);
+            var second = new MistTower(null, null);
             Bind(original, tower);
             tower.SetReserve(40);
             CreateWithSettings(tower, second);

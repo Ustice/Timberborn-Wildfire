@@ -7,6 +7,7 @@ public readonly record struct WardenStationViewState(bool UnsafeResourceState, b
     internal bool Damaged { get; init; } = false;
     internal bool Disconnected { get; init; } = false;
     internal bool OffDuty { get; init; } = false;
+    internal bool WaterRouteBlocked { get; init; } = false;
     internal bool WaterAvailable { get; init; } = false;
     internal bool FetchingFoam { get; init; } = false;
     internal bool Detouring { get; init; } = false;
@@ -45,6 +46,9 @@ public static class WardenStationPresentation
         return state.Phase switch
         {
             WardenPhase.Idle when state.OffDuty => "Wildfire.Warden.OffDuty",
+            WardenPhase.Idle when !state.WaterAvailable && state.WaterRouteBlocked &&
+                state.Reason is WardenResponseReason.NoWater or WardenResponseReason.NoFire or WardenResponseReason.OutOfRange
+                => "Wildfire.Warden.UnsafeWater",
             // The locator already sees the fire. The worker's last survey
             // can still describe the quiet period just before ignition.
             WardenPhase.Idle when fireInRange && state.Reason is WardenResponseReason.NoFire or WardenResponseReason.OutOfRange =>

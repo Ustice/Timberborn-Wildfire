@@ -29,7 +29,7 @@ internal sealed class WardenWalkBench : IDisposable
 {
     private readonly GameObject host = new("Warden");
     private readonly GameObject building = new("Station");
-    private readonly WardenStation station = new();
+    private readonly WardenStation station = new(null);
     private readonly WardenExecutor actor;
     private readonly WalkerSpeedManager speed;
     private readonly WalkRig rig;

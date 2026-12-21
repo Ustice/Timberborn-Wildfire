@@ -4309,6 +4309,29 @@ This shows how one cartridge can save a return trip near closing time.
 Both runs lost fan power after the first response. The trial cannot
 isolate the effect of that power loss on the second oak.
 
+### December 21 · When smoke cuts off the nearest tank
+
+We repeated the one-water trial above without foam. We ran two copies
+per build, both with the same fan pulses. On one copy we added three
+pulses of contaminated smoke across the short route to the tank, at
+steps 15, 18 and 21. We checked which source the Warden reserved and
+the paths between samples. Looking only at the beaver’s position at
+the end of each step missed the crossing.
+
+| Build and road | Source tile | Unsafe crossings on refill | Five water delivered at step |
+| --- | --- | ---: | ---: |
+| Mac .154, clear | 66, 61 | 0 | 20 |
+| Mac .154, smoky | 66, 61 | 2 | 20 |
+| Local candidate, clear | 66, 61 | 0 | 20 |
+| Local candidate, smoky | 65, 61 | 0 | 22 |
+
+The Warden selected a source at step 16 in all four trials. The longer
+route avoided the plume in both directions. All four Wardens sprayed at
+step 11, and the second oak still burned at step 47. We saw no injury
+to the Warden on the short route. This comparison covers the choice
+before a water pickup. It leaves open what happens if smoke shifts
+during delivery or a district hauler collects foam.
+
 ### December 20 · When the fan itself gets hot
 
 We loaded two copies of the same Iron Teeth street in Mac .139. The
