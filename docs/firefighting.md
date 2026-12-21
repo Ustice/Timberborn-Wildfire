@@ -19,7 +19,13 @@ Both crews can throw water up to two levels above the path. During a large fire 
 
 As Folktails, open **Water → Misting Tower**. Rotate the tower so its outline crosses a busy path. Smoke can settle on the six marked tiles, so keep the strip away from crops if the smoke might be contaminated.
 
-One operator fetches up to four water and sprays when the street gets hot or smoke can settle. Each spray costs one water. Set **District water reserve** to protect drinking water. At the reserve the operator stops refilling and starting sprays. Mist already in the air can still settle smoke after the shift ends. When work starts again, the operator has to get back inside before the tower can spray.
+One operator fetches up to four water and sprays when the street gets hot or smoke can settle. Each spray costs one water. Mist already in the air can still settle smoke after the shift ends. When work starts again, the operator has to get back inside before the tower can spray.
+
+**District water reserve** limits this tower. It counts unclaimed water at open public sources across the district. With a reserve of 115 and 116 available, an empty tower can request one unit. At 115 or below, even a full tower pauses.
+
+If the operator is back at work but the tower is still empty, look for **Protecting water reserve**. Increase the water supply or lower the reserve to let the operator refill.
+
+Beavers can still drink and haul water below that limit. Set the reserve on each tower you want to limit. To keep the brigade off drinking water too, leave [tank backup](#when-the-river-dries-up) off at each Fire Bell.
 
 On a cool street, mist already in the air gets the first chance to settle smoke. Where two towers overlap, a single spray can cover the whole plume and save a unit of water on Mac .150 and later. Both towers can still spray to cool hot tiles or reach smoke at opposite ends of the street.
 

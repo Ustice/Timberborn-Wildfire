@@ -4695,6 +4695,46 @@ reserve during the trip allowed that delivery to finish. The tower
 held all four through another heat pulse and spent one when we lowered
 the reserve.
 
+### December 21 · Sharing drinking water during a fire
+
+On Mac Experimental .156 we replayed the same [hillside alarm](../../scripts/qa/season/README.md#a-tower-and-a-fire-bell-on-the-same-hill)
+with contaminated banks, tank backup enabled and four water already in
+the Misting Tower. A private observer set the tower reserve at load and
+recorded unclaimed public water each fire step. We matched the starting
+save, game build, player kit and wind across all 160 steps.
+
+| Tower reserve | Steps at or below reserve | Tower water at end | Tank buckets thrown / returned | Minimum unclaimed in the source tank after pickup |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 0 | 4 | 5 / 1 | 17 |
+| 105 | 26 | 4 | 7 / 0 | 15 |
+| 115 | 125 | 0 | 5 / 1 | 17 |
+
+In all three runs the tower sprayed four times. The last smoke on the
+six path tiles appeared at step 48. With the reserve at 115, the tower
+paused at 115, resumed at 116 and sprayed at step 15. It stayed empty
+once the road cleared. At 0 and 105 the operator left on step 105,
+crossed clear ground at each recorded position and delivered four
+water on step 131.
+
+The [tower reserve](../firefighting.md#keeping-a-street-clear) applies to
+one operator. With a reserve of 105, unclaimed district water dipped
+to 99. Each brigade pickup still left at least 15 unclaimed in its
+30-unit tank. All 20 living beavers had at least 59% of their thirst meter
+left in each ending save. Trip timing varied, so the extra two throws
+in the middle run cannot be attributed to the reserve alone.
+
+We reloaded the empty tower with the reserve still at 115. The shift
+ended at step 115 and the next one began at step 269. The operator
+was back inside by step 277. Available water ranged from 98 to 112
+throughout the 420 steps. The tower showed **Protecting water reserve**
+and took no water. All 20 living residents from the alarm were still
+alive at the next save, along with a new kit. The lowest thirst meter
+was 53.7%. This covers one night with water still available.
+
+The [offline save check](../TEST_PLAN.md#check-a-package-against-saved-fires-offline)
+gave matching reports on nine distinct saves from these four runs with
+the Mac .156 and Windows .138 assemblies. Both checks ran on the Mac.
+
 ### December 21 · Reading saved fires with both playtest packages
 
 On the Mac we ran the [offline save check](../TEST_PLAN.md#check-a-package-against-saved-fires-offline)
