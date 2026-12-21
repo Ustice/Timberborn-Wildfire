@@ -4306,3 +4306,16 @@ We restored normal hours at sample 12. The operator was back at 19 or
 left the tank during the break. The third plume reached a street with
 different ash and wetness, so the last column measures recovery in
 play. It cannot isolate the effect of staffing.
+
+### December 20 · Ash under dead oaks
+
+On Mac .140 a dead oak stump showed “Fertilized · +3.3% growth” for
+one unit of loose fertile ash. A living kohlrabi showed the same line.
+The [stumps replay](../../scripts/qa/season/README.md#find-and-collect-ash-at-the-gatherer-flag)
+now switches between them and a second stump while paused.
+
+The first stump showed one fertile ash with its goods icon. The second
+showed its six logs and no ash. The kohlrabi kept the growth bonus.
+Removing three stumps left every ash amount and contamination level
+unchanged in both runs. By dawn the flag had taken three of the 41
+units on the ground and produced three berries.

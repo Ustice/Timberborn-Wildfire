@@ -202,7 +202,10 @@ Hover over loose ash on bare ground, click it and move the pointer away.
 The selected tile should stay lit. The timer counts down to the loss
 of one unit every 15 days for fertile ash and 30 for contaminated ash.
 Pause with one pile selected. Its count and timer should stay the same.
-Scorched ground can stay dark after you clear a stump.
+Select a stump over ash. Look for the ash icon and amount, then hover
+over the row for the decay time. A living crop on fertile ash should
+show the growth bonus. Scorched ground can stay dark after you clear
+a stump.
 
 Try placing a platform over loose ash with bare ground beside it.
 After you place the site and resume play, the pile should shift to

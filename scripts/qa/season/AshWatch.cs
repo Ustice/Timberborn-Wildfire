@@ -12,6 +12,7 @@ using Timberborn.CameraSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Gathering;
 using Timberborn.InventorySystem;
+using Timberborn.Localization;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.SimpleOutputBuildings;
 using Timberborn.SingletonSystem;
@@ -29,7 +30,7 @@ using Wildfire.Timberborn.Runtime;
 namespace Wildfire.Research;
 
 // Use the already working gatherer in the grove colony. Leave its staff and access unchanged.
-public sealed partial class AshWatch(EntityRegistry entities, EntityService service, TemplateNameMapper templates,
+public sealed partial class AshWatch(ILoc loc, EntityRegistry entities, EntityService service, TemplateNameMapper templates,
     CameraService camera, EntitySelectionService selection, AshHarvestFragment panel, AshDepositInspector inspector, WorkingHoursManager hours,
     ConstructionFactory construction, BlockValidator validator, BlockObjectFactory factory) : IUnloadableSingleton
 {
@@ -138,6 +139,7 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
 
     private bool Inspect(SpeedManager speed)
     {
+        if (removeStumps && inspection == 279 && InspectRoots()) return true;
         if (++inspection < 20) return true;
         if (inspection > 280 && Time.unscaledTime < nextPanel) return false;
         nextPanel = Time.unscaledTime + .2f;
@@ -279,6 +281,46 @@ public sealed partial class AshWatch(EntityRegistry entities, EntityService serv
                 speed.ChangeSpeed(3);
             }
         }
+    }
+
+    // Check the three selections in sequence while still paused, so the
+    // panel must drop the previous row even without a new fire observation.
+    private VisualElement plantPanel;
+    private int rootFrame;
+    private bool InspectRoots()
+    {
+        int frame = rootFrame++;
+        if (frame == 0) plantPanel = Control<Label>("_status").panel.visualTree;
+        if (frame == 36)
+        {
+            selection.Select(output.GetComponent<BlockObject>());
+            return true;
+        }
+        if (frame > 36) return false;
+        int x = frame < 12 ? 72 : frame < 24 ? 63 : 67;
+        if (frame % 12 == 0)
+        {
+            var plant = entities.Entities.Select(e => e.GetComponent<BlockObject>())
+                .Single(b => b && b.Positioned && !b.IsPreview && b.CoordinatesAtBaseZ == new Vector3Int(x, 52, 16)
+                    && b.GetComponent<LivingNaturalResource>());
+            if (plant.GetComponent<LivingNaturalResource>().IsDead != (x != 67))
+                throw new InvalidDataException("Expected two dead oaks and a live kohlrabi");
+            camera.RestoreState(new CameraState(new Vector3(x + .5f, 16, 52.5f), .22f, 8, 60));
+            selection.Select(plant);
+        }
+        if (frame % 12 != 10) return true;
+
+        var row = plantPanel.Q("WildfirePlantAsh");
+        var soil = plantPanel.Q("WildfireFertilizerOrder");
+        static bool Visible(VisualElement element) => element != null &&
+            element.resolvedStyle.display == DisplayStyle.Flex && element.worldBound.height > 0;
+        if (Visible(row) != (x == 72) || Visible(soil) != (x == 67) ||
+            x == 72 && (!row.Q<Image>("Image").sprite || row.Q<Label>("Name").text != loc.T("Good.FertileAsh.DisplayName") ||
+                        row.Q<Label>("Amount").text != "1") ||
+            x == 67 && soil.Q<Label>().text != loc.T("Wildfire.Fertilizer.Soil", 1, 3, 3.333f.ToString("0.#")))
+            throw new InvalidDataException($"Wrong ash or growth at x={x}");
+        FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"root{x}.png"));
+        return true;
     }
 
     private void ClearDeadOak(int x)

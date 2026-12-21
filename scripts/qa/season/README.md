@@ -1347,7 +1347,10 @@ One kohlrabi tile may become bare before the first return. Run
 same updated package to reload the worker mid-delivery.
 
 Run `bun scripts/qa/season/ash.ts GROVE stumps` on the day 218 archive to
-check whether demolition creates ash. The observer waits for a suspended
+check whether demolition creates ash. Use Mac .141 or later for the
+panel checks. While paused, the observer selects a stump over one loose
+unit, a stump on bare soil and a living kohlrabi with a growth bonus.
+Only the first should show a goods row for ash. The observer then waits for a suspended
 deposit to land, deletes three dead oak stumps through the native entity
 service, then saves again before the first pickup. Compare every cell’s
 ash and contamination, including the empty tile where the stump still

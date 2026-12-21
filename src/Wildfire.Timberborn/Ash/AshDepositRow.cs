@@ -6,8 +6,7 @@ using UnityEngine.UIElements;
 
 namespace Wildfire.Timberborn.Ash;
 
-// Both the standalone deposit and the path panel describe the same ground
-// material. Loading a goods row must never create a second stock of ash.
+// The deposit panel and selected objects describe the same ground material.
 internal sealed class AshDepositRow
 {
     private readonly VisualElementLoader _views;

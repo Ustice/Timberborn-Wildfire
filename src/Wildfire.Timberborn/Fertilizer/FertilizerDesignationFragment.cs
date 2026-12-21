@@ -3,6 +3,7 @@ using Timberborn.BlockSystem;
 using Timberborn.EntityPanelSystem;
 using Timberborn.Localization;
 using Timberborn.Growing;
+using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.Planting;
 using UnityEngine.UIElements;
 using Wildfire.Timberborn.Ash;
@@ -21,6 +22,7 @@ public sealed class FertilizerDesignationFragment : IEntityPanelFragment
     private Label _soil = null!, _delivery = null!;
     private string? _status;
     private BlockObject? _plant;
+    private LivingNaturalResource? _resource;
     private PlantAshReading _shown;
 
     public FertilizerDesignationFragment(ILoc loc, TimberbornFertilizeDesignationService orders,
@@ -44,15 +46,26 @@ public sealed class FertilizerDesignationFragment : IEntityPanelFragment
     public void ShowFragment(BaseComponent entity)
     {
         _plant = entity.GetComponent<Plantable>() is not null ? entity.GetComponent<BlockObject>() : null;
+        _resource = _plant?.GetComponent<LivingNaturalResource>();
         UpdateFragment();
     }
-    public void ClearFragment() { _plant = null; _root.style.display = DisplayStyle.None; }
+
+    public void ClearFragment()
+    {
+        _plant = null;
+        _resource = null;
+        _root.style.display = DisplayStyle.None;
+    }
 
     public void UpdateFragment()
     {
         if (!TryCell(out int cell)) { _root.style.display = DisplayStyle.None; return; }
-        var reading = _runtime.IsWildfireEnabled() && _runtime.TryObserveFireField(out var field) &&
-            cell < field.TransportFields.Count ? PlantAshReading.Read(field.TransportFields[cell]) : default;
+        // Keep the plot order editable after death. LooseAshFragment shows
+        // gatherable units at the roots, excluding any dose worked into soil.
+        var reading = _resource is not { IsDead: true } && _runtime.IsWildfireEnabled() &&
+            _runtime.TryObserveFireField(out var field) && cell < field.TransportFields.Count
+            ? PlantAshReading.Read(field.TransportFields[cell])
+            : default;
         var progress = _orders.Orders.Progress(cell);
         bool pending = progress.HasValue;
         string? status = progress switch

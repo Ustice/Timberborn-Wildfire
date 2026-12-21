@@ -4,6 +4,8 @@ using Timberborn.BlockSystem;
 using Timberborn.CoreUI;
 using Timberborn.EntityPanelSystem;
 using Timberborn.Localization;
+using Timberborn.NaturalResourcesLifecycle;
+using Timberborn.Planting;
 using Timberborn.TemplateSystem;
 using Timberborn.TimeSystem;
 using Timberborn.TooltipSystem;
@@ -12,9 +14,9 @@ using UnityEngine.UIElements;
 
 namespace Wildfire.Timberborn.Ash;
 
-// Paths win the normal selection raycast. Keep their controls and show
-// loose fallout on the selected tile, including when a new plume arrives.
-public sealed class PathAshFragment : IEntityPanelFragment
+// Paths and dead plants take selection priority over the ground. Show
+// their loose ash without creating another inventory or selection target.
+public sealed class LooseAshFragment : IEntityPanelFragment
 {
     private readonly TimberbornFireRuntime _runtime;
     private readonly ILoc _loc;
@@ -23,10 +25,11 @@ public sealed class PathAshFragment : IEntityPanelFragment
     private readonly AshDepositRow _row;
     private VisualElement _root = null!;
     private Vector3Int? _tile;
+    private LivingNaturalResource? _plant;
     private AshDepositReading? _shown;
     private long _revision;
 
-    public PathAshFragment(TimberbornFireRuntime runtime, VisualElementLoader views, ILoc loc,
+    public LooseAshFragment(TimberbornFireRuntime runtime, VisualElementLoader views, ILoc loc,
         IAssetLoader assets, ITooltipRegistrar tips, IDayNightCycle clock)
     {
         _runtime = runtime;
@@ -39,7 +42,6 @@ public sealed class PathAshFragment : IEntityPanelFragment
     public VisualElement InitializeFragment()
     {
         _root = _row.Build();
-        _root.name = "WildfirePathAsh";
         _root.pickingMode = PickingMode.Position;
         _tips.Register(_root, Help);
         ClearFragment();
@@ -49,21 +51,33 @@ public sealed class PathAshFragment : IEntityPanelFragment
     public void ShowFragment(BaseComponent entity)
     {
         ClearFragment();
-        if (entity.GetComponent<TemplateSpec>()?.TemplateName != "Path" ||
-            entity.GetComponent<BlockObject>() is not { Positioned: true, IsPreview: false } path) return;
-        _tile = path.Coordinates;
+        if (entity.GetComponent<BlockObject>() is not { Positioned: true, IsPreview: false } block) return;
+        if (entity.GetComponent<TemplateSpec>()?.TemplateName == "Path")
+        {
+            _root.name = "WildfirePathAsh";
+            _tile = block.Coordinates;
+        }
+        else if (entity.GetComponent<Plantable>() is not null &&
+                 entity.GetComponent<LivingNaturalResource>() is { } plant)
+        {
+            _root.name = "WildfirePlantAsh";
+            _plant = plant;
+            _tile = block.CoordinatesAtBaseZ;
+        }
+        else return;
         UpdateFragment();
     }
 
     public void UpdateFragment()
     {
         if (_tile is not { } tile) return;
-        long revision = _runtime.FireObservationRevision;
-        if (!_runtime.IsWildfireEnabled() || !_runtime.HasLooseAsh(tile))
+        // A plant can die while selected, between two fire observations.
+        if (_plant is { IsDead: false } || !_runtime.IsWildfireEnabled() || !_runtime.HasLooseAsh(tile))
         {
             if (_shown.HasValue) Hide();
             return;
         }
+        long revision = _runtime.FireObservationRevision;
         if (_shown.HasValue && revision == _revision) return;
         _revision = revision;
         var next = _runtime.LooseAshAt(tile);
@@ -90,6 +104,7 @@ public sealed class PathAshFragment : IEntityPanelFragment
     public void ClearFragment()
     {
         _tile = null;
+        _plant = null;
         Hide();
     }
 }
