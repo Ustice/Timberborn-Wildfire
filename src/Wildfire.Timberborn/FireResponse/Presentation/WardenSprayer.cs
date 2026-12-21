@@ -2,7 +2,6 @@ using Timberborn.AssetSystem;
 using Timberborn.Carrying;
 using Timberborn.CharacterModelSystem;
 using UnityEngine;
-using Wildfire.Timberborn.Visuals;
 
 namespace Wildfire.Timberborn.FireResponse.Presentation;
 
@@ -28,8 +27,8 @@ internal sealed class WardenSprayer
     private Vector3 _position;
     private bool _deployed, _failed;
     private uint _lastSpray;
-    private Vector3? _foamTarget;
-    private BubbleCloud? _bubbles;
+    private bool _foaming;
+    private WardenFoam? _bubbles;
 
     internal WardenSprayer(CharacterModel model, CharacterAnimator animator, GoodCarrier carrier,
         IAssetLoader assets, Transform hose, Transform wand)
@@ -61,10 +60,7 @@ internal sealed class WardenSprayer
                 _position = _model.Position;
                 _elapsed = 0;
                 var origin = _wand.TransformPoint(Tip - Barrel.normalized * .022f);
-                // Start foam at the near surface, so most of the impact
-                // does not disappear inside the tree or building.
-                if (owner.AppliedFoam)
-                    _foamTarget = target + Vector3.ClampMagnitude(origin - target, .37f);
+                _foaming = owner.AppliedFoam;
                 _spray = ResponseSplash.Sprayer(_model.Model, water, _wand.gameObject.layer, origin, target);
                 audio.Spray(origin);
             }
@@ -79,12 +75,8 @@ internal sealed class WardenSprayer
             if (_elapsed > WaterPulse.Sprayer.Release || (_position - _model.Position).sqrMagnitude > .01f)
                 Stow();
             _spray.Draw(_elapsed);
-            if (_foamTarget is { } impact && _elapsed >= WaterPulse.Sprayer.Impact && Camera.main is { } camera)
-            {
-                var pulse = WaterPulse.Sprayer;
-                float t = (_elapsed - pulse.Impact) / (pulse.Duration - pulse.Impact);
-                (_bubbles ??= new BubbleCloud("Wildfire.WardenFoam")).Impact(impact, t, camera.transform.rotation);
-            }
+            if (_foaming)
+                (_bubbles ??= new WardenFoam()).Draw(_spray, _elapsed);
         }
         catch (Exception error)
         {
@@ -138,7 +130,7 @@ internal sealed class WardenSprayer
 
     internal void Reset()
     {
-        _foamTarget = null;
+        _foaming = false;
         _bubbles?.Hide();
         _spray?.Dispose();
         _spray = null;

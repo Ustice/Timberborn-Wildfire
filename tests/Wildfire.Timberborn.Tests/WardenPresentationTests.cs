@@ -1,10 +1,32 @@
 using Wildfire.Timberborn.Resources;
 using Wildfire.Timberborn.FireResponse;
+using Wildfire.Timberborn.FireResponse.Presentation;
 
 namespace Wildfire.Timberborn.Tests;
 
 public sealed class WardenPresentationTests
 {
+    [Fact]
+    public void FoamTravelsWithTheJetBeforeItBurstsAndClearsBeforeTheWaterShot()
+    {
+        var jet = WaterPulse.Sprayer;
+        foreach (float lag in new[] { 0f, .5f, 1f })
+        {
+            float launch = jet.Release * lag;
+            Assert.Equal(0, WardenFoam.Sample(launch, lag).Size);
+            var flying = WardenFoam.Sample(launch + jet.Flight / 2, lag);
+            Assert.Equal(.5f, flying.Travel, 5);
+            Assert.Equal(0, flying.Burst);
+            Assert.True(flying.Size > 0);
+
+            var landed = WardenFoam.Sample(launch + jet.Impact + WaterPulse.Spray / 2, lag);
+            Assert.Equal(1, landed.Travel);
+            Assert.Equal(.5f, landed.Burst, 5);
+            Assert.True(landed.Size > flying.Size);
+            Assert.Equal(0, WardenFoam.Sample(jet.Duration, lag).Size, 5);
+        }
+    }
+
     [Theory]
     [InlineData(false, false, "TankEmpty")]
     [InlineData(false, true, "TankEmpty")]

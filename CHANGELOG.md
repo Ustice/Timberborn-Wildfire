@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- White bubbles follow the Warden’s foam spray from the nozzle to the fire. The second spray is plain water.
+
 - Select a path to see how much loose ash is on it. Hover over the goods row for gathering advice and the time until the next unit decays.
 
 - Loose ash lights up under the cursor and stays highlighted while its panel is open. Fertile ash is pale, contaminated ash is violet and scorch marks stay dark. Adjacent piles keep their own colors.

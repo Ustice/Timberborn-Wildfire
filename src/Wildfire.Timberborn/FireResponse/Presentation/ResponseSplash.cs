@@ -104,6 +104,14 @@ internal sealed class ResponseSplash : IDisposable
         _mesh.RecalculateBounds();
     }
 
+    // Foam follows the central jet, including its small upward arc. Start
+    // the splash on the near surface rather than inside a trunk.
+    internal Vector3 FoamPosition(float progress)
+    {
+        var end = _end - Vector3.ClampMagnitude(_end, .37f);
+        return _origin + end * progress + Vector3.up * (_pulse.Height * WaterPulse.Arc(progress));
+    }
+
     private void Jet(int index, float elapsed)
     {
         float angle = index * 2.4f;
