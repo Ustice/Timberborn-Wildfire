@@ -4424,6 +4424,25 @@ cover both offer orders, a second tower that can cool a hot tile and a
 pending edit that blocks cooling. A fresh spray takes priority for heat
 because lingering droplets can only settle smoke.
 
+#### December 21 · A plume on the edge of the overlap
+
+We replayed the step 8 reading from the second run above through
+the Mac .149 simulation code. One tile with two bands of smoke was
+shared. The next tile, also at two bands, was in reach of the east
+tower alone. The original tower order used one water, matching the
+game recording.
+Swapping the two building identities in the replay used two water
+to settle the same four bands. With the fix the east tower alone
+handled both tiles in either order.
+
+We also tried [every nonempty set of smoky tiles](../../tests/Wildfire.Core.Tests/FireSimStepCoordinatorMistTests.cs)
+on the same eight-tile road, with two bands on each affected tile.
+For each order, .149 used a second spray unnecessarily in 45 of 255
+cases. The revised towers used two water only when smoke reached both
+unshared ends of the road. Each test starts with both towers ready.
+These are single-step water and fallout checks before wind and decay.
+One spray also wets less ground than two.
+
 ### December 20 · Who refills a Warden Station?
 
 In an Iron Teeth settlement on Mac Experimental 1.1.2.9, we unpaused

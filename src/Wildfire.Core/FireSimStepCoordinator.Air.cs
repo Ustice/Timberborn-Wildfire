@@ -6,9 +6,19 @@ public sealed partial class FireSimStepCoordinator
     // against the actual batch (including later arrivals), never enqueue a
     // half-transfer, and leave the native receipt at the end of the upload.
     private List<MistOffer>? _mist;
+    private Dictionary<int, MistOffer?>? _mistCoverage;
     private sealed record MistOffer(MistCurtain Current, MistColumn[] Strip, Action<MistCurtain> Commit)
     {
+        public bool Required { get; set; }
         public bool WaitForDroplets { get; set; }
+
+        public bool AlreadyCovered(Dictionary<int, MistOffer?> coverage)
+        {
+            if (Current.Active || Required) return false;
+            foreach (var c in Strip)
+                if (c.NeedsSpray && (!coverage.TryGetValue(c.Lower, out var source) || source is null)) return false;
+            return true;
+        }
 
         public bool NeedsCooling(HashSet<int> used)
         {
@@ -24,6 +34,7 @@ public sealed partial class FireSimStepCoordinator
     public void ClearAirOffers()
     {
         _mist?.Clear();
+        _mistCoverage?.Clear();
         _fans?.Clear();
     }
 
@@ -106,9 +117,60 @@ public sealed partial class FireSimStepCoordinator
         finally { ClearAirOffers(); }
     }
 
+    // Reserve demand that only one tower can serve. That tower must spray
+    // anyway, so a neighbor can save its water if all its needs are covered.
+    // Leave the order of the remaining heat and smoke decisions unchanged.
+    private void FindRequiredSprays(HashSet<int> used, int space)
+    {
+        // Each floor identifies one column. Keep a unique supplier for
+        // demand and use null for a tie or an unaffected part of a strip.
+        var coverage = _mistCoverage ??= new();
+        foreach (var offer in _mist!)
+        {
+            if (offer.Current.Active) continue;
+            foreach (var c in offer.Strip)
+            {
+                if (!c.Exposed || used.Contains(c.Lower) || used.Contains(c.Upper)) continue;
+                // All exposed columns count against the upload budget.
+                if (!coverage.TryAdd(c.Lower, c.NeedsSpray ? offer : null)) coverage[c.Lower] = null;
+            }
+        }
+        foreach (var offer in _mist)
+        {
+            if (!offer.Current.Active) continue;
+            for (int i = 0; i < offer.Strip.Length; ++i)
+            {
+                var c = offer.Strip[i];
+                if (!c.Exposed || !c.CanSettle || !offer.Current.HasDroplets(i) ||
+                    used.Contains(c.Lower) || used.Contains(c.Upper)) continue;
+                // Paid droplets can settle smoke but never replace cooling.
+                if (c.Hot) coverage.TryAdd(c.Lower, null);
+                else coverage[c.Lower] = offer;
+            }
+        }
+
+        // Don't rely on a later spray when it could exceed the upload budget.
+        if (2 * coverage.Count > space)
+        {
+            coverage.Clear();
+            return;
+        }
+        foreach (var only in coverage.Values)
+            if (only is { Current.Active: false }) only.Required = true;
+
+        // A required spray also covers the shared tiles in its strip.
+        foreach (var offer in _mist)
+        {
+            if (!offer.Required) continue;
+            foreach (var c in offer.Strip)
+                if (c.NeedsSpray) coverage[c.Lower] = offer;
+        }
+    }
+
     private Action? StageMist(HashSet<int> used, List<FireSimChange> edits, int pending, bool editable)
     {
         Action? commit = null;
+        if (editable && _mist!.Count > 1) FindRequiredSprays(used, _changeCapacity - pending);
         // Only fresh water cools a hot street. For smoke alone, let
         // droplets already in the air settle it before spending more.
         // Keep the local rotation within each pass.
@@ -138,6 +200,8 @@ public sealed partial class FireSimStepCoordinator
                         strip[j].Lower == c.Upper || strip[j].Upper == c.Lower))
                         throw new ArgumentException("Mist columns overlap within a strip.");
             }
+
+            if (_mistCoverage is { Count: > 0 } coverage && offer.AlreadyCovered(coverage)) return;
 
             int start = edits.Count;
             var next = offer.Current.Advance(strip, edits);

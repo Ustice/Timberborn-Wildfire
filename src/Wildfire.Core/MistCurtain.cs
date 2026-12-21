@@ -33,7 +33,7 @@ public readonly record struct MistCurtain
         foreach (var column in strip)
         {
             if (!column.Exposed) continue;
-            if (column.Hot || column.CanSettle) return MistDemand.Spray;
+            if (column.NeedsSpray) return MistDemand.Spray;
             if (column.HasFallout) demand = MistDemand.AshBlocked;
         }
         return demand;
@@ -73,6 +73,7 @@ public readonly record struct MistColumn(int Lower, int Upper, WildfireTransport
 {
     public const int SmokePerDeposit = 2;
     internal bool Exposed => Lower != Upper;
+    internal bool NeedsSpray => Exposed && (Hot || CanSettle);
     internal bool HasFallout => DepositAllowed && !Floor.Source && Head.Smoke >= SmokePerDeposit;
     internal bool CanSettle => HasFallout && Floor.Ash < 3 && (Floor.Ash == 0 || Floor.AshContamination == Head.SmokeContamination);
 }

@@ -153,6 +153,100 @@ public sealed partial class FireSimStepCoordinatorTests
     }
 
     [Fact]
+    public void TwoTowersOnOneRoadSpendOnlyTheWaterNeededForEachPlume()
+    {
+        // Day 80. West covers tiles 0–5 and east covers 2–7. At step
+        // eight smoke reached both tile 5 (shared) and tile 6 (east).
+        var steps = new FireSimStepCoordinator(16, 16);
+        var backend = new RecordingBackend();
+        for (int mask = 1; mask < 256; mask++)
+        {
+            var street = new MistColumn[8];
+            for (int i = 0; i < street.Length; ++i)
+            {
+                byte smoke = (mask & (1 << i)) == 0 ? (byte)0 : (byte)2;
+                street[i] = new(i, i + 8, default, Gas(i, smoke).Air, false, true);
+            }
+            // Run both turns, reusing the same coordinator across plumes.
+            for (int turn = 0; turn < 2; ++turn)
+            {
+                int spent = 0;
+                steps.OfferMist(default, street.AsSpan(0, 6), _ => spent++);
+                steps.OfferMist(default, street.AsSpan(2, 6), _ => spent++);
+                steps.Tick(backend);
+                int settled = backend.AppliedChanges.Where(e => e.AddAsh == 1).Sum(e => 1 << e.CellIndex);
+                Assert.Equal(mask, settled);
+                bool bothEnds = (mask & 0b00000011) != 0 && (mask & 0b11000000) != 0;
+                Assert.Equal(bothEnds ? 2 : 1, spent);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheTowerCoolingSharedGroundCanAlsoCoverItsOwnTile(bool hot)
+    {
+        var steps = new FireSimStepCoordinator(12, 4);
+        var backend = new RecordingBackend();
+        var shared = Plume(smoke: 0, hot: true);
+        var wider = shared.ToArray();
+        wider[3] = Plume(smoke: 2, hot: hot)[2] with { Lower = 2, Upper = 6 };
+        steps.OfferMist(default, shared, _ => Assert.Fail("Unnecessary second spray"));
+        MistCurtain paid = default;
+        steps.OfferMist(default, wider, cloud => paid = cloud);
+        steps.Tick(backend);
+        Assert.True(paid.Active);
+        Assert.Equal(4, backend.AppliedChanges.Count(e => e.AddWater == 1));
+        Assert.Single(backend.AppliedChanges, e => e.AddAsh == 1);
+    }
+
+    [Fact]
+    public void PaidDropletsAndAnUnavoidableSprayCanCoverTheMiddleTower()
+    {
+        var steps = new FireSimStepCoordinator(16, 8);
+        var backend = new RecordingBackend();
+        var smoke = Plume(smoke: 2);
+        MistCurtain paid = default;
+        steps.OfferMist(default, smoke, cloud => paid = cloud);
+        steps.Tick(backend);
+
+        var middle = Plume(smoke: 2);
+        middle[3] = Plume(smoke: 0, hot: true)[2] with { Lower = 2, Upper = 6 };
+        var end = new MistColumn[MistCurtain.Width];
+        end[0] = middle[3];
+        end[1] = middle[3] with { Lower = 3, Upper = 7 };
+        // At tick one the middle tower is first in the rotation. Only
+        // the end tower can cool tile 3. Old droplets can handle tile 1.
+        steps.OfferMist(paid, smoke, cloud => paid = cloud);
+        steps.OfferMist(default, middle, _ => Assert.Fail("Middle tower opened its tank"));
+        bool cooling = false;
+        steps.OfferMist(default, end, _ => cooling = true);
+        steps.Tick(backend);
+        Assert.True(cooling);
+        Assert.False(paid.HasDroplets(2));
+        Assert.Equal(4, backend.AppliedChanges.Count(e => e.AddWater == 1));
+        Assert.Single(backend.AppliedChanges, e => e.AddAsh == 1);
+    }
+
+    [Fact]
+    public void AShortSprayStillWorksWhenTheWholeStreetCannotFit()
+    {
+        var steps = new FireSimStepCoordinator(12, 2);
+        var backend = new RecordingBackend();
+        var shared = Plume(smoke: 2);
+        var wider = Plume(smoke: 2);
+        wider[3] = wider[2] with { Lower = 2, Upper = 6 };
+        wider[4] = wider[2] with { Lower = 3, Upper = 7 };
+        bool sprayed = false;
+        steps.OfferMist(default, shared, _ => sprayed = true);
+        steps.OfferMist(default, wider, _ => Assert.Fail("Spray over budget"));
+        steps.Tick(backend);
+        Assert.True(sprayed);
+        Assert.Single(backend.AppliedChanges, e => e.AddAsh == 1 && e.CellIndex == 1);
+    }
+
+    [Fact]
     public void OverlappingTowersCannotCountTheSameSmokeTwice()
     {
         var coordinator = new FireSimStepCoordinator(12, 8);

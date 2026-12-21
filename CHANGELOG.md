@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Overlapping Misting Towers save water when one spray can cover both the shared part of a road and a tile only one tower can reach.
+
 - Smoke Fans at a crossing take turns even when other fans are built across town. The same fix keeps distant Misting Towers from deciding which tower spends water on a shared street.
 
 - Misting Tower operators check the path to water and back before setting out. If the closest supply is unsafe, they look for another. The tower shows **No safe route to water** while the operator waits.
