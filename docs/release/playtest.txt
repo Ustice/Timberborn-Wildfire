@@ -67,6 +67,8 @@ still needs a safe route from their own position to the water and fire.
 
 On the Fire risk tab, choose “Dead plants” or “Workshops”.
 Click again to visit the next risk.
+Try a dry, working Smelter or, as Folktails, a Grill or Bakery.
+Pause it and check again. Does it drop out of the workshop search?
 Try lowering the cutaway to check the floors below. Can you tell how
 to prevent a spark from the selected plant or workshop?
 

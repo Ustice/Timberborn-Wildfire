@@ -18,7 +18,7 @@ A pine catches fire above the lumber district. The river is full. Can a beaver g
 Wildfire adds spreading fires, drifting smoke and a whole new reason to care where you put a path. You plan the settlement. Your beavers handle the emergency.
 
 [b]Before the first spark[/b]
-Dry, dead plants and working machinery can start fires. Press H and open Fire risk to spot trouble, check coverage and see where volunteers can fill their buckets. Watch the wind. A street can be clear of flames and still be too smoky to cross.
+Dry, dead plants can catch fire on their own. A busy Grill, Bakery or Smelter can throw sparks. Press H and open Fire risk to spot trouble, check coverage and see where volunteers can fill their buckets. Watch the wind. A street can be clear of flames and still be too smoky to cross.
 
 [b]How will you fight it?[/b]
 [list]

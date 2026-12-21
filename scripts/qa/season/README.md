@@ -1525,8 +1525,9 @@ bun scripts/qa/season/bakery.ts RECOVERY_ID production
 
 The first three runs reach a known successful settlement roll. The
 observer makes room for one batch of bread except in the full control.
-Check the selected warning before the roll and the camera and named
-notification afterwards. The controls should still allow an accident
+Check the selected warning before the roll. The audit checks for one
+named warning at ignition and matches camera bindings to the locations
+of sent warnings in order. The controls should still allow an accident
 elsewhere in the settlement.
 
 Use the same working trial for both restarts. They reopen the checkpoint

@@ -55,9 +55,11 @@ Press **H** or click the Heat view button beside the other view controls. The ar
 
 Press **H** again to close the view. To choose a different key, go to **Key bindings → User interface → Toggle heat view**. Hover over the button to see the current shortcut.
 
-## Protecting a bakery
+## Preventing workshop fires
 
-Check **Fire risk → Workshops** for a dry, working Bakery. Pause it to prevent a spark there. A full output inventory also stops production, but a hauler can make room for a new batch at any time.
+Use **Fire risk → Workshops** to find Smelters at risk in either faction. As Folktails, check Grills and Bakeries too. These workshops can throw sparks when they're dry, staffed and ready to produce. Fire can spread to other buildings even when they're idle.
+
+Pause a workshop to prevent sparks there, or wet its floor. A Bakery with a full bread inventory can start work again as soon as a hauler makes room for another batch.
 
 Once the bakery catches, get water to the burning floor. Wheat flour burns immediately and can explode if the fire uses up the fuel on a burning tile. The same risk follows flour into a warehouse or a pile of recovered goods. Explosives and fireworks can explode as soon as they burn.
 

@@ -33,6 +33,20 @@ def flames(field):
     return {i for i, (cell, _) in field.items() if cell >> 13 and cell & 15}
 
 
+def check_warning(log, cell, working):
+    # A second camera binding used to replace the flame warning with the cause
+    # without recording a second alert. Later fires can legitimately move focus.
+    bindings = re.findall(r"^wildfire_timberborn_player_fire_alert_focus_ready cell_index=(\d+)$", log, re.M)
+    sent = [line for line in log.splitlines() if line.startswith("wildfire_timberborn_player_fire_alert_updated ")
+            and "notification_sent=true" in line]
+    targets = re.findall(r"\bfocus_cell_index=(\d+)\b", "\n".join(sent))
+    require(bindings == targets, "Camera bindings differ from the sent warnings")
+    origin = [line for line in sent if f"tick={ROLL} " in line]
+    advice = "Bakery started a fire." if working else "caught fire. Irrigate"
+    require(len(origin) == 1 and f"focus_cell_index={cell} " in origin[0] and advice in origin[0],
+            "Expected one named warning at the ignition site")
+
+
 def check_roll(folder, mode, log, owner, fields):
     review = world(folder/"review.timber")[1]
     goods = stock(review, owner)
@@ -50,10 +64,7 @@ def check_roll(folder, mode, log, owner, fields):
     require((cell == FLOOR) == working and flames(fields[ROLL]) == {cell}, "Wrong ignition site")
     result = "kind=FireUsingBuilding template=Bakery.Folktails" if working else "kind=DeadVegetation"
     require(f"wildfire_natural_ignition_result tick={ROLL} cell={cell} {result}" in log, "Wrong accident type")
-    alert, = [s for s in log.splitlines() if s.startswith("wildfire_timberborn_player_fire_alert_updated ") and
-              f"tick={ROLL} " in s and "notification_sent=true" in s]
-    advice = "Bakery started a fire." if working else "caught fire. Irrigate"
-    require(f"focus_cell_index={cell} " in alert and advice in alert, "Wrong alert or camera")
+    check_warning(log, cell, working)
     after = world(folder/"roll.timber")[1]
     require(owner in after, "Bakery lost on the first spark")
     require(stock(after, owner)["WheatFlour"] == 38 - int(working), "Unexpected flour loss at ignition")
