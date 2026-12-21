@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.145", "Iron Teeth haulers can now bring water and foam to Warden Stations. Try raising the water target with a Hauling Post nearby. Watch the incoming delivery while the Warden stays on watch."],
   ["0.1.0.144", "Try two Misting Towers along the same road. When smoke drifts into the overlap, the second tower lets existing mist catch it before spending more water. Heat can still trigger a fresh spray."],
   ["0.1.0.139", "Iron Teeth Warden Stations now copy the water target. Set it to five, create another station with settings and check its order. Try pasting a different target while water is on the way."],
   ["0.1.0.134", "A full Gatherer Flag now names the ash filling it. Hover over the count for storage help. Haulers need a warehouse that accepts the ash already at the flag."],

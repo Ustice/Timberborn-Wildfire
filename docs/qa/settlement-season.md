@@ -4395,3 +4395,26 @@ had two loose units off the road.
 cover both offer orders, a second tower that can cool a hot tile and a
 pending edit that blocks cooling. A fresh spray takes priority for heat
 because lingering droplets can only settle smoke.
+
+### December 20 · Who refills a Warden Station?
+
+In an Iron Teeth settlement on Mac Experimental 1.1.2.9, we unpaused
+a Hauling Post and let five haulers work through a shift change.
+The Warden Station kept its five water at a target of five. From the
+same day 217 save, we checked **Prioritized by haulers** on the station
+and raised its target to 16.
+
+| Build | Who reserved water | Water delivered | First step with 16 in stock |
+| --- | --- | --- | --- |
+| Mac .144 | Warden | 7 then 4 | 23 |
+| Station offers native supply jobs | District hauler | 11 | 18 |
+
+On .144 the station offered only emptying and unwanted stock jobs.
+With the fix the hauler reserved exactly 11 from storage. The Warden
+stayed on watch. Both runs still held 16 after 61 steps. The timing
+depends on which workers are free and where they start.
+
+We reloaded the step 2 save with the hauler's reservation and lowered
+the target to one. The station still showed five in stock and 11
+incoming. The delivery finished at the same point in the day. No
+second order appeared. This district had no foam to deliver.

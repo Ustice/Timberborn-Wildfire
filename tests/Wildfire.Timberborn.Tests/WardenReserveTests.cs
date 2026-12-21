@@ -14,6 +14,20 @@ public sealed class WardenReserveTests
         Assert.Equal(expected, WardenReserve.Target(setting));
 
     [Theory]
+    [InlineData(16, 5, 7, 4, 0.25f)]
+    [InlineData(16, 5, 11, 0, 0f)]
+    [InlineData(1, 5, 11, 0, 0f)]
+    [InlineData(4, 0, 0, 4, 1f)]
+    public void HaulingPriorityTracksTheUnreservedShareOfTheTarget(
+        int target, int stored, int incoming, int missing, float weight)
+    {
+        var order = new WardenOrder(WardenEquipment.WaterId, target, stored, incoming);
+
+        Assert.Equal(missing, order.Missing);
+        Assert.Equal(weight, order.Weight);
+    }
+
+    [Theory]
     [InlineData(1, 0, 0, 1)]
     [InlineData(1, 1, 0, 0)]
     [InlineData(5, 1, 2, 2)]

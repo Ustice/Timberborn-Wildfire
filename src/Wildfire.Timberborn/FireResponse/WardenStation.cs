@@ -6,6 +6,7 @@ using Timberborn.BlueprintSystem;
 using Timberborn.EntitySystem;
 using Timberborn.DuplicationSystem;
 using Timberborn.Goods;
+using Timberborn.Hauling;
 using Timberborn.InventorySystem;
 using Timberborn.Navigation;
 using Timberborn.TemplateInstantiation;
@@ -22,7 +23,7 @@ namespace Wildfire.Timberborn.FireResponse;
 public sealed record WildfireWardenStationSpec : ComponentSpec;
 
 public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFinishedStateListener, IGoodProcessor,
-    IPersistentEntity, IDuplicable<WardenStation>
+    IPersistentEntity, IDuplicable<WardenStation>, IHaulBehaviorProvider
 {
     private static readonly List<GoodAmount> NoProcessedGoods = new();
     public ReadOnlyList<GoodAmount> ProcessedGoods => NoProcessedGoods.AsReadOnlyList();
@@ -87,31 +88,57 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     public void OnEnterFinishedState() { _finished = true; Inventory.Enable(); }
     public void OnExitFinishedState() { _finished = false; Inventory.Disable(); }
 
+    // Native HaulCandidate applies the player's priority and district rules.
+    // Public input alone lets a carrier deliver, but never offers the job.
+    public void GetWeightedBehaviors(IList<WeightedBehavior> jobs)
+    {
+        if (!Operational || !Inventory.GetComponent<IInventoryValidator>().ValidInventory) return;
+        var order = NextOrder(allowFoam: true);
+        if (order.Missing > 0) jobs.Add(new WeightedBehavior(order.Weight, this));
+    }
+
     public override Decision Decide(BehaviorAgent agent)
     {
-        if (!Operational || !Inventory.Enabled) return Decision.ReleaseNow();
-        var executor = agent.GetComponent<WardenExecutor>();
-        if (!executor.TryLaunch(this))
+        if (!Operational) return Decision.ReleaseNow();
+        // A district hauler can take a supply job, never the Warden's watch.
+        bool onWatch = agent.GetComponent<Worker>().Workplace == Workplace;
+        bool allowFoam = true;
+        if (onWatch)
         {
-            Status = executor.Status;
-            // Only request what is missing. Native carriers own their reservations
-            // and can finish a delivery after the player lowers the target.
-            int missing = WardenReserve.Missing(ReserveTarget, Inventory.AmountInStock(WardenEquipment.WaterId),
-                Inventory.ReservedCapacity(WardenEquipment.WaterId));
-            string good = WardenEquipment.WaterId;
-            if (missing == 0 && executor.ResponseReason == WardenResponseReason.NoFire)
+            var executor = agent.GetComponent<WardenExecutor>();
+            if (executor.TryLaunch(this))
             {
-                good = FoamId;
-                missing = FoamCapacity - Inventory.AmountInStock(good) - Inventory.ReservedCapacity(good);
+                Status = "Responding";
+                return agent.GetComponent<WardenBehavior>().Own(executor);
             }
-            if (missing > 0 && ResponseWorkplace.CanFetchSupplies(agent, Inventory) &&
-                agent.GetComponent<CarrierInventoryFinder>().TryCarryFromAnyInventoryLimited(good, Inventory, missing))
-                Status = good == FoamId ? "Fetching foam" : "Fetching reserve water";
-            return Decision.ReleaseNow();
+            Status = executor.Status;
+            allowFoam = executor.ResponseReason == WardenResponseReason.NoFire;
         }
-        Status = "Responding";
-        return agent.GetComponent<WardenBehavior>().Own(executor);
+
+        // Another carrier may already have reserved the last space.
+        var order = NextOrder(allowFoam);
+        if (order.Missing <= 0 || !ResponseWorkplace.CanFetchSupplies(agent, Inventory) ||
+            !agent.GetComponent<CarrierInventoryFinder>().TryCarryFromAnyInventoryLimited(order.Good, Inventory, order.Missing))
+            return Decision.ReleaseNow();
+
+        if (onWatch) Status = order.Good == FoamId ? "Fetching foam" : "Fetching reserve water";
+        return Decision.ReleaseNextTick();
     }
+
+    private WardenOrder NextOrder(bool allowFoam)
+    {
+        var water = Order(WardenEquipment.WaterId, ReserveTarget);
+        return water.Missing > 0 || !allowFoam ? water : Order(FoamId, FoamCapacity);
+    }
+
+    private WardenOrder Order(string good, int target) =>
+        new(good, target, Inventory.AmountInStock(good), Inventory.ReservedCapacity(good));
+}
+
+internal readonly record struct WardenOrder(string Good, int Target, int Stored, int Incoming)
+{
+    internal int Missing => WardenReserve.Missing(Target, Stored, Incoming);
+    internal float Weight => (float)Missing / Target;
 }
 
 internal static class WardenReserve
