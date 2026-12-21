@@ -287,7 +287,10 @@ internal static class ApproachLocatorBench
             var type = typeof(Inventory).Assembly.GetType("Timberborn.InventorySystem.InventoryRegistry", true);
             Set(stores, "_publicInventoryRegistry", Activator.CreateInstance(type, new List<string> { "Water" }.AsReadOnlyList()));
             station.Returns = Empty<Inventory>();
-            BindWithLookups(host, new[] { typeof(FireBrigadeWorkplace) }, station, workplace, new global::Timberborn.BlockingSystem.BlockableObject(), Empty<PausableBuilding>(),
+            var entrance = new BuildingAccessible();
+            var keeperEntry = new KeeperEntry(field);
+            BindWithLookups(host, new[] { typeof(FireBrigadeWorkplace) }, station, workplace, entrance, keeperEntry,
+                new global::Timberborn.BlockingSystem.BlockableObject(), Empty<PausableBuilding>(),
                 status, gate, district, center, stores, station.Returns, new Inventories(), Empty<global::Timberborn.EntitySystem.EntityComponent>());
             ConfigureStorage(station.Returns, Goods("Water"), "Water", "Wildfire.BucketReturns", FireBellStation.BrigadeLimit);
             Set(district, "<District>k__BackingField", center);
@@ -304,8 +307,9 @@ internal static class ApproachLocatorBench
             Set(workplace, "_workplaceSpec", new WorkplaceSpec { MaxWorkers = 1 });
             var access = Empty<Accessible>();
             Set(access, "_accesses", new List<Vector3> { new(.5f, 1, 4.5f) });
-            Set(station, "<Access>k__BackingField", access);
-            Set(station, "<Workplace>k__BackingField", workplace);
+            Set(entrance, "<Accessible>k__BackingField", access);
+            station.Awake();
+            keeperEntry.Awake();
             Set(station, "<Finished>k__BackingField", true);
             workplace.EnableComponent();
             fragment.ShowFragment(station);
