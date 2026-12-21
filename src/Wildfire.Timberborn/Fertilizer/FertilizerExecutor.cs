@@ -1,6 +1,5 @@
 using Timberborn.BaseComponentSystem;
 using Timberborn.BehaviorSystem;
-using Timberborn.BlockingSystem;
 using Timberborn.BlockSystem;
 using Timberborn.Carrying;
 using Timberborn.CharacterNavigation;
@@ -177,14 +176,14 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool AbandonOffer() { _order?.Dispose(); _order = null; _target = null; _source = null; return false; }
     private bool SourceValid()
     {
-        if (_source is null || !FertilizerJobTarget.Live(_source) || !_source.Enabled || !_source.PublicOutput ||
-            ReferenceEquals(_source, _satchel.Inventory) || !_source.Gives(FertilizerSatchelStock.GoodId) || !_citizen.HasAssignedDistrict)
+        if (_source is null || !FertilizerJobTarget.Live(_source) || !FertilizerSatchelStock.OffersAsh(_source) ||
+            ReferenceEquals(_source, _satchel.Inventory) || !_citizen.HasAssignedDistrict)
             return false;
         var district = _citizen.AssignedDistrict;
         return ReferenceEquals(_source.GetComponent<DistrictBuilding>()?.District, district) &&
             district.GetComponent<DistrictInventoryRegistry>().Inventories.Contains(_source) &&
             _source.GetComponent<IInventoryValidator>() is { ValidInventory: true } &&
-            _source.GetComponent<BlockableObject>() is { IsUnblocked: true };
+            FertilizerSatchelStock.IsOpen(_source);
     }
     private IEnumerable<Vector3> SourceAccesses()
     {

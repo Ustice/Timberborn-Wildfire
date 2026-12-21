@@ -1510,6 +1510,21 @@ Each order cleared with exactly one unit appearing in its soil. At the interveni
 
 Both farms combined produced 90 units with orders and 92 without. The marked settlement consumed 65 directly at farms and 47 from storage. The control consumed 56 and 57 respectively. Warehouse deliveries were 16 and 26. Both started with 79 stored and finished with 48, with no food still being hauled at the last checkpoint. Work schedules can diverge. The comparison supports earlier ripening on these four plants. It cannot establish a settlement-wide yield increase or a penalty from spending worker time on deliveries.
 
+#### December 21 · A blocked Gatherer Flag
+
+We repeated the [four-plot opening](../../scripts/qa/season/README.md#four-plots-by-the-iron-teeth-farmhouses)
+in a private copy on Mac Experimental. While paused, we applied and
+released a native building block at the only flag with fertile ash.
+The flag kept its one unclaimed unit and remained a public output.
+The block isolated a closure without changing the road or starting a fire.
+
+On .156 the farmhouse showed one available throughout. With the fix,
+the same row switched to **Fertile ash storage blocked** and back to
+one when we reopened the flag. In both runs the farmer then reserved
+the unit, the panel showed one incoming and the first kohlrabi received
+its dose at fire step 12. A worker's reservation alone gave no warning
+about blocked storage. Foresters use the same panel.
+
 ### December 14 · Fire Bell participation and delivery
 
 On a Mac copy of the 21-resident Folktails district, the first pine was already burning on load. The observer kept the opening 100 fire steps at 1× (167 game updates), then accelerated the rest of the day. These trials measure response after ignition. They cannot establish how much time players have to prepare.

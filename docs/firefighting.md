@@ -152,6 +152,8 @@ If you demolish a flag or change a warehouse filter during delivery, the gathere
 
 Farmers and foresters bring one unit of fertile ash when planting or visit growing plants later. Clean ash already on the ground counts. Check the nearby farmhouse or forester for deliveries and district supply. Workers replenish depleted soil after harvest without a new mark. Gatherers leave the applied dose in place.
 
+**Fertile ash storage blocked** means the only unclaimed ash is in closed storage. Check the Gatherer Flags and warehouses that hold fertile ash. The farmhouse or forester counts it again once storage reopens. A worker still needs a safe route.
+
 Shift-drag to remove marks or select a plant and choose **Stop fertilizing**. The existing bonus lasts until the ash is gone. Older saves keep their one-time orders. Mark those plots again to maintain them.
 
 Select the plant after delivery to see its growth bonus. One unit gives **+3.3%** and three give **+10%**. In a [Folktails field test](qa/settlement-season.md#december-19--from-a-warehouse-fire-to-a-carrot-field), a farmer took ash straight from a Gatherer Flag and a gatherer refilled it before dawn.

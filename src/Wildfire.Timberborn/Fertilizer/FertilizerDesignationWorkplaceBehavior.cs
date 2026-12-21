@@ -95,7 +95,7 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         else
         {
             foreach (var source in district.GetComponent<DistrictInventoryRegistry>().Inventories)
-                if (FertilizerSatchelStock.Available(source) > 0) _sources.Add(source);
+                if (FertilizerSatchelStock.Supply(source).Available > 0) _sources.Add(source);
         }
         if (_sources.Count == 0) return Wait("no_source_stock");
 

@@ -77,6 +77,7 @@ public sealed class FertilizerWorkplaceFragment : IEntityPanelFragment
         _supply.text = summary.Stock switch
         {
             null => _loc.T("Wildfire.Fertilizer.NoDistrict"),
+            0 when summary.Blocked => _loc.T("Wildfire.Fertilizer.BlockedSupply"),
             0 when summary.Due > 0 => _loc.T("Wildfire.Fertilizer.NoSupply"),
             int n => _loc.T("Wildfire.Fertilizer.Available", n.ToString())
         };
@@ -105,12 +106,17 @@ public sealed class FertilizerWorkplaceFragment : IEntityPanelFragment
         if (count == 0) return null;
         var district = planter.GetComponent<DistrictBuilding>()?.District;
         var inventories = district?.GetComponent<DistrictInventoryRegistry>();
-        if (inventories is null) return new(count, due, trips, null);
+        if (inventories is null) return new(count, due, trips, null, false);
         int stock = 0;
+        bool blocked = false;
         foreach (var inventory in inventories.Inventories)
-            stock += FertilizerSatchelStock.Available(inventory);
-        return new(count, due, trips, stock);
+        {
+            var supply = FertilizerSatchelStock.Supply(inventory);
+            stock += supply.Available;
+            blocked |= supply.Blocked;
+        }
+        return new(count, due, trips, stock, blocked);
     }
 
-    private readonly record struct FertilizerSummary(int Total, int Due, int Delivering, int? Stock);
+    private readonly record struct FertilizerSummary(int Total, int Due, int Delivering, int? Stock, bool Blocked);
 }
