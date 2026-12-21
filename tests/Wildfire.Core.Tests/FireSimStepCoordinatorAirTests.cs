@@ -9,7 +9,10 @@ public sealed partial class FireSimStepCoordinatorTests
     [InlineData(125, 250, 10, 30)]
     [InlineData(375, 375, 30, 30)]
     [InlineData(750, 750, 60, 60)]
+    [InlineData(189, 189, 15, 15)]
     [InlineData(249, 249, 20, 19)]
+    [InlineData(252, 252, 20, 20)]
+    [InlineData(752, 752, 60, 60)]
     public void CrossingFansShareCoincidentStrokesAcrossShaftCycles(
         int alongPower, int acrossPower, int expectedAlong, int expectedAcross)
     {

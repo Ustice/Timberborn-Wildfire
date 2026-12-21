@@ -20,6 +20,21 @@ public readonly record struct FanDraft
 
     internal bool Charging(int power) => Remainder + Work(power) < FullPower;
 
+    // With the same speed and motor phase, alternate single strokes and
+    // double strokes separately. The tick supplies a stable starting turn.
+    // Subtracting the saved fraction keeps that turn constant while charging
+    // and advances it by exactly the number of bands in the previous stroke.
+    internal uint SynchronizedTurn(int power, uint tick)
+    {
+        int work = Work(power);
+        ulong bands = ((ulong)tick * (uint)work + (uint)(FullPower - 1 - Remainder)) / FullPower;
+        if (work <= FullPower) return (uint)bands;
+
+        // Above half power every step moves at least one band.
+        uint doubles = (uint)(bands - tick);
+        return Remainder + work >= 2 * FullPower ? doubles : tick - doubles;
+    }
+
     private static int Capacity(WildfireTransportFieldState inlet, WildfireTransportFieldState outlet)
     {
         if (outlet.Smoke > 0 && outlet.SmokeContamination != inlet.SmokeContamination) return 0;

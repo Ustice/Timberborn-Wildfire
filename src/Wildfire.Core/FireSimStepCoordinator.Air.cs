@@ -33,6 +33,15 @@ public sealed partial class FireSimStepCoordinator
 
     private static uint FanTurn(List<FanOffer> group, uint tick)
     {
+        var first = group[0];
+        foreach (var fan in group)
+            if (fan.Power != first.Power || fan.Current != first.Current)
+                return MixedFanTurn(group, tick);
+        return first.Current.SynchronizedTurn(first.Power, tick);
+    }
+
+    private static uint MixedFanTurn(List<FanOffer> group, uint tick)
+    {
         // At steady power, each motor repeats its stroke pattern once its
         // accumulated work is a multiple of a whole stroke. Find the first
         // such step for the group, including motors on different shafts.
@@ -41,9 +50,9 @@ public sealed partial class FireSimStepCoordinator
             divisor = Gcd(divisor, FanDraft.Work(fan.Power));
         int period = FanDraft.FullPower / divisor;
 
-        // Keep only factors shared with the turn order. Two fans at 24.9%
-        // repeat after 500 steps, but swapping the lead every four steps
-        // already puts the opposite fan first when that pattern repeats.
+        // Retain only the factors shared with the turn order. At 25% and
+        // 12.5%, both fans can push on every fourth step. Switch which
+        // one gets first choice at the start of each four-step block.
         uint block = 1;
         int common;
         while ((common = Gcd(period, group.Count)) > 1)

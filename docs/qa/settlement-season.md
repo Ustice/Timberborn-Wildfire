@@ -4831,3 +4831,26 @@ thousandths of a stroke while a full-power fan moves two bands.
 These are offline transfers before wind and decay. They measure which
 street receives smoke under steady power. They do not measure how long
 a beaver can work there.
+
+#### A short fire can end before the motors repeat
+
+We extended the offline crossing check to every nonzero power value
+from 1 to 1,000 thousandths. Both fans started with zero credit at tick
+3, at the same speed, with the same two downstream plumes as above.
+The sweep excluded the third fan and ran without interruptions.
+
+At 1,000 steps, Mac .159 split the crossing evenly at all 1,000 speeds.
+At 80 steps, 464 speeds still differed by more than one band. At 18.9%
+power the split had gone from 15 / 15 in .158 to 30 / 0 in .159.
+The order now tracks single and double strokes separately while the
+motors are in sync. The 18.9% split returned to 15 / 15. At 25.2%
+it went from 40 / 0 to 20 / 20 and at 75.2% from 80 / 40 to 60 / 60.
+Across the sweep the largest gap was one band after 80 steps and zero
+after 1,000.
+
+The plumes matter. With smoke only at the crossing, losing the tile can
+stall a stroke and put the motors out of sync. In that separate sweep,
+the largest gap in 80 steps grew from 9 bands to 11, and the largest
+gap in 1,000 steps stayed at 29. Every speed with at least eight bands
+transferred in 80 steps sent some down each street. A player should
+still check both outlets.
