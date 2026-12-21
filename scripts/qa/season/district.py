@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from zipfile import ZipFile
 
+from bell_water import check_buckets
 from delivery import compare_deliveries
 from pond import check_intake_cells, excavation, intake_trips, trial_site
 from timber import compare_timber
@@ -78,7 +79,11 @@ def saved_buckets(entities):
     return saved
 
 
-def water_trips(rows, entities, *, ignition=PINE.hit, handoffs=(), opening=()):
+def water_trips(rows, entities, *, ignition=PINE.hit, handoffs=(), opening=(), flow=None):
+    if flow is not None:
+        require(not handoffs and not opening, "Use the ledger's handoffs and opening buckets")
+        handoffs, opening = flow.handoffs, flow.opening
+    short_returns = set()
     # Match phase transitions rather than counting rendered frames. A loaded
     # return can go idle while waiting for room and then resume the same trip.
     carried = set(opening)
@@ -122,7 +127,13 @@ def water_trips(rows, entities, *, ignition=PINE.hit, handoffs=(), opening=()):
                         owned == "True" and point == abort == "-", "Invalid handoff departure")
                 sent.remove(event)
             elif point == "-":
-                require(previous[actor] == "Returning", "Lost a bucket without a return")
+                # When the target closes beside a tank, cancellation and
+                # delivery may both finish between two fire observations.
+                if (previous[actor] == "ApproachingFire" and phase == "Idle" and
+                        owned == "False" and abort == "target_unusable"):
+                    short_returns.add(event)
+                else:
+                    require(previous[actor] == "Returning", "Lost a bucket without a return")
                 returns.append(step)
             else:
                 # Arrival and commit can occur between observations. AppliedAt is
@@ -141,6 +152,8 @@ def water_trips(rows, entities, *, ignition=PINE.hit, handoffs=(), opening=()):
     require(not sent and not received, "Missing handoff duty transition")
     saved = saved_buckets(entities)
     require(carried == saved, "Return cargo disagrees with dawn save")
+    credited = check_buckets(flow, rows, pours) if flow is not None else set()
+    require(short_returns <= credited, "Lost a bucket without a return")
     print("water", "fills", fills, "applications", pours, "returns", returns, "retained", len(saved))
     return pours
 

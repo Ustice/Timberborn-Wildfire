@@ -1,6 +1,7 @@
 import unittest
 
 from bell_water import audit_water
+from district import water_trips
 from bell_filter_reload import check_replacements
 from bell_backup import check_filters, closed_crew
 
@@ -11,6 +12,10 @@ DEBIT = f"tank {TANK} None 15 15 -"
 FILL = f"bucket {WORKER} None 1 1 {TANK}"
 SHORE = f"bucket {WORKER} Produced 1 1 -"
 THROW = f"bucket {WORKER} Consumed 0 0 -"
+EMPTY = f"bucket {WORKER} None 0 0 -"
+CREDIT = f"tank {TANK} None 17 17 -"
+OUTBOUND = (1, WORKER, "ApproachingFire", "True", "True", "True", "-", "-", "Inactive")
+RELEASED = (2, WORKER, "Idle", "False", "False", "False", "-", "target_unusable", "Inactive")
 
 
 def follow(*events, allow=True, end=15):
@@ -18,6 +23,40 @@ def follow(*events, allow=True, end=15):
 
 
 class BellWaterTests(unittest.TestCase):
+    def test_short_cancelled_trip_needs_matching_storage_credit(self):
+        rows = [OUTBOUND, RELEASED]
+        flow = follow(SHORE, EMPTY, CREDIT, end=17)
+        self.assertEqual(water_trips(rows, [], flow=flow), [])
+        with self.assertRaisesRegex(ValueError, "Lost a bucket"):
+            water_trips(rows, [])
+        for receipt in [[], [DEBIT], [CREDIT.replace("None", "Produced")],
+                        [CREDIT.replace("17", "18")], [DEBIT, START.replace("Open", "None")]]:
+            closing = int(receipt[-1].split()[3]) if receipt else 16
+            flow = follow(SHORE, EMPTY, *receipt, end=closing)
+            with self.subTest(receipt=receipt), self.assertRaisesRegex(ValueError, "Lost a bucket"):
+                water_trips(rows, [], flow=flow)
+
+    def test_receipt_cannot_cover_another_trip_or_an_invalid_release(self):
+        flow = follow(SHORE, EMPTY, CREDIT, SHORE, EMPTY, end=17)
+        rows = [OUTBOUND, RELEASED, (3, *OUTBOUND[1:]), (4, *RELEASED[1:])]
+        with self.assertRaisesRegex(ValueError, "Lost a bucket"):
+            water_trips(rows, [], flow=flow)
+        flow = follow(SHORE, EMPTY, CREDIT, end=17)
+        for index, value in [(2, "Returning"), (4, "True"), (5, "True"), (7, "-")]:
+            bad = list(RELEASED)
+            bad[index] = value
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                water_trips([OUTBOUND, bad], [], flow=flow)
+
+    def test_other_workers_credit_does_not_prove_short_return(self):
+        other = "3" * 32
+        flow = follow(SHORE, SHORE.replace(WORKER, other), EMPTY, EMPTY.replace(WORKER, other),
+                      CREDIT, end=17)
+        rows = [OUTBOUND, (1, other, *OUTBOUND[2:]), RELEASED,
+                (2, other, "Returning", *OUTBOUND[3:]), (3, other, *RELEASED[2:])]
+        with self.assertRaisesRegex(ValueError, "Lost a bucket"):
+            water_trips(rows, [], flow=flow)
+
     def test_shore_delay_needs_the_same_volunteer_and_no_early_credit(self):
         def row(age, phase, loaded="False", reason="-", worker=WORKER):
             return (16320+age, worker, phase, loaded, "True", "True", "-", reason, "Inactive")

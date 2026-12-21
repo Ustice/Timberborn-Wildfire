@@ -4777,6 +4777,26 @@ the loaded volunteer returned water to a tank by step 13. Its stock
 rose from 27 to 28 before the next drink. Over 80 steps there were
 no new bucket fills, throws or outstanding buckets at the end.
 
+We repeated the morning on the public Mac .164 package without adding
+smoke to the road. The keeper left at step 5, arrived at 10 and stayed
+clear of danger. The first throw landed 28 steps after ignition. Two
+District Center workers each crossed a hot tile on the way back to
+work and were clear at the next reading. The keeper check only covers
+the walk to the bell.
+
+By step 128, ten shore pickups had paid for six throws, two deposits
+and two buckets still in transit. One volunteer lost the target close
+enough to storage to finish the return between observations. The tank
+went from 26 to 27 right after that bucket emptied and to 28 after the
+second. The [trip check](../../scripts/qa/season/district.py) accepts a
+skipped return phase only when the target became unusable, the worker
+went idle and the same trip has an immediate one-unit storage credit.
+
+We reloaded with both buckets in transit and withdrew permission at
+all 13 workplaces. The bell stayed full. Both volunteers returned
+their water to the same tank, bringing it to 29 and then 30 by step
+19 after reload. There were no new fills or throws in 80 steps.
+
 ### December 21 · Fetching water through a forest fire
 
 We replayed the [day 80 hillside alarm](#december-20--a-fire-bell-and-a-misting-tower-on-the-same-hill)

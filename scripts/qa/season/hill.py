@@ -38,8 +38,7 @@ def check_bell(trial, source, end, log, tanks_only):
         require(bell["Components"]["Wildfire.FireBell"]["AllowTankWater"], "Lost tank backup")
     flow = audit_water((trial / "bell-water.txt").read_text().splitlines(), tanks(before), tanks(after), allow_tank=True)
     rows = duties(log)
-    pours = water_trips(rows, after)
-    check_buckets(flow, rows, pours)
+    pours = water_trips(rows, after, flow=flow)
     shore = sum(origin == "-" for _, origin in flow.pickups)
     if tanks_only:
         require(shore == 0 and flow.tank_throws, "Expected only emergency tank water after the banks closed")

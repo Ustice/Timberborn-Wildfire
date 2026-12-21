@@ -4,7 +4,7 @@ import re
 import sys
 
 from bell_resume import check_trace
-from bell_water import audit_water, check_buckets
+from bell_water import audit_water
 from check import Reading, check_player, digest, require
 from delivery import coordinates
 from district import duties, water_trips, workplaces, world
@@ -143,8 +143,7 @@ def verify_water(folder, source, mode, saves, *, handoffs=(), saved_shore=()):
     flow = audit_water((folder / 'bell-water.txt').read_text().splitlines(), tanks(before), tanks(end),
                        allow_tank=allow, handoffs=handoffs, saved_shore=saved_shore)
     rows = duties(log)
-    pours = water_trips(rows, end, handoffs=flow.handoffs, opening=flow.opening)
-    check_buckets(flow, rows, pours)
+    pours = water_trips(rows, end, flow=flow)
     if mode == "wet-filters":
         verify_filters(folder, log, rows, pours)
     # Check the wetness at the exact cell of each observed application.

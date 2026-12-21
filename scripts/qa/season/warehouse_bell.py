@@ -5,7 +5,7 @@ import re
 from math import hypot
 
 from bell_cost import duty_cost
-from bell_water import audit_water, check_buckets
+from bell_water import audit_water
 from check import Reading, require
 from cooling import projection
 from district import duties, water_trips
@@ -154,8 +154,7 @@ def audit_bell(folder, log, mode, start, end, final):
     flow = audit_water((folder / "bell-water.txt").read_text().splitlines(), before, after,
                        allow_tank=mode != "paper-bank", capacities=capacities)
     rows = duties(log)
-    pours = water_trips(rows, closing, ignition=0)
-    check_buckets(flow, rows, pours)
+    pours = water_trips(rows, closing, ignition=0, flow=flow)
     if "WAREHOUSE_PANEL " in log:
         check_reserve(log, closing, sum(flow.deposits.values()))
     if (folder / "delivery-panel").exists():
