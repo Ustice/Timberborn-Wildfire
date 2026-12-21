@@ -4854,3 +4854,33 @@ the largest gap in 80 steps grew from 9 bands to 11, and the largest
 gap in 1,000 steps stayed at 29. Every speed with at least eight bands
 transferred in 80 steps sent some down each street. A player should
 still check both outlets.
+
+## December 21 — Three towers on one road
+
+We extended the day 80 Folktails street by one staffed Misting Tower.
+All three kept a district reserve of 40. We replayed the same save on
+Mac .160 and with only the coordinator changed. Each run started with
+4, 4 and 3 water from west to east. We injected three pairs of smoke
+puffs four fire steps apart. The first two pairs reached tiles 2 and 7
+of a ten-tile street. Neither tile needed a particular tower, but only
+the middle tower could reach both.
+
+| Water spent | Mac .160 | With shared tiles considered together |
+| --- | ---: | ---: |
+| First pair | 2 | 1 |
+| Second pair | 2 | 1 |
+| Third pair | 1 | 1 |
+| Total | 5 | 3 |
+
+The third pair drifted one tile west. Both runs settled one puff into
+ash and the other thinned away. Wind matched across 13 steps. The ten
+smoke and ash readings matched at every step, including five units of
+ash at the end. The saved tanks held 3, 3 and 0 water on .160 and 4, 2
+and 2 in the new run. All paid droplets had expired.
+
+[Coordinator tests](../../tests/Wildfire.Core.Tests/FireSimStepCoordinatorMistTests.cs)
+cover all 255 nonempty smoke patterns on the two-tower street and
+1,023 on the three-tower street, across every starting turn. These
+layouts need one spray if a single strip covers the pattern and two
+otherwise. The planner gives wider coverage priority on more complex
+streets too, without guaranteeing the fewest sprays in every layout.

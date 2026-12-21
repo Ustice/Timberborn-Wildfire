@@ -9,15 +9,16 @@ public sealed partial class FireSimStepCoordinator
     private Dictionary<int, MistOffer?>? _mistCoverage;
     private sealed record MistOffer(MistCurtain Current, MistColumn[] Strip, Action<MistCurtain> Commit)
     {
-        public bool Required { get; set; }
+        public bool Selected { get; set; }
         public bool WaitForDroplets { get; set; }
 
-        public bool AlreadyCovered(Dictionary<int, MistOffer?> coverage)
+        public int CountUncovered(Dictionary<int, MistOffer?> coverage)
         {
-            if (Current.Active || Required) return false;
+            int count = 0;
             foreach (var c in Strip)
-                if (c.NeedsSpray && (!coverage.TryGetValue(c.Lower, out var source) || source is null)) return false;
-            return true;
+                if (c.NeedsSpray && coverage.TryGetValue(c.Lower, out var source) && source is null)
+                    count++;
+            return count;
         }
 
         public bool NeedsCooling(HashSet<int> used)
@@ -155,10 +156,9 @@ public sealed partial class FireSimStepCoordinator
         finally { ClearAirOffers(); }
     }
 
-    // Reserve demand that only one tower can serve. That tower must spray
-    // anyway, so a neighbor can save its water if all its needs are covered.
-    // Leave the order of the remaining heat and smoke decisions unchanged.
-    private void FindRequiredSprays(HashSet<int> used, int space)
+    // Plan which tanks to open before staging edits. A necessary spray
+    // can also cover shared tiles that another tower would otherwise wet.
+    private void PlanSprays(HashSet<int> used, int space)
     {
         // Each floor identifies one column. Keep a unique supplier for
         // demand and use null for a tie or an unaffected part of a strip.
@@ -194,12 +194,31 @@ public sealed partial class FireSimStepCoordinator
             return;
         }
         foreach (var only in coverage.Values)
-            if (only is { Current.Active: false }) only.Required = true;
+            if (only is { Current.Active: false }) only.Selected = true;
 
-        // A required spray also covers the shared tiles in its strip.
         foreach (var offer in _mist)
+            if (offer.Selected) Cover(offer);
+
+        // Prefer a single spray across several shared tiles. Each pass
+        // can only shrink the remaining demand, so skip unused widths.
+        // The rotated offer order breaks ties without sorting.
+        int width = MistCurtain.Width;
+        while (width > 0)
         {
-            if (!offer.Required) continue;
+            int next = 0;
+            foreach (var offer in _mist)
+            {
+                if (offer.Current.Active || offer.Selected) continue;
+                int count = offer.CountUncovered(coverage);
+                if (count == width) Cover(offer);
+                else next = Math.Max(next, count);
+            }
+            width = next;
+        }
+
+        void Cover(MistOffer offer)
+        {
+            offer.Selected = true;
             foreach (var c in offer.Strip)
                 if (c.NeedsSpray) coverage[c.Lower] = offer;
         }
@@ -208,7 +227,7 @@ public sealed partial class FireSimStepCoordinator
     private Action? StageMist(HashSet<int> used, List<FireSimChange> edits, int pending, bool editable)
     {
         Action? commit = null;
-        if (editable && _mist!.Count > 1) FindRequiredSprays(used, _changeCapacity - pending);
+        if (editable && _mist!.Count > 1) PlanSprays(used, _changeCapacity - pending);
         // Only fresh water cools a hot street. For smoke alone, let
         // droplets already in the air settle it before spending more.
         // Keep the local rotation within each pass.
@@ -239,7 +258,7 @@ public sealed partial class FireSimStepCoordinator
                         throw new ArgumentException("Mist columns overlap within a strip.");
             }
 
-            if (_mistCoverage is { Count: > 0 } coverage && offer.AlreadyCovered(coverage)) return;
+            if (_mistCoverage is { Count: > 0 } && !offer.Current.Active && !offer.Selected) return;
 
             int start = edits.Count;
             var next = offer.Current.Advance(strip, edits);

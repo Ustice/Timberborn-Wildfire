@@ -6,6 +6,7 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Misting Towers conserve water on crowded roads. When the middle tower can clear two smoky tiles on its own, the towers at either end can stay idle.
 - Smoke Fans running in sync now take turns on single and double gusts separately. This keeps a short fire from sending all its smoke down one street when both fans have work to do.
 
 - Smoke Fans on different shafts now share a crossing when both can move smoke. At some power levels one outlet used to get every gust. A slower fan can build up to its next stroke while its neighbor moves smoke.

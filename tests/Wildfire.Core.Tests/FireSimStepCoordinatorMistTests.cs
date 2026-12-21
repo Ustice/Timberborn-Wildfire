@@ -152,32 +152,35 @@ public sealed partial class FireSimStepCoordinatorTests
         Assert.DoesNotContain("apply:3", backend.Events);
     }
 
-    [Fact]
-    public void TwoTowersOnOneRoadSpendOnlyTheWaterNeededForEachPlume()
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void TowersOnOneRoadSpendOnlyTheWaterNeededForEachPlume(int towers)
     {
-        // Day 80. West covers tiles 0–5 and east covers 2–7. At step
-        // eight smoke reached both tile 5 (shared) and tile 6 (east).
-        var steps = new FireSimStepCoordinator(16, 16);
+        // Strips cover tiles 0–5, 2–7 and (optionally) 4–9. Only the
+        // middle strip can settle both 2 and 7 in a single spray.
+        // The two outside strips together always cover the whole road.
+        int length = MistCurtain.Width + 2 * (towers - 1);
+        var steps = new FireSimStepCoordinator(2 * length, 2 * length);
         var backend = new RecordingBackend();
-        for (int mask = 1; mask < 256; mask++)
+        var street = new MistColumn[length];
+        for (int mask = 1; mask < (1 << length); mask++)
         {
-            var street = new MistColumn[8];
-            for (int i = 0; i < street.Length; ++i)
+            for (int i = 0; i < length; i++)
             {
                 byte smoke = (mask & (1 << i)) == 0 ? (byte)0 : (byte)2;
-                street[i] = new(i, i + 8, default, Gas(i, smoke).Air, false, true);
+                street[i] = new(i, i + length, default, Gas(i, smoke).Air, false, true);
             }
-            // Run both turns, reusing the same coordinator across plumes.
-            for (int turn = 0; turn < 2; ++turn)
+            bool oneStrip = Enumerable.Range(0, towers).Any(i => (mask & ~(0b111111 << (2 * i))) == 0);
+            for (int turn = 0; turn < towers; turn++)
             {
                 int spent = 0;
-                steps.OfferMist(default, street.AsSpan(0, 6), _ => spent++);
-                steps.OfferMist(default, street.AsSpan(2, 6), _ => spent++);
+                for (int i = 0; i < towers; i++)
+                    steps.OfferMist(default, street.AsSpan(2 * i, MistCurtain.Width), _ => spent++);
                 steps.Tick(backend);
                 int settled = backend.AppliedChanges.Where(e => e.AddAsh == 1).Sum(e => 1 << e.CellIndex);
                 Assert.Equal(mask, settled);
-                bool bothEnds = (mask & 0b00000011) != 0 && (mask & 0b11000000) != 0;
-                Assert.Equal(bothEnds ? 2 : 1, spent);
+                Assert.Equal(oneStrip ? 1 : 2, spent);
             }
         }
     }
