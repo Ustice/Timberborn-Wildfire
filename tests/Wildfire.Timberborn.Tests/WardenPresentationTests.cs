@@ -169,6 +169,19 @@ public sealed class WardenPresentationTests
     }
 
     [Fact]
+    public void WaitingToReachTheStationIsDistinctFromTheRouteToTheFire()
+    {
+        var waiting = Ready with { EntryBlocked = true, Reason = WardenResponseReason.NoSafeFire };
+        Assert.Equal("Wildfire.Warden.NoEntry", WardenStationPresentation.StatusKey(waiting, true));
+        Assert.Equal("Wildfire.Warden.NoSafeFire", WardenStationPresentation.StatusKey(
+            waiting with { EntryBlocked = false }, true));
+        Assert.Equal("Wildfire.Warden.OffDuty", WardenStationPresentation.StatusKey(waiting with { OffDuty = true }));
+        Assert.Equal("Wildfire.Warden.Fetching", WardenStationPresentation.StatusKey(
+            waiting with { Phase = WardenPhase.Fetching }));
+        Assert.Equal("Wildfire.Warden.Restocking", WardenStationPresentation.StatusKey(waiting with { Restocking = true }));
+    }
+
+    [Fact]
     public void UnsafeWaterOnlyExplainsAnEmptyStationWaitingForASafeRefill()
     {
         var blocked = Ready with

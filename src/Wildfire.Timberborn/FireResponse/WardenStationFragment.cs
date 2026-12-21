@@ -100,6 +100,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         var equipment = worker?.GetComponent<WardenEquipment>();
         var supply = _station.IncomingSupply;
         var fire = _station.GetComponent<OwnedStructureFireStatus>();
+        var entry = _station.EntryObstruction;
         var state = new WardenStationViewState(_delivery.IsIndeterminate, _station.Finished,
             _station.Operational, _field.ResponseEnabled, workplace.NumberOfAssignedWorkers,
             supply is not null, executor?.Phase ?? WardenPhase.Idle,
@@ -110,6 +111,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
                 OffDuty = _station.WardenOnShift is null,
                 Detouring = executor?.Detouring == true,
                 FetchingFoam = supply == WardenStation.FoamId,
+                EntryBlocked = entry is not null,
                 WaterRouteBlocked = _station.WaterObstruction is not null,
                 WaterAvailable = equipment?.Loaded == true || _station.Inventory.HasUnreservedStock(WardenEquipment.Bucket)
             };
@@ -118,6 +120,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         _locator.Show(status switch
         {
             "Wildfire.Warden.NoSafeFire" => _station.Obstruction,
+            "Wildfire.Warden.NoEntry" => entry,
             "Wildfire.Warden.UnsafeWater" => _station.WaterObstruction,
             _ => null
         });

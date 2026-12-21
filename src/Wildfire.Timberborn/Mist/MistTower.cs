@@ -2,7 +2,6 @@ using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
 using Timberborn.BlueprintSystem;
 using Timberborn.Buildings;
-using Timberborn.CharacterNavigation;
 using Timberborn.EnterableSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
@@ -32,6 +31,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     private static readonly PropertyKey<int> State = new("Droplets");
     private readonly TimberbornFireRuntime _runtime;
     private readonly SupplyRoutes _supplies;
+    private PostEntry _entry = null!;
     private Workplace _post = null!;
     private Enterable _gate = null!;
     private static readonly PropertyKey<int> ReserveKey = new("Reserve");
@@ -52,6 +52,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     public void Awake()
     {
         _post = GetComponent<Workplace>();
+        _entry = _supplies.EntryFor(_post);
         _gate = GetComponent<Enterable>();
         Range = GetComponent<MistRange>();
     }
@@ -84,7 +85,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         LastDemand = MistDemand.None;
         RefillBlocked = false;
         RefillObstruction = null;
-        _waiting = null;
+        _entry.Clear();
         Tank.Disable();
     }
 
@@ -145,43 +146,16 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         Cloud = next;
     }
 
-    private readonly record struct WaitingOperator(Worker Worker, Vector3 Start, long Revision, BlockedApproach Site);
-    private WaitingOperator? _waiting;
-
-    // A needs trip or a shift change can interrupt the wait without another
-    // workplace decision. Expire the notice after one field update of grace.
-    internal BlockedApproach? EntryObstruction =>
-        _waiting is { } wait && Online && wait.Worker && wait.Worker.Employed &&
-        ReferenceEquals(wait.Worker.Workplace, _post) && wait.Worker.GetComponent<WorkerWorkingHours>().AreWorkingHours &&
-        _runtime.FireObservationRevision - wait.Revision <= 1
-            ? wait.Site : null;
-
-    // Wait for the next job decision without taking over a walker or a load.
-    // Timberborn can offer the same walk more than once per fire step.
-    private bool WaitForEntry(BehaviorAgent agent)
-    {
-        var worker = agent.GetComponent<Worker>();
-        if (!_runtime.FireResponseEnabled || !worker || !ReferenceEquals(worker.Workplace, _post) ||
-            ReferenceEquals(agent.GetComponent<Enterer>().CurrentBuilding, _gate)) return false;
-
-        var revision = _runtime.FireObservationRevision;
-        var start = agent.GetComponent<Navigator>().CurrentAccessOrPosition();
-        if (_waiting is { } wait && wait.Revision == revision &&
-            ReferenceEquals(wait.Worker, worker) && wait.Start == start) return true;
-        if (_supplies.EntryObstruction(start, Tank) is not { } site) return false;
-        _waiting = new(worker, start, revision, site);
-        return true;
-    }
+    internal BlockedApproach? EntryObstruction => Online ? _entry.Obstruction : null;
 
     public override Decision Decide(BehaviorAgent agent)
     {
         RefillBlocked = false;
         RefillObstruction = null;
-        if (Online && ResponseWorkplace.CanFetchSupplies(agent, Tank) &&
-            !TryOrderWater(agent) && WaitForEntry(agent)) return Decision.ReleaseNextTick();
+        if (Online && ResponseWorkplace.CanFetchSupplies(agent, Tank) && !TryOrderWater(agent))
+            return _entry.WaitOrEnter(agent);
 
-        // Let native carrying or the workplace's usual walk inside proceed.
-        _waiting = null;
+        _entry.Clear();
         return Decision.ReleaseNow();
     }
 

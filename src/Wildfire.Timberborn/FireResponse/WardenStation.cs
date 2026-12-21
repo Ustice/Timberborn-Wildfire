@@ -30,6 +30,8 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     public ReadOnlyList<GoodAmount> ProcessedGoods => NoProcessedGoods.AsReadOnlyList();
     public Inventory Inventory { get; private set; } = null!;
     private readonly SupplyRoutes _supplies;
+    private PostEntry _entry = null!;
+    internal BlockedApproach? EntryObstruction => Operational ? _entry.Obstruction : null;
     public WardenStation(SupplyRoutes supplies) => _supplies = supplies;
     internal BlockedApproach? WaterObstruction { get; private set; }
     internal BlockedApproach? Obstruction { get; set; }
@@ -86,11 +88,12 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     public void Awake()
     {
         Workplace = GetComponent<Workplace>();
+        _entry = _supplies.EntryFor(Workplace);
         // Native buildings have distinct finished-building and construction-site access roles.
         Access = GetComponent<BuildingAccessible>().Accessible;
     }
     public void OnEnterFinishedState() { _finished = true; Inventory.Enable(); }
-    public void OnExitFinishedState() { _finished = false; Inventory.Disable(); }
+    public void OnExitFinishedState() { _finished = false; _entry.Clear(); Inventory.Disable(); }
 
     // Native HaulCandidate applies the player's priority and district rules.
     // Public input alone lets a carrier deliver, but never offers the job.
@@ -113,6 +116,7 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
             var executor = agent.GetComponent<WardenExecutor>();
             if (executor.TryLaunch(this))
             {
+                _entry.Clear();
                 Status = "Responding";
                 return agent.GetComponent<WardenBehavior>().Own(executor);
             }
@@ -120,23 +124,38 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
             allowFoam = executor.ResponseReason == WardenResponseReason.NoFire;
         }
 
+        if (ResponseWorkplace.CanFetchSupplies(agent, Inventory))
+        {
+            if (TryOrderSupplies(agent, onWatch, allowFoam))
+            {
+                if (onWatch) _entry.Clear();
+                return Decision.ReleaseNextTick();
+            }
+            if (onWatch) return _entry.WaitOrEnter(agent);
+        }
+
+        if (onWatch) _entry.Clear();
+        return Decision.ReleaseNow();
+    }
+
+    private bool TryOrderSupplies(BehaviorAgent agent, bool onWatch, bool allowFoam)
+    {
         // Another carrier may already have reserved the last space.
         var order = NextOrder(allowFoam);
-        if (order.Missing <= 0 || !ResponseWorkplace.CanFetchSupplies(agent, Inventory))
-            return Decision.ReleaseNow();
+        if (order.Missing <= 0) return false;
         if (!_supplies.TryReserve(agent, Inventory, order.Good, order.Missing, out var blocked))
         {
             if (onWatch && order.Good == WardenEquipment.WaterId) WaterObstruction = blocked;
             // The district can list water that this carrier cannot safely reach.
             // A failed reservation leaves the carrier free for one alternate trip.
-            if (!order.CanFetchFoamInstead(allowFoam)) return Decision.ReleaseNow();
+            if (!order.CanFetchFoamInstead(allowFoam)) return false;
             order = Order(FoamId, FoamCapacity);
             if (order.Missing <= 0 || !_supplies.TryReserve(agent, Inventory, FoamId, order.Missing, out _))
-                return Decision.ReleaseNow();
+                return false;
         }
 
         if (onWatch) Status = order.Good == FoamId ? "Fetching foam" : "Fetching reserve water";
-        return Decision.ReleaseNextTick();
+        return true;
     }
 
     private WardenOrder NextOrder(bool allowFoam)

@@ -17,7 +17,11 @@ public sealed class NativeWardenAccessTests
         var buildingType = native.LoadNative("Timberborn.Buildings").GetType("Timberborn.Buildings.BuildingAccessible")!;
         var workplaceType = native.LoadNative("Timberborn.WorkSystem").GetType("Timberborn.WorkSystem.Workplace")!;
         var stationType = native.LoadMod().GetType("Wildfire.Timberborn.FireResponse.WardenStation")!;
-        var station = Activator.CreateInstance(stationType, new object?[1])!;
+        var supplyType = native.LoadMod().GetType("Wildfire.Timberborn.FireResponse.SupplyRoutes")!;
+        var routes = Activator.CreateInstance(supplyType, new object?[2])!;
+        var station = Activator.CreateInstance(stationType, routes)!;
+        var gateType = native.LoadNative("Timberborn.EnterableSystem").GetType("Timberborn.EnterableSystem.Enterable")!;
+        var gate = RuntimeHelpers.GetUninitializedObject(gateType);
         var workplace = RuntimeHelpers.GetUninitializedObject(workplaceType);
         var building = Activator.CreateInstance(buildingType)!;
         var constructionType = native.LoadNative("Timberborn.BuildingsNavigation")
@@ -28,7 +32,7 @@ public sealed class NativeWardenAccessTests
         var initializerType = native.LoadNative("Timberborn.AccessibleNavigation")
             .GetType("Timberborn.AccessibleNavigation.AccessibleInitializer")!;
         var initializer = Activator.CreateInstance(initializerType, true)!;
-        var components = new List<object> { station, workplace, building, construction };
+        var components = new List<object> { station, workplace, building, construction, gate };
         components.AddRange(reverseAccessOrder ? [intended, other] : [other, intended]);
         var cacheType = baseAssembly.GetType("Timberborn.BaseComponentSystem.ComponentCache")!;
         var cache = RuntimeHelpers.GetUninitializedObject(cacheType);
@@ -36,7 +40,7 @@ public sealed class NativeWardenAccessTests
         var map = Activator.CreateInstance(mapType)!;
         var readOnlyType = native.LoadNative("Timberborn.Common").GetType("Timberborn.Common.ReadOnlyList`1")!.MakeGenericType(typeof(object));
         var readOnly = Activator.CreateInstance(readOnlyType, Private, null, [components], null)!;
-        foreach (var type in new[] { accessibleType, buildingType, workplaceType, native.LoadNative("Timberborn.Navigation").GetType("Timberborn.Navigation.IBlockedAccessible")! })
+        foreach (var type in new[] { accessibleType, buildingType, workplaceType, gateType, native.LoadNative("Timberborn.Navigation").GetType("Timberborn.Navigation.IBlockedAccessible")! })
             mapType.GetMethod("CacheType")!.MakeGenericMethod(type).Invoke(map, [readOnly]);
         cacheType.GetField("_components", Private)!.SetValue(cache, components);
         cacheType.GetField("_typeIndexMap", Private)!.SetValue(cache, map);
@@ -52,6 +56,8 @@ public sealed class NativeWardenAccessTests
         stationType.GetMethod("Awake")!.Invoke(station, null);
 
         Assert.Same(intended, stationType.GetProperty("Access")!.GetValue(station));
+        var entry = stationType.GetField("_entry", Private)!.GetValue(station)!;
+        Assert.Same(intended, entry.GetType().GetField("_entrance", Private)!.GetValue(entry));
         Assert.Same(workplace, stationType.GetProperty("Workplace")!.GetValue(station));
     }
 

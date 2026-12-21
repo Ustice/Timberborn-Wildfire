@@ -8,6 +8,7 @@ using Timberborn.Goods;
 using Timberborn.InventorySystem;
 using Timberborn.Navigation;
 using Timberborn.ResourceCountingSystem;
+using Timberborn.WorkSystem;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireSafety;
 
@@ -26,11 +27,7 @@ public sealed class SupplyRoutes
     internal static bool OpenSource(Inventory stock, string good) => stock.Enabled && stock.PublicOutput &&
         stock.Gives(good) && stock.GetComponent<BlockableObject>() is { IsUnblocked: true };
 
-    internal BlockedApproach? EntryObstruction(UnityEngine.Vector3 start, Inventory destination)
-    {
-        var gate = destination.GetEnabledComponent<Accessible>();
-        return gate && _field.EntryObstruction(start, gate) is { } foot ? new(null, foot) : null;
-    }
+    internal PostEntry EntryFor(Workplace workplace) => new(_field, workplace);
 
     internal bool TryReserve(BehaviorAgent agent, Inventory destination, string good, int limit,
         out BlockedApproach? obstruction)

@@ -4720,6 +4720,32 @@ The outline remained visible in Smoke view, ignored clicks and cleared
 after five seconds while still paused. The fire and transport fields
 at this checkpoint still matched .147.
 
+### December 21 · The walk to the Warden Station
+
+We replayed the night save above with a second fire in a pile of
+20 logs by the road. Both fans reached full power and the Warden
+could get to the station safely. To test a blocked road, we then
+added toxic smoke near the station entrance from steps 53 through
+73. We left the Warden, work hours, navigation and water alone.
+
+On Mac .162 the Warden declined the firefighting job at step 60.
+Timberborn then sent the same worker to wait inside the station.
+The road was already hazardous before the Warden stepped into the
+smoke at 65. The Warden stayed exposed through 78.
+
+With the entry check the Warden waited at the barrack. The road
+cleared at 79, the Warden set out at 80 and was inside by 90.
+The station kept all five water. In a shorter trial we stopped
+adding smoke after step 59. The station showed **Show toxic smoke ·
+Level 17** while the Warden waited. The Warden set out at 66 and
+took one water at 74. The pile burned out before the Warden could
+spray it. All five water were back at the station by 80.
+
+This check covers an idle departure by the assigned worker. Other
+residents still walked into the smoke on ordinary jobs and trips
+for their own needs. This trial does not establish that a route
+will stay clear after a worker sets out.
+
 ### December 21 · Fetching water through a forest fire
 
 We replayed the [day 80 hillside alarm](#december-20--a-fire-bell-and-a-misting-tower-on-the-same-hill)
