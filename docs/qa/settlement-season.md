@@ -3412,6 +3412,29 @@ kept a hauler from taking the berries before the panel refreshed.
 The goods list showed 3/20 berries, 18 fertile ash and 2 contaminated
 ash together, with one shared 20/20 ash total.
 
+#### A dead bush between ash pickups
+
+In two copies of the day 218 Iron Teeth save on Mac Experimental
+1.1.2.9, we left **Prioritize** on **Nothing**. We killed one bare
+bush in the copy and kept only that bush in the flag’s cached list
+of plants until Timberborn refreshed the range. It had no yield and
+no reservation. The gatherer made three trips before the refresh in each run.
+The first load matched its storage reservation both times. The flag
+ended with three fertile ash and the ground total fell from 41 to 38.
+
+| Mac build | After first delivery | After second delivery | After last available pickup |
+| --- | --- | --- | --- |
+| .150 | Idle warning | Idle warning | Idle warning |
+| .154 | Next trip | Next trip | Idle warning |
+
+On .150 the warning lasted one observed field revision each time
+another trip was available. On .154 the flag showed “Nothing to do
+in range” only after the third delivery, then cleared it when the
+range refreshed. The goods list showed three fertile ash and the
+header showed 3/20 in both states. The [ordinary ash-only
+trial](../../scripts/qa/season/README.md#find-and-collect-ash-at-the-gatherer-flag)
+empties the entire plant list, so it misses this case.
+
 ### Heat marks beside an oak
 
 On the Folktails day 454 badtide burn, the first threshold (5/15)
@@ -4445,6 +4468,23 @@ unshared ends of the road. Each test starts with both towers ready.
 These are single-step water and fallout checks before wind and decay.
 One spray also wets less ground than two.
 
+We then moved the first plume one tile west in two copies of the
+day 80 settlement on Mac Experimental 1.1.2.9. That put half the
+plume in the overlap and half within reach of only the east tower.
+Both operators were present throughout. The tanks started with four
+water in the west and three in the east.
+
+| Mac build | First spray | West tank at step 13 | East tank at step 13 | Water used | New ash |
+| --- | --- | ---: | ---: | ---: | ---: |
+| .149 | Both towers | 3 | 1 | 3 | 8 |
+| .154 | East only | 4 | 1 | 2 | 8 |
+
+The eight road tiles had matching smoke and ash readings at all 14
+observations, including the start. We checked both saved tank levels
+and the remaining droplets after the first spray and at the end.
+This street had no heat demand. If the west end also needs cooling,
+both towers may need to spray.
+
 ### December 20 · Who refills a Warden Station?
 
 In an Iron Teeth settlement on Mac Experimental 1.1.2.9, we unpaused
@@ -4510,6 +4550,24 @@ plume supplied for 84 consecutive steps, the split changed from 72 and
 wind and decay. The extra fans were simulated offline. The
 [regression tests](../../tests/Wildfire.Core.Tests/FireSimStepCoordinatorAirTests.cs)
 also check two Misting Towers competing for the same smoke.
+
+#### Seven fans in the settlement
+
+We repeated the 43-step crossing in Timberborn on Mac Experimental
+1.1.2.9, adding five unpowered Smoke Fans on distant platforms. The
+same two fans ran at full power in both copies. We checked the save,
+wind, smoke grade and both source readings before comparing outlets.
+
+| Mac build | First outlet on six successive gusts | Short | Long |
+| --- | --- | ---: | ---: |
+| .149 | Long every time | 0 | 6 |
+| .154 | Short, long, short, long, short, long | 3 | 3 |
+
+The crossing cleared in one step each time. The farther plume still
+moved down the long street on all six gusts. On .149 the favored outlet
+depends on where the distant fans fall in the rotation, so it can
+differ from the offline example. The live trial covers idle distant
+fans. Only the offline check included distant fans moving smoke.
 
 #### Crossing fans at quarter power
 

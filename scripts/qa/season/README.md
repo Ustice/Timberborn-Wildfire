@@ -1,5 +1,11 @@
 # Settlement watch
 
+For a [numbered Mac playtest](../../../docs/TEST_PLAN.md), set
+`WILDFIRE_PLAYTEST_BUILD` to the last component of the version you
+intend to test. For example, use `export WILDFIRE_PLAYTEST_BUILD=154`
+for 0.1.0.154. Update this value when switching packages. A validation
+error expecting 0.1.0.2 can mean the variable is unset.
+
 ## Follow a player burn through dawn
 
 Set `WILDFIRE_QA_PACKAGE` to the extracted Mac build and

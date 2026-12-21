@@ -21,7 +21,7 @@ As Folktails, open **Water → Misting Tower**. Rotate the tower so its outline 
 
 One operator fetches up to four water and sprays when the street gets hot or smoke can settle. Each spray costs one water. Set **District water reserve** to protect drinking water. At the reserve the operator stops refilling and starting sprays. Mist already in the air can still settle smoke after the shift ends. When work starts again, the operator has to get back inside before the tower can spray.
 
-Where two towers overlap, mist already in the air gets the first chance to settle smoke. The other operator can still spray if the street heats up or smoke reaches a tile the first tower missed.
+On a cool street, mist already in the air gets the first chance to settle smoke. Where two towers overlap, a single spray can cover the whole plume and save a unit of water on Mac .150 and later. Both towers can still spray to cool hot tiles or reach smoke at opposite ends of the street.
 
 If the operator stops fetching water, select the tower. It needs at least one unflooded ground tile at its own level. A path on a platform won’t catch ash.
 
@@ -35,7 +35,7 @@ As Iron Teeth, open **Power → Smoke Fan**. Give it at least two clear tiles an
 
 A fan can also stop when the machinery gets too hot. If you see **Closed: unsafe fire heat**, the fan stops drawing power until it cools. Leave it switched on to restart automatically. The arrow still shows where smoke will go when the fan restarts.
 
-Aim across a busy path toward a spot beavers rarely cross. A Warden can take a shortcut over open ground on the way back. Check the arrow and nearby routes in **Smoke** view, especially when the wind changes. If smoke blows onto the return route, try pausing the fan.
+Aim across a busy path toward a spot beavers rarely cross. A Warden can take a shortcut over open ground on the way back. Check the outlet and nearby routes in **Smoke** view when the wind changes. At a junction where two fans blow across each other, check both outlets. Either fan can move the smoke. If it blows onto the return route, try pausing the fan.
 
 ### Using an Air Quality Sensor
 
