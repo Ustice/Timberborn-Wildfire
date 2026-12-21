@@ -4418,3 +4418,31 @@ We reloaded the step 2 save with the hauler's reservation and lowered
 the target to one. The station still showed five in stock and 11
 incoming. The delivery finished at the same point in the day. No
 second order appeared. This district had no foam to deliver.
+
+In a second settlement on Mac .146 we reloaded a delivery of four foam
+twice. Pausing the Grease Factory left the delivery intact. All four
+arrived ten fire steps after loading in both runs. Only the paused run
+went above the station’s water target of five. A hauler emptying the
+factory brought two spare water to the station. The target controls
+refill requests. Timberborn can still move surplus goods there.
+
+### December 21 · Crossing Smoke Fans
+
+We replayed the same Iron Teeth save for 43 fire steps on Mac
+Experimental 1.1.2.9. A two-tile draft crossed a seven-tile draft.
+Both fans ran at full power throughout. Every seven steps we added
+four bands of grade-five smoke at the crossing and another four
+two tiles farther along the long draft. Both tiles measured three
+bands before each of six gusts.
+
+| First fan at the crossing | Gusts | Smoke left on the farther tile after one step on .146 | With the fix |
+| --- | ---: | ---: | ---: |
+| Short | 3 | 2 | 0 |
+| Long | 3 | 0 | 0 |
+
+Previously, when the short fan moved smoke, the long fan stopped
+at the crossing. With the fix, the next tile downwind of the farther
+source registered one band after every gust. The crossing still
+cleared in one step in both runs, and the short outlet readings
+matched. The measurements include wind and decay. They show where
+smoke moved along the street, without measuring total smoke on the map.

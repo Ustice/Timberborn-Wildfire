@@ -132,25 +132,35 @@ public sealed partial class FireSimStepCoordinator
         }
     }
 
-    private Action? StageFans(HashSet<int> used, List<FireSimChange> edits, int pending)
+    private Action? StageFans(HashSet<int> pendingCells, List<FireSimChange> edits, int pending)
     {
         Action? commit = null;
-        foreach (var offer in _fans!)
+        HashSet<int>? claimed = _fans!.Count > 1 ? new() : null;
+        foreach (var offer in _fans)
         {
-            // Never push through another edit, even across an unchanged middle cell.
+            // A pending world edit can shorten the draft. Another fan only
+            // competes for the parcels it moved, leaving both sides open.
             int count = 0;
-            while (count < offer.Line.Length && !used.Contains(offer.Line[count].Index)) count++;
+            int blocked = 0;
+            foreach (var cell in offer.Line)
+            {
+                if (pendingCells.Contains(cell.Index)) break;
+                if (claimed?.Contains(cell.Index) == true) blocked |= 1 << count;
+                count++;
+            }
             var open = offer.Line.AsSpan(0, count);
-            if (count < offer.Line.Length && !FanDraft.CanMove(open)) continue;
+            if ((count < offer.Line.Length || blocked != 0) && !FanDraft.CanMove(open, blocked)) continue;
             int start = edits.Count;
-            var next = offer.Current.Advance(offer.Power, open, edits);
+            var next = offer.Current.Advance(offer.Power, open, blocked, edits, out int moved);
             if (edits.Count > _changeCapacity - pending)
             {
                 edits.RemoveRange(start, edits.Count - start);
                 continue;
             }
-            if (edits.Count > start)
-                for (int i = 0; i < count; i++) used.Add(offer.Line[i].Index);
+            // A middle cell can exchange smoke with no net density change.
+            if (claimed != null && moved != 0)
+                for (int i = 0; i < count; i++)
+                    if ((moved & (1 << i)) != 0) claimed.Add(open[i].Index);
             if (next != offer.Current) commit += () => offer.Commit(next);
         }
         return commit;

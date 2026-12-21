@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- When two Smoke Fans blow across the same tile, both keep clearing the rest of their air streams.
+
 - White bubbles follow the Warden’s foam spray from the nozzle to the fire. The second spray is plain water.
 
 - Select a path to see how much loose ash is on it. Hover over the goods row for gathering advice and the time until the next unit decays.

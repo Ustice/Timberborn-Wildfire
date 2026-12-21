@@ -29,6 +29,44 @@ public sealed partial class FireSimStepCoordinatorTests
     }
 
     [Fact]
+    public void ASharedTransferLeavesBothSidesOfTheCrossingFree()
+    {
+        var step = new FireSimStepCoordinator(12, 6);
+        var backend = new RecordingBackend();
+        step.OfferFan(default, 1000, [Gas(3, 4), Gas(9)], _ => { });
+        int credit = 500;
+        step.OfferFan(new(credit), 250, [Gas(1, 1), Gas(2), Gas(3, 4), Gas(4, 1), Gas(5)],
+            next => credit = next.Remainder);
+        step.Tick(backend);
+
+        Assert.Equal([Puff(3, 2), Puff(9, 2), Puff(1, 0), Puff(2, 1), Puff(4, 0), Puff(5, 1)],
+            backend.AppliedChanges);
+        Assert.Equal(0, credit);
+    }
+
+    [Fact]
+    public void EmptyStretchOfAnActiveFanDoesNotBlockACrossingGust()
+    {
+        var step = new FireSimStepCoordinator(12, 4);
+        var backend = new RecordingBackend();
+        step.OfferFan(default, 1000, [Gas(2), Gas(3), Gas(4, 4), Gas(5)], _ => { });
+        step.OfferFan(default, 1000, [Gas(7, 4), Gas(2)], _ => { });
+        step.Tick(backend);
+        Assert.Equal([Puff(4, 2), Puff(5, 2), Puff(7, 2), Puff(2, 2)], backend.AppliedChanges);
+    }
+
+    [Fact]
+    public void RejectedDraftDoesNotReserveTheCrossing()
+    {
+        var step = new FireSimStepCoordinator(12, 2);
+        var backend = new RecordingBackend();
+        step.OfferFan(default, 750, [Gas(1, 4), Gas(2), Gas(3, 4), Gas(4)], _ => Assert.Fail("Spent work"));
+        step.OfferFan(default, 1000, [Gas(3, 4), Gas(9)], _ => { });
+        step.Tick(backend);
+        Assert.Equal([Puff(3, 2), Puff(9, 2)], backend.AppliedChanges);
+    }
+
+    [Fact]
     public void OutletBackpressurePreservesBothGradesAndSource()
     {
         var step = new FireSimStepCoordinator(12, 4);

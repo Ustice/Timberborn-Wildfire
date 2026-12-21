@@ -22,15 +22,20 @@ public readonly record struct FanDraft
         return Math.Min(inlet.Smoke, 7 - outlet.Smoke);
     }
 
-    internal static bool CanMove(ReadOnlySpan<FanCell> line)
+    // One bit per cell in the seven-tile line. A transfer uses both endpoints.
+    private static int Pair(int outlet) => 3 << (outlet - 1);
+
+    internal static bool CanMove(ReadOnlySpan<FanCell> line, int blocked = 0)
     {
         for (int i = 1; i < line.Length; ++i)
-            if (Capacity(line[i - 1].Air, line[i].Air) > 0) return true;
+            if ((blocked & Pair(i)) == 0 && Capacity(line[i - 1].Air, line[i].Air) > 0) return true;
         return false;
     }
 
-    internal FanDraft Advance(int power, ReadOnlySpan<FanCell> line, List<FireSimChange> edits)
+    internal FanDraft Advance(int power, ReadOnlySpan<FanCell> line, int blocked,
+        List<FireSimChange> edits, out int moved)
     {
+        moved = 0;
         int work = Remainder + 2 * power;
         int limit = work / FullPower;
         if (limit == 0) return new(work);
@@ -39,10 +44,12 @@ public readonly record struct FanDraft
         // Resolve downstream first. A saturated outlet backs up the line.
         for (int i = air.Length - 1; i > 0; i--)
         {
+            if ((blocked & Pair(i)) != 0) continue;
             var inlet = air[i - 1];
             var outlet = air[i];
             int n = Math.Min(limit, Capacity(inlet, outlet));
             if (n == 0) continue;
+            moved |= Pair(i);
             air[i] = outlet with { Smoke = (byte)(outlet.Smoke + n), SmokeContamination = inlet.SmokeContamination };
             air[i - 1] = inlet with { Smoke = (byte)(inlet.Smoke - n),
                 SmokeContamination = n == inlet.Smoke ? (byte)0 : inlet.SmokeContamination };
