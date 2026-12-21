@@ -37,7 +37,9 @@ Aim across a busy path toward a spot beavers rarely cross. A Warden can take a s
 
 ### Using an Air Quality Sensor
 
-Place the sensor within two tiles of the crossing and connect it to the fan to free up power when the air clears. The default **Smoke density** threshold can miss thin contaminated smoke. To catch it, try **Smoke contamination** at **1 or higher**. That setting ignores clean smoke.
+Place the sensor within two tiles of the crossing at path level. On a raised walkway, a sensor two levels below the path can miss smoke at head height. Connect it to the fan to free up power when the air clears.
+
+The default **Smoke density** threshold can miss thin contaminated smoke. To catch it, try **Smoke contamination** at **1 or higher**. That setting ignores clean smoke.
 
 Keep a **Misting Tower** staffed where quick responses matter. Switching it off sends the operator away. By the time a sensor calls someone back, the smoke may already have crossed the path. Use the water reserve to limit spending while keeping the operator on duty.
 
@@ -45,9 +47,11 @@ Keep a **Misting Tower** staffed where quick responses matter. Switching it off 
 
 Press **H** or click the Heat view button beside the other view controls. The arrow shows which way the wind blows. Lower the cutaway to check beneath platforms.
 
-- **Heat** shows hot tiles. Flame markers show where a fire is still burning.
+- **Heat** shows hot tiles. Flame markers show where a fire is still burning. Even after the flames go out, heat of 2 or more can block a firefighting route. Construction waits while any part of the site is burning or has heat of 5 or more.
 - **Smoke** shows smoke density in blue. Purple outlines mark contaminated smoke. Any contamination or a density of 3 or more can block responders.
 - **Fire risk** shows spark risks, coverage and potential water pickups for Fire Bell volunteers. Check amber posts for missing staff or water.
+
+**The path looks clear but the crew takes a detour.** Raise the cutaway one level above the path. Responders check both foot and head height. In a [warehouse fire](qa/settlement-season.md#december-20--restocking-during-a-warehouse-fire), smoke reached 5 at head height while the path below read 0.
 
 Press **H** again to close the view. To choose a different key, go to **Key bindings → User interface → Toggle heat view**. Hover over the button to see the current shortcut.
 

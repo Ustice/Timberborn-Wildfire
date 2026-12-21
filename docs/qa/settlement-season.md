@@ -3937,8 +3937,25 @@ from tanks, threw three and returned one. The fire peaked at 171 burning
 cells. At dawn three were still burning.
 
 Reloading matched the full fire state, native stock and mod components.
-The last flame was at step 16. All 104 damaged buildings and stockpiles
+The last fueled flame was at step 16. All 104 damaged buildings and stockpiles
 retained their 280 damage points through the next dawn.
+
+We checked the archived .131 fields against the Mac .149 route rules at
+the 547 path tiles present across both days’ save checkpoints. Heat still
+blocked ten of those tiles after the last fueled flame. The last unsafe
+path reading was at step 21 after reload. These are tile checks. We
+didn’t track a crew on those paths.
+
+During the fire, smoke at head height alone made seven path tiles unsafe
+across 17 tile readings. At step 74 of the first day, the Smoke view
+calculation for one column gave 0 at path level and 5 with the cutaway
+one level higher, assuming unobstructed visibility.
+
+For those 17 readings we evaluated the Air Quality Sensor at a fixed
+offset from each path tile (two tiles along the positive Y axis).
+At path level all 17 met the default density threshold. Two levels
+lower, 15 did. We used recorded fields without placing a sensor or
+running a fan.
 
 Counting occupied cells understates gathering when a pile holds several
 units. Over 461 steps the district went from 842 ash cells holding 1,647
