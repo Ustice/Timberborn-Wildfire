@@ -23,7 +23,7 @@ namespace Wildfire.Research;
 // Apply terminal plant consequences while the save is still paused.
 // Never start, complete or cancel a native job from the observer.
 public sealed class HarvestCollision(EntityRegistry entities, EntityService service, SpeedManager speed, FireSafetyField field,
-    PlayerClock clock, CharacterPopulation population, TimberbornFireRuntime runtime)
+    CharacterPopulation population, TimberbornFireRuntime runtime)
 {
     private static readonly Vector3Int Hit = new(82, 42, 5), Other = new(81, 43, 5);
     private readonly string mode = Mode();
@@ -80,7 +80,6 @@ public sealed class HarvestCollision(EntityRegistry entities, EntityService serv
         hit.Report("end");
         other.Report("end");
         walking?.Report("end");
-        clock.Finish();
         Debug.Log("HARVEST finished");
         quit();
     }
@@ -131,7 +130,6 @@ public sealed class HarvestCollision(EntityRegistry entities, EntityService serv
         hit.Report($"step={observed}");
         if (observed - claimed < 48) return;
         save("end");
-        clock.Finish();
         Debug.Log("HARVEST finished");
         quit();
     }

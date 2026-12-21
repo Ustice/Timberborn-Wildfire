@@ -17,7 +17,7 @@ public sealed partial class SparkWatch
     private bool checkpointed;
     private float deadline;
 
-    public void ObserveBakery(Action<string> save, SpeedManager speed, Action quit, long revision, PlayerClock playerClock)
+    public void ObserveBakery(Action<string> save, SpeedManager speed, Action quit, long revision)
     {
         if (bakery == null)
         {
@@ -38,7 +38,7 @@ public sealed partial class SparkWatch
         {
             if (bakery == "recovery") RecoverBakery(save, speed, revision);
             else ResumeBakery(save, speed, revision);
-            if (checkpointed) { playerClock.Finish(); quit(); }
+            if (checkpointed) quit();
             return;
         }
         bool resumed = bakery is "dry" or "water";
@@ -50,7 +50,6 @@ public sealed partial class SparkWatch
         }
         if (revision < (resumed ? 32 : 36)) return;
         save("end");
-        playerClock.Finish();
         quit();
     }
 

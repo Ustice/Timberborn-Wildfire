@@ -1606,6 +1606,10 @@ This works even when the beaver changes levels or moves several tiles
 between readings. It reads the current path endpoint without requesting
 a route. It never changes a destination.
 
+The observer writes the dispatch and traffic files when the trial exits,
+including after a short ash trip that finishes before dawn. A checkpoint
+alone does not flush the trace.
+
 The traffic audit runs after the scenario checks. To repeat just the count
 run `python3 -B scripts/qa/season/traffic.py TRIAL_FOLDER`. An entry requires
 a move from clear ground to a different tile that was hazardous at both

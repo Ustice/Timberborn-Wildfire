@@ -4128,6 +4128,34 @@ units. The flag held one fertile ash and the ground held 40. This
 reproduces the inventory mismatch in [#96](https://github.com/Ustice/Timberborn-Wildfire/issues/96)
 in a separate settlement with available haulers.
 
+### December 21 · Changing ash priority during a delivery
+
+On Mac .164 we continued from the full flag above and set the empty
+warehouse to accept contaminated ash. Haulers moved 14 units. While
+the gatherer was bringing back one fertile ash, we changed the flag’s
+priority to contaminated ash and saved. The flag still held six
+contaminated ash and had one space reserved for the fertile ash.
+
+| After the switch | Continued | Reloaded |
+| --- | ---: | ---: |
+| Fire steps until the gatherer deposited the fertile ash | 16 | 20 |
+| Fire steps until the warehouse held all 20 contaminated ash | 27 | 31 |
+| Fertile ash left on the ground | 40 | 40 |
+
+The gatherer took a different route after loading. Both trips ended
+at the original flag with one fertile ash delivered, no outstanding
+reservation and the new priority still selected. The panel reported
+no loose contaminated ash in range. We saw no idle warning during
+either return.
+
+In a separate copy the flag started with 18 fertile ash, two
+contaminated ash and three berries. We set a Medium Warehouse to
+empty. Its 57 units of kohlrabi were gone by step 13. We then set
+it to accept contaminated ash. Both units arrived by step 26.
+The flag kept its 18 fertile ash and produced three more berries.
+All 40 units of fertile ash on the map remained on the ground
+through step 190. The flag reported none loose in range.
+
 ### December 20 · Blocked smoke control after construction
 
 We built a staffed Misting Tower beside six paths on platforms over a

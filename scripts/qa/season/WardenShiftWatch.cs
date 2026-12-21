@@ -25,7 +25,7 @@ namespace Wildfire.Research;
 
 // Use the district clock and normal assignments. The shortage trial removes water. The closure trial adds heat.
 public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
-    SpeedManager speed, WorkingHoursManager hours, IDayNightCycle clock, GroveBurn burn, WardenStationFragment panel, ILoc loc, FireSafetyField field, PlayerClock dispatches, TimberbornFireRuntime runtime, HeatView heat, FireFocusWatch focus)
+    SpeedManager speed, WorkingHoursManager hours, IDayNightCycle clock, GroveBurn burn, WardenStationFragment panel, ILoc loc, FireSafetyField field, TimberbornFireRuntime runtime, HeatView heat, FireFocusWatch focus)
 {
     private static readonly string Marker = Path.Combine(GroveDrill.Directory, "warden-shift");
     private readonly string trial = File.Exists(Marker) ? File.ReadAllText(Marker) : null;
@@ -214,7 +214,6 @@ public sealed class WardenShiftWatch(EntityRegistry entities, EntitySelectionSer
         void Finish(string tag)
         {
             checkpoint(tag);
-            dispatches.Finish();
             quit();
         }
     }

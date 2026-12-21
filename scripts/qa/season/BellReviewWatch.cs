@@ -27,7 +27,7 @@ namespace Wildfire.Research;
 // Withdraw consent during a review while the clock is stopped. A stale
 // confirmation must not commit an order even before the next roster refresh.
 public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionService selection, SpeedManager speed,
-    FireSafetyField field, GroveBurn burn, PlayerClock dispatches, IBatchControlBox workplaces,
+    FireSafetyField field, GroveBurn burn, IBatchControlBox workplaces,
     EventBus events, TimberbornFireRuntime runtime, HeatView heat, CameraService camera)
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "bell-review"));
@@ -75,7 +75,6 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
             Debug.Log($"BELL_ALERT tick={alert.LastAlertTick} focus={alert.LastFocusCellIndex} sent={alert.LastNotificationSent} " +
                 $"suppressed={alert.LastNotificationSuppressed} warning={warning(alert.LastFocusCellIndex.Value, false)}");
             checkpoint("after-fire");
-            dispatches.Finish();
             quit();
             return;
         }
