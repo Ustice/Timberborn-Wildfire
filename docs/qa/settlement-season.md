@@ -4260,3 +4260,20 @@ though it cost eight logs, six planks and four gears. The current fuel
 catalog also gives the Fire Bell, Misting Tower and Warden Station no
 body fuel. Inventory contents are evaluated separately. These trials
 do not establish how often a nearby fire will close the fan.
+
+### December 20 · Reading ash on a working path
+
+We replayed the six-tile Misting Tower street from a save with full
+piles. In Mac .139 selecting a path opened its usual controls, with
+no way to see the three units of contaminated ash on that tile.
+
+With the change we left the same path selected. Its goods row showed
+three units, disappeared when a gatherer cleared the tile and returned
+with two units after the next spray. The [sweep replay](../../scripts/qa/season/README.md#folktails-misting-tower)
+checks for an icon and compares the good name and count with the field.
+The ordinary ash panel still showed the deposit and decay time when opened separately.
+
+Both runs started with 18 units on the road. Gathering reduced that
+to 12 and the next spray brought it back to 16. The three flags gained
+11 units in the cleanup period including pickups outside the street.
+The tower spent its last water at sample 63 in both runs.

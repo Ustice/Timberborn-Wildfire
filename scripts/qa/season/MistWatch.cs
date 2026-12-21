@@ -18,6 +18,7 @@ using Timberborn.InventorySystem;
 using Timberborn.Goods;
 using Timberborn.Localization;
 using Timberborn.TimeSystem;
+using Timberborn.TemplateSystem;
 using Timberborn.ToolButtonSystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
@@ -57,6 +58,7 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
     private AirQualitySensor sensor;
     private bool automatic;
     private bool recovery;
+    private VisualElement pathPanel;
 
     // Start with full ash on all six paths and a gatherer already carrying
     // the previous plume's fallout. Only change the flags in the control.
@@ -91,13 +93,39 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
         Debug.Log($"MIST circuit={pulses} taint={readings.Contamination} signal={output.State}");
     }
 
+    private Label TowerStatus => status ??= (Label)typeof(MistFragment).GetField("_status",
+        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(panel);
+
+    // Watch an actual path through cleanup and the next spray. The flag
+    // survey totals cannot tell us what the player sees on one tile.
+    private void InspectPath(FireFieldObservation data)
+    {
+        var tile = new Vector3Int(27, 27, 3);
+        if (pulses == 2)
+        {
+            pathPanel = TowerStatus.panel.visualTree;
+            var path = entities.Entities.Select(e => e.GetComponent<BlockObject>())
+                .Single(b => b && b.Positioned && !b.IsPreview && b.Coordinates == tile &&
+                    b.GetComponent<TemplateSpec>().TemplateName == "Path");
+            selection.Select(path);
+        }
+        if (pulses is not (5 or 58 or 69)) return;
+        var ash = WildfireTransportFieldState.Unpack(data.TransportFields[grid.ToIndex(tile.x, tile.y, tile.z)]);
+        var row = pathPanel.Q("WildfirePathAsh");
+        bool visible = row != null && row.resolvedStyle.display == DisplayStyle.Flex && row.worldBound.height > 0;
+        if (visible != (ash.Ash > 0) || visible && (!row.Q<Image>("Image").sprite ||
+            row.Q<Label>("Amount").text != ash.Ash.ToString() ||
+            row.Q<Label>("Name").text != loc.T("Good.ContaminatedAsh.DisplayName") || ash.AshContamination != 5))
+            throw new InvalidDataException("Path panel disagrees with the contaminated fallout");
+        Debug.Log($"MIST path={pulses} ash={ash.Ash} visible={visible}");
+        FrameWatch.Screenshot(FileAt($"path-{pulses}.png"));
+    }
+
     private void CheckStatus()
     {
         // The selected fragment refreshes four times per second, independently
         // of smoke. Read the displayed label between steps without forcing it.
-        status ??= (Label)typeof(MistFragment).GetField("_status",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(panel);
-        if (status?.panel == null)
+        if (TowerStatus?.panel == null)
         {
             if (pulses > 3) throw new InvalidDataException("Missing selected tower panel");
             return;
@@ -322,6 +350,7 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
         pulses++;
         if (recovery)
         {
+            if (modeName == "sweep") InspectPath(data);
             if (pulses == 61)
             {
                 if (tower.Cloud.Active || stock < 1 || !tower.Staffed || mass + foot > 0)

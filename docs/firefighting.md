@@ -23,7 +23,7 @@ One operator fetches up to four water and sprays when the street gets hot or smo
 
 If the operator stops fetching water, select the tower. It needs at least one unflooded ground tile at its own level. A path on a platform won’t catch ash.
 
-Gather the ash. A full pile or ash of a different kind can stop more smoke from settling on that tile. Check both ends of the path before relying on a clear crossing.
+Select a path to check for loose ash. Hover over the goods row to see when the next unit decays. A pile of three units is full. A full pile or ash of a different contamination level can stop more smoke from settling on that tile. A nearby Gatherer Flag can clear it. Check both ends of the path before relying on a clear crossing.
 
 As Iron Teeth, open **Power → Smoke Fan**. Give it at least two clear tiles and connect it to a power network. At 50 HP it pushes smoke at full speed. With less power it moves less smoke. The arrow marks the end of the air stream, up to seven tiles away. Walls and high water can shorten it. If the arrow disappears, select the fan to check for a blockage. Pause a fan with a blocked outlet to free up power.
 

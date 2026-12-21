@@ -12,6 +12,13 @@ namespace Wildfire.Timberborn.Ash;
 
 internal readonly record struct AshDepositReading(int Units, bool Tainted, int UpdatedDay, int Interval)
 {
+    internal string GoodId => Tainted ? AshHarvestGoods.Contaminated : TimberbornAshFieldService.FertileAshGoodId;
+    internal string IconPath => $"Sprites/Goods/{GoodId}Icon";
+    internal string DescriptionKey => Tainted ? "Wildfire.Ash.TaintedDescription" : "Wildfire.Ash.FertileDescription";
+
+    internal string DecayText(ILoc loc, int left) => left == 0 ? loc.T("Wildfire.Ash.Due") :
+        loc.T(Units == 1 ? "Wildfire.Ash.LastDecay" : "Wildfire.Ash.NextDecay", (left / 10f).ToString("F1"));
+
     internal int TenthsRemaining(int day, float progress) =>
         Math.Clamp((int)Math.Ceiling((Interval - (day - UpdatedDay) - (double)progress) * 10), 0, Interval * 10);
 }
@@ -22,7 +29,7 @@ public sealed class AshDepositPanel
 {
     private readonly VisualElementLoader _views;
     private readonly ILoc _loc;
-    private readonly IAssetLoader _assets;
+    private readonly AshDepositRow _row;
     private readonly ITooltipRegistrar _tips;
     private readonly IDayNightCycle _clock;
     private readonly ResourceMarker _marker;
@@ -32,15 +39,14 @@ public sealed class AshDepositPanel
     {
         _views = views;
         _loc = loc;
-        _assets = assets;
+        _row = new(views, loc, assets);
         _tips = tips;
         _clock = clock;
         _marker = marker;
     }
 
     internal VisualElement Root { get; private set; } = null!;
-    private Label _description = null!, _name = null!, _amount = null!, _time = null!;
-    private Image _icon = null!;
+    private Label _description = null!, _time = null!;
     private VisualElement _avatar = null!;
     private Bar _bar = null!;
     private Vector3Int _tile;
@@ -83,15 +89,7 @@ public sealed class AshDepositPanel
         };
 
         var fragments = Root.Q("Fragments");
-        var goods = _views.LoadVisualElement("Game/EntityPanel/GoodStackFragment");
-        var row = _views.LoadVisualElement("Game/EntityPanel/InventoryInformationalRow");
-        row.Q("Type").AddToClassList("inventory-row-informational__type--output");
-        row.Q("Limit").style.display = row.Q("Separator").style.display = DisplayStyle.None;
-        _icon = row.Q<Image>("Image");
-        _name = row.Q<Label>("Name");
-        _amount = row.Q<Label>("Amount");
-        goods.Add(row);
-        fragments.Add(goods);
+        fragments.Add(_row.Build());
 
         var decay = _views.LoadVisualElement("Game/EntityPanel/DeteriorableFragment");
         _bar = decay.Q<Bar>("ProgressBar");
@@ -111,12 +109,8 @@ public sealed class AshDepositPanel
     internal void Update(AshDepositReading deposit)
     {
         if (_reading == deposit) return;
-        string good = deposit.Tainted ? "ContaminatedAsh" : "FertileAsh";
-        _icon.sprite = _assets.Load<Sprite>($"Sprites/Goods/{good}Icon");
-        _avatar.style.backgroundImage = new StyleBackground(_icon.sprite);
-        _name.text = _loc.T($"Good.{good}.DisplayName");
-        _amount.text = deposit.Units.ToString();
-        _description.text = _loc.T(deposit.Tainted ? "Wildfire.Ash.TaintedDescription" : "Wildfire.Ash.FertileDescription");
+        _avatar.style.backgroundImage = new StyleBackground(_row.Show(deposit));
+        _description.text = _loc.T(deposit.DescriptionKey);
         _reading = deposit;
         _tenths = -1;
         if (_focused) { _marker.Clear(); _focused = false; }
@@ -125,9 +119,8 @@ public sealed class AshDepositPanel
     private void Focus()
     {
         _focused = true;
-        string good = _reading.Tainted ? "ContaminatedAsh" : "FertileAsh";
         _marker.Show(new Vector3(_tile.x + .5f, _tile.z, _tile.y + .5f),
-            "WildfireDepositFocus", $"Sprites/Goods/{good}Icon", new Color32(220, 185, 109, 255));
+            "WildfireDepositFocus", _reading.IconPath, new Color32(220, 185, 109, 255));
     }
 
     internal void Tick()
@@ -137,8 +130,7 @@ public sealed class AshDepositPanel
         if (left == _tenths) return;
         _tenths = left;
         _bar.SetProgress(1f - left / (10f * _reading.Interval));
-        _time.text = left == 0 ? _loc.T("Wildfire.Ash.Due") :
-            _loc.T(_reading.Units == 1 ? "Wildfire.Ash.LastDecay" : "Wildfire.Ash.NextDecay", (left / 10f).ToString("F1"));
+        _time.text = _reading.DecayText(_loc, left);
     }
 
     internal void Hide()

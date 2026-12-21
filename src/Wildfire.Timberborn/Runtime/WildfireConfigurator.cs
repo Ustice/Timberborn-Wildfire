@@ -72,6 +72,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<ResourceMarker>().AsTransient();
         Bind<AshDepositPanel>().AsSingleton();
         Bind<AshDepositInspector>().AsSingleton();
+        Bind<PathAshFragment>().AsSingleton();
         Bind<AshHarvestFragment>().AsSingleton();
         Bind<NativeFireClock>().AsSingleton();
         Bind<TimberbornNativeAshWashout>().AsSingleton();
@@ -137,14 +138,16 @@ public sealed class WildfireConfigurator : Configurator
     {
         private readonly WardenStationFragment _fragment;
         private readonly AshHarvestFragment _ash;
+        private readonly PathAshFragment _pathAsh;
         private readonly SoapDishFragment _soap;
-        public SupplyPanelModuleProvider(WardenStationFragment fragment, AshHarvestFragment ash, SoapDishFragment soap) =>
-            (_fragment, _ash, _soap) = (fragment, ash, soap);
+        public SupplyPanelModuleProvider(WardenStationFragment fragment, AshHarvestFragment ash, PathAshFragment pathAsh, SoapDishFragment soap) =>
+            (_fragment, _ash, _pathAsh, _soap) = (fragment, ash, pathAsh, soap);
         public EntityPanelModule Get()
         {
             EntityPanelModule.Builder builder = new();
             builder.AddMiddleFragment(_fragment, 0);
             builder.AddMiddleFragment(_ash, 0);
+            builder.AddMiddleFragment(_pathAsh, 0);
             builder.AddMiddleFragment(_soap, 0);
             return builder.Build();
         }

@@ -1,0 +1,95 @@
+using Timberborn.AssetSystem;
+using Timberborn.BaseComponentSystem;
+using Timberborn.BlockSystem;
+using Timberborn.CoreUI;
+using Timberborn.EntityPanelSystem;
+using Timberborn.Localization;
+using Timberborn.TemplateSystem;
+using Timberborn.TimeSystem;
+using Timberborn.TooltipSystem;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Wildfire.Timberborn.Ash;
+
+// Paths win the normal selection raycast. Keep their controls and show
+// loose fallout on the selected tile, including when a new plume arrives.
+public sealed class PathAshFragment : IEntityPanelFragment
+{
+    private readonly TimberbornFireRuntime _runtime;
+    private readonly ILoc _loc;
+    private readonly ITooltipRegistrar _tips;
+    private readonly IDayNightCycle _clock;
+    private readonly AshDepositRow _row;
+    private VisualElement _root = null!;
+    private Vector3Int? _tile;
+    private AshDepositReading? _shown;
+    private long _revision;
+
+    public PathAshFragment(TimberbornFireRuntime runtime, VisualElementLoader views, ILoc loc,
+        IAssetLoader assets, ITooltipRegistrar tips, IDayNightCycle clock)
+    {
+        _runtime = runtime;
+        _loc = loc;
+        _tips = tips;
+        _clock = clock;
+        _row = new(views, loc, assets);
+    }
+
+    public VisualElement InitializeFragment()
+    {
+        _root = _row.Build();
+        _root.name = "WildfirePathAsh";
+        _root.pickingMode = PickingMode.Position;
+        _tips.Register(_root, Help);
+        ClearFragment();
+        return _root;
+    }
+
+    public void ShowFragment(BaseComponent entity)
+    {
+        ClearFragment();
+        if (entity.GetComponent<TemplateSpec>()?.TemplateName != "Path" ||
+            entity.GetComponent<BlockObject>() is not { Positioned: true, IsPreview: false } path) return;
+        _tile = path.Coordinates;
+        UpdateFragment();
+    }
+
+    public void UpdateFragment()
+    {
+        if (_tile is not { } tile) return;
+        long revision = _runtime.FireObservationRevision;
+        if (!_runtime.IsWildfireEnabled() || !_runtime.HasLooseAsh(tile))
+        {
+            if (_shown.HasValue) Hide();
+            return;
+        }
+        if (_shown.HasValue && revision == _revision) return;
+        _revision = revision;
+        var next = _runtime.LooseAshAt(tile);
+        if (_shown == next) return;
+        if (next is not { } deposit) { Hide(); return; }
+        _shown = deposit;
+        _row.Show(deposit);
+        _root.style.display = DisplayStyle.Flex;
+    }
+
+    private string Help()
+    {
+        if (_shown is not { } deposit) return string.Empty;
+        int left = deposit.TenthsRemaining(_clock.DayNumber, _clock.DayProgress);
+        return _loc.T(deposit.DescriptionKey) + "\n" + deposit.DecayText(_loc, left);
+    }
+
+    private void Hide()
+    {
+        _shown = null;
+        _root.style.display = DisplayStyle.None;
+    }
+
+    public void ClearFragment()
+    {
+        _tile = null;
+        Hide();
+    }
+}

@@ -1718,7 +1718,10 @@ pauses all three Gatherer Flags. Both let the settlement run for 60
 fire steps, save and add four bands of grade-five smoke above each
 path. Use `mist.py compare` on the two directories. Check the balance
 of loose, carried and stored ash before the new plume, then check the
-spray and water debit over the following ten steps.
+spray and water debit over the following ten steps. Starting with Mac
+.140, `sweep` also selects a path. Check the goods row at the start,
+after gathering and after the next spray in the three `path-*.png`
+captures. The observer compares the displayed amount to the field.
 
 For both buildings, `observed.east` and `observed.west` require every
 tile. A beaver can move several tiles between samples. The separate

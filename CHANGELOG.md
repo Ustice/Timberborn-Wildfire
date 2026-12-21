@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Select a path to see how much loose ash is on it. Hover over the goods row for gathering advice and the time until the next unit decays.
+
 - Loose ash lights up under the cursor and stays highlighted while its panel is open. Fertile ash is pale, contaminated ash is violet and scorch marks stay dark. Adjacent piles keep their own colors.
 - The Misting Tower keeps its ash warning visible between gusts so you can hover for gathering advice.
 - Scorched ground now shows the terrain through the burn. Pale ash settles in broken patches and takes on the color of the evening light. Fertilized soil still covers the whole planting tile.

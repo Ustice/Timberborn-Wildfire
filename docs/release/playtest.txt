@@ -79,8 +79,9 @@ You can still place the building if you plan to clear the way later.
 As Folktails, try Water → Misting Tower beside a busy path. Rotate it
 to cover the path. An operator fetches water and sprays when the street
 gets hot or smoke can settle. Set a district water reserve to protect
-drinking water. Contaminated smoke leaves contaminated ash. Can workers
-cross in both directions? Check again after gathering the ash.
+drinking water. Contaminated smoke leaves contaminated ash. Select a
+path to check the amount. Keep it selected as gatherers clear the road.
+Can workers cross in both directions before and after cleanup?
 
 As Iron Teeth, try Power → Smoke Fan. Connect it to a wheel and aim the
 arrow across a path toward open ground. Watch Smoke view with the fan
