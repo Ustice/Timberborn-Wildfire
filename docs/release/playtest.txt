@@ -137,6 +137,10 @@ on the first station and paste its settings onto the second one.
 Only the order should change. The district still has to deliver the
 water. Firefighting foam from a Grease Factory is optional.
 
+If the district runs short of water, watch a station that has some
+water but less than its target. When all other water is spoken for,
+haulers can still bring foam. The Warden can fetch it between fires.
+
 Save the test settlement under a new name. Open the demolition menu and
 choose “Plan a burn”. Hover over a grove before you click. Orange marks
 targets that can take a spark. Violet marks other objects connected by

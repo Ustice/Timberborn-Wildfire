@@ -82,6 +82,32 @@ public sealed class NativeWardenPublicInventoryTests
     }
 
     [Fact]
+    public void StationCanOrderFoamWhenTheLastPublicWaterIsReserved()
+    {
+        using var f = new Fixture();
+        var (station, tank) = f.CreateInventory(Station);
+        f.Call(f.District, "Add", tank);
+        f.Call(station, "SetReserveTarget", 16);
+        (string, int) Order(bool allowFoam = true)
+        {
+            var order = f.Call(station, "NextOrder", allowFoam)!;
+            return ((string)f.Get(order, "Good")!, (int)f.Get(order, "Missing")!);
+        }
+
+        Assert.Equal(("Water", 16), Order());
+        f.Call(tank, "GiveExisting", f.Amount(5));
+        var (source, _) = f.BellWithWater(1);
+        Assert.Equal(("Water", 11), Order());
+        f.Call(source, "ReserveStock", f.Amount(1));
+        Assert.Equal(("WildfireFoam", 4), Order());
+        Assert.Equal(("Water", 11), Order(allowFoam: false));
+        f.Call(tank, "ReserveCapacity", f.Amount(3, "WildfireFoam"));
+        Assert.Equal(("WildfireFoam", 1), Order());
+        f.Call(source, "GiveExisting", f.Amount(1));
+        Assert.Equal(("Water", 11), Order());
+    }
+
+    [Fact]
     public void MistReserveExcludesWaterInABellClosedByFire()
     {
         using var f = new Fixture();
@@ -137,14 +163,18 @@ public sealed class NativeWardenPublicInventoryTests
             Set(inventory, "_allowedGoods", Activator.CreateInstance(T("Timberborn.Goods", "StorableGoodRegistry"))!);
             return inventory;
         }
-        internal object MistTower()
+        private object DistrictBuilding()
         {
             var center = RuntimeHelpers.GetUninitializedObject(T("Timberborn.GameDistricts", "DistrictCenter"));
             Cache([center, District]);
             var building = RuntimeHelpers.GetUninitializedObject(T("Timberborn.GameDistricts", "DistrictBuilding"));
             Set(building, "<District>k__BackingField", center);
+            return building;
+        }
+        internal object MistTower()
+        {
             var tower = Activator.CreateInstance(Mod("Wildfire.Timberborn.Mist.MistTower"), new object?[3])!;
-            Cache([tower, building]);
+            Cache([tower, DistrictBuilding()]);
             return tower;
         }
         internal (object Inventory, object Blockable) BellWithWater(int amount)
@@ -170,11 +200,14 @@ public sealed class NativeWardenPublicInventoryTests
                 .GetMethod("CanFetchSupplies", BindingFlags.Static | BindingFlags.NonPublic)!;
             return (() => (bool)canFetch.Invoke(null, [agent, inventory])!, reserver);
         }
-        internal object Inventory(string type, bool includeValidator = true)
+        internal object Inventory(string type, bool includeValidator = true) =>
+            CreateInventory(type, includeValidator).Inventory;
+        internal (object Owner, object Inventory) CreateInventory(string type, bool includeValidator = true)
         {
             var inventory = BareInventory();
             var owner = RuntimeHelpers.GetUninitializedObject(Mod("Wildfire.Timberborn." + type));
             var components = new List<object> { inventory, owner, Activator.CreateInstance(T("Timberborn.InventorySystem", "Inventories"))! };
+            if (type == Station) components.Add(DistrictBuilding());
             if (type != Equipment)
             {
                 Blockable = Activator.CreateInstance(T("Timberborn.BlockingSystem", "BlockableObject"))!;
@@ -194,7 +227,7 @@ public sealed class NativeWardenPublicInventoryTests
             Call(initializer, "Initialize", owner, inventory);
             SetBase(inventory, "<Enabled>k__BackingField", true);
             if (Emptiable is not null) SetBase(Emptiable, "<Enabled>k__BackingField", true);
-            return inventory;
+            return (owner, inventory);
         }
         internal Type[] TemplateTypes()
         {

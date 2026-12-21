@@ -5,6 +5,7 @@ using Timberborn.Buildings;
 using Timberborn.BlueprintSystem;
 using Timberborn.EntitySystem;
 using Timberborn.DuplicationSystem;
+using Timberborn.GameDistricts;
 using Timberborn.Goods;
 using Timberborn.Hauling;
 using Timberborn.InventorySystem;
@@ -128,7 +129,16 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     private WardenOrder NextOrder(bool allowFoam)
     {
         var water = Order(WardenEquipment.WaterId, ReserveTarget);
-        return water.Missing > 0 || !allowFoam ? water : Order(FoamId, FoamCapacity);
+        if (!allowFoam) return water;
+        if (water.Missing > 0)
+        {
+            // Keep the first tank ahead of foam. Once a spray is possible, a
+            // dry district shouldn't strand cartridges behind the water target.
+            if (water.Stored == 0) return water;
+            var stores = GetComponent<DistrictBuilding>()?.District?.GetComponent<DistrictInventoryRegistry>();
+            if (stores is null || stores.ActiveInventoriesWithStock(water.Good).Count > 0) return water;
+        }
+        return Order(FoamId, FoamCapacity);
     }
 
     private WardenOrder Order(string good, int target) =>

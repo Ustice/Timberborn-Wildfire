@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Warden Stations with water in stock can request foam before reaching their water target if the district runs out of unreserved water.
+
 - Gatherers keep collecting ash when the only bushes nearby are dead and bare or another worker has claimed the remaining berries.
 
 - Overlapping Misting Towers save water when one spray can cover both the shared part of a road and a tile only one tower can reach.
