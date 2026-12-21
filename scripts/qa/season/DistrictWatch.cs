@@ -293,13 +293,23 @@ public sealed partial class DistrictWatch(ConstructionFactory construction, Temp
         if (watch || haze != null || File.Exists(Path.Combine(GroveDrill.Directory, "repeat-bell"))) selection.Select(bell);
         donors = entities.Entities.Select(e => e.GetComponent<FireBrigadeWorkplace>())
             .Where(d => d && d.Supported).ToArray();
-        if (choice == "rejoin")
+        if (choice is "rejoin" or "recall" or "recalled")
         {
             waterLedger = waterTrial.StartLedger();
             if (waterLedger != null)
                 waterLedger.BucketMoved += new BucketLiftWatch(terrain, blocks, water, field).Record;
-            if (donors.Length != 13 || donors.Any(d => !d.Volunteers))
+            bool participating = choice != "recalled";
+            if (donors.Length != 13 || donors.Any(d => d.Volunteers != participating))
                 throw new InvalidDataException("District participation changed during reload");
+            if (choice is "recall" or "recalled")
+            {
+                // Keep the rack in the same ordered ledger as the district tanks.
+                // An unrelated refill can immediately follow a deposit at the bell.
+                if (waterLedger == null) throw new InvalidDataException("Recall needs a water ledger");
+                waterLedger.Tank(bell.Returns);
+                if (participating)
+                    foreach (var donor in donors) donor.SetVolunteers(false);
+            }
         }
         else if (donors.Length == 0 || donors.Any(d => d.Volunteers)) throw new InvalidDataException("Expected protected district");
         if (warehouse)

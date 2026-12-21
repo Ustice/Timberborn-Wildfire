@@ -1773,11 +1773,18 @@ The volunteers must use tank backup. The audit checks the unreserved half
 of each tank immediately after each bucket pickup. This isolates the loss
 of clean banks. A natural badtide would spread over time.
 
-Run `bun scripts/qa/season/hill.ts SPRAY_ID recall` on the result of the
-spray run if the four tanks are full and volunteers have unused water.
-This withdraws workplace permission on reload. The tower keeps working.
-The audit requires physical credits for the saved buckets and at least
-one return to the bell. No new bucket may be filled or thrown.
+Run `bun scripts/qa/season/hill.ts SPRAY_ID recall` or use a `hold` trial
+as the parent. Start with four full tanks, an empty Fire Bell and unused
+water still in buckets. The observer withdraws workplace permission on
+reload and leaves the tower settings alone. The audit pairs each bucket
+debit with a one-unit credit in the same ordered record. It requires at
+least one deposit at the bell and rejects any fresh pickup or throw.
+
+If one beaver still has a bucket after 80 steps and the bell and tanks
+are full, run `bun scripts/qa/season/hill.ts RECALL_ID settle`. This
+loads the saved district with volunteer duty still off. The observer
+leaves storage and water use to the colony for another 240 fire steps.
+Both commands check the opening stocks before launching Timberborn.
 
 ### Iron Teeth smoke fan
 

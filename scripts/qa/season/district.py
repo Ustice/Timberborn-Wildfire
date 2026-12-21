@@ -64,6 +64,20 @@ def observed_duties(log):
     return rows, outcomes
 
 
+def saved_buckets(entities):
+    saved = set()
+    for entity in entities:
+        c = entity["Components"]
+        goods = c.get("Inventory:Wildfire.WardenEquipment", {}).get("Storage", {}).get("Goods", [])
+        bound = c.get("Wildfire.BorrowedReturn", {}).get("Assigned", False)
+        if not goods and not c.get("Wildfire.BorrowedDutyExecutor", {}).get("Phase"):
+            require(not bound, "Idle volunteer saved an empty return assignment")
+        if goods:
+            require(goods == [{"Good": "Water", "Amount": 1}] and bound, "Unbound water in save")
+            saved.add(entity["Id"].replace("-", ""))
+    return saved
+
+
 def water_trips(rows, entities, *, ignition=PINE.hit, handoffs=(), opening=()):
     # Match phase transitions rather than counting rendered frames. A loaded
     # return can go idle while waiting for room and then resume the same trip.
@@ -125,16 +139,7 @@ def water_trips(rows, entities, *, ignition=PINE.hit, handoffs=(), opening=()):
         previous[actor] = phase
     require(not carried.difference(previous), "Unobserved saved shore bucket")
     require(not sent and not received, "Missing handoff duty transition")
-    saved = set()
-    for entity in entities:
-        c = entity["Components"]
-        goods = c.get("Inventory:Wildfire.WardenEquipment", {}).get("Storage", {}).get("Goods", [])
-        bound = c.get("Wildfire.BorrowedReturn", {}).get("Assigned", False)
-        if not goods and not c.get("Wildfire.BorrowedDutyExecutor", {}).get("Phase"):
-            require(not bound, "Idle volunteer saved an empty return assignment")
-        if goods:
-            require(goods == [{"Good": "Water", "Amount": 1}] and bound, "Unbound water at dawn")
-            saved.add(entity["Id"].replace("-", ""))
+    saved = saved_buckets(entities)
     require(carried == saved, "Return cargo disagrees with dawn save")
     print("water", "fills", fills, "applications", pours, "returns", returns, "retained", len(saved))
     return pours

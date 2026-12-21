@@ -22,25 +22,14 @@ public sealed partial class MistWatch
         Debug.Log($"HILL transfer={change.StockChangeType} water={tower.Tank.AmountInStock("Water")}");
     }
 
-    private Inventory bellReturns;
-
-    private void ObserveReturns(object sender, InventoryStockChangedEventArgs change) =>
-        Debug.Log($"HILL bell={bellReturns.AmountInStock("Water")}");
-
-    private void Recall()
-    {
-        // End participation at workplaces. Leave the bell open to deposits.
-        var bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
-        bellReturns = bell.Returns;
-        bellReturns.InventoryStockChanged += ObserveReturns;
-        foreach (var entity in entities.Entities)
-            if (entity.GetComponent<FireBrigadeWorkplace>() is { Supported: true } donor)
-                donor.SetVolunteers(false);
-    }
-
     private void StartHill(bool setup)
     {
-        district.Prepare("rejoin");
+        district.Prepare(modeName switch
+        {
+            "hill-recall" => "recall",
+            "hill-settle" => "recalled",
+            _ => "rejoin"
+        });
         if (setup)
         {
             var bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
@@ -54,13 +43,12 @@ public sealed partial class MistWatch
         {
             tower = entities.Entities.Select(e => e.GetComponent<MistTower>()).Single(t => t);
             if (modeName == "hill-hold") tower.SetReserve(200);
-            if (modeName == "hill-recall") Recall();
         }
         tower.Tank.InventoryStockChanged += WaterChanged;
         selection.Select(tower);
         camera.RestoreState(new CameraState(new Vector3(35, 4, 22), .4f, 8, 39));
         deadline = Time.realtimeSinceStartup + 120;
-        speed.ChangeSpeed(setup ? 3 : 1);
+        speed.ChangeSpeed(setup || modeName == "hill-settle" ? 3 : 1);
     }
 
     private void ObserveHill(Action<string> checkpoint, Action quit)
@@ -97,9 +85,8 @@ public sealed partial class MistWatch
         int flame = PackedCell.BurningLevel(data.Cells[grid.ToIndex(34, 23, 4)]);
         Debug.Log($"HILL tick={clock.LastTick} flame={flame} heat={heat} smoke={smoke} ash={ash} water={stock} present={tower.Staffed} cloud={tower.Cloud.Packed}");
         if (step == 20) FrameWatch.Screenshot(FileAt("street.png"));
-        if (step < 80) return;
+        if (step < (modeName == "hill-settle" ? 240 : 80)) return;
         tower.Tank.InventoryStockChanged -= WaterChanged;
-        if (bellReturns) bellReturns.InventoryStockChanged -= ObserveReturns;
         checkpoint("end");
         quit();
     }

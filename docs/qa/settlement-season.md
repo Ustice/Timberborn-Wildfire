@@ -4179,6 +4179,30 @@ their buckets into the space that opened up. The other two returned
 theirs to the Fire Bell. All four deposits completed within 41 fire
 steps. No volunteer drew another bucket or threw one after recall.
 
+### December 20 · Four unused buckets and three places at the bell
+
+We replayed both hillside saves on Mac .142. Each had four volunteers
+carrying shore water, four full tanks and an empty Fire Bell. We withdrew
+brigade permission at all 13 workplaces. In the spray run the operator
+already had four water reserved for the Misting Tower. Once the operator
+collected them, two volunteers returned water to that tank and two to
+the bell.
+
+With the tower holding its reserve of 200, three volunteers filled the
+bell by step 35. After 80 steps the bell and tanks were full. The fourth
+beaver still had one water and a return assignment. We saved and reloaded
+with volunteer duty still off. The settlement used water as usual. The
+same beaver set out at step 125 after reload and deposited one water at
+a tank at step 131. Its stock rose from 27 to 28. No one filled or threw
+another bucket in either branch.
+
+The [hillside check](../../scripts/qa/season/README.md#folktails-misting-tower)
+now records the bell and tanks together. In the reserve run a tank
+received an unrelated refill just after a deposit at the bell.
+The older check saw the events in separate lists and counted that bucket
+twice. We verified all four deposits in each branch against the combined
+record and checked the stored goods and return assignments in the saves.
+
 ### December 20 · A Smoke Fan on a Warden route
 
 We tried two layouts in an Iron Teeth settlement on Mac Experimental

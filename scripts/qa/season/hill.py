@@ -6,7 +6,7 @@ from pathlib import Path
 from bell_backup import tanks
 from bell_water import audit_water, check_buckets
 from check import Reading, check_archive, check_package, digest, player_steps, require
-from district import duties, water_trips, world
+from district import duties, saved_buckets, water_trips, world
 from district_weather import match_plume_wind
 from incident import PINE, verify_advanced, write_advanced
 from mill import stock
@@ -78,58 +78,69 @@ def verify_sprays(log, samples):
     return charges, refills
 
 
-def carried(entities):
-    loaded = set()
-    for entity in entities:
-        cargo = stock(entity, "Wildfire.WardenEquipment")
-        if not cargo:
-            continue
-        require(cargo == {"Water": 1} and
-                entity["Components"]["Wildfire.BorrowedReturn"]["Assigned"], "Unbound bucket")
-        loaded.add(entity["Id"].replace("-", ""))
-    return loaded
-
-
-def tank_returns(lines):
-    # The same tank can lose and gain unrelated water while the crew
-    # walks back. Count only a direct bucket debit and one-unit credit.
-    amounts = {}
-    debit = False
-    count = 0
+def return_credits(lines):
+    """Pair each recalled bucket with the next physical stock movement."""
+    levels, credits = {}, {}
+    pending = None
     for line in lines:
         kind, owner, change, stock_after, _, _ = line.split()
+        level = int(stock_after)
+        if pending is not None:
+            require(kind == "tank" and change == "None" and owner in levels and level == levels[owner] + 1,
+                    "Bucket lacks an immediate one-unit storage credit")
+            credits[pending] = owner
+            pending = None
         if kind == "tank":
-            if debit and change == "None" and int(stock_after) == amounts[owner] + 1:
-                count += 1
-            amounts[owner] = int(stock_after)
-        debit = kind == "bucket" and change == "None" and stock_after == "0"
-    return count
+            levels[owner] = level
+        elif change == "None" and level == 0:
+            require(owner not in credits, "Repeated water return")
+            pending = owner
+    require(pending is None, "Missing final water credit")
+    return credits
 
 
-def recall(trial, source, end, log):
+def return_stores(entities):
+    bell, = [e for e in entities if e["Template"] == "Wildfire.FireBell.Folktails"]
+    rack = bell["Id"].replace("-", "")
+    stores = tanks(entities)
+    stores[rack] = stock(bell, "Wildfire.BucketReturns").get("Water", 0)
+    return rack, stores
+
+
+def recall_opening(before, settle):
+    opening = saved_buckets(before)
+    rack, initial = return_stores(before)
+    limits = {key: 3 if key == rack else 30 for key in initial}
+    require(len(initial) == 5 and all(initial[key] == 30 for key in initial if key != rack),
+            "Expected four full district tanks")
+    if settle:
+        require(initial[rack] == 3 and len(opening) == 1, "Expected one remaining bucket and a full bell")
+    else:
+        require(initial[rack] == 0 and opening, "Expected unused water and an empty bell")
+    return opening, rack, initial, limits
+
+
+def recall(trial, source, end, log, settle):
     before, after = (world(save)["Entities"] for save in (source, end))
-    opening = carried(before)
-    require(opening and list(tanks(before).values()) == [30] * 4, "Expected unused water and full tanks")
+    opening, rack, initial, limits = recall_opening(before, settle)
+    final_rack, closing = return_stores(after)
+    require(rack == final_rack, "Fire Bell changed during recall")
     require(not any(e["Components"].get("Wildfire.FireBrigadeWorkplace", {}).get("Volunteers") for e in after),
             "Expected withdrawal of workplace permission")
     lines = (trial / "bell-water.txt").read_text().splitlines()
-    flow = audit_water(lines, tanks(before), tanks(after), allow_tank=False, saved_shore=opening)
+    flow = audit_water(lines, initial, closing, allow_tank=False, capacities=limits, saved_shore=opening)
     rows = duties(log)
+    require(all(loaded == bound for _, _, _, loaded, _, bound, *_ in rows), "Return assignment disagrees with cargo")
     check_buckets(flow, rows, [])
     require(not flow.pickups and flow.opening == opening and not flow.throws, "New duty after recall")
-    require(flow.carried.keys() == carried(after), "Saved water missing or duplicated")
-    require(set(flow.deposits) == opening and not flow.carried, "Unused water still in transit")
-
-    def bell_stock(entities):
-        bell, = [e for e in entities if e["Template"] == "Wildfire.FireBell.Folktails"]
-        return stock(bell, "Wildfire.BucketReturns").get("Water", 0)
-
-    levels = [bell_stock(before)] + [int(n) for n in re.findall(r"^HILL bell=(\d+)$", log, re.M)]
-    require(levels[-1] == bell_stock(after), "Bell inventory disagrees with save")
-    received = sum(max(0, b - a) for a, b in zip(levels, levels[1:]))
-    credits = tank_returns(lines)
-    require(received and credits + received == len(opening), "Missing bell fallback or storage credit")
-    return dict(recovered=len(opening), bell=received, tanks=credits)
+    require(flow.carried.keys() == saved_buckets(after), "Saved water missing or duplicated")
+    credits = return_credits(lines)
+    require(credits.keys() == flow.deposits.keys() == opening - flow.carried.keys(), "Missing storage receipt")
+    received = sum(destination == rack for destination in credits.values())
+    require(settle or received, "Missing bell fallback")
+    if flow.carried:
+        require(not settle and len(flow.carried) == 1 and closing == limits, "Unused water still in transit")
+    return dict(recovered=len(credits), bell=received, tanks=len(credits) - received, waiting=len(flow.carried))
 
 
 def audit(trial, source):
@@ -147,9 +158,9 @@ def audit(trial, source):
         require("DISTRICT site=(34, 22, 4) orientation=Cw90 access=(36, 22, 4)" in log, "Wrong hillside frontage")
         require(tower_state(end) == (4, 0, 0) and finish.cells[PINE.cell] >> 13, "Expected full tank and burning pine")
         return finish.tick
-    if mode == "hill-recall":
-        require(len(ticks) == 80, "Incomplete return window")
-        return recall(trial, source, end, log)
+    if mode in ("hill-recall", "hill-settle"):
+        require(len(ticks) == (240 if mode == "hill-settle" else 80), "Incomplete return window")
+        return recall(trial, source, end, log, mode == "hill-settle")
     require(mode in ("hill-hold", "hill-spray", "hill-tank") and tower_state(source) == (4, 0, 0), "Wrong starting tower")
     samples = [dict(item.split("=") for item in line.split()[1:]) for line in log.splitlines()
                if line.startswith("HILL tick=")]
@@ -178,7 +189,9 @@ def compare(left, right):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "pollute":
+    if sys.argv[1] == "opening":
+        recall_opening(world(Path(sys.argv[2]))["Entities"], sys.argv[3] == "settle")
+    elif sys.argv[1] == "pollute":
         original, dest = map(Path, sys.argv[2:])
         write_advanced(original, dest, pollute)
         verify_advanced(original, dest, pollute)
