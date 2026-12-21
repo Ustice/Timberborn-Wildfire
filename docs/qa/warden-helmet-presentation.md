@@ -1,8 +1,16 @@
 # Warden helmet presentation
 
+## December 21 fit
+
+The helmet still follows the adult’s native `#Head` attachment. Its brim now spans 0.282 units at 0.47 scale. Pitching the front up 7° clears the eyes. The offset in head coordinates is (0, 0.013, −0.008) after compensating for the rotated, scaled export origin. The mesh is unchanged. The blueprint origin test reverses this transform against the original GLB.
+
+Compare the profile and three-quarter views with the wand raised and stowed. Check that the brim clears the eyes and stays seated over the ears. [The original fit review](warden-helmet-native-fit.md) records the earlier half-scale measurements and the native attachment pipeline.
+
+## Original helmet-only experiment
+
 The helmet uses the existing WardenHelmet.IronTeeth mesh. [Native fit verification](warden-helmet-native-fit.md) covers the fitted macOS material pipeline, observed standing/walking poses, selection highlighting, and active/idle reload behavior. No tank, wand, hose, coat, material replacement, animation override, cargo change or new visual save state.
 
-## Source behavior
+### Source behavior
 
 The common BeaverAdult blueprint appends one unique `Wildfire.WardenHelmet.IronTeeth` attachment, using the existing provider prefab, `#Head` parent, CreateInstantly=false and position `(-0.25, -0.09222274273633957, -0.25)`, zero rotation and uniform half scale. Existing attachment, outfit, carrying and animation declarations remain intact. The attachment transform compensates the measured export origin and fits the measured native headwear scale; mesh bytes remain unchanged.
 

@@ -8,8 +8,8 @@ namespace Wildfire.Timberborn.FireResponse.Presentation;
 // shader and atlas coordinates. No persistent emitters or gameplay particles.
 internal sealed class ResponseSplash : IDisposable
 {
-    private const int Jets = 9;
-    private const int Drops = 14;
+    private const int Jets = 11;
+    private const int Drops = 21;
     private const int Segments = 14;
     private const int Sides = 8;
     private const int JetVertices = (Segments + 1) * Sides;
@@ -45,7 +45,7 @@ internal sealed class ResponseSplash : IDisposable
         return indices.ToArray();
     }
 
-    private readonly WaterPulse _pulse;
+    private static readonly WaterPulse Pulse = WaterPulse.Bucket;
     private readonly Vector3 _origin, _end, _side;
     private readonly GameObject _root;
     private readonly Mesh _mesh;
@@ -57,16 +57,12 @@ internal sealed class ResponseSplash : IDisposable
         var surface = source.GetComponent<MeshFilter>().sharedMesh;
         if (surface.isReadable) surface.GetUVs(0, coords);
         var uv = coords.Count == 0 ? Vector4.zero : coords[0];
-        return new ResponseSplash(model, source.sharedMaterial, source.gameObject.layer, uv, origin, target, WaterPulse.Bucket);
+        return new ResponseSplash(model, source.sharedMaterial, source.gameObject.layer, uv, origin, target);
     }
 
-    internal static ResponseSplash Sprayer(Transform model, Material water, int layer, Vector3 origin, Vector3 target) =>
-        new(model, water, layer, Vector4.zero, origin, target, WaterPulse.Sprayer);
-
     private ResponseSplash(Transform model, Material material, int layer, Vector4 uv,
-        Vector3 origin, Vector3 target, WaterPulse pulse)
+        Vector3 origin, Vector3 target)
     {
-        _pulse = pulse;
         _origin = origin;
         _end = target + Vector3.up * .08f - origin;
         _side = Vector3.Cross(Vector3.up, _end).normalized;
@@ -79,7 +75,7 @@ internal sealed class ResponseSplash : IDisposable
             _mesh.SetUVs(0, Enumerable.Repeat(uv, _vertices.Length).ToArray());
             _mesh.colors = Enumerable.Repeat(Color.white, _vertices.Length).ToArray();
             _mesh.triangles = Triangles;
-            _root = new GameObject(pulse.Name) { layer = layer };
+            _root = new GameObject(Pulse.Name) { layer = layer };
             _root.transform.SetParent(model, true);
             _root.AddComponent<MeshFilter>().sharedMesh = _mesh;
             var renderer = _root.AddComponent<MeshRenderer>();
@@ -104,36 +100,28 @@ internal sealed class ResponseSplash : IDisposable
         _mesh.RecalculateBounds();
     }
 
-    // Foam follows the central jet, including its small upward arc. Start
-    // the splash on the near surface rather than inside a trunk.
-    internal Vector3 FoamPosition(float progress)
-    {
-        var end = _end - Vector3.ClampMagnitude(_end, .37f);
-        return _origin + end * progress + Vector3.up * (_pulse.Height * WaterPulse.Arc(progress));
-    }
-
+    // The leading lip rolls out together. Smaller parcels shear off the
+    // sides of the throw and follow their own arcs to the ground.
     private void Jet(int index, float elapsed)
     {
         float angle = index * 2.4f;
-        var arch = Vector3.up * _pulse.Height;
-        if (index > 0)
-            arch += _side * (_pulse.Spread * Mathf.Sin(angle)) + Vector3.up * (1.4f * _pulse.Spread * Mathf.Cos(angle));
-        float radius = index == 0 ? _pulse.Radius : .015f;
-        int start = index * JetVertices;
+        bool crest = index < 3;
+        float lateral = index switch { 0 => 0, 1 => -1, 2 => 1, _ => Mathf.Sin(angle) };
+        float spread = Pulse.Spread * lateral * (crest ? .6f : 1.55f);
+        var end = _end + _side * spread;
+        var arch = Vector3.up * (Pulse.Height + (crest ? .028f * lateral : .14f * Mathf.Cos(angle)));
+        float first = crest ? index * .032f : .04f + .78f * Mathf.Repeat(index * .618f, 1);
+        float length = index == 0 ? 1 : crest ? .53f : .07f + .09f * Mathf.Abs(lateral);
+        float radius = Pulse.Radius * (index == 0 ? 1 : crest ? .71f : .32f);
         for (int i = 0; i <= Segments; i++)
         {
             float lag = i / (float)Segments;
-            float launch = index switch
-            {
-                0 => lag,
-                1 or 2 => .05f * index + lag * .58f,
-                _ => .43f + .38f * Mathf.Sin(angle) + lag * .09f,
-            };
-            float t = Mathf.Clamp01(_pulse.Progress(elapsed, launch, false));
-            var point = _end * t + arch * WaterPulse.Arc(t);
-            var back = -(_end + arch * (4 - 8 * t)).normalized;
-            float taper = Mathf.Sqrt(WaterPulse.Arc(lag)) * Mathf.Clamp01(20 * WaterPulse.Arc(t));
-            Ring(start + i * Sides, point, back, radius * taper);
+            float t = Mathf.Clamp01(Pulse.Progress(elapsed, first + length * lag, false));
+            var point = end * t + arch * WaterPulse.Arc(t);
+            var back = -(end + arch * (4 - 8 * t)).normalized;
+            float taper = Mathf.Sqrt(WaterPulse.Arc(lag)) * Mathf.Clamp01(14 * WaterPulse.Arc(t));
+            float lip = crest ? (1.6f - 1.35f * lag) : 1;
+            Ring(index * JetVertices + i * Sides, point, back, radius * taper * lip);
         }
     }
 
@@ -141,10 +129,10 @@ internal sealed class ResponseSplash : IDisposable
     {
         int start = Jets * JetVertices + index * DropVertices;
         float lag = index / (float)(Drops - 1);
-        float t = Mathf.Clamp01(_pulse.Progress(elapsed, lag, true));
+        float t = Mathf.Clamp01(Pulse.Progress(elapsed, lag, true));
         var outward = new Vector3(Mathf.Cos(index * 2.4f), 0, Mathf.Sin(index * 2.4f));
-        var point = _end + outward * ((.34f + .22f * lag) * t) + Vector3.up * ((.1f + .18f * lag) * WaterPulse.Arc(t));
-        float radius = .046f * (1 - t) * Mathf.Clamp01(12 * t);
+        var point = _end + outward * ((.38f + .28f * lag) * t) + Vector3.up * ((.13f + .24f * Mathf.Repeat(index * .37f, 1)) * WaterPulse.Arc(t));
+        float radius = .064f * (1 - t * t) * Mathf.Clamp01(12 * t);
         Ring(start, point - Vector3.up * radius, Vector3.up, 0);
         Ring(start + Sides, point, Vector3.up, radius);
         Ring(start + 2 * Sides, point + Vector3.up * radius, Vector3.up, 0);

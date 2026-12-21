@@ -29,25 +29,31 @@ internal sealed class SprayReview
             if (current is not null || ++count > 2) throw new InvalidDataException("Unexpected jet");
             current = root;
             crossed = landed = false;
-            CheckNozzle(model, root.position);
+            CheckNozzle(model, root.position, Target);
         }
 
-        var target = new Vector3(27.5f, 4.08f + count - 1, 10.5f);
+        var target = Target;
+        var path = target - root.position;
         foreach (var point in WaterReview.Surface(root))
         {
-            crossed |= point.x > 26.4f && point.x < 26.9f;
+            float along = Vector3.Dot(point - root.position, path) / path.sqrMagnitude;
+            crossed |= along > .35f && along < .65f && Vector3.Distance(point, root.position + path * along) < .2f;
             landed |= Vector3.Distance(point, target) < .22f;
         }
         Debug.Log($"JET sample {Time.time:F4} pass={count} crossed={crossed} hit={landed}");
     }
 
-    private static void CheckNozzle(Transform model, Vector3 origin)
+    // The refill route can bring the Warden to a different side of the pine.
+    private Vector3 Target => new(27.5f, 4.08f + count - 1, 10.5f);
+
+    private static void CheckNozzle(Transform model, Vector3 origin, Vector3 target)
     {
         var wand = model.GetComponentsInChildren<MeshRenderer>().Single(r => r.enabled &&
             r.transform.parent.name.StartsWith("wildfire/characters/attachments/wardenwand", StringComparison.Ordinal));
         float distance = wand.GetComponent<MeshFilter>().sharedMesh.vertices.Min(vertex =>
             Vector3.Distance(wand.transform.TransformPoint(vertex), origin));
-        if (distance > .065f || model.forward.x < .95f)
+        var facing = Vector3.ProjectOnPlane(target - model.position, Vector3.up).normalized;
+        if (distance > .065f || Vector3.Dot(model.forward, facing) < .95f)
             throw new InvalidDataException($"Nozzle miss distance={distance:F4} facing={model.forward}");
         Debug.Log($"JET start distance={distance:F4} facing={model.forward}");
     }

@@ -67,7 +67,10 @@ public sealed class BrigadeBucketTests
         Assert.Equal(0, jet.Lift);
         Assert.True(jet.Release > jet.Impact);
         Assert.True(jet.Height < WaterPulse.Bucket.Height);
-        Assert.True(jet.Spread < WaterPulse.Bucket.Spread);
+        Assert.Equal(0, jet.HalfWidth(2, 0));
+        Assert.True(jet.HalfWidth(2, 1) > WaterPulse.Bucket.Spread);
+        Assert.True(jet.HalfWidth(.6f, 1) < jet.HalfWidth(2, 1));
+        Assert.Equal(jet.HalfWidth(2, 1), jet.HalfWidth(5, 1));
         Assert.Equal(0, jet.Progress(0, 0, false));
         Assert.Equal(1, jet.Progress(jet.Impact, 0, false));
         Assert.InRange(jet.Progress(jet.Release, 1, false), -.00001f, .00001f);

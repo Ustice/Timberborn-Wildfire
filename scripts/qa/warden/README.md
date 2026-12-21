@@ -61,6 +61,10 @@ game timing. The station walk between clips is omitted. The separate
 `pine.png` shows the outcome near step 125 in either mode. Inspect and crop
 media before sharing. Keep all saves, trial directories and logs private.
 
+### December 21 replay
+
+On Experimental .157 the Warden approaches the crown from the other side of the pine after refilling. Check the direction from the Warden to the selected height and measure flight along the nozzle-to-target line. The nozzle must still connect to the wand and visible triangles must reach the target. At tick 91 the packed base and crown are 6918 and 37703. At tick 126 they are 6918 and 6919. The audit also recognizes the original paired checkpoints for archived recordings.
+
 ## Station stock and response time
 
 ```sh

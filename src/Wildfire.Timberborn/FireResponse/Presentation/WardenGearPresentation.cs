@@ -3,7 +3,6 @@ using Timberborn.CharacterModelSystem;
 using Timberborn.Characters;
 using Timberborn.EntitySystem;
 using Timberborn.TemplateAttachmentSystem;
-using Timberborn.AssetSystem;
 using Timberborn.TimeSystem;
 using Timberborn.Carrying;
 using UnityEngine;
@@ -26,15 +25,13 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
 
     private WardenSprayer? _sprayer;
     private readonly SpeedManager _speed;
-    private readonly IAssetLoader _assets;
 
     private readonly Audio.FireAudio _audio;
 
-    public WardenGearPresentation(SpeedManager speed, IAssetLoader assets, Audio.FireAudio audio)
+    public WardenGearPresentation(SpeedManager speed, Audio.FireAudio audio)
     {
         _audio = audio;
         _speed = speed;
-        _assets = assets;
     }
 
     public void Awake()
@@ -83,7 +80,7 @@ public sealed class WardenGearPresentation : BaseComponent, IAwakableComponent,
         var hose = Part("Hose", "#Backpack");
         var wand = Part("Wand", "#Backpack");
         _sprayer = new WardenSprayer(_model, GetComponent<CharacterAnimator>(), GetComponent<GoodCarrier>(),
-            _assets, hose.Transform, wand.Transform);
+            hose.Transform, wand.Transform);
         return new[] { helmet.Visibility, tank.Visibility, hose.Visibility, wand.Visibility };
     }
 

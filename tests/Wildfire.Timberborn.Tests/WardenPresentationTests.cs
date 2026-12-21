@@ -7,7 +7,7 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class WardenPresentationTests
 {
     [Fact]
-    public void FoamTravelsWithTheJetBeforeItBurstsAndClearsBeforeTheWaterShot()
+    public void FoamSwellsAtImpactThenFadesInPlaceBeforeTheNextShot()
     {
         var jet = WaterPulse.Sprayer;
         foreach (float lag in new[] { 0f, .5f, 1f })
@@ -23,7 +23,10 @@ public sealed class WardenPresentationTests
             Assert.Equal(1, landed.Travel);
             Assert.Equal(.5f, landed.Burst, 5);
             Assert.True(landed.Size > flying.Size);
-            Assert.Equal(0, WardenFoam.Sample(jet.Duration, lag).Size, 5);
+            var fading = WardenFoam.Sample(launch + jet.Impact + WaterPulse.Spray * .75f, lag);
+            Assert.InRange(fading.Opacity, .49f, .51f);
+            Assert.True(fading.Size > flying.Size);
+            Assert.Equal(0, WardenFoam.Sample(jet.Duration, lag).Opacity, 5);
         }
     }
 

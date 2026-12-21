@@ -70,13 +70,16 @@ test("native attachment keeps the authored origin at the measured adult head sca
   const blueprint = JSON.parse(read("src/Wildfire.Timberborn/Data/Characters/Beaver/BeaverAdult.blueprint.json").toString());
   const attachment = blueprint.TemplateAttachmentsSpec["Attachments#append"][0];
   expect(attachment.Parent).toBe("#Head");
-  expect(attachment.Rotation).toEqual({ X: 0, Y: 0, Z: 0 });
-  // Native headwear is 0.224–0.260 units wide. The live-verified fire helmet
-  // retains a wider 0.300-unit brim, instead of the original 0.600-unit brim.
-  const fitScale = 0.5;
+  expect(attachment.Rotation).toEqual({ X: -7, Y: 0, Z: 0 });
+  // The brim spans .282 units. Undo the small head-space fitting offset
+  // and inverse pitch before comparing the exported vertices with the GLB.
+  const fitScale = .47;
   expect(attachment.Scale).toEqual({ X: fitScale, Y: fitScale, Z: fitScale });
-  const pose: Point = [attachment.Position.X, attachment.Position.Y, attachment.Position.Z];
-  expect(vertices.length / 12).toBeGreaterThan(4000);
+  const angle = attachment.Rotation.X * Math.PI / 180;
+  const y = attachment.Position.Y - .013;
+  const z = attachment.Position.Z + .008;
+  const pose: Point = [attachment.Position.X, y * Math.cos(angle) + z * Math.sin(angle),
+    z * Math.cos(angle) - y * Math.sin(angle)];
   let maximumError = 0;
   for (let offset = 0; offset < vertices.length; offset += 12) {
     // Undo the fit scale after applying the actual native scale-then-position

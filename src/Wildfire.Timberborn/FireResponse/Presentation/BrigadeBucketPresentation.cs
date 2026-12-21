@@ -60,7 +60,12 @@ public sealed class BrigadeBucketPresentation : BaseComponent, IAwakableComponen
             // hand pose even when the same volunteer still owes a water return.
             _animator.SetBool(Carry, true);
             var target = _duty.AppliedAt;
-            if (BucketPour.Starts(previous, view, target.HasValue)) _rig!.Pour(target.GetValueOrDefault());
+            if (BucketPour.Starts(previous, view, target.HasValue))
+            {
+                var aim = target.GetValueOrDefault();
+                GetComponent<CharacterModel>().LookToward(aim);
+                _rig!.Pour(aim);
+            }
             _rig!.FollowHands(_speed.CurrentSpeed);
         }
         catch (Exception failure) { Disable(failure); }

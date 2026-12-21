@@ -24,9 +24,9 @@
         "AttachmentId": "Wildfire.WardenHelmet.IronTeeth",
         "Prefab": "Wildfire/Characters/Attachments/WardenHelmet.IronTeeth",
         "Parent": "#Head",
-        "Position": { "X": -0.25, "Y": -0.09222274273633957, "Z": -0.25 },
-        "Rotation": { "X": 0.0, "Y": 0.0, "Z": 0.0 },
-        "Scale": { "X": 0.5, "Y": 0.5, "Z": 0.5 },
+        "Position": { "X": -0.235, "Y": -0.10168251, "Z": -0.23068357 },
+        "Rotation": { "X": -7.0, "Y": 0.0, "Z": 0.0 },
+        "Scale": { "X": 0.47, "Y": 0.47, "Z": 0.47 },
         "CreateInstantly": false
       },
       {

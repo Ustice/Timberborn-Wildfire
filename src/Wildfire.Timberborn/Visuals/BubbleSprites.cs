@@ -4,7 +4,7 @@ namespace Wildfire.Timberborn.Visuals;
 
 internal enum BubbleSprite { Foam, Soap, Pop }
 
-// Dense white firefighting foam and translucent soap share a rim and highlights.
+// Dense pink firefighting foam and translucent soap share a rim and highlights.
 internal static class BubbleSprites
 {
     internal static Sprite Create(BubbleSprite kind)
@@ -33,9 +33,9 @@ internal static class BubbleSprites
             float shine = Mathf.Clamp01(((soap ? .24f : .21f) - (p - new Vector2(-.36f, .48f)).magnitude) * 22);
             float sparkle = Mathf.Clamp01((.09f - (p - new Vector2(-.08f, .66f)).magnitude) * 30);
             Color shell = Color.Lerp(new Color(.46f, .93f, 1f), new Color(1f, .93f, .85f), (p.y + 1) / 2);
+            if (!soap) shell = Color.Lerp(new Color(.93f, .22f, .46f), new Color(1, .74f, .83f), (p.y + 1) / 2);
             Color color = Color.Lerp(shell, Color.white, shine + sparkle + .28f * rim);
-            if (!soap) color = Color.Lerp(color, Color.white, .49f);
-            float film = soap ? .24f + .68f * rim : .64f + .34f * rim;
+            float film = soap ? .24f + .68f * rim : .84f + .16f * rim;
             color.a = Mathf.Clamp01(film + shine + sparkle) * Mathf.Clamp01((.99f - radius) * 20);
             pixels[y * size + x] = color;
         }

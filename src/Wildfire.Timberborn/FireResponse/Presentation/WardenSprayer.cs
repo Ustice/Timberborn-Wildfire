@@ -1,4 +1,3 @@
-using Timberborn.AssetSystem;
 using Timberborn.Carrying;
 using Timberborn.CharacterModelSystem;
 using UnityEngine;
@@ -17,12 +16,11 @@ internal sealed class WardenSprayer
     private readonly CharacterModel _model;
     private readonly CharacterAnimator _animator;
     private readonly GoodCarrier _carrier;
-    private readonly IAssetLoader _assets;
     private readonly Transform _wand, _hose;
     private readonly Vector3 _stowedPosition, _stowedScale;
     private readonly Quaternion _stowedRotation;
     private FlexibleHose? _line;
-    private ResponseSplash? _spray;
+    private WardenSpray? _spray;
     private float _elapsed;
     private Vector3 _position;
     private bool _deployed, _failed;
@@ -31,12 +29,11 @@ internal sealed class WardenSprayer
     private WardenFoam? _bubbles;
 
     internal WardenSprayer(CharacterModel model, CharacterAnimator animator, GoodCarrier carrier,
-        IAssetLoader assets, Transform hose, Transform wand)
+        Transform hose, Transform wand)
     {
         _model = model;
         _animator = animator;
         _carrier = carrier;
-        _assets = assets;
         _wand = wand;
         _hose = hose;
         _stowedPosition = wand.localPosition;
@@ -54,14 +51,11 @@ internal sealed class WardenSprayer
                 Reset();
                 _lastSpray = owner.SprayNumber;
                 Aim(target);
-                // Iron Teeth do not register the Folktails water material in their
-                // timbermesh collection. Load the game's material directly instead.
-                var water = _assets.Load<Material>("Materials/Goods/Water");
                 _position = _model.Position;
                 _elapsed = 0;
                 var origin = _wand.TransformPoint(Tip - Barrel.normalized * .022f);
                 _foaming = owner.AppliedFoam;
-                _spray = ResponseSplash.Sprayer(_model.Model, water, _wand.gameObject.layer, origin, target);
+                _spray = new WardenSpray(_model.Model, _wand.gameObject.layer, origin, target, _foaming);
                 audio.Spray(origin);
             }
             if (_spray is null)
@@ -72,7 +66,7 @@ internal sealed class WardenSprayer
             }
             _elapsed = WaterPulse.Advance(_elapsed, Time.deltaTime, speed);
             if (_elapsed >= WaterPulse.Sprayer.Duration) { Reset(); return; }
-            if (_elapsed > WaterPulse.Sprayer.Release || (_position - _model.Position).sqrMagnitude > .01f)
+            if (_elapsed > WaterPulse.Sprayer.Release + WaterPulse.Sprayer.Flight || (_position - _model.Position).sqrMagnitude > .01f)
                 Stow();
             _spray.Draw(_elapsed);
             if (_foaming)

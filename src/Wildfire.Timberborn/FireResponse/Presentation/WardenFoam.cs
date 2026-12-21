@@ -8,7 +8,7 @@ internal sealed class WardenFoam
 {
     private readonly GameObject _root = new("Wildfire.WardenFoam") { hideFlags = HideFlags.DontSave };
     private readonly Sprite _sprite = BubbleSprites.Create(BubbleSprite.Foam);
-    private readonly Transform[] _bubbles = new Transform[21];
+    private readonly SpriteRenderer[] _bubbles = new SpriteRenderer[32];
 
     internal WardenFoam()
     {
@@ -16,24 +16,32 @@ internal sealed class WardenFoam
         for (int i = 0; i < _bubbles.Length; i++)
         {
             var bubble = new GameObject("Bubble") { hideFlags = HideFlags.DontSave };
-            bubble.AddComponent<SpriteRenderer>().sprite = _sprite;
+            _bubbles[i] = bubble.AddComponent<SpriteRenderer>();
+            _bubbles[i].sprite = _sprite;
             bubble.transform.SetParent(_root.transform, false);
-            _bubbles[i] = bubble.transform;
         }
     }
 
-    // One set of bubbles travels down the jet, fans out at the surface
-    // and pops. The last one ends with the last water droplet.
-    internal static (float Travel, float Burst, float Size) Sample(float elapsed, float lag)
+    // Inflation finishes early enough to leave a visible foam blanket.
+    // Fade the film in place instead of pulling it back into the nozzle.
+    internal static (float Travel, float Burst, float Size, float Opacity) Sample(float elapsed, float lag)
     {
         var pulse = WaterPulse.Sprayer;
         float travel = Math.Clamp(pulse.Progress(elapsed, lag, false), 0, 1);
         float burst = Math.Clamp(pulse.Progress(elapsed, lag, true), 0, 1);
-        float envelope = Math.Clamp(Math.Min(travel, 1 - burst) * 6, 0, 1);
-        return (travel, burst, envelope * (.52f + .48f * MathF.Sqrt(burst)));
+        float inflate = Smooth(burst / .42f);
+        float fade = Smooth((burst - .5f) * 2);
+        float size = (.25f * travel + .75f * inflate) * (1 - .16f * fade);
+        return (travel, burst, size, Smooth(travel * 3) * (1 - fade));
     }
 
-    internal void Draw(ResponseSplash jet, float elapsed)
+    private static float Smooth(float t)
+    {
+        t = Math.Clamp(t, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    internal void Draw(WardenSpray jet, float elapsed)
     {
         if (!_root.activeSelf)
         {
@@ -43,19 +51,14 @@ internal sealed class WardenFoam
         for (int i = 0; i < _bubbles.Length; i++)
         {
             var bubble = _bubbles[i];
-            var (travel, burst, size) = Sample(elapsed, i / (float)(_bubbles.Length - 1));
-            if (size <= 0)
-            {
-                bubble.localScale = Vector3.zero;
-                continue;
-            }
-            float angle = i * 2.4f;
-            float radius = .038f * travel + (.07f + .39f * Mathf.Repeat(i * .61f, 1)) * Mathf.Sqrt(burst);
-            float rise = .22f + .47f * Mathf.Repeat(i * .27f, 1);
-            var offset = new Vector3(Mathf.Sin(angle) * radius, rise * burst, Mathf.Cos(angle) * radius);
-            bubble.position = jet.FoamPosition(travel) + offset;
-            float diameter = .16f + .18f * Mathf.Repeat(i * .37f, 1);
-            bubble.localScale = Vector3.one * (diameter * size);
+            var (travel, burst, size, opacity) = Sample(elapsed, i / (float)(_bubbles.Length - 1));
+            bubble.enabled = opacity > 0;
+            if (!bubble.enabled) continue;
+            float rise = (.075f + .15f * Mathf.Repeat(i * .27f, 1)) * Mathf.Sqrt(burst);
+            bubble.transform.position = jet.FoamPosition(i, travel, burst) + Vector3.up * rise;
+            float diameter = .155f + .17f * Mathf.Repeat(i * .37f, 1);
+            bubble.transform.localScale = Vector3.one * (diameter * size);
+            bubble.color = new Color(1, 1, 1, opacity);
         }
     }
 
@@ -69,7 +72,7 @@ internal sealed class WardenFoam
         }
         if (camera != Camera.main) return;
         var facing = camera.transform.rotation;
-        foreach (var bubble in _bubbles) bubble.rotation = facing;
+        foreach (var bubble in _bubbles) bubble.transform.rotation = facing;
     }
 
     internal void Hide()
