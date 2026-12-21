@@ -21,6 +21,8 @@ As Folktails, open **Water → Misting Tower**. Rotate the tower so its outline 
 
 One operator fetches up to four water and sprays when the street gets hot or smoke can settle. Each spray costs one water. Set **District water reserve** to protect drinking water. At the reserve the operator stops refilling and starting sprays. Mist already in the air can still settle smoke after the shift ends. When work starts again, the operator has to get back inside before the tower can spray.
 
+Where two towers overlap, mist already in the air gets the first chance to settle smoke. The other operator can still spray if the street heats up or smoke reaches a tile the first tower missed.
+
 If the operator stops fetching water, select the tower. It needs at least one unflooded ground tile at its own level. A path on a platform won’t catch ash.
 
 Select a path to check for loose ash. Hover over the goods row to see when the next unit decays. A pile of three units is full. A full pile or ash of a different contamination level can stop more smoke from settling on that tile. A nearby Gatherer Flag can clear it. Check both ends of the path before relying on a clear crossing.

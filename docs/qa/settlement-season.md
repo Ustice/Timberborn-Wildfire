@@ -4361,3 +4361,37 @@ On the day 80 Folktails street, adding 2.9 units of clean water to the
 path flooded one spray tile and then the rest. Mac .142 kept all six
 tiles highlighted. With the fix, Timberborn’s highlighted tiles matched
 the selected Misting Tower’s six, five and finally zero dry tiles.
+
+### December 20 · Two towers on one road
+
+On day 80 we built a second Folktails Misting Tower two tiles west of
+the first. The strips shared four path tiles. Both operators were inside
+after the new operator fetched four water. Together the towers had
+seven water and each had a district reserve of 40.
+
+We reloaded the same save twice. We added contaminated smoke at the
+east end of the street, then over the shared tiles two fire steps later.
+We repeated the pair seven steps after the first pulse. The road stayed
+cool. In Mac .143 the west tower spent water at step 4 even though
+droplets from the east tower could still settle all the shared smoke.
+
+| Trial | Water spent | Water left, west / east | Contaminated ash on path | At flags |
+| --- | ---: | ---: | ---: | ---: |
+| Mac .143 | 3 | 3 / 1 | 10 | 2 |
+| Existing mist gets first chance at smoke | 2 | 4 / 1 | 10 | 2 |
+| Same fix, loaded .143 during the first spray | 2 | 4 / 1 | 9 | 3 |
+
+All 14 head-height smoke readings agreed across the eight tiles in
+the first two runs. The final air and ash fields matched across all
+82,500 cells. Three cells retained more wetness after the extra spray.
+
+The third run loaded the .143 save at step 2 with the next smoke pulse
+already queued. It matched the remaining 12 smoke readings. The only
+difference in the final transport field from the uninterrupted fix was
+one less ash at the east end. The flags held one more. All runs also
+had two loose units off the road.
+
+[Coordinator tests](../../tests/Wildfire.Core.Tests/FireSimStepCoordinatorMistTests.cs)
+cover both offer orders, a second tower that can cool a hot tile and a
+pending edit that blocks cooling. A fresh spray takes priority for heat
+because lingering droplets can only settle smoke.

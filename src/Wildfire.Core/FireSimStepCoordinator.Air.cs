@@ -6,7 +6,17 @@ public sealed partial class FireSimStepCoordinator
     // against the actual batch (including later arrivals), never enqueue a
     // half-transfer, and leave the native receipt at the end of the upload.
     private List<MistOffer>? _mist;
-    private sealed record MistOffer(MistCurtain Current, MistColumn[] Strip, Action<MistCurtain> Commit);
+    private sealed record MistOffer(MistCurtain Current, MistColumn[] Strip, Action<MistCurtain> Commit)
+    {
+        public bool WaitForDroplets { get; set; }
+
+        public bool NeedsCooling(HashSet<int> used)
+        {
+            foreach (var c in Strip)
+                if (c.Hot && c.Exposed && !used.Contains(c.Lower) && !used.Contains(c.Upper)) return true;
+            return false;
+        }
+    }
 
     private List<FanOffer>? _fans;
     private sealed record FanOffer(FanDraft Current, int Power, FanCell[] Line, Action<FanDraft> Commit);
@@ -76,7 +86,22 @@ public sealed partial class FireSimStepCoordinator
     private Action? StageMist(HashSet<int> used, List<FireSimChange> edits, int pending, bool editable)
     {
         Action? commit = null;
+        // Only fresh water cools a hot street. For smoke alone, let
+        // droplets already in the air settle it before spending more.
+        // Keep the host's rotating order within each pass.
         foreach (var offer in _mist!)
+        {
+            if (offer.Current.Active) continue;
+            if (offer.NeedsCooling(used)) Stage(offer);
+            else offer.WaitForDroplets = true;
+        }
+        foreach (var offer in _mist)
+            if (offer.Current.Active) Stage(offer);
+        foreach (var offer in _mist)
+            if (offer.WaitForDroplets) Stage(offer);
+        return commit;
+
+        void Stage(MistOffer offer)
         {
             var strip = offer.Strip;
             for (int i = 0; i < strip.Length; i++)
@@ -96,16 +121,15 @@ public sealed partial class FireSimStepCoordinator
             if (edits.Count > _changeCapacity - pending)
             {
                 edits.RemoveRange(start, edits.Count - start);
-                if (!offer.Current.Active) continue;
+                if (!offer.Current.Active) return;
                 // A paid cloud still ages when the upload budget is full.
                 Array.Clear(strip, 0, strip.Length);
                 next = offer.Current.Advance(strip, edits);
             }
-            if (!offer.Current.Active && !next.Active) continue;
+            if (!offer.Current.Active && !next.Active) return;
             for (int i = start; i < edits.Count; i++) used.Add(edits[i].CellIndex);
             commit += () => offer.Commit(next);
         }
-        return commit;
     }
 
     private Action? StageFans(HashSet<int> used, List<FireSimChange> edits, int pending)

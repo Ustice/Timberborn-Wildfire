@@ -165,6 +165,80 @@ public sealed partial class FireSimStepCoordinatorTests
         Assert.Equal(2, backend.AppliedChanges.Length);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PaidDropletsCatchTheNextPlumeBeforeANeighborOpensItsTank(bool neighborFirst)
+    {
+        var steps = new FireSimStepCoordinator(12, 4);
+        var backend = new RecordingBackend();
+        MistCurtain paid = default;
+        steps.OfferMist(default, Plume(smoke: 0, hot: true), cloud => paid = cloud);
+        steps.Tick(backend);
+
+        // The two towers face the same tile from different positions.
+        var neighbor = Plume(smoke: 3);
+        neighbor[4] = neighbor[2];
+        neighbor[2] = default;
+        bool spent = false;
+        void OfferNeighbor() => steps.OfferMist(default, neighbor, _ => spent = true);
+        if (neighborFirst) OfferNeighbor();
+        steps.OfferMist(new(paid.Packed), Plume(smoke: 3), cloud => paid = cloud);
+        if (!neighborFirst) OfferNeighbor();
+        steps.Tick(backend);
+        Assert.False(spent);
+
+        Assert.Equal(2, backend.AppliedChanges.Length);
+        Assert.Equal(new FireSimChange(1, AddAsh: 1, SetAshContamination: 5), backend.AppliedChanges[0]);
+        Assert.Equal(new FireSimChange(5, SetSmoke: 1, SetSmokeContamination: 5), backend.AppliedChanges[1]);
+        Assert.True(paid.Active);
+        steps.OfferMist(paid, Plume(smoke: 2, ash: 1, ashGrade: 5), cloud => paid = cloud);
+        steps.Tick(backend);
+        Assert.False(paid.Active);
+        Assert.Null(backend.AppliedChanges[0].AddWater);
+    }
+
+    [Fact]
+    public void AHotTileStillGetsFreshWaterWhenPaidDropletsCanOnlySettleSmoke()
+    {
+        var steps = new FireSimStepCoordinator(12, 4);
+        var backend = new RecordingBackend();
+        MistCurtain paid = default, neighbor = default;
+        steps.OfferMist(default, Plume(smoke: 0, hot: true), cloud => paid = cloud);
+        steps.Tick(backend);
+        var hot = Plume(smoke: 3, hot: true);
+        steps.OfferMist(paid, hot, cloud => paid = cloud);
+        steps.OfferMist(default, hot, cloud => neighbor = cloud);
+        steps.Tick(backend);
+        Assert.True(neighbor.Active);
+        Assert.Equal(2, backend.AppliedChanges.Length);
+        Assert.Equal(new FireSimChange(1, AddWater: 1, AddAsh: 1, SetAshContamination: 5), backend.AppliedChanges[0]);
+        Assert.Equal(new FireSimChange(5, AddWater: 1, SetSmoke: 1, SetSmokeContamination: 5), backend.AppliedChanges[1]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASharedStreetOnlyNeedsMoreWaterForAnUncoveredTile(bool blocked)
+    {
+        var steps = new FireSimStepCoordinator(12, 6);
+        var backend = new RecordingBackend();
+        MistCurtain paid = default, neighbor = default;
+        steps.OfferMist(default, Plume(smoke: 0, hot: true), cloud => paid = cloud);
+        steps.Tick(backend);
+
+        var strip = Plume(smoke: 3);
+        strip[3] = Plume(smoke: 0, hot: true)[2] with { Lower = 2, Upper = 6 };
+        steps.OfferMist(default, strip, cloud => neighbor = cloud);
+        steps.OfferMist(paid, Plume(smoke: 3), cloud => paid = cloud);
+        if (blocked) steps.RegisterChange(new FireSimChange(6, SetWater: 3));
+        steps.Tick(backend);
+
+        Assert.Equal(!blocked, neighbor.Active);
+        Assert.Equal(1, backend.AppliedChanges.Count(c => c.AddAsh == 1));
+        Assert.Equal(blocked ? 0 : 4, backend.AppliedChanges.Count(c => c.AddWater == 1));
+    }
+
     [Fact]
     public void RestoringTickDropsAnUnpaidOffer()
     {
