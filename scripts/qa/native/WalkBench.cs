@@ -86,13 +86,21 @@ internal static class WalkBench
         board.Air[smoke] = new WildfireTransportFieldState(0, 1, 1, 0, 0, false).Pack();
         Require(!field.SafeSupplyTrip(start, water, tower, out blocked) &&
             blocked == new WalkPoint(7.5, 4.5, 1), "Refill missed toxic smoke on the return leg");
+        var recall = new Vector3(7.5f, 1, 1.5f);
+        Require(field.EntryObstruction(recall, tower) == blocked,
+            "A recalled operator missed the same smoke without a water order");
+        Require(field.EntryObstruction(new Vector3(7.5f, 1, 4.5f), tower) == null,
+            "A worker already in smoke was asked to wait there");
         var report = new BlockedApproach(null, blocked.Value);
         Require(report.Inspect(field) == new RouteHazardSite(7, 4, 2, RouteHazard.TaintedSmoke),
             "Refill reported smoke at the wrong height");
         board.Air[smoke] = 0;
         Require(field.SafeSupplyTrip(start, water, tower, out blocked) && blocked == null && report.Inspect(field) == null,
             "Clear refill route did not reopen");
+        Require(field.EntryObstruction(recall, tower) == null, "Operator kept waiting after the crossing cleared");
         var disconnected = Door(10.5f, 7.5f);
+        Require(field.EntryObstruction(recall, disconnected) == null,
+            "A missing road held the operator for a nonexistent fire hazard");
         Require(!field.SafeSupplyTrip(start, water, disconnected, out blocked) && blocked == null,
             "Disconnected entrance identified as a fire hazard");
         Debug.Log("BENCH refill checks both walks and resumes when clear");

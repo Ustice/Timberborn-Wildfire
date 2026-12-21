@@ -99,7 +99,9 @@ Both factions need safe access, finite water, sensible retreat and a way to retu
 
 **Finding a blocked route.** Select the Fire Bell or Warden Station. If a path to a throwing position crosses a hazard, a button names one hazard and its level. Click it to check again and outline that tile in gold for up to five seconds. The outline disappears when the hazard changes, the target fire goes out, you lower the cutaway below the hazard or you leave the panel. A disconnected path alone gives no location.
 
-The Misting Tower uses the same button when the operator cannot refill. Either leg of the trip can supply an example. Finding another source clears it. Smoke can still block a refill after the last flame goes out, so the tower checks the hazard independently of any fire. The panel reuses the rejected walk without searching for a path.
+The Misting Tower checks the walk to work before an empty-handed operator leaves safety. A confirmed hazard on the proposed route defers that walk until a later job decision. The operator can still leave for a drink. Once the walk starts, the game controls it and a new plume can still catch the operator.
+
+The Misting Tower uses the same button for this walk and for refills. Either leg of the trip can supply an example. Finding another source clears it. Smoke can still block a refill after the last flame goes out, so the tower checks the hazard independently of any fire. The panel reuses the rejected walk without searching for a path.
 
 Check the height before placing a Smoke Fan. In the [overnight oak fire](qa/settlement-season.md#december-21--a-blocked-route-at-dawn), the Warden found toxic smoke at ground level. A fan built on the same level as the path blows over that smoke.
 

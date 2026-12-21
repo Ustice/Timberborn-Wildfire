@@ -69,18 +69,28 @@ public sealed partial class FireSafetyField
     {
         obstruction = null;
         if (!source.ValidAccessible || !destination.ValidAccessible || !TryObserve(out var field)) return false;
-        if (!ClearLeg(start, source, out obstruction)) return false;
+        if (!ClearLeg(field, start, source, out obstruction)) return false;
         var pickup = _path.Count == 0 ? start : _path[_path.Count - 1].Position;
-        return ClearLeg(pickup, destination, out obstruction);
+        return ClearLeg(field, pickup, destination, out obstruction);
+    }
 
-        bool ClearLeg(Vector3 from, Accessible to, out WalkPoint? blocked)
-        {
-            blocked = null;
-            _path.Clear();
-            CountPathQuery();
-            return to.FindPathUnlimitedRange(from, _path, out _) &&
-                CheckInstalledPath(field, from, _path, false, out blocked);
-        }
+    // Only defer an ordinary workplace walk for a measured hazard ahead.
+    // Leave missing paths and workers already in danger to native movement.
+    internal WalkPoint? EntryObstruction(Vector3 start, Accessible entrance)
+    {
+        if (!ResponseEnabled || !entrance.ValidAccessible || !TryObserve(out var field) ||
+            Hazards(field).Risk(Point(start)) is < 0 or >= 2) return null;
+        ClearLeg(field, start, entrance, out var blocked);
+        return blocked;
+    }
+
+    private bool ClearLeg(FireFieldObservation field, Vector3 from, Accessible to, out WalkPoint? blocked)
+    {
+        blocked = null;
+        _path.Clear();
+        CountPathQuery();
+        return to.FindPathUnlimitedRange(from, _path, out _) &&
+            CheckInstalledPath(field, from, _path, false, out blocked);
     }
 
     // Candidate throwing stops are exact tile centers. Skip missing floors

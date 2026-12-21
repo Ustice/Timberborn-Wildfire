@@ -2,6 +2,7 @@ using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
 using Timberborn.BlueprintSystem;
 using Timberborn.Buildings;
+using Timberborn.CharacterNavigation;
 using Timberborn.EnterableSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
@@ -83,6 +84,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         LastDemand = MistDemand.None;
         RefillBlocked = false;
         RefillObstruction = null;
+        _waiting = null;
         Tank.Disable();
     }
 
@@ -143,25 +145,58 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         Cloud = next;
     }
 
+    private readonly record struct WaitingOperator(Worker Worker, Vector3 Start, long Revision, BlockedApproach Site);
+    private WaitingOperator? _waiting;
+
+    // A needs trip or a shift change can interrupt the wait without another
+    // workplace decision. Expire the notice after one field update of grace.
+    internal BlockedApproach? EntryObstruction =>
+        _waiting is { } wait && Online && wait.Worker && wait.Worker.Employed &&
+        ReferenceEquals(wait.Worker.Workplace, _post) && wait.Worker.GetComponent<WorkerWorkingHours>().AreWorkingHours &&
+        _runtime.FireObservationRevision - wait.Revision <= 1
+            ? wait.Site : null;
+
+    // Wait for the next job decision without taking over a walker or a load.
+    // Timberborn can offer the same walk more than once per fire step.
+    private bool WaitForEntry(BehaviorAgent agent)
+    {
+        var worker = agent.GetComponent<Worker>();
+        if (!_runtime.FireResponseEnabled || !worker || !ReferenceEquals(worker.Workplace, _post) ||
+            ReferenceEquals(agent.GetComponent<Enterer>().CurrentBuilding, _gate)) return false;
+
+        var revision = _runtime.FireObservationRevision;
+        var start = agent.GetComponent<Navigator>().CurrentAccessOrPosition();
+        if (_waiting is { } wait && wait.Revision == revision &&
+            ReferenceEquals(wait.Worker, worker) && wait.Start == start) return true;
+        if (_supplies.EntryObstruction(start, Tank) is not { } site) return false;
+        _waiting = new(worker, start, revision, site);
+        return true;
+    }
+
     public override Decision Decide(BehaviorAgent agent)
     {
-        // Use normal carrier reservations. A beaver out fetching water cannot spray.
-        const string water = WardenEquipment.WaterId;
         RefillBlocked = false;
         RefillObstruction = null;
-        if (Online && Tank.AmountInStock(water) == 0 && ResponseWorkplace.CanFetchSupplies(agent, Tank))
-        {
-            int missing = Capacity - Tank.ReservedCapacity(water);
-            // Don't survey district stock or send a carrier if the entire
-            // strip is flooded or elevated. Deliveries in transit still finish.
-            int fetch = missing > 0 && Range.CanReachGround ? Surplus(missing) : 0;
-            if (fetch > 0)
-            {
-                RefillBlocked = !_supplies.TryReserve(agent, Tank, water, fetch, out var blocked);
-                RefillObstruction = blocked;
-            }
-        }
+        if (Online && ResponseWorkplace.CanFetchSupplies(agent, Tank) &&
+            !TryOrderWater(agent) && WaitForEntry(agent)) return Decision.ReleaseNextTick();
+
+        // Let native carrying or the workplace's usual walk inside proceed.
+        _waiting = null;
         return Decision.ReleaseNow();
+    }
+
+    private bool TryOrderWater(BehaviorAgent agent)
+    {
+        const string water = WardenEquipment.WaterId;
+        if (Tank.AmountInStock(water) > 0) return false;
+        int missing = Capacity - Tank.ReservedCapacity(water);
+        // No refill for a flooded or elevated strip. Deliveries in transit still finish.
+        if (missing <= 0 || !Range.CanReachGround) return false;
+        int fetch = Surplus(missing);
+        if (fetch <= 0) return false;
+        RefillBlocked = !_supplies.TryReserve(agent, Tank, water, fetch, out var blocked);
+        RefillObstruction = blocked;
+        return !RefillBlocked;
     }
 }
 

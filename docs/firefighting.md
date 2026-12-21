@@ -21,6 +21,8 @@ As Folktails, open **Water → Misting Tower**. Rotate the tower so its outline 
 
 One operator fetches up to four water and sprays when the street gets hot or smoke can settle. Each spray costs one water. Mist already in the air can still settle smoke after the shift ends. When work starts again, the operator has to get back inside before the tower can spray.
 
+If you see **No safe route to tower**, the operator is waiting for heat, flames or smoke to clear. Click the hazard button to see where the path is blocked. Keep the approach away from the spray strip so the operator can reach the tower when smoke rolls in.
+
 **District water reserve** limits this tower. It counts unclaimed water at open public sources across the district. With a reserve of 115 and 116 available, an empty tower can request one unit. At 115 or below, even a full tower pauses.
 
 If the operator is back at work but the tower is still empty, look for **Protecting water reserve**. Increase the water supply or lower the reserve to let the operator refill.

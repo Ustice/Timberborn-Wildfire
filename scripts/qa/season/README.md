@@ -1757,6 +1757,15 @@ with `mist.py compare`. Check signal, operator presence, paid sprays and
 ash separately. A sensor can switch on before a worker arrives, and a
 full ash pile can prevent further settling even with a worker present.
 
+To test the walk to work, keep `WILDFIRE_TRAFFIC=1` and run
+`mist.ts <builders-trial> recall`. This pauses the tower at load and
+reopens it on step 1 while contaminated smoke covers the crossing.
+The second plume starts at step 20 so the operator has time to arrive.
+The audit follows the same worker from a visible warning through the
+walk and a paid spray. It rejects hazardous samples on the walk, a
+warning that persists after arrival or an operator change. The different
+plume timing excludes this trial from the sensor comparison.
+
 To test whether the tower can recover, start `sweep` and `clogged`
 from the same `manual` trial with all six paths full. The starting
 save includes a gatherer carrying contaminated ash. Only `clogged`

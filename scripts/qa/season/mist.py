@@ -17,7 +17,35 @@ CIRCUIT_STEPS = 32
 DOSES = {0: 3, 2: 3, 4: 3, 6: 2, 8: 2, 10: 2}
 BUDGETS = {"reserved": 0, "limited": 1, "open": 3}
 CIRCUITS = {"manual", "automatic"}
+SENSOR_TRIALS = CIRCUITS | {"recall"}
+RECALL = dict.fromkeys((0, 2, 4, 20, 22, 24), 3)
 TWO_PLUMES = dict.fromkeys((0, 2, 4, 12, 14, 16), 3)
+
+
+def recall_trip(log, ticks, lines, result):
+    """Follow the assigned operator through departure, entry and a later spray."""
+    records = re.findall(r"^MIST operator=(\d+) tick=(\d+) actor=(-?\d+) job=(\S+) warning=(True|False)$", log, re.M)
+    require([(int(i), int(t)) for i, t, *_ in records] == list(enumerate(ticks)), "Incomplete operator trace")
+    require(result["staffed"] and result["sprays"], "No spray after recall")
+    arrival = result["staffed"][0]
+    require(0 < arrival <= 20 < result["sprays"][0], "Expected staffing between plumes")
+    actor = records[arrival][2]
+    require(actor != "-1" and all(row[2] == actor for row in records[arrival:]), "Operator changed after arrival")
+    wait = [int(i) for i, _, a, job, warning in records[:arrival]
+            if a == actor and job == "MistTower" and warning == "True"]
+    require(wait and wait[0] in result["active"], "No route warning during the first plume")
+    traffic = {int(t): (site, job, action) for t, a, _, site, _, _, job, action in
+               (line.split("\t") for line in lines) if a == actor}
+    walked = 0
+    for i in range(wait[0], arrival):
+        require(records[i][2] == actor and ticks[i] in traffic, "Lost the recalled operator")
+        site, job, action = traffic[ticks[i]]
+        require(site in ("Clear", "Absent"), "Operator entered danger on the way to the tower")
+        if job == "WaitInsideIdlyWorkplaceBehavior" and action == "WalkInsideExecutor":
+            require(site == "Clear" and i > wait[0], "Missing safe departure")
+            walked += 1
+    require(walked > 0 and all(r[4] == "False" for r in records[arrival:]), "Missing walk or stale route warning")
+    return dict(warning=wait[0], walk_samples=walked, arrival=arrival)
 
 
 def tower_state(path, *, through_road=False):
@@ -46,7 +74,7 @@ def repeated(log, budget, completed, *, circuit=None):
     road, ash = [], []
     water, steps = 3, 0
     total = 0
-    doses = TWO_PLUMES if circuit else DOSES
+    doses = RECALL if circuit == "recall" else TWO_PLUMES if circuit else DOSES
     present, sprays = [], []
     for i, s in enumerate(samples):
         require(int(s["sample"]) == i and int(s["revision"]) == int(samples[0]["revision"]) + i,
@@ -54,7 +82,7 @@ def repeated(log, budget, completed, *, circuit=None):
         require(int(s["completed"]) == completed - count + i, f"Mist reading outside the final {count} fire steps")
         require(s["present"] in ("True", "False"), "Invalid staffing")
         present.append(s["present"] == "True")
-        require(present[-1] or circuit == "automatic", "Operator left the tower")
+        require(present[-1] or circuit in ("automatic", "recall"), "Operator left the tower")
         require(int(s.get("bands", -1)) == doses.get(i, 0), "Unequal smoke bands")
         require(int(s["dose"]) == (mask if i in doses else 0), "Unequal smoke dose")
         risks = list(map(int, s["road"].split(",")))
@@ -363,7 +391,7 @@ def audit(trial, source):
         require(reserve == (40 if mode == "reserve" else 0) and water == 3 and droplets >> 12 == 2,
                 "Expected a single paid spray")
         return dict(water=water, droplets=droplets, reserve=reserve)
-    previous, charge, reserve = tower_state(source, through_road=mode == "builders" or mode in BUDGETS or mode in CIRCUITS)
+    previous, charge, reserve = tower_state(source, through_road=mode == "builders" or mode in BUDGETS or mode in SENSOR_TRIALS)
     if mode == "builders":
         saved = trial/"haul.timber"
         require((previous, charge) == (3, 0) and tower_state(saved, through_road=True) == (3, 0, reserve),
@@ -373,8 +401,8 @@ def audit(trial, source):
     if mode == "reload":
         require(charge and tower_state(trial/"after.timber") == (previous, 0, reserve), "Unexpected recharge")
         return dict(water=previous, reserve=reserve)
-    require(mode in BUDGETS or mode in CIRCUITS, "Unknown mist trial")
-    result = repeated(log, BUDGETS.get(mode, 3), len(player_steps(trial)), circuit=mode if mode in CIRCUITS else None)
+    require(mode in BUDGETS or mode in SENSOR_TRIALS, "Unknown mist trial")
+    result = repeated(log, BUDGETS.get(mode, 3), len(player_steps(trial)), circuit=mode if mode in SENSOR_TRIALS else None)
     require((previous, charge) == (3, 0) and
             tower_state(trial/"final.timber", through_road=True) == (3-result["water"], 0, reserve),
             "Repeated spray changed reserve or overspent")
@@ -386,7 +414,7 @@ def audit(trial, source):
         dam = at(final, "Dam.Folktails", 21, 28, 3)
         require(dam["Id"] == at(opening, "Dam.Folktails", 21, 28, 3)["Id"], "Dam replaced")
         result["delivered"] = stock(dam).get("Log", 0)
-    if mode in CIRCUITS:
+    if mode in SENSOR_TRIALS:
         require("inTransit" in result and (trial/"traffic").is_file(), "Expected builders and their traffic")
         sensor = at(final, "Wildfire.AirQualitySensor.Folktails", 26, 29, 3)
         data = sensor["Components"]["Wildfire.AirQualitySensor"]
@@ -395,6 +423,9 @@ def audit(trial, source):
         tower = at(final, "Wildfire.MistTower.Folktails", 25, 25, 3)
         wire = tower["Components"].get("Automatable", {}).get("Input")
         require(wire == (sensor["Id"] if mode == "automatic" else None), "Wrong tower wiring")
+        if mode == "recall":
+            ticks = [tick for _, tick in player_steps(trial)][-CIRCUIT_STEPS-1:]
+            result["recall"] = recall_trip(log, ticks, (trial / "traffic.tsv").read_text().splitlines(), result)
     return result
 
 

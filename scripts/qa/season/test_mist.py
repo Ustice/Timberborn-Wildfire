@@ -1,11 +1,30 @@
 from unittest import TestCase
 
 from mist import (Fallout, check_cleanup, confirm_delivery, hauling_legs, heat_window, passages,
-                  repeated, return_trip, shift_response, warning_window, west_bank_job)
+                  recall_trip, repeated, return_trip, shift_response, warning_window, west_bank_job)
 from traffic import require_paths
 
 
 class MistTest(TestCase):
+    def test_recall_tracks_one_worker_from_warning_to_spray(self):
+        log = "\n".join([
+            "MIST operator=0 tick=61 actor=-1 job=- warning=False",
+            "MIST operator=1 tick=62 actor=4 job=MistTower warning=True",
+            "MIST operator=2 tick=63 actor=4 job=WaitInsideIdlyWorkplaceBehavior warning=False",
+            "MIST operator=3 tick=64 actor=4 job=WaitInsideIdlyWorkplaceBehavior warning=False",
+        ])
+        lines = ["62\t4\t-\tAbsent\t-\t-\t-\t-",
+                 "63\t4\t25,27,3\tClear\tClear\tClear\tWaitInsideIdlyWorkplaceBehavior\tWalkInsideExecutor"]
+        result = dict(active=[1], staffed=[3], sprays=[22])
+        ticks = [61, 62, 63, 64]
+        self.assertEqual(recall_trip(log, ticks, lines, result), dict(warning=1, walk_samples=1, arrival=3))
+        with self.assertRaisesRegex(ValueError, "entered danger"):
+            recall_trip(log, ticks, [lines[0], lines[1].replace("Clear", "TaintedSmoke")], result)
+        with self.assertRaisesRegex(ValueError, "Lost the recalled"):
+            recall_trip(log.replace("tick=63 actor=4", "tick=63 actor=5"), ticks, lines, result)
+        with self.assertRaisesRegex(ValueError, "stale route warning"):
+            recall_trip(log.replace("warning=False", "warning=True"), ticks, lines, result)
+
     def test_operator_keeps_water_and_capacity_until_one_delivery(self):
         rows = [{"return": str(i), "tick": str(i), "cargo": "4", "held": "4", "water": "0",
                  "safe": "True", "smoke": "0", "staffed": "False"} for i in range(41)]

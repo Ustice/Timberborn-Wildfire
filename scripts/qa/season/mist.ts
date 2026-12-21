@@ -8,7 +8,7 @@ const [parent, mode] = Bun.argv.slice(2);
 const setup = mode === "street" || mode === "reserve" || mode === "raised";
 const returning = ["carry", "return-clear", "return-smoke"].includes(mode);
 const refill = returning || mode === "refill" || mode === "hold";
-const circuit = mode === "automatic" || mode === "manual";
+const circuit = ["automatic", "manual", "recall"].includes(mode);
 const paid = ["reload", "shift", "shift-light"].includes(mode);
 const recovery = mode === "sweep" || mode === "clogged";
 const repeat = circuit || mode === "reserved" || mode === "limited" || mode === "open";

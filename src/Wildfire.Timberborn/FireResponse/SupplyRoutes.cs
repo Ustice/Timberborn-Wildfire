@@ -26,6 +26,12 @@ public sealed class SupplyRoutes
     internal static bool OpenSource(Inventory stock, string good) => stock.Enabled && stock.PublicOutput &&
         stock.Gives(good) && stock.GetComponent<BlockableObject>() is { IsUnblocked: true };
 
+    internal BlockedApproach? EntryObstruction(UnityEngine.Vector3 start, Inventory destination)
+    {
+        var gate = destination.GetEnabledComponent<Accessible>();
+        return gate && _field.EntryObstruction(start, gate) is { } foot ? new(null, foot) : null;
+    }
+
     internal bool TryReserve(BehaviorAgent agent, Inventory destination, string good, int limit,
         out BlockedApproach? obstruction)
     {

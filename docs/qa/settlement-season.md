@@ -3963,6 +3963,32 @@ with ordinary native movement, independently of the [private water
 return experiment](../reference/carry-emergency-prototype.md#thirst-while-waiting-for-the-road-to-reopen).
 These samples cannot establish whether a safer route existed.
 
+### December 21 · A safe departure for the tower
+
+The operator called back by the Air Quality Sensor was the worker
+walking into existing smoke at tick 16366 in the [two-plume trial](#december-20--calling-a-tower-operator-back).
+We replayed that settlement with the Mac .161 package and a candidate
+that checks the route before the walk to work. The starting save, game
+build, signal timings, smoke doses and wind matched.
+
+On .161 the operator crossed contaminated smoke on the way in and again
+after reassignment. The candidate waited through step 9 and started the
+walk at 10. The signal dropped at 12 before the operator arrived. We
+observed no exposure for that worker. Neither tower sprayed. Builders
+delivered twelve logs in each trial and other workers still crossed smoke.
+
+In a separate [recall trial](../../scripts/qa/season/README.md#folktails-misting-tower)
+we kept the job open after step 1 and delayed the second plume to step 20.
+The panel warned of a blocked route on step 2. The same operator then
+walked through seven clear samples, reached the tower at 17 and sprayed
+at 22. One water was spent. The warning cleared before arrival.
+
+The check ends at departure. In a disposable copy with low starting
+thirst, the waiting operator left for a drink when thirst became critical
+at step 8 and recovered by 12. The walk to work began on a clear road at
+14. New smoke caught the operator on steps 21 and 22 before arrival at 23.
+A safe departure cannot guarantee the entire trip stays clear.
+
 ### December 20 · Clearing fallout between plumes
 
 On Mac Experimental .129 we reloaded the staffed tower after the two

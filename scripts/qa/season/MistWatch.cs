@@ -21,6 +21,7 @@ using Timberborn.TimeSystem;
 using Timberborn.TemplateSystem;
 using Timberborn.ToolButtonSystem;
 using Timberborn.WorkSystem;
+using Timberborn.BehaviorSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Core;
@@ -92,6 +93,19 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
             output.State != (readings.Contamination > 0 ? AutomatorState.On : AutomatorState.Off))
             throw new InvalidDataException("Invalid tower signal");
         Debug.Log($"MIST circuit={pulses} taint={readings.Contamination} signal={output.State}");
+    }
+
+    private void RecordOperator()
+    {
+        var worker = tower.GetComponent<Workplace>().AssignedWorkers.SingleOrDefault();
+        var behavior = worker ? worker.GetComponent<BehaviorManager>() : null;
+        int actor = worker ? clock.TrafficIndex(behavior) : -1;
+        if (worker && actor < 0) throw new InvalidDataException("Operator absent from traffic");
+        var status = TowerStatus;
+        bool warning = status?.panel != null && status.worldBound.height > 0 &&
+            status.resolvedStyle.display == DisplayStyle.Flex && status.text == loc.T("Wildfire.MistTower.NoEntry");
+        Debug.Log($"MIST operator={pulses} tick={clock.LastTick} actor={actor} " +
+            $"job={behavior?.RunningBehavior.Name ?? "-"} warning={warning}");
     }
 
     private Label TowerStatus => status ??= (Label)typeof(MistFragment).GetField("_status",
@@ -213,8 +227,8 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
             carrying = mode == "carry";
             protect = mode == "reserve";
             loaded = mode == "reload" || Shift;
-            repeat = mode is "reserved" or "limited" or "open" or "automatic" or "manual";
-            budget = mode switch { "limited" => 1, "open" or "automatic" or "manual" => 3, _ => 0 };
+            repeat = mode is "reserved" or "limited" or "open" or "automatic" or "manual" or "recall";
+            budget = mode switch { "limited" => 1, "open" or "automatic" or "manual" or "recall" => 3, _ => 0 };
             raised = mode == "raised";
             bool fresh = raised || mode is "street" or "reserve";
             if (mode == "builders") logs = PrepareHaul();
@@ -235,7 +249,8 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
             if (repeat)
             {
                 if (before != 3 || !tower.Staffed) throw new InvalidDataException("Expected a staffed tower with three water");
-                if (mode is "automatic" or "manual") SetUpSensor(mode == "automatic");
+                if (mode is "automatic" or "manual" or "recall") SetUpSensor(mode == "automatic");
+                if (mode == "recall") tower.GetComponent<PausableBuilding>().Pause();
                 if (budget < before)
                 {
                     reserved = new GoodAmount("Water", before - budget);
@@ -289,6 +304,13 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
             // Allow the native circuit to settle before introducing smoke.
             if (step <= 4) return;
             RecordSignal();
+            if (modeName == "recall")
+            {
+                // Recall once smoke is on the road and leave the job open
+                // long enough to protect a second group of builders.
+                if (pulses == 1) tower.GetComponent<PausableBuilding>().Resume();
+                RecordOperator();
+            }
         }
         if (logs)
         {
@@ -430,6 +452,7 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
         if (recovery) return 0;
         if (Shift) return ShiftDose();
         if (!repeat) return !loaded && !paid && pulses % 4 == 0 ? 3 : 0;
+        if (modeName == "recall") return pulses is 0 or 2 or 4 or 20 or 22 or 24 ? 3 : 0;
         if (sensor) return pulses is 0 or 2 or 4 or 12 or 14 or 16 ? 3 : 0;
         // In still air one band dissipates per step. Build the plume,
         // then replace only what dissipates between pulses in the control.
