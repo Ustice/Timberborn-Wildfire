@@ -3,6 +3,7 @@ using Timberborn.BaseComponentSystem;
 using Timberborn.BehaviorSystem;
 using Timberborn.BlockingSystem;
 using Timberborn.Carrying;
+using Timberborn.CharacterModelSystem;
 using Timberborn.CharacterNavigation;
 using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
@@ -21,7 +22,7 @@ using Wildfire.Timberborn.Resources;
 namespace Wildfire.Timberborn.Ash;
 
 /// <summary>One receipted ash unit, from actual arrival through guarded native deposit.</summary>
-public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComponent, IDeletableEntity
+public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComponent, IPostInitializableEntity, IDeletableEntity
 {
     private static readonly ComponentKey Key = new("Wildfire.AshHarvestExecutor");
     private static readonly PropertyKey<int> PhaseKey = new("Phase");
@@ -51,6 +52,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private DeliveryRoute _route;
     private bool _replan;
     private bool _restored;
+    private bool _picking;
     public AshHarvestPhase Phase => _cycle.Phase;
     internal void ReportTrip(AshTripSurvey survey) => survey.Include(_cell, _cycle);
     private AshRouteFailures? _failedRoutes;
@@ -77,6 +79,19 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         _mortal = GetComponent<Mortal>();
         _cargo = new AshHarvestCargo(GetComponent<GoodCarrier>(), GetComponent<GoodReserver>(), _resources, _cycle);
         _resources.Register(this);
+    }
+
+    public void PostInitializeEntity()
+    {
+        if (Phase is AshHarvestPhase.Harvesting or AshHarvestPhase.ReadyToCollect) SetPicking(true);
+    }
+
+    // Native gatherers share Working with other jobs. Only release a pose we started.
+    private void SetPicking(bool active)
+    {
+        if (_picking == active) return;
+        GetComponent<CharacterAnimator>().SetBool("Working", active);
+        _picking = active;
     }
 
     public bool TryLaunch(Workplace workplace, Inventory inventory, AshHarvestTarget target)
@@ -112,6 +127,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
             throw new InvalidOperationException("Ash movement requires native executor ownership.");
         if (_mortal.Dead || _mortal.ShouldDie)
         {
+            SetPicking(false);
             _ownedWalk.Stop();
             if (!_resources.IsIndeterminate)
                 _resources.TransferInventory(() => { _cargo.ReleaseReservation(); _cycle.Finish(); });
@@ -120,6 +136,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         }
         if (_resources.IsIndeterminate)
         {
+            SetPicking(false);
             // Keep the installed path intact, but do not let an unmonitored owned mover keep walking.
             _ownedWalk.RejectRoute();
             return ExecutorStatus.Running;
@@ -171,6 +188,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         bool arrived = status != ExecutorStatus.Failure && AtAsh();
         if (!arrived) { DeferRoute(_cell); return CancelBeforeReceipt(); }
         _cycle.Arrived(arrived);
+        SetPicking(true);
         _failedRoutes?.Arrived(_field.Revision);
         return ExecutorStatus.Running;
     }
@@ -187,6 +205,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
             if (receipt.CellIndex != _cell || receipt.Requested != 1 || receipt.Collected > 1 ||
                 receipt.RequiredContamination != _cycle.Contamination)
                 throw new InvalidOperationException("Unexpected ash receipt identity.");
+            SetPicking(false);
             _cargo.Receive(receipt.Collected);
 #if WILDFIRE_STAGE_TRACE
             if (receipt.Collected > 0)
@@ -319,6 +338,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private ExecutorStatus CancelBeforeReceipt()
     {
         if (_cycle.HasCargo) throw new InvalidOperationException("Receipted ash must be deposited before release.");
+        SetPicking(false);
         _ownedWalk.Stop();
         _resources.TransferInventory(() => { _cargo.ReleaseReservation(); _cycle.Finish(); });
         _ownedWalk.ReleasePause();
@@ -350,6 +370,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
 
     public void DeleteEntity()
     {
+        SetPicking(false);
         if (_restored && _cycle.HasCargo) _cargo.CompleteLoad(false);
         if (Phase != AshHarvestPhase.Idle && !_resources.IsIndeterminate)
         {

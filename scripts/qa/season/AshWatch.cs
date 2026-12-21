@@ -18,6 +18,7 @@ using Timberborn.SimpleOutputBuildings;
 using Timberborn.SingletonSystem;
 using Timberborn.SelectionSystem;
 using Timberborn.TemplateSystem;
+using Timberborn.TimbermeshAnimations;
 using Timberborn.TimeSystem;
 using Timberborn.StatusSystem;
 using Timberborn.WorkSystem;
@@ -201,6 +202,16 @@ public sealed partial class AshWatch(ILoc loc, EntityRegistry entities, EntitySe
         return inspection < 280;
     }
 
+    // Inspect the actual adult model. An idle ash executor can be gathering berries instead.
+    internal static void CheckPicking(AshHarvestExecutor worker)
+    {
+        if (worker.Phase == AshHarvestPhase.Idle) return;
+        bool picking = worker.Phase is AshHarvestPhase.Harvesting or AshHarvestPhase.ReadyToCollect;
+        var clip = worker.GameObject.GetComponentInChildren<IAnimator>().AnimationName;
+        if ((clip == "BeaverAdult_working") != picking)
+            throw new InvalidDataException($"Ash gatherer played {clip} during {worker.Phase}");
+    }
+
     public void Sample(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
     {
         if (clearance) { CheckClearance(checkpoint, speed, quit, revision); return; }
@@ -245,6 +256,7 @@ public sealed partial class AshWatch(ILoc loc, EntityRegistry entities, EntitySe
             Debug.Log($"ASH_ONLY revision={revision} phase={phase} stored={count} warning={lastWarning}");
         }
         if (phase == last && count == stock) return;
+        if (worker) CheckPicking(worker);
         if (noWork != null)
         {
             Debug.Log($"ASH_WORK phase={phase} warning={noWork.IsActive}");

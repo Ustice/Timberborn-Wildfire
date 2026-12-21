@@ -1406,7 +1406,9 @@ same parent.
 Run `bun scripts/qa/season/ash.ts GROVE pair` with the same grove save
 to resume the neighboring flag and prioritize fertile ash at both.
 The workers choose their own destinations. Inspect the outbound and
-pending checkpoints for trips to a single remaining unit. Count actual
+pending checkpoints for trips to a single remaining unit. The observer
+checks the adult picking animation during harvest and while waiting for
+the last unit. It must stop before the return trip. Count actual
 loss from the field against native hands and inventory. Reload each
 checkpoint with the pair archive ID and `pair-outbound` or `pair-pending`
 on the same package.

@@ -71,6 +71,7 @@ internal sealed class AshTeamWatch
             paid |= phase == AshHarvestPhase.Returning;
             phases.TryGetValue(id, out var last);
             if (last == phase) continue;
+            AshWatch.CheckPicking(worker);
             phases[id] = phase;
             if (phase != AshHarvestPhase.Idle)
             {

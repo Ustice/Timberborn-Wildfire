@@ -4148,6 +4148,20 @@ reservation and the new priority still selected. The panel reported
 no loose contaminated ash in range. We saw no idle warning during
 either return.
 
+### December 21 · Picking ash at the edge of the field
+
+On a Mac Experimental development build, we repeated the Iron Teeth
+trip above and saved when the gatherer reached a patch with one unit
+of fertile ash. At normal speed, the adult played the same work
+animation as a berry picker for about three seconds. The carrying
+animation took over on the walk back.
+
+When we reloaded the save, the work animation was active before the
+first fire step. Both trips cleared the patch and delivered one unit
+to the flag. The six contaminated ash already there stayed put. In
+a third run we paused the flag during pickup. The gatherer stopped
+picking and walked away empty-handed. The unit remained on the ground.
+
 In a separate copy the flag started with 18 fertile ash, two
 contaminated ash and three berries. We set a Medium Warehouse to
 empty. Its 57 units of kohlrabi were gone by step 13. We then set
