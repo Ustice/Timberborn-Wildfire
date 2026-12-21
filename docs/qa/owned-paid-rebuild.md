@@ -143,6 +143,20 @@ This checks one freestanding Lodge with the Mac player package and a
 separate observer. Repeat the offer on the release candidate and test a
 Rowhouse, occupied-home refusal and load-bearing refusal separately.
 
+### Builder access with the Lodge still selected
+
+We paused the same dawn and removed the path at (28, 27, 3). The district
+could reach eight construction access points before the edit and none
+afterwards. Restoring the path restored access. In .141 the panel
+missed the warning on disconnection and kept a stale warning on
+reconnection. Reselecting the Lodge after each edit corrected the text.
+
+With the navigation listener in place, the open panel showed the warning
+after the cut and cleared it after the repair. Reselecting gave identical
+results. The offer stayed at 12 logs and the button remained available
+so players can queue work ahead of a path. After reconnection the order
+created an empty site and passed the paused comparison below.
+
 ### Checking the saves
 
 Run the paused comparison locally with two saves from the same load. The final argument is the width of a square map. Use 50 for the Lodge trial and 128 for the earlier platform. The check requires the original damage to retire, the replacement to be empty and unpaid, and the other entities and fire fields to stay unchanged. It also checks orientation, pause setting and the native receipt. Check the actual panel and resupply separately.

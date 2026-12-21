@@ -20,7 +20,7 @@ using UnityEngine.UIElements;
 namespace Wildfire.Timberborn.FireSafety;
 
 /// <summary>Player-selected full-cost replacement; eligibility is rechecked at the mutation boundary.</summary>
-public sealed class StructureRecoveryFragment : IEntityPanelFragment
+public sealed class StructureRecoveryFragment : IEntityPanelFragment, ISingletonInstantNavMeshListener
 {
     private readonly ILoc _loc;
     private readonly IDistrictService _districts;
@@ -40,6 +40,8 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
     private Enterable? _entrance;
     private bool _hasStock;
     private string? _blocker;
+    private string _cost = string.Empty;
+    private bool _accessDirty;
     private bool _checkedSupports;
     private bool _supporting;
 
@@ -81,19 +83,23 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
             (!workshop || (_workshop is not null && _entrance is not null)) &&
             (!storage || _storage is not null) && (!housing || (_home is not null && _entrance is not null));
         _blocker = null;
+        _accessDirty = true;
         _checkedSupports = _supporting = false;
         _button.text = _loc.T("Wildfire.Recovery.Rebuild");
         _result.text = "";
-        _description.text = _supported
+        _cost = _supported
             ? DescribeCost(entity.GetComponent<Building>(), template)
             : _loc.T(entity.GetComponent<Floodgate>() ? "Wildfire.Recovery.Gate" : "Wildfire.Recovery.Unsupported");
-        if (_supported && _status is { Damaged: true } && OutsideDistrict(entity))
-            _description.text += "\n" + _loc.T("Wildfire.Recovery.NoAccess");
+        _description.text = _cost;
         UpdateFragment();
     }
 
-    // A finished building has cleared its construction accesses. Ask the same generator
-    // as a new site, once on selection. The player can still queue work ahead of a path.
+    // The native district listener updates road coverage first. Coalesce road
+    // and terrain edits, including paused edits, until the next panel update.
+    public void OnInstantNavMeshUpdated(NavMeshUpdate update) => _accessDirty = true;
+
+    // A finished building has cleared its construction accesses. Ask the same
+    // generator as a new site. Players can still queue work ahead of a path.
     private bool OutsideDistrict(BaseComponent entity)
     {
         if (entity.GetComponent<IConstructionSiteAccessProvider>() != null ||
@@ -141,12 +147,20 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment
         // Nearby heat alone needs a safety warning, not a rebuilding prompt.
         if (!_status.Damaged)
         {
+            _accessDirty = true;
             _checkedSupports = false;
             _root.style.display = DisplayStyle.None;
             return;
         }
         _root.style.display = DisplayStyle.Flex;
         _button.style.display = _supported ? DisplayStyle.Flex : DisplayStyle.None;
+        if (_supported && _accessDirty)
+        {
+            _accessDirty = false;
+            _description.text = OutsideDistrict(_entity)
+                ? _cost + "\n" + _loc.T("Wildfire.Recovery.NoAccess")
+                : _cost;
+        }
         if (_supported && !_checkedSupports) CheckSupports(_entity.GetComponent<BlockObject>());
         if (_supporting) return;
         var blocker = CurrentBlocker();

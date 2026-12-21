@@ -763,9 +763,15 @@ for power and fresh books at the press.
 
 For a [damaged Lodge](qa/owned-paid-rebuild.md#december-20--rehousing-a-family-after-a-grove-fire),
 compare a district with only workshop inputs to one with 12 logs in a
-pile. Check the offer and empty site while paused. Save again after
-the first delivery with another builder carrying logs. Run the delivery
-check after reload, then follow construction and resident assignments.
+pile. Pause and keep the Lodge selected. Remove the path connecting
+its road to the district. Verify that the builder access warning appears
+as soon as the last reachable work tile is lost. Restore the path and
+check that the warning disappears. Keep the cost visible and allow
+the order in both states. Check that reselecting the Lodge gives the
+same result after each edit. Inspect the empty site before unpausing.
+Save again after the first delivery with another builder carrying logs.
+Run the delivery check after reload, then follow construction and
+resident assignments.
 
 For [stacked housing](qa/owned-paid-rebuild.md#december-19--when-homes-support-other-buildings),
 select a burned lodge with a path on top and a separate freestanding lodge.
