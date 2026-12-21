@@ -6,7 +6,8 @@ import { watchRecovery } from "./recovery";
 
 const [parent, mode] = Bun.argv.slice(2);
 const setup = mode === "street" || mode === "reserve" || mode === "raised";
-const refill = ["refill", "carry", "hold"].includes(mode);
+const returning = ["carry", "return-clear", "return-smoke"].includes(mode);
+const refill = returning || mode === "refill" || mode === "hold";
 const circuit = mode === "automatic" || mode === "manual";
 const paid = ["reload", "shift", "shift-light"].includes(mode);
 const recovery = mode === "sweep" || mode === "clogged";
@@ -20,7 +21,7 @@ requireArchivedProbe(previous);
 function checkpoint() {
   if (setup) return "opening.timber";
   const origin = readFileSync(join(previous, "mist"), "utf8");
-  if (mode === "carry") {
+  if (returning) {
     if (origin !== "refill") throw new Error("Use the operator’s loaded return trip");
     return "carrying.timber";
   }

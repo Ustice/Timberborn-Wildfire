@@ -225,6 +225,36 @@ def refill_worker(path, loaded):
     return tower["Id"], worker["Id"]
 
 
+def return_trip(rows, smoke):
+    require([int(r["return"]) for r in rows] == list(range(41)), "Missing return samples")
+    require([int(r["tick"]) for r in rows] == list(range(41)), "Skipped field during return")
+    filled = next((i for i, r in enumerate(rows) if r["water"] == "4"), None)
+    require(filled is not None and filled > 0 and rows[-1]["staffed"] == "True", "Operator did not finish the trip")
+    for i, r in enumerate(rows):
+        require(r["safe"] in ("True", "False"), "Missing operator safety reading")
+        state = int(r["cargo"]), int(r["held"]), int(r["water"])
+        require(state == ((4, 4, 0) if i < filled else (0, 0, 4)), "Return cargo or reservation mismatch")
+    plume = [int(r["smoke"]) for r in rows]
+    if smoke:
+        require(plume[0] == 0 and any(plume[1:filled]), "Missing plume before delivery")
+    else:
+        require(not any(plume), "Unexpected smoke in control")
+    return dict(delivered=filled, unsafe=sum(r["safe"] == "False" for r in rows[:filled]), peak=max(plume))
+
+
+def audit_return(trial, source, mode, log):
+    require(digest(source) == digest(trial / "copy" / (trial.name + ".timber")), "Changed starting save")
+    end = trial / "final.timber"
+    require(tower_state(source) == (0, 0, 200) and tower_state(end) == (4, 0, 200), "Tower stock or reserve changed")
+    require(refill_worker(source, True) == refill_worker(end, False), "Different operator or tower")
+    start = Reading(source).tick
+    require(Reading(end).tick == start + 40, "Wrong final fire step")
+    require([tick for _, tick in player_steps(trial)] == list(range(start + 1, start + 41)), "Missing fire step")
+    rows = [dict(item.split("=") for item in line.split()[1:]) for line in log.splitlines()
+            if line.startswith("MIST return=")]
+    return return_trip(rows, mode == "return-smoke")
+
+
 def audit_refill(trial, source, mode, log):
     rows = [dict(item.split("=") for item in line.split()[1:]) for line in log.splitlines()
             if line.startswith("MIST refill=")]
@@ -312,6 +342,8 @@ def audit(trial, source):
     mode = (trial / "mist").read_text()
     log = (trial/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
+    if mode in ("return-clear", "return-smoke"):
+        return audit_return(trial, source, mode, log)
     if mode in ("hold", "refill", "carry"):
         return audit_refill(trial, source, mode, log)
     if mode == "raised":
@@ -431,6 +463,9 @@ def compare(left, right):
             baseline = identity
         require(identity == baseline, "Mismatched starting colony, build or instrumentation")
         results[(trial/"mist").read_text()] = audit(trial, source)
+    if results.keys() == {"return-clear", "return-smoke"}:
+        match_plume_wind(left, right, minimum_ticks=40)
+        return results
     if results.keys() == {"refill", "hold"}:
         # The refill trial runs longer to follow the actual operator.
         def weather(folder):

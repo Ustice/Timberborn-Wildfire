@@ -1,11 +1,13 @@
 #if MIST_TRIAL
 using System;
 using System.IO;
+using System.Linq;
 using Timberborn.Carrying;
 using Timberborn.InventorySystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
 using Wildfire.Core;
+using Wildfire.Timberborn.Mist;
 
 namespace Wildfire.Research;
 
@@ -24,6 +26,44 @@ public sealed partial class MistWatch
             if (reservation.Inventory == tower.Tank) return goods.CarriedGood.GoodAmount.Amount;
         }
         return 0;
+    }
+
+    // The refill save starts just south of the crossing, after pickup.
+    // Challenge the native route without moving the operator or changing stock.
+    private Worker returningWorker;
+
+    private void ObserveReturn(Action<string> save, Action quit)
+    {
+        if (!tower)
+        {
+            tower = entities.Entities.Select(e => e.GetComponent<MistTower>()).Single(t => t);
+            returningWorker = tower.GetComponent<Workplace>().AssignedWorkers.Single();
+            deadline = Time.realtimeSinceStartup + 100;
+            speed.ChangeSpeed(1);
+        }
+        if (Time.realtimeSinceStartup > deadline) throw new InvalidDataException("Return trip timed out");
+        if (field.Revision == revision) return;
+        revision = field.Revision;
+        var point = returningWorker.Transform.position;
+        var data = IncidentWatch.ReadField(field);
+        int smoke = 0;
+        for (int x = 26; x <= 28; x++)
+        for (int y = 24; y <= 25; y++)
+        {
+            int at = grid.ToIndex(x, y, 4);
+            if (PackedCell.Terrain(data.Cells[at]) != 0) continue;
+            smoke += WildfireTransportFieldState.Unpack(data.TransportFields[at]).Smoke;
+            if (modeName == "return-smoke" && step < 10)
+                runtime.RegisterChange(new FireSimChange(at, SetSmoke: 6, SetSmokeContamination: 5));
+        }
+        Debug.Log($"MIST return={step} tick={clock.CompletedSteps} cargo={WaterInTransit()} " +
+            $"held={tower.Tank.ReservedCapacity("Water")} water={tower.Tank.AmountInStock("Water")} " +
+            $"staffed={tower.Staffed} safe={field.SafePosition(point)} smoke={smoke}");
+        if (step++ == 40)
+        {
+            save("final");
+            quit();
+        }
     }
 
     // Three pulses heat air at the outer end of the street. Keep the

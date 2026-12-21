@@ -203,6 +203,7 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
 
     public void Observe(Action<string> checkpoint, Action quit)
     {
+        if (modeName is "return-clear" or "return-smoke") { ObserveReturn(checkpoint, quit); return; }
         if (modeName.StartsWith("hill-", StringComparison.Ordinal)) { ObserveHill(checkpoint, quit); return; }
         if (!tower)
         {

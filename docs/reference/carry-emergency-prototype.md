@@ -36,7 +36,39 @@ Actual Claude Sonnet 5 reviewed the design and supported the narrow version-chec
 
 Focused tests cover invalid/successful route receipts, lost reservation/refuge rejection, corrupt save state, in-flight save, partial transition failure after a logical release, failed cleanup preserving the original cause, and rejection of an unknown native binary. The native field test uses isolated uninitialized managed fixtures to prove actual approved field swaps, foreign owner/behavior rejection, no callback admission at a new behavior decision, duplicate executor name rejection and correct remaining-path suffix. An additional installed-native fixture proves failure after handing ownership back pauses the mover while preserving foreign destination/path and native Stopped=false; an owned failure still invokes coherent native stop. The nested-callback regression proves one cleanup attempt even when animation cleanup throws, without preventing another actor from pausing after the shared fault. It does not construct a game entity or execute navigation.
 
-No gameplay or save/reload proof has occurred for this prototype. The sole Live QA Controller must validate copied saves: native loaded carry A→B; route ignition; ownership and actual escape; exact goods/capacity held; saves while Escaping and Holding; fresh native delivery exactly once after clearing fire; deleted destination, no escape, missing restored reservation, death, player control, flag removed, unknown fingerprint and critical-needs diagnostics. Movement interpolation, stacked access routes and scheduler/event integration remain live proof requirements.
+## Misting Tower return trip on Mac Experimental 1.1.2.9
+
+On December 21 we replayed a day 80 settlement with an operator carrying
+four water and holding four spaces at the tower. A private observer
+introduced contaminated smoke on the crossing after pickup. We sampled
+position, stock and reservations at each fire step. The starting save
+and wind matched. The prototype runs used private builds to enable
+admissions, leaving the shipped setting off.
+
+| Operator behavior | First step with four water in the tank | Unsafe samples before delivery |
+| --- | ---: | ---: |
+| Mac .161, ordinary carrier | 9 | 1 |
+| Prototype with immediate escape | 29 | 0 |
+| Private variant waiting on safe ground | 14 | 0 |
+
+The operator in the immediate escape trial repeatedly walked away from
+a safe tile as the route opened and closed. In the waiting variant the
+operator kept the load and waited in place when the obstruction was ahead.
+All three trials kept the reservation until delivery. The first two took
+an extra checkpoint at step 4 and the waiting variant at step 2, so these
+times describe individual trips.
+
+We loaded the waiting checkpoint on unmodified .161 without adding
+more smoke. The saved executor resumed in Holding with the four water
+and matching capacity. The operator delivered on step 10 after reload.
+The ending save showed four water, empty hands and no outstanding
+reservation for the tower.
+
+This covers a short interruption. Still test a save during Escaping,
+fire on the carrier's own tile, prolonged hunger and thirst, a lost
+destination, no refuge, failed reservation recovery, death and player
+control before considering general use. The [paired street check](../../scripts/qa/season/README.md#folktails-misting-tower)
+runs with the ordinary player package.
 
 ## Steam 1.1.2.9 component evidence
 

@@ -1703,6 +1703,17 @@ reservation in the saves. Compare the number of fire steps until the
 tank refills with the uninterrupted trip. A different return time alone
 doesn’t mean the load was lost.
 
+To check a route that changes **after pickup**, start both
+`mist.ts <refill-trial> return-clear` and
+`mist.ts <refill-trial> return-smoke` from that same loaded save.
+Run them separately and compare the trial directories with
+`python3 -B scripts/qa/season/mist.py compare CLEAR_TRIAL SMOKE_TRIAL`.
+The second run adds contaminated smoke at head height over the crossing
+for ten fire steps. The observer leaves paths, reservations and hours alone.
+The comparison checks the operator, stock, capacity and wind. It reports
+the delivery step and the number of unsafe position samples before delivery.
+A zero count cannot rule out exposure between samples.
+
 To test a working road, run `mist.ts <reload-trial> builders`. This adds
 20 logs to the empty eastern pile and orders a high priority dam west
 of the tower. The checkpoint must contain a carrier with logs reserved

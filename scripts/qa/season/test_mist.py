@@ -1,11 +1,25 @@
 from unittest import TestCase
 
 from mist import (Fallout, check_cleanup, confirm_delivery, hauling_legs, heat_window, passages,
-                  repeated, shift_response, warning_window, west_bank_job)
+                  repeated, return_trip, shift_response, warning_window, west_bank_job)
 from traffic import require_paths
 
 
 class MistTest(TestCase):
+    def test_operator_keeps_water_and_capacity_until_one_delivery(self):
+        rows = [{"return": str(i), "tick": str(i), "cargo": "4", "held": "4", "water": "0",
+                 "safe": "True", "smoke": "0", "staffed": "False"} for i in range(41)]
+        for row in rows[9:]:
+            row.update(cargo="0", held="0", water="4", staffed="True")
+        self.assertEqual(return_trip(rows, False), dict(delivered=9, unsafe=0, peak=0))
+        with self.assertRaisesRegex(ValueError, "Missing plume"):
+            return_trip(rows, True)
+        rows[3].update(smoke="6", safe="False")
+        self.assertEqual(return_trip(rows, True), dict(delivered=9, unsafe=1, peak=6))
+        for i, change in [(2, dict(held="0")), (5, dict(water="4")), (10, dict(cargo="4"))]:
+            with self.subTest(i=i), self.assertRaisesRegex(ValueError, "reservation"):
+                return_trip([*rows[:i], rows[i] | change, *rows[i + 1:]], True)
+
     def test_reloaded_cloud_cannot_spend_again_or_wait_for_the_next_shift(self):
         def sample(i):
             pulse = i in (0, 6, 15)

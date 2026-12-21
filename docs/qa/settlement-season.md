@@ -4710,6 +4710,22 @@ reserve during the trip allowed that delivery to finish. The tower
 held all four through another heat pulse and spent one when we lowered
 the reserve.
 
+#### Smoke after pickup
+
+On Mac Experimental .161 we ran the [return trip comparison](../../scripts/qa/season/README.md#folktails-misting-tower)
+from a day 80 save. The operator was already carrying four water with
+four spaces reserved at the empty tower. We left the district reserve
+at 200. In the second run we added contaminated smoke at head height
+on six road tiles for ten fire steps. The wind and starting save matched.
+
+Both trips delivered on step 9. In the smoke trial the operator
+crossed an unsafe tile on step 3. We saw no unsafe samples in the clear
+trial. Both ending saves at step 40 had the same operator back at the
+tower, four water in the tank, empty hands and no outstanding delivery.
+The departure check cannot protect a worker from a later change on the
+way home. A [separate experiment](../reference/carry-emergency-prototype.md#misting-tower-return-trip-on-mac-experimental-1129)
+tested waiting with the load. That behavior remains disabled for players.
+
 ### December 21 · Sharing drinking water during a fire
 
 On Mac Experimental .156 we replayed the same [hillside alarm](../../scripts/qa/season/README.md#a-tower-and-a-fire-bell-on-the-same-hill)
