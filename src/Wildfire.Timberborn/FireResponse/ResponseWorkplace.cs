@@ -24,8 +24,12 @@ internal static class ResponseWorkplace
     {
         // Both posts supply the destination. Honor the same emptying
         // check as the district's hauler picker before selecting a source.
-        if (!destination.GetComponent<IInventoryValidator>().ValidInventory ||
-            agent.GetComponent<GoodCarrier>().IsCarrying) return false;
+        return destination.GetComponent<IInventoryValidator>().ValidInventory && FreeToWalk(agent);
+    }
+
+    internal static bool FreeToWalk(BehaviorAgent agent)
+    {
+        if (agent.GetComponent<GoodCarrier>().IsCarrying) return false;
         var reserver = agent.GetComponent<GoodReserver>();
         return reserver.StockReservation.Inventory is null && reserver.CapacityReservation.Inventory is null;
     }

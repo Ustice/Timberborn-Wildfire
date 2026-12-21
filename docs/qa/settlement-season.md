@@ -4746,6 +4746,37 @@ residents still walked into the smoke on ordinary jobs and trips
 for their own needs. This trial does not establish that a route
 will stay clear after a worker sets out.
 
+### December 21 · Smoke between the lodge and the Fire Bell
+
+We continued the [hillside settlement](#december-20--four-unused-buckets-and-three-places-at-the-bell)
+with the Fire Bell holding three returned buckets. We restored volunteer
+permission at all 13 workplaces and switched off tank backup. We staged
+toxic smoke across a bend in the road through step 11 of the next shift
+and lit a dead pine at step 8. The bell entrance itself stayed clear
+during the keeper’s walk.
+
+On Mac .163 the keeper entered the smoke at step 8 on the way to wait
+inside the bell. The previous field already showed toxic smoke on that
+tile. With the entry check the keeper waited at the lodge. The selected
+bell offered **Show toxic smoke · Level 5**. The road cleared at 16,
+the keeper left at 17 and the bell was staffed at 22. Reloading at
+step 7 reproduced the warning, the wait and the same arrival.
+
+The delay cost the crew time. The first bucket hit the fire 28 steps
+after ignition on .163 and 39 steps after ignition in both new runs.
+Wind matched through shift step 114 and then diverged. At step 128
+the new uninterrupted run had five shore pickups, four throws and
+one full bucket. The reload had seven pickups, five throws and two
+deposits. These runs check accounting and the keeper’s departure.
+They do not establish identical later trips or fire losses.
+
+We reloaded the uninterrupted run at step 128 with one full bucket,
+a second volunteer waiting for intake credit and a third fetching
+water. We withdrew all workplace permissions. With the bell full,
+the loaded volunteer returned water to a tank by step 13. Its stock
+rose from 27 to 28 before the next drink. Over 80 steps there were
+no new bucket fills, throws or outstanding buckets at the end.
+
 ### December 21 · Fetching water through a forest fire
 
 We replayed the [day 80 hillside alarm](#december-20--a-fire-bell-and-a-misting-tower-on-the-same-hill)

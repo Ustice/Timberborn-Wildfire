@@ -6,7 +6,7 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
-- Wardens and Misting Tower operators check their route before heading to work. If smoke, heat or fire blocks the way, select the station or tower to find the hazard.
+- Fire Bell keepers, Wardens and Misting Tower operators check their route before heading to work. Select their workplace to find smoke, heat or fire blocking the way.
 
 - Misting Towers conserve water on crowded roads. When the middle tower can clear two smoky tiles on its own, the towers at either end can stay idle.
 - Smoke Fans running in sync now take turns on single and double gusts separately. This keeps a short fire from sending all its smoke down one street when both fans have work to do.

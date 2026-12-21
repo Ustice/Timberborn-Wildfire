@@ -168,7 +168,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
                     station.Staffing, report, returns)
                 : new BellState(closure, 0, 0, default, report, returns);
             var blocked = report.Standby == BellStandby.NoApproach && report.Crew == default && report.Pending == 0
-                ? station.Obstruction : report.Turnback?.Spot;
+                ? station.Obstruction : report.KeeperObstruction ?? report.Turnback?.Spot;
             _locator.Show(closure is null ? blocked : null);
             if (_displayed == state) return;
             _status.text = Describe(state);

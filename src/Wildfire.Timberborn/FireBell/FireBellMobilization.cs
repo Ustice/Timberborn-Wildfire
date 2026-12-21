@@ -181,6 +181,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         var standby = BrigadePanel.CurrentStandby(bell.Standby, bell.KeeperIssue, ResponseWorkplace.HasDistrict(bell.Workplace));
         return new(activity, standby, PendingCount(bell), burning)
         {
+            KeeperObstruction = standby == BellStandby.AwaitingKeeper ? bell.GetComponent<KeeperEntry>().Obstruction : null,
             FetchingTank = fetchingTank,
             Turnback = turnback,
             Incoming = pins is null ? 0 : IncomingBuckets(bell, pins).Count

@@ -33,11 +33,17 @@ internal readonly record struct BrigadeReport(BrigadeActivity Crew, BellStandby 
         burningTiles > 0 && Crew == default && Standby == BellStandby.Watching
             ? this with { Standby = BellStandby.Rechecking } : this;
 
-    // When the crew has its own message, keep the reason that the
-    // bell cannot call another volunteer on a separate line.
-    internal string? PostWarning => Crew != default && Standby is BellStandby.NoKeeper or
-        BellStandby.AwaitingKeeper or BellStandby.OffDuty or BellStandby.Disconnected
-            ? "Wildfire.FireBell." + Standby : null;
+    internal BlockedApproach? KeeperObstruction { get; init; } = null;
+
+    // Replace the generic arrival message while the road is blocked.
+    // If volunteers are still returning, retain their own line as well.
+    internal string? PostWarning => Standby switch
+    {
+        BellStandby.AwaitingKeeper when KeeperObstruction.HasValue => "Wildfire.FireBell.NoEntry",
+        BellStandby.NoKeeper or BellStandby.AwaitingKeeper or BellStandby.OffDuty or BellStandby.Disconnected
+            when Crew != default => "Wildfire.FireBell." + Standby,
+        _ => null
+    };
 }
 
 internal readonly record struct BrigadeActivity(int Fetching, int Delivering, int Returning, int WithWater = 0, int Detouring = 0)

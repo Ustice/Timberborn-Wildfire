@@ -49,6 +49,19 @@ public sealed class BrigadePanelTests
     }
 
     [Fact]
+    public void BlockedKeeperReplacesArrivalMessageAndPreservesReturningCrew()
+    {
+        var waiting = new BrigadeReport(default, BellStandby.AwaitingKeeper, 0, false);
+        Assert.Null(waiting.PostWarning);
+        var blocked = waiting with { KeeperObstruction = new(null, new(36.5, 12.5, 4)) };
+        Assert.Equal("Wildfire.FireBell.NoEntry", blocked.ForPanel(1).PostWarning);
+        var returning = blocked with { Crew = new(0, 0, 1, WithWater: 1) };
+        Assert.Equal("Wildfire.FireBell.NoEntry", returning.PostWarning);
+        Assert.Equal("Wildfire.FireBell.ReturningWithWater", returning.Crew.Message(returning.Standby, 0, false));
+        Assert.Null((blocked with { Standby = BellStandby.OffDuty }).PostWarning);
+    }
+
+    [Fact]
     public void OnlyASeparateCrewMessageNeedsAnExtraKeeperWarning()
     {
         var report = new BrigadeReport(default, BellStandby.NoKeeper, 1, false);

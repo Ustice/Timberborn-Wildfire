@@ -13,6 +13,7 @@ public sealed class FireBellConfigurator : Configurator
     protected override void Configure()
     {
         Bind<FireBellStation>().AsTransient();
+        Bind<KeeperEntry>().AsTransient();
         Bind<FireBellReturnsInitializer>().AsSingleton();
         Bind<FireBellRange>().AsTransient();
         Bind<BellPresentation>().AsTransient();
@@ -42,6 +43,7 @@ public sealed class FireBellConfigurator : Configurator
             builder.AddDecorator<FireBellStation, RemoveUnwantedStockWorkplaceBehavior>();
             builder.AddDecorator<FireBellStation, FireBellRange>();
             builder.AddDecorator<FireBellStation, BellPresentation>();
+            builder.AddDecorator<FireBellStation, KeeperEntry>();
             builder.AddDecorator<FireBellStation, WaitInsideIdlyWorkplaceBehavior>();
             builder.AddDecorator<Workplace, FireBrigadeWorkplace>();
             return builder.Build();
