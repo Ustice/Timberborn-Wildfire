@@ -218,6 +218,7 @@ Select a nearby Gatherer Flag. If you see “Find fertile ash”, click it
 to locate a loose deposit in the highlighted area. Two flags covering
 the same tiles should count the same ash while paused. Leave priority
 unset and watch a gatherer make consecutive trips in a burned grove.
+Try a patch with only dead, bare bushes and loose ash in range.
 “Nothing to do in range” should stay off between pickups. Try a
 specific ash priority to limit pickups to that grade. Both ash grades
 appear alongside berries and share 20 slots. If the flag is full,

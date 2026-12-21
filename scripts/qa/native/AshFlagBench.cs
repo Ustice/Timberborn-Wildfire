@@ -12,7 +12,10 @@ using Timberborn.InventorySystem;
 using Timberborn.Localization;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.Planting;
+using Timberborn.ReservableSystem;
 using Timberborn.TemplateSystem;
+using Timberborn.YielderFinding;
+using Timberborn.Yielding;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Core;
@@ -34,13 +37,44 @@ internal static class AshFlagBench
         var flag = new GameObject("Gatherer Flag");
         var crop = new GameObject("Carrot");
         var worker = new GameObject("Gatherer");
-        try { Check(root, flag, crop, worker); }
+        try
+        {
+            CheckPlantTurn(flag, crop);
+            Check(root, flag, crop, worker);
+        }
         finally
         {
             UnityEngine.Object.DestroyImmediate(flag);
             UnityEngine.Object.DestroyImmediate(crop);
             UnityEngine.Object.DestroyImmediate(worker);
         }
+    }
+
+    private static void CheckPlantTurn(GameObject flag, GameObject bush)
+    {
+        var range = new InRangeYielders(null, null);
+        var ash = new TimberbornFertileAshFieldWorkplaceBehavior(null);
+        Bind(flag, range, ash);
+        var fruit = new Yielder(null);
+        var plant = new LivingNaturalResource();
+        var reserve = new Reservable();
+        Bind(bush, fruit, plant, reserve);
+        Set(fruit, "<Reservable>k__BackingField", reserve);
+        Set(fruit, "_yield", new GoodAmount("Berries", 0));
+        var plants = (List<Yielder>)typeof(InRangeYielders).GetField("_yieldersInRange", Private).GetValue(range);
+        plants.Add(fruit);
+        Require(ash.HasPlantTargets(), "A living bush should keep its turn");
+        Set(plant, "<IsDead>k__BackingField", true);
+        var search = new ClosestYielderFinder(null).FindLivingYielder(null, 1, new[] { new ReachableYielder(fruit, 1) });
+        Require(search.NoYielderInRange && !ash.HasPlantTargets(), "A bare dead bush interrupted ash gathering");
+        Set(fruit, "_yield", new GoodAmount("Berries", 1));
+        Require(ash.HasPlantTargets(), "A remaining yield should keep its turn");
+        reserve.Reserve();
+        Require(!ash.HasPlantTargets(), "Berries already claimed by another worker interrupted ash gathering");
+        reserve.Unreserve();
+        Require(ash.HasPlantTargets(), "A released claim should restore the plant turn");
+        plants.Clear();
+        Require(!ash.HasPlantTargets(), "Clearing a bush left a stale plant turn");
     }
 
     private static BlockObject At(Vector3Int tile)

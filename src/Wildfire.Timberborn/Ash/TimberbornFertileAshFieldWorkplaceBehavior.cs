@@ -5,6 +5,7 @@ using Timberborn.BehaviorSystem;
 using Timberborn.BlockSystem;
 using Timberborn.Gathering;
 using Timberborn.InventorySystem;
+using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.WorkSystem;
 using Timberborn.EntitySystem;
 using UnityEngine;
@@ -99,9 +100,13 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         return YieldToGathering(executor.AdmissionStatus);
     }
 
-    private bool HasPlantTargets()
+    internal bool HasPlantTargets()
     {
-        bool found = GetComponent<InRangeYielders>().GetYielders(_plants);
+        // The range includes dead bushes. Timberborn's plant search reports
+        // no work if all it finds is dead growth without a remaining yield.
+        GetComponent<InRangeYielders>().GetYielders(_plants);
+        bool found = _plants.Exists(static plant => plant.IsYielding ||
+            plant.GetComponent<LivingNaturalResource>() is not { IsDead: true });
         _plants.Clear();
         return found;
     }

@@ -18,6 +18,10 @@ The storage fixture starts with a paid construction inventory and two empty good
 
 The tank check binds native stockpile inventories to three oil or biofuel tanks and a water control. It uses a Unity instance name for the saved material and the ordinary template for the panel. A reserved unit still warns but cannot be consumed. After release of the reservation, a complete fuel debit emits one flare at the paying cell and clears the warning. The fixture supplies fire deltas and checks receipts separately from compute and rendering.
 
+## Gatherer Flags after a fire
+
+The Unity flag check puts a bush in Timberborn's gathering range. A living bush or one with berries gets a turn between automatic ash pickups. An empty dead bush makes the native plant search report no work, so the worker checks for more ash first. Reserving the berries for another worker also skips the plant turn until the claim is released. The [settlement trial](../season/README.md#find-and-collect-ash-at-the-gatherer-flag) checks actual trips and the idle warning with an empty plant list.
+
 ## Workshop sparks
 
 The first session checks a finished workshop using native recipe, inventory, worker and pause components. The recipe has no inputs or products, and the worker ignores working hours to isolate fuel and staffing. A separate registry check visits eight workshops and 2,011 plants, then harvests trees and deletes a workshop. These checks cover eligibility and inspection order. They do not simulate production or ignite a live building.
