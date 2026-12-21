@@ -4935,6 +4935,27 @@ that an automatic fan will protect more workers or replace a safe detour.
 
 Replay with the [linked fan scenarios](../../scripts/qa/season/README.md#warehouse-fire-on-a-shared-wheel).
 
+### December 21 · Reloading a powered fan during the warehouse fire
+
+On Mac Experimental .164 we repeated the automatic run above and
+saved at fire tick 576. The warehouse was burning, the sensor read 4
+and the fan was on. The wheel supplied 315 of the 550 HP requested.
+The fan had saved 292 thousandths of a stroke. Builders had delivered
+four logs to the dam.
+
+We let the colony run to tick 598, then loaded a copy of that save
+and followed the same 22 steps. We left the sensor connected and
+added no smoke or new ignition. Both runs resumed at 57.3% power.
+At tick 593 the sensor dropped to 2, the fan switched off and demand
+fell to 500 HP. The reading reached zero one step later.
+
+The five air cells along the fan, the street and outlet hazards,
+the sensor, wheel supply and fan credit matched at every reading.
+Both saves ended with identical fire and transport fields, 898
+thousandths of a stroke, ten logs delivered and 89.8% progress on
+the Numbercruncher. Individual routes varied. Of 440 resident
+observations after the checkpoint, 40 differed in tile or presence.
+
 ### December 21 · Crossing fans on different shafts
 
 We replayed the [crossing tests](../../tests/Wildfire.Core.Tests/FireSimStepCoordinatorAirTests.cs)

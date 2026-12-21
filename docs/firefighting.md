@@ -39,7 +39,11 @@ Keep a water tank on the same side of the crossing as the tower. The operator ch
 
 Select a path to check for loose ash. Hover over the goods row to see when the next unit decays. A pile of three units is full. A full pile or ash of a different contamination level can stop more smoke from settling on that tile. A nearby Gatherer Flag can clear it. Check both ends of the path before relying on a clear crossing.
 
-As Iron Teeth, open **Power → Smoke Fan**. Give it at least two clear tiles and connect it to a power network. At 50 HP it pushes smoke at full speed. With less power it moves less smoke. The arrow marks the end of the air stream, up to seven tiles away. Walls and high water can shorten it. If the arrow disappears, select the fan to check for a blockage. Pause a fan with a blocked outlet to free up power.
+As Iron Teeth, open **Power → Smoke Fan**. Give it at least two clear tiles and connect it to a power network. At 50 HP it pushes smoke at full speed. With less power it moves less smoke.
+
+**Check the height.** A fan blows one level above its base. On level ground it moves smoke at head height, but [smoke at a Warden’s feet](qa/settlement-season.md#december-21--a-blocked-route-at-dawn) can still block the path. Check both levels in **Smoke** view. The fan leaves heat in place.
+
+The arrow marks the end of the air stream, up to seven tiles away. Walls and high water can shorten it. If the arrow disappears, select the fan to check for a blockage. Pause a fan with a blocked outlet to free up power.
 
 A fan can also stop when the machinery gets too hot. If you see **Closed: unsafe fire heat**, the fan stops drawing power until it cools. Leave it switched on to restart automatically. The arrow still shows where smoke will go when the fan restarts.
 
@@ -47,7 +51,9 @@ Aim across a busy path toward a spot beavers rarely cross. A Warden can take a s
 
 ### Using an Air Quality Sensor
 
-Place the sensor within two tiles of the crossing at path level. On a raised walkway, a sensor two levels below the path can miss smoke at head height. Connect it to the fan to free up power when the air clears.
+Place the sensor within two tiles of the crossing at path level. On a raised walkway, a sensor two levels below the path can miss smoke at head height.
+
+If the fan shares a wheel with a workshop, connect the sensor to the fan. The default **Smoke density** setting switches the fan on at 3 and frees up power when the reading drops below 3. In a [warehouse fire](qa/settlement-season.md#december-21--sharing-a-wheel-during-a-warehouse-fire), the workshop ran faster with this setup. We measured the same amount of smoke near the fan as when it ran continuously.
 
 The default **Smoke density** threshold can miss thin contaminated smoke. To catch it, try **Smoke contamination** at **1 or higher**. That setting ignores clean smoke.
 
