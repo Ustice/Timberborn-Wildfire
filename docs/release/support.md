@@ -1,8 +1,8 @@
 # Reporting a Wildfire problem
 
-For a private playtest, reply to the person who sent you the build. For a public report, [search existing issues](https://github.com/Ustice/Timberborn-Wildfire/issues) first. Use the [gameplay report](../../.github/ISSUE_TEMPLATE/bug.md) for problems during play or the [compatibility report](../../.github/ISSUE_TEMPLATE/compatibility.md) for installation and mod conflicts.
+For a private playtest, reply to the person who sent you the build. For a public report, [search existing issues](https://github.com/Ustice/Timberborn-Wildfire/issues) first. If you don’t find a match, open a [gameplay report](https://github.com/Ustice/Timberborn-Wildfire/issues/new?template=bug.md) for problems during play or a [compatibility report](https://github.com/Ustice/Timberborn-Wildfire/issues/new?template=compatibility.md) for installation and mod conflicts.
 
-**Keep saves and logs private.** Crop screenshots to the game and check for personal details. A shot of the selected building and nearby paths often explains more than a close-up of the fire. For a pause, include the game speed, population, what was burning and how often it happened.
+**Keep saves and logs private.** If a video won’t attach, describe the steps or add before and after screenshots. Crop them to the game and check for personal details. Include the selected building and nearby paths. For a pause, include the game speed, population, what was burning and how often it happened.
 
 ## Identify the build
 
