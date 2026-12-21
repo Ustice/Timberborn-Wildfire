@@ -4446,3 +4446,27 @@ source registered one band after every gust. The crossing still
 cleared in one step in both runs, and the short outlet readings
 matched. The measurements include wind and decay. They show where
 smoke moved along the street, without measuring total smoke on the map.
+
+### December 21 · A blocked route at dawn
+
+In an Iron Teeth settlement on Mac Experimental .147 we lit one dead
+oak after the shift ended. We left the work schedule, water, wind and
+smoke alone. The Warden Station had five water. The night warning
+said the Warden was off duty. Both Smoke Fans had stopped.
+
+We saved during the fire and compared the uninterrupted run with a
+reload. Both fans regained full power by step 56. At step 60 the
+station reported no safe approach. All five water stayed in stock.
+The oak ran out of fuel at step 68. In the 12 × 14 area around the
+oak, the last heat was at step 70 and the last smoke at 76 across
+the four levels we watched. The saved fire and transport fields on
+the entire map matched at steps 60 and 182. The uninterrupted run
+dispatched step 61 between two screen samples.
+
+On the candidate build we paused at step 60 and clicked **Show toxic
+smoke · Level 16**. The gold outline marked the tile two spaces from
+the oak. Its smoke density was one and contamination three. The air
+directly above was clear. Neither fan passed through the blocked cell.
+The outline remained visible in Smoke view, ignored clicks and cleared
+after five seconds while still paused. The fire and transport fields
+at this checkpoint still matched .147.

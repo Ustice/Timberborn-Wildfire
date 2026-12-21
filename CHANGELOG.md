@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- When a Fire Bell or Warden Station reports a blocked route, click the hazard button to outline the exact tile for five seconds. The Smoke Fan description now explains that it blows at head height.
+
 - When two Smoke Fans blow across the same tile, both keep clearing the rest of their air streams.
 
 - White bubbles follow the Warden’s foam spray from the nozzle to the fire. The second spray is plain water.

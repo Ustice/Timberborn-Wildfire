@@ -19,18 +19,20 @@ internal sealed class ApproachLocator
 {
     private readonly ILoc _loc;
     private readonly FireSafetyField _field;
-    private readonly Action<Vector3> _move;
+    private readonly WildfireCamera _camera;
+    private readonly ApproachOutline _outline = new();
     private BlockedApproach? _path;
     private RouteHazardSite? _shown;
     internal Button Button { get; }
 
-    internal ApproachLocator(ILoc loc, FireSafetyField field, Action<Vector3> move)
+    internal ApproachLocator(ILoc loc, FireSafetyField field, WildfireCamera camera)
     {
         _loc = loc;
         _field = field;
-        _move = move;
+        _camera = camera;
         Button = FirePanel.ActionButton(string.Empty, Focus);
         Button.name = "WildfireBlockedApproach";
+        Button.RegisterCallback<DetachFromPanelEvent>(_ => _outline.RemoveFromHierarchy());
         Button.style.display = DisplayStyle.None;
     }
 
@@ -38,7 +40,12 @@ internal sealed class ApproachLocator
     {
         _path = path;
         var site = path?.Inspect(_field);
-        if (site == _shown) return;
+        if (site == _shown)
+        {
+            _outline.Track(_camera);
+            return;
+        }
+        _outline.RemoveFromHierarchy();
         _shown = site;
         Button.style.display = site.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
         if (site is { } hit)
@@ -50,6 +57,6 @@ internal sealed class ApproachLocator
         var previous = _shown;
         Show(_path);
         if (_shown is { } hit && hit == previous)
-            _move(new Vector3(hit.X + .5f, hit.Z, hit.Y + .5f));
+            _outline.Focus(_camera, new Vector3(hit.X + .5f, hit.Z, hit.Y + .5f));
     }
 }

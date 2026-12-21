@@ -26,7 +26,7 @@ internal sealed partial class BucketWalkBench
             ["Wildfire.Brigade.ReturnWater"] = "Returning",
             ["Wildfire.Brigade.Blocked.Smoke"] = "Blocked by smoke"
         });
-        var panel = new BrigadeDutyFragment(loc, new BrigadeMarkers(null, null), NativeBench.Tips(loc));
+        var panel = new BrigadeDutyFragment(loc, new BrigadeMarkers(null), NativeBench.Tips(loc));
         var root = panel.InitializeFragment();
         panel.ShowFragment(runner);
         var reason = root.Q<Label>("WildfireBlockedThrow");

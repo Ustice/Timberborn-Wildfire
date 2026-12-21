@@ -68,7 +68,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         _showVolunteer = FirePanel.ActionButton(_loc.T("Wildfire.FireBell.ShowVolunteer"), ShowVolunteer);
         _showVolunteer.name = "WildfireShowVolunteer";
         _root.Add(_showVolunteer);
-        _locator = new(_loc, _field, _camera.Focus);
+        _locator = new(_loc, _field, _camera);
         _root.Add(_locator.Button);
         _volunteers = AddToggle("Wildfire.FireBell.Volunteers");
         _volunteers.RegisterValueChangedCallback(change => _donor?.SetVolunteers(change.newValue));
@@ -117,6 +117,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         _bank.Show(null);
         _displayed = null;
         _shownWorkplace = null;
+        _locator.Show(null);
         _backup.Reset();
         _bell = entity.GetComponent<FireBellStation>();
         _status.style.display = _bell ? DisplayStyle.Flex : DisplayStyle.None;

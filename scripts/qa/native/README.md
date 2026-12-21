@@ -175,8 +175,9 @@ The [large fire check](ApproachLocatorBench.cs) puts 32 flames three levels abov
 
 The [route locator](ApproachLocatorBench.cs) compares a blocked crossing
 with a graph missing a connection. It dispatches UI Toolkit submit events
-and records camera requests on a test callback. Tainted smoke overhead
-and heat at the feet must give different destinations. Changing the hazard
+and checks Timberborn’s camera target, cutaway and tile outline. The
+outline must ignore clicks and disappear if the player lowers the cutaway.
+Tainted smoke overhead and heat at the feet must give different destinations. Changing the hazard
 between display and input must refresh the label before any camera move.
 Clearing smoke, exhausting the target and disconnecting a route must
 leave no misleading destination. The Fire Bell panel also receives the

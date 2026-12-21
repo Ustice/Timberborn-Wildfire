@@ -1,5 +1,7 @@
 using Timberborn.Common;
 using Timberborn.CameraSystem;
+using Timberborn.UILayoutSystem;
+using Timberborn.LevelVisibilitySystem;
 using Timberborn.InventorySystem;
 using Timberborn.EnterableSystem;
 using Timberborn.GameDistricts;
@@ -81,8 +83,9 @@ internal static class ApproachLocatorBench
         board.Air[head] = new WildfireTransportFieldState(0, 1, 2, 0, 0, false).Pack();
         var field = board.Field(new NativeResourceCoordinator(), graph.Connect(lane));
         var targets = new WardenTargetSelector(field);
-        var moves = new List<Vector3>();
-        var locator = new ApproachLocator(loc, field, moves.Add);
+        var (camera, levels, focus) = CreateCamera(root);
+        var locator = new ApproachLocator(loc, field, focus);
+        VisualElement Outline() => root.Q("WildfireBlockedTile");
         var button = locator.Button;
         root.Add(button);
         void Click()
@@ -101,22 +104,30 @@ internal static class ApproachLocatorBench
         locator.Show(bell);
         Require(button.text == "Tainted 2" && button.style.display == DisplayStyle.Flex, "Wrong smoke or level");
         Click();
-        Require(moves.Single() == new Vector3(3.5f, 2, 4.5f), "Did not visit the head cell");
+        var overhead = new Vector3(3.5f, 2, 4.5f);
+        Require(camera.Target == overhead && levels.MaxVisibleLevel == 2 &&
+            Outline()?.pickingMode == PickingMode.Ignore, "Did not mark the head cell");
+        levels.SetMaxVisibleLevel(1);
+        locator.Show(bell);
+        Require(Outline() == null && levels.MaxVisibleLevel == 1, "Kept a hidden marker or raised the cutaway");
+        Click();
+        Require(Outline() != null, "Did not mark the cell on the next visit");
         board.Air[head] = 0;
         board.Cells[foot] = PackedCell.Pack(0, 3, 0, 0, 0, 0);
         Click();
-        Require(moves.Count == 1 && button.text == "Heat 1", "Chased an old plume");
+        Require(camera.Target == overhead && button.text == "Heat 1" && Outline() == null, "Chased an old plume");
         Click();
-        Require(moves.Count == 2 && moves.Last() == lane[3], "Did not visit the hot foot cell");
+        Require(camera.Target == lane[3] && Outline() != null, "Did not visit the hot foot cell");
         board.Cells[foot] = 0;
         Click();
-        Require(moves.Count == 2 && button.style.display == DisplayStyle.None, "Kept a clear route marker");
+        Require(Outline() == null && button.style.display == DisplayStyle.None, "Kept a clear route marker");
         board.Air[head] = new WildfireTransportFieldState(0, 3, 0, 0, 0, false).Pack();
         locator.Show(warden.Obstruction);
         Require(button.text == "Smoke 2", "Missing clean smoke");
         board.Cells[fire] = 0;
         Click();
-        Require(moves.Count == 2 && button.style.display == DisplayStyle.None, "Chased an extinguished target");
+        Require(camera.Target == lane[3] && Outline() == null && button.style.display == DisplayStyle.None,
+            "Chased an extinguished target");
         var isolated = board.Field(new NativeResourceCoordinator(),
             graph.Connect(lane.Where((_, i) => i != 3)));
         var unreachable = new WardenTargetSelector(isolated);
@@ -224,9 +235,7 @@ internal static class ApproachLocatorBench
         view.Button.RemoveFromHierarchy();
     }
 
-    // Bind the actual fragment and CameraService with a supplied station
-    // report. A selected station can change messages without being reselected.
-    private static void CheckBell(VisualElement root, ILoc loc, FireSafetyField field, BlockedApproach report)
+    private static (CameraService, ILevelVisibilityService, WildfireCamera) CreateCamera(VisualElement root)
     {
         var map = new MapSize(null, null);
         Set(map, "<TerrainSize>k__BackingField", new Vector3Int(9, 9, 5));
@@ -234,15 +243,26 @@ internal static class ApproachLocatorBench
         Set(camera, "_mapSize", map);
         var spec = typeof(CameraService).Assembly.GetType("Timberborn.CameraSystem.CameraServiceSpec", true);
         Set(camera, "_cameraServiceSpec", Activator.CreateInstance(spec, true));
+        var levels = AlertBench.Levels(map, 1);
+        var layout = Empty<UILayout>();
+        var container = new VisualElement();
+        root.Add(container);
+        Set(layout, "_absoluteItems", container);
+        return (camera, levels, new WildfireCamera(camera, levels, layout));
+    }
+
+    // Bind the actual fragment and CameraService with a supplied station
+    // report. A selected station can change messages without being reselected.
+    private static void CheckBell(VisualElement root, ILoc loc, FireSafetyField field, BlockedApproach report)
+    {
+        var (camera, levels, view) = CreateCamera(root);
         var targets = new WardenTargetSelector(field);
         var crew = new FireBellMobilization(new FireBellRoster(), field, targets, null, null,
             new NativeResourceCoordinator());
         var host = new GameObject("Bell panel");
         var keeper = new GameObject("Bell keeper");
-        var levels = AlertBench.Levels(map, 1);
-        var view = new WildfireCamera(camera, levels);
-        var fragment = new FireBellPreparationFragment(loc, crew, field, view, targets, null, new BrigadeMarkers(null, null),
-            new ResourceMarker(null, null, view), Tips(loc));
+        var fragment = new FireBellPreparationFragment(loc, crew, field, view, targets, null, new BrigadeMarkers(view),
+            new ResourceMarker(null, view), Tips(loc));
         var panel = fragment.InitializeFragment();
         root.Add(panel);
         try
@@ -332,7 +352,7 @@ internal static class ApproachLocatorBench
             Expect("Returns 1/3");
             staff.Add(worker);
             Expect("On the way");
-            var duty = new BrigadeDutyFragment(loc, new BrigadeMarkers(null, null), NativeBench.Tips(loc));
+            var duty = new BrigadeDutyFragment(loc, new BrigadeMarkers(view), NativeBench.Tips(loc));
             var selected = duty.InitializeFragment();
             root.Add(selected);
             duty.ShowFragment(worker);
@@ -412,7 +432,8 @@ internal static class ApproachLocatorBench
             Require(camera.Target == new Vector3(3.5f, 2, 4.5f), $"Wrong camera target {camera.Target}");
             station.Obstruction = null;
             fragment.UpdateFragment();
-            Require(show.style.display == DisplayStyle.None, "Unchanged status held a stale location");
+            Require(show.style.display == DisplayStyle.None && root.Q("WildfireBlockedTile") == null,
+                "Unchanged status held a stale location");
             station.Obstruction = report;
             station.Standby = BellStandby.NoShore;
             fragment.UpdateFragment();

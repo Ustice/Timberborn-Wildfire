@@ -68,7 +68,7 @@ internal static class AlertBench
         Set(camera, "_cameraServiceSpec", FormatterServices.GetUninitializedObject(
             typeof(CameraService).Assembly.GetType("Timberborn.CameraSystem.CameraServiceSpec", true)));
         var levels = Levels(map, 0);
-        var view = new WildfireCamera(camera, levels);
+        var view = new WildfireCamera(camera, levels, layout);
         var focus = new TimberbornPlayerFireAlertCameraFocus(layout, view, notifications);
         var sink = new TimberbornPlayerFireAlertSink(focus, new UnityTimberbornFireLogSink());
         var grid = new FireGrid(12, 12, 4);

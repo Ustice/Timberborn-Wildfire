@@ -48,7 +48,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         _fires = new(_loc, _targets, () => _station is { Finished: true } post && post && post.Access.Accesses.Count > 0
             ? post.Access.Accesses[0] : null, WardenTargetSelector.ResponseRange, _camera.Focus);
         _root.Add(_fires.Button);
-        _locator = new(_loc, _field, _camera.Focus);
+        _locator = new(_loc, _field, _camera);
         _root.Add(_locator.Button);
         _reason = AddLabel();
         _tank = AddLabel();
@@ -75,6 +75,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
 
     public void ShowFragment(BaseComponent entity)
     {
+        _locator.Show(null);
         _station = entity.GetComponent<WardenStation>();
         UpdateFragment();
     }

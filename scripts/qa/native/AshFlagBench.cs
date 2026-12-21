@@ -119,7 +119,7 @@ internal static class AshFlagBench
         ash.SyncFromTransportFields(1, board.Air);
         var center = new Vector3Int(1, 3, 1);
         Require(runtime.SurveyAsh(center, range.GetRange(), null) is { Protected: 2, Fertile: 0, Tainted: 0 }, "Expected fertilizer under a living plant");
-        var panel = new AshHarvestFragment(words, resources, runtime, new ResourceMarker(null, null, null), Tips(words), null);
+        var panel = new AshHarvestFragment(words, resources, runtime, new ResourceMarker(null, null), Tips(words), null);
         var view = panel.InitializeFragment();
         root.Add(view);
         panel.ShowFragment(output);
@@ -179,7 +179,7 @@ internal static class AshFlagBench
             hands, reserver, bag, stock, new Inventories(), Empty<EntityComponent>());
         ConfigureStorage(stock, goods, "FertileAsh", FertilizerSatchel.InventoryName);
         bag.InitializeInventory(stock);
-        var equipment = new BrigadeDutyFragment(words, new BrigadeMarkers(null, null), NativeBench.Tips(words));
+        var equipment = new BrigadeDutyFragment(words, new BrigadeMarkers(null), NativeBench.Tips(words));
         var panelHost = new VisualElement();
         var freight = new Label("Carrying: nothing") { name = "GoodCarrierFragment" };
         panelHost.Add(freight);

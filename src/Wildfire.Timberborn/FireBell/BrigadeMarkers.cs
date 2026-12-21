@@ -1,7 +1,6 @@
 using Timberborn.CharacterModelSystem;
-using Timberborn.LevelVisibilitySystem;
-using Timberborn.UILayoutSystem;
 using UnityEngine;
+using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.FireBell;
 
@@ -9,17 +8,12 @@ namespace Wildfire.Timberborn.FireBell;
 // only their own bucket. No marker is a status or a selection target.
 public sealed class BrigadeMarkers
 {
-    private readonly UILayout _layout;
-    private readonly ILevelVisibilityService _levels;
+    private readonly WildfireCamera _camera;
     private readonly List<BucketPin> _pins = new(FireBellStation.BrigadeLimit);
     private readonly List<(BorrowedDutyExecutor Actor, BucketDuty Duty)> _crew = new(FireBellStation.BrigadeLimit);
     private int _attached;
 
-    public BrigadeMarkers(UILayout layout, ILevelVisibilityService levels)
-    {
-        _layout = layout;
-        _levels = levels;
-    }
+    public BrigadeMarkers(WildfireCamera camera) => _camera = camera;
 
     internal bool HasVolunteer => _crew.Count != 0;
 
@@ -47,11 +41,7 @@ public sealed class BrigadeMarkers
     {
         if (index == _pins.Count) _pins.Add(new());
         var pin = _pins[index];
-        if (pin.parent is null)
-        {
-            _layout.AddAbsoluteItem(pin);
-            pin.parent?.parent?.Insert(0, pin);
-        }
+        _camera.AddMapMarker(pin);
         _attached = Math.Max(_attached, index + 1);
         return pin;
     }
@@ -71,7 +61,7 @@ public sealed class BrigadeMarkers
             var model = actor.GetComponent<CharacterModel>();
             if (!model || !model.Model || !model.Model.gameObject.activeInHierarchy || !camera) continue;
             var feet = model.Position;
-            if (feet.y > _levels.MaxVisibleLevel) continue;
+            if (!_camera.IsVisible(feet)) continue;
             var point = camera.WorldToViewportPoint(feet + Vector3.up * .72f);
             if (point.z <= 0 || point.x is < 0 or > 1 || point.y is < 0 or > 1) continue;
             if (Pin(count).parent is not { } parent) break;

@@ -1,5 +1,4 @@
 using Timberborn.AssetSystem;
-using Timberborn.UILayoutSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -9,7 +8,6 @@ namespace Wildfire.Timberborn.FireSafety;
 // to clicks, even above a dense tree canopy.
 public sealed class ResourceMarker
 {
-    private readonly UILayout _layout;
     private readonly IAssetLoader _assets;
     private readonly WildfireCamera _camera;
     private readonly VisualElement _pin;
@@ -17,9 +15,8 @@ public sealed class ResourceMarker
     private readonly VisualElement _tip;
     private Vector3 _target;
 
-    public ResourceMarker(UILayout layout, IAssetLoader assets, WildfireCamera camera)
+    public ResourceMarker(IAssetLoader assets, WildfireCamera camera)
     {
-        _layout = layout;
         _assets = assets;
         _camera = camera;
         _pin = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -52,12 +49,7 @@ public sealed class ResourceMarker
         var style = _pin.style;
         style.borderLeftColor = style.borderRightColor = style.borderTopColor = style.borderBottomColor = trim;
         _tip.style.backgroundColor = trim;
-        if (_pin.parent == null)
-        {
-            _layout.AddAbsoluteItem(_pin);
-            // Leave the pin in the native overlay if the layout has no outer layer.
-            _pin.parent?.parent?.Insert(0, _pin);
-        }
+        _camera.AddMapMarker(_pin);
         _camera.Focus(target);
         Track();
     }
