@@ -64,12 +64,48 @@ and matching capacity. The operator delivered on step 10 after reload.
 The ending save showed four water, empty hands and no outstanding
 reservation for the tower.
 
-This covers a short interruption. Still test a save during Escaping,
-fire on the carrier's own tile, prolonged hunger and thirst, a lost
-destination, no refuge, failed reservation recovery, death and player
-control before considering general use. The [paired street check](../../scripts/qa/season/README.md#folktails-misting-tower)
-runs with the ordinary player package.
+The [paired street check](../../scripts/qa/season/README.md#folktails-misting-tower)
+runs with the ordinary player package. The following trials start from
+a saved emergency. Ordinary play still cannot initiate one.
+
+### Thirst while waiting for the road to reopen
+
+We used the waiting checkpoint above on Mac .161. Removing just the
+operator's capacity reservation from a disposable copy let us test the
+district picker in a settlement. It reserved four spaces in a nearby
+water tank. On step 3 the tank went from 20 to 24, the operator's hands
+were empty and the tower was still empty. The original tower still
+existed, so this covers a missing reservation but leaves demolition open.
+
+We then kept the original reservation and set the operator's starting
+thirst points to 0.008. We heated the crossing and added contaminated
+smoke for 42 steps. Each run used the same save and 58 wind readings.
+
+| Outcome | Saved emergency on .161 | Private return to storage |
+| --- | --- | --- |
+| Thirst became critical | Step 14 | Step 14 |
+| Left the waiting spot | Step 49 | Step 15 |
+| Delivered four water | Step 58 at the tower | Step 18 at a water tank |
+| Thirst recovered | Still critical at step 58 | Step 18 |
+
+The private build tried returning the water to district storage only
+when a critical need coincided with a blocked tower delivery. Six spaces
+in the tank were already reserved. The operator reserved the last four.
+In a repeat with stock events enabled we saw a single deposit of four
+followed by three one-unit withdrawals for drinking. Sampling only the net change would hide most
+of the delivery.
+
+**The return to storage did not keep the worker safe.** After drinking,
+the beaver walked toward a Gatherer Flag empty-handed. In both private
+runs the beaver occupied unsafe tiles at steps 22 and 23. The repeat identified
+`WaitInsideIdlyWorkplaceBehavior` and `WalkInsideExecutor`. Check the
+next workplace trip separately from the delivery. A test ending with
+empty hands would have missed the crossing.
+
+Keep new admissions disabled. Still test a save during escape, fire on
+the carrier's own tile, hunger, demolition, blocked storage, loss of the
+last refuge, death and player control before considering general use.
 
 ## Steam 1.1.2.9 component evidence
 
-The [three-process Unity check](../../scripts/qa/native/README.md) verifies native behavior serialization, executor identity, outstanding delivery capacity, hands and one eventual depot credit across reloads. The separate walk test exercises route rejection inside the native callback and the late mover after a clean stop. Both use supplied components. A second branch omits the depot on load and confirms that hands retain the cargo. An eligible substitute supplied by the test gets one reservation, survives another reload and receives exactly one Water. No eligible candidate and stale eligibility both leave the stock alone. A fault injected after reservation blocks saving. District selection, route planning and end-to-end movement still need settlement trials.
+The [three-process Unity check](../../scripts/qa/native/README.md) verifies native behavior serialization, executor identity, outstanding delivery capacity, hands and one eventual depot credit across reloads. The separate walk test exercises route rejection inside the native callback and the late mover after a clean stop. Both use supplied components. A second branch omits the depot on load and confirms that hands retain the cargo. An eligible substitute supplied by the test gets one reservation, survives another reload and receives exactly one Water. No eligible candidate and stale eligibility both leave the stock alone. A fault injected after reservation blocks saving. The missing-reservation trial above extends this check to district selection and delivery in a settlement.

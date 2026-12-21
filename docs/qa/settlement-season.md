@@ -3948,6 +3948,21 @@ before the second plume, so keeping a worker at the tower still left a
 need for gathering. The denominators differ because beavers moved
 differently. These are observations of exposure, not injury counts.
 
+We repeated the [two-plume comparison](../../scripts/qa/season/README.md#folktails-misting-tower)
+on Mac Experimental .161. Both columns matched, including the street
+sample counts. The traffic observer also checked all 20 residents over
+36 steps, including the four before the plumes. It compared each arrival
+tile against the preceding field, even when a beaver moved several tiles.
+
+The staffed run had five moves from clear ground into existing contaminated
+smoke, all during deliveries. The sensor run had six during deliveries
+and one while walking inside to wait at work. At tick 16366 the latter
+worker reached (27, 27, 3) from clear ground. Both the tile and the end
+of the path were already smoky at the previous reading. This happened
+with ordinary native movement, independently of the [private water
+return experiment](../reference/carry-emergency-prototype.md#thirst-while-waiting-for-the-road-to-reopen).
+These samples cannot establish whether a safer route existed.
+
 ### December 20 · Clearing fallout between plumes
 
 On Mac Experimental .129 we reloaded the staffed tower after the two
