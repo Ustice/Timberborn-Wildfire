@@ -65,18 +65,21 @@ public sealed partial class FireSafetyField
 
     // A native carrier can use different entrances and different paths on
     // the two legs. Check both before reserving stock or starting a trip.
-    internal bool SafeSupplyTrip(Vector3 start, Accessible source, Accessible destination)
+    internal bool SafeSupplyTrip(Vector3 start, Accessible source, Accessible destination, out WalkPoint? obstruction)
     {
+        obstruction = null;
         if (!source.ValidAccessible || !destination.ValidAccessible || !TryObserve(out var field)) return false;
-        if (!ClearLeg(start, source)) return false;
+        if (!ClearLeg(start, source, out obstruction)) return false;
         var pickup = _path.Count == 0 ? start : _path[_path.Count - 1].Position;
-        return ClearLeg(pickup, destination);
+        return ClearLeg(pickup, destination, out obstruction);
 
-        bool ClearLeg(Vector3 from, Accessible to)
+        bool ClearLeg(Vector3 from, Accessible to, out WalkPoint? blocked)
         {
+            blocked = null;
             _path.Clear();
             CountPathQuery();
-            return to.FindPathUnlimitedRange(from, _path, out _) && CheckInstalledPath(field, from, _path, false);
+            return to.FindPathUnlimitedRange(from, _path, out _) &&
+                CheckInstalledPath(field, from, _path, false, out blocked);
         }
     }
 
@@ -135,14 +138,19 @@ public sealed partial class FireSafetyField
     }
 
     public bool SafeInstalledPath(Vector3 start, IEnumerable<PathCorner> path, bool escaping) =>
-        TryObserve(out var field) && CheckInstalledPath(field, start, path, escaping);
+        TryObserve(out var field) && CheckInstalledPath(field, start, path, escaping, out _);
 
     internal static bool CheckInstalledPath(FireFieldObservation field, Vector3 start,
-        IEnumerable<PathCorner> path, bool escaping)
+        IEnumerable<PathCorner> path, bool escaping, out WalkPoint? obstruction)
     {
+        obstruction = null;
         var walk = new FireWalk(Hazards(field), Point(start), escaping);
         foreach (var corner in path)
-            if (!walk.Advance(Point(corner.Position))) return false;
+        {
+            if (walk.Advance(Point(corner.Position))) continue;
+            obstruction = walk.Obstruction;
+            return false;
+        }
         return walk.CanStop;
     }
 

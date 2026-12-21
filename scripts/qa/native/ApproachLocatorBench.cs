@@ -128,6 +128,14 @@ internal static class ApproachLocatorBench
         Click();
         Require(camera.Target == lane[3] && Outline() == null && button.style.display == DisplayStyle.None,
             "Chased an extinguished target");
+        // The same smoke can still block an operator bringing water back.
+        locator.Show(new BlockedApproach(null, FireSafetyField.Point(lane[3])));
+        Click();
+        Require(camera.Target == overhead && button.text == "Smoke 2" && Outline() != null,
+            "Missed a refill hazard after the last fire went out");
+        locator.Show(null);
+        Require(Outline() == null && button.style.display == DisplayStyle.None,
+            "Kept the refill hazard after the operator found another supply");
         var isolated = board.Field(new NativeResourceCoordinator(),
             graph.Connect(lane.Where((_, i) => i != 3)));
         var unreachable = new WardenTargetSelector(isolated);

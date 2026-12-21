@@ -88,6 +88,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         Finished = false;
         LastDemand = MistDemand.None;
         RefillBlocked = false;
+        RefillObstruction = null;
         Tank.Disable();
     }
 
@@ -129,6 +130,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
 
     internal bool Holding => Reserve > 0 && Surplus(1) == 0;
     internal bool RefillBlocked { get; private set; }
+    internal BlockedApproach? RefillObstruction { get; private set; }
     internal bool Supplied => Staffed && Tank.HasUnreservedStock(WardenEquipment.Bucket);
 
     // Only the latest strip survey informs the panel. A save restores real
@@ -155,6 +157,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         // Use normal carrier reservations. A beaver out fetching water cannot spray.
         const string water = WardenEquipment.WaterId;
         RefillBlocked = false;
+        RefillObstruction = null;
         if (Online && Tank.AmountInStock(water) == 0 && ResponseWorkplace.CanFetchSupplies(agent, Tank))
         {
             int missing = Capacity - Tank.ReservedCapacity(water);
@@ -174,8 +177,14 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         if (!access || !district) return false;
         var picker = district.GetComponent<DistrictInventoryPicker>();
         var start = agent.GetComponent<Navigator>().CurrentAccessOrPosition();
-        bool Safe(Inventory stock) => stock.GetEnabledComponent<Accessible>() is { } from &&
-            _field.SafeSupplyTrip(start, from, access);
+        WalkPoint? rejected = null;
+        bool Safe(Inventory stock)
+        {
+            if (stock.GetEnabledComponent<Accessible>() is not { } from) return false;
+            if (_field.SafeSupplyTrip(start, from, access, out var obstruction)) return true;
+            rejected ??= obstruction;
+            return false;
+        }
 
         // Keep the ordinary case to one round trip. Only check other
         // sources if the closest one would lead the operator into danger.
@@ -184,7 +193,13 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         if (!nearest) return false;
         var source = Safe(nearest) ? nearest : picker.ClosestInventoryWithStock(access, water,
             stock => stock != nearest && OpenSource(stock) && Safe(stock));
-        if (!source) return false;
+        if (!source)
+        {
+            // Keep one example only if no other source worked. Never run
+            // another path search or save an old hazard in the panel.
+            if (rejected is { } foot) RefillObstruction = new(null, foot);
+            return false;
+        }
 
         // Native limited carrying has no source filter. Match its exact
         // reservation so neither later stock changes nor lifting capacity

@@ -97,7 +97,9 @@ Both factions need safe access, finite water, sensible retreat and a way to retu
 
 **Off-duty wandering.** When Timberborn chooses a random outdoor stroll, check the path before the first step and check the remaining walk as conditions change. Cut short an idle wait in dangerous heat or smoke. An exposed beaver can try a nearby exit with one turn. A brief stretch of warm air is allowed on the way out. Never plan through a new flame or back into danger after reaching safety. If there is no exit, try again as conditions change. Work, deliveries, entry into buildings and trips to satisfy needs keep their own rules.
 
-**Finding a blocked route.** Select the Fire Bell or Warden Station. If a path to a throwing position crosses a hazard, a button names one hazard and its level. Click it to check again and outline that tile in gold for up to five seconds. The outline disappears when the hazard changes, the fire goes out, you lower the cutaway below the hazard or you leave the panel. A disconnected path alone gives no location.
+**Finding a blocked route.** Select the Fire Bell or Warden Station. If a path to a throwing position crosses a hazard, a button names one hazard and its level. Click it to check again and outline that tile in gold for up to five seconds. The outline disappears when the hazard changes, the target fire goes out, you lower the cutaway below the hazard or you leave the panel. A disconnected path alone gives no location.
+
+The Misting Tower uses the same button when the operator cannot refill. Either leg of the trip can supply an example. Finding another source clears it. Smoke can still block a refill after the last flame goes out, so the tower checks the hazard independently of any fire. The panel reuses the rejected walk without searching for a path.
 
 Check the height before placing a Smoke Fan. In the [overnight oak fire](qa/settlement-season.md#december-21--a-blocked-route-at-dawn), the Warden found toxic smoke at ground level. A fan built on the same level as the path blows over that smoke.
 

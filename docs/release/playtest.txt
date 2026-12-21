@@ -85,6 +85,11 @@ drinking water. Contaminated smoke leaves contaminated ash. Select a
 path to check the amount. Keep it selected as gatherers clear the road.
 Can workers cross in both directions before and after cleanup?
 
+If the tower says “No safe route to water”, look for a button showing
+a hazard and its level. Click it. Does the outline mark heat, flames
+or smoke on the way to water or back? Does it clear when the route
+opens again? A disconnected path alone won’t show a hazard.
+
 As Iron Teeth, try Power → Smoke Fan. Connect it to a wheel and aim the
 arrow across a path toward open ground. Watch Smoke view with the fan
 running, then pause the fan. Can beavers cross in both directions?

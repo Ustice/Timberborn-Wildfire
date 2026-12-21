@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- If a Misting Tower operator can’t reach water and get back safely, click the hazard button to see where heat, flames or smoke blocked the trip.
+
 - Two Smoke Fans running at quarter power now take turns moving smoke at a crossing. Previously, one fan could win every gust.
 
 - Warden Stations with water in stock can request foam before reaching their water target if the district runs out of unreserved water.

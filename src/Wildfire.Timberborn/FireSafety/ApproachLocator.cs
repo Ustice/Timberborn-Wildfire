@@ -7,10 +7,12 @@ namespace Wildfire.Timberborn.FireSafety;
 
 // One example from an actual rejected walk. The field may have changed
 // since the last job offer, so never preserve a smoke or heat reading here.
-internal readonly record struct BlockedApproach(int FireCell, WalkPoint Foot)
+// A refill has no target fire. Lingering smoke alone can stop the operator.
+internal readonly record struct BlockedApproach(int? FireCell, WalkPoint Foot)
 {
     internal RouteHazardSite? Inspect(FireSafetyField field) =>
-        field.ResponseEnabled && field.TryObserve(out var current) && current.CanSuppress(FireCell)
+        field.ResponseEnabled && field.TryObserve(out var current) &&
+            (FireCell is not int fire || current.CanSuppress(fire))
             ? FireSafetyField.Hazards(current).Inspect(Foot)
             : null;
 }

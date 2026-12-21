@@ -17,6 +17,10 @@ public sealed class MistFragment : IEntityPanelFragment
     private readonly VisualElementLoader _views;
     private readonly ITooltipRegistrar _tips;
     private readonly SupplyRows _supplies;
+    private readonly FireSafetyField _field;
+    private readonly WildfireCamera _camera;
+    private ApproachLocator _locator = null!;
+    private bool _showRefill;
     private MistTower? _tower;
     private VisualElement _root = null!;
     private Label _reserve = null!, _status = null!;
@@ -26,12 +30,15 @@ public sealed class MistFragment : IEntityPanelFragment
     private int _shownReserve;
     private string _statusHelp = "Wildfire.MistTower.ReserveHelp";
 
-    public MistFragment(ILoc loc, VisualElementLoader views, ITooltipRegistrar tips, InformationalRowsFactory rows)
+    public MistFragment(ILoc loc, VisualElementLoader views, ITooltipRegistrar tips, InformationalRowsFactory rows,
+        FireSafetyField field, WildfireCamera camera)
     {
         _loc = loc;
         _views = views;
         _tips = tips;
         _supplies = new(rows);
+        _field = field;
+        _camera = camera;
     }
 
     public VisualElement InitializeFragment()
@@ -54,6 +61,8 @@ public sealed class MistFragment : IEntityPanelFragment
         _root.Add(_slider);
         _root.Add(_supplies.Root);
         _root.Add(_status);
+        _locator = new(_loc, _field, _camera);
+        _root.Add(_locator.Button);
         _tips.Register(_reserve, () => _loc.T("Wildfire.MistTower.ReserveHelp"));
         _tips.Register(_status, () => _loc.T(_statusHelp));
         _tips.Register(_supplies.Root, () => _loc.T("Wildfire.MistTower.TankHelp"));
@@ -63,6 +72,7 @@ public sealed class MistFragment : IEntityPanelFragment
 
     public void ShowFragment(BaseComponent entity)
     {
+        _locator.Show(null);
         _tower = entity.GetComponent<MistTower>();
         _shownReserve = -1;
         _ashWarningUntil = 0;
@@ -72,11 +82,18 @@ public sealed class MistFragment : IEntityPanelFragment
     public void UpdateFragment()
     {
         if (_tower is null || !_tower) { ClearFragment(); return; }
+        RefreshStatus(_tower);
+        // Track the map outline every frame, independently of the stock check.
+        _locator.Show(_showRefill ? _tower.RefillObstruction : null);
+    }
+
+    private void RefreshStatus(MistTower tower)
+    {
         // Reflect edits immediately. Only the selected panel samples district
         // stock on this clock. Refilling and spraying always check live stock.
-        if (_shownReserve != _tower.Reserve)
+        if (_shownReserve != tower.Reserve)
         {
-            _shownReserve = _tower.Reserve;
+            _shownReserve = tower.Reserve;
             _reserve.text = _loc.T("Wildfire.MistTower.Reserve", _shownReserve);
             _slider.UpdateValuesWithoutNotify(_shownReserve, 0, MistTower.MaxReserve);
         }
@@ -84,23 +101,23 @@ public sealed class MistFragment : IEntityPanelFragment
         float now = Time.unscaledTime;
         _nextRefresh = now + .25f;
         _root.style.display = DisplayStyle.Flex;
-        if (_tower.Finished) _supplies.Show(_tower.Tank);
+        if (tower.Finished) _supplies.Show(tower.Tank);
         else _supplies.Clear();
-        bool blocked = _tower.Finished && !_tower.Range.CanReachGround;
-        _tower.Range.UpdateSelection(blocked);
-        bool holding = !blocked && _tower.Finished && _tower.Holding;
+        bool blocked = tower.Finished && !tower.Range.CanReachGround;
+        tower.Range.UpdateSelection(blocked);
+        bool holding = !blocked && tower.Finished && tower.Holding;
         // Smoke can dip below the settling threshold between gusts. Keep
         // the help target still long enough to read it, even at high speed.
-        if (_tower.LastDemand == MistDemand.AshBlocked)
+        if (tower.LastDemand == MistDemand.AshBlocked)
             _ashWarningUntil = now + 3.5f;
-        if (now < _ashWarningUntil && (blocked || holding || !_tower.CanShowAshWarning))
+        if (now < _ashWarningUntil && (blocked || holding || !tower.CanShowAshWarning))
             _ashWarningUntil = 0;
-        bool refill = !blocked && !holding && _tower.RefillBlocked && _tower.Staffed;
-        bool show = holding || refill || now < _ashWarningUntil;
+        _showRefill = !blocked && !holding && tower.RefillBlocked && tower.Staffed;
+        bool show = holding || _showRefill || now < _ashWarningUntil;
         _status.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
         if (!show) return;
         var (message, help) = holding ? ("Wildfire.MistTower.Holding", "Wildfire.MistTower.ReserveHelp")
-            : refill ? ("Wildfire.MistTower.NoRoute", "Wildfire.MistTower.RouteHelp")
+            : _showRefill ? ("Wildfire.MistTower.NoRoute", "Wildfire.MistTower.RouteHelp")
             : ("Wildfire.MistTower.AshBlocked", "Wildfire.MistTower.AshHelp");
         _status.text = _loc.T(message);
         _statusHelp = help;
@@ -110,6 +127,7 @@ public sealed class MistFragment : IEntityPanelFragment
     {
         if (_tower is { } tower && tower) tower.Range.ShowObstruction(false);
         _tower = null;
+        _locator.Show(null);
         _supplies.Clear();
         _root.style.display = DisplayStyle.None;
     }

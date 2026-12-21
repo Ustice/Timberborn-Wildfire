@@ -25,7 +25,9 @@ Where two towers overlap, mist already in the air gets the first chance to settl
 
 If the operator stops fetching water, select the tower. It needs at least one unflooded ground tile at its own level. A path on a platform won’t catch ash.
 
-In Mac .149, **No safe route to water** means the operator couldn’t find a safe round trip. Keep a water tank on the same side of the crossing as the tower. The operator checks other sources before waiting for the route to clear. Fire can still spread across the path after a trip starts.
+On Mac .149 and later, **No safe route to water** means the operator couldn’t find a safe round trip. Starting with .154, click the hazard button to see where heat, flames or smoke blocked the walk. Smoke can close the return path even after the fire goes out. A missing path alone gives no marker.
+
+Keep a water tank on the same side of the crossing as the tower. The operator checks other sources before waiting for the route to clear. Fire can still spread across the path after a trip starts.
 
 Select a path to check for loose ash. Hover over the goods row to see when the next unit decays. A pile of three units is full. A full pile or ash of a different contamination level can stop more smoke from settling on that tile. A nearby Gatherer Flag can clear it. Check both ends of the path before relying on a clear crossing.
 

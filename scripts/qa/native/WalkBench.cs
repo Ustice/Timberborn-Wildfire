@@ -80,12 +80,21 @@ internal static class WalkBench
         int fire = ResponseBoard.Grid.ToIndex(4, 1, 1);
         int smoke = ResponseBoard.Grid.ToIndex(7, 4, 2);
         board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
-        Require(!field.SafeSupplyTrip(start, water, tower), "Refill crossed flames on the way to water");
+        Require(!field.SafeSupplyTrip(start, water, tower, out var blocked) &&
+            blocked == new WalkPoint(4.5, 1.5, 1), "Refill missed the flames on the way to water");
         board.Cells[fire] = 0;
         board.Air[smoke] = new WildfireTransportFieldState(0, 1, 1, 0, 0, false).Pack();
-        Require(!field.SafeSupplyTrip(start, water, tower), "Refill ignored toxic smoke on the return leg");
+        Require(!field.SafeSupplyTrip(start, water, tower, out blocked) &&
+            blocked == new WalkPoint(7.5, 4.5, 1), "Refill missed toxic smoke on the return leg");
+        var report = new BlockedApproach(null, blocked.Value);
+        Require(report.Inspect(field) == new RouteHazardSite(7, 4, 2, RouteHazard.TaintedSmoke),
+            "Refill reported smoke at the wrong height");
         board.Air[smoke] = 0;
-        Require(field.SafeSupplyTrip(start, water, tower), "Clear refill route did not reopen");
+        Require(field.SafeSupplyTrip(start, water, tower, out blocked) && blocked == null && report.Inspect(field) == null,
+            "Clear refill route did not reopen");
+        var disconnected = Door(10.5f, 7.5f);
+        Require(!field.SafeSupplyTrip(start, water, disconnected, out blocked) && blocked == null,
+            "Disconnected entrance identified as a fire hazard");
         Debug.Log("BENCH refill checks both walks and resumes when clear");
 
         Accessible Door(float x, float z)
@@ -196,7 +205,7 @@ internal static class WalkBench
         walker.StartedNewPath += (_, _) =>
         {
             callbacks++;
-            if (!FireSafetyField.CheckInstalledPath(field, host.transform.position, walker.PathCorners, false))
+            if (!FireSafetyField.CheckInstalledPath(field, host.transform.position, walker.PathCorners, false, out _))
                 owned.RejectRoute();
         };
         walker.GoTo(new Diagonal());
