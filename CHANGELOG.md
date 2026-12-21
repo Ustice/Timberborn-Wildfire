@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Smoke Fans on different shafts now share a crossing when both can move smoke. At some power levels one outlet used to get every gust. A slower fan can build up to its next stroke while its neighbor moves smoke.
+
 - When smoke cuts off the water supply, Warden Stations can still order foam for the water they have. Carriers check the trip to the foam warehouse and back before setting out.
 
 - Wardens and haulers fetching supplies for a Warden Station now check the route out and back. They try another source if heat, fire or smoke blocks the trip.

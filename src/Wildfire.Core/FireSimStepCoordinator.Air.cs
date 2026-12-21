@@ -29,25 +29,35 @@ public sealed partial class FireSimStepCoordinator
     }
 
     private List<FanOffer>? _fans;
-    private sealed record FanOffer(FanDraft Current, int Power, FanCell[] Line, Action<FanDraft> Commit)
-    {
-        public bool ChargeBeforeTransfer { get; set; }
-    }
+    private sealed record FanOffer(FanDraft Current, int Power, FanCell[] Line, Action<FanDraft> Commit);
 
-    private static uint PrepareFanGroup(List<FanOffer> group, uint tick)
+    private static uint FanTurn(List<FanOffer> group, uint tick)
     {
-        // At quarter power both fans move every other step. Rotating on every
-        // step gives the same fan every crossing. Rotate on whole strokes.
-        int power = group[0].Power;
-        uint interval = FanDraft.StrokeInterval(power);
-        if (interval == 1) return tick;
+        // At steady power, each motor repeats its stroke pattern once its
+        // accumulated work is a multiple of a whole stroke. Find the first
+        // such step for the group, including motors on different shafts.
+        int divisor = FanDraft.FullPower;
         foreach (var fan in group)
-            if (fan.Power != power) return tick;
+            divisor = Gcd(divisor, FanDraft.Work(fan.Power));
+        int period = FanDraft.FullPower / divisor;
 
-        // Out-of-phase motors can charge while a neighbor moves the parcel.
-        // The stroke that actually moves smoke still needs both endpoints.
-        foreach (var fan in group) fan.ChargeBeforeTransfer = fan.Current.Charging(power);
-        return tick / interval;
+        // Keep only factors shared with the turn order. Two fans at 24.9%
+        // repeat after 500 steps, but swapping the lead every four steps
+        // already puts the opposite fan first when that pattern repeats.
+        uint block = 1;
+        int common;
+        while ((common = Gcd(period, group.Count)) > 1)
+        {
+            block *= (uint)common;
+            period /= common;
+        }
+        return tick % block + tick / block;
+
+        static int Gcd(int a, int b)
+        {
+            while (b != 0) (a, b) = (b, a % b);
+            return a;
+        }
     }
 
     public void ClearAirOffers()
@@ -94,7 +104,7 @@ public sealed partial class FireSimStepCoordinator
             (_fanTurns ??= new()).Rotate(_fans, CurrentTick, static (order, i, fan) =>
             {
                 foreach (var c in fan.Line) order.Share(i, c.Index);
-            }, static (group, tick) => PrepareFanGroup(group, tick));
+            }, FanTurn);
         if (_mist is { Count: > 1 })
             (_mistTurns ??= new()).Rotate(_mist, CurrentTick, static (order, i, mist) =>
             {
@@ -244,14 +254,15 @@ public sealed partial class FireSimStepCoordinator
         HashSet<int>? claimed = _fans!.Count > 1 ? new() : null;
         foreach (var offer in _fans)
         {
-            // A pending world edit can shorten the draft. Another fan only
-            // competes for the parcels it moved, leaving both sides open.
+            // World edits shorten even a charging draft. Other fans only
+            // compete for parcels when a stroke will actually move smoke.
+            bool charging = offer.Current.Charging(offer.Power);
             int count = 0;
             int blocked = 0;
             foreach (var cell in offer.Line)
             {
                 if (pendingCells.Contains(cell.Index)) break;
-                if (!offer.ChargeBeforeTransfer && claimed?.Contains(cell.Index) == true) blocked |= 1 << count;
+                if (!charging && claimed?.Contains(cell.Index) == true) blocked |= 1 << count;
                 count++;
             }
             var open = offer.Line.AsSpan(0, count);

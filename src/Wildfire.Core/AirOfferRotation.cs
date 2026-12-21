@@ -33,10 +33,10 @@ internal sealed class AirOfferRotation<T> where T : class
     }
 
     internal void Rotate(List<T> offers, uint tick, Action<AirOfferRotation<T>, int, T> mark,
-        Func<List<T>, uint, uint>? prepareGroup = null)
+        Func<List<T>, uint, uint>? groupTurn = null)
     {
         if (offers.Count < 2) return;
-        if (offers.Count == 2 && prepareGroup is null)
+        if (offers.Count == 2 && groupTurn is null)
         {
             if ((tick & 1) != 0) (offers[0], offers[1]) = (offers[1], offers[0]);
             return;
@@ -55,7 +55,7 @@ internal sealed class AirOfferRotation<T> where T : class
             var group = _groups[(first + i) % count].Root();
             if (group.Next == 0 && group.Members.Count > 1)
             {
-                uint turn = prepareGroup?.Invoke(group.Members, tick) ?? tick;
+                uint turn = groupTurn?.Invoke(group.Members, tick) ?? tick;
                 group.Next = (int)(turn % (uint)group.Members.Count);
             }
             offers[i] = group.Members[group.Next++ % group.Members.Count];

@@ -16,17 +16,9 @@ public readonly record struct FanDraft
         Remainder = remainder;
     }
 
-    private static int Work(int power) => 2 * power;
+    internal static int Work(int power) => 2 * power;
 
     internal bool Charging(int power) => Remainder + Work(power) < FullPower;
-
-    // An exact interval means each stroke takes the same number of fire steps.
-    // Uneven strokes keep the ordinary per-step rotation.
-    internal static uint StrokeInterval(int power)
-    {
-        int work = Work(power);
-        return work > 0 && FullPower % work == 0 ? (uint)(FullPower / work) : 1u;
-    }
 
     private static int Capacity(WildfireTransportFieldState inlet, WildfireTransportFieldState outlet)
     {

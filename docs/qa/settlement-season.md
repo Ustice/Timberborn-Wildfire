@@ -4800,3 +4800,34 @@ no full eastbound or westbound crossing. This trial does not establish
 that an automatic fan will protect more workers or replace a safe detour.
 
 Replay with the [linked fan scenarios](../../scripts/qa/season/README.md#warehouse-fire-on-a-shared-wheel).
+
+### December 21 · Crossing fans on different shafts
+
+We replayed the [crossing tests](../../tests/Wildfire.Core.Tests/FireSimStepCoordinatorAirTests.cs)
+with the Core library from the published Mac .158 ZIP and with the
+revised turn order. Each step supplied three bands of grade-five smoke
+at the intersection and farther along each street. The downstream plumes
+kept the motors advancing even when one fan lost the shared tile. A third
+fan ran on an unrelated street every other step. We started at tick 3
+and restored the tick and both motor fractions every 11 steps.
+
+| Shaft power A / B | Bands sent to A / B in 80 steps on .158 | Revised |
+| --- | ---: | ---: |
+| 25% / 12.5% | 40 / 0 | 30 / 10 |
+| 12.5% / 25% | 20 / 20 | 10 / 30 |
+| 24.9% / 24.9% | 0 / 39 | 20 / 19 |
+| 37.5% / 37.5% | 40 / 20 | 30 / 30 |
+| 75% / 75% | 80 / 40 | 60 / 60 |
+| 25% / 25% | 20 / 20 | 20 / 20 |
+| 12.5% / 12.5% | 10 / 10 | 10 / 10 |
+
+At 25% and 12.5%, the faster fan had 20 strokes to itself. The two
+fans now split the other 20. At 75%, the fans had been taking turns
+but one always got the double stroke. We checked the receiving tile,
+the matching withdrawal and both downstream plumes on every step.
+Separately, with only one shared plume, a 15% fan now earns 300
+thousandths of a stroke while a full-power fan moves two bands.
+
+These are offline transfers before wind and decay. They measure which
+street receives smoke under steady power. They do not measure how long
+a beaver can work there.
