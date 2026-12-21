@@ -16,6 +16,18 @@ public readonly record struct FanDraft
         Remainder = remainder;
     }
 
+    private static int Work(int power) => 2 * power;
+
+    internal bool Charging(int power) => Remainder + Work(power) < FullPower;
+
+    // An exact interval means each stroke takes the same number of fire steps.
+    // Uneven strokes keep the ordinary per-step rotation.
+    internal static uint StrokeInterval(int power)
+    {
+        int work = Work(power);
+        return work > 0 && FullPower % work == 0 ? (uint)(FullPower / work) : 1u;
+    }
+
     private static int Capacity(WildfireTransportFieldState inlet, WildfireTransportFieldState outlet)
     {
         if (outlet.Smoke > 0 && outlet.SmokeContamination != inlet.SmokeContamination) return 0;
@@ -36,7 +48,7 @@ public readonly record struct FanDraft
         List<FireSimChange> edits, out int moved)
     {
         moved = 0;
-        int work = Remainder + 2 * power;
+        int work = Remainder + Work(power);
         int limit = work / FullPower;
         if (limit == 0) return new(work);
         Span<WildfireTransportFieldState> air = stackalloc WildfireTransportFieldState[line.Length];

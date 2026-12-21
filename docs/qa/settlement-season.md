@@ -4511,6 +4511,23 @@ wind and decay. The extra fans were simulated offline. The
 [regression tests](../../tests/Wildfire.Core.Tests/FireSimStepCoordinatorAirTests.cs)
 also check two Misting Towers competing for the same smoke.
 
+#### Crossing fans at quarter power
+
+In an offline check we used the same crossing and extended the short
+draft to include a second plume. We supplied three bands of grade-five
+smoke at the crossing and farther down each street every step. At 25%
+power both fans could move one band every second step. In Mac .152 one
+fan always had first choice on those steps. The other fan got first
+choice only while the rotors were still building up to a stroke.
+
+Over 1,000 steps all 500 bands leaving the crossing moved down one
+street. Rotating on complete strokes sent 250 down each street.
+At 12.5% power the split went from 250 and zero to 125 each.
+The checks also restored the tick and both partial strokes every 11
+steps and got the same totals. These are proposed transfers before
+wind and decay. Fans at different power levels still use the original
+per-step order. The live trial above used full power throughout.
+
 ### December 21 · A blocked route at dawn
 
 In an Iron Teeth settlement on Mac Experimental .147 we lit one dead

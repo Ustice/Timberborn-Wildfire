@@ -29,7 +29,26 @@ public sealed partial class FireSimStepCoordinator
     }
 
     private List<FanOffer>? _fans;
-    private sealed record FanOffer(FanDraft Current, int Power, FanCell[] Line, Action<FanDraft> Commit);
+    private sealed record FanOffer(FanDraft Current, int Power, FanCell[] Line, Action<FanDraft> Commit)
+    {
+        public bool ChargeBeforeTransfer { get; set; }
+    }
+
+    private static uint PrepareFanGroup(List<FanOffer> group, uint tick)
+    {
+        // At quarter power both fans move every other step. Rotating on every
+        // step gives the same fan every crossing. Rotate on whole strokes.
+        int power = group[0].Power;
+        uint interval = FanDraft.StrokeInterval(power);
+        if (interval == 1) return tick;
+        foreach (var fan in group)
+            if (fan.Power != power) return tick;
+
+        // Out-of-phase motors can charge while a neighbor moves the parcel.
+        // The stroke that actually moves smoke still needs both endpoints.
+        foreach (var fan in group) fan.ChargeBeforeTransfer = fan.Current.Charging(power);
+        return tick / interval;
+    }
 
     public void ClearAirOffers()
     {
@@ -75,7 +94,7 @@ public sealed partial class FireSimStepCoordinator
             (_fanTurns ??= new()).Rotate(_fans, CurrentTick, static (order, i, fan) =>
             {
                 foreach (var c in fan.Line) order.Share(i, c.Index);
-            });
+            }, static (group, tick) => PrepareFanGroup(group, tick));
         if (_mist is { Count: > 1 })
             (_mistTurns ??= new()).Rotate(_mist, CurrentTick, static (order, i, mist) =>
             {
@@ -232,7 +251,7 @@ public sealed partial class FireSimStepCoordinator
             foreach (var cell in offer.Line)
             {
                 if (pendingCells.Contains(cell.Index)) break;
-                if (claimed?.Contains(cell.Index) == true) blocked |= 1 << count;
+                if (!offer.ChargeBeforeTransfer && claimed?.Contains(cell.Index) == true) blocked |= 1 << count;
                 count++;
             }
             var open = offer.Line.AsSpan(0, count);

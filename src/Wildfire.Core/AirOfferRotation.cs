@@ -32,10 +32,11 @@ internal sealed class AirOfferRotation<T> where T : class
         if (other != group) group.Parent = other;
     }
 
-    internal void Rotate(List<T> offers, uint tick, Action<AirOfferRotation<T>, int, T> mark)
+    internal void Rotate(List<T> offers, uint tick, Action<AirOfferRotation<T>, int, T> mark,
+        Func<List<T>, uint, uint>? prepareGroup = null)
     {
-        if (offers.Count < 2 || tick == 0) return;
-        if (offers.Count == 2)
+        if (offers.Count < 2) return;
+        if (offers.Count == 2 && prepareGroup is null)
         {
             if ((tick & 1) != 0) (offers[0], offers[1]) = (offers[1], offers[0]);
             return;
@@ -47,13 +48,17 @@ internal sealed class AirOfferRotation<T> where T : class
         for (int i = 0; i < count; ++i) _groups[i].Root().Members.Add(offers[i]);
 
         // Keep each group's slots in the global rotation. For every slot
-        // draw its next member starting at tick modulo that group's size.
+        // take the next member, starting with the local turn.
         int first = (int)(tick % (uint)count);
         for (int i = 0; i < count; ++i)
         {
             var group = _groups[(first + i) % count].Root();
-            int start = (int)(tick % (uint)group.Members.Count);
-            offers[i] = group.Members[(start + group.Next++) % group.Members.Count];
+            if (group.Next == 0 && group.Members.Count > 1)
+            {
+                uint turn = prepareGroup?.Invoke(group.Members, tick) ?? tick;
+                group.Next = (int)(turn % (uint)group.Members.Count);
+            }
+            offers[i] = group.Members[group.Next++ % group.Members.Count];
         }
 
         // Reuse storage across fire steps without retaining callbacks or
