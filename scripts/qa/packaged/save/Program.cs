@@ -64,14 +64,31 @@ for (int i = 0; i < args.Length; i++)
         if (TimberbornWildfirePersistenceCodec.Encode(resumed) != raw ||
             !Restore(resumed, day).Entries.SequenceEqual(ash.Entries)) throw new InvalidDataException();
 
-        stage = "read smoke controls";
-        var (mist, fans) = Controls(world.GetProperty("Entities"));
+        stage = "read entity components";
+        var components = new SavedComponents();
+        foreach (var entity in world.GetProperty("Entities").EnumerateArray())
+        {
+            var state = entity.GetProperty("Components");
+            stage = "read smoke controls";
+            components.ReadControls(state);
+            stage = "check supply limits";
+            int bucket = components.ReadStock(state);
+            stage = "check ash cargo";
+            components.ReadHarvest(state);
+            stage = "restore Warden progress";
+            components.ReadWarden(state);
+            stage = "check borrowed duty and returns";
+            components.ReadDuty(state, bucket);
+        }
         int burning = simulation.Cells.Count(PackedCell.HasBurningFuel);
         int smoke = simulation.TransportFields.Sum(p => (int)WildfireTransportFieldState.Unpack(p).Smoke);
         int worked = ash.Entries.Count(e => e.SourceKind == TimberbornAshSourceKind.WorkedSoil);
         Console.WriteLine($"Save {i + 1} tick={simulation.Tick} pending={simulation.PendingChanges.Length} " +
             $"burning={burning} smoke={smoke} ash={ash.Entries.Sum(e => e.Strength)} worked={worked} " +
-            $"activeMist={mist} fractionalFans={fans} checkedBodies={checkedBodies}");
+            $"activeMist={components.Mist} fractionalFans={components.Fans} checkedBodies={checkedBodies}");
+        Console.WriteLine($"Supplies {i + 1} gatherers={components.Gatherers} carriedAsh={components.CarriedAsh} " +
+            $"storedAsh={components.StoredAsh} wardens={components.Wardens} " +
+            $"borrowedJobs={components.BorrowedJobs} recoveries={components.Recoveries}");
     }
     catch (Exception error)
     {
@@ -138,22 +155,4 @@ static TimberbornAshFieldSnapshot Restore(TimberbornWildfirePersistenceSnapshot 
     var field = new TimberbornAshFieldService();
     TimberbornWildfirePersistenceCodec.RestoreAshState(field, snapshot, day);
     return field.SaveSnapshot();
-}
-
-// These building values live outside the simulator payload. Exercise the same
-// packed value constructors as the live components, without creating Unity objects.
-static (int Mist, int Fans) Controls(JsonElement entities)
-{
-    int mist = 0, fans = 0;
-    foreach (var entity in entities.EnumerateArray())
-    {
-        var state = entity.GetProperty("Components");
-        if (state.TryGetProperty("Wildfire.MistTower", out var tower) &&
-            tower.TryGetProperty("Droplets", out var cloud) && new MistCurtain(cloud.GetInt32()).Active)
-            mist++;
-        if (state.TryGetProperty("Wildfire.SmokeFan", out var fan) &&
-            fan.TryGetProperty("Fraction", out var drive) && new FanDraft(drive.GetInt32()).Remainder != 0)
-            fans++;
-    }
-    return (mist, fans);
 }

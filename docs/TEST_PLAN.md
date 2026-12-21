@@ -273,6 +273,28 @@ restores ash from transport twice and checks for changes to the ash history.
 It also reads saved Misting Tower droplets and Smoke Fan power fractions
 through their packed value constructors.
 
+The `Supplies` row covers data saved outside the simulation snapshot.
+It counts ash jobs, units in gatherers’ hands and ash stored at flags,
+plus Warden jobs and borrowed duty. The last count includes `recoveries`,
+workers returning unused water. The check restores each job’s progress
+with the packaged code. It compares ash cargo to the job’s saved grade
+and checks that each active recovery still has an assignment and one
+bucket of water. An assigned worker may still be on the way to the
+source, and a return destination may disappear before the next tick.
+
+For stock checks, include a full Gatherer Flag with both grades of ash,
+a Misting Tower, a fertilizer satchel, a Fire Bell with returned water
+and a Warden Station with foam. Both ash grades share one limit. The
+station has separate water and foam limits. Its reserve setting only
+controls ordering.
+
+On December 21, Mac .153 and Windows .138 gave matching results across
+166 version 2 checkpoints on macOS, including repeat observations. Of
+37 ash jobs, 21 had cargo. Of 109 borrowed jobs, 75 were recoveries.
+There were also 10 Warden jobs. The same check rejected disposable
+copies with the wrong ash grade, overfilled storage or missing return
+water. Thirteen older version 1 fixtures fall outside this check.
+
 `checkedBodies` counts retained objects whose saved fuel profiles match
 the package. The check extracts the DLL’s building and plant blueprints
 into a temporary directory so a local checkout cannot mask a change.

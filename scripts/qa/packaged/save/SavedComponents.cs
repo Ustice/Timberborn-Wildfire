@@ -1,0 +1,128 @@
+using System.Text.Json;
+using Wildfire.Core;
+using Wildfire.Timberborn.Ash;
+using Wildfire.Timberborn.Fertilizer;
+using Wildfire.Timberborn.FireBell;
+using Wildfire.Timberborn.FireResponse;
+using Wildfire.Timberborn.Mist;
+
+// These components are saved separately from the simulator snapshot. Only
+// inspect Wildfire jobs and their own inventories. No Unity objects required.
+internal sealed class SavedComponents
+{
+    private const string Fertile = TimberbornAshFieldService.FertileAshGoodId;
+    private const string Contaminated = "ContaminatedAsh";
+    private const string Water = WardenEquipment.WaterId;
+
+    public int Gatherers { get; private set; }
+    public int CarriedAsh { get; private set; }
+    public int StoredAsh { get; private set; }
+    public int Wardens { get; private set; }
+    public int BorrowedJobs { get; private set; }
+    public int Recoveries { get; private set; }
+
+    public int Mist { get; private set; }
+    public int Fans { get; private set; }
+
+    public void ReadControls(JsonElement state)
+    {
+        if (state.TryGetProperty("Wildfire.MistTower", out var tower) &&
+            tower.TryGetProperty("Droplets", out var cloud) && new MistCurtain(cloud.GetInt32()).Active)
+            Mist++;
+        if (state.TryGetProperty("Wildfire.SmokeFan", out var fan) &&
+            fan.TryGetProperty("Fraction", out var drive) && new FanDraft(drive.GetInt32()).Remainder != 0)
+            Fans++;
+    }
+
+    // Return only the water carried by this worker for the recovery check.
+    public int ReadStock(JsonElement state)
+    {
+        var ash = Stock(state, "Inventory:" + FertileAshOutput.InventoryName, Fertile, Contaminated);
+        var station = Stock(state, "Inventory:Wildfire.WardenStation", Water, WardenStation.FoamId);
+        int water = Stock(state, "Inventory:Wildfire.WardenEquipment", Water).Total;
+        if (ash.Total > FertileAshOutput.Capacity || water > 1 ||
+            station.First > WardenStation.WaterCapacity || station.Second > WardenStation.FoamCapacity ||
+            Stock(state, "Inventory:" + FertilizerSatchel.InventoryName, Fertile).Total > 1 ||
+            Stock(state, "Inventory:Wildfire.BucketReturns", Water).Total > FireBellStation.BrigadeLimit ||
+            Stock(state, "Inventory:Wildfire.MistWater", Water).Total > MistTower.Capacity)
+            throw new InvalidDataException();
+        StoredAsh = checked(StoredAsh + ash.Total);
+        return water;
+    }
+
+    public void ReadWarden(JsonElement state)
+    {
+        if (!state.TryGetProperty("Wildfire.WardenExecutor", out var job)) return;
+        new WardenSortie().Restore(job.GetProperty("Phase").GetInt32(), job.GetProperty("Hours").GetSingle());
+        Wardens++;
+    }
+
+    public void ReadHarvest(JsonElement state)
+    {
+        if (!state.TryGetProperty("Wildfire.AshHarvestExecutor", out var job)) return;
+        Gatherers++;
+        var cycle = new AshHarvestCycle();
+        cycle.Restore(job.GetProperty("Phase").GetInt32(), job.GetProperty("Hours").GetSingle());
+        int grade = job.TryGetProperty("AshContamination", out var band) ? band.GetInt32() : 0;
+        if (grade is < 0 or > 7) throw new InvalidDataException();
+        string expected = grade == 0 ? Fertile : Contaminated;
+        if (state.TryGetProperty("GoodCarrier", out var carrier) &&
+            carrier.TryGetProperty("CarriedGood", out var carried))
+        {
+            var unit = carried.GetProperty("GoodAmount");
+            cycle.ValidateCargo(true, unit.GetProperty("Good").GetString() == expected,
+                unit.GetProperty("Amount").GetInt32());
+            CarriedAsh++;
+        }
+        else cycle.ValidateCargo(false, false, 0);
+    }
+
+    public void ReadDuty(JsonElement state, int water)
+    {
+        if (!state.TryGetProperty("Wildfire.BorrowedDutyExecutor", out var job)) return;
+        BorrowedJobs++;
+        var duty = new BorrowedDutyProgress();
+        duty.Restore(job.GetProperty("Phase").GetInt32(), job.GetProperty("Hours").GetSingle(),
+            job.GetProperty("Cancel").GetBoolean());
+        // Legacy jobs have no version field. Explicit versions begin at 2.
+        bool versioned = job.TryGetProperty("Version", out var value);
+        int version = versioned ? value.GetInt32() : 1;
+        if (versioned && version is not (2 or 3)) throw new InvalidDataException();
+        bool returning = version >= 2 && job.GetProperty("ReturnOnly").GetBoolean();
+        bool sortie = version >= 3 && job.GetProperty("WaterSortie").GetBoolean();
+        if (sortie && duty.Phase is BorrowedDutyPhase.Idle or BorrowedDutyPhase.Outbound or BorrowedDutyPhase.AtPoint)
+            throw new InvalidDataException();
+        if (!sortie && duty.Phase > BorrowedDutyPhase.Returning) throw new InvalidDataException();
+
+        // A return destination can disappear. An assignment alone can also
+        // precede pickup. Only an active recovery walk requires a full bucket.
+        if (!returning) return;
+        if (sortie || duty.Phase != BorrowedDutyPhase.Returning || water != 1 ||
+            !state.GetProperty("Wildfire.BorrowedReturn").GetProperty("Assigned").GetBoolean())
+            throw new InvalidDataException();
+        Recoveries++;
+    }
+
+    // Gatherer Flags share one limit across grades. Station water and foam
+    // have independent limits. Count duplicate rows against the same budget.
+    private readonly record struct Goods(int First, int Second)
+    {
+        public int Total => checked(First + Second);
+    }
+
+    private static Goods Stock(JsonElement state, string name, string first, string? second = null)
+    {
+        if (!state.TryGetProperty(name, out var inventory)) return default;
+        int primary = 0, alternate = 0;
+        foreach (var item in inventory.GetProperty("Storage").GetProperty("Goods").EnumerateArray())
+        {
+            string id = item.GetProperty("Good").GetString() ?? throw new InvalidDataException();
+            int amount = item.GetProperty("Amount").GetInt32();
+            if (amount < 0) throw new InvalidDataException();
+            if (id == first) primary = checked(primary + amount);
+            else if (id == second) alternate = checked(alternate + amount);
+            else throw new InvalidDataException();
+        }
+        return new Goods(primary, alternate);
+    }
+}
