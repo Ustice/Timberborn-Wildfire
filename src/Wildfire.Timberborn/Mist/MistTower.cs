@@ -14,6 +14,8 @@ using Timberborn.TemplateInstantiation;
 using Timberborn.WorkSystem;
 using Timberborn.BehaviorSystem;
 using Timberborn.Carrying;
+using Timberborn.CharacterNavigation;
+using Timberborn.Navigation;
 using Timberborn.ResourceCountingSystem;
 using Timberborn.Common;
 using Timberborn.Persistence;
@@ -21,6 +23,7 @@ using Timberborn.WorldPersistence;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireResponse;
+using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Timberborn.Mist;
@@ -32,6 +35,8 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     private static readonly ComponentKey Key = new("Wildfire.MistTower");
     private static readonly PropertyKey<int> State = new("Droplets");
     private readonly TimberbornFireRuntime _runtime;
+    private readonly FireSafetyField _field;
+    private readonly CarryAmountCalculator _amount;
     private Workplace _post = null!;
     private Enterable _gate = null!;
     private static readonly PropertyKey<int> ReserveKey = new("Reserve");
@@ -47,7 +52,8 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     public Inventory Inventory => Tank;
     public ReadOnlyList<GoodAmount> ProcessedGoods { get; } = new List<GoodAmount>().AsReadOnlyList();
 
-    public MistTower(TimberbornFireRuntime runtime) => _runtime = runtime;
+    public MistTower(TimberbornFireRuntime runtime, FireSafetyField field, CarryAmountCalculator amount) =>
+        (_runtime, _field, _amount) = (runtime, field, amount);
     public void Awake()
     {
         _post = GetComponent<Workplace>();
@@ -81,6 +87,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         _runtime.RemoveTower(this);
         Finished = false;
         LastDemand = MistDemand.None;
+        RefillBlocked = false;
         Tank.Disable();
     }
 
@@ -110,15 +117,18 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         {
             // A fire closure can leave water in the public stock index. Counting
             // it would let the operator draw down the last open drinking supply.
-            if (!stock.Enabled || !stock.PublicOutput || !stock.Gives(WardenEquipment.WaterId) ||
-                stock.GetComponent<BlockableObject>() is not { IsUnblocked: true }) continue;
+            if (!OpenSource(stock)) continue;
             total += Math.Max(0, stock.UnreservedAmountInStock(WardenEquipment.WaterId));
             if (total >= Reserve + limit) return limit;
         }
         return Math.Max(0, total - Reserve);
     }
 
+    private static bool OpenSource(Inventory stock) => stock.Enabled && stock.PublicOutput &&
+        stock.Gives(WardenEquipment.WaterId) && stock.GetComponent<BlockableObject>() is { IsUnblocked: true };
+
     internal bool Holding => Reserve > 0 && Surplus(1) == 0;
+    internal bool RefillBlocked { get; private set; }
     internal bool Supplied => Staffed && Tank.HasUnreservedStock(WardenEquipment.Bucket);
 
     // Only the latest strip survey informs the panel. A save restores real
@@ -144,16 +154,49 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     {
         // Use normal carrier reservations. A beaver out fetching water cannot spray.
         const string water = WardenEquipment.WaterId;
+        RefillBlocked = false;
         if (Online && Tank.AmountInStock(water) == 0 && ResponseWorkplace.CanFetchSupplies(agent, Tank))
         {
             int missing = Capacity - Tank.ReservedCapacity(water);
             // Don't survey district stock or send a carrier if the entire
             // strip is flooded or elevated. Deliveries in transit still finish.
             int fetch = missing > 0 && Range.CanReachGround ? Surplus(missing) : 0;
-            if (fetch > 0)
-                agent.GetComponent<CarrierInventoryFinder>().TryCarryFromAnyInventoryLimited(water, Tank, fetch);
+            if (fetch > 0) RefillBlocked = !TryRefill(agent, fetch);
         }
         return Decision.ReleaseNow();
+    }
+
+    private bool TryRefill(BehaviorAgent agent, int limit)
+    {
+        const string water = WardenEquipment.WaterId;
+        var access = Tank.GetEnabledComponent<Accessible>();
+        var district = GetComponent<DistrictBuilding>().District;
+        if (!access || !district) return false;
+        var picker = district.GetComponent<DistrictInventoryPicker>();
+        var start = agent.GetComponent<Navigator>().CurrentAccessOrPosition();
+        bool Safe(Inventory stock) => stock.GetEnabledComponent<Accessible>() is { } from &&
+            _field.SafeSupplyTrip(start, from, access);
+
+        // Keep the ordinary case to one round trip. Only check other
+        // sources if the closest one would lead the operator into danger.
+        if (!_field.SafePosition(start)) return false;
+        var nearest = picker.ClosestInventoryWithStock(access, water, OpenSource);
+        if (!nearest) return false;
+        var source = Safe(nearest) ? nearest : picker.ClosestInventoryWithStock(access, water,
+            stock => stock != nearest && OpenSource(stock) && Safe(stock));
+        if (!source) return false;
+
+        // Native limited carrying has no source filter. Match its exact
+        // reservation so neither later stock changes nor lifting capacity
+        // can draw water below the district reserve.
+        var capacity = agent.GetComponent<GoodCarrier>().LiftingCapacity;
+        var load = _amount.AmountToCarry(capacity, water, Tank, source);
+        if (load.Amount <= 0) return false;
+        var amount = new GoodAmount(water, Math.Min(limit, load.Amount));
+        var reserver = agent.GetComponent<GoodReserver>();
+        reserver.ReserveExactStockAmount(source, amount);
+        reserver.ReserveCapacity(Tank, amount);
+        return true;
     }
 }
 

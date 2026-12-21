@@ -17,6 +17,7 @@ internal static class WalkBench
     internal static void Run()
     {
         CheckShoreRoutes();
+        CheckSupplyTrip();
         VolunteerRouteBench.Run();
         ShoreInputBench.Run();
         TankPickupBench.Run();
@@ -66,6 +67,34 @@ internal static class WalkBench
             Debug.Log("BENCH route rejected during callback, walker and animation stopped, external pause preserved");
         }
         finally { UnityEngine.Object.DestroyImmediate(host); }
+    }
+
+    private static void CheckSupplyTrip()
+    {
+        var board = new ResponseBoard();
+        var navigation = new FlatNavigation();
+        var field = board.Field(new Wildfire.Timberborn.Resources.NativeResourceCoordinator(), navigation);
+        var start = new Vector3(1.5f, 1, 1.5f);
+        var water = Door(7.5f, 1.5f);
+        var tower = Door(7.5f, 7.5f);
+        int fire = ResponseBoard.Grid.ToIndex(4, 1, 1);
+        int smoke = ResponseBoard.Grid.ToIndex(7, 4, 2);
+        board.Cells[fire] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+        Require(!field.SafeSupplyTrip(start, water, tower), "Refill crossed flames on the way to water");
+        board.Cells[fire] = 0;
+        board.Air[smoke] = new WildfireTransportFieldState(0, 1, 1, 0, 0, false).Pack();
+        Require(!field.SafeSupplyTrip(start, water, tower), "Refill ignored toxic smoke on the return leg");
+        board.Air[smoke] = 0;
+        Require(field.SafeSupplyTrip(start, water, tower), "Clear refill route did not reopen");
+        Debug.Log("BENCH refill checks both walks and resumes when clear");
+
+        Accessible Door(float x, float z)
+        {
+            var door = new Accessible(navigation);
+            Set(door, "_accesses", new List<Vector3> { new(x, 1, z) });
+            door.EnableComponent();
+            return door;
+        }
     }
 
     private static void CheckShoreRoutes()

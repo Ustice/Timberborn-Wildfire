@@ -30,7 +30,7 @@ internal sealed class FlatNavigation : INavigationService
     public bool FindInstantRoadPath(Vector3 a, Vector3 b, out float d) => throw new NotSupportedException();
     public bool FindTerrainPath(Vector3 a, Vector3 b, out float d) => throw new NotSupportedException();
     public bool FindPathUnlimitedRange(Vector3 a, IReadOnlyList<Vector3> b, List<PathCorner> p, out float d) =>
-        throw new NotSupportedException();
+        FindPathUnlimitedRange(a, b.Single(), p, out d);
     public bool FindRoadSpillOrTerrainPathUnlimitedRange(Vector3 a, IReadOnlyList<Vector3> b, List<PathCorner> p, out float d) =>
         throw new NotSupportedException();
     public bool FindRoadToTerrainPath(Vector3 a, Vector3 b, out Vector3 p, out float d, out float t) =>

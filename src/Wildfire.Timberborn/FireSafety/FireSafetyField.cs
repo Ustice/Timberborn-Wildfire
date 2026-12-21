@@ -63,6 +63,23 @@ public sealed partial class FireSafetyField
     public bool SafeRoute(Vector3 start, Vector3 end, bool escaping = false) =>
         SafeDistance(start, end, escaping).HasValue;
 
+    // A native carrier can use different entrances and different paths on
+    // the two legs. Check both before reserving stock or starting a trip.
+    internal bool SafeSupplyTrip(Vector3 start, Accessible source, Accessible destination)
+    {
+        if (!source.ValidAccessible || !destination.ValidAccessible || !TryObserve(out var field)) return false;
+        if (!ClearLeg(start, source)) return false;
+        var pickup = _path.Count == 0 ? start : _path[_path.Count - 1].Position;
+        return ClearLeg(pickup, destination);
+
+        bool ClearLeg(Vector3 from, Accessible to)
+        {
+            _path.Clear();
+            CountPathQuery();
+            return to.FindPathUnlimitedRange(from, _path, out _) && CheckInstalledPath(field, from, _path, false);
+        }
+    }
+
     // Candidate throwing stops are exact tile centers. Skip missing floors
     // before asking the native pathfinder to build a route to each height.
     internal double? ThrowingDistance(Vector3 start, Vector3 stop, out Blockage? obstruction)

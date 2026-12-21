@@ -56,8 +56,8 @@ internal static class BrigadeSettingsBench
             duplicator.Duplicate(station, other);
             Require(other.ReserveTarget == 1, "Pasting the default stock target did not clear the old order");
 
-            var tower = new MistTower(null);
-            var second = new MistTower(null);
+            var tower = new MistTower(null, null, null);
+            var second = new MistTower(null, null, null);
             Bind(original, tower);
             tower.SetReserve(40);
             CreateWithSettings(tower, second);

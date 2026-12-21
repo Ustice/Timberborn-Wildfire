@@ -143,7 +143,7 @@ public sealed class NativeWardenPublicInventoryTests
             Cache([center, District]);
             var building = RuntimeHelpers.GetUninitializedObject(T("Timberborn.GameDistricts", "DistrictBuilding"));
             Set(building, "<District>k__BackingField", center);
-            var tower = Activator.CreateInstance(Mod("Wildfire.Timberborn.Mist.MistTower"), new object?[1])!;
+            var tower = Activator.CreateInstance(Mod("Wildfire.Timberborn.Mist.MistTower"), new object?[3])!;
             Cache([tower, building]);
             return tower;
         }

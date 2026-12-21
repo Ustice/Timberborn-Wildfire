@@ -151,6 +151,8 @@ The [sensor experiment](qa/settlement-season.md#december-18--mist-between-sprays
 
 Pausing a [tower through the same sensor](qa/settlement-season.md#december-20--calling-a-tower-operator-back) releases the worker. A short plume can pass before a replacement arrives. The district reserve lets a player limit water use while keeping a worker on duty.
 
+Keep a water tank on the safe side of the tower. Before reserving a refill the operator checks the trip to the nearest source and the walk back. If either path is unsafe, the operator looks for another source. **No safe route to water** means the tower may have to rely on the last droplets already in the air. Timberborn handles the trip once it starts, so fire can still overtake the carrier. In the [hillside fire](qa/settlement-season.md#december-21--fetching-water-through-a-forest-fire) the operator waited inside until the road cleared.
+
 Compare the same ignition and weather with the same preparation budget. Record heat before ignition, viable access routes, work interrupted, water, power, fallout and structural losses. Keep automation player-built through the existing sensors and logic.
 
 ### Explosions and stored goods

@@ -4470,3 +4470,34 @@ directly above was clear. Neither fan passed through the blocked cell.
 The outline remained visible in Smoke view, ignored clicks and cleared
 after five seconds while still paused. The fire and transport fields
 at this checkpoint still matched .147.
+
+### December 21 · Fetching water through a forest fire
+
+We replayed the [day 80 hillside alarm](#december-20--a-fire-bell-and-a-misting-tower-on-the-same-hill)
+for 160 fire steps at double speed with the same wind and a district
+reserve of zero. We followed the same tower operator in the starting
+and ending saves and sampled outdoor positions once per fire step.
+
+| Misting Tower | First departure | First refill | Sprays | Operator samples in heat or flames |
+| --- | ---: | ---: | ---: | ---: |
+| Mac Experimental .148 | 42 | 68 | 8 | 12 of 52 |
+| With route checks | 102 | 128 | 4 | 0 of 26 |
+
+On .148 the operator walked through a burning tile on the way to water
+and crossed hot tiles on the way back. The revised tower spent its
+four water and showed **No safe route to water**. The operator waited
+inside, then made one round trip and delivered four water after the
+road cleared. The brigade kept working. Of 20 buckets filled at shore,
+volunteers threw seven and returned 13. The tower ran dry for longer.
+The first pine burned for 47 readings in both runs.
+
+Two other beavers encountered hazards while wandering or satisfying a
+need in the second replay. The check applies to starting tower refills.
+It does not reroute ordinary traffic or guarantee safe passage if the
+fire spreads after departure.
+
+In a separate [reserve trial](../../scripts/qa/season/README.md#folktails-misting-tower)
+the operator picked up four water on a clear route. Raising the
+reserve during the trip allowed that delivery to finish. The tower
+held all four through another heat pulse and spent one when we lowered
+the reserve.

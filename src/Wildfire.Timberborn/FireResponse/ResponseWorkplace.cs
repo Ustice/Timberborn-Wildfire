@@ -22,8 +22,8 @@ internal static class ResponseWorkplace
 
     internal static bool CanFetchSupplies(BehaviorAgent agent, Inventory destination)
     {
-        // CarrierInventoryFinder picks the source. We supply the destination,
-        // so honor the same emptying check as the district's hauler picker.
+        // Both posts supply the destination. Honor the same emptying
+        // check as the district's hauler picker before selecting a source.
         if (!destination.GetComponent<IInventoryValidator>().ValidInventory ||
             agent.GetComponent<GoodCarrier>().IsCarrying) return false;
         var reserver = agent.GetComponent<GoodReserver>();

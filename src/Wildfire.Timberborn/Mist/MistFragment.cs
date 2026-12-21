@@ -95,11 +95,15 @@ public sealed class MistFragment : IEntityPanelFragment
             _ashWarningUntil = now + 3.5f;
         if (now < _ashWarningUntil && (blocked || holding || !_tower.CanShowAshWarning))
             _ashWarningUntil = 0;
-        bool show = holding || now < _ashWarningUntil;
+        bool refill = !blocked && !holding && _tower.RefillBlocked && _tower.Staffed;
+        bool show = holding || refill || now < _ashWarningUntil;
         _status.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
         if (!show) return;
-        _status.text = _loc.T(holding ? "Wildfire.MistTower.Holding" : "Wildfire.MistTower.AshBlocked");
-        _statusHelp = holding ? "Wildfire.MistTower.ReserveHelp" : "Wildfire.MistTower.AshHelp";
+        var (message, help) = holding ? ("Wildfire.MistTower.Holding", "Wildfire.MistTower.ReserveHelp")
+            : refill ? ("Wildfire.MistTower.NoRoute", "Wildfire.MistTower.RouteHelp")
+            : ("Wildfire.MistTower.AshBlocked", "Wildfire.MistTower.AshHelp");
+        _status.text = _loc.T(message);
+        _statusHelp = help;
     }
 
     public void ClearFragment()
