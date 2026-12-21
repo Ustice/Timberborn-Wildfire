@@ -29,9 +29,9 @@ The layered documents still match those commits. The checks establish which expo
 
 ## Workshop gallery
 
-The [cover](../../release/workshop/thumbnail-provenance.md) uses generated artwork. The ten gallery images are in-game captures. The first four and the shower come from the December 15 selections. The Misting Tower and Smoke Fan were captured on .138 using Timberborn’s hide-interface control. The Heat and Smoke views show the same settlement. The [captions](workshop-listing.md) explain the choices.
+The [cover](../../release/workshop/thumbnail-provenance.md) uses generated artwork. The ten gallery images are in-game captures. The first four come from the December 15 selections. The draft replaces the original Shower image with a .143 close-up of a paid wash. The Misting Tower and Smoke Fan were captured on .138 using Timberborn’s hide-interface control. The Heat and Smoke views show the same settlement. The [captions](workshop-listing.md) explain the choices.
 
-The table gives the first 12 characters of each SHA-256. The Workshop copies keep the original pixel dimensions. For PNG originals we used JPEG compression to stay within [Steam’s preview size limit](https://partner.steamgames.com/doc/api/ISteamUGC#AddItemPreviewFile). The private listing returned all ten filenames in the order below on December 20.
+The table gives the first 12 characters of each SHA-256. The Workshop copies keep the original pixel dimensions. For PNG originals we used JPEG compression to stay within [Steam’s preview size limit](https://partner.steamgames.com/doc/api/ISteamUGC#AddItemPreviewFile). The private listing returned all ten filenames in this order on December 20. Its original Shower JPEG starts with digest `199fefe311fe`. The replacement in the draft has not been uploaded.
 
 | Gallery file | Capture | Original | Workshop |
 | --- | --- | --- | --- |
@@ -44,6 +44,6 @@ The table gives the first 12 characters of each SHA-256. The Workshop copies kee
 | 07-heat.jpg | Heat over farmland, .137 | 3fa1d90b843a | b79160acbb3c |
 | 08-smoke.jpg | Smoke over the same field, .137 | 7099d548863b | ede716882ee2 |
 | 09-ash.jpg | Scorch and ash, .130 | 773398889cca | a0d0770169fd |
-| 10-soap.jpg | Shower with soap | bc2a1cf646bc | 199fefe311fe |
+| 10-soap.jpg | Shower with soap, .143 | a07885522254 | e1b7ab6adfcf |
 
 Keep the original captures private. Recheck each selected image for stray notifications or personal information after any replacement. Only the selected images, cover and reviewed listing copy belong in a Workshop upload.
