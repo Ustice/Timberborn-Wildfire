@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Gatherers with a plant priority now collect loose ash when they have no plant work. You can leave berries selected between harvests.
+
 - Fire Bell keepers, Wardens and Misting Tower operators check their route before heading to work. Select their workplace to find smoke, heat or fire blocking the way.
 
 - Misting Towers conserve water on crowded roads. When the middle tower can clear two smoky tiles on its own, the towers at either end can stay idle.

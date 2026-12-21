@@ -148,7 +148,7 @@ Pale patches are fertile ash. Violet patches are contaminated ash. Hover over a 
 
 Select a stump or path to see loose ash on that tile. Hover over the ash row to check its decay time. Removing the stump leaves the ash on the ground.
 
-A **Gatherer Flag** with no priority collects both kinds of loose ash. After each ash trip, workers get a chance to gather plants. Set a plant priority to give ordinary gathering first choice. Choose **Fertile ash** or **Contaminated ash** to collect only that grade of ash. If it runs out, workers can still gather plants. A gatherer already carrying ash finishes that delivery when you change the priority.
+A **Gatherer Flag** with no priority collects both kinds of loose ash. After each ash trip, workers get a chance to gather plants. With **Berries** selected, gatherers can still collect ash between harvests. Choose **Fertile ash** or **Contaminated ash** to collect only that grade of ash. If it runs out, workers can still gather plants. A gatherer already carrying ash finishes that delivery when you change the priority.
 
 Hover over **Ash storage** for the number of units of each grade at the flag. The flag skips fertile ash beneath living plants and ash worked into the soil.
 

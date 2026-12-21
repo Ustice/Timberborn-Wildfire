@@ -58,10 +58,7 @@ public sealed class FertilizerWorkplaceOrderTests
         using var f = new NativeFertilizerSatchelFixture();
         var mod = f.Resources.GetType().Assembly;
         var workplace = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.WorkSystem", "Workplace"));
-        var fixture = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyFixture")!)!;
-        var mobilization = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.FireBellMobilization")!,
-            BindingFlags.Instance | BindingFlags.NonPublic, null, new object?[6], null)!;
-        var offer = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior")!, fixture, mobilization)!;
+        var offer = f.BrigadeOffer(out var fixture);
         var routine = planter ? Planter(mod, out _) :
             Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.TimberbornFertileAshFieldWorkplaceBehavior")!,
                 new object?[1])!;

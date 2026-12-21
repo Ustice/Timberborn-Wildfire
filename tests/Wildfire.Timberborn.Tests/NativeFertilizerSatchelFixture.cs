@@ -208,6 +208,16 @@ internal sealed class NativeFertilizerSatchelFixture : IDisposable
         AttachCache(inventory, Activator.CreateInstance(T("Timberborn.InventorySystem", "Inventories"))!);
         return inventory;
     }
+
+    internal object BrigadeOffer(out object fixture)
+    {
+        var mod = Resources.GetType().Assembly;
+        fixture = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyFixture")!)!;
+        var mobilization = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.FireBellMobilization")!,
+            BindingFlags.Instance | BindingFlags.NonPublic, null, new object?[6], null)!;
+        return Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior")!, fixture, mobilization)!;
+    }
+
     internal void AttachCache(params object[] components)
     {
         var list = components.ToList();

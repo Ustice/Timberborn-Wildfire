@@ -1,3 +1,4 @@
+using Timberborn.Common;
 using Timberborn.WorkSystem;
 using Wildfire.Timberborn.FireBell;
 
@@ -10,13 +11,26 @@ internal static class TimberbornWorkplaceBehaviors
     internal static void PrioritizeRoutine(Workplace workplace, WorkplaceBehavior owner, bool nativeFirst = false)
     {
         var current = workplace.WorkplaceBehaviors;
-        int order = nativeFirst ? current.Count - 1 : 0;
-        if (current.Count == 0 || ReferenceEquals(current[order], owner)) return;
+        int order = nativeFirst ? BeforeIdle(current, owner) : 0;
+        if (current.Count == 0 || (order < current.Count && ReferenceEquals(current[order], owner))) return;
         if (workplace.GetComponent<BorrowedDutyWorkplaceBehavior>()?.IsArmed == true) return;
         var list = TimberbornWorkplaceList.Mutable(workplace);
         int index = list.IndexOf(owner);
         if (index < 0) throw new InvalidOperationException("Ash behavior is absent from its workplace.");
         list.RemoveAt(index);
         list.Insert(order, owner);
+    }
+
+    // The native idle walk always claims the turn. Count only the jobs
+    // that will precede this one after removing it from its old position.
+    private static int BeforeIdle(ReadOnlyList<WorkplaceBehavior> behaviors, WorkplaceBehavior owner)
+    {
+        int index = 0;
+        foreach (var behavior in behaviors)
+        {
+            if (behavior is WaitInsideIdlyWorkplaceBehavior) break;
+            if (!ReferenceEquals(behavior, owner)) index++;
+        }
+        return index;
     }
 }

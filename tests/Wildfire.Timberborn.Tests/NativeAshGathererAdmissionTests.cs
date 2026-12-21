@@ -107,6 +107,47 @@ public sealed class NativeAshGathererAdmissionTests
         Assert.False((bool)stock.Call(stock.Inventory, "HasUnreservedCapacity", stock.Amount)!);
     }
 
+    [Theory]
+    [InlineData("Folktails")]
+    [InlineData("IronTeeth")]
+    public void PlantPriorityOffersAshAfterGatheringButBeforeTheIdleWalk(string faction)
+    {
+        var f = new Fixture(faction);
+        f.Call(f.Remover, "GetAllowedGoods");
+        f.Call(f.Flag, "InitializeEntity");
+        var dropdown = f.Dropdown();
+        f.Call(dropdown, "InitializeEntity");
+
+        using var native = new NativeFertilizerSatchelFixture(NativeManagedTestContext.ProxyContracts);
+        var mod = native.Resources.GetType().Assembly;
+        var workplace = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.WorkSystem", "Workplace"));
+        var routine = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.TimberbornFertileAshFieldWorkplaceBehavior")!,
+            new object?[1])!;
+        var gather = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.Gathering", "GatherWorkplaceBehavior"));
+        var idle = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.WorkSystem", "WaitInsideIdlyWorkplaceBehavior"));
+        var listType = typeof(List<>).MakeGenericType(f.T("Timberborn.WorkSystem", "WorkplaceBehavior"));
+        var list = (IList)Activator.CreateInstance(listType)!;
+        var offer = native.BrigadeOffer(out _);
+        list.Add(offer); list.Add(gather); list.Add(idle); list.Add(routine);
+        NativeFertilizerSatchelFixture.Set(workplace, "_workplaceBehaviors", list);
+        native.AttachCache(workplace, offer, routine, f.Prioritizer,
+            Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.FertileAshOutput")!)!,
+            RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.WorkSystem", "NothingToDoInRangeStatus")),
+            RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.BlockSystem", "BlockObject")));
+        f.Call(offer, "Awake");
+        f.Call(routine, "Awake");
+
+        foreach (var priority in new[] { "Berries", "Fertile ash", "Berries", "Contaminated ash" })
+        {
+            f.Call(dropdown, "SetValue", priority);
+            Assert.Equal(priority, f.Call(dropdown, "GetValue"));
+            f.Call(routine, "Update");
+            f.Call(routine, "Update");
+            var expected = priority == "Berries" ? new[] { offer, gather, routine, idle } : new[] { routine, offer, gather, idle };
+            Assert.Equal(expected, list.Cast<object>());
+        }
+    }
+
     private sealed class Fixture
     {
         // Shared context is required by native DispatchProxy contracts, but fixture services are independent.

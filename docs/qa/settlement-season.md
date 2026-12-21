@@ -4172,6 +4172,27 @@ reservation and the new priority still selected. The panel reported
 no loose contaminated ash in range. We saw no idle warning during
 either return.
 
+### December 21 · Gathering ash between berry harvests
+
+We replayed the same full Iron Teeth flag on two copies of the
+settlement above. We set the flag to **Berries** and opened the empty
+warehouse to contaminated ash. We left the bushes, workers and loose
+ash alone. Both runs moved all 20 contaminated ash to the warehouse
+and produced three berries at the flag over 158 fire steps.
+
+On Mac Experimental .166 the worker went inside to wait before ever
+checking for ash. All 41 units of fertile ash remained on the map.
+With the fix, the worker checked for plants first, left for ash on
+step 28 and picked up one unit at step 45. The flag had it by step 61.
+The worker then gathered berries with the same priority selected.
+
+We reloaded the return trip from step 45. The flag received one unit
+20 steps later. Both the continued and reloaded saves kept **Berries**
+selected, with 40 fertile ash on the map, one at the flag and no open
+ash delivery. Neither run showed the idle warning. The
+[priority test](../../tests/Wildfire.Timberborn.Tests/NativeAshGathererAdmissionTests.cs)
+also switches between berries and each ash grade on both factions’ flags.
+
 ### December 21 · Picking ash at the edge of the field
 
 On a Mac Experimental development build, we repeated the Iron Teeth

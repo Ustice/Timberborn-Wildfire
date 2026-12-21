@@ -59,7 +59,7 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         if (!_runtime.IsWildfireEnabled()) return Decision.ReleaseNow();
         if (!_workplace.Enabled) return YieldToGathering("workplace_disabled");
         if (!_inventory.Enabled) return YieldToGathering("inventory_disabled");
-        var priority = AshHarvestGoods.Order(_prioritizer).Grade;
+        var (priority, plantsFirst) = AshHarvestGoods.Order(_prioritizer);
         bool automatic = priority == WildfireAshQuality.None;
         if (automatic && !_runtime.HasAshDeposits) return Decision.ReleaseNow();
         var candidates = new AshCandidates(priority,
@@ -69,7 +69,8 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         long revision = _runtime.FireObservationRevision;
         // A turn for plants with no plants in range would start the native
         // idle wait and raise the no-work warning between two ash trips.
-        bool plants = automatic && _policy.OfferPlants && HasPlantTargets();
+        // With a plant priority the native search already declined this turn.
+        bool plants = automatic && !plantsFirst && _policy.OfferPlants && HasPlantTargets();
         if (!_policy.ShouldSearch(automatic, revision, plants)) return Decision.ReleaseNow();
         if (Center(_block) is not { } center) return YieldToGathering("no_occupied_blocks");
         var executor = agent.GetComponent<AshHarvestExecutor>();
