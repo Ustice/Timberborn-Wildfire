@@ -30,10 +30,14 @@ def tower_state(path, *, through_road=False):
     return water, tower["Wildfire.MistTower"]["Droplets"], tower["Wildfire.MistTower"]["Reserve"]
 
 
+def mist_samples(log):
+    return [dict(item.split("=", 1) for item in line.split()[1:])
+            for line in log.splitlines() if line.startswith("MIST sample=")]
+
+
 def repeated(log, budget, completed, *, circuit=None):
     count = CIRCUIT_STEPS if circuit else STEPS
-    samples = [dict(item.split("=") for item in line.split()[1:])
-               for line in log.splitlines() if line.startswith("MIST sample=")]
+    samples = mist_samples(log)
     require(len(samples) == count + 1, f"Expected an opening reading and {count} fire steps")
     require("MIST line=(28, 27, 3) along=(-1, 0, 0)" in log, "Wrong crossing")
     require("dose" in samples[0], "Older trials reset smoke density instead of adding equal doses")
@@ -144,8 +148,7 @@ def recovery(trial, source, log, paused):
     end = fallout(final)
     print(start, mid, end)
     check_cleanup(start, mid, paused)
-    rows = [dict(item.split("=") for item in line.split()[1:])
-            for line in log.splitlines() if line.startswith("MIST sample=")]
+    rows = mist_samples(log)
     require(len(rows) == 71 and all(int(r["sample"]) == i and int(r["revision"]) == int(rows[0]["revision"]) + i
                                     for i, r in enumerate(rows)), "Missing sweep reading")
     require([int(rows[i]["ash"]) for i in (0, 60, 70)] == [start.road, mid.road, end.road], "Saved road differs")
@@ -257,6 +260,54 @@ def audit_refill(trial, source, mode, log):
     return result
 
 
+def shift_response(rows, bands):
+    """The save starts after the first debit. Only a fresh spray can spend water."""
+    arrived = next((i for i, row in enumerate(rows) if row["present"] == "True"), -1)
+    require(arrived >= 12 and len(rows) == arrived + 7, "Missing operator return or unexpected staffing")
+    mask = int(rows[0]["dose"])
+    require(0 < mask < 1 << 30, "Missing smoke footprint")
+    sprays = [i for i, row in enumerate(rows) if i and int(row["state"]) >> 12 == 2]
+    require(len(sprays) == 1 and sprays[0] > arrived, "Expected one new spray after the operator returned")
+    spray, = sprays
+    require(spray + 2 < len(rows), "Missing end of spray")
+    for i, row in enumerate(rows):
+        require(int(row["sample"]) == i == int(row["completed"]) == int(row["revision"]), "Skipped fire step")
+        require(row["present"] == str(i >= arrived), "Unexpected staffing change")
+        pulse = i in (0, 6, arrived)
+        require((int(row["bands"]), int(row["dose"])) == ((bands, mask) if pulse else (0, 0)), "Unequal plume")
+        if pulse:
+            require(row["smoke"] == row["foot"] == "0", "Residual smoke before pulse")
+        age = i if i < spray else i - spray
+        require(int(row["state"]) >> 12 == max(0, 2 - age), "Paid spray did not expire on time")
+        require(int(row["water"]) == (3 if i < spray else 2), "Unexpected water debit")
+    # Only the first off-duty pulse overlaps the paid droplets. At four
+    # bands the street makes its own ash and blocks further settling.
+    require(int(rows[1]["smoke"]) == int(rows[7]["smoke"]) == 6 * (bands - 1), "Unmatched street smoke")
+    if bands == 3:
+        require(int(rows[2]["ash"]) - int(rows[1]["ash"]) == 6 and
+                int(rows[2]["smoke"]) == 0 < int(rows[8]["smoke"]), "Paid droplets failed to settle smoke")
+    else:
+        require(rows[1]["sources"] == rows[7]["sources"] == "6", "Missing natural fallout")
+    smoke = [sum(int(row["smoke"]) for row in rows[i+1:i+6]) for i in (0, 6, arrived)]
+    return dict(returned=arrived, spray=spray, smoke=smoke)
+
+
+def audit_shift(trial, source, log, bands):
+    rows = mist_samples(log)
+    hours = re.findall(r"^MIST shift=(\d+) working=(True|False)$", log, re.M)
+    require(hours == [(str(i), str(i >= 12)) for i in range(len(rows))], "Unexpected working hours")
+    final = trial / "final.timber"
+    require(digest(source) == digest(trial / "copy" / (trial.name + ".timber")), "Changed starting save")
+    require(refill_worker(source, False) == refill_worker(final, False), "Changed tower or operator")
+    before, after = Reading(source), Reading(final)
+    ticks = [tick for _, tick in player_steps(trial)]
+    require(ticks == list(range(before.tick + 1, after.tick + 1)) and len(rows) == len(ticks) + 1, "Missing field updates")
+    water, charge, reserve = tower_state(source, through_road=True)
+    require((water, charge >> 12, reserve) == (3, 2, 40) and int(rows[0]["state"]) == charge, "Missing paid cloud")
+    require(tower_state(final, through_road=True) == (2, 0, reserve), "Unmatched closing water or reserve")
+    return shift_response(rows, bands)
+
+
 def audit(trial, source):
     mode = (trial / "mist").read_text()
     log = (trial/"game.log").read_text()
@@ -271,6 +322,8 @@ def audit(trial, source):
         return dict(raised=True, water=0, restored=4)
     expected = ",".join(f"({x}, 27, 3)" for x in range(28, 22, -1))
     require(f"MIST coverage {expected}" in log.splitlines(), "Expected six visible street tiles")
+    if mode in ("shift", "shift-light"):
+        return audit_shift(trial, source, log, 3 if mode == "shift-light" else 4)
     if mode in ("sweep", "clogged"):
         return recovery(trial, source, log, mode == "clogged")
     if mode in ("street", "reserve"):

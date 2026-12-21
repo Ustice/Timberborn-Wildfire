@@ -34,7 +34,8 @@ namespace Wildfire.Research;
 
 public sealed partial class MistWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
     TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera,
-    PlayerClock clock, MistFragment panel, ILoc loc, PreviewFactory previews, ToolButtonService buttons, UIVisibilityManager ui)
+    PlayerClock clock, MistFragment panel, ILoc loc, PreviewFactory previews, ToolButtonService buttons, UIVisibilityManager ui,
+    WorkingHoursManager hours)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     private readonly string modeName = File.Exists(FileAt("mist")) ? File.ReadAllText(FileAt("mist")) : "";
@@ -210,7 +211,7 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
             refill = hold || mode is "refill" or "carry";
             carrying = mode == "carry";
             protect = mode == "reserve";
-            loaded = mode == "reload";
+            loaded = mode == "reload" || Shift;
             repeat = mode is "reserved" or "limited" or "open" or "automatic" or "manual";
             budget = mode switch { "limited" => 1, "open" or "automatic" or "manual" => 3, _ => 0 };
             raised = mode == "raised";
@@ -243,6 +244,11 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
             }
             Debug.Log($"MIST start loaded={loaded} water={before} state={tower.Cloud.Packed}");
             deadline = Time.realtimeSinceStartup + 100;
+            if (Shift)
+            {
+                savedHours = hours.WorkedPartOfDay;
+                hours.WorkedPartOfDay = 1f / 24;
+            }
             if (carrying) checkpoint("restored");
             speed.ChangeSpeed(fresh || refill ? 3 : 1);
         }
@@ -328,7 +334,7 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
         int mass = 0, fallout = 0, wet = 0, foot = 0, source = 0;
         var hazards = new WalkHazards(grid, data.Cells, data.TransportFields);
         int dose = 0;
-        int bands = recovery ? 0 : SmokeDose();
+        int bands = SmokeDose();
         for (int i = 0; i < MistCurtain.Width; i++)
         {
             var p = start + across * i;
@@ -348,6 +354,11 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
         Debug.Log($"MIST sample={pulses} present={tower.Staffed} water={stock} state={tower.Cloud.Packed} smoke={mass} foot={foot} sources={source} ash={fallout} wet={wet} " +
             $"revision={revision} completed={clock.CompletedSteps} dose={dose} bands={bands} road={string.Join(",", road)}");
         pulses++;
+        if (Shift)
+        {
+            if (returnedAt > 0 && pulses == returnedAt + 7) { checkpoint("final"); quit(); }
+            return;
+        }
         if (recovery)
         {
             if (modeName == "sweep") InspectPath(data);
@@ -398,8 +409,25 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
         camera.RestoreState(new CameraState(new Vector3(26, 4, 26.6f), -4.5f, 4.5f, 28));
     }
 
+    private bool Shift => modeName is "shift" or "shift-light";
+    private float savedHours;
+    private int returnedAt;
+
+    // Replay the same pulse with paid droplets, with the operator away
+    // after they expire, and on the operator's first step back inside.
+    private int ShiftDose()
+    {
+        if (pulses == 12) hours.WorkedPartOfDay = savedHours;
+        if (pulses >= 12 && tower.Staffed && returnedAt == 0) returnedAt = pulses;
+        Debug.Log($"MIST shift={pulses} working={hours.AreWorkingHours}");
+        if (pulses is not (0 or 6) && pulses != returnedAt) return 0;
+        return modeName == "shift-light" ? 3 : 4;
+    }
+
     private int SmokeDose()
     {
+        if (recovery) return 0;
+        if (Shift) return ShiftDose();
         if (!repeat) return !loaded && !paid && pulses % 4 == 0 ? 3 : 0;
         if (sensor) return pulses is 0 or 2 or 4 or 12 or 14 or 16 ? 3 : 0;
         // In still air one band dissipates per step. Build the plume,
@@ -424,7 +452,7 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
             var air = WildfireTransportFieldState.Unpack(data.TransportFields[at]);
             if (air.Smoke != 0 && air.SmokeContamination != 5)
                 throw new InvalidDataException("Cannot mix the injected smoke with another grade");
-            int next = repeat ? air.Smoke + bands : bands;
+            int next = repeat || Shift ? air.Smoke + bands : bands;
             if (next > 7) throw new InvalidDataException("Cannot supply equal smoke doses");
             runtime.RegisterChange(new FireSimChange(at, SetSmoke: (byte)next, SetSmokeContamination: 5));
             mask |= 1 << (5 * slot + dy + 2);

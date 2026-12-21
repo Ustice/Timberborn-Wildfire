@@ -4277,3 +4277,32 @@ Both runs started with 18 units on the road. Gathering reduced that
 to 12 and the next spray brought it back to 16. The three flags gained
 11 units in the cleanup period including pickups outside the street.
 The tower spent its last water at sample 63 in both runs.
+
+### December 20 · A paid spray at closing time
+
+In Mac .140 we loaded a Folktails street with three water left in the
+Misting Tower and two fire steps left on its last spray. We shortened
+working hours on the copy. We sent contaminated smoke across the same
+six paths immediately, again after the droplets expired, and once the
+operator returned. The [shift replays](../../scripts/qa/season/README.md#folktails-misting-tower)
+use the same smoke dose each time within a run.
+
+| Smoke added per cell | With droplets, off duty | After expiry, off duty | Operator back inside |
+| --- | ---: | ---: | ---: |
+| 3 | 12 | 18 | 8 |
+| 4 | 36 | 36 | 26 |
+
+Each total sums smoke at head height over the six paths for five fire
+steps after a pulse. The lighter plume left two bands above each path.
+The last step of saved mist cleared all six tiles and increased loose
+ash from four to ten. The next plume lingered one step longer.
+
+The heavier plume caused natural fallout on all six tiles during the
+last opportunity for the droplets to settle smoke. The mist could not
+add ash there. A repeat gave the same readings throughout.
+
+We restored normal hours at sample 12. The operator was back at 19 or
+20 and spent one water on a fresh spray at 22 in every run. No water
+left the tank during the break. The third plume reached a street with
+different ash and wetness, so the last column measures recovery in
+play. It cannot isolate the effect of staffing.

@@ -1,11 +1,27 @@
 from unittest import TestCase
 
 from mist import (Fallout, check_cleanup, confirm_delivery, hauling_legs, heat_window, passages,
-                  repeated, warning_window, west_bank_job)
+                  repeated, shift_response, warning_window, west_bank_job)
 from traffic import require_paths
 
 
 class MistTest(TestCase):
+    def test_reloaded_cloud_cannot_spend_again_or_wait_for_the_next_shift(self):
+        def sample(i):
+            pulse = i in (0, 6, 15)
+            left = max(0, 2 - (i if i < 17 else i - 17))
+            return dict(sample=i, completed=i, revision=i, present=str(i >= 15), bands=3 if pulse else 0,
+                        dose=63 if pulse else 0, state=left << 12, water=3 if i < 17 else 2, foot="0",
+                        ash=4 if i < 2 else 10, smoke=str({1: 12, 7: 12, 8: 6, 16: 8}.get(i, 0)))
+
+        rows = [sample(i) for i in range(22)]
+        self.assertEqual(shift_response(rows, 3), dict(returned=15, spray=17, smoke=[12, 18, 8]))
+        for i, edit, error in [(1, dict(water=2), "debit"), (2, dict(state=1 << 12), "expire"),
+                               (6, dict(dose=31), "plume"), (9, dict(present="True"), "staffing"),
+                               (2, dict(ash=4), "settle"), (7, dict(smoke="0"), "street smoke")]:
+            with self.subTest(edit=edit), self.assertRaisesRegex(ValueError, error):
+                shift_response(rows[:i] + [dict(rows[i], **edit)] + rows[i+1:], 3)
+
     def test_empty_tank_requires_a_new_paid_spray_after_each_heat_pulse(self):
         rows = [dict(water="3", state="0", staffed="True", heat="0", wet="1", peak="0", reserve="40")
                 for _ in range(19)]

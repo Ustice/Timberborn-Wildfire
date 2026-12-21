@@ -8,9 +8,10 @@ const [parent, mode] = Bun.argv.slice(2);
 const setup = mode === "street" || mode === "reserve" || mode === "raised";
 const refill = ["refill", "carry", "hold"].includes(mode);
 const circuit = mode === "automatic" || mode === "manual";
+const paid = ["reload", "shift", "shift-light"].includes(mode);
 const recovery = mode === "sweep" || mode === "clogged";
 const repeat = circuit || mode === "reserved" || mode === "limited" || mode === "open";
-if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) || !(setup || refill || repeat || recovery || mode === "reload" || mode === "builders") ||
+if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(parent) || !(setup || refill || repeat || recovery || paid || mode === "builders") ||
     !Bun.env.WILDFIRE_QA_PACKAGE || !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)
   throw new Error("Supply archived trial, mist mode (see season README) and a pinned local package");
 const previous = join(layout.runs, parent);
@@ -27,7 +28,7 @@ function checkpoint() {
     if (origin !== "manual") throw new Error("Expected the saturated street after two plumes");
     return "final.timber";
   }
-  if (mode === "reload") {
+  if (paid) {
     if (origin !== "street" && origin !== "reserve") throw new Error("Expected paid spray");
     return "paid.timber";
   }

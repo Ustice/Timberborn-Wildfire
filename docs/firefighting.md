@@ -19,7 +19,7 @@ Both crews can throw water up to two levels above the path. During a large fire 
 
 As Folktails, open **Water → Misting Tower**. Rotate the tower so its outline crosses a busy path. Smoke can settle on the six marked tiles, so keep the strip away from crops if the smoke might be contaminated.
 
-One operator fetches up to four water and sprays when the street gets hot or smoke can settle. Each spray costs one water. Set **District water reserve** to protect drinking water. At the reserve the operator stops refilling and starting sprays. Mist already in the air finishes settling.
+One operator fetches up to four water and sprays when the street gets hot or smoke can settle. Each spray costs one water. Set **District water reserve** to protect drinking water. At the reserve the operator stops refilling and starting sprays. Mist already in the air can still settle smoke after the shift ends. When work starts again, the operator has to get back inside before the tower can spray.
 
 If the operator stops fetching water, select the tower. It needs at least one unflooded ground tile at its own level. A path on a platform won’t catch ash.
 
