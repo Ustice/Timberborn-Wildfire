@@ -55,6 +55,28 @@ public sealed partial class FireSimStepCoordinator
         (_mist ??= new()).Add(new(current, strip.ToArray(), commit));
     }
 
+    private AirOfferRotation<FanOffer>? _fanTurns;
+    private AirOfferRotation<MistOffer>? _mistTurns;
+
+    private void RotateAirOffers()
+    {
+        if (_fans is { Count: > 1 })
+            (_fanTurns ??= new()).Rotate(_fans, CurrentTick, static (order, i, fan) =>
+            {
+                foreach (var c in fan.Line) order.Share(i, c.Index);
+            });
+        if (_mist is { Count: > 1 })
+            (_mistTurns ??= new()).Rotate(_mist, CurrentTick, static (order, i, mist) =>
+            {
+                foreach (var c in mist.Strip)
+                {
+                    if (!c.Exposed) continue;
+                    order.Share(i, c.Lower);
+                    order.Share(i, c.Upper);
+                }
+            });
+    }
+
     private Action? PrepareAir(ref FireSimChange[] changes, bool editable)
     {
         if (_mist is not { Count: > 0 } && _fans is not { Count: > 0 }) return null;
@@ -68,6 +90,7 @@ public sealed partial class FireSimStepCoordinator
                 else used.Add(change.CellIndex);
             }
 
+            RotateAirOffers();
             var edits = new List<FireSimChange>();
             Action? commit = null;
             if (_mist is { Count: > 0 }) commit = StageMist(used, edits, changes.Length, editable);
@@ -88,7 +111,7 @@ public sealed partial class FireSimStepCoordinator
         Action? commit = null;
         // Only fresh water cools a hot street. For smoke alone, let
         // droplets already in the air settle it before spending more.
-        // Keep the host's rotating order within each pass.
+        // Keep the local rotation within each pass.
         foreach (var offer in _mist!)
         {
             if (offer.Current.Active) continue;

@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Smoke Fans at a crossing take turns even when other fans are built across town. The same fix keeps distant Misting Towers from deciding which tower spends water on a shared street.
+
 - Misting Tower operators check the path to water and back before setting out. If the closest supply is unsafe, they look for another. The tower shows **No safe route to water** while the operator waits.
 
 - When a Fire Bell or Warden Station reports a blocked route, click the hazard button to outline the exact tile for five seconds. The Smoke Fan description now explains that it blows at head height.

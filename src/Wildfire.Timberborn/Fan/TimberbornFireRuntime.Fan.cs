@@ -21,7 +21,7 @@ public sealed partial class TimberbornFireRuntime
         Span<FanCell> line = stackalloc FanCell[FanDraft.Reach];
         for (int n = 0; n < _fans.Count; ++n)
         {
-            var fan = _fans.At(steps.CurrentTick, n);
+            var fan = _fans.At(n);
             int power = fan.Power;
             if (power == 0) continue;
             int length = fan.Range.Trace(positions);

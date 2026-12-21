@@ -4475,6 +4475,21 @@ cleared in one step in both runs, and the short outlet readings
 matched. The measurements include wind and decay. They show where
 smoke moved along the street, without measuring total smoke on the map.
 
+We replayed the six pre-gust readings through the Mac .149 managed
+assemblies with the two recorded fan IDs. The short outlet won three
+times. Adding five idle fans with IDs earlier in the same list made it
+win all six times. Five working fans on separate streets had the same
+effect. The seven-step interval kept hitting the same place in the
+seven-fan rotation.
+
+With [local rotation](../../src/Wildfire.Core/AirOfferRotation.cs), each
+outlet won three times in all three setups. With seven fans and the same
+plume supplied for 84 consecutive steps, the split changed from 72 and
+12 to 42 each. These checks compare proposed smoke transfers before
+wind and decay. The extra fans were simulated offline. The
+[regression tests](../../tests/Wildfire.Core.Tests/FireSimStepCoordinatorAirTests.cs)
+also check two Misting Towers competing for the same smoke.
+
 ### December 21 · A blocked route at dawn
 
 In an Iron Teeth settlement on Mac Experimental .147 we lit one dead

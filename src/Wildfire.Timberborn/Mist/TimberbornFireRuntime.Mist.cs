@@ -21,7 +21,7 @@ public sealed partial class TimberbornFireRuntime
         empty.Clear();
         for (int n = 0; n < _towers.Count; n++)
         {
-            var tower = _towers.At(steps.CurrentTick, n);
+            var tower = _towers.At(n);
             tower.LastDemand = MistDemand.None;
             if (tower.Cloud.Active) steps.OfferMist(tower.Cloud, empty, tower.Commit);
         }
@@ -34,7 +34,7 @@ public sealed partial class TimberbornFireRuntime
         Span<MistColumn> strip = stackalloc MistColumn[MistCurtain.Width];
         for (int n = 0; n < _towers.Count; n++)
         {
-            var tower = _towers.At(steps.CurrentTick, n);
+            var tower = _towers.At(n);
             tower.LastDemand = MistDemand.None;
             if (!tower.Cloud.Active && !tower.Supplied) continue;
             if (field is null && !TryObserveFireField(out field)) return;

@@ -5,7 +5,7 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class AirResponseOrderTests
 {
-    private sealed record Device(Guid Id, int Outlet);
+    private sealed record Device(Guid Id, int Outlet, bool Active = true);
     private static readonly Device West = new(new Guid("00000000-0000-0000-0000-000000000001"), 1);
     private static readonly Device East = new(new Guid("00000000-0000-0000-0000-000000000002"), 3);
 
@@ -18,7 +18,7 @@ public sealed class AirResponseOrderTests
         order.Register(West.Id, replacement);
         order.Remove(West.Id, West);
         Assert.Equal(1, order.Count);
-        Assert.Same(replacement, order.At(20, 0));
+        Assert.Same(replacement, order.At(0));
     }
 
     [Theory]
@@ -38,6 +38,18 @@ public sealed class AirResponseOrderTests
         CheckOffers(order, tick, outlet);
     }
 
+    [Fact]
+    public void AnIdleBuildingDoesNotChangeWhichOutletGetsSmoke()
+    {
+        var order = new AirResponseOrder<Device>();
+        var idle = new Device(new Guid("00000000-0000-0000-0000-000000000003"), 5, Active: false);
+        order.Register(West.Id, West);
+        order.Register(East.Id, East);
+        order.Register(idle.Id, idle);
+        CheckOffers(order, 2, West.Outlet);
+        CheckOffers(order, 3, East.Outlet);
+    }
+
     private static void CheckOffers(AirResponseOrder<Device> order, uint tick, int outlet)
     {
         var step = new FireSimStepCoordinator(12, 6);
@@ -49,7 +61,8 @@ public sealed class AirResponseOrderTests
         var paid = new List<int>();
         for (int i = 0; i < order.Count; i++)
         {
-            var device = order.At(step.CurrentTick, i);
+            var device = order.At(i);
+            if (!device.Active) continue;
             step.OfferFan(default, FanDraft.FullPower,
                 [new(2, smoke), new(device.Outlet, WildfireTransportFieldState.Empty)], _ => { });
             step.OfferMist(default, strip, _ => paid.Add(device.Outlet));
