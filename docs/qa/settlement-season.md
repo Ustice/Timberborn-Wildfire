@@ -5317,3 +5317,21 @@ farmers had replanted one kohlrabi. Timberborn gave it a different ID
 in each run. Its position, growth and all other components matched.
 Accounting for that ID and its position in the sorted ownership tables
 explained the entire difference in the Wildfire data.
+
+### December 22 · Planting before and after an ash delivery
+
+The [sowing replay](../../scripts/qa/season/README.md#sowing-a-marked-field)
+starts on day 221. Three of four empty kohlrabi plots received a mark.
+Farmers delivered ash to two bare plots before planting. The third
+was already planted when a worker delivered its dose. The fourth
+was planted without ash.
+
+On Mac .193 the first carrier picked up one dose at fire step 2830.
+The seven soil and planting changes followed at steps 2838 through
+2851. Replaying from the pickup save preserved the worker and target.
+After separating planting priority from stock selection, the fresh
+search produced the same sequence. After carrying the site through
+to the executor, the pickup replay also matched all seven steps.
+Field, inventory and carried ash totaled 41 at every checkpoint.
+The observer sets the marks directly. This trial exercises job
+selection and persistence, leaving brush input to the tool tests.
