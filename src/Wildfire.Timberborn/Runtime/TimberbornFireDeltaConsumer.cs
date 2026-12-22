@@ -8,6 +8,7 @@ public sealed class TimberbornFireDeltaConsumer
     private readonly Dictionary<int, TimberbornFireDebugVisualCellState> _debugVisualCells = new();
     private readonly ITimberbornFireLogSink _logSink;
     private readonly TimberbornFireDeltaConsumerSinks _sinks;
+    private FireDeltaHistory _history;
 
     public TimberbornFireDeltaConsumer(ITimberbornFireLogSink logSink)
         : this(logSink, TimberbornFireDeltaConsumerSinks.Null)
@@ -23,28 +24,17 @@ public sealed class TimberbornFireDeltaConsumer
 
     public TimberbornFireDeltaConsumerSummary LastSummary { get; private set; }
 
-    public uint LastPositiveWaterChangedTick { get; private set; }
-
-    public int LastPositiveWaterChangedCount { get; private set; }
-
-    public uint LastPositiveBuildingBurnoutAppliedTick { get; private set; }
-
-    public int LastPositiveBuildingBurnoutAppliedCount { get; private set; }
-
-    public uint LastPositiveBurnDamageAppliedTick { get; private set; }
-
-    public int LastPositiveBurnDamageAppliedTargetCount { get; private set; }
-
-    public int LastPositiveBurnDamageTotalDamageApplied { get; private set; }
-
-    public uint LastPositiveStructureBurnDamageRollbackTick { get; private set; }
-
-    public int LastPositiveStructureBurnDamageRollbackUnfinishedStageCount { get; private set; }
-
-    public int LastPositiveStructureBurnDamageRollbackConstructionPhaseEnteredCount { get; private set; }
-
-
-    public int LastPositiveStructureBurnDamageRollbackTotalDamageApplied { get; private set; }
+    public uint LastPositiveWaterChangedTick => _history.Water.Tick;
+    public int LastPositiveWaterChangedCount => _history.Water.Count;
+    public uint LastPositiveBuildingBurnoutAppliedTick => _history.Burnout.Tick;
+    public int LastPositiveBuildingBurnoutAppliedCount => _history.Burnout.Count;
+    public uint LastPositiveBurnDamageAppliedTick => _history.Burns.Tick;
+    public int LastPositiveBurnDamageAppliedTargetCount => _history.Burns.Targets;
+    public int LastPositiveBurnDamageTotalDamageApplied => _history.Burns.Damage;
+    public uint LastPositiveStructureBurnDamageRollbackTick => _history.Rollback.Tick;
+    public int LastPositiveStructureBurnDamageRollbackUnfinishedStageCount => _history.Rollback.Unfinished;
+    public int LastPositiveStructureBurnDamageRollbackConstructionPhaseEnteredCount => _history.Rollback.Construction;
+    public int LastPositiveStructureBurnDamageRollbackTotalDamageApplied => _history.Rollback.Damage;
 
     public IReadOnlyDictionary<int, TimberbornFireDebugVisualCellState> DebugVisualCells => _debugVisualCells;
 
@@ -52,17 +42,7 @@ public sealed class TimberbornFireDeltaConsumer
     {
         _debugVisualCells.Clear();
         LastSummary = TimberbornFireDeltaConsumerSummary.Empty;
-        LastPositiveWaterChangedTick = 0;
-        LastPositiveWaterChangedCount = 0;
-        LastPositiveBuildingBurnoutAppliedTick = 0;
-        LastPositiveBuildingBurnoutAppliedCount = 0;
-        LastPositiveBurnDamageAppliedTick = 0;
-        LastPositiveBurnDamageAppliedTargetCount = 0;
-        LastPositiveBurnDamageTotalDamageApplied = 0;
-        LastPositiveStructureBurnDamageRollbackTick = 0;
-        LastPositiveStructureBurnDamageRollbackUnfinishedStageCount = 0;
-        LastPositiveStructureBurnDamageRollbackConstructionPhaseEnteredCount = 0;
-        LastPositiveStructureBurnDamageRollbackTotalDamageApplied = 0;
+        _history = default;
     }
 
     public TimberbornFireDeltaConsumerSummary Consume(uint tick, ReadOnlySpan<CellDelta> deltas)
@@ -160,7 +140,7 @@ public sealed class TimberbornFireDeltaConsumer
             worldConsequenceFeedback = worldConsequenceFeedback with { BuildingIgnitions = cells };
         int alertCount = ConsumeAlerts(tick, decisions, worldConsequenceFeedback);
 
-        LastSummary = TimberbornFireDeltaConsumerSummary.FromDecisions(
+        var summary = TimberbornFireDeltaConsumerSummary.FromDecisions(
             tick,
             decisions,
             debugCount,
@@ -182,77 +162,10 @@ public sealed class TimberbornFireDeltaConsumer
             waterInfrastructureSummary,
             ashFieldSummary,
             alertCount);
-        if (LastSummary.WaterChangedCount > 0)
-        {
-            LastPositiveWaterChangedTick = tick;
-            LastPositiveWaterChangedCount = LastSummary.WaterChangedCount;
-        }
-        if (LastSummary.BuildingBurnoutAppliedConsequenceCount > 0)
-        {
-            LastPositiveBuildingBurnoutAppliedTick = tick;
-            LastPositiveBuildingBurnoutAppliedCount = LastSummary.BuildingBurnoutAppliedConsequenceCount;
-        }
-        if (LastSummary.BurnDamageAppliedTargetCount > 0 || LastSummary.BurnDamageTotalDamageApplied > 0)
-        {
-            LastPositiveBurnDamageAppliedTick = tick;
-            LastPositiveBurnDamageAppliedTargetCount = LastSummary.BurnDamageAppliedTargetCount;
-            LastPositiveBurnDamageTotalDamageApplied = LastSummary.BurnDamageTotalDamageApplied;
-        }
-        if (ShouldUpdateLastPositiveStructureBurnDamageRollbackEvidence(LastSummary))
-        {
-            LastPositiveStructureBurnDamageRollbackTick = tick;
-            LastPositiveStructureBurnDamageRollbackUnfinishedStageCount =
-                LastSummary.StructureBurnDamageRollbackUnfinishedStageCount;
-            LastPositiveStructureBurnDamageRollbackConstructionPhaseEnteredCount =
-                LastSummary.StructureBurnDamageRollbackConstructionPhaseEnteredCount;
-            LastPositiveStructureBurnDamageRollbackTotalDamageApplied =
-                LastSummary.StructureBurnDamageRollbackTotalDamageApplied;
-        }
-
+        LastSummary = summary;
+        _history.Observe(in summary);
         _logSink.StepInfo(LastSummary.ToLogToken());
         return LastSummary;
-    }
-
-    private bool ShouldUpdateLastPositiveStructureBurnDamageRollbackEvidence(
-        TimberbornFireDeltaConsumerSummary summary)
-    {
-        int incomingRank = StructureBurnDamageRollbackEvidenceRank(summary);
-        if (incomingRank <= 0)
-        {
-            return false;
-        }
-
-        return incomingRank >= LastPositiveStructureBurnDamageRollbackEvidenceRank();
-    }
-
-    private int LastPositiveStructureBurnDamageRollbackEvidenceRank()
-    {
-        if (LastPositiveStructureBurnDamageRollbackConstructionPhaseEnteredCount > 0)
-        {
-            return 4;
-        }
-
-        if (LastPositiveStructureBurnDamageRollbackTotalDamageApplied > 0)
-        {
-            return 3;
-        }
-
-        return LastPositiveStructureBurnDamageRollbackUnfinishedStageCount > 0 ? 1 : 0;
-    }
-
-    private static int StructureBurnDamageRollbackEvidenceRank(TimberbornFireDeltaConsumerSummary summary)
-    {
-        if (summary.StructureBurnDamageRollbackConstructionPhaseEnteredCount > 0)
-        {
-            return 4;
-        }
-
-        if (summary.StructureBurnDamageRollbackTotalDamageApplied > 0)
-        {
-            return 3;
-        }
-
-        return summary.StructureBurnDamageRollbackUnfinishedStageCount > 0 ? 1 : 0;
     }
 
     private int ConsumeAlerts(
