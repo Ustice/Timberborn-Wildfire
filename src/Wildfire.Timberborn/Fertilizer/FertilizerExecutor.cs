@@ -68,7 +68,6 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool _launchApproach, _restored, _exited, _disposed;
     private float _elapsedHours;
     internal FertilizerJobPhase Phase { get; private set; }
-    internal string AdmissionStatus { get; private set; } = "idle";
     public FireSimAshApplicationOutcome? LastOutcome { get; private set; }
 
     public FertilizerExecutor(NativeResourceCoordinator resources, FireSafetyField field, INavigationService navigation,
@@ -118,66 +117,71 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     internal bool TryLaunch(Workplace employer, BlockObject? plant, Inventory source,
         FertilizerOrders.Lease order, PlantingTrip? sowing)
     {
-        if (Phase != FertilizerJobPhase.Idle) return Refuse("already_active");
-        if (!Eligible) return Refuse($"ineligible_recovery={_recovery.RecoveryReady}_work={_hours.AreWorkingHours}_refusal={_refuser.RefusesWork}");
-        if (!_field.Ready) return Refuse("field_not_ready");
-        if (_resources.IsIndeterminate) return Refuse("resources_indeterminate");
+        if (Phase != FertilizerJobPhase.Idle || !Eligible || !_field.Ready || _resources.IsIndeterminate) return false;
         bool carried = ReferenceEquals(source, _satchel.Inventory);
-        if (!carried && !_satchel.Inventory.IsEmpty) return Refuse("satchel_occupied");
-        if (!NoReservations) return Refuse("reservation_occupied");
-        if (!string.IsNullOrEmpty(_manager.RunningExecutor.Name)) return Refuse("executor_occupied_" + _manager.RunningExecutor.Name);
-        if (!ReferenceEquals(_worker.Workplace, employer)) return Refuse("employment_changed");
+        if (!carried && !_satchel.Inventory.IsEmpty) return false;
+        if (!NoReservations || !string.IsNullOrEmpty(_manager.RunningExecutor.Name) ||
+            !ReferenceEquals(_worker.Workplace, employer)) return false;
+
+        // A spare dose can treat an existing plant. Only a restored order can reclaim a seedbed.
         if (carried)
-        {
-            if (plant is null || !_satchel.AvailableForOrder) return Refuse("satchel_unavailable");
-            return ResumeCarried(employer, plant, order);
-        }
-        if (!_field.TryObserve(out var observation)) return Refuse("no_observation");
-        if (!FertilizerJobTarget.TryCreate(employer, plant, sowing, order, observation, _indices, _columns, out var target))
-            return Refuse("invalid_target");
+            return plant is not null && _satchel.AvailableForOrder && ResumeCarried(employer, plant, order);
+
+        if (!_field.TryObserve(out var observation) ||
+            !FertilizerJobTarget.TryCreate(employer, plant, sowing, order, observation, _indices, _columns, out var target))
+            return false;
+        return StartPickup(target, source);
+    }
+
+    private bool StartPickup(FertilizerJobTarget target, Inventory source)
+    {
         _target = target;
         _source = source;
         if (!CurrentJob || !SourceValid() || !source.HasUnreservedStock(FertilizerSatchelStock.Unit))
-        {
-            AdmissionStatus = $"offer_job={CurrentJob}_source={SourceValid()}_stock={source.HasUnreservedStock(FertilizerSatchelStock.Unit)}";
             return AbandonOffer();
-        }
+
         foreach (var point in SourceAccesses().ToArray())
         {
             if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), point)) continue;
             _destination = point;
-            _resources.TransferInventory(() =>
-            {
-                if (!CurrentJob || !SourceValid() || !NoReservations || !source.HasUnreservedStock(FertilizerSatchelStock.Unit)) return;
-                _reserver.ReserveExactStockAmount(source, FertilizerSatchelStock.Unit);
-                if (!CurrentJob || !SourceValid() || !FertilizerSatchel.ExactStockReservation(source, _reserver))
-                    throw new InvalidOperationException("Fertilizer source reservation changed during admission.");
-                Phase = FertilizerJobPhase.Fetching;
-                _elapsedHours = 0;
-                LastOutcome = null;
-            });
-            if (Phase != FertilizerJobPhase.Fetching) return AbandonOffer();
-            try
-            {
-                if (_walk.Launch(point))
-                {
-                    sowing?.Reserve();
-                    target.Order.Report(FertilizerProgress.Delivering);
-                    AdmissionStatus = "launched";
-                    return true;
-                }
-            }
-            catch { Finish(); throw; }
-            Finish();
-            return false;
+            if (!TryReserveDose(source)) return AbandonOffer();
+            return LaunchPickup(target);
         }
-        AdmissionStatus = "no_safe_source_access";
         return AbandonOffer();
     }
 
-    private bool Refuse(string reason)
+    private bool TryReserveDose(Inventory source)
     {
-        AdmissionStatus = reason;
+        _resources.TransferInventory(() =>
+        {
+            if (!CurrentJob || !SourceValid() || !NoReservations || !source.HasUnreservedStock(FertilizerSatchelStock.Unit)) return;
+            _reserver.ReserveExactStockAmount(source, FertilizerSatchelStock.Unit);
+            if (!CurrentJob || !SourceValid() || !FertilizerSatchel.ExactStockReservation(source, _reserver))
+                throw new InvalidOperationException("Fertilizer source reservation changed during admission.");
+            Phase = FertilizerJobPhase.Fetching;
+            _elapsedHours = 0;
+            LastOutcome = null;
+        });
+        return Phase == FertilizerJobPhase.Fetching;
+    }
+
+    private bool LaunchPickup(FertilizerJobTarget target)
+    {
+        try
+        {
+            if (_walk.Launch(_destination))
+            {
+                target.Sowing?.Reserve();
+                target.Order.Report(FertilizerProgress.Delivering);
+                return true;
+            }
+        }
+        catch
+        {
+            Finish();
+            throw;
+        }
+        Finish();
         return false;
     }
 
@@ -215,7 +219,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     {
         if (!_field.TryObserve(out var observation) ||
             !FertilizerJobTarget.TryCreate(employer, plant, sowing, order, observation, _indices, _columns, out var target))
-            return Refuse("invalid_target");
+            return false;
         _target = target;
         if (!CurrentJob || !NoReservations || !_satchel.AvailableForOrder) return AbandonOffer();
         sowing?.Reserve();
@@ -224,7 +228,6 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         LastOutcome = null;
         Phase = FertilizerJobPhase.Approaching;
         _launchApproach = true;
-        AdmissionStatus = "launched";
         return true;
     }
 
