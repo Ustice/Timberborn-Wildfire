@@ -13,6 +13,23 @@ internal static class BrigadePanel
         damaged ? "Wildfire.FireBell.Damaged" :
         !operational ? "Wildfire.FireBell.Paused" : null;
 
+    internal static string Describe(BrigadeReport report, ILoc loc)
+    {
+        var activity = report.Crew;
+        var key = activity.Message(report.Standby, report.Pending, report.Burning);
+        if (report.FetchingTank && key == "Wildfire.FireBell.Fetching") return loc.T("Wildfire.FireBell.FetchingTank");
+        return key switch
+        {
+            "Wildfire.FireBell.Crew" or "Wildfire.FireBell.CrewWithWater" => DescribeCrew(activity, loc),
+            "Wildfire.FireBell.OutOfRange" => loc.T(key, FireBellStation.ResponseRange),
+            "Wildfire.FireBell.AllReturning" => loc.T(key, activity.Returning),
+            "Wildfire.FireBell.AllReturningWithWater" when activity.WithWater == activity.Returning =>
+                loc.T("Wildfire.FireBell.AllCarrying", activity.Returning),
+            "Wildfire.FireBell.AllReturningWithWater" => loc.T(key, activity.Returning, activity.WithWater),
+            _ => loc.T(key)
+        };
+    }
+
     // Format only occupied phases. A detour is still a delivery, and
     // unused water belongs to the runners on their way back.
     internal static string DescribeCrew(BrigadeActivity crew, ILoc loc)

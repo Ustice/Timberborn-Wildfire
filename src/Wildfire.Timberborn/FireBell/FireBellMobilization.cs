@@ -15,6 +15,7 @@ namespace Wildfire.Timberborn.FireBell;
 public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloadableSingleton
 {
     internal FireBellRoster Roster { get; }
+    internal BrigadeReader Crew { get; }
     private readonly FireSafetyField _field;
     private readonly WardenTargetSelector _targets;
     private readonly NaturalWaterSourceFactory _sources;
@@ -28,7 +29,15 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
 
     internal FireBellMobilization(FireBellRoster roster, FireSafetyField field, WardenTargetSelector targets,
         NaturalWaterSourceFactory sources, NaturalWaterSourceShore shore, NativeResourceCoordinator resources)
-    { Roster = roster; _field = field; _targets = targets; _sources = sources; _shore = shore; _resources = resources; }
+    {
+        Roster = roster;
+        _field = field;
+        _targets = targets;
+        _sources = sources;
+        _shore = shore;
+        _resources = resources;
+        Crew = new(_active, resources, field, PendingCount);
+    }
 
     public void Unload()
     {
@@ -111,99 +120,9 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         oldest.Donor.StartAfter(oldest.Actor);
     }
 
-    public string Describe(FireBellStation bell, ILoc loc) => Describe(Observe(bell), loc);
+    internal BrigadeReport Observe(FireBellStation bell) => Crew.Observe(bell);
 
-    // A pending offer is not a worker. Resolve again on click because the
-    // previous runner can finish or leave the crew between panel updates.
-    internal BorrowedDutyExecutor? FindVolunteer(FireBellStation bell)
-    {
-        BorrowedDutyExecutor? best = null;
-        var priority = BucketDuty.None;
-        foreach (var (actor, station) in _active)
-        {
-            if (!ReferenceEquals(station, bell) || !actor) continue;
-            var duty = actor.CurrentBucketDuty;
-            if (duty <= priority) continue;
-            best = actor;
-            priority = duty;
-            if (priority == BucketDuty.Deliver) break;
-        }
-        if (priority >= BucketDuty.ReturnWater) return best;
-        return IncomingBuckets(bell, null).First ?? best;
-    }
-
-    // The receiving bell may be a replacement. Only a live walk to this
-    // inventory counts. A held bucket with no route stays on the worker.
-    private (int Count, BorrowedDutyExecutor? First) IncomingBuckets(FireBellStation bell,
-        List<(BorrowedDutyExecutor Actor, BucketDuty Duty)>? pins)
-    {
-        int count = 0;
-        BorrowedDutyExecutor? first = null;
-        foreach (var (actor, destination) in _resources.WaterReturns)
-        {
-            if (!ReferenceEquals(destination, bell.Returns) || !actor || actor.CurrentBucketDuty != BucketDuty.ReturnWater)
-                continue;
-            first ??= actor;
-            count++;
-            // A cancelled trip can still be in the crew until the next survey.
-            if (pins is not null && (!_active.TryGetValue(actor, out var station) || !ReferenceEquals(station, bell)))
-                pins.Add((actor, BucketDuty.ReturnWater));
-        }
-        return (count, first);
-    }
-
-    // A selected bell gathers pins in the same pass as the trip report.
-    // Other callers need no equipment check for a pin.
-    internal BrigadeReport Observe(FireBellStation bell,
-        List<(BorrowedDutyExecutor Actor, BucketDuty Duty)>? pins = null)
-    {
-        pins?.Clear();
-        var activity = new BrigadeActivity();
-        bool fetchingTank = false;
-        BlockedThrow? turnback = null;
-        foreach (var pair in _active)
-        {
-            var actor = pair.Key;
-            if (!ReferenceEquals(pair.Value, bell) || !actor) continue;
-            if (pins is not null)
-            {
-                var duty = actor.CurrentBucketDuty;
-                if (duty != BucketDuty.None) pins.Add((actor, duty));
-            }
-            fetchingTank |= actor.PendingTank is not null;
-            bool returningWater = actor.Phase == BorrowedDutyPhase.Returning && actor.RetainedWater;
-            if (returningWater) turnback ??= actor.Turnback;
-            activity = activity.Include(actor.Phase, returningWater, actor.TakingBypass);
-        }
-        // A pour can put out the last flame before the next search for volunteers.
-        bool burning = activity.Returning == FireBellStation.BrigadeLimit &&
-            bell.AlarmCell >= 0 && _field.Ready && _field.CanSuppress(bell.AlarmCell);
-        var standby = BrigadePanel.CurrentStandby(bell.Standby, bell.KeeperIssue, ResponseWorkplace.HasDistrict(bell.Workplace));
-        return new(activity, standby, PendingCount(bell), burning)
-        {
-            KeeperObstruction = standby == BellStandby.AwaitingKeeper ? bell.GetComponent<KeeperEntry>().Obstruction : null,
-            FetchingTank = fetchingTank,
-            Turnback = turnback,
-            Incoming = pins is null ? 0 : IncomingBuckets(bell, pins).Count
-        };
-    }
-
-    internal static string Describe(BrigadeReport report, ILoc loc)
-    {
-        var activity = report.Crew;
-        var key = activity.Message(report.Standby, report.Pending, report.Burning);
-        if (report.FetchingTank && key == "Wildfire.FireBell.Fetching") return loc.T("Wildfire.FireBell.FetchingTank");
-        return key switch
-        {
-            "Wildfire.FireBell.Crew" or "Wildfire.FireBell.CrewWithWater" => BrigadePanel.DescribeCrew(activity, loc),
-            "Wildfire.FireBell.OutOfRange" => loc.T(key, FireBellStation.ResponseRange),
-            "Wildfire.FireBell.AllReturning" => loc.T(key, activity.Returning),
-            "Wildfire.FireBell.AllReturningWithWater" when activity.WithWater == activity.Returning =>
-                loc.T("Wildfire.FireBell.AllCarrying", activity.Returning),
-            "Wildfire.FireBell.AllReturningWithWater" => loc.T(key, activity.Returning, activity.WithWater),
-            _ => loc.T(key)
-        };
-    }
+    public string Describe(FireBellStation bell, ILoc loc) => BrigadePanel.Describe(Observe(bell), loc);
 
     private BellStandby Prepare(FireBellStation bell)
     {

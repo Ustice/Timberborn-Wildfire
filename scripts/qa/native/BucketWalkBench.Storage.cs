@@ -210,14 +210,14 @@ internal sealed partial class BucketWalkBench
     {
         // A paid bucket can walk to a different bell without joining its crew.
         var destination = spare.Finished ? spare : bell;
-        var crews = destination.Mobilization;
+        var reader = destination.Mobilization.Crew;
         var pins = new List<(BorrowedDutyExecutor Actor, BucketDuty Duty)>();
-        var arrival = crews.Observe(destination, pins);
+        var arrival = reader.Track(destination, pins);
         Require(arrival.Incoming == 1 && pins.Count == 1 &&
             ReferenceEquals(pins[0].Actor, actor) && pins[0].Duty == BucketDuty.ReturnWater &&
-            ReferenceEquals(crews.FindVolunteer(destination), actor), "Returning bucket missing or shown twice");
+            ReferenceEquals(reader.FindVolunteer(destination), actor), "Returning bucket missing or shown twice");
         if (destination == spare)
-            Require(arrival.Crew == default && crews.Observe(bell, new()).Incoming == 0,
+            Require(arrival.Crew == default && reader.Track(bell, new()).Incoming == 0,
                 "Incoming water occupied a brigade slot or appeared at the wrong bell");
 
         var status = ExecutorStatus.Running;
@@ -242,8 +242,8 @@ internal sealed partial class BucketWalkBench
             spare.Returns.AmountInStock("Water") == (spare.Finished ? 3 : 2) &&
             bell.Returns.AmountInStock("Water") == 3, "Bell failed to receive the exact paid bucket");
         // A click can happen after the deposit but before the next panel refresh.
-        Require(crews.FindVolunteer(destination) is null, "A stale marker selected a worker after deposit");
-        Require(crews.Observe(destination, pins).Incoming == 0 && pins.Count == 0,
+        Require(reader.FindVolunteer(destination) is null, "A stale marker selected a worker after deposit");
+        Require(reader.Track(destination, pins).Incoming == 0 && pins.Count == 0,
             "Arrival count or pin survived the deposit");
         Debug.Log($"BENCH unused shore bucket deposited after two reloads, spare open={spare.Finished}");
     }

@@ -31,7 +31,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
     private OwnedStructureFireStatus? _fire;
     private FireBrigadeWorkplace? _donor;
 
-    private readonly FireBellMobilization _mobilization;
+    private readonly BrigadeReader _crew;
     private readonly WildfireCamera _camera;
     private readonly EntitySelectionService _selection;
     private Button _showVolunteer = null!;
@@ -48,7 +48,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         _tips = tips;
         _markers = markers;
         _bank = new ShoreLocator(loc, marker);
-        _mobilization = mobilization;
+        _crew = mobilization.Crew;
         _camera = camera;
         _selection = selection;
         _field = field;
@@ -88,7 +88,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
 
     private void ShowVolunteer()
     {
-        var actor = _bell is { Finished: true } bell && bell ? _mobilization.FindVolunteer(bell) :
+        var actor = _bell is { Finished: true } bell && bell ? _crew.FindVolunteer(bell) :
             _donor is { Supported: true } donor && donor ? donor.ObserveVolunteers().Volunteer : null;
         if (actor is null || !actor) return;
         var entity = actor.GetComponent<EntityComponent>();
@@ -157,7 +157,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         if (bell)
         {
             var station = _bell!;
-            var report = finishedBell ? _markers.Track(_mobilization, station).ForPanel(fires.Tiles) : default;
+            var report = finishedBell ? _markers.Track(_crew, station).ForPanel(fires.Tiles) : default;
             _showVolunteer.style.display = _markers.HasVolunteer ? DisplayStyle.Flex : DisplayStyle.None;
             _tankBackup.SetValueWithoutNotify(station.AllowTankWater);
             var closure = BrigadePanel.Closure(station.Finished, station.Operational, _fire?.Dangerous == true, _fire?.Damaged == true);
@@ -207,7 +207,7 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         if (status.Length == 0 || response.Crew != default)
         {
             if (status.Length > 0) status += "\n";
-            status += FireBellMobilization.Describe(response, _loc);
+            status += BrigadePanel.Describe(response, _loc);
         }
         if (state.Closure is null && response.Turnback is { } turnback)
             status += "\n" + _loc.T(turnback.Message);

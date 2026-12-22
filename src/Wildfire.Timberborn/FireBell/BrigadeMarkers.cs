@@ -17,8 +17,8 @@ public sealed class BrigadeMarkers
 
     internal bool HasVolunteer => _crew.Count != 0;
 
-    internal BrigadeReport Track(FireBellMobilization mobilization, FireBellStation bell) =>
-        mobilization.Observe(bell, _crew);
+    internal BrigadeReport Track(BrigadeReader reader, FireBellStation bell) =>
+        reader.Track(bell, _crew);
 
     internal void Track(BorrowedDutyExecutor actor, BucketDuty duty)
     {
