@@ -2,8 +2,8 @@
 import argparse
 from collections import Counter
 from pathlib import Path
-import struct
-import subprocess
+
+from reference_frame import WIDTH, read_rgb
 
 # Solid fills used by BucketPin.Draw. Ignore antialiased edge pixels.
 GOLD = bytes((255, 210, 114))
@@ -61,16 +61,9 @@ def check_frame(rgb, width, empty, full):
 
 
 def verify(path, empty, full):
-    with path.open("rb") as source:
-        header = source.read(24)
-    if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", header[16:]) != (1920, 1080):
-        raise ValueError("Expected the 1920×1080 Mac reference PNG")
-    rgb = subprocess.check_output(["ffmpeg", "-v", "error", "-threads", "1", "-i", str(path),
-                                   "-frames:v", "1", "-pix_fmt", "rgb24", "-threads", "1", "-f", "rawvideo", "-"])
-    if len(rgb) != 1920 * 1080 * 3:
-        raise ValueError("Incomplete reference frame")
+    rgb = read_rgb(path)
     try:
-        check_frame(rgb, 1920, empty, full)
+        check_frame(rgb, WIDTH, empty, full)
     except ValueError as error:
         raise ValueError(f"{path.name}: {error}") from error
     print(path.name, "empty", empty, "full", full)
