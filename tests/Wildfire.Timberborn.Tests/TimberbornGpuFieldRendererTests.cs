@@ -230,15 +230,43 @@ public sealed class TimberbornGpuFieldRendererTests
     }
 
     [Fact]
+    public void RestoredCellsKeepFlamesSeparateFromTransportedSmokeAndAsh()
+    {
+        uint fire = PackedCell.SetBurningLevel(PackedCell.SetHeat(0, 9), 2);
+        uint cloud = new WildfireTransportFieldState(0, 5, 2, 3, 1, false).Pack();
+        var fields = TimberbornVisualFieldProjection.Restore([0, fire], [cloud, 0], FireSimParameters.Default);
+
+        Assert.Equal(2, fields.Length);
+        Assert.Equal(0f, fields[0].x);
+        Assert.Equal(5f / 7, fields[0].y);
+        Assert.Equal(3f / 7, fields[0].z);
+        Assert.Equal(5f / 7 * .9f, fields[0].w);
+        Assert.Equal(.78f, fields[1].x, 5);
+        Assert.Equal(0f, fields[1].y);
+        Assert.Equal(0f, fields[1].z);
+        Assert.Equal(fields[1].x, fields[1].w);
+    }
+
+    [Fact]
+    public void LegacyCellWithoutTransportStillShowsHotAsh()
+    {
+        uint ember = PackedCell.SetTerrain(PackedCell.SetHeat(0, 3), 1);
+        var fields = TimberbornVisualFieldProjection.Restore([ember], [], FireSimParameters.Default);
+
+        var field = Assert.Single(fields);
+        Assert.Equal(0f, field.x);
+        Assert.Equal(0f, field.y);
+        Assert.Equal(0f, field.z);
+        Assert.Equal(.5952f, field.w, 5);
+    }
+
+    [Fact]
     public void SourceWiringRestoresVisualFieldsAndPublishesTheRestoredTick()
     {
         string simulatorSource = ReadTimberbornSource("TimberbornComputeFireSimulator.cs");
 
-        Assert.Contains("_visualFields.SetData(CreateRestoredVisualFields(cells, transportFields, _parameters));", simulatorSource, StringComparison.Ordinal);
-        Assert.Contains("private static Vector4[] CreateRestoredVisualFields(", simulatorSource, StringComparison.Ordinal);
-        Assert.Contains("float smoke = atmospheric.Smoke / 7f;", simulatorSource, StringComparison.Ordinal);
-        Assert.Contains("float ash = atmospheric.Ash / 7f;", simulatorSource, StringComparison.Ordinal);
-        Assert.Contains("return new Vector4(fire, smoke, ash, visibility);", simulatorSource, StringComparison.Ordinal);
+        Assert.Contains("_visualFields.SetData(TimberbornVisualFieldProjection.Restore(upload.Cells, upload.Transport, parameters));", simulatorSource, StringComparison.Ordinal);
+        Assert.Contains("_visualFields.SetData(TimberbornVisualFieldProjection.Restore(cells, transportFields, _parameters));", simulatorSource, StringComparison.Ordinal);
         Assert.Contains("_step.InitializeLegacyBuffers(snapshot.Tick, () =>", simulatorSource, StringComparison.Ordinal);
         Assert.Contains("_visualFieldBindingLifecycle?.MarkUpdated(snapshot.Tick);", simulatorSource, StringComparison.Ordinal);
     }

@@ -66,6 +66,8 @@ The [protocol](../src/Wildfire.Core/FireSimGpuProtocol.cs) encodes all supported
 
 [TimberbornComputeFireSimulator](../src/Wildfire.Timberborn/Simulation/TimberbornComputeFireSimulator.cs) implements the native backend. [ComputeBufferGrid](../src/Wildfire.Unity/ComputeBufferGrid.cs) supports the portable Unity backend. Changes to bindings also need the [batchmode runner](../src/Wildfire.Unity/UnityBatchmodeProject/Assets/Editor/FireSimBatchmodeRunner.cs) checked against the shared format.
 
+The [native factory](../src/Wildfire.Timberborn/Simulation/TimberbornComputeFireSimulatorFactory.cs) owns the [shader loader](../src/Wildfire.Timberborn/Simulation/TimberbornComputeShaderLoader.cs). The loader checks the platform bundles and releases only the bundle it loaded. A restored field needs a visible frame before the next GPU dispatch. The [CPU projection](../src/Wildfire.Timberborn/Simulation/TimberbornVisualFieldProjection.cs) mirrors `WriteVisualField` in [FireSim.compute](../src/Wildfire.Unity/FireSim.compute) for both save restoration and resident sampling. Hot fuel can increase visibility even after the smoke has drifted away. Only transported smoke and ash enter those two channels.
+
 ### Filtering simulation results
 
 The compute shader checks each 8×8×4 group together with the cells that can affect it. Heat reaches two tiles. Ash can fall from the cell above after that cell exchanges heat, extending the upper boundary to three. All lanes participate before partial edge groups discard out-of-bounds threads. If the region has no heat, fire, spark, steam, smoke or ash and the thresholds are safe, the shader copies the cold cells and clears the outgoing air and visual planes. It still propagates local edits through both buffers.

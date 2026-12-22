@@ -33,7 +33,7 @@ public sealed partial class TimberbornComputeFireSimulator
         uint transport, FireSimParameters parameters)
     {
         var air = WildfireTransportFieldState.Unpack(transport);
-        var v = CreateRestoredVisualField(cell, air, parameters);
+        var v = TimberbornVisualFieldProjection.Project(cell, air, parameters);
         return new TimberbornVisualFieldValues(v.x, v.y, v.z, v.w).Sample(index, tick, air);
     }
 }
