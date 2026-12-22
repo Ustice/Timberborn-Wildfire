@@ -161,8 +161,6 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             $"entity_count={TimberbornEntityComponentCells.EntityCount(_entityRegistry)} " +
             $"block_object_count={blockObjects.Length} " +
             $"sample_block_objects={TimberbornLog.FormatToken(TimberbornEntityComponentCells.FormatSampleBlockObjectNames(blockObjects))}");
-        TimberbornPausableBuildingBurnoutConsequenceApi buildingBurnoutApi =
-            new(grid, _blockService);
         TimberbornLiveBurnDamageTargets burnDamageTargets =
             TimberbornLiveBurnDamageTargetCollector.Collect(_entityRegistry, grid);
         TimberbornLiveCropBurnDamageTargets cropBurnDamageTargets =
@@ -174,8 +172,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             burnDamageTargets.Registrations.Concat(cropBurnDamageTargets.Registrations),
             cropBurnDamageTargets.Descriptors);
         TimberbornRuntimeBindings bindings = new(
-            BuildingBurnout: buildingBurnoutApi,
-            BuildingBurnoutStimulus: buildingBurnoutApi,
+            BuildingBurnout: new TimberbornPausableBuildingBurnoutConsequenceApi(grid, _blockService),
             BurnDamageService: burnDamageService,
             // The legacy constructor repaints all native leftovers. Owned worlds apply
             // only their own charred presentation history.
@@ -194,7 +191,6 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
                 terrainPhysicsService: _terrainPhysicsService,
                 terrainDestroyer: _terrainDestroyer),
             StoredInventory: new TimberbornStockpileStoredGoodBurnInventoryApi(grid, _blockService, _entityRegistry),
-            InventoryAdjuster: new TimberbornQaInventoryAdjustmentApi(_entityRegistry),
             BlastRadius: new TimberbornExplosionServiceBlastRadiusApi(_explosionOutcomeGatherer, _explosionService),
             ExplosiveInfrastructure: new TimberbornDynamiteExplosiveInfrastructureTargetApi(grid, _blockService),
             DetonatorSafety: new TimberbornDetonatorFireSafetyTargetApi(grid, _blockService),

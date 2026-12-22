@@ -2702,7 +2702,7 @@ public sealed partial class TimberbornQaCommandBridgeTests
         TimberbornQaBuildingBurnoutStimulusTarget result =
             TimberbornQaBuildingBurnoutStimulusTargets.FindFirstUsableTarget(
                 grid,
-                target => target.CellIndex == 13);
+                cell => cell == (1, 0, 1) || cell == (2, 0, 1));
 
         Assert.Equal(new TimberbornQaBuildingBurnoutStimulusTarget(13, 1, 0, 1, 14), result);
     }

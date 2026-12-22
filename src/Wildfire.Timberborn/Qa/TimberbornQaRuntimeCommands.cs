@@ -1,3 +1,4 @@
+using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
 using Timberborn.SelectionSystem;
 using Wildfire.Core;
@@ -18,6 +19,7 @@ public sealed class TimberbornQaRuntimeCommands :
 {
     private readonly TimberbornFireRuntime _runtime;
     private readonly EntityRegistry _entityRegistry;
+    private readonly IBlockService _blocks;
     private readonly TimberbornPlayerFireAlertCameraFocus _playerFireAlertCameraFocus;
     private readonly TimberbornFireSimParameterPresetState _fireSimParameterPresetState;
     private readonly TimberbornSelectedTreeTargetProvider _selectedTreeTargetProvider;
@@ -25,10 +27,12 @@ public sealed class TimberbornQaRuntimeCommands :
     private readonly ITimberbornFireLogSink _logSink = new UnityTimberbornFireLogSink();
 
     public TimberbornQaRuntimeCommands(TimberbornFireRuntime runtime, EntitySelectionService selection,
-        EntityRegistry entities, TimberbornPlayerFireAlertCameraFocus camera, TimberbornFireSimParameterPresetState presets)
+        EntityRegistry entities, IBlockService blocks, TimberbornPlayerFireAlertCameraFocus camera,
+        TimberbornFireSimParameterPresetState presets)
     {
         _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
         _entityRegistry = entities;
+        _blocks = blocks;
         _playerFireAlertCameraFocus = camera;
         _fireSimParameterPresetState = presets;
         _selectedTreeTargetProvider = new(selection);
@@ -166,12 +170,12 @@ public sealed class TimberbornQaRuntimeCommands :
 
     public TimberbornQaBuildingBurnoutStimulusResult QueueBuildingBurnoutStimulus()
     {
-        ITimberbornQaBuildingBurnoutStimulusTargetProvider targetProvider =
-            _runtime.Bindings?.BuildingBurnoutStimulus ??
+        if (_runtime.Bindings is null)
             throw new InvalidOperationException(
                 "QA building burnout stimulus requires a Timberborn pausable building target provider.");
-        TimberbornQaBuildingBurnoutStimulusResult result =
-            _runtime.RequireFireSystem().Qa.QueueBuildingBurnoutQaStimulus(targetProvider);
+
+        var targets = new TimberbornQaBuildingBurnoutStimulusTargets(_blocks);
+        var result = _runtime.RequireFireSystem().Qa.QueueBuildingBurnoutQaStimulus(targets);
         _logSink.Info(
             "wildfire_timberborn_qa_building_burnout_stimulus_queued " +
             $"cell_index={result.CellIndex} " +
@@ -281,13 +285,11 @@ public sealed class TimberbornQaRuntimeCommands :
 
     public TimberbornQaInventoryAdjustmentResult AdjustInventory(string profile)
     {
-        if (_runtime.Bindings?.InventoryAdjuster is not { } inventoryAdjuster)
-        {
+        if (_runtime.Bindings is null)
             throw new InvalidOperationException(
                 "QA inventory adjustment is unavailable until the Timberborn fire runtime is initialized.");
-        }
 
-        TimberbornQaInventoryAdjustmentResult result = inventoryAdjuster.AdjustInventory(profile);
+        var result = new TimberbornQaInventoryAdjustmentApi(_entityRegistry).AdjustInventory(profile);
         _logSink.Info(
             "wildfire_timberborn_qa_inventory_adjusted " +
             $"profile={TimberbornLog.FormatToken(result.Profile)} " +

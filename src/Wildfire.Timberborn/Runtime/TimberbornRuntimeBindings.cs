@@ -4,13 +4,11 @@ namespace Wildfire.Timberborn.Runtime;
 // No optional/partially attached set is published to the runtime.
 internal sealed record TimberbornRuntimeBindings(
     ITimberbornBuildingBurnoutConsequenceApi BuildingBurnout,
-    ITimberbornQaBuildingBurnoutStimulusTargetProvider BuildingBurnoutStimulus,
     TimberbornBurnDamageService BurnDamageService,
     ITimberbornTreeBurnConsequenceApi TreeBurn,
     ITimberbornCropBurnConsequenceApi CropBurn,
     ITimberbornStructureBurnDamageRollbackTargetApi StructureRollback,
     ITimberbornStoredGoodBurnInventoryApi StoredInventory,
-    ITimberbornQaInventoryAdjuster InventoryAdjuster,
     ITimberbornNativeBlastRadiusApi BlastRadius,
     ITimberbornExplosiveInfrastructureTargetApi ExplosiveInfrastructure,
     ITimberbornDetonatorFireSafetyTargetApi DetonatorSafety,

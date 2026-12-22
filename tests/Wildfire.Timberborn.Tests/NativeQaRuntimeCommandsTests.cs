@@ -70,7 +70,7 @@ public sealed class NativeQaRuntimeCommandsTests
         report.SetValue(runtime, report.FieldType.GetField("Placeholder")!.GetValue(null));
         var constructor = Qa("TimberbornQaRuntimeCommands").GetConstructors().Single();
         var selection = RuntimeHelpers.GetUninitializedObject(constructor.GetParameters()[1].ParameterType);
-        var adapter = constructor.Invoke([runtime, selection, null, null, Field("_fireSimParameterPresetState").GetValue(runtime)]);
+        var adapter = constructor.Invoke([runtime, selection, null, null, null, Field("_fireSimParameterPresetState").GetValue(runtime)]);
         return adapter.GetType().GetMethod("CreateBridge", Hidden)!.Invoke(adapter,
             [Empty("NullTimberbornQaSoilMoistureMapProbe"), Empty("NullTimberbornQaCommandLogSink"),
                 Enum.Parse(Qa("TimberbornQaCommandAccess"), access), null, null])!;
