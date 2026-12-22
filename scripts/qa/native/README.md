@@ -100,7 +100,9 @@ WalkBench supplies a four-unit route and calls the real Walker.GoTo. The native 
 
 ## Who gets the next job?
 
-WorkBench passes controlled offers to the installed workplace validator and WorkerRootBehavior selection loop. It checks normal work, first refusal by the bell, fallback to field work when the offer declines and restoration of ordinary ordering during acceptance. It supplies the decisions. The separate managed tests exercise real ash-gathering and fertilizer components in both unarmed and armed states. This does not launch a brigade.
+[WorkBench](WorkBench.cs) passes controlled job offers to Timberborn’s workplace validator and worker selection loop. It checks that the bell gets first refusal, a worker who declines can still take field work, and accepting restores normal priorities. It also inserts and removes jobs during an alarm. Disarming must preserve those changes, even if both neighbors of the bell offer disappeared.
+
+Managed tests cover the actual ash and fertilizer jobs. The [morning brigade replay](../../../docs/qa/settlement-season.md#workplace-priority-during-a-morning-alarm) checks the order in a running settlement.
 
 ## Interrupting a loaded delivery
 

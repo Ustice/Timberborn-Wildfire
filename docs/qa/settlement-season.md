@@ -5162,3 +5162,22 @@ Mac Experimental 1.1.2.9, with two separate settlement replays.
 
 - Leave the Herbalist paused and its soap output empty. Start with two bars in a warehouse, three empty Showers and a Hauling Post. Finish the post and give it two workers at high priority. On .171 the warehouse still held both bars after 870 fire steps. With native input hauling enabled at the Shower, both bars left at step 42 and arrived together at one Shower at step 45. Check the inventories before a visitor can use the soap. A delivery straight from an operating Herbalist would miss this regression.
 - Start at day 453 with one unit of fertile ash on a dry bank and one in the empty channel below. A returning badtide washed away the channel pile at step 94. On .171 the bank pile stayed fertile. With the soil rule it changed grade at step 95. At tick 383 the bank still held one unit, had no liquid above it and measured 44% soil contamination. The selected row changed to Contaminated ash. A later dose of toxic smoke increased the grade without adding a unit. The bounded and unbounded implementations agreed on the transition.
+
+### Workplace priority during a morning alarm
+
+Start from the night before the hillside fire with all 13 eligible workplaces
+participating. Keep the bell full and disable tank withdrawals. Use the same
+road without added smoke. Sample each workplace’s ordered jobs at every fire
+step through step 128 of the shift. Record the initial order and every change.
+When the bell moves to the front, the other jobs must retain their relative
+order. Check the full list again after each offer ends.
+
+The Mac .172 control showed 22 temporary moves to the front. The refactored
+build showed 23. Every observed move had a matching restoration. Both runs
+included two moves at Gatherer Flags, where ash collection normally came
+first. Both used ten shoreline fills for six throws at the same times and
+tiles, two returns to a tank and two full buckets saved in transit. The last
+two pickups changed workers and occurred at steps 106 and 120 instead of 104
+and 117. The earlier .164 run had the same workers and water events as the
+refactored build. Check the water balance and restoration of ordinary work
+even when different volunteers answer the bell.
