@@ -207,74 +207,8 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
 
     private void LogSnapshot(uint? tick, TimberbornBeaverFieldExposureSnapshot snapshot, bool settled = false)
     {
-        _logSink.StepInfo(
-            "wildfire_timberborn_beaver_field_exposure_sampled " +
-            $"tick={FormatNumber(tick)} " +
-            $"available={snapshot.IsAvailable.ToString().ToLowerInvariant()} " +
-            $"reason={TimberbornLog.FormatToken(snapshot.UnavailableReason)} " +
-            $"sampled_beavers={snapshot.SampledBeavers} " +
-            $"exposed_beavers={snapshot.ExposedBeavers} " +
-            $"respiratory_cells={snapshot.RespiratoryExposureCells} " +
-            $"burn_cells={snapshot.BurnExposureCells} " +
-            $"toxic_cells={snapshot.ToxicExposureCells} " +
-            $"steam_cells={snapshot.SteamCells} " +
-            $"tainted_aftermath_cells={snapshot.TaintedAftermathCells} " +
-            $"skipped_no_position_api={snapshot.SkippedNoPositionApi} " +
-            $"skipped_bounded_sampling={snapshot.SkippedBoundedSampling} settled={settled} living_only=true");
-        if (!_logPerBeaverSamples)
-        {
-            return;
-        }
-
-        snapshot.Classifications
-            .ToList()
-            .ForEach(classification => _logSink.Info(
-                "wildfire_timberborn_beaver_field_exposure_beaver_sampled " +
-                $"tick={FormatNumber(tick)} " +
-                $"beaver_id={TimberbornLog.FormatToken(classification.BeaverId)} " +
-                $"x={classification.X} " +
-                $"y={classification.Y} " +
-                $"z={classification.Z} " +
-                $"firegrid_x={classification.X} " +
-                $"firegrid_y={classification.Y} " +
-                $"firegrid_z={classification.Z} " +
-                $"world_x={FormatFloat(classification.WorldX)} " +
-                $"world_y={FormatFloat(classification.WorldY)} " +
-                $"world_z={FormatFloat(classification.WorldZ)} " +
-                $"candidate_cells={classification.CandidateCellCount} " +
-                $"sampled_cells={classification.SampledCellCount} " +
-                $"cell_indices={FormatCellIndices(classification.CellIndices)} " +
-                $"has_exposure={classification.HasExposure.ToString().ToLowerInvariant()} " +
-                $"respiratory_cells={classification.RespiratoryExposureCells} " +
-                $"burn_cells={classification.BurnExposureCells} " +
-                $"contaminated_smoke_cells={classification.ContaminatedSmokeCells} " +
-                $"toxic_cells={classification.ToxicExposureCells} " +
-                $"steam_cells={classification.SteamCells} " +
-                $"tainted_aftermath_cells={classification.TaintedAftermathCells} " +
-                $"max_fire={FormatFloat(classification.MaxFire)} " +
-                $"max_smoke={FormatFloat(classification.MaxSmoke)} " +
-                $"max_smoke_contamination={FormatFloat(classification.MaxSmokeContamination)} " +
-                $"max_steam={FormatFloat(classification.MaxSteam)} " +
-                $"max_ash={FormatFloat(classification.MaxAsh)} " +
-                $"max_ash_contamination={FormatFloat(classification.MaxAshContamination)}"));
-    }
-
-    private static string FormatNumber(uint? value)
-    {
-        return value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "placeholder";
-    }
-
-    private static string FormatFloat(float value)
-    {
-        return value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
-    }
-
-    private static string FormatCellIndices(IReadOnlyList<int> cellIndices)
-    {
-        return cellIndices.Count == 0
-            ? "none"
-            : string.Join(",", cellIndices.Select(static cellIndex =>
-                cellIndex.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        BeaverExposureTrace.Sample(_logSink, tick, snapshot, settled);
+        if (_logPerBeaverSamples) BeaverExposureTrace.Residents(_logSink, tick, snapshot);
     }
 }
 

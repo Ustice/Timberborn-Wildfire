@@ -100,7 +100,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
         NewSmokeReactions = default;
         if (!exposure.IsAvailable)
         {
-            LogState(tick, "exposure_unavailable");
+            BeaverExposureTrace.Dispatch(_logSink, tick, "exposure_unavailable", Counters);
             return;
         }
 
@@ -129,7 +129,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
             _spare = batch;
         }
 
-        LogState(tick, "dispatched");
+        BeaverExposureTrace.Dispatch(_logSink, tick, "dispatched", Counters);
     }
 
     public TimberbornBeaverFieldBehaviorSnapshot CaptureState()
@@ -516,48 +516,5 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
         }
 
         return TimberbornBeaverFieldBehaviorVariant.Smoke;
-    }
-
-    private void LogState(uint? tick, string status)
-    {
-        TimberbornBeaverFieldBehaviorCounters counters = Counters;
-        _logSink.StepInfo(
-            "wildfire_timberborn_beaver_field_behavior_dispatched " +
-            $"status={TimberbornLog.FormatToken(status)} " +
-            $"tick={FormatNumber(tick)} " +
-            $"tracked_beavers={counters.TrackedBeaverCount} " +
-            $"decisions_evaluated={counters.DecisionsEvaluated} " +
-            $"smoke_decisions_applied={counters.SmokeDecisionsApplied} " +
-            $"toxic_smoke_decisions_applied={counters.ToxicSmokeDecisionsApplied} " +
-            $"fire_heat_decisions_applied={counters.FireHeatDecisionsApplied} " +
-            $"noop_decisions_applied={counters.NoOpDecisionsApplied} " +
-            $"decisions_skipped_cooldown={counters.DecisionsSkippedCooldown} " +
-            $"decisions_skipped_batch={counters.DecisionsSkippedBatch} " +
-            $"failed_decisions={counters.FailedDecisions} " +
-            $"unsupported_decisions={counters.UnsupportedDecisions} " +
-            $"recovery_actions={counters.RecoveryActions} " +
-            $"smoke_exposed_samples={counters.SmokeExposedSamples} " +
-            $"smoke_exposure_accumulated_samples={counters.SmokeExposureAccumulatedSamples} " +
-            $"smoke_coughing_entered={counters.SmokeCoughingEntered} " +
-            $"smoke_coughing_recovered={counters.SmokeCoughingRecovered} " +
-            $"smoke_coughing_slowdowns_applied={counters.SmokeCoughingSlowdownsApplied} " +
-            $"smoke_coughing_slowdowns_recovered={counters.SmokeCoughingSlowdownsRecovered} " +
-            $"smoke_recovery_decays={counters.SmokeRecoveryDecays} " +
-            $"smoke_choking_slowdowns_applied={counters.SmokeChokingSlowdownsApplied} " +
-            $"smoke_choking_slowdowns_recovered={counters.SmokeChokingSlowdownsRecovered} " +
-            $"toxic_smoke_exposed_beavers={counters.ToxicSmokeExposedBeavers} " +
-            $"toxic_smoke_exposure_accumulated_samples={counters.ToxicSmokeExposureAccumulatedSamples} " +
-            $"toxic_smoke_recovery_decays={counters.ToxicSmokeRecoveryDecays} " +
-            $"fire_heat_exposed_beavers={counters.FireHeatExposedBeavers} " +
-            $"fire_heat_active_flame_contacts={counters.FireHeatActiveFlameContacts} " +
-            "fire_heat_contact_basis=nearby_visual_proxy " +
-            $"fire_heat_recovery_decays={counters.FireHeatRecoveryDecays} " +
-            $"persistence_saves={counters.PersistenceSaveCount} " +
-            $"persistence_loads={counters.PersistenceLoadCount}");
-    }
-
-    private static string FormatNumber(uint? value)
-    {
-        return value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "placeholder";
     }
 }
