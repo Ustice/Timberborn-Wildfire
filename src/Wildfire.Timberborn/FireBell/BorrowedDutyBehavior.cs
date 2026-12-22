@@ -40,7 +40,7 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
         get
         {
             if (!_initialized) return false;
-            try { return BorrowedDutyRecoveryOrder.IsInstalled(_manager, this); }
+            try { return AdultRecoveryOrder.Water(_manager).IsInstalled(this); }
             catch (Exception exception) { UnsupportedReason = exception.Message; return false; }
         }
     }
@@ -74,15 +74,15 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
 
     private void InstallReturn()
     {
-        try { BorrowedDutyRecoveryOrder.Install(_manager, this); UnsupportedReason = null; }
+        try { AdultRecoveryOrder.Water(_manager).Install(this); UnsupportedReason = null; }
         catch (Exception exception) { UnsupportedReason = exception.Message; }
     }
     // Admission prepares employees outside native root enumeration. An unassigned root stays inert.
     internal void PrepareRecovery()
     {
         if (!_initialized) throw new InvalidOperationException("Borrowed recovery preparation requires an initialized actor.");
-        BorrowedDutyRecoveryOrder.RequireInstallable(_manager, this);
-        _resources.TransferInventory(() => BorrowedDutyRecoveryOrder.Install(_manager, this));
+        AdultRecoveryOrder.Water(_manager).RequireInstallable(this);
+        _resources.TransferInventory(() => AdultRecoveryOrder.Water(_manager).Install(this));
     }
     // Called during workplace arbitration: never change the list currently enumerated by BehaviorManager.
     internal void BindReturn(Inventory destination)

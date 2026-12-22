@@ -20,7 +20,7 @@ public sealed class FertilizerRecoveryRoot : RootBehavior, IAwakableComponent, I
         get
         {
             if (!_installed) return false;
-            try { return FertilizerRecoveryOrder.IsInstalled(_manager, this); }
+            try { return AdultRecoveryOrder.Fertilizer(_manager).IsInstalled(this); }
             catch (Exception exception) { UnsupportedReason = exception.Message; return false; }
         }
     }
@@ -35,7 +35,7 @@ public sealed class FertilizerRecoveryRoot : RootBehavior, IAwakableComponent, I
     public void PostInitializeEntity()
     {
         _installed = false;
-        try { FertilizerRecoveryOrder.Install(_manager, this); _installed = true; UnsupportedReason = null; }
+        try { AdultRecoveryOrder.Fertilizer(_manager).Install(this); _installed = true; UnsupportedReason = null; }
         catch (Exception exception) { UnsupportedReason = exception.Message; }
     }
     internal static bool HasDepositRequest(Inventory inventory)

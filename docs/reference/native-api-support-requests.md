@@ -6,7 +6,7 @@ This catalog lists Wildfire calls into Timberborn native APIs that are currently
 
 - Highest-risk area: structure burn rollback, because it changes finished buildings back into construction-like states, preserves runtime settings, and interacts with district/build/construction internals.
 - Gameplay consequence area: explosions, detonators, tunnels, and soil contamination need public effect APIs so Wildfire can reuse native consequences without reflection.
-- Work-behavior area: fertile ash collection needs public scheduling/priority and animation hooks.
+- Wildfire needs supported ways to order workplace jobs and let beavers return unused supplies before taking another job.
 - Visual/read-model area: burned natural-resource visuals need public state/model refresh hooks instead of probing private fields or invoking hidden refresh methods.
 - Beaver behavior area: smoke exposure needs a supported way to temporarily adjust worker speed.
 
@@ -86,19 +86,19 @@ This catalog lists Wildfire calls into Timberborn native APIs that are currently
 - Intended effect: tainted ash should contribute to native soil contamination while native simulation owns spreading, residual decay and persistence.
 - Requested support: a public local-source input contract with documented native column mapping, job snapshot ownership, source removal, load ordering and object notification behavior. A direct cache setter is insufficient. See [native authority proof and limits](../qa/tainted-ash-soil-authority.md).
 
-### Prioritize Fertile Ash Work Behavior
+## Work and emergency duty
 
-- Code: `src/Wildfire.Timberborn/Ash/TimberbornAshWorldEffects.cs:923`
-- Current call: reads private `Workplace._workplaceBehaviors` and moves Wildfire's behavior to the front of the list.
-- Why Wildfire uses it: fertile ash collection should participate in native workplace behavior selection but needs to run before generic gathering behavior steals the same worker opportunity.
-- Requested support: public workplace behavior priority/ordering registration, or a supported way for mods to declare behavior precedence.
+### Let workplaces offer jobs in priority order
 
-### Drive Native Working Animation During Custom Harvest
+Timberborn accepts the first job a worker can take. Wildfire reads the private `Workplace._workplaceBehaviors` list through [TimberbornWorkplaceList](../../src/Wildfire.Timberborn/Compatibility/TimberbornWorkplaceList.cs). A [Fire Bell offer](../../src/Wildfire.Timberborn/FireBell/BorrowedDutyWorkplaceOrder.cs) temporarily goes first. When a Gatherer Flag prioritizes a plant, [ash collection](../../src/Wildfire.Timberborn/Compatibility/TimberbornWorkplaceBehaviors.cs) goes after ordinary gathering and before idle. The harvest executor already uses [CharacterAnimator](../../src/Wildfire.Timberborn/Ash/AshHarvestExecutor.cs) directly for the picking motion.
 
-- Code: `src/Wildfire.Timberborn/Ash/TimberbornAshWorldEffects.cs:1000`
-- Current call: discovers `Timberborn.TimbermeshAnimations.IAnimatorController` by interface full name, then invokes `HasParameter(string)` and `SetBool(string, bool)`.
-- Why Wildfire uses it: fertile ash harvesting should visually look like a native working task while using Wildfire's custom harvest executor.
-- Requested support: a public animation facade for behavior executors, or a public component/interface reference for setting standard work-state parameters.
+A public API for ordering offers relative to native jobs would let mods give a time-limited offer first refusal, then restore its previous position while preserving other mods’ changes.
+
+### Let workers return supplies after an interruption
+
+Wildfire reads the private `BehaviorManager._rootBehaviors` list through [TimberbornAdultRecoveryRoots](../../src/Wildfire.Timberborn/Compatibility/TimberbornAdultRecoveryRoots.cs). An adult can still be carrying a bucket or a dose of fertilizer after losing their job. [Return priority](../../src/Wildfire.Timberborn/Beavers/AdultRecoveryOrder.cs) lets that beaver return water or fertilizer after urgent needs and before taking up ordinary work.
+
+A supported way to register a behavior just before the worker root would let these trips finish independently of employment. The same ordering should apply when loading a saved trip.
 
 ## Natural-Resource Burn Visuals
 

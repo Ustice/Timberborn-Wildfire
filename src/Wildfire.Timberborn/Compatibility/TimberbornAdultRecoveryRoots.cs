@@ -8,12 +8,13 @@ namespace Wildfire.Timberborn.Compatibility;
 internal static class TimberbornAdultRecoveryRoots
 {
     private static readonly Lazy<FieldInfo> Roots = new(Verify);
+    private const string WorkerRoot = "Timberborn.WorkSystem.WorkerRootBehavior";
     private static readonly string[] Anchors =
     {
         "Timberborn.CharacterControlSystem.CharacterControlRootBehavior", "Timberborn.MortalSystem.DeadRootBehavior",
         "Timberborn.Carrying.CarryRootBehavior", "Timberborn.DeathSystem.DieRootBehavior",
         "Timberborn.BeaverContaminationSystem.ContaminateRootBehavior", "Timberborn.NeedBehaviorSystem.CriticalNeederRootBehavior",
-        "Timberborn.Wandering.StrandedRootBehavior", "Timberborn.WorkSystem.WorkerRootBehavior",
+        "Timberborn.Wandering.StrandedRootBehavior", WorkerRoot,
         "Timberborn.NeedBehaviorSystem.NeederRootBehavior", "Timberborn.Wandering.WanderRootBehavior"
     };
     // Both kits and adults finish arbitration with the native wander root.
@@ -27,32 +28,32 @@ internal static class TimberbornAdultRecoveryRoots
         return true;
     }
 
-    internal static List<RootBehavior> Read(BehaviorManager manager)
+    internal static (List<RootBehavior> Roots, int Worker) Read(BehaviorManager manager)
     {
         var roots = (List<RootBehavior>)Roots.Value.GetValue(manager)!;
-        WorkerIndex(roots);
-        return roots;
+        return (roots, WorkerIndex(roots));
     }
-    internal static int WorkerIndex(List<RootBehavior> roots)
+
+    private static int WorkerIndex(List<RootBehavior> roots)
     {
-        int previous = -1, worker = -1;
-        foreach (string anchor in Anchors)
+        // Ignore other mods' entries, but every native anchor must occur
+        // exactly once in the reviewed sequence, including those after work.
+        int next = 0, worker = -1;
+        for (int i = 0; i < roots.Count; i++)
         {
-            int match = -1;
-            for (int index = 0; index < roots.Count; index++)
-            {
-                if (roots[index]?.GetType().FullName != anchor) continue;
-                if (match >= 0)
-                    throw new InvalidOperationException("Native adult recovery requires unique ordered adult roots.");
-                match = index;
-            }
-            if (match <= previous)
-                throw new InvalidOperationException("Native adult recovery requires unique ordered adult roots.");
-            previous = match;
-            if (anchor == "Timberborn.WorkSystem.WorkerRootBehavior") worker = previous;
+            string? name = roots[i]?.GetType().FullName;
+            int anchor = Array.IndexOf(Anchors, name);
+            if (anchor < 0) continue;
+            if (anchor != next) throw UnexpectedOrder();
+            if (name == WorkerRoot) worker = i;
+            next++;
         }
+        if (next != Anchors.Length) throw UnexpectedOrder();
         return worker;
     }
+
+    private static InvalidOperationException UnexpectedOrder() =>
+        new("Native adult recovery requires unique ordered adult roots.");
 
     private static FieldInfo Verify()
     {
