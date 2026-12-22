@@ -2,6 +2,8 @@
 
 Each fire step samples the neighborhood around each resident. The [sampler](../../src/Wildfire.Timberborn/Beavers/TimberbornBeaverFieldExposureTelemetry.cs) sums the observations once and gives the snapshot its fresh array. The public factory copies caller-owned lists so later edits cannot change a published report.
 
+The sampler borrows a workspace for the resident list, distinct cell indices and field readings. A nested read gets its own workspace. Each classification keeps the original cell indices for its resident, even after the resident moves. The [sampling tests](../../tests/Wildfire.Timberborn.Tests/TimberbornBeaverFieldExposureTelemetryTests.cs) cover overlapping neighborhoods, movement during a read and reuse on the next step.
+
 ## Recovery comes first
 
 The [batch](../../src/Wildfire.Timberborn/Beavers/BeaverExposureBatch.cs) checks which residents have an active reaction or a remaining dose. A resident who was absent from the sample keeps their history. A resident seen in clear air can recover even beside flames or over tainted ash. If the same worker appears more than once, any respiratory exposure keeps the smoke penalty active.

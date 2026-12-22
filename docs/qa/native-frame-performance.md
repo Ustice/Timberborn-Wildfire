@@ -261,3 +261,24 @@ rendering. They measure temporary allocations, with no estimate of total
 game memory or frame time. A separate seeded comparison ran 768 batches
 at budgets of 1, 7 and 64. Application and recovery calls, counters and
 saved resident histories matched across both versions.
+
+### December 22 · Resident sampling
+
+A separate .NET 10 comparison started with Mac .214 and measured the
+[sampler](../reference/beaver-exposure-dispatch.md) before dispatch. It
+reused a list of synthetic positions on six levels of a 32 × 32 map.
+A stand-in for the visual surface returned one fresh array per read.
+After 125 warmup calls, 500 calls gave these mean managed bytes per sample.
+
+| Residents | Mac .214 | Reused workspace |
+| ---: | ---: | ---: |
+| 21 | 19,616 | 18,488 |
+| 200 | 104,888 | 96,600 |
+| 1,000 | 444,392 | 404,104 |
+
+The workspace retains capacity between calls and clears its resident
+references after each sample. The comparison includes the stand-in’s
+arrays and excludes native position discovery, the settled field path
+and Unity memory. It cannot predict game frame time. A separate pass
+included map edges, out-of-bounds positions, nested reads and retained
+snapshots. The classifications and their ordered cell indices matched.

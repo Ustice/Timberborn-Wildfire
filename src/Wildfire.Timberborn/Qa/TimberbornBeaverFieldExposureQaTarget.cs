@@ -21,7 +21,7 @@ public sealed class TimberbornBeaverFieldExposureQaTarget
         if (!positions.IsAvailable)
             return Unavailable(positions.UnavailableReason, positions.SkippedNoPositionApiCount);
 
-        var candidates = new List<BeaverNeighborhood>();
+        var candidates = new List<BeaverNeighborhood>(positions.Beavers.Count);
         BeaverNeighborhood.Collect(grid, positions, candidates);
         if (candidates.Count == 0)
             return Unavailable("no_sampled_beaver_candidate_cells", positions.SkippedNoPositionApiCount);

@@ -16,20 +16,6 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
     private readonly bool _logPerBeaverSamples;
     private SampleWorkspace? _spare;
 
-    private sealed class SampleWorkspace
-    {
-        internal readonly List<BeaverNeighborhood> Residents = new();
-        internal readonly HashSet<int> Indices = new();
-        internal readonly Dictionary<int, TimberbornGpuVisualFieldSample> Samples = new();
-
-        internal void Clear()
-        {
-            Residents.Clear();
-            Indices.Clear();
-            Samples.Clear();
-        }
-    }
-
     private TimberbornBeaverFieldExposureSnapshot _lastSnapshot =
         TimberbornBeaverFieldExposureSnapshot.Unavailable("not_sampled");
 
@@ -76,20 +62,9 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
         bool settled;
         try
         {
-            var residents = scratch.Residents;
-            BeaverNeighborhood.Collect(grid, positions, residents);
-            var sampleByCell = InspectNeighborhoods(grid, tick, simulator, scratch, out settled);
-            var classifications = new TimberbornBeaverFieldExposureClassification[residents.Count];
-            for (int i = 0; i < classifications.Length; i++)
-            {
-                var candidate = residents[i];
-                classifications[i] = ClassifyOwned(candidate.Beaver, candidate.CellIndices, sampleByCell);
-            }
-            _lastSnapshot = TimberbornBeaverFieldExposureSnapshot.FromOwnedClassifications(
-                sampledBeavers: classifications.Length,
-                skippedNoPositionApi: positions.SkippedNoPositionApiCount,
-                skippedBoundedSampling: 0,
-                classifications);
+            scratch.Collect(grid, positions);
+            var readings = InspectNeighborhoods(grid, tick, simulator, scratch, out settled);
+            _lastSnapshot = scratch.Snapshot(readings, positions.SkippedNoPositionApiCount);
         }
         finally
         {
@@ -170,12 +145,6 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
     {
         settled = false;
         var distinct = scratch.Indices;
-        foreach (var candidate in scratch.Residents)
-        {
-            var indices = candidate.CellIndices;
-            for (int i = 0; i < indices.Count; i++) distinct.Add(indices[i]);
-        }
-
         var samples = scratch.Samples;
         samples.EnsureCapacity(distinct.Count);
         if (tick is not uint current || simulator is null ||
@@ -219,6 +188,48 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
                 samples.TryAdd(sample.CellIndex, sample);
         }
         return samples;
+    }
+
+    // The list can be reused. Each resident's cell indices belong to the
+    // published classification and must stay valid after this workspace clears.
+    private sealed class SampleWorkspace
+    {
+        private readonly List<BeaverNeighborhood> _residents = new();
+        internal readonly HashSet<int> Indices = new();
+        internal readonly Dictionary<int, TimberbornGpuVisualFieldSample> Samples = new();
+
+        internal void Collect(FireGrid grid, TimberbornBeaverPositionSnapshot positions)
+        {
+            BeaverNeighborhood.Collect(grid, positions, _residents);
+            foreach (var resident in _residents)
+            {
+                var cells = resident.CellIndices;
+                for (int i = 0; i < cells.Count; i++) Indices.Add(cells[i]);
+            }
+        }
+
+        internal TimberbornBeaverFieldExposureSnapshot Snapshot(
+            IReadOnlyDictionary<int, TimberbornGpuVisualFieldSample> readings, int skipped)
+        {
+            var classifications = new TimberbornBeaverFieldExposureClassification[_residents.Count];
+            for (int i = 0; i < classifications.Length; i++)
+            {
+                var resident = _residents[i];
+                classifications[i] = ClassifyOwned(resident.Beaver, resident.CellIndices, readings);
+            }
+            return TimberbornBeaverFieldExposureSnapshot.FromOwnedClassifications(
+                sampledBeavers: classifications.Length,
+                skippedNoPositionApi: skipped,
+                skippedBoundedSampling: 0,
+                classifications);
+        }
+
+        internal void Clear()
+        {
+            _residents.Clear();
+            Indices.Clear();
+            Samples.Clear();
+        }
     }
 
     private void LogSnapshot(uint? tick, TimberbornBeaverFieldExposureSnapshot snapshot, bool settled = false)
