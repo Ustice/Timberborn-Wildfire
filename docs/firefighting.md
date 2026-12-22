@@ -174,7 +174,7 @@ Select the plant after delivery to see its growth bonus. One unit gives **+3.3%*
 
 **Contaminated ash** can pollute soil while the pile is still there. Once the last unit decays or is gathered, that source stops. [Polluted soil recovers gradually](qa/settlement-season.md#december-20--the-last-unit-of-ash) if nothing else is polluting it. Collect the ash before a flood washes it into the water. Each faction can process ten units with one water. Leave room for one badwater at the workshop.
 
-- **Folktails** also need sunflower oil. Press one seed at a powered Gristmill, then select **Soap** at the Herbalist. A batch fills the Shower’s four-bar dish. Staff a Hauling Post to deliver soap from a warehouse. If the Herbalist’s output fills up, set a Small Tank to accept Badwater. Look for bubbles and **Clean Fur** (+1 wellbeing). A bar delivered during a wash waits for the next eligible visitor. An empty dish still gives Wet Fur.
+- **Folktails** also need sunflower oil. Press one seed at a powered Gristmill, then select **Soap** at the Herbalist. A batch fills the Shower’s four-bar dish. The Herbalist can store eight batches, including eight units of Badwater. Staff a Hauling Post to deliver soap from a warehouse. If the Herbalist’s output fills up, set a Small Tank to accept Badwater. Look for bubbles and **Clean Fur** (+1 wellbeing). A bar delivered during a wash waits for the next eligible visitor. An empty dish still gives Wet Fur.
 - **Iron Teeth** can select **Firefighting foam** at a powered Grease Factory. One batch makes four cartridges. Check that a Warden station has water too. Foam lets a Warden spray twice on one fill.
 
 ## Protect a warehouse with a floodgate

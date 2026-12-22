@@ -32,7 +32,7 @@
     "Fuel": "",
     "CyclesFuelLasts": 0,
     "FuelCapacity": 0,
-    "CyclesCapacity": 2,
+    "CyclesCapacity": 8,
     "Icon": "Sprites/Goods/WildfireSoapIcon"
   }
 }

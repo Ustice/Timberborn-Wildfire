@@ -294,6 +294,8 @@ test("the Herbalist accounts for the wash water and keeps pollution out of soap"
   expect(soap.Ingredients).toEqual([
     { Id: "ContaminatedAsh", Amount: 10 }, { Id: oil.Id, Amount: 1 }, { Id: "Water", Amount: 1 },
   ]);
+  // Eight two-hour batches leave room for a full shift of Badwater.
+  expect(soap.CyclesCapacity * soap.CycleDurationInHours).toBe(16);
   expect(soap.Products).toEqual([
     { Id: "WildfireSoap", Amount: 4 }, { Id: "Badwater", Amount: 1 },
   ]);
