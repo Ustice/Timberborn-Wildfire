@@ -1,4 +1,5 @@
 using System.Collections;
+using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Tests;
 
@@ -29,20 +30,46 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
         Assert.Equal(1u, f.LastTick);
     }
 
+    [Fact]
+    public void BoundAshAndActiveSourcesAloneDoNotTriggerAFlagScan()
+    {
+        var f = new Fixture(synchronizationAlreadyComplete: true);
+        f.PrepareSurvey(looseAsh: false);
+        f.Dispatch();
+        Assert.Equal((0, 0, 0, 2, 0), f.ReadSurvey());
+        Assert.Equal(0, f.Surveys);
+        Assert.Empty(f.Warnings);
+    }
+
+    [Fact]
+    public void OneLooseDepositCanServeTwoFlagsWithoutRecordingAPickup()
+    {
+        var f = new Fixture(synchronizationAlreadyComplete: true) { FlagsInRange = 2 };
+        f.PrepareSurvey();
+        f.Dispatch();
+        Assert.Equal((2, 1, 2, 2, 0), f.ReadSurvey());
+        Assert.Empty(f.Warnings);
+    }
+
     private sealed partial class Fixture
     {
         internal int FlagsInRange { get; set; } = 1;
         internal int Surveys { get; private set; }
 
-        internal void PrepareSurvey()
+        internal void PrepareSurvey(bool looseAsh = true)
         {
             var type = _runtime.GetType();
             Set(_runtime, "_releaseSettings", NativeRuntimeSettingsTests.CreateSettings(_ => 1));
             var field = type.GetField("_ashFieldService", Flags)!.GetValue(_runtime)!;
             var entries = (IDictionary)field.GetType().GetProperty("Entries")!.GetValue(field)!;
-            var entry = New("Ash.TimberbornAshFieldEntry", 0, Wildfire.Core.WildfireAshQuality.Fertile, 1,
-                Enum.Parse(M("Ash.TimberbornAshSourceKind"), "Tree"), 1u, 1u, 2, 0, 0, false);
-            entries.Add(0, entry);
+            void Add(int index, WildfireAshQuality quality, string source = "Tree", int units = 1, bool active = false) =>
+                entries.Add(index, New("Ash.TimberbornAshFieldEntry", index, quality, units,
+                    Enum.Parse(M("Ash.TimberbornAshSourceKind"), source), 1u, 1u, 2, 0, 0, active));
+
+            Add(0, WildfireAshQuality.Fertile, "WorkedSoil", units: looseAsh ? 2 : 1);
+            Add(1, WildfireAshQuality.Fertile, active: true);
+            Add(2, WildfireAshQuality.Spent);
+            Add(3, WildfireAshQuality.Tainted);
 
             var adapter = Proxy("Ash.ITimberbornFertileAshCollectionAdapter", (_, args) =>
             {
@@ -55,11 +82,15 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
                 type.GetField("_logSink", Flags)!.GetValue(_runtime)));
         }
 
-        internal int ReadGathererCount()
+        internal int ReadGathererCount() => ReadSurvey().Posts;
+
+        internal (int Posts, int Deposits, int Nearby, int Skipped, int Goods) ReadSurvey()
         {
             var snapshot = Call(_runtime, "ReadAsh", 1u)!;
             var summary = snapshot.GetType().GetProperty("Collection")!.GetValue(snapshot)!;
-            return (int)summary.GetType().GetProperty("GathererPostCount")!.GetValue(summary)!;
+            int Read(string name) => (int)summary.GetType().GetProperty(name)!.GetValue(summary)!;
+            return (Read("GathererPostCount"), Read("CandidateCellCount"), Read("ReachableCellCount"),
+                Read("SkippedTaintedOrSpentCellCount"), (int)snapshot.GetType().GetProperty("CollectedGoods")!.GetValue(snapshot)!);
         }
     }
 }
