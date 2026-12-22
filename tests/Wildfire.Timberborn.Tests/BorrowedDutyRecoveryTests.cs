@@ -29,6 +29,54 @@ public sealed partial class BorrowedDutyRecoveryTests
         Assert.Equal(version, f.Roots.Version);
     }
 
+    [Theory]
+    [InlineData(true, true, "BorrowedDutyBehavior")]
+    [InlineData(false, true, "FertilizerRecoveryRoot")]
+    [InlineData(false, false, "WorkerRootBehavior")]
+    public void UnfinishedReturnsGetFirstRefusalBeforeWork(bool water, bool fertilizer, string expected)
+    {
+        using var f = new Fixture();
+        f.Roots.PostInitialize();
+        f.AssignMissingDestination();
+        f.Call(f.Behavior, "PostInitializeEntity");
+
+        var trace = new List<string>();
+        string winner = f.Roots.Arbitrate(name => name switch
+        {
+            "BorrowedDutyBehavior" => water,
+            "FertilizerRecoveryRoot" => fertilizer,
+            "WorkerRootBehavior" => true,
+            _ => false
+        }, trace);
+        Assert.Equal(expected, winner);
+        Assert.Contains("StrandedRootBehavior", trace);
+        Assert.Contains("BorrowedDutyBehavior", trace);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DisplacedReturnBlocksOnlyTheJobsThatDependOnItsPosition(bool moveFertilizer)
+    {
+        using var f = new Fixture();
+        f.Roots.PostInitialize();
+        f.AssignMissingDestination();
+        f.Call(f.Behavior, "PostInitializeEntity");
+        var roots = f.Roots.Order;
+        var displaced = moveFertilizer ? f.Roots.Recovery : f.Behavior;
+        roots.Remove(displaced);
+        roots.Add(displaced);
+
+        int version = f.Roots.Version;
+        Assert.False(f.Ready);
+        Assert.Equal(!moveFertilizer, f.Roots.Ready);
+        f.Roots.PostInitialize();
+        f.Call(f.Behavior, "PostInitializeEntity");
+        Assert.False(f.Ready);
+        Assert.Equal(!moveFertilizer, f.Roots.Ready);
+        Assert.Equal(version, f.Roots.Version);
+    }
+
     [Fact]
     public void NonparticipatingAdultAndLegacyEmptyBehaviorDoNotChangeNativeRoots()
     {
