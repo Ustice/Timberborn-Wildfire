@@ -41,9 +41,7 @@ public sealed class LooseAshFragment : IEntityPanelFragment
 
     public VisualElement InitializeFragment()
     {
-        _root = _row.Build();
-        _root.pickingMode = PickingMode.Position;
-        _tips.Register(_root, Help);
+        _root = _row.Build(_tips, Help);
         ClearFragment();
         return _root;
     }
@@ -92,7 +90,8 @@ public sealed class LooseAshFragment : IEntityPanelFragment
     {
         if (_shown is not { } deposit) return string.Empty;
         int left = deposit.TenthsRemaining(_clock.DayNumber, _clock.DayProgress);
-        return _loc.T(deposit.DescriptionKey) + "\n" + deposit.DecayText(_loc, left);
+        return _loc.T(deposit.DescriptionKey) + "\n" + _loc.T(deposit.GradeHintKey) +
+            "\n" + deposit.DecayText(_loc, left);
     }
 
     private void Hide()

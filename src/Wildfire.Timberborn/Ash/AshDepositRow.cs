@@ -1,6 +1,7 @@
 using Timberborn.AssetSystem;
 using Timberborn.CoreUI;
 using Timberborn.Localization;
+using Timberborn.TooltipSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -19,7 +20,7 @@ internal sealed class AshDepositRow
     private Label _name = null!, _amount = null!;
     private Image _icon = null!;
 
-    internal VisualElement Build()
+    internal VisualElement Build(ITooltipRegistrar tips, Func<string> help)
     {
         var goods = _views.LoadVisualElement("Game/EntityPanel/GoodStackFragment");
         var row = _views.LoadVisualElement("Game/EntityPanel/InventoryInformationalRow");
@@ -29,6 +30,8 @@ internal sealed class AshDepositRow
         _name = row.Q<Label>("Name");
         _amount = row.Q<Label>("Amount");
         goods.Add(row);
+        goods.pickingMode = PickingMode.Position;
+        tips.Register(goods, help);
         return goods;
     }
 

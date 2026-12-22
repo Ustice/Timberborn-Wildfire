@@ -15,6 +15,7 @@ internal readonly record struct AshDepositReading(int Units, bool Tainted, int U
     internal string GoodId => Tainted ? AshHarvestGoods.Contaminated : TimberbornAshFieldService.FertileAshGoodId;
     internal string IconPath => $"Sprites/Goods/{GoodId}Icon";
     internal string DescriptionKey => Tainted ? "Wildfire.Ash.TaintedDescription" : "Wildfire.Ash.FertileDescription";
+    internal string GradeHintKey => Tainted ? "Wildfire.Ash.TaintedOrigin" : "Wildfire.Ash.FertileOrigin";
 
     internal string DecayText(ILoc loc, int left) => left == 0 ? loc.T("Wildfire.Ash.Due") :
         loc.T(Units == 1 ? "Wildfire.Ash.LastDecay" : "Wildfire.Ash.NextDecay", (left / 10f).ToString("F1"));
@@ -89,7 +90,7 @@ public sealed class AshDepositPanel
         };
 
         var fragments = Root.Q("Fragments");
-        fragments.Add(_row.Build());
+        fragments.Add(_row.Build(_tips, () => _loc.T(_reading.GradeHintKey)));
 
         var decay = _views.LoadVisualElement("Game/EntityPanel/DeteriorableFragment");
         _bar = decay.Q<Bar>("ProgressBar");
