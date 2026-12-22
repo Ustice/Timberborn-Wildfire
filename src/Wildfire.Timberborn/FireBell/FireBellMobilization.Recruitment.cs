@@ -42,7 +42,7 @@ public sealed partial class FireBellMobilization
             {
                 var worker = employees[(donor.FirstEmployee + i) % employees.Length];
                 var actor = worker.GetComponent<BorrowedDutyExecutor>();
-                if (actor is null || _active.ContainsKey(actor) || !actor.CanReceiveWaterOffer(donor.Workplace)) continue;
+                if (actor is null || _active.Contains(actor) || !actor.CanReceiveWaterOffer(donor.Workplace)) continue;
                 if (TryRecruit(donor, actor)) return;
             }
         }

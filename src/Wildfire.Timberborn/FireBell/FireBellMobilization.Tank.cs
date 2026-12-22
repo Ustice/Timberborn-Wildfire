@@ -38,7 +38,7 @@ public sealed partial class FireBellMobilization
         }
         foreach (var offer in _offers.Values)
             if (offer.Trip.FromTank) Expect(offer.Trip.ReturnInventory);
-        foreach (var actor in _active.Keys)
+        foreach (var (actor, _) in _active)
             if (actor && actor.PendingTank is { } tank) Expect(tank);
         return expected;
     }

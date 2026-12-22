@@ -8,12 +8,12 @@ namespace Wildfire.Timberborn.FireBell;
 // them, but an unused bucket can be on its way to a different bell.
 internal sealed class BrigadeReader
 {
-    private readonly Dictionary<BorrowedDutyExecutor, FireBellStation> _active;
+    private readonly BrigadeAssignments _active;
     private readonly NativeResourceCoordinator _resources;
     private readonly FireSafetyField _field;
     private readonly Func<FireBellStation, int> _pendingCount;
 
-    internal BrigadeReader(Dictionary<BorrowedDutyExecutor, FireBellStation> active,
+    internal BrigadeReader(BrigadeAssignments active,
         NativeResourceCoordinator resources, FireSafetyField field, Func<FireBellStation, int> pendingCount)
     {
         _active = active;
@@ -55,7 +55,7 @@ internal sealed class BrigadeReader
             first ??= actor;
             count++;
             // A cancelled trip can still be in the crew until the next survey.
-            if (pins is not null && (!_active.TryGetValue(actor, out var station) || !ReferenceEquals(station, bell)))
+            if (pins is not null && !_active.BelongsTo(actor, bell))
                 pins.Add((actor, BucketDuty.ReturnWater));
         }
         return (count, first);

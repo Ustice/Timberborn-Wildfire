@@ -22,8 +22,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
     private readonly NaturalWaterSourceShore _shore;
     private readonly NativeResourceCoordinator _resources;
     private readonly Dictionary<Workplace, Offer> _offers = new();
-    private readonly Dictionary<BorrowedDutyExecutor, FireBellStation> _active = new();
-    private readonly List<BorrowedDutyExecutor> _departed = new();
+    private readonly BrigadeAssignments _active = new();
     private float _nextRefresh;
     private bool _failed;
 
@@ -43,7 +42,6 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
     {
         _offers.Clear();
         _active.Clear();
-        _departed.Clear();
         Roster.Bells.Clear();
         Roster.Workplaces.Clear();
         _failed = false;
@@ -52,19 +50,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
 
     public void UpdateSingleton()
     {
-        // RequestCancel only marks the trip. Defer removals so a running
-        // brigade needs no new snapshot on each rendered frame.
-        foreach (var (actor, station) in _active)
-        {
-            if (!actor || actor.Phase == BorrowedDutyPhase.Idle) _departed.Add(actor);
-            else if (actor.Rejoining)
-            {
-                if (!actor.NativeExecutionOwned) _departed.Add(actor);
-            }
-            else if (!station || !station.HasKeeper || !_field.Ready) actor.RequestCancel();
-        }
-        foreach (var actor in _departed) _active.Remove(actor);
-        _departed.Clear();
+        _active.Refresh(_field);
         if (_failed || Time.unscaledTime < _nextRefresh) return;
         _nextRefresh = Time.unscaledTime + .5f;
         var bells = Roster.Bells.Snapshot;
@@ -91,7 +77,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         {
             _failed = true;
             _offers.Clear();
-            foreach (var actor in _active.Keys) actor.RequestCancel();
+            foreach (var (actor, _) in _active) actor.RequestCancel();
             foreach (var bell in bells) if (bell) bell.Standby = BellStandby.Error;
             Debug.LogError($"wildfire_firebell_mobilization_failed error={failure}");
         }
@@ -135,7 +121,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         if (!_targets.TryFindFireInRange(anchor, FireBellStation.ResponseRange, out var alarmCell))
             return HasBucketStorage(bell) ? BellStandby.Watching : BellStandby.StorageFull;
         bell.AlarmCell = alarmCell;
-        int active = ActiveCount(bell);
+        int active = _active.CountAt(bell);
         if (active >= FireBellStation.BrigadeLimit) return BellStandby.NoVolunteer;
         return bell.Staffing.Shortage ?? Recruit(bell, anchor, active);
     }
@@ -215,24 +201,19 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         }
         foreach (var offer in _offers.Values)
             if (offer.Trip.Source is { } source) Expect(source.Coordinate);
-        foreach (var actor in _active.Keys)
+        foreach (var (actor, _) in _active)
             if (actor && actor.PendingIntake is { } cell) Expect(cell);
         return counts;
     }
 
-    internal void HoldPlace(BorrowedDutyExecutor actor, FireBellStation bell)
-    {
-        if (ActiveCount(bell) < FireBellStation.BrigadeLimit) _active.TryAdd(actor, bell);
-    }
+    internal void HoldPlace(BorrowedDutyExecutor actor, FireBellStation bell) => _active.TryRejoin(actor, bell);
 
     // Rejoin the original bell and, for an empty bucket, the same physical intake.
     internal BorrowedWaterTrip? ResumeDelivery(BorrowedDutyExecutor actor, FireBrigadeWorkplace donor,
         SavedWaterTrip saved, global::Timberborn.InventorySystem.Inventory storage)
     {
         var bell = saved.Bell;
-        if (_active.TryGetValue(actor, out var prior)
-            ? !ReferenceEquals(prior, bell)
-            : ActiveCount(bell) >= FireBellStation.BrigadeLimit) return null;
+        if (!_active.CanRejoin(actor, bell)) return null;
         // The save may fall between a teammate's throw and our worker tick.
         // Validate the saved geometry here. As in uninterrupted play, TickWater
         // must recheck the target and CanApply must verify it before spending.
@@ -243,7 +224,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             return null;
         var intake = saved.Pickup as SavedIntake;
         if (intake is not null && !_sources.IsUsable(intake.Source, intake.Point)) return null;
-        _active[actor] = bell;
+        if (!_active.TryRejoin(actor, bell)) return null;
         return new BorrowedWaterTrip(_sources, intake?.Source, saved.Pickup?.Point ?? default, saved.Cell, saved.Approach, storage,
             () => Authorized(bell, donor)) { Bell = bell, FromTank = saved.Pickup is SavedTank, Rerouted = saved.Rerouted };
     }
@@ -265,7 +246,6 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         bell.GetComponent<DistrictBuilding>()?.District is { } district &&
         ReferenceEquals(donor.GetComponent<DistrictBuilding>()?.District, district);
 
-    private int ActiveCount(FireBellStation bell) => _active.Count(pair => ReferenceEquals(pair.Value, bell));
     private int PendingCount(FireBellStation bell)
     {
         int count = 0;
@@ -287,37 +267,37 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             _targets.TryRedirect(from, bell.Access.Accesses[0], origin, FireBellStation.ResponseRange, out target);
     }
 
-    internal bool IsArmedAt(Workplace workplace) => _offers.TryGetValue(workplace, out var offer) &&
-        Authorized(offer.Bell, offer.Donor) && (!offer.Trip.FromTank || offer.Bell.AllowTankWater) &&
-        ActiveCount(offer.Bell) < FireBellStation.BrigadeLimit;
+    internal bool IsArmedAt(Workplace workplace) => OpenOffer(workplace) is not null;
+
+    private Offer? OpenOffer(Workplace workplace)
+    {
+        if (!_offers.TryGetValue(workplace, out var offer) || !Authorized(offer.Bell, offer.Donor)) return null;
+        if (offer.Trip.FromTank && !offer.Bell.AllowTankWater) return null;
+        return _active.CountAt(offer.Bell) < FireBellStation.BrigadeLimit ? offer : null;
+    }
 
     internal bool TryOffer(Workplace workplace, BorrowedDutyExecutor actor)
     {
-        if (!actor || !IsArmedAt(workplace) || _active.ContainsKey(actor)) return false;
-        var offer = _offers[workplace];
-        var origin = actor.ResponseOrigin;
-        if (!InRange(offer.Bell, origin)) return false;
-        var trip = offer.Trip;
-        if (!ReferenceEquals(offer.Actor, actor) && !origin.Equals(offer.Origin))
-        {
-            // A different start can change the return route and whether a
-            // shore trip is possible. Never extend tank permission to it.
-            if (trip.FromTank || !actor.CanReceiveWaterOffer(workplace) ||
-                actor.FindReturnInventory(origin, offer.Bell) is not { } storage) return false;
-            trip = trip with { ReturnInventory = storage };
-        }
-        // TryLaunchWater checks the actual employee, both walks, equipment,
-        // return storage, the live target and water before binding the job.
-        _active.Add(actor, offer.Bell);
-        bool launched = false;
-        try { launched = actor.TryLaunchWater(workplace, trip); }
-        finally { if (!launched) _active.Remove(actor); }
-        if (!launched) return false;
+        if (!actor || OpenOffer(workplace) is not { } offer || _active.Contains(actor)) return false;
+        if (offer.TripFor(actor) is not { } trip || !_active.TryLaunch(actor, offer.Bell, workplace, trip)) return false;
         _offers.Remove(workplace);
         offer.Bell.ClearSearch(actor.EntityId);
         return true;
     }
 
     private sealed record Offer(FireBellStation Bell, FireBrigadeWorkplace Donor, BorrowedDutyExecutor Actor,
-        Vector3 Origin, BorrowedWaterTrip Trip, long Revision);
+        Vector3 Origin, BorrowedWaterTrip Trip, long Revision)
+    {
+        // A coworker setting out from a different place needs a fresh
+        // return route. Only a new survey can authorize tank use there.
+        internal BorrowedWaterTrip? TripFor(BorrowedDutyExecutor worker)
+        {
+            var from = worker.ResponseOrigin;
+            if (!InRange(Bell, from)) return null;
+            if (ReferenceEquals(Actor, worker) || from.Equals(Origin)) return Trip;
+            if (Trip.FromTank || !worker.CanReceiveWaterOffer(Donor.Workplace) ||
+                worker.FindReturnInventory(from, Bell) is not { } storage) return null;
+            return Trip with { ReturnInventory = storage };
+        }
+    }
 }
