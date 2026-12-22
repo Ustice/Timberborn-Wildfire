@@ -5281,3 +5281,21 @@ fetching water and one was approaching the fire with a full bucket.
 The report matched through step 50. The saved bucket and two new
 pickups paid for two throws and one deposit. The next save had no
 water left in buckets.
+
+### December 22 · Fertilizer delivery across a shift change
+
+Use the Iron Teeth four-plot replay in `scripts/qa/season/crop.ts`
+with mode `plots`. Start on day 219 with one unit of fertile ash at
+the flag. Follow each original kohlrabi through harvest. In the
+two-day trial the four plots received ash at native ticks 20, 88,
+355 and 781 from dawn. At the start of day 220 the flag was empty.
+A sleeping worker had the last dose in a satchel.
+
+After moving the order claim onto the delivery target, load that dawn
+save without repainting. Save again while the loaded worker approaches
+the fourth plot, then reload that copy. Check the worker, cargo, job
+phase and saved destination before unpausing. In the second save the
+same worker held one unit and was approaching the sole untreated plot.
+Both continuations applied the dose on tick 13 of day 220, matching
+the uninterrupted trial. Each ended with the four marks intact, four
+treated plots, empty satchels and all 41 units of ash accounted for.

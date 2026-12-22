@@ -1,4 +1,12 @@
-# Inactive finite fertilizer job and scheduler
+# Fertilizer delivery prototype
+
+This is a historical test record. The unregistered workplace that supplied a
+single offer has been removed. Farms and foresters use
+[FertilizerDesignationWorkplaceBehavior](../../src/Wildfire.Timberborn/Fertilizer/FertilizerDesignationWorkplaceBehavior.cs).
+See [the settlement replay](settlement-season.md#december-22--fertilizer-delivery-across-a-shift-change)
+for the current save and reload checks.
+
+## Original experiment
 
 Source: `ef9e319` then `427aad5`, based on `cd26a4a`, plus the explicit pending-offer cancellation follow-up. The reviewed job draft was 398 lines across three files/four types; the cancellation adds two lines. Existing Resources net change is +58 lines. This is a finite explicit-offer prototype, not shipping fertilizer admission. No template/configurator/tool binding, recurrence, nearest-source search, new cargo ledger, or actor-driven simulator step is added.
 

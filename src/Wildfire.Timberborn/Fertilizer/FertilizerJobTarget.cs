@@ -18,14 +18,18 @@ using Wildfire.Timberborn.FireSafety;
 namespace Wildfire.Timberborn.Fertilizer;
 
 internal sealed record FertilizerJobTarget(Workplace Employer, BlockObject? Plant, PlantingTrip? Sowing,
-    Vector3Int Placement, Vector3Int Ground, Vector3 Standing, FireGrid Grid, int CellIndex, byte Limit, PositionDestination? TreeApproach)
+    Vector3Int Placement, Vector3Int Ground, Vector3 Standing, FireGrid Grid, int CellIndex, FertilizerOrders.Lease Order, PositionDestination? TreeApproach)
 {
-    internal static bool TryCreate(Workplace employer, BlockObject? plant, PlantingTrip? sowing, byte limit,
+    // Repainting a legacy order changes the next trip's soil limit. Keep the
+    // limit this worker accepted even if the mark changes during the walk.
+    internal byte Limit { get; } = Order.Limit;
+
+    internal static bool TryCreate(Workplace employer, BlockObject? plant, PlantingTrip? sowing, FertilizerOrders.Lease order,
         FireFieldObservation observation, MapIndexService indices, IThreadSafeColumnTerrainMap columns,
         out FertilizerJobTarget target)
     {
         target = null!;
-        if ((sowing is null && !plant) || limit is < 1 or > 3) return false;
+        if (sowing is null && !plant) return false;
         var grid = new FireGrid(observation.Width, observation.Height, observation.Depth);
         var ground = sowing?.Ground ?? plant!.CoordinatesAtBaseZ;
         if ((uint)ground.x >= grid.Width || (uint)ground.y >= grid.Height || (uint)ground.z >= grid.Depth)
@@ -34,7 +38,7 @@ internal sealed record FertilizerJobTarget(Workplace Employer, BlockObject? Plan
         var approach = tree ? ReadTreeApproach(plant!) : null;
         if (tree && approach is null) return false;
         target = new(employer, plant, sowing, plant?.Coordinates ?? ground, ground, CoordinateSystem.GridToWorldCentered(ground),
-            grid, grid.ToIndex(ground.x, ground.y, ground.z), limit, approach);
+            grid, grid.ToIndex(ground.x, ground.y, ground.z), order, approach);
         return target.IsCurrent(indices, columns);
     }
 

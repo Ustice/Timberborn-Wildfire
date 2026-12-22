@@ -135,7 +135,7 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
             bool launched = false;
             try
             {
-                launched = executor.TryLaunch(_workplace, plant, source, lease.Limit, lease, trip);
+                launched = executor.TryLaunch(_workplace, plant, source, lease, trip);
                 if (launched) return true;
             }
             finally { if (!launched) lease.Dispose(); }

@@ -9,17 +9,20 @@ public sealed class FertilizerJobNativeTests
     private static readonly NativeManagedTestContext Native = NativeManagedTestContext.ProxyContracts;
     private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
-    [Fact]
-    public void NativeWorkerTransferKeepsActorBehaviorAsJobOwner()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WorkerKeepsTheDeliveryJobAndOnlyReturnsForSowing(bool sowing)
     {
         using var f = new Fixture();
         var behavior = Activator.CreateInstance(f.Stock.Mod("FertilizerBehavior"))!;
-        var workplace = Activator.CreateInstance(f.Stock.Mod("FertilizerWorkplaceBehavior"))!;
+        var workplace = Activator.CreateInstance(f.Stock.Mod("FertilizerDesignationWorkplaceBehavior"), new object?[5])!;
+        f.AssignPlot(sowing);
         var decision = f.Stock.Call(behavior, "Own", f.Executor)!;
         var wrapped = decision.GetType().GetMethod("TransferNow")!.Invoke(null, [workplace, decision])!;
         Assert.Same(behavior, f.Stock.Get(wrapped, "Behavior"));
         Assert.Same(f.Executor, f.Stock.Get(wrapped, "Executor"));
-        Assert.Equal(false, f.Stock.Get(wrapped, "ShouldReturnToBehavior"));
+        Assert.Equal(sowing, f.Stock.Get(wrapped, "ShouldReturnToBehavior"));
         f.Set(f.Manager, "_runningBehavior", behavior);
         var worker = RuntimeHelpers.GetUninitializedObject(f.Stock.T("Timberborn.WorkSystem", "Worker"));
         f.Set(worker, "_behaviorManager", f.Manager);
@@ -28,28 +31,28 @@ public sealed class FertilizerJobNativeTests
     }
 
     [Fact]
-    public void ExplicitPendingOfferCancellationDoesNotTouchTheActiveNativeJobOrReservation()
+    public void RepaintingALegacyOrderChangesOnlyTheNextDeliveryLimit()
     {
         using var f = new Fixture();
-        var workplace = Activator.CreateInstance(f.Stock.Mod("FertilizerWorkplaceBehavior"))!;
-        var field = workplace.GetType().GetField("_offer", Flags)!;
-        var tupleType = Nullable.GetUnderlyingType(field.FieldType)!;
-        var plant = RuntimeHelpers.GetUninitializedObject(f.Stock.T("Timberborn.BlockSystem", "BlockObject"));
-        // Supply pending fixture state; no positive Unity admission or physical offer launch is claimed.
-        field.SetValue(workplace, Activator.CreateInstance(tupleType, plant, f.Stock.Source, (byte)2));
+        var target = f.AssignPlot(maintain: false);
+        var order = f.Stock.Get(target, "Order")!;
+        f.Stock.Call(f.Orders, "Add", Fixture.Cell, true);
+        Assert.Equal(true, f.Stock.Get(order, "IsCurrent"));
+        Assert.Equal((byte)3, f.Stock.Get(target, "Limit"));
+        f.Stock.Call(order, "Complete");
+        Assert.Equal((byte)1, f.Stock.Get(f.ClaimPlot(), "Limit"));
+    }
+
+    [Fact]
+    public void SaveCannotRedirectACancelledDeliveryToANewMarkOnTheSameTile()
+    {
+        using var f = new Fixture();
+        f.AssignPlot();
         f.Phase(3);
-        f.Stock.Give(f.Stock.Source);
-        f.Stock.Call(f.Stock.Reserver, "ReserveExactStockAmount", f.Stock.Source, f.Stock.Amount());
-        Assert.NotNull(field.GetValue(workplace));
-        f.Stock.Call(workplace, "CancelUnlaunchedOffer");
-        f.Stock.Call(workplace, "CancelUnlaunchedOffer");
-        Assert.Null(field.GetValue(workplace));
-        Assert.Equal(3, f.CurrentPhase);
-        Assert.Same(f.Executor, f.Manager.GetType().GetField("_runningExecutor", Flags)!.GetValue(f.Manager));
-        Assert.Same(f.Stock.Source, f.Stock.Get(f.Stock.Get(f.Stock.Reserver, "StockReservation")!, "Inventory"));
-        Assert.Equal(1, f.Stock.Quantity(f.Stock.Source));
-        Assert.Equal(0, f.Stock.Consumption);
-        Assert.Empty(f.Walk.Trace);
+        Assert.Equal(Fixture.Cell, f.SavedDestination());
+        f.Stock.Call(f.Orders, "Remove", Fixture.Cell);
+        f.Stock.Call(f.Orders, "Add", Fixture.Cell, true);
+        Assert.Equal(-1, f.SavedDestination());
     }
 
     [Theory]
@@ -59,8 +62,7 @@ public sealed class FertilizerJobNativeTests
     public void PreparedActorBoundaryRejectsChangedNativeOwnershipBeforeAnyQuantityRead(string changed)
     {
         using var f = new Fixture();
-        var target = RuntimeHelpers.GetUninitializedObject(f.Stock.Mod("FertilizerJobTarget"));
-        f.Set(f.Executor, "_target", target);
+        var target = f.AssignPlot();
         f.Phase(3);
         f.Stock.Call(f.Executor, "RequirePreparedActor", target); // Actual manager recognizes the executor.
         if (changed == "owner") f.Set(f.Manager, "_runningExecutor", null);
@@ -186,9 +188,11 @@ public sealed class FertilizerJobNativeTests
     {
         internal readonly NativeFertilizerSatchelFixture Stock = new(Native);
         internal readonly TimberbornFireWalkTests.Fixture Walk = new();
-        internal readonly object Executor, Manager, Actor;
+        internal const int Cell = 12;
+        internal readonly object Executor, Manager, Actor, Orders;
         internal Fixture()
         {
+            Orders = Activator.CreateInstance(Stock.Mod("FertilizerOrders"))!;
             Executor = Activator.CreateInstance(Stock.Mod("FertilizerExecutor"), Stock.Resources, null, null, null, null, null)!;
             Manager = RuntimeHelpers.GetUninitializedObject(Stock.T("Timberborn.BehaviorSystem", "BehaviorManager"));
             Set(Manager, "_runningExecutor", Executor);
@@ -199,6 +203,39 @@ public sealed class FertilizerJobNativeTests
             Set(Executor, "_satchel", Stock.Satchel); Set(Executor, "_reserver", Stock.Reserver);
             Set(Executor, "_walk", Walk.Helper); Set(Executor, "_character", Actor);
         }
+
+        internal int SavedDestination()
+        {
+            var key = Executor.GetType().GetField("OrderCellKey", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null);
+            int? cell = null;
+            var record = NativePersistenceProxy.Create(Stock.T("Timberborn.Persistence", "IObjectSaver"), (method, args) =>
+            {
+                if (method.Name == "Set" && Equals(key, args[0])) cell = (int)args[1]!;
+                return null;
+            });
+            var saver = NativePersistenceProxy.Create(Stock.T("Timberborn.WorldPersistence", "IEntitySaver"), (_, _) => record);
+            Stock.Call(Executor, "Save", saver);
+            return cell ?? throw new InvalidOperationException("Missing order cell.");
+        }
+
+        internal object AssignPlot(bool sowing = false, bool maintain = true)
+        {
+            Stock.Call(Orders, "Add", Cell, maintain);
+            return ClaimPlot(sowing);
+        }
+
+        internal object ClaimPlot(bool sowing = false)
+        {
+            var lease = Stock.Call(Orders, "TryClaim", Cell);
+            Assert.NotNull(lease);
+            var trip = sowing ? RuntimeHelpers.GetUninitializedObject(Stock.Mod("PlantingTrip")) : null;
+            // No live terrain is needed to exercise job ownership.
+            var target = Activator.CreateInstance(Stock.Mod("FertilizerJobTarget"),
+                null, null, trip, null, null, null, null, Cell, lease, null)!;
+            Set(Executor, "_target", target);
+            return target;
+        }
+
         internal int CurrentPhase => Convert.ToInt32(Stock.Get(Executor, "Phase"));
         internal void Phase(int value) => Set(Executor, "<Phase>k__BackingField", Enum.ToObject(Stock.Mod("FertilizerJobPhase"), value));
         internal void Set(object target, string field, object? value) => NativeFertilizerSatchelFixture.Set(target, field, value);
