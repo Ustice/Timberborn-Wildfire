@@ -141,6 +141,24 @@ public sealed class FertilizerJobNativeTests
     }
 
     [Fact]
+    public void LatePickupOfferAfterDeathDoesNotReadWorkComponentsOrTakeStock()
+    {
+        using var f = new Fixture();
+        var workplace = RuntimeHelpers.GetUninitializedObject(f.Stock.T("Timberborn.WorkSystem", "Workplace"));
+        f.Stock.Give(f.Stock.Source);
+        f.Stock.Call(f.Orders, "Add", Fixture.Cell, true);
+        using var lease = (IDisposable)f.Stock.Call(f.Orders, "TryClaim", Fixture.Cell)!;
+        f.Stock.Call(f.Actor, "KillCharacter");
+
+        // The worker's hours and recovery components are deliberately absent.
+        // Even diagnostic code must stop at the native death check.
+        Assert.Equal(false, f.Stock.Call(f.Executor, "TryLaunch", workplace, null, f.Stock.Source, lease, null));
+        Assert.Equal(1, f.Stock.Call(f.Stock.Source, "UnreservedAmountInStock", "FertileAsh"));
+        Assert.Equal(0, f.Stock.Quantity(f.Stock.Inventory));
+        Assert.Empty(f.Walk.Trace);
+    }
+
+    [Fact]
     public void ActualNativeDeathDuringCaptureContinuesTeardownAndCannotPublishSafeCapture()
     {
         using var f = new Fixture();
