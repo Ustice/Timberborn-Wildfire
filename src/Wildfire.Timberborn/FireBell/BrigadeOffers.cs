@@ -1,25 +1,30 @@
+using Bindito.Core;
 using Timberborn.WorkSystem;
 
 namespace Wildfire.Timberborn.FireBell;
 
-// Select the offer source once per settlement. The workplace still checks
-// current consent and eligibility every time it asks about a job.
-internal sealed class BrigadeOffers
-{
-    internal readonly Func<Workplace, bool> IsArmedAt;
-    internal readonly Func<Workplace, BorrowedDutyExecutor, bool> TryOffer;
+// The first question controls job order. Only the second can start a trip.
+internal sealed record BrigadeOffers(
+    Func<Workplace, bool> IsArmedAt,
+    Func<Workplace, BorrowedDutyExecutor, bool> TryOffer);
 
-    public BrigadeOffers(FireBellMobilization bells, BorrowedDutyFixture trial)
+// Choose the source once per settlement. These callbacks still check live
+// consent and eligibility on every call.
+internal sealed class BrigadeOfferProvider : IProvider<BrigadeOffers>
+{
+    private readonly FireBellMobilization _bells;
+    private readonly BorrowedDutyFixture _trial;
+
+    public BrigadeOfferProvider(FireBellMobilization bells, BorrowedDutyFixture trial) =>
+        (_bells, _trial) = (bells, trial);
+
+    public BrigadeOffers Get()
     {
-        if (!trial.AdmissionsEnabled)
-        {
-            IsArmedAt = bells.IsArmedAt;
-            TryOffer = bells.TryOffer;
-            return;
-        }
+        if (!_trial.AdmissionsEnabled) return new(_bells.IsArmedAt, _bells.TryOffer);
 
         // A declined trial leaves the real alarm available on this same turn.
-        IsArmedAt = workplace => trial.IsArmedAt(workplace) || bells.IsArmedAt(workplace);
-        TryOffer = (workplace, actor) => trial.TryOffer(workplace, actor) || bells.TryOffer(workplace, actor);
+        return new(
+            workplace => _trial.IsArmedAt(workplace) || _bells.IsArmedAt(workplace),
+            (workplace, actor) => _trial.TryOffer(workplace, actor) || _bells.TryOffer(workplace, actor));
     }
 }

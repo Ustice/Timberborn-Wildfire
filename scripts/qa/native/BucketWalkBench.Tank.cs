@@ -174,14 +174,15 @@ internal sealed partial class BucketWalkBench
         }
         CheckTankQueue(pending: true);
         var trial = new BorrowedDutyFixture(resources);
-        var live = new BrigadeOffers(crews, trial);
+        var provider = new BrigadeOfferProvider(crews, trial);
+        var live = provider.Get();
         bell.AllowTankWater = false;
         Require(!live.IsArmedAt(workplace) && !live.TryOffer(workplace, actor), "Accepted revoked offer");
 
-        // Two settlements with different startup options. Only the opted-in
-        // one can see the extra offer. Its destination is beyond walking range.
+        // Simulate opt-in after constructing the player jobs. Only the new
+        // jobs should see this offer, whose destination exceeds the walk limit.
         Set(trial, "<AdmissionsEnabled>k__BackingField", true);
-        var exercise = new BrigadeOffers(crews, trial);
+        var exercise = provider.Get();
         var departure = host.transform.position;
         trial.Arm(workplace, departure + Vector3.right * 20);
         Require(exercise.IsArmedAt(workplace) && !live.IsArmedAt(workplace), "Trial leaked into player jobs");

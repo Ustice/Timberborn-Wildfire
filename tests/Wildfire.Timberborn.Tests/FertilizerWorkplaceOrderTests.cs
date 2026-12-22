@@ -50,18 +50,6 @@ public sealed class FertilizerWorkplaceOrderTests
         Assert.Equal(0, Read());
     }
 
-    [Fact]
-    public void ATrialDonorCannotPreemptNormalWorkWithoutProcessOptIn()
-    {
-        using var f = new NativeFertilizerSatchelFixture();
-        var workplace = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.WorkSystem", "Workplace"));
-        var offer = f.BrigadeOffer(out var fixture, optIn: false);
-        f.AttachCache(workplace, offer);
-        f.Call(offer, "Awake");
-        NativeFertilizerSatchelFixture.Set(fixture, "_donor", workplace);
-        Assert.Equal(false, f.Get(offer, "IsArmed"));
-    }
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -70,7 +58,8 @@ public sealed class FertilizerWorkplaceOrderTests
         using var f = new NativeFertilizerSatchelFixture();
         var mod = f.Resources.GetType().Assembly;
         var workplace = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.WorkSystem", "Workplace"));
-        var offer = f.BrigadeOffer(out var fixture);
+        bool ringing = false;
+        var offer = f.BrigadeOffer(donor => ringing && ReferenceEquals(donor, workplace));
         var routine = planter ? Planter(mod, out _) :
             Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.TimberbornFertileAshFieldWorkplaceBehavior")!,
                 new object?[1])!;
@@ -90,12 +79,12 @@ public sealed class FertilizerWorkplaceOrderTests
         Assert.Equal(new[] { routine, offer, idle }, list.Cast<object>());
         f.Call(offer, "Update"); f.Call(routine, "Update");
         Assert.Equal(new[] { routine, offer, idle }, list.Cast<object>());
-        NativeFertilizerSatchelFixture.Set(fixture, "_donor", workplace);
+        ringing = true;
         Assert.Equal(true, f.Get(offer, "IsArmed"));
         f.Call(offer, "Update");
         f.Call(routine, "Update");
         Assert.Equal(new[] { offer, routine, idle }, list.Cast<object>());
-        f.Call(fixture, "Disarm");
+        ringing = false;
         f.Call(offer, "Update");
         Assert.Equal(new[] { routine, offer, idle }, list.Cast<object>());
     }

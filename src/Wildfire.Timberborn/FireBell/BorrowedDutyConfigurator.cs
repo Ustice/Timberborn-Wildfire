@@ -18,7 +18,7 @@ public sealed class BorrowedDutyConfigurator : Configurator
         Bind<BorrowedDutyBehavior>().AsTransient();
         Bind<BorrowedDutyExecutor>().AsTransient();
         Bind<BrigadeBucketPresentation>().AsTransient();
-        Bind<BrigadeOffers>().AsSingleton();
+        Bind<BrigadeOffers>().ToProvider<BrigadeOfferProvider>().AsSingleton();
         Bind<BorrowedDutyWorkplaceBehavior>().AsTransient();
         MultiBind<TemplateModule>().ToProvider<Module>().AsSingleton();
     }
