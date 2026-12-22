@@ -5473,3 +5473,28 @@ We reloaded the second order. All 217 goods were still in the pile and
 the builders had to supply the full quoted cost. Construction finished
 at step 245. At step 284 the reopened Bakery held five bread and the
 pile still held 94. The old fire damage stayed with the demolished building.
+
+### December 22 · First import and legacy saves
+
+We ran the [midgame watch](../../scripts/qa/season/README.md) on two
+copies of the same 100-beaver settlement without prior Wildfire data.
+Both used Experimental 1.1.2.9-2ca4f6e-xsm. The first used Mac .207 and
+the second changed only the adapter. Both registered 4,146 native owners
+and produced identical opening Wildfire saves. Only .207 also built a
+legacy index for 3,409 targets and 8,316 cells that the session discarded.
+
+All 711 fire steps landed on the same game updates. Both runs sampled all
+eight workshops at step 480 and neither roll started a fire.
+The fire fields agreed across 540,672 cells at opening and at the start
+of the badtide. On day 454, one cell differed in material and fuel. The first colony
+had a new pine there and the second still had the original stump. Heat,
+moisture and smoke agreed. Population and water stocks also diverged
+slightly. The two scene loads took 18 and 59 seconds respectively, so
+these runs establish behavior only. They do not establish a speedup.
+
+The [staffed Fire Bell](../../scripts/qa/bell/README.md) uses a legacy
+cell save with a pine already burning at tick 841. Both builds registered
+795 damage targets covering 1,971 cells. The volunteer fetched shore water,
+put out the pine and resumed work. Every observed change of duty matched,
+including the worker’s position. At tick 866 both saves contained the same
+Wildfire state, with eight fuel left in the pine and 297 water in the tanks.
