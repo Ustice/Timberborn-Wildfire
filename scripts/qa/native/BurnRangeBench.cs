@@ -197,7 +197,7 @@ internal static class BurnRangeBench
                 "Consent at an empty workplace counted as a brigade");
             var runner = Empty<Worker>();
             var shift = Empty<WorkerWorkingHours>();
-            Bind(runnerHost, runner, shift, new BorrowedDutyExecutor(null, null, null, null, null, roster));
+            Bind(runnerHost, runner, shift, new BorrowedDutyExecutor(null, null, null, null, roster));
             Set(shift, "_ignoreWorkingHours", true);
             Set(runner, "<Workplace>k__BackingField", donorJobs);
             runner.EnableComponent();

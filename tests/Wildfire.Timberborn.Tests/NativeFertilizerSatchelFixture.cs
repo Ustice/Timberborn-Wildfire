@@ -212,7 +212,7 @@ internal sealed class NativeFertilizerSatchelFixture : IDisposable
     internal object BrigadeOffer(out object fixture)
     {
         var mod = Resources.GetType().Assembly;
-        fixture = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyFixture")!)!;
+        fixture = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyFixture")!, Resources)!;
         var mobilization = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.FireBellMobilization")!,
             BindingFlags.Instance | BindingFlags.NonPublic, null, new object?[6], null)!;
         return Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior")!, fixture, mobilization)!;

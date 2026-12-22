@@ -131,7 +131,7 @@ public sealed partial class BorrowedDutyRecoveryTests
     public void ReturnLaunchWithForeignCurrentExecutorRejectsBeforeTouchingMovementOrStock()
     {
         using var f = new Fixture();
-        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), new object?[6])!;
+        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), new object?[5])!;
         Set(executor, "_manager", f.Roots.Manager);
         Set(f.Roots.Manager, "_runningExecutor", f.Wait);
         Assert.False((bool)f.Call(executor, "TryLaunchReturn", new object?[] { null, null })!);
@@ -179,7 +179,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         using var actor = new NativeFertilizerSatchelFixture(NativeManagedTestContext.ProxyContracts);
         var walk = new TimberbornFireWalkTests.Fixture();
         var resources = Get(f.Behavior, "_resources")!;
-        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), null, null, resources, null, null, null)!;
+        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), null, resources, null, null, null)!;
         Set(executor, "_manager", f.Roots.Manager);
         Set(f.Roots.Manager, "_runningExecutor", executor);
         Set(executor, "_movement", walk.Helper);
@@ -205,13 +205,13 @@ public sealed partial class BorrowedDutyRecoveryTests
     {
         using var f = new Fixture();
         var resources = Get(f.Behavior, "_resources")!;
-        var source = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), null, null, resources, null, null, null)!;
+        var source = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), null, resources, null, null, null)!;
         Set(source, "_returnOnly", true);
         f.Call(Get(source, "_progress")!, "Restore", 3, .25f, false);
         var serialized = f.NewSerialized();
         var saver = Activator.CreateInstance(f.Type("Timberborn.WorldPersistence", "EntitySaver"), serialized)!;
         f.Call(source, "Save", saver);
-        var restored = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), new object?[6])!;
+        var restored = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), new object?[5])!;
         f.Call(restored, "Load", f.Loader(serialized));
         Assert.True((bool)Get(restored, "_returnOnly")!);
         Assert.True((bool)Get(restored, "_restored")!);

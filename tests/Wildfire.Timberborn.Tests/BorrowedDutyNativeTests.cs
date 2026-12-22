@@ -25,7 +25,7 @@ public sealed class BorrowedDutyNativeTests
         var behaviorType = mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyBehavior")!;
         var behavior = RuntimeHelpers.GetUninitializedObject(behaviorType);
         var executorType = mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyExecutor")!;
-        var executor = Activator.CreateInstance(executorType, new object?[6])!;
+        var executor = Activator.CreateInstance(executorType, new object?[5])!;
         var decision = behaviorType.GetMethod("Own", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(behavior, new[] { executor })!;
         var decisionType = decision.GetType();
         var wrapped = decisionType.GetMethod("TransferNow")!.Invoke(null, new[] { nativeJob, decision })!;
@@ -96,7 +96,8 @@ public sealed class BorrowedDutyNativeTests
         using var native = new NativeManagedTestContext();
         var mod = native.LoadMod();
         var type = mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyFixture")!;
-        var fixture = Activator.CreateInstance(type)!;
+        var resources = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!)!;
+        var fixture = Activator.CreateInstance(type, resources)!;
         Assert.Equal(false, type.GetProperty("AdmissionsEnabled")!.GetValue(fixture));
         var vector = native.LoadNative("UnityEngine.CoreModule").GetType("UnityEngine.Vector3")!;
         var failure = Assert.Throws<TargetInvocationException>(() => type.GetMethod("Arm")!.Invoke(fixture, new[] { null, Activator.CreateInstance(vector) }));

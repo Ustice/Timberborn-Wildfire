@@ -33,7 +33,6 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
     private static readonly PropertyKey<Vector3> OriginKey = new("Origin");
     private static readonly PropertyKey<Vector3> PointKey = new("Point");
     private static readonly PropertyKey<Vector3> DestinationKey = new("Destination");
-    private readonly BorrowedDutyFixture _fixture;
     private readonly FireBellRoster _roster;
     private readonly FireSafetyField _field;
     private readonly NativeResourceCoordinator _resources;
@@ -61,9 +60,16 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
     public bool NativeExecutionOwned => _manager is not null && _manager.IsRunningExecutor<BorrowedDutyExecutor>();
     private EntityComponent _entity = null!;
     public Guid EntityId => _entity.EntityId;
-    public BorrowedDutyExecutor(BorrowedDutyFixture fixture, FireSafetyField field, NativeResourceCoordinator resources,
+    public BorrowedDutyExecutor(FireSafetyField field, NativeResourceCoordinator resources,
         ReferenceSerializer references, INavigationService navigation, FireBellRoster roster)
-    { _roster = roster; _fixture = fixture; _field = field; _resources = resources; _references = references; _navigation = navigation; }
+    {
+        _roster = roster;
+        _field = field;
+        _resources = resources;
+        _references = references;
+        _navigation = navigation;
+    }
+
     public void Awake()
     {
         _entity = GetComponent<EntityComponent>();
@@ -80,7 +86,6 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
             _ => FireWalkMode.Ignore
         });
         _navigator = GetComponent<Navigator>();
-        _fixture.Register(this);
         _resources.Register((INativeWaterApplicationProducer)this);
     }
     private BorrowedDutyEligibility Eligibility(Workplace donor)
@@ -169,7 +174,11 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
     public void DeleteEntity()
     {
         try { if (_returnOnly) FinishReturn(dying: true); }
-        finally { _movement.Dispose(); _fixture.Unregister(this); _resources.Unregister((INativeWaterApplicationProducer)this); }
+        finally
+        {
+            _movement.Dispose();
+            _resources.Unregister((INativeWaterApplicationProducer)this);
+        }
     }
     public void Save(IEntitySaver saver)
     {

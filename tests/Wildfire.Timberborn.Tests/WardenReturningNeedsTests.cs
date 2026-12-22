@@ -85,7 +85,7 @@ public sealed class WardenReturningNeedsTests
             Set(equipment, "<Inventory>k__BackingField", _inventory); Set(Executor, "_equipment", equipment);
             Set(Executor, "_worker", Blank("Timberborn.WorkSystem", "Worker"));
             var recovery = New("FireBell.BorrowedDutyBehavior", Resources, null, null);
-            Set(recovery, "_executor", New("FireBell.BorrowedDutyExecutor", null, null, Resources, null, null, null));
+            Set(recovery, "_executor", New("FireBell.BorrowedDutyExecutor", null, Resources, null, null, null));
             Set(recovery, "_equipment", equipment);
             Set(Executor, "_returnBehavior", recovery);
             Manager = Blank("Timberborn.BehaviorSystem", "BehaviorManager");

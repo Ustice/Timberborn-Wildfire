@@ -54,6 +54,8 @@ public sealed class NativeResourceCoordinator : INativeResourceMutationGuard, IT
     public bool IsIndeterminate => _transaction.IsIndeterminate;
     internal event Action<int>? FertilizerApplied;
     public FireSimAshCollectionReceipt? LastAshReceipt { get; private set; }
+
+    internal IReadOnlyList<INativeWaterApplicationProducer> WaterResponders => _waterResponders.Snapshot;
     internal void Register(INativeWaterApplicationProducer executor) => _waterResponders.Add(executor);
     internal void Unregister(INativeWaterApplicationProducer executor) => _waterResponders.Remove(executor);
 

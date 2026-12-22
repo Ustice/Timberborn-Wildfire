@@ -32,7 +32,8 @@ public sealed class BorrowedDutyQaNativeTests
     {
         using var native = new NativeManagedTestContext();
         var mod = native.LoadMod();
-        var fixture = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyFixture")!)!;
+        var resources = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!)!;
+        var fixture = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyFixture")!, resources)!;
         var type = mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyQaApi")!;
         var api = Activator.CreateInstance(type, new[] { fixture, null, null, null, null })!;
         var request = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Qa.BorrowedDutyQaArmRequest")!, Guid.NewGuid(), 1f, 2f, 3f)!;
@@ -48,9 +49,10 @@ public sealed class BorrowedDutyQaNativeTests
         using var native = new NativeManagedTestContext();
         var mod = native.LoadMod();
         var fixtureType = mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyFixture")!;
-        var fixture = Activator.CreateInstance(fixtureType)!;
+        var resources = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!)!;
+        var fixture = Activator.CreateInstance(fixtureType, resources)!;
         var executorType = mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyExecutor")!;
-        var executor = Activator.CreateInstance(executorType, new object?[6])!;
+        var executor = Activator.CreateInstance(executorType, new object?[5])!;
         var progress = Field(executorType, "_progress").GetValue(executor)!;
         progress.GetType().GetMethod("Restore")!.Invoke(progress, new object[] { 3, .5f, false });
         var id = Guid.NewGuid();
@@ -58,8 +60,21 @@ public sealed class BorrowedDutyQaNativeTests
         var entity = RuntimeHelpers.GetUninitializedObject(entityType);
         Field(entityType, "<EntityId>k__BackingField").SetValue(entity, id);
         Field(executorType, "_entity").SetValue(executor, entity);
-        fixtureType.GetMethod("Register", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(fixture, new[] { executor });
-        string Detail() { var status = fixtureType.GetMethod("CaptureQaStatus")!.Invoke(fixture, null)!; return (string)status.GetType().GetProperty("Detail")!.GetValue(status)!; }
+        var producer = mod.GetType("Wildfire.Timberborn.Resources.INativeWaterApplicationProducer")!;
+        void Registration(string method, object responder) => resources.GetType().GetMethod(method,
+            BindingFlags.Instance | BindingFlags.NonPublic, [producer])!.Invoke(resources, [responder]);
+
+        string Detail()
+        {
+            var status = fixtureType.GetMethod("CaptureQaStatus")!.Invoke(fixture, null)!;
+            return (string)status.GetType().GetProperty("Detail")!.GetValue(status)!;
+        }
+
+        // Warm the shared snapshot with a different kind of responder.
+        var warden = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireResponse.WardenExecutor")!, new object?[5])!;
+        Registration("Register", warden);
+        Assert.Contains("active_count=0", Detail());
+        Registration("Register", executor);
         Assert.Contains("active_count=1 running_count=0", Detail());
         var managerType = native.LoadNative("Timberborn.BehaviorSystem").GetType("Timberborn.BehaviorSystem.BehaviorManager")!;
         var manager = RuntimeHelpers.GetUninitializedObject(managerType);
@@ -73,6 +88,8 @@ public sealed class BorrowedDutyQaNativeTests
         var restoredId = Guid.NewGuid();
         Field(entityType, "<EntityId>k__BackingField").SetValue(entity, restoredId);
         Assert.Contains(restoredId.ToString("D") + ":Returning", Detail()); // Read current native identity, not Awake timing.
+        Registration("Unregister", executor);
+        Assert.Contains("active_count=0", Detail());
     }
     private static FieldInfo Field(Type type, string name) => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!;
 }

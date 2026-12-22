@@ -202,7 +202,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         var list = Empty<Needs>();
         var navigator = Empty<Navigator>();
         var walk = new WalkToPositionExecutor(new PositionDestinationFactory(navigation, null));
-        var actor = new BorrowedDutyExecutor(new BorrowedDutyFixture(), field, resources, references, navigation, bell.Mobilization.Roster);
+        var actor = new BorrowedDutyExecutor(field, resources, references, navigation, bell.Mobilization.Roster);
         var recovery = new BorrowedDutyBehavior(resources, references, Clock());
         host.transform.position = new Vector3(4.5f, 1, .5f);
         var rig = WalkRig.Dry(host, out var speed, owner, actor, recovery, manager, bucket, equipment, new Inventories(),

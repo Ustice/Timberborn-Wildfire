@@ -246,7 +246,7 @@ public sealed partial class BorrowedDutyRecoveryTests
 
     private static object WaterExecutor(Fixture f, int phase)
     {
-        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), null, null, Get(f.Behavior, "_resources"), null, null, null)!;
+        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), null, Get(f.Behavior, "_resources"), null, null, null)!;
         Set(executor, "_manager", f.Roots.Manager);
         Set(executor, "_returnBehavior", f.Behavior);
         Set(executor, "_waterIntent", phase != 0);

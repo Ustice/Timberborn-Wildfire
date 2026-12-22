@@ -22,7 +22,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         f.Call(reserver, "ReserveCapacity", destination, unit);
         // Native reservation can appear after our return reserved capacity.
         f.Call(reserver, "ReserveExactStockAmount", foreign, unit);
-        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), new object?[6])!;
+        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), new object?[5])!;
         Set(executor, "_reserver", reserver);
         Set(executor, "_returnInventory", destination);
         Assert.False((bool)f.Call(executor, "ExactReturnReservation")!);
@@ -51,7 +51,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         var unit = Activator.CreateInstance(f.Type("Timberborn.Goods", "GoodAmount"), "Water", 1)!;
         var reserver = RuntimeHelpers.GetUninitializedObject(f.Type("Timberborn.InventorySystem", "GoodReserver"));
         f.Call(reserver, "ReserveCapacity", foreign, unit);
-        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), new object?[6])!;
+        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), new object?[5])!;
         Set(executor, "_reserver", reserver);
         Set(executor, "_returnInventory", ours);
         f.Call(executor, "ReleaseReturnReservation");
@@ -68,7 +68,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         var unit = Activator.CreateInstance(f.Type("Timberborn.Goods", "GoodAmount"), "Water", 1)!;
         var reserver = RuntimeHelpers.GetUninitializedObject(f.Type("Timberborn.InventorySystem", "GoodReserver"));
         var resources = Get(f.Behavior, "_resources")!;
-        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), null, null, resources, null, null, null)!;
+        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), null, resources, null, null, null)!;
         var walk = new TimberbornFireWalkTests.Fixture();
         Set(executor, "_reserver", reserver);
         Set(executor, "_returnInventory", destination);
@@ -101,7 +101,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         f.Call(cargo, "GiveExisting", unit);
         var reserver = RuntimeHelpers.GetUninitializedObject(f.Type("Timberborn.InventorySystem", "GoodReserver"));
         var resources = Get(f.Behavior, "_resources")!;
-        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), null, null, resources, null, null, null)!;
+        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), null, resources, null, null, null)!;
         Set(executor, "_reserver", reserver);
         var equipment = Activator.CreateInstance(NativeManagedTestContext.ProxyContracts.LoadMod()
             .GetType("Wildfire.Timberborn.FireResponse.WardenEquipment")!, resources)!;

@@ -16,7 +16,7 @@ public sealed class BorrowedDutyPersistenceTests
         var native = Native;
         var mod = native.LoadMod();
         var type = mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyExecutor")!;
-        var source = Activator.CreateInstance(type, new object?[6])!;
+        var source = Activator.CreateInstance(type, new object?[5])!;
         var progressField = type.GetField("_progress", BindingFlags.Instance | BindingFlags.NonPublic)!;
         var progress = progressField.GetValue(source)!;
         progress.GetType().GetMethod("Restore")!.Invoke(progress, new object[] { phase, .75f, true });
@@ -36,7 +36,7 @@ public sealed class BorrowedDutyPersistenceTests
         values.Remove(type.GetField("VersionKey", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!);
         values.Remove(type.GetField("ReturnOnlyKey", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!);
         var loader = NativePersistenceProxy.Create(world.GetType("Timberborn.WorldPersistence.IEntityLoader")!, (_, _) => ObjectProxy("IObjectLoader"));
-        var restored = Activator.CreateInstance(type, new object?[6])!;
+        var restored = Activator.CreateInstance(type, new object?[5])!;
         type.GetMethod("Load")!.Invoke(restored, new[] { loader });
         var restoredProgress = progressField.GetValue(restored)!;
         Assert.Equal(phase, Convert.ToInt32(type.GetProperty("Phase")!.GetValue(restored)));

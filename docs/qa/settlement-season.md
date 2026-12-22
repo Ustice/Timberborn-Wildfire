@@ -5262,3 +5262,22 @@ All five water stayed in the station. The saves at 116 had identical
 Wildfire snapshots. The observer missed the smoke addition at 117 on
 the second run. Compare the order of events after the save, since the
 smoke inputs and final snapshots differed.
+
+### December 22 · Reloading a working brigade
+
+Repeat the [smoky walk to the bell](#december-21--smoke-between-the-lodge-and-the-fire-bell)
+with test offers disabled. Compare the volunteer report with each
+resident’s actual executor. Include idle workers who still hold water.
+Check identity, phase, cancellation and whether Timberborn is running
+the job. On Mac .184 and with the shared responder list, the report
+matched all 158 samples in each run. The keeper arrived at shift step
+22 in both. Trips varied. Each run accounted for every shore pickup
+through a throw, a deposit or a full bucket in the save.
+
+Load the .184 save from shift step 128 with the shared list. Leave
+workplace permissions and the fire alone. Before the first fire step,
+all three saved jobs were running on their original workers. Two were
+fetching water and one was approaching the fire with a full bucket.
+The report matched through step 50. The saved bucket and two new
+pickups paid for two throws and one deposit. The next save had no
+water left in buckets.

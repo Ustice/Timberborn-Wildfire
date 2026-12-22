@@ -20,7 +20,7 @@ internal static class GearBench
         {
             var resources = new NativeResourceCoordinator();
             var warden = new WardenExecutor(null, null, resources, null, null);
-            var duty = new BorrowedDutyExecutor(new BorrowedDutyFixture(), null, resources, null, null, new FireBellRoster());
+            var duty = new BorrowedDutyExecutor(null, resources, null, null, new FireBellRoster());
             var recovery = new BorrowedDutyBehavior(resources, null, null);
             var manager = Empty<BehaviorManager>();
             var body = Empty<Character>();
