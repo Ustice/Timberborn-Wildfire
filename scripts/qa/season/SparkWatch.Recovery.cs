@@ -25,8 +25,17 @@ public sealed partial class SparkWatch
 
     private void RecoverBakery(Action<string> save, SpeedManager speed, long revision)
     {
-        if (++reviewFrames < 20 || revision == observed) return;
+        if (++reviewFrames == 16)
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "recovery.png"));
+        if (reviewFrames < 20 || revision == observed) return;
         observed = revision;
+        // This unpowered Bakery must warn about the lost batch, without a power warning.
+        // The district access advisory, if present, occupies a separate line.
+        string cost = $"10 {loc.T("Good.Gear.PluralDisplayName")}, " +
+            $"15 {loc.T("Good.Log.PluralDisplayName")}, 15 {loc.T("Good.Plank.PluralDisplayName")}";
+        string price = Recovery<Label>("_description").text.Split('\n')[0];
+        if (price != loc.T("Wildfire.Recovery.Workshop", cost))
+            throw new InvalidDataException($"Unexpected Bakery reconstruction description: {price}");
         var stock = selected.GetComponent<Manufactory>().Inventory;
         var button = Recovery<Button>("_button");
         var result = Recovery<Label>("_result").text;
@@ -55,7 +64,9 @@ public sealed partial class SparkWatch
 
     private void ResumeBakery(Action<string> save, SpeedManager speed, long revision)
     {
-        if (++reviewFrames < 20 || revision == observed) return;
+        if (++reviewFrames == 16)
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "recovery.png"));
+        if (reviewFrames < 20 || revision == observed) return;
         observed = revision;
         var machine = selected.GetComponent<Manufactory>();
         if (machine.CurrentRecipe?.Id != "Bread" || selected.GetComponent<WorkplacePriority>().Priority != Priority.VeryHigh)

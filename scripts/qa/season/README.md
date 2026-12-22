@@ -1570,11 +1570,13 @@ and the survival of the original building. It does not time a brigade
 or charge a tank. Keep the copies and traces private.
 
 Recovery starts from the rescued Bakery. Both district warehouses are
-full. The observer sets very high workplace priority, then requests a rebuild
-through the selected panel. Every remaining loaf and unit of flour must appear
-in a single native pile. Paid construction materials must stay out of the pile. Compare the paused saves
-on either side of the order. Production reloads the empty construction
-site and waits for ordinary builders and the first bread.
+full. Inspect `recovery.png` before the order. The observer checks the cost,
+the unpowered workshop warning and the salvage button. It then sets very high
+workplace priority and requests a rebuild through the selected panel. Compare
+the paused saves on either side of the order. Every remaining loaf and unit
+of flour must appear in a single native pile. Paid construction materials
+must stay out of the pile. Production reloads the empty construction site and
+waits for ordinary builders and the first bread.
 
 ### Badtide soil and controlled burns
 
