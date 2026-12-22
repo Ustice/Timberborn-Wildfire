@@ -549,7 +549,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         Require(field.SafePosition(host.transform.position), "Worker crossed smoke");
     }
 
-    private void Walk(int expected)
+    private void ReachFire(int expected)
     {
         for (int i = 0; i < 120 && actor.Phase == BorrowedDutyPhase.ApproachingFire; i++) Step();
         Require(legs == expected && actor.Phase == BorrowedDutyPhase.AwaitingApplication &&
@@ -558,6 +558,11 @@ internal sealed partial class BucketWalkBench : IDisposable
         if (uninterrupted > 0)
             Require(expected == 1 ? actor.ElapsedHours < uninterrupted : Mathf.Approximately(actor.ElapsedHours, uninterrupted),
                 $"Wrong arrival time after reload: {actor.ElapsedHours:R}, control {uninterrupted:R}");
+    }
+
+    private void Walk(int expected)
+    {
+        ReachFire(expected);
         Require(actor.TryPrepareWaterApplication(out var application, out var commit) &&
             application.CellIndex == fire && application.AddWater == 3, "No final bucket");
         commit();

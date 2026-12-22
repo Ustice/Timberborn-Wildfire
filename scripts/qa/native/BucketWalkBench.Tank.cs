@@ -288,6 +288,42 @@ internal sealed partial class BucketWalkBench
         if (workerFirst) Fetch();
     }
 
+    // Arrival and payment happen on different clocks. Displace a volunteer
+    // during that gap at each end of a shore trip.
+    private static void LeaveBankBeforeCredit()
+    {
+        using var pond = new WaterBench(.5f, 0);
+        using var worker = new BucketWalkBench(backup: true, pond: pond);
+        var start = worker.host.transform.position;
+        worker.ReachSupply();
+        Require(worker.actor.Phase == BorrowedDutyPhase.AwaitingCredit, "Not waiting on the bank");
+        worker.host.transform.position = start;
+        pond.CompleteDemand();
+        Require(worker.actor.Tick(.01f) == ExecutorStatus.Running &&
+            worker.actor.Phase == BorrowedDutyPhase.Returning && worker.actor.WaterAbortReason == "source_arrival_lost",
+            "Displaced volunteer did not turn back at the bank");
+        pond.CompleteDemand();
+        Require(worker.bucket.IsEmpty && !worker.actor.ReturnAssigned && !worker.actor.HasReservations &&
+            Mathf.Approximately(pond.RemainingWater, .5f), "Lost water or held a reservation after leaving the bank");
+    }
+
+    private static void LeaveFireBeforeThrow()
+    {
+        using var pond = new WaterBench(.5f, 0);
+        using var worker = new BucketWalkBench(backup: true, pond: pond);
+        var start = worker.host.transform.position;
+        worker.ReachSupply();
+        pond.CompleteDemand();
+        pond.CompleteDemand();
+        worker.ReachFire(1);
+        worker.host.transform.position = start;
+        Require(!worker.actor.TryPrepareWaterApplication(out _, out _), "Allowed a throw away from the fire");
+        Require(worker.actor.Tick(.01f) == ExecutorStatus.Success && worker.actor.Phase == BorrowedDutyPhase.Idle &&
+            worker.actor.WaterAbortReason == "fire_arrival_lost" && worker.actor.RetainedWater &&
+            worker.bucket.AmountInStock("Water") == 1 && worker.recovery.RecoveryReady &&
+            Mathf.Approximately(pond.RemainingWater, .3f), "Displaced thrower lost the paid bucket or its return");
+    }
+
     private enum BankReload { None, WorkerFirst, CreditFirst }
 
     private static void CancelAtBank(bool requested, BankReload reload = BankReload.None)
@@ -365,6 +401,9 @@ internal sealed partial class BucketWalkBench
         string loaded = Path.Combine(directory, "tank-bucket.json");
         if (phase == "save")
         {
+            LeaveBankBeforeCredit();
+            LeaveFireBeforeThrow();
+            Debug.Log("BENCH displacement before intake or throw preserved the pond or a full bucket for return");
             CancelAtBank(false);
             CancelAtBank(true);
             CancelAtBank(false, BankReload.WorkerFirst);
