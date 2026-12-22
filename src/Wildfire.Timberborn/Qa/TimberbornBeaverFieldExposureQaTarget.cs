@@ -1,0 +1,56 @@
+using Wildfire.Core;
+
+namespace Wildfire.Timberborn.Qa;
+
+public sealed class TimberbornBeaverFieldExposureQaTarget
+{
+    private TimberbornBeaverFieldExposureQaTarget() { }
+
+    public TimberbornBeaverPositionSample? Beaver { get; private init; }
+    public int? CellIndex { get; private init; }
+    public IReadOnlyList<int> CellIndices { get; private init; } = Array.Empty<int>();
+    public int SampledBeaverCount { get; private init; }
+    public int SkippedNoPositionApiCount { get; private init; }
+    public string UnavailableReason { get; private init; } = "none";
+
+    internal static TimberbornBeaverFieldExposureQaTarget Select(
+        FireGrid grid, ITimberbornBeaverPositionProvider provider)
+    {
+        // A command can arrive between fire steps, after a resident has moved.
+        var positions = provider.GetPositions(grid);
+        if (!positions.IsAvailable)
+            return Unavailable(positions.UnavailableReason, positions.SkippedNoPositionApiCount);
+
+        var candidates = BeaverNeighborhood.ForResidents(grid, positions);
+        if (candidates.Length == 0)
+            return Unavailable("no_sampled_beaver_candidate_cells", positions.SkippedNoPositionApiCount);
+
+        var selected = candidates
+            .OrderBy(candidate => candidate.Beaver.BeaverId, StringComparer.Ordinal)
+            .ThenBy(candidate => candidate.CellIndices.Min())
+            .First();
+        return Available(grid, selected, candidates.Length);
+    }
+
+    internal static TimberbornBeaverFieldExposureQaTarget Available(
+        FireGrid grid, BeaverNeighborhood selected, int sampledBeaverCount)
+    {
+        var beaver = selected.Beaver;
+        var cells = selected.CellIndices;
+        int center = grid.ToIndex(beaver.X, beaver.Y, beaver.Z);
+        return new TimberbornBeaverFieldExposureQaTarget
+        {
+            Beaver = beaver,
+            CellIndex = cells.Contains(center) ? center : cells.Min(),
+            CellIndices = cells,
+            SampledBeaverCount = sampledBeaverCount,
+        };
+    }
+
+    internal static TimberbornBeaverFieldExposureQaTarget Unavailable(string reason, int skippedNoPositionApiCount) =>
+        new()
+        {
+            UnavailableReason = string.IsNullOrWhiteSpace(reason) ? "beaver_position_unavailable" : reason,
+            SkippedNoPositionApiCount = skippedNoPositionApiCount,
+        };
+}

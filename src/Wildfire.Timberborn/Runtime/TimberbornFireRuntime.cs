@@ -128,8 +128,9 @@ public sealed partial class TimberbornFireRuntime :
         _playerFireAlerts = new TimberbornPlayerFireAlertSink(
             _playerFireAlertCameraFocus,
             _logSink);
+        BeaverPositions = new TimberbornEntityRegistryBeaverPositionProvider(_entityRegistry, population);
         _beaverFieldExposureTelemetry = new TimberbornBeaverFieldExposureTelemetry(
-            new TimberbornEntityRegistryBeaverPositionProvider(_entityRegistry, population),
+            BeaverPositions,
             visualFieldSurface,
             _logSink);
         _loc = loc;

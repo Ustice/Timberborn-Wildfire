@@ -9,7 +9,6 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
     public const float BurnFireThreshold = 0.12f;
     public const float ToxicSmokeThreshold = 0.55f;
     public const float TaintedAftermathAshThreshold = 0.35f;
-    public const int MaxSampleCellsPerBeaver = 9;
 
     private readonly ITimberbornBeaverPositionProvider _positionProvider;
     private readonly ITimberbornGpuVisualFieldSurface _visualFieldSurface;
@@ -61,7 +60,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             return _lastSnapshot;
         }
 
-        TimberbornBeaverFieldExposureCandidate[] candidates = CreateCandidates(grid, positions.Beavers);
+        var candidates = BeaverNeighborhood.ForResidents(grid, positions);
         // No scratch storage escapes in a snapshot. A surface callback can
         // reenter sampling, so take this workspace out of circulation first.
         var scratch = _spare ?? new Neighborhood();
@@ -83,73 +82,6 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             classifications);
         LogSnapshot(tick, _lastSnapshot, settled);
         return _lastSnapshot;
-    }
-
-    public TimberbornBeaverFieldExposureQaTarget SelectQaStimulusTarget(FireGrid grid)
-    {
-        TimberbornBeaverPositionSnapshot positions = _positionProvider.GetPositions(grid);
-        if (!positions.IsAvailable)
-        {
-            return TimberbornBeaverFieldExposureQaTarget.Unavailable(
-                positions.UnavailableReason,
-                positions.SkippedNoPositionApiCount);
-        }
-
-        TimberbornBeaverFieldExposureCandidate[] candidates = CreateCandidates(grid, positions.Beavers);
-        TimberbornBeaverFieldExposureCandidate? selectedCandidate = candidates
-            .OrderBy(static candidate => candidate.Beaver.BeaverId, StringComparer.Ordinal)
-            .ThenBy(static candidate => candidate.CellIndices.Min())
-            .Select(static candidate => (TimberbornBeaverFieldExposureCandidate?)candidate)
-            .FirstOrDefault();
-        if (selectedCandidate is not { } targetCandidate)
-        {
-            return TimberbornBeaverFieldExposureQaTarget.Unavailable(
-                "no_sampled_beaver_candidate_cells",
-                positions.SkippedNoPositionApiCount,
-                candidates.Length,
-                skippedBoundedSamplingCount: 0);
-        }
-
-        int beaverCellIndex = grid.ToIndex(
-            targetCandidate.Beaver.X,
-            targetCandidate.Beaver.Y,
-            targetCandidate.Beaver.Z);
-        int targetCellIndex = targetCandidate.CellIndices.Contains(beaverCellIndex)
-            ? beaverCellIndex
-            : targetCandidate.CellIndices.OrderBy(static cellIndex => cellIndex).First();
-        (int targetX, int targetY, int targetZ) = grid.FromIndex(targetCellIndex);
-
-        return TimberbornBeaverFieldExposureQaTarget.Available(
-            targetCandidate.Beaver.BeaverId,
-            targetCandidate.Beaver.X,
-            targetCandidate.Beaver.Y,
-            targetCandidate.Beaver.Z,
-            targetCellIndex,
-            targetX,
-            targetY,
-            targetZ,
-            targetCandidate.CellIndices.Count,
-            candidates.Length,
-            skippedBoundedSamplingCount: 0,
-            targetCandidate.CellIndices);
-    }
-
-    public static IReadOnlyList<int> CandidateCellIndices(FireGrid grid, int x, int y, int z)
-    {
-        if ((uint)z >= grid.Depth) return Array.Empty<int>();
-        var cells = new int[MaxSampleCellsPerBeaver];
-        int count = 0;
-        for (int dx = -1; dx <= 1; dx++)
-        {
-            if ((uint)(x + dx) >= grid.Width) continue;
-            for (int dy = -1; dy <= 1; dy++)
-            {
-                if ((uint)(y + dy) < grid.Height)
-                    cells[count++] = grid.ToIndex(x + dx, y + dy, z);
-            }
-        }
-        if (count != cells.Length) Array.Resize(ref cells, count);
-        return cells;
     }
 
     public static TimberbornBeaverFieldExposureClassification Classify(
@@ -216,20 +148,8 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             beaver.WorldZ);
     }
 
-    private static TimberbornBeaverFieldExposureCandidate[] CreateCandidates(
-        FireGrid grid,
-        IReadOnlyList<TimberbornBeaverPositionSample> beavers)
-    {
-        return beavers
-            .Select(beaver => new TimberbornBeaverFieldExposureCandidate(
-                beaver,
-                CandidateCellIndices(grid, beaver.X, beaver.Y, beaver.Z)))
-            .Where(static candidate => candidate.CellIndices.Count > 0)
-            .ToArray();
-    }
-
     private Dictionary<int, TimberbornGpuVisualFieldSample> InspectNeighborhoods(
-        TimberbornBeaverFieldExposureCandidate[] candidates, FireGrid grid, uint? tick,
+        BeaverNeighborhood[] candidates, FireGrid grid, uint? tick,
         TimberbornComputeFireSimulator? simulator, Neighborhood scratch, out bool settled)
     {
         settled = false;
@@ -355,120 +275,6 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             ? "none"
             : string.Join(",", cellIndices.Select(static cellIndex =>
                 cellIndex.ToString(System.Globalization.CultureInfo.InvariantCulture)));
-    }
-
-    private readonly record struct TimberbornBeaverFieldExposureCandidate(
-        TimberbornBeaverPositionSample Beaver,
-        IReadOnlyList<int> CellIndices);
-}
-
-public readonly record struct TimberbornBeaverFireGridCoordinates(int X, int Y, int Z);
-
-public sealed record TimberbornBeaverPositionSnapshot(
-    bool IsAvailable,
-    IReadOnlyList<TimberbornBeaverPositionSample> Beavers,
-    int SkippedNoPositionApiCount,
-    string UnavailableReason)
-{
-    public static TimberbornBeaverPositionSnapshot Available(IReadOnlyList<TimberbornBeaverPositionSample> beavers)
-    {
-        return new TimberbornBeaverPositionSnapshot(
-            IsAvailable: true,
-            Beavers: beavers ?? throw new ArgumentNullException(nameof(beavers)),
-            SkippedNoPositionApiCount: 0,
-            UnavailableReason: "none");
-    }
-
-    public static TimberbornBeaverPositionSnapshot Unavailable(string reason)
-    {
-        return new TimberbornBeaverPositionSnapshot(
-            IsAvailable: false,
-            Beavers: Array.Empty<TimberbornBeaverPositionSample>(),
-            SkippedNoPositionApiCount: 1,
-            UnavailableReason: string.IsNullOrWhiteSpace(reason) ? "position_missing" : reason);
-    }
-}
-
-public readonly record struct TimberbornBeaverPositionSample(
-    string BeaverId,
-    int X,
-    int Y,
-    int Z,
-    float WorldX = 0f,
-    float WorldY = 0f,
-    float WorldZ = 0f);
-
-public sealed record TimberbornBeaverFieldExposureQaTarget(
-    bool IsAvailable,
-    string UnavailableReason,
-    string? BeaverId,
-    int? BeaverX,
-    int? BeaverY,
-    int? BeaverZ,
-    int? CellIndex,
-    int? X,
-    int? Y,
-    int? Z,
-    IReadOnlyList<int> CellIndices,
-    int CandidateCellCount,
-    int SampledBeaverCount,
-    int SkippedNoPositionApiCount,
-    int SkippedBoundedSamplingCount)
-{
-    public static TimberbornBeaverFieldExposureQaTarget Available(
-        string beaverId,
-        int beaverX,
-        int beaverY,
-        int beaverZ,
-        int cellIndex,
-        int x,
-        int y,
-        int z,
-        int candidateCellCount,
-        int sampledBeaverCount,
-        int skippedBoundedSamplingCount,
-        IReadOnlyList<int>? cellIndices = null)
-    {
-        return new TimberbornBeaverFieldExposureQaTarget(
-            true,
-            "none",
-            beaverId,
-            beaverX,
-            beaverY,
-            beaverZ,
-            cellIndex,
-            x,
-            y,
-            z,
-            cellIndices ?? new[] { cellIndex },
-            candidateCellCount,
-            sampledBeaverCount,
-            SkippedNoPositionApiCount: 0,
-            SkippedBoundedSamplingCount: skippedBoundedSamplingCount);
-    }
-
-    public static TimberbornBeaverFieldExposureQaTarget Unavailable(
-        string reason,
-        int skippedNoPositionApiCount,
-        int sampledBeaverCount = 0,
-        int skippedBoundedSamplingCount = 0)
-    {
-        return new TimberbornBeaverFieldExposureQaTarget(
-            false,
-            string.IsNullOrWhiteSpace(reason) ? "beaver_position_unavailable" : reason,
-            BeaverId: null,
-            BeaverX: null,
-            BeaverY: null,
-            BeaverZ: null,
-            CellIndex: null,
-            X: null,
-            Y: null,
-            Z: null,
-            CellIndices: Array.Empty<int>(),
-            CandidateCellCount: 0,
-            sampledBeaverCount,
-            skippedNoPositionApiCount,
-            skippedBoundedSamplingCount);
     }
 }
 

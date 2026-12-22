@@ -1284,18 +1284,8 @@ public sealed partial class TimberbornQaCommandBridgeTests
         TimberbornQaDeltaStimulusResult result = fireSystem.Qa.QueueQaDeltaStimulus(
             TimberbornQaFieldTargetSelectors.BeaverExposure,
             beaverExposureTarget: TimberbornBeaverFieldExposureQaTarget.Available(
-                "beaver-1",
-                beaverX: 2,
-                beaverY: 3,
-                beaverZ: 1,
-                cellIndex: beaverCellIndex,
-                x: 2,
-                y: 3,
-                z: 1,
-                candidateCellCount: candidateCellIndices.Length,
-                sampledBeaverCount: 1,
-                skippedBoundedSamplingCount: 0,
-                cellIndices: candidateCellIndices));
+                grid, new BeaverNeighborhood(new("beaver-1", 2, 3, 1), candidateCellIndices),
+                sampledBeaverCount: 1));
 
         Assert.Equal(TimberbornQaFieldTargetSelectors.BeaverExposure, result.TargetSelector);
         Assert.Equal(beaverCellIndex, result.CellIndex);
@@ -1338,18 +1328,8 @@ public sealed partial class TimberbornQaCommandBridgeTests
         TimberbornQaDeltaStimulusResult result = fireSystem.Qa.QueueQaDeltaStimulus(
             "toxic-beaver-exposure",
             beaverExposureTarget: TimberbornBeaverFieldExposureQaTarget.Available(
-                "beaver-1",
-                beaverX: 2,
-                beaverY: 3,
-                beaverZ: 1,
-                cellIndex: beaverCellIndex,
-                x: 2,
-                y: 3,
-                z: 1,
-                candidateCellCount: candidateCellIndices.Length,
-                sampledBeaverCount: 1,
-                skippedBoundedSamplingCount: 0,
-                cellIndices: candidateCellIndices));
+                grid, new BeaverNeighborhood(new("beaver-1", 2, 3, 1), candidateCellIndices),
+                sampledBeaverCount: 1));
 
         Assert.Equal("toxic-beaver-exposure", result.TargetSelector);
         Assert.Equal(beaverCellIndex, result.CellIndex);

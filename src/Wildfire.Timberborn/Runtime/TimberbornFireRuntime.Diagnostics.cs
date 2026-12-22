@@ -28,7 +28,8 @@ public sealed partial class TimberbornFireRuntime
         InitializationState == TimberbornRuntimeInitializationState.Ready && _fireSystem is { IsInitialized: true }
             ? _fireSystem : null;
     internal TimberbornRuntimeBindings? Bindings => _bindings;
-    internal TimberbornBeaverFieldExposureTelemetry Exposure => _beaverFieldExposureTelemetry;
+    internal ITimberbornBeaverPositionProvider BeaverPositions { get; }
+    internal TimberbornBeaverFieldExposureSnapshot LastExposure => _beaverFieldExposureTelemetry.LastSnapshot;
     internal TimberbornBeaverFieldBehaviorCounters BeaverBehavior => _beaverFieldBehaviorDispatcher.Counters;
 
     internal RuntimeOverview DescribeWorld() => new(_isLoaded, _fireSimParameterPresetState.CurrentPreset,

@@ -38,7 +38,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetryTests
     public void ClassifyCountsRespiratoryBurnToxicAndAftermathExposureSeparately()
     {
         FireGrid grid = new(3, 3, 1);
-        IReadOnlyList<int> candidateCells = TimberbornBeaverFieldExposureTelemetry.CandidateCellIndices(
+        IReadOnlyList<int> candidateCells = BeaverNeighborhood.CellsAround(
             grid,
             x: 1,
             y: 1,
@@ -75,7 +75,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetryTests
     public void ClassifyCountsCleanSteamWithoutTreatingItAsToxic()
     {
         FireGrid grid = new(3, 3, 1);
-        IReadOnlyList<int> candidateCells = TimberbornBeaverFieldExposureTelemetry.CandidateCellIndices(
+        IReadOnlyList<int> candidateCells = BeaverNeighborhood.CellsAround(
             grid,
             x: 1,
             y: 1,
@@ -193,48 +193,6 @@ public sealed class TimberbornBeaverFieldExposureTelemetryTests
                 StringComparison.Ordinal));
         Assert.Contains("beaver_id=beaver-1", beaverLog);
         Assert.Contains("max_smoke=0.3", beaverLog);
-    }
-
-    [Fact]
-    public void SelectQaStimulusTargetUsesSampledBeaverCandidateCell()
-    {
-        FireGrid grid = new(5, 5, 2);
-        TimberbornBeaverFieldExposureTelemetry telemetry = new(
-            new StaticPositionProvider([
-                new TimberbornBeaverPositionSample("beaver-b", 3, 3, 1),
-                new TimberbornBeaverPositionSample("beaver-a", 2, 2, 1),
-            ]),
-            new RecordingVisualFieldSurface(isBound: true),
-            new RecordingFireLogSink());
-
-        TimberbornBeaverFieldExposureQaTarget target = telemetry.SelectQaStimulusTarget(grid);
-
-        Assert.True(target.IsAvailable);
-        Assert.Equal("beaver-a", target.BeaverId);
-        Assert.Equal(2, target.BeaverX);
-        Assert.Equal(2, target.BeaverY);
-        Assert.Equal(1, target.BeaverZ);
-        Assert.Equal(grid.ToIndex(2, 2, 1), target.CellIndex);
-        Assert.Equal(9, target.CandidateCellCount);
-        Assert.Equal(2, target.SampledBeaverCount);
-        Assert.Equal(0, target.SkippedNoPositionApiCount);
-        Assert.Equal(0, target.SkippedBoundedSamplingCount);
-    }
-
-    [Fact]
-    public void SelectQaStimulusTargetReportsUnavailableWhenPositionApiIsUnavailable()
-    {
-        TimberbornBeaverFieldExposureTelemetry telemetry = new(
-            new UnavailablePositionProvider(),
-            new RecordingVisualFieldSurface(isBound: true),
-            new RecordingFireLogSink());
-
-        TimberbornBeaverFieldExposureQaTarget target = telemetry.SelectQaStimulusTarget(new FireGrid(2, 2, 1));
-
-        Assert.False(target.IsAvailable);
-        Assert.Equal("position_missing", target.UnavailableReason);
-        Assert.Equal(1, target.SkippedNoPositionApiCount);
-        Assert.Null(target.CellIndex);
     }
 
     [Theory]

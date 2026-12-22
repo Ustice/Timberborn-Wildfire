@@ -479,13 +479,14 @@ public sealed class TimberbornQaController
         string normalizedSelector,
         TimberbornBeaverFieldExposureQaTarget? target)
     {
-        if (target is not { IsAvailable: true, CellIndex: int cellIndex, X: int x, Y: int y, Z: int z })
+        if (target is not { Beaver: { } beaver, CellIndex: int cellIndex })
         {
             string reason = target?.UnavailableReason ?? "beaver_position_unavailable";
             throw new InvalidOperationException(
                 $"QA beaver-exposure stimulus requires available beaver position sampling: {reason}.");
         }
 
+        var (x, y, z) = grid.FromIndex(cellIndex);
         TimberbornImportedFieldTarget? importedTarget = _importedTargets
             .Where(imported => imported.CellIndex == cellIndex)
             .Select(imported => (TimberbornImportedFieldTarget?)imported)
@@ -525,14 +526,14 @@ public sealed class TimberbornQaController
             SustainedHeatCompletedCycleCount: _qaDeltaStimulusSustainedHeatState.CompletedCycleCount,
             SustainedHeatRemainingCycleCount: _qaDeltaStimulusSustainedHeatState.RemainingCycleCount,
             SustainedHeatQueuedCycleNumber: _qaDeltaStimulusSustainedHeatState.QueuedCycleNumber,
-            BeaverExposureTargetBeaverId: target.BeaverId,
-            BeaverExposureTargetBeaverX: target.BeaverX,
-            BeaverExposureTargetBeaverY: target.BeaverY,
-            BeaverExposureTargetBeaverZ: target.BeaverZ,
-            BeaverExposureTargetCandidateCells: target.CandidateCellCount,
+            BeaverExposureTargetBeaverId: beaver.BeaverId,
+            BeaverExposureTargetBeaverX: beaver.X,
+            BeaverExposureTargetBeaverY: beaver.Y,
+            BeaverExposureTargetBeaverZ: beaver.Z,
+            BeaverExposureTargetCandidateCells: target.CellIndices.Count,
             BeaverExposureTargetSampledBeavers: target.SampledBeaverCount,
             BeaverExposureTargetSkippedNoPositionApi: target.SkippedNoPositionApiCount,
-            BeaverExposureTargetSkippedBoundedSampling: target.SkippedBoundedSamplingCount,
+            BeaverExposureTargetSkippedBoundedSampling: 0,
             SetSmoke: queueToxicSmoke ? QaBeaverToxicSmokeExposureSmoke : null,
             SetSmokeContamination: queueToxicSmoke ? QaBeaverToxicSmokeExposureContamination : null,
             QueuedSmokeChangeCount: queueToxicSmoke ? queuedCellCount : null);

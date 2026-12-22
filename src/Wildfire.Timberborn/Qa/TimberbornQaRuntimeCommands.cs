@@ -70,7 +70,7 @@ public sealed class TimberbornQaRuntimeCommands :
         TimberbornBeaverFieldExposureQaTarget? beaverExposureTarget =
             normalizedSelector is TimberbornQaFieldTargetSelectors.BeaverExposure or
                 TimberbornQaFieldTargetSelectors.ToxicBeaverExposure
-                ? _runtime.Exposure.SelectQaStimulusTarget(fire.RequireInitializedGrid())
+                ? TimberbornBeaverFieldExposureQaTarget.Select(fire.RequireInitializedGrid(), _runtime.BeaverPositions)
                 : null;
         TimberbornQaDeltaStimulusResult result = normalizedSelector == TimberbornQaFieldTargetSelectors.SelectedTree
             ? fire.Qa.QueueQaSelectedTreeDeltaStimulus(_selectedTreeTargetProvider)

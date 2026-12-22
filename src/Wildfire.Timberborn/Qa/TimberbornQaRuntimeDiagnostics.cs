@@ -77,7 +77,7 @@ internal sealed class TimberbornQaRuntimeDiagnostics : ITimberbornQaCommandState
         TimberbornGpuVisualFieldSurfaceState visualFieldSurfaceState = fireSystem.VisualFieldSurfaceState;
         var presentation = _runtime.ReadPresentation();
         var burnDurationProof = fireSystem.ActiveQa?.BurnDurationProofState ?? TimberbornQaBurnDurationProofState.Placeholder;
-        var beaverExposure = _runtime.Exposure.LastSnapshot;
+        var beaverExposure = _runtime.LastExposure;
         var beaverFieldBehaviorCounters = _runtime.BeaverBehavior;
         var damage = _runtime.Bindings?.BurnDamageService;
         var burnDamageRegistrationSummary = damage?.LastRegistrationSummary ?? TimberbornBurnDamageRegistrationSummary.Empty;
