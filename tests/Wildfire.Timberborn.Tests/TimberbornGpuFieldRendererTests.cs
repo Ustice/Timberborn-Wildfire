@@ -273,18 +273,31 @@ public sealed class TimberbornGpuFieldRendererTests
     }
 
     [Fact]
-    public void IndirectRendererSeedsSmoothedFieldsFromRestoredBuffers()
+    public void RestoredSmoothingKeepsFireAndSmokeButReplacesAshAndVisibility()
     {
-        string indirectRenderer = ReadTimberbornSource("TimberbornGpuIndirectFireRenderer.cs");
+        UnityEngine.Vector4[]? readback = null;
+        UnityEngine.Vector4[]? uploaded = null;
+        TimberbornGpuIndirectFireRenderer.SeedSmoothedFields(3,
+            fields =>
+            {
+                readback = fields;
+                fields[0] = new(.75f, .125f, .2f, .8f);
+                fields[1] = new(0, .5f, 1, .3f);
+                fields[2] = new(0, 0, .9f, 1);
+            },
+            air =>
+            {
+                air[0] = new WildfireTransportFieldState(0, 3, 7, 2, 1, true).Pack();
+                air[1] = new WildfireTransportFieldState(5, 6, 2, 0, 0, false).Pack();
+                air[2] = 0;
+            },
+            fields => uploaded = fields);
 
-        Assert.Contains("public void SeedSmoothedFieldsFromRestoredBuffers(uint tick)", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("_simulator.VisualFieldsBuffer.GetData(visualFields);", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("_simulator.CurrentAtmosphericFieldsBuffer.GetData(atmosphericFields);", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("WildfireTransportFieldState atmospheric = WildfireTransportFieldState.Unpack(atmosphericFields[index]);", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("atmospheric.SmokeContamination / 7f", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("atmospheric.Steam / 7f", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("_smoothedFieldsBuffer!.SetData(smoothedFields);", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("wildfire_timberborn_gpu_indirect_renderer_seeded", indirectRenderer, StringComparison.Ordinal);
+        Assert.Same(readback, uploaded);
+        Assert.Collection(uploaded!,
+            cell => Assert.Equal((.75f, .125f, 1f, 0f), (cell.x, cell.y, cell.z, cell.w)),
+            cell => Assert.Equal((0f, .5f, 2f / 7, 5f / 7), (cell.x, cell.y, cell.z, cell.w)),
+            cell => Assert.Equal((0f, 0f, 0f, 0f), (cell.x, cell.y, cell.z, cell.w)));
     }
 
     [Fact]

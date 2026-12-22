@@ -301,29 +301,32 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
             return;
         }
 
-        Vector4[] visualFields = new Vector4[_grid.CellCount];
-        uint[] atmosphericFields = new uint[_grid.CellCount];
-        _simulator.VisualFieldsBuffer.GetData(visualFields);
-        _simulator.CurrentAtmosphericFieldsBuffer.GetData(atmosphericFields);
-
-        Vector4[] smoothedFields = visualFields
-            .Select((visualField, index) =>
-            {
-                WildfireTransportFieldState atmospheric = WildfireTransportFieldState.Unpack(atmosphericFields[index]);
-                return new Vector4(
-                    visualField.x,
-                    visualField.y,
-                    atmospheric.SmokeContamination / 7f,
-                    atmospheric.Steam / 7f);
-            })
-            .ToArray();
-
-        _smoothedFieldsBuffer!.SetData(smoothedFields);
+        SeedSmoothedFields(_grid.CellCount, _simulator.VisualFieldsBuffer.GetData,
+            _simulator.CurrentAtmosphericFieldsBuffer.GetData, _smoothedFieldsBuffer!.SetData);
         _activity.MarkActive();
         _logSink.Info(
             "wildfire_timberborn_gpu_indirect_renderer_seeded " +
             $"tick={tick} " +
             $"cell_count={_grid.CellCount}");
+    }
+
+    internal static void SeedSmoothedFields(int count, Action<Vector4[]> readVisual,
+        Action<uint[]> readAtmosphere, Action<Vector4[]> upload)
+    {
+        var fields = new Vector4[count];
+        var atmosphere = new uint[count];
+        readVisual(fields);
+        readAtmosphere(atmosphere);
+
+        // The two layouts share fire and smoke. Reuse the readback, replacing ash
+        // and visibility with the contamination and steam consumed by SmoothFields.
+        for (int i = 0; i < count; i++)
+        {
+            var air = WildfireTransportFieldState.Unpack(atmosphere[i]);
+            fields[i].z = air.SmokeContamination / 7f;
+            fields[i].w = air.Steam / 7f;
+        }
+        upload(fields);
     }
 
     public void Dispose()
