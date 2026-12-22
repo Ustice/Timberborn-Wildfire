@@ -51,6 +51,34 @@ public sealed partial class TimberbornBeaverFieldBehaviorTests
     }
 
     [Fact]
+    public void ObservationPrecedesTheCallbackButAppliedDoseWaitsForSuccess()
+    {
+        var actuator = new RecordingActuator(TimberbornBeaverFieldBehaviorActuatorStatus.Applied);
+        var dispatcher = new TimberbornBeaverFieldBehaviorDispatcher(actuator, new RecordingFireLogSink(),
+            new(ToxicSmokeExposureSampleWeight: 4));
+        var initial = dispatcher.Counters;
+        TimberbornBeaverFieldBehaviorCounters during = default;
+        actuator.OnApply = () => during = dispatcher.Counters;
+
+        dispatcher.Dispatch(Snapshot([Classification("a", burn: 1, toxic: 1, maxFire: 1)]), 7);
+        Assert.Equal(1, during.FireHeatActiveFlameContacts);
+        Assert.Equal(1, during.SmokeExposedSamples);
+        Assert.Equal(0, during.FireHeatDecisionsApplied);
+        Assert.Equal(0, during.ToxicSmokeExposureAccumulatedSamples);
+        Assert.Null(during.LastDecisionTick);
+        Assert.Equal(1, dispatcher.Counters.FireHeatDecisionsApplied);
+        Assert.Equal(4, dispatcher.Counters.ToxicSmokeExposureAccumulatedSamples);
+        Assert.Equal(7u, dispatcher.Counters.LastDecisionTick);
+
+        var saved = dispatcher.CaptureState();
+        dispatcher.Clear();
+        Assert.Equal(initial with { PersistenceSaveCount = 1 }, dispatcher.Counters);
+        dispatcher.RestoreState(saved);
+        Assert.Equal(initial with { PersistenceSaveCount = 1, PersistenceLoadCount = 1, TrackedBeaverCount = 1 },
+            dispatcher.Counters);
+    }
+
+    [Fact]
     public void PublicSnapshotsOwnTheirSamplesAndIncludeEveryExposureCategory()
     {
         var rows = new[] { Classification("a", 1, 2, 3, 4, 5, 6), Classification("b", steam: 2), Classification("c") };
