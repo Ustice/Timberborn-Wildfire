@@ -58,8 +58,8 @@ internal sealed class BurnedPlantMaterials
             catch (Exception failure) when (TimberbornRuntimeBurnedTextureBehavior.ShouldSkipInvalidRendererOrMaterial(failure))
             {
                 _log.Warning($"{TimberbornRuntimeBurnedTextureBehavior.TreeBurnedTextureMaterialSkippedToken} " +
-                    $"reason=material_invalid target={TimberbornQaCommandBridge.FormatToken(label)} " +
-                    $"message={TimberbornQaCommandBridge.FormatToken(failure.Message)}");
+                    $"reason=material_invalid target={TimberbornLog.FormatToken(label)} " +
+                    $"message={TimberbornLog.FormatToken(failure.Message)}");
             }
         }
         if (copied) renderer.sharedMaterials = _materials.ToArray();

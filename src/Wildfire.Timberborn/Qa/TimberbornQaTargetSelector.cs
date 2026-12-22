@@ -152,7 +152,7 @@ internal sealed class TimberbornQaTargetSelector
                 {
                     _logSink.Warning(
                         "wildfire_timberborn_qa_direct_consequence_target_unresolved " +
-                        $"selector={TimberbornQaCommandBridge.FormatToken(selector)} " +
+                        $"selector={TimberbornLog.FormatToken(selector)} " +
                         $"cell_index={cellIndex} " +
                         $"exception_type={exception.GetType().Name}");
                     resolvedTarget = null;

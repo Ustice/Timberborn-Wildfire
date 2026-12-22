@@ -132,8 +132,8 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
             _logSink.Warning(
                 $"{TimberbornRuntimeBurnedTextureBehavior.TreeKillAlreadyTerminalToken} " +
                 "reason=missing_living_natural_resource " +
-                $"stable_id={TimberbornQaCommandBridge.FormatToken(consequence.TargetKey.StableId)} " +
-                $"spec_id={TimberbornQaCommandBridge.FormatToken(consequence.SpecId)} " +
+                $"stable_id={TimberbornLog.FormatToken(consequence.TargetKey.StableId)} " +
+                $"spec_id={TimberbornLog.FormatToken(consequence.SpecId)} " +
                 $"damage_taken={consequence.DamageTaken} damage_capacity={consequence.DamageCapacity}");
             return new TimberbornTreeBurnConsequenceResult(TimberbornTreeBurnConsequenceStatus.Unavailable);
         }
@@ -142,8 +142,8 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
         if (!result.Applied) return result;
         _logSink.Info(
             "wildfire_timberborn_tree_killed_by_fire " +
-            $"stable_id={TimberbornQaCommandBridge.FormatToken(consequence.TargetKey.StableId)} " +
-            $"target={TimberbornQaCommandBridge.FormatToken(TextureLabel(consequence, blockObject))} " +
+            $"stable_id={TimberbornLog.FormatToken(consequence.TargetKey.StableId)} " +
+            $"target={TimberbornLog.FormatToken(TextureLabel(consequence, blockObject))} " +
             $"damage_taken={consequence.DamageTaken} damage_capacity={consequence.DamageCapacity}");
         return new TimberbornTreeBurnConsequenceResult(TimberbornTreeBurnConsequenceStatus.Applied);
     }
@@ -174,8 +174,8 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
 
         _logSink.Info(
             "wildfire_timberborn_tree_burned_texture_applied " +
-            $"stable_id={TimberbornQaCommandBridge.FormatToken(consequence.TargetKey.StableId)} " +
-            $"target={TimberbornQaCommandBridge.FormatToken(textureLabel)} " +
+            $"stable_id={TimberbornLog.FormatToken(consequence.TargetKey.StableId)} " +
+            $"target={TimberbornLog.FormatToken(textureLabel)} " +
             $"materials={updatedMaterialCount}");
         return new TimberbornTreeBurnConsequenceResult(TimberbornTreeBurnConsequenceStatus.Applied);
     }
@@ -193,8 +193,8 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
             _logSink.Warning(
                 $"{TimberbornRuntimeBurnedTextureBehavior.TreeBurnedLeftoverAlreadyTerminalToken} " +
                 "reason=missing_cuttable_unavailable " +
-                $"stable_id={TimberbornQaCommandBridge.FormatToken(consequence.TargetKey.StableId)} " +
-                $"spec_id={TimberbornQaCommandBridge.FormatToken(consequence.SpecId)} " +
+                $"stable_id={TimberbornLog.FormatToken(consequence.TargetKey.StableId)} " +
+                $"spec_id={TimberbornLog.FormatToken(consequence.SpecId)} " +
                 $"damage_taken={consequence.DamageTaken} damage_capacity={consequence.DamageCapacity}");
             return new TimberbornTreeBurnConsequenceResult(TimberbornTreeBurnConsequenceStatus.Unavailable);
         }
@@ -254,8 +254,8 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
         StumpShown?.Invoke(consequence.EntityId, blockObject.Coordinates.z);
         _logSink.Info(
             "wildfire_timberborn_tree_burned_leftover_applied " +
-            $"stable_id={TimberbornQaCommandBridge.FormatToken(consequence.TargetKey.StableId)} " +
-            $"target={TimberbornQaCommandBridge.FormatToken(textureLabel)} " +
+            $"stable_id={TimberbornLog.FormatToken(consequence.TargetKey.StableId)} " +
+            $"target={TimberbornLog.FormatToken(textureLabel)} " +
             $"materials={updatedMaterialCount} model_refreshed=true leftover_model_active=true");
         return new TimberbornTreeBurnConsequenceResult(TimberbornTreeBurnConsequenceStatus.Applied);
     }
@@ -346,8 +346,8 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
         {
             _logSink.Warning(
                 $"{TimberbornRuntimeBurnedTextureBehavior.TreeBurnedTextureRendererSkippedToken} " +
-                $"reason=renderer_invalid target={TimberbornQaCommandBridge.FormatToken(textureLabel)} " +
-                $"message={TimberbornQaCommandBridge.FormatToken(exception.Message)}");
+                $"reason=renderer_invalid target={TimberbornLog.FormatToken(textureLabel)} " +
+                $"message={TimberbornLog.FormatToken(exception.Message)}");
             return 0;
         }
     }
@@ -372,8 +372,8 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
             _logSink.Warning(
                 "wildfire_timberborn_tree_burned_texture_skipped " +
                 "reason=target_transform_invalid " +
-                $"target={TimberbornQaCommandBridge.FormatToken(blockObject != null ? blockObject.Name : "unknown")} " +
-                $"message={TimberbornQaCommandBridge.FormatToken(exception.Message)}");
+                $"target={TimberbornLog.FormatToken(blockObject != null ? blockObject.Name : "unknown")} " +
+                $"message={TimberbornLog.FormatToken(exception.Message)}");
             return Array.Empty<Renderer>();
         }
     }
@@ -419,10 +419,10 @@ public sealed partial class TimberbornTextureTreeBurnConsequenceApi : ITimberbor
             component = default!;
             _logSink.Warning(
                 $"{TimberbornRuntimeBurnedTextureBehavior.TreeComponentProbeFailedToken} " +
-                $"component={TimberbornQaCommandBridge.FormatToken(componentName)} " +
-                $"stable_id={TimberbornQaCommandBridge.FormatToken(stableId)} " +
-                $"spec_id={TimberbornQaCommandBridge.FormatToken(specId)} " +
-                $"message={TimberbornQaCommandBridge.FormatToken(exception.Message)}");
+                $"component={TimberbornLog.FormatToken(componentName)} " +
+                $"stable_id={TimberbornLog.FormatToken(stableId)} " +
+                $"spec_id={TimberbornLog.FormatToken(specId)} " +
+                $"message={TimberbornLog.FormatToken(exception.Message)}");
             return false;
         }
     }

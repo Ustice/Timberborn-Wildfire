@@ -10,7 +10,7 @@ public sealed record TimberbornFireSimParameterPreset(
     public NaturalIgnitionParameters NaturalIgnition { get; init; } = NaturalIgnitionParameters.Default;
 
     public string StatusToken =>
-        $"fire_sim_preset={TimberbornQaCommandBridge.FormatToken(Name)} " +
+        $"fire_sim_preset={TimberbornLog.FormatToken(Name)} " +
         $"fire_ignition_point={Parameters.IgnitionPoint} " +
         $"fire_water_ignition_penalty={Parameters.FireWaterIgnitionPenalty} " +
         $"fire_fuel_heat_weight={Parameters.FireFuelHeatWeight} " +

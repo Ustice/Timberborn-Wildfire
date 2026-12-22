@@ -358,7 +358,7 @@ public sealed partial class TimberbornFireRuntime :
             try
             {
                 _logSink.Warning(
-                    $"wildfire_timberborn_beaver_field_behavior_dispatch_failed tick={tick} message={TimberbornQaCommandBridge.FormatToken(exception.Message)}");
+                    $"wildfire_timberborn_beaver_field_behavior_dispatch_failed tick={tick} message={TimberbornLog.FormatToken(exception.Message)}");
             }
             catch { /* Observation/preflight diagnostic failure cannot invalidate completed actor state. */ }
         }
@@ -373,7 +373,7 @@ public sealed partial class TimberbornFireRuntime :
         catch (Exception exception)
         {
             _logSink.Warning(
-                $"wildfire_timberborn_tainted_ash_apply_failed tick={tick} message={TimberbornQaCommandBridge.FormatToken(exception.Message)}");
+                $"wildfire_timberborn_tainted_ash_apply_failed tick={tick} message={TimberbornLog.FormatToken(exception.Message)}");
         }
 
         try
@@ -383,7 +383,7 @@ public sealed partial class TimberbornFireRuntime :
         catch (Exception exception)
         {
             _logSink.Warning(
-                $"wildfire_timberborn_fertile_ash_apply_failed tick={tick} message={TimberbornQaCommandBridge.FormatToken(exception.Message)}");
+                $"wildfire_timberborn_fertile_ash_apply_failed tick={tick} message={TimberbornLog.FormatToken(exception.Message)}");
         }
 
         try
@@ -393,7 +393,7 @@ public sealed partial class TimberbornFireRuntime :
         catch (Exception exception)
         {
             _logSink.Warning(
-                $"wildfire_timberborn_ash_decay_failed tick={tick} day={CurrentDayNumber()} message={TimberbornQaCommandBridge.FormatToken(exception.Message)}");
+                $"wildfire_timberborn_ash_decay_failed tick={tick} day={CurrentDayNumber()} message={TimberbornLog.FormatToken(exception.Message)}");
         }
     }
 
@@ -647,8 +647,8 @@ public sealed partial class TimberbornFireRuntime :
             Initialization.Fail(exception);
             _logSink.Warning(
                 "wildfire_timberborn_persistence_load_failed " +
-                $"message={TimberbornQaCommandBridge.FormatToken(exception.Message)} " +
-                $"details={TimberbornQaCommandBridge.FormatToken(exception.ToString())}");
+                $"message={TimberbornLog.FormatToken(exception.Message)} " +
+                $"details={TimberbornLog.FormatToken(exception.ToString())}");
             return;
         }
 

@@ -64,9 +64,9 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
         Debug.Log(
             "wildfire_command_bridge_ready " +
             $"command_access={_commandBridge.AccessMode} " +
-            $"inbox={TimberbornQaCommandBridge.FormatToken(_inboxPath)} " +
-            $"outbox={TimberbornQaCommandBridge.FormatToken(_outboxPath)} " +
-            $"known_commands={TimberbornQaCommandBridge.FormatToken(string.Join(",", _commandBridge.KnownCommands))}");
+            $"inbox={TimberbornLog.FormatToken(_inboxPath)} " +
+            $"outbox={TimberbornLog.FormatToken(_outboxPath)} " +
+            $"known_commands={TimberbornLog.FormatToken(string.Join(",", _commandBridge.KnownCommands))}");
     }
 
     public void Unload()

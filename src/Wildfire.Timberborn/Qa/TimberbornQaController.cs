@@ -648,7 +648,7 @@ public sealed class TimberbornQaController
             $"set_smoke_contamination={FormatNumber(state.SetSmokeContamination)} " +
             $"queue_full_field_state={state.QueueFullFieldState.ToString().ToLowerInvariant()} " +
             $"queued_cells={cellIndices.Count} " +
-            $"target_source={TimberbornQaCommandBridge.FormatToken(state.TargetSource)} " +
+            $"target_source={TimberbornLog.FormatToken(state.TargetSource)} " +
             $"cycle={cycleNumber} " +
             $"requested_cycles={state.RequestedCycleCount} " +
             $"completed_cycles={state.CompletedCycleCount} " +
@@ -703,8 +703,8 @@ public sealed class TimberbornQaController
             $"source={source} " +
             $"cell_index={target.FieldTarget.CellIndex} " +
             $"target_material={target.FieldTarget.MaterialClass} " +
-            $"burn_damage_target_key={TimberbornQaCommandBridge.FormatToken(target.State.TargetKey.StableId)} " +
-            $"burn_damage_spec_id={TimberbornQaCommandBridge.FormatToken(target.State.SpecId)} " +
+            $"burn_damage_target_key={TimberbornLog.FormatToken(target.State.TargetKey.StableId)} " +
+            $"burn_damage_spec_id={TimberbornLog.FormatToken(target.State.SpecId)} " +
             $"burn_damage_target_kind={target.State.TargetKind} " +
             $"remaining_capacity={target.State.RemainingCapacity} " +
             $"probe_fuel={target.ProbeFuel} " +
@@ -735,8 +735,8 @@ public sealed class TimberbornQaController
             "wildfire_timberborn_qa_direct_consequence_target_stimulus_scheduled " +
             $"source={source} " +
             $"cell_index={target.CellIndex} " +
-            $"target_kind={TimberbornQaCommandBridge.FormatToken(target.Kind)} " +
-            $"stable_id={TimberbornQaCommandBridge.FormatToken(target.StableId)} " +
+            $"target_kind={TimberbornLog.FormatToken(target.Kind)} " +
+            $"stable_id={TimberbornLog.FormatToken(target.StableId)} " +
             $"scanned_cells={target.ScannedCellCount} " +
             $"scheduled_changes={_qaBurnDamageSpendChanges.Length}");
 

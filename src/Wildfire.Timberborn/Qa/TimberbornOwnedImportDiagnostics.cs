@@ -133,14 +133,14 @@ public sealed partial class TimberbornOwnedImportDiagnostics : IUpdatableSinglet
                 $"passive_bodies={passiveBodies} construction_rows_excluded={constructionRows}");
             foreach (var group in failures.GroupBy(item => item.Reason))
                 _log.Info($"wildfire_owned_import_gap count={group.Count()} " +
-                    $"reason={TimberbornQaCommandBridge.FormatToken(group.Key)} " +
-                    $"specs={TimberbornQaCommandBridge.FormatToken(string.Join("|", group.Select(item => item.Spec).Distinct().OrderBy(name => name)))}");
+                    $"reason={TimberbornLog.FormatToken(group.Key)} " +
+                    $"specs={TimberbornLog.FormatToken(string.Join("|", group.Select(item => item.Spec).Distinct().OrderBy(name => name)))}");
             if (failures.Count == 0) _verifySession(domain);
         }
         catch (Exception error)
         {
             _log.Warning("wildfire_owned_import_diagnostics status=failed " +
-                $"reason={TimberbornQaCommandBridge.FormatToken(error.ToString())}");
+                $"reason={TimberbornLog.FormatToken(error.ToString())}");
         }
     }
 }

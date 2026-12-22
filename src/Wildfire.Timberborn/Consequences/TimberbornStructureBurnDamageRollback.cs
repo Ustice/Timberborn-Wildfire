@@ -729,7 +729,7 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
         int restoredMaterialCount = RestoreBurnedTextures(completion.BlockObject);
         _logSink.Info(
             "wildfire_timberborn_structure_repair_completed_visual_restored " +
-            $"stable_id={TimberbornQaCommandBridge.FormatToken(completion.StableId)} " +
+            $"stable_id={TimberbornLog.FormatToken(completion.StableId)} " +
             $"cell={completion.CellIndex} " +
             $"restored_materials={restoredMaterialCount}");
         return restoredMaterialCount;
@@ -835,8 +835,8 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
                 : "workers_interrupted";
         _logSink.Info(
             "wildfire_timberborn_structure_closed " +
-            $"stable_id={TimberbornQaCommandBridge.FormatToken(target.StableId)} " +
-            $"target={TimberbornQaCommandBridge.FormatToken(target.SpecId)} " +
+            $"stable_id={TimberbornLog.FormatToken(target.StableId)} " +
+            $"target={TimberbornLog.FormatToken(target.SpecId)} " +
             $"closure={closureKind} " +
             $"construction_phase_entered={enteredUnfinishedState} " +
             $"assigned_workers_before={occupancySnapshot.AssignedWorkerCount} " +
@@ -873,8 +873,8 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
     {
         _logSink.Info(
             "wildfire_timberborn_structure_worker_exposure " +
-            $"stable_id={TimberbornQaCommandBridge.FormatToken(target.StableId)} " +
-            $"target={TimberbornQaCommandBridge.FormatToken(target.SpecId)} " +
+            $"stable_id={TimberbornLog.FormatToken(target.StableId)} " +
+            $"target={TimberbornLog.FormatToken(target.SpecId)} " +
             $"candidate_count={occupancySnapshot.CandidateCount} " +
             $"assigned_workers={occupancySnapshot.AssignedWorkerCount} " +
             $"enterers_inside={occupancySnapshot.EnterersInsideCount} " +
@@ -985,8 +985,8 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
 
             _logSink.Info(
                 "wildfire_timberborn_structure_burn_rebuilt_unfinished " +
-                $"stable_id={TimberbornQaCommandBridge.FormatToken(target.StableId)} " +
-                $"target={TimberbornQaCommandBridge.FormatToken(target.SpecId)} " +
+                $"stable_id={TimberbornLog.FormatToken(target.StableId)} " +
+                $"target={TimberbornLog.FormatToken(target.SpecId)} " +
                 $"district_center={isDistrictCenter.ToString().ToLowerInvariant()} " +
                 $"structural_collapse_rebuilt_dependents={structuralCollapse.RebuiltBlockObjectCount} " +
                 $"structural_collapse_destroyed_terrain={structuralCollapse.DestroyedTerrainCount} " +
@@ -1075,8 +1075,8 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
 
         _logSink.Info(
             "wildfire_timberborn_structure_native_structural_collapse_applied " +
-            $"stable_id={TimberbornQaCommandBridge.FormatToken(target.StableId)} " +
-            $"target={TimberbornQaCommandBridge.FormatToken(target.SpecId)} " +
+            $"stable_id={TimberbornLog.FormatToken(target.StableId)} " +
+            $"target={TimberbornLog.FormatToken(target.SpecId)} " +
             $"deleted_dependents={deletedBlockObjects} " +
             $"rebuilt_dependents_unfinished={rebuiltBlockObjects} " +
             $"destroyed_terrain={destroyedTerrain} " +
@@ -1113,9 +1113,9 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
 
         _logSink.Info(
             "wildfire_timberborn_structure_collapse_dependent_rebuilt_unfinished " +
-            $"structure_stable_id={TimberbornQaCommandBridge.FormatToken(target.StableId)} " +
-            $"structure={TimberbornQaCommandBridge.FormatToken(target.SpecId)} " +
-            $"dependent={TimberbornQaCommandBridge.FormatToken(snapshot.SpecId)} " +
+            $"structure_stable_id={TimberbornLog.FormatToken(target.StableId)} " +
+            $"structure={TimberbornLog.FormatToken(target.SpecId)} " +
+            $"dependent={TimberbornLog.FormatToken(snapshot.SpecId)} " +
             $"runtime_settings_restored={snapshot.RuntimeSettings.HasSettings.ToString().ToLowerInvariant()} " +
             $"cell={target.CellIndex}");
         return true;
@@ -1199,9 +1199,9 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
 
         _logSink.Info(
             "wildfire_timberborn_structure_overlapping_path_rebuilt_unfinished " +
-            $"structure_stable_id={TimberbornQaCommandBridge.FormatToken(structureTarget.StableId)} " +
-            $"structure={TimberbornQaCommandBridge.FormatToken(structureTarget.SpecId)} " +
-            $"path={TimberbornQaCommandBridge.FormatToken(pathSpecId)} " +
+            $"structure_stable_id={TimberbornLog.FormatToken(structureTarget.StableId)} " +
+            $"structure={TimberbornLog.FormatToken(structureTarget.SpecId)} " +
+            $"path={TimberbornLog.FormatToken(pathSpecId)} " +
             $"cell={structureTarget.CellIndex}");
         return true;
     }
@@ -1308,9 +1308,9 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
 
         _logSink.Info(
             "wildfire_timberborn_structure_construction_material_burned " +
-            $"stable_id={TimberbornQaCommandBridge.FormatToken(target.StableId)} " +
-            $"target={TimberbornQaCommandBridge.FormatToken(target.SpecId)} " +
-            $"resource={TimberbornQaCommandBridge.FormatToken(resourceId)} " +
+            $"stable_id={TimberbornLog.FormatToken(target.StableId)} " +
+            $"target={TimberbornLog.FormatToken(target.SpecId)} " +
+            $"resource={TimberbornLog.FormatToken(resourceId)} " +
             $"amount={Math.Max(0, delta)} " +
             $"remaining={requiredAmount}");
         return Math.Max(0, delta);
@@ -1739,9 +1739,9 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
     {
         _logSink.Info(
             "wildfire_timberborn_structure_burned_visual_applied " +
-            $"stable_id={TimberbornQaCommandBridge.FormatToken(target.StableId)} " +
-            $"target={TimberbornQaCommandBridge.FormatToken(target.SpecId)} " +
-            $"stage={TimberbornQaCommandBridge.FormatToken(request.RollbackStage.ToString())} " +
+            $"stable_id={TimberbornLog.FormatToken(target.StableId)} " +
+            $"target={TimberbornLog.FormatToken(target.SpecId)} " +
+            $"stage={TimberbornLog.FormatToken(request.RollbackStage.ToString())} " +
             $"entered_unfinished={enteredUnfinishedState} " +
             $"construction_materials_removed={removedConstructionMaterialCount} " +
             $"repair_blocked={request.RepairBlocked} " +
@@ -1758,8 +1758,8 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
     {
         _logSink.Info(
             "wildfire_timberborn_structure_repair_unlocked " +
-            $"stable_id={TimberbornQaCommandBridge.FormatToken(target.StableId)} " +
-            $"target={TimberbornQaCommandBridge.FormatToken(target.SpecId)} " +
+            $"stable_id={TimberbornLog.FormatToken(target.StableId)} " +
+            $"target={TimberbornLog.FormatToken(target.SpecId)} " +
             $"restored_materials={restoredMaterialCount} " +
             $"previous_construction_materials={previousConstructionMaterialStock} " +
             $"construction_materials={constructionMaterialStock}");
@@ -1772,8 +1772,8 @@ public sealed class TimberbornStructureBurnDamageRollbackTargetApi :
     {
         _logSink.Info(
             "wildfire_timberborn_structure_repair_waiting_for_materials " +
-            $"stable_id={TimberbornQaCommandBridge.FormatToken(target.StableId)} " +
-            $"target={TimberbornQaCommandBridge.FormatToken(target.SpecId)} " +
+            $"stable_id={TimberbornLog.FormatToken(target.StableId)} " +
+            $"target={TimberbornLog.FormatToken(target.SpecId)} " +
             $"previous_construction_materials={previousConstructionMaterialStock} " +
             $"construction_materials={constructionMaterialStock}");
     }

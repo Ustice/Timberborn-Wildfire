@@ -54,7 +54,7 @@ public sealed class TimberbornComputeFireSimulatorFactory : ITimberbornFireSimul
         TimberbornFireSimParameterPreset preset = _fireSimParameterPresetState.CurrentPreset;
         _logSink.Info(
             "wildfire_timberborn_gpu_factory_preset " +
-            $"preset={TimberbornQaCommandBridge.FormatToken(preset.Name)} " +
+            $"preset={TimberbornLog.FormatToken(preset.Name)} " +
             $"ignition={preset.Parameters.IgnitionPoint} " +
             $"water_ignition_penalty={preset.Parameters.FireWaterIgnitionPenalty}");
         TimberbornComputeFireSimulator simulator = new(

@@ -101,8 +101,8 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
             _cache[key] = burnedTexture;
             _logSink.Info(
                 "wildfire_timberborn_burned_texture_derived " +
-                $"target={TimberbornQaCommandBridge.FormatToken(textureLabel)} " +
-                $"source_texture={TimberbornQaCommandBridge.FormatToken(sourceTexture.name)} " +
+                $"target={TimberbornLog.FormatToken(textureLabel)} " +
+                $"source_texture={TimberbornLog.FormatToken(sourceTexture.name)} " +
                 $"width={burnedTexture.width} height={burnedTexture.height} gpu={_baker != null}");
             return burnedTexture;
         }
@@ -110,9 +110,9 @@ public sealed class TimberbornRuntimeBurnedTextureDeriver : IDisposable
         {
             _logSink.Warning(
                 "wildfire_timberborn_burned_texture_derive_failed " +
-                $"target={TimberbornQaCommandBridge.FormatToken(textureLabel)} " +
-                $"source_texture={TimberbornQaCommandBridge.FormatToken(sourceTexture.name)} " +
-                $"reason={TimberbornQaCommandBridge.FormatToken(exception.GetType().Name)}");
+                $"target={TimberbornLog.FormatToken(textureLabel)} " +
+                $"source_texture={TimberbornLog.FormatToken(sourceTexture.name)} " +
+                $"reason={TimberbornLog.FormatToken(exception.GetType().Name)}");
             return null;
         }
     }

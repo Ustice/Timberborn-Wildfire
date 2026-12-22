@@ -291,7 +291,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             "wildfire_timberborn_beaver_field_exposure_sampled " +
             $"tick={FormatNumber(tick)} " +
             $"available={snapshot.IsAvailable.ToString().ToLowerInvariant()} " +
-            $"reason={TimberbornQaCommandBridge.FormatToken(snapshot.UnavailableReason)} " +
+            $"reason={TimberbornLog.FormatToken(snapshot.UnavailableReason)} " +
             $"sampled_beavers={snapshot.SampledBeavers} " +
             $"exposed_beavers={snapshot.ExposedBeavers} " +
             $"respiratory_cells={snapshot.RespiratoryExposureCells} " +
@@ -311,7 +311,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             .ForEach(classification => _logSink.Info(
                 "wildfire_timberborn_beaver_field_exposure_beaver_sampled " +
                 $"tick={FormatNumber(tick)} " +
-                $"beaver_id={TimberbornQaCommandBridge.FormatToken(classification.BeaverId)} " +
+                $"beaver_id={TimberbornLog.FormatToken(classification.BeaverId)} " +
                 $"x={classification.X} " +
                 $"y={classification.Y} " +
                 $"z={classification.Z} " +

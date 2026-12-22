@@ -102,16 +102,16 @@ public sealed class TimberbornQaRuntimeCommands :
             $"set_smoke={FormatNumber(result.SetSmoke)} " +
             $"set_smoke_contamination={FormatNumber(result.SetSmokeContamination)} " +
             $"queued_smoke_changes={FormatNumber(result.QueuedSmokeChangeCount)} " +
-            $"burn_damage_target_key={TimberbornQaCommandBridge.FormatToken(result.BurnDamageTargetKey)} " +
-            $"burn_damage_spec_id={TimberbornQaCommandBridge.FormatToken(result.BurnDamageSpecId)} " +
-            $"burn_damage_target_kind={TimberbornQaCommandBridge.FormatToken(result.BurnDamageTargetKind?.ToString())} " +
+            $"burn_damage_target_key={TimberbornLog.FormatToken(result.BurnDamageTargetKey)} " +
+            $"burn_damage_spec_id={TimberbornLog.FormatToken(result.BurnDamageSpecId)} " +
+            $"burn_damage_target_kind={TimberbornLog.FormatToken(result.BurnDamageTargetKind?.ToString())} " +
             $"burn_damage_remaining_capacity={FormatNumber(result.BurnDamageRemainingCapacity)} " +
             $"burn_damage_probe_fuel={FormatNumber(result.BurnDamageProbeFuel)} " +
             $"burn_damage_spend_fuel={FormatNumber(result.BurnDamageSpendFuel)} " +
-            $"direct_target_kind={TimberbornQaCommandBridge.FormatToken(result.DirectTargetKind)} " +
-            $"direct_target_stable_id={TimberbornQaCommandBridge.FormatToken(result.DirectTargetStableId)} " +
+            $"direct_target_kind={TimberbornLog.FormatToken(result.DirectTargetKind)} " +
+            $"direct_target_stable_id={TimberbornLog.FormatToken(result.DirectTargetStableId)} " +
             $"direct_target_scanned_cells={FormatNumber(result.DirectTargetScannedCellCount)} " +
-            $"target_source={TimberbornQaCommandBridge.FormatToken(result.TargetSource)} " +
+            $"target_source={TimberbornLog.FormatToken(result.TargetSource)} " +
             $"registered_burn_damage_targets={FormatNumber(result.RegisteredBurnDamageTargetCount)} " +
             $"registered_crop_burn_targets={FormatNumber(result.RegisteredCropBurnTargetCount)} " +
             $"registered_crop_burn_owned_cells={FormatNumber(result.RegisteredCropBurnOwnedCellCount)} " +
@@ -119,7 +119,7 @@ public sealed class TimberbornQaRuntimeCommands :
             $"sustained_heat_completed_cycles={FormatNumber(result.SustainedHeatCompletedCycleCount)} " +
             $"sustained_heat_remaining_cycles={FormatNumber(result.SustainedHeatRemainingCycleCount)} " +
             $"sustained_heat_queued_cycle={FormatNumber(result.SustainedHeatQueuedCycleNumber)} " +
-            $"beaver_exposure_target_beaver_id={TimberbornQaCommandBridge.FormatToken(result.BeaverExposureTargetBeaverId)} " +
+            $"beaver_exposure_target_beaver_id={TimberbornLog.FormatToken(result.BeaverExposureTargetBeaverId)} " +
             $"beaver_exposure_target_beaver_x={FormatNumber(result.BeaverExposureTargetBeaverX)} " +
             $"beaver_exposure_target_beaver_y={FormatNumber(result.BeaverExposureTargetBeaverY)} " +
             $"beaver_exposure_target_beaver_z={FormatNumber(result.BeaverExposureTargetBeaverZ)} " +
@@ -264,7 +264,7 @@ public sealed class TimberbornQaRuntimeCommands :
             _fireSimParameterPresetState.SelectFireSimParameterPreset(presetName);
         _logSink.Info(
             "wildfire_timberborn_fire_sim_preset_selected " +
-            $"preset={TimberbornQaCommandBridge.FormatToken(result.Name)} " +
+            $"preset={TimberbornLog.FormatToken(result.Name)} " +
             $"ignition={result.Parameters.IgnitionPoint} " +
             $"water_ignition_penalty={result.Parameters.FireWaterIgnitionPenalty}");
         if (_runtime.FireSystem is { } fireSystem)
@@ -272,7 +272,7 @@ public sealed class TimberbornQaRuntimeCommands :
             bool applied = fireSystem.TryApplyPreset(_fireSimParameterPresetState.CurrentPreset);
             _logSink.Info(
                 "wildfire_timberborn_fire_sim_preset_live_update " +
-                $"preset={TimberbornQaCommandBridge.FormatToken(result.Name)} " +
+                $"preset={TimberbornLog.FormatToken(result.Name)} " +
                 $"applied={applied.ToString().ToLowerInvariant()}");
         }
 
@@ -290,7 +290,7 @@ public sealed class TimberbornQaRuntimeCommands :
         TimberbornQaInventoryAdjustmentResult result = inventoryAdjuster.AdjustInventory(profile);
         _logSink.Info(
             "wildfire_timberborn_qa_inventory_adjusted " +
-            $"profile={TimberbornQaCommandBridge.FormatToken(result.Profile)} " +
+            $"profile={TimberbornLog.FormatToken(result.Profile)} " +
             $"targets_scanned={result.TargetsScanned} " +
             $"targets_adjusted={result.TargetsAdjusted} " +
             $"explosives_added={result.ExplosivesAdded} " +
@@ -357,11 +357,11 @@ public sealed class TimberbornQaRuntimeCommands :
         TimberbornQaStoredMaterialStimulusQueuedTarget primaryTarget = queuedTargets[0];
         _logSink.Info(
             "wildfire_timberborn_qa_stored_material_stimulus_queued " +
-            $"target={TimberbornQaCommandBridge.FormatToken(result.Target)} " +
+            $"target={TimberbornLog.FormatToken(result.Target)} " +
             $"target_count={result.Targets.Count} " +
-            $"target_key={TimberbornQaCommandBridge.FormatToken(primaryTarget.TargetKey)} " +
-            $"target_spec_id={TimberbornQaCommandBridge.FormatToken(primaryTarget.TargetSpecId)} " +
-            $"target_good_id={TimberbornQaCommandBridge.FormatToken(primaryTarget.GoodId)} " +
+            $"target_key={TimberbornLog.FormatToken(primaryTarget.TargetKey)} " +
+            $"target_spec_id={TimberbornLog.FormatToken(primaryTarget.TargetSpecId)} " +
+            $"target_good_id={TimberbornLog.FormatToken(primaryTarget.GoodId)} " +
             $"target_stock_before={primaryTarget.StockBefore} " +
             $"cell_index={primaryTarget.CellIndex} " +
             $"x={primaryTarget.X} " +

@@ -533,7 +533,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
         TimberbornBeaverFieldBehaviorCounters counters = Counters;
         _logSink.StepInfo(
             "wildfire_timberborn_beaver_field_behavior_dispatched " +
-            $"status={TimberbornQaCommandBridge.FormatToken(status)} " +
+            $"status={TimberbornLog.FormatToken(status)} " +
             $"tick={FormatNumber(tick)} " +
             $"tracked_beavers={counters.TrackedBeaverCount} " +
             $"decisions_evaluated={counters.DecisionsEvaluated} " +

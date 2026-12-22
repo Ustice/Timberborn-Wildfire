@@ -121,8 +121,8 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
         {
             _logSink.Warning(
                 "wildfire_timberborn_runtime_initialize_failed " +
-                $"message={TimberbornQaCommandBridge.FormatToken(exception.Message)} " +
-                $"details={TimberbornQaCommandBridge.FormatToken(exception.ToString())}");
+                $"message={TimberbornLog.FormatToken(exception.Message)} " +
+                $"details={TimberbornLog.FormatToken(exception.ToString())}");
         }
     }
 
@@ -160,7 +160,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             $"attempt={_runtime.Initialization.ReadinessChecks} " +
             $"entity_count={TimberbornEntityComponentCells.EntityCount(_entityRegistry)} " +
             $"block_object_count={blockObjects.Length} " +
-            $"sample_block_objects={TimberbornQaCommandBridge.FormatToken(TimberbornEntityComponentCells.FormatSampleBlockObjectNames(blockObjects))}");
+            $"sample_block_objects={TimberbornLog.FormatToken(TimberbornEntityComponentCells.FormatSampleBlockObjectNames(blockObjects))}");
         TimberbornPausableBuildingBurnoutConsequenceApi buildingBurnoutApi =
             new(grid, _blockService);
         TimberbornLiveBurnDamageTargets burnDamageTargets =

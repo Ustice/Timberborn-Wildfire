@@ -64,7 +64,7 @@ internal sealed class TimberbornQaSaveCopy
 
     internal string Describe()
     {
-        string Token(object? value) => TimberbornQaCommandBridge.FormatToken(
+        string Token(object? value) => TimberbornLog.FormatToken(
             Convert.ToString(value, CultureInfo.InvariantCulture) ?? "unavailable");
         return $"request_id={Id:D} save_state={State} published={Published.ToString().ToLowerInvariant()} " +
             $"save_path={Token(Path)} temporary_path={Token(TempPath)} bytes={Token(Bytes)} sha256={Token(Hash)} " +
