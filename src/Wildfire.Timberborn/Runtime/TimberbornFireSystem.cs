@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Runtime;
@@ -370,16 +369,9 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
 
     public GpuFireStepResult Tick()
     {
-        if (_ownedDispatch is not { } owned)
-            return TickResourceStep(() => HostDispatch is { } host ? host.Tick() : RequireSimulator().Tick());
-        if (HostDispatch is null)
+        if (_ownedDispatch is not null && HostDispatch is null)
             throw new InvalidOperationException("Owned runtime dispatch requires a native save guard.");
-        return TickStep(() =>
-        {
-            var delivery = owned() ?? throw new FireSimStepInputException(FireSimStepInputOutcome.NotApplied,
-                new InvalidOperationException("Owned material handoff was deferred before execution."));
-            return new(delivery.Step, delivery);
-        });
+        return TickStep(resourceStep: null);
     }
 
     // Explicit resource admissions must publish the same native consequences and tick state.
@@ -388,50 +380,29 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
         if (dispatch is null) throw new ArgumentNullException(nameof(dispatch));
         if (_ownedDispatch is not null)
             throw new InvalidOperationException("Explicit resource steps cannot bypass owned material reconciliation.");
-        return TickStep(() => new(dispatch(), null));
+        return TickStep(dispatch);
     }
 
-    private readonly record struct RuntimeStep(GpuFireStepResult Step, TimberbornOwnedStepDelivery? Owned);
-
-    private GpuFireStepResult TickStep(Func<RuntimeStep> dispatch)
+    private GpuFireStepResult TickStep(Func<GpuFireStepResult>? resourceStep)
     {
-        ITimberbornFireDispatchHost? host = HostDispatch;
-        host?.ThrowIfStepUnsafe(); // Before QA/input preparation; normal Runtime also excludes saves.
+        var host = HostDispatch;
+        host?.ThrowIfStepUnsafe();
         _ = RequireSimulator();
-        long profileStart = Stopwatch.GetTimestamp();
-        PrepareNativeInputs?.Invoke();
-        ActiveQa?.PrepareTick();
-        string? sustainedInputSource = SustainedIgnition.BeforeTick();
-        ActiveQa?.CompleteTickPreparation(sustainedInputSource);
-        int pendingChangeCount = _registeredChangeCountSinceLastDispatch;
-        long preparedAt = Stopwatch.GetTimestamp();
 
-        _logSink.StepInfo($"wildfire_timberborn_dispatch_started pending_changes={pendingChangeCount}");
+        var profile = new TimberbornStepProfile();
+        profile.StartPreparation();
+        PrepareInputs();
+        profile.StartDispatch(_logSink, _registeredChangeCountSinceLastDispatch);
+
         bool stepReturned = false;
         try
         {
-            Stopwatch stopwatch = Stopwatch.StartNew();
-            var completed = dispatch();
-            GpuFireStepResult result = completed.Step;
+            var completed = Dispatch(resourceStep);
             stepReturned = true;
-            stopwatch.Stop();
-            _registeredChangeCountSinceLastDispatch = 0;
-            LastTick = result.Tick;
-            LastDeltaCount = result.Deltas.Count;
-            if (completed.Owned is { } owned) _deltaConsumer.ConsumeOwned(owned);
-            else _deltaConsumer.Consume(result.Tick, result.ReadDeltas());
-            ActiveQa?.AfterTick(result);
-            double profileScale = 1000d / Stopwatch.Frequency;
-            _logSink.StepInfo(FormattableString.Invariant(
-                $"wildfire_timberborn_step_profile tick={result.Tick} prepare_ms={(preparedAt - profileStart) * profileScale:F3} dispatch_ms={stopwatch.Elapsed.TotalMilliseconds:F3} delivery_ms={(Stopwatch.GetTimestamp() - preparedAt) * profileScale - stopwatch.Elapsed.TotalMilliseconds:F3}"));
-#if WILDFIRE_QUIET_TRACE
-            QuietDispatchTrace.Measure(result.Tick, stopwatch.Elapsed.TotalMilliseconds);
-#elif WILDFIRE_STEP_MESSAGES
-            _logSink.Info(
-                $"wildfire_timberborn_dispatch_completed tick={result.Tick} delta_count={result.Deltas.Count} elapsed_ms={stopwatch.Elapsed.TotalMilliseconds:F3}");
-#endif
-
-            return result;
+            profile.EndDispatch();
+            Deliver(completed);
+            profile.EndDelivery(_logSink, completed.Step);
+            return completed.Step;
         }
         catch (Exception exception)
         {
@@ -449,6 +420,42 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
             }
             throw;
         }
+    }
+
+    private void PrepareInputs()
+    {
+        PrepareNativeInputs?.Invoke();
+        ActiveQa?.PrepareTick();
+        // Repeated ignitions yield to inputs already queued for this step.
+        string? repeatedSource = SustainedIgnition.BeforeTick();
+        ActiveQa?.CompleteTickPreparation(repeatedSource);
+    }
+
+    private readonly record struct RuntimeStep(GpuFireStepResult Step, TimberbornOwnedStepDelivery? Owned);
+
+    private RuntimeStep Dispatch(Func<GpuFireStepResult>? resourceStep)
+    {
+        if (_ownedDispatch is { } owned)
+        {
+            var delivery = owned() ?? throw new FireSimStepInputException(FireSimStepInputOutcome.NotApplied,
+                new InvalidOperationException("Owned material handoff was deferred before execution."));
+            return new(delivery.Step, delivery);
+        }
+
+        if (resourceStep is not null) return new(resourceStep(), null);
+        var step = HostDispatch is { } host ? host.Tick() : RequireSimulator().Tick();
+        return new(step, null);
+    }
+
+    private void Deliver(RuntimeStep completed)
+    {
+        var step = completed.Step;
+        _registeredChangeCountSinceLastDispatch = 0;
+        LastTick = step.Tick;
+        LastDeltaCount = step.Deltas.Count;
+        if (completed.Owned is { } owned) _deltaConsumer.ConsumeOwned(owned);
+        else _deltaConsumer.Consume(step.Tick, step.ReadDeltas());
+        ActiveQa?.AfterTick(step);
     }
 
     public void RegisterHeat(int cellIndex, byte heat)
@@ -492,13 +499,9 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
         }
         RequireMatchingGrid(grid);
 
-        FireSimChange[] changes = _cellMapper.CreateSetCellChanges(grid, sources).ToArray();
-
-        changes
-            .ToList()
-            .ForEach(change => RegisterChange(change, "mapped_cell", shouldLog: false));
-        _logSink.Info(
-            $"wildfire_timberborn_changes_registered source=mapped_cell count={changes.Length} pending_changes={_registeredChangeCountSinceLastDispatch}");
+        var changes = _cellMapper.CreateSetCellChanges(grid, sources);
+        foreach (var change in changes) RegisterChange(change, "mapped_cell", shouldLog: false);
+        LogRegisteredChanges("mapped_cell", changes.Count);
     }
 
     public void RegisterMappedCellChanges(IEnumerable<TimberbornCellSource> sources)

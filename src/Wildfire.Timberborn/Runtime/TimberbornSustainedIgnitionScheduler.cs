@@ -30,24 +30,27 @@ public sealed class TimberbornSustainedIgnitionScheduler
         // Reject a malformed batch before enqueueing even its valid prefix.
         foreach (var change in ignitionChanges) FireSimGpuProtocol.ValidateIgnition(change);
         foreach (var change in ignitionChanges) _changes.RegisterChange(change, source, shouldLog: false);
-        Start(ignitionChanges, source);
+        RepeatSnapshot(ignitionChanges, source);
         _changes.LogRegisteredChanges(source, ignitionChanges.Length);
         return DurationTicks;
     }
 
-    internal void Start(FireSimChange[] changes, string source)
+    // QA may have already queued the first application.
+    internal void Start(FireSimChange[] changes, string source) => RepeatSnapshot(changes.ToArray(), source);
+
+    private void RepeatSnapshot(FireSimChange[] snapshot, string source)
     {
-        _changesToRepeat = changes.ToArray();
+        _changesToRepeat = snapshot;
         _source = source;
-        int ignitionPegDispatchTicks = DurationTicks;
-        _remainingDispatchTicks = Math.Max(0, ignitionPegDispatchTicks - 1);
+        int requestedTicks = DurationTicks;
+        _remainingDispatchTicks = Math.Max(0, requestedTicks - 1);
         if (_remainingDispatchTicks > 0)
         {
             _logSink.Info(
                 "wildfire_timberborn_qa_ignition_heat_peg_started " +
                 $"source={source} " +
                 $"cell_count={_changesToRepeat.Length} " +
-                $"requested_dispatch_ticks={ignitionPegDispatchTicks} " +
+                $"requested_dispatch_ticks={requestedTicks} " +
                 $"remaining_dispatch_ticks={_remainingDispatchTicks}");
         }
     }
@@ -64,9 +67,8 @@ public sealed class TimberbornSustainedIgnitionScheduler
             return null;
         }
 
-        _changesToRepeat
-            .ToList()
-            .ForEach(change => _changes.RegisterChange(change, "qa_ignition_heat_peg", shouldLog: false));
+        foreach (var change in _changesToRepeat)
+            _changes.RegisterChange(change, "qa_ignition_heat_peg", shouldLog: false);
         string source = _source;
 
         _remainingDispatchTicks--;

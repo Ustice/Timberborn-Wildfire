@@ -3672,7 +3672,9 @@ public sealed partial class TimberbornQaCommandBridgeTests
         Assert.True(TimberbornFireSimParameterPresets.TryGet(presetName, out TimberbornFireSimParameterPreset preset));
         Assert.True(fireSystem.TryApplyPreset(preset));
         FireSimChange ignition = new(1, SetHeat: 15);
-        int duration = fireSystem.RegisterSustainedIgnitionChanges(new[] { ignition }, "burn_tool");
+        var batch = new[] { ignition };
+        int duration = fireSystem.RegisterSustainedIgnitionChanges(batch, "burn_tool");
+        batch[0] = new(3, SetHeat: 8); // The caller can reuse its buffer during the burn.
         fireSystem.Tick();
         fireSystem.RegisterChange(new FireSimChange(2, SetWater: 3));
         fireSystem.Tick();
