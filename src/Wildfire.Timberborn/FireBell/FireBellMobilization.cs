@@ -137,82 +137,10 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         bell.AlarmCell = alarmCell;
         int active = ActiveCount(bell);
         if (active >= FireBellStation.BrigadeLimit) return BellStandby.NoVolunteer;
-        var standby = BellStandby.NoVolunteer;
-        if (bell.Staffing.Shortage is { } shortage) return shortage;
-        List<Volunteer>? waiting = null;
-        bool considerTanks = bell.AllowTankWater && active == 0 && PendingCount(bell) == 0;
-        bool OfferShore(Volunteer volunteer)
-        {
-            if (PrepareTrip(bell, volunteer, ref standby)) return true;
-            if (considerTanks) (waiting ??= new()).Add(volunteer);
-            return false;
-        }
-
-        bool distant = false, nearby = false;
-        Volunteer? blocked = null;
-        int count = 0;
-        var donors = Roster.Workplaces.Snapshot;
-        for (int offset = 0; offset < donors.Length; offset++)
-        {
-            if (active + PendingCount(bell) >= FireBellStation.BrigadeLimit) break;
-            var donor = donors[(bell.FirstWorkplace + offset) % donors.Length];
-            if (!Authorized(bell, donor)) continue;
-            if (_offers.ContainsKey(donor.Workplace)) continue;
-            var employees = donor.Workplace.AssignedWorkers.ToArray();
-            for (int i = 0; i < employees.Length; i++)
-            {
-                var worker = employees[(donor.FirstEmployee + i) % employees.Length];
-                var actor = worker.GetComponent<BorrowedDutyExecutor>();
-                if (actor is null || _active.ContainsKey(actor) || !actor.CanReceiveWaterOffer(donor.Workplace)) continue;
-                var origin = actor.ResponseOrigin;
-                if (!InRange(bell, origin))
-                {
-                    distant = true;
-                    continue;
-                }
-                nearby = true;
-                var aim = _targets.FindVolunteerAim(origin, anchor, FireBellStation.ResponseRange,
-                    bell.TargetSearch(actor.EntityId));
-                if (aim is not { } target)
-                {
-                    if (standby == BellStandby.NoVolunteer) standby = BellStandby.NoApproach;
-                    continue;
-                }
-                var volunteer = new Volunteer(donor, actor, origin, target);
-                if (target.Obstruction is { } hit)
-                {
-                    bell.Obstruction ??= hit;
-                    if (count == 0 || count == bell.NextBlockedVolunteer) blocked = volunteer;
-                    count++;
-                    if (standby == BellStandby.NoVolunteer) standby = BellStandby.NoApproach;
-                    continue;
-                }
-                if (OfferShore(volunteer)) break;
-            }
-        }
-        if (distant && !nearby && active == 0 && PendingCount(bell) == 0) return BellStandby.OutOfRange;
-        // Spend at most one extra shoreline survey per bell per refresh.
-        // Rotate so one unreachable workplace cannot starve the others.
-        if (blocked is { } backup && active + PendingCount(bell) < FireBellStation.BrigadeLimit)
-        {
-            int index = bell.NextBlockedVolunteer < count ? bell.NextBlockedVolunteer : 0;
-            bell.NextBlockedVolunteer = (index + 1) % count;
-            if (backup.Actor && Authorized(bell, backup.Donor) && !_offers.ContainsKey(backup.Donor.Workplace) &&
-                backup.Actor.CanReceiveWaterOffer(backup.Donor.Workplace) && backup.Actor.ResponseOrigin == backup.Origin)
-                OfferShore(backup);
-        }
-        if (waiting is not null && PendingCount(bell) == 0)
-            standby = TryOfferBackup(bell, waiting);
-        // A shore-only search while a volunteer is out says nothing about
-        // tank backup once they return. Never present that partial result as
-        // a district-wide storage or routing problem between surveys.
-        return active > 0 && bell.AllowTankWater ? BellStandby.Rechecking : standby;
+        return bell.Staffing.Shortage ?? Recruit(bell, anchor, active);
     }
 
-    private readonly record struct Volunteer(FireBrigadeWorkplace Donor, BorrowedDutyExecutor Actor,
-        Vector3 Origin, VolunteerAim Target);
-
-    private bool PrepareTrip(FireBellStation bell, Volunteer volunteer, ref BellStandby standby)
+    private bool TryOfferShore(FireBellStation bell, Volunteer volunteer, ref BellStandby standby)
     {
         var (donor, actor, origin, target) = volunteer;
         var storage = actor.FindReturnInventory(origin, bell);

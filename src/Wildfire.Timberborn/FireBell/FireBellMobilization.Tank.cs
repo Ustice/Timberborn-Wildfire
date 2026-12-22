@@ -9,10 +9,10 @@ public sealed partial class FireBellMobilization
     private BellStandby TryOfferBackup(FireBellStation bell, List<Volunteer> waiting)
     {
         var pending = PendingTankDraws();
-        foreach (var (donor, actor, origin, target) in waiting)
+        foreach (var volunteer in waiting)
         {
-            if (!actor || !Authorized(bell, donor) || _offers.ContainsKey(donor.Workplace) ||
-                !actor.CanReceiveWaterOffer(donor.Workplace) || actor.ResponseOrigin != origin) continue;
+            if (!StillEligible(bell, volunteer)) continue;
+            var (donor, actor, origin, target) = volunteer;
             var routes = bell.Routes(actor.EntityId, target, tank: true);
             foreach (var candidate in routes.Plan(_field, origin, target, actor.EmergencyTanks(origin, pending)))
             {

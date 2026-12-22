@@ -5181,3 +5181,22 @@ two pickups changed workers and occurred at steps 106 and 120 instead of 104
 and 117. The earlier .164 run had the same workers and water events as the
 refactored build. Check the water balance and restoration of ordinary work
 even when different volunteers answer the bell.
+
+### Comparing Fire Bell recruitment
+
+The bell surveys every half second of real time. The fire advances on game
+ticks. On the morning above, Mac .176 and the recruitment refactor each
+filled nine buckets in ordinary play. They threw three and seven respectively.
+Every bucket was accounted for, including water returned or still in transit.
+The .176 pump got a new offer on the final observation at step 128, leaving
+its restoration unobserved. When checking restoration, follow outstanding
+offers through their next change.
+
+To compare recruitment decisions, a test observer ran the same survey on
+both builds after each fire step through shift step 75 and on even steps
+thereafter. This timing was confined to the replay. Over 158 steps and 132
+surveys the builds matched on all 13 initial job lists, 16 promotions and
+16 restorations. The same workers drew ten shore buckets, threw six at the
+same steps and cells, returned three and saved one in transit. The district
+recorded one additional ordinary tank consumption in the refactored run.
+Compare the brigade's transfers separately from other district consumption.
