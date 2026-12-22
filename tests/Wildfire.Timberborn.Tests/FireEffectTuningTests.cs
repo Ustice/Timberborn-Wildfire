@@ -18,7 +18,7 @@ public sealed class FireEffectTuningTests
         Assert.Equal(3.55f, floats["_HeightOffset"]);
         Assert.Equal(.74f, floats["_MaxOpacity"]);
         Assert.Equal(8f, floats["_PuffsPerCell"]);
-        Assert.Equal(6 * floats["_PuffsPerCell"], FireEffectTuning.CloudVerticesPerCell);
+        Assert.Equal(FireEffectTuning.CloudVerticesPerCell, 6 * floats["_PuffsPerCell"]);
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class FireEffectTuningTests
         Assert.Equal(2.85f, floats["_MaxSteamHeight"]);
         Assert.Equal(.72f, floats["_MaxOpacity"]);
         Assert.Equal(8f, floats["_PuffsPerCell"]);
-        Assert.Equal(6 * floats["_PuffsPerCell"], FireEffectTuning.CloudVerticesPerCell);
+        Assert.Equal(FireEffectTuning.CloudVerticesPerCell, 6 * floats["_PuffsPerCell"]);
     }
 
     [Fact]
