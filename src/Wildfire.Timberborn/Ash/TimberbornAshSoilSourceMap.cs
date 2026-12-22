@@ -11,6 +11,7 @@ internal sealed class TimberbornAshSoilSourceMap
     private readonly MapIndexService _indices;
     private readonly IThreadSafeColumnTerrainMap _columns;
     private readonly float _maximum;
+    private readonly Dictionary<int, float> _strongestByColumn = new();
 
     internal TimberbornAshSoilSourceMap(MapIndexService indices, IThreadSafeColumnTerrainMap columns, float maximum) =>
         (_indices, _columns, _maximum) = (indices, columns, maximum);
@@ -18,7 +19,8 @@ internal sealed class TimberbornAshSoilSourceMap
     internal TimberbornAshSoilSource[] Capture(FireGrid grid,
         IReadOnlyList<TimberbornTaintedAshSoilPoisoningCandidate> deposits, ReadOnlyArray<bool> barriers)
     {
-        var sources = new Dictionary<int, float>();
+        // Main thread only. Reuse storage, never the previous tick's mapping.
+        _strongestByColumn.Clear();
         for (int i = 0; i < deposits.Count; i++)
         {
             var entry = deposits[i];
@@ -28,8 +30,16 @@ internal sealed class TimberbornAshSoilSourceMap
             int horizontal = _indices.CellToIndex(new Vector2Int(x, y));
             if (!_columns.TryGetIndexAtCeiling(horizontal, z, out int column) || barriers[horizontal + z * _indices.VerticalStride]) continue;
             float strength = _maximum * entry.Strength / TimberbornAshFieldService.MaxStrength;
-            if (!sources.TryGetValue(column, out float existing) || strength > existing) sources[column] = strength;
+            if (!_strongestByColumn.TryGetValue(column, out float existing) || strength > existing)
+                _strongestByColumn[column] = strength;
         }
-        return sources.Select(pair => new TimberbornAshSoilSource(pair.Key, pair.Value)).ToArray();
+
+        // Only this snapshot crosses into the parallel soil task.
+        if (_strongestByColumn.Count == 0) return Array.Empty<TimberbornAshSoilSource>();
+        var snapshot = new TimberbornAshSoilSource[_strongestByColumn.Count];
+        int index = 0;
+        foreach (var pair in _strongestByColumn)
+            snapshot[index++] = new(pair.Key, pair.Value);
+        return snapshot;
     }
 }

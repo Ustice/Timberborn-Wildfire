@@ -10,11 +10,12 @@ public sealed class NativeAshSoilMappingTests
     public void NativeCeilingsKeepTheStrongestSourcePerColumnAndIgnoreEmptySpace()
     {
         var f = new Fixture();
-        var sources = f.Capture((1, 1), (1, 3), (3, 2), (2, 3), (0, 3));
+        var sources = f.Capture((1, 1), (1, 3), (3, 2), (2, 3), (0, 3)).ToArray();
         Assert.Equal(2, sources.Length);
         Assert.Equal(.9f, sources.Single(source => source.Column == 4).Strength, 6);
         Assert.Equal(.6f, sources.Single(source => source.Column == 13).Strength, 6);
         Assert.Equal(.9f, Assert.Single(f.Capture((1, 3), (1, 1))).Strength, 6);
+        Assert.Equal(.3f, Assert.Single(f.Capture((1, 1))).Strength, 6);
     }
 
     [Fact]
@@ -36,22 +37,22 @@ public sealed class NativeAshSoilMappingTests
 
     private sealed class Fixture
     {
-        private readonly NativeAshGrowthFixture _f = new();
         internal readonly NativeAshGrowthSoilFixture Soil;
         internal readonly bool[] Barriers = new bool[36];
         private readonly object _map, _barriers;
         internal Fixture()
         {
-            Soil = new(_f);
+            Soil = new(new NativeAshGrowthFixture());
             _map = Activator.CreateInstance(Mod("Ash.TimberbornAshSoilSourceMap"), Flags, null,
                 [Soil.Indices, Soil.Columns, .9f], null)!;
             _barriers = View(Barriers);
         }
 
-        internal (int Column, float Strength)[] Capture(params (int Cell, int Strength)[] deposits)
+        internal IEnumerable<(int Column, float Strength)> Capture(params (int Cell, int Strength)[] deposits)
         {
             var result = (IEnumerable)Call(_map, "Capture", new FireGrid(1, 1, 4), SoilDeposits(deposits), _barriers);
-            return result.Cast<object>().Select(source => ((int)_f.Get(source, "Column")!, (float)_f.Get(source, "Strength")!)).ToArray();
+            // Read the actual worker array on each assertion so a later capture cannot silently overwrite it.
+            return result.Cast<object>().Select(source => ((int)Get(source, "Column"), (float)Get(source, "Strength")));
         }
     }
 }
