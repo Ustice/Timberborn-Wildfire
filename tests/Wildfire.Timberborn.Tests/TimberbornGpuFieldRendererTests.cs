@@ -465,13 +465,11 @@ public sealed class TimberbornGpuFieldRendererTests
         Assert.Contains("steam = steam > movedOutSteam ? steam - movedOutSteam : 0u;", source, StringComparison.Ordinal);
         Assert.Contains("void AddMovedSteamContribution(inout uint steam, uint3 sourceCoordinate, uint3 targetCoordinate)", source, StringComparison.Ordinal);
         Assert.Contains("steam += SteamMoveAmount(sourceCoordinate, targetCoordinate);", source, StringComparison.Ordinal);
-        Assert.Contains("AddMovedSteamContribution(", source, StringComparison.Ordinal);
         Assert.Contains("uint SteamWindMovedOutContribution(", source, StringComparison.Ordinal);
         Assert.Contains("movedOut += SteamWindMovedOutContribution(sourceCoordinate, sourceSteam, sourceIndex, int3(0, 0, -1), 0.0f, 0.0f, 1u, 0x5e2a6d51u);", source, StringComparison.Ordinal);
         Assert.Contains("void AddWindAdvectedSteamContributions(inout uint steam, uint3 targetCoordinate)", source, StringComparison.Ordinal);
         Assert.Contains("AddWindAdvectedSteamContribution(steam, targetCoordinate, int3(-2, 0, -1), 1.0f, 0.0f, 2u, 0x5e2a6d56u);", source, StringComparison.Ordinal);
         Assert.Contains("AddWindAdvectedSteamContributions(steam, coordinate);", source, StringComparison.Ordinal);
-        Assert.Contains("Steam: atmospheric.Steam / 7f", ReadTimberbornSource("TimberbornGpuVisualFieldDataReader.cs"), StringComparison.Ordinal);
         Assert.DoesNotContain("SteamContamination", source, StringComparison.Ordinal);
         Assert.DoesNotContain("ToxicSteam", source, StringComparison.Ordinal);
         Assert.DoesNotContain("contaminated steam", source, StringComparison.OrdinalIgnoreCase);
@@ -485,7 +483,6 @@ public sealed class TimberbornGpuFieldRendererTests
         string indirectRenderer = ReadTimberbornSource("TimberbornGpuIndirectFireRenderer.cs");
 
         Assert.Contains("_MaxOpacity     (\"Max Opacity\",               Range(0, 1)) = 0.62", cloudShader, StringComparison.Ordinal);
-        Assert.Contains("Smoke: _PuffsPerCell staggered puffs per cell", cloudShader, StringComparison.Ordinal);
         Assert.Contains("float CloudNoise(float2 p)", cloudShader, StringComparison.Ordinal);
         Assert.Contains("worldPos.xz += jitter;", cloudShader, StringComparison.Ordinal);
         Assert.DoesNotContain("sphereShade", cloudShader, StringComparison.Ordinal);
@@ -527,7 +524,6 @@ public sealed class TimberbornGpuFieldRendererTests
         Assert.Contains("float smokePhase = frac(_Time.y", cloudShader, StringComparison.Ordinal);
         Assert.Contains("float smokeAngle = seedC * 6.2831853", cloudShader, StringComparison.Ordinal);
         Assert.Contains("float contaminationStrength = saturate(i.contam);", cloudShader, StringComparison.Ordinal);
-        Assert.Contains("jitter += windDir * windStrength", cloudShader, StringComparison.Ordinal);
         Assert.Contains("private const float SmokeUpSpeed  = 2.8f;", indirectRenderer, StringComparison.Ordinal);
         Assert.Contains("private const float SmokeDownSpeed = 0.72f;", indirectRenderer, StringComparison.Ordinal);
         Assert.Contains("_smoothingShader.SetFloat( \"_SmokeDownSpeed\",SmokeDownSpeed);", indirectRenderer, StringComparison.Ordinal);

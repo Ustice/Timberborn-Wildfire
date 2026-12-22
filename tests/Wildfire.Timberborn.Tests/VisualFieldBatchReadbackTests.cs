@@ -33,8 +33,9 @@ public sealed class VisualFieldBatchReadbackTests
     {
         Assert.Equal(16, Marshal.SizeOf<TimberbornVisualFieldValues>());
         TimberbornVisualFieldValues[] visual = Enumerable.Range(0, 20).Select(i => new TimberbornVisualFieldValues(i / 20f, i / 30f, i / 40f, i / 50f)).ToArray();
-        uint[] transport = Enumerable.Range(0, 20).Select(i => new WildfireTransportFieldState(
-            (byte)(i % 8), 4, (byte)(i % 7), 2, (byte)(i % 6), i % 2 == 0).Pack()).ToArray();
+        var fields = Enumerable.Range(0, 20).Select(i => new WildfireTransportFieldState(
+            (byte)(i % 8), 4, (byte)(i % 7), 2, (byte)(i % 6), i % 2 == 0)).ToArray();
+        var transport = fields.Select(field => field.Pack()).ToArray();
         int[] indices = [15, 2, 15, 8];
         int visualReads = 0, transportReads = 0;
         void ReadVisual(TimberbornVisualFieldValues[] destination, int start, int count)
@@ -57,7 +58,7 @@ public sealed class VisualFieldBatchReadbackTests
         for (int i = 0; i < indices.Length; i++)
         {
             var cell = indices[i];
-            var atmospheric = WildfireTransportFieldState.Unpack(transport[cell]);
+            var atmospheric = fields[cell];
             Assert.Equal(new TimberbornGpuVisualFieldSample(cell, 42,
                 visual[cell].Fire, visual[cell].Smoke, visual[cell].Ash, visual[cell].Visibility,
                 atmospheric.Steam / 7f, atmospheric.Smoke / 7f,
