@@ -65,6 +65,27 @@ public sealed class AshGatheringAreaTests
     }
 
     [Fact]
+    public void SelectedPileTracksFreshFalloutBeforeGatherersCanCollectIt()
+    {
+        var clean = WildfireTransportFieldState.Empty with { Ash = 1 };
+        uint[] transport = [clean.Pack()];
+        var site = new AshGatheringArea(new(1, 1, 1), 0, 0, 0, transport);
+        var tiles = new HashSet<Vector3Int> { new(0, 0, 0) }.AsReadOnlyHashSet();
+        Assert.Equal(new NearbyAsh(0, 0, 1, 0), site.AtCenter(Candidate(0)));
+
+        var tainted = Candidate(0, WildfireAshQuality.Tainted);
+        var fallout = clean with { AshContamination = 5 };
+        transport[0] = (fallout with { Source = true }).Pack();
+        Assert.Equal(new NearbyAsh(0, 0, 1, 5), site.AtCenter(tainted with { IsActiveSource = true }));
+        Assert.Null(site.Read(tainted, tiles));
+
+        transport[0] = fallout.Pack();
+        Assert.Equal(new NearbyAsh(0, 0, 1, 5), site.Read(tainted, tiles));
+        transport[0] = 0;
+        Assert.Null(site.AtCenter(tainted));
+    }
+
+    [Fact]
     public void StaleCandidatesCannotPointAtWashedOutActiveOrRegradedDeposits()
     {
         var state = WildfireTransportFieldState.Empty with { Ash = 2, AshContamination = 4 };
