@@ -233,6 +233,38 @@ public sealed class TimberbornBeaverFieldExposureTelemetryTests
     }
 
     [Fact]
+    public void NestedSurfaceReadKeepsEachResidentsOriginalLocationAndDose()
+    {
+        var grid = new FireGrid(5, 1, 1);
+        var residents = new[] { new TimberbornBeaverPositionSample("adult", 0, 0, 0) };
+        var surface = new RecordingVisualFieldSurface(true, new Dictionary<int, TimberbornGpuVisualFieldSample>
+        {
+            [0] = Sample(0, fire: 1, smoke: 0, ash: 0),
+            [4] = Sample(4, fire: 0, smoke: 1, ash: 0),
+        });
+        var telemetry = new TimberbornBeaverFieldExposureTelemetry(
+            new StaticPositionProvider(residents), surface, new RecordingFireLogSink());
+
+        TimberbornBeaverFieldExposureSnapshot? nested = null;
+        surface.BeforeRead = () =>
+        {
+            surface.BeforeRead = null;
+            residents[0] = residents[0] with { X = 4 };
+            nested = telemetry.Sample(grid, 2);
+        };
+        var outer = telemetry.Sample(grid, 1);
+
+        Assert.Same(outer, telemetry.LastSnapshot);
+        Assert.Equal([0, 1], Assert.Single(outer.Classifications).CellIndices);
+        Assert.Equal(1, outer.BurnExposureCells);
+        Assert.Equal(0, outer.RespiratoryExposureCells);
+        Assert.NotNull(nested);
+        Assert.Equal([3, 4], Assert.Single(nested.Classifications).CellIndices);
+        Assert.Equal(0, nested.BurnExposureCells);
+        Assert.Equal(1, nested.RespiratoryExposureCells);
+    }
+
+    [Fact]
     public void ASecondReadingCannotInheritOrOverwriteThePreviousNeighborhood()
     {
         var residents = new[] { new TimberbornBeaverPositionSample("adult", 0, 0, 0) };
@@ -303,6 +335,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetryTests
         private readonly IReadOnlyDictionary<int, TimberbornGpuVisualFieldSample> _samplesByCell =
             samplesByCell ?? new Dictionary<int, TimberbornGpuVisualFieldSample>();
 
+        public Action? BeforeRead { get; set; }
         public List<IReadOnlyList<int>> Reads { get; } = [];
         public IReadOnlyList<int> LastInspectedCellIndices { get; private set; } = [];
 
@@ -334,6 +367,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetryTests
 
         public IReadOnlyList<TimberbornGpuVisualFieldSample> InspectCells(IReadOnlyList<int> cellIndices)
         {
+            BeforeRead?.Invoke();
             LastInspectedCellIndices = cellIndices.ToArray();
             Reads.Add(LastInspectedCellIndices);
             return cellIndices
