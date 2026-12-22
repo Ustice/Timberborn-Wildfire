@@ -541,34 +541,24 @@ public sealed partial class TimberbornFireRuntime :
         _playerFireAlertCameraFocus.ConfigureGrid(grid);
     }
 
+    private TimberbornStoredGoodHazardConsequenceSink CreateStoredHazards(
+        FireGrid grid, ITimberbornNativeBlastRadiusApi blasts, TimberbornQueuedFireSimHeatPulseSink heat,
+        TimberbornQueuedStoredGoodContaminationPulseSink contamination) =>
+        new(grid, () => TimberbornExplosiveInfrastructureConsequenceSettings.FromSnapshot(_releaseSettings.GetSnapshot()),
+            blasts, heat, contamination);
+
     private TimberbornFireDeltaConsumerSinks CreateDeltaConsumerSinks(
-        TimberbornRuntimeBindings bindings,
-        TimberbornBurnDamageService damage,
-        FireGrid grid,
-        TimberbornQueuedFireSimHeatPulseSink heatPulseSink,
-        TimberbornQueuedStoredGoodContaminationPulseSink contaminationPulseSink,
-        ITimberbornBurnDamageTargetStateProvider? currentDamage = null)
-    {
-        // Infrastructure and ash must follow native replacements. Legacy
-        // worlds update their original registry in place.
-        var observedDamage = currentDamage ?? damage;
-        TimberbornStoredGoodHazardConsequenceSink storedHazards = new(
-            grid,
-            () => TimberbornExplosiveInfrastructureConsequenceSettings.FromSnapshot(_releaseSettings.GetSnapshot()),
-            bindings.BlastRadius,
-            heatPulseSink,
-            contaminationPulseSink);
-        return new TimberbornFireDeltaConsumerSinks(
+        TimberbornRuntimeBindings bindings, ITimberbornBurnDamageTargetStateProvider observedDamage,
+        LegacyBodySinks? legacy = null) =>
+        new(
             visualEffectSink: new TimberbornCompositeFireVisualEffectSink(_gpuFieldRenderer),
             alertSink: _playerFireAlerts,
-            buildingBurnoutConsequenceSink: new TimberbornBuildingBurnoutConsequenceSink(bindings.BuildingBurnout),
-            structureBurnDamageRollbackSink: new TimberbornStructureBurnDamageRollbackSink(
-                bindings.StructureRollback, logSink: _logSink, burnDamageTargets: damage),
-            burnDamageSink: damage,
-            cropBurnConsequenceSink: new TimberbornCropBurnConsequenceSink(damage, bindings.CropBurn),
-            treeBurnConsequenceSink: new TimberbornTreeBurnConsequenceSink(damage, bindings.TreeBurn, _logSink),
-            storedGoodBurnConsequenceSink: new TimberbornStoredGoodBurnConsequenceSink(
-                bindings.StoredInventory, storedHazards, logSink: _logSink, burnDamageTargets: damage),
+            buildingBurnoutConsequenceSink: legacy?.Buildings,
+            structureBurnDamageRollbackSink: legacy?.Rollback,
+            burnDamageSink: legacy?.Damage,
+            cropBurnConsequenceSink: legacy?.Crops,
+            treeBurnConsequenceSink: legacy?.Trees,
+            storedGoodBurnConsequenceSink: legacy?.Storage,
             explosiveInfrastructureConsequenceSink: new TimberbornExplosiveInfrastructureConsequenceSink(
                 () => TimberbornExplosiveInfrastructureConsequenceSettings.FromSnapshot(_releaseSettings.GetSnapshot()),
                 bindings.ExplosiveInfrastructure, _logSink),
@@ -584,7 +574,6 @@ public sealed partial class TimberbornFireRuntime :
                 bindings.WaterFire, logSink: _logSink, burnDamageTargets: observedDamage),
             ashFieldSink: new TimberbornAshFieldSink(
                 observedDamage, _ashFieldService, affectedCellContaminationProvider: IsAffectedCellContaminated));
-    }
 
     private bool IsAffectedCellContaminated(int cellIndex)
     {

@@ -161,11 +161,10 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
 
         if (_simulatorFactory is not TimberbornComputeFireSimulatorFactory compute)
             throw new NotSupportedException("Owned runtime requires the complete native compute factory.");
-        var trees = TimberbornTextureTreeBurnConsequenceApi.CreateOwned(_entityRegistry, _logSink);
-        _runtime.InitializeOwned(grid, compute, CreateBindings(grid, trees), _owned);
+        _runtime.InitializeOwned(grid, compute, CreateBindings(grid), _owned);
     }
 
-    private TimberbornRuntimeBindings CreateBindings(FireGrid grid, ITimberbornTreeBurnConsequenceApi trees) => new(
+    private TimberbornLegacyBindings CreateLegacyBindings(FireGrid grid, ITimberbornTreeBurnConsequenceApi trees) => new(
         BuildingBurnout: new TimberbornPausableBuildingBurnoutConsequenceApi(grid, _blockService),
         TreeBurn: new TimberbornLegacyTreeMutationGuard(_resources, trees),
         CropBurn: new TimberbornLegacyCropMutationGuard(_resources,
@@ -179,6 +178,9 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             terrainPhysicsService: _terrainPhysicsService,
             terrainDestroyer: _terrainDestroyer),
         StoredInventory: new TimberbornStockpileStoredGoodBurnInventoryApi(grid, _blockService, _entityRegistry),
+        Shared: CreateBindings(grid));
+
+    private TimberbornRuntimeBindings CreateBindings(FireGrid grid) => new(
         BlastRadius: new TimberbornExplosionServiceBlastRadiusApi(_explosionOutcomeGatherer, _explosionService),
         ExplosiveInfrastructure: new TimberbornDynamiteExplosiveInfrastructureTargetApi(grid, _blockService),
         DetonatorSafety: new TimberbornDetonatorFireSafetyTargetApi(grid, _blockService),
@@ -204,7 +206,7 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
         // The legacy constructor repaints every leftover tree. Wait until damage
         // registration succeeds, and never do this in a world with its own burn history.
         var trees = new TimberbornTextureTreeBurnConsequenceApi(_entityRegistry, _logSink);
-        var bindings = CreateBindings(grid, trees);
+        var bindings = CreateLegacyBindings(grid, trees);
         var providers = CreateLiveWorldCellSourceProviders();
         var import = new TimberbornWorldCellImporter(providers).Import(grid);
         _logSink.Info(

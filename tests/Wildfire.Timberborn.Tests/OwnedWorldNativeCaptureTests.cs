@@ -13,7 +13,7 @@ public sealed partial class OwnedWorldAdvancementTests
     public void DamageReaderFollowsAReplacementInTheSameCell(bool saveBeforeStep)
     {
         using var f = new Fixture();
-        var reader = new TimberbornCurrentBurnDamageState(() => f.Session.Damage);
+        ITimberbornBurnDamageTargetStateProvider reader = f.Session;
         Assert.True(reader.TryGetStateForCell(3, out var tree));
 
         f.Native.Live.Remove(A);

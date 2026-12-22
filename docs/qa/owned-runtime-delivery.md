@@ -8,7 +8,9 @@ The whole dispatch excludes saves. The GPU step runs before the owned consumer a
 
 A selected resource can share a step with a material handoff: older queued inputs run first, material changes next, and one resource input last. Both receipts finish before listeners. Rejected or unreadable material receipts cannot authorize resource payment. Deferred handoffs cannot run an ordinary step past unreconciled material, and continuing construction cannot monopolize the existing four-way resource scheduler.
 
-Owned presentation skips the legacy damage, tree, crop, inventory, burnout and rollback callbacks. Shared visual effects, infrastructure, ash, alerts and field behavior consume the completed owned result. Infrastructure reads the current damage service after membership changes. Retired natural owners retain their accounting history without receiving native rehydration callbacks.
+Only the legacy importer wires damage, tree, crop, inventory, burnout and rollback callbacks into the delta consumer. It keeps its original damage service. An owned session has already applied those consequences when it delivers the result. Both paths still run visual effects, infrastructure, ash, alerts and field behavior.
+
+Infrastructure and ash read damage through the owned session. A step or save can replace the damage service when a tree, building or other owner changes. Keeping the session as the reader lets observers see the replacement and lets the old service be collected. Retired natural owners retain their accounting history without receiving native rehydration callbacks.
 
 Normal saving captures settled native membership without executing a fire step. Complete validation precedes publication of the registry, damage and consumer. GPU active cells and archives remain authoritative, including a save before the first material handoff. The next advancement replans any pending transition. An owned runtime cannot fall back to legacy or empty capture after releasing the loaded snapshot. Incomplete older owned formats remain unavailable with their saved bytes preserved.
 

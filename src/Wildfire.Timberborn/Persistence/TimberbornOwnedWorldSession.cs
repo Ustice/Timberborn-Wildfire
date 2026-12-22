@@ -4,7 +4,7 @@ using Wildfire.Timberborn.Resources;
 namespace Wildfire.Timberborn.Persistence;
 
 /// <summary>Unpublished complete owned session. The caller publishes this bundle once after native loading settles.</summary>
-public sealed partial class TimberbornOwnedWorldSession<TSimulator> : IDisposable
+public sealed partial class TimberbornOwnedWorldSession<TSimulator> : IDisposable, ITimberbornBurnDamageTargetStateProvider
     where TSimulator : class, IGpuFireSimulator, IFireSimSnapshotSimulator, IDisposable
 {
     private readonly INativeResourceMutationGuard _guard;
@@ -28,6 +28,17 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator> : IDisposabl
         _effects = effects;
         DesiredWorldCapability = desiredWorldCapability;
     }
+
+    // Publishing a replacement can change Damage on either a step or a save.
+    // Long-lived observers read through the session so they never pin the opening registry.
+    bool ITimberbornBurnDamageTargetStateProvider.TryGetStateForCell(int cellIndex, out TimberbornBurnDamageTargetState state)
+        => Damage.TryGetStateForCell(cellIndex, out state);
+
+    bool ITimberbornBurnDamageTargetStateProvider.TryGetState(TimberbornBurnDamageTargetKey targetKey, out TimberbornBurnDamageTargetState state)
+        => Damage.TryGetState(targetKey, out state);
+
+    bool ITimberbornBurnDamageTargetStateProvider.TryGetAppliedEvent(TimberbornBurnDamageTargetKey targetKey, out TimberbornBurnDamageAppliedEvent appliedEvent)
+        => Damage.TryGetAppliedEvent(targetKey, out appliedEvent);
 
     public TimberbornWildfirePersistenceSnapshot Capture(TimberbornAshFieldSnapshot ash, TimberbornBeaverFieldBehaviorSnapshot beavers)
     {

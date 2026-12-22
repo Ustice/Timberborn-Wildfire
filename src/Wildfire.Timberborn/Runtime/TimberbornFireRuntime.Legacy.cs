@@ -8,13 +8,21 @@ public sealed partial class TimberbornFireRuntime
 {
     private sealed record LegacySession(TimberbornBurnDamageService Damage, TimberbornWorldCellImportSummary Summary);
 
+    private sealed record LegacyBodySinks(
+        TimberbornBurnDamageService Damage,
+        TimberbornBuildingBurnoutConsequenceSink Buildings,
+        TimberbornStructureBurnDamageRollbackSink Rollback,
+        TimberbornCropBurnConsequenceSink Crops,
+        TimberbornTreeBurnConsequenceSink Trees,
+        TimberbornStoredGoodBurnConsequenceSink Storage);
+
     private LegacySession? _legacySession;
 
     internal void InitializeLegacy(
         FireGrid grid,
         TimberbornWorldCellImportResult import,
         ITimberbornFireSimulatorFactory simulatorFactory,
-        TimberbornRuntimeBindings bindings,
+        TimberbornLegacyBindings bindings,
         TimberbornBurnDamageService damage)
     {
         if (InitializationState != TimberbornRuntimeInitializationState.Initializing || _fireSystem is not null)
@@ -28,11 +36,19 @@ public sealed partial class TimberbornFireRuntime
         TimberbornCompatibilityRuntimeGate.ThrowIfRequiredProbesFailed(_compatibilityReport, _logSink);
         TimberbornQueuedFireSimHeatPulseSink heatPulseSink = new(grid);
         TimberbornQueuedStoredGoodContaminationPulseSink contaminationPulseSink = new(grid);
+        var hazards = CreateStoredHazards(grid, bindings.Shared.BlastRadius, heatPulseSink, contaminationPulseSink);
+        var bodies = new LegacyBodySinks(
+            damage,
+            new(bindings.BuildingBurnout),
+            new(bindings.StructureRollback, logSink: _logSink, burnDamageTargets: damage),
+            new(damage, bindings.CropBurn),
+            new(damage, bindings.TreeBurn, _logSink),
+            new(bindings.StoredInventory, hazards, logSink: _logSink, burnDamageTargets: damage));
         TimberbornFireSystem fireSystem = new(
             simulatorFactory,
             new TimberbornFireCellMapper(),
             _logSink,
-            CreateDeltaConsumerSinks(bindings, damage, grid, heatPulseSink, contaminationPulseSink));
+            CreateDeltaConsumerSinks(bindings.Shared, damage, bodies));
         TimberbornGpuIndirectFireRenderer? renderer = null;
         _initializingGrid = grid;
         try
@@ -71,7 +87,7 @@ public sealed partial class TimberbornFireRuntime
 
             // Commit only after every setup/restore operation has completed. All
             // access and dispatch remain gated by lifecycle Ready until we return.
-            _bindings = bindings;
+            _bindings = bindings.Shared;
             _legacySession = new(damage, import.Summary);
             _fireSystem = fireSystem;
             _gpuIndirectRenderer = renderer;

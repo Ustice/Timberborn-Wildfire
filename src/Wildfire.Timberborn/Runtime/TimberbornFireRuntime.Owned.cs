@@ -31,9 +31,7 @@ public sealed partial class TimberbornFireRuntime
         var heat = new TimberbornQueuedFireSimHeatPulseSink(grid);
         var contamination = new TimberbornQueuedStoredGoodContaminationPulseSink(grid);
         var blasts = new OwnedBlastQueue(bindings.BlastRadius, _resources.RequireDispatchInProgress);
-        var hazards = new TimberbornStoredGoodHazardConsequenceSink(grid,
-            () => TimberbornExplosiveInfrastructureConsequenceSettings.FromSnapshot(_releaseSettings.GetSnapshot()),
-            blasts, heat, contamination);
+        var hazards = CreateStoredHazards(grid, blasts, heat, contamination);
         var textures = new TimberbornRuntimeBurnedTextureDeriver(_logSink) { Atlas = _structureAtlas };
         var native = dependencies.CreateEffects(hazards, _logSink, textures, FlareOil);
         TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>? owned = null;
@@ -52,10 +50,9 @@ public sealed partial class TimberbornFireRuntime
                 : TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareNativeRestore(saved,
                     factory.PrepareOwned, dependencies.Capture.CaptureForLifecycleDuringScope, native.Effects, _resources);
             var session = owned;
-            var currentDamage = new TimberbornCurrentBurnDamageState(() => session.Damage);
             system = TimberbornFireSystem.CreateOwned(session.Simulator,
                 () => AdvanceOwnedRuntime(session, dependencies, native.Structures, blasts), _logSink,
-                CreateDeltaConsumerSinks(bindings, session.Damage, grid, heat, contamination, currentDamage));
+                CreateDeltaConsumerSinks(bindings, session));
             var dispatcher = new TimberbornFixedCadenceFireDispatcher(system, TimberbornFireCadence.Default, _logSink, IsAutoDispatchEnabled);
             if (_savedFirePhase is { } ticks) dispatcher.RestorePhase(TimeSpan.FromTicks(ticks));
             // Native material reconciliation supplies births/retirements; legacy cell clearing
