@@ -390,6 +390,11 @@ Run `bun scripts/qa/season/play.ts midgame` to watch the end of the temperate se
 
 Use `python3 -B scripts/qa/season/midgame.py NEW_FOLDER --compare OLD_FOLDER` for aligned saved fields and timings. When packed cells differ, the comparison also lists up to eight affected owner locations and the native blocks present at the same base coordinates in each save. A cut remnant can still exist after its fire ownership ends. This is diagnostic context only. A cell can appear at two locations if its owner moved, and changes without an identifiable owner have no location in that list.
 
+Before launching either trial on Experimental, set
+`WILDFIRE_QA_BRANCH=experimental` and point `WILDFIRE_QA_PACKAGE` at the
+extracted Wildfire folder for that run. The comparison requires the Steam
+build receipt recorded at launch.
+
 For an adapter refactor, run
 `python3 -B scripts/qa/season/compare_import.py CONTROL_FOLDER CANDIDATE_FOLDER`
 on two archived ordinary midgame runs of the same player kit. Only the

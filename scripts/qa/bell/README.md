@@ -11,6 +11,11 @@ The trials use the private, checksum-pinned [staffed settlement with one burning
 
 ## Compare an adapter change on the legacy save
 
+Before launching either trial on Experimental, set
+`WILDFIRE_QA_BRANCH=experimental` and point `WILDFIRE_QA_PACKAGE` at the
+extracted Wildfire folder for that run. The comparison requires the Steam
+build receipt recorded at launch.
+
 Run `python3 -B scripts/qa/bell/compare_legacy.py CONTROL_FOLDER CANDIDATE_FOLDER`
 on two completed `observe` trials. Use the same player kit with only
 `Scripts/Wildfire.Timberborn.dll` replaced for the second run. Each trial

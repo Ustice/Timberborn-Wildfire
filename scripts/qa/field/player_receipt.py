@@ -44,7 +44,11 @@ def check_package(folder, observer, receipt="player-package.json"):
 
 def check_build(folder, log):
     """Match Steam's record to the branch, save and versions actually loaded."""
-    info = json.loads((folder / "steam-build.json").read_text())
+    receipt = folder / "steam-build.json"
+    if not receipt.is_file():
+        raise ValueError(f"{folder.name} lacks a Steam build receipt. Set WILDFIRE_QA_BRANCH to the "
+                         "installed branch (experimental or public) before launching the trial.")
+    info = json.loads(receipt.read_text())
     journal = json.loads((folder / "completed-lock/lock.json").read_text())
     branch = info["branch"]
     if branch not in ("public", "experimental") or journal.get("branch") != branch:

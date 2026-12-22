@@ -5,7 +5,7 @@ import zipfile
 from pathlib import Path
 
 from check import check_player, require
-from midgame import audit, block_site
+from midgame import audit, block_site, report_fields
 from owned_grid import checkpoint
 from player_receipt import adapter_run, compare_adapters
 
@@ -84,7 +84,13 @@ def compare(control, candidate):
     before, left = observe(control, candidate=False)
     after, right = observe(candidate, candidate=True)
     original, revised = compare_adapters(left, right)
-    compare_fields(before, after)
+    try:
+        compare_fields(before, after)
+    except ValueError:
+        for a, b in zip(before, after, strict=True):
+            if a.cells != b.cells or a.air != b.air:
+                report_fields(a, b)
+        raise
     print("Owned first import matched", original, revised)
 
 

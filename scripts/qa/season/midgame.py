@@ -121,6 +121,9 @@ def native_sites(before, after, changed):
             facts = [entity["Template"]]
             if parts.get("LivingNaturalResource", {}).get("IsDead"):
                 facts.append("dead")
+            dying = parts.get("ContaminatedNaturalResource", {}).get("DyingProgress")
+            if dying is not None:
+                facts.append(f"contamination progress={dying:.1%}")
             if "GrowthProgress" in parts.get("Growable", {}):
                 facts.append(f'growth={parts["Growable"]["GrowthProgress"]:.4f}')
             cut = parts.get("Yielder:Cuttable", {}).get("Yield")
@@ -133,6 +136,22 @@ def native_sites(before, after, changed):
     return [(site, len(sites[site]), sorted(left[site]), sorted(right[site])) for site in sorted(sites)]
 
 
+def report_fields(a, b):
+    changes = {i: x ^ y for i, (x, y) in enumerate(zip(a.cells, b.cells, strict=True)) if x != y}
+    print("day", a.day, "changed cells", len(changes), "of", len(a.cells),
+          "material", sum(bool(bits & 0x130f) for bits in changes.values()),
+          "wetness", sum(bool(bits & 0x0c00) for bits in changes.values()),
+          "heat or burning", sum(bool(bits & 0xe0f0) for bits in changes.values()),
+          "transport", sum(x != y for x, y in zip(a.air, b.air, strict=True)))
+    if changes:
+        left, right = checkpoint(a.path), checkpoint(b.path)
+        sites = native_sites(left, right, changes)
+        print("Changed owner sites", len(sites), "companion equal", left[1].companion == right[1].companion,
+              "pending equal", left[1].pending == right[1].pending)
+        for site, count, first_site, last_site in sites[:8]:
+            print("  Base", site, "changed cells", count, first_site, "->", last_site)
+
+
 def compare(before, after):
     old, first, old_pace = before
     new, second, new_pace = after
@@ -143,21 +162,9 @@ def compare(before, after):
     for a, b in zip(old, new, strict=True):
         require(a.time == b.time and (a.tick * 10_000_000 + a.phase) * old_pace ==
                 (b.tick * 10_000_000 + b.phase) * new_pace, "Misaligned checkpoints")
-        changes = {i: x ^ y for i, (x, y) in enumerate(zip(a.cells, b.cells, strict=True)) if x != y}
-        print("day", a.day, "changed cells", len(changes), "of", len(a.cells),
-              "material", sum(bool(bits & 0x130f) for bits in changes.values()),
-              "wetness", sum(bool(bits & 0x0c00) for bits in changes.values()),
-              "heat or burning", sum(bool(bits & 0xe0f0) for bits in changes.values()),
-              "transport", sum(x != y for x, y in zip(a.air, b.air)))
-        if changes:
-            left, right = checkpoint(a.path), checkpoint(b.path)
-            sites = native_sites(left, right, changes)
-            print("Changed owner sites", len(sites), "companion equal", left[1].companion == right[1].companion,
-                  "pending equal", left[1].pending == right[1].pending)
-            for site, count, first_site, last_site in sites[:8]:
-                print("  Base", site, "changed cells", count, first_site, "->", last_site)
+        report_fields(a, b)
         if a.day == 452:
-            require(not changes and a.air == b.air, "Opening fields differ")
+            require(a.cells == b.cells and a.air == b.air, "Opening fields differ")
 
 
 if __name__ == "__main__":

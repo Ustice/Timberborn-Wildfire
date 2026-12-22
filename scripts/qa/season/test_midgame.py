@@ -26,6 +26,17 @@ class SiteTests(unittest.TestCase):
         self.assertEqual(native_sites(old, new, [0, 1, 2]),
                          [((3, 8, 0), 2, ["Pine dead Log=0"], ["Pine growth=0.1250"])])
 
+    def test_identifies_the_dead_crop_when_only_one_colony_has_cleared_it(self):
+        wheat = dict(Template="Wheat", Components={
+            "BlockObject": {"Coordinates": dict(X=45, Y=60, Z=5)},
+            "LivingNaturalResource": {"IsDead": True},
+            "ContaminatedNaturalResource": {"DyingProgress": 1.0},
+        })
+        standing = save((1,), crop=wheat)
+        standing[1].entities[1] = "crop"
+        self.assertEqual(native_sites(save((0,)), standing, [0]),
+                         [((45, 60, 5), 1, [], ["Wheat dead contamination progress=100.0%"])])
+
     def test_changed_site_is_reported_once_per_base_even_when_target_number_is_reused(self):
         old = save((1, 1), pine=tree(3))
         new = save((1, 1), pine=tree(6))
