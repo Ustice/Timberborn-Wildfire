@@ -526,7 +526,7 @@ public sealed class TimberbornAshFieldServiceTests
     }
 
     [Fact]
-    public void FertileAshCollectionDepletesOnlyCollectedFertileCells()
+    public void FertileAshCollectionReportsPartialPickupWithoutChangingTheReadModel()
     {
         TimberbornAshFieldService service = new();
         SyncAsh(
@@ -554,7 +554,7 @@ public sealed class TimberbornAshFieldServiceTests
     }
 
     [Fact]
-    public void FertileAshCollectionRemovesFullyCollectedCell()
+    public void FertileAshCollectionReportsDepletionWithoutChangingTheReadModel()
     {
         TimberbornAshFieldService service = new();
         SyncAsh(

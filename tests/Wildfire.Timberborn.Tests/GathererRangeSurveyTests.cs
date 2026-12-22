@@ -11,6 +11,28 @@ public sealed class GathererRangeSurveyTests
         TimberbornGathererPostFertileAshCollectionAdapter.Nearest(Grid, (20, 20, 16), cells);
 
     [Fact]
+    public void SurveyCountsOnlyTheLooseLayerAndKeepsTheLastSampleIfFlagLookupFails()
+    {
+        var soil = new TimberbornAshFieldEntry(7, WildfireAshQuality.Fertile, 3,
+            TimberbornAshSourceKind.WorkedSoil, 0, 0, TimberbornAshFieldEntry.CurrentPersistenceVersion);
+        var entries = new Dictionary<int, TimberbornAshFieldEntry> { [7] = soil };
+        bool available = true;
+        var survey = new GathererRangeSurvey(deposits =>
+        {
+            if (!available) throw new InvalidOperationException();
+            Assert.Equal(new Candidate(7, 2), Assert.Single(deposits));
+            return (3, 2);
+        });
+        survey.Sample(entries);
+        Assert.Equal(new GathererRange(3, 1, 2, 0), survey.Last);
+
+        available = false;
+        entries[8] = soil with { CellIndex = 8, Quality = WildfireAshQuality.Tainted };
+        Assert.Throws<InvalidOperationException>(() => survey.Sample(entries));
+        Assert.Equal(new GathererRange(3, 1, 2, 0), survey.Last);
+    }
+
+    [Fact]
     public void RangeEstimateIncludesTheBoundaryAndCountsHeight()
     {
         var edge = new Candidate(Grid.ToIndex(20, 20, 32), 2);

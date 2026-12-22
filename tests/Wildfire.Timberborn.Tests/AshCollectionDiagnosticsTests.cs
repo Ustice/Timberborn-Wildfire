@@ -71,26 +71,26 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
             Add(2, WildfireAshQuality.Spent);
             Add(3, WildfireAshQuality.Tainted);
 
-            var adapter = Proxy("Ash.ITimberbornFertileAshCollectionAdapter", (_, args) =>
+            SetSurvey(deposits =>
             {
                 Surveys++;
-                Assert.Single((IEnumerable)args[1]!);
-                return New("Ash.TimberbornFertileAshCollectionAdapterResult", FlagsInRange, 1, FlagsInRange, 0,
-                    Array.CreateInstance(M("Ash.TimberbornFertileAshCollectedCell"), 0));
+                Assert.Single(deposits);
+                return (FlagsInRange, FlagsInRange);
             });
-            Set(_runtime, "_gathererSurvey", New("Ash.TimberbornFertileAshCollectionService", adapter,
-                type.GetField("_logSink", Flags)!.GetValue(_runtime)));
         }
+
+        private void SetSurvey(Func<IEnumerable, (int Total, int Nearby)> countFlags) =>
+            Set(_runtime, "_gathererSurvey", New("Qa.GathererRangeSurvey", countFlags));
 
         internal int ReadGathererCount() => ReadSurvey().Posts;
 
         internal (int Posts, int Deposits, int Nearby, int Skipped, int Goods) ReadSurvey()
         {
             var snapshot = Call(_runtime, "ReadAsh", 1u)!;
-            var summary = snapshot.GetType().GetProperty("Collection")!.GetValue(snapshot)!;
+            var summary = snapshot.GetType().GetProperty("Gatherers")!.GetValue(snapshot)!;
             int Read(string name) => (int)summary.GetType().GetProperty(name)!.GetValue(summary)!;
-            return (Read("GathererPostCount"), Read("CandidateCellCount"), Read("ReachableCellCount"),
-                Read("SkippedTaintedOrSpentCellCount"), (int)snapshot.GetType().GetProperty("CollectedGoods")!.GetValue(snapshot)!);
+            return (Read("Flags"), Read("Deposits"), Read("FlagsNearAsh"),
+                Read("SkippedTaintedOrSpent"), (int)snapshot.GetType().GetProperty("CollectedGoods")!.GetValue(snapshot)!);
         }
     }
 }

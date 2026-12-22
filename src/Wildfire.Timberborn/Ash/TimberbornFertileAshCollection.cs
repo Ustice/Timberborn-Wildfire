@@ -1,4 +1,5 @@
 using Wildfire.Core;
+using Candidate = Wildfire.Timberborn.Ash.TimberbornFertileAshCollectionCandidate;
 
 namespace Wildfire.Timberborn.Ash;
 
@@ -66,6 +67,28 @@ public sealed class UnavailableTimberbornFertileAshCollectionAdapter : ITimberbo
     }
 }
 
+internal static class FertileAshCandidates
+{
+    internal static (IReadOnlyList<Candidate> Cells, int Skipped) Select(
+        IReadOnlyDictionary<int, TimberbornAshFieldEntry> entries)
+    {
+        List<Candidate>? cells = null;
+        int skipped = 0;
+        foreach (var entry in entries.Values)
+        {
+            if (entry.Quality is WildfireAshQuality.Spent or WildfireAshQuality.Tainted) skipped++;
+            if (entry.Quality != WildfireAshQuality.Fertile || entry.IsActiveSource) continue;
+            int loose = entry.LooseStrength;
+            if (loose <= 0) continue;
+
+            cells ??= new();
+            cells.Add(new(entry.CellIndex, loose));
+        }
+
+        return (cells is null ? Array.Empty<Candidate>() : cells, skipped);
+    }
+}
+
 public sealed class TimberbornFertileAshCollectionService
 {
     public const int StrengthPerGood = 1;
@@ -94,15 +117,8 @@ public sealed class TimberbornFertileAshCollectionService
             throw new ArgumentNullException(nameof(ashFieldService));
         }
 
-        int skippedTaintedOrSpent = ashFieldService.Entries.Values
-            .Count(static entry => entry.Quality is WildfireAshQuality.Spent or WildfireAshQuality.Tainted);
-        TimberbornFertileAshCollectionCandidate[] candidates = ashFieldService.Entries.Values
-            .Where(static entry => entry.Quality == WildfireAshQuality.Fertile &&
-                entry.LooseStrength > 0 &&
-                !entry.IsActiveSource)
-            .Select(static entry => new TimberbornFertileAshCollectionCandidate(entry.CellIndex, entry.LooseStrength))
-            .ToArray();
-        TimberbornFertileAshCollectionAdapterResult adapterResult = candidates.Length == 0
+        var (candidates, skippedTaintedOrSpent) = FertileAshCandidates.Select(ashFieldService.Entries);
+        TimberbornFertileAshCollectionAdapterResult adapterResult = candidates.Count == 0
             ? new TimberbornFertileAshCollectionAdapterResult(
                 GathererPostCount: 0,
                 CandidateCellCount: 0,
@@ -110,19 +126,21 @@ public sealed class TimberbornFertileAshCollectionService
                 CollectedGoodCount: 0,
                 CollectedCells: Array.Empty<TimberbornFertileAshCollectedCell>())
             : _adapter.Collect(tick, candidates);
-        TimberbornAshFieldCollectionRemoval[] removals = adapterResult.CollectedCells
-            .Select(cell =>
-            {
-                onCollectedCell?.Invoke(cell);
-                return ashFieldService.CalculateCollectedFertileStrengthRemoval(cell.CellIndex, cell.StrengthToRemove);
-            })
-            .ToArray();
+
+        int depleted = 0;
+        foreach (var cell in adapterResult.CollectedCells)
+        {
+            onCollectedCell?.Invoke(cell);
+            var removal = ashFieldService.CalculateCollectedFertileStrengthRemoval(cell.CellIndex, cell.StrengthToRemove);
+            if (removal.RemovedEntry) depleted++;
+        }
+
         LastSummary = new TimberbornFertileAshCollectionSummary(
             GathererPostCount: adapterResult.GathererPostCount,
             CandidateCellCount: adapterResult.CandidateCellCount,
             ReachableCellCount: adapterResult.ReachableCellCount,
             CollectedGoodCount: adapterResult.CollectedGoodCount,
-            DepletedAshCellCount: removals.Count(static removal => removal.RemovedEntry),
+            DepletedAshCellCount: depleted,
             SkippedTaintedOrSpentCellCount: skippedTaintedOrSpent);
 
         if (LastSummary.GathererPostCount > 0 ||

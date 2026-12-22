@@ -17,12 +17,12 @@ internal readonly record struct AshSnapshot(
     int Entries,
     TimberbornTaintedAshSoilPoisoningSummary Soil,
     TimberbornAshWaterWashoutSummary Washout,
-    TimberbornFertileAshCollectionSummary Collection,
+    GathererRange Gatherers,
     int CollectedGoods);
 
 public sealed partial class TimberbornFireRuntime
 {
-    private TimberbornFertileAshCollectionService? _gathererSurvey;
+    private GathererRangeSurvey? _gathererSurvey;
 
     internal TimberbornFireSystem? FireSystem => _fireSystem;
     internal TimberbornFireSystem? ReadySystem =>
@@ -48,7 +48,7 @@ public sealed partial class TimberbornFireRuntime
         SyncAshReadModelFromSimulator(tick);
         if (!TimberbornStepLog.Enabled) SurveyGathererRange(tick);
         return new(_ashFieldService.LastSummary, _ashFieldService.Entries.Count, AshSoilSummary,
-            _ashWaterWashoutSummary, _gathererSurvey?.LastSummary ?? TimberbornFertileAshCollectionSummary.Empty,
+            _ashWaterWashoutSummary, _gathererSurvey?.Last ?? default,
             _resources.LastAshReceipt is { RequiredContamination: 0 } clean ? clean.Collected : 0);
     }
 
@@ -59,9 +59,10 @@ public sealed partial class TimberbornFireRuntime
     {
         try
         {
-            _gathererSurvey ??= new TimberbornFertileAshCollectionService(
-                new TimberbornGathererPostFertileAshCollectionAdapter(_entityRegistry, CurrentGrid), _logSink);
-            _gathererSurvey.Apply(tick, _ashFieldService);
+            _gathererSurvey ??= new GathererRangeSurvey(
+                new TimberbornGathererPostFertileAshCollectionAdapter(_entityRegistry, CurrentGrid).CountFlags);
+            _gathererSurvey.Sample(_ashFieldService.Entries);
+            if (_gathererSurvey.Last.Deposits > 0) _logSink.StepInfo(_gathererSurvey.Last.ToLogToken(tick));
         }
         catch (Exception exception)
         {

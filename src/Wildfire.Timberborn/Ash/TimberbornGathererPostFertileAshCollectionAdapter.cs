@@ -28,6 +28,17 @@ public sealed class TimberbornGathererPostFertileAshCollectionAdapter : ITimberb
         uint tick, IReadOnlyList<TimberbornFertileAshCollectionCandidate> candidates)
     {
         if (candidates is null) throw new ArgumentNullException(nameof(candidates));
+        var (total, nearby) = CountFlags(candidates);
+        return new TimberbornFertileAshCollectionAdapterResult(
+            GathererPostCount: total,
+            CandidateCellCount: candidates.Count,
+            ReachableCellCount: nearby,
+            CollectedGoodCount: 0,
+            CollectedCells: Array.Empty<TimberbornFertileAshCollectedCell>());
+    }
+
+    internal (int Total, int Nearby) CountFlags(IReadOnlyList<TimberbornFertileAshCollectionCandidate> candidates)
+    {
         var grid = _gridProvider() ?? throw new InvalidOperationException("Fertile ash collection grid is unavailable.");
         var flags = FlagCenters();
         int nearby = 0;
@@ -36,13 +47,7 @@ public sealed class TimberbornGathererPostFertileAshCollectionAdapter : ITimberb
             if (Nearest(grid, center, candidates) is { Strength: >= TimberbornFertileAshCollectionService.StrengthPerGood })
                 nearby++;
         }
-
-        return new TimberbornFertileAshCollectionAdapterResult(
-            GathererPostCount: flags.Count,
-            CandidateCellCount: candidates.Count,
-            ReachableCellCount: nearby,
-            CollectedGoodCount: 0,
-            CollectedCells: Array.Empty<TimberbornFertileAshCollectedCell>());
+        return (flags.Count, nearby);
     }
 
     private List<(int X, int Y, int Z)> FlagCenters()
