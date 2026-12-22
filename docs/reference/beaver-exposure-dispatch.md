@@ -18,6 +18,12 @@ Only successful applications spend the budget. This includes `NoOp` when it adva
 
 The worker-speed actuator declines heat actions. For mixed exposure, the [dispatcher](../../src/Wildfire.Timberborn/Beavers/TimberbornBeaverFieldBehaviorDispatcher.cs) can then apply smoke once under the same budget and cooldown. This fallback requires an explicit unsupported result, which guarantees that nothing changed. Failed delivery stops the batch. [Native smoke delivery](../qa/smoke-native-delivery.md) covers callback failures and the save guard.
 
+## Reading the counters
+
+[Exposure metrics](../../src/Wildfire.Timberborn/Beavers/BeaverExposureMetrics.cs) record an observation before calling the actuator. The callback can see that observation immediately. Dose, penalties and recovery advance only after successful delivery. The first clean sample releases the work penalty. Later clean samples can still reduce the dose. Clearing the dispatcher resets these counts and keeps the lifetime totals for saves and loads.
+
+[Step traces](../../src/Wildfire.Timberborn/Beavers/BeaverExposureTrace.cs) format the sample and dispatch summaries in diagnostic builds. Player builds skip taking a counter snapshot for those messages. The explicit per-resident sampling option works independently.
+
 `DecisionsEvaluated` includes cooling and deferred candidates. `UnsupportedDecisions` counts final unsupported outcomes. A successful smoke fallback counts as smoke. The legacy `FireHeatActiveFlameContacts` diagnostic estimates nearby flames from the neighborhood maximum. [Flame injuries](../../src/Wildfire.Timberborn/Beavers/BeaverFlameInjuries.cs) use direct contact separately.
 
 [Batch tests](../../tests/Wildfire.Timberborn.Tests/BeaverExposureBatchTests.cs) cover missing and duplicate observations, nested dispatch, tick zero and snapshot ownership. [Capability tests](../../tests/Wildfire.Timberborn.Tests/TimberbornBeaverUnsupportedDispatchTests.cs) exercise mixed hazards and 130 residents competing for a bounded number of decisions across cooldown and reload.
