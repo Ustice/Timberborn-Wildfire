@@ -1,11 +1,11 @@
-using System.Reflection;
 using Wildfire.Core;
 using Wildfire.Timberborn.Resources;
 using F = Wildfire.Timberborn.Tests.OwnedConsequenceBatchTests.Fixture;
 
 namespace Wildfire.Timberborn.Tests;
 
-public sealed class OwnedRuntimeStepDeliveryTests
+public sealed class OwnedRuntimeStepDeliveryTests(NativeRuntimeContracts<OwnedRuntimeStepDeliveryTests> contracts)
+    : IClassFixture<NativeRuntimeContracts<OwnedRuntimeStepDeliveryTests>>
 {
     private static readonly Guid Tree = new("00000000-0000-0000-0000-000000000001");
 
@@ -15,14 +15,7 @@ public sealed class OwnedRuntimeStepDeliveryTests
     [InlineData(nameof(FailedCompletedStepsCannotSaveOrReplay))]
     [InlineData(nameof(DeliveryFailureCannotMasqueradeAsNotApplied))]
     [InlineData(nameof(WrongGuardAndMissingDispatchRejectBeforeStep))]
-    public void RuntimeDeliveryContract(string method)
-    {
-        using var native = new NativeManagedTestContext();
-        native.LoadMod();
-        var assembly = native.LoadFromAssemblyPath(typeof(OwnedRuntimeStepDeliveryTests).Assembly.Location);
-        assembly.GetType(typeof(OwnedRuntimeStepDeliveryTests).FullName!)!
-            .GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
-    }
+    public void RuntimeDeliveryContract(string method) => contracts.Run(method);
 
     private static void PaidWaterStepAndConsequencesShareSaveExclusion()
     {

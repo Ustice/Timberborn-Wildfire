@@ -1,4 +1,3 @@
-using System.Reflection;
 using Wildfire.Core;
 using Wildfire.Timberborn.Runtime;
 
@@ -11,13 +10,7 @@ public sealed partial class OwnedWorldAdvancementTests
     [InlineData(nameof(FireSystemPublishesOwnedDamageAndPaidWaterAtTheSavedTick))]
     [InlineData(nameof(FireSystemCannotBypassDeferredMaterialWithAnExplicitResourceStep))]
     [InlineData(nameof(FireSystemPresentationFailureInvalidatesCompletedOwnedDispatch))]
-    public void OwnedFireSystemContract(string method)
-    {
-        using var native = new NativeManagedTestContext(); native.LoadMod();
-        var assembly = native.LoadFromAssemblyPath(typeof(OwnedWorldAdvancementTests).Assembly.Location);
-        assembly.GetType(typeof(OwnedWorldAdvancementTests).FullName!)!
-            .GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
-    }
+    public void OwnedFireSystemContract(string method) => contracts.Run(method);
 
     private static TimberbornFireSystem OwnedSystem(RuntimeFixture f, TimberbornFireDeltaConsumerSinks? sinks = null)
     {

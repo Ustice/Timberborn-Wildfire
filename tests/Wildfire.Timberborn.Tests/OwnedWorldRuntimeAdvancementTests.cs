@@ -1,4 +1,3 @@
-using System.Reflection;
 using Wildfire.Core;
 using Wildfire.Timberborn.Consequences;
 using Wildfire.Timberborn.Persistence;
@@ -6,7 +5,8 @@ using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.Tests;
 
-public sealed partial class OwnedWorldAdvancementTests
+public sealed partial class OwnedWorldAdvancementTests(NativeRuntimeContracts<OwnedWorldAdvancementTests> contracts)
+    : IClassFixture<NativeRuntimeContracts<OwnedWorldAdvancementTests>>
 {
     [Theory]
     [InlineData(nameof(RuntimeHandoffPreservesPendingWaterAndSpentMaterial))]
@@ -22,13 +22,7 @@ public sealed partial class OwnedWorldAdvancementTests
     [InlineData(nameof(RuntimeLayoutReuseKeepsPaidResourceDispatch))]
     [InlineData(nameof(RuntimeScopedReadValidatesBeforePublicationAndPayment))]
     [InlineData(nameof(RuntimePlanningCheckpointRejectsInputsQueuedDuringValidation))]
-    public void RuntimeAdvancementContract(string method)
-    {
-        using var native = new NativeManagedTestContext(); native.LoadMod();
-        var assembly = native.LoadFromAssemblyPath(typeof(OwnedWorldAdvancementTests).Assembly.Location);
-        assembly.GetType(typeof(OwnedWorldAdvancementTests).FullName!)!
-            .GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
-    }
+    public void RuntimeAdvancementContract(string method) => contracts.Run(method);
 
     private static void RuntimeHandoffPreservesPendingWaterAndSpentMaterial()
     {
