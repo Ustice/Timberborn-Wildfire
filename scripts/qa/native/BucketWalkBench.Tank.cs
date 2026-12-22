@@ -172,6 +172,7 @@ internal sealed partial class BucketWalkBench
             Require(crews.TryOffer(workplace, actor), $"No offer after opening space: {bell.Standby}");
             return;
         }
+        CheckTankQueue(pending: true);
         bell.AllowTankWater = false;
         Require(!crews.IsArmedAt(workplace) && !crews.TryOffer(workplace, actor), "Accepted revoked offer");
         bell.AllowTankWater = true;
@@ -184,6 +185,20 @@ internal sealed partial class BucketWalkBench
         Require(crews.Observe(bell).FetchingTank, "Panel missed tank pickup");
         Require(actor.PendingTank == tank && actor.PendingIntake == null && !actor.HasReservations &&
             tank.UnreservedAmountInStock("Water") == 30, "Claimed water before arrival");
+    }
+
+    // Ask the coverage planner if another volunteer can draw. At 16/30,
+    // exactly one bucket is available above the settlement reserve.
+    private void CheckTankQueue(bool pending)
+    {
+        bool CanDraw() => bell.Mobilization.WaterAccess(bell, bell.Access.Accesses[0]).Contains(tankDoor);
+        var held = new GoodAmount("Water", tank.UnreservedAmountInStock("Water") - 17);
+        tank.ReserveStock(held);
+        Require(CanDraw(), "Double counted the first bucket at 17/30");
+        tank.ReserveStock(WardenEquipment.Bucket);
+        Require(CanDraw() == !pending, $"Wrong spare water at 16/30 with pending={pending}");
+        tank.UnreserveStock(WardenEquipment.Bucket);
+        tank.UnreserveStock(held);
     }
 
     private void Fetch()
@@ -363,6 +378,7 @@ internal sealed partial class BucketWalkBench
             worker.Fetch();
             Require(worker.actor.Phase == BorrowedDutyPhase.FetchingWater && worker.bucket.IsEmpty, "Not fetching");
             worker.CheckAssignment(BucketDuty.Fetch);
+            worker.CheckTankQueue(pending: true);
             worker.Save(outbound);
             Debug.Log("BENCH tank backup offer only by consent, saved en route");
             return;
@@ -377,11 +393,13 @@ internal sealed partial class BucketWalkBench
             using var worker = new BucketWalkBench(ReadWorld(outbound), backup: true);
             worker.CheckAssignment(BucketDuty.Fetch);
             Require(worker.bell.AllowTankWater && worker.actor.PendingTank == worker.tank, "Lost permission or tank");
+            worker.CheckTankQueue(pending: true);
             worker.ReachSupply();
             Require(worker.actor.Phase == BorrowedDutyPhase.ApproachingFire && worker.bucket.AmountInStock("Water") == 1 &&
                 worker.tank.AmountInStock("Water") == 29 && worker.actor.PendingTank == null && !worker.bell.Mobilization.Observe(worker.bell).FetchingTank,
                 $"Failed to collect, {worker.actor.Phase} {worker.actor.WaterAbortReason}");
             worker.CheckAssignment(BucketDuty.Deliver);
+            worker.CheckTankQueue(pending: false);
             worker.Save(loaded);
             worker.Walk(2);
             Debug.Log("BENCH tank backup collected and spent once after restart");
@@ -397,6 +415,7 @@ internal sealed partial class BucketWalkBench
         }
         using var resumed = new BucketWalkBench(ReadWorld(loaded), backup: true);
         resumed.CheckAssignment(BucketDuty.Deliver);
+        resumed.CheckTankQueue(pending: false);
         resumed.bell.AllowTankWater = false;
         resumed.Walk(1);
         Require(resumed.tank.AmountInStock("Water") == 29, "Loaded worker withdrew twice");

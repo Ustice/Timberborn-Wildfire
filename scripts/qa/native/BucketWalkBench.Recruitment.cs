@@ -92,6 +92,9 @@ internal sealed partial class BucketWalkBench
         using var pond = new WaterBench(depth, 0);
         using var shore = new BucketWalkBench(pond: pond, competing: calls, backup: backup);
         Require(shore.actor.PendingTank == null, "A shore volunteer was sent to the tank");
+        var bank = shore.bell.Mobilization.SurveyBank(shore.bell);
+        Require(bank?.Pickup.HasValue == (depth >= .2f * (calls + 1)),
+            "Shore survey lost track of pending calls after one volunteer accepted");
         shore.ReachSupply();
         pond.CompleteDemand();
         pond.CompleteDemand();

@@ -6,6 +6,8 @@ Run `bun scripts/qa/native/check.ts` on the development Mac with Timberborn and 
 
 By default the bench builds the project from source. To exercise a trusted extracted player build instead, set `WILDFIRE_QA_PACKAGE` to the folder containing `manifest.json`. The bench validates the folder, compiles against both supplied DLLs and checks the build copies byte for byte before opening Unity. Each editor process checks where both assemblies actually loaded. Unset the variable to return to source builds.
 
+For a numbered playtest, use the bench at the matching commit. Set `WILDFIRE_PLAYTEST_BUILD` to the fourth component of the manifest version alongside `WILDFIRE_QA_PACKAGE`. The package check verifies that version before launching Unity.
+
 ## Building damage
 
 With a Mac package, the first editor process uses Metal. It imports the packaged Fire Bell and Warden station, loads the char shader from the effects bundle and exercises the real structure closure service. The fixture supplies the registry, status toggles and one 1024-square stand-in atlas. The original game textures and environment shader stay in the game.
@@ -39,6 +41,8 @@ The [volunteer check](VolunteerBench.cs) gives two workers the same employer and
 The same bench stages three empty walks home at one bell and a fourth worker with a full bucket. It calls the workers’ post-initialization hooks before any movement. The fourth worker must wait until Timberborn releases a runner. Another bell cannot claim one of those three workers. The panel checks use the same hooks to add and release their runner.
 
 [The tank trip](BucketWalkBench.Tank.cs) checks the same workplace query and the selected beaver's status before and after loading both the empty trip and the paid delivery. A cancelled empty trip shows a return until the worker stops. A recalled carrier waiting with a full bucket shows that water on the beaver and clears the workplace count. These editor checks read the game components. Use the [workplace review](../bell/README.md#follow-a-worker-from-the-workplace) for the rendered panel and its button.
+
+The [shore survey](BucketWalkBench.Recruitment.cs) checks how much water is available to the next workplace after one volunteer accepts. For tank backup, the coverage planner must see exactly one expected withdrawal while an offer is open, on the walk and immediately after loading the walk. With a capacity of 30, a second worker can use the tank at 17 unreserved units and must wait at 16. After pickup, 16 is enough again, including on reload.
 
 The [gear check](GearBench.cs) uses Timberborn’s behavior manager to exercise every active Warden phase. After an interruption the old phase must stop granting protection. An active tank return restores it, but a regular bucket, idle tank or dead worker cannot. There is no renderer or camera in the check.
 
