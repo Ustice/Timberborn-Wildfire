@@ -173,15 +173,28 @@ internal sealed partial class BucketWalkBench
             return;
         }
         CheckTankQueue(pending: true);
+        var trial = new BorrowedDutyFixture(resources);
+        var live = new BrigadeOffers(crews, trial);
         bell.AllowTankWater = false;
-        Require(!crews.IsArmedAt(workplace) && !crews.TryOffer(workplace, actor), "Accepted revoked offer");
-        bell.AllowTankWater = true;
+        Require(!live.IsArmedAt(workplace) && !live.TryOffer(workplace, actor), "Accepted revoked offer");
+
+        // Two settlements with different startup options. Only the opted-in
+        // one can see the extra offer. Its destination is beyond walking range.
+        Set(trial, "<AdmissionsEnabled>k__BackingField", true);
+        var exercise = new BrigadeOffers(crews, trial);
         var departure = host.transform.position;
+        trial.Arm(workplace, departure + Vector3.right * 20);
+        Require(exercise.IsArmedAt(workplace) && !live.IsArmedAt(workplace), "Trial leaked into player jobs");
+        bell.AllowTankWater = true;
         host.transform.position += Vector3.right;
         Require(!crews.TryOffer(workplace, actor) && !actor.ReturnAssigned && tank.AmountInStock("Water") == 30,
             "Backup permission transferred to an unsurveyed position");
         host.transform.position = departure;
-        Require(crews.IsArmedAt(workplace) && crews.TryOffer(workplace, actor), $"Missing backup, {bell.Standby}");
+        Require(live.IsArmedAt(workplace) && exercise.TryOffer(workplace, actor),
+            $"Declined trial blocked backup, {bell.Standby}");
+        Require(!live.IsArmedAt(workplace) && exercise.IsArmedAt(workplace), "Wrong offer consumed");
+        trial.Disarm();
+        Require(!exercise.IsArmedAt(workplace), "Disarmed trial still has priority");
         Require(crews.Observe(bell).FetchingTank, "Panel missed tank pickup");
         Require(actor.PendingTank == tank && actor.PendingIntake == null && !actor.HasReservations &&
             tank.UnreservedAmountInStock("Water") == 30, "Claimed water before arrival");
