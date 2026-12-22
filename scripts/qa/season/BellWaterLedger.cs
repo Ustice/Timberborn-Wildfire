@@ -17,11 +17,12 @@ internal sealed class BellWaterLedger : IDisposable
     private const string Water = WardenEquipment.WaterId;
     private static readonly PropertyInfo PendingTank = typeof(BorrowedDutyExecutor)
         .GetProperty("PendingTank", BindingFlags.Instance | BindingFlags.NonPublic);
-    private readonly Dictionary<Inventory, (Guid Id, BorrowedDutyExecutor Actor)> owners = new();
+    private readonly Dictionary<Inventory, (Guid Id, BorrowedDutyExecutor Actor, int Stock)> owners = new();
     private readonly List<string> entries = new();
     private Exception failure;
     private BorrowedDutyExecutor previousDebit;
     internal event Action<BorrowedDutyExecutor, BorrowedDutyExecutor> BucketMoved;
+    internal event Action<BorrowedDutyExecutor, Inventory, int, int> BucketReturned;
 
     internal void Tank(Inventory tank) => Watch(tank, tank.GetComponent<EntityComponent>().EntityId, null);
 
@@ -30,7 +31,7 @@ internal sealed class BellWaterLedger : IDisposable
 
     private void Watch(Inventory inventory, Guid id, BorrowedDutyExecutor actor, bool resume = false)
     {
-        owners.Add(inventory, (id, actor));
+        owners.Add(inventory, (id, actor, 0));
         if (actor == null || (resume && inventory.AmountInStock(Water) != 0)) Record(inventory, "Open");
         else if (inventory.AmountInStock(Water) != 0) throw new InvalidDataException("Expected empty buckets at ignition.");
         inventory.InventoryStockChanged += Changed;
@@ -46,7 +47,7 @@ internal sealed class BellWaterLedger : IDisposable
 
     private void Record(Inventory inventory, string change)
     {
-        var (id, actor) = owners[inventory];
+        var (id, actor, before) = owners[inventory];
         int stock = inventory.AmountInStock(Water);
         int free = inventory.UnreservedAmountInStock(Water);
         string source = "-";
@@ -56,6 +57,12 @@ internal sealed class BellWaterLedger : IDisposable
         // without production, consumption or an intervening tank callback.
         if (previousDebit != null && actor != null && change == "None" && stock == 1)
             BucketMoved?.Invoke(previousDebit, actor);
+        if (actor == null)
+        {
+            owners[inventory] = (id, actor, stock);
+            if (previousDebit != null && change == "None")
+                BucketReturned?.Invoke(previousDebit, inventory, before, stock);
+        }
         previousDebit = actor != null && change == "None" && stock == 0 ? actor : null;
         entries.Add($"{(actor == null ? "tank" : "bucket")} {id:N} {change} {stock} {free} {source}");
     }

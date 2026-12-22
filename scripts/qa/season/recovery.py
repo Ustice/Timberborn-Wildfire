@@ -1,15 +1,16 @@
 """Follow the injured Warden across a dawn reload without repeating the effect."""
-import json
 import math
 import re
 import sys
-import zipfile
 from pathlib import Path
 
 import injury
+from bell_water import audit_water
 from check import Reading, check_archive, digest, require
+from district import world
 from grove import cargo
 from ironfire import audit_day
+from mill import stock
 
 
 def parent(previous):
@@ -42,13 +43,13 @@ def recovery_history(log, subject):
             require(resident == subject, "Water returned by a different resident")
             require(int(after) == int(before) + 1, "Storage did not gain one water")
             # A deposit happens between observations. Record the index of the next one.
-            credit = len(rows), destination
+            credit = len(rows), destination, int(after)
     require(credit is not None, "Missing water return")
     return rows, credit
 
 
 def check_return(log, subject, frames):
-    rows, (credited, destination) = recovery_history(log, subject)
+    rows, (credited, destination, after) = recovery_history(log, subject)
     require([int(r["tick"]) for r in rows] == list(frames), "Missing resident readings")
     require(rows and rows[0]["equipment"] == "1,0,0" and float(rows[0]["points"]) < 0,
             "Missing loaded patient")
@@ -66,6 +67,7 @@ def check_return(log, subject, frames):
             all(r["equipment"] == "0,0,0" for r in rows[empty:]), "Unexpected equipment change")
     require(credited == empty, "Storage credit did not coincide with the equipment emptying")
     print("Healed", rows[healed]["tick"], "returned", rows[empty]["tick"], "to", destination)
+    return destination, after
 
 
 def treatment_bed(entities, subject):
@@ -84,14 +86,11 @@ def treatment_bed(entities, subject):
 
 
 def saved_bed(file, subject):
-    with zipfile.ZipFile(file) as archive:
-        entities = json.loads(archive.read("world.json"))["Entities"]
-    return treatment_bed({e["Id"]: e for e in entities}, subject)
+    return treatment_bed({e["Id"]: e for e in world(file)["Entities"]}, subject)
 
 
 def check_binding(file, subject, assigned):
-    with zipfile.ZipFile(file) as archive:
-        entities = json.loads(archive.read("world.json"))["Entities"]
+    entities = world(file)["Entities"]
     resident, = [e["Components"] for e in entities if e["Id"] == subject]
     binding = resident["Wildfire.BorrowedReturn"]
     require(binding["Assigned"] == assigned and binding.get("WardenTank", False) == assigned,
@@ -103,7 +102,8 @@ def check_binding(file, subject, assigned):
                         for n in resident["NeedManager"]["Needs"]), "Saved injury still active")
 
 
-def audit(path, previous):
+def audit_patient(path, previous):
+    """The original injury archives predate observation of district inventories."""
     check_archive(path)
     subject = parent(previous)
     require((path / "follow-warden").read_text() == subject and not (path / "injure-warden").exists(),
@@ -117,9 +117,42 @@ def audit(path, previous):
     beds = {saved_bed(f, subject) for f in [*checkpoints, source, opening]}
     require(len(beds) == 1, "Treatment bed changed across incident saves or reload")
     log, frames = audit_day(path, source, 217, 3, 982, 982)
-    check_return(log, subject, frames)
+    delivery = check_return(log, subject, frames)
     check_binding(opening, subject, True)
     check_binding(path / "end.timber", subject, False)
+    return subject, delivery
+
+
+TANK_CAPACITY = {"SmallTank.IronTeeth": 30, "MediumTank.IronTeeth": 300}
+
+
+def tanks(entities):
+    # Empty stockpiles may be omitted from the save. Keep their owning tank.
+    stores = {e["Id"].replace("-", ""): e for e in entities if e["Template"] in TANK_CAPACITY}
+    templates = {key: e["Template"] for key, e in stores.items()}
+    levels = {key: stock(e, "Stockpile").get("Water", 0) for key, e in stores.items()}
+    return templates, levels
+
+
+def check_delivery(lines, before, after, subject, delivery):
+    templates, opening = tanks(before)
+    final, closing = tanks(after)
+    require(templates == final, "District tanks changed during recovery")
+    limits = {key: TANK_CAPACITY[name] for key, name in templates.items()}
+    actor = subject.replace("-", "")
+    flow = audit_water(lines, opening, closing, capacities=limits, allow_tank=False, loaded_workers={actor})
+    receipts = flow.single_returns()
+    require(not flow.pickups and not flow.throws and not flow.carried and receipts.keys() == {actor},
+            "Expected only the former Warden's return")
+    receipt = receipts[actor]
+    require((templates[receipt.tank], receipt.after) == delivery, "Tank credit disagrees with patient history")
+
+
+def audit(path, previous):
+    subject, delivery = audit_patient(path, previous)
+    lines = (path / "bell-water.txt").read_text().splitlines()
+    check_delivery(lines, world(path / "opening.timber")["Entities"], world(path / "end.timber")["Entities"],
+                   subject, delivery)
 
 
 if __name__ == "__main__":

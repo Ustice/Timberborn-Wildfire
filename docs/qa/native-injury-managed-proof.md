@@ -57,7 +57,9 @@ In one clear-route replay the beaver stood two tiles from a burning oak at step 
 
 Run `bun scripts/qa/season/iron.ts recovery-standard <injury-trial>` to follow the same resident for another day. The replay loads a copy of the dawn save without applying another injury. It requires the original compute bundle.
 
-Use a private source build for this step. The Warden’s delivery receipt is compiled only for this replay. When the injury trial used an extracted Mac playtest, set `WILDFIRE_QA_COMPUTE` and `WILDFIRE_QA_EFFECTS` to that build’s `Wildfire/ComputeShaders` directory and unset `WILDFIRE_QA_PACKAGE`. The player package omits the receipt, and staging a development DLL as a player package fails the check for routine step logs.
+For an extracted Mac playtest, keep `WILDFIRE_QA_PACKAGE` pointed at the same unmodified `Wildfire` directory for both days. Keep the matching build number in `WILDFIRE_PLAYTEST_BUILD`. Leave `WILDFIRE_GROVE_SHADER_SHA256` unset for the reload. The runner checks the compute bundle against the parent trial.
+
+The private SeasonObserver watches the former Warden’s equipment and the district’s small and medium tanks. It records the stock changes in `bell-water.txt`. Only a one-unit tank credit immediately following that worker’s debit counts. The audit reconciles every observed tank with both saves, including drinking and hauling during treatment. For older archives without a ledger, `recovery.audit_patient` checks the patient history alone. New runs require both checks.
 
 The audit checks that injury, cargo and the fire field survive reloading. The worker must retain the water through treatment and walk to storage after recovering. Between the last loaded reading and the first empty one, the same resident must deliver one unit and storage must increase by exactly one. The following dawn must show empty equipment and no pending return.
 
@@ -65,7 +67,9 @@ An idle former Warden with a full tank can enter this recovery during post-initi
 
 The follow-up audit checks that the same actor occupied the same Iron Teeth medical bed at steps 637, 697, 797, 947, dawn and immediately after reloading. It requires the bed to own the active attraction behavior, the resident to run the effect executor and the resident’s position to match the bed tile. A walk targeting the bed is insufficient. In both paired trials those checks passed.
 
-On December 22, the Mac .198 playtest supplied the injury checkpoint. An Iron Teeth Warden was injured on approach at step 601. A replacement made six sprays. The original worker kept one water through treatment and the dawn save. After reloading with the new return search in a private build, the worker recovered at step 1108, started walking at 1109 and delivered the water to a small tank at 1112. The tank went from zero to one. At the next dawn the worker had neither equipment water nor a return assignment.
+On December 22, an Iron Teeth Warden was injured on approach at step 601 in Mac .198. A replacement made six sprays. The original worker kept one unit of water through treatment and the dawn save. After reloading the same checkpoint with both the private return search build and the unmodified .198 package, the worker recovered at step 1108, started walking at 1109 and delivered the water to a small tank at 1112. The tank went from zero to one. At the next dawn the equipment was empty and the return assignment had cleared.
+
+All 461 shared patient readings matched. The package replay missed the rendered sample at step 1110 during the walk. The readings on either side still showed a full pack. The observer reconciled 63 stock events across 13 tanks and the worker’s equipment. Stored water fell from 361 to 315 over the day, so the district total alone could not establish the return.
 
 This verifies one approach interruption scenario. It does not prove a safe escape before the injury clears or establish a burn dose for normal play.
 

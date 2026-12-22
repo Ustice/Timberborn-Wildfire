@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Linq;
+using Timberborn.TemplateSystem;
 using Wildfire.Timberborn.FireBell;
 using Timberborn.Effects;
 using Timberborn.CameraSystem;
@@ -29,13 +31,25 @@ internal sealed class WardenInjuryWatch(CameraService camera, WardenRouteWatch r
     private long previous;
     private bool captured;
 
-    public void Resume(EntityRegistry entities)
+    internal BellWaterLedger Resume(EntityRegistry entities)
     {
         var path = Path.Combine(GroveDrill.Directory, "follow-warden");
-        if (!File.Exists(path)) return;
+        if (!File.Exists(path)) return null;
         if (atPhase.HasValue) throw new InvalidDataException("Cannot repeat an injury on reload");
         subject = entities.GetEntity(Guid.Parse(File.ReadAllText(path))).GetComponent<Worker>();
         recovering = true;
+
+        // Watch both tank sizes on day 217. Use the same native stock
+        // callbacks as the brigade audit, including unrelated drinking and hauling.
+        var ledger = new BellWaterLedger();
+        foreach (var entity in entities.Entities)
+            if (entity.GetComponent<TemplateSpec>()?.TemplateName is "SmallTank.IronTeeth" or "MediumTank.IronTeeth")
+                ledger.Tank(entity.GetComponentsAllocating<Inventory>().Single(i => i.ComponentName == "Stockpile"));
+        ledger.Volunteer(subject.GetComponent<BorrowedDutyExecutor>(), resume: true);
+        ledger.BucketReturned += (worker, store, before, after) =>
+            Debug.Log($"wildfire_water_return resident={worker.EntityId} destination={store.GetComponent<TemplateSpec>().TemplateName} " +
+                $"units={after - before} before={before} after={after}");
+        return ledger;
     }
 
     public void Observe(long tick, WardenStation station, Worker worker, WardenExecutor executor, WardenEquipment equipment)

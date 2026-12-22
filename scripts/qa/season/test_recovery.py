@@ -1,6 +1,6 @@
 import unittest
 
-from recovery import check_return, treatment_bed
+from recovery import check_delivery, check_return, treatment_bed
 
 
 class WardenRecoveryTests(unittest.TestCase):
@@ -58,3 +58,27 @@ class WardenRecoveryTests(unittest.TestCase):
             rows[i] = rows[i] | change
             with self.subTest(i=i, change=change), self.assertRaises(ValueError):
                 check_return(self.log(self.credit, rows=rows), "worker", range(4))
+
+    def test_district_stock_must_confirm_the_same_return_amid_other_hauling(self):
+        small, medium = "SmallTank.IronTeeth", "MediumTank.IronTeeth"
+        actor, tank, other = "a" * 32, "1" * 32, "2" * 32
+
+        def district(amount, remaining):
+            def store(key, name, water):
+                goods = [{"Good": "Water", "Amount": water}]
+                components = {"Inventory:Stockpile": {"Storage": {"Goods": goods}}} if water else {}
+                return dict(Id=key, Template=name, Components=components)
+            return [store(tank, small, amount), store(other, medium, remaining)]
+
+        lines = [f"tank {tank} Open 0 0 -", f"tank {other} Open 90 90 -", f"bucket {actor} Open 1 1 -",
+                 f"bucket {actor} None 0 0 -", f"tank {tank} None 1 1 -", f"tank {other} None 89 89 -"]
+        opening, closing = district(0, 90), district(1, 89)
+        check_delivery(lines, opening, closing, actor, (small, 1))
+        for ledger, final, claim in [
+                (lines, closing, (medium, 1)),
+                (lines, closing, (small, 2)),
+                (lines, district(1, 90), (small, 1)),
+                (lines[:-2] + lines[-2:][::-1], closing, (small, 1)),
+                (lines[1:], closing, (small, 1))]:
+            with self.subTest(ledger=ledger, claim=claim), self.assertRaises(ValueError):
+                check_delivery(ledger, opening, final, actor, claim)

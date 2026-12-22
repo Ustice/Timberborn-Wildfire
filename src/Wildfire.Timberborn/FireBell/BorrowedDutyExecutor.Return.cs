@@ -1,7 +1,6 @@
 using Timberborn.BehaviorSystem;
 using Timberborn.InventorySystem;
 using Timberborn.Navigation;
-using Timberborn.TemplateSystem;
 using UnityEngine;
 using Wildfire.Timberborn.FireResponse;
 using Wildfire.Timberborn.FireSafety;
@@ -129,20 +128,12 @@ public sealed partial class BorrowedDutyExecutor
             });
             if (!reserved) return;
             RequireReturnOwner(expected);
-#if WILDFIRE_WARDEN_RECOVERY_TRACE
-            int before = expected.AmountInStock(WardenEquipment.WaterId);
-#endif
-            bool delivered = _equipment.TryReturn(expected, _reserver, () =>
+            _equipment.TryReturn(expected, _reserver, () =>
             {
                 RequireReturnOwner(expected);
                 _returnBehavior.Returned();
                 _progress.Finish();
             });
-#if WILDFIRE_WARDEN_RECOVERY_TRACE
-            if (delivered)
-                Debug.Log($"wildfire_water_return resident={EntityId} destination={expected.GetComponent<TemplateSpec>().TemplateName} " +
-                    $"units={expected.AmountInStock(WardenEquipment.WaterId) - before} before={before} after={expected.AmountInStock(WardenEquipment.WaterId)}");
-#endif
         }
         finally
         {

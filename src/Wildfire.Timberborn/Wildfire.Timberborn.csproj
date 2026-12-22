@@ -16,7 +16,6 @@
     <DefineConstants Condition="'$(WildfireStartupTrial)' != '' And Exists('$(WildfireStartupTrial)/cold-layout')">$(DefineConstants);WILDFIRE_COLD_LAYOUT</DefineConstants>
     <DefineConstants Condition="'$(WildfireDevelopmentQa)' == 'true'">$(DefineConstants);WILDFIRE_DEVELOPMENT_QA</DefineConstants>
     <DefineConstants Condition="'$(ForestDrill)' != '' And Exists('$(ForestDrill)/warden-haze')">$(DefineConstants);WILDFIRE_WARDEN_HAZE</DefineConstants>
-    <DefineConstants Condition="'$(ForestDrill)' != '' And Exists('$(ForestDrill)/follow-warden')">$(DefineConstants);WILDFIRE_WARDEN_RECOVERY_TRACE</DefineConstants>
     <DefineConstants Condition="'$(WildfireTripTiming)' == 'true' And '$(ForestDrill)' != ''">$(DefineConstants);WILDFIRE_TRIP_TIMING</DefineConstants>
     <DefineConstants Condition="'$(ForestDrill)' != '' And Exists('$(ForestDrill)/season-clock')">$(DefineConstants);WILDFIRE_SEASON_TIMING</DefineConstants>
     <DefineConstants Condition="'$(ForestDrill)' != '' And Exists('$(ForestDrill)/season-clock') And Exists('$(ForestDrill)/settlement-drying')">$(DefineConstants);WILDFIRE_SETTLEMENT_DRYING</DefineConstants>
