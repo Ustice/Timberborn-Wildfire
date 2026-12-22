@@ -12,8 +12,7 @@ public sealed class FireSimChangeQueue
     internal bool HasAshWrites()
     {
         foreach (var change in _changes)
-            if (change.SetAsh.HasValue || change.SetAshContamination.HasValue ||
-                change.AddAsh.HasValue || change.RemoveAsh.HasValue) return true;
+            if (change.WritesAsh()) return true;
         return false;
     }
 

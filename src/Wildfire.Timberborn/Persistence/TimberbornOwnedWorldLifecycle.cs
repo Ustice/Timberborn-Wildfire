@@ -18,22 +18,22 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 
     private PreparedWorld PrepareNativeLifecycle(
         NativeLifecycleReader capture,
-        List<FireSimChange>? flood = null, CompletedHomeRepair? repair = null)
+        EnvironmentInputs? inputs = null, CompletedHomeRepair? repair = null)
     {
         long started = Stopwatch.GetTimestamp();
         int collections = GC.CollectionCount(0);
         // The compute runtime can exclude field writes throughout planning. Save
         // operations and external simulators retain the independent final read.
-        if (flood is not null && Simulator is IPlanningSnapshotSource source)
+        if (inputs is not null && Simulator is IPlanningSnapshotSource source)
             return source.WithPlanningSnapshot(snapshot =>
-                PlanNativeLifecycle(snapshot, capture, flood, started, collections, guarded: true, repair));
+                PlanNativeLifecycle(snapshot, capture, inputs, started, collections, guarded: true, repair));
         return PlanNativeLifecycle(FireSimSnapshotValidation.CaptureIndependent(Simulator),
-            capture, flood, started, collections, guarded: false, repair);
+            capture, inputs, started, collections, guarded: false, repair);
     }
 
     private PreparedWorld PlanNativeLifecycle(FireSimSnapshot simulation,
         NativeLifecycleReader capture,
-        List<FireSimChange>? flood, long started, int collections, bool guarded, CompletedHomeRepair? repair)
+        EnvironmentInputs? inputs, long started, int collections, bool guarded, CompletedHomeRepair? repair)
     {
 #if WILDFIRE_SLICE_REGISTRY
         int ready = Registry.PreparedRows;
@@ -64,6 +64,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         long savedAt = Stopwatch.GetTimestamp();
         var nativePlan = guarded && Simulator is TimberbornComputeFireSimulator &&
             _effects.Bodies is TimberbornOwnedBodyLiveness;
+        var flood = inputs?.Changes;
         var moisture = nativePlan && flood is not null && Environment.ProcessorCount > 1
             ? new TimberbornFloodContact(simulation) : null;
         // Repeated changes to existing owners would invalidate each preview.
@@ -183,7 +184,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 #endif
         }
         // Keep transient soil inputs out of the reusable layout and save-only plans.
-        return nativePlan && environment.SoilChanges(simulation) is { } soil
+        return nativePlan && inputs is { } step && environment.SoilChanges(simulation, step) is { } soil
             ? prepared with { SoilChanges = soil } : prepared;
     }
 

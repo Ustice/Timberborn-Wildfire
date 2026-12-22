@@ -29,6 +29,13 @@ public readonly record struct WildfireTransportFieldState(
             (Source ? 1u << 15 : 0u);
     }
 
+    // Ignore active sources and keep the grade once a clean pile is tainted.
+    public static bool HasSettledFertileAsh(uint packed)
+    {
+        const uint contaminationAndSource = (7u << 12) | (1u << 15);
+        return (packed & AshMask) != 0 && (packed & contaminationAndSource) == 0;
+    }
+
     // Path checks sample two cells per interval and only need the plume.
     internal static void ReadSmoke(uint packed, out byte density, out byte contamination)
     {

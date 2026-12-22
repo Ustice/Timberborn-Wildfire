@@ -146,7 +146,7 @@ In [two trials with five burning oaks](qa/settlement-season.md#december-15--what
 
 Pale patches are fertile ash. Violet patches are contaminated ash. Hover over a pile on bare ground to light it up, then click to keep it selected. The panel shows how much is left and when the next unit will disappear. Fertile ash loses one unit every 15 days and contaminated ash every 30. A dark scorch mark can remain after gatherers clear the pile.
 
-**Why is the ash beside badwater still fertile?** Contaminated soil alone won’t change a pile that has already settled. If the water rises over the pile, it can wash the ash away. Hover over the ash row for a reminder.
+**Can badwater spoil ash?** Yes. When the soil under loose fertile ash becomes contaminated, the pile turns violet. It stays contaminated even after the soil recovers. Ash on clean ground stays fertile beside the same river. If water covers the pile, it can wash the ash away.
 
 To get contaminated ash, look for dry trees whose roots have been exposed to badwater. **Plan a burn** warns about contaminated fuel in or near the selection. Check the wind before lighting it. Toxic smoke can leave violet ash downwind, even on top of an older fertile pile.
 

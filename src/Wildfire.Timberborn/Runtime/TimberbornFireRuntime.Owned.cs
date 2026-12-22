@@ -158,7 +158,8 @@ public sealed partial class TimberbornFireRuntime
     {
         long started = Stopwatch.GetTimestamp();
         session.StartStageTrace();
-        var result = session.AdvanceRuntimeNativeWorld(_resources, dependencies.Capture.ReadLifecycleDuringScope);
+        var result = session.AdvanceRuntimeNativeWorld(_resources, dependencies.Capture.ReadLifecycleDuringScope,
+            workedSoil: _ashFieldService.WorkedSoil);
         session.MarkStage("dispatch");
         long advanced = Stopwatch.GetTimestamp();
         try

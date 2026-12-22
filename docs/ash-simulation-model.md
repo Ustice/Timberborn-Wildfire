@@ -6,6 +6,7 @@ Ash amount and contamination belong to simulator transport state. Timberborn gam
 
 - Ash amount uses 0–3 units per cell. Contamination uses 0–7 and travels with ash.
 - Ash produced from smoke retains the smoke's contamination, including when that newly produced ash falls from an upper cell. Source contamination follows the existing maximum-contamination rule for ash; deposition does not cleanse toxic smoke.
+- The existing soil sweep checks the exact surface beneath settled fertile ash. A positive native contamination grade transfers to the pile once, even if the ground was already contaminated when ash arrived. It changes only the grade, preserving the amount and age. Recovery does not reverse it. The sweep skips submerged piles, active sources, plots with fertilizer mixed in, and cells with pending ash edits. A dispatch can convert up to 256 piles. Subsequent sweeps pick up the rest.
 - Uncontaminated ash is fertile for gameplay. `FertileAsh` is the collected Timberborn good, not a second simulated ash species; one harvested unit corresponds to one good.
 - Rendered airborne or settled ash is a presentation of the field. A renderer does not own deposition or an independent ash ledger.
 - Collection, application and washout enter the ordered GPU step as acknowledged inputs; paired native quantities follow confirmed receipts. Day decay uses queued changes. Callers do not write GPU buffers directly.

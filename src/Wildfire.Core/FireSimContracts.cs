@@ -56,4 +56,8 @@ public readonly record struct FireSimChange(
     FireSimMaterialHandoffBatch? MaterialHandoff = null,
     byte? ApplyCleanAshLimit = null,
     bool Ignite = false,
-    byte? WashOutAsh = null);
+    byte? WashOutAsh = null)
+{
+    public bool WritesAsh() => SetAsh.HasValue || SetAshContamination.HasValue ||
+        AddAsh.HasValue || RemoveAsh.HasValue || CollectAsh.HasValue || ApplyCleanAshLimit.HasValue || WashOutAsh.HasValue;
+}

@@ -17,7 +17,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     }
 
     internal TimberbornOwnedStepDelivery? AdvanceRuntimeNativeWorld(NativeResourceCoordinator resources,
-        NativeLifecycleReader captureDuringScope, CompletedHomeRepair? repair = null)
+        NativeLifecycleReader captureDuringScope, CompletedHomeRepair? repair = null, int[]? workedSoil = null)
     {
         if (captureDuringScope is null) throw new ArgumentNullException(nameof(captureDuringScope));
         RequireAvailable();
@@ -30,14 +30,14 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         _operationActive = true;
         try
         {
-            var flood = new List<FireSimChange>();
-            var prepared = resources.CaptureDuringDispatch(() => PrepareNativeLifecycle(captureDuringScope, flood, repair));
+            var inputs = new EnvironmentInputs(workedSoil ?? Array.Empty<int>());
+            var prepared = resources.CaptureDuringDispatch(() => PrepareNativeLifecycle(captureDuringScope, inputs, repair));
             if (Simulator is TimberbornComputeFireSimulator compute && prepared.SoilChanges is { } soil)
                 compute.RefreshSoil(soil);
             Publish(prepared);
             return Consumer.ConsumeRuntimeStep(() =>
             {
-                foreach (var contact in flood) Simulator.RegisterChange(contact);
+                foreach (var change in inputs.Changes) Simulator.RegisterChange(change);
                 if (prepared.Handoff is null) return resources.Tick();
                 FireSimMaterialHandoffReceipt? receipt = null;
                 var step = resources.TickWithMaterialHandoff(handoff, prepared.Handoff, value =>

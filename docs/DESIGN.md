@@ -213,7 +213,7 @@ Select a Gatherer Flag to compare stored ash with loose units inside its terrain
 
 Contaminated ash grants no growth bonus. It can poison soil or wash into water. Keep the runoff as a consequence. Pumping it would take at least 40 ash units per extract at the current dose and conversion, even with perfect capture.
 
-Trees can take up contamination when a badtide reaches their roots. The ground can recover, too. Soil contamination alone leaves settled ash unchanged. New contaminated fallout can taint a fertile pile, and flooding can wash it away. Check **Plan a burn** for the contaminated fuel warning. It includes nearby fuel, so a warning alone cannot predict the grade of every deposit. A wet base still prevents ignition.
+Trees can take up contamination when a badtide reaches their roots. The ground can recover, too. Loose fertile ash on contaminated soil turns violet and stays contaminated. Flooding can wash it away. Contaminated fallout can taint a pile even on clean soil. Check **Plan a burn** for the contaminated fuel warning. It includes nearby fuel, so a warning alone cannot predict the grade of every deposit. A wet base still prevents ignition.
 
 ### Products from contaminated ash
 
