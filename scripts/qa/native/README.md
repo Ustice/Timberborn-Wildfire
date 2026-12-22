@@ -184,10 +184,14 @@ prepared shot and just after discharge. Each restart restores the position,
 executor, inventories and reservation through the game serializers. The bench
 reinstates the same employment and executor ownership. It supplies the field
 and lets the game find the path again. It does not restore a complete Walker
-or a settlement. Each of the three pre-discharge states also runs with the
-station disabled. Check for the original water in unreserved station stock,
-an empty pack and gear off on arrival. The last save must return without
-replaying the spray. The Python audit reads all four receipts independently.
+or a settlement.
+
+Each of the three saves before discharge also runs through two interruptions.
+In one, the station closes. In the other, the worker changes employer while
+both stations stay open at the same coordinates. The worker must cancel the
+spray and return to the original station. Check for one unreserved water at
+each open post, the original water even at the closed post, an empty pack
+and gear off on arrival. The last save must return without replaying the spray. The Python audit reads all four receipts independently.
 
 The [Gatherer Flag check](AshFlagBench.cs) uses a native block map, a living plant and a flag with its two-grade ash output. It checks protected soil without loose ash, switching between automatic work and plant and ash priorities, and cleanup of tainted soil. A supplied empty receipt releases reserved capacity. A one-unit receipt keeps the space reserved until the native carrier deposits it. The check supplies arrival and receipts. Use the settlement trial for actual walks and simulator collection.
 

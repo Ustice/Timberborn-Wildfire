@@ -166,6 +166,12 @@ internal sealed class WardenWalkBench : IDisposable
                 if (step == WardenPhase.Returning) continue;
                 using var recalled = new WardenWalkBench(graph.Connect(floor), false, save);
                 recalled.Recall();
+
+                using var other = new WardenWalkBench(graph.Connect(floor), false);
+                using var transferred = new WardenWalkBench(graph.Connect(floor), false, save);
+                transferred.TransferTo(other.station);
+                transferred.CheckRecall();
+                Require(other.supply.UnreservedAmountInStock("Water") == 1, "Transfer changed the new station's water");
             }
             return;
         }
@@ -362,10 +368,26 @@ internal sealed class WardenWalkBench : IDisposable
         Debug.Log($"BENCH Warden restored {phase} sprays={actor.SprayNumber}");
     }
 
+    // Change only the employer after loading. Both posts remain open
+    // at the same coordinates, so access and distance cannot cancel the job.
+    private void TransferTo(WardenStation other)
+    {
+        var worker = actor.GetComponent<Worker>();
+        Set(worker, "<Workplace>k__BackingField", other.Workplace);
+        Require(worker.Employed && worker.Workplace != station.Workplace && station.Operational &&
+            other.Operational, "Expected two open stations and a new assignment");
+        Debug.Log($"BENCH Warden transferred during {actor.Phase}");
+    }
+
     private void Recall()
     {
-        var phase = actor.Phase;
         station.DisableComponent();
+        CheckRecall();
+    }
+
+    private void CheckRecall()
+    {
+        var phase = actor.Phase;
         Require(!actor.TryPrepareApplication(out _, out _), "Recalled Warden still prepared a spray");
         Require(actor.Tick(.01f) == ExecutorStatus.Running && actor.Phase == WardenPhase.Returning &&
             !reserver.HasReservedStock, "Did not release Warden duty");
