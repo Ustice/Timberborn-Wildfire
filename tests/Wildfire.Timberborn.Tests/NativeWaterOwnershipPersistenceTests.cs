@@ -198,15 +198,9 @@ public sealed partial class NativeWaterOwnershipTests
             var entity = RuntimeHelpers.GetUninitializedObject(entityType);
             NativeShorelineWaterFixture.Set(entity, "<EntityId>k__BackingField", Owner);
             NativeShorelineWaterFixture.Set(Source, "<Entity>k__BackingField", entity);
-            var components = new List<object> { entity, Source, Water.Source };
-            var system = N.LoadNative("Timberborn.BaseComponentSystem");
-            var cache = RuntimeHelpers.GetUninitializedObject(system.GetType("Timberborn.BaseComponentSystem.ComponentCache")!);
-            var map = Activator.CreateInstance(system.GetType("Timberborn.BaseComponentSystem.TypeIndexMap")!)!;
-            var readOnly = Activator.CreateInstance(T("Timberborn.Common", "Timberborn.Common.ReadOnlyList`1").MakeGenericType(typeof(object)), BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, [components], null)!;
-            foreach (var type in components.Select(c => c.GetType()).Append(T("Timberborn.WorldPersistence", "Timberborn.WorldPersistence.IPersistentEntity")).Append(T("Timberborn.EntitySystem", "Timberborn.EntitySystem.IPostLoadableEntity")))
-                map.GetType().GetMethod("CacheType")!.MakeGenericMethod(type).Invoke(map, [readOnly]);
-            NativeShorelineWaterFixture.Set(cache, "_components", components); NativeShorelineWaterFixture.Set(cache, "_typeIndexMap", map);
-            foreach (var component in components) system.GetType("Timberborn.BaseComponentSystem.BaseComponent")!.GetField("_componentCache", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(component, cache);
+            N.AttachComponents([entity, Source, Water.Source],
+                T("Timberborn.WorldPersistence", "Timberborn.WorldPersistence.IPersistentEntity"),
+                T("Timberborn.EntitySystem", "Timberborn.EntitySystem.IPostLoadableEntity"));
             Track();
             var saved = Activator.CreateInstance(T("Timberborn.WorldSerialization", "Timberborn.WorldSerialization.SerializedEntity"), Owner, "Fixture.Intake")!;
             var saver = Activator.CreateInstance(T("Timberborn.WorldPersistence", "Timberborn.WorldPersistence.EntitySaver"), saved)!;

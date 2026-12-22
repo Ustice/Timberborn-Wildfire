@@ -453,22 +453,8 @@ public sealed partial class NativeWardenDistrictLifecycleTests
         internal object? Get(object owner, string name) => owner.GetType().GetProperty(name, Flags)!.GetValue(owner);
         private Type T(string assembly, string name) => _native.LoadNative(assembly).GetType(assembly + "." + name)!;
         private static void Set(object owner, string name, object? value) => owner.GetType().GetField(name, Flags)!.SetValue(owner, value);
-        private void AttachCache(params object[] components)
-        {
-            var cache = RuntimeHelpers.GetUninitializedObject(T("Timberborn.BaseComponentSystem", "ComponentCache"));
-            var mapType = T("Timberborn.BaseComponentSystem", "TypeIndexMap");
-            var map = Activator.CreateInstance(mapType)!;
-            var list = components.ToList();
-            var readOnly = Activator.CreateInstance(T("Timberborn.Common", "ReadOnlyList`1").MakeGenericType(typeof(object)),
-                Flags, null, [list], null)!;
-            foreach (var type in components.Select(c => c.GetType())
-                .Append(T("Timberborn.EntitySystem", "IDeletableEntity")).Distinct())
-                mapType.GetMethod("CacheType")!.MakeGenericMethod(type).Invoke(map, [readOnly]);
-            Set(cache, "_components", list);
-            Set(cache, "_typeIndexMap", map);
-            foreach (var component in components)
-                T("Timberborn.BaseComponentSystem", "BaseComponent").GetField("_componentCache", Flags)!.SetValue(component, cache);
-        }
+        private void AttachCache(params object[] components) =>
+            _native.AttachComponents([.. components], T("Timberborn.EntitySystem", "IDeletableEntity"));
         private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         public void Dispose() => _native.Dispose();
     }

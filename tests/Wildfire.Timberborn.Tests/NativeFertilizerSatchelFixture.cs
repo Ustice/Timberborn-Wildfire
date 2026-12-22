@@ -218,21 +218,8 @@ internal sealed class NativeFertilizerSatchelFixture : IDisposable
         return Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior")!, fixture, mobilization)!;
     }
 
-    internal void AttachCache(params object[] components)
-    {
-        var list = components.ToList();
-        var cache = RuntimeHelpers.GetUninitializedObject(T("Timberborn.BaseComponentSystem", "ComponentCache"));
-        var mapType = T("Timberborn.BaseComponentSystem", "TypeIndexMap");
-        var map = Activator.CreateInstance(mapType)!;
-        var readOnlyType = T("Timberborn.Common", "ReadOnlyList`1").MakeGenericType(typeof(object));
-        var readOnly = Activator.CreateInstance(readOnlyType, Flags, null, [list], null)!;
-        foreach (var type in components.Select(component => component.GetType()).Append(T("Timberborn.EntitySystem", "IDeletableEntity")).Distinct())
-            mapType.GetMethod("CacheType")!.MakeGenericMethod(type).Invoke(map, [readOnly]);
-        Set(cache, "_components", list);
-        Set(cache, "_typeIndexMap", map);
-        foreach (object component in components)
-            T("Timberborn.BaseComponentSystem", "BaseComponent").GetField("_componentCache", Flags)!.SetValue(component, cache);
-    }
+    internal void AttachCache(params object[] components) =>
+        _native.AttachComponents([.. components], T("Timberborn.EntitySystem", "IDeletableEntity"));
     internal object? Call(object owner, string name, params object?[] args) => owner.GetType().GetMethods(Flags)
         .Single(m => m.Name == name && m.GetParameters().Length == args.Length && m.GetParameters()
             .Select((p, i) => args[i] is null || p.ParameterType.IsInstanceOfType(args[i])).All(value => value)).Invoke(owner, args);

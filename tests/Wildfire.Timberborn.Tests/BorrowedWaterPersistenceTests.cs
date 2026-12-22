@@ -15,7 +15,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         using var saved = new Fixture();
         var original = WaterExecutor(saved, phase);
         saved.AssignMissingDestination();
-        AttachWaterExecutor(saved, original);
+        saved.AttachBehaviors(original);
         Set(saved.Roots.Manager, "_runningBehavior", saved.Behavior);
         Set(saved.Roots.Manager, "_runningExecutor", original);
         var serialized = saved.NewSerialized();
@@ -24,7 +24,7 @@ public sealed partial class BorrowedDutyRecoveryTests
 
         using var restored = new Fixture();
         var executor = WaterExecutor(restored, 0);
-        AttachWaterExecutor(restored, executor);
+        restored.AttachBehaviors(executor);
         var walk = new TimberbornFireWalkTests.Fixture();
         Set(executor, "_movement", walk.Helper);
         var loader = restored.Loader(serialized);
@@ -253,8 +253,4 @@ public sealed partial class BorrowedDutyRecoveryTests
         f.Call(Get(executor, "_progress")!, "Restore", phase, .25f, false);
         return executor;
     }
-    private static void AttachWaterExecutor(Fixture f, object executor) =>
-        typeof(FertilizerRecoveryOrderTests.Fixture).GetMethod("AttachCache", Flags)!.Invoke(f.Roots,
-            [new List<object> { f.Roots.Manager, f.Behavior, f.Wait, f.Entity, executor },
-                new[] { f.Type("Timberborn.BehaviorSystem", "Behavior"), f.Type("Timberborn.BehaviorSystem", "IExecutor") }]);
 }

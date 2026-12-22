@@ -47,13 +47,7 @@ internal sealed class NativeWardenReturnFixture : IDisposable
         foreach (var field in new[] { "_storage", "_reservedStock", "_reservedCapacity" }) Set(inventory, field, New("Timberborn.Goods.GoodRegistry"));
         Set(inventory, "_allowedGoods", New("Timberborn.Goods.StorableGoodRegistry")); Set(inventory, "_goodRegistryValueSerializer", _serializer);
         var inventories = New("Timberborn.InventorySystem.Inventories");
-        var list = new List<object> { inventory, inventories };
-        var cache = RuntimeHelpers.GetUninitializedObject(T("Timberborn.BaseComponentSystem.ComponentCache"));
-        var map = New("Timberborn.BaseComponentSystem.TypeIndexMap");
-        var readOnly = Activator.CreateInstance(T("Timberborn.Common.ReadOnlyList`1").MakeGenericType(typeof(object)), Flags, null, [list], null)!;
-        foreach (var component in list) map.GetType().GetMethod("CacheType")!.MakeGenericMethod(component.GetType()).Invoke(map, [readOnly]);
-        Set(cache, "_components", list); Set(cache, "_typeIndexMap", map);
-        foreach (var component in list) T("Timberborn.BaseComponentSystem.BaseComponent").GetField("_componentCache", Flags)!.SetValue(component, cache);
+        _native.AttachComponents([inventory, inventories]);
         var initializer = Call(New("Timberborn.InventorySystem.InventoryInitializerFactory", _goods), "Create", inventory, capacity, name)!;
         if (publicInput) Call(initializer, "HasPublicInput");
         var good = T("Timberborn.Goods.StorableGood").GetMethod("CreateAsGivable")!.Invoke(null, ["Water"]);

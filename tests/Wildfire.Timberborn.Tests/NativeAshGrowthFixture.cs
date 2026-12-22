@@ -69,17 +69,7 @@ internal sealed class NativeAshGrowthFixture
     internal object? Call(object owner, string name, params object?[] args) => owner.GetType().GetMethod(name, Flags)!.Invoke(owner, args);
     internal object? Get(object owner, string name) => owner.GetType().GetProperty(name, Flags)!.GetValue(owner);
     internal static void Set(object owner, string name, object? value) => owner.GetType().GetField(name, Flags)!.SetValue(owner, value);
-    internal void AttachCache(params object[] components)
-    {
-        var cache = New("Timberborn.BaseComponentSystem", "ComponentCache");
-        var map = Activator.CreateInstance(T("Timberborn.BaseComponentSystem", "TypeIndexMap"))!;
-        var list = components.ToList();
-        var readOnly = Activator.CreateInstance(T("Timberborn.Common", "ReadOnlyList`1").MakeGenericType(typeof(object)), Flags, null, [list], null)!;
-        foreach (var type in components.Select(c => c.GetType()).Distinct())
-            map.GetType().GetMethod("CacheType")!.MakeGenericMethod(type).Invoke(map, [readOnly]);
-        Set(cache, "_components", list); Set(cache, "_typeIndexMap", map);
-        foreach (var component in components)
-            T("Timberborn.BaseComponentSystem", "BaseComponent").GetField("_componentCache", Flags)!.SetValue(component, cache);
-    }
+    internal void AttachCache(params object[] components) =>
+        Native.AttachComponents([.. components]);
     internal const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 }

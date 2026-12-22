@@ -146,7 +146,7 @@ public sealed class FertilizerRecoveryOrderTests
             components.Add(initializer);
             components.Add(Create("Timberborn.BeaverBehavior", "BeaverNeedBehaviorPicker"));
             components.Add(Create("Timberborn.SleepSystem", "SleepNeedBehavior"));
-            AttachCache(components);
+            _native.AttachComponents(components);
             initializer.GetType().GetMethod("InitializeBehaviors", Flags)!.Invoke(initializer, [true]);
             Critical = Roots[5]!; Stranded = Roots[6]!;
             var foreign = RuntimeHelpers.GetUninitializedObject(_native.LoadNative("Timberborn.Beavers").GetType("Timberborn.Beavers.ChildRootBehavior")!);
@@ -156,22 +156,7 @@ public sealed class FertilizerRecoveryOrderTests
             Recovery = Activator.CreateInstance(type, clock)!;
             type.GetField("_manager", Flags)!.SetValue(Recovery, manager);
             _entity = Create("Timberborn.EntitySystem", "EntityComponent");
-            AttachCache([_entity, Recovery], _native.LoadNative("Timberborn.EntitySystem").GetType("Timberborn.EntitySystem.IPostInitializableEntity")!);
-        }
-        private void AttachCache(List<object> components, params Type[] extraTypes)
-        {
-            var assembly = _native.LoadNative("Timberborn.BaseComponentSystem");
-            var cache = RuntimeHelpers.GetUninitializedObject(assembly.GetType("Timberborn.BaseComponentSystem.ComponentCache")!);
-            var mapType = assembly.GetType("Timberborn.BaseComponentSystem.TypeIndexMap")!;
-            var map = Activator.CreateInstance(mapType)!;
-            var readOnlyType = _native.LoadNative("Timberborn.Common").GetType("Timberborn.Common.ReadOnlyList`1")!.MakeGenericType(typeof(object));
-            var readOnly = Activator.CreateInstance(readOnlyType, Flags, null, [components], null)!;
-            foreach (var type in components.Select(component => component.GetType()).Concat(extraTypes).Distinct())
-                mapType.GetMethod("CacheType")!.MakeGenericMethod(type).Invoke(map, [readOnly]);
-            cache.GetType().GetField("_components", Flags)!.SetValue(cache, components);
-            cache.GetType().GetField("_typeIndexMap", Flags)!.SetValue(cache, map);
-            foreach (var component in components)
-                assembly.GetType("Timberborn.BaseComponentSystem.BaseComponent")!.GetField("_componentCache", Flags)!.SetValue(component, cache);
+            _native.AttachComponents([_entity, Recovery], _native.LoadNative("Timberborn.EntitySystem").GetType("Timberborn.EntitySystem.IPostInitializableEntity")!);
         }
         internal bool Ready => (bool)Call(Recovery, "get_RecoveryReady")!;
         internal int Version => (int)Roots.GetType().GetField("_version", Flags)!.GetValue(Roots)!;

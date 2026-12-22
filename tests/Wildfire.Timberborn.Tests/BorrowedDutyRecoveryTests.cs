@@ -224,29 +224,31 @@ public sealed partial class BorrowedDutyRecoveryTests
 
     private sealed class Fixture : IDisposable
     {
-        private readonly NativeManagedTestContext _native = NativeManagedTestContext.ProxyContracts;
+        internal readonly NativeManagedTestContext Native = NativeManagedTestContext.ProxyContracts;
         internal readonly FertilizerRecoveryOrderTests.Fixture Roots = new();
         internal readonly object Behavior, Wait, Entity;
         internal Fixture()
         {
             var clock = NativePersistenceProxy.Create(Type("Timberborn.TimeSystem", "IDayNightCycle"), (_, _) => 0f);
             Behavior = Activator.CreateInstance(Mod("BorrowedDutyBehavior"),
-                Activator.CreateInstance(_native.LoadMod().GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!), null, clock)!;
+                Activator.CreateInstance(Native.LoadMod().GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!), null, clock)!;
             Set(Behavior, "_manager", Roots.Manager);
             Wait = Activator.CreateInstance(Type("Timberborn.BehaviorSystem", "WaitExecutor"), new object?[] { null })!;
             Entity = RuntimeHelpers.GetUninitializedObject(Type("Timberborn.EntitySystem", "EntityComponent"));
-            var components = new List<object> { Roots.Manager, Behavior, Wait, Entity };
-            typeof(FertilizerRecoveryOrderTests.Fixture).GetMethod("AttachCache", Flags)!.Invoke(Roots,
-                [components, new[] { Type("Timberborn.BehaviorSystem", "Behavior"), Type("Timberborn.BehaviorSystem", "IExecutor") }]);
+            AttachBehaviors();
             Roots.Arbitrate(name => name == "WorkerRootBehavior", new List<string>()); // Native manager logging dependencies.
         }
+        internal void AttachBehaviors(params object[] executors) =>
+            Native.AttachComponents([Roots.Manager, Behavior, Wait, Entity, .. executors],
+                Type("Timberborn.BehaviorSystem", "Behavior"), Type("Timberborn.BehaviorSystem", "IExecutor"));
+
         internal void NativeInitializeAgain()
         {
             var initializer = RuntimeHelpers.GetUninitializedObject(Type("Timberborn.BeaverBehavior", "BeaverBehaviorInitializer"));
             var components = Roots.Roots.Cast<object>().Append(Roots.Manager).Append(Behavior).Append(initializer)
                 .Append(RuntimeHelpers.GetUninitializedObject(Type("Timberborn.BeaverBehavior", "BeaverNeedBehaviorPicker")))
                 .Append(RuntimeHelpers.GetUninitializedObject(Type("Timberborn.SleepSystem", "SleepNeedBehavior"))).ToList();
-            typeof(FertilizerRecoveryOrderTests.Fixture).GetMethod("AttachCache", Flags)!.Invoke(Roots, [components, Array.Empty<Type>()]);
+            Native.AttachComponents(components);
             Roots.Roots.Clear();
             Call(initializer, "InitializeBehaviors", true);
             Assert.Equal(10, Roots.Roots.Count);
@@ -255,11 +257,10 @@ public sealed partial class BorrowedDutyRecoveryTests
         internal void AttachInventory(object inventory)
         {
             var inventories = Activator.CreateInstance(Type("Timberborn.InventorySystem", "Inventories"))!;
-            typeof(FertilizerRecoveryOrderTests.Fixture).GetMethod("AttachCache", Flags)!.Invoke(Roots,
-                [new List<object> { inventory, inventories }, Array.Empty<Type>()]);
+            Native.AttachComponents([inventory, inventories]);
         }
-        internal Type Type(string assembly, string name) => _native.LoadNative(assembly).GetType(assembly + "." + name)!;
-        internal Type Mod(string name) => _native.LoadMod().GetType("Wildfire.Timberborn.FireBell." + name)!;
+        internal Type Type(string assembly, string name) => Native.LoadNative(assembly).GetType(assembly + "." + name)!;
+        internal Type Mod(string name) => Native.LoadMod().GetType("Wildfire.Timberborn.FireBell." + name)!;
         internal bool Ready => (bool)Call(Behavior, "get_RecoveryReady")!;
         internal void AssignMissingDestination() => Set(Behavior, "<ReturnAssigned>k__BackingField", true);
         internal bool Release(object decision) => (bool)Call(decision, "get_ShouldReleaseNow")!;

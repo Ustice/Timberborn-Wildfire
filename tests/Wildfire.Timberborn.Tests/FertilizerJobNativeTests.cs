@@ -95,7 +95,7 @@ public sealed class FertilizerJobNativeTests
         Assert.NotEmpty(values);
         using var restored = new Fixture();
         restored.Set(restored.Manager, "_runningExecutor", null);
-        BindExecutorCache(restored);
+        Native.AttachComponents([restored.Manager, restored.Executor], restored.Stock.T("Timberborn.BehaviorSystem", "IExecutor"));
         if (behaviorSurvives)
             restored.Set(restored.Manager, "_runningBehavior", Activator.CreateInstance(restored.Stock.Mod("FertilizerBehavior")));
         int loads = 0;
@@ -193,16 +193,6 @@ public sealed class FertilizerJobNativeTests
         Assert.Equal(false, f.Stock.Get(living, "IsDead"));
     }
 
-    private static void BindExecutorCache(Fixture f)
-    {
-        f.Stock.AttachCache(f.Manager, f.Executor);
-        var baseType = f.Stock.T("Timberborn.BaseComponentSystem", "BaseComponent");
-        var cache = baseType.GetField("_componentCache", Flags)!.GetValue(f.Manager)!;
-        var map = cache.GetType().GetField("_typeIndexMap", Flags)!.GetValue(cache)!;
-        var components = new List<object> { f.Manager, f.Executor };
-        var readOnly = Activator.CreateInstance(f.Stock.T("Timberborn.Common", "ReadOnlyList`1").MakeGenericType(typeof(object)), Flags, null, [components], null)!;
-        map.GetType().GetMethod("CacheType")!.MakeGenericMethod(f.Stock.T("Timberborn.BehaviorSystem", "IExecutor")).Invoke(map, [readOnly]);
-    }
     private sealed class Fixture : IDisposable
     {
         internal readonly NativeFertilizerSatchelFixture Stock = new(Native);

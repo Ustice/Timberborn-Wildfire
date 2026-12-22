@@ -18,7 +18,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         var registry = Activator.CreateInstance(f.Type("Timberborn.EntitySystem", "EntityRegistry"))!;
         var references = Activator.CreateInstance(f.Type("Timberborn.WorldPersistence", "ReferenceSerializer"), registry)!;
         var bell = RuntimeHelpers.GetUninitializedObject(f.Mod("FireBellStation"))!;
-        f.Call(f.Roots, "AttachCache", new List<object> { entity, bell }, Array.Empty<Type>());
+        f.Native.AttachComponents([entity, bell]);
         if (survives) ((IDictionary)Get(registry, "_entities")!).Add(stationId, entity);
 
         var source = WaterExecutor(f, 3);
