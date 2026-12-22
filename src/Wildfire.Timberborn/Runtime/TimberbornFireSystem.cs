@@ -118,6 +118,9 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
 
     public TimberbornFireDeltaConsumerSummary LastDeltaConsumerSummary => _deltaConsumer.LastSummary;
 
+    // Callbacks can observe the new cells before the step summary is published.
+    internal int DebugVisualCellCount => _deltaConsumer.DebugVisualCells.Count;
+
     public uint LastPositiveWaterChangedTick => _deltaConsumer.LastPositiveWaterChangedTick;
 
     public int LastPositiveWaterChangedCount => _deltaConsumer.LastPositiveWaterChangedCount;

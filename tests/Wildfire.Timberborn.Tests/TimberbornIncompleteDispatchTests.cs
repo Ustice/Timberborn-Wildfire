@@ -105,6 +105,24 @@ public sealed class TimberbornIncompleteDispatchTests
     }
 
     [Fact]
+    public void NativeCallbackSeesUpdatedCellsEvenIfTheStepCannotPublishItsSummary()
+    {
+        using var f = new Fixture();
+        f.Simulator.Deltas = [new(0, 0, PackedCell.SetHeat(0, 1))];
+        int observed = -1;
+        f.NativeEffect = () =>
+        {
+            observed = f.DebugCellCount;
+            throw new IOException("after reading the current fire state");
+        };
+
+        Assert.Throws<IOException>(f.Dispatch);
+        Assert.Equal(1, observed);
+        Assert.Equal(1, f.DebugCellCount);
+        f.AssertSaveAndContinuationBlocked();
+    }
+
+    [Fact]
     public void DebugPresentationFailureBeforeNativeSinksIsIncompleteDelivery()
     {
         using var f = new Fixture(throwDebug: true);
@@ -186,6 +204,7 @@ public sealed class TimberbornIncompleteDispatchTests
         private readonly bool _ordinary, _rejectedApplication;
         internal Action NativeEffect = () => { };
         internal Action CommitEffect = () => { };
+        internal int DebugCellCount => _system.DebugVisualCellCount;
         internal int Commits, NativeCalls, RuntimeFollowups;
 
         internal Fixture(bool ordinary = false, bool rejectedApplication = false, bool throwDebug = false, bool throwVisual = false)
