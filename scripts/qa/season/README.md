@@ -1464,6 +1464,11 @@ bun scripts/qa/season/ash-dawn.ts LAST_ID last-resume
 python3 -B scripts/qa/season/ash_expiry.py compare LAST_FOLDER LAST_RESUME_FOLDER
 ```
 
+The settlement should lose exactly three units at dawn. The audit
+counts loose and worked ash, stock, carried goods and fertilizer
+satchels. Reservations add nothing. The number of other plots treated
+by step 90 can vary even on two runs of the same build.
+
 The observer checks the growth multiplier and saves the first step
 after removal, then steps 5, 30 and 90. The comparison checks the native
 soil layer at the original contaminated pile, the field order and a

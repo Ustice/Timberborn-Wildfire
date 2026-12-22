@@ -4300,6 +4300,21 @@ The readings agreed to within 0.000001 after reload. The soil took
 time to clear after the pile disappeared. Recovery time can vary with
 conditions and other pollution sources.
 
+#### December 22 · Ash in transit at dawn
+
+We ran the same day 221 save twice on Mac .195. By step 90 the farmers
+had treated four plots in one run and three in the other. The second
+settlement still had one unit at a Gatherer Flag. Both runs started
+with 41 units, lost three at dawn and kept 38. The soil readings matched
+at all five checkpoints.
+
+The revised soil adapter loaded the second run’s pending removals and
+applied them once. The saved native soil levels and candidates matched
+the December 20 reload at every checkpoint. The marked plot received
+a fresh dose by step 90. The replay now checks the settlement’s total
+even when the farmers choose different jobs. Removing or duplicating
+a unit in a copy of the step 30 satchel failed that check.
+
 ### December 20 · A warehouse fire beside a Smoke Fan
 
 In .137 we placed an empty Small Warehouse two tiles upwind of an Iron

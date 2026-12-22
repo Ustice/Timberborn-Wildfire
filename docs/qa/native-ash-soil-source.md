@@ -4,6 +4,10 @@ The Game binding replaces exactly one entry in native TickableSingletonService's
 
 Binding requires the verified native assembly hashes. Task factories compile once, on the main thread; array getters execute only during StartParallelTick. The constructor parameters and fields belong to this exact installed version. This is a native scheduler adaptation, not a public source-registration API or an assembly patch.
 
+The ash field indexes contaminated deposits when ash settles or a save loads. Each entry carries just the cell and strength. A burning pile can contribute to soil contamination before it can wash away. Both the native source and the fallback report use this same list.
+
+A terrain edit or barrier can change the affected column between fire steps. At the start of each native soil tick the main thread maps the current deposits again. It reuses the lookup table and hands the worker a separate array of column strengths. With no contaminated deposits it skips the lookup entirely.
+
 Current tainted ash maps through the native exact terrain ceiling. Barriers exclude contributions. Each column receives at most the maximum of its mapped sources, scaled by ash strength to native maximum contamination. The source increases at the native spreading rate and never lowers stronger native candidates. After source removal or master-disable, native decay and propagation continue without a separate Wildfire soil ledger. Dose and range balance remain provisional.
 
 The actual installed native preparation/counting/equalization tasks pass managed controls for growth, neighboring spread, retention of stronger contamination, separation of stacked terrain columns, and complete decay after removal. Full native suite: 2,082 tests passed before adding read-only candidate/level diagnostics. Evidence: `qa-evidence/owned-native-staging-2026-09-11/soil-source-native-task-tests.log` and `soil-source-native-full-tests.log`.
