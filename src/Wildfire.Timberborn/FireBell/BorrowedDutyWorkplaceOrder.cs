@@ -8,14 +8,8 @@ internal sealed class BorrowedDutyWorkplaceOrder
 {
     private Promotion? _active;
 
-    internal void Update(Workplace workplace, WorkplaceBehavior offer, bool armed)
+    internal void Promote(Workplace workplace, WorkplaceBehavior offer)
     {
-        if (!armed)
-        {
-            Restore();
-            return;
-        }
-
         var jobs = TimberbornWorkplaceList.Mutable(workplace);
         if (jobs.Count == 0) return; // Timberborn populates the list in PostLoadEntity.
         if (_active is { } active && active.StillFirst(jobs, offer)) return;

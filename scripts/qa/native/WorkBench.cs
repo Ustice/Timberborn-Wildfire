@@ -67,7 +67,7 @@ internal static class WorkBench
             Check("idle");
             TimberbornWorkplaceBehaviors.PlaceRoutine(workplace, field, RoutinePosition.First);
             Check("field");
-            order.Update(workplace, bell, true);
+            order.Promote(workplace, bell);
             bell.Accept = false;
             Check("bell", "field");
             bell.Accept = true;
@@ -100,25 +100,25 @@ internal static class WorkBench
         jobs.Clear();
         jobs.AddRange(new[] { field, bell, idle });
 
-        order.Update(workplace, bell, true);
+        order.Promote(workplace, bell);
         jobs.Insert(2, other);
         order.Restore();
         Require(jobs.SequenceEqual(new[] { field, other, bell, idle }), "Bell should return immediately before idle");
 
-        order.Update(workplace, bell, true);
+        order.Promote(workplace, bell);
         jobs.Remove(idle);
         var tail = new Offer("tail", new());
         jobs.Add(tail);
         order.Restore();
         Require(jobs.SequenceEqual(new[] { field, other, bell, tail }), "Did not return behind the previous job");
 
-        order.Update(workplace, bell, true);
+        order.Promote(workplace, bell);
         jobs.Remove(other);
         jobs.Remove(tail);
         order.Restore();
         Require(jobs.SequenceEqual(new[] { field, bell }), "Did not append when both neighbors disappeared");
 
-        order.Update(workplace, bell, true);
+        order.Promote(workplace, bell);
         jobs.Remove(bell);
         order.Restore();
         Require(!jobs.Contains(bell), "Restoring priority re-registered a removed offer");

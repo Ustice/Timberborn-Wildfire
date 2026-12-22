@@ -7,7 +7,7 @@ namespace Wildfire.Timberborn.FireBell;
 public sealed class BorrowedDutyWorkplaceBehavior : WorkplaceBehavior, IAwakableComponent, IUpdatableComponent
 {
     private readonly BrigadeOffers _offers;
-    private readonly BorrowedDutyWorkplaceOrder _order = new();
+    private BorrowedDutyWorkplaceOrder? _order;
     private Workplace _workplace = null!;
 
     internal BorrowedDutyWorkplaceBehavior(BrigadeOffers offers) => _offers = offers;
@@ -15,7 +15,12 @@ public sealed class BorrowedDutyWorkplaceBehavior : WorkplaceBehavior, IAwakable
     internal bool IsArmed => _offers.IsArmedAt(_workplace);
 
     public void Awake() => _workplace = GetComponent<Workplace>();
-    public void Update() => _order.Update(_workplace, this, IsArmed);
+
+    public void Update()
+    {
+        if (IsArmed) (_order ??= new()).Promote(_workplace, this);
+        else _order?.Restore();
+    }
 
     public override Decision Decide(BehaviorAgent agent)
     {
@@ -23,7 +28,7 @@ public sealed class BorrowedDutyWorkplaceBehavior : WorkplaceBehavior, IAwakable
         if (executor is null || !_offers.TryOffer(_workplace, executor)) return Decision.ReleaseNow();
 
         // The volunteer owns the trip now. The next worker can resume normal jobs.
-        _order.Restore();
+        _order?.Restore();
         return agent.GetComponent<BorrowedDutyBehavior>().Own(executor);
     }
 }

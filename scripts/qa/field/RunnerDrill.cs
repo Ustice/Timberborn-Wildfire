@@ -54,7 +54,11 @@ public sealed class RunnerOffer : WorkplaceBehavior
     internal Vector3? Entrance => Available
         ? RunnerRoutes.Accesses(GetComponent<EntityComponent>()).Select(p=>(Vector3?)p).SingleOrDefault()
         : null;
-    internal void Arm(bool armed) => priority.Update(Post,this,armed);
+    internal void Arm(bool armed)
+    {
+        if (armed) priority.Promote(Post, this);
+        else priority.Restore();
+    }
 
     public override Decision Decide(BehaviorAgent agent)
     {
