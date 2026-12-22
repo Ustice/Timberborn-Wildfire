@@ -66,33 +66,12 @@ public sealed class TimberbornFireDeltaConsumer
             decisions[i] = TimberbornFireCellDeltaDecision.FromDelta(deltas[i]);
 
         int debugCount = UpdateDebugCells(tick, decisions);
-        int visualEffectFailureCount = ConsumeVisualEffects(tick, decisions, out int effectCount);
+        var effects = ConsumeVisualEffects(tick, decisions);
         var consequences = FireStepConsequences.Apply(tick, decisions, _sinks, in owned);
         var feedback = consequences.Feedback(tick, FirstAlertCell(decisions));
         int alertCount = ConsumeAlerts(tick, decisions, feedback);
 
-        var summary = TimberbornFireDeltaConsumerSummary.FromDecisions(
-            tick,
-            decisions,
-            debugCount,
-            DebugVisualCells.Count,
-            effectCount,
-            visualEffectFailureCount,
-            consequences.GameplayCount,
-            consequences.Burnout,
-            consequences.Rollback,
-            consequences.Damage,
-            consequences.Crops,
-            consequences.Trees,
-            consequences.Storage,
-            consequences.Explosives,
-            consequences.Detonators,
-            consequences.Tunnels,
-            consequences.Paths,
-            consequences.Power,
-            consequences.Water,
-            consequences.Ash,
-            alertCount);
+        var summary = consequences.Summarize(tick, decisions, (debugCount, DebugVisualCells.Count), effects, alertCount);
         LastSummary = summary;
         _history.Observe(in summary);
         _logSink.StepInfo(LastSummary.ToLogToken());
@@ -189,7 +168,7 @@ public sealed class TimberbornFireDeltaConsumer
         return null;
     }
 
-    private int ConsumeVisualEffects(uint tick, ReadOnlySpan<TimberbornFireCellDeltaDecision> decisions, out int count)
+    private (int Events, int Failures) ConsumeVisualEffects(uint tick, ReadOnlySpan<TimberbornFireCellDeltaDecision> decisions)
     {
         ITimberbornFireVisualEffectDispatchSink? visualEffectDispatchSink =
             _sinks.VisualEffectSink as ITimberbornFireVisualEffectDispatchSink;
@@ -210,7 +189,7 @@ public sealed class TimberbornFireDeltaConsumer
             }
         }
 
-        count = 0;
+        int count = 0;
         foreach (var decision in decisions)
         {
             if (!decision.ShouldTriggerVisualEffect) continue;
@@ -241,7 +220,7 @@ public sealed class TimberbornFireDeltaConsumer
             }
         }
 
-        return failureCount;
+        return (count, failureCount);
     }
 
     private void LogVisualEffectFailure(uint tick, int? cellIndex, string stage, Exception exception)

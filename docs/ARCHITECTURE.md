@@ -220,7 +220,7 @@ The [delta consumer](../src/Wildfire.Timberborn/Runtime/TimberbornFireDeltaConsu
 
 The consumer keeps the latest visual state for each changed cell until reset. The QA count includes cells that have since cooled. Diagnostics read the size of this same map because a callback can see a new cell before the step publishes its summary. An optional debug sink still receives each update in order.
 
-[FireStepConsequences](../src/Wildfire.Timberborn/Runtime/FireStepConsequences.cs) uses the completed damage, crop, tree and storage results when the simulation has already applied them. Only a legacy step calls the sinks that apply those effects. Both paths process infrastructure and ash before reporting losses. This lets one alert batch describe trees lost and ash deposited without damaging the trees twice.
+[FireStepConsequences](../src/Wildfire.Timberborn/Runtime/FireStepConsequences.cs) uses the completed damage, crop, tree and storage results when the simulation has already applied them. Only a legacy step calls the sinks that apply those effects. Both paths process infrastructure and ash before reporting losses. The same results supply the player alerts and the diagnostic summary. A tree lost and its ash deposit can appear in both reports after a single application of damage.
 
 [FireDeltaHistory](../src/Wildfire.Timberborn/Runtime/FireDeltaHistory.cs) keeps each diagnostic observation with its tick. Water changes, burnout and damage retain the most recent positive result. For a building returning to construction, entering construction outranks applied damage, which outranks an unfinished stage. The latest result wins a tie. A quiet step leaves those observations intact.
 

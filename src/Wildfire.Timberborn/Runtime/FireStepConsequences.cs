@@ -5,21 +5,21 @@ internal struct FireStepConsequences
 {
     private IReadOnlyList<int>? _buildingIgnitions;
 
-    internal int GameplayCount { get; private set; }
-    internal TimberbornBurnDamageApplySummary Damage { get; private set; }
-    internal TimberbornCropBurnConsequenceSummary Crops { get; private set; }
-    internal TimberbornTreeBurnConsequenceSummary Trees { get; private set; }
-    internal TimberbornBuildingBurnoutConsequenceSummary Burnout { get; private set; }
-    internal TimberbornStoredGoodBurnConsequenceSummary Storage { get; private set; }
-    internal TimberbornStructureBurnDamageRollbackSummary Rollback { get; private set; }
+    private int _gameplayCount;
+    private TimberbornBurnDamageApplySummary _damage;
+    private TimberbornCropBurnConsequenceSummary _crops;
+    private TimberbornTreeBurnConsequenceSummary _trees;
+    private TimberbornBuildingBurnoutConsequenceSummary _burnout;
+    private TimberbornStoredGoodBurnConsequenceSummary _storage;
+    private TimberbornStructureBurnDamageRollbackSummary _rollback;
 
-    internal TimberbornExplosiveInfrastructureConsequenceSummary Explosives { get; private set; }
-    internal TimberbornDetonatorFireSafetySummary Detonators { get; private set; }
-    internal TimberbornTunnelFireSummary Tunnels { get; private set; }
-    internal TimberbornPathInfrastructureFireSummary Paths { get; private set; }
-    internal TimberbornPowerInfrastructureFireSummary Power { get; private set; }
-    internal TimberbornWaterInfrastructureFireSummary Water { get; private set; }
-    internal TimberbornAshFieldSummary Ash { get; private set; }
+    private TimberbornExplosiveInfrastructureConsequenceSummary _explosives;
+    private TimberbornDetonatorFireSafetySummary _detonators;
+    private TimberbornTunnelFireSummary _tunnels;
+    private TimberbornPathInfrastructureFireSummary _paths;
+    private TimberbornPowerInfrastructureFireSummary _power;
+    private TimberbornWaterInfrastructureFireSummary _water;
+    private TimberbornAshFieldSummary _ash;
 
     internal static FireStepConsequences Apply(uint tick, TimberbornFireCellDeltaDecision[] decisions,
         TimberbornFireDeltaConsumerSinks sinks, in TimberbornOwnedConsequenceBatchResult? owned)
@@ -33,24 +33,24 @@ internal struct FireStepConsequences
             result.ApplyLegacy(tick, decisions, sinks);
 
         // Infrastructure and ash still run on both paths, even on empty steps.
-        result.Explosives = sinks.ExplosiveInfrastructureConsequenceSink.ApplyConsequences(tick, decisions);
-        result.Detonators = sinks.DetonatorFireSafetySink.ApplyConsequences(tick, decisions);
-        result.Tunnels = sinks.TunnelFireSink.ApplyConsequences(tick, decisions);
-        result.Paths = sinks.PathInfrastructureFireSink.ApplyConsequences(tick, decisions);
-        result.Power = sinks.PowerInfrastructureFireSink.ApplyConsequences(tick, decisions);
-        result.Water = sinks.WaterInfrastructureFireSink.ApplyConsequences(tick, decisions);
-        result.Ash = sinks.AshFieldSink.ApplyConsequences(tick, decisions);
+        result._explosives = sinks.ExplosiveInfrastructureConsequenceSink.ApplyConsequences(tick, decisions);
+        result._detonators = sinks.DetonatorFireSafetySink.ApplyConsequences(tick, decisions);
+        result._tunnels = sinks.TunnelFireSink.ApplyConsequences(tick, decisions);
+        result._paths = sinks.PathInfrastructureFireSink.ApplyConsequences(tick, decisions);
+        result._power = sinks.PowerInfrastructureFireSink.ApplyConsequences(tick, decisions);
+        result._water = sinks.WaterInfrastructureFireSink.ApplyConsequences(tick, decisions);
+        result._ash = sinks.AshFieldSink.ApplyConsequences(tick, decisions);
         return result;
     }
 
     private void ReadCompleted(in TimberbornOwnedConsequenceBatchResult completed)
     {
-        Damage = completed.Damage;
-        Crops = completed.Crops;
-        Trees = completed.Trees;
-        Burnout = TimberbornBuildingBurnoutConsequenceSummary.Empty;
-        Storage = DescribeOwnedStorage(completed.Storage);
-        Rollback = TimberbornStructureBurnDamageRollbackSummary.Empty;
+        _damage = completed.Damage;
+        _crops = completed.Crops;
+        _trees = completed.Trees;
+        _burnout = TimberbornBuildingBurnoutConsequenceSummary.Empty;
+        _storage = DescribeOwnedStorage(completed.Storage);
+        _rollback = TimberbornStructureBurnDamageRollbackSummary.Empty;
         _buildingIgnitions = completed.BuildingIgnitions;
     }
 
@@ -60,14 +60,14 @@ internal struct FireStepConsequences
         {
             if (!decision.ShouldApplyGameplayConsequence) continue;
             sinks.GameplayConsequenceSink.ApplyConsequence(TimberbornFireGameplayConsequence.FromDecision(tick, decision));
-            GameplayCount++;
+            _gameplayCount++;
         }
-        Damage = sinks.BurnDamageSink.ApplyDamage(tick, decisions);
-        Crops = sinks.CropBurnConsequenceSink.ApplyConsequences(tick, decisions);
-        Trees = sinks.TreeBurnConsequenceSink.ApplyConsequences(tick, decisions);
-        Burnout = sinks.BuildingBurnoutConsequenceSink.ApplyConsequences(tick, decisions);
-        Storage = sinks.StoredGoodBurnConsequenceSink.ApplyConsequences(tick, decisions);
-        Rollback = sinks.StructureBurnDamageRollbackSink.ApplyConsequences(tick, decisions);
+        _damage = sinks.BurnDamageSink.ApplyDamage(tick, decisions);
+        _crops = sinks.CropBurnConsequenceSink.ApplyConsequences(tick, decisions);
+        _trees = sinks.TreeBurnConsequenceSink.ApplyConsequences(tick, decisions);
+        _burnout = sinks.BuildingBurnoutConsequenceSink.ApplyConsequences(tick, decisions);
+        _storage = sinks.StoredGoodBurnConsequenceSink.ApplyConsequences(tick, decisions);
+        _rollback = sinks.StructureBurnDamageRollbackSink.ApplyConsequences(tick, decisions);
     }
 
     private static TimberbornStoredGoodBurnConsequenceSummary DescribeOwnedStorage(TimberbornOwnedStorageEffectSummary storage)
@@ -82,18 +82,26 @@ internal struct FireStepConsequences
             SkippedNonBurnableItemCount = storage.NonBurnableItems,
         };
 
-    internal TimberbornWorldConsequenceFeedbackInput Feedback(uint tick, int? focus)
+    internal readonly TimberbornFireDeltaConsumerSummary Summarize(
+        uint tick, TimberbornFireCellDeltaDecision[] decisions, (int Updates, int Total) cells,
+        (int Events, int Failures) effects, int alerts)
+        => TimberbornFireDeltaConsumerSummary.FromDecisions(
+            tick, decisions, cells.Updates, cells.Total, effects.Events, effects.Failures,
+            _gameplayCount, _burnout, _rollback, _damage, _crops, _trees, _storage,
+            _explosives, _detonators, _tunnels, _paths, _power, _water, _ash, alerts);
+
+    internal readonly TimberbornWorldConsequenceFeedbackInput Feedback(uint tick, int? focus)
     {
-        int structures = Rollback.MatchedStructureCellCount;
-        int buildings = Burnout.AppliedConsequenceCount + Rollback.ClosedStructureCount + Rollback.RepairEligibleCount +
-            Paths.DamagedTargetCount + Paths.BlockedTargetCount +
-            Power.DamagedTargetCount + Power.DisabledOrDisconnectedTargetCount + Water.DamagedTargetCount +
-            Explosives.ArmedTargetCount + Explosives.TriggeredTargetCount + Detonators.DisabledTargetCount +
-            Tunnels.UnstableTargetCount + Tunnels.DestructionDeferredCount;
-        int resources = Crops.YieldLost + Crops.KilledCropCount + Trees.YieldLost + Trees.KilledTreeCount +
-            Storage.DestroyedItemCount;
-        int ash = Ash.SourceEventCount + Ash.NewAshCellCount + Ash.FertileAshCellCount + Ash.TaintedAshCellCount +
-            Ash.DecayedAshCellCount + Ash.GrowthAppliedGrowableCount + Ash.GrowthSkippedTaintedCellCount;
+        int structures = _rollback.MatchedStructureCellCount;
+        int buildings = _burnout.AppliedConsequenceCount + _rollback.ClosedStructureCount + _rollback.RepairEligibleCount +
+            _paths.DamagedTargetCount + _paths.BlockedTargetCount +
+            _power.DamagedTargetCount + _power.DisabledOrDisconnectedTargetCount + _water.DamagedTargetCount +
+            _explosives.ArmedTargetCount + _explosives.TriggeredTargetCount + _detonators.DisabledTargetCount +
+            _tunnels.UnstableTargetCount + _tunnels.DestructionDeferredCount;
+        int resources = _crops.YieldLost + _crops.KilledCropCount + _trees.YieldLost + _trees.KilledTreeCount +
+            _storage.DestroyedItemCount;
+        int ash = _ash.SourceEventCount + _ash.NewAshCellCount + _ash.FertileAshCellCount + _ash.TaintedAshCellCount +
+            _ash.DecayedAshCellCount + _ash.GrowthAppliedGrowableCount + _ash.GrowthSkippedTaintedCellCount;
 
         int count = (structures > 0 ? 1 : 0) + (buildings > 0 ? 1 : 0) + (resources > 0 ? 1 : 0) + (ash > 0 ? 1 : 0);
         var events = count == 0 ? Array.Empty<TimberbornWorldConsequenceFeedbackEvent>()
@@ -101,7 +109,7 @@ internal struct FireStepConsequences
         int next = 0;
         if (structures > 0)
         {
-            int targets = Math.Max(1, structures - Rollback.DuplicateStructureTargetSuppressedCount);
+            int targets = Math.Max(1, structures - _rollback.DuplicateStructureTargetSuppressedCount);
             string detail = targets == 1 ? "1 structure on fire" : $"{targets} structures on fire";
             events[next++] = new(TimberbornWorldConsequenceFeedbackClass.StructureOnFire,
                 tick, structures, targets, focus, detail);
@@ -111,7 +119,7 @@ internal struct FireStepConsequences
                 tick, buildings, buildings, focus, "building damage/closure");
         if (resources > 0)
             events[next++] = new(TimberbornWorldConsequenceFeedbackClass.PlantCropResourceLoss,
-                tick, resources, resources, Storage.LossCell ?? focus, "plant/crop/resource loss") { Loss = LossKinds() };
+                tick, resources, resources, _storage.LossCell ?? focus, "plant/crop/resource loss") { Loss = LossKinds() };
         if (ash > 0)
             events[next++] = new(TimberbornWorldConsequenceFeedbackClass.AshAftermath,
                 tick, ash, ash, focus, "ash aftermath");
@@ -122,12 +130,12 @@ internal struct FireStepConsequences
         };
     }
 
-    private FireLoss LossKinds()
+    private readonly FireLoss LossKinds()
     {
         FireLoss losses = FireLoss.None;
-        if (Trees.YieldLost > 0 || Trees.KilledTreeCount > 0) losses |= FireLoss.Trees;
-        if (Crops.YieldLost > 0 || Crops.KilledCropCount > 0) losses |= FireLoss.Harvest;
-        if (Storage.DestroyedItemCount > 0) losses |= FireLoss.Goods;
+        if (_trees.YieldLost > 0 || _trees.KilledTreeCount > 0) losses |= FireLoss.Trees;
+        if (_crops.YieldLost > 0 || _crops.KilledCropCount > 0) losses |= FireLoss.Harvest;
+        if (_storage.DestroyedItemCount > 0) losses |= FireLoss.Goods;
         return losses;
     }
 }
