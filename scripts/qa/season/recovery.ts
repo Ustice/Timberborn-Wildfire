@@ -57,7 +57,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   if (checksum(copy) !== seal) throw new Error("Copy changed");
   writeFileSync(join(path, marker), mode);
   writeFileSync(join(path, "season"), String(finishDay));
-  const plots = marker === "crop" && (mode === "plots" || mode === "plots-control");
+  const farmTrial = marker === "crop" && ["plots", "plots-control", "satchel-return"].includes(mode);
   const shower = marker === "soap" && ["check", "suds", "visitors", "herbalist"].includes(mode) && Bun.env.WILDFIRE_QA_PACKAGE;
   const soapChain = marker === "soap" && packagedSoap(previous, mode);
   const surfaces = marker === "platform" && (mode === "scorch" || mode === "scorch-finished");
@@ -66,7 +66,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
     Bun.env.WILDFIRE_QA_PACKAGE;
   if (sparkPanel && !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)
     throw new Error("Pin the player compute bundle for the spark panel check");
-  if ((plots && Bun.env.WILDFIRE_QA_PACKAGE) || soapChain || shower || surfaces || survey || sparkPanel || playerTrials.has(marker)) stagePlayerObserver(path, "season");
+  if ((farmTrial && Bun.env.WILDFIRE_QA_PACKAGE) || soapChain || shower || surfaces || survey || sparkPanel || playerTrials.has(marker)) stagePlayerObserver(path, "season");
   else stageResponse(path, "season");
   const traffic = Bun.env.WILDFIRE_TRAFFIC;
   const traceTraffic = traffic === "1" || traffic === "bypass";
@@ -80,7 +80,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   // the same archived input. Continuations retain the parent shader.
   const comparison = (marker === "plant-surfaces" && (mode === "scar" || mode === "pine")) ||
     (marker === "ash-dawn" && (mode === "queue" || mode === "last")) || marker === "mist" || marker === "runoff" || marker === "fan" || shower || marker === "brigade-panel" ||
-    marker === "bakery" || marker === "ash-loss" || surfaces || plots ||
+    marker === "bakery" || marker === "ash-loss" || surfaces || farmTrial ||
     (survey && ["ordinary", "ash-only", "mismatch", "capacity", "clearance", "stacked", "stumps", "ordinary-before", "survey", "berries", "pair"].includes(mode)) ||
     (marker === "heat-view" && (mode === "air" || mode === "plume")) ||
     (marker === "warden-shift" && (["watch", "idle"].includes(mode) || needsWardenBundle(mode))) ||

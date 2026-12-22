@@ -7,11 +7,11 @@ const [parent, mode, ...extra] = Bun.argv.slice(2);
 const harvest = mode === "harvest" || mode === "harvest-control";
 const food = mode === "food" || mode === "food-control";
 const plots = mode === "plots" || mode === "plots-control";
-const modes = ["plots", "plots-control", "mark", "control", "restart", "cancel", "route", "delivery", "light", "drift",
+const modes = ["satchel-return", "plots", "plots-control", "mark", "control", "restart", "cancel", "route", "delivery", "light", "drift",
   "drift-resume", "sweep", "barrier", "detour", "resume", "harvest", "harvest-control", "food", "food-control", "brush"];
 if (!modes.includes(mode) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") ||
     extra.length || Bun.env.WildfireTripTiming?.toLowerCase() === "true")
-  throw new Error(`Expected an archived day 219 trial and one of ${modes.join(", ")}`);
+  throw new Error(`Expected an archived farm trial and one of ${modes.join(", ")}`);
 const previous = join(layout.runs, parent);
 requireArchivedProbe(previous);
 const dawn = "5686a4e6fdd9971a0f13d04d6a4e121149e11283be74925d3096d358f25cbca6";
@@ -26,7 +26,14 @@ const crossings = mode === "drift-resume" ? [
 const resume = mode === "resume" || mode === "drift-resume";
 const crossing = resume ? checksum(join(previous, "crossing.timber")) : "";
 if (resume && !crossings.includes(crossing)) throw new Error("Unexpected detour checkpoint");
-const [file, seal] = resume ? ["crossing.timber", crossing] :
-  restart ? ["satchel.timber", satchel] : ["end.timber", dawn];
-await watchRecovery(previous, join(previous, file), seal, "crop", mode,
-  plots ? 221 : food ? 223 : harvest ? 222 : 220, plots ? "plots.py" : "crop.py");
+if (mode === "satchel-return") {
+  if (!Bun.env.WILDFIRE_QA_PACKAGE || !/^[0-9a-f]{64}$/.test(Bun.env.WILDFIRE_GROVE_SHADER_SHA256 ?? ""))
+    throw new Error("Pin the player package and its compute bundle");
+  const returning = "c8013f1d4d630da083af3598e169c845883bb7d6605276e5382157d6b0ab2178";
+  await watchRecovery(previous, join(previous, "returning.timber"), returning, "crop", mode, 221, "satchel_return.py");
+} else {
+  const [file, seal] = resume ? ["crossing.timber", crossing] :
+    restart ? ["satchel.timber", satchel] : ["end.timber", dawn];
+  await watchRecovery(previous, join(previous, file), seal, "crop", mode,
+    plots ? 221 : food ? 223 : harvest ? 222 : 220, plots ? "plots.py" : "crop.py");
+}

@@ -37,6 +37,7 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
     private bool FollowHarvest => mode is "harvest" or "harvest-control" or "food" or "food-control";
     private FoodWatch food;
     private FarmPlots plots;
+    private SatchelReturn recovery;
     internal void Finish() => food?.Stop();
     private Growable original;
     private bool ripe, removed;
@@ -53,6 +54,11 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
 
     public void Prepare()
     {
+        if (mode == "satchel-return")
+        {
+            recovery = new SatchelReturn(entities, Find("MediumWarehouse.IronTeeth", 61, 69));
+            return;
+        }
         if (mode is "food" or "food-control" or "plots" or "plots-control")
         {
             food = new FoodWatch(clock);
@@ -81,6 +87,11 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
 
     public bool Sample(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
     {
+        if (recovery != null)
+        {
+            recovery.Observe(checkpoint, speed, quit, revision);
+            return true;
+        }
         if (plots != null)
         {
             plots.Observe(checkpoint, speed, field, workplacePanel);
