@@ -30,6 +30,21 @@ public sealed class TaintedAshSoilCapabilityTests
     }
 
     [Fact]
+    public void ActiveTaintedAshAffectsSoilButCleanAndExhaustedAshDoNot()
+    {
+        var service = new TimberbornTaintedAshSoilPoisoningService(new AppliedAdapter());
+        Dictionary<int, TimberbornAshFieldEntry> entries = new()
+        {
+            [1] = Entry(1) with { Quality = WildfireAshQuality.Fertile },
+            [2] = Entry(2) with { Strength = 0 },
+        };
+
+        Assert.Equal(TimberbornTaintedAshSoilPoisoningSummary.Empty, service.Apply(1, entries));
+        entries.Add(3, Entry(3) with { IsActiveSource = true });
+        Assert.Equal(1, service.Apply(2, entries).AppliedCellCount);
+    }
+
+    [Fact]
     public void ActualAdapterResultRemainsDistinctFromUnavailable()
     {
         Log log = new();
