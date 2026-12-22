@@ -503,12 +503,14 @@ public sealed partial class TimberbornBeaverFieldBehaviorTests
         ITimberbornBeaverFieldBehaviorActuator
     {
         public List<TimberbornBeaverFieldBehaviorDecision> Decisions { get; } = [];
+        public Action? OnApply { get; set; }
 
         public List<TimberbornBeaverFieldBehaviorStateEntry> RecoveredEntries { get; } = [];
 
         public TimberbornBeaverFieldBehaviorActuatorResult Apply(TimberbornBeaverFieldBehaviorDecision decision)
         {
             Decisions.Add(decision);
+            OnApply?.Invoke();
             return new TimberbornBeaverFieldBehaviorActuatorResult(status, status.ToString());
         }
 

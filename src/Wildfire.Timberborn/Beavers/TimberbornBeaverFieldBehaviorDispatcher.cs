@@ -6,6 +6,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
     private readonly ITimberbornFireLogSink _logSink;
     private readonly Dictionary<string, TimberbornBeaverFieldBehaviorStateEntry> _statesByBeaverId =
         new(StringComparer.Ordinal);
+    private BeaverExposureBatch? _spare;
     private int _decisionsEvaluated;
     private int _smokeDecisionsApplied;
     private int _toxicSmokeDecisionsApplied;
@@ -103,42 +104,30 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
             return;
         }
 
-        IReadOnlyList<TimberbornBeaverFieldExposureClassification> classifications =
-            exposure.Classifications ?? Array.Empty<TimberbornBeaverFieldExposureClassification>();
-        HashSet<string> sampledBeaverIds = classifications
-            .Select(static classification => classification.BeaverId)
-            .ToHashSet(StringComparer.Ordinal);
-        // A worker can leave the smoke but still be beside flames or standing
-        // over ash. Neither should prolong the native work-speed penalty.
-        HashSet<string> exposedBeaverIds = classifications
-            .Where(c => c.HasRespiratoryExposure || (c.BurnExposureCells > 0 &&
-                _statesByBeaverId.TryGetValue(c.BeaverId, out var state) &&
-                state.LastVariant == TimberbornBeaverFieldBehaviorVariant.FireHeat))
-            .Select(static classification => classification.BeaverId)
-            .ToHashSet(StringComparer.Ordinal);
+        // A native callback can dispatch again. Only the outer call owns
+        // this batch until every recovery and application has finished.
+        var batch = _spare ?? new BeaverExposureBatch();
+        _spare = null;
+        try
+        {
+            var samples = exposure.Classifications ?? Array.Empty<TimberbornBeaverFieldExposureClassification>();
+            batch.Collect(samples, _statesByBeaverId);
+            foreach (var prior in batch.Recoveries) Recover(prior, tick);
 
-        _statesByBeaverId.Values
-            .Where(entry =>
-                sampledBeaverIds.Contains(entry.BeaverId) &&
-                !exposedBeaverIds.Contains(entry.BeaverId) &&
-                (entry.IsExposed ||
-                    entry.ConsecutiveExposedSamples > 0 ||
-                    entry.ConsecutiveFireHeatExposedSamples > 0))
-            .ToArray()
-            .ToList()
-            .ForEach(entry => Recover(entry, tick));
-
-        // Existing successful state provides fair order across advancing ticks and saves.
-        // Unsupported and cooling actors never spend the supported-application budget.
-        var exposedClassifications = classifications
-            .Where(static c => c.HasRespiratoryExposure || c.BurnExposureCells > 0)
-            .OrderBy(classification => _statesByBeaverId.ContainsKey(classification.BeaverId) ? 1 : 0)
-            .ThenBy(classification => _statesByBeaverId.TryGetValue(classification.BeaverId, out var state) ? state.LastDecisionTick : 0)
-            .ThenBy(static classification => classification.BeaverId, StringComparer.Ordinal)
-            .ToArray();
-        int applied = 0;
-        foreach (var classification in exposedClassifications)
-            if (ApplyDecision(CreateDecision(classification, tick), tick, applied < Options.MaxDecisionsPerDispatch)) applied++;
+            // Unsupported and cooling residents never spend the application budget.
+            int applied = 0;
+            var pending = batch.InDecisionOrder(_statesByBeaverId);
+            for (int i = 0; i < pending.Count; i++)
+            {
+                var decision = CreateDecision(pending[i].Sample, tick);
+                if (ApplyDecision(decision, tick, applied < Options.MaxDecisionsPerDispatch)) applied++;
+            }
+        }
+        finally
+        {
+            batch.Clear();
+            _spare = batch;
+        }
 
         LogState(tick, "dispatched");
     }
@@ -177,6 +166,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
     public void Clear()
     {
         NewSmokeReactions = default;
+        _spare = null;
         _statesByBeaverId.Clear();
         _decisionsEvaluated = 0;
         _smokeDecisionsApplied = 0;

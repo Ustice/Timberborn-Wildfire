@@ -36,6 +36,21 @@ public sealed partial class TimberbornBeaverFieldBehaviorTests
     }
 
     [Fact]
+    public void ACallbackCannotReplaceTheRemainingObservationsInTheOuterBatch()
+    {
+        var actuator = new RecordingActuator(TimberbornBeaverFieldBehaviorActuatorStatus.Applied);
+        var dispatcher = new TimberbornBeaverFieldBehaviorDispatcher(actuator, new RecordingFireLogSink());
+        dispatcher.Dispatch(Snapshot([]), 1);
+        actuator.OnApply = () =>
+        {
+            actuator.OnApply = null;
+            dispatcher.Dispatch(Snapshot([Classification("c", steam: 1)]), 2);
+        };
+        dispatcher.Dispatch(Snapshot([Classification("b", steam: 1), Classification("a", steam: 1)]), 2);
+        Assert.Equal(["a", "c", "b"], actuator.Decisions.Select(d => d.BeaverId));
+    }
+
+    [Fact]
     public void PublicSnapshotsOwnTheirSamplesAndIncludeEveryExposureCategory()
     {
         var rows = new[] { Classification("a", 1, 2, 3, 4, 5, 6), Classification("b", steam: 2), Classification("c") };
