@@ -52,11 +52,10 @@ public sealed partial class TimberbornFireRuntime
                 : TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareNativeRestore(saved,
                     factory.PrepareOwned, dependencies.Capture.CaptureForLifecycleDuringScope, native.Effects, _resources);
             var session = owned;
-            bindings = bindings with { BurnDamageService = session.Damage };
             var currentDamage = new TimberbornCurrentBurnDamageState(() => session.Damage);
             system = TimberbornFireSystem.CreateOwned(session.Simulator,
                 () => AdvanceOwnedRuntime(session, dependencies, native.Structures, blasts), _logSink,
-                CreateDeltaConsumerSinks(bindings, grid, heat, contamination, currentDamage));
+                CreateDeltaConsumerSinks(bindings, session.Damage, grid, heat, contamination, currentDamage));
             var dispatcher = new TimberbornFixedCadenceFireDispatcher(system, TimberbornFireCadence.Default, _logSink, IsAutoDispatchEnabled);
             if (_savedFirePhase is { } ticks) dispatcher.RestorePhase(TimeSpan.FromTicks(ticks));
             // Native material reconciliation supplies births/retirements; legacy cell clearing
@@ -164,7 +163,6 @@ public sealed partial class TimberbornFireRuntime
         long advanced = Stopwatch.GetTimestamp();
         try
         {
-            if (_bindings is { } bindings) _bindings = bindings with { BurnDamageService = session.Damage };
             _changedNativeEntities.Clear();
             if (result is not null && session.SynchronizeRuntimeStructureClosure(structures, _resources).Unavailable > 0)
                 throw new InvalidOperationException("Owned structure closure is unavailable after a completed step.");
@@ -184,9 +182,7 @@ public sealed partial class TimberbornFireRuntime
     private TimberbornWildfirePersistenceSnapshot CaptureOwnedState()
     {
         var session = _ownedSession ?? throw new InvalidOperationException("Owned session is unavailable.");
-        var snapshot = session.CaptureCurrentNativeWorld(_ashFieldService.SaveSnapshot(), _beaverFieldBehaviorDispatcher.CaptureState(),
+        return session.CaptureCurrentNativeWorld(_ashFieldService.SaveSnapshot(), _beaverFieldBehaviorDispatcher.CaptureState(),
             _ownedDependencies!.Capture.CaptureForLifecycleDuringScope);
-        if (_bindings is { } bindings) _bindings = bindings with { BurnDamageService = session.Damage };
-        return snapshot;
     }
 }

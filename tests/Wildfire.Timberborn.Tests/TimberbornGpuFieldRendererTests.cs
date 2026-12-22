@@ -212,12 +212,12 @@ public sealed class TimberbornGpuFieldRendererTests
     }
 
     [Fact]
-    public void RuntimeSourcePreparesRestoredPresentationBeforePublishingSession()
+    public void LegacyRuntimeSourcePreparesRestoredPresentationBeforePublishingSession()
     {
-        // Source wiring guard only; rendered appearance still requires Unity/game evidence.
-        string runtimeSource = ReadTimberbornSource("TimberbornFireRuntime.cs");
+        // This checks the call order. Rendered appearance still needs a live check.
+        string runtimeSource = ReadTimberbornSource("TimberbornFireRuntime.Legacy.cs");
         int restore = runtimeSource.IndexOf(
-            "RestorePersistentConsequenceAndAshState(_persistence.LoadedSnapshot, bindings);", StringComparison.Ordinal);
+            "RestoreLegacyState(_persistence.LoadedSnapshot, damage);", StringComparison.Ordinal);
         int rendererPreparation = runtimeSource.IndexOf("renderer = PrepareRenderer(fireSystem, grid);", StringComparison.Ordinal);
         int fieldPresentation = runtimeSource.IndexOf(
             "_gpuFieldRenderer.RefreshSoil(fireSystem.LastTick ?? 0, _ashFieldService.WorkedSoil, initial: true);", StringComparison.Ordinal);
@@ -225,7 +225,8 @@ public sealed class TimberbornGpuFieldRendererTests
 
         Assert.True(restore >= 0 && restore < rendererPreparation);
         Assert.True(rendererPreparation < fieldPresentation && fieldPresentation < publication);
-        Assert.Contains("renderer.SeedSmoothedFieldsFromRestoredBuffers(fireSystem.LastTick ?? 0);", runtimeSource, StringComparison.Ordinal);
+        Assert.Contains("renderer.SeedSmoothedFieldsFromRestoredBuffers(fireSystem.LastTick ?? 0);",
+            ReadTimberbornSource("TimberbornFireRuntime.cs"), StringComparison.Ordinal);
         Assert.DoesNotContain(".OnUpdate();", runtimeSource.Substring(restore, publication - restore), StringComparison.Ordinal);
     }
 

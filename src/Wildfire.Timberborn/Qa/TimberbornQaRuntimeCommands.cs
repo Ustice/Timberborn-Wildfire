@@ -76,7 +76,7 @@ public sealed class TimberbornQaRuntimeCommands :
             ? fire.Qa.QueueQaSelectedTreeDeltaStimulus(_selectedTreeTargetProvider)
             : fire.Qa.QueueQaDeltaStimulus(
                 normalizedSelector,
-                bindings?.BurnDamageService?.States,
+                _runtime.CurrentDamage?.States,
                 bindings?.ExplosiveInfrastructure,
                 bindings?.DetonatorSafety,
                 bindings?.TunnelFire,
@@ -137,7 +137,7 @@ public sealed class TimberbornQaRuntimeCommands :
 
     private TimberbornQaSelectedCropTarget? FindOrRegisterSelectedCropTarget(FireGrid grid)
     {
-        if (_runtime.Bindings?.BurnDamageService is not { } burnDamageService)
+        if (_runtime.CurrentDamage is not { } burnDamageService)
         {
             return null;
         }

@@ -79,7 +79,7 @@ internal sealed class TimberbornQaRuntimeDiagnostics : ITimberbornQaCommandState
         var burnDurationProof = fireSystem.ActiveQa?.BurnDurationProofState ?? TimberbornQaBurnDurationProofState.Placeholder;
         var beaverExposure = _runtime.LastExposure;
         var beaverFieldBehaviorCounters = _runtime.BeaverBehavior;
-        var damage = _runtime.Bindings?.BurnDamageService;
+        var damage = _runtime.CurrentDamage;
         var burnDamageRegistrationSummary = damage?.LastRegistrationSummary ?? TimberbornBurnDamageRegistrationSummary.Empty;
         var targets = damage?.States.Values ?? Array.Empty<TimberbornBurnDamageTargetState>();
         var cropBurnSummary = TimberbornCropBurnTargetClassifier.SummarizeRegisteredTargets(targets);

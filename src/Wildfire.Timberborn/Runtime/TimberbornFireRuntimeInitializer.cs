@@ -161,6 +161,44 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             $"entity_count={TimberbornEntityComponentCells.EntityCount(_entityRegistry)} " +
             $"block_object_count={blockObjects.Length} " +
             $"sample_block_objects={TimberbornLog.FormatToken(TimberbornEntityComponentCells.FormatSampleBlockObjectNames(blockObjects))}");
+        if (!_runtime.UsesOwnedInitialization)
+        {
+            InitializeLegacy(grid);
+            return;
+        }
+
+        if (_simulatorFactory is not TimberbornComputeFireSimulatorFactory compute)
+            throw new NotSupportedException("Owned runtime requires the complete native compute factory.");
+        var trees = TimberbornTextureTreeBurnConsequenceApi.CreateOwned(_entityRegistry, _logSink);
+        _runtime.InitializeOwned(grid, compute, CreateBindings(grid, trees), _owned);
+    }
+
+    private TimberbornRuntimeBindings CreateBindings(FireGrid grid, ITimberbornTreeBurnConsequenceApi trees) => new(
+        BuildingBurnout: new TimberbornPausableBuildingBurnoutConsequenceApi(grid, _blockService),
+        TreeBurn: new TimberbornLegacyTreeMutationGuard(_resources, trees),
+        CropBurn: new TimberbornLegacyCropMutationGuard(_resources,
+            new TimberbornTextureCropBurnConsequenceApi(_entityRegistry, _entityService, _logSink)),
+        StructureRollback: new TimberbornStructureBurnDamageRollbackTargetApi(
+            grid,
+            _blockService,
+            _logSink,
+            entityService: _entityService,
+            constructionFactory: _constructionFactory,
+            terrainPhysicsService: _terrainPhysicsService,
+            terrainDestroyer: _terrainDestroyer),
+        StoredInventory: new TimberbornStockpileStoredGoodBurnInventoryApi(grid, _blockService, _entityRegistry),
+        BlastRadius: new TimberbornExplosionServiceBlastRadiusApi(_explosionOutcomeGatherer, _explosionService),
+        ExplosiveInfrastructure: new TimberbornDynamiteExplosiveInfrastructureTargetApi(grid, _blockService),
+        DetonatorSafety: new TimberbornDetonatorFireSafetyTargetApi(grid, _blockService),
+        TunnelFire: new TimberbornTunnelFireTargetApi(grid, _blockService),
+        PathFire: new TimberbornPathInfrastructureFireTargetApi(grid, _blockService),
+        PowerFire: new TimberbornPowerInfrastructureFireTargetApi(grid, _blockService),
+        WaterFire: new TimberbornWaterInfrastructureFireTargetApi(grid, _blockService));
+
+    // Only older FireSim saves index damage from imported cells. New worlds and
+    // owned saves build their damage registry from native material ownership.
+    private void InitializeLegacy(FireGrid grid)
+    {
         TimberbornLiveBurnDamageTargets burnDamageTargets =
             TimberbornLiveBurnDamageTargetCollector.Collect(_entityRegistry, grid);
         TimberbornLiveCropBurnDamageTargets cropBurnDamageTargets =
@@ -171,68 +209,41 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
             grid,
             burnDamageTargets.Registrations.Concat(cropBurnDamageTargets.Registrations),
             cropBurnDamageTargets.Descriptors);
-        TimberbornRuntimeBindings bindings = new(
-            BuildingBurnout: new TimberbornPausableBuildingBurnoutConsequenceApi(grid, _blockService),
-            BurnDamageService: burnDamageService,
-            // The legacy constructor repaints all native leftovers. Owned worlds apply
-            // only their own charred presentation history.
-            TreeBurn: new TimberbornLegacyTreeMutationGuard(_resources,
-                _runtime.UsesOwnedInitialization
-                    ? TimberbornTextureTreeBurnConsequenceApi.CreateOwned(_entityRegistry, _logSink)
-                    : new TimberbornTextureTreeBurnConsequenceApi(_entityRegistry, _logSink)),
-            CropBurn: new TimberbornLegacyCropMutationGuard(_resources,
-                new TimberbornTextureCropBurnConsequenceApi(_entityRegistry, _entityService, _logSink)),
-            StructureRollback: new TimberbornStructureBurnDamageRollbackTargetApi(
-                grid,
-                _blockService,
-                _logSink,
-                entityService: _entityService,
-                constructionFactory: _constructionFactory,
-                terrainPhysicsService: _terrainPhysicsService,
-                terrainDestroyer: _terrainDestroyer),
-            StoredInventory: new TimberbornStockpileStoredGoodBurnInventoryApi(grid, _blockService, _entityRegistry),
-            BlastRadius: new TimberbornExplosionServiceBlastRadiusApi(_explosionOutcomeGatherer, _explosionService),
-            ExplosiveInfrastructure: new TimberbornDynamiteExplosiveInfrastructureTargetApi(grid, _blockService),
-            DetonatorSafety: new TimberbornDetonatorFireSafetyTargetApi(grid, _blockService),
-            TunnelFire: new TimberbornTunnelFireTargetApi(grid, _blockService),
-            PathFire: new TimberbornPathInfrastructureFireTargetApi(grid, _blockService),
-            PowerFire: new TimberbornPowerInfrastructureFireTargetApi(grid, _blockService),
-            WaterFire: new TimberbornWaterInfrastructureFireTargetApi(grid, _blockService));
-        if (_runtime.UsesOwnedInitialization)
-        {
-            _runtime.InitializeOwned(grid, _simulatorFactory as TimberbornComputeFireSimulatorFactory ??
-                throw new NotSupportedException("Owned runtime requires the complete native compute factory."), bindings, _owned);
-            return;
-        }
-        var providers = CreateLiveWorldCellSourceProviders().ToArray();
-        TimberbornWorldCellImporter importer = new(providers);
-        TimberbornWorldCellImportResult importResult = importer.Import(grid);
-        TimberbornCellSource[] sources = importResult.Sources.ToArray();
-
+        // The legacy constructor repaints every leftover tree. Wait until damage
+        // registration succeeds, and never do this in a world with its own burn history.
+        var trees = new TimberbornTextureTreeBurnConsequenceApi(_entityRegistry, _logSink);
+        var bindings = CreateBindings(grid, trees);
+        var providers = CreateLiveWorldCellSourceProviders();
+        var import = new TimberbornWorldCellImporter(providers).Import(grid);
         _logSink.Info(
-            $"wildfire_timberborn_runtime_initialize_started width={grid.Width} height={grid.Height} depth={grid.Depth} {importResult.Summary.StatusToken}");
-        _runtime.Initialize(grid, sources, importResult.MaterialFields, importResult.Summary, _simulatorFactory, bindings);
-        _runtime.AttachNativeFireInputs(() => providers.SelectMany(provider => provider.Import(grid).Sources), changedIds =>
-        {
-            long started = Stopwatch.GetTimestamp();
-            EntityComponent[] changedEntities = changedIds.Select(id => _entityRegistry.GetEntity(id))
-                .Where(static entity => entity is not null).ToArray()!;
-            var bodies = TimberbornLiveBurnDamageTargetCollector.CollectEntities(changedEntities, grid);
-            long bodiesAt = Stopwatch.GetTimestamp();
-            var plants = TimberbornLiveCropBurnDamageTargetCollector.CollectEntities(changedEntities, grid);
-            long plantsAt = Stopwatch.GetTimestamp();
-            var affectedKeys = changedIds.SelectMany(id => Enum.GetValues(typeof(NativeBurnTargetFamily))
-                .Cast<NativeBurnTargetFamily>().Select(family => new TimberbornBurnDamageTargetKey(
-                    TimberbornBurnDamageIdentity.ForEntity(id, family)))).ToArray();
-            if (burnDamageService.ReconcileNativeChanges(grid, affectedKeys, bodies.Registrations.Concat(plants.Registrations)))
-                _logSink.Info($"wildfire_native_damage_membership_refreshed targets={burnDamageService.States.Count}");
-            double milliseconds = 1000d / Stopwatch.Frequency;
-            _logSink.Info(FormattableString.Invariant(
-                $"wildfire_membership_profile changed_entities={changedIds.Count} bodies_ms={(bodiesAt - started) * milliseconds:F3} plants_ms={(plantsAt - bodiesAt) * milliseconds:F3} reconcile_ms={(Stopwatch.GetTimestamp() - plantsAt) * milliseconds:F3}"));
-        });
+            $"wildfire_timberborn_runtime_initialize_started width={grid.Width} height={grid.Height} depth={grid.Depth} {import.Summary.StatusToken}");
+        _runtime.InitializeLegacy(grid, import, _simulatorFactory, bindings, burnDamageService);
+        _runtime.AttachNativeFireInputs(
+            () => providers.SelectMany(provider => provider.Import(grid).Sources),
+            changed => RefreshLegacyDamage(grid, burnDamageService, changed));
     }
 
-    private IEnumerable<ITimberbornWorldCellSourceProvider> CreateLiveWorldCellSourceProviders()
+    private void RefreshLegacyDamage(FireGrid grid, TimberbornBurnDamageService burnDamageService,
+        IReadOnlyCollection<Guid> changedIds)
+    {
+        long started = Stopwatch.GetTimestamp();
+        EntityComponent[] changedEntities = changedIds.Select(id => _entityRegistry.GetEntity(id))
+            .Where(static entity => entity is not null).ToArray()!;
+        var bodies = TimberbornLiveBurnDamageTargetCollector.CollectEntities(changedEntities, grid);
+        long bodiesAt = Stopwatch.GetTimestamp();
+        var plants = TimberbornLiveCropBurnDamageTargetCollector.CollectEntities(changedEntities, grid);
+        long plantsAt = Stopwatch.GetTimestamp();
+        var affectedKeys = changedIds.SelectMany(id => Enum.GetValues(typeof(NativeBurnTargetFamily))
+            .Cast<NativeBurnTargetFamily>().Select(family => new TimberbornBurnDamageTargetKey(
+                TimberbornBurnDamageIdentity.ForEntity(id, family)))).ToArray();
+        if (burnDamageService.ReconcileNativeChanges(grid, affectedKeys, bodies.Registrations.Concat(plants.Registrations)))
+            _logSink.Info($"wildfire_native_damage_membership_refreshed targets={burnDamageService.States.Count}");
+        double milliseconds = 1000d / Stopwatch.Frequency;
+        _logSink.Info(FormattableString.Invariant(
+            $"wildfire_membership_profile changed_entities={changedIds.Count} bodies_ms={(bodiesAt - started) * milliseconds:F3} plants_ms={(plantsAt - bodiesAt) * milliseconds:F3} reconcile_ms={(Stopwatch.GetTimestamp() - plantsAt) * milliseconds:F3}"));
+    }
+
+    private ITimberbornWorldCellSourceProvider[] CreateLiveWorldCellSourceProviders()
     {
         return new ITimberbornWorldCellSourceProvider[]
         {

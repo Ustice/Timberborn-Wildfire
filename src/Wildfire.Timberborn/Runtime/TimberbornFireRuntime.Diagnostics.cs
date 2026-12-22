@@ -29,12 +29,13 @@ public sealed partial class TimberbornFireRuntime
         InitializationState == TimberbornRuntimeInitializationState.Ready && _fireSystem is { IsInitialized: true }
             ? _fireSystem : null;
     internal TimberbornRuntimeBindings? Bindings => _bindings;
+    internal TimberbornBurnDamageService? CurrentDamage => _ownedSession?.Damage ?? _legacySession?.Damage;
     internal ITimberbornBeaverPositionProvider BeaverPositions { get; }
     internal TimberbornBeaverFieldExposureSnapshot LastExposure => _beaverFieldExposureTelemetry.LastSnapshot;
     internal TimberbornBeaverFieldBehaviorCounters BeaverBehavior => _beaverFieldBehaviorDispatcher.Counters;
 
     internal RuntimeOverview DescribeWorld() => new(_isLoaded, _fireSimParameterPresetState.CurrentPreset,
-        _releaseSettings.GetSnapshot(), _compatibilityReport, _lastWorldImportSummary);
+        _releaseSettings.GetSnapshot(), _compatibilityReport, _legacySession?.Summary);
 
     internal PresentationSnapshot ReadPresentation() => new(_visualFieldSurface.SnapshotSmokeHeight(),
         _gpuFieldRenderer.Counters, _playerFireAlerts.Counters);

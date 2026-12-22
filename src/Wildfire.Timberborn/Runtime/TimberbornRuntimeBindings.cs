@@ -1,10 +1,9 @@
 namespace Wildfire.Timberborn.Runtime;
 
-// Every live consequence lane is prepared before runtime initialization starts.
-// No optional/partially attached set is published to the runtime.
+// Native APIs stay attached for the life of the world. Damage membership
+// can change after a step or save and belongs to the active session.
 internal sealed record TimberbornRuntimeBindings(
     ITimberbornBuildingBurnoutConsequenceApi BuildingBurnout,
-    TimberbornBurnDamageService BurnDamageService,
     ITimberbornTreeBurnConsequenceApi TreeBurn,
     ITimberbornCropBurnConsequenceApi CropBurn,
     ITimberbornStructureBurnDamageRollbackTargetApi StructureRollback,
