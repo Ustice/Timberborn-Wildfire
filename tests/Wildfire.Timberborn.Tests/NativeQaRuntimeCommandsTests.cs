@@ -33,6 +33,26 @@ public sealed class NativeQaRuntimeCommandsTests
         Assert.Null(runtime.GetType().GetMethod("SynchronizeSaveTick", Hidden)!.Invoke(runtime, null));
     }
 
+    [Theory]
+    [InlineData("qa-adjust-inventory all-consequences",
+        "QA inventory adjustment is unavailable until the Timberborn fire runtime is initialized.")]
+    [InlineData("qa-building-burnout-stimulus",
+        "QA building burnout stimulus requires a Timberborn pausable building target provider.")]
+    public void WorldCommandsCheckAccessBeforeLookingForNativeTargets(string command, string unavailable)
+    {
+        string Refusal(string access)
+        {
+            var runtime = NativeRuntimeSettingsTests.CreateRuntime(_ => 1);
+            var bridge = CreateBridge(runtime, access);
+            var result = bridge.GetType().GetMethod("Execute")!.Invoke(bridge, [command])!;
+            Assert.False(Read<bool>(result, "Success"));
+            return Read<string>(result, "Message");
+        }
+
+        Assert.Equal("qa_mutations_disabled", Refusal("Diagnostics"));
+        Assert.Equal(unavailable, Refusal("Development"));
+    }
+
     private static T Read<T>(object instance, string name) =>
         (T)instance.GetType().GetProperty(name)!.GetValue(instance)!;
 
