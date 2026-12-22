@@ -25,8 +25,7 @@ public sealed class NativeHousingRebuildTests
                 continue;
 
             bool home = blueprint.TryGetProperty("DwellingSpec", out var dwelling);
-            Assert.Equal(home, TimberbornOwnedStructureRebuildApi.IsHousing(name));
-            Assert.Equal(home, TimberbornOwnedStructureRebuildApi.Supports(name));
+            Assert.Equal(home ? RebuildKind.Housing : RebuildKind.Unsupported, RebuildTemplates.Classify(name));
             if (!home) continue;
             homes.Add(name);
             Assert.True(blueprint.TryGetProperty("EnterableSpec", out _));
@@ -34,8 +33,9 @@ public sealed class NativeHousingRebuildTests
             Assert.NotEmpty(blueprint.GetProperty("BuildingSpec").GetProperty("BuildingCost").EnumerateArray());
         }
         Assert.Contains("Lodge.Folktails", homes);
+        Assert.Contains("Barrack.IronTeeth", homes);
         Assert.Contains("Rowhouse.IronTeeth", homes);
-        Assert.False(TimberbornOwnedStructureRebuildApi.Supports("Lodge.OtherFaction"));
+        Assert.Equal(RebuildKind.Unsupported, RebuildTemplates.Classify("Lodge.OtherFaction"));
     }
 
     [Theory]

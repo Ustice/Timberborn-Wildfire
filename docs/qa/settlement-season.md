@@ -5454,3 +5454,22 @@ was back to five water. All 13 shift and water records, 60 dispatches and
 The [station transfer check](../../scripts/qa/native/README.md#warden-launch-and-refill)
 uses a separate Unity fixture to change the worker’s assignment before a
 spray. This colony kept the same employer.
+
+### December 22 · Rebuilding a stocked Bakery
+
+We ran [Bakery recovery](../../scripts/qa/season/README.md#bakery-accident-and-response)
+twice from the same day 452 Folktails save on Experimental 1.1.2.9-2ca4f6e-xsm.
+The second run changed only the Timberborn adapter in the Mac .206 package.
+Both warehouses were full. The panel quoted 10 gears, 15 logs and 15 planks,
+showed the warning for an unpowered workshop and offered to set goods aside.
+
+With the game paused, each order put 184 bread and 33 flour into one native
+pile. Timberborn picked adjacent tiles in the two runs. The new sites had
+the same saved components, including the bread recipe and very high staffing
+priority. Both started empty. Wildfire’s saved state matched after accounting
+for the new pile’s identifier and its position in the sorted records.
+
+We reloaded the second order. All 217 goods were still in the pile and
+the builders had to supply the full quoted cost. Construction finished
+at step 245. At step 284 the reopened Bakery held five bread and the
+pile still held 94. The old fire damage stayed with the demolished building.

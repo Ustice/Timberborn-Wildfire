@@ -30,7 +30,7 @@ internal sealed class CompletedHomeRepair
     // TemplateSpec supplies the blueprint name. Retained damage uses the live
     // block name, which Unity normally suffixes. Keep the saved identity intact.
     internal bool MatchesHome(string specId) =>
-        (specId == _template || specId == _instanceName) && TimberbornOwnedStructureRebuildApi.IsHousing(_template);
+        (specId == _template || specId == _instanceName) && RebuildTemplates.Classify(_template) == RebuildKind.Housing;
 
     // The builder can wait through a membership change or renewed fire.
     // Never bill a neighboring occupant, a hidden slot or an inventory composite.

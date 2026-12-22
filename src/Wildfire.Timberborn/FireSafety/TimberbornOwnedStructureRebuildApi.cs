@@ -31,43 +31,6 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         ConstructionFactory construction, ITerrainPhysicsService physics, IContainer container, IBlockService blocks)
     { _entities = entities; _service = service; _construction = construction; _physics = physics; _container = container; _blocks = blocks; }
 
-    private enum Family { Unsupported, HaulingPost, Storage, Housing, Platform, Shaft, Workshop, Geothermal }
-
-    private static Family Classify(string template) => template switch
-    {
-        "Bakery.Folktails" or "Grill.Folktails" or "Herbalist.Folktails" => Family.Workshop,
-        "GeothermalEngine.Folktails" or "GeothermalEngine.IronTeeth" => Family.Geothermal,
-        _ when IsPoweredWorkshop(template) => Family.Workshop,
-        "HaulingPost.Folktails" or "HaulingPost.IronTeeth" => Family.HaulingPost,
-        "SmallWarehouse.Folktails" or "MediumWarehouse.Folktails" or "LargeWarehouse.Folktails" or
-        "SmallWarehouse.IronTeeth" or "MediumWarehouse.IronTeeth" or "LargeWarehouse.IronTeeth" or
-        "SmallPile.Folktails" or "LargePile.Folktails" or
-        "SmallIndustrialPile.IronTeeth" or "LargeIndustrialPile.IronTeeth" => Family.Storage,
-        "MiniLodge.Folktails" or "Lodge.Folktails" or "DoubleLodge.Folktails" or "TripleLodge.Folktails" or
-        "Barrack.IronTeeth" or "LargeBarrack.IronTeeth" or "Rowhouse.IronTeeth" or "LargeRowhouse.IronTeeth"
-            => Family.Housing,
-        "Platform.Folktails" or "Platform.IronTeeth" => Family.Platform,
-        "PowerShaft.Folktails" or "PowerShaft.IronTeeth" or
-        "VerticalPowerShaft.Folktails" or "VerticalPowerShaft.IronTeeth" => Family.Shaft,
-        _ when TankContents.IsTank(template) => Family.Storage,
-        _ => Family.Unsupported,
-    };
-
-    internal static bool IsPoweredWorkshop(string template) => template is
-        "Smelter.Folktails" or "Smelter.IronTeeth" or
-        "LumberMill.Folktails" or "IndustrialLumberMill.IronTeeth" or
-        "GearWorkshop.Folktails" or "GearWorkshop.IronTeeth" or
-        "WoodWorkshop.Folktails" or "WoodWorkshop.IronTeeth" or
-        "PaperMill.Folktails" or "PrintingPress.Folktails" or "GreaseFactory.IronTeeth";
-
-    internal static bool Supports(string template) => Classify(template) != Family.Unsupported;
-    internal static bool IsStorage(string template) => Classify(template) == Family.Storage;
-    internal static bool IsWorkshop(string template) => Classify(template) == Family.Workshop;
-    internal static bool IsHousing(string template) => Classify(template) == Family.Housing;
-    internal static bool IsSinglePlatform(string template) => Classify(template) == Family.Platform;
-    internal static bool IsPowerShaft(string template) => Classify(template) == Family.Shaft;
-    internal static bool IsGeothermal(string template) => Classify(template) == Family.Geothermal;
-
     public Func<Guid> Prepare(TimberbornOwnedStructureRebuildRequest request)
     {
         var entity = Resolve(request.EntityId);
@@ -76,10 +39,10 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         if (request.Profile.SpecId != block.Name || !TimberbornConstructionMaterials.Read(building.Spec)
                 .SequenceEqual(request.Profile.ConstructionResources) || request.Profile.ConstructionResources.Count == 0)
             throw new InvalidOperationException("Native rebuild cost differs from the retained original construction definition.");
-        var goods = RequireStandalone(block);
+        var (kind, goods) = RequireStandalone(block);
         var rebuild = TimberbornConstructionRebuild.Prepare(block);
         var placement = block.Placement;
-        var restoreSettings = CaptureSettings(block);
+        var restoreSettings = CaptureSettings(block, kind);
         var recovery = block.AllComponents.OfType<RecoverableGoodProvider>().ToArray();
         if (recovery.Length == 0) throw new InvalidOperationException("Native construction recovery provider is missing.");
         var salvage = goods is { IsEmpty: false }
@@ -91,7 +54,7 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
             attempted = true;
             if (!ReferenceEquals(entity, Resolve(request.EntityId)) || !Equals(placement, block.Placement))
                 throw new InvalidOperationException("Native rebuild owner or placement changed after preparation.");
-            if (!ReferenceEquals(RequireStandalone(block), goods) || (salvage is null && goods is { IsEmpty: false }))
+            if (!ReferenceEquals(RequireStandalone(block).Goods, goods) || (salvage is null && goods is { IsEmpty: false }))
                 throw new InvalidOperationException("Storage changed after preparation.");
             salvage?.Invoke();
             foreach (var provider in recovery) provider.DisableGoodRecovery();
@@ -105,15 +68,15 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         };
     }
 
-    private static Action<BlockObject> CaptureSettings(BlockObject source) => Classify(source.GetComponent<TemplateSpec>().TemplateName) switch
+    private static Action<BlockObject> CaptureSettings(BlockObject source, RebuildKind kind) => kind switch
     {
-        Family.Workshop => TimberbornRebuildWorkshopSettings.Capture(source).ApplyTo,
-        Family.HaulingPost => TimberbornRebuildWorkplaceSettings.Capture(source).ApplyTo,
-        Family.Storage => TimberbornRebuildStorageSettings.Capture(source).ApplyTo,
-        Family.Housing => CapturePause(source),
-        Family.Geothermal => source.GetComponent<PausableBuilding>() ? CapturePause(source) : static _ => { },
+        RebuildKind.Workshop => TimberbornRebuildWorkshopSettings.Capture(source).ApplyTo,
+        RebuildKind.HaulingPost => TimberbornRebuildWorkplaceSettings.Capture(source).ApplyTo,
+        RebuildKind.Storage => TimberbornRebuildStorageSettings.Capture(source).ApplyTo,
+        RebuildKind.Housing => CapturePause(source),
+        RebuildKind.Geothermal => source.GetComponent<PausableBuilding>() ? CapturePause(source) : static _ => { },
         // The captured blueprint and placement carry the orientation. Native neighbors reconnect on completion.
-        Family.Platform or Family.Shaft => static _ => { },
+        RebuildKind.Platform or RebuildKind.Shaft => static _ => { },
         _ => throw new TimberbornStructureRebuildRefusal("Unsupported", "Owned full-cost reconstruction does not yet support this building's state."),
     };
 
@@ -137,24 +100,24 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         return entity;
     }
 
-    private Inventory? RequireStandalone(BlockObject block)
+    private (RebuildKind Kind, Inventory? Goods) RequireStandalone(BlockObject block)
     {
         Inventory? goods = null;
-        var family = Classify(block.GetComponent<TemplateSpec>().TemplateName);
+        var kind = RebuildTemplates.Classify(block.GetComponent<TemplateSpec>().TemplateName);
         if (HasWiring(block.GetComponent<Automator>()))
             throw new TimberbornStructureRebuildRefusal("Wired", "Rebuilding would disconnect a live automation link.");
-        if (family == Family.Geothermal) RequireField(block);
-        if (family is Family.Workshop or Family.Storage)
+        if (kind == RebuildKind.Geothermal) RequireField(block);
+        if (kind is RebuildKind.Workshop or RebuildKind.Storage)
         {
             var entrance = block.GetComponent<Enterable>();
-            goods = family == Family.Workshop
+            goods = kind == RebuildKind.Workshop
                 ? block.GetComponent<Manufactory>()?.Inventory
                 : block.GetComponent<Stockpile>()?.Inventory;
-            var reason = family == Family.Workshop ? WorkshopBlocker(goods, entrance) : StorageBlocker(goods, entrance);
+            var reason = kind == RebuildKind.Workshop ? WorkshopBlocker(goods, entrance) : StorageBlocker(goods, entrance);
             if (reason is not null)
                 throw new TimberbornStructureRebuildRefusal(reason, "Building cannot be replaced while in use.");
         }
-        if (family == Family.Housing)
+        if (kind == RebuildKind.Housing)
         {
             if (!block.TryGetComponent(out Dwelling dwelling) || !block.TryGetComponent(out Enterable entrance) ||
                 !block.TryGetComponent(out PausableBuilding _))
@@ -172,7 +135,7 @@ public sealed class TimberbornOwnedStructureRebuildApi : ITimberbornOwnedStructu
         RequireDiscardableBacking(backing, TimberbornConstructionMaterials.Read(block.GetComponent<Building>().Spec));
         if (SupportsOthers(block, out _))
             throw new TimberbornStructureRebuildRefusal("Dependents", "Owned reconstruction of structural dependents requires separate accounting.");
-        return goods;
+        return (kind, goods);
     }
 
     // The panel can name an example. The safety decision never depends on localization.

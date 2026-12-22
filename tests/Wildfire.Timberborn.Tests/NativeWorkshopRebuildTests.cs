@@ -27,21 +27,20 @@ public sealed class NativeWorkshopRebuildTests
             using var stream = entry.Open();
             using var json = JsonDocument.Parse(stream);
             var spec = json.RootElement;
-            Assert.True(TimberbornOwnedStructureRebuildApi.IsWorkshop(name), name);
+            Assert.Equal(RebuildKind.Workshop, RebuildTemplates.Classify(name));
             Assert.Equal(spec.TryGetProperty("MechanicalNodeSpec", out _),
-                TimberbornOwnedStructureRebuildApi.IsPoweredWorkshop(name));
-            Assert.True(TimberbornOwnedStructureRebuildApi.Supports(name));
+                RebuildTemplates.IsPoweredWorkshop(name));
             foreach (var component in new[] { "ManufactorySpec", "WorkplaceSpec", "EnterableSpec", "SimpleManufactoryBehaviorsSpec" })
                 Assert.True(spec.TryGetProperty(component, out _), $"{name} requires {component}");
             Assert.NotEmpty(spec.GetProperty("BuildingSpec").GetProperty("BuildingCost").EnumerateArray());
             Assert.NotEmpty(spec.GetProperty("ManufactorySpec").GetProperty("ProductionRecipeIds").EnumerateArray());
         }
-        Assert.False(TimberbornOwnedStructureRebuildApi.Supports("Bakery.Custom"));
-        Assert.False(TimberbornOwnedStructureRebuildApi.Supports("Herbalist.IronTeeth"));
-        Assert.False(TimberbornOwnedStructureRebuildApi.Supports("GreaseFactory.Folktails"));
-        Assert.False(TimberbornOwnedStructureRebuildApi.Supports("PaperMill.Custom"));
-        Assert.False(TimberbornOwnedStructureRebuildApi.Supports("LumberMill.IronTeeth"));
-        Assert.False(TimberbornOwnedStructureRebuildApi.Supports("ExplosivesFactory.Folktails"));
+        Assert.Equal(RebuildKind.Unsupported, RebuildTemplates.Classify("Bakery.Custom"));
+        Assert.Equal(RebuildKind.Unsupported, RebuildTemplates.Classify("Herbalist.IronTeeth"));
+        Assert.Equal(RebuildKind.Unsupported, RebuildTemplates.Classify("GreaseFactory.Folktails"));
+        Assert.Equal(RebuildKind.Unsupported, RebuildTemplates.Classify("PaperMill.Custom"));
+        Assert.Equal(RebuildKind.Unsupported, RebuildTemplates.Classify("LumberMill.IronTeeth"));
+        Assert.Equal(RebuildKind.Unsupported, RebuildTemplates.Classify("ExplosivesFactory.Folktails"));
     }
 
     [Fact]

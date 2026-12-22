@@ -8,19 +8,23 @@ public sealed class NativeRebuildBackingTests
     private static readonly TimberbornBurnDamageResourceStack[] Cost = [new("Log", 40)];
 
     [Theory]
-    [InlineData("Platform.Folktails", true, true)]
-    [InlineData("Platform.IronTeeth", true, true)]
-    [InlineData("Platform.Emberpelts", false, false)]
-    [InlineData("DoublePlatform.IronTeeth", false, false)]
-    [InlineData("TriplePlatform.Folktails", false, false)]
-    [InlineData("MetalPlatform.Folktails", false, false)]
-    [InlineData("SmallWarehouse.Folktails", true, false)]
-    [InlineData("HaulingPost.IronTeeth", true, false)]
-    [InlineData("Barrack.IronTeeth", true, false)]
-    public void OnlyKnownTemplatesOfferTheirRebuildPolicy(string template, bool supported, bool deck)
+    [InlineData("Folktails")]
+    [InlineData("IronTeeth")]
+    public void PassivePlatformsAndStaffedPostsUseDifferentRecoveryRules(string faction)
     {
-        Assert.Equal(supported, TimberbornOwnedStructureRebuildApi.Supports(template));
-        Assert.Equal(deck, TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template));
+        Assert.Equal(RebuildKind.Platform, RebuildTemplates.Classify("Platform." + faction));
+        Assert.Equal(RebuildKind.HaulingPost, RebuildTemplates.Classify("HaulingPost." + faction));
+        Assert.Equal(RebuildKind.Storage, RebuildTemplates.Classify("SmallWarehouse." + faction));
+    }
+
+    [Theory]
+    [InlineData("Platform.Emberpelts")]
+    [InlineData("DoublePlatform.IronTeeth")]
+    [InlineData("TriplePlatform.Folktails")]
+    [InlineData("MetalPlatform.Folktails")]
+    public void OtherPlatformsCannotUseTheSinglePlatformRule(string template)
+    {
+        Assert.Equal(RebuildKind.Unsupported, RebuildTemplates.Classify(template));
     }
 
     [Theory]
@@ -33,9 +37,7 @@ public sealed class NativeRebuildBackingTests
     [InlineData("PowerWheel.Folktails", false)]
     public void OnlyCurrentBaseFactionShaftsUsePlacementOnlyReconstruction(string template, bool supported)
     {
-        Assert.Equal(supported, TimberbornOwnedStructureRebuildApi.Supports(template));
-        Assert.Equal(supported, TimberbornOwnedStructureRebuildApi.IsPowerShaft(template));
-        Assert.False(TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template));
+        Assert.Equal(supported ? RebuildKind.Shaft : RebuildKind.Unsupported, RebuildTemplates.Classify(template));
     }
 
     [Fact]

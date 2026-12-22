@@ -18,11 +18,9 @@ public sealed class NativeEngineRebuildTests
         using var stream = archive.Entries.Single(e => e.FullName.EndsWith($"/{name}.blueprint.json", StringComparison.Ordinal)).Open();
         using var json = JsonDocument.Parse(stream);
         var spec = json.RootElement;
-        Assert.True(TimberbornOwnedStructureRebuildApi.IsGeothermal(name));
-        Assert.False(TimberbornOwnedStructureRebuildApi.IsPowerShaft(name));
-        Assert.True(TimberbornOwnedStructureRebuildApi.Supports(name));
-        Assert.False(TimberbornOwnedStructureRebuildApi.Supports("GeothermalField"));
-        Assert.False(TimberbornOwnedStructureRebuildApi.Supports("GeothermalEngine.Custom"));
+        Assert.Equal(RebuildKind.Geothermal, RebuildTemplates.Classify(name));
+        Assert.Equal(RebuildKind.Unsupported, RebuildTemplates.Classify("GeothermalField"));
+        Assert.Equal(RebuildKind.Unsupported, RebuildTemplates.Classify("GeothermalEngine.Custom"));
         Assert.Equal("GeothermalField", Assert.Single(spec.GetProperty("UnderstructureConstraintSpec")
             .GetProperty("UnderstructureTemplateNames").EnumerateArray()).GetString());
         var size = spec.GetProperty("BlockObjectSpec").GetProperty("Size");

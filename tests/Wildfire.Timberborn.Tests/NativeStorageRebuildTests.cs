@@ -25,8 +25,7 @@ public sealed class NativeStorageRebuildTests
                 continue;
             bool ordinary = spec.TryGetProperty("StockpileSpec", out var storage) &&
                 !spec.TryGetProperty("BuildingTerrainCutoutSpec", out _) && !spec.TryGetProperty("FixedStockpileSpec", out _);
-            Assert.Equal(ordinary, TimberbornOwnedStructureRebuildApi.IsStorage(name));
-            Assert.Equal(ordinary, TimberbornOwnedStructureRebuildApi.Supports(name));
+            Assert.Equal(ordinary ? RebuildKind.Storage : RebuildKind.Unsupported, RebuildTemplates.Classify(name));
             if (!ordinary) continue;
             supported.Add(name);
             Assert.Contains(storage.GetProperty("WhitelistedGoodType").GetString(), new[] { "Pileable", "Liquid", "Box" });
@@ -35,7 +34,7 @@ public sealed class NativeStorageRebuildTests
         }
         Assert.Equal(8, supported.Count(s => s.EndsWith(".Folktails", StringComparison.Ordinal)));
         Assert.Equal(8, supported.Count(s => s.EndsWith(".IronTeeth", StringComparison.Ordinal)));
-        Assert.False(TimberbornOwnedStructureRebuildApi.IsStorage("SmallTank.Custom"));
+        Assert.Equal(RebuildKind.Unsupported, RebuildTemplates.Classify("SmallTank.Custom"));
     }
 
     [Fact]

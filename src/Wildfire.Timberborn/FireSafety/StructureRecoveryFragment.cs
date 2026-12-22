@@ -72,23 +72,27 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment, ISingleton
         _automator = entity.GetComponent<Automator>();
         _status = entity.GetComponent<OwnedStructureFireStatus>();
         var template = _status is null ? string.Empty : entity.GetComponent<TemplateSpec>().TemplateName;
-        bool storage = TimberbornOwnedStructureRebuildApi.IsStorage(template);
-        bool housing = TimberbornOwnedStructureRebuildApi.IsHousing(template);
-        bool workshop = TimberbornOwnedStructureRebuildApi.IsWorkshop(template);
-        _workshop = workshop ? entity.GetComponent<Manufactory>() : null;
-        _storage = storage ? entity.GetComponent<Stockpile>() : null;
-        _home = housing ? entity.GetComponent<Dwelling>() : null;
-        _entrance = storage || housing || workshop ? entity.GetComponent<Enterable>() : null;
-        _supported = TimberbornOwnedStructureRebuildApi.Supports(template) &&
-            (!workshop || (_workshop is not null && _entrance is not null)) &&
-            (!storage || _storage is not null) && (!housing || (_home is not null && _entrance is not null));
+        var kind = RebuildTemplates.Classify(template);
+        _workshop = kind == RebuildKind.Workshop ? entity.GetComponent<Manufactory>() : null;
+        _storage = kind == RebuildKind.Storage ? entity.GetComponent<Stockpile>() : null;
+        _home = kind == RebuildKind.Housing ? entity.GetComponent<Dwelling>() : null;
+        _entrance = kind is RebuildKind.Storage or RebuildKind.Housing or RebuildKind.Workshop
+            ? entity.GetComponent<Enterable>() : null;
+        _supported = kind switch
+        {
+            RebuildKind.Unsupported => false,
+            RebuildKind.Workshop => _workshop is not null && _entrance is not null,
+            RebuildKind.Storage => _storage is not null,
+            RebuildKind.Housing => _home is not null && _entrance is not null,
+            _ => true
+        };
         _blocker = null;
         _accessDirty = true;
         _checkedSupports = _supporting = false;
         _button.text = _loc.T("Wildfire.Recovery.Rebuild");
         _result.text = "";
         _cost = _supported
-            ? DescribeCost(entity.GetComponent<Building>(), template)
+            ? DescribeCost(entity.GetComponent<Building>(), kind, template)
             : _loc.T(entity.GetComponent<Floodgate>() ? "Wildfire.Recovery.Gate" : "Wildfire.Recovery.Unsupported");
         _description.text = _cost;
         UpdateFragment();
@@ -109,7 +113,7 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment, ISingleton
             .Any(_districts.IsOnInstantDistrictRoadSpill);
     }
 
-    private string DescribeCost(Building building, string template)
+    private string DescribeCost(Building building, RebuildKind kind, string template)
     {
         var cost = TimberbornConstructionMaterials.Read(building.Spec);
         var text = string.Join(", ", cost.Select(item =>
@@ -117,15 +121,17 @@ public sealed class StructureRecoveryFragment : IEntityPanelFragment, ISingleton
             string name = item.Amount == 1 ? "DisplayName" : "PluralDisplayName";
             return $"{item.Amount} {_loc.T($"Good.{item.ResourceId}.{name}")}";
         }));
-        if (_workshop is not null)
-            return _loc.T(TimberbornOwnedStructureRebuildApi.IsPoweredWorkshop(template)
-                ? "Wildfire.Recovery.PoweredWorkshop" : "Wildfire.Recovery.Workshop", text);
-        if (_storage is not null) return _loc.T("Wildfire.Recovery.Storage", text);
         if (_home is not null) return _loc.T("Wildfire.Recovery.Housing", text, _home.MaxBeavers);
-        if (TimberbornOwnedStructureRebuildApi.IsSinglePlatform(template)) return _loc.T("Wildfire.Recovery.Platform", text);
-        if (TimberbornOwnedStructureRebuildApi.IsPowerShaft(template)) return _loc.T("Wildfire.Recovery.Shaft", text);
-        if (TimberbornOwnedStructureRebuildApi.IsGeothermal(template)) return _loc.T("Wildfire.Recovery.Geothermal", text);
-        return _loc.T("Wildfire.Recovery.FullCost", text);
+        return kind switch
+        {
+            RebuildKind.Workshop => _loc.T(RebuildTemplates.IsPoweredWorkshop(template)
+                ? "Wildfire.Recovery.PoweredWorkshop" : "Wildfire.Recovery.Workshop", text),
+            RebuildKind.Storage => _loc.T("Wildfire.Recovery.Storage", text),
+            RebuildKind.Platform => _loc.T("Wildfire.Recovery.Platform", text),
+            RebuildKind.Shaft => _loc.T("Wildfire.Recovery.Shaft", text),
+            RebuildKind.Geothermal => _loc.T("Wildfire.Recovery.Geothermal", text),
+            _ => _loc.T("Wildfire.Recovery.FullCost", text)
+        };
     }
 
     public void ClearFragment()
