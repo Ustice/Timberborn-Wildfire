@@ -5,7 +5,8 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 import { watchRecovery } from "./recovery";
 
 const [parent, mode, ...extra] = Bun.argv.slice(2);
-const initial = ["remove", "keep", "redirect", "blocked", "withdraw"];
+const warehouse = ["redirect", "blocked", "withdraw", "smoke"];
+const initial = ["remove", "keep", ...warehouse];
 const continuations = new Map([
   ["immediate", { from: ["remove"], file: "deleted" }],
   ["reload", { from: ["remove"], file: "after" }],
@@ -22,8 +23,9 @@ if (restart && !restart.from.includes(readFileSync(join(previous, "ash-loss"), "
   throw new Error("Wrong preceding destination trial");
 const source = join(previous, (restart?.file ?? "carrying") + ".timber");
 const seal = checksum(source);
-if (!restart && ![
-  "a6383e95a0f8d9a1bb5e3de1b873b8a7d5726548fbd0dedf03a1db99ac665f9b", // fertile
-  "def773d90512fb8cf9bdd903e67da427cb49d28e83b552c3ada633b12199a6d8", // contaminated
-].includes(seal)) throw new Error("Unknown carrying save");
+const fertile = "a6383e95a0f8d9a1bb5e3de1b873b8a7d5726548fbd0dedf03a1db99ac665f9b";
+const cleanup = "def773d90512fb8cf9bdd903e67da427cb49d28e83b552c3ada633b12199a6d8";
+if (!restart && seal !== fertile && seal !== cleanup) throw new Error("Unknown carrying save");
+if (warehouse.includes(mode) && seal !== cleanup)
+  throw new Error("Warehouse trials require the cleanup save with 106 kohlrabis");
 await watchRecovery(previous, source, seal, "ash-loss", mode, 219, "ash_loss.py");

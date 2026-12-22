@@ -46,6 +46,7 @@ public sealed class SeasonConfiguration : Configurator
 #endif
         Bind<SoapWatch>().AsSingleton();
         Bind<CropWatch>().AsSingleton();
+        Bind<AshWarehouseSmoke>().AsSingleton();
         Bind<AshWatch>().AsSingleton();
         Bind<AshDawnWatch>().AsSingleton();
         Bind<RunoffWatch>().AsSingleton();

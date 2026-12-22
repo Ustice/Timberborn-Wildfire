@@ -33,7 +33,7 @@ namespace Wildfire.Research;
 // Use the already working gatherer in the grove colony. Leave its staff and access unchanged.
 public sealed partial class AshWatch(ILoc loc, EntityRegistry entities, EntityService service, TemplateNameMapper templates,
     CameraService camera, EntitySelectionService selection, AshHarvestFragment panel, AshDepositInspector inspector, WorkingHoursManager hours,
-    ConstructionFactory construction, BlockValidator validator, BlockObjectFactory factory) : IUnloadableSingleton
+    ConstructionFactory construction, BlockValidator validator, BlockObjectFactory factory, AshWarehouseSmoke warehouseSmoke) : IUnloadableSingleton
 {
     public bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "collect-ash"));
     private bool removeStumps, removedStumps;

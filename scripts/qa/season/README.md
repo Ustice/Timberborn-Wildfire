@@ -1504,6 +1504,11 @@ save hash `def773d90512`. Use that archive for each of these trials.
   Its 106 kohlrabis still prevent storage. Expect a pile.
 - `redirect` first consumes those vegetables on the private copy.
   Expect the carrier to deliver to the cleared warehouse.
+- `smoke` opens a second warehouse. After the worker books storage, the
+  trial adds dense smoke over that warehouse’s entrances in the safety
+  observation only. Timberborn must still prefer the blocked warehouse
+  while the gatherer reserves the other one. Check the same unit in hand
+  at both reservations and in the second warehouse after delivery.
 - `withdraw` starts like `redirect`. At revision 3 the observer checks
   the new reservation and switches the filter back to kohlrabi.
   The live carrier must abandon the invalid reservation and set down

@@ -38,7 +38,7 @@ public sealed partial class AshWatch
             if (!returning.GetComponent<GoodCarrier>().IsCarrying)
                 throw new InvalidDataException("Missing ash before first work tick");
             checkpoint("opening");
-            if (test is "remove" or "redirect" or "blocked" or "withdraw")
+            if (test is "remove" or "redirect" or "blocked" or "withdraw" or "smoke")
             {
                 RemoveFlag();
                 checkpoint("deleted");
@@ -48,6 +48,7 @@ public sealed partial class AshWatch
             return;
         }
         if (Time.unscaledTime > until) throw new InvalidDataException("Destination test stalled");
+        if (test == "smoke") warehouseSmoke.Observe(returning, checkpoint, speed, revision);
         if (test == "withdraw" && !withdrawn)
         {
             if (revision < 3) return;
@@ -55,7 +56,7 @@ public sealed partial class AshWatch
             speed.ChangeSpeed(1);
             return;
         }
-        if (test is "keep" or "redirect" ? returning.Phase != AshHarvestPhase.Idle : revision < (withdrawn ? 10 : 5))
+        if (test is "keep" or "redirect" or "smoke" ? returning.Phase != AshHarvestPhase.Idle : revision < (withdrawn ? 10 : 5))
             return;
         ReportCargo();
         checkpoint("after");
@@ -89,6 +90,7 @@ public sealed partial class AshWatch
                 throw new InvalidDataException("Expected 106 available kohlrabis");
             stock.TakeConsumed(new GoodAmount("Kohlrabi", 106));
         }
+        if (test == "smoke") warehouseSmoke.Prepare(stock, goodId);
         alternative = stock;
         filter.Allow(goodId);
         if (stock.HasUnreservedCapacity(goodId) != clear)

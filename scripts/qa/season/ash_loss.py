@@ -86,7 +86,7 @@ def audit(folder, source):
             "Ash" not in str(settled.get("GoodReserver")), "Unfinished work or changed field")
     (target, template, kind, good, amount), = stock(final)
     require((good, amount) == (expected, 1), "Wrong ash deposit")
-    if mode in ("remove", "redirect", "blocked", "withdraw"):
+    if mode in ("remove", "redirect", "blocked", "withdraw", "smoke"):
         flag = at(before, "GathererFlag.IronTeeth", 59, 65, 16)
         deleted = folder/"deleted.timber"
         rows = world(deleted)[1]
@@ -94,7 +94,7 @@ def audit(folder, source):
         require(flag["Id"] not in rows and flag["Id"] not in final, "Flag still present")
         require((snap.tick, snap.time) == (start.tick, start.time) and same_ash(start, snap) and
                 stock(rows) == stock(before), "Destruction changed time or ash")
-    if mode in ("blocked", "redirect", "withdraw"):
+    if mode in ("blocked", "redirect", "withdraw", "smoke"):
         store = at(before, "MediumWarehouse.IronTeeth", 61, 69, 16)
         previous = store["Components"]
         opened = rows[store["Id"]]["Components"]
@@ -108,6 +108,17 @@ def audit(folder, source):
     if mode == "keep":
         flag = at(before, "GathererFlag.IronTeeth", 59, 65, 16)
         require(target == flag["Id"] and kind == "Inventory:Wildfire.FertileAshOutput", "Missed ordinary delivery")
+    elif mode == "smoke":
+        added, = [key for key, row in rows.items() if key not in before and row["Template"] == "SmallWarehouse.IronTeeth"]
+        warehouses = {added, store["Id"]}
+        require(target in warehouses and kind == "Inventory:Stockpile", "Missed alternate storage")
+        first, = warehouses - {target}
+        for name, receiver in (("first", first), ("alternate", target)):
+            path = folder / (name + ".timber")
+            stage = world(path)[1]
+            check_warehouse(stage, receiver, worker, expected, expected)
+            require(stock(stage) == stock(before) and same_ash(start, Reading(path, 128)),
+                    "Changing destination changed the cargo or field ash")
     elif mode == "redirect":
         require(target == store["Id"] and kind == "Inventory:Stockpile", "Missed alternative storage")
     else:
