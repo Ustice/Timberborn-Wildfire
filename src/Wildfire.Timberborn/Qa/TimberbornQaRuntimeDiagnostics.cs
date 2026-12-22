@@ -99,7 +99,7 @@ internal sealed class TimberbornQaRuntimeDiagnostics : ITimberbornQaCommandState
             LastDeltaCount = fireSystem.LastDeltaCount,
             LastDeltaConsumerChangedCellCount = deltaConsumerSummary.ChangedCellCount,
             LastDeltaConsumerDebugVisualUpdatedCellCount = deltaConsumerSummary.DebugVisualUpdatedCellCount,
-            LastDeltaConsumerDebugVisualCellCount = presentation.DebugCells,
+            LastDeltaConsumerDebugVisualCellCount = fireSystem.DebugVisualCellCount,
             LastDeltaConsumerStartedBurningCount = deltaConsumerSummary.StartedBurningCount,
             LastDeltaConsumerFuelDepletedCount = deltaConsumerSummary.FuelDepletedCount,
             LastDeltaConsumerWaterChangedCount = deltaConsumerSummary.WaterChangedCount,

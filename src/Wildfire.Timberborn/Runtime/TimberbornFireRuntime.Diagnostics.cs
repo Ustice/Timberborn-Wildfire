@@ -10,8 +10,7 @@ internal readonly record struct RuntimeOverview(
 internal readonly record struct PresentationSnapshot(
     TimberbornSmokeHeightTelemetry SmokeHeight,
     TimberbornGpuFieldRendererCounters Renderer,
-    TimberbornPlayerFireAlertCounters Alerts,
-    int DebugCells);
+    TimberbornPlayerFireAlertCounters Alerts);
 
 internal readonly record struct AshSnapshot(
     TimberbornAshFieldSummary Field,
@@ -38,7 +37,7 @@ public sealed partial class TimberbornFireRuntime
         _releaseSettings.GetSnapshot(), _compatibilityReport, _lastWorldImportSummary);
 
     internal PresentationSnapshot ReadPresentation() => new(_visualFieldSurface.SnapshotSmokeHeight(),
-        _gpuFieldRenderer.Counters, _playerFireAlerts.Counters, _debugVisualSink.States.Count);
+        _gpuFieldRenderer.Counters, _playerFireAlerts.Counters);
 
     internal bool TryReadAsh(int index, out TimberbornAshFieldEntry entry) =>
         _ashFieldService.TryGetEntry(index, out entry);

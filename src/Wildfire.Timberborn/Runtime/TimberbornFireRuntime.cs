@@ -29,7 +29,6 @@ public sealed partial class TimberbornFireRuntime :
 
     private readonly ITimberbornFireLogSink _logSink;
     private readonly EntityRegistry _entityRegistry;
-    private readonly TimberbornFireDebugVisualStateSink _debugVisualSink;
     private readonly TimberbornGpuFieldRendererSink _gpuFieldRenderer;
     private readonly TimberbornPlayerFireAlertSink _playerFireAlerts;
     private readonly TimberbornPlayerFireAlertCameraFocus _playerFireAlertCameraFocus;
@@ -117,7 +116,6 @@ public sealed partial class TimberbornFireRuntime :
         _playerFireAlertCameraFocus = playerFireAlertCameraFocus ??
             throw new ArgumentNullException(nameof(playerFireAlertCameraFocus));
         _logSink = new UnityTimberbornFireLogSink();
-        _debugVisualSink = new TimberbornFireDebugVisualStateSink();
         WildfireReleaseVisualSettings visualSettings =
             WildfireReleaseVisualSettings.FromSnapshot(_releaseSettings.GetSnapshot());
         _gpuFieldRenderer = new TimberbornGpuFieldRendererSink(
@@ -216,7 +214,6 @@ public sealed partial class TimberbornFireRuntime :
         _storedGoodContaminationPulseSink = null;
         _persistence.Reset();
         _savedFirePhase = null;
-        _debugVisualSink.Clear();
         _compatibilityReport = TimberbornCompatibilityReport.Placeholder;
         _compatibilityProbesRan = false;
         _gameUpdateId = 0;
@@ -533,7 +530,6 @@ public sealed partial class TimberbornFireRuntime :
 
     private void ClearPreparedWorldState()
     {
-        _debugVisualSink.Clear();
         _gpuFieldRenderer.Clear();
         _playerFireAlerts.Clear();
         _playerFireAlertCameraFocus.Clear();
@@ -706,7 +702,6 @@ public sealed partial class TimberbornFireRuntime :
             heatPulseSink,
             contaminationPulseSink);
         return new TimberbornFireDeltaConsumerSinks(
-            debugVisualSink: _debugVisualSink,
             visualEffectSink: new TimberbornCompositeFireVisualEffectSink(_gpuFieldRenderer),
             alertSink: _playerFireAlerts,
             buildingBurnoutConsequenceSink: new TimberbornBuildingBurnoutConsequenceSink(bindings.BuildingBurnout),

@@ -5,7 +5,7 @@ namespace Wildfire.Timberborn.Runtime;
 /// <summary>Publishes field effects and feedback; body consequences come from legacy sinks or completed owned delivery.</summary>
 public sealed class TimberbornFireDeltaConsumer
 {
-    private readonly Dictionary<int, TimberbornFireDebugVisualCellState> _debugVisualCells = new();
+    private readonly TimberbornFireDebugVisualStateSink _latestByCell = new();
     private readonly ITimberbornFireLogSink _logSink;
     private readonly TimberbornFireDeltaConsumerSinks _sinks;
     private FireDeltaHistory _history;
@@ -36,11 +36,11 @@ public sealed class TimberbornFireDeltaConsumer
     public int LastPositiveStructureBurnDamageRollbackConstructionPhaseEnteredCount => _history.Rollback.Construction;
     public int LastPositiveStructureBurnDamageRollbackTotalDamageApplied => _history.Rollback.Damage;
 
-    public IReadOnlyDictionary<int, TimberbornFireDebugVisualCellState> DebugVisualCells => _debugVisualCells;
+    public IReadOnlyDictionary<int, TimberbornFireDebugVisualCellState> DebugVisualCells => _latestByCell.States;
 
     public void Reset()
     {
-        _debugVisualCells.Clear();
+        _latestByCell.Clear();
         LastSummary = TimberbornFireDeltaConsumerSummary.Empty;
         _history = default;
     }
@@ -65,16 +65,7 @@ public sealed class TimberbornFireDeltaConsumer
         for (int i = 0; i < deltas.Length; i++)
             decisions[i] = TimberbornFireCellDeltaDecision.FromDelta(deltas[i]);
 
-        int debugCount = 0;
-        foreach (var decision in decisions)
-        {
-            if (!decision.ShouldUpdateDebugVisualState) continue;
-            var state = TimberbornFireDebugVisualCellState.FromDecision(tick, decision);
-            _debugVisualCells[state.CellIndex] = state;
-            _sinks.DebugVisualSink.UpdateDebugVisualState(state);
-            debugCount++;
-        }
-
+        int debugCount = UpdateDebugCells(tick, decisions);
         int visualEffectFailureCount = ConsumeVisualEffects(tick, decisions, out int effectCount);
         var consequences = FireStepConsequences.Apply(tick, decisions, _sinks, in owned);
         var feedback = consequences.Feedback(tick, FirstAlertCell(decisions));
@@ -84,7 +75,7 @@ public sealed class TimberbornFireDeltaConsumer
             tick,
             decisions,
             debugCount,
-            _debugVisualCells.Count,
+            DebugVisualCells.Count,
             effectCount,
             visualEffectFailureCount,
             consequences.GameplayCount,
@@ -106,6 +97,20 @@ public sealed class TimberbornFireDeltaConsumer
         _history.Observe(in summary);
         _logSink.StepInfo(LastSummary.ToLogToken());
         return LastSummary;
+    }
+
+    private int UpdateDebugCells(uint tick, ReadOnlySpan<TimberbornFireCellDeltaDecision> decisions)
+    {
+        int debugCount = 0;
+        foreach (var decision in decisions)
+        {
+            if (!decision.ShouldUpdateDebugVisualState) continue;
+            var state = TimberbornFireDebugVisualCellState.FromDecision(tick, decision);
+            _latestByCell.UpdateDebugVisualState(state);
+            _sinks.DebugVisualSink.UpdateDebugVisualState(state);
+            debugCount++;
+        }
+        return debugCount;
     }
 
     private int ConsumeAlerts(
