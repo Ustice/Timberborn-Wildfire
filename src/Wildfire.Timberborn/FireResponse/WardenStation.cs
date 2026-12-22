@@ -107,55 +107,61 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     public override Decision Decide(BehaviorAgent agent)
     {
         if (!Operational) return Decision.ReleaseNow();
-        // A district hauler can take a supply job, never the Warden's watch.
-        bool onWatch = agent.GetComponent<Worker>().Workplace == Workplace;
-        bool allowFoam = true;
-        if (onWatch)
+        if (agent.GetComponent<Worker>().Workplace != Workplace)
+            return HaulSupplies(agent);
+
+        WaterObstruction = null;
+        var executor = agent.GetComponent<WardenExecutor>();
+        if (executor.TryLaunch(this))
         {
-            WaterObstruction = null;
-            var executor = agent.GetComponent<WardenExecutor>();
-            if (executor.TryLaunch(this))
-            {
-                _entry.Clear();
-                Status = "Responding";
-                return agent.GetComponent<WardenBehavior>().Own(executor);
-            }
-            Status = executor.Status;
-            allowFoam = executor.ResponseReason == WardenResponseReason.NoFire;
+            _entry.Clear();
+            Status = "Responding";
+            return agent.GetComponent<WardenBehavior>().Own(executor);
         }
 
-        if (ResponseWorkplace.CanFetchSupplies(agent, Inventory))
+        Status = executor.Status;
+        if (!ResponseWorkplace.CanFetchSupplies(agent, Inventory))
         {
-            if (TryOrderSupplies(agent, onWatch, allowFoam))
-            {
-                if (onWatch) _entry.Clear();
-                return Decision.ReleaseNextTick();
-            }
-            if (onWatch) return _entry.WaitOrEnter(agent);
+            _entry.Clear();
+            return Decision.ReleaseNow();
         }
 
-        if (onWatch) _entry.Clear();
-        return Decision.ReleaseNow();
+        // Only a quiet watch lets the Warden leave for foam. A blocked
+        // fire still calls for water, even when there's no safe shot yet.
+        bool allowFoam = executor.ResponseReason == WardenResponseReason.NoFire;
+        var good = ReserveSupply(agent, allowFoam, out var blockedWater);
+        WaterObstruction = blockedWater;
+        if (good is null) return _entry.WaitOrEnter(agent);
+
+        _entry.Clear();
+        Status = good == FoamId ? "Fetching foam" : "Fetching reserve water";
+        return Decision.ReleaseNextTick();
     }
 
-    private bool TryOrderSupplies(BehaviorAgent agent, bool onWatch, bool allowFoam)
+    // A district hauler has its own routes and cannot change the Warden's
+    // status, obstruction or plans to enter the station.
+    private Decision HaulSupplies(BehaviorAgent agent) =>
+        ResponseWorkplace.CanFetchSupplies(agent, Inventory) &&
+        ReserveSupply(agent, allowFoam: true, out _) is not null
+            ? Decision.ReleaseNextTick()
+            : Decision.ReleaseNow();
+
+    private string? ReserveSupply(BehaviorAgent agent, bool allowFoam, out BlockedApproach? blockedWater)
     {
+        blockedWater = null;
         // Another carrier may already have reserved the last space.
         var order = NextOrder(allowFoam);
-        if (order.Missing <= 0) return false;
-        if (!_supplies.TryReserve(agent, Inventory, order.Good, order.Missing, out var blocked))
-        {
-            if (onWatch && order.Good == WardenEquipment.WaterId) WaterObstruction = blocked;
-            // The district can list water that this carrier cannot safely reach.
-            // A failed reservation leaves the carrier free for one alternate trip.
-            if (!order.CanFetchFoamInstead(allowFoam)) return false;
-            order = Order(FoamId, FoamCapacity);
-            if (order.Missing <= 0 || !_supplies.TryReserve(agent, Inventory, FoamId, order.Missing, out _))
-                return false;
-        }
+        if (order.Missing <= 0) return null;
+        if (_supplies.TryReserve(agent, Inventory, order.Good, order.Missing, out var blocked))
+            return order.Good;
 
-        if (onWatch) Status = order.Good == FoamId ? "Fetching foam" : "Fetching reserve water";
-        return true;
+        // Water may be listed in the district but cut off by smoke.
+        // Keep the blocked route visible even if the foam trip succeeds.
+        if (order.Good == WardenEquipment.WaterId) blockedWater = blocked;
+        if (!order.CanFetchFoamInstead(allowFoam)) return null;
+        var foam = Order(FoamId, FoamCapacity);
+        return foam.Missing > 0 && _supplies.TryReserve(agent, Inventory, FoamId, foam.Missing, out _)
+            ? FoamId : null;
     }
 
     private WardenOrder NextOrder(bool allowFoam)

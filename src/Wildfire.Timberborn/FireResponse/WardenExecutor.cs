@@ -129,47 +129,71 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         TimberbornOwnedWalker.Verify();
         station.Obstruction = null;
         if (!_field.Ready || _delivery.IsIndeterminate) return Refuse(WardenResponseReason.Unavailable, "Fire simulation unavailable");
-        if (_carrier.IsCarrying || _reserver.StockReservation.Inventory is not null || _reserver.CapacityReservation.Inventory is not null)
+        if (!ResponseWorkplace.FreeToWalk(_carrier, _reserver))
             return Refuse(WardenResponseReason.OtherWork, "Finishing previous work");
         if (station.Access.Accesses.Count == 0) return Refuse(WardenResponseReason.NoAccess, "Station has no access");
-        // An empty tank travels to the station first. Preview the spray leg
-        // from the refill point, even if the worker starts across the fire.
+
+        // Check the spray route from the point where the tank will be full.
+        // BeginRefill checks the separate walk to the station.
+        bool loaded = _equipment.Loaded;
         var entrance = station.Access.Accesses[0];
-        var start = _equipment.Loaded ? _navigator.CurrentAccessOrPosition() : entrance;
+        var start = loaded ? _navigator.CurrentAccessOrPosition() : entrance;
         var dispatch = _targets.FindTarget(start, entrance, _approaches ??= new());
         if (dispatch.Reason != WardenResponseReason.None)
         {
             station.Obstruction = dispatch.Obstruction;
             return Refuse(dispatch.Reason, dispatch.Reason.ToString());
         }
+
         _target = dispatch.Target;
-        if (!_equipment.Loaded && !station.Inventory.HasUnreservedStock(WardenEquipment.Bucket))
+        if (!loaded && !station.Inventory.HasUnreservedStock(WardenEquipment.Bucket))
             return Refuse(WardenResponseReason.NoWater, "Waiting for water");
+
         AppliedAt = null;
         _station = station;
-        if (!_equipment.Loaded)
-        {
-            bool reserved = false;
-            _delivery.TransferInventory(() =>
-            {
-                _reserver.ReserveExactStockAmount(station.Inventory, WardenEquipment.Bucket);
-                if (!_reserver.HasReservedStock) { _reserver.UnreserveStock(); return; }
-                _sortie.Begin(alreadyLoaded: false);
-                reserved = true;
-            });
-            if (!reserved) return Refuse(WardenResponseReason.NoWater, "Reserved water unavailable");
-            if (!TryWalkToStation()) { ReleaseReservation(); _sortie.Finish(); _movement.ReleasePause(); return Refuse(WardenResponseReason.UnsafeRoute, "Water access unsafe"); }
-        }
-        else
+        if (loaded)
         {
             _sortie.Begin(alreadyLoaded: true);
-            if (!BeginApproach(dispatch.Route)) { _sortie.Finish(); _movement.ReleasePause(); return Refuse(WardenResponseReason.UnsafeRoute, "Fire approach unsafe"); }
+            if (!BeginApproach(dispatch.Route)) return CancelLaunch("Fire approach unsafe");
         }
+        else if (!BeginRefill(station)) return false;
+
         // If rehired before a return could start, the new trip now owns the unit.
         if (_equipment.Loaded && _returnBehavior.ReturnAssigned) _returnBehavior.Returned();
         ResponseReason = WardenResponseReason.None;
         Status = "Responding";
         return true;
+    }
+
+    private bool BeginRefill(WardenStation station)
+    {
+        // Save the reservation and the fetching phase together.
+        bool reserved = false;
+        _delivery.TransferInventory(() =>
+        {
+            _reserver.ReserveExactStockAmount(station.Inventory, WardenEquipment.Bucket);
+            if (!_reserver.HasReservedStock)
+            {
+                _reserver.UnreserveStock();
+                return;
+            }
+            _sortie.Begin(alreadyLoaded: false);
+            reserved = true;
+        });
+        if (!reserved) return Refuse(WardenResponseReason.NoWater, "Reserved water unavailable");
+
+        foreach (var access in station.Access.Accesses)
+            if (LaunchWalk(access)) return true;
+
+        ReleaseReservation();
+        return CancelLaunch("Water access unsafe");
+    }
+
+    private bool CancelLaunch(string reason)
+    {
+        _sortie.Finish();
+        _movement.ReleasePause();
+        return Refuse(WardenResponseReason.UnsafeRoute, reason);
     }
 
     public ExecutorStatus Tick(float deltaTimeInHours)
@@ -369,12 +393,6 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         return ExecutorStatus.Running;
     }
 
-    private bool TryWalkToStation()
-    {
-        foreach (var access in _station!.Access.Accesses)
-            if (LaunchWalk(access)) return true;
-        return false;
-    }
     // One new search per changed observation. A bend cannot reset the
     // sortie timeout, spend the load or satisfy arrival at the spray site.
     private ExecutorStatus RerouteOrRetreat()

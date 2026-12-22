@@ -27,12 +27,12 @@ internal static class ResponseWorkplace
         return destination.GetComponent<IInventoryValidator>().ValidInventory && FreeToWalk(agent);
     }
 
-    internal static bool FreeToWalk(BehaviorAgent agent)
-    {
-        if (agent.GetComponent<GoodCarrier>().IsCarrying) return false;
-        var reserver = agent.GetComponent<GoodReserver>();
-        return reserver.StockReservation.Inventory is null && reserver.CapacityReservation.Inventory is null;
-    }
+    internal static bool FreeToWalk(BehaviorAgent agent) =>
+        FreeToWalk(agent.GetComponent<GoodCarrier>(), agent.GetComponent<GoodReserver>());
+
+    internal static bool FreeToWalk(GoodCarrier carrier, GoodReserver reserver) =>
+        !carrier.IsCarrying && reserver.StockReservation.Inventory is null &&
+        reserver.CapacityReservation.Inventory is null;
 
     // Enabled can remain true after pausing, including on the first tick
     // after a reload. A workplace without a pause control can still serve.
