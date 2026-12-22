@@ -8,10 +8,10 @@
 
 Select **Experimental** under Timberborn’s Game Versions & Betas in Steam. Wait for the update to finish and save your settlement. The stable branch can crash even if its version number looks identical.
 
-Paste this line into **Terminal** and press Return. Use the same line for future updates.
+Paste this line into **Terminal** and press Return. Use the same line for future updates. It retries interrupted downloads up to twice.
 
 ```sh
-wf=$(curl -fsSL https://raw.githubusercontent.com/Ustice/Timberborn-Wildfire/14a859c991a13cd6ed009aef2706533ed18aff4c/scripts/playtest/Update-Wildfire.command) && /bin/zsh -f -c "$wf"
+for n in 1 2 3; do wf=$(curl -qfsSL --connect-timeout 15 --max-time 45 https://raw.githubusercontent.com/Ustice/Timberborn-Wildfire/a1a2cc09ce278b12daaa86d5f9165e174c0a506d/scripts/playtest/Update-Wildfire.command) && break; done && /bin/zsh -f -c "$wf"
 ```
 
 The [Mac installer](scripts/playtest/Update-Wildfire.command) downloads the latest verified playtest, checks its SHA-256 and installs it in `~/Documents/Timberborn/Mods/Wildfire`. If the game is open, it asks before quitting. It keeps the previous folder in `~/Documents/Timberborn/Wildfire Backups` and starts Timberborn through Steam.
