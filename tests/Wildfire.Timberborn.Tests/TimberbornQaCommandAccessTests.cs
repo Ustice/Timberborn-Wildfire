@@ -51,6 +51,26 @@ public sealed partial class TimberbornQaCommandBridgeTests(Xunit.Abstractions.IT
         Assert.Empty(stored.Targets);
     }
 
+    [Fact]
+    public void DevelopmentChecksArgumentShapeBeforeConsultingTheDisabledWorld()
+    {
+        var state = new RecordingStateProvider(TimberbornQaCommandState.Placeholder with { WildfireEnabled = false });
+        var delta = new RecordingDeltaStimulus(default!);
+        var burnout = new RecordingBuildingBurnoutStimulus(default!);
+        var bridge = new TimberbornQaCommandBridge(state, delta, burnout, new RecordingLogSink(),
+            TimberbornQaCommandAccess.Development);
+
+        Assert.Contains("does not accept arguments", bridge.Execute("qa-delta-stimulus tree extra").Message);
+        Assert.Contains("does not accept arguments", bridge.Execute("qa-building-burnout-stimulus tree").Message);
+        Assert.Equal(0, state.CallCount);
+
+        Assert.Equal("wildfire_disabled", bridge.Execute("  QA-DELTA-STIMULUS   TREE ").Message);
+        Assert.Equal("wildfire_disabled", bridge.Execute("qa-delta-stimulus").Message);
+        Assert.Equal(2, state.CallCount);
+        Assert.Equal(0, delta.CallCount);
+        Assert.Equal(0, burnout.CallCount);
+    }
+
     [Theory]
     [InlineData("help")]
     [InlineData("status")]
