@@ -175,6 +175,7 @@ def require_empty_equipment(entities):
 
 
 def check(folder, control=None):
+    package = None
     if (folder / "player-package.json").exists():
         check_archive(folder)
         package = check_package(folder, "BellObserver")
@@ -329,6 +330,7 @@ def check(folder, control=None):
     require(not intake["Wildfire.NaturalWaterOwnership"]["Tainted"], "Tainted intake")
     print(mode, "verified at tick", end, "tanks", sum(stock.values()), "bell", rack(final)[1], "pine fuel", tree[0] & 15,
           "burning", tree[0] >> 13, "source", intake["BlockObject"]["Coordinates"])
+    return package
 
 
 def check_delivery(folder, source, log, worker, flag, destination, resume):

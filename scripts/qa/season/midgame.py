@@ -1,11 +1,10 @@
 """Check an unedited midgame colony across the onset of a hazardous season."""
 import argparse
-import json
 import re
 from pathlib import Path
 
 from check import Reading, check_archive, check_player, digest, observed_steps, profile, require
-from player_receipt import active_mods
+from player_receipt import check_build
 from owned_grid import checkpoint
 from frames import intervals, quiet_dispatches
 
@@ -80,29 +79,12 @@ def audit(folder):
 
 
 def branch_trial(folder, expected):
-    info = json.loads((folder / "steam-build.json").read_text())
-    journal = json.loads((folder / "completed-lock/lock.json").read_text())
-    require(info["branch"] == journal.get("branch") == expected, "Wrong Steam branch")
-    require(all(re.fullmatch(r"[1-9]\d*", info[key]) for key in ("build", "manifest")), "Missing Steam build")
+    info, mods = check_build(folder, (folder / "game.log").read_text())
+    require(info["branch"] == expected, "Wrong Steam branch")
     require((folder / "stock-watch").is_file() and not (folder / "season-clock").exists(),
             "Expected ordinary midgame stock review")
-    log = (folder / "game.log").read_text()
-    root = "Saves" if expected == "public" else "ExperimentalSaves"
-    files = re.findall(r"^Opening file: (.*)$", log, re.M)
-    require(len(files) == 1 and files[0].endswith(f"/{root}/{folder.name}/{folder.name}.timber"),
-            "Save folder differs from branch")
-    mods = active_mods(log)
-    manifest = json.loads((folder / "probe/manifest.json").read_text())
-    require(f"- Wildfire (v{info['mod']})" in mods
-            and info["mod"] == manifest["Version"], "Wrong mod version")
-    require(re.findall(r"^Starting game version (\S+)", log, re.M) == [info["version"]], "Game version changed")
     print(expected, "build", info["build"], "Mac depot", info["manifest"], "game", info["version"])
-    code = info.get("managedSha256")
-    if "managedSha256" in info or "managedCount" in info:
-        require(isinstance(code, str) and re.fullmatch(r"[0-9a-f]{64}", code)
-                and type(info.get("managedCount")) is int and info["managedCount"] > 0,
-                "Incomplete managed assembly evidence")
-    return (check_player(folder), mods), code
+    return (check_player(folder), mods), info.get("managedSha256")
 
 
 def check_branches(public, experimental):

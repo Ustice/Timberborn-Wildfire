@@ -40,3 +40,30 @@ def check_package(folder, observer, receipt="player-package.json"):
     if not version or active != [f"- Wildfire (v{version})"]:
         raise ValueError("Expected one active Wildfire entry matching the staged version")
     return files
+
+
+def check_build(folder, log):
+    """Match Steam's record to the branch, save and versions actually loaded."""
+    info = json.loads((folder / "steam-build.json").read_text())
+    journal = json.loads((folder / "completed-lock/lock.json").read_text())
+    branch = info["branch"]
+    if branch not in ("public", "experimental") or journal.get("branch") != branch:
+        raise ValueError("Wrong Steam branch")
+    if not all(re.fullmatch(r"[1-9]\d*", info[key]) for key in ("build", "manifest")):
+        raise ValueError("Missing Steam build")
+    root = "Saves" if branch == "public" else "ExperimentalSaves"
+    files = re.findall(r"^Opening file: (.*)$", log, re.M)
+    if len(files) != 1 or not files[0].endswith(f"/{root}/{folder.name}/{folder.name}.timber"):
+        raise ValueError("Save folder differs from branch")
+    mods = active_mods(log)
+    manifest = json.loads((folder / "probe/manifest.json").read_text())
+    if f"- Wildfire (v{info['mod']})" not in mods or info["mod"] != manifest["Version"]:
+        raise ValueError("Wrong mod version")
+    if re.findall(r"^Starting game version (\S+)", log, re.M) != [info["version"]]:
+        raise ValueError("Game version changed")
+    if "managedSha256" in info or "managedCount" in info:
+        code = info.get("managedSha256")
+        if not (isinstance(code, str) and re.fullmatch(r"[0-9a-f]{64}", code)
+                and type(info.get("managedCount")) is int and info["managedCount"] > 0):
+            raise ValueError("Incomplete managed assembly evidence")
+    return info, mods

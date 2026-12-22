@@ -9,6 +9,19 @@ On the development Mac, quit Timberborn and Unity and leave Steam running. Run e
 
 The trials use the private, checksum-pinned [staffed settlement with one burning pine](../../../docs/qa/firebell-mobilization-live.md). They load the ordinary release assemblies with development QA disabled, the current source data, the development installation's Mac shader bundles and a separate observer assembly. Forest Watch and its experimental solver are absent. The observer selects the bell, records local screenshots, controls the clock and takes a native end save after 25 field revisions. The game chooses the volunteer, route and target.
 
+## Compare an adapter change on the legacy save
+
+Run `python3 -B scripts/qa/bell/compare_legacy.py CONTROL_FOLDER CANDIDATE_FOLDER`
+on two completed `observe` trials. Use the same player kit with only
+`Scripts/Wildfire.Timberborn.dll` replaced for the second run. Each trial
+keeps its own observer with the trial ID embedded.
+
+The comparison runs offline. It checks both archives, the opening save,
+game build, enabled mods and remaining player files. It then compares
+the legacy import, damage registration, volunteer transitions, saved fire
+state and water balance. Keep both trial folders private. Use `check.py`
+for a restart from a checkpoint.
+
 ## Follow a worker from the workplace
 
 Run `WILDFIRE_WORKPLACE_REVIEW=1 bun scripts/qa/bell/play.ts shore-fire`
