@@ -2,7 +2,11 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Mapping;
 
-public readonly record struct TimberbornCellCoordinates(int X, int Y, int Z);
+public readonly record struct TimberbornCellCoordinates(int X, int Y, int Z)
+{
+    internal bool IsInside(FireGrid grid) =>
+        X >= 0 && X < grid.Width && Y >= 0 && Y < grid.Height && Z >= 0 && Z < grid.Depth;
+}
 
 public readonly record struct TimberbornCellFootprint(int X, int Y, int Z, int Width, int Height, int Depth)
 {

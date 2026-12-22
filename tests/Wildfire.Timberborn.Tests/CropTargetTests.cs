@@ -6,6 +6,17 @@ public sealed class CropTargetTests
 {
     private static readonly FireGrid Grid = new(8, 4, 2);
 
+    [Theory]
+    [InlineData("Kohlrabi(Clone)", true, true)]
+    [InlineData("BlueberryBush", false, true)]
+    [InlineData("BlueberryTree", false, false)]
+    [InlineData("OakStump", false, false)]
+    public void CropFuelAndScorchedPlantModelsKeepDistinctEligibility(string name, bool crop, bool model)
+    {
+        Assert.Equal(crop, TimberbornCropNames.IsCrop(name));
+        Assert.Equal(model, TimberbornCropNames.HasCropOrBushModel(name));
+    }
+
     [Fact]
     public void SharedSpecKeepsFirstDescriptorButEachPlantKeepsItsOwnYield()
     {
@@ -21,6 +32,19 @@ public sealed class CropTargetTests
         Assert.Equal(["first", "second"], targets.Registrations.Select(r => r.TargetKey.StableId));
         Assert.Equal([new TimberbornCellCoordinates(1, 0, 0)], targets.Registrations[0].OwnedCells);
         Assert.Equal([2, 5], targets.Registrations.Select(r => Assert.Single(r.DescriptorOverride!.ResourceYields).Amount));
+    }
+
+    [Fact]
+    public void BeforeHarvestOnlyAnExplicitlyBurnablePlantHasFuel()
+    {
+        var targets = TimberbornLiveCropBurnDamageTargetCollector.CollectCandidates(Grid,
+        [
+            new("known", "Corn", "Corn", 0, [new(0, 0, 0)]),
+            new("unknown", "PaperPlant", "Paper", 0, [new(1, 0, 0)], TimberbornLiveYieldSource.Gatherable),
+        ]);
+
+        Assert.Equal("known", Assert.Single(targets.Registrations).TargetKey.StableId);
+        Assert.Equal(1, Assert.Single(Assert.Single(targets.Descriptors).ResourceYields).Amount);
     }
 
     [Fact]
@@ -58,7 +82,7 @@ public sealed class CropTargetTests
         Assert.Equal(typeof(Gatherable).FullName, diagnostics.ComponentTypes);
         Assert.Equal($"{typeof(Gatherable).FullName}:Yielder:Spec:Good:Paper:3", diagnostics.YieldDebug);
 
-        var targets = TimberbornLiveCropBurnDamageTargetCollector.CollectSelectedObject(
+        var targets = SelectedCropComponents.CollectSelectedObject(
             Grid, "plant", "PaperPlant(Clone)", [plant], cells);
         Assert.Equal(3, Assert.Single(Assert.Single(targets.Descriptors).ResourceYields).Amount);
     }

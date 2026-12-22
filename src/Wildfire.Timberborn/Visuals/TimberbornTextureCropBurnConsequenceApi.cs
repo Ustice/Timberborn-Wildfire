@@ -97,7 +97,7 @@ public sealed partial class TimberbornTextureCropBurnConsequenceApi : ITimberbor
         var entity = _entities.GetEntity(id);
         if (entity is null || entity.Deleted || !entity.Initialized || !entity) return false;
         if (entity.EntityId != id) throw new InvalidOperationException("Native crop registry returned a different identity.");
-        if (!entity.TryGetComponent(out crop) || !IsCropOrHarvestableName(crop.Name))
+        if (!entity.TryGetComponent(out crop) || !TimberbornCropNames.HasCropOrBushModel(crop.Name))
             throw new InvalidOperationException("Native crop origin has a different component family.");
         return true;
     }
@@ -237,42 +237,4 @@ public sealed partial class TimberbornTextureCropBurnConsequenceApi : ITimberbor
     private int ApplyBurnedTextures(BlockObject blockObject, string textureLabel) =>
         blockObject.Transform.GetComponentsInChildren<Renderer>(includeInactive: true)
             .Sum(renderer => _textureDeriver.Plants.Paint(renderer, textureLabel, BurnedPlantMaterials.Finish.Crop));
-
-    private static bool IsCropOrHarvestableName(string name)
-    {
-        return CropOrHarvestableNameTokens.Any(token => name.Contains(token, StringComparison.OrdinalIgnoreCase)) &&
-            !TreeNameTokens.Any(token => name.Contains(token, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static readonly string[] CropOrHarvestableNameTokens =
-    {
-        "Blueberry",
-        "Bush",
-        "Canola",
-        "Carrot",
-        "Cassava",
-        "Cattail",
-        "Coffee",
-        "Corn",
-        "Dandelion",
-        "Eggplant",
-        "Kohlrabi",
-        "Potato",
-        "Soybean",
-        "Spadderdock",
-        "Sunflower",
-        "Wheat",
-    };
-
-    private static readonly string[] TreeNameTokens =
-    {
-        "Birch",
-        "ChestnutTree",
-        "Mangrove",
-        "Maple",
-        "Oak",
-        "Pine",
-        "Tree",
-    };
-
 }

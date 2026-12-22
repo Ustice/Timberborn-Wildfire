@@ -250,7 +250,7 @@ public sealed class TimberbornBurnDamageStateTests
         FireGrid grid = new(50, 50, 23);
         int harvestableCellIndex = grid.ToIndex(12, 13, 2);
         TimberbornLiveCropBurnDamageTargets selectedTargets =
-            TimberbornLiveCropBurnDamageTargetCollector.CollectSelectedObject(
+            SelectedCropComponents.CollectSelectedObject(
                 grid,
                 "selected-paper-live-1",
                 "PaperPlant(Clone)",
@@ -335,7 +335,7 @@ public sealed class TimberbornBurnDamageStateTests
         FireGrid grid = new(50, 50, 23);
 
         TimberbornLiveCropBurnDamageTargets selectedTargets =
-            TimberbornLiveCropBurnDamageTargetCollector.CollectSelectedObject(
+            SelectedCropComponents.CollectSelectedObject(
                 grid,
                 "selected-oak-live-1",
                 "Oak(Clone)",

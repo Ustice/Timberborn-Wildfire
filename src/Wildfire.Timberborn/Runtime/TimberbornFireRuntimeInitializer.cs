@@ -396,24 +396,6 @@ public sealed class TimberbornWaterSourceCellSourceProvider : ITimberbornWorldCe
 
 public static class TimberbornEntityComponentCells
 {
-    private static readonly string[] CropNameTokens =
-    {
-        "Canola",
-        "Carrot",
-        "Cassava",
-        "Cattail",
-        "Coffee",
-        "Corn",
-        "Dandelion",
-        "Eggplant",
-        "Kohlrabi",
-        "Potato",
-        "Soybean",
-        "Spadderdock",
-        "Sunflower",
-        "Wheat",
-    };
-
     public static bool IsTreeName(string name)
     {
         return TimberbornNaturalResourceNameClassifier.IsTreeName(name);
@@ -431,7 +413,7 @@ public static class TimberbornEntityComponentCells
 
     public static bool IsCropName(string name)
     {
-        return CropNameTokens.Any(token => name.Contains(token, StringComparison.OrdinalIgnoreCase));
+        return TimberbornCropNames.IsCrop(name);
     }
 
     public static bool IsVegetationName(string name)
