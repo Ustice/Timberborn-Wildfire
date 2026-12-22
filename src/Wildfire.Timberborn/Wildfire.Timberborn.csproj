@@ -2,6 +2,10 @@
   <Import Project="../../build/Timberborn.Managed.props" />
 
   <Import Project="../../build/Timberborn.Trace.props" />
+  <!-- Unity's render graph captures CallerFilePath in the DLL even without symbols. -->
+  <PropertyGroup Condition="'$(WildfireReleasePackage)' == 'true'">
+    <PathMap>$(MSBuildProjectDirectory)=/_/Wildfire.Timberborn</PathMap>
+  </PropertyGroup>
   <!-- MSBuild imports shell variables as properties. Player builds must ignore
        the entire trial configuration, including any marker directories. -->
   <PropertyGroup Condition="'$(WildfireReleasePackage)' != 'true'">

@@ -118,6 +118,15 @@ test("a DLL cannot leak its local build directory even when its PDB was omitted"
   expect(() => validateTimberbornModArtifact(artifact, "Wildfire")).toThrow("build path");
 });
 
+test("a render pass cannot embed its source path in a .NET string literal", () => {
+  const { artifact } = stagePackage();
+  const caller = resolve(import.meta.dir, "../src/Wildfire.Timberborn/Visuals/TimberbornCloudComposite.cs");
+  // Managed strings can start at an odd byte offset in the user string heap.
+  writeFileSync(join(artifact, "Scripts/Wildfire.Timberborn.dll"),
+    Buffer.concat([Buffer.of(1), Buffer.from(caller, "utf16le")]));
+  expect(() => validateTimberbornModArtifact(artifact, "Wildfire")).toThrow("build path");
+});
+
 test("a ZIP must not carry a stale file absent from the validated directory", () => {
   const { root, artifact } = stagePackage();
   const extra = join(artifact, "Scripts/SeasonObserver.dll");

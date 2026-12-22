@@ -137,8 +137,11 @@ const validateRequiredFiles = (artifactDir: string): void => {
     ...requiredBundleManifests.map((name) => join(artifactDir, privateComputeShaderFolderName, name)),
   ].forEach(requireFile);
 
+  // Debug paths are UTF-8. CallerFilePath also creates UTF-16LE literals in the IL.
+  const managedRoot = Buffer.from(repoRoot, "utf16le");
   for (const name of requiredAssemblies) {
-    if (readFileSync(join(artifactDir, "Scripts", name)).includes(repoRoot)) {
+    const assembly = readFileSync(join(artifactDir, "Scripts", name));
+    if (assembly.includes(repoRoot) || assembly.includes(managedRoot)) {
       fail(`Release assembly contains a local build path: ${name}`);
     }
   }

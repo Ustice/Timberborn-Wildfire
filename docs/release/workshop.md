@@ -8,7 +8,7 @@ To use an existing tested ZIP without rebuilding, run `bun scripts/package-playt
 
 The command prints the folder to share privately after testing. It contains just the ZIP, [tester instructions](playtest.txt) and `SHA256.txt`. The folder and ZIP filename use the first twelve characters of the ZIP’s SHA-256 so testers can identify their exact download even when two builds share a manifest version. The ZIP bytes remain unchanged. Repeating the command reuses an identical kit and leaves a modified folder alone. Keep the commit and test results separately. Keep saves and logs private.
 
-The ZIP contains one Wildfire folder. Release builds omit local debug symbols.
+The ZIP contains one Wildfire folder. Release builds omit local debug symbols and map the render graph’s caller path to `/_/Wildfire.Timberborn`. The package check scans both DLLs for the checkout path in UTF-8 and UTF-16LE. A managed string can carry the path even when there is no PDB.
 Validation checks the two managed assemblies for the build directory and rejects
 additional scripts, missing files and unexpected ZIP files. It also compares the decompressed bytes of every file with the staging folder, including both assemblies and every bundle. Use `bun scripts/qa/packaged/assemblies.ts` with `WILDFIRE_QA_PACKAGE` set to the trusted extracted Wildfire folder to verify the player DLLs. Test the extracted build in Timberborn before claiming in-game compatibility. The [Mac package trial](../TEST_PLAN.md#mac-package-trial) checks a disposable settlement with only Wildfire enabled. Include the tested game branch in the invitation.
 
