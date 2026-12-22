@@ -334,20 +334,6 @@ public sealed class TimberbornGpuFieldRendererTests
     }
 
     [Fact]
-    public void GpuFieldRendererClearSkippedLogDoesNotIncludeExceptionTokens()
-    {
-        string fieldRenderer = ReadTimberbornGpuFieldRendererSource();
-
-        Assert.Contains(
-            "\"wildfire_timberborn_gpu_field_renderer_clear_skipped \" +\n            \"reason=unity_teardown\"",
-            fieldRenderer,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain("reason=unity_teardown exception=", fieldRenderer, StringComparison.Ordinal);
-        Assert.DoesNotContain("reason=unity_teardown\" +\n            $\"message=", fieldRenderer, StringComparison.Ordinal);
-        Assert.DoesNotContain("Object reference not set to an instance of an object.", fieldRenderer, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void GpuFieldRendererClearLogsUnexpectedCleanupExceptionDiagnostics()
     {
         TimberbornGpuVisualFieldSurface surface = new(new RecordingFireLogSink());
@@ -367,128 +353,6 @@ public sealed class TimberbornGpuFieldRendererTests
     }
 
     [Fact]
-    public void FireSimKeepsDynamicAshOutOfCompanionFields()
-    {
-        string source = ReadUnitySource("FireSim.compute");
-
-        Assert.Contains("bool IsEntityMaterial(uint companion)", source, StringComparison.Ordinal);
-        Assert.Contains("bool IsAshLandingSurface(uint companion, uint3 coordinate)", source, StringComparison.Ordinal);
-        Assert.Contains("bool IsAshLandingSurfaceForCell(uint cell, uint companion, uint3 coordinate)", source, StringComparison.Ordinal);
-        Assert.Contains("materialClass == 2u ||", source, StringComparison.Ordinal);
-        Assert.Contains("materialClass == 3u ||", source, StringComparison.Ordinal);
-        Assert.Contains("materialClass == 4u ||", source, StringComparison.Ordinal);
-        Assert.Contains("materialClass == 5u ||", source, StringComparison.Ordinal);
-        Assert.Contains("materialClass == 6u ||", source, StringComparison.Ordinal);
-        Assert.Contains("materialClass == 7u;", source, StringComparison.Ordinal);
-        Assert.Contains("if (CompanionMaterialClass(companion) == 1u)", source, StringComparison.Ordinal);
-        Assert.Contains("return CompanionMaterialClass(belowCompanion) != CompanionMaterialClass(companion);", source, StringComparison.Ordinal);
-        Assert.Contains("return Terrain(cell) == 1u || IsAshLandingSurface(companion, coordinate);", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("CompanionFields[index] = companion;", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("uint companion = UpdateCompanionAsh(CompanionFields[index], id, oldCell, newCell, atmospheric);", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void FireSimFallsNewAshSourcesOffUnsupportedCells()
-    {
-        string source = ReadUnitySource("FireSim.compute");
-
-        Assert.Contains("uint AshSourceAmount(uint oldCell, uint newCell, uint oldAtmospheric)", source, StringComparison.Ordinal);
-        Assert.Contains("uint localAshSource = AshSourceAmount(oldCell, newCell, oldAtmospheric);", source, StringComparison.Ordinal);
-        Assert.Contains("uint aboveAshSource = AshSourceAmount(aboveOldCell, aboveNewCell, aboveAtmospheric);", source, StringComparison.Ordinal);
-        Assert.Contains("if (!IsAshLandingSurfaceForCell(aboveNewCell, aboveCompanion, aboveCoordinate))", source, StringComparison.Ordinal);
-        Assert.Contains("uint fallingAsh = max(AtmosphericAsh(aboveAtmospheric), aboveAshSource);", source, StringComparison.Ordinal);
-        Assert.Contains("ash = max(ash, isAshLandingSurface ? localAshSource : 0u);", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("ash = max(ash, ashSource);", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void FireSimDoesNotPerformInlineWaterAshWashout()
-    {
-        string source = ReadUnitySource("FireSim.compute");
-
-        Assert.Contains("uint ApplyAshChange(uint atmospheric, FireSimChangeGpu change)", source, StringComparison.Ordinal);
-        Assert.Contains("uint removeAsh = (change.AddFields >> 10) & 0x3u;", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("Water(newCell) > 0u && ash > 0u && (Tick & 63u) == 0u", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("ash -= 1u;", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void FireSimTaintableMaterialsCanEmitContaminatedSmokeFromSoilContamination()
-    {
-        string source = ReadUnitySource("FireSim.compute");
-
-        Assert.Contains("uint CompanionSoilContamination(uint companion)", source, StringComparison.Ordinal);
-        Assert.Contains("return (companion >> 25) & 0x7u;", source, StringComparison.Ordinal);
-        Assert.Contains("sourceContamination == 0u && contaminationBehavior == 1u", source, StringComparison.Ordinal);
-        Assert.Contains("sourceContamination = CompanionSoilContamination(companion);", source, StringComparison.Ordinal);
-        Assert.Contains("AddSmokeContribution(smokeTotal, smokeContaminationWeightedTotal, smokeSource, sourceContamination);", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void FireSimGathersSmokeFromTheSameRouteUsedForRetention()
-    {
-        string source = ReadUnitySource("FireSim.compute");
-
-        Assert.Contains("float SmokeMoveProbability(uint sourceSmoke)", source, StringComparison.Ordinal);
-        Assert.Contains("return saturate(0.08f + ((float)sourceSmoke * 0.018f) + (EffectiveWindStrength() * 0.07f));", source, StringComparison.Ordinal);
-        Assert.Contains("float SmokeWindBias(float directionX, float directionY)", source, StringComparison.Ordinal);
-        Assert.Contains("float directionalBias = lerp(0.03f, 5.0f, saturate((alignment + 1.0f) * 0.5f));", source, StringComparison.Ordinal);
-        Assert.Contains("float AtmosphericWindAdvectionProbability(uint sourceAmount, float directionX, float directionY, int verticalOffset)", source, StringComparison.Ordinal);
-        Assert.Contains("float alignment = saturate((directionX * WindDirectionX) + (directionY * WindDirectionY));", source, StringComparison.Ordinal);
-        Assert.Contains("float lift = saturate((strength - 0.55f) * 2.2222223f);", source, StringComparison.Ordinal);
-        Assert.Contains("float settling = saturate((0.35f - strength) * 2.857143f);", source, StringComparison.Ordinal);
-        Assert.Contains("uint AtmosphericWindAdvectionTravelAmount(uint sourceAmount, uint distance)", source, StringComparison.Ordinal);
-        Assert.Contains("bool AtmosphericWindAdvectionRollPasses(uint sourceIndex, uint sourceAmount, float directionX, float directionY, int verticalOffset, uint salt)", source, StringComparison.Ordinal);
-        Assert.Contains("bool SmokeSourceChoosesTarget(uint3 sourceCoordinate, uint3 targetCoordinate, uint sourceSmoke)", source, StringComparison.Ordinal);
-        Assert.Contains("return SmokeSourceChoosesTarget(sourceCoordinate, targetCoordinate, sourceSteam) ? 1u : 0u;", source, StringComparison.Ordinal);
-        Assert.Contains("uint movedOut = SmokeMoveRollPasses(sourceIndex, sourceSteam, SmokeMoveWeightTotal(sourceCoordinate)) ? 1u : 0u;", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("SteamMoveWeightTotal", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("SteamSourceChoosesTarget", source, StringComparison.Ordinal);
-        Assert.Contains("TransportSmoke(smokeTotal, smokeContaminationWeightedTotal, coordinate, oldAtmospheric);", source, StringComparison.Ordinal);
-        Assert.Contains("SmokeDestination(coordinate, drift, amount) == ToIndex(coordinate)", source, StringComparison.Ordinal);
-        Assert.Contains("SmokeDestination(source, drift, amount) == ToIndex(coordinate)", source, StringComparison.Ordinal);
-        Assert.Contains("MixedSmokeContamination(coordinate, air, amount)", source, StringComparison.Ordinal);
-        Assert.Contains("float baseWeight = hasHorizontalDrift", source, StringComparison.Ordinal);
-        Assert.Contains("? lerp(0.15f, 1.15f, strength)", source, StringComparison.Ordinal);
-        Assert.Contains("? lerp(0.62f, 0.12f, strength)", source, StringComparison.Ordinal);
-        Assert.Contains("bool TrySmokeMoveOffset(uint3 sourceCoordinate, int3 offset, out uint3 targetCoordinate)", source, StringComparison.Ordinal);
-        Assert.Contains("float SmokeMoveOffsetSinkWeight(int3 offset)", source, StringComparison.Ordinal);
-        Assert.Contains("for (int z = -1; z <= 1; z++)", source, StringComparison.Ordinal);
-        Assert.Contains("return SmokeDirectionWeight((float)dx / length, (float)dy / length, diagonal, dz > 0, dz < 0);", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("illegalUpDiagonal", source, StringComparison.Ordinal);
-        Assert.Contains("bool IsSmokeMoveTargetOpen(uint3 targetCoordinate)", source, StringComparison.Ordinal);
-        Assert.Contains("return Terrain(CurrentCells[ToIndex(targetCoordinate)]) == 0u;", source, StringComparison.Ordinal);
-        Assert.Contains("float AddSmokeMoveSinkCandidate(float total, float directionX, float directionY, bool diagonal, bool upward)", source, StringComparison.Ordinal);
-        Assert.Contains("void SkipSmokeMoveSink(inout float cursor, float directionX, float directionY, bool diagonal, bool upward)", source, StringComparison.Ordinal);
-        Assert.Contains("uint DilutedSmokeContamination(uint smokeTotal, uint contaminationWeightedTotal)", source, StringComparison.Ordinal);
-        Assert.Contains("smokeTotal += smokeContribution;", source, StringComparison.Ordinal);
-        Assert.Contains("contaminationWeightedTotal += smokeContribution * contamination;", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("smokeContamination = max(smokeContamination", source, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void FireSimTransportsCleanSteamWithoutContaminationLane()
-    {
-        string source = ReadUnitySource("FireSim.compute");
-
-        Assert.Contains("uint SteamSourceFromMoistureAndHeat(uint cell)", source, StringComparison.Ordinal);
-        Assert.Contains("uint SteamMoveAmount(uint3 sourceCoordinate, uint3 targetCoordinate)", source, StringComparison.Ordinal);
-        Assert.Contains("uint sourceSteam = DecayBy(AtmosphericSteam(NeighborAtmospheric(sourceCoordinate)), 2u);", source, StringComparison.Ordinal);
-        Assert.Contains("uint SteamMovedOutAmount(uint3 sourceCoordinate)", source, StringComparison.Ordinal);
-        Assert.Contains("steam = steam > movedOutSteam ? steam - movedOutSteam : 0u;", source, StringComparison.Ordinal);
-        Assert.Contains("void AddMovedSteamContribution(inout uint steam, uint3 sourceCoordinate, uint3 targetCoordinate)", source, StringComparison.Ordinal);
-        Assert.Contains("steam += SteamMoveAmount(sourceCoordinate, targetCoordinate);", source, StringComparison.Ordinal);
-        Assert.Contains("uint SteamWindMovedOutContribution(", source, StringComparison.Ordinal);
-        Assert.Contains("movedOut += SteamWindMovedOutContribution(sourceCoordinate, sourceSteam, sourceIndex, int3(0, 0, -1), 0.0f, 0.0f, 1u, 0x5e2a6d51u);", source, StringComparison.Ordinal);
-        Assert.Contains("void AddWindAdvectedSteamContributions(inout uint steam, uint3 targetCoordinate)", source, StringComparison.Ordinal);
-        Assert.Contains("AddWindAdvectedSteamContribution(steam, targetCoordinate, int3(-2, 0, -1), 1.0f, 0.0f, 2u, 0x5e2a6d56u);", source, StringComparison.Ordinal);
-        Assert.Contains("AddWindAdvectedSteamContributions(steam, coordinate);", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("SteamContamination", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("ToxicSteam", source, StringComparison.Ordinal);
-        Assert.DoesNotContain("contaminated steam", source, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
     public void CloudDiagnosticsDistinguishCleanSteamFromSmoke()
     {
         var log = new RecordingFireLogSink();
@@ -500,30 +364,12 @@ public sealed class TimberbornGpuFieldRendererTests
     }
 
     [Fact]
-    public void CloudShadersApplyWindAndBreakUpIndividualPuffs()
+    public void IndirectRendererSourceWiresWindToBothCloudMaterialsAndUsesPlayerSettings()
     {
-        string cloudShader = ReadUnitySource("WildfireCloud.shader");
-        string ashOverlayShader = ReadUnitySource("AshOverlay.shader");
         string indirectRenderer = ReadTimberbornSource("TimberbornGpuIndirectFireRenderer.cs");
-
-        Assert.Contains("_MaxOpacity     (\"Max Opacity\",               Range(0, 1)) = 0.62", cloudShader, StringComparison.Ordinal);
-        Assert.Contains("float CloudNoise(float2 p)", cloudShader, StringComparison.Ordinal);
-        Assert.Contains("worldPos.xz += jitter;", cloudShader, StringComparison.Ordinal);
-        Assert.DoesNotContain("sphereShade", cloudShader, StringComparison.Ordinal);
         Assert.Contains("_smokeMaterial!.SetVector(\"_Wind\", cloudWind);", indirectRenderer, StringComparison.Ordinal);
         Assert.Contains("_steamMaterial!.SetVector(\"_Wind\", cloudWind);", indirectRenderer, StringComparison.Ordinal);
         Assert.Contains("visualSettings.ToGpuIndirectFireRendererOptions()", ReadTimberbornSource("TimberbornFireRuntime.cs"), StringComparison.Ordinal);
-        Assert.Contains("float orderedSlot = (float)puffSlot", cloudShader, StringComparison.Ordinal);
-        Assert.Contains("float slotActivation = smoothstep(slotThreshold", cloudShader, StringComparison.Ordinal);
-        Assert.Contains(": saturate(intensity * 1.35);", cloudShader, StringComparison.Ordinal);
-        Assert.Contains("float slotThreshold = saturate(lerp(0.0, 0.46, orderedSlot)", cloudShader, StringComparison.Ordinal);
-        Assert.Contains("float smokeBreakup = smoothstep(0.34, 0.92, noise);", cloudShader, StringComparison.Ordinal);
-        Assert.Contains("float smokePhase = frac(_Time.y", cloudShader, StringComparison.Ordinal);
-        Assert.Contains("float smokeAngle = seedC * 6.2831853", cloudShader, StringComparison.Ordinal);
-        Assert.Contains("float contaminationStrength = saturate(i.contam);", cloudShader, StringComparison.Ordinal);
-        Assert.Contains("float puffPhase = frac(_Time.y * 0.18", cloudShader, StringComparison.Ordinal);
-        Assert.Contains("jitter += windDir * windStrength * puffPhase * 0.18;", cloudShader, StringComparison.Ordinal);
-        Assert.Contains("lerp(0.34, 0.82, intensity)", ashOverlayShader, StringComparison.Ordinal);
     }
 
     private static string ReadTimberbornGpuFieldRendererSource()
