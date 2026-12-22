@@ -55,11 +55,17 @@ In one clear-route replay the beaver stood two tiles from a burning oak at step 
 
 ## Returning unused water
 
-Run `bun scripts/qa/season/iron.ts recovery-standard <injury-trial>` to follow the same resident through a normal day starting with the untouched dawn archive. Use the same bundles as the first run. This replay applies no injury. It checks that the dose, native cargo and fire fields survive the load, and that the resident keeps the water during the injury. The first recovered trip uses the existing district return behavior and its arrival checks. The audit requires a walk and a single tank credit from this resident followed by empty equipment and no pending return at dawn. Only this replay compiles the private receipt log.
+Run `bun scripts/qa/season/iron.ts recovery-standard <injury-trial>` to follow the same resident for another day. The replay loads a copy of the dawn save without applying another injury. It requires the original compute bundle.
+
+Use a private source build for this step. The Warden’s delivery receipt is compiled only for this replay. When the injury trial used an extracted Mac playtest, set `WILDFIRE_QA_COMPUTE` and `WILDFIRE_QA_EFFECTS` to that build’s `Wildfire/ComputeShaders` directory and unset `WILDFIRE_QA_PACKAGE`. The player package omits the receipt, and staging a development DLL as a player package fails the check for routine step logs.
+
+The audit checks that injury, cargo and the fire field survive reloading. The worker must retain the water through treatment and walk to storage after recovering. Between the last loaded reading and the first empty one, the same resident must deliver one unit and storage must increase by exactly one. The following dawn must show empty equipment and no pending return.
 
 An idle former Warden with a full tank can enter this recovery during post-initialization or on finishing an interrupted sortie. Neither an active Warden trip nor a different bucket assignment can be replaced. A Warden still employed by a station can keep a charge for the next call. The optional WardenTank flag on a pending return distinguishes the gear from an ordinary Folktails bucket. No stored water amount is added to the assignment.
 
 The follow-up audit checks that the same actor occupied the same Iron Teeth medical bed at steps 637, 697, 797, 947, dawn and immediately after reloading. It requires the bed to own the active attraction behavior, the resident to run the effect executor and the resident’s position to match the bed tile. A walk targeting the bed is insufficient. In both paired trials those checks passed.
+
+On December 22, the Mac .198 playtest supplied the injury checkpoint. An Iron Teeth Warden was injured on approach at step 601. A replacement made six sprays. The original worker kept one water through treatment and the dawn save. After reloading with the new return search in a private build, the worker recovered at step 1108, started walking at 1109 and delivered the water to a small tank at 1112. The tank went from zero to one. At the next dawn the worker had neither equipment water nor a return assignment.
 
 This verifies one approach interruption scenario. It does not prove a safe escape before the injury clears or establish a burn dose for normal play.
 
