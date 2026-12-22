@@ -1,6 +1,5 @@
 using Timberborn.BaseComponentSystem;
 using Timberborn.BehaviorSystem;
-using Timberborn.BlockingSystem;
 using Timberborn.Carrying;
 using Timberborn.CharacterNavigation;
 using Timberborn.EntitySystem;
@@ -82,7 +81,7 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
         {
             if (!EligibleIn(district)) return false;
             if (!Usable(inventory, registry) || !inventory.HasUnreservedCapacity(FertilizerSatchelStock.Unit)) continue;
-            foreach (var access in Accesses(inventory).ToArray())
+            foreach (var access in FertilizerStorage.Entrances(inventory).ToArray())
             {
                 if (!_field.SafeRoute(start, access, escaping: true)) continue;
                 if (TryReserveReturn(district, registry, inventory, access)) return LaunchReservedWalk();
@@ -142,11 +141,7 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
     private bool Usable(Inventory inventory, DistrictInventoryRegistry registry) => inventory && inventory.Enabled &&
         !ReferenceEquals(inventory, _satchel.Inventory) &&
         registry.ActiveInventoriesWithCapacity(FertilizerSatchelStock.GoodId).Contains(inventory) &&
-        ValidAndUnblocked(inventory);
-
-    private static bool ValidAndUnblocked(Inventory inventory) =>
-        inventory.GetComponent<IInventoryValidator>() is { } validator && validator.ValidInventory &&
-        inventory.GetComponent<BlockableObject>() is { } blockable && blockable.IsUnblocked;
+        FertilizerStorage.ValidAndOpen(inventory);
 
     private bool ValidDestination()
     {
@@ -156,15 +151,9 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
         // was checked before reservation; now exact district ownership plus native validity wins.
         var district = _destination.GetComponent<DistrictBuilding>();
         return district is not null && ReferenceEquals(district.District, _citizen.AssignedDistrict) &&
-            ValidAndUnblocked(_destination);
+            FertilizerStorage.ValidAndOpen(_destination);
     }
 
-    private static IEnumerable<Vector3> Accesses(Inventory inventory)
-    {
-        var accesses = new List<Accessible>(); inventory.GetComponents(accesses);
-        foreach (var access in accesses)
-            if (access.ValidAccessible && access.UnblockedSingleAccess is { } point) yield return point;
-    }
     public ExecutorStatus Tick(float hours)
     {
         if (!Active) return ExecutorStatus.Success;
@@ -186,7 +175,7 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
         if (!_walk.RefreshIfNeeded()) return Finish();
         var status = _walk.Tick(hours);
         if (status == ExecutorStatus.Running) return status;
-        if (status == ExecutorStatus.Failure || !At(_point) || !Accesses(_destination!).Any(At) ||
+        if (status == ExecutorStatus.Failure || !At(_point) || !FertilizerStorage.Entrances(_destination!).Any(At) ||
             !_field.SafePosition(_navigator.CurrentAccessOrPosition())) return Finish();
         _walk.Stop();
         _satchel.TryReturn(_destination!, _reserver, () => { Active = false; _destination = null; });

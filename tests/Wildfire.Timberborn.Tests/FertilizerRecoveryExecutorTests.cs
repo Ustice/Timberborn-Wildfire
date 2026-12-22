@@ -126,7 +126,7 @@ public sealed class FertilizerRecoveryExecutorTests
     }
 
     [Fact]
-    public void ValidButNativeBlockedEntranceCannotBecomeDepositPoint()
+    public void PickupAndReturnRecheckNativeEntranceObstructions()
     {
         using var f = new NativeFertilizerSatchelFixture(NativeManagedTestContext.ProxyContracts);
         var access = Activator.CreateInstance(f.T("Timberborn.Navigation", "Accessible"), new object?[] { null })!;
@@ -140,7 +140,7 @@ public sealed class FertilizerRecoveryExecutorTests
         f.Call(access, "EnableComponent");
         f.AttachCache(f.Source, access);
         Assert.True(f.Get(access, "ValidAccessible") is true); // ValidAccessible does not consult obstruction.
-        object[] Candidates() => ((IEnumerable)f.Mod("FertilizerRecoveryExecutor").GetMethod("Accesses", StaticFlags)!
+        object[] Candidates() => ((IEnumerable)f.Mod("FertilizerStorage").GetMethod("Entrances", StaticFlags)!
             .Invoke(null, [f.Source])!).Cast<object>().ToArray();
         Assert.Empty(Candidates());
         blocked = false;

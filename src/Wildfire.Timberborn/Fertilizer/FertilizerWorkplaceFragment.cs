@@ -111,7 +111,7 @@ public sealed class FertilizerWorkplaceFragment : IEntityPanelFragment
         bool blocked = false;
         foreach (var inventory in inventories.Inventories)
         {
-            var supply = FertilizerSatchelStock.Supply(inventory);
+            var supply = FertilizerStorage.Supply(inventory);
             stock += supply.Available;
             blocked |= supply.Blocked;
         }

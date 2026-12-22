@@ -140,12 +140,12 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         if (!CurrentJob || !SourceValid() || !source.HasUnreservedStock(FertilizerSatchelStock.Unit))
             return AbandonOffer();
 
-        foreach (var point in SourceAccesses().ToArray())
+        foreach (var point in FertilizerStorage.Entrances(source).ToArray())
         {
             if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), point)) continue;
             _destination = point;
             if (!TryReserveDose(source)) return AbandonOffer();
-            return LaunchPickup(target);
+            return LaunchPickup(target, point);
         }
         return AbandonOffer();
     }
@@ -165,11 +165,11 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         return Phase == FertilizerJobPhase.Fetching;
     }
 
-    private bool LaunchPickup(FertilizerJobTarget target)
+    private bool LaunchPickup(FertilizerJobTarget target, Vector3 point)
     {
         try
         {
-            if (_walk.Launch(_destination))
+            if (_walk.Launch(point))
             {
                 target.Sowing?.Reserve();
                 target.Order.Report(FertilizerProgress.Delivering);
@@ -195,26 +195,19 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
 
     private bool SourceValid()
     {
-        if (_source is null || !FertilizerJobTarget.Live(_source) || !FertilizerSatchelStock.OffersAsh(_source) ||
+        if (_source is null || !FertilizerJobTarget.Live(_source) || !FertilizerStorage.OffersAsh(_source) ||
             ReferenceEquals(_source, _satchel.Inventory) || !_citizen.HasAssignedDistrict)
             return false;
         var district = _citizen.AssignedDistrict;
         return ReferenceEquals(_source.GetComponent<DistrictBuilding>()?.District, district) &&
             district.GetComponent<DistrictInventoryRegistry>().Inventories.Contains(_source) &&
-            _source.GetComponent<IInventoryValidator>() is { ValidInventory: true } &&
-            FertilizerSatchelStock.IsOpen(_source);
+            FertilizerStorage.ValidAndOpen(_source);
     }
-    private IEnumerable<Vector3> SourceAccesses()
-    {
-        if (_source is null) yield break;
-        var accesses = new List<Accessible>();
-        _source.GetComponents(accesses);
-        foreach (var access in accesses)
-            if (access.ValidAccessible && access.UnblockedSingleAccess is { } point) yield return point;
-    }
+
     private bool At(Vector3 point) => _navigation.InStoppingProximity(_navigator.CurrentAccessOrPosition(), point);
     private bool AtTarget(FertilizerJobTarget target) => target.TreeApproach is { } native
         ? _walk.HasArrivedAt(native) : At(target.Standing);
+
     internal bool ResumeCarried(Workplace employer, BlockObject? plant, FertilizerOrders.Lease order, PlantingTrip? sowing = null)
     {
         if (!_field.TryObserve(out var observation) ||
@@ -346,7 +339,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         _walk.Stop();
         if (Phase == FertilizerJobPhase.Fetching)
         {
-            if (!SourceValid() || !SourceAccesses().Any(At)) return Finish();
+            if (!SourceValid() || !FertilizerStorage.Entrances(_source!).Any(At)) return Finish();
             if (!_satchel.TryPickup(_source!, _reserver, () =>
             {
                 if (!CurrentJob) throw new InvalidOperationException("Fertilizer employment or target changed during pickup.");

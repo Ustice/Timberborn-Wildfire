@@ -1,4 +1,3 @@
-using Timberborn.BlockingSystem;
 using Timberborn.Goods;
 using Timberborn.InventorySystem;
 using Wildfire.Timberborn.Resources;
@@ -10,22 +9,6 @@ internal static class FertilizerSatchelStock
 {
     internal const string GoodId = "FertileAsh";
     internal static readonly GoodAmount Unit = new(GoodId, 1);
-
-    internal static bool OffersAsh(Inventory inventory) =>
-        inventory.Enabled && inventory.PublicOutput && inventory.Gives(GoodId);
-
-    internal static bool IsOpen(Inventory inventory) =>
-        inventory.GetComponent<BlockableObject>() is { IsUnblocked: true };
-
-    // A fire closure can leave stock enabled and visible to the district.
-    // Only mention a closure if there is actually unclaimed ash behind it.
-    internal static (int Available, bool Blocked) Supply(Inventory inventory)
-    {
-        if (!OffersAsh(inventory)) return default;
-        int free = inventory.UnreservedAmountInStock(GoodId);
-        if (free <= 0) return default;
-        return IsOpen(inventory) ? (free, false) : (0, true);
-    }
 
     internal static bool IsEmpty(Inventory inventory) => inventory.IsEmpty;
 

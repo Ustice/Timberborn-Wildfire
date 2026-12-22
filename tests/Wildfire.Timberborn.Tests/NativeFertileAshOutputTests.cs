@@ -11,7 +11,7 @@ public sealed class NativeFertileAshOutputTests
         var (output, inventory) = f.CreateAshOutput();
         var gate = Activator.CreateInstance(f.T("Timberborn.BlockingSystem", "BlockableObject"))!;
         f.AttachCache(inventory, gate, Activator.CreateInstance(f.T("Timberborn.InventorySystem", "Inventories"))!);
-        var read = f.Mod("FertilizerSatchelStock").GetMethod("Supply", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var read = f.Mod("FertilizerStorage").GetMethod("Supply", BindingFlags.NonPublic | BindingFlags.Static)!;
         (int Available, bool Blocked) Supply(object source) => ((int, bool))read.Invoke(null, [source])!;
 
         f.Call(output, "OnEnterFinishedState");
