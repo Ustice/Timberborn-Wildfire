@@ -76,7 +76,7 @@ internal sealed class TimberbornQaRuntimeDiagnostics : ITimberbornQaCommandState
             fireSystem.ContaminationFireSummary;
         TimberbornGpuVisualFieldSurfaceState visualFieldSurfaceState = fireSystem.VisualFieldSurfaceState;
         var presentation = _runtime.ReadPresentation();
-        var burnDurationProof = fireSystem.Qa.BurnDurationProofState;
+        var burnDurationProof = fireSystem.ActiveQa?.BurnDurationProofState ?? TimberbornQaBurnDurationProofState.Placeholder;
         var beaverExposure = _runtime.Exposure.LastSnapshot;
         var beaverFieldBehaviorCounters = _runtime.BeaverBehavior;
         var damage = _runtime.Bindings?.BurnDamageService;
@@ -84,7 +84,7 @@ internal sealed class TimberbornQaRuntimeDiagnostics : ITimberbornQaCommandState
         var targets = damage?.States.Values ?? Array.Empty<TimberbornBurnDamageTargetState>();
         var cropBurnSummary = TimberbornCropBurnTargetClassifier.SummarizeRegisteredTargets(targets);
         var treeBurnSummary = TimberbornTreeBurnTargetClassifier.SummarizeRegisteredTargets(targets);
-        var sustainedHeatState = fireSystem.Qa.QaDeltaStimulusSustainedHeatState;
+        var sustainedHeatState = fireSystem.ActiveQa?.QaDeltaStimulusSustainedHeatState;
         var selectedCropDiagnostics = _crops.LastDiagnostics;
         var ash = _runtime.ReadAsh(fireSystem.LastTick ?? 0);
 

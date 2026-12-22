@@ -16,7 +16,11 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
     private Func<TimberbornOwnedStepDelivery?>? _ownedDispatch;
     internal ITimberbornFireDispatchHost? HostDispatch { get; set; }
     internal Action? PrepareNativeInputs { get; set; }
-    public TimberbornQaController Qa { get; }
+
+    // Only a request for a test controller attaches it. Status reports and
+    // ordinary player inputs run on worlds that never make such a request.
+    internal TimberbornQaController? ActiveQa { get; private set; }
+    public TimberbornQaController Qa => ActiveQa ??= new(this, SustainedIgnition, _logSink);
 
     public TimberbornSustainedIgnitionScheduler SustainedIgnition { get; }
     private TimberbornContaminationFireConsequenceSummary _contaminationFireSummary =
@@ -58,7 +62,6 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
         _logSink = logSink;
         _deltaConsumer = new TimberbornFireDeltaConsumer(logSink, deltaConsumerSinks ?? TimberbornFireDeltaConsumerSinks.Null);
         SustainedIgnition = new TimberbornSustainedIgnitionScheduler(this, logSink);
-        Qa = new TimberbornQaController(this, SustainedIgnition, logSink);
         LastTick = 0;
         LastDeltaCount = 0;
         _logSink.Info(
@@ -96,7 +99,6 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
         _logSink = logSink;
         _deltaConsumer = new TimberbornFireDeltaConsumer(logSink, deltaConsumerSinks ?? TimberbornFireDeltaConsumerSinks.Null);
         SustainedIgnition = new TimberbornSustainedIgnitionScheduler(this, logSink);
-        Qa = new TimberbornQaController(this, SustainedIgnition, logSink);
     }
 
     public bool IsInitialized => _fireSimulator is not null;
@@ -204,7 +206,7 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
             sourceValues,
             _importedTargets);
         _registeredChangeCountSinceLastDispatch = 0;
-        Qa.Reset();
+        ActiveQa?.Reset();
         LastTick = 0;
         LastDeltaCount = 0;
         _deltaConsumer.Reset();
@@ -398,9 +400,9 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
         _ = RequireSimulator();
         long profileStart = Stopwatch.GetTimestamp();
         PrepareNativeInputs?.Invoke();
-        Qa.PrepareTick();
+        ActiveQa?.PrepareTick();
         string? sustainedInputSource = SustainedIgnition.BeforeTick();
-        Qa.CompleteTickPreparation(sustainedInputSource);
+        ActiveQa?.CompleteTickPreparation(sustainedInputSource);
         int pendingChangeCount = _registeredChangeCountSinceLastDispatch;
         long preparedAt = Stopwatch.GetTimestamp();
 
@@ -418,7 +420,7 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
             LastDeltaCount = result.Deltas.Count;
             if (completed.Owned is { } owned) _deltaConsumer.ConsumeOwned(owned);
             else _deltaConsumer.Consume(result.Tick, result.ReadDeltas());
-            Qa.AfterTick(result);
+            ActiveQa?.AfterTick(result);
             double profileScale = 1000d / Stopwatch.Frequency;
             _logSink.StepInfo(FormattableString.Invariant(
                 $"wildfire_timberborn_step_profile tick={result.Tick} prepare_ms={(preparedAt - profileStart) * profileScale:F3} dispatch_ms={stopwatch.Elapsed.TotalMilliseconds:F3} delivery_ms={(Stopwatch.GetTimestamp() - preparedAt) * profileScale - stopwatch.Elapsed.TotalMilliseconds:F3}"));
@@ -557,7 +559,7 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
 
         _fireSimulator = null;
         SustainedIgnition.Reset();
-        Qa.Reset();
+        ActiveQa?.Reset();
     }
 
     private FireGrid RequireGrid()

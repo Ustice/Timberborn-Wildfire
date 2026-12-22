@@ -3628,17 +3628,20 @@ public sealed partial class TimberbornQaCommandBridgeTests
         RecordingFireSimulator simulator = new(width: 4, height: 6, depth: 2);
         TimberbornCellSource source = CreateBurnDurationSource(1, 3, 1, 4);
         TimberbornFireSystem fireSystem = CreateInitializedFireSystem(simulator, source);
-        fireSystem.Qa.QueueBurnDurationQaStimulus("low");
+        Assert.Null(fireSystem.ActiveQa);
+        var controller = fireSystem.Qa;
+        controller.QueueBurnDurationQaStimulus("low");
         fireSystem.Tick();
-        Assert.Equal(1, fireSystem.Qa.BurnDurationProofState.SustainedHeatAppliedTicks);
+        Assert.Equal(1, controller.BurnDurationProofState.SustainedHeatAppliedTicks);
 
         fireSystem.Initialize(new FireGrid(4, 6, 2), new[] { source });
         simulator.RegisteredChanges.Clear();
         fireSystem.Tick();
 
         Assert.Empty(simulator.RegisteredChanges);
-        Assert.Equal("placeholder", fireSystem.Qa.BurnDurationProofState.Status);
-        Assert.Null(fireSystem.Qa.QaDeltaStimulusSustainedHeatState);
+        Assert.Same(controller, fireSystem.ActiveQa);
+        Assert.Equal("placeholder", controller.BurnDurationProofState.Status);
+        Assert.Null(controller.QaDeltaStimulusSustainedHeatState);
     }
 
     [Fact]
@@ -3683,6 +3686,7 @@ public sealed partial class TimberbornQaCommandBridgeTests
 
         Assert.Equal(expectedDuration, duration);
         Assert.Equal(duration, simulator.RegisteredChanges.Count(change => change == ignition));
+        Assert.Null(fireSystem.ActiveQa);
         Assert.Equal("placeholder", fireSystem.Qa.BurnDurationProofState.Status);
     }
 
