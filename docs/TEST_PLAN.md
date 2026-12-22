@@ -452,7 +452,10 @@ Both visits finished with three bars, one badwater and a single Clean Fur
 benefit. Both mid-wash reloads lost one native tick to clock rounding.
 
 Use `python3 -B scripts/qa/season/soap.py TRIAL_DIRECTORY SOURCE_SAVE` to
-audit a private archive again. Keep saves and logs local. The older
+audit a private archive again. After pruning screenshots, add `--state-only`
+to check the probe, saves, logs and wash decisions without the captures.
+Fresh runs still require their screenshots. Review the images separately
+to judge how the bubbles look. Keep saves and logs local. The older
 single-bar experiments use a different recipe.
 
 ### Waterfalls cooling after reload

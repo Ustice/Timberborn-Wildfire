@@ -1,26 +1,43 @@
 """Track field ash through production, delivery and use, including mid-job reloads."""
 from collections import Counter
 from pathlib import Path
+import argparse
 import json
 import re
-import sys
 
 from check import Reading, check_archive, check_player, digest, require
 from deck import at, world
 
 
-def audit(folder, source):
+BATCH_MODES = ("batch", "mill", "chain", "supply", "paid", "suds")
+
+
+def audit_captures(folder, mode):
+    if mode in BATCH_MODES:
+        require((folder/"suds.png").is_file(), "Missing paid wash capture")
+    if mode == "suds":
+        require(len(list(folder.glob("rise-*.png"))) >= 6, "Missing shower sequence")
+    if mode in ("visit", "visitors"):
+        for visit in (1, 2):
+            require((folder/f"wash-{visit}.png").is_file(), f"Missing capture of visit {visit}")
+
+
+def audit(folder, source, *, state_only=False):
     check_archive(folder)
     require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Changed source")
     log = (folder/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
     mode = (folder/"soap").read_text()
-    if mode == "suds":
-        audit_batch(folder, source, log, "paid")
-        require(len(list(folder.glob("rise-*.png"))) >= 6, "Missing shower sequence")
-        return
-    if mode in ("batch", "mill", "chain", "supply", "paid"):
-        return audit_batch(folder, source, log, mode)
+    audit_gameplay(folder, source, log, mode)
+    if state_only:
+        print("Capture checks skipped.")
+    else:
+        audit_captures(folder, mode)
+
+
+def audit_gameplay(folder, source, log, mode):
+    if mode in BATCH_MODES:
+        return audit_batch(folder, source, log, "paid" if mode == "suds" else mode)
     if mode in ("workshop", "resume", "transit", "field", "gathered"):
         if mode == "gathered":
             require(soap_stock(world(source)[1]) == soap_stock(world(folder/"opening.timber")[1]),
@@ -337,8 +354,8 @@ def audit_batch(folder, source, log, mode):
     clean = fur(after, "WildfireCleanFur")
     require(list(clean) == [visitor] and abs(clean[visitor] - (1 - elapsed * .4 / 768)) < .00001 and
             visitor in fur(after, "WetFur") and
-            "Wildfire.ShowerVisit" not in after[shower]["Components"] and "SHOWER batch complete" in log and
-            (folder/"suds.png").is_file(), "Wash did not finish")
+            "Wildfire.ShowerVisit" not in after[shower]["Components"] and "SHOWER batch complete" in log,
+            "Wash did not finish")
     print(mode, "verified. Three bars remain, one unit of badwater, one Clean Fur visitor.")
 
 
@@ -368,10 +385,14 @@ def audit_visits(folder, log, packaged=False):
         require(re.findall(r"^SHOWER wet=.+? visits=(\d+) washes=(\d+)$", log, re.M) ==
             [("1", "1"), ("2", "1")] and "SHOWER complete" in log, "Unexpected wash count")
     require(re.findall(r"^SHOWER picture=(\d+) bubbles=(\w+)$", log, re.M) ==
-            [("1", "True"), ("2", "False")] and all((folder/f"wash-{i}.png").is_file() for i in (1, 2)),
-            "Expected a picture of each wash with bubbles on the first only")
+            [("1", "True"), ("2", "False")], "Expected bubbles on the first visit only")
     print("Two autonomous visits. One bar spent, both wet, only the first clean.")
 
 
 if __name__ == "__main__":
-    audit(*map(Path, sys.argv[1:]))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("--state-only", action="store_true", help="Replay an archive without its screenshots")
+    args = parser.parse_args()
+    audit(args.folder, args.source, state_only=args.state_only)
