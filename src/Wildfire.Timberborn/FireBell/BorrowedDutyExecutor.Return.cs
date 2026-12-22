@@ -50,27 +50,25 @@ public sealed partial class BorrowedDutyExecutor
         foreach (var (store, point) in DistrictStores(origin, null))
             if (_field.SafeRoute(origin, point)) return store;
 
-        // A new trip can rely on its own bell without a district tank.
-        if (UsableReturnInventory(bell.Returns, requireCapacity: true))
-            foreach (var point in BrigadeStorage.Entrances(bell.Returns))
-                if (_field.SafeRoute(origin, point)) return bell.Returns;
+        // Prefer the home rack, then try neighboring bells in roster order.
+        if (UsableReturnInventory(bell.Returns, requireCapacity: true) && CanReach(bell.Returns))
+            return bell.Returns;
 
-        // A neighboring bell with space can take a cancelled bucket even
-        // when the home bell is full or its entrance cannot be reached.
         foreach (var store in BrigadeStorage.SpareBells(_roster, _citizen.AssignedDistrict, bell.Returns))
-            foreach (var point in BrigadeStorage.Entrances(store))
-                if (_field.SafeRoute(origin, point)) return store;
+            if (CanReach(store)) return store;
 
-        // A full district tank can be a destination for a future return.
-        // This is only a plan. The recovery job still needs real free space
-        // and a native reservation before it can put a bucket back.
+        // A full tank can make room later. Recovery still needs a free slot.
         foreach (var tank in DistrictWaterStock())
-        {
-            if (!BrigadeStorage.AcceptsReturns(tank) || !UsableReturnInventory(tank, requireCapacity: false)) continue;
-            foreach (var point in BrigadeStorage.Entrances(tank))
-                if (_field.SafeRoute(origin, point)) return tank;
-        }
+            if (BrigadeStorage.AcceptsReturns(tank) && UsableReturnInventory(tank, requireCapacity: false) &&
+                CanReach(tank)) return tank;
         return null;
+
+        bool CanReach(Inventory store)
+        {
+            foreach (var point in BrigadeStorage.Entrances(store))
+                if (_field.SafeRoute(origin, point)) return true;
+            return false;
+        }
     }
 
     private global::Timberborn.Common.ReadOnlyHashSet<Inventory> DistrictWaterStock() =>
