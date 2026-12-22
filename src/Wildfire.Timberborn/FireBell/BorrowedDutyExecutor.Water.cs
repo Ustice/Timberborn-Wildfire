@@ -32,8 +32,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     internal float? WaterAbortHours { get; private set; }
     internal BlockedThrow? Turnback => _returnBehavior.Turnback;
     internal int? WaterStock => _equipment?.Inventory?.AmountInStock(WardenEquipment.WaterId);
-    internal Vector3Int? PendingIntake => BeforePickup
-        ? (_waterTrip?.Source ?? (_deliveryOnLoad?.Pickup as SavedIntake)?.Source)?.Coordinate : null;
+    internal Vector3Int? PendingIntake => (PendingPickup as ShorePickup)?.Source.Coordinate;
     internal Guid? WaterSourceId => _waterTrip?.Source?.Entity.EntityId;
     internal bool ReturnAssigned => _returnBehavior is not null && _returnBehavior.ReturnAssigned;
     // A bucket can outlive its bell and its active trip. Only the selected
@@ -123,7 +122,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         // The first settled credit tick can precede the actor tick after load.
         if (_restored && _deliveryOnLoad is not null && Phase == BorrowedDutyPhase.AwaitingCredit &&
             NativeExecutionOwned && _field.Ready && ResumeDelivery()) _restored = false;
-        if (_waterTrip is not { Source: not null } trip || !CanCollect(trip)) return;
+        if (_waterTrip is not { Source: { } source } trip || !CanCollect(trip)) return;
         // Match a resumed shore trip. A tank can stop accepting returns on
         // the walk or while the water task is running. Leave settled credit
         // in the intake until a volunteer with a valid destination arrives.
@@ -134,12 +133,12 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         }
         // Check quantity only after pending native credit has posted. An earlier
         // water tick can leave a dry pond with one bucket still on its way.
-        if (trip.Bell is not null && !trip.Sources.CanFill(trip.Source))
+        if (trip.Bell is not null && !trip.Sources.CanFill(source))
         {
             AbortWater("source_depleted");
             return;
         }
-        FillBucket(trip, trip.Source);
+        FillBucket(trip, source);
     }
 
     private void FillBucket(BorrowedWaterTrip trip, TimberbornNaturalWaterSource source)
@@ -176,7 +175,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         // The field can advance between filling a bucket and starting the
         // walk. A restored loaded trip no longer has a verified pickup site.
         if (Phase != BorrowedDutyPhase.ApproachingFire) return null;
-        if (_waterRoutePending && (trip.FromTank || trip.Source is not null) && AimFrom(trip, trip.PickupPoint) is { } direct)
+        if (_waterRoutePending && trip.Pickup is not null && AimFrom(trip, trip.PickupPoint) is { } direct)
             return direct;
         return trip.Bell is { } bell && bell && bell.Access.Accesses.Count > 0
             ? trip.KeepApproach(_field, _origin, bell.Access.Accesses[0])

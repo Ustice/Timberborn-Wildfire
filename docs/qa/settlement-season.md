@@ -5393,3 +5393,16 @@ Two children had finished drinking in the control and were still
 visiting the same tank in the second save. That accounts for the two
 extra withdrawals in the control. The wind and scorch data also differed.
 The comparison covers brigade decisions and water use.
+
+### December 22 · Tank pickups when the shore is contaminated
+
+Compared Mac Experimental .203 with the revised bucket pickup code on
+copies of the same hillside save. The test contaminated the river and
+allowed the Fire Bell to use tanks. The bell ran on its normal clock.
+
+Over 80 fire steps both crews drew six buckets from tanks and none from
+the shore. They threw five at the same steps and targets, and the final
+save held the sixth in the same worker's bucket. The Misting Tower
+sprayed four times in both runs. All 18 duty transitions and all 80
+hillside readings matched. One withdrawal from a tank the brigade never
+used occurred earlier relative to the second pickup.

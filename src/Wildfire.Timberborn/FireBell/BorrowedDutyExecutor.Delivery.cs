@@ -6,10 +6,7 @@ using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.FireBell;
 
-internal abstract record SavedPickup(Vector3 Point);
-internal sealed record SavedIntake(TimberbornNaturalWaterSource Source, Vector3 Point) : SavedPickup(Point);
-internal sealed record SavedTank(Inventory Tank, Vector3 Point) : SavedPickup(Point);
-internal sealed record SavedWaterTrip(FireBellStation Bell, int Cell, Vector3 Approach, bool Rerouted, SavedPickup? Pickup)
+internal sealed record SavedWaterTrip(FireBellStation Bell, int Cell, Vector3 Approach, bool Rerouted, BucketPickup? Pickup)
 {
     internal DeliveryDetour? Bypass { get; init; }
 }
@@ -32,6 +29,11 @@ public sealed partial class BorrowedDutyExecutor
 
     private bool WalkingHome => _waterIntent && !_returnOnly && Phase == BorrowedDutyPhase.Returning;
     private bool BeforePickup => Phase is BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit;
+
+    // The bell can survey a restored runner before its first worker tick.
+    // Once the bucket is full, its source no longer counts against supply.
+    internal BucketPickup? PendingPickup => BeforePickup ? _waterTrip?.Pickup ?? _deliveryOnLoad?.Pickup : null;
+
     private bool ActiveDelivery => _waterIntent && !_returnOnly && !CancellationRequested &&
         (BeforePickup || Phase is BorrowedDutyPhase.ApproachingFire or BorrowedDutyPhase.AwaitingApplication);
 
@@ -44,24 +46,16 @@ public sealed partial class BorrowedDutyExecutor
         if (!ActiveDelivery) return;
         var plan = _deliveryOnLoad; // A second save can happen before the first owned tick.
         if (_waterTrip is { Bell: { } bell } trip)
-        {
-            SavedPickup? pickup = null;
-            if (BeforePickup)
-            {
-                if (trip.FromTank) pickup = new SavedTank(trip.ReturnInventory, trip.PickupPoint);
-                else if (trip.Source is { } source) pickup = new SavedIntake(source, trip.PickupPoint);
-            }
-            plan = new(bell, trip.FireCell, trip.Approach, trip.Rerouted, pickup) { Bypass = trip.Bypass };
-        }
+            plan = new(bell, trip.FireCell, trip.Approach, trip.Rerouted, PendingPickup) { Bypass = trip.Bypass };
         if (plan is null || !plan.Bell) return;
         if (BeforePickup)
         {
-            if (plan.Pickup is SavedTank tank && tank.Tank)
+            if (plan.Pickup is TankPickup tank && tank.Tank)
             {
                 state.Set(TankKey, tank.Tank, _references.Of<Inventory>());
                 state.Set(TankAccessKey, tank.Point);
             }
-            else if (plan.Pickup is SavedIntake intake && intake.Source)
+            else if (plan.Pickup is ShorePickup intake && intake.Source)
             {
                 state.Set(IntakeKey, intake.Source, _references.Of<TimberbornNaturalWaterSource>());
                 state.Set(ShoreKey, intake.Point);
@@ -86,7 +80,7 @@ public sealed partial class BorrowedDutyExecutor
         if (!ActiveDelivery || !state.Has(BellKey)) return;
         state.GetObsoletable(BellKey, _references.Of<FireBellStation>(), out var bell);
         if (bell is null) return;
-        SavedPickup? pickup = null;
+        BucketPickup? pickup = null;
         if (BeforePickup)
         {
             if (state.Has(TankKey) == state.Has(IntakeKey)) return;
@@ -94,13 +88,13 @@ public sealed partial class BorrowedDutyExecutor
             {
                 state.GetObsoletable(TankKey, _references.Of<Inventory>(), out var tank);
                 if (tank is null || !state.Has(TankAccessKey)) return;
-                pickup = new SavedTank(tank, state.Get(TankAccessKey));
+                pickup = new TankPickup(tank, state.Get(TankAccessKey));
             }
             else
             {
                 state.GetObsoletable(IntakeKey, _references.Of<TimberbornNaturalWaterSource>(), out var source);
                 if (source is null) return;
-                pickup = new SavedIntake(source, state.Get(ShoreKey));
+                pickup = new ShorePickup(source, state.Get(ShoreKey));
             }
         }
         var plan = new SavedWaterTrip(bell, state.Get(FireKey), state.Get(ApproachKey), state.Get(ReroutedKey), pickup);
@@ -140,7 +134,7 @@ public sealed partial class BorrowedDutyExecutor
             // A closed return store does not invalidate a walk to shore. As in
             // uninterrupted play, TryCollectPendingWater checks it before any
             // debit and sends the empty worker home if the store still refuses.
-            if (pickup is SavedTank tank && (!ReferenceEquals(tank.Tank, storage) || !plan.Bell.AllowTankWater ||
+            if (pickup is TankPickup tank && (!ReferenceEquals(tank.Tank, storage) || !plan.Bell.AllowTankWater ||
                 !ReturnSearch.IsOpen(storage))) return false;
         }
         else if (!BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory)) return false;

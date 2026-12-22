@@ -162,7 +162,7 @@ internal sealed partial class BucketWalkBench : IDisposable
             Set(actor, "_waterIntent", true);
             Set(actor, "_waterRoutePending", true);
             Set(actor, "_origin", host.transform.position);
-            Set(actor, "_waterTrip", new BorrowedWaterTrip(null, null, default, fire, approach, depot, () => true) { Bell = bell });
+            Set(actor, "_waterTrip", new BorrowedWaterTrip(null, null, fire, approach, depot, () => true) { Bell = bell });
             bucket.GiveProduced(WardenEquipment.Bucket);
         }
         else

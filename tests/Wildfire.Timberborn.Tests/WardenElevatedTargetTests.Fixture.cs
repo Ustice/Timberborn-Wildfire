@@ -96,14 +96,19 @@ public sealed partial class WardenElevatedTargetTests
             return found;
         }
 
+        private object BucketTrip(object bank, int fire, object approach, bool authorized = true)
+        {
+            var pickup = New("FireBell.ShorePickup", null!, bank);
+            return New("FireBell.BorrowedWaterTrip", null!, pickup, fire, approach, null!, (Func<bool>)(() => authorized));
+        }
+
         internal bool StationaryThrow(bool distantBell = false, bool distantOrigin = false, float actualX = 2.5f,
             bool alreadyRerouted = false)
         {
             var footing = Vector(2.5f, 1, 4.5f);
             var bank = alreadyRerouted ? Vector(.5f, 1, .5f) : footing;
             var far = Vector(30, 1, 1);
-            var trip = New("FireBell.BorrowedWaterTrip", null!, null!, bank, 0,
-                alreadyRerouted ? footing : Vector(6.5f, 1, 4.5f), null!, (Func<bool>)(() => true));
+            var trip = BucketTrip(bank, 0, alreadyRerouted ? footing : Vector(6.5f, 1, 4.5f));
             var type = trip.GetType();
             var rerouted = type.GetProperty("Rerouted", BindingFlags.Instance | BindingFlags.NonPublic)!;
             rerouted.SetValue(trip, alreadyRerouted);
@@ -112,7 +117,7 @@ public sealed partial class WardenElevatedTargetTests
             if (chosen is null) return false;
             Assert.Equal(FireIndex, type.GetProperty("FireCell")!.GetValue(chosen));
             Assert.Equal(footing, type.GetProperty("Approach")!.GetValue(chosen));
-            Assert.Equal(bank, type.GetProperty("PickupPoint")!.GetValue(chosen));
+            Assert.Equal(bank, type.GetProperty("PickupPoint", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(chosen));
             Assert.Equal(alreadyRerouted, rerouted.GetValue(chosen));
             return true;
         }
@@ -132,8 +137,7 @@ public sealed partial class WardenElevatedTargetTests
             var approach = Vector(2.5f, 1, 4.5f);
             var origin = Vector(.5f, 1, .5f);
             var far = Vector(30, 1, 1);
-            var trip = New("FireBell.BorrowedWaterTrip", null!, null!, origin, 0,
-                approach, null!, (Func<bool>)(() => authorized));
+            var trip = BucketTrip(origin, 0, approach, authorized);
             var type = trip.GetType();
             var rerouted = type.GetProperty("Rerouted", BindingFlags.Instance | BindingFlags.NonPublic)!;
             rerouted.SetValue(trip, alreadyRerouted);
@@ -173,8 +177,7 @@ public sealed partial class WardenElevatedTargetTests
         internal object? RouteBucket(object? trip = null, bool resume = false)
         {
             var start = Vector(4.5f, 1, .5f);
-            trip ??= New("FireBell.BorrowedWaterTrip", null!, null!, start, FireIndex,
-                Vector(4.5f, 1, 6.5f), null!, (Func<bool>)(() => true));
+            trip ??= BucketTrip(start, FireIndex, Vector(4.5f, 1, 6.5f));
             const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
             var bend = trip.GetType().GetProperty("Bypass", hidden)!.GetValue(trip);
             return trip.GetType().GetMethod(resume ? "ResumeBypass" : "Reroute", hidden)!
@@ -184,8 +187,7 @@ public sealed partial class WardenElevatedTargetTests
         internal object? Reroute(bool authorized = true, bool extinguished = false, bool outOfRange = false)
         {
             var start = Vector(4.5f, 1, .5f);
-            var trip = New("FireBell.BorrowedWaterTrip", null!, null!, start, extinguished ? 0 : FireIndex,
-                Vector(6.5f, 1, 4.5f), null!, (Func<bool>)(() => authorized));
+            var trip = BucketTrip(start, extinguished ? 0 : FireIndex, Vector(6.5f, 1, 4.5f), authorized);
             return trip.GetType().GetMethod("AlternateApproach", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .Invoke(trip, [_safety, outOfRange ? Vector(23, 1, 1) : start, start]);
         }

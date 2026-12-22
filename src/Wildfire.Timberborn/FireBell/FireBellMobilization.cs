@@ -136,11 +136,12 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             return false;
         }
         var routes = bell.Routes(actor.EntityId, target, tank: false);
-        var banks = _shore.Candidates(origin, FireBellStation.ResponseRange, PendingPickups()) ?? Array.Empty<(Vector3Int, Vector3)>();
+        var banks = _shore.Candidates(origin, FireBellStation.ResponseRange, PendingShoreDraws()) ?? Array.Empty<(Vector3Int, Vector3)>();
         foreach (var candidate in routes.Plan(_field, origin, target, banks, _sources.CanUseBank))
         {
             if (!_sources.TryGetOrCreate(candidate.Input, candidate.Pickup, out var source)) continue;
-            var trip = new BorrowedWaterTrip(_sources, source, candidate.Pickup, target.CellIndex, candidate.Approach,
+            var pickup = new ShorePickup(source, candidate.Pickup);
+            var trip = new BorrowedWaterTrip(_sources, pickup, target.CellIndex, candidate.Approach,
                 storage, () => Authorized(bell, donor)) { Bell = bell };
             _offers.Add(donor.Workplace, new Offer(bell, donor, actor, origin, trip, _field.Revision));
             return true;
@@ -160,7 +161,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
     {
         if (_failed || !_field.Ready) yield break;
         const int range = FireBellStation.ResponseRange;
-        var banks = _shore.Candidates(center, range, PendingPickups());
+        var banks = _shore.Candidates(center, range, PendingShoreDraws());
         if (banks != null)
             foreach (var (input, bank) in banks)
                 if (_field.SafePosition(bank) && _sources.CanUseBank(input, bank)) yield return bank;
@@ -183,34 +184,44 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
     {
         if (_failed || !_field.Ready || bell.Access.Accesses.Count == 0) return null;
         var center = bell.Access.Accesses[0];
-        var candidates = _shore.Candidates(center, FireBellStation.ResponseRange, PendingPickups());
+        var candidates = _shore.Candidates(center, FireBellStation.ResponseRange, PendingShoreDraws());
         return candidates is null ? null : NaturalWaterSourceShore.Nearest(center, candidates,
             _field.SafePosition, _sources.CanUseBank);
     }
 
-    // Count a shared intake once per empty bucket, across all bells and banks.
-    // Rebuild for each offer so a cancellation or fill frees capacity immediately.
-    // This is a routing estimate only. The native credit check still owns pickup.
-    private Dictionary<Vector3Int, int> PendingPickups()
+    // Banks sharing a water column compete for the same physical supply.
+    private Dictionary<Vector3Int, int> PendingShoreDraws() =>
+        PendingDraws(static (ShorePickup pickup) => pickup.Source.Coordinate);
+
+    private Dictionary<Inventory, int> PendingTankDraws() =>
+        PendingDraws(static (TankPickup pickup) => pickup.Tank);
+
+    // Recount across all bells for each new offer. These are estimates,
+    // never reservations. Only the requested kind of source needs a map.
+    private Dictionary<TKey, int> PendingDraws<TPickup, TKey>(Func<TPickup, TKey> source)
+        where TPickup : BucketPickup
+        where TKey : notnull
     {
-        var counts = new Dictionary<Vector3Int, int>();
-        void Expect(Vector3Int cell)
-        {
-            counts.TryGetValue(cell, out int count);
-            counts[cell] = count + 1;
-        }
-        foreach (var offer in _offers.Values)
-            if (offer.Trip.Source is { } source) Expect(source.Coordinate);
+        var counts = new Dictionary<TKey, int>();
+        foreach (var offer in _offers.Values) Count(offer.Trip.Pickup);
         foreach (var (actor, _) in _active)
-            if (actor && actor.PendingIntake is { } cell) Expect(cell);
+            if (actor) Count(actor.PendingPickup);
         return counts;
+
+        void Count(BucketPickup? pickup)
+        {
+            if (pickup is not TPickup pending) return;
+            var key = source(pending);
+            counts.TryGetValue(key, out int ahead);
+            counts[key] = ahead + 1;
+        }
     }
 
     internal void HoldPlace(BorrowedDutyExecutor actor, FireBellStation bell) => _active.TryRejoin(actor, bell);
 
     // Rejoin the original bell and, for an empty bucket, the same physical intake.
     internal BorrowedWaterTrip? ResumeDelivery(BorrowedDutyExecutor actor, FireBrigadeWorkplace donor,
-        SavedWaterTrip saved, global::Timberborn.InventorySystem.Inventory storage)
+        SavedWaterTrip saved, Inventory storage)
     {
         var bell = saved.Bell;
         if (!_active.CanRejoin(actor, bell)) return null;
@@ -222,11 +233,10 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             !WardenTargetSelector.InReach(center, saved.Approach) || !_field.ClearDrop(center, saved.Approach) ||
             (center - bell.Access.Accesses[0]).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange)
             return null;
-        var intake = saved.Pickup as SavedIntake;
-        if (intake is not null && !_sources.IsUsable(intake.Source, intake.Point)) return null;
+        if (saved.Pickup is ShorePickup intake && !_sources.IsUsable(intake.Source, intake.Point)) return null;
         if (!_active.TryRejoin(actor, bell)) return null;
-        return new BorrowedWaterTrip(_sources, intake?.Source, saved.Pickup?.Point ?? default, saved.Cell, saved.Approach, storage,
-            () => Authorized(bell, donor)) { Bell = bell, FromTank = saved.Pickup is SavedTank, Rerouted = saved.Rerouted };
+        return new BorrowedWaterTrip(_sources, saved.Pickup, saved.Cell, saved.Approach, storage,
+            () => Authorized(bell, donor)) { Bell = bell, Rerouted = saved.Rerouted };
     }
 
     // Reviews and alarms need current consent, even while the clock is

@@ -51,7 +51,8 @@ internal sealed class BorrowedDutyQaApi : ITimberbornQaBorrowedDuty
         returnOwner.GetComponents(inventories);
         var matches = inventories.Where(inventory => inventory.ComponentName == request.InventoryComponent).ToArray();
         if (matches.Length != 1) throw new ArgumentException("Select one exact native return inventory ComponentName.");
-        var trip = new BorrowedWaterTrip(_sources, source, Position(request.Shore), request.FireCell, Position(request.Approach), matches[0]);
+        var pickup = new ShorePickup(source, Position(request.Shore));
+        var trip = new BorrowedWaterTrip(_sources, pickup, request.FireCell, Position(request.Approach), matches[0]);
         if (!trip.SourceUsable || !trip.TargetUsable(_field)) throw new ArgumentException("The source/shore or burning target/approach is unavailable.");
         _fixture.ArmWater(donor, trip);
         return Status();

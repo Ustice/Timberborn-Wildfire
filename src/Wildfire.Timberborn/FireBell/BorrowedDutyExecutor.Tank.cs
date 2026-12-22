@@ -8,9 +8,7 @@ namespace Wildfire.Timberborn.FireBell;
 
 public sealed partial class BorrowedDutyExecutor
 {
-    internal Inventory? PendingTank => BeforePickup
-        ? _waterTrip is { FromTank: true } trip ? trip.ReturnInventory : (_deliveryOnLoad?.Pickup as SavedTank)?.Tank
-        : null;
+    internal Inventory? PendingTank => (PendingPickup as TankPickup)?.Tank;
 
     private bool CanFetch(BorrowedWaterTrip trip) => trip.FromTank ? TankReady(trip) : trip.CanFetch;
 
@@ -36,9 +34,10 @@ public sealed partial class BorrowedDutyExecutor
 
     private bool TankReady(BorrowedWaterTrip trip)
     {
-        var tank = trip.ReturnInventory;
-        return trip.Bell is { AllowTankWater: true } && trip.Source is null && _citizen.HasAssignedDistrict &&
-            SpareWater(tank, 0) && HasTankEntrance(tank, trip.PickupPoint) &&
+        if (trip.Pickup is not TankPickup pickup || !ReferenceEquals(pickup.Tank, trip.ReturnInventory)) return false;
+        var tank = pickup.Tank;
+        return trip.Bell is { AllowTankWater: true } && _citizen.HasAssignedDistrict &&
+            SpareWater(tank, 0) && HasTankEntrance(tank, pickup.Point) &&
             _citizen.AssignedDistrict.GetComponent<DistrictInventoryRegistry>()
                 .ActiveInventoriesWithStock(WardenEquipment.WaterId).Contains(tank);
     }
