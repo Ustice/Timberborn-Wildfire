@@ -5043,6 +5043,17 @@ thousandths of a stroke, ten logs delivered and 89.8% progress on
 the Numbercruncher. Individual routes varied. Of 440 resident
 observations after the checkpoint, 40 differed in tile or presence.
 
+We reused that checkpoint to compare Mac .169 and the change that
+creates the test controller on demand. At steps 1, 17 and 22 we read
+status, readiness and an ash cell, then tried a disallowed tree
+stimulus. All twelve replies matched. The controller stayed absent
+throughout those checks in the new build. The fan switched off at
+the same tick, all 22 air and power readings matched and both saves
+had identical fire and transport fields. Tile or presence differed
+in 31 of 440 resident observations. Neither run recorded an exposed
+resident. This checks dispatch and diagnostics during an active fire.
+It does not establish identical worker routes.
+
 ### December 21 · Crossing fans on different shafts
 
 We replayed the [crossing tests](../../tests/Wildfire.Core.Tests/FireSimStepCoordinatorAirTests.cs)
