@@ -17,6 +17,12 @@ internal sealed class FertilizerOrders
     internal long Revision { get; private set; }
     internal IReadOnlyList<int> Cells => _cells ??= _pending.Keys.OrderBy(cell => cell).ToArray();
     internal bool Maintained(int cell) => _pending.TryGetValue(cell, out var order) && order.Maintained;
+
+    // A failed approach must leave the next turn to normal sowing. A visit
+    // to the growing plant can still claim this order after planting.
+    internal bool MayPairWithPlanting(int cell) =>
+        _pending.TryGetValue(cell, out var order) && order.Maintained && order.Progress != FertilizerProgress.Blocked;
+
     internal byte Limit(int cell) => Maintained(cell) ? (byte)1 : (byte)3;
     internal int Count => _pending.Count;
     internal FertilizerProgress? Progress(int cell) => _pending.GetValueOrDefault(cell)?.Progress;

@@ -66,46 +66,62 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         var executor = agent.GetComponent<FertilizerExecutor>();
         if (executor is null) return Wait("no_executor");
         var satchel = agent.GetComponent<FertilizerSatchel>();
-        var orders = _designations.Orders;
 
-        // Never preempt a different native planting priority or a demolition.
-        // After a failed approach, let ordinary sowing proceed on the next turn.
-        PlantingTrip? trip = null;
+        // If the game picked a seedbed, either accompany that job or yield it.
+        // A visit to a different plant must never displace ordinary sowing.
+        (int Cell, PlantingTrip Trip)? sowing = null;
         if (!satchel.Loaded && _finder?.Next(agent.Transform.position) is { } spot)
         {
-            var p = spot.Coordinates;
-            if (spot.PlantingBlocker || (uint)p.x >= grid.Width || (uint)p.y >= grid.Height || (uint)p.z >= grid.Depth)
-                return Decision.ReleaseNow();
-            int cell = grid.ToIndex(p.x, p.y, p.z);
-            if (!orders.Maintained(cell) || orders.Progress(cell) == FertilizerProgress.Blocked ||
-                !_runtime.CanAcceptFertileAsh(cell, 1)) return Decision.ReleaseNow();
-            trip = new PlantingTrip(_planting, _finder, spot);
+            if (SowingCell(spot, grid) is not int cell) return Decision.ReleaseNow();
+            sowing = (cell, new PlantingTrip(_planting, _finder, spot));
         }
 
-        var plots = trip is null ? LocalPlots(grid) : Array.Empty<int>();
-        if (trip is null && plots.Count == 0) return Wait("no_eligible_trip");
+        var plots = sowing is null ? LocalPlots(grid) : Array.Empty<int>();
+        if (sowing is null && plots.Count == 0) return Wait("no_eligible_trip");
 
-        _sources.Clear();
-        if (satchel.Loaded)
+        bool launched;
+        try
         {
-            // Only this worker can offer an unspent unit after a cancelled trip.
-            if (!satchel.AvailableForOrder) return Wait("satchel_unavailable");
-            _sources.Add(satchel.Inventory);
+            if (!FindSources(satchel, district, out var reason)) return Wait(reason);
+            launched = sowing is { } seedbed
+                ? Launch(executor, seedbed.Cell, null, seedbed.Trip)
+                : VisitGrowingPlant(executor, grid, plots);
         }
-        else
-        {
-            foreach (var source in district.GetComponent<DistrictInventoryRegistry>().Inventories)
-                if (FertilizerStorage.Supply(source).Available > 0) _sources.Add(source);
-        }
-        if (_sources.Count == 0) return Wait("no_source_stock");
+        finally { _sources.Clear(); }
 
-        bool launched = trip is null ? VisitGrowingPlant(executor, grid, plots) :
-            Launch(executor, grid.ToIndex(trip.Ground.x, trip.Ground.y, trip.Ground.z), null, trip);
-        _sources.Clear();
         if (!launched) return Wait("no_eligible_trip");
         _lastWait = null;
         _nextSearchDay = 0;
         return agent.GetComponent<FertilizerBehavior>().Own(executor);
+    }
+
+    private int? SowingCell(PlantingSpot spot, FireGrid grid)
+    {
+        var p = spot.Coordinates;
+        if (spot.PlantingBlocker || (uint)p.x >= grid.Width || (uint)p.y >= grid.Height || (uint)p.z >= grid.Depth)
+            return null;
+        int cell = grid.ToIndex(p.x, p.y, p.z);
+        return _designations.Orders.MayPairWithPlanting(cell) && _runtime.CanAcceptFertileAsh(cell, 1)
+            ? cell : null;
+    }
+
+    // Check again after native plot selection. A cancelled trip leaves a
+    // dose that only its carrier can spend, even if district stock is empty.
+    private bool FindSources(FertilizerSatchel satchel, DistrictCenter district, out string reason)
+    {
+        _sources.Clear();
+        if (satchel.Loaded)
+        {
+            reason = "satchel_unavailable";
+            if (!satchel.AvailableForOrder) return false;
+            _sources.Add(satchel.Inventory);
+            return true;
+        }
+
+        reason = "no_source_stock";
+        foreach (var source in district.GetComponent<DistrictInventoryRegistry>().Inventories)
+            if (FertilizerStorage.Supply(source).Available > 0) _sources.Add(source);
+        return _sources.Count != 0;
     }
 
     private bool VisitGrowingPlant(FertilizerExecutor executor, FireGrid grid, IReadOnlyList<int> plots)
