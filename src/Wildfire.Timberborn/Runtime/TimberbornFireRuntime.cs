@@ -42,7 +42,6 @@ public sealed partial class TimberbornFireRuntime :
     private readonly TimberbornAshFieldService _ashFieldService;
     private readonly TimberbornTaintedAshSoilPoisoningService _taintedAshSoilPoisoningService;
     private TimberbornAshWaterWashoutSummary _ashWaterWashoutSummary = TimberbornAshWaterWashoutSummary.Empty;
-    private readonly TimberbornFertileAshCollectionService _fertileAshCollectionService;
     private readonly ISingletonLoader _singletonLoader;
     private readonly ISoilContaminationService _soilContaminationService;
     private readonly IDayNightCycle _dayNightCycle;
@@ -143,9 +142,6 @@ public sealed partial class TimberbornFireRuntime :
         _taintedAshSoilPoisoningService = new TimberbornTaintedAshSoilPoisoningService(
             UnavailableTimberbornTaintedAshSoilPoisoningAdapter.Instance,
             _logSink);
-        _fertileAshCollectionService = new TimberbornFertileAshCollectionService(
-            new TimberbornGathererPostFertileAshCollectionAdapter(_entityRegistry, CurrentGrid, _logSink),
-            _logSink);
     }
 
     internal TimberbornRuntimeInitialization Initialization { get; } = new();
@@ -209,7 +205,7 @@ public sealed partial class TimberbornFireRuntime :
         _ashFieldService.Clear();
         _taintedAshSoilPoisoningService.Clear();
         _ashWaterWashoutSummary = TimberbornAshWaterWashoutSummary.Empty;
-        _fertileAshCollectionService.Clear();
+        _gathererSurvey = null;
         _dispatcher = null;
         _fireSystem = null;
         _lastWorldImportSummary = null;
@@ -377,15 +373,7 @@ public sealed partial class TimberbornFireRuntime :
                 $"wildfire_timberborn_tainted_ash_apply_failed tick={tick} message={TimberbornLog.FormatToken(exception.Message)}");
         }
 
-        try
-        {
-            _fertileAshCollectionService.Apply(tick, _ashFieldService);
-        }
-        catch (Exception exception)
-        {
-            _logSink.Warning(
-                $"wildfire_timberborn_fertile_ash_apply_failed tick={tick} message={TimberbornLog.FormatToken(exception.Message)}");
-        }
+        if (TimberbornStepLog.Enabled) SurveyGathererRange(tick);
 
         try
         {

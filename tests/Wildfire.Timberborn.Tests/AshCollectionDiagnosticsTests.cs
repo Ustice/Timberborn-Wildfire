@@ -14,6 +14,8 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
         if (resource) f.DispatchResource();
         else f.Dispatch();
         Assert.Equal(TimberbornStepLog.Enabled ? 1 : 0, f.Surveys);
+        Assert.Equal(TimberbornStepLog.Enabled, f.Messages.Any(message =>
+            message.StartsWith("wildfire_timberborn_fertile_ash_collection_applied ")));
         Assert.Equal(1, f.ReadGathererCount());
         Assert.Equal(1, f.Surveys);
 
@@ -49,7 +51,7 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
                 return New("Ash.TimberbornFertileAshCollectionAdapterResult", FlagsInRange, 1, FlagsInRange, 0,
                     Array.CreateInstance(M("Ash.TimberbornFertileAshCollectedCell"), 0));
             });
-            Set(_runtime, "_fertileAshCollectionService", New("Ash.TimberbornFertileAshCollectionService", adapter,
+            Set(_runtime, "_gathererSurvey", New("Ash.TimberbornFertileAshCollectionService", adapter,
                 type.GetField("_logSink", Flags)!.GetValue(_runtime)));
         }
 

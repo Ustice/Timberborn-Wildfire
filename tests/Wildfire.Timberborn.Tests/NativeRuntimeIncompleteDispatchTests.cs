@@ -137,7 +137,7 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
             if (synchronizationAlreadyComplete) Set(synchronizer, "_lastSyncTick", (uint?)1);
             Set(_runtime, "_ashFieldSynchronizer", synchronizer);
             Set(_runtime, "_taintedAshSoilPoisoningService", New("Ash.TimberbornTaintedAshSoilPoisoningService", null, log));
-            Set(_runtime, "_fertileAshCollectionService", New("Ash.TimberbornFertileAshCollectionService", null, log));
+            Set(_runtime, "_gathererSurvey", New("Ash.TimberbornFertileAshCollectionService", null, log));
             var positions = Proxy("Beavers.ITimberbornBeaverPositionProvider", (_, _) =>
             {
                 PositionReads++;
