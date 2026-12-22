@@ -71,7 +71,7 @@ internal static class WorkBench
             bell.Accept = false;
             Check("bell", "field");
             bell.Accept = true;
-            bell.Accepted = () => order.Update(workplace, bell, false);
+            bell.Accepted = order.Restore;
             Check("bell");
             Check("field");
             field.Accept = false;
@@ -86,8 +86,41 @@ internal static class WorkBench
             Check("idle", "bell", "field");
             TimberbornWorkplaceBehaviors.PlaceRoutine(workplace, field, RoutinePosition.First);
             Check("field");
+            CheckReordering(workplace, bell, field, idle);
             Debug.Log("BENCH native worker accepted bell, fell through on refusal and restored normal order");
         }
         finally { UnityEngine.Object.DestroyImmediate(host); }
+    }
+
+    private static void CheckReordering(Workplace workplace, Offer bell, Offer field, Offer idle)
+    {
+        var jobs = TimberbornWorkplaceList.Mutable(workplace);
+        var order = new BorrowedDutyWorkplaceOrder();
+        var other = new Offer("other", new());
+        jobs.Clear();
+        jobs.AddRange(new[] { field, bell, idle });
+
+        order.Update(workplace, bell, true);
+        jobs.Insert(2, other);
+        order.Restore();
+        Require(jobs.SequenceEqual(new[] { field, other, bell, idle }), "Bell should return immediately before idle");
+
+        order.Update(workplace, bell, true);
+        jobs.Remove(idle);
+        var tail = new Offer("tail", new());
+        jobs.Add(tail);
+        order.Restore();
+        Require(jobs.SequenceEqual(new[] { field, other, bell, tail }), "Did not return behind the previous job");
+
+        order.Update(workplace, bell, true);
+        jobs.Remove(other);
+        jobs.Remove(tail);
+        order.Restore();
+        Require(jobs.SequenceEqual(new[] { field, bell }), "Did not append when both neighbors disappeared");
+
+        order.Update(workplace, bell, true);
+        jobs.Remove(bell);
+        order.Restore();
+        Require(!jobs.Contains(bell), "Restoring priority re-registered a removed offer");
     }
 }

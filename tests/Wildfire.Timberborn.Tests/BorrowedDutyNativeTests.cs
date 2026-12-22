@@ -65,17 +65,29 @@ public sealed class BorrowedDutyNativeTests
         var first = RuntimeHelpers.GetUninitializedObject(ordinaryType);
         var last = RuntimeHelpers.GetUninitializedObject(ordinaryType);
         var offer = RuntimeHelpers.GetUninitializedObject(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior")!);
-        list.Add(first); list.Add(offer); list.Add(last);
         Field(workplaceType, "_workplaceBehaviors").SetValue(workplace, list);
         var orderType = mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceOrder")!;
         var order = Activator.CreateInstance(orderType, nonPublic: true)!;
-        void Update(bool armed) => orderType.GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(order, new[] { workplace, offer, armed });
-        Update(true); Assert.Same(offer, list[0]);
-        var version = listType.GetField("_version", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(list);
-        Update(true); Assert.Equal(version, listType.GetField("_version", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(list));
-        Update(false); Assert.Equal(new[] { first, offer, last }, list.Cast<object>());
-        version = listType.GetField("_version", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(list);
-        Update(false); Assert.Equal(version, listType.GetField("_version", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(list));
+        var update = orderType.GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        void Update(bool armed) => update.Invoke(order, new[] { workplace, offer, armed });
+        void ExpectStable(bool armed)
+        {
+            // Even removing and reinserting at the same index invalidates a live iterator.
+            var cursor = list.GetEnumerator();
+            Update(armed);
+            Assert.True(cursor.MoveNext());
+        }
+
+        Update(true); // Before Timberborn populates the list during PostLoadEntity.
+        list.Add(first);
+        list.Add(offer);
+        list.Add(last);
+        Update(true);
+        Assert.Equal(new[] { offer, first, last }, list.Cast<object>());
+        ExpectStable(true);
+        Update(false);
+        Assert.Equal(new[] { first, offer, last }, list.Cast<object>());
+        ExpectStable(false);
     }
 
     [Fact]
