@@ -5371,3 +5371,25 @@ accounts and both simulation fields at six saves matched the Mac
 .194 control. Unrelated residents took different routes even between
 two .194 controls. This comparison only covers the gatherer and the
 specified fields and inventories.
+
+### December 22 · A blocked approach at shift change
+
+Two copies of the same Folktails night ran on Mac .201, one with the
+revised [volunteer selection](../../src/Wildfire.Timberborn/FireBell/FireBellMobilization.Recruitment.cs).
+The observer enabled all 13 workplaces, disabled tank backup and
+lit a pine eight fire steps into the shift. It held smoke across the
+hillside from steps 6 through 25. To compare decisions, the observer
+scheduled bell surveys by fire step. This test does not measure the
+normal half-second cadence.
+
+All 134 surveys, 162 keeper readings and 83 workplace priority records
+matched. The bell tried a bank route for a blocked volunteer at step 31
+and advanced to the next position at step 114. Both crews filled eight
+buckets at the shore, threw three, returned four and still carried one
+at the final save. All 47 duty transitions matched. The saved trips
+referenced the same intake positions under new entity IDs.
+
+Two children had finished drinking in the control and were still
+visiting the same tank in the second save. That accounts for the two
+extra withdrawals in the control. The wind and scorch data also differed.
+The comparison covers brigade decisions and water use.

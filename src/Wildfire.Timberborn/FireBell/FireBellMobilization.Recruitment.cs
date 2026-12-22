@@ -15,8 +15,7 @@ public sealed partial class FireBellMobilization
 
         var standby = BellStandby.NoVolunteer;
         bool distant = false, nearby = false;
-        Volunteer? blocked = null;
-        int blockedCount = 0;
+        var detour = new DetourSearch();
         bool considerTanks = bell.AllowTankWater && Idle();
         List<Volunteer>? waiting = null;
 
@@ -29,7 +28,15 @@ public sealed partial class FireBellMobilization
         }
 
         if (distant && !nearby && Idle()) return BellStandby.OutOfRange;
-        if (blocked is { } backup && HasRoom()) TryBlocked(backup);
+
+        // A blocked direct walk may still work via a bank. Try one alternate
+        // before resorting to tank water, rotating across surveys.
+        if (detour.Candidate is { } alternate && HasRoom())
+        {
+            bell.NextBlockedVolunteer = detour.NextTurn;
+            if (StillEligible(bell, alternate)) OfferOrWait(alternate);
+        }
+
         if (waiting is not null && Idle()) return TryOfferBackup(bell, waiting);
 
         // While a runner is out the shore survey says nothing about tank availability.
@@ -65,20 +72,9 @@ public sealed partial class FireBellMobilization
             if (aim is { Obstruction: { } hit } obstructed)
             {
                 bell.Obstruction ??= hit;
-                if (blockedCount == 0 || blockedCount == bell.NextBlockedVolunteer)
-                    blocked = new Volunteer(donor, actor, origin, obstructed);
-                blockedCount++;
+                detour.Consider(new Volunteer(donor, actor, origin, obstructed), bell.NextBlockedVolunteer);
             }
             return false;
-        }
-
-        // A blocked direct walk can still work via a bank. Rotate this
-        // one extra shore search so each blocked volunteer gets a turn.
-        void TryBlocked(Volunteer volunteer)
-        {
-            int index = bell.NextBlockedVolunteer < blockedCount ? bell.NextBlockedVolunteer : 0;
-            bell.NextBlockedVolunteer = (index + 1) % blockedCount;
-            if (StillEligible(bell, volunteer)) OfferOrWait(volunteer);
         }
 
         bool OfferOrWait(Volunteer volunteer)
@@ -86,6 +82,23 @@ public sealed partial class FireBellMobilization
             if (TryOfferShore(bell, volunteer, ref standby)) return true;
             if (considerTanks) (waiting ??= new()).Add(volunteer);
             return false;
+        }
+    }
+
+    // If the previous turn no longer exists after a shift change, start over
+    // with the first candidate. No list of blocked workers is needed.
+    private struct DetourSearch
+    {
+        private int _count, _chosen;
+        public Volunteer? Candidate { get; private set; }
+        public int NextTurn => _chosen + 1 < _count ? _chosen + 1 : 0;
+
+        public void Consider(Volunteer worker, int turn)
+        {
+            int index = _count++;
+            if (index != 0 && index != turn) return;
+            _chosen = index;
+            Candidate = worker;
         }
     }
 
