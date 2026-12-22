@@ -69,6 +69,47 @@ internal sealed partial class BucketWalkBench
         return tank;
     }
 
+    private void CheckReturnOrder()
+    {
+        var district = tank.GetComponent<DistrictBuilding>().District;
+        var stores = district.GetComponent<DistrictInventoryRegistry>();
+        var origin = actor.ResponseOrigin;
+        var other = new GameObject("Second return tank");
+        var second = WaterTank(other, district, tankDoor);
+        stores.Add(second);
+        try
+        {
+            // Both entrances lie on the same tile. Keep the first native
+            // inventory on ties, then move the runner-up closer.
+            var order = new List<Inventory>();
+            foreach (var item in stores.ActiveInventoriesWithCapacity("Water"))
+                if (item == tank || item == second) order.Add(item);
+            Require(order.Count == 2 && actor.FindReturnInventory(origin, bell) == order[0],
+                "Equal return points lost district order");
+            var near = origin + Vector3.left;
+            Require((tankDoor - origin).sqrMagnitude > 1, "Expected a distant first tank");
+            var nearer = order[1];
+            var access = nearer.GetComponent<Accessible>();
+            Set(access, "_accesses", new List<Vector3> { near });
+            try
+            {
+                Require(actor.FindReturnInventory(origin, bell) == nearer, "Skipped closer return tank");
+                var remaining = new GoodAmount("Water", nearer.UnreservedCapacity("Water"));
+                nearer.ReserveCapacity(remaining);
+                Require(actor.FindReturnInventory(origin, bell) == order[0], "Counted a reserved tank");
+                nearer.UnreserveCapacity(remaining);
+                Require(actor.FindReturnInventory(origin, bell) == nearer, "Did not reconsider reopened tank");
+            }
+            finally { Set(access, "_accesses", new List<Vector3> { tankDoor }); }
+            Debug.Log("BENCH return order followed tied, nearer, reserved and reopened tanks");
+        }
+        finally
+        {
+            stores.Remove(second);
+            UnityEngine.Object.DestroyImmediate(other);
+        }
+    }
+
     private void DispatchTank(Workplace workplace, bool compare)
     {
         var crews = bell.Mobilization;
@@ -110,6 +151,7 @@ internal sealed partial class BucketWalkBench
             // reservation should affect only the backup offer.
             tank.TakeExisting(new GoodAmount("Water", 14));
             CheckStorageTarget();
+            CheckReturnOrder();
             Require(actor.FindReturnInventory(actor.ResponseOrigin, bell) == tank, "Return space missing");
             Require(BackupTanks.Survey(bell)?.Available == 1, "Open 16/30 tank missed");
             var closure = new global::Wildfire.Timberborn.FireSafety.ConstructionFireBlock(tank.GetComponent<BlockableObject>());
