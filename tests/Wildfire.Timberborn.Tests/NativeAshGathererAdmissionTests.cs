@@ -127,8 +127,8 @@ public sealed class NativeAshGathererAdmissionTests
         var idle = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.WorkSystem", "WaitInsideIdlyWorkplaceBehavior"));
         var listType = typeof(List<>).MakeGenericType(f.T("Timberborn.WorkSystem", "WorkplaceBehavior"));
         var list = (IList)Activator.CreateInstance(listType)!;
-        bool ringing = false;
-        var offer = native.BrigadeOffer(donor => ringing && ReferenceEquals(donor, workplace));
+        var bell = new NativeBrigadeOffer(mod, workplace);
+        var offer = bell.Job;
         list.Add(offer); list.Add(gather); list.Add(idle); list.Add(routine);
         NativeFertilizerSatchelFixture.Set(workplace, "_workplaceBehaviors", list);
         native.AttachCache(workplace, offer, routine, f.Prioritizer,
@@ -150,12 +150,12 @@ public sealed class NativeAshGathererAdmissionTests
 
         // Switching from ash to berries during a fire must leave the brigade
         // in front, then put ash behind native gathering when the alarm ends.
-        ringing = true;
+        bell.Ringing = true;
         f.Call(offer, "Update");
         f.Call(dropdown, "SetValue", "Berries");
         f.Call(routine, "Update");
         Assert.Equal(new[] { offer, routine, gather, idle }, list.Cast<object>());
-        ringing = false;
+        bell.Ringing = false;
         f.Call(offer, "Update");
         f.Call(routine, "Update");
         Assert.Equal(new[] { offer, gather, routine, idle }, list.Cast<object>());

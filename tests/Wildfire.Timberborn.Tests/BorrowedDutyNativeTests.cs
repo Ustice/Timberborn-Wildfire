@@ -64,12 +64,17 @@ public sealed class BorrowedDutyNativeTests
         var ordinaryType = native.LoadNative("Timberborn.Gathering").GetType("Timberborn.Gathering.GatherWorkplaceBehavior")!;
         var first = RuntimeHelpers.GetUninitializedObject(ordinaryType);
         var last = RuntimeHelpers.GetUninitializedObject(ordinaryType);
-        var offer = RuntimeHelpers.GetUninitializedObject(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior")!);
         Field(workplaceType, "_workplaceBehaviors").SetValue(workplace, list);
-        var orderType = mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceOrder")!;
-        var order = Activator.CreateInstance(orderType, nonPublic: true)!;
-        var update = orderType.GetMethod("Update", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        void Update(bool armed) => update.Invoke(order, new[] { workplace, offer, armed });
+        var bell = new NativeBrigadeOffer(mod, workplace);
+        var offer = bell.Job;
+        native.AttachComponents([workplace, offer]);
+        offer.GetType().GetMethod("Awake")!.Invoke(offer, null);
+        var update = offer.GetType().GetMethod("Update")!;
+        void Update(bool armed)
+        {
+            bell.Ringing = armed;
+            update.Invoke(offer, null);
+        }
         void ExpectStable(bool armed)
         {
             // Even removing and reinserting at the same index invalidates a live iterator.

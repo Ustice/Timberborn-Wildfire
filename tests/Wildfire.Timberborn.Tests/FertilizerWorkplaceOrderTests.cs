@@ -58,8 +58,8 @@ public sealed class FertilizerWorkplaceOrderTests
         using var f = new NativeFertilizerSatchelFixture();
         var mod = f.Resources.GetType().Assembly;
         var workplace = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.WorkSystem", "Workplace"));
-        bool ringing = false;
-        var offer = f.BrigadeOffer(donor => ringing && ReferenceEquals(donor, workplace));
+        var bell = new NativeBrigadeOffer(mod, workplace);
+        var offer = bell.Job;
         var routine = planter ? Planter(mod, out _) :
             Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.TimberbornFertileAshFieldWorkplaceBehavior")!,
                 new object?[1])!;
@@ -79,12 +79,12 @@ public sealed class FertilizerWorkplaceOrderTests
         Assert.Equal(new[] { routine, offer, idle }, list.Cast<object>());
         f.Call(offer, "Update"); f.Call(routine, "Update");
         Assert.Equal(new[] { routine, offer, idle }, list.Cast<object>());
-        ringing = true;
+        bell.Ringing = true;
         Assert.Equal(true, f.Get(offer, "IsArmed"));
         f.Call(offer, "Update");
         f.Call(routine, "Update");
         Assert.Equal(new[] { offer, routine, idle }, list.Cast<object>());
-        ringing = false;
+        bell.Ringing = false;
         f.Call(offer, "Update");
         Assert.Equal(new[] { routine, offer, idle }, list.Cast<object>());
     }

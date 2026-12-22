@@ -209,17 +209,6 @@ internal sealed class NativeFertilizerSatchelFixture : IDisposable
         return inventory;
     }
 
-    internal object BrigadeOffer(Func<object, bool> isArmedAt)
-    {
-        var mod = Resources.GetType().Assembly;
-        Func<object, object, bool> unexpectedTrip = (_, _) => throw new InvalidOperationException(
-            "Updating workplace order must never start a trip.");
-        var offers = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BrigadeOffers")!,
-            isArmedAt, unexpectedTrip)!;
-        return Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior")!,
-            Flags, null, [offers], null)!;
-    }
-
     internal void AttachCache(params object[] components) =>
         _native.AttachComponents([.. components], T("Timberborn.EntitySystem", "IDeletableEntity"));
     internal object? Call(object owner, string name, params object?[] args) => owner.GetType().GetMethods(Flags)
