@@ -169,6 +169,9 @@ internal sealed class WardenWalkBench : IDisposable
             }
             return;
         }
+        // Remove the bridge. Each ledge still has a safe shot, but the
+        // worker on the east bank cannot refill at the western station.
+        SplitBanks(graph.Connect(floor.Where(p => p.z < 7)));
         using var empty = new WardenWalkBench(graph.Connect(floor), false);
         empty.RecordTrip(directory);
         using var loaded = new WardenWalkBench(graph.Connect(floor), true);
@@ -187,6 +190,29 @@ internal sealed class WardenWalkBench : IDisposable
         for (int x = 4; x <= 8; x++) floor.Add(new(x + .5f, 1, 6.5f));
         using var gap = new WardenWalkBench(graph.Connect(floor), true);
         gap.Spray(new Vector3(4.5f, 1, 6.5f));
+    }
+
+    private static void SplitBanks(INavigationService navigation)
+    {
+        using var empty = new WardenWalkBench(navigation, false);
+        var water = WardenEquipment.Bucket;
+        empty.reserver.ReserveExactStockAmount(empty.supply, water);
+        Require(!empty.actor.TryLaunch(empty.station) && empty.actor.ResponseReason == WardenResponseReason.OtherWork &&
+            empty.reserver.HasReservedStock, "Dispatch took over an existing reservation");
+        empty.reserver.UnreserveStock();
+
+        empty.supply.ReserveStock(water);
+        Require(!empty.actor.TryLaunch(empty.station) && empty.actor.ResponseReason == WardenResponseReason.NoWater &&
+            empty.supply.UnreservedAmountInStock("Water") == 0, "Dispatch took another worker's water");
+        empty.supply.UnreserveStock(water);
+
+        Require(!empty.actor.TryLaunch(empty.station) && empty.actor.ResponseReason == WardenResponseReason.UnsafeRoute &&
+            empty.actor.Phase == WardenPhase.Idle && empty.walks.Count == 0 && !empty.reserver.HasReservedStock &&
+            empty.supply.UnreservedAmountInStock("Water") == 1, "Failed refill kept a job or its water");
+
+        using var loaded = new WardenWalkBench(navigation, true);
+        loaded.Spray(new Vector3(6.5f, 1, 4.5f));
+        Debug.Log("BENCH split banks refused the refill and spent only the carried water");
     }
 
     // A raised crown has exactly one throwing position six steps from

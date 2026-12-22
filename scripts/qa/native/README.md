@@ -150,13 +150,17 @@ The same test sends the bell to five full district tanks on a supplied graph. Ta
 
 ## Warden launch and refill
 
-The Warden walk fixture puts the worker on one side of a fire and the station
-on the other. An empty pack requires a real reservation and refill before the
-walk to the nearer spray position. A retained charge goes straight to the
-other side. A third graph places a gap between the worker and the nearest
-ledge. The worker must take the shorter walk to a different ledge. Each case
-requires gear on the walk, physical arrival, a single water input and an
-empty pack after its receipt. The bench supplies the fire and receipt.
+The [Warden walk fixture](WardenWalkBench.cs) puts the worker east of a fire
+and the station west of it. An empty tank requires a reservation and a trip
+to the station before spraying from the west. A worker carrying water can
+spray from the east. With the bridge removed, both banks still have a clear
+shot. The worker must leave existing reservations alone, release any new
+reservation if the station is unreachable and still use a retained tank.
+
+A separate gap between the worker and the nearest ledge makes a different
+ledge quicker to reach. Every successful trip requires gear on the walk,
+physical arrival, a single water input and an empty tank after its receipt.
+The bench supplies the fire and receipt.
 
 The crossing has one spray stop and two lanes. Check the direct walk in
 clear air, a retained load around thin contaminated smoke and a refill
