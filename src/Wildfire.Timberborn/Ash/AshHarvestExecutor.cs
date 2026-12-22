@@ -1,7 +1,6 @@
 using Wildfire.Timberborn.FireSafety;
 using Timberborn.BaseComponentSystem;
 using Timberborn.BehaviorSystem;
-using Timberborn.BlockingSystem;
 using Timberborn.Carrying;
 using Timberborn.CharacterModelSystem;
 using Timberborn.CharacterNavigation;
@@ -227,40 +226,16 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         _cycle.Return();
         StatusKey = "Wildfire.Ash.Returning";
         if (LiveDestination && TryWalkToInventory(_cargo.Destination!)) return true;
+
         _resources.TransferInventory(_cargo.ReleaseReservation);
-        Inventory? candidate = _workplace is not null && _workplace ? _workplace.GetComponent<FertileAshOutput>().Inventory : null;
-        if (TryReserveAndWalk(candidate)) return true;
-        if (!_citizen.HasAssignedDistrict) return false;
-        var picker = _citizen.AssignedDistrict.GetComponent<DistrictInventoryPicker>();
-        candidate = picker.ClosestInventoryWithCapacity(_navigator.CurrentAccessOrPosition(), _cargo.Unit, out _);
-        if (TryReserveAndWalk(candidate)) return true;
-        return TryOtherDistrictInventories(candidate);
-    }
-    private bool TryOtherDistrictInventories(Inventory? rejected)
-    {
-        if (!_citizen.HasAssignedDistrict) return false;
-        var start = _navigator.CurrentAccessOrPosition();
-        var district = _citizen.AssignedDistrict;
-        var registry = district.GetComponent<DistrictInventoryRegistry>();
-        // Snapshot membership before reservation callbacks. Native capacity, validity and blocking
-        // are rechecked for each attempt; an unsafe nearest inventory must not hide another route.
-        var candidates = new List<Inventory>();
-        foreach (var inventory in registry.ActiveInventoriesWithCapacity(_cargo.Unit.GoodId))
-            if (inventory && inventory != rejected) candidates.Add(inventory);
-        var alternatives = candidates.OrderBy(inventory => Vector3.Distance(start, inventory.Transform.position)).ToArray();
-        foreach (var inventory in alternatives)
-        {
-            if (!_citizen.HasAssignedDistrict || !ReferenceEquals(_citizen.AssignedDistrict, district)) return false;
-            if (!inventory || !inventory.Enabled || !inventory.HasUnreservedCapacity(_cargo.Unit) ||
-                !registry.ActiveInventoriesWithCapacity(_cargo.Unit.GoodId).Contains(inventory) ||
-                !inventory.GetComponent<IInventoryValidator>().ValidInventory ||
-                !inventory.GetComponent<BlockableObject>().IsUnblocked) continue;
-            var access = inventory.GetEnabledComponent<Accessible>();
-            if (access is null || !access.IsReachableUnlimitedRange(start)) continue;
-            if (TryReserveAndWalk(inventory)) return true;
-        }
+        if (_workplace is not null && _workplace &&
+            TryReserveAndWalk(_workplace.GetComponent<FertileAshOutput>().Inventory)) return true;
+
+        foreach (var store in AshDeliverySites.InDistrict(_citizen, _navigator, _cargo.Unit))
+            if (TryReserveAndWalk(store)) return true;
         return false;
     }
+
     private bool TryReserveAndWalk(Inventory? inventory)
     {
         if (inventory is null || !inventory || !inventory.Enabled || !inventory.HasUnreservedCapacity(_cargo.Unit)) return false;

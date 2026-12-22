@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
@@ -5,8 +6,10 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class AshHarvestDestinationTests
 {
-    [Fact]
-    public void LostDistrictAssignmentDeclinesFallbackBeforeReadingNavigationOrInventories()
+    [Theory]
+    [InlineData("InDistrict")]
+    [InlineData("Alternatives")]
+    public void LostDistrictAssignmentDeclinesFallbackBeforeReadingNavigationOrInventories(string stage)
     {
         using var native = new NativeManagedTestContext();
         var citizenType = native.LoadNative("Timberborn.GameDistricts").GetType("Timberborn.GameDistricts.Citizen")!;
@@ -14,10 +17,11 @@ public sealed class AshHarvestDestinationTests
         // A reservation callback may clear assignment before fallback. Execute the real native
         // null-assignment getter and production decline path; no live GameObject or route is claimed.
         Assert.False((bool)citizenType.GetProperty("HasAssignedDistrict")!.GetValue(citizen)!);
-        var executorType = native.LoadMod().GetType("Wildfire.Timberborn.Ash.AshHarvestExecutor")!;
-        var executor = RuntimeHelpers.GetUninitializedObject(executorType);
-        executorType.GetField("_citizen", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(executor, citizen);
-        Assert.False((bool)executorType.GetMethod("TryOtherDistrictInventories", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(executor, [null])!);
+        var sites = native.LoadMod().GetType("Wildfire.Timberborn.Ash.AshDeliverySites")!;
+        var search = sites.GetMethod(stage, BindingFlags.Static | BindingFlags.NonPublic)!;
+        var inputs = new object?[search.GetParameters().Length];
+        inputs[0] = citizen;
+        var offers = (IEnumerable)search.Invoke(null, inputs)!;
+        Assert.Empty(offers);
     }
 }
