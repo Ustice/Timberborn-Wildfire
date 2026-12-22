@@ -5278,6 +5278,28 @@ Wildfire snapshots. The observer missed the smoke addition at 117 on
 the second run. Compare the order of events after the save, since the
 smoke inputs and final snapshots differed.
 
+#### Reloading during the Warden’s smoke penalty
+
+For the next comparison, queue the smoke for the following step from
+the completed fire tick callback. Count every addition independently of
+the frames used to read the panel. Save at 116 with the Warden still
+inside. Reload that copy and continue the stimulus from 117 through 158.
+
+On Mac .212 the uninterrupted run recorded all 59 additions. On reload,
+the remaining 42 arrived in sequence. The Warden still had the penalty
+at 117, left the station at 125 and recovered at 127 in both runs.
+On the next shift the Warden waited in clear air while the station
+showed the blocked approach. The worker reentered at 169 in the original
+run and 174 after reload. The wind readings first differed at step 152.
+
+The revised exposure batch matched the original Wildfire snapshot at
+116, all 59 additions and all 179 fire dispatches. The penalty lasted
+from 104 through 126 again. The Warden waited outside from 146 through
+164 and reentered at 171. All five water remained in the station.
+Off-duty wander paths, fan power and the final snapshots differed.
+Other residents crossed existing smoke on trips for work and needs.
+The safe approach result applies to the Warden’s return.
+
 ### December 22 · Reloading a working brigade
 
 Repeat the [smoky walk to the bell](#december-21--smoke-between-the-lodge-and-the-fire-bell)

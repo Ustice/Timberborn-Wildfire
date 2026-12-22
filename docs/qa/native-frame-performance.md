@@ -234,3 +234,30 @@ In Unity 6000.3.6f1 on the Mac, we compared the previous request loop from 0.1.0
 These are median times per request batch. Building the index costs an extra scan of the owner list and can take longer. A new settlement with few buildings has little to gain. This test gives no estimate for frame intervals on Plains.
 
 A separate comparison replayed 12 private saved fields, including six stages of the same factory fire. Across 10,961 retained building and stockpile records, 11 were hot, 15 damaged and five both. We compared the requests with the serialized damage and hot target identities, then moved heat, changed damage and restored the original amounts. All 87,688 comparisons agreed. This used reconstructed ledgers from saved values and excluded a legacy field without owner bindings. It did not run a new settlement.
+
+### December 22 · Resident exposure dispatch
+
+A managed comparison used the Mac .212 player assembly and the revised
+[exposure batch](../reference/beaver-exposure-dispatch.md) under .NET 10
+on Apple silicon. The fixture reused a completed sample for 500 warmup
+steps and 3,000 measured steps with tiered compilation off. It advanced
+one tick per call, used the default cooldown and budget, and returned
+success for smoke actions. These are average managed bytes allocated
+per dispatch on the calling thread.
+
+| Residents | In smoke | Earlier bytes | Revised bytes |
+| ---: | ---: | ---: | ---: |
+| 21 | 0 | 2,536 | 0 |
+| 21 | 3 | 3,240 | 56 |
+| 200 | 0 | 17,032 | 0 |
+| 200 | 200 | 44,216 | 3,584 |
+| 1,000 | 0 | 74,136 | 0 |
+| 1,000 | 3 | 74,840 | 56 |
+| 1,000 | 1,000 | 187,224 | 3,584 |
+
+The dispatcher reuses buffers sized by prior workloads. The measurements
+exclude first allocation, sample creation, native speed updates and
+rendering. They measure temporary allocations, with no estimate of total
+game memory or frame time. A separate seeded comparison ran 768 batches
+at budgets of 1, 7 and 64. Application and recovery calls, counters and
+saved resident histories matched across both versions.
