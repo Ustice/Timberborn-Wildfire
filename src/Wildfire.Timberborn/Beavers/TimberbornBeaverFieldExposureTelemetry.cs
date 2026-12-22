@@ -75,7 +75,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
         scratch.Indices.Clear();
         scratch.Samples.Clear();
         _spare = scratch;
-        _lastSnapshot = TimberbornBeaverFieldExposureSnapshot.FromClassifications(
+        _lastSnapshot = TimberbornBeaverFieldExposureSnapshot.FromOwnedClassifications(
             sampledBeavers: classifications.Length,
             skippedNoPositionApi: positions.SkippedNoPositionApiCount,
             skippedBoundedSampling: 0,
@@ -317,22 +317,46 @@ public sealed record TimberbornBeaverFieldExposureSnapshot(
         int sampledBeavers,
         int skippedNoPositionApi,
         int skippedBoundedSampling,
-        IReadOnlyList<TimberbornBeaverFieldExposureClassification> classifications)
+        IReadOnlyList<TimberbornBeaverFieldExposureClassification> classifications) =>
+        FromOwnedClassifications(sampledBeavers, skippedNoPositionApi, skippedBoundedSampling, classifications.ToArray());
+
+    // The sampler allocates a fresh array every step. Give it directly to
+    // the snapshot so readers can retain it across later samples.
+    internal static TimberbornBeaverFieldExposureSnapshot FromOwnedClassifications(
+        int sampledBeavers,
+        int skippedNoPositionApi,
+        int skippedBoundedSampling,
+        TimberbornBeaverFieldExposureClassification[] classifications)
     {
+        int exposed = 0, respiratory = 0, burns = 0, contaminated = 0, toxic = 0, steam = 0, ash = 0;
+        checked
+        {
+            foreach (var sample in classifications)
+            {
+                if (sample.HasExposure) exposed++;
+                respiratory += sample.RespiratoryExposureCells;
+                burns += sample.BurnExposureCells;
+                contaminated += sample.ContaminatedSmokeCells;
+                toxic += sample.ToxicExposureCells;
+                steam += sample.SteamCells;
+                ash += sample.TaintedAftermathCells;
+            }
+        }
+
         return new TimberbornBeaverFieldExposureSnapshot(
             IsAvailable: true,
             SampledBeavers: sampledBeavers,
-            ExposedBeavers: classifications.Count(static classification => classification.HasExposure),
-            RespiratoryExposureCells: classifications.Sum(static classification => classification.RespiratoryExposureCells),
-            BurnExposureCells: classifications.Sum(static classification => classification.BurnExposureCells),
-            ContaminatedSmokeCells: classifications.Sum(static classification => classification.ContaminatedSmokeCells),
-            ToxicExposureCells: classifications.Sum(static classification => classification.ToxicExposureCells),
-            SteamCells: classifications.Sum(static classification => classification.SteamCells),
-            TaintedAftermathCells: classifications.Sum(static classification => classification.TaintedAftermathCells),
+            ExposedBeavers: exposed,
+            RespiratoryExposureCells: respiratory,
+            BurnExposureCells: burns,
+            ContaminatedSmokeCells: contaminated,
+            ToxicExposureCells: toxic,
+            SteamCells: steam,
+            TaintedAftermathCells: ash,
             SkippedNoPositionApi: skippedNoPositionApi,
             SkippedBoundedSampling: skippedBoundedSampling,
             UnavailableReason: "none",
-            Classifications: classifications.ToArray());
+            Classifications: classifications);
     }
 }
 
