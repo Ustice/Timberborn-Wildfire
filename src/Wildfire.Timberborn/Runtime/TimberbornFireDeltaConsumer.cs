@@ -76,69 +76,9 @@ public sealed class TimberbornFireDeltaConsumer
         }
 
         int visualEffectFailureCount = ConsumeVisualEffects(tick, decisions, out int effectCount);
-        int gameplayCount = 0;
-        if (owned is null)
-        {
-            foreach (var decision in decisions)
-            {
-                if (!decision.ShouldApplyGameplayConsequence) continue;
-                _sinks.GameplayConsequenceSink.ApplyConsequence(TimberbornFireGameplayConsequence.FromDecision(tick, decision));
-                gameplayCount++;
-            }
-        }
-
-        TimberbornBurnDamageApplySummary burnDamageSummary = owned?.Damage ?? _sinks.BurnDamageSink.ApplyDamage(tick, decisions);
-        TimberbornCropBurnConsequenceSummary cropBurnSummary =
-            owned?.Crops ?? _sinks.CropBurnConsequenceSink.ApplyConsequences(tick, decisions);
-        TimberbornTreeBurnConsequenceSummary treeBurnSummary =
-            owned?.Trees ?? _sinks.TreeBurnConsequenceSink.ApplyConsequences(tick, decisions);
-        TimberbornBuildingBurnoutConsequenceSummary buildingBurnoutSummary =
-            owned is null ? _sinks.BuildingBurnoutConsequenceSink.ApplyConsequences(tick, decisions) : TimberbornBuildingBurnoutConsequenceSummary.Empty;
-        TimberbornStoredGoodBurnConsequenceSummary storedGoodBurnSummary =
-            owned is { } applied ? DescribeOwnedStorage(applied.Storage) : _sinks.StoredGoodBurnConsequenceSink.ApplyConsequences(tick, decisions);
-        TimberbornStructureBurnDamageRollbackSummary structureBurnDamageRollbackSummary =
-            owned is null ? _sinks.StructureBurnDamageRollbackSink.ApplyConsequences(tick, decisions) : TimberbornStructureBurnDamageRollbackSummary.Empty;
-        TimberbornExplosiveInfrastructureConsequenceSummary explosiveInfrastructureSummary =
-            _sinks.ExplosiveInfrastructureConsequenceSink.ApplyConsequences(tick, decisions);
-        TimberbornDetonatorFireSafetySummary detonatorFireSafetySummary =
-            _sinks.DetonatorFireSafetySink.ApplyConsequences(tick, decisions);
-        TimberbornTunnelFireSummary tunnelFireSummary =
-            _sinks.TunnelFireSink.ApplyConsequences(tick, decisions);
-        TimberbornPathInfrastructureFireSummary pathInfrastructureSummary =
-            _sinks.PathInfrastructureFireSink.ApplyConsequences(tick, decisions);
-        TimberbornPowerInfrastructureFireSummary powerInfrastructureSummary =
-            _sinks.PowerInfrastructureFireSink.ApplyConsequences(tick, decisions);
-        TimberbornWaterInfrastructureFireSummary waterInfrastructureSummary =
-            _sinks.WaterInfrastructureFireSink.ApplyConsequences(tick, decisions);
-        TimberbornAshFieldSummary ashFieldSummary =
-            _sinks.AshFieldSink.ApplyConsequences(tick, decisions);
-
-        int? focusCell = null;
-        foreach (var decision in decisions)
-        {
-            if (!decision.ShouldEmitAlert) continue;
-            focusCell = decision.CellIndex;
-            break;
-        }
-        TimberbornWorldConsequenceFeedbackInput worldConsequenceFeedback =
-            CreateWorldConsequenceFeedback(
-                tick,
-                focusCell,
-                buildingBurnoutSummary,
-                structureBurnDamageRollbackSummary,
-                cropBurnSummary,
-                treeBurnSummary,
-                storedGoodBurnSummary,
-                explosiveInfrastructureSummary,
-                detonatorFireSafetySummary,
-                tunnelFireSummary,
-                pathInfrastructureSummary,
-                powerInfrastructureSummary,
-                waterInfrastructureSummary,
-                ashFieldSummary);
-        if (owned?.BuildingIgnitions is { Count: > 0 } cells)
-            worldConsequenceFeedback = worldConsequenceFeedback with { BuildingIgnitions = cells };
-        int alertCount = ConsumeAlerts(tick, decisions, worldConsequenceFeedback);
+        var consequences = FireStepConsequences.Apply(tick, decisions, _sinks, in owned);
+        var feedback = consequences.Feedback(tick, FirstAlertCell(decisions));
+        int alertCount = ConsumeAlerts(tick, decisions, feedback);
 
         var summary = TimberbornFireDeltaConsumerSummary.FromDecisions(
             tick,
@@ -147,20 +87,20 @@ public sealed class TimberbornFireDeltaConsumer
             _debugVisualCells.Count,
             effectCount,
             visualEffectFailureCount,
-            gameplayCount,
-            buildingBurnoutSummary,
-            structureBurnDamageRollbackSummary,
-            burnDamageSummary,
-            cropBurnSummary,
-            treeBurnSummary,
-            storedGoodBurnSummary,
-            explosiveInfrastructureSummary,
-            detonatorFireSafetySummary,
-            tunnelFireSummary,
-            pathInfrastructureSummary,
-            powerInfrastructureSummary,
-            waterInfrastructureSummary,
-            ashFieldSummary,
+            consequences.GameplayCount,
+            consequences.Burnout,
+            consequences.Rollback,
+            consequences.Damage,
+            consequences.Crops,
+            consequences.Trees,
+            consequences.Storage,
+            consequences.Explosives,
+            consequences.Detonators,
+            consequences.Tunnels,
+            consequences.Paths,
+            consequences.Power,
+            consequences.Water,
+            consequences.Ash,
             alertCount);
         LastSummary = summary;
         _history.Observe(in summary);
@@ -237,120 +177,11 @@ public sealed class TimberbornFireDeltaConsumer
         return count;
     }
 
-    private static TimberbornWorldConsequenceFeedbackInput CreateWorldConsequenceFeedback(
-        uint tick,
-        int? activeFireFocusCell,
-        TimberbornBuildingBurnoutConsequenceSummary buildingBurnoutSummary,
-        TimberbornStructureBurnDamageRollbackSummary structureBurnDamageRollbackSummary,
-        TimberbornCropBurnConsequenceSummary cropBurnSummary,
-        TimberbornTreeBurnConsequenceSummary treeBurnSummary,
-        TimberbornStoredGoodBurnConsequenceSummary storedGoodBurnSummary,
-        TimberbornExplosiveInfrastructureConsequenceSummary explosiveInfrastructureSummary,
-        TimberbornDetonatorFireSafetySummary detonatorFireSafetySummary,
-        TimberbornTunnelFireSummary tunnelFireSummary,
-        TimberbornPathInfrastructureFireSummary pathInfrastructureSummary,
-        TimberbornPowerInfrastructureFireSummary powerInfrastructureSummary,
-        TimberbornWaterInfrastructureFireSummary waterInfrastructureSummary,
-        TimberbornAshFieldSummary ashFieldSummary)
+    private static int? FirstAlertCell(ReadOnlySpan<TimberbornFireCellDeltaDecision> decisions)
     {
-        int structureOnFireEventCount = structureBurnDamageRollbackSummary.MatchedStructureCellCount;
-        int dedupedStructureTargetCount =
-            structureBurnDamageRollbackSummary.MatchedStructureCellCount -
-                structureBurnDamageRollbackSummary.DuplicateStructureTargetSuppressedCount;
-        int structureOnFireTargetCount = structureOnFireEventCount == 0
-            ? 0
-            : Math.Max(1, dedupedStructureTargetCount);
-        int buildingDamageEvents =
-            buildingBurnoutSummary.AppliedConsequenceCount +
-            structureBurnDamageRollbackSummary.ClosedStructureCount +
-            structureBurnDamageRollbackSummary.RepairEligibleCount +
-            pathInfrastructureSummary.DamagedTargetCount +
-            pathInfrastructureSummary.BlockedTargetCount +
-            powerInfrastructureSummary.DamagedTargetCount +
-            powerInfrastructureSummary.DisabledOrDisconnectedTargetCount +
-            waterInfrastructureSummary.DamagedTargetCount +
-            explosiveInfrastructureSummary.ArmedTargetCount +
-            explosiveInfrastructureSummary.TriggeredTargetCount +
-            detonatorFireSafetySummary.DisabledTargetCount +
-            tunnelFireSummary.UnstableTargetCount +
-            tunnelFireSummary.DestructionDeferredCount;
-        int plantResourceEvents =
-            cropBurnSummary.YieldLost +
-            cropBurnSummary.KilledCropCount +
-            treeBurnSummary.YieldLost +
-            treeBurnSummary.KilledTreeCount +
-            storedGoodBurnSummary.DestroyedItemCount;
-        FireLoss losses = FireLoss.None;
-        if (treeBurnSummary.YieldLost > 0 || treeBurnSummary.KilledTreeCount > 0) losses |= FireLoss.Trees;
-        if (cropBurnSummary.YieldLost > 0 || cropBurnSummary.KilledCropCount > 0) losses |= FireLoss.Harvest;
-        if (storedGoodBurnSummary.DestroyedItemCount > 0) losses |= FireLoss.Goods;
-        int ashAftermathEvents =
-            ashFieldSummary.SourceEventCount +
-            ashFieldSummary.NewAshCellCount +
-            ashFieldSummary.FertileAshCellCount +
-            ashFieldSummary.TaintedAshCellCount +
-            ashFieldSummary.DecayedAshCellCount +
-            ashFieldSummary.GrowthAppliedGrowableCount +
-            ashFieldSummary.GrowthSkippedTaintedCellCount;
-        TimberbornWorldConsequenceFeedbackEvent[] events =
-        {
-            CreateFeedbackEvent(
-                TimberbornWorldConsequenceFeedbackClass.StructureOnFire,
-                tick,
-                structureOnFireEventCount,
-                structureOnFireTargetCount,
-                activeFireFocusCell,
-                FormatStructureOnFireDetail(structureOnFireTargetCount)),
-            CreateFeedbackEvent(
-                TimberbornWorldConsequenceFeedbackClass.BuildingDamageClosure,
-                tick,
-                buildingDamageEvents,
-                buildingDamageEvents,
-                activeFireFocusCell,
-                "building damage/closure"),
-            CreateFeedbackEvent(
-                TimberbornWorldConsequenceFeedbackClass.PlantCropResourceLoss,
-                tick,
-                plantResourceEvents,
-                plantResourceEvents,
-                storedGoodBurnSummary.LossCell ?? activeFireFocusCell,
-                "plant/crop/resource loss") with { Loss = losses },
-            CreateFeedbackEvent(
-                TimberbornWorldConsequenceFeedbackClass.AshAftermath,
-                tick,
-                ashAftermathEvents,
-                ashAftermathEvents,
-                activeFireFocusCell,
-                "ash aftermath"),
-        };
-
-        return new TimberbornWorldConsequenceFeedbackInput(
-            tick,
-            events.Where(static feedbackEvent => feedbackEvent.SourceEventCount > 0).ToArray());
-    }
-
-    private static string FormatStructureOnFireDetail(int structureCount)
-    {
-        return structureCount == 1
-            ? "1 structure on fire"
-            : $"{structureCount} structures on fire";
-    }
-
-    private static TimberbornWorldConsequenceFeedbackEvent CreateFeedbackEvent(
-        TimberbornWorldConsequenceFeedbackClass eventClass,
-        uint tick,
-        int sourceEventCount,
-        int affectedCellCount,
-        int? focusCellIndex,
-        string detail)
-    {
-        return new TimberbornWorldConsequenceFeedbackEvent(
-            eventClass,
-            tick,
-            sourceEventCount,
-            affectedCellCount,
-            focusCellIndex,
-            detail);
+        foreach (var decision in decisions)
+            if (decision.ShouldEmitAlert) return decision.CellIndex;
+        return null;
     }
 
     private int ConsumeVisualEffects(uint tick, ReadOnlySpan<TimberbornFireCellDeltaDecision> decisions, out int count)
@@ -427,18 +258,6 @@ public sealed class TimberbornFireDeltaConsumer
             $"cell_index={FormatNumber(cellIndex)} " +
             $"message=\"{EscapeLogValue(exception.Message)}\"");
     }
-
-    private static TimberbornStoredGoodBurnConsequenceSummary DescribeOwnedStorage(TimberbornOwnedStorageEffectSummary storage)
-        => TimberbornStoredGoodBurnConsequenceSummary.Empty with
-        {
-            LossCell = storage.LossCell,
-            DestroyedItemCount = storage.DestroyedItems,
-            HazardousGoodCount = storage.HazardousItems,
-            ExplosiveBlastTriggeredCount = storage.ExplosiveBlasts,
-            ContaminationPulseCellCount = storage.ContaminationPulseCells,
-            UnknownResourceCount = storage.UnknownResources,
-            SkippedNonBurnableItemCount = storage.NonBurnableItems,
-        };
 
     private static string FormatNumber(int? value)
     {

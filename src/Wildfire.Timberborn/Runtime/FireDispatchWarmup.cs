@@ -54,7 +54,7 @@ internal static class FireDispatchWarmup
         typeof(TimberbornFireRuntime), typeof(TimberbornFireSystem), typeof(TimberbornFixedCadenceFireDispatcher),
         typeof(TimberbornComputeFireSimulator), typeof(FireSimStepCoordinator), typeof(NativeResourceCoordinator),
         typeof(TimberbornFireDeltaConsumer), typeof(TimberbornFireDeltaConsumerSummary), typeof(TimberbornOwnedDeltaConsumer),
-        typeof(FireDeltaHistory), typeof(FireDeltaHistory.RollbackObservation),
+        typeof(FireStepConsequences), typeof(FireDeltaHistory), typeof(FireDeltaHistory.RollbackObservation),
         typeof(TimberbornOwnedBurnOrigins), typeof(TimberbornAshFieldService),
         typeof(TimberbornBeaverFieldExposureTelemetry), typeof(TimberbornBeaverFieldBehaviorDispatcher)
     };
