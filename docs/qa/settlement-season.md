@@ -5433,3 +5433,24 @@ We loaded that save with the revised walk and followed the colony for
 another 240 steps. Both volunteers returned their water to tanks. Each
 of the five original carriers had exactly one matching deposit across
 the two saves. Nobody picked up or threw more water after recall.
+
+### December 22 · The Warden’s trip from refill to return
+
+Run the [day shift](../../scripts/qa/season/README.md#the-end-of-a-warden-shift)
+twice from the same day 216 Iron Teeth save. The first run used the Mac
+.205 package. The second kept its bundles and replaced only the adapter
+with the revised Warden walk. Both logs reported Experimental
+1.1.2.9-2ca4f6e-xsm and passed all ten compatibility probes. These runs
+omitted the optional per-launch Steam build snapshots. The installed
+manifest and managed assemblies still matched the preceding trial when
+checked afterward.
+
+The same Warden began fetching at step 1, filled the tank at 11 and
+started aiming at 14. The spray became pending at 16. At 17 the oak went
+out and the tank emptied. The Warden was idle at 21. At 25 the station
+was back to five water. All 13 shift and water records, 60 dispatches and
+60 observed field states matched. The oak had 13 fuel left in both saves.
+
+The [station transfer check](../../scripts/qa/native/README.md#warden-launch-and-refill)
+uses a separate Unity fixture to change the worker’s assignment before a
+spray. This colony kept the same employer.

@@ -485,6 +485,10 @@ The Warden panel reads incoming water from native capacity reservations. It iden
 
 [WardenExecutor](../src/Wildfire.Timberborn/FireResponse/WardenExecutor.cs) uses native access coordinates for station visits and route planning. The route to a spray position starts where the tank will be full. For a loaded worker that’s the current access. For an empty tank it’s the station. If the worker can’t reach the station, the [refill attempt](../scripts/qa/native/README.md#warden-launch-and-refill) releases its reservation.
 
+The Warden checks the original station assignment while responding and again before offering a spray. A transfer between those checks cancels the shot. The return trip still uses the original station and can finish after the worker changes jobs. Once the simulator accepts a spray, its receipt checks ownership of that specific shot. The new field may already show the fire has gone out.
+
+The [walk mode](../src/Wildfire.Timberborn/FireResponse/WardenExecutor.cs) controls both route checks and movement after a reload. Fetching and approaching use outbound safety rules. A return uses escape rules. A stationary Warden discards any leftover native walk without disturbing the spray timer.
+
 A building can report its entrance when the Warden stands on a different tile inside its footprint. Arrival at a fire checks the actual Transform against the safe approach. Preparation and dispatch both check the same physical endpoint, target reach, live fire and equipment. See the [entrance replay](qa/settlement-season.md#the-entrance-and-the-spray-position).
 
 If the target burns out while a loaded Warden approaches, check the same local throw volume as the volunteers, using the station’s range. Only the target cell may change. Keep the route, phase timer, water and nozzle state. A blocked approach or absent replacement still sends the Warden back. [Two recorded walks](qa/settlement-season.md#december-15--two-approaches-to-the-last-oak) exercise opposite sides of the reach check.

@@ -91,12 +91,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     {
         _entityId = GetComponent<EntityComponent>().EntityId;
         _behaviorManager = GetComponent<BehaviorManager>();
-        _movement = TimberbornFireWalk.Create(this, _field, () => _sortie.Phase switch
-        {
-            WardenPhase.Fetching or WardenPhase.Approaching => FireWalkMode.Outbound,
-            WardenPhase.Returning => FireWalkMode.Escape,
-            _ => FireWalkMode.Ignore
-        });
+        _movement = TimberbornFireWalk.Create(this, _field, CurrentWalkMode);
         _navigator = GetComponent<Navigator>();
         _equipment = GetComponent<WardenEquipment>();
         _returnBehavior = GetComponent<BorrowedDutyBehavior>();
@@ -202,63 +197,94 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         if (!_behaviorManager.IsRunningExecutor<WardenExecutor>())
             throw new InvalidOperationException("Active warden does not own BehaviorManager's executor.");
         if (_mortal.Dead || _mortal.ShouldDie)
-        { ReleaseReservation(); _movement.Stop(); _sortie.Finish(); return ExecutorStatus.Failure; }
+        {
+            ReleaseReservation();
+            _movement.Stop();
+            _sortie.Finish();
+            return ExecutorStatus.Failure;
+        }
         if (_delivery.IsIndeterminate)
         {
             // Keep the installed path intact, but do not let an unmonitored owned mover keep walking.
             _movement.RejectRoute();
             return ExecutorStatus.Running;
         }
-        if (!_field.ObservationAvailable) return Finish(WardenResponseReason.Unavailable, "Fire observations unavailable; water retained");
+        if (!_field.ObservationAvailable)
+            return Finish(WardenResponseReason.Unavailable, "Fire observations unavailable; water retained");
         if (_sortie.Phase == WardenPhase.Returning && _needs.AnyNeedIsInCriticalState())
             return Finish(WardenResponseReason.Interrupted, "Critical needs; water retained");
-        if (!_field.Ready && _sortie.Phase != WardenPhase.Returning) return Retreat(WardenResponseReason.Disabled, "Wildfire disabled");
-        if (_sortie.Phase != WardenPhase.Returning &&
-            (_station is null || !_station || !_station.Operational || !_station.Enabled ||
-             !_worker.Employed || _worker.Workplace != _station.Workplace || _needs.AnyNeedIsInCriticalState()))
+        if (!_field.Ready && _sortie.Phase != WardenPhase.Returning)
+            return Retreat(WardenResponseReason.Disabled, "Wildfire disabled");
+        if (_sortie.Phase != WardenPhase.Returning && (!IsAssignedToActiveStation || _needs.AnyNeedIsInCriticalState()))
             return Retreat(WardenResponseReason.Interrupted, "Response interrupted");
+
         // A teammate can put out the target during the wind-up or while this
         // worker is waiting for the next simulation step. Adjust aim only on
         // an owned actor tick, without starting a new walk or resetting time.
-        if (_sortie.Phase is WardenPhase.Fetching or WardenPhase.Approaching or
-            WardenPhase.Applying or WardenPhase.AwaitingApplication &&
-            !_field.CanSuppress(_target.CellIndex) && !KeepLoadedApproach())
+        if (NeedsFireTarget && !_field.CanSuppress(_target.CellIndex) && !KeepLoadedApproach())
             return Retreat(WardenResponseReason.TargetGone, "Fire no longer burning");
+
         _sortie.Advance(deltaTimeInHours);
-        if (_sortie.HoursInPhase > 2) return Finish(WardenResponseReason.TimedOut, "Response timed out; water retained");
-        if (_needsReturnRoute) { _needsReturnRoute = false; return Retreat(ResponseReason, "Replanning return route"); }
-        if (_restoreWalk)
+        if (_sortie.HoursInPhase > 2)
+            return Finish(WardenResponseReason.TimedOut, "Response timed out; water retained");
+        if (_needsReturnRoute)
         {
-            // Walker.Load or native PostLoad navigation may have restored a destination after Load.
-            // Stop coherently now that the world is ready; waiting for a paused mover would never finish.
-            _movement.Stop();
-            _restoreWalk = false;
-            if (_sortie.Phase is WardenPhase.Fetching or WardenPhase.Approaching or WardenPhase.Returning)
-                if (!LaunchWalk(_route.End)) return Retreat(WardenResponseReason.UnsafeRoute, "Saved route no longer safe");
+            _needsReturnRoute = false;
+            return Retreat(ResponseReason, "Replanning return route");
         }
-        if (_sortie.Phase == WardenPhase.Retargeting) return ContinueAfterFoam();
-        if (_sortie.Phase is WardenPhase.Applying or WardenPhase.AwaitingApplication)
+        if (_restoreWalk && !RestoreWalk())
+            return Retreat(WardenResponseReason.UnsafeRoute, "Saved route no longer safe");
+
+        return _sortie.Phase switch
         {
-            if (!CanSpray(out _)) return Retreat(WardenResponseReason.TargetUnavailable, "Target no longer eligible");
-            Status = _sortie.AwaitingApplication ? "Applying water" : "Preparing spray";
-            return ExecutorStatus.Running;
-        }
-        // Regenerate on field changes, then inspect the path Walker actually installed (including its prefix).
+            WardenPhase.Retargeting => ContinueAfterFoam(),
+            WardenPhase.Applying or WardenPhase.AwaitingApplication => WaitForSpray(),
+            _ => FollowRoute(deltaTimeInHours)
+        };
+    }
+
+    // Movement and spray preparation can run on different ticks. Check
+    // the assignment again before offering any water to the simulator.
+    private bool IsAssignedToActiveStation =>
+        _station is not null && _station && _station.Operational && _station.Enabled &&
+        _worker.Employed && _worker.Workplace == _station.Workplace;
+
+    private bool NeedsFireTarget => _sortie.Phase is WardenPhase.Fetching or WardenPhase.Approaching
+        or WardenPhase.Applying or WardenPhase.AwaitingApplication;
+
+    private FireWalkMode CurrentWalkMode() => _sortie.Phase switch
+    {
+        WardenPhase.Fetching or WardenPhase.Approaching => FireWalkMode.Outbound,
+        WardenPhase.Returning => FireWalkMode.Escape,
+        _ => FireWalkMode.Ignore
+    };
+
+    private bool RestoreWalk()
+    {
+        // Native load may restore a paused path even for a stationary worker.
+        // Stop it before deciding whether this phase needs a fresh route.
+        _movement.Stop();
+        _restoreWalk = false;
+        return CurrentWalkMode() == FireWalkMode.Ignore || LaunchWalk(_route.End);
+    }
+
+    private ExecutorStatus WaitForSpray()
+    {
+        if (!CanSpray(out _)) return Retreat(WardenResponseReason.TargetUnavailable, "Target no longer eligible");
+        Status = _sortie.AwaitingApplication ? "Applying water" : "Preparing spray";
+        return ExecutorStatus.Running;
+    }
+
+    private ExecutorStatus FollowRoute(float hours)
+    {
         if (!_movement.RefreshIfNeeded()) return RerouteOrRetreat();
-        var walkStatus = _movement.Tick(deltaTimeInHours);
-        if (walkStatus == ExecutorStatus.Running) return ExecutorStatus.Running;
+        var walkStatus = _movement.Tick(hours);
+        if (walkStatus == ExecutorStatus.Running) return walkStatus;
+        if (_route.Via.HasValue) return ContinueAtWaypoint(walkStatus);
+
+        // The nozzle must reach the firing position. A station visit can
+        // use the worker's navigation access at the building entrance.
         bool approaching = _sortie.Phase == WardenPhase.Approaching;
-        if (_route.Via.HasValue)
-        {
-            if (walkStatus == ExecutorStatus.Failure || !_field.AtSafeEndpoint(Transform.position, _route.Current))
-                return Retreat(WardenResponseReason.Interrupted, "Did not reach safe waypoint");
-            _movement.Stop();
-            _route = _route.Next();
-            if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), _route.Current))
-                return RerouteOrRetreat();
-            return _movement.Launch(_route.Current) ? ExecutorStatus.Running :
-                Retreat(WardenResponseReason.UnsafeRoute, "Approach interrupted");
-        }
         bool arrived = approaching ? _field.AtSafeEndpoint(Transform.position, _target.Approach) : At(_route.End);
         if (walkStatus == ExecutorStatus.Failure || !arrived)
         {
@@ -270,21 +296,49 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
             }
             return Retreat(WardenResponseReason.Interrupted, "Route interrupted before arrival");
         }
-        if (_sortie.Phase == WardenPhase.Fetching)
+
+        if (_sortie.Phase == WardenPhase.Fetching) return FillAtStation();
+        if (approaching)
         {
-            if (_station is null || !_route.IsFinalAccess(_station.Access.Accesses))
-                return Retreat(WardenResponseReason.NoAccess, "Station entrance changed");
-            if (!_equipment.TryFill(_station.Inventory, _reserver)) return Retreat(WardenResponseReason.NoWater, "Reserved water unavailable");
-            _sortie.Filled();
-            if (!LaunchWalk(_target.Approach)) return Retreat(WardenResponseReason.UnsafeRoute, "Fire approach became unsafe");
-            Status = "Carrying water to fire";
+            _sortie.Arrived(arrived);
             return ExecutorStatus.Running;
         }
-        if (approaching)
-        { _sortie.Arrived(arrived); return ExecutorStatus.Running; }
+        return FinishReturn();
+    }
+
+    private ExecutorStatus ContinueAtWaypoint(ExecutorStatus walkStatus)
+    {
+        if (walkStatus == ExecutorStatus.Failure || !_field.AtSafeEndpoint(Transform.position, _route.Current))
+            return Retreat(WardenResponseReason.Interrupted, "Did not reach safe waypoint");
+        _movement.Stop();
+        _route = _route.Next();
+        if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), _route.Current))
+            return RerouteOrRetreat();
+        return _movement.Launch(_route.Current) ? ExecutorStatus.Running :
+            Retreat(WardenResponseReason.UnsafeRoute, "Approach interrupted");
+    }
+
+    private ExecutorStatus FillAtStation()
+    {
+        if (_station is null || !_route.IsFinalAccess(_station.Access.Accesses))
+            return Retreat(WardenResponseReason.NoAccess, "Station entrance changed");
+        if (!_equipment.TryFill(_station.Inventory, _reserver))
+            return Retreat(WardenResponseReason.NoWater, "Reserved water unavailable");
+
+        _sortie.Filled();
+        if (!LaunchWalk(_target.Approach))
+            return Retreat(WardenResponseReason.UnsafeRoute, "Fire approach became unsafe");
+        Status = "Carrying water to fire";
+        return ExecutorStatus.Running;
+    }
+
+    private ExecutorStatus FinishReturn()
+    {
         if (_station is not null && _station && _route.IsFinalAccess(_station.Access.Accesses))
             _equipment.TryReturn(_station.Inventory);
-        return Finish(_equipment.Loaded ? WardenResponseReason.WaterRetained : WardenResponseReason.Complete, _equipment.Loaded ? "Water retained for next response" : "Response complete");
+        return _equipment.Loaded
+            ? Finish(WardenResponseReason.WaterRetained, "Water retained for next response")
+            : Finish(WardenResponseReason.Complete, "Response complete");
     }
 
     private bool KeepLoadedApproach()
@@ -345,9 +399,7 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         input = default;
         commit = null!;
         if (!OwnsPendingSpray || !_equipment.Loaded || !_field.Ready ||
-            _station is null || !_station || !_station.Operational || !_station.Enabled ||
-            !_worker.Employed || _worker.Workplace != _station.Workplace ||
-            _mortal.Dead || _mortal.ShouldDie || _needs.AnyNeedIsInCriticalState() ||
+            !IsAssignedToActiveStation || _mortal.Dead || _mortal.ShouldDie || _needs.AnyNeedIsInCriticalState() ||
             !CanSpray(out var target)) return false;
         input = new FireSimChange(_target.CellIndex, AddWater: 3);
         commit = PrepareDischarge(_target.CellIndex, target, _equipment.Primed);
