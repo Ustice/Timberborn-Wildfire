@@ -217,7 +217,9 @@ internal sealed class NativeFertilizerSatchelFixture : IDisposable
         Set(fixture, "<AdmissionsEnabled>k__BackingField", optIn);
         var mobilization = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.FireBellMobilization")!,
             BindingFlags.Instance | BindingFlags.NonPublic, null, new object?[6], null)!;
-        return Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior")!, fixture, mobilization)!;
+        var offers = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BrigadeOffers")!, mobilization, fixture)!;
+        return Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior")!,
+            Flags, null, [offers], null)!;
     }
 
     internal void AttachCache(params object[] components) =>
