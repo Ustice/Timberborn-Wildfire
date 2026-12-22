@@ -5299,3 +5299,21 @@ same worker held one unit and was approaching the sole untreated plot.
 Both continuations applied the dose on tick 13 of day 220, matching
 the uninterrupted trial. Each ended with the four marks intact, four
 treated plots, empty satchels and all 41 units of ash accounted for.
+
+### December 22 · Choosing damage targets on a restored settlement
+
+Use a development build on the Iron Teeth night save from the Warden
+shift replay. At elapsed steps 115, 122 and 129, run `qa-delta-stimulus`
+with `crop`, `storage` and `building` respectively. Select the first
+kohlrabi in entity ID order for the crop. Switch back to the station
+for the other commands. Each probe should prime one cell and spend
+fuel on a later step.
+
+Before and after the selector refactor, the probes chose the same
+kohlrabi, large warehouse and large power wheel. All three receipts,
+three fuel decreases and 97 Warden movement samples matched. Wildfire
+save data matched byte for byte at steps 61 and 135. At step 145 the
+farmers had replanted one kohlrabi. Timberborn gave it a different ID
+in each run. Its position, growth and all other components matched.
+Accounting for that ID and its position in the sorted ownership tables
+explained the entire difference in the Wildfire data.

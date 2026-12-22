@@ -44,6 +44,31 @@ public sealed partial class TimberbornQaCommandBridgeTests
     }
 
     [Theory]
+    [InlineData("storage", 4)]
+    [InlineData("building", 7)]
+    [InlineData("district-center", 1)]
+    public void StorageAndOrdinaryBuildingsHaveDistinctProbePriorities(string selector, int expectedCell)
+    {
+        var simulator = new RecordingFireSimulator(width: 4, height: 3, depth: 1);
+        using var fire = CreateInitializedFireSystem(simulator);
+        var targets = new[]
+        {
+            Structure("a", "MediumTank", 0, 0),
+            Structure("b", "LargeWarehouse", 14, 4),
+            Structure("c", "DistrictCenter", 1, 1),
+            Structure("d", "LargePowerWheel", 9, 7),
+        }.ToDictionary(state => state.TargetKey);
+
+        var result = fire.Qa.QueueQaDeltaStimulus(selector, targets);
+
+        Assert.Equal(expectedCell, result.CellIndex);
+        Assert.Equal(expectedCell, Assert.Single(simulator.RegisteredChanges).CellIndex);
+
+        static TimberbornBurnDamageTargetState Structure(string id, string spec, int capacity, int cell) =>
+            CreateBurnDamageState(id, spec, TimberbornBurnDamageTargetKind.Structure, 10, 3, capacity, 0, [cell]);
+    }
+
+    [Theory]
     [InlineData(TimberbornQaFieldTargetSelectors.Default, false, 7, null)]
     [InlineData("crop", false, 7, "a")]
     [InlineData(TimberbornQaFieldTargetSelectors.Default, true, 14, null)]

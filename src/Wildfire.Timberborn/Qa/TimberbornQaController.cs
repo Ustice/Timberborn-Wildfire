@@ -1,4 +1,5 @@
 using Wildfire.Core;
+using Selectors = Wildfire.Timberborn.Qa.TimberbornQaFieldTargetSelectors;
 using static Wildfire.Timberborn.Qa.TimberbornQaStimulusValues;
 using static Wildfire.Timberborn.Qa.TimberbornQaTargetSelector;
 
@@ -58,7 +59,7 @@ public sealed class TimberbornQaController
     }
 
     public TimberbornQaDeltaStimulusResult QueueQaDeltaStimulus(
-        string targetSelector = TimberbornQaFieldTargetSelectors.Default,
+        string targetSelector = Selectors.Default,
         IReadOnlyDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>? burnDamageTargets = null,
         ITimberbornExplosiveInfrastructureTargetApi? explosiveInfrastructureTargetApi = null,
         ITimberbornDetonatorFireSafetyTargetApi? detonatorFireSafetyTargetApi = null,
@@ -67,157 +68,52 @@ public sealed class TimberbornQaController
         TimberbornBeaverFieldExposureQaTarget? beaverExposureTarget = null)
     {
         FireGrid grid = _world.RequireInitializedGrid();
-        string normalizedSelector = TimberbornQaFieldTargetSelectors.Normalize(targetSelector);
-        if (normalizedSelector is TimberbornQaFieldTargetSelectors.BeaverExposure or
-            TimberbornQaFieldTargetSelectors.ToxicBeaverExposure)
-        {
-            return RegisterSustainedBeaverExposureDeltaStimulus(grid, normalizedSelector, beaverExposureTarget);
-        }
+        string selector = Selectors.Normalize(targetSelector);
+        if (selector is Selectors.BeaverExposure or Selectors.ToxicBeaverExposure)
+            return RegisterSustainedBeaverExposureDeltaStimulus(grid, selector, beaverExposureTarget);
 
-        if (normalizedSelector is TimberbornQaFieldTargetSelectors.Crop or TimberbornQaFieldTargetSelectors.Bush &&
-            burnDamageTargets is not null)
+        // Explicit crop and bush probes spend fuel on a registered owner.
+        // The default instead holds heat on a cell, even without an owner.
+        if (selector is Selectors.Crop or Selectors.Bush && burnDamageTargets is not null)
         {
-            TimberbornQaBurnDamageProbeTarget target = _targets.FindCropBurnDamageProbeTarget(
-                grid,
-                normalizedSelector,
-                burnDamageTargets,
-                selectedCropTarget);
-            int queuedChangeCount = RegisterBurnDamageProbe(target, "qa_crop_burn_damage_stimulus");
-            TimberbornCropBurnTargetRegistrationSummary cropSummary =
-                TimberbornCropBurnTargetClassifier.SummarizeRegisteredTargets(burnDamageTargets.Values);
-
-            return new TimberbornQaDeltaStimulusResult(
-                normalizedSelector,
-                target.FieldTarget.CellIndex,
-                target.FieldTarget.X,
-                target.FieldTarget.Y,
-                target.FieldTarget.Z,
-                target.FieldTarget.MaterialClass,
-                target.FieldTarget.CompanionTargetId,
-                target.FieldTarget.InitialCell,
-                QaIgnitionHeat,
-                QueuedHeatChangeCount: queuedChangeCount,
-                BurnDamageTargetKey: target.State.TargetKey.StableId,
-                BurnDamageSpecId: target.State.SpecId,
-                BurnDamageTargetKind: target.State.TargetKind,
-                BurnDamageRemainingCapacity: target.State.RemainingCapacity,
-                BurnDamageProbeFuel: target.ProbeFuel,
-                BurnDamageSpendFuel: target.SpendFuel,
-                TargetSource: selectedCropTarget?.TargetSource ?? "registered_crop_target",
-                RegisteredBurnDamageTargetCount: burnDamageTargets.Count,
-                RegisteredCropBurnTargetCount: cropSummary.TargetCount,
-                RegisteredCropBurnOwnedCellCount: cropSummary.OwnedCellCount);
-        }
-
-        if (normalizedSelector is TimberbornQaFieldTargetSelectors.Default or TimberbornQaFieldTargetSelectors.Crop)
-        {
-            CropExposureTarget? cropTarget =
-                FindCropDeltaStimulusTarget(grid, burnDamageTargets, selectedCropTarget);
-            if (cropTarget is not null)
+            var crop = _targets.FindCropBurnDamageProbeTarget(grid, selector, burnDamageTargets, selectedCropTarget);
+            var receipt = RegisterBurnDamageProbe(selector, crop, "qa_crop_burn_damage_stimulus");
+            var summary = TimberbornCropBurnTargetClassifier.SummarizeRegisteredTargets(burnDamageTargets.Values);
+            return receipt with
             {
-                return RegisterSustainedCropDeltaStimulus(grid, normalizedSelector, cropTarget);
-            }
+                TargetSource = selectedCropTarget?.TargetSource ?? "registered_crop_target",
+                RegisteredBurnDamageTargetCount = burnDamageTargets.Count,
+                RegisteredCropBurnTargetCount = summary.TargetCount,
+                RegisteredCropBurnOwnedCellCount = summary.OwnedCellCount,
+            };
         }
 
-        if (TimberbornQaFieldTargetSelectors.IsDirectConsequenceTargetSelector(normalizedSelector))
-        {
-            TimberbornQaDirectConsequenceTarget target = _targets.FindDirectConsequenceTarget(
-                grid,
-                normalizedSelector,
-                explosiveInfrastructureTargetApi,
-                detonatorFireSafetyTargetApi,
-                tunnelFireTargetApi);
-            int queuedChangeCount = RegisterDirectConsequenceTargetProbe(target, "qa_direct_consequence_target_stimulus");
+        if (selector is Selectors.Default or Selectors.Crop &&
+            FindCropDeltaStimulusTarget(grid, burnDamageTargets, selectedCropTarget) is { } exposure)
+            return RegisterSustainedCropDeltaStimulus(grid, selector, exposure);
 
-            return new TimberbornQaDeltaStimulusResult(
-                normalizedSelector,
-                target.CellIndex,
-                target.X,
-                target.Y,
-                target.Z,
-                WildfireMaterialClass.Infrastructure,
-                CompanionTargetId: 0,
-                target.InitialCell,
-                QaIgnitionHeat,
-                QueuedHeatChangeCount: queuedChangeCount,
-                DirectTargetKind: target.Kind,
-                DirectTargetStableId: target.StableId,
-                DirectTargetScannedCellCount: target.ScannedCellCount);
+        if (Selectors.IsDirectConsequenceTargetSelector(selector))
+        {
+            var placed = _targets.FindDirectConsequenceTarget(grid, selector,
+                explosiveInfrastructureTargetApi, detonatorFireSafetyTargetApi, tunnelFireTargetApi);
+            return RegisterDirectConsequenceTargetProbe(placed);
         }
 
-        if (TimberbornQaFieldTargetSelectors.IsBurnDamageProbeSelector(normalizedSelector))
+        if (Selectors.IsBurnDamageProbeSelector(selector))
         {
-            TimberbornQaBurnDamageProbeTarget target = _targets.FindBurnDamageProbeTarget(
-                grid,
-                normalizedSelector,
-                burnDamageTargets);
-            int queuedChangeCount = RegisterBurnDamageProbe(target, "qa_burn_damage_stimulus");
-
-            return new TimberbornQaDeltaStimulusResult(
-                normalizedSelector,
-                target.FieldTarget.CellIndex,
-                target.FieldTarget.X,
-                target.FieldTarget.Y,
-                target.FieldTarget.Z,
-                target.FieldTarget.MaterialClass,
-                target.FieldTarget.CompanionTargetId,
-                target.FieldTarget.InitialCell,
-                QaIgnitionHeat,
-                QueuedHeatChangeCount: queuedChangeCount,
-                BurnDamageTargetKey: target.State.TargetKey.StableId,
-                BurnDamageSpecId: target.State.SpecId,
-                BurnDamageTargetKind: target.State.TargetKind,
-                BurnDamageRemainingCapacity: target.State.RemainingCapacity,
-                BurnDamageProbeFuel: target.ProbeFuel,
-                BurnDamageSpendFuel: target.SpendFuel);
+            var owner = _targets.FindBurnDamageProbeTarget(grid, selector, burnDamageTargets);
+            return RegisterBurnDamageProbe(selector, owner, "qa_burn_damage_stimulus");
         }
 
-        if (normalizedSelector == TimberbornQaFieldTargetSelectors.TaintedAsh)
-        {
-            return QueueTaintedAshDeltaStimulus(normalizedSelector);
-        }
+        if (selector == Selectors.TaintedAsh) return QueueTaintedAshDeltaStimulus(selector);
 
-        TimberbornImportedFieldTarget ignitionTarget = normalizedSelector switch
-        {
-            TimberbornQaFieldTargetSelectors.CenterTree => _targets.FindImportedTarget(
-                candidate => IsBurnableImportedTarget(candidate) &&
-                    candidate.MaterialClass == WildfireMaterialClass.Tree,
-                OrderByCenterDistance(grid),
-                $"No imported center tree field target was found for QA delta stimulus selector '{normalizedSelector}'."),
-            TimberbornQaFieldTargetSelectors.ContaminatedTree => _targets.FindImportedTarget(
-                candidate => IsBurnableImportedTarget(candidate) &&
-                    candidate.MaterialClass == WildfireMaterialClass.Tree &&
-                    candidate.SoilContamination > 0,
-                OrderByDescendingSoilContamination(),
-                $"No imported contaminated tree field target was found for QA delta stimulus selector '{normalizedSelector}'."),
-            _ => _targets.FindImportedTarget(
-                candidate => IsBurnableImportedTarget(candidate) &&
-                    TimberbornQaFieldTargetSelectors.Matches(candidate.MaterialClass, normalizedSelector),
-                $"No imported burnable field target was found for QA delta stimulus selector '{normalizedSelector}'."),
-        };
-        int queuedHeatChangeCount = RegisterIgnitionCluster(grid, ignitionTarget.CellIndex, "qa_delta_stimulus",
-            forceBurn: normalizedSelector == TimberbornQaFieldTargetSelectors.ContaminatedTree);
-
-        return new TimberbornQaDeltaStimulusResult(
-            normalizedSelector,
-            ignitionTarget.CellIndex,
-            ignitionTarget.X,
-            ignitionTarget.Y,
-            ignitionTarget.Z,
-            ignitionTarget.MaterialClass,
-            ignitionTarget.CompanionTargetId,
-            ignitionTarget.InitialCell,
-            QaIgnitionHeat,
-            QueuedHeatChangeCount: queuedHeatChangeCount);
+        var ignitionTarget = _targets.FindIgnitionTarget(grid, selector);
+        return RegisterIgnitionCluster(grid, selector, ignitionTarget, "qa_delta_stimulus");
     }
 
-    private TimberbornQaDeltaStimulusResult QueueTaintedAshDeltaStimulus(string normalizedSelector)
+    private TimberbornQaDeltaStimulusResult QueueTaintedAshDeltaStimulus(string selector)
     {
-        TimberbornImportedFieldTarget target = _targets.FindImportedTarget(
-            candidate => IsBurnableImportedTarget(candidate) &&
-                TimberbornQaFieldTargetSelectors.Matches(candidate.MaterialClass, normalizedSelector),
-            OrderByDescendingSoilContamination(),
-            $"No imported burnable field target was found for QA tainted ash selector '{normalizedSelector}'.");
+        var target = _targets.FindTaintedAshTarget(selector);
         _world.RegisterChange(
             new FireSimChange(
                 CellIndex: target.CellIndex,
@@ -226,7 +122,7 @@ public sealed class TimberbornQaController
             "qa_tainted_ash_stimulus");
 
         return new TimberbornQaDeltaStimulusResult(
-            normalizedSelector,
+            selector,
             target.CellIndex,
             target.X,
             target.Y,
@@ -250,27 +146,15 @@ public sealed class TimberbornQaController
             throw new ArgumentNullException(nameof(targetProvider));
         }
 
-        TimberbornImportedFieldTarget target =
-            targetProvider.FindSelectedTreeTarget(_world.RequireInitializedGrid(), _world.ImportedTargets);
+        var grid = _world.RequireInitializedGrid();
+        var target = targetProvider.FindSelectedTreeTarget(grid, _world.ImportedTargets);
         if (!IsBurnableImportedTarget(target) || target.MaterialClass != WildfireMaterialClass.Tree)
         {
             throw new InvalidOperationException(
                 "The selected Timberborn entity did not resolve to a burnable imported tree field target.");
         }
 
-        int queuedHeatChangeCount = RegisterIgnitionCluster(_world.RequireInitializedGrid(), target.CellIndex, "qa_selected_tree_delta_stimulus");
-
-        return new TimberbornQaDeltaStimulusResult(
-            TimberbornQaFieldTargetSelectors.SelectedTree,
-            target.CellIndex,
-            target.X,
-            target.Y,
-            target.Z,
-            target.MaterialClass,
-            target.CompanionTargetId,
-            target.InitialCell,
-            QaIgnitionHeat,
-            QueuedHeatChangeCount: queuedHeatChangeCount);
+        return RegisterIgnitionCluster(grid, Selectors.SelectedTree, target, "qa_selected_tree_delta_stimulus");
     }
 
     public TimberbornQaBuildingBurnoutStimulusResult QueueBuildingBurnoutQaStimulus(
@@ -297,20 +181,17 @@ public sealed class TimberbornQaController
     }
 
     public TimberbornQaWaterSuppressionStimulusResult QueueWaterSuppressionQaStimulus(
-        string targetSelector = TimberbornQaFieldTargetSelectors.Default)
+        string targetSelector = Selectors.Default)
     {
         _ = _world.RequireInitializedGrid();
-        string normalizedSelector = TimberbornQaFieldTargetSelectors.Normalize(targetSelector);
-        TimberbornImportedFieldTarget target = _targets.FindImportedTarget(
-            candidate => IsWaterSuppressionTarget(candidate, normalizedSelector) &&
-                PackedCell.Water(candidate.InitialCell) < QaWaterSuppressionWater,
-            $"No imported burnable field target without maximum water was found for QA water suppression selector '{normalizedSelector}'.");
+        string selector = Selectors.Normalize(targetSelector);
+        var target = _targets.FindWaterSuppressionTarget(selector);
         _world.RegisterChange(
             new FireSimChange(CellIndex: target.CellIndex, SetWater: QaWaterSuppressionWater),
             "qa_water_suppression");
 
         return new TimberbornQaWaterSuppressionStimulusResult(
-            normalizedSelector,
+            selector,
             target.CellIndex,
             target.X,
             target.Y,
@@ -330,13 +211,7 @@ public sealed class TimberbornQaController
     {
         _ = _world.RequireInitializedGrid();
         string normalizedTarget = TimberbornQaAshWaterStimulusTargets.Normalize(target);
-        TimberbornImportedFieldTarget selectedTarget = _targets.FindImportedTarget(
-            candidate => IsBurnableImportedTarget(candidate) &&
-                PackedCell.Water(candidate.InitialCell) < QaWaterSuppressionWater,
-            normalizedTarget == TimberbornQaAshWaterStimulusTargets.Tainted
-                ? OrderByDescendingSoilContamination()
-                : static targets => targets.OrderBy(static target => target.CellIndex),
-            $"No imported burnable field target without maximum water was found for QA ash-water target '{normalizedTarget}'.");
+        var selectedTarget = _targets.FindAshWaterTarget(normalizedTarget);
         byte ashContamination = normalizedTarget == TimberbornQaAshWaterStimulusTargets.Tainted
             ? QaTaintedAshContamination
             : (byte)0;
@@ -377,7 +252,7 @@ public sealed class TimberbornQaController
     }
 
     private TimberbornQaDeltaStimulusResult RegisterSustainedCropDeltaStimulus(
-        FireGrid grid, string normalizedSelector, CropExposureTarget target)
+        FireGrid grid, string selector, CropExposureTarget target)
     {
         var (x, y, z) = grid.FromIndex(target.CellIndex);
         var cycle = _exposure.Start(new(
@@ -387,7 +262,7 @@ public sealed class TimberbornQaController
             QaDeltaStimulusSustainedHeatCycleCount));
 
         return new TimberbornQaDeltaStimulusResult(
-            normalizedSelector,
+            selector,
             target.CellIndex, x, y, z,
             WildfireMaterialClass.Crop,
             CompanionTargetId: 0,
@@ -407,7 +282,7 @@ public sealed class TimberbornQaController
 
     private TimberbornQaDeltaStimulusResult RegisterSustainedBeaverExposureDeltaStimulus(
         FireGrid grid,
-        string normalizedSelector,
+        string selector,
         TimberbornBeaverFieldExposureQaTarget? target)
     {
         if (target is not { Beaver: { } beaver, CellIndex: int cellIndex })
@@ -422,7 +297,7 @@ public sealed class TimberbornQaController
             .Where(imported => imported.CellIndex == cellIndex)
             .Select(imported => (TimberbornImportedFieldTarget?)imported)
             .FirstOrDefault();
-        bool queueToxicSmoke = normalizedSelector == TimberbornQaFieldTargetSelectors.ToxicBeaverExposure;
+        bool queueToxicSmoke = selector == Selectors.ToxicBeaverExposure;
         var cycle = _exposure.Start(new(
             cellIndex,
             x,
@@ -440,7 +315,7 @@ public sealed class TimberbornQaController
             : 0;
 
         return new TimberbornQaDeltaStimulusResult(
-            normalizedSelector,
+            selector,
             cellIndex,
             x,
             y,
@@ -469,9 +344,11 @@ public sealed class TimberbornQaController
             QueuedSmokeChangeCount: queueToxicSmoke ? queuedCellCount : null);
     }
 
-    private int RegisterIgnitionCluster(FireGrid grid, int centerCellIndex, string source, bool forceBurn = false)
+    private TimberbornQaDeltaStimulusResult RegisterIgnitionCluster(
+        FireGrid grid, string selector, TimberbornImportedFieldTarget target, string source)
     {
-        var (x, y, z) = grid.FromIndex(centerCellIndex);
+        bool forceBurn = selector == Selectors.ContaminatedTree;
+        var (x, y, z) = grid.FromIndex(target.CellIndex);
         int radius = forceBurn ? 1 : 2;
         var changes = _world.ImportedTargets
             .Where(IsBurnableImportedTarget)
@@ -493,10 +370,13 @@ public sealed class TimberbornQaController
         foreach (var change in changes) _world.RegisterChange(change, source, shouldLog: false);
         _ignition.Start(changes, source);
         _world.LogRegisteredChanges(source, changes.Length);
-        return changes.Length;
+        return new(selector, target.CellIndex, target.X, target.Y, target.Z,
+            target.MaterialClass, target.CompanionTargetId, target.InitialCell,
+            QaIgnitionHeat, QueuedHeatChangeCount: changes.Length);
     }
 
-    private int RegisterBurnDamageProbe(TimberbornQaBurnDamageProbeTarget target, string source)
+    private TimberbornQaDeltaStimulusResult RegisterBurnDamageProbe(
+        string selector, TimberbornQaBurnDamageProbeTarget target, string source)
     {
         FireSimChange primeChange = new(
             CellIndex: target.FieldTarget.CellIndex,
@@ -517,11 +397,21 @@ public sealed class TimberbornQaController
             $"spend_fuel={target.SpendFuel} " +
             "scheduled_changes=1");
 
-        return 2;
+        var field = target.FieldTarget;
+        return new(selector, field.CellIndex, field.X, field.Y, field.Z,
+            field.MaterialClass, field.CompanionTargetId, field.InitialCell,
+            QaIgnitionHeat, QueuedHeatChangeCount: 2,
+            BurnDamageTargetKey: target.State.TargetKey.StableId,
+            BurnDamageSpecId: target.State.SpecId,
+            BurnDamageTargetKind: target.State.TargetKind,
+            BurnDamageRemainingCapacity: target.State.RemainingCapacity,
+            BurnDamageProbeFuel: target.ProbeFuel,
+            BurnDamageSpendFuel: target.SpendFuel);
     }
 
-    private int RegisterDirectConsequenceTargetProbe(TimberbornQaDirectConsequenceTarget target, string source)
+    private TimberbornQaDeltaStimulusResult RegisterDirectConsequenceTargetProbe(TimberbornQaDirectConsequenceTarget target)
     {
+        const string source = "qa_direct_consequence_target_stimulus";
         FireSimChange primeChange = new(
             CellIndex: target.CellIndex,
             SetFuel: QaIgnitionFuel,
@@ -537,7 +427,12 @@ public sealed class TimberbornQaController
             $"scanned_cells={target.ScannedCellCount} " +
             "scheduled_changes=1");
 
-        return 2;
+        return new(target.Kind, target.CellIndex, target.X, target.Y, target.Z,
+            WildfireMaterialClass.Infrastructure, CompanionTargetId: 0, target.InitialCell,
+            QaIgnitionHeat, QueuedHeatChangeCount: 2,
+            DirectTargetKind: target.Kind,
+            DirectTargetStableId: target.StableId,
+            DirectTargetScannedCellCount: target.ScannedCellCount);
     }
 
     private void ScheduleFuelSpend(string source, FireSimChange initial, byte remainingFuel)
