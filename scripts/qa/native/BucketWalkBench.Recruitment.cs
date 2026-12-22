@@ -26,6 +26,9 @@ internal sealed partial class BucketWalkBench
         tank.Walk(1);
         CheckBank(.9f, 3);
         CheckBank(.3f, 1);
+        // One shore pickup leaves four workplaces without a bank.
+        // Tank backup must wait while that single shore call is pending.
+        CheckBank(.3f, 1, backup: true);
         SmokeCrossing(false);
         SmokeCrossing(true);
     }
@@ -84,15 +87,18 @@ internal sealed partial class BucketWalkBench
             "The Fire Bell did not send help via the tank on the side road");
     }
 
-    private static void CheckBank(float depth, int calls)
+    private static void CheckBank(float depth, int calls, bool backup = false)
     {
         using var pond = new WaterBench(depth, 0);
-        using var shore = new BucketWalkBench(pond: pond, competing: calls);
+        using var shore = new BucketWalkBench(pond: pond, competing: calls, backup: backup);
+        Require(shore.actor.PendingTank == null, "A shore volunteer was sent to the tank");
         shore.ReachSupply();
         pond.CompleteDemand();
         pond.CompleteDemand();
         Require(shore.actor.SelectedBucketDuty == BucketDuty.Deliver && Mathf.Approximately(pond.RemainingWater, depth - .2f),
             "Wrong shore debit after the next workplace answered");
+        if (backup) Require(shore.tank.UnreservedAmountInStock("Water") == 30,
+            "Shore pickup consumed or reserved drinking water");
         shore.Walk(1);
     }
 
@@ -136,7 +142,7 @@ internal sealed partial class BucketWalkBench
                 workplaces.Add(jobs);
                 Set(jobs, "_assignedWorkers", new List<Worker> { Working(jobs) });
             }
-            if (tank != null)
+            if (dryShore != null)
                 Set(ready, "_assignedWorkers", new List<Worker> { Working(ready), actor.GetComponent<Worker>() });
             original.OnEnterFinishedState();
             workplaces.Add(ready);
@@ -171,7 +177,7 @@ internal sealed partial class BucketWalkBench
             }
 
             WaitForCall();
-            if (tank != null)
+            if (dryShore != null)
             {
                 // Only the first employee's position has been checked for a
                 // tank trip. The second employee needs a fresh survey.
