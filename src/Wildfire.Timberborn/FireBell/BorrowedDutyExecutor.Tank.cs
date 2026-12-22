@@ -32,7 +32,7 @@ public sealed partial class BorrowedDutyExecutor
     }
 
     private bool SpareWater(Inventory tank, int ahead) =>
-        UsableReturnInventory(tank, requireCapacity: false) && BrigadeStorage.HasSpareWater(tank, ahead);
+        ReturnSearch.IsOpen(tank) && BrigadeStorage.HasSpareWater(tank, ahead);
 
     private bool TankReady(BorrowedWaterTrip trip)
     {

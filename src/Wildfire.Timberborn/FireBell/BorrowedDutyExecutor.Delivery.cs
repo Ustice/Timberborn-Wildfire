@@ -141,7 +141,7 @@ public sealed partial class BorrowedDutyExecutor
             // uninterrupted play, TryCollectPendingWater checks it before any
             // debit and sends the empty worker home if the store still refuses.
             if (pickup is SavedTank tank && (!ReferenceEquals(tank.Tank, storage) || !plan.Bell.AllowTankWater ||
-                !UsableReturnInventory(storage, requireCapacity: false))) return false;
+                !ReturnSearch.IsOpen(storage))) return false;
         }
         else if (!BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory)) return false;
         var donor = _donor.GetComponent<FireBrigadeWorkplace>();

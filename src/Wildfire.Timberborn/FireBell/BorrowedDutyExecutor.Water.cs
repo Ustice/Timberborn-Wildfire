@@ -67,7 +67,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     internal bool WaterOfferUsable(Workplace donor, BorrowedWaterTrip trip)
     {
         if (!CanReceiveWaterOffer(donor) || !trip.Authorized || !CanFetch(trip) || !trip.TargetUsable(_field) ||
-            !trip.FromTank && !CanPlanReturn(trip.ReturnInventory)) return false;
+            !trip.FromTank && !ReturnSearch.CanPlanReturn(trip.ReturnInventory)) return false;
         var origin = _navigator.CurrentAccessOrPosition();
         const int range = FireBellStation.ResponseRange;
         return (trip.PickupPoint - origin).sqrMagnitude <= range * range && (trip.Approach - origin).sqrMagnitude <= range * range &&
@@ -127,7 +127,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         // Match a resumed shore trip. A tank can stop accepting returns on
         // the walk or while the water task is running. Leave settled credit
         // in the intake until a volunteer with a valid destination arrives.
-        if (trip.Bell is not null && !CanPlanReturn(trip.ReturnInventory))
+        if (trip.Bell is not null && !ReturnSearch.CanPlanReturn(trip.ReturnInventory))
         {
             AbortWater("return_unavailable");
             return;
