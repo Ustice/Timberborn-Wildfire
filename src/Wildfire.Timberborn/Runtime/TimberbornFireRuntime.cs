@@ -365,7 +365,8 @@ public sealed partial class TimberbornFireRuntime :
     {
         try
         {
-            if (_nativeAshSoil is null) _taintedAshSoilPoisoningService.Apply(tick, _ashFieldService.Entries);
+            if (_nativeAshSoil is null)
+                _taintedAshSoilPoisoningService.ApplyCandidates(tick, _ashFieldService.SoilCandidates);
         }
         catch (Exception exception)
         {

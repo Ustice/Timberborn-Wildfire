@@ -1,5 +1,3 @@
-using Wildfire.Core;
-
 namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornFireRuntime
@@ -21,10 +19,8 @@ public sealed partial class TimberbornFireRuntime
         ? TimberbornTaintedAshSoilPoisoningSummary.Empty
         : _nativeAshSoil?.Summary ?? _taintedAshSoilPoisoningService.LastSummary;
 
-    internal IEnumerable<TimberbornAshFieldEntry> ReadTaintedAshSoilCandidates()
-    {
-        if (InitializationState != TimberbornRuntimeInitializationState.Ready || !IsWildfireEnabled()) yield break;
-        foreach (var entry in _ashFieldService.Entries.Values)
-            if (entry.Quality == WildfireAshQuality.Tainted && entry.Strength > 0) yield return entry;
-    }
+    internal IReadOnlyList<TimberbornTaintedAshSoilPoisoningCandidate> ReadTaintedAshSoilCandidates() =>
+        InitializationState == TimberbornRuntimeInitializationState.Ready && IsWildfireEnabled()
+            ? _ashFieldService.SoilCandidates
+            : Array.Empty<TimberbornTaintedAshSoilPoisoningCandidate>();
 }

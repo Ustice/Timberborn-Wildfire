@@ -172,11 +172,7 @@ internal sealed class SoilPatch
         Rows("Counting");
         if (strength > 0)
         {
-            var entry = Mod("Ash.TimberbornAshFieldEntry");
-            var ash = Array.CreateInstance(entry, 1);
-            var kind = Enum.Parse(Mod("Ash.TimberbornAshSourceKind"), "Tree");
-            ash.SetValue(Activator.CreateInstance(entry, _grid.ToIndex(Size / 2, Size / 2, 1),
-                WildfireAshQuality.Tainted, strength, kind, 1u, 1u, 2, 0, 0, false), 0);
+            var ash = SoilDeposits((_grid.ToIndex(Size / 2, Size / 2, 1), strength));
             var values = Call(_sourceMap, "Capture", _grid, ash, Task("Barriers"));
             var step = Activator.CreateInstance(Mod("Ash.TimberbornAshSoilSourceStep"), Flags, null,
                 [Task("Candidates"), Task("PreviousCandidates"), values, Field("SpreadingRate")], null)!;

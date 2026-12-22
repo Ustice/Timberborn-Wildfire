@@ -15,13 +15,13 @@ internal sealed class TimberbornAshSoilSourceMap
     internal TimberbornAshSoilSourceMap(MapIndexService indices, IThreadSafeColumnTerrainMap columns, float maximum) =>
         (_indices, _columns, _maximum) = (indices, columns, maximum);
 
-    internal TimberbornAshSoilSource[] Capture(FireGrid grid, IEnumerable<TimberbornAshFieldEntry> entries,
-        ReadOnlyArray<bool> barriers)
+    internal TimberbornAshSoilSource[] Capture(FireGrid grid,
+        IReadOnlyList<TimberbornTaintedAshSoilPoisoningCandidate> deposits, ReadOnlyArray<bool> barriers)
     {
         var sources = new Dictionary<int, float>();
-        foreach (var entry in entries)
+        for (int i = 0; i < deposits.Count; i++)
         {
-            if (entry.Quality != WildfireAshQuality.Tainted || entry.Strength <= 0) continue;
+            var entry = deposits[i];
             if (entry.Strength > TimberbornAshFieldService.MaxStrength)
                 throw new InvalidOperationException("Ash soil source exceeds authoritative ash capacity.");
             var (x, y, z) = grid.FromIndex(entry.CellIndex);

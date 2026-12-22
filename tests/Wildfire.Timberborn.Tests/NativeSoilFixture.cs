@@ -17,6 +17,15 @@ internal static class NativeSoilFixture
         m.Name == name && !m.IsGenericMethodDefinition && m.GetParameters().Length == args.Length).Invoke(owner, args)!;
     internal static object Field(object owner, string name) => owner.GetType().GetField(name, Flags)!.GetValue(owner)!;
 
+    internal static Array SoilDeposits(params (int Cell, int Strength)[] items)
+    {
+        var type = Mod("Ash.TimberbornTaintedAshSoilPoisoningCandidate");
+        var result = Array.CreateInstance(type, items.Length);
+        for (int i = 0; i < items.Length; i++)
+            result.SetValue(Activator.CreateInstance(type, items[i].Cell, items[i].Strength), i);
+        return result;
+    }
+
     internal static object EmptyWorld()
     {
         var version = T("Versioning.Version").GetMethod("Create")!.Invoke(null, ["1.1.2.9-2ca4f6e-xsm"]);

@@ -75,7 +75,9 @@ public sealed class TimberbornNativeAshSoil : IPostLoadableSingleton, IUnloadabl
     private TimberbornAshSoilSource[] CaptureSources(TimberbornNativeSoilTasks tasks)
     {
         if (_runtime.InitializedGrid is not { } grid) return Array.Empty<TimberbornAshSoilSource>();
-        return _sources!.Capture(grid, _runtime.ReadTaintedAshSoilCandidates(), tasks.Barriers());
+        var deposits = _runtime.ReadTaintedAshSoilCandidates();
+        return deposits.Count == 0 ? Array.Empty<TimberbornAshSoilSource>()
+            : _sources!.Capture(grid, deposits, tasks.Barriers());
     }
 
     private void StartParallelTick()
