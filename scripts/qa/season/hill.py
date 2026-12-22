@@ -114,11 +114,20 @@ def recall_opening(before, settle):
     limits = {key: 3 if key == rack else 30 for key in initial}
     require(len(initial) == 5 and all(initial[key] == 30 for key in initial if key != rack),
             "Expected four full district tanks")
+    require(opening, "Expected unused water")
     if settle:
-        require(initial[rack] == 3 and len(opening) == 1, "Expected one remaining bucket and a full bell")
+        require(initial[rack] == limits[rack], "Expected a full bell")
     else:
-        require(initial[rack] == 0 and opening, "Expected unused water and an empty bell")
+        require(0 <= initial[rack] < limits[rack], "Expected space at the bell")
     return opening, rack, initial, limits
+
+
+def check_waiting(waiting, *, recalled, free_at_bell, stores_full, settle):
+    # Each volunteer can return one bucket. At most the overflow can
+    # still be waiting after recall, and none after the follow-up reload.
+    if waiting:
+        require(not settle and stores_full and waiting <= recalled - free_at_bell,
+                "Unused water still in transit")
 
 
 def recall(trial, source, end, log, settle):
@@ -139,8 +148,8 @@ def recall(trial, source, end, log, settle):
     require(credits.keys() == opening - flow.carried.keys(), "Missing storage receipt")
     received = sum(credit.tank == rack for credit in credits.values())
     require(settle or received, "Missing bell fallback")
-    if flow.carried:
-        require(not settle and len(flow.carried) == 1 and closing == limits, "Unused water still in transit")
+    check_waiting(len(flow.carried), recalled=len(opening), free_at_bell=limits[rack] - initial[rack],
+                  stores_full=closing == limits, settle=settle)
     return dict(recovered=len(credits), bell=received, tanks=len(credits) - received, waiting=len(flow.carried))
 
 

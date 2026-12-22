@@ -1862,16 +1862,23 @@ observed carry step, verifies a delivery and checks that the warning
 clears. It also checks the brigade's water sources and returns.
 
 Run `bun scripts/qa/season/hill.ts SPRAY_ID recall` or use a `hold` trial
-as the parent. Start with four full tanks, an empty Fire Bell and unused
-water still in buckets. The observer withdraws workplace permission on
-reload and leaves the tower settings alone. The audit pairs each bucket
-debit with a one-unit credit in the same ordered record. It requires at
-least one deposit at the bell and rejects any fresh pickup or throw.
+as the parent. Start with four full tanks, space for at least one bucket
+at the Fire Bell and unused water still in buckets. The observer withdraws
+workplace permission on reload and leaves the tower settings alone.
+The audit pairs each bucket debit with a one-unit credit in the same
+ordered record. It requires at least one deposit at the bell and rejects
+any fresh pickup or throw.
 
-If one beaver still has a bucket after 80 steps and the bell and tanks
-are full, run `bun scripts/qa/season/hill.ts RECALL_ID settle`. This
-loads the saved district with volunteer duty still off. The observer
+At step 80, volunteers can still carry the excess only if the bell and
+all four tanks are full. For example, five volunteers with two spaces at
+the bell must have returned at least two buckets. Each remaining bucket
+must still belong to its original carrier.
+
+If any volunteers are still waiting, run
+`bun scripts/qa/season/hill.ts RECALL_ID settle`. This loads the saved
+district with volunteer duty still off. The observer
 leaves storage and water use to the colony for another 240 fire steps.
+Every remaining bucket must have a matching deposit by the end.
 Both commands check the opening stocks before launching Timberborn.
 
 ### Iron Teeth smoke fan

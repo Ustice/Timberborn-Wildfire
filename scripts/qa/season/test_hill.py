@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from hill import pollute, recall_opening, verify_refill_route, verify_sprays
+from hill import check_waiting, pollute, recall_opening, verify_refill_route, verify_sprays
 
 
 def spray(remaining):
@@ -9,6 +9,18 @@ def spray(remaining):
 
 def transfers(*levels):
     return "\n".join(f"HILL transfer=None water={n}" for n in levels)
+
+
+def district(bell_water, *carriers):
+    def inventory(amount):
+        return {"Storage": {"Goods": [{"Good": "Water", "Amount": amount}]}}
+
+    bell = {"Inventory:Wildfire.BucketReturns": inventory(bell_water)}
+    tank = {"Inventory:Stockpile": inventory(30)}
+    worker = {"Wildfire.BorrowedReturn": {"Assigned": True}, "Inventory:Wildfire.WardenEquipment": inventory(1)}
+    return [{"Id": "bell", "Template": "Wildfire.FireBell.Folktails", "Components": bell},
+            *({"Id": name, "Template": "BeaverAdult", "Components": worker} for name in carriers),
+            *({"Id": str(i), "Template": "SmallTank.Folktails", "Components": tank} for i in range(4))]
 
 
 class HillsideTest(TestCase):
@@ -32,21 +44,32 @@ class HillsideTest(TestCase):
             with self.assertRaises(ValueError):
                 verify_refill_route(altered, rows)
 
-    def test_resume_requires_a_loaded_worker_and_a_full_bell(self):
-        amount = {"Good": "Water", "Amount": 3}
-        bell = {"Inventory:Wildfire.BucketReturns": {"Storage": {"Goods": [amount]}}}
-        worker = {"Wildfire.BorrowedReturn": {"Assigned": True},
-                  "Inventory:Wildfire.WardenEquipment": {"Storage": {"Goods": [{"Good": "Water", "Amount": 1}]}}}
-        tank = {"Inventory:Stockpile": {"Storage": {"Goods": [{"Good": "Water", "Amount": 30}]}}}
-        entities = [{"Id": "bell", "Template": "Wildfire.FireBell.Folktails", "Components": bell},
-                    {"Id": "worker", "Template": "BeaverAdult", "Components": worker},
-                    *({"Id": str(i), "Template": "SmallTank.Folktails", "Components": tank} for i in range(4))]
-        self.assertEqual(recall_opening(entities, True)[0], {"worker"})
-        with self.assertRaisesRegex(ValueError, "empty bell"):
-            recall_opening(entities, False)
-        amount["Amount"] = 2
+    def test_recall_needs_space_and_settlement_needs_a_full_bell(self):
+        partial = district(1, "first", "second")
+        full = district(3, "first", "second")
+        self.assertEqual(recall_opening(partial, settle=False)[0], {"first", "second"})
+        self.assertEqual(recall_opening(full, settle=True)[0], {"first", "second"})
+        self.assertEqual(recall_opening(district(3, "last"), settle=True)[0], {"last"})
+        with self.assertRaisesRegex(ValueError, "space at the bell"):
+            recall_opening(full, settle=False)
         with self.assertRaisesRegex(ValueError, "full bell"):
-            recall_opening(entities, True)
+            recall_opening(partial, settle=True)
+        with self.assertRaisesRegex(ValueError, "unused water"):
+            recall_opening(district(3), settle=True)
+
+    def test_only_the_excess_can_wait_for_storage(self):
+        for workers, space in [(4, 3), (5, 2)]:
+            waiting = workers - space
+            check_waiting(waiting, recalled=workers, free_at_bell=space, stores_full=True, settle=False)
+            with self.assertRaisesRegex(ValueError, "in transit"):
+                check_waiting(waiting + 1, recalled=workers, free_at_bell=space, stores_full=True, settle=False)
+            with self.assertRaisesRegex(ValueError, "in transit"):
+                check_waiting(waiting, recalled=workers, free_at_bell=space, stores_full=False, settle=False)
+
+    def test_every_remaining_carrier_must_deposit_on_reload(self):
+        check_waiting(0, recalled=2, free_at_bell=0, stores_full=True, settle=True)
+        with self.assertRaisesRegex(ValueError, "in transit"):
+            check_waiting(1, recalled=2, free_at_bell=0, stores_full=True, settle=True)
 
     def test_lost_bank_fixture_changes_only_clean_wet_columns(self):
         header = b'{"WaterColumns":{"Array":"'
