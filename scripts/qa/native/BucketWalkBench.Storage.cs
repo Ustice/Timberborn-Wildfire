@@ -95,7 +95,7 @@ internal sealed partial class BucketWalkBench
         {
             var destination = actor.FindReturnInventory(actor.ResponseOrigin, bell);
             Require(destination == (available ? spare.Returns : null) &&
-                FireBellMobilization.HasBucketStorage(bell) == available &&
+                BrigadeStorage.HasStorageForTrip(bell) == available &&
                 CoveredWithout(Guid.NewGuid()) == available, "Inconsistent second bell storage");
         }
 

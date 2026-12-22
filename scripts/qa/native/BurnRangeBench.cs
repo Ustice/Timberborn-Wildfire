@@ -221,7 +221,7 @@ internal static class BurnRangeBench
             bell.Returns.GiveExisting(new GoodAmount("Water", FireBellStation.BrigadeLimit));
             bell.AllowTankWater = true;
             Require(stores.ActiveInventoriesWithStock("Water").Contains(bell.Returns) &&
-                !BorrowedDutyExecutor.HasSpareWater(bell.Returns, 0), "Bell became a backup tank");
+                !BrigadeStorage.HasSpareWater(bell.Returns, 0), "Bell became a backup tank");
             bell.AllowTankWater = false;
             Require(Review() == covered with { SitesWithoutBucketStorage = 1, SitesWithoutWardenWater = 2 } &&
                 Alert(0) == "Wildfire.FireAlert.NoBucketStorage" &&

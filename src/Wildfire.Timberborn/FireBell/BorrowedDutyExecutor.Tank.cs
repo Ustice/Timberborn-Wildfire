@@ -1,12 +1,8 @@
 using Timberborn.BehaviorSystem;
 using Timberborn.InventorySystem;
 using Timberborn.Navigation;
-using Timberborn.Stockpiles;
-using Timberborn.TemplateSystem;
 using UnityEngine;
-using Wildfire.Core;
 using Wildfire.Timberborn.FireResponse;
-using Wildfire.Timberborn.Mapping;
 
 namespace Wildfire.Timberborn.FireBell;
 
@@ -30,27 +26,13 @@ public sealed partial class BorrowedDutyExecutor
         {
             pending.TryGetValue(tank, out int ahead);
             if (!SpareWater(tank, ahead)) continue;
-            foreach (var access in ReturnAccesses(tank))
+            foreach (var access in BrigadeStorage.Entrances(tank))
                 if ((access - origin).sqrMagnitude <= range * range) yield return (tank, access);
         }
     }
 
     private bool SpareWater(Inventory tank, int ahead) =>
-        UsableReturnInventory(tank, requireCapacity: false) && HasSpareWater(tank, ahead);
-
-    private static bool IsTankStockpile(Inventory tank) => tank && tank.Enabled &&
-        tank.GetComponent<TemplateSpec>() is { } spec && TankContents.IsTank(spec.TemplateName) &&
-        ReferenceEquals(tank.GetComponent<Stockpile>()?.Inventory, tank);
-
-    // InputGoods lists what the tank design accepts. Clearing the player's
-    // filter leaves that list and physical water intact, but sets its limit to zero.
-    // A full tank still qualifies when a later withdrawal could make room.
-    internal static bool CanHoldReturns(Inventory tank) => IsTankStockpile(tank) &&
-        tank.PublicInput && tank.InputGoods.Contains(WardenEquipment.WaterId) &&
-        tank.LimitedAmount(WardenEquipment.WaterId) > 0;
-
-    internal static bool HasSpareWater(Inventory tank, int ahead) => IsTankStockpile(tank) &&
-        WaterPickupSearch.HasSpareBucket(tank.Capacity, tank.UnreservedAmountInStock(WardenEquipment.WaterId), ahead);
+        UsableReturnInventory(tank, requireCapacity: false) && BrigadeStorage.HasSpareWater(tank, ahead);
 
     private bool TankReady(BorrowedWaterTrip trip)
     {

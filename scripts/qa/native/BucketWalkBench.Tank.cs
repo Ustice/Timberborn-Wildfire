@@ -87,15 +87,15 @@ internal sealed partial class BucketWalkBench
             Set(filter, "_inventory", tank);
             Set(tank, "_goodDisallower", filter);
             filter.Allow("Water");
-            Require(BorrowedDutyExecutor.CanHoldReturns(tank), "Full water tank did not accept future returns");
+            Require(BrigadeStorage.AcceptsReturns(tank), "Full water tank did not accept future returns");
             CheckStorageTarget();
             filter.Disallow();
             Require(!crews.TryOffer(workplace, actor) && !actor.HasReservations &&
-                actor.FindReturnInventory(actor.ResponseOrigin, bell) == null && !FireBellMobilization.HasBucketStorage(bell),
+                actor.FindReturnInventory(actor.ResponseOrigin, bell) == null && !BrigadeStorage.HasStorageForTrip(bell),
                 "An obsolete water filter authorized the shore trip");
             bell.Returns.TakeExisting(WardenEquipment.Bucket);
             Require(actor.FindReturnInventory(actor.ResponseOrigin, bell) == bell.Returns &&
-                FireBellMobilization.HasBucketStorage(bell), "Free bell space did not restore a return route");
+                BrigadeStorage.HasStorageForTrip(bell), "Free bell space did not restore a return route");
             bell.Returns.GiveExisting(WardenEquipment.Bucket);
             Require(tank.AmountInStock("Water") == 30, "Changing filters moved water");
             filter.Allow("Water");
@@ -116,7 +116,7 @@ internal sealed partial class BucketWalkBench
             closure.SetBlocked(true);
             Require(BackupTanks.Survey(bell)?.Available == 0, "Heat-closed tank counted as available");
             Require(actor.FindReturnInventory(actor.ResponseOrigin, bell) == null &&
-                !FireBellMobilization.HasBucketStorage(bell), "Closed tank still counted for bucket storage");
+                !BrigadeStorage.HasStorageForTrip(bell), "Closed tank still counted for bucket storage");
             closure.SetBlocked(false);
             tank.ReserveStock(WardenEquipment.Bucket);
             Require(BackupTanks.Survey(bell)?.Available == 0, "Reserved drinking water counted twice");

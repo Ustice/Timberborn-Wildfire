@@ -119,7 +119,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         // then check paths from each volunteer’s actual departure point.
         var anchor = bell.Access.Accesses[0];
         if (!_targets.TryFindFireInRange(anchor, FireBellStation.ResponseRange, out var alarmCell))
-            return HasBucketStorage(bell) ? BellStandby.Watching : BellStandby.StorageFull;
+            return BrigadeStorage.HasStorageForTrip(bell) ? BellStandby.Watching : BellStandby.StorageFull;
         bell.AlarmCell = alarmCell;
         int active = _active.CountAt(bell);
         if (active >= FireBellStation.BrigadeLimit) return BellStandby.NoVolunteer;
@@ -172,9 +172,9 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         {
             if (targets?.Contains(tank.GetComponent<EntityComponent>().EntityId) == true) continue;
             pending.TryGetValue(tank, out int ahead);
-            if (!BorrowedDutyExecutor.HasSpareWater(tank, ahead) ||
-                !BorrowedDutyExecutor.OpenInDistrict(tank, district)) continue;
-            foreach (var access in BorrowedDutyExecutor.ReturnAccesses(tank))
+            if (!BrigadeStorage.HasSpareWater(tank, ahead) ||
+                !BrigadeStorage.OpenInDistrict(tank, district)) continue;
+            foreach (var access in BrigadeStorage.Entrances(tank))
                 if ((access - center).sqrMagnitude <= range * range && _field.SafePosition(access)) yield return access;
         }
     }

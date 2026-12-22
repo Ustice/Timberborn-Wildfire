@@ -1,6 +1,4 @@
-using Timberborn.BlockingSystem;
 using Timberborn.BehaviorSystem;
-using Timberborn.GameDistricts;
 using Timberborn.InventorySystem;
 using Timberborn.Navigation;
 using Timberborn.TemplateSystem;
@@ -54,13 +52,13 @@ public sealed partial class BorrowedDutyExecutor
 
         // A new trip can rely on its own bell without a district tank.
         if (UsableReturnInventory(bell.Returns, requireCapacity: true))
-            foreach (var point in ReturnAccesses(bell.Returns))
+            foreach (var point in BrigadeStorage.Entrances(bell.Returns))
                 if (_field.SafeRoute(origin, point)) return bell.Returns;
 
         // A neighboring bell with space can take a cancelled bucket even
         // when the home bell is full or its entrance cannot be reached.
-        foreach (var store in FireBellMobilization.SpareBells(_roster, _citizen.AssignedDistrict, bell.Returns))
-            foreach (var point in ReturnAccesses(store))
+        foreach (var store in BrigadeStorage.SpareBells(_roster, _citizen.AssignedDistrict, bell.Returns))
+            foreach (var point in BrigadeStorage.Entrances(store))
                 if (_field.SafeRoute(origin, point)) return store;
 
         // A full district tank can be a destination for a future return.
@@ -68,8 +66,8 @@ public sealed partial class BorrowedDutyExecutor
         // and a native reservation before it can put a bucket back.
         foreach (var tank in DistrictWaterStock())
         {
-            if (!CanHoldReturns(tank) || !UsableReturnInventory(tank, requireCapacity: false)) continue;
-            foreach (var point in ReturnAccesses(tank))
+            if (!BrigadeStorage.AcceptsReturns(tank) || !UsableReturnInventory(tank, requireCapacity: false)) continue;
+            foreach (var point in BrigadeStorage.Entrances(tank))
                 if (_field.SafeRoute(origin, point)) return tank;
         }
         return null;
@@ -81,21 +79,21 @@ public sealed partial class BorrowedDutyExecutor
 
     private bool CanPlanReturn(Inventory store) => _citizen.HasAssignedDistrict &&
         (UsableReturnInventory(store, requireCapacity: true) ||
-         CanHoldReturns(store) && UsableReturnInventory(store, requireCapacity: false) &&
+         BrigadeStorage.AcceptsReturns(store) && UsableReturnInventory(store, requireCapacity: false) &&
          DistrictWaterStock().Contains(store));
 
     private IEnumerable<(Inventory Store, Vector3 Point)> RecoveryStores(Vector3 origin, Inventory? previous)
     {
         if (previous is not null && UsableReturnInventory(previous, requireCapacity: true))
-            foreach (var point in ReturnAccesses(previous)) yield return (previous, point);
+            foreach (var point in BrigadeStorage.Entrances(previous)) yield return (previous, point);
 
         foreach (var destination in DistrictStores(origin, previous)) yield return destination;
 
         // A stranded bucket may use another surviving bell in this district.
         // A former Warden still needs ordinary district storage for the pack.
         if (_returnBehavior.ReturningTank) yield break;
-        foreach (var store in FireBellMobilization.SpareBells(_roster, _citizen.AssignedDistrict, previous))
-            foreach (var point in ReturnAccesses(store)) yield return (store, point);
+        foreach (var store in BrigadeStorage.SpareBells(_roster, _citizen.AssignedDistrict, previous))
+            foreach (var point in BrigadeStorage.Entrances(store)) yield return (store, point);
     }
 
     private IEnumerable<(Inventory Store, Vector3 Point)> DistrictStores(Vector3 origin, Inventory? previous)
@@ -106,7 +104,7 @@ public sealed partial class BorrowedDutyExecutor
             if (!ReferenceEquals(store, previous)) alternatives.Add(store);
         foreach (var candidate in alternatives
             .Where(store => UsableReturnInventory(store, requireCapacity: true))
-            .SelectMany(store => ReturnAccesses(store).Select(point => (Store: store, Point: point)))
+            .SelectMany(store => BrigadeStorage.Entrances(store).Select(point => (Store: store, Point: point)))
             .OrderBy(item => (item.Point - origin).sqrMagnitude))
             yield return candidate;
     }
@@ -115,7 +113,7 @@ public sealed partial class BorrowedDutyExecutor
     {
         if (!string.IsNullOrEmpty(_manager.RunningExecutor.Name) || !ReturnEligible || HasReservations ||
             !ReferenceEquals(inventory, _returnBehavior.ReturnDestination) ||
-            !UsableReturnInventory(inventory, requireCapacity: true) || !ReturnAccesses(inventory).Contains(route.End))
+            !UsableReturnInventory(inventory, requireCapacity: true) || !BrigadeStorage.Entrances(inventory).Contains(route.End))
             return false;
         TimberbornOwnedWalker.Verify();
         if (!_resources.WaterReturns.TryStart(this, inventory)) return false;
@@ -141,17 +139,11 @@ public sealed partial class BorrowedDutyExecutor
     // Native storage is reached at the building access. A worker inside the
     // building can have a different physical position from that entrance.
     private bool AtReturnStorage(Inventory inventory) =>
-        _returnRoute.IsFinalAccess(ReturnAccesses(inventory)) && _field.AtSafeEndpoint(ResponseOrigin, _returnRoute.End);
-
-    internal static bool OpenInDistrict(Inventory inventory, DistrictCenter district) =>
-        inventory && inventory.Enabled && inventory.GetComponent<DistrictBuilding>() is { } building &&
-        ReferenceEquals(building.District, district) &&
-        inventory.GetComponent<IInventoryValidator>() is { ValidInventory: true } &&
-        inventory.GetComponent<BlockableObject>() is { IsUnblocked: true };
+        _returnRoute.IsFinalAccess(BrigadeStorage.Entrances(inventory)) && _field.AtSafeEndpoint(ResponseOrigin, _returnRoute.End);
 
     private bool UsableReturnInventory(Inventory inventory, bool requireCapacity)
     {
-        if (ReferenceEquals(inventory, _equipment.Inventory) || !OpenInDistrict(inventory, _citizen.AssignedDistrict))
+        if (ReferenceEquals(inventory, _equipment.Inventory) || !BrigadeStorage.OpenInDistrict(inventory, _citizen.AssignedDistrict))
             return false;
         // The rack deliberately has no public input, so it cannot appear in
         // ActiveInventoriesWithCapacity. Require the exact live inventory.
@@ -161,13 +153,7 @@ public sealed partial class BorrowedDutyExecutor
             _citizen.AssignedDistrict.GetComponent<DistrictInventoryRegistry>()
                 .ActiveInventoriesWithCapacity(WardenEquipment.WaterId).Contains(inventory);
     }
-    internal static Vector3[] ReturnAccesses(Inventory inventory)
-    {
-        var accesses = new List<Accessible>();
-        inventory.GetComponents(accesses);
-        return accesses.Where(access => access.ValidAccessible && access.UnblockedSingleAccess.HasValue)
-            .Select(access => access.UnblockedSingleAccess!.Value).ToArray();
-    }
+
     private bool ExactReturnReservation() => OwnReturnCapacity() && _reserver.StockReservation.Inventory is null;
     private bool OwnReturnCapacity()
     {
@@ -202,7 +188,7 @@ public sealed partial class BorrowedDutyExecutor
         if (_returnRoute.Via.HasValue)
         {
             if (!AtWaterPoint(_returnRoute.Current) || !UsableReturnInventory(_returnInventory, requireCapacity: true) ||
-                !ReturnAccesses(_returnInventory).Contains(_returnRoute.End)) return FinishReturn();
+                !BrigadeStorage.Entrances(_returnInventory).Contains(_returnRoute.End)) return FinishReturn();
             _movement.Stop();
             _returnRoute = _returnRoute.Next();
             return LaunchReturnLeg(escaping: false) ? ExecutorStatus.Running : FinishReturn();

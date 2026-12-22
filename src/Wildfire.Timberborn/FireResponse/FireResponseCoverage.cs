@@ -86,7 +86,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
         if (staffing.Participants == 0) return Watch.NoBrigade;
         if (staffing.Staffed == 0) return Watch.NoCrew;
         // Tank settings can change while the game and the bell roster are paused.
-        return FireBellMobilization.HasBucketStorage(bell, targets) ? Watch.Keeper : Watch.NoBucketStorage;
+        return BrigadeStorage.HasStorageForTrip(bell, targets) ? Watch.Keeper : Watch.NoBucketStorage;
     }
 
     private static Watch WardenWatch(WardenStation station)

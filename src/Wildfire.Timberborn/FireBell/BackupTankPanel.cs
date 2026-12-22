@@ -25,8 +25,8 @@ internal readonly record struct BackupTanks(int Available, ClosedTank? Closed)
         ClosedTank? closed = null;
         foreach (var tank in registry.ActiveInventoriesWithStock(WardenEquipment.WaterId))
         {
-            if (!BorrowedDutyExecutor.HasSpareWater(tank, 0)) continue;
-            if (BorrowedDutyExecutor.OpenInDistrict(tank, district))
+            if (!BrigadeStorage.HasSpareWater(tank, 0)) continue;
+            if (BrigadeStorage.OpenInDistrict(tank, district))
             {
                 count++;
                 continue;
