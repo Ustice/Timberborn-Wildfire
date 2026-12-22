@@ -214,19 +214,8 @@ public sealed class TimberbornGathererPostFertileAshCollectionAdapter : ITimberb
         int reachableCells = 0;
         gatherers.ToList().ForEach(gatherer =>
         {
-            TimberbornFertileAshCollectionCandidate? candidate = candidates
-                .Select(candidate => new
-                {
-                    Candidate = candidate,
-                    Coordinates = grid.Value.FromIndex(candidate.CellIndex),
-                })
-                .Where(item => DistanceSquared(gatherer.Center, item.Coordinates) <=
-                    MaxCollectionRangeCells * MaxCollectionRangeCells)
-                .OrderBy(item => DistanceSquared(gatherer.Center, item.Coordinates))
-                .ThenBy(item => item.Candidate.CellIndex)
-                .Select(item => (TimberbornFertileAshCollectionCandidate?)item.Candidate)
-                .FirstOrDefault();
-
+            var center = gatherer.Center;
+            var candidate = Nearest(grid.Value, (center.x, center.y, center.z), candidates);
             if (!candidate.HasValue)
             {
                 return;
@@ -280,11 +269,26 @@ public sealed class TimberbornGathererPostFertileAshCollectionAdapter : ITimberb
             inventory);
     }
 
-    private static int DistanceSquared(Vector3Int first, (int X, int Y, int Z) second)
+    internal static TimberbornFertileAshCollectionCandidate? Nearest(FireGrid grid,
+        (int X, int Y, int Z) center, IReadOnlyList<TimberbornFertileAshCollectionCandidate> candidates) =>
+        candidates
+            .Select(candidate => new
+            {
+                Candidate = candidate,
+                Coordinates = grid.FromIndex(candidate.CellIndex),
+            })
+            .Where(item => DistanceSquared(center, item.Coordinates) <=
+                MaxCollectionRangeCells * MaxCollectionRangeCells)
+            .OrderBy(item => DistanceSquared(center, item.Coordinates))
+            .ThenBy(item => item.Candidate.CellIndex)
+            .Select(item => (TimberbornFertileAshCollectionCandidate?)item.Candidate)
+            .FirstOrDefault();
+
+    private static int DistanceSquared((int X, int Y, int Z) first, (int X, int Y, int Z) second)
     {
-        int dx = first.x - second.X;
-        int dy = first.y - second.Y;
-        int dz = first.z - second.Z;
+        int dx = first.X - second.X;
+        int dy = first.Y - second.Y;
+        int dz = first.Z - second.Z;
         return (dx * dx) + (dy * dy) + (dz * dz);
     }
 
