@@ -2,6 +2,20 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Ash;
 
+// The four choices that matter to ash gathering. Timberborn owns the
+// particular plant selected by the player.
+internal enum GatheringPriority { Balanced, PlantsFirst, FertileAsh, ContaminatedAsh }
+
+internal static class GatheringPriorities
+{
+    internal static WildfireAshQuality AshGrade(this GatheringPriority priority) => priority switch
+    {
+        GatheringPriority.FertileAsh => WildfireAshQuality.Fertile,
+        GatheringPriority.ContaminatedAsh => WildfireAshQuality.Tainted,
+        _ => WildfireAshQuality.None
+    };
+}
+
 // A specific ash order remains exclusive between grades. Otherwise both
 // deposits compete by distance, subject to room for the actual good.
 internal readonly record struct AshCandidates(WildfireAshQuality Priority, bool RoomForFertile, bool RoomForTainted)
@@ -16,26 +30,35 @@ internal readonly record struct AshCandidates(WildfireAshQuality Priority, bool 
         };
 }
 
+internal enum AshTurn { Search, CheckPlantsFirst, Skip }
+
 // Transient scheduling only. The executor still owns every trip and receipt.
 internal sealed class AshGatheringPolicy
 {
-    internal bool OfferPlants { get; private set; }
-    private long _miss = -1;
+    private const int RetryAfterRevisions = 6;
+    private bool _owesPlantTurn;
+    private long? _lastMiss;
 
-    internal bool ShouldSearch(bool automatic, long revision, bool plantsInRange)
+    internal AshTurn NextTurn(GatheringPriority priority, long revision)
     {
-        bool plants = OfferPlants && plantsInRange;
-        OfferPlants = false;
-        if (!automatic) return true;
-        // Avoid scanning every loose deposit on every idle worker tick.
-        return !plants && (_miss < 0 || revision < _miss || revision - _miss >= 6);
+        bool owesPlantTurn = _owesPlantTurn;
+        _owesPlantTurn = false;
+
+        if (priority.AshGrade() != WildfireAshQuality.None) return AshTurn.Search;
+        if (_lastMiss is { } miss && revision >= miss && revision - miss < RetryAfterRevisions)
+            return AshTurn.Skip;
+
+        // With PlantsFirst the native search has already declined this turn.
+        return priority == GatheringPriority.Balanced && owesPlantTurn
+            ? AshTurn.CheckPlantsFirst
+            : AshTurn.Search;
     }
 
-    internal void NoTarget(long revision) => _miss = revision;
+    internal void NoTarget(long revision) => _lastMiss = revision;
 
-    internal void Started(bool automatic)
+    internal void Started(GatheringPriority priority)
     {
-        OfferPlants = automatic;
-        _miss = -1;
+        _owesPlantTurn = priority.AshGrade() == WildfireAshQuality.None;
+        _lastMiss = null;
     }
 }

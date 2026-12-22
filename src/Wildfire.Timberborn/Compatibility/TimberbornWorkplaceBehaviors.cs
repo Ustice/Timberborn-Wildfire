@@ -4,14 +4,16 @@ using Wildfire.Timberborn.FireBell;
 
 namespace Wildfire.Timberborn.Compatibility;
 
+internal enum RoutinePosition { First, BeforeIdle }
+
 // WorkerRootBehavior accepts the first non-releasing offer. Both ash jobs
 // must yield priority while the workplace is lending a worker to the bell.
 internal static class TimberbornWorkplaceBehaviors
 {
-    internal static void PrioritizeRoutine(Workplace workplace, WorkplaceBehavior owner, bool nativeFirst = false)
+    internal static void PlaceRoutine(Workplace workplace, WorkplaceBehavior owner, RoutinePosition position)
     {
         var current = workplace.WorkplaceBehaviors;
-        int order = nativeFirst ? BeforeIdle(current, owner) : 0;
+        int order = position == RoutinePosition.BeforeIdle ? BeforeIdle(current, owner) : 0;
         if (current.Count == 0 || (order < current.Count && ReferenceEquals(current[order], owner))) return;
         if (workplace.GetComponent<BorrowedDutyWorkplaceBehavior>()?.IsArmed == true) return;
         var list = TimberbornWorkplaceList.Mutable(workplace);

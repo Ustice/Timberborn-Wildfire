@@ -17,13 +17,13 @@ internal static class AshHarvestGoods
 
     // A native plant priority still allows either grade of ash, after
     // ordinary gathering. Keep the panel and job order in agreement.
-    internal static (WildfireAshQuality Grade, bool PlantsFirst) Order(GatherablePrioritizer prioritizer) =>
+    internal static GatheringPriority Order(GatherablePrioritizer prioritizer) =>
         prioritizer.PrioritizedGatherable?.GetSpec<TemplateSpec>().TemplateName switch
         {
-            null => default,
-            TimberbornFireRuntime.FertileAshFieldGatherableTemplateName => (WildfireAshQuality.Fertile, false),
-            ContaminatedTemplate => (WildfireAshQuality.Tainted, false),
-            _ => (WildfireAshQuality.None, true)
+            null => GatheringPriority.Balanced,
+            TimberbornFireRuntime.FertileAshFieldGatherableTemplateName => GatheringPriority.FertileAsh,
+            ContaminatedTemplate => GatheringPriority.ContaminatedAsh,
+            _ => GatheringPriority.PlantsFirst
         };
 
     internal static GoodAmount Unit(WildfireAshQuality quality) => quality switch

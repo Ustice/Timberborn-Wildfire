@@ -31,30 +31,46 @@ public sealed class AshGatheringPolicyTests
     }
 
     [Fact]
-    public void NoPlantTargetsMeansAnotherAshSearchWithoutAnIdleTurn()
+    public void BalancedOffersPlantsOneTurnAfterEachAutomaticTrip()
     {
         var policy = new AshGatheringPolicy();
-        policy.Started(true);
-        Assert.True(policy.ShouldSearch(true, 10, false));
-        policy.NoTarget(10);
-        Assert.False(policy.ShouldSearch(true, 11, false));
+        Assert.Equal(AshTurn.Search, policy.NextTurn(GatheringPriority.Balanced, 0));
+        policy.Started(GatheringPriority.Balanced);
+        Assert.Equal(AshTurn.CheckPlantsFirst, policy.NextTurn(GatheringPriority.Balanced, 50));
+        Assert.Equal(AshTurn.Search, policy.NextTurn(GatheringPriority.Balanced, 50));
     }
 
     [Fact]
-    public void AutomaticAshGivesPlantsATurnAndSkipsRepeatedEmptySurveys()
+    public void PlantsFirstNeverRepeatsThePlantSearchAndConsumesThePendingTurn()
     {
         var policy = new AshGatheringPolicy();
-        Assert.True(policy.ShouldSearch(true, 0, true));
-        policy.Started(true);
-        Assert.False(policy.ShouldSearch(true, 50, true));
-        Assert.True(policy.ShouldSearch(true, 50, true));
+        policy.Started(GatheringPriority.Balanced);
+        Assert.Equal(AshTurn.Search, policy.NextTurn(GatheringPriority.PlantsFirst, 10));
+        Assert.Equal(AshTurn.Search, policy.NextTurn(GatheringPriority.Balanced, 10));
+
+        policy.Started(GatheringPriority.PlantsFirst);
+        Assert.Equal(AshTurn.CheckPlantsFirst, policy.NextTurn(GatheringPriority.Balanced, 11));
+    }
+
+    [Fact]
+    public void EmptySurveyDefersOnlyAutomaticSearchesInTheSameTimeline()
+    {
+        var policy = new AshGatheringPolicy();
         policy.NoTarget(50);
-        Assert.False(policy.ShouldSearch(true, 50, true));
-        Assert.True(policy.ShouldSearch(false, 50, true));
-        Assert.True(policy.ShouldSearch(true, 56, true));
-        policy.Started(true);
-        Assert.True(policy.ShouldSearch(false, 56, true));
-        policy.Started(false);
-        Assert.True(policy.ShouldSearch(false, 56, true));
+        Assert.Equal(AshTurn.Skip, policy.NextTurn(GatheringPriority.Balanced, 50));
+        Assert.Equal(AshTurn.Skip, policy.NextTurn(GatheringPriority.PlantsFirst, 55));
+        Assert.Equal(AshTurn.Search, policy.NextTurn(GatheringPriority.FertileAsh, 55));
+        Assert.Equal(AshTurn.Search, policy.NextTurn(GatheringPriority.ContaminatedAsh, 55));
+        Assert.Equal(AshTurn.Search, policy.NextTurn(GatheringPriority.Balanced, 56));
+        Assert.Equal(AshTurn.Search, policy.NextTurn(GatheringPriority.Balanced, 1));
+    }
+
+    [Fact]
+    public void ExplicitTripClearsTheMissWithoutForcingAPlantTurn()
+    {
+        var policy = new AshGatheringPolicy();
+        policy.NoTarget(50);
+        policy.Started(GatheringPriority.FertileAsh);
+        Assert.Equal(AshTurn.Search, policy.NextTurn(GatheringPriority.Balanced, 51));
     }
 }

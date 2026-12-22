@@ -38,8 +38,9 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
     // first. It releases immediately if no native gathering is possible.
     public void Update()
     {
-        TimberbornWorkplaceBehaviors.PrioritizeRoutine(_workplace, this,
-            nativeFirst: AshHarvestGoods.Order(_prioritizer).PlantsFirst);
+        var position = AshHarvestGoods.Order(_prioritizer) == GatheringPriority.PlantsFirst
+            ? RoutinePosition.BeforeIdle : RoutinePosition.First;
+        TimberbornWorkplaceBehaviors.PlaceRoutine(_workplace, this, position);
         // A full ash bin yields to the plant search, which may raise its
         // own warning even when ash is in range. Keep plant jobs available.
         if (_inventory is { Enabled: true, IsFull: true }) _noWork?.DeactivateStatus();
@@ -59,19 +60,24 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         if (!_runtime.IsWildfireEnabled()) return Decision.ReleaseNow();
         if (!_workplace.Enabled) return YieldToGathering("workplace_disabled");
         if (!_inventory.Enabled) return YieldToGathering("inventory_disabled");
-        var (priority, plantsFirst) = AshHarvestGoods.Order(_prioritizer);
-        bool automatic = priority == WildfireAshQuality.None;
+        var priority = AshHarvestGoods.Order(_prioritizer);
+        var grade = priority.AshGrade();
+        bool automatic = grade == WildfireAshQuality.None;
         if (automatic && !_runtime.HasAshDeposits) return Decision.ReleaseNow();
-        var candidates = new AshCandidates(priority,
+        var candidates = new AshCandidates(grade,
             _inventory.HasUnreservedCapacity(AshHarvestGoods.Unit(WildfireAshQuality.Fertile)),
             _inventory.HasUnreservedCapacity(AshHarvestGoods.Unit(WildfireAshQuality.Tainted)));
         if (!candidates.Any) return YieldToGathering("no_ash_capacity");
         long revision = _runtime.FireObservationRevision;
-        // A turn for plants with no plants in range would start the native
-        // idle wait and raise the no-work warning between two ash trips.
-        // With a plant priority the native search already declined this turn.
-        bool plants = automatic && !plantsFirst && _policy.OfferPlants && HasPlantTargets();
-        if (!_policy.ShouldSearch(automatic, revision, plants)) return Decision.ReleaseNow();
+        // Yielding to an empty plant search would start an idle walk and
+        // flash the no-work warning between two viable ash trips.
+        switch (_policy.NextTurn(priority, revision))
+        {
+            case AshTurn.Skip:
+            case AshTurn.CheckPlantsFirst when HasPlantTargets():
+                return Decision.ReleaseNow();
+        }
+
         if (Center(_block) is not { } center) return YieldToGathering("no_occupied_blocks");
         var executor = agent.GetComponent<AshHarvestExecutor>();
         var tiles = GetComponent<BuildingTerrainRange>().GetRange();
@@ -82,14 +88,14 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
                 _policy.NoTarget(revision);
                 return Decision.ReleaseNow();
             }
-            return YieldToGathering(priority == WildfireAshQuality.Fertile ? "no_clean_ash_target" : "no_contaminated_ash_target");
+            return YieldToGathering(grade == WildfireAshQuality.Fertile ? "no_clean_ash_target" : "no_contaminated_ash_target");
         }
         if (executor.TryLaunch(_workplace, _inventory, target))
         {
             // Native gathering only knows about plant searches. A reserved,
             // reachable ash job supersedes its last unsuccessful search.
             _noWork?.DeactivateStatus();
-            _policy.Started(automatic);
+            _policy.Started(priority);
             return agent.GetComponent<AshHarvestBehavior>().Own(executor);
         }
 

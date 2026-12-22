@@ -32,3 +32,22 @@ Native builders paid 20 Logs and 10 Planks for an Ironteeth Hauling Post at `(11
 `QA-Ash-HaulerConnected`, tick 1978, has gatherer output 1, warehouse 1 and the original plant's applied ash 1. In `QA-Ash-NativeHauling`, tick 2279, gatherer output is empty and the warehouse holds 2. Native haulers were the newly enabled transport mechanism; this interval verifies the ordinary transfer by endpoint inventory changes, without claiming a captured intermediate hauler cargo frame. All three units remain accounted for.
 
 Normal UI reload to `QA-Ash-HauledReload2279` retained those values, all native stockpile inventories and five hauling employees. `generic-hauling-checks.json` records the checks. The corresponding fertilizer [recovery evidence](fertilizer-native-application-live.md) distinguishes the earlier returned satchel unit from this subsequent generic transfer. Full fire-runtime equality is not claimed because newly constructed building registration still reconciles on reload.
+
+## Returning to a flag that prioritizes berries · December 21
+
+We loaded the same disposable Iron Teeth save three times on Mac Experimental.
+A gatherer was already bringing back one fertile ash. The flag prioritized
+berries and a nearby warehouse held 20 contaminated ash. We compared .167
+with two builds, first after moving the test commands out of the runtime
+and then after simplifying the gathering rules.
+
+In all three runs the native plant search preceded the ash job and the idle
+walk followed it. The gatherer delivered the ash at step 20. The flag panel
+changed from one incoming to one in stock by step 21. The final save kept
+the berry priority, 40 units of ground ash, one fertile ash at the flag,
+20 contaminated ash in storage and no unfinished ash trips.
+
+We also compared status, readiness and two ash cell queries at steps 2 and
+25. The eight replies matched byte for byte. This checks a delivery across
+reload. The [native order tests](../../tests/Wildfire.Timberborn.Tests/NativeAshGathererAdmissionTests.cs)
+cover changing priority during a brigade call in both factions.
