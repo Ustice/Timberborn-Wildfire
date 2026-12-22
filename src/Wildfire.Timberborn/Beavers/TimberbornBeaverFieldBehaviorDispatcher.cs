@@ -7,34 +7,9 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
     private readonly Dictionary<string, TimberbornBeaverFieldBehaviorStateEntry> _statesByBeaverId =
         new(StringComparer.Ordinal);
     private BeaverExposureBatch? _spare;
-    private int _decisionsEvaluated;
-    private int _smokeDecisionsApplied;
-    private int _toxicSmokeDecisionsApplied;
-    private int _fireHeatDecisionsApplied;
-    private int _noOpDecisionsApplied;
-    private int _decisionsSkippedCooldown;
-    private int _decisionsSkippedBatch;
-    private int _failedDecisions;
-    private int _unsupportedDecisions;
-    private int _recoveryActions;
-    private int _smokeExposedSamples;
-    private int _smokeExposureAccumulatedSamples;
-    private int _smokeCoughingEntered;
-    private int _smokeCoughingRecovered;
-    private int _smokeCoughingSlowdownsApplied;
-    private int _smokeCoughingSlowdownsRecovered;
-    private int _smokeRecoveryDecays;
-    private int _smokeChokingSlowdownsApplied;
-    private int _smokeChokingSlowdownsRecovered;
-    private int _toxicSmokeExposedBeavers;
-    private int _toxicSmokeExposureAccumulatedSamples;
-    private int _toxicSmokeRecoveryDecays;
-    private int _fireHeatExposedBeavers;
-    private int _fireHeatActiveFlameContacts;
-    private int _fireHeatRecoveryDecays;
+    private BeaverExposureMetrics _metrics;
     private int _persistenceSaveCount;
     private int _persistenceLoadCount;
-    private uint? _lastDecisionTick;
 
     public TimberbornBeaverFieldBehaviorDispatcher(
         ITimberbornBeaverFieldBehaviorActuator actuator,
@@ -58,37 +33,8 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
         state.LastAction is TimberbornBeaverFieldBehaviorAction.CoughingWorkSlowdown or
             TimberbornBeaverFieldBehaviorAction.ChokingWorkSlowdown;
 
-    public TimberbornBeaverFieldBehaviorCounters Counters => new(
-        DispatcherEnabled: true,
-        TrackedBeaverCount: _statesByBeaverId.Count,
-        DecisionsEvaluated: _decisionsEvaluated,
-        SmokeDecisionsApplied: _smokeDecisionsApplied,
-        ToxicSmokeDecisionsApplied: _toxicSmokeDecisionsApplied,
-        FireHeatDecisionsApplied: _fireHeatDecisionsApplied,
-        NoOpDecisionsApplied: _noOpDecisionsApplied,
-        DecisionsSkippedCooldown: _decisionsSkippedCooldown,
-        DecisionsSkippedBatch: _decisionsSkippedBatch,
-        FailedDecisions: _failedDecisions,
-        UnsupportedDecisions: _unsupportedDecisions,
-        RecoveryActions: _recoveryActions,
-        SmokeExposedSamples: _smokeExposedSamples,
-        SmokeExposureAccumulatedSamples: _smokeExposureAccumulatedSamples,
-        SmokeCoughingEntered: _smokeCoughingEntered,
-        SmokeCoughingRecovered: _smokeCoughingRecovered,
-        SmokeCoughingSlowdownsApplied: _smokeCoughingSlowdownsApplied,
-        SmokeCoughingSlowdownsRecovered: _smokeCoughingSlowdownsRecovered,
-        SmokeRecoveryDecays: _smokeRecoveryDecays,
-        SmokeChokingSlowdownsApplied: _smokeChokingSlowdownsApplied,
-        SmokeChokingSlowdownsRecovered: _smokeChokingSlowdownsRecovered,
-        ToxicSmokeExposedBeavers: _toxicSmokeExposedBeavers,
-        ToxicSmokeExposureAccumulatedSamples: _toxicSmokeExposureAccumulatedSamples,
-        ToxicSmokeRecoveryDecays: _toxicSmokeRecoveryDecays,
-        FireHeatExposedBeavers: _fireHeatExposedBeavers,
-        FireHeatActiveFlameContacts: _fireHeatActiveFlameContacts,
-        FireHeatRecoveryDecays: _fireHeatRecoveryDecays,
-        PersistenceSaveCount: _persistenceSaveCount,
-        PersistenceLoadCount: _persistenceLoadCount,
-        LastDecisionTick: _lastDecisionTick);
+    public TimberbornBeaverFieldBehaviorCounters Counters =>
+        _metrics.Snapshot(_statesByBeaverId.Count, _persistenceSaveCount, _persistenceLoadCount);
 
     public void Dispatch(TimberbornBeaverFieldExposureSnapshot exposure, uint? tick)
     {
@@ -168,48 +114,21 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
         NewSmokeReactions = default;
         _spare = null;
         _statesByBeaverId.Clear();
-        _decisionsEvaluated = 0;
-        _smokeDecisionsApplied = 0;
-        _toxicSmokeDecisionsApplied = 0;
-        _fireHeatDecisionsApplied = 0;
-        _noOpDecisionsApplied = 0;
-        _decisionsSkippedCooldown = 0;
-        _decisionsSkippedBatch = 0;
-        _failedDecisions = 0;
-        _unsupportedDecisions = 0;
-        _recoveryActions = 0;
-        _smokeExposedSamples = 0;
-        _smokeExposureAccumulatedSamples = 0;
-        _smokeCoughingEntered = 0;
-        _smokeCoughingRecovered = 0;
-        _smokeCoughingSlowdownsApplied = 0;
-        _smokeCoughingSlowdownsRecovered = 0;
-        _smokeRecoveryDecays = 0;
-        _smokeChokingSlowdownsApplied = 0;
-        _smokeChokingSlowdownsRecovered = 0;
-        _toxicSmokeExposedBeavers = 0;
-        _toxicSmokeExposureAccumulatedSamples = 0;
-        _toxicSmokeRecoveryDecays = 0;
-        _fireHeatExposedBeavers = 0;
-        _fireHeatActiveFlameContacts = 0;
-        _fireHeatRecoveryDecays = 0;
-        _lastDecisionTick = null;
+        _metrics = default;
         _actuator.Clear();
     }
 
     private bool ApplyDecision(TimberbornBeaverFieldBehaviorDecision decision, uint? tick, bool budgetAvailable)
     {
-        _decisionsEvaluated++;
-        _smokeExposedSamples += HasSmokeReactionExposure(decision) ? 1 : 0;
-        CountFireHeatObservation(decision);
+        _metrics.Observed(decision, Options.ActiveFlameContactThreshold);
         if (IsCoolingDown(decision.BeaverId, tick))
         {
-            _decisionsSkippedCooldown++;
+            _metrics.CoolingDown();
             return false;
         }
         if (!budgetAvailable)
         {
-            _decisionsSkippedBatch++;
+            _metrics.BudgetExhausted();
             return false;
         }
 
@@ -218,8 +137,8 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
             out TimberbornBeaverFieldBehaviorStateEntry previous);
         int previousExposedSamples = hasPreviousState ? previous.ConsecutiveExposedSamples : 0;
         int previousFireHeatExposedSamples = hasPreviousState ? previous.ConsecutiveFireHeatExposedSamples : 0;
-        int exposedSamples = HasSmokeReactionExposure(decision)
-            ? previousExposedSamples + SmokeExposureSampleWeight(decision)
+        int exposedSamples = decision.HasRespiratoryExposure
+            ? previousExposedSamples + decision.SmokeWeight(Options)
             : Math.Max(0, previousExposedSamples - Options.SmokeRecoveryDecaySamples);
         int fireHeatExposedSamples = decision.Variant == TimberbornBeaverFieldBehaviorVariant.FireHeat
             ? previousFireHeatExposedSamples + 1
@@ -231,11 +150,11 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
 
         var result = _actuator.Apply(progressedDecision);
         if (result.Status == TimberbornBeaverFieldBehaviorActuatorStatus.Unsupported &&
-            decision.Variant == TimberbornBeaverFieldBehaviorVariant.FireHeat && HasSmokeReactionExposure(decision))
+            decision.Variant == TimberbornBeaverFieldBehaviorVariant.FireHeat && decision.HasRespiratoryExposure)
         {
             // The unsupported heat attempt has made no native change. Keep one
             // observation, one cooldown and at most one successful application.
-            var smoke = decision with { Variant = IsToxicSmokeExposure(decision)
+            var smoke = decision with { Variant = decision.IsToxic
                 ? TimberbornBeaverFieldBehaviorVariant.ToxicSmoke : TimberbornBeaverFieldBehaviorVariant.Smoke };
             progressedDecision = smoke with { Action = SelectAction(smoke, exposedSamples) };
             fireHeatExposedSamples = previousFireHeatExposedSamples;
@@ -243,12 +162,12 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
         }
         if (result.Status == TimberbornBeaverFieldBehaviorActuatorStatus.Unsupported)
         {
-            _unsupportedDecisions++;
+            _metrics.Unsupported();
             return false;
         }
         if (result.Status != TimberbornBeaverFieldBehaviorActuatorStatus.Applied)
         {
-            _failedDecisions++;
+            _metrics.Failed();
             throw new TimberbornBeaverFieldDeliveryException(progressedDecision.BeaverId,
                 new InvalidOperationException($"Actuator returned failed: {result.Reason}."));
         }
@@ -264,10 +183,8 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
                 exposedSamples,
                 fireHeatExposedSamples,
                 IsExposed: true);
-            _lastDecisionTick = tick;
             NewSmokeReactions = NewSmokeReactions.Include(progressedDecision, previous);
-            CountAppliedVariant(progressedDecision);
-            CountSmokeProgression(progressedDecision, previousExposedSamples, exposedSamples);
+            _metrics.Applied(progressedDecision, previousExposedSamples, exposedSamples, Options);
         }
         catch (Exception exception)
         {
@@ -289,116 +206,32 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
         TimberbornBeaverFieldBehaviorActuatorResult result = _actuator.Recover(entry, tick);
         if (result.Status == TimberbornBeaverFieldBehaviorActuatorStatus.Unsupported)
         {
-            _unsupportedDecisions++;
+            _metrics.Unsupported();
             return;
         }
         if (result.Status != TimberbornBeaverFieldBehaviorActuatorStatus.Applied)
         {
-            _failedDecisions++;
+            _metrics.Failed();
             throw new TimberbornBeaverFieldDeliveryException(entry.BeaverId,
                 new InvalidOperationException($"Recovery actuator returned failed: {result.Reason}."));
         }
 
         try
         {
-            _statesByBeaverId[entry.BeaverId] = entry with
+            var recovered = entry with
             {
                 IsExposed = false,
                 ConsecutiveExposedSamples = RecoverySmokeExposedSamples(entry.ConsecutiveExposedSamples),
                 ConsecutiveFireHeatExposedSamples =
                     RecoveryFireHeatExposedSamples(entry.ConsecutiveFireHeatExposedSamples),
             };
-            _recoveryActions++;
-            CountSmokeRecovery(entry, _statesByBeaverId[entry.BeaverId].ConsecutiveExposedSamples);
-            CountFireHeatRecovery(entry, _statesByBeaverId[entry.BeaverId].ConsecutiveFireHeatExposedSamples);
+            _statesByBeaverId[entry.BeaverId] = recovered;
+            _metrics.Recovered(entry, recovered, Options.SmokeCoughingThresholdSamples);
         }
         catch (Exception exception)
         {
             throw new TimberbornBeaverFieldDeliveryException(entry.BeaverId, exception);
         }
-    }
-
-    private void CountAppliedVariant(TimberbornBeaverFieldBehaviorDecision decision)
-    {
-        _noOpDecisionsApplied += IsNoOpAction(decision.Action) ? 1 : 0;
-        _smokeDecisionsApplied += decision.Variant == TimberbornBeaverFieldBehaviorVariant.Smoke ? 1 : 0;
-        _toxicSmokeDecisionsApplied += decision.Variant == TimberbornBeaverFieldBehaviorVariant.ToxicSmoke ? 1 : 0;
-        _fireHeatDecisionsApplied += decision.Variant == TimberbornBeaverFieldBehaviorVariant.FireHeat ? 1 : 0;
-    }
-
-    private void CountSmokeProgression(
-        TimberbornBeaverFieldBehaviorDecision decision,
-        int previousExposedSamples,
-        int exposedSamples)
-    {
-        if (!HasSmokeReactionExposure(decision))
-        {
-            return;
-        }
-
-        _smokeExposureAccumulatedSamples += SmokeExposureSampleWeight(decision);
-        if (IsToxicSmokeExposure(decision))
-        {
-            _toxicSmokeExposedBeavers++;
-            _toxicSmokeExposureAccumulatedSamples += SmokeExposureSampleWeight(decision);
-        }
-
-        _smokeCoughingEntered += !IsSmokeCoughing(previousExposedSamples) && IsSmokeCoughing(exposedSamples) ? 1 : 0;
-        _smokeCoughingSlowdownsApplied += decision.Action == TimberbornBeaverFieldBehaviorAction.CoughingWorkSlowdown
-            ? 1
-            : 0;
-        _smokeChokingSlowdownsApplied += decision.Action == TimberbornBeaverFieldBehaviorAction.ChokingWorkSlowdown
-            ? 1
-            : 0;
-    }
-
-    private void CountSmokeRecovery(TimberbornBeaverFieldBehaviorStateEntry entry, int recoveredExposedSamples)
-    {
-        if (!IsSmokeReactionVariant(entry.LastVariant))
-        {
-            return;
-        }
-
-        _smokeRecoveryDecays += recoveredExposedSamples < entry.ConsecutiveExposedSamples ? 1 : 0;
-        _toxicSmokeRecoveryDecays +=
-            entry.LastVariant == TimberbornBeaverFieldBehaviorVariant.ToxicSmoke &&
-            recoveredExposedSamples < entry.ConsecutiveExposedSamples
-                ? 1
-                : 0;
-        _smokeCoughingSlowdownsRecovered +=
-            entry.IsExposed && entry.LastAction == TimberbornBeaverFieldBehaviorAction.CoughingWorkSlowdown
-            ? 1
-            : 0;
-        _smokeChokingSlowdownsRecovered +=
-            entry.IsExposed && entry.LastAction == TimberbornBeaverFieldBehaviorAction.ChokingWorkSlowdown
-            ? 1
-            : 0;
-        _smokeCoughingRecovered +=
-            IsSmokeCoughing(entry.ConsecutiveExposedSamples) && !IsSmokeCoughing(recoveredExposedSamples)
-                ? 1
-                : 0;
-    }
-
-    private void CountFireHeatObservation(TimberbornBeaverFieldBehaviorDecision decision)
-    {
-        if (decision.Variant != TimberbornBeaverFieldBehaviorVariant.FireHeat)
-        {
-            return;
-        }
-
-        _fireHeatExposedBeavers++;
-        bool activeFlameContact = decision.MaxFire >= Options.ActiveFlameContactThreshold;
-        _fireHeatActiveFlameContacts += activeFlameContact ? 1 : 0;
-    }
-
-    private void CountFireHeatRecovery(TimberbornBeaverFieldBehaviorStateEntry entry, int recoveredExposedSamples)
-    {
-        if (entry.LastVariant != TimberbornBeaverFieldBehaviorVariant.FireHeat)
-        {
-            return;
-        }
-
-        _fireHeatRecoveryDecays += recoveredExposedSamples < entry.ConsecutiveFireHeatExposedSamples ? 1 : 0;
     }
 
     private int RecoverySmokeExposedSamples(int exposedSamples)
@@ -420,7 +253,7 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
             return TimberbornBeaverFieldBehaviorAction.FireHeatExposureAttempt;
         }
 
-        if (!HasSmokeReactionExposure(decision))
+        if (!decision.HasRespiratoryExposure)
         {
             return TimberbornBeaverFieldBehaviorAction.NoOp;
         }
@@ -444,34 +277,6 @@ public sealed class TimberbornBeaverFieldBehaviorDispatcher
     {
         return variant is TimberbornBeaverFieldBehaviorVariant.Smoke or
             TimberbornBeaverFieldBehaviorVariant.ToxicSmoke;
-    }
-
-    private static bool HasSmokeReactionExposure(TimberbornBeaverFieldBehaviorDecision decision)
-    {
-        return IsSmokeReactionVariant(decision.Variant) ||
-            decision.RespiratoryExposureCells > 0 ||
-            decision.ContaminatedSmokeCells > 0 ||
-            decision.ToxicExposureCells > 0 ||
-            decision.SteamCells > 0;
-    }
-
-    private int SmokeExposureSampleWeight(TimberbornBeaverFieldBehaviorDecision decision)
-    {
-        return IsToxicSmokeExposure(decision)
-            ? Options.ToxicSmokeExposureSampleWeight
-            : 1;
-    }
-
-    private static bool IsToxicSmokeExposure(TimberbornBeaverFieldBehaviorDecision decision)
-    {
-        return decision.Variant == TimberbornBeaverFieldBehaviorVariant.ToxicSmoke ||
-            decision.ContaminatedSmokeCells > 0 ||
-            decision.ToxicExposureCells > 0;
-    }
-
-    private static bool IsNoOpAction(TimberbornBeaverFieldBehaviorAction action)
-    {
-        return action == TimberbornBeaverFieldBehaviorAction.NoOp;
     }
 
     private static bool IsSmokeReactionAction(TimberbornBeaverFieldBehaviorAction action)

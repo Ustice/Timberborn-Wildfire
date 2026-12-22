@@ -141,7 +141,17 @@ public readonly record struct TimberbornBeaverFieldBehaviorDecision(
     int SteamCells,
     int TaintedAftermathCells,
     float MaxFire,
-    uint? Tick);
+    uint? Tick)
+{
+    internal bool IsToxic => Variant == TimberbornBeaverFieldBehaviorVariant.ToxicSmoke ||
+        ContaminatedSmokeCells > 0 || ToxicExposureCells > 0;
+
+    internal bool HasRespiratoryExposure => Variant == TimberbornBeaverFieldBehaviorVariant.Smoke ||
+        IsToxic || RespiratoryExposureCells > 0 || SteamCells > 0;
+
+    internal int SmokeWeight(TimberbornBeaverFieldBehaviorOptions options) =>
+        IsToxic ? options.ToxicSmokeExposureSampleWeight : 1;
+}
 
 public readonly record struct TimberbornBeaverFieldBehaviorActuatorResult(
     TimberbornBeaverFieldBehaviorActuatorStatus Status,
