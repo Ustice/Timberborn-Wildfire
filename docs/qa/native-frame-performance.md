@@ -282,3 +282,16 @@ arrays and excludes native position discovery, the settled field path
 and Unity memory. It cannot predict game frame time. A separate pass
 included map edges, out-of-bounds positions, nested reads and retained
 snapshots. The classifications and their ordered cell indices matched.
+
+### December 22 · Workplace job construction
+
+A .NET 10 probe constructed 100,000 instances of the Fire Bell job after
+warming up the constructor. It shared the settlement services and used
+a compiled constructor call for each version. Managed allocation averaged
+120 bytes per job in Mac .215 and 56 bytes with the shared offer source
+and deferred priority helper. Each version allocated zero bytes during
+100,000 updates at one workplace without an offer. A workplace that gets
+an offer still allocates its priority helper once.
+
+This measures construction in isolation. It excludes the shared services
+and the native building. We have no measurement of retained game memory.
