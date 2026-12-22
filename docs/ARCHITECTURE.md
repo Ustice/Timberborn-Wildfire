@@ -327,6 +327,8 @@ Planning consumes the staged field once, even on failure. A queued input, indepe
 
 [TimberbornSustainedIgnitionScheduler](../src/Wildfire.Timberborn/Runtime/TimberbornSustainedIgnitionScheduler.cs) repeats a finite input sequence and yields when other changes are already queued. FireSystem advances and resets it directly for forced test inputs.
 
+[The file bridge](../src/Wildfire.Timberborn/Qa/TimberbornQaCommandFileBridge.cs) routes requests through the command access policy. [Runtime commands](../src/Wildfire.Timberborn/Qa/TimberbornQaRuntimeCommands.cs) resolve targets and submit test inputs. [Diagnostics](../src/Wildfire.Timberborn/Qa/TimberbornQaRuntimeDiagnostics.cs) read current settings even before initialization and add live readings only once the simulation is ready. Neither holds onto a particular simulation across a load. Saving a QA copy synchronizes ash after the full tick without constructing a status report.
+
 [TimberbornQaController](../src/Wildfire.Timberborn/Qa/TimberbornQaController.cs) owns forced stimuli, pending burn-damage probes, repeated QA cycles, and burn-duration evidence. [TimberbornQaTargetSelector](../src/Wildfire.Timberborn/Qa/TimberbornQaTargetSelector.cs) selects imported or native consequence targets without queueing changes. Callers use `fireSystem.Qa`; the controller only receives grid/target observations and a queued-change boundary, not native buffer access.
 
 At each FireSystem tick, QA prepares pending spend inputs, the shared scheduler queues eligible sustained inputs, and QA completes its cycle preparation. Simulation and delta consumers then run before successful-tick evidence advances. Reinitialization and disposal clear pending stimulus state.

@@ -25,7 +25,7 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
 #endif
 
     public TimberbornQaCommandFileBridge(
-        TimberbornFireRuntime fireRuntime,
+        TimberbornQaRuntimeCommands commands,
         MapSize mapSize,
         ITerrainService terrainService,
         IThreadSafeColumnTerrainMap columns,
@@ -38,9 +38,9 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
 #endif
         )
     {
-        if (fireRuntime is null)
+        if (commands is null)
         {
-            throw new ArgumentNullException(nameof(fireRuntime));
+            throw new ArgumentNullException(nameof(commands));
         }
 
         _session = session;
@@ -51,25 +51,11 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
         string qaDirectory = Path.Combine(Application.persistentDataPath, QaDirectoryName);
         _inboxPath = Path.Combine(qaDirectory, InboxFileName);
         _outboxPath = Path.Combine(qaDirectory, OutboxFileName);
-        _commandBridge = new TimberbornQaCommandBridge(
-            fireRuntime,
-            fireRuntime,
-            fireRuntime,
-            fireRuntime,
-            fireRuntime,
-            fireRuntime,
-            new TimberbornQaSoilMoistureMapProbe(
-                mapSize,
-                terrainService,
-                soilMoistureService,
-                mapIndexService, columns),
+        _commandBridge = commands.CreateBridge(
+            new TimberbornQaSoilMoistureMapProbe(mapSize, terrainService, soilMoistureService, mapIndexService, columns),
             new UnityTimberbornQaCommandLogSink(),
-            fireRuntime,
-            fireRuntime,
-            fireRuntime,
-            fireRuntime,
-            access: TimberbornQaCommandPolicy.FromProcessArguments(Environment.GetCommandLineArgs()),
-            borrowedDuty: borrowedDuty, session: session);
+            TimberbornQaCommandPolicy.FromProcessArguments(Environment.GetCommandLineArgs()),
+            borrowedDuty, session);
     }
 
     public void Load()

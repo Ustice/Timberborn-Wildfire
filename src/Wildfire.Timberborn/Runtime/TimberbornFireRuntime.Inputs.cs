@@ -48,7 +48,7 @@ public sealed partial class TimberbornFireRuntime
         RequireFireSystem().RegisterMappedCellChanges(sources);
     }
 
-    private bool TryAllowExternalChange(string source, int? count)
+    internal bool TryAllowExternalChange(string source, int? count)
     {
         if (IsWildfireEnabled())
         {
