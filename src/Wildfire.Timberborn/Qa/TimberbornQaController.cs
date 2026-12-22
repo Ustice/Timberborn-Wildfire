@@ -111,11 +111,11 @@ public sealed class TimberbornQaController
 
         if (normalizedSelector is TimberbornQaFieldTargetSelectors.Default or TimberbornQaFieldTargetSelectors.Crop)
         {
-            TimberbornQaDeltaStimulusTargetSelection? cropTarget =
+            CropExposureTarget? cropTarget =
                 FindCropDeltaStimulusTarget(grid, burnDamageTargets, selectedCropTarget);
             if (cropTarget is not null)
             {
-                return RegisterSustainedCropDeltaStimulus(normalizedSelector, cropTarget);
+                return RegisterSustainedCropDeltaStimulus(grid, normalizedSelector, cropTarget);
             }
         }
 
@@ -377,25 +377,18 @@ public sealed class TimberbornQaController
     }
 
     private TimberbornQaDeltaStimulusResult RegisterSustainedCropDeltaStimulus(
-        string normalizedSelector,
-        TimberbornQaDeltaStimulusTargetSelection target)
+        FireGrid grid, string normalizedSelector, CropExposureTarget target)
     {
-        int cellIndex = _world.RequireInitializedGrid().ToIndex(target.Coordinates.X, target.Coordinates.Y, target.Coordinates.Z);
+        var (x, y, z) = grid.FromIndex(target.CellIndex);
         var cycle = _exposure.Start(new(
-            cellIndex,
-            target.Coordinates.X,
-            target.Coordinates.Y,
-            target.Coordinates.Z,
+            target.CellIndex, x, y, z,
             QaDeltaStimulusCell,
             target.TargetSource,
             QaDeltaStimulusSustainedHeatCycleCount));
 
         return new TimberbornQaDeltaStimulusResult(
             normalizedSelector,
-            cellIndex,
-            target.Coordinates.X,
-            target.Coordinates.Y,
-            target.Coordinates.Z,
+            target.CellIndex, x, y, z,
             WildfireMaterialClass.Crop,
             CompanionTargetId: 0,
             QaDeltaStimulusCell,
