@@ -40,7 +40,15 @@ curl() {
   case "${@[-3]}" in
     */playtest/) cp page "$last" ;;
     */SHA256.txt) cp SHA256.txt "$last" ;;
-    *.zip) cp package.zip "$last" ;;
+    *.zip)
+      if [[ -e interrupt ]]; then
+        print try >> attempts
+        print partial > "$last"
+        [[ -e persist ]] || rm interrupt
+        return 35
+      fi
+      [[ ! -s "$last" ]] || return 1
+      cp package.zip "$last" ;;
     *) return 1 ;;
   esac
 }
@@ -119,6 +127,15 @@ reject 'Cancelled' <<< n
 run_update <<< y
 [[ "$(cat calls)" == launch ]]
 rm running calls "${app:h:h}/config/libraryfolders.vdf"
+# Never quit a running game or move its mod for a failed download.
+touch running interrupt persist
+reject 'Download failed after three attempts'
+[[ "$(wc -l <attempts | tr -d ' ')" == 3 && ! -e calls && -e running && ! -e "$base/.wildfire-installing" ]]
+diff -qr Wildfire "$target"
+rm persist attempts running
+run_update --install-only
+[[ "$(cat attempts)" == try && ! -e calls ]]
+diff -qr Wildfire "$target"
 print damage >>package.zip
 reject 'checksum failed'
 [[ ! -e calls ]]

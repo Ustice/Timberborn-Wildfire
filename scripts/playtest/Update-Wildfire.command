@@ -85,7 +85,22 @@ launch_game() {
   done
   print 'Wildfire is installed. If Timberborn has not started, check Steam and launch it there.'
 }
-fetch() { curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 180 "$1" -o "$2"; }
+# A TLS timeout can arrive as curl error 35, outside its default retry list.
+# Start each attempt with an empty file, including after a partial ZIP.
+fetch() {
+  local attempt
+  for attempt in 1 2 3; do
+    if curl -q --proto '=https' --proto-redir '=https' -fsSL --connect-timeout 15 --max-time 180 "$1" -o "$2"; then
+      return 0
+    fi
+    rm -f "$2"
+    if (( attempt < 3 )); then
+      print -u2 "Download interrupted. Retrying…"
+      sleep "$attempt"
+    fi
+  done
+  fail "Download failed after three attempts. Your installed mod is unchanged. Try again later or visit https://ustice.github.io/Timberborn-Wildfire/playtest/"
+}
 identity() { plutil -extract Id raw -o - "$1/manifest.json"; }
 play=yes
 if (( $# )); then
