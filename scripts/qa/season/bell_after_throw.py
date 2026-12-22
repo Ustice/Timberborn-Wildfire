@@ -7,7 +7,7 @@ from bell_backup import verify_water
 from bell_dry_reload import check_work
 from bell_resume import check_runner_limit, rejoin, restored_warning
 from check import check_player, require
-from district import duties, workplaces, world
+from district import duties, saved_duty, workplaces, world
 from incident import PINE
 
 START = PINE.hit + 40
@@ -21,7 +21,7 @@ def crew(file):
     assignments = {}
     for entity in entities:
         c = entity["Components"]
-        trip = c.get("Wildfire.BorrowedDutyExecutor", {})
+        trip = saved_duty(entity)
         if not trip.get("Phase"):
             continue
         worker = entity["Id"].replace("-", "")

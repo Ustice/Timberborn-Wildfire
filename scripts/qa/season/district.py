@@ -65,13 +65,29 @@ def observed_duties(log):
     return rows, outcomes
 
 
+def saved_duty(entity):
+    """An active trip needs the worker's own behavior to restore its executor."""
+    components = entity["Components"]
+    manager = components.get("BehaviorManager", {})
+    trip = components.get("Wildfire.BorrowedDutyExecutor")
+    running = manager.get("RunningExecutorId") == "BorrowedDutyExecutor"
+    if trip is None and not running:
+        return {}
+    require(trip and running, "Saved duty and running executor disagree")
+    require(manager.get("RunningBehavior") == entity["Id"] + ":BorrowedDutyBehavior",
+            "Saved duty belongs to the wrong behavior")
+    require(manager.get("ReturnToBehavior") is False, "Saved duty would bypass urgent needs on return")
+    return trip
+
+
 def saved_buckets(entities):
     saved = set()
     for entity in entities:
         c = entity["Components"]
         goods = c.get("Inventory:Wildfire.WardenEquipment", {}).get("Storage", {}).get("Goods", [])
         bound = c.get("Wildfire.BorrowedReturn", {}).get("Assigned", False)
-        if not goods and not c.get("Wildfire.BorrowedDutyExecutor", {}).get("Phase"):
+        trip = saved_duty(entity)
+        if not goods and not trip.get("Phase"):
             require(not bound, "Idle volunteer saved an empty return assignment")
         if goods:
             require(goods == [{"Good": "Water", "Amount": 1}] and bound, "Unbound water in save")

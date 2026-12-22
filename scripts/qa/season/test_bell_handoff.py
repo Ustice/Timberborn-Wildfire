@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from bell_lift import verify_loaded_relay
 from bell_water import Handoff, audit_water, check_buckets
-from district import water_trips
+from district import saved_buckets, water_trips
 
 TANK, LOWER, UPPER = "1" * 32, "2" * 32, "3" * 32
 PASS = Handoff(16, LOWER, UPPER)
@@ -16,6 +16,11 @@ THROW = f"bucket {UPPER} Consumed 0 0 -"
 
 def duty(step, actor, phase, *, full=False, bound=True, applied="-"):
     return str(step), actor, phase, str(full), "True", str(bound), applied, "-", "Inactive"
+
+
+def duty_manager(actor):
+    return {"RunningBehavior": actor + ":BorrowedDutyBehavior",
+            "RunningExecutorId": "BorrowedDutyExecutor", "ReturnToBehavior": False}
 
 
 CARRIER = duty(8, LOWER, "ApproachingFire", full=True)
@@ -37,6 +42,21 @@ class BellHandoffTests(unittest.TestCase):
             self.assertEqual(pours, [(18, "34,23,4")])
             check_buckets(flow, rows, pours)
 
+    def test_checkpoint_requires_the_workers_own_running_duty(self):
+        manager = duty_manager(UPPER)
+        components = {"BehaviorManager": manager, "Wildfire.BorrowedDutyExecutor": {"Phase": 4},
+                      "Wildfire.BorrowedReturn": {"Assigned": True}}
+        entity = {"Id": UPPER, "Components": components}
+        self.assertEqual(saved_buckets([entity]), set())
+        for change in ({"RunningBehavior": LOWER + ":BorrowedDutyBehavior"},
+                       {"RunningBehavior": "workplace:WaitInsideIdlyWorkplaceBehavior"},
+                       {"RunningExecutorId": "WaitExecutor"}, {"ReturnToBehavior": True}):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "duty"):
+                components["BehaviorManager"] = {**manager, **change}
+                saved_buckets([entity])
+        with self.assertRaisesRegex(ValueError, "duty"):
+            saved_buckets([{"Id": UPPER, "Components": {"BehaviorManager": manager}}])
+
     def test_recalled_receiver_without_water_must_release_the_return_plan(self):
         idle = ("19", UPPER, "Idle", "False", "False", "True", "-", "-", "Inactive")
         with self.assertRaisesRegex(ValueError, "Idle volunteer"):
@@ -47,8 +67,11 @@ class BellHandoffTests(unittest.TestCase):
 
     def test_return_plan_survives_a_waiting_receiver_and_an_idle_full_pack(self):
         waiting = {"Id": UPPER, "Components": {
+            "BehaviorManager": duty_manager(UPPER),
             "Wildfire.BorrowedDutyExecutor": {"Phase": 2}, "Wildfire.BorrowedReturn": {"Assigned": True}}}
         full = {"Id": LOWER, "Components": {
+            "BehaviorManager": {"RunningBehavior": "workplace:WaitInsideIdlyWorkplaceBehavior",
+                                "RunningExecutorId": "WaitExecutor", "ReturnToBehavior": False},
             "Wildfire.BorrowedReturn": {"Assigned": True},
             "Inventory:Wildfire.WardenEquipment": {"Storage": {"Goods": [{"Good": "Water", "Amount": 1}]}}}}
         held = ("19", LOWER, "Idle", "True", "False", "True", "-", "-", "Inactive")

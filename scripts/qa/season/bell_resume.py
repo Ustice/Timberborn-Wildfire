@@ -7,7 +7,7 @@ import sys
 
 from check import CELLS, Reading, check_archive, digest, observed_steps, require
 from delivery import apply_frame, coordinates
-from district import duties, water_trips, workplaces, world
+from district import duties, saved_duty, water_trips, workplaces, world
 from incident import PINE, wind
 
 
@@ -58,7 +58,7 @@ def crew(file):
         c = e["Components"]
         if e["Template"] == "Wildfire.NaturalWaterIntake":
             sources[e["Id"]] = c
-        trip = c.get("Wildfire.BorrowedDutyExecutor", {})
+        trip = saved_duty(e)
         if not trip.get("WaterSortie"):
             continue
         recovery = c["Wildfire.BorrowedReturn"]

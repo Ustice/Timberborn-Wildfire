@@ -1897,6 +1897,13 @@ leaves storage and water use to the colony for another 240 fire steps.
 Every remaining bucket must have a matching deposit by the end.
 Both commands check the opening stocks before launching Timberborn.
 
+The [save check](district.py) distinguishes an active trip from a pending
+return. An active trip needs the same beaver’s `BorrowedDutyBehavior` and
+`BorrowedDutyExecutor` in the native behavior manager, with
+`ReturnToBehavior` off. A beaver can keep an assigned bucket while waiting
+at a workplace. The return assignment alone does not make that beaver an
+active firefighter.
+
 ### Iron Teeth smoke fan
 
 With the local player package and shader pinned, run `fan.ts <trial> wheel`

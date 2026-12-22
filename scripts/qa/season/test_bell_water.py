@@ -122,7 +122,9 @@ class BellWaterTests(unittest.TestCase):
     def test_filter_checkpoint_requires_the_actual_bell_return_inventory(self):
         binding = {"Assigned": True, "Destination": "bell:Wildfire.BucketReturns"}
         trip = {"WaterSortie": True, "Phase": 4, "Intake": "pond", "Bell": "bell"}
-        worker = {"Wildfire.BorrowedDutyExecutor": trip, "Wildfire.BorrowedReturn": binding}
+        manager = {"RunningBehavior": WORKER + ":BorrowedDutyBehavior",
+                   "RunningExecutorId": "BorrowedDutyExecutor", "ReturnToBehavior": False}
+        worker = {"Wildfire.BorrowedDutyExecutor": trip, "Wildfire.BorrowedReturn": binding, "BehaviorManager": manager}
         entities = [
             {"Id": "bell", "Template": "Wildfire.FireBell.Folktails", "Components": {}},
             {"Id": WORKER, "Template": "BeaverAdult", "Components": worker},

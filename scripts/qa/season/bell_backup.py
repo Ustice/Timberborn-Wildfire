@@ -7,7 +7,7 @@ from bell_resume import check_trace
 from bell_water import audit_water
 from check import Reading, check_player, digest, require
 from delivery import coordinates
-from district import duties, water_trips, workplaces, world
+from district import duties, saved_duty, water_trips, workplaces, world
 from incident import PINE, audit, checkpoints, verify_advanced, write_advanced
 
 SOURCES = {
@@ -53,7 +53,7 @@ def closed_crew(entities):
     bell_bound = set()
     for entity in entities:
         c = entity["Components"]
-        trip = c.get("Wildfire.BorrowedDutyExecutor", {})
+        trip = saved_duty(entity)
         if not trip.get("WaterSortie"):
             continue
         worker = entity["Id"].replace("-", "")

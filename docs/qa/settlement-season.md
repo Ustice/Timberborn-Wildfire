@@ -5434,6 +5434,15 @@ another 240 steps. Both volunteers returned their water to tanks. Each
 of the five original carriers had exactly one matching deposit across
 the two saves. Nobody picked up or threw more water after recall.
 
+On rechecking the .204 save, four of the five carriers were waiting at
+their workplaces. The fifth was returning with the brigade executor.
+Both carriers left after recall were waiting at work. The
+[managed tests](../../tests/Wildfire.Timberborn.Tests/BorrowedWaterPersistenceTests.cs)
+supply the result of resolving a behavior reference. They check that a
+missing behavior prevents the executor from loading while the separate
+return assignment survives. The [settlement replay](../../scripts/qa/season/district.py)
+checks the actual behavior and executor saved by Timberborn.
+
 ### December 22 · The Warden’s trip from refill to return
 
 Run the [day shift](../../scripts/qa/season/README.md#the-end-of-a-warden-shift)

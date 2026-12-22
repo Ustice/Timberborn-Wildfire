@@ -7,7 +7,7 @@ from pathlib import Path
 
 from check import Reading, require
 from delivery import apply_frame, coordinates
-from district import district, world
+from district import district, saved_duty, world
 from incident import PINE, digest, trip_timing, wind
 
 # The fixed-step GPU bucket replay uses the original archived checkpoint.
@@ -30,7 +30,7 @@ def jobs(save, actors):
         workplace = c.get("Worker", {}).get("Workplace")
         behavior = c.get("BehaviorManager", {}).get("RunningBehavior", "")
         normal = bool(workplace and behavior.startswith(workplace + ":") and "BorrowedDuty" not in behavior)
-        duty = c.get("Wildfire.BorrowedDutyExecutor", {})
+        duty = saved_duty(e)
         bound = c.get("Wildfire.BorrowedReturn", {}).get("Assigned", False)
         result[who] = (workplace, entities[workplace]["Template"] if workplace else "unemployed",
                        behavior.split(":")[-1], normal, bool(duty or bound))
