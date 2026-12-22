@@ -5529,3 +5529,18 @@ cell save with a pine already burning at tick 841. Both builds registered
 put out the pine and resumed work. Every observed change of duty matched,
 including the worker’s position. At tick 866 both saves contained the same
 Wildfire state, with eight fuel left in the pine and 297 water in the tanks.
+
+### December 22 · A Fire Bell offer during a change in tree cover
+
+Two [staffed Fire Bell](../../scripts/qa/bell/README.md) runs used Mac .215.
+Two more used the same package with the revised workplace adapter. Each
+loaded a legacy save with 795 damage targets. In each run the volunteer
+took the same route, used shore water and returned to ordinary work. At tick
+866 the pine was out with eight fuel left. The tanks still held 297 water.
+
+The first revised run failed the strict comparison. At tick 861 the
+damage registry gained a pine at (43, 5, 3). The final native save showed
+a sapling there with less than one percent growth. Its undamaged entry
+was the only additional line in the Wildfire snapshot. All 115,000 fire
+cells and transport cells matched. A second run with the same revised
+adapter matched both controls, including the full saved Wildfire state.

@@ -15,6 +15,9 @@ class LegacyStartupTest(TestCase):
         for lines in (
             [snapshot, registered, ready],
             [snapshot, registered, registered, imported, ready],
+            [*events, "wildfire_timberborn_burn_damage_targets_registered targets=796",
+             "wildfire_native_damage_membership_refreshed targets=796"],
+            [*events, ready],
             [*events, "wildfire_owned_runtime_initialized origin=saved_world"],
             [*events[:-1], ready.replace("ready", "failed")],
         ):

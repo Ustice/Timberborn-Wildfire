@@ -5,20 +5,34 @@ from pathlib import Path
 from check import check, rack, read_save, require, tanks
 from player_receipt import adapter_run, compare_adapters
 
+REGISTRATION = "wildfire_timberborn_burn_damage_targets_registered"
 STARTUP = (
     "wildfire_timberborn_world_import_entity_snapshot",
-    "wildfire_timberborn_burn_damage_targets_registered",
+    REGISTRATION,
     "wildfire_timberborn_runtime_initialize_started",
     "wildfire_timberborn_runtime_initialize_completed",
 )
 
 
+def target_count(line):
+    return next((part.removeprefix("targets=") for part in line.split() if part.startswith("targets=")), "unknown")
+
+
 def startup(log):
     require("wildfire_owned_runtime_initialized" not in log, "Expected a legacy save")
     rows = [line for line in log.splitlines() if line.startswith(STARTUP)]
-    require(tuple(row.split()[0] for row in rows) == STARTUP, "Missing, repeated or reordered legacy startup")
-    require("status=ready" in rows[-1].split(), "Legacy startup did not finish")
-    return rows
+    opening = rows[:len(STARTUP)]
+    require(tuple(row.split()[0] for row in opening) == STARTUP, "Missing, repeated or reordered legacy startup")
+    require("status=ready" in opening[-1].split(), "Legacy startup did not finish")
+
+    # A sapling can refresh the registry after the game is ready. Keep the
+    # fixed-roster check, but distinguish this from registering twice at load.
+    if len(rows) > len(STARTUP):
+        event = rows[len(STARTUP)]
+        require(event.split()[0] == REGISTRATION, "Repeated legacy startup")
+        raise ValueError(f"Damage registration repeated after startup "
+                         f"({target_count(opening[1])} to {target_count(event)} targets)")
+    return opening
 
 
 def observe(folder):

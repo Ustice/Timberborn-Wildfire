@@ -27,6 +27,11 @@ the legacy import, damage registration, volunteer transitions, saved fire
 state and water balance. Keep both trial folders private. Use `check.py`
 for a restart from a checkpoint.
 
+This comparison requires the initial damage registry to stay fixed. A
+second registration after startup can mean that a tree grew during play.
+Inspect the native entities and saved damage records before attributing a
+difference to loading. The comparison still rejects that run.
+
 ## Follow a worker from the workplace
 
 Run `WILDFIRE_WORKPLACE_REVIEW=1 bun scripts/qa/bell/play.ts shore-fire`
