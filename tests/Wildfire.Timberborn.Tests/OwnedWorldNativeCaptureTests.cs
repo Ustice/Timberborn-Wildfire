@@ -8,6 +8,29 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DamageReaderFollowsAReplacementInTheSameCell(bool saveBeforeStep)
+    {
+        using var f = new Fixture();
+        var reader = new TimberbornCurrentBurnDamageState(() => f.Session.Damage);
+        Assert.True(reader.TryGetStateForCell(3, out var tree));
+
+        f.Native.Live.Remove(A);
+        f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(B, 4), Building(C, 3)]);
+        if (saveBeforeStep) f.SaveNative();
+        else Assert.NotNull(f.LifecycleStep());
+
+        Assert.True(reader.TryGetStateForCell(3, out var warehouse));
+        Assert.NotEqual(tree.TargetKey, warehouse.TargetKey);
+        var expected = new TimberbornBurnDamageTargetKey(
+            TimberbornBurnDamageIdentity.ForEntity(C, NativeBurnTargetFamily.Stockpile));
+        Assert.True(reader.TryGetState(expected, out var current));
+        Assert.Equal(warehouse.TargetKey, current.TargetKey);
+    }
+
+    [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
