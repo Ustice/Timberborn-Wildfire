@@ -60,56 +60,94 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
     private bool Eligible => _root.RecoveryReady && !_resources.IsIndeterminate && !Dying &&
         !_needs.AnyNeedIsInCriticalState() && _citizen.HasAssignedDistrict && !_carrier.IsCarrying &&
         FertilizerRecoveryRoot.HasDepositRequest(_satchel.Inventory) && _field.ObservationAvailable;
+
+    private bool HasNoReservations => _reserver.StockReservation.Inventory is null &&
+        _reserver.CapacityReservation.Inventory is null;
+
     internal bool TryLaunch()
     {
-        if (Active || !Eligible || _reserver.StockReservation.Inventory is not null ||
-            _reserver.CapacityReservation.Inventory is not null || !string.IsNullOrEmpty(_manager.RunningExecutor.Name)) return false;
+        if (Active || !Eligible || !HasNoReservations || !string.IsNullOrEmpty(_manager.RunningExecutor.Name)) return false;
         TimberbornOwnedWalker.Verify();
         _hours = 0;
         return PlanReturn();
     }
+
     private bool PlanReturn()
     {
-        if (!Eligible || _reserver.StockReservation.Inventory is not null || _reserver.CapacityReservation.Inventory is not null) return false;
+        if (!Eligible || !HasNoReservations) return false;
         var start = _navigator.CurrentAccessOrPosition();
         var district = _citizen.AssignedDistrict;
         var registry = district.GetComponent<DistrictInventoryRegistry>();
-        var closest = district.GetComponent<DistrictInventoryPicker>().ClosestInventoryWithCapacity(start, FertilizerSatchelStock.Unit, out _);
-        var available = new List<Inventory>();
-        foreach (var inventory in registry.ActiveInventoriesWithCapacity(FertilizerSatchelStock.GoodId)) available.Add(inventory);
-        var candidates = available
-            .OrderBy(inventory => ReferenceEquals(inventory, closest) ? 0 : 1)
-            .ThenBy(inventory => inventory ? Vector3.Distance(start, inventory.Transform.position) : float.PositiveInfinity).ToArray();
-        foreach (var inventory in candidates)
+        foreach (var inventory in OrderedDestinations(district, registry, start))
         {
-            if (!Eligible || !ReferenceEquals(_citizen.AssignedDistrict, district)) return false;
+            if (!EligibleIn(district)) return false;
             if (!Usable(inventory, registry) || !inventory.HasUnreservedCapacity(FertilizerSatchelStock.Unit)) continue;
             foreach (var access in Accesses(inventory).ToArray())
             {
                 if (!_field.SafeRoute(start, access, escaping: true)) continue;
-                _destination = inventory; _point = access;
-                _resources.TransferInventory(() =>
-                {
-                    if (!Eligible || !ReferenceEquals(_citizen.AssignedDistrict, district) ||
-                        !Usable(inventory, registry) || _reserver.StockReservation.Inventory is not null ||
-                        _reserver.CapacityReservation.Inventory is not null || !inventory.HasUnreservedCapacity(FertilizerSatchelStock.Unit)) return;
-                    _reserver.ReserveCapacity(inventory, FertilizerSatchelStock.Unit);
-                    if (Eligible && ValidDestination()) Active = true;
-                    else ReleaseOwnedReservation();
-                });
-                if (!Active) { _destination = null; continue; }
-                try { if (_walk.Launch(_point)) return true; }
-                catch { Finish(); throw; }
-                Finish();
-                return false; // Yield/back off rather than spin after a native installed-route failure.
+                if (TryReserveReturn(district, registry, inventory, access)) return LaunchReservedWalk();
             }
         }
         return false;
     }
+
+    private bool EligibleIn(DistrictCenter district) => Eligible && ReferenceEquals(_citizen.AssignedDistrict, district);
+
+    private static Inventory[] OrderedDestinations(DistrictCenter district, DistrictInventoryRegistry registry, Vector3 start)
+    {
+        // Prefer Timberborn's choice. Snapshot the alternatives before a reservation can change registry membership.
+        var closest = district.GetComponent<DistrictInventoryPicker>()
+            .ClosestInventoryWithCapacity(start, FertilizerSatchelStock.Unit, out _);
+        var available = new List<Inventory>();
+        foreach (var inventory in registry.ActiveInventoriesWithCapacity(FertilizerSatchelStock.GoodId))
+            available.Add(inventory);
+        return available.OrderByDescending(inventory => ReferenceEquals(inventory, closest))
+            .ThenBy(inventory => inventory ? Vector3.Distance(start, inventory.Transform.position) : float.PositiveInfinity)
+            .ToArray();
+    }
+
+    private bool TryReserveReturn(DistrictCenter district, DistrictInventoryRegistry registry, Inventory inventory, Vector3 access)
+    {
+        _destination = inventory;
+        _point = access;
+        _resources.TransferInventory(() =>
+        {
+            if (!EligibleIn(district) || !Usable(inventory, registry) || !HasNoReservations ||
+                !inventory.HasUnreservedCapacity(FertilizerSatchelStock.Unit)) return;
+
+            _reserver.ReserveCapacity(inventory, FertilizerSatchelStock.Unit);
+            if (Eligible && ValidDestination()) Active = true;
+            else ReleaseOwnedReservation();
+        });
+        if (!Active) _destination = null;
+        return Active;
+    }
+
+    private bool LaunchReservedWalk()
+    {
+        // Once we own a reservation, a failed launch yields to other work before we try again.
+        try
+        {
+            if (_walk.Launch(_point)) return true;
+        }
+        catch
+        {
+            Finish();
+            throw;
+        }
+        Finish();
+        return false;
+    }
+
     private bool Usable(Inventory inventory, DistrictInventoryRegistry registry) => inventory && inventory.Enabled &&
-        !ReferenceEquals(inventory, _satchel.Inventory) && registry.ActiveInventoriesWithCapacity(FertilizerSatchelStock.GoodId).Contains(inventory) &&
+        !ReferenceEquals(inventory, _satchel.Inventory) &&
+        registry.ActiveInventoriesWithCapacity(FertilizerSatchelStock.GoodId).Contains(inventory) &&
+        ValidAndUnblocked(inventory);
+
+    private static bool ValidAndUnblocked(Inventory inventory) =>
         inventory.GetComponent<IInventoryValidator>() is { } validator && validator.ValidInventory &&
         inventory.GetComponent<BlockableObject>() is { } blockable && blockable.IsUnblocked;
+
     private bool ValidDestination()
     {
         if (!_citizen.HasAssignedDistrict || _destination is null || !_destination || !_destination.Enabled ||
@@ -118,9 +156,9 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
         // was checked before reservation; now exact district ownership plus native validity wins.
         var district = _destination.GetComponent<DistrictBuilding>();
         return district is not null && ReferenceEquals(district.District, _citizen.AssignedDistrict) &&
-            _destination.GetComponent<IInventoryValidator>() is { } validator && validator.ValidInventory &&
-            _destination.GetComponent<BlockableObject>() is { } blockable && blockable.IsUnblocked;
+            ValidAndUnblocked(_destination);
     }
+
     private static IEnumerable<Vector3> Accesses(Inventory inventory)
     {
         var accesses = new List<Accessible>(); inventory.GetComponents(accesses);
