@@ -436,7 +436,7 @@ public sealed class UnityShaderExecutionHarnessTests
     public void UnityHarnessContaminationRidesSmokeAndAshWhenEnabled()
     {
         int width = 11;
-        int height = 3;
+        int height = 6;
         ushort[] cells = CreateTerrainCells(width, height);
         cells[ToIndex(1, 1, width)] = PackedCell.Pack(fuel: 5, heat: 5, flammability: 0, water: 0, terrain: 1, burningLevel: 0);
         // Fresh tainted emissions mix into existing clean smoke; static material alone is not smoke.
@@ -469,6 +469,19 @@ public sealed class UnityShaderExecutionHarnessTests
         companionFields[ToIndex(1, 1, width)] = ContaminatedCompanion();
         companionFields[ToIndex(3, 1, width)] = ContaminatedCompanion();
 
+        // Keep the soil cases outside the reach of the pre-existing smoke.
+        const int soilRow = 4;
+        void AddTree(int x, byte soil, WildfireContaminationBehavior behavior)
+        {
+            int index = ToIndex(x, soilRow, width);
+            cells[index] = cells[ToIndex(1, 1, width)];
+            companionFields[index] = new WildfireMaterialFieldState(WildfireMaterialClass.Tree,
+                0, 0, 0, WildfireAshQuality.Fertile, behavior, soil).Pack();
+        }
+        AddTree(1, 5, WildfireContaminationBehavior.TaintIfSourceContaminated);
+        AddTree(5, 0, WildfireContaminationBehavior.TaintIfSourceContaminated);
+        AddTree(9, 5, WildfireContaminationBehavior.None);
+
         ShaderSnapshotFixture fixture = CreateFixture(
             "field-model-contamination-carry",
             width,
@@ -494,65 +507,50 @@ public sealed class UnityShaderExecutionHarnessTests
         Assert.True(taintedMixedSource.AshContamination > 0);
         Assert.True(cleanSmokeDeposit.Ash > 0);
         Assert.Equal(0, cleanSmokeDeposit.AshContamination);
+
+        foreach (var (x, grade) in new[] { (1, 5), (5, 0), (9, 0) })
+        {
+            var emitted = AtmosphereAt(capture, x, soilRow);
+            Assert.True(emitted.Smoke > 0, $"No emission from the tree at x={x}");
+            Assert.Equal(grade, emitted.SmokeContamination);
+        }
     }
 
     [UnityShaderFact]
-    public void UnityHarnessAshFallsToOakBaseInsteadOfUpperTreeBlocksWhenEnabled()
+    public void AshLandsAtTheBaseOfEachStackWithoutChangingItsMaterial()
     {
-        AssertAshFallsToStackBaseInsteadOfUpperBlocks(
-            "oak-stack-ash-falls-to-base",
-            WildfireMaterialClass.Tree);
-    }
+        WildfireMaterialClass[] materials =
+        [
+            WildfireMaterialClass.Vegetation, WildfireMaterialClass.Crop, WildfireMaterialClass.Tree,
+            WildfireMaterialClass.Building, WildfireMaterialClass.Storage, WildfireMaterialClass.Infrastructure
+        ];
+        int width = materials.Length;
+        const int height = 2, depth = 3;
+        var cells = CreateAirCells(width, height, depth);
+        var companions = new uint[cells.Length];
+        var air = new uint[cells.Length];
+        var expected = new uint[cells.Length];
+        uint deposit = new WildfireTransportFieldState(0, 0, 0, Ash: 3, AshContamination: 5, Source: false).Pack();
 
-    [UnityShaderFact]
-    public void UnityHarnessAshFallsToBuildingBaseInsteadOfUpperBuildingBlocksWhenEnabled()
-    {
-        AssertAshFallsToStackBaseInsteadOfUpperBlocks(
-            "building-stack-ash-falls-to-base",
-            WildfireMaterialClass.Building);
-    }
+        // Row zero starts at the map floor. Row one stands on terrain, so a
+        // broken landing rule would let ash fall one layer too far.
+        for (int x = 0; x < width; x++)
+        for (int row = 0; row < height; row++)
+        {
+            int At(int z) => ToIndex(x, row, z, width, height);
+            int baseZ = row;
+            for (int z = 0; z < depth; z++)
+                companions[At(z)] = Companion(z < baseZ ? WildfireMaterialClass.Terrain : materials[x]);
+            air[At(depth - 1)] = deposit;
+            expected[At(baseZ)] = deposit;
+        }
 
-    private static void AssertAshFallsToStackBaseInsteadOfUpperBlocks(string scenario, WildfireMaterialClass materialClass)
-    {
-        int width = 1;
-        int height = 1;
-        int depth = 3;
-        ushort[] cells = Enumerable.Repeat(PackedCell.Pack(fuel: 0, heat: 0, flammability: 0, water: 0, terrain: 0, burningLevel: 0), width * height * depth)
-            .ToArray();
-        uint[] atmosphericFields = new uint[cells.Length];
-        atmosphericFields[ToIndex(0, 0, 2, width, height)] = new WildfireTransportFieldState(
-            Steam: 0,
-            Smoke: 0,
-            SmokeContamination: 0,
-            Ash: 3,
-            AshContamination: 0,
-            Source: false).Pack();
-        uint[] companionFields = Enumerable.Repeat(Companion(materialClass), cells.Length)
-            .ToArray();
+        var fixture = CreateFixture("ash-landing-surfaces", width, height, cells, depth,
+            initialAtmosphericFields: air, companionFields: companions, wind: FireSimWind.None);
+        var capture = Capture(fixture, tickCount: 2);
 
-        ShaderSnapshotFixture fixture = CreateFixture(
-            scenario,
-            width,
-            height,
-            cells,
-            depth: depth,
-            initialAtmosphericFields: atmosphericFields,
-            companionFields: companionFields,
-            wind: FireSimWind.None);
-
-        // Ash descends one z layer per dispatch before resting at the entity base.
-        ShaderSnapshotCapture capture = Capture(fixture, tickCount: 2);
-        WildfireMaterialFieldState baseTree = CompanionAt(capture, 0, 0, 0);
-        WildfireMaterialFieldState middleTree = CompanionAt(capture, 0, 0, 1);
-        WildfireMaterialFieldState topTree = CompanionAt(capture, 0, 0, 2);
-
-        Assert.Equal(materialClass, baseTree.MaterialClass);
-        Assert.Equal(3, AtmosphereAt(capture, 0, 0, 0).Ash);
-        Assert.Equal(materialClass, middleTree.MaterialClass);
-        Assert.Equal(0, AtmosphereAt(capture, 0, 0, 1).Ash);
-        Assert.Equal(materialClass, topTree.MaterialClass);
-        Assert.Equal(0, AtmosphereAt(capture, 0, 0, 2).Ash);
-        Assert.Equal(companionFields, capture.FinalCompanionFields);
+        Assert.Equal(companions, capture.FinalCompanionFields);
+        Assert.Equal(expected, capture.FinalAtmosphericFields);
     }
 
     [UnityShaderFact]
@@ -691,12 +689,6 @@ public sealed class UnityShaderExecutionHarnessTests
     {
         Assert.NotNull(capture.FinalAtmosphericFields);
         return WildfireTransportFieldState.Unpack(capture.FinalAtmosphericFields[ToIndex(x, y, z, capture.Grid.Width, capture.Grid.Height)]);
-    }
-
-    private static WildfireMaterialFieldState CompanionAt(ShaderSnapshotCapture capture, int x, int y, int z)
-    {
-        Assert.NotNull(capture.FinalCompanionFields);
-        return WildfireMaterialFieldState.Unpack(capture.FinalCompanionFields[ToIndex(x, y, z, capture.Grid.Width, capture.Grid.Height)]);
     }
 
     private static int ToIndex(int x, int y, int width)
