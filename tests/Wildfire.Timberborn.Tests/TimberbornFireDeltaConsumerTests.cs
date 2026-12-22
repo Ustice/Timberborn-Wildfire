@@ -298,6 +298,42 @@ public sealed class TimberbornFireDeltaConsumerTests
     }
 
     [Fact]
+    public void RollbackKeepsTheStrongestObservationAndReplacesAllCountsOnATie()
+    {
+        var empty = TimberbornStructureBurnDamageRollbackSummary.Empty;
+        var stages = new ScriptedStructureBurnDamageRollbackSink(
+        [
+            empty with { UnfinishedStageCount = 3 },
+            empty with { TotalDamageApplied = 7 },
+            empty with { UnfinishedStageCount = 8 },
+            empty with { ConstructionPhaseEnteredCount = 2, TotalDamageApplied = 4 },
+            empty with { TotalDamageApplied = 40 },
+            empty with { ConstructionPhaseEnteredCount = 1, UnfinishedStageCount = 1 }
+        ]);
+        var consumer = new TimberbornFireDeltaConsumer(new RecordingFireLogSink(),
+            new TimberbornFireDeltaConsumerSinks(structureBurnDamageRollbackSink: stages));
+
+        void Step(uint tick, uint retained, int unfinished, int construction, int damage)
+        {
+            consumer.Consume(tick, []);
+            Assert.Equal(retained, consumer.LastPositiveStructureBurnDamageRollbackTick);
+            Assert.Equal(unfinished, consumer.LastPositiveStructureBurnDamageRollbackUnfinishedStageCount);
+            Assert.Equal(construction, consumer.LastPositiveStructureBurnDamageRollbackConstructionPhaseEnteredCount);
+            Assert.Equal(damage, consumer.LastPositiveStructureBurnDamageRollbackTotalDamageApplied);
+        }
+
+        Step(1, 1, 3, 0, 0);
+        Step(2, 2, 0, 0, 7);
+        Step(3, 2, 0, 0, 7);
+        Step(4, 4, 0, 2, 4);
+        Step(5, 4, 0, 2, 4);
+        Step(6, 6, 1, 1, 0);
+        Step(7, 6, 1, 1, 0);
+        consumer.Reset();
+        Step(8, 0, 0, 0, 0);
+    }
+
+    [Fact]
     public void ConsumeRetainsConstructionPhaseStructureEvidenceAfterLaterSkippedNoDamageDispatch()
     {
         ScriptedStructureBurnDamageRollbackSink structureRollbackSink = new(
