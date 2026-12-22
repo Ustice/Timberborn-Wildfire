@@ -5,6 +5,7 @@ using Timberborn.WorkSystem;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireResponse;
+using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.FireBell;
@@ -184,54 +185,77 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
 
     private ExecutorStatus TickWater(float hours)
     {
-        if (_resources.IsIndeterminate) { _movement.RejectRoute(); return ExecutorStatus.Running; }
-        var savedBypass = _deliveryOnLoad?.Bypass;
-        if (_restored)
+        if (_resources.IsIndeterminate)
         {
-            _restored = false;
-            // An empty return has no remaining fire intent. Replan only the
-            // safe walk home, without trying to re-enlist at a former target.
-            if (Phase == BorrowedDutyPhase.Returning)
-            {
-                // Earlier saves can still name the recovery tank after a
-                // refused pickup. Only an empty pack can shed that binding.
-                ReleaseEmptyReturn();
-                if (_returnBehavior.ReturnAssigned) return FinishWater();
-                _waterRoutePending = true;
-            }
-            else if (!ResumeDelivery()) return FinishWater();
+            _movement.RejectRoute();
+            return ExecutorStatus.Running;
         }
+
+        // ResumeDelivery consumes the save. Keep its turn until the target has been checked.
+        var savedBypass = _deliveryOnLoad?.Bypass;
+        if (_restored && !ResumeWaterDuty()) return FinishWater();
         if (_mortal.Dead || _mortal.ShouldDie) return FinishWater();
         _progress.Advance(hours);
         if (Phase == BorrowedDutyPhase.Returning) return TickWaterReturn(hours);
+
         if (_waterTrip is not { } trip || !CurrentWaterActor(trip)) return AbortWater("actor_ineligible");
         if (!trip.TargetUsable(_field))
         {
             if (ReplaceLostTarget(trip) is not { } next)
                 return RerouteOrReturn(trip, TargetUnusable);
-            _waterTrip = next;
             trip = next;
+            _waterTrip = trip;
         }
-        if (BeforePickup)
+        return BeforePickup ? TickPickup(trip, hours) : TickDelivery(trip, savedBypass, hours);
+    }
+
+    private bool ResumeWaterDuty()
+    {
+        _restored = false;
+        if (Phase != BorrowedDutyPhase.Returning) return ResumeDelivery();
+
+        // An empty return only needs a safe walk home. Older saves may still
+        // name the recovery tank after a refused pickup. Never release paid water.
+        ReleaseEmptyReturn();
+        if (_returnBehavior.ReturnAssigned) return false;
+        _waterRoutePending = true;
+        return true;
+    }
+
+    private ExecutorStatus TickPickup(BorrowedWaterTrip trip, float hours)
+    {
+        if (trip.FromTank)
         {
-            if (trip.FromTank)
-            {
-                if (!TankReady(trip)) return AbortWater("tank_unavailable");
-                if (Phase == BorrowedDutyPhase.AwaitingCredit) return CollectTankWater(trip);
-            }
-            else if (!trip.SourceUsable) return AbortWater("source_unusable");
-            if (Phase == BorrowedDutyPhase.AwaitingCredit) return AtWaterPoint(trip.PickupPoint) ? ExecutorStatus.Running : AbortWater("source_arrival_lost");
+            if (!TankReady(trip)) return AbortWater("tank_unavailable");
+            if (Phase == BorrowedDutyPhase.AwaitingCredit) return CollectTankWater(trip);
         }
-        else if (!BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory)) return AbortWater("bucket_unavailable");
+        else
+        {
+            if (!trip.SourceUsable) return AbortWater("source_unusable");
+            // Only the settled water callback can fill a bucket at the bank.
+            if (Phase == BorrowedDutyPhase.AwaitingCredit)
+                return AtWaterPoint(trip.PickupPoint) ? ExecutorStatus.Running : AbortWater("source_arrival_lost");
+        }
+        return TickWaterRoute(trip, trip.PickupPoint, hours);
+    }
+
+    private ExecutorStatus TickDelivery(BorrowedWaterTrip trip, DeliveryDetour? savedBypass, float hours)
+    {
+        if (!BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory)) return AbortWater("bucket_unavailable");
         if (Phase == BorrowedDutyPhase.AwaitingApplication)
             return AtFire(trip, out _) ? ExecutorStatus.Running : AbortWater("fire_arrival_lost");
         if (savedBypass is { } bend)
         {
             if (trip.ResumeBypass(_field, _origin, Transform.position, bend) is not { } resumed)
                 return AbortWater("bypass_closed");
-            _waterTrip = trip = resumed;
+            trip = resumed;
+            _waterTrip = trip;
         }
-        var expected = BeforePickup ? trip.PickupPoint : trip.NextStop;
+        return TickWaterRoute(trip, trip.NextStop, hours);
+    }
+
+    private ExecutorStatus TickWaterRoute(BorrowedWaterTrip trip, Vector3 expected, float hours)
+    {
         if (_waterRoutePending)
         {
             _waterRoutePending = false;
@@ -247,20 +271,28 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         var status = _movement.Tick(hours);
         if (status == ExecutorStatus.Running) return status;
         if (status == ExecutorStatus.Failure) return AbortWater("movement_failed");
-        if (!(BeforePickup && trip.FromTank ? AtTank(trip) : AtWaterPoint(expected))) return AbortWater("arrival_failed");
+        return ArriveAtStop(trip, expected);
+    }
+
+    private ExecutorStatus ArriveAtStop(BorrowedWaterTrip trip, Vector3 expected)
+    {
+        bool arrived = BeforePickup && trip.FromTank ? AtTank(trip) : AtWaterPoint(expected);
+        if (!arrived) return AbortWater("arrival_failed");
         _movement.Stop();
         if (trip.Bypass.HasValue)
         {
             _waterTrip = trip.AfterBend();
             _waterRoutePending = true;
-            return ExecutorStatus.Running;
         }
-        if (Phase == BorrowedDutyPhase.FetchingWater)
+        else if (Phase == BorrowedDutyPhase.FetchingWater)
         {
             _progress.ArriveSource(true);
             if (trip.FromTank) return CollectTankWater(trip);
         }
-        else _progress.ArriveFire(true);
+        else
+        {
+            _progress.ArriveFire(true);
+        }
         return ExecutorStatus.Running;
     }
 

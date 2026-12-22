@@ -5406,3 +5406,30 @@ save held the sixth in the same worker's bucket. The Misting Tower
 sprayed four times in both runs. All 18 duty transitions and all 80
 hillside readings matched. One withdrawal from a tank the brigade never
 used occurred earlier relative to the second pickup.
+
+### December 22 · Five buckets and a partially full Fire Bell
+
+We loaded the same hillside alarm on Mac Experimental .204 and with
+the revised volunteer walk. A district reserve setting of 200 kept
+the Misting Tower from spraying. All 80 fire simulation dispatch records
+matched. The bell ran on its own clock. The first
+replacement volunteer started fetching at step 21 in the first run
+and step 25 in the second. We checked the water balance separately for each crew.
+
+| Crew | Shore pickups | Throws | Returns | Still carrying |
+| --- | ---: | ---: | ---: | ---: |
+| .204 | 15 | 5 | 5 | 5 |
+| Revised walk | 13 | 6 | 3 | 4 |
+
+The [recall replay](../../scripts/qa/season/README.md#a-tower-and-a-fire-bell-on-the-same-hill)
+previously assumed an empty bell. In the .204 save all four tanks were
+full and the bell held one unit of water. On reload we withdrew permission
+for volunteer duty. Two buckets filled the remaining places at the bell.
+One volunteer returned water to a tank after a consumer freed space.
+After 80 steps, two volunteers still had full buckets and all five stores
+were full.
+
+We loaded that save with the revised walk and followed the colony for
+another 240 steps. Both volunteers returned their water to tanks. Each
+of the five original carriers had exactly one matching deposit across
+the two saves. Nobody picked up or threw more water after recall.
