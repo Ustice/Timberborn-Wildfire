@@ -808,6 +808,11 @@ worker directly after application. Verify uninhibited planting with no ash.
 Follow a harvest with a nearby flag and check the protected dose, replanting,
 15-day depletion, next delivery and Shift-drag cancellation.
 
+Use **Clear planting area** on one of two adjacent fertilized crops. Select
+each crop. Only the cleared one should say “No planting order”. Save and
+reload. Both doses and fertilizer marks should remain, with a planting
+order only on the untouched tile.
+
 For [workshop recovery](qa/owned-paid-rebuild.md#december-19--power-through-a-damaged-district)
 check both the old and replacement inventories while paused. Verify
 the interrupted batch is gone and the recipe survives. Reload during

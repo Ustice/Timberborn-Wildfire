@@ -18,6 +18,7 @@ public sealed class FertilizerDesignationFragment : IEntityPanelFragment
     private readonly ILoc _loc;
     private readonly TimberbornFertilizeDesignationService _orders;
     private readonly TimberbornFireRuntime _runtime;
+    private readonly PlantingService _planting;
     private VisualElement _root = null!, _pending = null!;
     private Label _soil = null!, _delivery = null!;
     private string? _status;
@@ -26,8 +27,13 @@ public sealed class FertilizerDesignationFragment : IEntityPanelFragment
     private PlantAshReading _shown;
 
     public FertilizerDesignationFragment(ILoc loc, TimberbornFertilizeDesignationService orders,
-        TimberbornFireRuntime runtime)
-    { _loc = loc; _orders = orders; _runtime = runtime; }
+        TimberbornFireRuntime runtime, PlantingService planting)
+    {
+        _loc = loc;
+        _orders = orders;
+        _runtime = runtime;
+        _planting = planting;
+    }
 
     public VisualElement InitializeFragment()
     {
@@ -74,7 +80,10 @@ public sealed class FertilizerDesignationFragment : IEntityPanelFragment
             FertilizerProgress.Delivering => "Wildfire.Fertilizer.Delivering",
             FertilizerProgress.Detour => "Wildfire.Fertilizer.Detour",
             _ when reading.Tainted => "Wildfire.Fertilizer.WaitClean",
-            _ when _orders.Orders.Maintained(cell) && reading.Strength > 0 => "Wildfire.Fertilizer.Maintained",
+            _ when _orders.Orders.Maintained(cell) && reading.Strength > 0 =>
+                _planting.IsResourceAt(_plant!.CoordinatesAtBaseZ)
+                    ? "Wildfire.Fertilizer.Maintained"
+                    : "Wildfire.Fertilizer.NoPlanting",
             _ when _plant!.GetComponent<Growable>()?.GrowthInProgress != true => "Wildfire.Fertilizer.WaitGrowth",
             FertilizerProgress.Blocked => "Wildfire.Fertilizer.Blocked",
             _ => _orders.Orders.Maintained(cell) ? "Wildfire.Fertilizer.Due" : "Wildfire.Fertilizer.Pending"
