@@ -46,6 +46,9 @@ public readonly record struct TimberbornAshFieldEntry(
         !other.IsActiveSource && other.BoundStrength == 0 && other.Quality == Quality &&
         other.UpdatedDayNumber == UpdatedDayNumber;
 
+    internal TimberbornTaintedAshSoilPoisoningCandidate? SoilCandidate =>
+        Quality == WildfireAshQuality.Tainted && Strength > 0 ? new(CellIndex, Strength) : null;
+
     internal int DecayInterval => Quality == WildfireAshQuality.Tainted
         ? TimberbornAshFieldService.TaintedAshDecayDays : TimberbornAshFieldService.FertileAshDecayDays;
 

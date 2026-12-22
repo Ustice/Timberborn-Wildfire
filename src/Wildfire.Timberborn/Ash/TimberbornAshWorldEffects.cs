@@ -150,12 +150,16 @@ public sealed class TimberbornTaintedAshSoilPoisoningService
             throw new ArgumentNullException(nameof(entries));
         }
 
-        TimberbornTaintedAshSoilPoisoningCandidate[] candidates = entries.Values
-            .Where(static entry => entry.Quality == WildfireAshQuality.Tainted && entry.Strength > 0)
-            .Select(static entry => new TimberbornTaintedAshSoilPoisoningCandidate(entry.CellIndex, entry.Strength))
-            .ToArray();
+        var candidates = new List<TimberbornTaintedAshSoilPoisoningCandidate>();
+        foreach (var entry in entries.Values)
+            if (entry.SoilCandidate is { } candidate) candidates.Add(candidate);
+        return ApplyCandidates(tick, candidates);
+    }
 
-        LastSummary = candidates.Length == 0
+    internal TimberbornTaintedAshSoilPoisoningSummary ApplyCandidates(
+        uint tick, IReadOnlyList<TimberbornTaintedAshSoilPoisoningCandidate> candidates)
+    {
+        LastSummary = candidates.Count == 0
             ? TimberbornTaintedAshSoilPoisoningSummary.Empty
             : _adapter.ApplyPoisoning(tick, candidates);
         if (LastSummary.Outcome == TimberbornTaintedAshSoilPoisoningOutcome.Unavailable)

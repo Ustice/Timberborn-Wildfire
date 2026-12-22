@@ -13,6 +13,7 @@ public sealed class TimberbornAshFieldService
 
     private readonly Dictionary<int, TimberbornAshFieldEntry> _entries = new();
     private readonly List<FireSimAshWashoutInput> _washout = new();
+    private readonly List<TimberbornTaintedAshSoilPoisoningCandidate> _soil = new();
     // Publish a new, sorted list only when a dose settles or leaves the soil.
     // The presenter can reuse its mesh across changes to loose ash and smoke.
     private readonly List<int> _worked = new();
@@ -31,6 +32,7 @@ public sealed class TimberbornAshFieldService
         ITimberbornFireLogSink? logSink = null)
     {
         WashoutCandidates = _washout.AsReadOnly();
+        SoilCandidates = _soil.AsReadOnly();
         _logSink = logSink ?? NullTimberbornFireLogSink.Instance;
         LastSummary = TimberbornAshFieldSummary.Empty;
     }
@@ -43,6 +45,9 @@ public sealed class TimberbornAshFieldService
     // This view follows the same lifetime as Entries. Only ash is indexed.
     // The native water level can change independently on every check.
     internal IReadOnlyList<FireSimAshWashoutInput> WashoutCandidates { get; }
+
+    // A deposit is stable between fire steps. Its terrain column and barriers are not.
+    internal IReadOnlyList<TimberbornTaintedAshSoilPoisoningCandidate> SoilCandidates { get; }
 
     public TimberbornAshFieldSummary LastSummary { get; private set; }
 
@@ -295,6 +300,7 @@ public sealed class TimberbornAshFieldService
     {
         _worked.Clear();
         _washout.Clear();
+        _soil.Clear();
         _earliestDecayDay = long.MaxValue;
     }
 
@@ -302,6 +308,7 @@ public sealed class TimberbornAshFieldService
     {
         _earliestDecayDay = Math.Min(_earliestDecayDay, (long)entry.UpdatedDayNumber + entry.DecayInterval);
         if (entry.BoundStrength > 0) _worked.Add(entry.CellIndex);
+        if (entry.SoilCandidate is { } source) _soil.Add(source);
         if (!entry.IsActiveSource && entry.Strength > 0)
             _washout.Add(new(entry.CellIndex, StrengthToAshUnits(entry.Strength)));
     }

@@ -26,11 +26,13 @@ public sealed class SettledAshTests
         Assert.True(service.Entries[231].IsActiveSource);
         Assert.Equal([new FireSimAshWashoutInput(33, 2), new(2048, 2), new(4096, 2)],
             service.WashoutCandidates);
+        Assert.Equal([new TimberbornTaintedAshSoilPoisoningCandidate(2048, 2)], service.SoilCandidates);
 
         Array.Fill(words, smoke);
         service.SyncFromTransportFields(2, words);
         Assert.Empty(service.Entries);
         Assert.Empty(service.WashoutCandidates);
+        Assert.Empty(service.SoilCandidates);
     }
 
     [Fact]
@@ -45,8 +47,32 @@ public sealed class SettledAshTests
             entry with { Strength = 2 }, entry with { PersistenceVersion = 99 }
         ]));
         Assert.Equal([new FireSimAshWashoutInput(2, 3), new(7, 2)], service.WashoutCandidates);
+        // Active sources can poison soil even while they cannot wash away.
+        Assert.Equal([new TimberbornTaintedAshSoilPoisoningCandidate(2, 3), new(3, 1), new(7, 2)],
+            service.SoilCandidates);
         service.Clear();
         Assert.Empty(service.WashoutCandidates);
+        Assert.Empty(service.SoilCandidates);
+    }
+
+    [Fact]
+    public void BurningAshReachesSoilBeforeItCanWashAway()
+    {
+        var field = new TimberbornAshFieldService();
+        var service = new TimberbornTaintedAshSoilPoisoningService();
+        var soil = field.SoilCandidates;
+        var fire = new WildfireTransportFieldState(0, 4, 0, 2, 1, true);
+        var clean = fire with { AshContamination = 0, Source = false };
+        field.SyncFromTransportFields(1, [clean.Pack(), fire.Pack()]);
+
+        Assert.Equal([new TimberbornTaintedAshSoilPoisoningCandidate(1, 2)], soil);
+        Assert.Equal(0, Assert.Single(field.WashoutCandidates).CellIndex);
+        Assert.Equal(service.Apply(1, field.Entries), service.ApplyCandidates(1, soil));
+
+        field.SyncFromTransportFields(2, [clean.Pack(), clean.Pack()]);
+        Assert.Empty(soil);
+        Assert.Equal(2, field.WashoutCandidates.Count);
+        Assert.Equal(TimberbornTaintedAshSoilPoisoningSummary.Empty, service.ApplyCandidates(2, soil));
     }
 
     [Fact]
@@ -67,6 +93,10 @@ public sealed class SettledAshTests
             Assert.Equal(reference.SyncFromTransportFields(tick, backend.Words, day),
                 model.SyncSettledTransport(tick, transport, day, sequence));
             Assert.Same(published, model.Entries);
+            var soil = reference.Entries.Values
+                .Where(e => e.Quality == WildfireAshQuality.Tainted && e.Strength > 0)
+                .Select(e => new TimberbornTaintedAshSoilPoisoningCandidate(e.CellIndex, e.Strength));
+            Assert.Equal(soil, model.SoilCandidates);
             Assert.Equal(reference.WashoutCandidates, model.WashoutCandidates);
             Assert.Equal(reference.Entries.ToArray(), published.ToArray());
             step.PlanSettledField(backend, snapshot => snapshot.Tick);
