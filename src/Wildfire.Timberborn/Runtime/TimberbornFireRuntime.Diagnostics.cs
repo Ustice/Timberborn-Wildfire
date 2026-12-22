@@ -60,7 +60,7 @@ public sealed partial class TimberbornFireRuntime
         try
         {
             _gathererSurvey ??= new TimberbornFertileAshCollectionService(
-                new TimberbornGathererPostFertileAshCollectionAdapter(_entityRegistry, CurrentGrid, _logSink), _logSink);
+                new TimberbornGathererPostFertileAshCollectionAdapter(_entityRegistry, CurrentGrid), _logSink);
             _gathererSurvey.Apply(tick, _ashFieldService);
         }
         catch (Exception exception)
