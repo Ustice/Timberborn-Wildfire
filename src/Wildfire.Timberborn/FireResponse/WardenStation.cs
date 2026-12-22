@@ -129,7 +129,7 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
         // Only a quiet watch lets the Warden leave for foam. A blocked
         // fire still calls for water, even when there's no safe shot yet.
         bool allowFoam = executor.ResponseReason == WardenResponseReason.NoFire;
-        var good = ReserveSupply(agent, allowFoam, out var blockedWater);
+        var (good, blockedWater) = ReserveSupply(agent, allowFoam);
         WaterObstruction = blockedWater;
         if (good is null) return _entry.GuardIdleEntry(agent);
 
@@ -142,42 +142,49 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     // status, obstruction or plans to enter the station.
     private Decision HaulSupplies(BehaviorAgent agent) =>
         ResponseWorkplace.CanFetchSupplies(agent, Inventory) &&
-        ReserveSupply(agent, allowFoam: true, out _) is not null
+        ReserveSupply(agent, allowFoam: true).Good is not null
             ? Decision.ReleaseNextTick()
             : Decision.ReleaseNow();
 
-    private string? ReserveSupply(BehaviorAgent agent, bool allowFoam, out BlockedApproach? blockedWater)
+    private (string? Good, BlockedApproach? BlockedWater) ReserveSupply(BehaviorAgent agent, bool allowFoam)
     {
-        blockedWater = null;
-        // Another carrier may already have reserved the last space.
+        // Another carrier may have claimed the last space since the offer.
         var order = NextOrder(allowFoam);
-        if (order.Missing <= 0) return null;
-        if (_supplies.TryReserve(agent, Inventory, order.Good, order.Missing, out var blocked))
-            return order.Good;
+        if (TryReserve(agent, order, out var blocked)) return (order.Good, null);
+        if (order.Good == FoamId) return (null, null);
 
-        // Water may be listed in the district but cut off by smoke.
-        // Keep the blocked route visible even if the foam trip succeeds.
-        if (order.Good == WardenEquipment.WaterId) blockedWater = blocked;
-        if (!order.CanFetchFoamInstead(allowFoam)) return null;
-        var foam = Order(FoamId, FoamCapacity);
-        return foam.Missing > 0 && _supplies.TryReserve(agent, Inventory, FoamId, foam.Missing, out _)
-            ? FoamId : null;
+        // A successful foam trip does not clear the warning about water.
+        if (order.FoamFallback && TryReserve(agent, FoamOrder(), out _))
+            return (FoamId, blocked);
+        return (null, blocked);
+    }
+
+    private bool TryReserve(BehaviorAgent agent, WardenOrder order, out BlockedApproach? blocked)
+    {
+        blocked = null;
+        return order.Missing > 0 &&
+            _supplies.TryReserve(agent, Inventory, order.Good, order.Missing, out blocked);
     }
 
     private WardenOrder NextOrder(bool allowFoam)
     {
         var water = Order(WardenEquipment.WaterId, ReserveTarget);
         if (!allowFoam) return water;
-        if (water.Missing > 0)
-        {
-            // Keep the first tank ahead of foam. Once a spray is possible, a
-            // dry district shouldn't strand cartridges behind the water target.
-            if (water.Stored == 0) return water;
-            var stores = GetComponent<DistrictBuilding>()?.District?.GetComponent<DistrictInventoryRegistry>();
-            if (stores is null || stores.ActiveInventoriesWithStock(water.Good).Count > 0) return water;
-        }
-        return Order(FoamId, FoamCapacity);
+
+        // A fully booked target frees the next carrier for foam. Until
+        // then, the first tank must reach the post before foam can help.
+        if (water.Missing == 0) return FoamOrder();
+        if (water.Stored == 0) return water;
+
+        // Only check district stock when we can already spray and still
+        // want more water. A carrier checks the route when it takes the job.
+        var stores = GetComponent<DistrictBuilding>()?.District?.GetComponent<DistrictInventoryRegistry>();
+        return stores?.ActiveInventoriesWithStock(water.Good).Count == 0
+            ? FoamOrder()
+            : water with { FoamFallback = true };
     }
+
+    private WardenOrder FoamOrder() => Order(FoamId, FoamCapacity);
 
     private WardenOrder Order(string good, int target) =>
         new(good, target, Inventory.AmountInStock(good), Inventory.ReservedCapacity(good));
@@ -187,8 +194,7 @@ internal readonly record struct WardenOrder(string Good, int Target, int Stored,
 {
     internal int Missing => WardenReserve.Missing(Target, Stored, Incoming);
     internal float Weight => (float)Missing / Target;
-    internal bool CanFetchFoamInstead(bool allowFoam) =>
-        allowFoam && Good == WardenEquipment.WaterId && Stored > 0;
+    internal bool FoamFallback { get; init; } = false;
 }
 
 internal static class WardenReserve

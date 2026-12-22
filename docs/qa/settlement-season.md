@@ -4730,6 +4730,23 @@ all four at the same simulation tick as before. Another hauler used
 a different tank once the smoke dispersed. The station finished with
 16 water and four cartridges.
 
+#### Repeat with the Hauling Post paused
+
+On December 22 we compared Mac .183 with the revised order selection.
+With five haulers, both runs repeated the earlier delivery times of 18
+for foam and 39 for water. Then we paused the Hauling Post before
+introducing the smoke. Keep the Warden on shift. Check who holds each
+reservation in the save, since the station totals alone look the same
+when a hauler fetches the foam.
+
+In both runs the Warden reserved all four cartridges at step 5. The
+station retained the blocked water route during the foam trip. By step
+11 the cartridges were in stock, the Warden had reserved seven water
+and the obstruction had cleared. The water arrived at 36. At step 53
+the station still held 12 water and four cartridges, with no outstanding
+reservations. The two runs matched at all 53 observed points, including
+the initial state. The observer missed step 6 while saving.
+
 ### December 21 · Crossing Smoke Fans
 
 We replayed the same Iron Teeth save for 43 fire steps on Mac

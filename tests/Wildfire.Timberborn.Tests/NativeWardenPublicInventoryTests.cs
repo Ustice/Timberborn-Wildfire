@@ -88,17 +88,18 @@ public sealed class NativeWardenPublicInventoryTests
         var (station, tank) = f.CreateInventory(Station);
         f.Call(f.District, "Add", tank);
         f.Call(station, "SetReserveTarget", 16);
-        Assert.Equal(("Water", 16), f.Order(station));
+        Assert.Equal(("Water", 16, false), f.Order(station));
         f.Call(tank, "GiveExisting", f.Amount(5));
         var (source, _) = f.BellWithWater(1);
-        Assert.Equal(("Water", 11), f.Order(station));
+        Assert.Equal(("Water", 11, FoamFallback: true), f.Order(station));
+        Assert.Equal(("Water", 11, FoamFallback: false), f.Order(station, allowFoam: false));
         f.Call(source, "ReserveStock", f.Amount(1));
-        Assert.Equal(("WildfireFoam", 4), f.Order(station));
-        Assert.Equal(("Water", 11), f.Order(station, allowFoam: false));
+        Assert.Equal(("WildfireFoam", 4, false), f.Order(station));
+        Assert.Equal(("Water", 11, FoamFallback: false), f.Order(station, allowFoam: false));
         f.Call(tank, "ReserveCapacity", f.Amount(3, "WildfireFoam"));
-        Assert.Equal(("WildfireFoam", 1), f.Order(station));
+        Assert.Equal(("WildfireFoam", 1, false), f.Order(station));
         f.Call(source, "GiveExisting", f.Amount(1));
-        Assert.Equal(("Water", 11), f.Order(station));
+        Assert.Equal(("Water", 11, FoamFallback: true), f.Order(station));
     }
 
     [Fact]
@@ -110,14 +111,16 @@ public sealed class NativeWardenPublicInventoryTests
         f.Call(station, "SetReserveTarget", 5);
 
         f.Call(tank, "ReserveCapacity", f.Amount(4));
-        Assert.Equal(("Water", 1), f.Order(station));
+        Assert.Equal(("Water", 1, false), f.Order(station));
 
         f.Call(tank, "ReserveCapacity", f.Amount(1));
-        Assert.Equal(("WildfireFoam", 4), f.Order(station));
-        Assert.Equal(("Water", 0), f.Order(station, allowFoam: false));
+        Assert.Equal(("WildfireFoam", 4, false), f.Order(station));
+        Assert.Equal(("Water", 0, false), f.Order(station, allowFoam: false));
 
-        f.Call(tank, "ReserveCapacity", f.Amount(4, "WildfireFoam"));
-        Assert.Equal(("WildfireFoam", 0), f.Order(station));
+        f.Call(tank, "GiveExisting", f.Amount(1, "WildfireFoam"));
+        Assert.Equal(("WildfireFoam", 3, false), f.Order(station));
+        f.Call(tank, "ReserveCapacity", f.Amount(3, "WildfireFoam"));
+        Assert.Equal(("WildfireFoam", 0, false), f.Order(station));
     }
 
     [Fact]
@@ -176,10 +179,11 @@ public sealed class NativeWardenPublicInventoryTests
             Set(inventory, "_allowedGoods", Activator.CreateInstance(T("Timberborn.Goods", "StorableGoodRegistry"))!);
             return inventory;
         }
-        internal (string Good, int Missing) Order(object station, bool allowFoam = true)
+        internal (string Good, int Missing, bool FoamFallback) Order(object station, bool allowFoam = true)
         {
             var order = Call(station, "NextOrder", allowFoam)!;
-            return ((string)Get(order, "Good")!, (int)Get(order, "Missing")!);
+            return ((string)Get(order, "Good")!, (int)Get(order, "Missing")!,
+                (bool)Get(order, "FoamFallback")!);
         }
 
         private object DistrictBuilding()
