@@ -5335,3 +5335,24 @@ to the executor, the pickup replay also matched all seven steps.
 Field, inventory and carried ash totaled 41 at every checkpoint.
 The observer sets the marks directly. This trial exercises job
 selection and persistence, leaving brush input to the tool tests.
+
+### December 22 · Full Gatherer Flag and diagnostic ash counts
+
+Use the Iron Teeth day 218 [capacity replay](../../scripts/qa/season/ash_capacity.py)
+with a player package. The test fills the flag, ends and reopens the
+shift, then frees one slot at step 58. A separate observer requested
+QA status just before freeing that slot and again at step 105.
+
+Through step 58 the player runtime had never built its diagnostic
+survey. The first request counted four flags and 35 eligible deposits.
+At step 105 the prior sample still held 35. The new request counted
+34. All four flags had a deposit nearby in both samples. These are
+proximity estimates. A full flag still counts.
+
+The flag stayed full through the shift change without an idle or
+empty-stock warning. One unit left the ground and refilled the slot.
+The gatherer's 125 movement samples, the flag inventory, all ash
+accounts and both simulation fields at six saves matched the Mac
+.194 control. Unrelated residents took different routes even between
+two .194 controls. This comparison only covers the gatherer and the
+specified fields and inventories.
