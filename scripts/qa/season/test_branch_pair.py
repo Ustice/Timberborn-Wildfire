@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 
 from check import digest
 from midgame import check_branches
+from player_receipt import adapter_run, compare_adapters
 
 
 def trial(root, branch):
@@ -35,6 +36,25 @@ def seal(folder):
 
 
 class BranchTests(unittest.TestCase):
+    def test_adapter_comparison_needs_a_changed_adapter_and_unchanged_core(self):
+        with TemporaryDirectory() as directory:
+            folder = trial(Path(directory), "experimental")
+            (folder / "copy").mkdir()
+            (folder / "copy/experimental.timber").write_bytes(b"starting save")
+            log = (folder / "game.log").read_text()
+
+            def run(adapter, core="original"):
+                files = {"Scripts/Wildfire.Timberborn.dll": adapter, "Scripts/Wildfire.Core.dll": core}
+                return adapter_run(folder, log, files, {})
+
+            before = run("first")
+            compare_adapters(before, run("second"))
+            with self.assertRaisesRegex(ValueError, "same adapter"):
+                compare_adapters(before, run("first"))
+            with self.assertRaisesRegex(ValueError, "outside the adapter"):
+                compare_adapters(before, run("second", "changed"))
+
+
     def test_same_version_needs_both_save_roots_and_real_branch_receipts(self):
         with TemporaryDirectory() as directory:
             stable = trial(Path(directory), "public")

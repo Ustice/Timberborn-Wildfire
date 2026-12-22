@@ -67,3 +67,30 @@ def check_build(folder, log):
                 and type(info.get("managedCount")) is int and info["managedCount"] > 0):
             raise ValueError("Incomplete managed assembly evidence")
     return info, mods
+
+
+def adapter_run(folder, log, package, results):
+    """Pair only validated player kits. Each trial keeps its own separate observer."""
+    build, mods = check_build(folder, log)
+    files = package.copy()
+    adapter = files.pop("Scripts/Wildfire.Timberborn.dll")
+    return adapter, {
+        **results,
+        "starting save": digest(folder / "copy" / (folder.name + ".timber")),
+        "Steam build": build,
+        "active mods": mods,
+        "player files outside the adapter": files,
+    }
+
+
+def compare_adapters(control, candidate):
+    before, expected = control
+    after, actual = candidate
+    if before == after:
+        raise ValueError("Both runs used the same adapter")
+    if expected.keys() != actual.keys():
+        raise ValueError("Different observations")
+    for key in expected:
+        if expected[key] != actual[key]:
+            raise ValueError(f"Different {key}")
+    return before[:12], after[:12]

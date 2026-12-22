@@ -390,6 +390,20 @@ Run `bun scripts/qa/season/play.ts midgame` to watch the end of the temperate se
 
 Use `python3 -B scripts/qa/season/midgame.py NEW_FOLDER --compare OLD_FOLDER` for aligned saved fields and timings. When packed cells differ, the comparison also lists up to eight affected owner locations and the native blocks present at the same base coordinates in each save. A cut remnant can still exist after its fire ownership ends. This is diagnostic context only. A cell can appear at two locations if its owner moved, and changes without an identifiable owner have no location in that list.
 
+For an adapter refactor, run
+`python3 -B scripts/qa/season/compare_import.py CONTROL_FOLDER CANDIDATE_FOLDER`
+on two archived ordinary midgame runs of the same player kit. Only the
+Timberborn adapter may differ in the kit. Each run uses its own observer.
+The candidate must start without building the legacy damage registry.
+
+The check compares initialization, the opening Wildfire save, all dispatch
+times, the ignition roll and the fire and transport fields at each boundary.
+At the last save it allows a single pine sapling in place of a cut stump
+when the native identities, location, growth and yield explain the change.
+It does not require the same population or water inventory at the last dawn.
+Pair it with the [legacy Fire Bell check](../bell/README.md#compare-an-adapter-change-on-the-legacy-save)
+before changing the two startup paths.
+
 Each reporting window includes the first layout difference and the check immediately following a membership change. A membership change at the end of the window has no successor in that report. On older builds, `Presence` could mean the next check rebuilt the whole world to incorporate an identity that had just been admitted. Another `Membership` can be a new change. These categories report the first mismatch and cannot identify every change during a check. Keep verification runs separate from timing runs.
 
 Run `bun scripts/qa/season/play.ts midgame-paced` to test a threefold response window on the same pre-mod colony. The private build starts the fire clock at zero. It accumulates 0.2 fire seconds per native update while sampling and rolling for ignition at the ordinary interval. Fire step 160 uses opportunity time 480, reached on native update 800 in both builds. The auditor checks every dispatch against its native update, the exact fractional clock in all three checkpoints, the weather, roll and result. `--compare` aligns the saves by elapsed settlement time. Fewer steps change water contact, smoke, fuel and cooling opportunities between checkpoints. Check the field differences and the time per step separately from total cost.

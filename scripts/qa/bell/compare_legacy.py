@@ -3,9 +3,8 @@ import argparse
 from pathlib import Path
 
 from check import check, rack, read_save, require, tanks
-from player_receipt import check_build, digest
+from player_receipt import adapter_run, compare_adapters
 
-ADAPTER = "Scripts/Wildfire.Timberborn.dll"
 STARTUP = (
     "wildfire_timberborn_world_import_entity_snapshot",
     "wildfire_timberborn_burn_damage_targets_registered",
@@ -26,31 +25,21 @@ def observe(folder):
     require((folder / "bell").read_text() == "observe", "Expected uninterrupted observation")
     package = check(folder)
     require(package is not None, "Expected an archived player kit")
-    adapter = package.pop(ADAPTER)
     log = (folder / "game.log").read_text()
-    build, mods = check_build(folder, log)
     final = read_save(folder / "after.timber")
     entities = {e["Id"]: e for e in final["Entities"]}
-    return adapter, {
-        "starting save": digest(folder / "copy" / (folder.name + ".timber")),
-        "Steam build": build,
-        "active mods": mods,
-        "player files outside the adapter": package,
+    return adapter_run(folder, log, package, {
         "legacy import and damage registration": startup(log),
         "volunteer transitions": [line for line in log.splitlines() if line.startswith("BELL change=")],
         "saved fire simulation": final["Singletons"]["WildfireRuntime"],
         "tank stock": tanks(entities),
         "bucket returns": rack(entities),
-    }
+    })
 
 
 def compare(control, candidate):
-    before, expected = observe(control)
-    after, actual = observe(candidate)
-    require(before != after, "Both runs used the same adapter")
-    for key in expected:
-        require(expected[key] == actual[key], f"Different {key}")
-    print(f"Legacy Fire Bell replay matched across adapters {before[:12]} and {after[:12]}")
+    before, after = compare_adapters(observe(control), observe(candidate))
+    print(f"Legacy Fire Bell replay matched across adapters {before} and {after}")
 
 
 if __name__ == "__main__":

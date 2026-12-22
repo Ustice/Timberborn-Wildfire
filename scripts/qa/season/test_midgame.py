@@ -1,5 +1,7 @@
 import unittest
+from types import SimpleNamespace
 
+from compare_import import check_pine, compare_fields
 from frames import Interval
 from midgame import native_sites
 from workday import summary, windows
@@ -31,6 +33,31 @@ class SiteTests(unittest.TestCase):
                                                      ((6, 8, 0), 1, [], ["Pine"])])
         self.assertEqual(native_sites(old, old, [0]), [((3, 8, 0), 1, ["Pine"], ["Pine"])])
         self.assertEqual(native_sites(old, new, []), [])
+
+
+class ImportTests(unittest.TestCase):
+    def test_pine_difference_requires_a_new_owner_and_the_original_cut_remnant(self):
+        index = 3 + 8 * 128
+        targets = (0,) * index + (1,)
+        source = save(targets, pine=tree(3))
+        planted = save(targets, new=tree(3, Growable=dict(GrowthProgress=0.02)))
+        planted[1].entities[1] = "new"
+        dead = tree(3, LivingNaturalResource=dict(IsDead=True),
+                    **{"Yielder:Cuttable": dict(Yield=dict(Good="Log", Amount=0))})
+        stump = save((0,) * len(targets), pine=dead)
+        self.assertEqual(check_pine(index, source, planted, stump), (3, 8, 0))
+        for live, bare in [(source, stump), (planted, save(stump[1].targets, other=dead)),
+                           (planted, save(targets, pine=dead)), (planted, save(stump[1].targets, pine=tree(3)))]:
+            with self.subTest(live=live[2], bare=bare[2]), self.assertRaises(ValueError):
+                check_pine(index, source, live, bare)
+
+    def test_one_different_cell_still_fails_for_heat_water_fuel_or_smoke(self):
+        def state(cell, air=0):
+            return SimpleNamespace(day=454, cells=(cell,), air=(air,))
+        soil = state(0x0800)
+        for changed in [state(0x1b18), state(0x1708), state(0x1b07), state(0x0800, air=8)]:
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                compare_fields([soil], [changed])
 
 
 class WorkdayTests(unittest.TestCase):
