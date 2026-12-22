@@ -7,9 +7,11 @@ import struct
 import sys
 from zipfile import ZipFile
 
+from ash_balance import stock, total_ash
 from ash_dawn import CLEAN, TAINTED, WORKED, singletons
 from badtide_roots import soil_slot
 from check import Reading, check_archive, check_package, digest, require
+from deck import world
 
 DAYS = {CLEAN: 207, WORKED: 207, TAINTED: 192}
 AREA = 128 * 128
@@ -65,10 +67,14 @@ def soil(state, tile):
     return float(levels[slot * AREA + xy])
 
 
-def inspect(path, active, renewed=False):
+def inspect(path, active, *, initial, renewed=False):
     state = singletons(path)
     reading = Reading(path, 128)
     require(reading.day == 222, "Wrong day")
+    # Farmers can reach different beds by step 90. Only the three expired doses leave the settlement.
+    expected = initial if active else initial - len(DAYS)
+    count = total_ash(reading, stock(world(path)[1]))
+    require(count == expected, f"Ash balance at {path.name} was {count}, expected {expected}")
     require(str(WORKED) in state["WildfireFertilizeDesignations"]["Maintained"].split(","), "Lost order")
     entries = {int(r[1]): list(map(int, r[2:])) for r in (line.split("\t") for line in
                state["WildfireRuntime"]["Snapshot"].splitlines()) if r[0] == "ASH"}
@@ -99,10 +105,12 @@ def audit(folder, source):
     resume = mode == "last-resume"
     batches = re.findall(r"^wildfire_timberborn_changes_registered source=ash_day_decay count=(\d+)", log, re.M)
     require(batches == ([] if resume else ["3"]), "Missing or repeated final decay")
-    start = inspect(folder / ("restored.timber" if resume else "queued.timber"), True)
+    initial = total_ash(Reading(source, 128), stock(world(source)[1]))
+    start = inspect(folder / ("restored.timber" if resume else "queued.timber"), True, initial=initial)
     if resume:
-        require(start == inspect(source, True), "State changed on reload")
-    rows = [start] + [inspect(folder / f"soil-{i}.timber", False, renewed=i == 90) for i in (1, 5, 30, 90)]
+        require(start == inspect(source, True, initial=initial), "State changed on reload")
+    rows = [start] + [inspect(folder / f"soil-{i}.timber", False, initial=initial, renewed=i == 90)
+                      for i in (1, 5, 30, 90)]
     require([t - start[0] for t, _, _ in rows] == [0, 1, 5, 30, 90], "Unexpected sample steps")
     levels = [level for _, _, level in rows]
     require(all(a > b for a, b in zip(levels, levels[1:])) and levels[-1] == 0,

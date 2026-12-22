@@ -5,8 +5,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from ash import field
-from ash_loss import stock
+from ash_balance import stock, total_ash
 from check import Reading, check_archive, digest, observed_steps, require
 from crop import SATCHEL, UNIT
 from deck import at, world
@@ -57,7 +56,7 @@ def checkpoint(path, marks, finished=False):
     require(set(map(int, orders["Maintained"].split(","))) == marks, f"Field marks changed at {path.name}")
     entities = world(path)[1]
     reading = Reading(path, 128)
-    require(field(reading) + sum(n for *_, n in stock(entities)) == 41, f"Ash balance changed at {path.name}")
+    require(total_ash(reading, stock(entities)) == 41, f"Ash balance changed at {path.name}")
     for cell in BEDS:
         require((reading.air[cell] >> 9 & 63) == int(finished and cell in MARKED), f"Wrong dose at {cell}")
         if finished:

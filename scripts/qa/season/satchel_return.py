@@ -5,8 +5,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-from ash import field
-from ash_loss import stock
+from ash_balance import stock, total_ash
 from check import Reading, check_archive, check_player, digest, require
 from crop import SATCHEL, UNIT
 from deck import at, world
@@ -30,7 +29,7 @@ def check_step(path, worker, store, total):
     check_plots(path, reading)
     # A gatherer may pick up unrelated ash during the farmer's next job.
     cargo = stock(rows)
-    require(field(reading) + sum(n for _, _, _, _, n in cargo) == total, f"{step} lost or created ash")
+    require(total_ash(reading, cargo) == total, f"{step} lost or created ash")
     destination = rows[store]["Components"]
     allowed = destination.get("SingleGoodAllower", {}).get("AllowedGood")
     require(allowed == (None if step in ("closed", "waiting") else ASH), f"{step} wrong warehouse filter")
@@ -60,10 +59,11 @@ def audit(folder, source):
     require("SEASON end" in log and not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M),
             "Incomplete trial or native error")
     rows = world(source)[1]
-    (worker, _, kind, good, n), = stock(rows)
+    cargo = stock(rows)
+    (worker, _, kind, good, n), = cargo
     require((kind, good, n) == (SATCHEL, ASH, 1), "Expected a cancelled dose in a satchel")
     store = at(rows, "MediumWarehouse.IronTeeth", 61, 69, 16)["Id"]
-    total = field(Reading(source, 128)) + n
+    total = total_ash(Reading(source, 128), cargo)
     for step in ("loaded", "closed", "waiting", "rebooked", "end"):
         check_step(folder / (step + ".timber"), worker, store, total)
     print(f"Farmer resumed harvesting, rebooked and returned one dose. {total} ash conserved.")

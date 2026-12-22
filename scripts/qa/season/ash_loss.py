@@ -4,24 +4,9 @@ import sys
 from pathlib import Path
 
 from ash import same_ash
+from ash_balance import stock
 from check import Reading, check_archive, check_player, digest, require
 from deck import at, world
-
-
-def stock(rows):
-    result = []
-    for key, row in rows.items():
-        for component, part in row["Components"].items():
-            if component.startswith("Inventory:"):
-                goods = part.get("Storage", {}).get("Goods", [])
-            elif component == "GoodCarrier":
-                goods = [part.get("CarriedGood", {}).get("GoodAmount", {})]
-            else:
-                continue
-            for good in goods:
-                if good.get("Good") in ("FertileAsh", "ContaminatedAsh"):
-                    result.append((key, row["Template"], component, good["Good"], good["Amount"]))
-    return result
 
 
 def check_warehouse(rows, store_id, worker, expected, allowed):
