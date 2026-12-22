@@ -50,6 +50,18 @@ public sealed class FertilizerWorkplaceOrderTests
         Assert.Equal(0, Read());
     }
 
+    [Fact]
+    public void ATrialDonorCannotPreemptNormalWorkWithoutProcessOptIn()
+    {
+        using var f = new NativeFertilizerSatchelFixture();
+        var workplace = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.WorkSystem", "Workplace"));
+        var offer = f.BrigadeOffer(out var fixture, optIn: false);
+        f.AttachCache(workplace, offer);
+        f.Call(offer, "Awake");
+        NativeFertilizerSatchelFixture.Set(fixture, "_donor", workplace);
+        Assert.Equal(false, f.Get(offer, "IsArmed"));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -78,7 +90,6 @@ public sealed class FertilizerWorkplaceOrderTests
         Assert.Equal(new[] { routine, offer, idle }, list.Cast<object>());
         f.Call(offer, "Update"); f.Call(routine, "Update");
         Assert.Equal(new[] { routine, offer, idle }, list.Cast<object>());
-        NativeFertilizerSatchelFixture.Set(fixture, "<AdmissionsEnabled>k__BackingField", true);
         NativeFertilizerSatchelFixture.Set(fixture, "_donor", workplace);
         Assert.Equal(true, f.Get(offer, "IsArmed"));
         f.Call(offer, "Update");

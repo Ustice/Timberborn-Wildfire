@@ -149,7 +149,6 @@ public sealed class NativeAshGathererAdmissionTests
 
         // Switching from ash to berries during a fire must leave the brigade
         // in front, then put ash behind native gathering when the alarm ends.
-        NativeFertilizerSatchelFixture.Set(alarm, "<AdmissionsEnabled>k__BackingField", true);
         NativeFertilizerSatchelFixture.Set(alarm, "_donor", workplace);
         f.Call(offer, "Update");
         f.Call(dropdown, "SetValue", "Berries");

@@ -209,10 +209,12 @@ internal sealed class NativeFertilizerSatchelFixture : IDisposable
         return inventory;
     }
 
-    internal object BrigadeOffer(out object fixture)
+    internal object BrigadeOffer(out object fixture, bool optIn = true)
     {
         var mod = Resources.GetType().Assembly;
         fixture = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyFixture")!, Resources)!;
+        // The process switch is fixed before any workplace is constructed.
+        Set(fixture, "<AdmissionsEnabled>k__BackingField", optIn);
         var mobilization = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.FireBellMobilization")!,
             BindingFlags.Instance | BindingFlags.NonPublic, null, new object?[6], null)!;
         return Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyWorkplaceBehavior")!, fixture, mobilization)!;
