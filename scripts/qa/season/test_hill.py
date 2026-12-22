@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from hill import pollute, recall_opening, return_credits, verify_refill_route, verify_sprays
+from hill import pollute, recall_opening, verify_refill_route, verify_sprays
 
 
 def spray(remaining):
@@ -31,19 +31,6 @@ class HillsideTest(TestCase):
             altered[index] = dict(samples[index], **change)
             with self.assertRaises(ValueError):
                 verify_refill_route(altered, rows)
-
-    def test_unrelated_tank_refill_after_a_bell_return_is_not_a_second_deposit(self):
-        rows = ["tank t Open 29 29 -", "tank bell Open 0 0 -", "bucket a Open 1 1 -",
-                "bucket a None 0 0 -", "tank bell None 1 1 -", "tank t None 30 30 -"]
-        self.assertEqual(return_credits(rows), {"a": "bell"})
-
-    def test_every_bucket_needs_its_own_immediate_credit(self):
-        rows = ["tank t Open 27 27 -", "bucket a None 0 0 -"]
-        self.assertEqual(return_credits(rows + ["tank t None 28 28 -"]), {"a": "t"})
-        for invalid in ([], ["tank t None 29 29 -"], ["tank t Produced 28 28 -"],
-                        ["bucket b None 0 0 -", "tank t None 28 28 -"]):
-            with self.assertRaisesRegex(ValueError, "credit"):
-                return_credits(rows + invalid)
 
     def test_resume_requires_a_loaded_worker_and_a_full_bell(self):
         amount = {"Good": "Water", "Amount": 3}

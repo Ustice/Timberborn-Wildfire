@@ -23,6 +23,13 @@ class Handoff:
         return self.sender == sender and credit == f"bucket {self.receiver} None 1 1 -"
 
 
+@dataclass(frozen=True)
+class StorageCredit:
+    tank: str
+    before: int
+    after: int
+
+
 @dataclass
 class BucketFlow:
     handoffs: list[Handoff] = field(default_factory=list)
@@ -32,12 +39,19 @@ class BucketFlow:
     deposits: Counter = field(default_factory=Counter)
     carried: dict = field(default_factory=dict)
     events: dict[str, list[str | Handoff]] = field(default_factory=lambda: defaultdict(list))
-    credited: set[tuple[str, int]] = field(default_factory=set)
+    credited: dict[tuple[str, int], StorageCredit] = field(default_factory=dict)
     tank_throws: int = 0
     tank_returns: int = 0
 
+    def single_returns(self):
+        """A recalled carrier can deliver once. Every delivery needs an immediate credit."""
+        require(all(n == 1 for n in self.deposits.values()), "Repeated water return")
+        receipts = {worker: credit for (worker, _), credit in self.credited.items()}
+        require(receipts.keys() == self.deposits.keys(), "Missing immediate storage credit")
+        return receipts
 
-def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoffs=(), saved_shore=()):
+
+def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoffs=(), loaded_workers=()):
     """Recover each bucket's source and disposition from ordered native stock callbacks."""
     if capacities is None:
         capacities = {owner: 30 for owner in opening}
@@ -48,7 +62,7 @@ def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoff
     previous_debit = None
     pending_credit = None
     expected = deque(handoffs)
-    pending = set(saved_shore)
+    pending = set(loaded_workers)
     events = deque(lines)
     while events:
         line = events.popleft()
@@ -59,12 +73,12 @@ def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoff
         amount, free = int(amount), int(free)
         require(free <= amount, "Impossible unreserved water")
         if change != "Open":
-            require(not pending, "Missing saved shore bucket at opening")
+            require(not pending, "Missing loaded worker at opening")
         # Older observers omit the bell rack. Only the very next
         # callback can prove a transfer into a watched inventory.
         if pending_credit is not None:
             if kind == "tank" and change == "None" and owner in stock and amount == stock[owner] + 1:
-                flow.credited.add(pending_credit)
+                flow.credited[pending_credit] = StorageCredit(owner, stock[owner], amount)
             pending_credit = None
         if kind == "tank":
             require(owner in opening and source == "-" and amount <= capacities[owner], "Unexpected district tank")
@@ -121,7 +135,7 @@ def audit_water(lines, opening, closing, *, allow_tank, capacities=None, handoff
                 flow.tank_returns += from_tank
         previous_debit = None
 
-    require(not pending, "Missing saved shore bucket at opening")
+    require(not pending, "Missing loaded worker at opening")
     require(not expected, "Missing paired bucket transfer")
     require(opening.keys() == stock.keys() and stock == closing, "Tank ledger disagrees with saved stock")
     return flow

@@ -100,27 +100,6 @@ def verify_refill_route(samples, traffic):
     return dict(wait=waits[0], departure=walks[0], delivered=delivery, clear_samples=len(walks))
 
 
-def return_credits(lines):
-    """Pair each recalled bucket with the next physical stock movement."""
-    levels, credits = {}, {}
-    pending = None
-    for line in lines:
-        kind, owner, change, stock_after, _, _ = line.split()
-        level = int(stock_after)
-        if pending is not None:
-            require(kind == "tank" and change == "None" and owner in levels and level == levels[owner] + 1,
-                    "Bucket lacks an immediate one-unit storage credit")
-            credits[pending] = owner
-            pending = None
-        if kind == "tank":
-            levels[owner] = level
-        elif change == "None" and level == 0:
-            require(owner not in credits, "Repeated water return")
-            pending = owner
-    require(pending is None, "Missing final water credit")
-    return credits
-
-
 def return_stores(entities):
     bell, = [e for e in entities if e["Template"] == "Wildfire.FireBell.Folktails"]
     rack = bell["Id"].replace("-", "")
@@ -150,15 +129,15 @@ def recall(trial, source, end, log, settle):
     require(not any(e["Components"].get("Wildfire.FireBrigadeWorkplace", {}).get("Volunteers") for e in after),
             "Expected withdrawal of workplace permission")
     lines = (trial / "bell-water.txt").read_text().splitlines()
-    flow = audit_water(lines, initial, closing, allow_tank=False, capacities=limits, saved_shore=opening)
+    flow = audit_water(lines, initial, closing, allow_tank=False, capacities=limits, loaded_workers=opening)
     rows = duties(log)
     require(all(loaded == bound for _, _, _, loaded, _, bound, *_ in rows), "Return assignment disagrees with cargo")
     check_buckets(flow, rows, [])
     require(not flow.pickups and flow.opening == opening and not flow.throws, "New duty after recall")
     require(flow.carried.keys() == saved_buckets(after), "Saved water missing or duplicated")
-    credits = return_credits(lines)
-    require(credits.keys() == flow.deposits.keys() == opening - flow.carried.keys(), "Missing storage receipt")
-    received = sum(destination == rack for destination in credits.values())
+    credits = flow.single_returns()
+    require(credits.keys() == opening - flow.carried.keys(), "Missing storage receipt")
+    received = sum(credit.tank == rack for credit in credits.values())
     require(settle or received, "Missing bell fallback")
     if flow.carried:
         require(not settle and len(flow.carried) == 1 and closing == limits, "Unused water still in transit")

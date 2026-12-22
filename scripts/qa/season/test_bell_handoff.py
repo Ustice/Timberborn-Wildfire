@@ -134,7 +134,7 @@ class BellHandoffTests(unittest.TestCase):
                                allow_tank=False, handoffs=[PASS, second])
         opening = [f"bucket {actor} Open 1 1 -" for actor in (UPPER, other)]
         replay = audit_water([*opening, *spent], {}, {}, allow_tank=False,
-                             saved_shore=[UPPER, other], handoffs=[second])
+                             loaded_workers=[UPPER, other], handoffs=[second])
         for flow, rows in [(original, original_rows), (replay, replay_rows)]:
             pours = water_trips(rows, [], ignition=0, handoffs=flow.handoffs)
             check_buckets(flow, rows, pours)

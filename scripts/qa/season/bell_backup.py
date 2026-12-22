@@ -141,7 +141,7 @@ def verify_water(folder, source, mode, saves, *, handoffs=(), saved_shore=()):
         bell, _, _ = workplaces(entities)
         require(bell["Components"]["Wildfire.FireBell"]["AllowTankWater"] is allow, "Lost water policy")
     flow = audit_water((folder / 'bell-water.txt').read_text().splitlines(), tanks(before), tanks(end),
-                       allow_tank=allow, handoffs=handoffs, saved_shore=saved_shore)
+                       allow_tank=allow, handoffs=handoffs, loaded_workers=saved_shore)
     rows = duties(log)
     pours = water_trips(rows, end, flow=flow)
     if mode == "wet-filters":

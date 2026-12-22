@@ -45,7 +45,7 @@ class DryReloadTests(unittest.TestCase):
 
 
     def test_no_new_water_on_reload(self):
-        flow = audit_water([OPEN, EMPTY], {}, {}, allow_tank=False, saved_shore={ACTOR})
+        flow = audit_water([OPEN, EMPTY], {}, {}, allow_tank=False, loaded_workers={ACTOR})
         self.assertEqual(flow.opening, {ACTOR})
         self.assertFalse(flow.pickups or flow.throws or flow.carried)
         self.assertEqual(flow.deposits, {ACTOR: 1})
@@ -55,7 +55,7 @@ class DryReloadTests(unittest.TestCase):
     def test_only_expected_unreserved_opening_buckets_count(self):
         for lines in ([], [PICKUP], [OPEN, OPEN], [OPEN.replace(ACTOR, OTHER)], [OPEN.replace("1 1", "1 0")]):
             with self.subTest(lines=lines), self.assertRaises(ValueError):
-                audit_water(lines, {}, {}, allow_tank=False, saved_shore={ACTOR})
+                audit_water(lines, {}, {}, allow_tank=False, loaded_workers={ACTOR})
         with self.assertRaises(ValueError):
             audit_water([OPEN], {}, {}, allow_tank=False)
 

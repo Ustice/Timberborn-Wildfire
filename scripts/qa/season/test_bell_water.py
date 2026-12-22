@@ -1,6 +1,6 @@
 import unittest
 
-from bell_water import audit_water
+from bell_water import StorageCredit, audit_water
 from district import water_trips
 from bell_filter_reload import check_replacements
 from bell_backup import check_filters, closed_crew
@@ -23,6 +23,26 @@ def follow(*events, allow=True, end=15):
 
 
 class BellWaterTests(unittest.TestCase):
+    def test_recall_tracks_the_actual_store_even_if_another_tank_refills(self):
+        bell = "3" * 32
+        rows = [START, f"tank {bell} Open 0 0 -", f"bucket {WORKER} Open 1 1 -",
+                EMPTY, f"tank {bell} None 1 1 -", CREDIT]
+        flow = audit_water(rows, {TANK: 16, bell: 0}, {TANK: 17, bell: 1},
+                           allow_tank=False, loaded_workers={WORKER})
+        self.assertEqual(flow.single_returns(), {WORKER: StorageCredit(bell, 0, 1)})
+
+    def test_recall_requires_one_immediate_credit_per_carrier(self):
+        for receipt, final in [([], 16), ([CREDIT.replace("17", "18")], 18),
+                               ([CREDIT.replace("None", "Produced")], 17),
+                               ([DEBIT, START.replace("Open", "None")], 16)]:
+            flow = follow(SHORE, EMPTY, *receipt, end=final)
+            with self.subTest(receipt=receipt), self.assertRaisesRegex(ValueError, "credit"):
+                flow.single_returns()
+        # The same worker may deposit twice during ordinary duty, never on recall.
+        twice = follow(SHORE, EMPTY, CREDIT, SHORE, EMPTY, CREDIT.replace("17", "18"), end=18)
+        with self.assertRaisesRegex(ValueError, "Repeated"):
+            twice.single_returns()
+
     def test_short_cancelled_trip_needs_matching_storage_credit(self):
         rows = [OUTBOUND, RELEASED]
         flow = follow(SHORE, EMPTY, CREDIT, end=17)
