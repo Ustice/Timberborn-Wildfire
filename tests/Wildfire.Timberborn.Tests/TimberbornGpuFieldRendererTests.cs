@@ -489,7 +489,18 @@ public sealed class TimberbornGpuFieldRendererTests
     }
 
     [Fact]
-    public void SmokeAndSteamRenderersUseReleasePuffTuning()
+    public void CloudDiagnosticsDistinguishCleanSteamFromSmoke()
+    {
+        var log = new RecordingFireLogSink();
+        FireEffectTuning.Log(log);
+        Assert.Collection(log.InfoMessages,
+            smoke => Assert.StartsWith("wildfire_timberborn_gpu_indirect_renderer_smoke_tuning ", smoke),
+            steam => Assert.StartsWith("wildfire_timberborn_gpu_indirect_renderer_steam_tuning " +
+                "field_source=atmospheric_fields clean=true contaminated=false ", steam));
+    }
+
+    [Fact]
+    public void CloudShadersApplyWindAndBreakUpIndividualPuffs()
     {
         string cloudShader = ReadUnitySource("WildfireCloud.shader");
         string ashOverlayShader = ReadUnitySource("AshOverlay.shader");
@@ -499,35 +510,8 @@ public sealed class TimberbornGpuFieldRendererTests
         Assert.Contains("float CloudNoise(float2 p)", cloudShader, StringComparison.Ordinal);
         Assert.Contains("worldPos.xz += jitter;", cloudShader, StringComparison.Ordinal);
         Assert.DoesNotContain("sphereShade", cloudShader, StringComparison.Ordinal);
-        Assert.Contains("private const int SmokePuffsPerCell  = 8;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("private const float SmokeRadius = 1.38f;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("private const float SmokeHeightOffset = 3.55f;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("private const float SmokeMaxOpacity = 0.74f;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("private const int SteamPuffsPerCell  = 8;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("private const float SteamColorRed = 0.92f;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("private const float SteamColorGreen = 0.98f;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("private const float SteamColorBlue = 1.0f;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("private const float SteamRadius = 1.18f;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("private const float SteamHeightOffset = 0.08f;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("private const float SteamMaxHeight = 2.85f;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("private const float SteamMaxOpacity = 0.72f;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("(uint)(VertsPerCloud * SmokePuffsPerCell)", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("(uint)(VertsPerCloud * SteamPuffsPerCell)", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("_smokeMaterial.SetColor(\"_BaseColor\",   new Color(0.34f, 0.35f, 0.34f));", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("_smokeMaterial.SetFloat(\"_Radius\",        SmokeRadius);", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("_smokeMaterial.SetFloat(\"_HeightOffset\",  SmokeHeightOffset);", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("_smokeMaterial.SetFloat(\"_MaxOpacity\",    Math.Clamp(SmokeMaxOpacity * _options.VisualIntensityScale, 0f, 1f));", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("_smokeMaterial.SetFloat(\"_PuffsPerCell\",  (float)SmokePuffsPerCell);", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("new Color(SteamColorRed, SteamColorGreen, SteamColorBlue)", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("_steamMaterial.SetFloat(\"_Radius\",        SteamRadius);", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("_steamMaterial.SetFloat(\"_HeightOffset\",  SteamHeightOffset);", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("_steamMaterial.SetFloat(\"_MaxSteamHeight\", SteamMaxHeight);", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("_steamMaterial.SetFloat(\"_MaxOpacity\",    Math.Clamp(SteamMaxOpacity * _options.VisualIntensityScale, 0f, 1f));", indirectRenderer, StringComparison.Ordinal);
         Assert.Contains("_smokeMaterial!.SetVector(\"_Wind\", cloudWind);", indirectRenderer, StringComparison.Ordinal);
         Assert.Contains("_steamMaterial!.SetVector(\"_Wind\", cloudWind);", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("wildfire_timberborn_gpu_indirect_renderer_smoke_tuning", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("wildfire_timberborn_gpu_indirect_renderer_steam_tuning", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("field_source=atmospheric_fields clean=true contaminated=false", indirectRenderer, StringComparison.Ordinal);
         Assert.Contains("visualSettings.ToGpuIndirectFireRendererOptions()", ReadTimberbornSource("TimberbornFireRuntime.cs"), StringComparison.Ordinal);
         Assert.Contains("float orderedSlot = (float)puffSlot", cloudShader, StringComparison.Ordinal);
         Assert.Contains("float slotActivation = smoothstep(slotThreshold", cloudShader, StringComparison.Ordinal);
@@ -537,13 +521,6 @@ public sealed class TimberbornGpuFieldRendererTests
         Assert.Contains("float smokePhase = frac(_Time.y", cloudShader, StringComparison.Ordinal);
         Assert.Contains("float smokeAngle = seedC * 6.2831853", cloudShader, StringComparison.Ordinal);
         Assert.Contains("float contaminationStrength = saturate(i.contam);", cloudShader, StringComparison.Ordinal);
-        Assert.Contains("private const float SmokeUpSpeed  = 2.8f;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("private const float SmokeDownSpeed = 0.72f;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("_smoothingShader.SetFloat( \"_SmokeDownSpeed\",SmokeDownSpeed);", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("private const float SteamUpSpeed  = 3.10f;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("private const float SteamDownSpeed = 0.70f;", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("_smoothingShader.SetFloat( \"_SteamUpSpeed\",  SteamUpSpeed);", indirectRenderer, StringComparison.Ordinal);
-        Assert.Contains("_smoothingShader.SetFloat( \"_SteamDownSpeed\",SteamDownSpeed);", indirectRenderer, StringComparison.Ordinal);
         Assert.Contains("float puffPhase = frac(_Time.y * 0.18", cloudShader, StringComparison.Ordinal);
         Assert.Contains("jitter += windDir * windStrength * puffPhase * 0.18;", cloudShader, StringComparison.Ordinal);
         Assert.Contains("lerp(0.34, 0.82, intensity)", ashOverlayShader, StringComparison.Ordinal);

@@ -28,8 +28,8 @@ public sealed class TimberbornGpuIndirectFireRendererOptions
 // Graphics.DrawProceduralIndirect — no CPU readback, no mesh rebuilds per frame.
 //
 // Flame:  5 tongue slots per visible cell, each a bent 4-faced pyramid (36 verts). Additive blend.
-// Smoke:  SmokePuffsPerCell staggered billboard quads per visible cell, alpha blended.
-// Steam:  SteamPuffsPerCell rising billboard quads per visible cell, alpha blended.
+// Smoke:  staggered billboard quads per visible cell, alpha blended.
+// Steam:  rising billboard quads per visible cell, alpha blended.
 //
 // A smoothing compute pass runs each frame, lerping a _SmoothedFields buffer toward
 // the live sim values so intensities ramp up/down rather than popping. That pass
@@ -45,28 +45,6 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
 
     private const int MaxTonguesPerCell  = 5;
     private const int VertsPerTongue     = 36;  // 4 pyramid faces × 9 verts (bottom quad + top tri)
-    private const int VertsPerCloud      = 6;
-    private const int SmokePuffsPerCell  = 8;
-    private const int SteamPuffsPerCell  = 8;
-    private const float SmokeRadius = 1.38f;
-    private const float SmokeHeightOffset = 3.55f;
-    private const float SmokeMaxOpacity = 0.74f;
-    private const float SteamColorRed = 0.92f;
-    private const float SteamColorGreen = 0.98f;
-    private const float SteamColorBlue = 1.0f;
-    private const float SteamRadius = 1.18f;
-    private const float SteamHeightOffset = 0.08f;
-    private const float SteamMaxHeight = 2.85f;
-    private const float SteamMaxOpacity = 0.72f;
-
-    // Asymmetric smoothing rates (exponential lerp per second).
-    // Fast ramp-up for immediate ignition feedback; slow ramp-down for particle-lifetime feel.
-    private const float FireUpSpeed   = 4.0f;
-    private const float FireDownSpeed = 2.0f;
-    private const float SmokeUpSpeed  = 2.8f;
-    private const float SmokeDownSpeed = 0.72f;
-    private const float SteamUpSpeed  = 3.10f;
-    private const float SteamDownSpeed = 0.70f;
 
     private readonly TimberbornComputeFireSimulator _simulator;
     private readonly FireGrid _grid;
@@ -101,7 +79,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     private bool           _faded;
     private float          _appliedVisualIntensity = -1f;
     private TimberbornCloudComposite? _cloudComposite;
-    private readonly FireVisualActivity _activity = new(Math.Min(FireDownSpeed, Math.Min(SmokeDownSpeed, SteamDownSpeed)));
+    private readonly FireVisualActivity _activity = new(FireEffectTuning.SlowestDecay);
     private bool _suspended;
     private StumpFlameAnchors? _stumps;
     private TimberbornRuntimeBurnedTextureDeriver? _burnedTextures;
@@ -127,8 +105,8 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         _faded = faded;
         _flameMaterial!.SetFloat("_VisualIntensity", faded ? .42f * scale : scale);
         if (scale == _appliedVisualIntensity) return;
-        _smokeMaterial!.SetFloat("_MaxOpacity", Math.Clamp(SmokeMaxOpacity * scale, 0f, 1f));
-        _steamMaterial!.SetFloat("_MaxOpacity", Math.Clamp(SteamMaxOpacity * scale, 0f, 1f));
+        _smokeMaterial!.SetFloat("_MaxOpacity", FireEffectTuning.SmokeOpacity(scale));
+        _steamMaterial!.SetFloat("_MaxOpacity", FireEffectTuning.SteamOpacity(scale));
         _appliedVisualIntensity = scale;
         _logSink.Info(FormattableString.Invariant($"wildfire_timberborn_visual_intensity_applied scale={scale:F2}"));
     }
@@ -190,25 +168,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
                 $"cell_count={_grid.CellCount} " +
                 $"width={_grid.Width} height={_grid.Height} depth={_grid.Depth} " +
                 $"visual_intensity_scale={_options.VisualIntensityScale:F2}");
-            _logSink.Info(
-                "wildfire_timberborn_gpu_indirect_renderer_smoke_tuning " +
-                $"puffs_per_cell={SmokePuffsPerCell} " +
-                $"radius={SmokeRadius:F2} " +
-                $"height_offset={SmokeHeightOffset:F2} " +
-                $"max_opacity={SmokeMaxOpacity:F2} " +
-                $"up_speed={SmokeUpSpeed:F2} " +
-                $"down_speed={SmokeDownSpeed:F2}");
-            _logSink.Info(
-                "wildfire_timberborn_gpu_indirect_renderer_steam_tuning " +
-                "field_source=atmospheric_fields clean=true contaminated=false " +
-                $"puffs_per_cell={SteamPuffsPerCell} " +
-                $"base_color={SteamColorRed:F2},{SteamColorGreen:F2},{SteamColorBlue:F2} " +
-                $"radius={SteamRadius:F2} " +
-                $"height_offset={SteamHeightOffset:F2} " +
-                $"max_height={SteamMaxHeight:F2} " +
-                $"max_opacity={SteamMaxOpacity:F2} " +
-                $"up_speed={SteamUpSpeed:F2} " +
-                $"down_speed={SteamDownSpeed:F2}");
+            FireEffectTuning.Log(_logSink);
         }
         catch (Exception exception)
         {
@@ -427,7 +387,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         _smokeArgsBuffer = new ComputeBuffer(4, sizeof(uint), ComputeBufferType.IndirectArguments);
         _smokeArgsBuffer.SetData(new uint[]
         {
-            (uint)(VertsPerCloud * SmokePuffsPerCell),
+            FireEffectTuning.CloudVerticesPerCell,
             0u,
             0u,
             0u,
@@ -437,7 +397,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         _steamArgsBuffer = new ComputeBuffer(4, sizeof(uint), ComputeBufferType.IndirectArguments);
         _steamArgsBuffer.SetData(new uint[]
         {
-            (uint)(VertsPerCloud * SteamPuffsPerCell),
+            FireEffectTuning.CloudVerticesPerCell,
             0u,
             0u,
             0u,
@@ -462,28 +422,14 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         _smokeMaterial.SetBuffer("_VisibleCells", _visibleSmokeCells!);
         _smokeMaterial.SetBuffer("_SmoothedFields",     _smoothedFieldsBuffer!);
         _smokeMaterial.SetBuffer("_CellWorldPositions", _cellPositionsBuffer!);
-        _smokeMaterial.SetColor("_BaseColor",   new Color(0.34f, 0.35f, 0.34f));
-        _smokeMaterial.SetColor("_ContamColor", new Color(0.35f, 0.05f, 0.10f));  // burgundy
-        _smokeMaterial.SetFloat("_Radius",        SmokeRadius);
-        _smokeMaterial.SetFloat("_HeightOffset",  SmokeHeightOffset);
-        _smokeMaterial.SetFloat("_MaxOpacity",    Math.Clamp(SmokeMaxOpacity * _options.VisualIntensityScale, 0f, 1f));
-        _smokeMaterial.SetFloat("_IsSteam",       0f);
-        _smokeMaterial.SetFloat("_PuffsPerCell",  (float)SmokePuffsPerCell);
+        FireEffectTuning.BindSmoke(_options.VisualIntensityScale, _smokeMaterial.SetFloat, _smokeMaterial.SetColor);
 
         _steamMaterial = new Material(cloudShader) { name = "wildfire_steam" };
         _steamMaterial.SetTexture("_NoiseTexture", _cloudNoise);
         _steamMaterial.SetBuffer("_VisibleCells", _visibleSteamCells!);
         _steamMaterial.SetBuffer("_SmoothedFields",     _smoothedFieldsBuffer!);
         _steamMaterial.SetBuffer("_CellWorldPositions", _cellPositionsBuffer!);
-        _steamMaterial.SetColor(
-            "_BaseColor",
-            new Color(SteamColorRed, SteamColorGreen, SteamColorBlue));
-        _steamMaterial.SetFloat("_Radius",        SteamRadius);
-        _steamMaterial.SetFloat("_HeightOffset",  SteamHeightOffset);  // steam starts near ground
-        _steamMaterial.SetFloat("_MaxSteamHeight", SteamMaxHeight);
-        _steamMaterial.SetFloat("_MaxOpacity",    Math.Clamp(SteamMaxOpacity * _options.VisualIntensityScale, 0f, 1f));
-        _steamMaterial.SetFloat("_IsSteam",       1f);
-        _steamMaterial.SetFloat("_PuffsPerCell",  (float)SteamPuffsPerCell);
+        FireEffectTuning.BindSteam(_options.VisualIntensityScale, _steamMaterial.SetFloat, _steamMaterial.SetColor);
     }
 
     private void BindWind()
@@ -511,12 +457,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         _smoothingShader.SetBuffer(_smoothingKernel, "_VisibleFlameCells", _visibleFlameCells!);
         _smoothingShader.SetBuffer(_smoothingKernel, "_VisibleSteamCells", _visibleSteamCells!);
         _smoothingShader.SetInt(   "_CellCount",   _grid.CellCount);
-        _smoothingShader.SetFloat( "_FireUpSpeed",   FireUpSpeed);
-        _smoothingShader.SetFloat( "_FireDownSpeed", FireDownSpeed);
-        _smoothingShader.SetFloat( "_SmokeUpSpeed",  SmokeUpSpeed);
-        _smoothingShader.SetFloat( "_SmokeDownSpeed",SmokeDownSpeed);
-        _smoothingShader.SetFloat( "_SteamUpSpeed",  SteamUpSpeed);
-        _smoothingShader.SetFloat( "_SteamDownSpeed",SteamDownSpeed);
+        FireEffectTuning.BindSmoothing(_smoothingShader.SetFloat);
     }
 
     private Shader LoadShader(string assetName)
