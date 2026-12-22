@@ -65,7 +65,7 @@ internal static class WorkBench
                 Require(calls.SequenceEqual(expected), "Wrong offer order: " + string.Join(",", calls));
             }
             Check("idle");
-            TimberbornWorkplaceBehaviors.PrioritizeRoutine(workplace, field);
+            TimberbornWorkplaceBehaviors.PlaceRoutine(workplace, field, RoutinePosition.First);
             Check("field");
             order.Update(workplace, bell, true);
             bell.Accept = false;
@@ -80,11 +80,11 @@ internal static class WorkBench
             // native offers decline, the flag can still pick up loose ash.
             field.Accept = true;
             bell.Accept = false;
-            TimberbornWorkplaceBehaviors.PrioritizeRoutine(workplace, field, nativeFirst: true);
+            TimberbornWorkplaceBehaviors.PlaceRoutine(workplace, field, RoutinePosition.BeforeIdle);
             Check("idle");
             idle.Accept = false;
             Check("idle", "bell", "field");
-            TimberbornWorkplaceBehaviors.PrioritizeRoutine(workplace, field);
+            TimberbornWorkplaceBehaviors.PlaceRoutine(workplace, field, RoutinePosition.First);
             Check("field");
             Debug.Log("BENCH native worker accepted bell, fell through on refusal and restored normal order");
         }
