@@ -44,11 +44,17 @@ internal readonly record struct BeaverNeighborhood(
     TimberbornBeaverPositionSample Beaver,
     IReadOnlyList<int> CellIndices)
 {
-    internal static BeaverNeighborhood[] ForResidents(FireGrid grid, TimberbornBeaverPositionSnapshot positions) =>
-        positions.Beavers
-            .Select(beaver => new BeaverNeighborhood(beaver, CellsAround(grid, beaver.X, beaver.Y, beaver.Z)))
-            .Where(static neighborhood => neighborhood.CellIndices.Count > 0)
-            .ToArray();
+    internal static void Collect(FireGrid grid, TimberbornBeaverPositionSnapshot positions,
+        List<BeaverNeighborhood> destination)
+    {
+        var residents = positions.Beavers;
+        for (int i = 0; i < residents.Count; i++)
+        {
+            var resident = residents[i];
+            var cells = CellsAround(grid, resident.X, resident.Y, resident.Z);
+            if (cells.Count > 0) destination.Add(new(resident, cells));
+        }
+    }
 
     internal static IReadOnlyList<int> CellsAround(FireGrid grid, int x, int y, int z)
     {

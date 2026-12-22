@@ -14,13 +14,22 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
     private readonly ITimberbornGpuVisualFieldSurface _visualFieldSurface;
     private readonly ITimberbornFireLogSink _logSink;
     private readonly bool _logPerBeaverSamples;
-    private Neighborhood? _spare;
+    private SampleWorkspace? _spare;
 
-    private sealed class Neighborhood
+    private sealed class SampleWorkspace
     {
+        internal readonly List<BeaverNeighborhood> Residents = new();
         internal readonly HashSet<int> Indices = new();
         internal readonly Dictionary<int, TimberbornGpuVisualFieldSample> Samples = new();
+
+        internal void Clear()
+        {
+            Residents.Clear();
+            Indices.Clear();
+            Samples.Clear();
+        }
     }
+
     private TimberbornBeaverFieldExposureSnapshot _lastSnapshot =
         TimberbornBeaverFieldExposureSnapshot.Unavailable("not_sampled");
 
@@ -60,26 +69,33 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             return _lastSnapshot;
         }
 
-        var candidates = BeaverNeighborhood.ForResidents(grid, positions);
         // No scratch storage escapes in a snapshot. A surface callback can
         // reenter sampling, so take this workspace out of circulation first.
-        var scratch = _spare ?? new Neighborhood();
+        var scratch = _spare ?? new SampleWorkspace();
         _spare = null;
-        var sampleByCell = InspectNeighborhoods(candidates, grid, tick, simulator, scratch, out bool settled);
-        var classifications = new TimberbornBeaverFieldExposureClassification[candidates.Length];
-        for (int i = 0; i < candidates.Length; i++)
+        bool settled;
+        try
         {
-            var candidate = candidates[i];
-            classifications[i] = ClassifyOwned(candidate.Beaver, candidate.CellIndices, sampleByCell);
+            var residents = scratch.Residents;
+            BeaverNeighborhood.Collect(grid, positions, residents);
+            var sampleByCell = InspectNeighborhoods(grid, tick, simulator, scratch, out settled);
+            var classifications = new TimberbornBeaverFieldExposureClassification[residents.Count];
+            for (int i = 0; i < classifications.Length; i++)
+            {
+                var candidate = residents[i];
+                classifications[i] = ClassifyOwned(candidate.Beaver, candidate.CellIndices, sampleByCell);
+            }
+            _lastSnapshot = TimberbornBeaverFieldExposureSnapshot.FromOwnedClassifications(
+                sampledBeavers: classifications.Length,
+                skippedNoPositionApi: positions.SkippedNoPositionApiCount,
+                skippedBoundedSampling: 0,
+                classifications);
         }
-        scratch.Indices.Clear();
-        scratch.Samples.Clear();
-        _spare = scratch;
-        _lastSnapshot = TimberbornBeaverFieldExposureSnapshot.FromOwnedClassifications(
-            sampledBeavers: classifications.Length,
-            skippedNoPositionApi: positions.SkippedNoPositionApiCount,
-            skippedBoundedSampling: 0,
-            classifications);
+        finally
+        {
+            scratch.Clear();
+            _spare = scratch;
+        }
         LogSnapshot(tick, _lastSnapshot, settled);
         return _lastSnapshot;
     }
@@ -149,12 +165,12 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
     }
 
     private Dictionary<int, TimberbornGpuVisualFieldSample> InspectNeighborhoods(
-        BeaverNeighborhood[] candidates, FireGrid grid, uint? tick,
-        TimberbornComputeFireSimulator? simulator, Neighborhood scratch, out bool settled)
+        FireGrid grid, uint? tick,
+        TimberbornComputeFireSimulator? simulator, SampleWorkspace scratch, out bool settled)
     {
         settled = false;
         var distinct = scratch.Indices;
-        foreach (var candidate in candidates)
+        foreach (var candidate in scratch.Residents)
         {
             var indices = candidate.CellIndices;
             for (int i = 0; i < indices.Count; i++) distinct.Add(indices[i]);

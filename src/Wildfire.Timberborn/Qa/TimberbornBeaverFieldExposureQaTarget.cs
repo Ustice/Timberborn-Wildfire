@@ -21,15 +21,16 @@ public sealed class TimberbornBeaverFieldExposureQaTarget
         if (!positions.IsAvailable)
             return Unavailable(positions.UnavailableReason, positions.SkippedNoPositionApiCount);
 
-        var candidates = BeaverNeighborhood.ForResidents(grid, positions);
-        if (candidates.Length == 0)
+        var candidates = new List<BeaverNeighborhood>();
+        BeaverNeighborhood.Collect(grid, positions, candidates);
+        if (candidates.Count == 0)
             return Unavailable("no_sampled_beaver_candidate_cells", positions.SkippedNoPositionApiCount);
 
         var selected = candidates
             .OrderBy(candidate => candidate.Beaver.BeaverId, StringComparer.Ordinal)
             .ThenBy(candidate => candidate.CellIndices.Min())
             .First();
-        return Available(grid, selected, candidates.Length);
+        return Available(grid, selected, candidates.Count);
     }
 
     internal static TimberbornBeaverFieldExposureQaTarget Available(
