@@ -3256,6 +3256,24 @@ no fuel left at its base, no heat or flame there and 11 settled units of
 contaminated ash. The nearest flag was out of range, so that test says
 nothing about whether a beaver could collect it.
 
+### December 21 · A dry bank beside a returning badtide
+
+We put one unit of fertile ash on the dry bank and another one tile
+away in the dry channel on a copy of the day 453 settlement. The
+observer left water, soil and weather alone. Both tiles had clean
+soil at step 254. By step 383, the bank had 44% soil contamination
+and the ash was still fertile. The channel held 0.41 m of water at
+72% contamination. Its ash had washed away. The public Mac .170
+build and the candidate agreed across all 133 sampled steps.
+
+We then sent a pulse of contaminated smoke over the bank. Initially
+the inspector closed while the source was active. The [selection
+test](../../tests/Wildfire.Timberborn.Tests/AshGatheringAreaTests.cs)
+separates inspecting a pile from offering it to gatherers. After the
+fix, the same open panel changed from fertile to contaminated ash.
+Hovering its goods row returned the correct help for each grade.
+At step 391 the bank held one unit at contamination level 5.
+
 ### From badtide to soap on Mac playtest 0.1.0.113
 
 On a separate copy of the day 454 Folktails settlement we used the downloaded
