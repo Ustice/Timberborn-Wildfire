@@ -1,4 +1,3 @@
-using System.Globalization;
 using UnityEngine;
 using Timberborn.MapIndexSystem;
 using Timberborn.MapStateSystem;
@@ -10,14 +9,9 @@ namespace Wildfire.Timberborn.Qa;
 
 public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloadableSingleton, IUpdatableSingleton
 {
-    private const string QaDirectoryName = "WildfireQA";
-    private const string InboxFileName = "command-inbox.txt";
-    private const string OutboxFileName = "command-outbox.txt";
-
     private readonly TimberbornQaCommandBridge _commandBridge;
     private readonly TimberbornQaSession _session;
-    private readonly string _inboxPath;
-    private readonly string _outboxPath;
+    private readonly QaCommandMailbox _mailbox;
     private readonly TimberbornFrameProfile _frameProfile = new();
 #if WILDFIRE_DEVELOPMENT_QA
     private readonly TimberbornOwnedImportDiagnostics _owned;
@@ -48,26 +42,17 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
         _owned = owned;
         _nativeWater = nativeWater;
 #endif
-        string qaDirectory = Path.Combine(Application.persistentDataPath, QaDirectoryName);
-        _inboxPath = Path.Combine(qaDirectory, InboxFileName);
-        _outboxPath = Path.Combine(qaDirectory, OutboxFileName);
+        var log = new UnityTimberbornQaCommandLogSink();
         _commandBridge = commands.CreateBridge(
             new TimberbornQaSoilMoistureMapProbe(mapSize, terrainService, soilMoistureService, mapIndexService, columns),
-            new UnityTimberbornQaCommandLogSink(),
+            log,
             TimberbornQaCommandPolicy.FromProcessArguments(Environment.GetCommandLineArgs()),
             borrowedDuty, session);
+        _mailbox = new QaCommandMailbox(Path.Combine(Application.persistentDataPath, "WildfireQA"),
+            log, _commandBridge.KnownCommands, Execute);
     }
 
-    public void Load()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(_inboxPath) ?? Application.persistentDataPath);
-        Debug.Log(
-            "wildfire_command_bridge_ready " +
-            $"command_access={_commandBridge.AccessMode} " +
-            $"inbox={TimberbornLog.FormatToken(_inboxPath)} " +
-            $"outbox={TimberbornLog.FormatToken(_outboxPath)} " +
-            $"known_commands={TimberbornLog.FormatToken(string.Join(",", _commandBridge.KnownCommands))}");
-    }
+    public void Load() => _mailbox.Load(_commandBridge.AccessMode);
 
     public void Unload()
     {
@@ -79,67 +64,26 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
     {
         _frameProfile.Sample((double)System.Diagnostics.Stopwatch.GetTimestamp() / System.Diagnostics.Stopwatch.Frequency);
         _session.Update();
-        if (!File.Exists(_inboxPath))
-        {
-            return;
-        }
-
-        try
-        {
-            string commandText = File.ReadAllText(_inboxPath).Trim();
-            File.Delete(_inboxPath);
-            TimberbornQaCommandResult result;
-            var commandName = commandText.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-            if (commandName == TimberbornFrameProfile.Command)
-                result = TimberbornQaCommandResult.CreateSuccess(commandName, TimberbornQaCommandState.Placeholder,
-                    new[] { TimberbornFrameProfile.Command }, _frameProfile.Execute(commandText));
-            else
-#if WILDFIRE_DEVELOPMENT_QA
-            if (TimberbornNativeWaterTaintDiagnostics.Commands.Contains(commandName, StringComparer.Ordinal))
-            {
-                if (!TimberbornQaCommandPolicy.CanExecute(_commandBridge.Access, commandText))
-                    throw new InvalidOperationException("qa_mutations_disabled");
-                result = _nativeWater.Execute(commandText);
-            }
-            else if (TimberbornOwnedImportDiagnostics.SessionCommands.Contains(commandName, StringComparer.Ordinal))
-            {
-                if (!TimberbornQaCommandPolicy.CanExecute(_commandBridge.Access, commandText))
-                    throw new InvalidOperationException("qa_mutations_disabled");
-                result = _owned.ExecuteSession(commandText);
-            }
-            else
-#endif
-                result = _commandBridge.Execute(commandText);
-            WriteOutbox(result);
-        }
-        catch (Exception exception)
-        {
-            TimberbornQaCommandResult failure = TimberbornQaCommandResult.CreateFailure(
-                "file_bridge",
-                exception.Message,
-                TimberbornQaCommandState.Placeholder,
-                _commandBridge.KnownCommands);
-            Debug.LogWarning(failure.ResultToken);
-            WriteOutbox(failure);
-        }
+        _mailbox.Poll();
     }
 
-    private void WriteOutbox(TimberbornQaCommandResult result)
+    private TimberbornQaCommandResult Execute(string commandText)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_outboxPath) ?? Application.persistentDataPath);
-        string tempPath = $"{_outboxPath}.tmp";
-        string payload =
-            result.ResultToken +
-            Environment.NewLine +
-            $"updated_at_utc={DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture)}" +
-            Environment.NewLine;
+        var commandName = commandText.Split(new[] { ' ', '\t', '\r', '\n' },
+            StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
+        if (commandName == TimberbornFrameProfile.Command)
+            return TimberbornQaCommandResult.CreateSuccess(commandName, TimberbornQaCommandState.Placeholder,
+                new[] { TimberbornFrameProfile.Command }, _frameProfile.Execute(commandText));
 
-        File.WriteAllText(tempPath, payload);
-        if (File.Exists(_outboxPath))
+#if WILDFIRE_DEVELOPMENT_QA
+        bool water = TimberbornNativeWaterTaintDiagnostics.Commands.Contains(commandName, StringComparer.Ordinal);
+        if (water || TimberbornOwnedImportDiagnostics.SessionCommands.Contains(commandName, StringComparer.Ordinal))
         {
-            File.Delete(_outboxPath);
+            if (!TimberbornQaCommandPolicy.CanExecute(_commandBridge.Access, commandName))
+                throw new InvalidOperationException("qa_mutations_disabled");
+            return water ? _nativeWater.Execute(commandText) : _owned.ExecuteSession(commandText);
         }
-
-        File.Move(tempPath, _outboxPath);
+#endif
+        return _commandBridge.Execute(commandText);
     }
 }

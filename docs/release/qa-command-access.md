@@ -12,14 +12,21 @@ Release and Workshop packagers pass `--release-qa-policy` to the deploy script. 
 | Diagnostics | `qa-soil-moisture-range`, `qa-ash-cell <index>` | Inspect native soil moisture or one simulator ash cell without changing the world. |
 | Diagnostics | `qa-borrowed-duty-status` | Report an explicit development offer and current borrowed executor ownership; no recruitment. |
 | Diagnostics | `qa-save-status <request-guid>` | Read the result of a native QA save request. |
+| Diagnostics | `qa-frame-profile start <seconds>`, `qa-frame-profile status` | Sample frame intervals for 5 to 300 seconds or read the current profile. The file bridge handles this directly, so it does not appear in registry help. |
 | Development | `qa-borrowed-duty-arm <donor-guid> <x> <y> <z>`, `qa-borrowed-duty-cancel` | Arm one explicit workplace offer or request its cancellation. Arm also requires `--wildfire-enable-borrowed-duty`; [controller semantics](../qa/borrowed-duty-native-prototype.md). |
 | Development | `qa-delta-stimulus`, `qa-building-burnout-stimulus`, `qa-burn-duration-stimulus`, `qa-stored-material-stimulus` | Force heat, burn, or stored-material consequence scenarios. |
 | Development | `qa-water-suppression-stimulus`, `qa-ash-water-stimulus` | Force water/ash suppression or washout inputs. |
 | Development | `qa-fire-preset`, `qa-adjust-inventory` | Change simulator tuning or native inventories. |
 
-Only the seven diagnostic commands are allowlisted. Newly registered commands require development access unless their read-only behavior is explicitly reviewed and added to the allowlist. The historical `qa-fixture-readiness` command is not implemented or registered in the current bridge; it must not be treated as safe merely because of its name.
+The access policy allowlists the diagnostics above. Newly registered commands require development access unless their read-only behavior is explicitly reviewed and added to the allowlist. The historical `qa-fixture-readiness` command is not implemented or registered in the current bridge; it must not be treated as safe merely because of its name.
 
 Disabled mutation requests return `status=failure` and `message=qa_mutations_disabled` before querying runtime state or invoking a handler. They are omitted from `help` and `known_commands`. Unknown commands still return an unknown-command failure. `help` and the `wildfire_command_bridge_ready` startup log disclose `command_access=diagnostics` or `command_access=development`.
+
+## File requests
+
+Use one controller and wait for a fresh reply before sending another request. Publish a complete request by renaming it to `WildfireQA/command-inbox.txt` in the game’s persistent data directory. The bridge reads and removes it before dispatch. It publishes a result line and an `updated_at_utc` line together in `command-outbox.txt`.
+
+A command can succeed even if the reply cannot be written. In that case the log reports `wildfire_command_reply_unavailable` and the previous reply may still be visible. Check the settlement state before retrying a mutation.
 
 ## Deliberate development access
 
