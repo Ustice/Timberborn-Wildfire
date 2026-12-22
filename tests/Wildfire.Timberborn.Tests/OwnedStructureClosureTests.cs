@@ -16,11 +16,12 @@ public sealed partial class OwnedWorldAdvancementTests
     {
         using var f = new Fixture([ClosureBuilding(C, 3), Tree(B, 4), Building(A, 5)]);
         var registry = f.Session.Registry;
-        var owners = f.SaveCurrent().OwnedMaterial!.History.Owners;
-        var structures = new RetainedStructures(owners, registry);
+        var history = f.SaveCurrent().OwnedMaterial?.History;
+        Assert.NotNull(history);
+        var structures = new RetainedStructures(history.Owners, registry);
         var damage = f.Session.Damage;
         var original = damage.CaptureState();
-        var storage = owners.Single(owner => owner.EntityId == A);
+        var storage = history.Owners.Single(owner => owner.EntityId == A);
         var first = Capture(B, C);
         Assert.Equal([new(A, false, false), new(C, false, true)], first);
         Assert.Equal([new(A, false, true), new(C, false, false)], Capture(A));
@@ -45,8 +46,9 @@ public sealed partial class OwnedWorldAdvancementTests
     {
         using var f = new Fixture([ClosureBuilding(A, 3), Building(C, 5)]);
         var registry = f.Session.Registry;
-        var owners = f.SaveCurrent().OwnedMaterial!.History.Owners;
-        var structures = new RetainedStructures(owners, registry);
+        var history = f.SaveCurrent().OwnedMaterial?.History;
+        Assert.NotNull(history);
+        var structures = new RetainedStructures(history.Owners, registry);
         var before = new List<TimberbornOwnedStructureClosure>();
         structures.Capture(f.Session.Damage, [], before);
 

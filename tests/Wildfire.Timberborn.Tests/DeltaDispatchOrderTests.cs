@@ -57,17 +57,17 @@ public sealed class DeltaDispatchOrderTests : ITimberbornFireDebugVisualSink, IT
     private static CellDelta Ignition(int cell) =>
         new(cell, PackedCell.Pack(1, 2, 0, 0, 0, 0), PackedCell.Pack(1, 10, 0, 0, 0, 1));
 
-    public void UpdateDebugVisualState(TimberbornFireDebugVisualCellState state)
+    void ITimberbornFireDebugVisualSink.UpdateDebugVisualState(TimberbornFireDebugVisualCellState state)
     {
         _source[1] = default;
         _calls.Add($"debug {state.CellIndex}");
     }
 
-    public void BeginVisualEffectDispatch(uint tick) => Begin("effects begin");
-    public void UpdateVisualEffect(TimberbornFireVisualEffectEvent effectEvent) => _calls.Add($"effect {effectEvent.CellIndex}");
-    public void CompleteVisualEffectDispatch(uint tick) => _calls.Add("effects end");
-    public void ApplyConsequence(TimberbornFireGameplayConsequence consequence) => _calls.Add($"gameplay {consequence.CellIndex}");
-    public void BeginAlertDispatch(uint tick) => Begin("alerts begin");
-    public void PublishAlert(TimberbornFireAlertEvent alertEvent) => _calls.Add($"alert {alertEvent.CellIndex}");
-    public void CompleteAlertDispatch(uint tick) => _calls.Add("alerts end");
+    void ITimberbornFireVisualEffectDispatchSink.BeginVisualEffectDispatch(uint tick) => Begin("effects begin");
+    void ITimberbornFireVisualEffectSink.UpdateVisualEffect(TimberbornFireVisualEffectEvent effectEvent) => _calls.Add($"effect {effectEvent.CellIndex}");
+    void ITimberbornFireVisualEffectDispatchSink.CompleteVisualEffectDispatch(uint tick) => _calls.Add("effects end");
+    void ITimberbornFireGameplayConsequenceSink.ApplyConsequence(TimberbornFireGameplayConsequence consequence) => _calls.Add($"gameplay {consequence.CellIndex}");
+    void ITimberbornFireAlertDispatchSink.BeginAlertDispatch(uint tick) => Begin("alerts begin");
+    void ITimberbornFireAlertSink.PublishAlert(TimberbornFireAlertEvent alertEvent) => _calls.Add($"alert {alertEvent.CellIndex}");
+    void ITimberbornFireAlertDispatchSink.CompleteAlertDispatch(uint tick) => _calls.Add("alerts end");
 }
