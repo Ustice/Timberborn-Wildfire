@@ -77,6 +77,29 @@ public sealed class QaFieldSelectionTests
         Assert.Null(target.CellIndex);
     }
 
+    [Fact]
+    public void TreeSelectionFindsTheLowestImportedTreeCellWithinTheFootprint()
+    {
+        var top = new TimberbornImportedFieldTarget(37, 1, 1, 1, WildfireMaterialClass.Tree, 4, 0);
+        var trunk = top with { CellIndex = 7, Z = 0 };
+        var other = trunk with { CellIndex = 1, Y = 0, CompanionTargetId = 5 };
+        var crop = trunk with { CellIndex = 6, X = 0, MaterialClass = WildfireMaterialClass.Crop };
+
+        var target = TimberbornSelectedTreeTargetProvider.ResolveSelectedTree(
+            [37, 7, 6], [other, crop, top, trunk]);
+
+        Assert.Equal(trunk, target);
+    }
+
+    [Fact]
+    public void TreeSelectionRejectsUnverifiedCellsInRestoredWorlds()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            TimberbornSelectedTreeTargetProvider.ResolveSelectedTree([7, 37], []));
+
+        Assert.Contains("did not resolve to an imported tree cell", error.Message);
+    }
+
     private sealed class MissingPositions : ITimberbornBeaverPositionProvider
     {
         public TimberbornBeaverPositionSnapshot GetPositions(FireGrid grid) =>

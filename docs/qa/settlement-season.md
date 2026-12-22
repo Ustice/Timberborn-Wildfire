@@ -5200,3 +5200,25 @@ surveys the builds matched on all 13 initial job lists, 16 promotions and
 same steps and cells, returned three and saved one in transit. The district
 recorded one additional ordinary tank consumption in the refactored run.
 Compare the brigade's transfers separately from other district consumption.
+
+### December 22 · Smoke overtaking a Warden
+
+Replay the 21-resident Iron Teeth morning with two Smoke Fans. In a
+development build on a disposable copy, issue
+`qa-delta-stimulus toxic-beaver-exposure` at step 115 relative to the
+night checkpoint. Verify that the command uses the resident’s current
+position. The .181 control and refactor both selected (72, 59, 16) and
+queued the same nine cells. Both Wildfire snapshots matched at dawn and
+again at step 122. This forced stimulus can also start a fire.
+
+Follow the Warden through the return. In an extended run, smoke reached the
+Warden at (71.5, 62.5, 16) after arrival. The risk rose from 1 to 2 while
+the Warden stood still. The next movement took the Warden back to risk 0.
+At step 122 the Warden was withdrawing with the water. By step 125 the
+station had all five water again. Three later trips applied water.
+
+Check native jobs separately. After a hauling trip, smoke reached the
+station while the worker switched to an idle wait. The worker stayed in
+unsafe air through the end of the shift and reached clear air at step 175.
+No flame was recorded at the worker in the 97 movement samples. This
+remains a case to check when changing idle behavior or smoke avoidance.

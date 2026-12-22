@@ -1,8 +1,7 @@
 using Timberborn.SelectionSystem;
-using UnityEngine;
 using Wildfire.Core;
 
-namespace Wildfire.Timberborn.Tools;
+namespace Wildfire.Timberborn.Qa;
 
 public sealed class TimberbornSelectedTreeTargetProvider : ITimberbornQaSelectedTreeTargetProvider
 {
@@ -29,30 +28,31 @@ public sealed class TimberbornSelectedTreeTargetProvider : ITimberbornQaSelected
 
         SelectableObject selectedObject = _selectionService.SelectedObject ??
             throw new InvalidOperationException("Timberborn selection did not expose a selected object.");
-        HashSet<int> selectedCells = TimberbornEntityComponentCells.OccupiedCoordinates(selectedObject)
-            .Where(coordinates => TimberbornEntityComponentCells.IsInsideGrid(coordinates, grid))
-            .Select(coordinates => ToCellIndex(grid, coordinates))
+        var selectedCells = TimberbornEntityComponentCells.OccupiedCoordinates(selectedObject)
+            .Where(p => TimberbornEntityComponentCells.IsInsideGrid(p, grid))
+            .Select(p => grid.ToIndex(p.x, p.y, p.z))
             .ToHashSet();
-
-        if (selectedCells.Count == 0)
-        {
-            throw new InvalidOperationException("Selected Timberborn entity has no occupied cells inside the fire grid.");
-        }
-
-        return importedTargets
-            .Where(target => selectedCells.Contains(target.CellIndex))
-            .Where(static target => target.MaterialClass == WildfireMaterialClass.Tree)
-            .OrderBy(static target => target.CellIndex)
-            .Select(static target => (TimberbornImportedFieldTarget?)target)
-            .FirstOrDefault() ??
-            throw new InvalidOperationException(
-                "Selected Timberborn entity did not resolve to an imported tree cell.");
+        return ResolveSelectedTree(selectedCells, importedTargets);
     }
 
-    private static int ToCellIndex(FireGrid grid, Vector3Int coordinates)
+    internal static TimberbornImportedFieldTarget ResolveSelectedTree(
+        HashSet<int> selectedCells, IReadOnlyList<TimberbornImportedFieldTarget> importedTargets)
     {
-        return coordinates.x +
-            coordinates.y * grid.Width +
-            coordinates.z * grid.Width * grid.Height;
+        if (selectedCells.Count == 0)
+            throw new InvalidOperationException("Selected Timberborn entity has no occupied cells inside the fire grid.");
+
+        // Some saved worlds have no imported fields. Never substitute a nearby
+        // tree or another material when the selection cannot be verified.
+        TimberbornImportedFieldTarget? first = null;
+        foreach (var target in importedTargets)
+        {
+            if (target.MaterialClass != WildfireMaterialClass.Tree || !selectedCells.Contains(target.CellIndex))
+                continue;
+            if (first is null || target.CellIndex < first.Value.CellIndex)
+                first = target;
+        }
+
+        return first ?? throw new InvalidOperationException(
+            "Selected Timberborn entity did not resolve to an imported tree cell.");
     }
 }
