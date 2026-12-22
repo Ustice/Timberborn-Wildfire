@@ -5,11 +5,17 @@ from recovery import check_return, treatment_bed
 
 class WardenRecoveryTests(unittest.TestCase):
     def setUp(self):
-        self.rows = [dict(tick=i, id="worker", points=points, critical=str(points < 0), recovery=phase,
+        self.rows = [dict(tick=i, stage="reload", id="worker", points=points, critical=str(points < 0), recovery=phase,
                           phase="Idle", equipment=f"{stock},0,0")
                      for i, (points, phase, stock) in enumerate([
                          (-.1, "Idle", 1), (0, "Idle", 1), (0, "Returning", 1), (0, "Idle", 0)])]
-        self.receipts = [("worker", "storage", "1")]
+        self.credit = "wildfire_water_return resident=worker destination=SmallTank.IronTeeth units=1 before=7 after=8"
+
+    def log(self, *credits, at=3, rows=None):
+        rows = self.rows if rows is None else rows
+        lines = ["WARDEN_INJURY " + " ".join(f"{k}={v}" for k, v in row.items()) for row in rows]
+        lines[at:at] = credits
+        return "\n".join(lines)
 
     def test_treatment_requires_the_bed_owner_active_effect_and_physical_presence(self):
         manager = dict(RunningBehavior="bed:AttractionNeedBehavior", RunningExecutorId="ApplyEffectExecutor")
@@ -29,12 +35,20 @@ class WardenRecoveryTests(unittest.TestCase):
             target[key] = original
 
     def test_retains_charge_through_injury_and_returns_afterward(self):
-        check_return(self.rows, self.receipts)
+        check_return(self.log(self.credit), "worker", range(4))
 
     def test_rejects_unverified_duplicate_or_foreign_delivery(self):
-        for receipts in ([], self.receipts * 2, [("other", "storage", "1")], [("worker", "storage", "2")]):
+        credit = self.credit
+        for receipts in ((), (credit, credit), (credit, "wildfire_water_return incomplete"),
+                         (credit.replace("worker", "other"),), (credit.replace("units=1", "units=2"),),
+                         (credit.replace("after=8", "after=7"),), (credit.replace("before=7", "before=6"),)):
             with self.subTest(receipts=receipts), self.assertRaises(ValueError):
-                check_return(self.rows, receipts)
+                check_return(self.log(*receipts), "worker", range(4))
+
+    def test_credit_must_fall_between_last_loaded_and_first_empty_observations(self):
+        for index in (0, 1, 2, 4):
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                check_return(self.log(self.credit, at=index), "worker", range(4))
 
     def test_protects_recovery_and_requires_a_walk_with_water(self):
         for i, change in [(0, dict(recovery="Returning")), (1, dict(equipment="0,0,0")),
@@ -43,4 +57,4 @@ class WardenRecoveryTests(unittest.TestCase):
             rows = self.rows.copy()
             rows[i] = rows[i] | change
             with self.subTest(i=i, change=change), self.assertRaises(ValueError):
-                check_return(rows, self.receipts)
+                check_return(self.log(self.credit, rows=rows), "worker", range(4))

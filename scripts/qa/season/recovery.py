@@ -25,7 +25,31 @@ def prepare(path, previous):
     (path / "follow-warden").write_text(parent(previous))
 
 
-def check_return(rows, receipts):
+def recovery_history(log, subject):
+    rows = []
+    credit = None
+    for line in log.splitlines():
+        if line.startswith("WARDEN_INJURY "):
+            row = dict(item.split("=", 1) for item in line.split()[1:])
+            require(row["stage"] == "reload" and row["id"] == subject, "Changed subject")
+            rows.append(row)
+        elif line.startswith("wildfire_water_return "):
+            require(credit is None, "Duplicate water return")
+            match = re.fullmatch(r"wildfire_water_return resident=(\S+) destination=(\S+) "
+                                 r"units=1 before=(\d+) after=(\d+)", line)
+            require(match, "Expected one unit of water returned")
+            resident, destination, before, after = match.groups()
+            require(resident == subject, "Water returned by a different resident")
+            require(int(after) == int(before) + 1, "Storage did not gain one water")
+            # A deposit happens between observations. Record the index of the next one.
+            credit = len(rows), destination
+    require(credit is not None, "Missing water return")
+    return rows, credit
+
+
+def check_return(log, subject, frames):
+    rows, (credited, destination) = recovery_history(log, subject)
+    require([int(r["tick"]) for r in rows] == list(frames), "Missing resident readings")
     require(rows and rows[0]["equipment"] == "1,0,0" and float(rows[0]["points"]) < 0,
             "Missing loaded patient")
     healed = next((i for i, r in enumerate(rows) if float(r["points"]) == 0), None)
@@ -40,9 +64,8 @@ def check_return(rows, receipts):
     require(any(r["recovery"] == "Returning" for r in rows[healed:empty]), "No observed return walk")
     require(all(r["equipment"] == "1,0,0" for r in rows[:empty]) and
             all(r["equipment"] == "0,0,0" for r in rows[empty:]), "Unexpected equipment change")
-    require(len(receipts) == 1 and receipts[0][0] == rows[0]["id"] and receipts[0][2] == "1",
-            "Expected one verified return by the recovered resident")
-    print("Healed", rows[healed]["tick"], "returned", rows[empty]["tick"], "to", receipts[0][1])
+    require(credited == empty, "Storage credit did not coincide with the equipment emptying")
+    print("Healed", rows[healed]["tick"], "returned", rows[empty]["tick"], "to", destination)
 
 
 def treatment_bed(entities, subject):
@@ -94,12 +117,7 @@ def audit(path, previous):
     beds = {saved_bed(f, subject) for f in [*checkpoints, source, opening]}
     require(len(beds) == 1, "Treatment bed changed across incident saves or reload")
     log, frames = audit_day(path, source, 217, 3, 982, 982)
-    rows = [dict(item.split("=", 1) for item in line.split()[1:])
-            for line in log.splitlines() if line.startswith("WARDEN_INJURY ")]
-    require(rows and all(r["stage"] == "reload" and r["id"] == subject for r in rows), "Changed subject")
-    require([int(r["tick"]) for r in rows] == list(frames), "Missing resident readings")
-    receipts = re.findall(r"^wildfire_water_return resident=(\S+) destination=(\S+) units=(\d+) before=\d+ after=\d+$", log, re.M)
-    check_return(rows, receipts)
+    check_return(log, subject, frames)
     check_binding(opening, subject, True)
     check_binding(path / "end.timber", subject, False)
 
