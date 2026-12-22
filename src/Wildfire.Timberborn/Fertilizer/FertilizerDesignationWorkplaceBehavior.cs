@@ -69,11 +69,11 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
 
         // If the game picked a seedbed, either accompany that job or yield it.
         // A visit to a different plant must never displace ordinary sowing.
-        (int Cell, PlantingTrip Trip)? sowing = null;
+        FertilizerSite? sowing = null;
         if (!satchel.Loaded && _finder?.Next(agent.Transform.position) is { } spot)
         {
-            if (SowingCell(spot, grid) is not int cell) return Decision.ReleaseNow();
-            sowing = (cell, new PlantingTrip(_planting, _finder, spot));
+            sowing = PairWithPlanting(_finder, spot, grid);
+            if (sowing is null) return Decision.ReleaseNow();
         }
 
         var plots = sowing is null ? LocalPlots(grid) : Array.Empty<int>();
@@ -82,9 +82,9 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         bool launched;
         try
         {
-            if (!FindSources(satchel, district, out var reason)) return Wait(reason);
+            if (!TryFindSources(satchel, district, out var reason)) return Wait(reason);
             launched = sowing is { } seedbed
-                ? Launch(executor, seedbed.Cell, null, seedbed.Trip)
+                ? Launch(executor, seedbed)
                 : VisitGrowingPlant(executor, grid, plots);
         }
         finally { _sources.Clear(); }
@@ -95,19 +95,19 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         return agent.GetComponent<FertilizerBehavior>().Own(executor);
     }
 
-    private int? SowingCell(PlantingSpot spot, FireGrid grid)
+    private FertilizerSite? PairWithPlanting(NativePlanting finder, PlantingSpot spot, FireGrid grid)
     {
         var p = spot.Coordinates;
         if (spot.PlantingBlocker || (uint)p.x >= grid.Width || (uint)p.y >= grid.Height || (uint)p.z >= grid.Depth)
             return null;
         int cell = grid.ToIndex(p.x, p.y, p.z);
         return _designations.Orders.MayPairWithPlanting(cell) && _runtime.CanAcceptFertileAsh(cell, 1)
-            ? cell : null;
+            ? new FertilizerSite(cell, new PlantingTrip(_planting, finder, spot)) : null;
     }
 
     // Check again after native plot selection. A cancelled trip leaves a
     // dose that only its carrier can spend, even if district stock is empty.
-    private bool FindSources(FertilizerSatchel satchel, DistrictCenter district, out string reason)
+    private bool TryFindSources(FertilizerSatchel satchel, DistrictCenter district, out string reason)
     {
         _sources.Clear();
         if (satchel.Loaded)
@@ -137,21 +137,21 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
             if (plant?.GetComponent<Growable>()?.GrowthInProgress != true ||
                 plant.GetComponent<PlantableSpec>() is not { } spec || !planter.CanPlant(spec.TemplateName)) continue;
             var block = plant.GetComponent<BlockObject>();
-            if (block.CoordinatesAtBaseZ == position && Launch(executor, cell, block, null)) return true;
+            if (block.CoordinatesAtBaseZ == position && Launch(executor, new FertilizerSite(cell, block))) return true;
         }
         return false;
     }
 
-    private bool Launch(FertilizerExecutor executor, int cell, BlockObject? plant, PlantingTrip? trip)
+    private bool Launch(FertilizerExecutor executor, FertilizerSite site)
     {
         foreach (var source in _sources)
         {
-            var lease = _designations.Orders.TryClaim(cell);
+            var lease = _designations.Orders.TryClaim(site.Cell);
             if (lease is null) return false;
             bool launched = false;
             try
             {
-                launched = executor.TryLaunch(_workplace, plant, source, lease, trip);
+                launched = executor.TryLaunch(_workplace, site, source, lease);
                 if (launched) return true;
             }
             finally { if (!launched) lease.Dispose(); }
@@ -169,25 +169,26 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
             orders.ResumeCell(savedCell) is not int cell || (uint)cell >= grid.CellCount ||
             !_runtime.CanAcceptFertileAsh(cell, _designations.Orders.Limit(cell))) return false;
 
+        if (RestoredSite(grid, cell, savedCell) is not { } site) return false;
+        var lease = orders.TryClaim(site.Cell);
+        if (lease is null) return false;
+        bool accepted = false;
+        try { return accepted = executor.ResumeCarried(_workplace, site, lease); }
+        finally { if (!accepted) lease.Dispose(); }
+    }
+
+    private FertilizerSite? RestoredSite(FireGrid grid, int cell, int? savedCell)
+    {
         var (x, y, z) = grid.FromIndex(cell);
         var position = new Vector3Int(x, y, z);
         var plant = _blocks.GetBottomObjectComponentAt<Plantable>(position)?.GetComponent<BlockObject>();
-        PlantingTrip? sowing = null;
-        if (plant is null)
-        {
-            // An older visit with no destination must never claim a seedbed.
-            if (savedCell != cell || !orders.Maintained(cell)) return false;
-            sowing = SavedPlanting(position);
-            if (sowing is null) return false;
-        }
-        else if (plant.CoordinatesAtBaseZ != position || plant.GetComponent<Growable>()?.GrowthInProgress != true)
-            return false;
+        if (plant is not null)
+            return plant.CoordinatesAtBaseZ == position && plant.GetComponent<Growable>()?.GrowthInProgress == true
+                ? new FertilizerSite(cell, plant) : null;
 
-        var lease = orders.TryClaim(cell);
-        if (lease is null) return false;
-        bool accepted = false;
-        try { return accepted = executor.ResumeCarried(_workplace, plant, lease, sowing); }
-        finally { if (!accepted) lease.Dispose(); }
+        // An older visit with no destination must never claim a seedbed.
+        if (savedCell != cell || !_designations.Orders.Maintained(cell)) return null;
+        return SavedPlanting(position) is { } sowing ? new FertilizerSite(cell, sowing) : null;
     }
 
     private Decision Wait(string reason)

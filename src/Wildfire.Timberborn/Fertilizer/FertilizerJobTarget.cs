@@ -17,6 +17,18 @@ using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.Fertilizer;
 
+// The workplace chooses a seedbed or an existing plant before claiming
+// the order. The executor checks that site against the live world.
+internal readonly struct FertilizerSite
+{
+    internal int Cell { get; }
+    internal BlockObject? Plant { get; }
+    internal PlantingTrip? Sowing { get; }
+
+    internal FertilizerSite(int cell, BlockObject plant) => (Cell, Plant, Sowing) = (cell, plant, null);
+    internal FertilizerSite(int cell, PlantingTrip sowing) => (Cell, Plant, Sowing) = (cell, null, sowing);
+}
+
 internal sealed record FertilizerJobTarget(Workplace Employer, BlockObject? Plant, PlantingTrip? Sowing,
     Vector3Int Placement, Vector3Int Ground, Vector3 Standing, FireGrid Grid, int CellIndex, FertilizerOrders.Lease Order, PositionDestination? TreeApproach)
 {
@@ -24,11 +36,13 @@ internal sealed record FertilizerJobTarget(Workplace Employer, BlockObject? Plan
     // limit this worker accepted even if the mark changes during the walk.
     internal byte Limit { get; } = Order.Limit;
 
-    internal static bool TryCreate(Workplace employer, BlockObject? plant, PlantingTrip? sowing, FertilizerOrders.Lease order,
+    internal static bool TryCreate(Workplace employer, FertilizerSite site, FertilizerOrders.Lease order,
         FireFieldObservation observation, MapIndexService indices, IThreadSafeColumnTerrainMap columns,
         out FertilizerJobTarget target)
     {
         target = null!;
+        var plant = site.Plant;
+        var sowing = site.Sowing;
         if (sowing is null && !plant) return false;
         var grid = new FireGrid(observation.Width, observation.Height, observation.Depth);
         var ground = sowing?.Ground ?? plant!.CoordinatesAtBaseZ;

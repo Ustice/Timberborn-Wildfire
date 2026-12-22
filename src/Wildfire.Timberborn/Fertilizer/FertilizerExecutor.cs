@@ -1,6 +1,5 @@
 using Timberborn.BaseComponentSystem;
 using Timberborn.BehaviorSystem;
-using Timberborn.BlockSystem;
 using Timberborn.Carrying;
 using Timberborn.CharacterNavigation;
 using Timberborn.Characters;
@@ -114,8 +113,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
 
     internal bool Planting => _target?.Sowing is not null;
 
-    internal bool TryLaunch(Workplace employer, BlockObject? plant, Inventory source,
-        FertilizerOrders.Lease order, PlantingTrip? sowing)
+    internal bool TryLaunch(Workplace employer, FertilizerSite site, Inventory source, FertilizerOrders.Lease order)
     {
         if (Phase != FertilizerJobPhase.Idle || !Eligible || !_field.Ready || _resources.IsIndeterminate) return false;
         bool carried = ReferenceEquals(source, _satchel.Inventory);
@@ -125,10 +123,10 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
 
         // A spare dose can treat an existing plant. Only a restored order can reclaim a seedbed.
         if (carried)
-            return plant is not null && _satchel.AvailableForOrder && ResumeCarried(employer, plant, order);
+            return site.Plant is not null && _satchel.AvailableForOrder && ResumeCarried(employer, site, order);
 
         if (!_field.TryObserve(out var observation) ||
-            !FertilizerJobTarget.TryCreate(employer, plant, sowing, order, observation, _indices, _columns, out var target))
+            !FertilizerJobTarget.TryCreate(employer, site, order, observation, _indices, _columns, out var target))
             return false;
         return StartPickup(target, source);
     }
@@ -208,14 +206,14 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool AtTarget(FertilizerJobTarget target) => target.TreeApproach is { } native
         ? _walk.HasArrivedAt(native) : At(target.Standing);
 
-    internal bool ResumeCarried(Workplace employer, BlockObject? plant, FertilizerOrders.Lease order, PlantingTrip? sowing = null)
+    internal bool ResumeCarried(Workplace employer, FertilizerSite site, FertilizerOrders.Lease order)
     {
         if (!_field.TryObserve(out var observation) ||
-            !FertilizerJobTarget.TryCreate(employer, plant, sowing, order, observation, _indices, _columns, out var target))
+            !FertilizerJobTarget.TryCreate(employer, site, order, observation, _indices, _columns, out var target))
             return false;
         _target = target;
         if (!CurrentJob || !NoReservations || !_satchel.AvailableForOrder) return AbandonOffer();
-        sowing?.Reserve();
+        target.Sowing?.Reserve();
         _source = null;
         _elapsedHours = 0;
         LastOutcome = null;

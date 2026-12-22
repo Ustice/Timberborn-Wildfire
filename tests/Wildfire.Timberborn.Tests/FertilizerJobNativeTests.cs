@@ -152,7 +152,8 @@ public sealed class FertilizerJobNativeTests
 
         // The worker's hours and recovery components are deliberately absent.
         // Even diagnostic code must stop at the native death check.
-        Assert.Equal(false, f.Stock.Call(f.Executor, "TryLaunch", workplace, null, f.Stock.Source, lease, null));
+        var site = Activator.CreateInstance(f.Stock.Mod("FertilizerSite"));
+        Assert.Equal(false, f.Stock.Call(f.Executor, "TryLaunch", workplace, site, f.Stock.Source, lease));
         Assert.Equal(1, f.Stock.Call(f.Stock.Source, "UnreservedAmountInStock", "FertileAsh"));
         Assert.Equal(0, f.Stock.Quantity(f.Stock.Inventory));
         Assert.Empty(f.Walk.Trace);
