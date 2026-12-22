@@ -12,14 +12,14 @@ public sealed partial class BorrowedDutyRecoveryTests
     public void BothInstallationOrdersPreserveNativeAndFertilizerAdjacency(bool fertilizerFirst)
     {
         using var f = new Fixture();
-        var original = f.Roots.Roots.Cast<object>().ToArray();
+        var original = f.Roots.Order.Cast<object>().ToArray();
         if (fertilizerFirst) f.Roots.PostInitialize();
         f.AssignMissingDestination();
         f.Call(f.Behavior, "PostInitializeEntity");
         if (!fertilizerFirst) f.Roots.PostInitialize();
         Assert.True(f.Ready);
         Assert.True(f.Roots.Ready);
-        var list = f.Roots.Roots;
+        var list = f.Roots.Order;
         Assert.Equal(list.IndexOf(f.Behavior) + 1, list.IndexOf(f.Roots.Recovery));
         Assert.Equal("WorkerRootBehavior", list[list.IndexOf(f.Roots.Recovery) + 1]!.GetType().Name);
         Assert.Equal(original, list.Cast<object>().Where(value => value != f.Behavior && value != f.Roots.Recovery));
@@ -34,9 +34,9 @@ public sealed partial class BorrowedDutyRecoveryTests
     {
         using var f = new Fixture();
         f.NativeInitializeAgain();
-        var roots = f.Roots.Roots.Cast<object>().ToArray();
+        var roots = f.Roots.Order.Cast<object>().ToArray();
         f.Call(f.Behavior, "PostInitializeEntity");
-        Assert.Equal(roots, f.Roots.Roots.Cast<object>());
+        Assert.Equal(roots, f.Roots.Order.Cast<object>());
         Assert.False(f.Ready);
         Assert.True(f.Release(f.Call(f.Behavior, "Decide", new object?[] { null })!));
         Assert.Equal("BorrowedDutyBehavior", f.Call(f.Behavior, "get_ComponentName"));
@@ -48,7 +48,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         using var f = new Fixture();
         f.AssignMissingDestination();
         f.Call(f.Behavior, "PostInitializeEntity");
-        f.Roots.Roots.Remove(f.Roots.Stranded);
+        f.Roots.Order.Remove(f.Roots.Stranded);
         Assert.False(f.Ready);
         Assert.Contains("ordered adult roots", (string)f.Call(f.Behavior, "get_UnsupportedReason")!);
         Assert.True(f.Release(f.Call(f.Behavior, "Decide", new object?[] { null })!));
@@ -76,16 +76,15 @@ public sealed partial class BorrowedDutyRecoveryTests
     {
         using var f = new Fixture();
         f.AssignMissingDestination();
-        var serialized = f.SaveActorWithForeignWait();
+        var serialized = f.SaveActor(f.WorkplaceIdle(), f.Wait);
         using var restored = new Fixture();
         var loader = restored.Loader(serialized);
-        restored.Call(restored.Behavior, "Load", loader);
-        restored.Call(restored.Roots.Manager, "Load", loader);
+        restored.LoadActor(loader, restored.WorkplaceIdle());
         Assert.True((bool)restored.Call(restored.Behavior, "get_ReturnAssigned")!);
         Assert.Null(restored.Call(restored.Behavior, "get_ReturnDestination"));
         Assert.Same(restored.Wait, Get(restored.Roots.Manager, "_runningExecutor"));
         Assert.False(restored.Ready); // Load did not install roots, plan movement or use stock.
-        Assert.DoesNotContain(restored.Behavior, restored.Roots.Roots.Cast<object>());
+        Assert.DoesNotContain(restored.Behavior, restored.Roots.Order.Cast<object>());
         restored.Call(restored.Behavior, "PostInitializeEntity");
         Assert.True(restored.Ready);
         // Manager never serialized the inactive borrowed executor's application/route state.
@@ -225,7 +224,7 @@ public sealed partial class BorrowedDutyRecoveryTests
     private sealed class Fixture : IDisposable
     {
         internal readonly NativeManagedTestContext Native = NativeManagedTestContext.ProxyContracts;
-        internal readonly FertilizerRecoveryOrderTests.Fixture Roots = new();
+        internal readonly NativeAdultRecoveryFixture Roots = new();
         internal readonly object Behavior, Wait, Entity;
         internal Fixture()
         {
@@ -236,7 +235,6 @@ public sealed partial class BorrowedDutyRecoveryTests
             Wait = Activator.CreateInstance(Type("Timberborn.BehaviorSystem", "WaitExecutor"), new object?[] { null })!;
             Entity = RuntimeHelpers.GetUninitializedObject(Type("Timberborn.EntitySystem", "EntityComponent"));
             AttachBehaviors();
-            Roots.Arbitrate(name => name == "WorkerRootBehavior", new List<string>()); // Native manager logging dependencies.
         }
         internal void AttachBehaviors(params object[] executors) =>
             Native.AttachComponents([Roots.Manager, Behavior, Wait, Entity, .. executors],
@@ -244,15 +242,9 @@ public sealed partial class BorrowedDutyRecoveryTests
 
         internal void NativeInitializeAgain()
         {
-            var initializer = RuntimeHelpers.GetUninitializedObject(Type("Timberborn.BeaverBehavior", "BeaverBehaviorInitializer"));
-            var components = Roots.Roots.Cast<object>().Append(Roots.Manager).Append(Behavior).Append(initializer)
-                .Append(RuntimeHelpers.GetUninitializedObject(Type("Timberborn.BeaverBehavior", "BeaverNeedBehaviorPicker")))
-                .Append(RuntimeHelpers.GetUninitializedObject(Type("Timberborn.SleepSystem", "SleepNeedBehavior"))).ToList();
-            Native.AttachComponents(components);
-            Roots.Roots.Clear();
-            Call(initializer, "InitializeBehaviors", true);
-            Assert.Equal(10, Roots.Roots.Count);
-            Assert.DoesNotContain(Behavior, Roots.Roots.Cast<object>());
+            Roots.ReinitializeWith(Behavior);
+            Assert.Equal(10, Roots.Order.Count);
+            Assert.DoesNotContain(Behavior, Roots.Order.Cast<object>());
         }
         internal void AttachInventory(object inventory)
         {
@@ -271,14 +263,34 @@ public sealed partial class BorrowedDutyRecoveryTests
             var key = Activator.CreateInstance(Type("Timberborn.WorldPersistence", "ComponentKey"), name)!;
             return (bool)Call(loader, "HasComponent", key)!;
         }
-        internal object SaveActorWithForeignWait()
+        // A worker waiting for room in the bell can be doing an ordinary
+        // workplace job while still holding an assigned bucket.
+        internal object WorkplaceIdle()
         {
-            Set(Roots.Manager, "_runningBehavior", Behavior);
-            Set(Roots.Manager, "_runningExecutor", Wait);
+            var idle = RuntimeHelpers.GetUninitializedObject(Type("Timberborn.WorkSystem", "WaitInsideIdlyWorkplaceBehavior"));
+            Native.AttachComponents([idle]); // Separate workplace, outside the actor's saved components.
+            return idle;
+        }
+
+        internal object SaveActor(object runningBehavior, object executor)
+        {
+            Set(Roots.Manager, "_runningBehavior", runningBehavior);
+            Set(Roots.Manager, "_runningExecutor", executor);
             var serialized = NewSerialized();
             var factory = Activator.CreateInstance(Type("Timberborn.WorldPersistence", "SerializedWorldFactory"), new object?[3])!;
             Call(factory, "SaveEntity", Entity, serialized);
             return serialized;
+        }
+        internal void LoadActor(object loader, object? resolvedBehavior)
+        {
+            // The native reference serializer needs a live Unity entity. Supply
+            // only its result, then let the manager find and load the executor.
+            Call(Behavior, "Load", loader);
+            Assert.Null(Get(Roots.Manager, "_runningBehavior"));
+            Assert.Null(Get(Roots.Manager, "_runningExecutor"));
+            if (resolvedBehavior is not null) Set(Roots.Manager, "_runningBehavior", resolvedBehavior);
+            Call(Roots.Manager, "Load", loader);
+            Assert.Same(resolvedBehavior, Get(Roots.Manager, "_runningBehavior"));
         }
         internal object? Call(object target, string name, params object?[] args) => target.GetType().GetMethods(Flags)
             .Single(method => method.Name == name && !method.ContainsGenericParameters && method.GetParameters().Length == args.Length &&

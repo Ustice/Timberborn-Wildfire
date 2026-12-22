@@ -192,7 +192,7 @@ public sealed class FertilizerRecoveryExecutorTests
     {
         internal readonly NativeFertilizerSatchelFixture Stock = new(NativeManagedTestContext.ProxyContracts);
         internal readonly TimberbornFireWalkTests.Fixture Walk = new();
-        private readonly FertilizerRecoveryOrderTests.Fixture _roots;
+        private readonly NativeAdultRecoveryFixture _roots;
         internal float Day;
         internal readonly object Executor, Mortal;
         internal object Root => _roots.Recovery;

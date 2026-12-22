@@ -16,20 +16,14 @@ public sealed partial class BorrowedDutyRecoveryTests
         var original = WaterExecutor(saved, phase);
         saved.AssignMissingDestination();
         saved.AttachBehaviors(original);
-        Set(saved.Roots.Manager, "_runningBehavior", saved.Behavior);
-        Set(saved.Roots.Manager, "_runningExecutor", original);
-        var serialized = saved.NewSerialized();
-        var factory = Activator.CreateInstance(saved.Type("Timberborn.WorldPersistence", "SerializedWorldFactory"), new object?[3])!;
-        saved.Call(factory, "SaveEntity", saved.Entity, serialized);
+        var serialized = saved.SaveActor(saved.Behavior, original);
 
         using var restored = new Fixture();
         var executor = WaterExecutor(restored, 0);
         restored.AttachBehaviors(executor);
         var walk = new TimberbornFireWalkTests.Fixture();
         Set(executor, "_movement", walk.Helper);
-        var loader = restored.Loader(serialized);
-        restored.Call(restored.Behavior, "Load", loader);
-        restored.Call(restored.Roots.Manager, "Load", loader);
+        restored.LoadActor(restored.Loader(serialized), restored.Behavior);
         Assert.Same(executor, Get(restored.Roots.Manager, "_runningExecutor"));
         Assert.True((bool)Get(executor, "_waterIntent")!);
         Assert.Null(Get(executor, "_waterTrip"));
@@ -43,6 +37,30 @@ public sealed partial class BorrowedDutyRecoveryTests
         Assert.True((bool)restored.Call(restored.Behavior, "get_ReturnAssigned")!);
         Assert.Equal(new[] { "stop", "release" }, walk.Trace);
         restored.Call(Get(restored.Behavior, "_resources")!, "ThrowIfSaveUnsafe");
+    }
+
+    [Fact]
+    public void MissingRunningBehaviorSkipsTheSavedWaterTripButKeepsTheReturnAssignment()
+    {
+        using var saved = new Fixture();
+        var carrying = WaterExecutor(saved, 6);
+        saved.AssignMissingDestination();
+        saved.AttachBehaviors(carrying);
+        var serialized = saved.SaveActor(saved.Behavior, carrying);
+
+        using var restored = new Fixture();
+        var executor = WaterExecutor(restored, 0);
+        restored.AttachBehaviors(executor);
+        var loader = restored.Loader(serialized);
+        Assert.True(restored.HasComponent(loader, "Wildfire.BorrowedDutyExecutor"));
+        restored.LoadActor(loader, resolvedBehavior: null);
+
+        Assert.Null(Get(restored.Roots.Manager, "_runningExecutor"));
+        Assert.Equal("Idle", restored.Call(executor, "get_Phase")!.ToString());
+        Assert.False((bool)Get(executor, "_waterIntent")!);
+        Assert.True((bool)restored.Call(restored.Behavior, "get_ReturnAssigned")!);
+        restored.Call(restored.Behavior, "PostInitializeEntity");
+        Assert.True(restored.Ready);
     }
 
     [Theory]
@@ -86,7 +104,7 @@ public sealed partial class BorrowedDutyRecoveryTests
     {
         using var f = new Fixture();
         f.Call(f.Behavior, "PostInitializeEntity");
-        f.Roots.Roots.Remove(f.Roots.Stranded);
+        f.Roots.Order.Remove(f.Roots.Stranded);
         int version = f.Roots.Version;
         var error = Assert.Throws<TargetInvocationException>(() => f.Call(f.Behavior, "PrepareRecovery"));
         Assert.IsType<InvalidOperationException>(error.InnerException);

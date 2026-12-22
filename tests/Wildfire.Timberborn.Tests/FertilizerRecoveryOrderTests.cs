@@ -1,7 +1,4 @@
-using System.Collections;
 using System.Reflection;
-using System.Reflection.Emit;
-using System.Runtime.CompilerServices;
 
 namespace Wildfire.Timberborn.Tests;
 
@@ -15,7 +12,7 @@ public sealed class FertilizerRecoveryOrderTests
     {
         using var inventory = new NativeFertilizerSatchelFixture();
         inventory.Give(inventory.Inventory);
-        using var f = new Fixture();
+        using var f = new NativeAdultRecoveryFixture();
         f.PostInitialize();
         var trace = new List<string>();
         bool Loaded() => (bool)inventory.Mod("FertilizerRecoveryRoot").GetMethod("HasDepositRequest",
@@ -30,7 +27,7 @@ public sealed class FertilizerRecoveryOrderTests
     [Fact]
     public void RecoveryDeclineLetsOrdinaryWorkProceedAndNoReturnFlagBypassesUrgentRoots()
     {
-        using var f = new Fixture(); f.PostInitialize();
+        using var f = new NativeAdultRecoveryFixture(); f.PostInitialize();
         var trace = new List<string>();
         Assert.Equal("WorkerRootBehavior", f.Arbitrate(name => name == "WorkerRootBehavior", trace));
         Assert.True(trace.IndexOf("FertilizerRecoveryRoot") < trace.IndexOf("WorkerRootBehavior"));
@@ -42,23 +39,23 @@ public sealed class FertilizerRecoveryOrderTests
     [Fact]
     public void PostInitializeInsertsAfterUrgentRootsBeforeWorkAndPreservesForeignEntriesWithoutRepeatedMutation()
     {
-        using var f = new Fixture();
-        var original = f.Roots.Cast<object>().ToArray();
+        using var f = new NativeAdultRecoveryFixture();
+        var original = f.Order.Cast<object>().ToArray();
         f.PostInitialize();
         Assert.True(f.Ready);
-        Assert.Equal(original, f.Roots.Cast<object>().Where(root => !ReferenceEquals(root, f.Recovery)));
-        int recovery = f.Roots.IndexOf(f.Recovery);
-        Assert.Equal("Timberborn.WorkSystem.WorkerRootBehavior", f.Roots[recovery + 1]!.GetType().FullName);
-        Assert.True(f.Roots.IndexOf(f.Stranded) < recovery);
-        Assert.True(f.Roots.IndexOf(f.Critical) < f.Roots.IndexOf(f.Stranded));
+        Assert.Equal(original, f.Order.Cast<object>().Where(root => !ReferenceEquals(root, f.Recovery)));
+        int recovery = f.Order.IndexOf(f.Recovery);
+        Assert.Equal("Timberborn.WorkSystem.WorkerRootBehavior", f.Order[recovery + 1]!.GetType().FullName);
+        Assert.True(f.Order.IndexOf(f.Stranded) < recovery);
+        Assert.True(f.Order.IndexOf(f.Critical) < f.Order.IndexOf(f.Stranded));
         int version = f.Version;
         f.PostInitialize();
         Assert.True(f.Ready);
         Assert.Equal(version, f.Version);
         // Later foreign list changes cannot leave new pickup admission reporting ready.
-        f.Roots.Remove(f.Stranded);
+        f.Order.Remove(f.Stranded);
         Assert.False(f.Ready);
-        Assert.DoesNotContain(f.Roots.Cast<object>(), root => ReferenceEquals(root, f.Stranded));
+        Assert.DoesNotContain(f.Order.Cast<object>(), root => ReferenceEquals(root, f.Stranded));
     }
 
     [Theory]
@@ -68,16 +65,16 @@ public sealed class FertilizerRecoveryOrderTests
     [InlineData("foreignRecovery")]
     public void UnsupportedOrderDoesNotAppendOrRewriteExistingRoots(string kind)
     {
-        using var f = new Fixture();
-        if (kind == "missing") f.Roots.Remove(f.Critical);
-        if (kind == "duplicate") f.Roots.Add(f.Critical);
-        if (kind == "reordered") { f.Roots.Remove(f.Stranded); f.Roots.Insert(0, f.Stranded); }
-        if (kind == "foreignRecovery") f.Roots.Add(Activator.CreateInstance(f.Recovery.GetType(), new object?[] { null }));
-        var before = f.Roots.Cast<object>().ToArray();
+        using var f = new NativeAdultRecoveryFixture();
+        if (kind == "missing") f.Order.Remove(f.Critical);
+        if (kind == "duplicate") f.Order.Add(f.Critical);
+        if (kind == "reordered") { f.Order.Remove(f.Stranded); f.Order.Insert(0, f.Stranded); }
+        if (kind == "foreignRecovery") f.Order.Add(Activator.CreateInstance(f.Recovery.GetType(), new object?[] { null }));
+        var before = f.Order.Cast<object>().ToArray();
         f.PostInitialize();
         Assert.False(f.Ready);
-        Assert.NotEmpty((string)f.Call(f.Recovery, "get_UnsupportedReason")!);
-        Assert.Equal(before, f.Roots.Cast<object>());
+        Assert.NotEmpty(f.UnsupportedReason);
+        Assert.Equal(before, f.Order.Cast<object>());
     }
 
     [Fact]
@@ -115,100 +112,4 @@ public sealed class FertilizerRecoveryOrderTests
         Assert.Equal(2, f.Quantity(f.Inventory));
         Assert.False(f.Poisoned); // Read-only invalid request, no native transfer happened.
     }
-
-    internal sealed class Fixture : IDisposable
-    {
-        private readonly NativeManagedTestContext _native = NativeManagedTestContext.ProxyContracts;
-        internal readonly object Manager;
-        private readonly object _entity;
-        internal readonly IList Roots;
-        internal readonly object Recovery, Critical, Stranded;
-        internal Fixture(Func<float>? time = null)
-        {
-            var rootType = _native.LoadNative("Timberborn.BehaviorSystem").GetType("Timberborn.BehaviorSystem.RootBehavior")!;
-            Roots = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(rootType))!;
-            var managerType = _native.LoadNative("Timberborn.BehaviorSystem").GetType("Timberborn.BehaviorSystem.BehaviorManager")!;
-            var manager = RuntimeHelpers.GetUninitializedObject(managerType);
-            Manager = manager;
-            managerType.GetField("_rootBehaviors", Flags)!.SetValue(manager, Roots);
-            string[] names = ["CharacterControlSystem.CharacterControlRootBehavior", "MortalSystem.DeadRootBehavior",
-                "Carrying.CarryRootBehavior", "DeathSystem.DieRootBehavior", "BeaverContaminationSystem.ContaminateRootBehavior",
-                "NeedBehaviorSystem.CriticalNeederRootBehavior", "Wandering.StrandedRootBehavior", "WorkSystem.WorkerRootBehavior",
-                "NeedBehaviorSystem.NeederRootBehavior", "Wandering.WanderRootBehavior"];
-            var components = new List<object> { manager };
-            foreach (string name in names)
-            {
-                var root = RuntimeHelpers.GetUninitializedObject(_native.LoadNative("Timberborn." + name.Split('.')[0]).GetType("Timberborn." + name)!);
-                components.Add(root);
-            }
-            object Create(string assembly, string name) => RuntimeHelpers.GetUninitializedObject(_native.LoadNative(assembly).GetType(assembly + "." + name)!);
-            var initializer = Create("Timberborn.BeaverBehavior", "BeaverBehaviorInitializer");
-            components.Add(initializer);
-            components.Add(Create("Timberborn.BeaverBehavior", "BeaverNeedBehaviorPicker"));
-            components.Add(Create("Timberborn.SleepSystem", "SleepNeedBehavior"));
-            _native.AttachComponents(components);
-            initializer.GetType().GetMethod("InitializeBehaviors", Flags)!.Invoke(initializer, [true]);
-            Critical = Roots[5]!; Stranded = Roots[6]!;
-            var foreign = RuntimeHelpers.GetUninitializedObject(_native.LoadNative("Timberborn.Beavers").GetType("Timberborn.Beavers.ChildRootBehavior")!);
-            Roots.Insert(5, foreign);
-            var type = _native.LoadMod().GetType("Wildfire.Timberborn.Fertilizer.FertilizerRecoveryRoot")!;
-            var clock = NativePersistenceProxy.Create(_native.LoadNative("Timberborn.TimeSystem").GetType("Timberborn.TimeSystem.IDayNightCycle")!, (_, _) => time?.Invoke() ?? 0f);
-            Recovery = Activator.CreateInstance(type, clock)!;
-            type.GetField("_manager", Flags)!.SetValue(Recovery, manager);
-            _entity = Create("Timberborn.EntitySystem", "EntityComponent");
-            _native.AttachComponents([_entity, Recovery], _native.LoadNative("Timberborn.EntitySystem").GetType("Timberborn.EntitySystem.IPostInitializableEntity")!);
-        }
-        internal bool Ready => (bool)Call(Recovery, "get_RecoveryReady")!;
-        internal int Version => (int)Roots.GetType().GetField("_version", Flags)!.GetValue(Roots)!;
-        internal void PostInitialize() => Call(_entity, "PostInitialize");
-        internal string Arbitrate(Func<string, bool> accept, List<string> trace)
-        {
-            // Real native arbiter, with decision probes at the positions produced by the
-            // verified installer. Native needs/Unity behavior internals are not fabricated.
-            var originalRoots = Roots.Cast<object>().ToArray();
-            var names = originalRoots.Select(root => root.GetType().Name).ToArray();
-            var rootType = _native.LoadNative("Timberborn.BehaviorSystem").GetType("Timberborn.BehaviorSystem.RootBehavior")!;
-            var decisionType = _native.LoadNative("Timberborn.BehaviorSystem").GetType("Timberborn.BehaviorSystem.Decision")!;
-            var module = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("RecoveryDecisionProbe" + Guid.NewGuid().ToString("N")), AssemblyBuilderAccess.Run).DefineDynamicModule("Main");
-            var builder = module.DefineType("RecoveryDecisionProbe", TypeAttributes.Public, rootType);
-            var callback = builder.DefineField("Callback", typeof(Func<object>), FieldAttributes.Public);
-            var baseMethod = rootType.GetMethod("Decide")!;
-            var method = builder.DefineMethod("Decide", MethodAttributes.Public | MethodAttributes.Virtual, decisionType, baseMethod.GetParameters().Select(p => p.ParameterType).ToArray());
-            var il = method.GetILGenerator();
-            il.Emit(OpCodes.Ldarg_0); il.Emit(OpCodes.Ldfld, callback);
-            il.Emit(OpCodes.Callvirt, typeof(Func<object>).GetMethod("Invoke")!);
-            il.Emit(OpCodes.Unbox_Any, decisionType); il.Emit(OpCodes.Ret);
-            builder.DefineMethodOverride(method, baseMethod);
-            var probeType = builder.CreateType()!;
-            Roots.Clear(); var identities = new Dictionary<object, string>();
-            foreach (var name in names)
-            {
-                var probe = RuntimeHelpers.GetUninitializedObject(probeType);
-                probeType.GetField("Callback")!.SetValue(probe, (Func<object>)(() =>
-                {
-                    trace.Add(name);
-                    return decisionType.GetMethod(accept(name) ? "ReleaseNextTick" : "ReleaseNow")!.Invoke(null, null)!;
-                }));
-                Roots.Add(probe); identities.Add(probe, name);
-            }
-            object Proxy(string assembly, string name, object value) => NativePersistenceProxy.Create(
-                _native.LoadNative(assembly).GetType(assembly + "." + name)!, (_, _) => value);
-            var managerType = Manager.GetType();
-            managerType.GetField("_metricsService", Flags)!.SetValue(Manager, Proxy("Timberborn.Metrics", "IMetricsService", false));
-            managerType.GetField("_dayNightCycle", Flags)!.SetValue(Manager, Proxy("Timberborn.TimeSystem", "IDayNightCycle", 0f));
-            var logType = _native.LoadNative("Timberborn.Common").GetType("Timberborn.Common.CyclicBuffer`1")!.MakeGenericType(typeof(string));
-            managerType.GetField("_timestampedBehaviorLog", Flags)!.SetValue(Manager, Activator.CreateInstance(logType, 16));
-            managerType.GetField("_returnToBehavior", Flags)!.SetValue(Manager, false);
-            Call(Manager, "ProcessBehaviors");
-            Assert.Equal(false, managerType.GetField("_returnToBehavior", Flags)!.GetValue(Manager));
-            string winner = identities[managerType.GetField("_runningBehavior", Flags)!.GetValue(Manager)!];
-            // Restore native instances for any subsequent arbitration/ordering scenario.
-            Roots.Clear();
-            foreach (var root in originalRoots) Roots.Add(root);
-            return winner;
-        }
-        internal object? Call(object target, string name) => target.GetType().GetMethod(name, Flags)!.Invoke(target, null);
-        public void Dispose() => _native.Dispose();
-    }
-    private const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 }
