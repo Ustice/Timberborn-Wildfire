@@ -24,6 +24,16 @@ public sealed class NativeRuntimeSettingsTests
     internal static object CreateRuntime(Func<string, int> read)
     {
         var mod = NativeManagedTestContext.ProxyContracts.LoadMod();
+        var settings = CreateSettings(read);
+        var type = mod.GetType("Wildfire.Timberborn.Runtime.TimberbornFireRuntime")!;
+        var runtime = RuntimeHelpers.GetUninitializedObject(type);
+        type.GetField("_releaseSettings", Instance)!.SetValue(runtime, settings);
+        return runtime;
+    }
+
+    internal static object CreateSettings(Func<string, int> read)
+    {
+        var mod = NativeManagedTestContext.ProxyContracts.LoadMod();
         Type Setting(string name) => mod.GetType("Wildfire.Timberborn.Settings." + name)!;
         var valid = Setting("WildfireReleaseSettingReadResult").GetMethod("Valid")!;
         var store = NativePersistenceProxy.Create(Setting("IWildfireReleaseSettingsStore"), (method, args) =>
@@ -33,10 +43,6 @@ public sealed class NativeRuntimeSettingsTests
                 "ReadInt32" => valid.Invoke(null, [read((string)args[0]!), null]),
                 _ => throw new NotSupportedException(method.Name)
             });
-        var settings = Activator.CreateInstance(Setting("WildfireReleaseSettings"), store);
-        var type = mod.GetType("Wildfire.Timberborn.Runtime.TimberbornFireRuntime")!;
-        var runtime = RuntimeHelpers.GetUninitializedObject(type);
-        type.GetField("_releaseSettings", Instance)!.SetValue(runtime, settings);
-        return runtime;
+        return Activator.CreateInstance(Setting("WildfireReleaseSettings"), store)!;
     }
 }
