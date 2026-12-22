@@ -112,6 +112,14 @@ internal sealed partial class BucketWalkBench
         ExpectOverflow(false);
         spare.Returns.TakeExisting(WardenEquipment.Bucket);
         ExpectOverflow(true);
+
+        // The rack has one empty slot. Another carrier can claim it
+        // before the inventory count changes.
+        spare.Returns.ReserveCapacity(WardenEquipment.Bucket);
+        ExpectOverflow(false);
+        spare.Returns.UnreserveCapacity(WardenEquipment.Bucket);
+        ExpectOverflow(true);
+
         bell.Returns.TakeExisting(WardenEquipment.Bucket);
         Require(actor.FindReturnInventory(actor.ResponseOrigin, bell) == bell.Returns, "Home bell lost priority");
         bell.Returns.GiveExisting(WardenEquipment.Bucket);
