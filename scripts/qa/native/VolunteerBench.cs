@@ -87,9 +87,60 @@ internal sealed class VolunteerBench : IDisposable
             Require(Candidate() == first.actor, "Unloaded worker still blocked");
             Debug.Log("BENCH volunteer offer bypassed retained water and work refusal");
             Set(second.refusal, "<RefusesWork>k__BackingField", false);
+            CheckSavedPlaces(workplace, district);
             CheckWorkplace(donor, first, second);
         }
         finally { UnityEngine.Object.DestroyImmediate(host); }
+    }
+
+    // On load each trip holds its place before the first worker tick.
+    // A fourth carrier must wait even when the other buckets are empty.
+    private static void CheckSavedPlaces(Workplace donor, DistrictCenter district)
+    {
+        var dispatch = new FireBellMobilization(new FireBellRoster(), null, null, null, null,
+            new NativeResourceCoordinator());
+        var bell = new FireBellStation(dispatch);
+        var other = new FireBellStation(dispatch);
+        var home = new GameObject("Saved Fire Bell");
+        var neighbor = new GameObject("Neighboring Fire Bell");
+        try
+        {
+            Bind(home, bell);
+            Bind(neighbor, other);
+            using var first = new VolunteerBench(donor, district);
+            using var second = new VolunteerBench(donor, district);
+            using var third = new VolunteerBench(donor, district);
+            using var extra = new VolunteerBench(donor, district);
+            first.StageSavedReturn(donor, bell);
+            second.StageSavedReturn(donor, bell);
+            third.StageSavedReturn(donor, bell);
+            extra.bucket.GiveProduced(WardenEquipment.Bucket);
+            extra.StageSavedReturn(donor, bell);
+            dispatch.HoldPlace(first.actor, other);
+            dispatch.UpdateSingleton();
+            var selected = dispatch.Crew.FindVolunteer(bell);
+            Require(selected != null && selected != extra.actor && dispatch.Crew.FindVolunteer(other) == null,
+                "Saved worker changed bells or a full bucket bypassed the crew limit");
+            second.Stop();
+            dispatch.UpdateSingleton();
+            extra.actor.PostInitializeEntity();
+            Require(dispatch.Crew.FindVolunteer(bell) == extra.actor && extra.bucket.AmountInStock("Water") == 1,
+                "Native release failed to free a brigade place without moving water");
+            Debug.Log("BENCH three returning workers held their bell until one native release");
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(home);
+            UnityEngine.Object.DestroyImmediate(neighbor);
+        }
+    }
+
+    private void StageSavedReturn(Workplace donor, FireBellStation station)
+    {
+        Stage(donor, BorrowedDutyPhase.Returning);
+        Set(actor, "_restored", true);
+        Set(actor, "_returningBell", station);
+        actor.PostInitializeEntity();
     }
 
     // Keep a real brigade bucket on the way home while the
@@ -102,7 +153,7 @@ internal sealed class VolunteerBench : IDisposable
         {
             Bind(shop, donor);
             using var runner = new VolunteerBench(donor, center);
-            runner.Stage(donor, BorrowedDutyPhase.Returning);
+            runner.StageSavedReturn(donor, station);
             if (turnback.HasValue)
             {
                 var recovery = runner.actor.GetComponent<BorrowedDutyBehavior>();
@@ -110,12 +161,12 @@ internal sealed class VolunteerBench : IDisposable
                 Set(recovery, "<ReturnAssigned>k__BackingField", true);
                 recovery.Turnback = turnback;
             }
-            var field = typeof(FireBellMobilization).GetField("_active",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            var crew = (Dictionary<BorrowedDutyExecutor, FireBellStation>)field.GetValue(station.Mobilization);
-            crew.Add(runner.actor, station);
             try { inspect(); }
-            finally { crew.Remove(runner.actor); }
+            finally
+            {
+                runner.Stop();
+                station.Mobilization.UpdateSingleton();
+            }
             Require(runner.bucket.AmountInStock("Water") == (turnback.HasValue ? 1 : 0), "Reading the bell changed a bucket");
         }
         finally { UnityEngine.Object.DestroyImmediate(shop); }
