@@ -187,6 +187,14 @@ internal sealed partial class BucketWalkBench
                 Require(!crews.TryOffer(ready, actor) && tank.AmountInStock("Water") == 30, "Inherited an unsurveyed tank trip");
                 WaitForCall();
             }
+            // A player can change consent after a survey but before the next
+            // native decision. The other workplaces keep their own calls.
+            original.SetVolunteers(false);
+            Require(!crews.IsArmedAt(ready) && !crews.TryOffer(ready, actor) &&
+                !actor.HasReservations && !actor.ReturnAssigned && bucket.IsEmpty &&
+                workplaces.Count(crews.IsArmedAt) == calls - 1,
+                "A pending call ignored a change in workplace permission");
+            original.SetVolunteers(true);
             Require(crews.TryOffer(ready, actor), "Never surveyed the ready employee's departure");
             Debug.Log($"BENCH rotation tank={tank != null} staffed={shops} calls={calls} answered={step}");
             Require(!actor.HasReservations && bucket.IsEmpty && crews.Observe(bell).Pending == calls - 1,
