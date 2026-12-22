@@ -7,7 +7,12 @@ const [parent, mode, ...extra] = Bun.argv.slice(2);
 const harvest = mode === "harvest" || mode === "harvest-control";
 const food = mode === "food" || mode === "food-control";
 const plots = mode === "plots" || mode === "plots-control";
-const modes = ["satchel-return", "plots", "plots-control", "mark", "control", "restart", "cancel", "route", "delivery", "light", "drift",
+const deliveries = new Map<string, [file: string, seal: string, audit: string, finishDay: number]>([
+  ["satchel-return", ["returning.timber", "c8013f1d4d630da083af3598e169c845883bb7d6605276e5382157d6b0ab2178", "satchel_return.py", 221]],
+  ["sowing", ["end.timber", "895a441db280d617f485824b663781ace8617391473a88567c356418fb6cb122", "sowing.py", 222]],
+  ["sowing-resume", ["sowing.timber", "3bf53cf413f323f25676cab800e02245ac70c0177018b932eaeea8cae636c5cf", "sowing.py", 222]],
+]);
+const modes = [...deliveries.keys(), "plots", "plots-control", "mark", "control", "restart", "cancel", "route", "delivery", "light", "drift",
   "drift-resume", "sweep", "barrier", "detour", "resume", "harvest", "harvest-control", "food", "food-control", "brush"];
 if (!modes.includes(mode) || !/^QA-Wildfire-[a-f0-9]{32}$/.test(parent ?? "") ||
     extra.length || Bun.env.WildfireTripTiming?.toLowerCase() === "true")
@@ -26,11 +31,12 @@ const crossings = mode === "drift-resume" ? [
 const resume = mode === "resume" || mode === "drift-resume";
 const crossing = resume ? checksum(join(previous, "crossing.timber")) : "";
 if (resume && !crossings.includes(crossing)) throw new Error("Unexpected detour checkpoint");
-if (mode === "satchel-return") {
+const delivery = deliveries.get(mode);
+if (delivery) {
   if (!Bun.env.WILDFIRE_QA_PACKAGE || !/^[0-9a-f]{64}$/.test(Bun.env.WILDFIRE_GROVE_SHADER_SHA256 ?? ""))
     throw new Error("Pin the player package and its compute bundle");
-  const returning = "c8013f1d4d630da083af3598e169c845883bb7d6605276e5382157d6b0ab2178";
-  await watchRecovery(previous, join(previous, "returning.timber"), returning, "crop", mode, 221, "satchel_return.py");
+  const [file, seal, audit, day] = delivery;
+  await watchRecovery(previous, join(previous, file), seal, "crop", mode, day, audit);
 } else {
   const [file, seal] = resume ? ["crossing.timber", crossing] :
     restart ? ["satchel.timber", satchel] : ["end.timber", dawn];

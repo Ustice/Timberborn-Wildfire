@@ -23,7 +23,7 @@ namespace Wildfire.Research;
 public sealed class CropWatch(EntityRegistry entities, EntitySelectionService selection, CameraService camera,
     TimberbornFertilizeDesignationService orders, FertilizerDesignationFragment panel, INavigationService navigation,
     TimberbornFireRuntime runtime, IDayNightCycle clock, TimberbornFertilizeTool tool,
-    FireSafetyField field, FertilizerWorkplaceFragment workplacePanel)
+    FireSafetyField field, FertilizerWorkplaceFragment workplacePanel, IBlockService blocks)
 {
     private const int Cell = 268867;
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
@@ -38,6 +38,7 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
     private FoodWatch food;
     private FarmPlots plots;
     private SatchelReturn recovery;
+    private SowingWatch sowing;
     internal void Finish() => food?.Stop();
     private Growable original;
     private bool ripe, removed;
@@ -54,6 +55,11 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
 
     public void Prepare()
     {
+        if (mode is "sowing" or "sowing-resume")
+        {
+            sowing = new SowingWatch(entities, blocks, orders, mode == "sowing-resume");
+            return;
+        }
         if (mode == "satchel-return")
         {
             recovery = new SatchelReturn(entities, Find("MediumWarehouse.IronTeeth", 61, 69));
@@ -87,6 +93,11 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
 
     public bool Sample(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
     {
+        if (sowing != null)
+        {
+            sowing.Observe(field, checkpoint, speed, quit);
+            return true;
+        }
         if (recovery != null)
         {
             recovery.Observe(checkpoint, speed, quit, revision);
