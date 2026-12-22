@@ -20,6 +20,12 @@ internal static class ResponseWorkplace
     internal static bool PostAvailable(Workplace workplace) =>
         Available(workplace) && workplace.GetComponent<BlockableObject>().IsUnblocked;
 
+    // Workers can have different hours in the same district. A shift
+    // establishes who is due at the post. Arrival is a separate check.
+    internal static bool OnShiftAt(Worker worker, Workplace post) =>
+        worker.Employed && ReferenceEquals(worker.Workplace, post) &&
+        worker.GetComponent<WorkerWorkingHours>().AreWorkingHours;
+
     internal static bool CanFetchSupplies(BehaviorAgent agent, Inventory destination)
     {
         // Both posts supply the destination. Honor the same emptying

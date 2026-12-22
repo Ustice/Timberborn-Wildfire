@@ -58,8 +58,7 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
         get
         {
             foreach (var worker in Workplace.AssignedWorkers)
-                if (worker.Employed && ReferenceEquals(worker.Workplace, Workplace) &&
-                    worker.GetComponent<WorkerWorkingHours>().AreWorkingHours) return worker;
+                if (ResponseWorkplace.OnShiftAt(worker, Workplace)) return worker;
             return null;
         }
     }
@@ -107,9 +106,13 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     public override Decision Decide(BehaviorAgent agent)
     {
         if (!Operational) return Decision.ReleaseNow();
-        if (agent.GetComponent<Worker>().Workplace != Workplace)
-            return HaulSupplies(agent);
+        return agent.GetComponent<Worker>().Workplace == Workplace
+            ? DecideWardenDuty(agent)
+            : HaulSupplies(agent);
+    }
 
+    private Decision DecideWardenDuty(BehaviorAgent agent)
+    {
         WaterObstruction = null;
         var executor = agent.GetComponent<WardenExecutor>();
         if (executor.TryLaunch(this))
@@ -121,17 +124,14 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
 
         Status = executor.Status;
         if (!ResponseWorkplace.CanFetchSupplies(agent, Inventory))
-        {
-            _entry.Clear();
-            return Decision.ReleaseNow();
-        }
+            return _entry.ReleaseToNativeWork();
 
         // Only a quiet watch lets the Warden leave for foam. A blocked
         // fire still calls for water, even when there's no safe shot yet.
         bool allowFoam = executor.ResponseReason == WardenResponseReason.NoFire;
         var good = ReserveSupply(agent, allowFoam, out var blockedWater);
         WaterObstruction = blockedWater;
-        if (good is null) return _entry.WaitOrEnter(agent);
+        if (good is null) return _entry.GuardIdleEntry(agent);
 
         _entry.Clear();
         Status = good == FoamId ? "Fetching foam" : "Fetching reserve water";

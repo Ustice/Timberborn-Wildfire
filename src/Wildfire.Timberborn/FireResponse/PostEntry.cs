@@ -34,12 +34,19 @@ internal sealed class PostEntry
         _waiting is { } wait && OnShift(wait.Worker) && _field.Revision - wait.Revision <= 1
             ? wait.Site : null;
 
-    private bool OnShift(Worker worker) => worker && worker.Employed &&
-        ReferenceEquals(worker.Workplace, _post) && worker.GetComponent<WorkerWorkingHours>().AreWorkingHours;
+    private bool OnShift(Worker worker) => worker && ResponseWorkplace.OnShiftAt(worker, _post);
 
     internal void Clear() => _waiting = null;
 
-    internal Decision WaitOrEnter(BehaviorAgent agent)
+    internal Decision ReleaseToNativeWork()
+    {
+        Clear();
+        return Decision.ReleaseNow();
+    }
+
+    // Timberborn offers its walk inside after the post runs out of work.
+    // Deferring that walk never interrupts a worker already inside.
+    internal Decision GuardIdleEntry(BehaviorAgent agent)
     {
         var worker = agent.GetComponent<Worker>();
         if (_field.ResponseEnabled && OnShift(worker) &&
@@ -47,8 +54,7 @@ internal sealed class PostEntry
             Blocked(worker, agent.GetComponent<Navigator>().CurrentAccessOrPosition()))
             return Decision.ReleaseNextTick();
 
-        Clear();
-        return Decision.ReleaseNow();
+        return ReleaseToNativeWork();
     }
 
     private bool Blocked(Worker worker, Vector3 start)

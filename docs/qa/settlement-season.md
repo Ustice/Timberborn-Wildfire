@@ -5222,3 +5222,26 @@ station while the worker switched to an idle wait. The worker stayed in
 unsafe air through the end of the shift and reached clear air at step 175.
 No flame was recorded at the worker in the 97 movement samples. This
 remains a case to check when changing idle behavior or smoke avoidance.
+
+#### Smoke before and after the walk to work
+
+Use the same night save with five water in the Warden Station. Let the
+Warden enter and wait. From steps 100 through 158, add clean smoke at
+level 6 to the nine tiles around the station on levels 16 and 17. Leave
+the fire out. Shorten the shift at 124 and restore it at 144. Repeat
+without adding smoke. Check the worker’s actual building, smoke penalty
+and movement alongside the warning on the station.
+
+On Mac .182 the Warden inside the station picked up a work penalty at
+104. The shift ended at 124, the Warden left at 125 and the penalty
+cleared at 127. On the next shift the Warden waited outside in clear air
+while the station showed **Waiting for a safe route to the station.**
+The Warden entered at 172. Without smoke there was no penalty or warning
+and the Warden entered at 157.
+
+After separating idle entry from other work, the same penalty began and
+cleared at the same steps. The Warden waited safely and entered at 176.
+All five water stayed in the station. The saves at 116 had identical
+Wildfire snapshots. The observer missed the smoke addition at 117 on
+the second run. Compare the order of events after the save, since the
+smoke inputs and final snapshots differed.

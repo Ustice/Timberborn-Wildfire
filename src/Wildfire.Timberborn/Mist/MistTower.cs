@@ -97,8 +97,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         {
             if (!Online) return false;
             foreach (var worker in _post.AssignedWorkers)
-                if (worker.Employed && ReferenceEquals(worker.Workplace, _post) &&
-                    worker.GetComponent<WorkerWorkingHours>().AreWorkingHours &&
+                if (ResponseWorkplace.OnShiftAt(worker, _post) &&
                     ReferenceEquals(worker.GetComponent<Enterer>().CurrentBuilding, _gate)) return true;
             return false;
         }
@@ -152,11 +151,13 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     {
         RefillBlocked = false;
         RefillObstruction = null;
-        if (Online && ResponseWorkplace.CanFetchSupplies(agent, Tank) && !TryOrderWater(agent))
-            return _entry.WaitOrEnter(agent);
+        if (!Online || !ResponseWorkplace.CanFetchSupplies(agent, Tank))
+            return _entry.ReleaseToNativeWork();
 
-        _entry.Clear();
-        return Decision.ReleaseNow();
+        // A refill gives the native carrier a job immediately.
+        return TryOrderWater(agent)
+            ? _entry.ReleaseToNativeWork()
+            : _entry.GuardIdleEntry(agent);
     }
 
     private bool TryOrderWater(BehaviorAgent agent)

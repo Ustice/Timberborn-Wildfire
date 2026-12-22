@@ -24,12 +24,8 @@ public sealed class KeeperEntry : WorkplaceBehavior, IAwakableComponent
 
     internal BlockedApproach? Obstruction => _entry.Obstruction;
 
-    public override Decision Decide(BehaviorAgent agent)
-    {
-        if (_bell.Operational && ResponseWorkplace.FreeToWalk(agent))
-            return _entry.WaitOrEnter(agent);
-
-        _entry.Clear();
-        return Decision.ReleaseNow();
-    }
+    public override Decision Decide(BehaviorAgent agent) =>
+        _bell.Operational && ResponseWorkplace.FreeToWalk(agent)
+            ? _entry.GuardIdleEntry(agent)
+            : _entry.ReleaseToNativeWork();
 }
