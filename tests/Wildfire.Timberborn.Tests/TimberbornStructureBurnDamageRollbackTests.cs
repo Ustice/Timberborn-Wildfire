@@ -599,38 +599,6 @@ public sealed class TimberbornStructureBurnDamageRollbackTests
     }
 
     [Fact]
-    public void StructureRollbackLiveQaRequirementsNameNativeOnlyEvidenceTokens()
-    {
-        Dictionary<string, string[]> requirements = TimberbornStructureBurnDamageRollbackEvidence.LiveQaRequirements
-            .ToDictionary(
-                static requirement => requirement.Behavior,
-                static requirement => requirement.RequiredEvidenceTokens.ToArray(),
-                StringComparer.Ordinal);
-
-        Assert.Contains(
-            "wildfire_timberborn_structure_repair_unlocked",
-            requirements["repair-unlocks-structure-visuals"]);
-        Assert.Contains(
-            "wildfire_timberborn_structure_repair_completed_visual_restored",
-            requirements["repair-unlocks-structure-visuals"]);
-        Assert.Contains(
-            "wildfire_timberborn_structure_burning_status_synchronized",
-            requirements["status-icon-lane-stays-separate-from-burned-materials"]);
-        Assert.Contains(
-            "wildfire_timberborn_structure_burn_rebuilt_unfinished",
-            requirements["storage-rebuild-preserves-runtime-settings-and-suppresses-recovered-goods"]);
-        Assert.Contains(
-            "wildfire_timberborn_structure_overlapping_path_rebuilt_unfinished",
-            requirements["overlapping-path-and-collapse-dependents-rebuild-through-native-paths"]);
-        Assert.Contains(
-            "wildfire_timberborn_structure_native_structural_collapse_applied",
-            requirements["overlapping-path-and-collapse-dependents-rebuild-through-native-paths"]);
-        Assert.Contains(
-            "wildfire_timberborn_structure_collapse_dependent_rebuilt_unfinished",
-            requirements["overlapping-path-and-collapse-dependents-rebuild-through-native-paths"]);
-    }
-
-    [Fact]
     public void SinkRunsRepairCompletionMaintenanceEvenWithoutNewFireDeltas()
     {
         RecordingStructureTargetApi targetApi = new(Target(

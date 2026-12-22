@@ -202,6 +202,20 @@ Run `bun scripts/qa/season/heat-sensor.ts <archived-trial> <mode>` with the matc
 - Ash observation: read transport at most once per synchronized tick, preserve packed cells for persistence only, and verify transport-only changes reach gameplay consumers.
 - Native consequences: preserve consumed/produced/existing-stock accounting and validate entity rebuild outcomes on a disposable save. Follow the [paused storage and housing checks](qa/owned-paid-rebuild.md#december-15--empty-storage) before running builders. Unit tests and build success do not prove native rollback safety.
 
+### Native building recovery
+
+On a disposable settlement, follow each affected structure through the
+fire, the response and the next load. Use the following log suffixes to
+locate transitions when tracing is enabled. Check the actual outcomes
+against the saved entities and the visible settlement.
+
+| Scenario | What to verify | Log suffixes after `wildfire_timberborn_structure_` |
+| --- | --- | --- |
+| Repair | The building unlocks once safe and the repaired model returns when the work finishes. | `repair_unlocked`, `repair_completed_visual_restored` |
+| Status changes | The warning follows the active fire independently of the charred materials. | `burning_status_synchronized` |
+| Storage | The replacement retains the player's settings. Rebuilding creates no duplicate goods. | `burn_rebuilt_unfinished` |
+| Stacked buildings and paths | Check the overlapping path, the support and each dependent after native collapse and reconstruction. | `overlapping_path_rebuilt_unfinished`, `native_structural_collapse_applied`, `collapse_dependent_rebuilt_unfinished` |
+
 ### Empty plant yield during a harvest
 
 [Issue 94](https://github.com/Ustice/Timberborn-Wildfire/issues/94)
