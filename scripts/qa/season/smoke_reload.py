@@ -1,8 +1,8 @@
 """Reload the tainted grove while the same resident is still choking."""
-import re
 import sys
 from pathlib import Path
 
+from approach import confirmed_sprays
 from breathing import check_worker
 from smoke_dose import audit_doses, checkpoint
 from check import Reading, check_archive, digest, require
@@ -50,8 +50,7 @@ def audit(folder, previous):
     end = folder / "end.timber"
     require(saves[closing].adults.get(actor, ())[3:] == (0, 0, 0), "Dose persisted until dawn")
     require(reserve(end, 5) == 5 and len(cargo(end)) == 1, "Incomplete refill")
-    applied = [int(i) for i in re.findall(
-        r'^wildfire_warden beaver=\S+ phase=Returning cell=(\d+) status="Water applied"$', log, re.M)]
+    applied = [cell for cell, *_ in confirmed_sprays(log)]
     require(sorted(applied) == list(SITES) and frames[max(frames)][0] == 0, "Missed or repeated spray")
     print("Five sprays after restart, full reserve, smoke cleared by dawn")
 
