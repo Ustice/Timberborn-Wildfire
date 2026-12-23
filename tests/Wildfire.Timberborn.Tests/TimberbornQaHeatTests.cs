@@ -430,6 +430,43 @@ public sealed partial class TimberbornQaCommandBridgeTests
     }
 
     [Fact]
+    public void RepeatedHeatPrecedesExposureAndNeitherTrialAdvancesOnRetry()
+    {
+        var simulator = new RecordingFireSimulator(4, 6, 2);
+        using var fire = CreateInitializedFireSystem(simulator, CreateBurnDurationSource(1, 3, 1, 4));
+        var qa = fire.Qa;
+        qa.QueueBurnDurationQaStimulus("low");
+        qa.QueueQaDeltaStimulus("toxic-beaver-exposure", beaverExposureTarget:
+            TimberbornBeaverFieldExposureQaTarget.Available(fire.RequireInitializedGrid(),
+                new BeaverNeighborhood(new("beaver-1", 2, 3, 1), [38]), sampledBeaverCount: 1));
+        fire.Tick();
+        var heat = simulator.RegisteredChanges[0];
+        var smoke = simulator.RegisteredChanges[1];
+        Assert.Equal(37, heat.CellIndex);
+        Assert.Equal(38, smoke.CellIndex);
+        Assert.True(smoke.SetSmoke > 0);
+
+        simulator.FailNextTick = true;
+        Assert.Throws<InvalidOperationException>(() => fire.Tick());
+        Assert.Equal([heat, smoke, heat, smoke], simulator.RegisteredChanges);
+        Assert.Equal(1, qa.BurnDurationProofState.SustainedHeatAppliedTicks);
+        Assert.Equal(1, qa.QaDeltaStimulusSustainedHeatState!.CompletedCycleCount);
+
+        fire.Tick();
+        Assert.Equal([heat, smoke, heat, smoke], simulator.RegisteredChanges);
+        Assert.Equal(2, qa.BurnDurationProofState.SustainedHeatAppliedTicks);
+        Assert.Equal(2, qa.QaDeltaStimulusSustainedHeatState.CompletedCycleCount);
+
+        // A native input defers the heat repeat but the exposure still advances.
+        FireSimChange water = new(3, SetWater: 3);
+        fire.PrepareNativeInputs = () => fire.RegisterChange(water);
+        fire.Tick();
+        Assert.Equal([water, smoke], simulator.RegisteredChanges.Skip(4));
+        Assert.Equal(2, qa.BurnDurationProofState.SustainedHeatAppliedTicks);
+        Assert.Equal(3, qa.QaDeltaStimulusSustainedHeatState.CompletedCycleCount);
+    }
+
+    [Fact]
     public void FailedDispatchDoesNotAdvanceQaProofOrDuplicateQueuedHeat()
     {
         RecordingFireSimulator simulator = new(width: 4, height: 6, depth: 2);
