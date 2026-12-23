@@ -184,7 +184,6 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
             if (synchronizationAlreadyComplete) Set(synchronizer, "_lastSyncTick", (uint?)1);
             Set(_runtime, "_ashFieldSynchronizer", synchronizer);
             Set(_runtime, "_taintedAshSoilPoisoningService", New("Ash.TimberbornTaintedAshSoilPoisoningService", null, log));
-            SetSurvey(_ => throw new InvalidOperationException("No flags expected."));
             var positions = Proxy("Beavers.ITimberbornBeaverPositionProvider", (_, _) =>
             {
                 PositionReads++;

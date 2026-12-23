@@ -12,9 +12,9 @@ public sealed class QaStatusReadingsTests
             GrowthFailedConsequenceCount = 1,
         };
         var ash = new AshSnapshot(field, 13, TimberbornTaintedAshSoilPoisoningSummary.Empty,
-            new(9, 8, 1, 3, 2, 0), new(5, 11, 4, 6), CollectedGoods: 3);
+            new(9, 8, 1, 3, 2, 0), CollectedGoods: 3);
 
-        var state = new TimberbornQaCommandState(true) { Ash = ash };
+        var state = new TimberbornQaCommandState(true) { Ash = ash, Gatherers = new(5, 11, 4, 6) };
 
         Assert.Equal(13, state.AshFieldEntries);
         Assert.Equal(2, state.AshFieldContaminatedBurnSources);

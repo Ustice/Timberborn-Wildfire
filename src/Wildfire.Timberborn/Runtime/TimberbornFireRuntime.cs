@@ -5,7 +5,6 @@ using Timberborn.Localization;
 using Timberborn.Modding;
 using Timberborn.LevelVisibilitySystem;
 using Timberborn.BlockSystem;
-using Timberborn.EntitySystem;
 using Timberborn.Goods;
 using Timberborn.MapIndexSystem;
 using Timberborn.MapStateSystem;
@@ -27,7 +26,6 @@ public sealed partial class TimberbornFireRuntime :
     public const string FertileAshFieldGatherableTemplateName = "FertileAshField";
 
     private readonly ITimberbornFireLogSink _logSink;
-    private readonly EntityRegistry _entityRegistry;
     private readonly TimberbornGpuFieldRendererSink _gpuFieldRenderer;
     private readonly TimberbornPlayerFireAlertSink _playerFireAlerts;
     private readonly TimberbornPlayerFireAlertCameraFocus _playerFireAlertCameraFocus;
@@ -72,7 +70,6 @@ public sealed partial class TimberbornFireRuntime :
 
     public TimberbornFireRuntime(
         ITimberbornGpuVisualFieldSurface visualFieldSurface,
-        EntityRegistry entityRegistry,
         ResidentExposure residents,
         TimberbornPlayerFireAlertCameraFocus playerFireAlertCameraFocus,
         WildfireReleaseSettings releaseSettings,
@@ -104,7 +101,6 @@ public sealed partial class TimberbornFireRuntime :
             throw new ArgumentNullException(nameof(fireSimParameterPresetState));
         _windProvider = windProvider ?? throw new ArgumentNullException(nameof(windProvider));
         _singletonLoader = singletonLoader ?? throw new ArgumentNullException(nameof(singletonLoader));
-        _entityRegistry = entityRegistry ?? throw new ArgumentNullException(nameof(entityRegistry));
         _soilContaminationService = soilContaminationService ??
             throw new ArgumentNullException(nameof(soilContaminationService));
         _dayNightCycle = dayNightCycle ?? throw new ArgumentNullException(nameof(dayNightCycle));
@@ -191,7 +187,6 @@ public sealed partial class TimberbornFireRuntime :
         _ashFieldService.Clear();
         _taintedAshSoilPoisoningService.Clear();
         _ashWaterWashoutSummary = TimberbornAshWaterWashoutSummary.Empty;
-        _gathererSurvey = null;
         _dispatcher = null;
         _fireSystem = null;
         _ashFieldSynchronizer.Clear();
@@ -287,7 +282,9 @@ public sealed partial class TimberbornFireRuntime :
                 $"wildfire_timberborn_tainted_ash_apply_failed tick={tick} message={TimberbornLog.FormatToken(exception.Message)}");
         }
 
-        if (TimberbornStepLog.Enabled) SurveyGathererRange(tick);
+#if WILDFIRE_STEP_MESSAGES
+        TracingAsh?.Invoke(tick);
+#endif
 
         try
         {

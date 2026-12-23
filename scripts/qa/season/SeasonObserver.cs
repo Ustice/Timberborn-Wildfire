@@ -3,6 +3,7 @@ using System.IO;
 using Bindito.Core;
 using Timberborn.CameraSystem;
 using Timberborn.GameSaveRuntimeSystem;
+using Timberborn.EntitySystem;
 using Timberborn.SingletonSystem;
 using Timberborn.TickSystem;
 using Timberborn.TimeSystem;
@@ -65,7 +66,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, WarehouseGate gate, OrchardWatch orchard, GroveBurn burn,
     IdleFireWatch idle, BadtideSoap soapTrial, BrigadePanelWatch brigade, SparkWatch sparks, PlatformWatch platform, ShaftWatch shaft, MillWatch mill,
     AshWatch ash, AshDawnWatch ashDawn, RunoffWatch runoff, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
-    ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, PlayerClock playerClock, PlantSurfaceWatch surfaces, BellReviewWatch consent, WardenShiftWatch shift, HarvestCollision harvest
+    ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, EntityRegistry entities, PlayerClock playerClock, PlantSurfaceWatch surfaces, BellReviewWatch consent, WardenShiftWatch shift, HarvestCollision harvest
 #if MIST_TRIAL
     , MistWatch mist
 #endif
@@ -181,7 +182,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                     else if (factoryOffset == 0)
                         camera.RestoreState(new CameraState(new Vector3(34f, 9f, 24f), -2.8f, 10, 52));
 #endif
-                    if (File.Exists(FileAt("contacts"))) ContactWatch.Install(runtime, FileAt("contacts"));
+                    if (File.Exists(FileAt("contacts"))) ContactWatch.Install(runtime, entities, FileAt("contacts"));
                     if (factoryOffset == 0) IgniteAt(34, 24, 9);
                     speed.ChangeSpeed(1);
                     return;

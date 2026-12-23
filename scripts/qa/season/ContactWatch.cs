@@ -24,11 +24,11 @@ internal sealed class ContactWatch(ITimberbornBeaverPositionProvider original, T
     private static T Read<T>(object owner, string field) =>
         (T)owner.GetType().GetField(field, Private).GetValue(owner);
 
-    public static void Install(TimberbornFireRuntime runtime, string file)
+    public static void Install(TimberbornFireRuntime runtime, EntityRegistry entities, string file)
     {
         if (File.ReadAllText(file) == "start")
         {
-            var residents = Read<EntityRegistry>(runtime, "_entityRegistry").Entities
+            var residents = entities.Entities
                 .Where(e => e.TryGetComponent(out Beaver _) && e.TryGetComponent(out Worker _) &&
                     e.GetComponent<Character>().Alive)
                 .Select(e => (e.EntityId, Needs: e.GetComponent<NeedManager>()))

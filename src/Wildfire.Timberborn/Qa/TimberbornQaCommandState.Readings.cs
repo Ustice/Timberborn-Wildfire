@@ -284,13 +284,20 @@ public sealed partial record TimberbornQaCommandState
             AshWaterWashoutWaterTaintSuccesses = value.Washout.WaterTaintSuccessCount;
             AshWaterWashoutNoOpCells = value.Washout.NoOpCellCount;
 
-            FertileAshGathererPosts = value.Gatherers.Flags;
-            FertileAshCollectionCandidateCells = value.Gatherers.Deposits;
-            FertileAshCollectionReachableCells = value.Gatherers.FlagsNearAsh;
             FertileAshCollectedGoods = value.CollectedGoods;
             // The collection receipt measures units removed. It cannot explain depletion.
             FertileAshCollectionDepletedCells = null;
-            FertileAshCollectionSkippedTaintedOrSpentCells = value.Gatherers.SkippedTaintedOrSpent;
+        }
+    }
+
+    internal GathererRange Gatherers
+    {
+        init
+        {
+            FertileAshGathererPosts = value.Flags;
+            FertileAshCollectionCandidateCells = value.Deposits;
+            FertileAshCollectionReachableCells = value.FlagsNearAsh;
+            FertileAshCollectionSkippedTaintedOrSpentCells = value.SkippedTaintedOrSpent;
         }
     }
 

@@ -1,15 +1,17 @@
 using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
 using Timberborn.SelectionSystem;
+using Timberborn.SingletonSystem;
 using Selectors = Wildfire.Timberborn.Qa.TimberbornQaFieldTargetSelectors;
 
 namespace Wildfire.Timberborn.Qa;
 
 // Resolve the live simulation and bindings at command time. A world can
 // still be waiting for initialization when the file bridge starts.
-public sealed class TimberbornQaRuntimeCommands : IQaWorldChanges
+public sealed class TimberbornQaRuntimeCommands : IQaWorldChanges, ILoadableSingleton, IUnloadableSingleton
 {
     private readonly TimberbornFireRuntime _runtime;
+    private readonly TimberbornQaRuntimeDiagnostics _diagnostics;
     private readonly EntityRegistry _entityRegistry;
     private readonly ITimberbornBeaverPositionProvider _positions;
     private readonly IBlockService _blocks;
@@ -31,6 +33,22 @@ public sealed class TimberbornQaRuntimeCommands : IQaWorldChanges
         _fireSimParameterPresetState = presets;
         _selectedTreeTargetProvider = new(selection);
         _selectedCropTargetProvider = new(selection);
+        _diagnostics = new(runtime, _selectedCropTargetProvider, entities, _logSink);
+    }
+
+    public void Load()
+    {
+#if WILDFIRE_STEP_MESSAGES
+        _runtime.TracingAsh += _diagnostics.SurveyGathererRange;
+#endif
+    }
+
+    public void Unload()
+    {
+#if WILDFIRE_STEP_MESSAGES
+        _runtime.TracingAsh -= _diagnostics.SurveyGathererRange;
+#endif
+        _diagnostics.ClearSurvey();
     }
 
     internal TimberbornQaCommandBridge CreateBridge(
@@ -38,15 +56,14 @@ public sealed class TimberbornQaRuntimeCommands : IQaWorldChanges
         TimberbornQaCommandAccess access, ITimberbornQaBorrowedDuty borrowedDuty, ITimberbornQaSession session)
     {
         if (soilMoistureMapProbe is null) throw new ArgumentNullException(nameof(soilMoistureMapProbe));
-        var diagnostics = new TimberbornQaRuntimeDiagnostics(_runtime, _selectedCropTargetProvider);
         var handlers = new QaCommandHandlers(this)
         {
             Soil = soilMoistureMapProbe,
-            Ash = diagnostics,
+            Ash = _diagnostics,
             Duty = borrowedDuty,
             Session = session,
         };
-        return new TimberbornQaCommandBridge(diagnostics, logSink, access, handlers);
+        return new TimberbornQaCommandBridge(_diagnostics, logSink, access, handlers);
     }
 
     public TimberbornQaDeltaStimulusResult QueueDeltaStimulus(string targetSelector)
