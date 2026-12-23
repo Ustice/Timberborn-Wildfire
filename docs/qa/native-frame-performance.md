@@ -295,3 +295,34 @@ an offer still allocates its priority helper once.
 
 This measures construction in isolation. It excludes the shared services
 and the native building. We have no measurement of retained game memory.
+
+### December 22 · Importing legacy saves
+
+The old importer sorted contributions separately at each cell and built
+the initial grid twice during restore. The mapper now keeps one selection
+per touched cell. Restore reuses the initial grid. New settlements use a
+different path.
+
+A .NET 10 comparison against Mac playtest .217 used 60,000 synthetic
+observations overlapping in the first 40,000 cells of a 100 × 50 × 23
+grid. Median managed allocations on the calling thread over five warm
+runs were as follows.
+
+| Operation | .217 | Revised |
+| --- | ---: | ---: |
+| Build material fields | 46.7 MiB | 3.7 MiB |
+| Build initial cells | 53.6 MiB | 2.9 MiB |
+| Restore with fields already supplied, including initial cells | 122.7 MiB | 7.9 MiB |
+
+The comparison checked identical packed grids, sparse updates, material
+fields, targets, contamination counts and restored cells. A recording
+simulator excluded GPU work. These are temporary allocations during
+import. They do not measure resident memory or frame time in Timberborn.
+
+On the Mac, two copies of the same legacy Folktails save restored at
+tick 841. Both cleared 31 stale cells and reported 17 affected fuel cells
+and 108 badwater cells. The first candidate run gained an oak sapling
+during play. Its only extra Wildfire state was one undamaged tree record.
+A repeat with the same adapter passed the unchanged strict comparison
+against .217, including the Fire Bell trip and full saved Wildfire state
+at tick 866.
