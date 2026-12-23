@@ -1,0 +1,39 @@
+"""Compare native population counts at every tick of the three-speed replay."""
+import re
+
+
+def read_population(folder):
+    path = folder / "population.tsv"
+    markers = [line for line in (folder / "game.log").read_text().splitlines()
+               if line.startswith("BASELINE population")]
+    if not markers and not path.exists():
+        return None  # Recordings before the population check.
+    if markers != ["BASELINE population samples=289"] or not path.is_file():
+        raise ValueError("Missing or invalid population recording")
+    rows = []
+    for tick, line in enumerate(path.read_text().splitlines()):
+        if not re.fullmatch(r"[0-9]+(?:\t[0-9]+){3}", line):
+            raise ValueError(f"Invalid population at tick {tick}")
+        observed, adults, children, bots = map(int, line.split("\t"))
+        if observed != tick:
+            raise ValueError(f"Expected population at tick {tick}")
+        rows.append((adults, children, bots))
+    if len(rows) != 289:
+        raise ValueError("Incomplete population recording")
+    return rows
+
+
+def paired_population(control, wildfire):
+    a, b = map(read_population, (control, wildfire))
+    if a is None and b is None:
+        return None
+    if a is None or b is None:
+        raise ValueError("Mixed population recording protocols")
+    changes = []
+    for tick, (left, right) in enumerate(zip(a, b, strict=True)):
+        if left != right:
+            raise ValueError(f"Different population at tick {tick} (adults, children, bots): {left} vs {right}")
+        if tick == 0 or left != a[tick - 1] or tick == len(a) - 1:
+            adults, children, bots = left
+            changes.append(dict(tick=tick, adults=adults, children=children, bots=bots))
+    return changes

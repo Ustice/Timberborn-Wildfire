@@ -11,6 +11,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
+from population import paired_population
+
 sys.path.append(str(Path(__file__).resolve().parents[1] / "field"))
 from player_receipt import active_mods, check_package
 
@@ -550,7 +552,8 @@ def compare_local(control, wildfire):
             "Different local clock or work schedule")
 
     if sweep:
-        return dict(display=settings[0], version=settings[1], control=speed_groups(a), wildfire=speed_groups(b),
+        return dict(display=settings[0], version=settings[1], population=paired_population(control, wildfire),
+                    control=speed_groups(a), wildfire=speed_groups(b),
                     paired=paired_ticks(a, b))
 
     def overview(rows):

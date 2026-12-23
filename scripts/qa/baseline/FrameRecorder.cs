@@ -2,6 +2,8 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using Bindito.Core;
+using Timberborn.Beavers;
+using Timberborn.Bots;
 using Timberborn.GameSaveRuntimeSystem;
 using Timberborn.SingletonSystem;
 using Timberborn.TickSystem;
@@ -25,7 +27,8 @@ public sealed class RecorderConfiguration : Configurator
 
 // Compiled without a reference to either Wildfire DLL. Identical game clock in both arms.
 public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNightCycle clock,
-    WorkingHoursManager hours) : IUpdatableSingleton, ITickableSingleton, ILateTickable
+    WorkingHoursManager hours, BeaverPopulation beavers, BotPopulation bots)
+    : IUpdatableSingleton, ITickableSingleton, ILateTickable
 {
     private const int Capacity = 60000;
     private readonly (int Frame, long Time, int Ticks, int Clock, bool Work, int Gc)[] _samples =
@@ -36,6 +39,8 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
     private int _lastTickFrame;
     private const int Segment = 96;
     private readonly bool _sweep = File.Exists(Path.Combine(GroveDrill.Directory, "speed-sweep"));
+    // One opening count and one per late tick. The native getters read list counts.
+    private readonly (int Adults, int Children, int Bots)[] _population = new (int, int, int)[3 * Segment + 1];
     internal TickPhases Phases { private get; set; }
     private int _requested;
     private readonly bool _local = File.Exists(Path.Combine(GroveDrill.Directory, "local-source"));
@@ -49,11 +54,15 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
     private readonly TickBudget _budget = File.Exists(Path.Combine(GroveDrill.Directory, "tick-budget"))
         ? new TickBudget() : null;
 
+    private void CountResidents() =>
+        _population[_ticks] = (beavers.NumberOfAdults, beavers.NumberOfChildren, bots.NumberOfBots);
+
     public void Tick()
     {
         _lastTickFrame = Time.frameCount;
         _ticks++;
         Phases?.Late(_ticks);
+        if (_sweep && _ticks < _population.Length) CountResidents();
         if (_budget is not null && _count > 0 && !_done) _budget.Measure(_ticks);
     }
 
@@ -74,6 +83,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
                 if (time != 0 || _ticks != 0) throw new InvalidDataException("Unexpected opening tick");
                 Debug.Log($"BASELINE start {Screen.width}x{Screen.height} vsync={QualitySettings.vSyncCount}");
                 if (_local) Debug.Log($"BASELINE local origin={_origin} speed=1");
+                if (_sweep) CountResidents();
                 _requested = _local ? 1 : 3;
                 speed.ChangeSpeed(_requested);
                 now = Stopwatch.GetTimestamp();
@@ -97,6 +107,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
             _done = true;
             speed.ChangeSpeed(0);
             Write();
+            if (_sweep) WritePopulation();
             _budget?.Write();
             Phases?.Write(_ticks);
             Debug.Log($"BASELINE complete ticks={_ticks} frames={_count}");
@@ -107,6 +118,18 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
             Debug.LogError("BASELINE failed " + e);
         }
         if (_done) Application.Quit();
+    }
+
+    private void WritePopulation()
+    {
+        if (_ticks != _population.Length - 1) throw new InvalidDataException("Missed population endpoint");
+        using var file = new StreamWriter(Path.Combine(GroveDrill.Directory, "population.tsv"));
+        for (int tick = 0; tick <= _ticks; tick++)
+        {
+            var p = _population[tick];
+            file.WriteLine($"{tick}\t{p.Adults}\t{p.Children}\t{p.Bots}");
+        }
+        Debug.Log($"BASELINE population samples={_population.Length}");
     }
 
     private void Write()

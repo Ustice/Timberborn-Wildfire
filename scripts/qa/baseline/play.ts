@@ -92,6 +92,8 @@ if (!existsSync(copy) || checksum(copy) !== seal || checksum(source) !== seal) t
 const log = readFileSync(join(path, "game.log"), "utf8");
 if (!log.includes("BASELINE complete") || /BASELINE failed|Exception:|^wildfire_\w+_failed /m.test(log))
   throw new Error("Recorder did not finish cleanly");
+if (sweep && !existsSync(join(path, "population.tsv")))
+  throw new Error("Native population recording is missing");
 if (trial === "phases" && !existsSync(join(path, "phases.tsv")))
   throw new Error("Native tick phase recording is missing");
 if (auditFields) console.log("Verified field publications and local material plans", verifyFieldAudit(log));
