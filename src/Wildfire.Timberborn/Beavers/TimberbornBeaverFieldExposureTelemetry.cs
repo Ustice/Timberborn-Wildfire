@@ -63,8 +63,8 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
         try
         {
             scratch.Collect(grid, positions);
-            var readings = InspectNeighborhoods(grid, tick, simulator, scratch, out settled);
-            _lastSnapshot = scratch.Snapshot(readings, positions.SkippedNoPositionApiCount);
+            settled = InspectNeighborhoods(grid, tick, simulator, scratch);
+            _lastSnapshot = scratch.Snapshot(positions.SkippedNoPositionApiCount);
         }
         finally
         {
@@ -78,83 +78,38 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
     public static TimberbornBeaverFieldExposureClassification Classify(
         TimberbornBeaverPositionSample beaver,
         IReadOnlyList<int> candidateCellIndices,
-        IReadOnlyDictionary<int, TimberbornGpuVisualFieldSample> sampleByCell) =>
-        ClassifyOwned(beaver, candidateCellIndices.ToArray(), sampleByCell);
-
-    private static TimberbornBeaverFieldExposureClassification ClassifyOwned(
-        TimberbornBeaverPositionSample beaver,
-        IReadOnlyList<int> candidateCellIndices,
         IReadOnlyDictionary<int, TimberbornGpuVisualFieldSample> sampleByCell)
     {
-        int sampled = 0, respiratoryCells = 0, burnCells = 0, contaminatedSmokeCells = 0;
-        int toxicCells = 0, steamCells = 0, taintedAftermathCells = 0;
-        float fire = 0, smoke = 0, smokeContamination = 0, steam = 0, ash = 0, ashContamination = 0;
-        for (int i = 0; i < candidateCellIndices.Count; i++)
-        {
-            if (!sampleByCell.TryGetValue(candidateCellIndices[i], out var sample)) continue;
-            sampled++;
-            if (sample.Smoke >= RespiratorySmokeThreshold)
-            {
-                respiratoryCells++;
-                if (sample.SmokeContamination > 0f) contaminatedSmokeCells++;
-            }
-            if (sample.Fire >= BurnFireThreshold) burnCells++;
-            if (sample.Smoke >= ToxicSmokeThreshold || sample.SmokeContamination >= ToxicSmokeThreshold)
-                toxicCells++;
-            if (sample.Steam >= RespiratorySmokeThreshold) steamCells++;
-            if (sample.Ash >= TaintedAftermathAshThreshold && sample.AshContamination > 0f &&
-                sample.Fire < BurnFireThreshold)
-                taintedAftermathCells++;
-
-            fire = Math.Max(fire, sample.Fire);
-            smoke = Math.Max(smoke, sample.Smoke);
-            smokeContamination = Math.Max(smokeContamination, sample.SmokeContamination);
-            steam = Math.Max(steam, sample.Steam);
-            ash = Math.Max(ash, sample.Ash);
-            ashContamination = Math.Max(ashContamination, sample.AshContamination);
-        }
-
-        return new TimberbornBeaverFieldExposureClassification(
-            beaver.BeaverId,
-            beaver.X,
-            beaver.Y,
-            beaver.Z,
-            candidateCellIndices.Count,
-            respiratoryCells,
-            burnCells,
-            contaminatedSmokeCells,
-            toxicCells,
-            steamCells,
-            taintedAftermathCells,
-            candidateCellIndices,
-            sampled,
-            fire,
-            smoke,
-            smokeContamination,
-            steam,
-            ash,
-            ashContamination,
-            beaver.WorldX,
-            beaver.WorldY,
-            beaver.WorldZ);
+        var cells = candidateCellIndices.ToArray();
+        var exposure = new NeighborhoodExposure();
+        foreach (int index in cells)
+            if (sampleByCell.TryGetValue(index, out var sample))
+                exposure.Include(VisualFieldReading.From(sample));
+        return exposure.Classify(beaver, cells);
     }
 
-    private Dictionary<int, TimberbornGpuVisualFieldSample> InspectNeighborhoods(
-        FireGrid grid, uint? tick,
-        TimberbornComputeFireSimulator? simulator, SampleWorkspace scratch, out bool settled)
+    // Both paths fill the same workspace. Only a matching settled tick can
+    // supply the readings without a surface inspection.
+    private bool InspectNeighborhoods(FireGrid grid, uint? tick,
+        TimberbornComputeFireSimulator? simulator, SampleWorkspace scratch)
     {
-        settled = false;
         var distinct = scratch.Indices;
         var samples = scratch.Samples;
         samples.EnsureCapacity(distinct.Count);
         if (tick is not uint current || simulator is null ||
             !simulator.TrySampleSettledCells(grid, current, distinct, samples))
-            return InspectSurface(distinct, samples);
+        {
+            foreach (var sample in InspectSurface(distinct))
+                samples.TryAdd(sample.CellIndex, VisualFieldReading.From(sample));
+            return false;
+        }
 #if WILDFIRE_VERIFY_PROJECTION
-        var observed = InspectSurface(distinct, new(distinct.Count));
+        var observed = new Dictionary<int, TimberbornGpuVisualFieldSample>(distinct.Count);
+        foreach (var sample in InspectSurface(distinct))
+            observed.TryAdd(sample.CellIndex, sample);
         foreach (var pair in samples)
         {
-            var a = pair.Value;
+            var a = pair.Value.At(pair.Key, current);
             var b = observed[pair.Key];
             if (a.Tick != b.Tick || a.Source != b.Source || !Close(a.Fire, b.Fire) ||
                 !Close(a.Smoke, b.Smoke) || !Close(a.Visibility, b.Visibility) || !Close(a.Ash, b.Ash) ||
@@ -162,18 +117,19 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
                 !Close(a.SmokeContamination, b.SmokeContamination) || !Close(a.AshContamination, b.AshContamination))
             {
                 Debug.LogError($"Resident projection mismatch {a} vs {b}");
-                return observed;
+                samples.Clear();
+                foreach (var row in observed)
+                    samples.Add(row.Key, VisualFieldReading.From(row.Value));
+                return false;
             }
         }
         Debug.Log($"wildfire_resident_projection tick={current} checked={samples.Count}");
         static bool Close(float a, float b) => Math.Abs(a - b) <= 1e-5f;
 #endif
-        settled = true;
-        return samples;
+        return true;
     }
 
-    private Dictionary<int, TimberbornGpuVisualFieldSample> InspectSurface(HashSet<int> distinct,
-        Dictionary<int, TimberbornGpuVisualFieldSample> samples)
+    private IEnumerable<TimberbornGpuVisualFieldSample> InspectSurface(HashSet<int> distinct)
     {
         // The GPU reader fetches the entire span from min to max. Sorted batches
         // keep these spans disjoint even when residents share tiles or levels.
@@ -185,9 +141,8 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             int count = Math.Min(limit, cells.Length - start);
             var batch = new ArraySegment<int>(cells, start, count);
             foreach (var sample in _visualFieldSurface.InspectCells(batch))
-                samples.TryAdd(sample.CellIndex, sample);
+                yield return sample;
         }
-        return samples;
     }
 
     // The list can be reused. Each resident's cell indices belong to the
@@ -196,7 +151,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
     {
         private readonly List<BeaverNeighborhood> _residents = new();
         internal readonly HashSet<int> Indices = new();
-        internal readonly Dictionary<int, TimberbornGpuVisualFieldSample> Samples = new();
+        internal readonly Dictionary<int, VisualFieldReading> Samples = new();
 
         internal void Collect(FireGrid grid, TimberbornBeaverPositionSnapshot positions)
         {
@@ -208,14 +163,18 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             }
         }
 
-        internal TimberbornBeaverFieldExposureSnapshot Snapshot(
-            IReadOnlyDictionary<int, TimberbornGpuVisualFieldSample> readings, int skipped)
+        internal TimberbornBeaverFieldExposureSnapshot Snapshot(int skipped)
         {
             var classifications = new TimberbornBeaverFieldExposureClassification[_residents.Count];
             for (int i = 0; i < classifications.Length; i++)
             {
                 var resident = _residents[i];
-                classifications[i] = ClassifyOwned(resident.Beaver, resident.CellIndices, readings);
+                var cells = resident.CellIndices;
+                var exposure = new NeighborhoodExposure();
+                for (int j = 0; j < cells.Count; j++)
+                    if (Samples.TryGetValue(cells[j], out var sample))
+                        exposure.Include(sample);
+                classifications[i] = exposure.Classify(resident.Beaver, cells);
             }
             return TimberbornBeaverFieldExposureSnapshot.FromOwnedClassifications(
                 sampledBeavers: classifications.Length,

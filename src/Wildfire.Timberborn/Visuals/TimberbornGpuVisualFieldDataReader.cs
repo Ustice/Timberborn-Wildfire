@@ -78,7 +78,7 @@ public sealed class TimberbornComputeBufferVisualFieldDataReader : ITimberbornGp
                 int offset = index - first;
                 TimberbornVisualFieldValues value = visual[offset];
                 var atmospheric = WildfireTransportFieldState.Unpack(transport?[offset] ?? 0u);
-                samples[i] = value.Sample(index, tick, atmospheric);
+                samples[i] = value.Read(atmospheric).At(index, tick);
             }
             return samples;
         }
@@ -264,10 +264,22 @@ public sealed class NullTimberbornGpuVisualFieldDataReader : ITimberbornGpuVisua
 [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
 internal readonly record struct TimberbornVisualFieldValues(float Fire, float Smoke, float Ash, float Visibility)
 {
-    public TimberbornGpuVisualFieldSample Sample(int index, uint? tick, WildfireTransportFieldState atmospheric) =>
-        new TimberbornGpuVisualFieldSample(index, tick,
-            Fire: Fire, Smoke: Smoke, Ash: Ash, Visibility: Visibility,
-            Steam: atmospheric.Steam / 7f, AtmosphericSmoke: atmospheric.Smoke / 7f,
-            SmokeContamination: atmospheric.SmokeContamination / 7f,
-            AshContamination: atmospheric.AshContamination / 7f, Source: atmospheric.Source);
+    internal VisualFieldReading Read(WildfireTransportFieldState air) =>
+        new(Fire, Smoke, Ash, Visibility, air.Steam / 7f, air.Smoke / 7f,
+            air.SmokeContamination / 7f, air.AshContamination / 7f, air.Source);
+}
+
+// Resident sampling already knows the cell and committed tick. Keep its channels
+// inline and attach the address only when returning a public inspection result.
+internal readonly record struct VisualFieldReading(
+    float Fire, float Smoke, float Ash, float Visibility, float Steam, float AtmosphericSmoke,
+    float SmokeContamination, float AshContamination, bool Source)
+{
+    internal TimberbornGpuVisualFieldSample At(int index, uint? tick) =>
+        new(index, tick, Fire, Smoke, Ash, Visibility, Steam, AtmosphericSmoke,
+            SmokeContamination, AshContamination, Source);
+
+    internal static VisualFieldReading From(TimberbornGpuVisualFieldSample sample) =>
+        new(sample.Fire, sample.Smoke, sample.Ash, sample.Visibility, sample.Steam,
+            sample.AtmosphericSmoke, sample.SmokeContamination, sample.AshContamination, sample.Source);
 }
