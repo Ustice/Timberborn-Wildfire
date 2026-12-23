@@ -2,6 +2,8 @@
 
 Ash amount and contamination belong to simulator transport state. Timberborn gameplay and rendering consume that state and queue changes back to the simulator.
 
+[Burn source reports](../src/Wildfire.Timberborn/Ash/TimberbornAshFieldSink.cs) describe the fuel lost in one step. A contaminated building burning over contaminated ground contributes to both contamination counts and one tainted source event. Smoke can carry ash to another tile. Gatherers and growers read the [settled deposits](../src/Wildfire.Timberborn/Ash/TimberbornAshFieldService.cs) after transport.
+
 ## Decisions
 
 - Ash amount uses 0–3 units per cell. Contamination uses 0–7 and travels with ash.

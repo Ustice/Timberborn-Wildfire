@@ -487,7 +487,7 @@ public sealed partial class TimberbornFireRuntime :
             waterInfrastructureFireSink: new TimberbornWaterInfrastructureFireSink(
                 bindings.WaterFire, logSink: _logSink, burnDamageTargets: observedDamage),
             ashFieldSink: new TimberbornAshFieldSink(
-                observedDamage, _ashFieldService, affectedCellContaminationProvider: IsAffectedCellContaminated));
+                observedDamage, TimberbornResourceFuelCatalog.Default, IsAffectedCellContaminated));
 
     private bool IsAffectedCellContaminated(int cellIndex)
     {
