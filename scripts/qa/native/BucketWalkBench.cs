@@ -43,6 +43,7 @@ internal sealed partial class BucketWalkBench : IDisposable
     private readonly GameObject building = new("Volunteer workplace");
     private readonly GameObject tower = new("Bell");
     private readonly GameObject keeper = new("Keeper");
+    private readonly IDayNightCycle dutyClock = Clock();
     private readonly ResponseBoard board = new();
     private readonly FireSafetyField field;
     private readonly NativeResourceCoordinator resources;
@@ -203,7 +204,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         var navigator = Empty<Navigator>();
         var walk = new WalkToPositionExecutor(new PositionDestinationFactory(navigation, null));
         var actor = new BorrowedDutyExecutor(field, resources, references, navigation, bell.Mobilization.Roster);
-        var recovery = new BorrowedDutyBehavior(resources, references, Clock());
+        var recovery = new BorrowedDutyBehavior(resources, references, dutyClock);
         host.transform.position = new Vector3(4.5f, 1, .5f);
         var rig = WalkRig.Dry(host, out var speed, owner, actor, recovery, manager, bucket, equipment, new Inventories(),
             worker, character, mortal, needs, hours, navigator, walk, Empty<GoodCarrier>(), Empty<GoodReserver>(),

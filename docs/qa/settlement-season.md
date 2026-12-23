@@ -5685,3 +5685,21 @@ four more on the way with matching reservations and eight at the pile.
 The regular replay checks executor ownership during the return and release
 in the save. The extra construction order tested whether these two workers
 could take productive jobs on the next shift.
+
+### December 23 · Returning four buckets between ordinary jobs
+
+In a second [hillside recall](../../scripts/qa/season/README.md#a-tower-and-a-fire-bell-on-the-same-hill)
+all four loaded volunteers had already resumed ordinary jobs when we
+saved. Three farmers were waiting and a pump worker was walking inside.
+We loaded this save with Mac Experimental .238 and withdrew permission
+to volunteer. The Fire Bell received one bucket each at steps 14 and 32.
+A tank received another at step 23. At step 80 every store was full.
+One farmer still had a bucket.
+
+After another reload the farmer started back at step 39 and stopped at
+45 with the bucket still assigned. The next trip began at 123 and a tank
+received the water at 129. Across both loads, each carrier had exactly
+one matching credit, no refill or throw, and the same workplace in both
+ending saves. The [native storage test](../../scripts/qa/native/BucketWalkBench.Storage.cs)
+isolates the shorter retry delay after an unsuccessful search for space.
+The settlement timings also depend on other jobs and when storage opens.

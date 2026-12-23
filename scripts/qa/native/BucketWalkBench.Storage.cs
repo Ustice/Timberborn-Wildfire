@@ -153,12 +153,20 @@ internal sealed partial class BucketWalkBench
             !actor.HasReservations && !bell.AllowTankWater, "Ready coworker could not take tankless shore trip");
     }
 
-    // The native behavior manager releases ownership between jobs.
+    private int dutyTicks;
+
+    // Let the recovery root decide after the previous job releases the walker.
+    // At 768 ticks per day, four ticks clear the 0.1 hour retry delay.
     private bool TryResumeReturn()
     {
         var manager = actor.GetComponent<BehaviorManager>();
         Set(manager, "_runningExecutor", null);
-        if (!actor.TryRecoverWater()) return false;
+        dutyTicks += 4;
+        Set(dutyClock, "_ticksPassedToday", dutyTicks);
+        var decision = recovery.Decide(new BehaviorAgent());
+        if (decision.ShouldReleaseNow) return false;
+        Require(decision.Executor == actor && !decision.ShouldReturnToBehavior,
+            "Recovery must yield to normal arbitration after the walk");
         Set(manager, "_runningExecutor", actor);
         return true;
     }
@@ -208,6 +216,9 @@ internal sealed partial class BucketWalkBench
             worker.actor.SelectedBucketDuty == BucketDuty.Holding && !worker.actor.HasReservations,
             "A retired bell accepted a return");
         worker.bell.Returns.TakeExisting(WardenEquipment.Bucket);
+        Require(worker.recovery.Decide(new BehaviorAgent()).ShouldReleaseNow && worker.actor.RetainedWater &&
+            worker.actor.Phase == BorrowedDutyPhase.Idle && !worker.actor.HasReservations,
+            "An immediate retry took over the worker or lost the waiting bucket");
         Require(worker.TryResumeReturn() && worker.recovery.ReturnDestination == worker.bell.Returns,
             "Worker could not switch to newly open home rack");
         worker.FinishOverflow(null);
