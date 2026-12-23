@@ -1,5 +1,6 @@
 using Timberborn.EntitySystem;
 using Timberborn.Localization;
+using Timberborn.SingletonSystem;
 using UnityEngine;
 using Wildfire.Core;
 
@@ -7,8 +8,9 @@ namespace Wildfire.Timberborn.Beavers;
 
 // One position survey feeds both neighborhood smoke and direct flame contact.
 // Their saved state has different lifetimes during world preparation.
-internal sealed class ResidentExposure
+public sealed class ResidentExposure : ILoadableSingleton, IUnloadableSingleton
 {
+    private readonly EventBus _events;
     private readonly EntityRegistry _registry;
     private readonly ILoc _loc;
     private readonly ITimberbornFireLogSink _log;
@@ -17,8 +19,9 @@ internal sealed class ResidentExposure
     private readonly TimberbornBeaverFieldBehaviorDispatcher _behavior;
 
     public ResidentExposure(EntityRegistry registry, ITimberbornBeaverPositionProvider positions,
-        ITimberbornGpuVisualFieldSurface surface, ILoc loc, ITimberbornFireLogSink log)
+        ITimberbornGpuVisualFieldSurface surface, ILoc loc, ITimberbornFireLogSink log, EventBus events)
     {
+        _events = events;
         _registry = registry;
         _loc = loc;
         _log = log;
@@ -26,6 +29,12 @@ internal sealed class ResidentExposure
         _reactions = new(registry, loc);
         _behavior = new(new TimberbornWorkerSpeedBeaverFieldBehaviorActuator(_reactions), log);
     }
+
+    public void Load() => _events.Register(this);
+    public void Unload() => _events.Unregister(this);
+
+    [OnEvent]
+    public void OnDeleted(EntityDeletedEvent deleted) => _reactions.ForgetDeleted(deleted.Entity);
 
     internal event Action<Vector3>? Cough;
     internal BeaverFlameInjuries FlameContacts { get; } = new();

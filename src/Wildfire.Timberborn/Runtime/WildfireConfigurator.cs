@@ -33,6 +33,9 @@ public sealed class WildfireConfigurator : Configurator
         Bind<ITimberbornFireSimulatorFactory>().To<TimberbornComputeFireSimulatorFactory>().AsSingleton();
         Bind<WildfireCamera>().AsSingleton();
         Bind<TimberbornPlayerFireAlertCameraFocus>().AsSingleton();
+        Bind<ITimberbornFireLogSink>().To<UnityTimberbornFireLogSink>().AsSingleton();
+        Bind<ITimberbornBeaverPositionProvider>().To<TimberbornEntityRegistryBeaverPositionProvider>().AsSingleton();
+        Bind<ResidentExposure>().AsSingleton();
         Bind<TimberbornFireRuntime>().AsSingleton();
         Bind<Audio.FireAudio>().AsSingleton();
         Bind<TimberbornFireRuntimeInitializer>().AsSingleton();

@@ -5,7 +5,6 @@ using Timberborn.Localization;
 using Timberborn.Modding;
 using Timberborn.LevelVisibilitySystem;
 using Timberborn.BlockSystem;
-using Timberborn.Characters;
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
 using Timberborn.MapIndexSystem;
@@ -74,7 +73,7 @@ public sealed partial class TimberbornFireRuntime :
     public TimberbornFireRuntime(
         ITimberbornGpuVisualFieldSurface visualFieldSurface,
         EntityRegistry entityRegistry,
-        CharacterPopulation population,
+        ResidentExposure residents,
         TimberbornPlayerFireAlertCameraFocus playerFireAlertCameraFocus,
         WildfireReleaseSettings releaseSettings,
         TimberbornFireSimParameterPresetState fireSimParameterPresetState,
@@ -121,9 +120,8 @@ public sealed partial class TimberbornFireRuntime :
         _playerFireAlerts = new TimberbornPlayerFireAlertSink(
             _playerFireAlertCameraFocus,
             _logSink);
-        BeaverPositions = new TimberbornEntityRegistryBeaverPositionProvider(_entityRegistry, population);
         _loc = loc;
-        _residents = new(_entityRegistry, BeaverPositions, visualFieldSurface, loc, _logSink);
+        _residents = residents;
         _ashFieldService = new TimberbornAshFieldService(_logSink);
         _resources.FertilizerApplied += _ashFieldService.RecordApplication;
         _ashFieldSynchronizer = new TimberbornAshFieldSynchronizer(_ashFieldService, _logSink);

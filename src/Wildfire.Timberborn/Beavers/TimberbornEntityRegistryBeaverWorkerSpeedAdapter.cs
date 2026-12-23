@@ -52,7 +52,7 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
                     _statusTogglesByBeaverId.Add(beaverId, toggles!);
                     toggles!.Register(status);
                 }
-                toggles!.Apply(action);
+                toggles!.Apply(entity, action);
                 speed = AfterStatus(entity, beaverId);
             }
             if (speed is { } worker) ApplyPenalty(beaverId, worker, multiplier, action);
@@ -144,17 +144,30 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
             $"wildfire_smoke_speed action={action} baseline={baseline:R} actual={speed.Manager.Multiplier(WorkingSpeed):R} worker={speed.PreviousTick:R} id={id}"));
 #endif
 
+    // EntityDeletedEvent follows native component teardown. Drop references
+    // without calling the retired bonus manager or its status subscribers.
+    // A missed sample or a dead character awaiting deletion is insufficient.
+    internal void ForgetDeleted(EntityComponent entity)
+    {
+        if (_penalties.Count == 0 && _statusTogglesByBeaverId.Count == 0) return;
+        if (!entity.Deleted || !entity.TryGetComponent(out Beaver _)) return;
+        string id = entity.EntityId.ToString();
+        _penalties.Remove(id);
+        _statusTogglesByBeaverId.Remove(id);
+    }
+
     public void Clear()
     {
-        var active = _penalties.Values.ToArray();
-        _penalties.Clear();
-        foreach (var penalty in active)
+        // A callback can delete another worker while we are clearing this one.
+        // Snapshot the keys and claim each effect only when its turn comes.
+        foreach (var id in _penalties.Keys.ToArray())
         {
+            if (!_penalties.Remove(id, out var penalty)) continue;
             try { penalty.Release(); }
             catch (Exception) { /* Native objects may already be gone during world teardown. */ }
         }
-        foreach (var toggles in _statusTogglesByBeaverId.Values.ToArray()) toggles.DeactivateForTeardown();
-        _statusTogglesByBeaverId.Clear();
+        foreach (var id in _statusTogglesByBeaverId.Keys.ToArray())
+            if (_statusTogglesByBeaverId.Remove(id, out var toggles)) toggles.DeactivateForTeardown();
     }
 
     private EntityComponent GetEntityOrThrow(string beaverId) =>
@@ -201,17 +214,14 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
             statusSubject.RegisterStatus(_chokingStatus);
         }
 
-        public void Apply(TimberbornBeaverFieldBehaviorAction action)
+        public void Apply(EntityComponent entity, TimberbornBeaverFieldBehaviorAction action)
         {
-            if (action == TimberbornBeaverFieldBehaviorAction.ChokingWorkSlowdown)
-            {
-                _coughingStatus.Deactivate();
-                _chokingStatus.Activate();
-                return;
-            }
-
-            _chokingStatus.Deactivate();
-            _coughingStatus.Activate();
+            var (previous, next) = action == TimberbornBeaverFieldBehaviorAction.ChokingWorkSlowdown
+                ? (_coughingStatus, _chokingStatus)
+                : (_chokingStatus, _coughingStatus);
+            previous.Deactivate();
+            // Deactivation can delete the actor. AfterStatus will reject delivery.
+            if (!entity.Deleted) next.Activate();
         }
 
         public void DeactivateAll()

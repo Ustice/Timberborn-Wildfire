@@ -11,6 +11,7 @@ internal sealed class NativeSmokeDeliveryFixture
     private static readonly NativeManagedTestContext Native = NativeManagedTestContext.ProxyContracts;
     internal const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     internal readonly object Registry, Adapter, Actuator, Dispatcher;
+    internal readonly object Events = Activator.CreateInstance(T("Timberborn.SingletonSystem", "EventBus"))!;
     private readonly object _loc;
     internal readonly Dictionary<string, object> Coughs = new();
     internal readonly Dictionary<string, object> Workers = new();
@@ -30,9 +31,16 @@ internal sealed class NativeSmokeDeliveryFixture
         Dispatcher = New("Beavers.TimberbornBeaverFieldBehaviorDispatcher", Actuator, log, options);
     }
 
+    internal object CreateResidents()
+    {
+        object Unused(string name) => Proxy(name, (method, _) => throw new InvalidOperationException(method.Name));
+        return CreateResidents(Unused("Beavers.ITimberbornBeaverPositionProvider"),
+            Unused("Visuals.ITimberbornGpuVisualFieldSurface"), Unused("Runtime.ITimberbornFireLogSink"));
+    }
+
     internal object CreateResidents(object positions, object surface, object log)
     {
-        var residents = New("Beavers.ResidentExposure", Registry, positions, surface, _loc, log);
+        var residents = New("Beavers.ResidentExposure", Registry, positions, surface, _loc, log, Events);
         // Preserve the fixture's native status toggles and single-sample threshold.
         Set(residents, "_reactions", Adapter);
         Set(residents, "_behavior", Dispatcher);

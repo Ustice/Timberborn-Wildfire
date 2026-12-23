@@ -11,6 +11,7 @@ public sealed class TimberbornQaRuntimeCommands : IQaWorldChanges
 {
     private readonly TimberbornFireRuntime _runtime;
     private readonly EntityRegistry _entityRegistry;
+    private readonly ITimberbornBeaverPositionProvider _positions;
     private readonly IBlockService _blocks;
     private readonly TimberbornPlayerFireAlertCameraFocus _playerFireAlertCameraFocus;
     private readonly TimberbornFireSimParameterPresetState _fireSimParameterPresetState;
@@ -20,10 +21,11 @@ public sealed class TimberbornQaRuntimeCommands : IQaWorldChanges
 
     public TimberbornQaRuntimeCommands(TimberbornFireRuntime runtime, EntitySelectionService selection,
         EntityRegistry entities, IBlockService blocks, TimberbornPlayerFireAlertCameraFocus camera,
-        TimberbornFireSimParameterPresetState presets)
+        TimberbornFireSimParameterPresetState presets, ITimberbornBeaverPositionProvider positions)
     {
         _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
         _entityRegistry = entities;
+        _positions = positions;
         _blocks = blocks;
         _playerFireAlertCameraFocus = camera;
         _fireSimParameterPresetState = presets;
@@ -66,7 +68,7 @@ public sealed class TimberbornQaRuntimeCommands : IQaWorldChanges
 
         if (selector is Selectors.BeaverExposure or Selectors.ToxicBeaverExposure)
         {
-            var target = TimberbornBeaverFieldExposureQaTarget.Select(fire.RequireInitializedGrid(), _runtime.BeaverPositions);
+            var target = TimberbornBeaverFieldExposureQaTarget.Select(fire.RequireInitializedGrid(), _positions);
             return fire.Qa.QueueQaDeltaStimulus(selector, beaverExposureTarget: target);
         }
 

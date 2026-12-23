@@ -194,7 +194,8 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
             var visual = Proxy("Visuals.ITimberbornGpuVisualFieldSurface", (method, _) => throw new InvalidOperationException(method.Name));
             var registry = Activator.CreateInstance(NativeSmokeDeliveryFixture.T("Timberborn.EntitySystem", "EntityRegistry"))!;
             var loc = NativePersistenceProxy.Create(NativeSmokeDeliveryFixture.T("Timberborn.Localization", "ILoc"), (_, args) => args[0]);
-            Set(_runtime, "_residents", New("Beavers.ResidentExposure", registry, positions, visual, loc, log));
+            Set(_runtime, "_residents", New("Beavers.ResidentExposure", registry, positions, visual, loc, log,
+                Activator.CreateInstance(NativeSmokeDeliveryFixture.T("Timberborn.SingletonSystem", "EventBus"))));
             var notifications = Proxy("Alerts.ITimberbornPlayerNotificationSink", (method, _) => throw new InvalidOperationException(method.Name));
             Set(_runtime, "_playerFireAlerts", New("Alerts.TimberbornPlayerFireAlertSink", notifications, log, 1u));
         }

@@ -10,6 +10,8 @@ Managed tests use the installed bonus implementation, worker tick and status eve
 
 The [threshold replay](../../tests/Wildfire.Timberborn.Tests/NativeRuntimeSmokeDeliveryTests.cs) restores resident history just before the eighth smoke dose or the first clean observation. A worker starts at 1.2 and gains an independent 0.125 after loading. Choking must leave 0.425 and recovery must restore 1.325. Repeat each transition with a subscriber throwing after the bonus changes. The previous history must survive, with no new warning, save or further dispatch allowed. Teardown must leave 1.325 in all four cases. The replay uses scripted field observations and the installed bonus manager. It checks save admission without writing a colony.
 
+The [deletion replay](../../tests/Wildfire.Timberborn.Tests/NativeSmokeDeletionTests.cs) gives two workers smoke penalties. Delete one through Timberborn’s entity component and event bus, then clear the world. Mac .242 still called both the deleted worker’s bonus and status subscribers. The listener now drops both references on deletion. The surviving worker must still recover. Repeat after recovery, when only registered statuses remain. A deletion inside an onset or recovery callback must still stop delivery and preserve the prior history. These tests omit rendering and Unity object destruction.
+
 ## December 23 · Choking through a packaged restart
 
 Two disposable copies of the day 216 Iron Teeth [tainted grove](../../scripts/qa/season/README.md) reopened at fire step 607 on Mac Experimental 1.1.2.9. Both used the parent’s public .241 kit, including the exact compute and effects bundles. The native day fraction reopened one tick earlier. The saved Wildfire runtime and Warden cargo matched the parent.

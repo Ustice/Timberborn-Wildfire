@@ -30,7 +30,6 @@ public sealed partial class TimberbornFireRuntime
             ? _fireSystem : null;
     internal TimberbornRuntimeBindings? Bindings => _bindings;
     internal TimberbornBurnDamageService? CurrentDamage => _ownedSession?.Damage ?? _legacySession?.Damage;
-    internal ITimberbornBeaverPositionProvider BeaverPositions { get; }
     internal TimberbornBeaverFieldExposureSnapshot LastExposure => _residents.LastExposure;
     internal TimberbornBeaverFieldBehaviorCounters BeaverBehavior => _residents.Counters;
 

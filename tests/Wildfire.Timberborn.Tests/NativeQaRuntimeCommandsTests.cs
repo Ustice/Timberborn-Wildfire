@@ -182,6 +182,6 @@ public sealed class NativeQaRuntimeCommandsTests
         report.SetValue(runtime, report.FieldType.GetField("Placeholder")!.GetValue(null));
         var constructor = Qa("TimberbornQaRuntimeCommands").GetConstructors().Single();
         var selection = RuntimeHelpers.GetUninitializedObject(constructor.GetParameters()[1].ParameterType);
-        return constructor.Invoke([runtime, selection, null, null, null, Field("_fireSimParameterPresetState").GetValue(runtime)]);
+        return constructor.Invoke([runtime, selection, null, null, null, Field("_fireSimParameterPresetState").GetValue(runtime), null]);
     }
 }
