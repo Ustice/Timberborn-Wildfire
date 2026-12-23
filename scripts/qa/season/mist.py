@@ -217,11 +217,24 @@ def return_trip(rows, smoke):
         state = int(r["cargo"]), int(r["held"]), int(r["water"])
         require(state == ((4, 4, 0) if i < filled else (0, 0, 4)), "Return cargo or reservation mismatch")
     plume = [int(r["smoke"]) for r in rows]
+    require(all(value >= 0 for value in plume), "Invalid smoke reading")
     if smoke:
         require(plume[0] == 0 and any(plume[1:filled]), "Missing plume before delivery")
     else:
         require(not any(plume), "Unexpected smoke in control")
-    return dict(delivered=filled, unsafe=sum(r["safe"] == "False" for r in rows[:filled]), peak=max(plume))
+    result = dict(delivered=filled, unsafe=sum(r["safe"] == "False" for r in rows[:filled]), peak=max(plume))
+    if not any("tainted" in row or "sources" in row for row in rows):
+        return result  # Original crossing recordings measured only total smoke.
+
+    require(all("tainted" in row and "sources" in row for row in rows), "Incomplete crossing readings")
+    # One of the six head-height cells is solid in this saved street.
+    expected = [5 if smoke and i < 10 else 0 for i in range(len(rows))]
+    require([int(row["sources"]) for row in rows] == expected, "Wrong smoke inputs over the crossing")
+    tainted = [int(row["tainted"]) for row in rows]
+    require(all(0 <= amount <= total for amount, total in zip(tainted, plume)), "Invalid contaminated smoke reading")
+    if smoke:
+        require(any(tainted[1:filled]), "No contaminated smoke over the crossing before delivery")
+    return dict(result, taintedPeak=max(tainted))
 
 
 def audit_return(trial, source, mode, log):
@@ -456,6 +469,8 @@ def compare(left, right):
         require(identity == baseline, "Mismatched starting colony, build or instrumentation")
         results[(trial/"mist").read_text()] = audit(trial, source)
     if results.keys() == {"return-clear", "return-smoke"}:
+        require(("taintedPeak" in results["return-clear"]) == ("taintedPeak" in results["return-smoke"]),
+                "Mixed crossing recordings")
         match_plume_wind(left, right, minimum_ticks=40)
         return results
     if results.keys() == {"refill", "hold"}:

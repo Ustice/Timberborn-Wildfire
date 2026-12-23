@@ -1847,7 +1847,12 @@ The second run adds contaminated smoke at head height over the crossing
 for ten fire steps. The observer leaves paths, reservations and hours alone.
 The comparison checks the operator, stock, capacity and wind. It reports
 the delivery step and the number of unsafe position samples before delivery.
-A zero count cannot rule out exposure between samples.
+A zero count cannot rule out exposure between samples. New recordings
+check five open cells per injection for ten steps, since the sixth cell
+is solid. They require contaminated smoke over the crossing before
+delivery and report the largest sum of smoke in contaminated cells as
+`taintedPeak`. This measures the crossing. It cannot tell how much
+smoke the operator inhaled. Older pairs have only total smoke readings.
 
 To test a working road, run `mist.ts <reload-trial> builders`. This adds
 20 logs to the empty eastern pile and orders a high priority dam west

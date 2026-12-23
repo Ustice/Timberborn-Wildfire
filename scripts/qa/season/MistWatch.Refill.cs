@@ -46,19 +46,24 @@ public sealed partial class MistWatch
         revision = field.Revision;
         var point = returningWorker.Transform.position;
         var data = IncidentWatch.ReadField(field);
-        int smoke = 0;
+        int smoke = 0, tainted = 0, sources = 0;
         for (int x = 26; x <= 28; x++)
         for (int y = 24; y <= 25; y++)
         {
             int at = grid.ToIndex(x, y, 4);
             if (PackedCell.Terrain(data.Cells[at]) != 0) continue;
-            smoke += WildfireTransportFieldState.Unpack(data.TransportFields[at]).Smoke;
+            var gas = WildfireTransportFieldState.Unpack(data.TransportFields[at]);
+            smoke += gas.Smoke;
+            if (gas.SmokeContamination > 0) tainted += gas.Smoke;
             if (modeName == "return-smoke" && step < 10)
+            {
                 runtime.RegisterChange(new FireSimChange(at, SetSmoke: 6, SetSmokeContamination: 5));
+                sources++;
+            }
         }
         Debug.Log($"MIST return={step} tick={clock.CompletedSteps} cargo={WaterInTransit()} " +
             $"held={tower.Tank.ReservedCapacity("Water")} water={tower.Tank.AmountInStock("Water")} " +
-            $"staffed={tower.Staffed} safe={field.SafePosition(point)} smoke={smoke}");
+            $"staffed={tower.Staffed} safe={field.SafePosition(point)} smoke={smoke} tainted={tainted} sources={sources}");
         if (step++ == 40)
         {
             save("final");

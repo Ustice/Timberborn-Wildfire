@@ -39,6 +39,19 @@ class MistTest(TestCase):
             with self.subTest(i=i), self.assertRaisesRegex(ValueError, "reservation"):
                 return_trip([*rows[:i], rows[i] | change, *rows[i + 1:]], True)
 
+    def test_return_distinguishes_requested_smoke_from_observed_contamination(self):
+        rows = [{"return": str(i), "tick": str(i), "cargo": "4" if i < 9 else "0", "held": "4" if i < 9 else "0",
+                 "water": "0" if i < 9 else "4", "safe": "True", "staffed": str(i >= 9),
+                 "smoke": "6" if i == 3 else "0", "tainted": "4" if i == 3 else "0",
+                 "sources": "5" if i < 10 else "0"} for i in range(41)]
+        self.assertEqual(return_trip(rows, True)["taintedPeak"], 4)
+        for i, change in [(3, dict(tainted=0)), (3, dict(tainted=7)), (8, dict(sources=4)), (10, dict(sources=5))]:
+            with self.subTest(i=i, change=change), self.assertRaises(ValueError):
+                return_trip([*rows[:i], rows[i] | change, *rows[i + 1:]], True)
+        rows[3].pop("tainted")
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            return_trip(rows, True)
+
     def test_reloaded_cloud_cannot_spend_again_or_wait_for_the_next_shift(self):
         def sample(i):
             pulse = i in (0, 6, 15)
