@@ -53,11 +53,11 @@ public sealed partial class BorrowedDutyRecoveryTests
         return manager;
     }
 
-    private static object ObservableField(Fixture f)
+    private static object ObservableField(Fixture f, bool enabled = true)
     {
         var mod = NativeManagedTestContext.ProxyContracts.LoadMod();
         object New(string type, params object?[] args) => Activator.CreateInstance(mod.GetType("Wildfire.Timberborn." + type)!, args)!;
-        var runtime = RuntimeHelpers.GetUninitializedObject(mod.GetType("Wildfire.Timberborn.Runtime.TimberbornFireRuntime")!);
+        var runtime = NativeRuntimeSettingsTests.CreateRuntime(_ => enabled ? 1 : 0);
         var initialization = New("Runtime.TimberbornRuntimeInitialization");
         Set(runtime, "_resources", Get(f.Behavior, "_resources"));
         Set(runtime, "<Initialization>k__BackingField", initialization);

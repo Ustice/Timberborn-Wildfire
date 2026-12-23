@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using Wildfire.Timberborn.FireBell;
 
 namespace Wildfire.Timberborn.Tests;
 
@@ -247,6 +249,54 @@ public sealed partial class BorrowedDutyRecoveryTests
         var restored = WaterExecutor(f, 0);
         var error = Assert.Throws<TargetInvocationException>(() => f.Call(restored, "Load", f.Loader(serialized)));
         Assert.IsType<InvalidOperationException>(error.InnerException);
+    }
+
+    [Theory]
+    [InlineData(BorrowedDutyPhase.AwaitingCredit)]
+    [InlineData(BorrowedDutyPhase.AwaitingApplication)]
+    public void OnlyTheOwnedReadyCallbackCanRejectARecalledPlanBeforeTheActorTick(BorrowedDutyPhase phase)
+    {
+        using var f = new Fixture();
+        using var water = new NativeShorelineWaterFixture(NativeManagedTestContext.ProxyContracts);
+        bool loaded = phase == BorrowedDutyPhase.AwaitingApplication;
+        var (executor, inventory, walk) = CancelledWaterTrip(f, water, (int)phase, loaded);
+        // Recall between load and the first owned tick invalidates the plan
+        // before any station or route lookup. Supply no live Unity objects.
+        var plan = RuntimeHelpers.GetUninitializedObject(f.Mod("SavedWaterTrip"));
+        Set(executor, "_deliveryOnLoad", plan);
+        Set(executor, "_restored", true);
+        var ready = ObservableField(f);
+        Set(executor, "_field", ready);
+
+        void Collect() => f.Call(executor, "TryCollectPendingWater");
+        void Prepare()
+        {
+            var args = new object?[] { null, null };
+            Assert.False((bool)f.Call(executor, "TryPrepareWaterApplication", args)!);
+            Assert.Null(args[1]);
+        }
+
+        Action matching = loaded ? Prepare : Collect;
+        Action other = loaded ? Collect : Prepare;
+        matching(); // No native owner yet.
+        Assert.Same(plan, Get(executor, "_deliveryOnLoad"));
+        Set(f.Roots.Manager, "_runningExecutor", executor);
+        Set(executor, "_field", ObservableField(f, enabled: false));
+        matching();
+        Assert.Same(plan, Get(executor, "_deliveryOnLoad"));
+        Set(executor, "_field", ready);
+        other();
+        Assert.Same(plan, Get(executor, "_deliveryOnLoad"));
+        matching();
+        Assert.Null(Get(executor, "_deliveryOnLoad"));
+        Assert.Empty(walk.Trace);
+        Assert.True((bool)f.Call(f.Behavior, "get_ReturnAssigned")!);
+
+        Assert.Equal("Success", f.Call(executor, "Tick", .01f)!.ToString());
+        Assert.Equal(new[] { "stop", "release" }, walk.Trace);
+        Assert.Equal(loaded ? 1 : 0, water.Stock(inventory));
+        Assert.Equal(loaded, f.Call(f.Behavior, "get_ReturnAssigned"));
+        f.Call(Get(f.Behavior, "_resources")!, "ThrowIfSaveUnsafe");
     }
 
     [Fact]
