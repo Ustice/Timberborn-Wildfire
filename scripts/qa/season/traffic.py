@@ -40,13 +40,15 @@ def windows(rows, direction):
                for t in range(1, len(rows) - width + 1))
 
 
-def street_entries(lines, ticks, tiles, risks):
-    """Cross-check traffic against independent, time-aligned street readings."""
+def street_exposure(lines, ticks, tiles, risks):
+    """Reconcile every outdoor hazard sample with the independent street survey."""
     require(len(ticks) == len(risks) and all(len(row) == len(tiles) for row in risks),
             "Missing street readings")
     danger = {(tick, tile): value >= 2 for tick, row in zip(ticks, risks) for tile, value in zip(tiles, row)}
     last = {}
+    exposed = set()
     existing = new = recovered = 0
+    same_tile = continuing = unknown = 0
     for line in lines:
         tick, actor, tile, site, prior, *_ = line.split("\t")
         tick = int(tick)
@@ -55,18 +57,27 @@ def street_entries(lines, ticks, tiles, risks):
         if (tick, tile) not in danger:
             continue
         require((site in DANGER) == danger[tick, tile], "Traffic disagrees with street hazard")
-        if (tick - 1, tile) not in danger:
+        previous = danger.get((tick - 1, tile))
+        if previous is not None:
+            require(prior == "-" or (prior in DANGER) == previous, "Traffic disagrees with prior street hazard")
+        if site not in DANGER:
             continue
-        previous = danger[tick - 1, tile]
-        require(prior == "-" or (prior in DANGER) == previous, "Traffic disagrees with prior street hazard")
-        if site not in DANGER or not before or before[1] != "Clear" or before[0] == tile:
-            continue
-        if previous:
+        exposed.add(actor)
+        # Only a move from a clear tile counts as an entry. A worker can
+        # also stay on the same tile as a plume reaches it.
+        if previous is None or not before or before[1] in ("Absent", "Outside"):
+            unknown += 1
+        elif before[1] in DANGER:
+            continuing += 1
+        elif before[0] == tile:
+            same_tile += 1
+        elif previous:
             existing += 1
             recovered += prior == "-"
         else:
             new += 1
-    return dict(existing=existing, new=new, recovered=recovered)
+    return (dict(existing=existing, new=new, recovered=recovered),
+            dict(residents=len(exposed), sameTile=same_tile, continuing=continuing, unknown=unknown))
 
 
 def street_spans(positions, road):

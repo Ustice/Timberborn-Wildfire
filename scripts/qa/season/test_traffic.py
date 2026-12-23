@@ -2,7 +2,7 @@ from contextlib import redirect_stdout
 import io
 import unittest
 
-from traffic import Reading, approach, read_probes, report, street_entries
+from traffic import Reading, approach, read_probes, report, street_exposure
 
 
 class TrafficTests(unittest.TestCase):
@@ -40,8 +40,10 @@ class TrafficTests(unittest.TestCase):
 
     def test_street_reconstruction_uses_the_destination_on_both_ticks(self):
         def audit(prior, first, second):
-            return street_entries(self.trace(prior=prior), [10, 11], ["2,3,4", "1,3,4"],
-                                  [[first, 0], [second, 0]])
+            entries, exposure = street_exposure(
+                self.trace(prior=prior), [10, 11], ["2,3,4", "1,3,4"], [[first, 0], [second, 0]])
+            self.assertEqual(exposure, dict(residents=1, sameTile=0, continuing=0, unknown=0))
+            return entries
 
         self.assertEqual(audit("-", 2, 3), dict(existing=1, new=0, recovered=1))
         self.assertEqual(audit("Heat", 2, 3), dict(existing=1, new=0, recovered=0))
@@ -70,3 +72,26 @@ class TrafficTests(unittest.TestCase):
                      [good.replace("\t0", "\t2")], [good[:-1]+"18"]):
             with self.assertRaises(ValueError):
                 read_probes(rows, [10, 11], 1)
+
+    def test_one_resident_can_be_caught_then_remain_exposed_across_tiles(self):
+        road = ["1,3,4", "2,3,4"]
+        lines = [
+            "10\t0\t1,3,4\tClear\t-",
+            "11\t0\t1,3,4\tSmoke\tClear",
+            "12\t0\t2,3,4\tHeat\tClear",
+            "13\t0\t2,3,4\tSmoke\tHeat",
+        ]
+        entries, exposure = street_exposure(lines, [10, 11, 12, 13], road, [[0, 0], [3, 0], [0, 3], [0, 2]])
+        self.assertEqual(entries, dict(existing=0, new=0, recovered=0))
+        self.assertEqual(exposure, dict(residents=1, sameTile=1, continuing=2, unknown=0))
+
+    def test_exposure_at_opening_or_after_leaving_a_building_has_no_known_approach(self):
+        lines = [
+            "10\t0\t1,3,4\tSmoke\t-",
+            "10\t1\t-\tAbsent\t-",
+            "11\t0\t1,3,4\tSmoke\tSmoke",
+            "11\t1\t1,3,4\tSmoke\tSmoke",
+        ]
+        entries, exposure = street_exposure(lines, [10, 11], ["1,3,4"], [[2], [2]])
+        self.assertEqual(entries, dict(existing=0, new=0, recovered=0))
+        self.assertEqual(exposure, dict(residents=2, sameTile=0, continuing=1, unknown=2))

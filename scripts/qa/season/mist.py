@@ -9,7 +9,7 @@ from deck import at
 from district_weather import match_plume_wind, read_wind
 from mill import stock
 from rebuild import world
-from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_entries, street_passages, windows
+from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_exposure, street_passages, windows
 
 
 STEPS = 24
@@ -527,7 +527,7 @@ def compare(left, right):
             # Skip the opening field. The tower surveys from east to west.
             samples = mist_samples((trial/"game.log").read_text())[1:]
             risks = [list(map(int, s["road"].split(","))) for s in samples]
-            result["entries"] = street_entries(lines, ticks, MIST_ROAD[::-1], risks)
+            result["entries"], result["exposure"] = street_exposure(lines, ticks, MIST_ROAD[::-1], risks)
             if "inTransit" in result:
                 result["arrivals"] = hauling_legs(lines, ticks)
     return results

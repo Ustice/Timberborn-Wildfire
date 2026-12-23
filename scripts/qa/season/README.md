@@ -1694,6 +1694,17 @@ traffic trace. The street record supplies that reading. The `new` count
 covers moves where the destination became hazardous between samples.
 The order of arrival and hazard onset in that interval is unknown.
 
+For the same survey, `exposure` and `outletExposure` count distinct
+exposed `residents` and explain the remaining hazardous samples.
+`sameTile` means the last sample placed that resident on the same tile
+when it was clear. `continuing` means the resident was already in danger,
+even if they moved. `unknown` covers a missing previous survey or outdoor
+position, including the opening sample and exits from buildings.
+
+Add `existing`, `new`, `sameTile`, `continuing` and `unknown` once each
+to count all hazardous samples, including heat and flames. The
+`roadExposed` and `outletExposed` totals count only smoke and tainted smoke.
+
 Use `WILDFIRE_TRAFFIC=bypass` to ask whether a nearby obstacle on a
 beaver’s remaining path could be avoided. The private observer also writes
 `bypass.tsv`. Only walkers starting clear with a blocked tile within three

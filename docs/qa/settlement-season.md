@@ -5631,3 +5631,32 @@ a growing plant at 2849. The control plot received no ash. All four
 planting histories matched .225. One saved dose and two new pickups
 paid for the three treatments. The field, inventories and carried goods
 still accounted for 41 ash at step 2890.
+
+### December 22 · How workers encountered smoke
+
+We repeated the [two-plume trial](#december-20--calling-a-tower-operator-back)
+on Mac .227. The staffed tower spent two water on steps 2 and 6. No
+operator reached the sensor-controlled tower during the 32 steps.
+The sums of street smoke readings were 143 and 210 respectively.
+Both crews delivered twelve logs.
+
+| On the six street tiles | Kept staffed | Switched by sensor |
+| --- | ---: | ---: |
+| Residents exposed to contaminated smoke | 2 | 3 |
+| Exposed samples / street samples | 10/37 | 16/39 |
+| Moved from clear ground into existing smoke | 4 | 6 |
+| Moved from clear ground as smoke appeared | 1 | 1 |
+| Smoke appeared on the same tile | 0 | 0 |
+| Already exposed at the previous sample | 4 | 7 |
+| Previous position or survey unavailable | 1 | 2 |
+
+All moves into existing smoke occurred during deliveries. The staffed
+run had one more such move outside the surveyed street. When a worker
+moved and smoke appeared between readings, we cannot tell which came first.
+
+In each of the three archived Mac .158 Iron Teeth
+[warehouse fires](../../scripts/qa/season/README.md#warehouse-fire-on-a-shared-wheel),
+the one exposed street sample in 15 belonged to a resident recorded on
+that same tile while it was clear one step earlier. None of the 11
+outlet samples in each run showed exposure. These counts measure where
+residents met danger. They do not establish injury or a safer route.

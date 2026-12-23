@@ -11,7 +11,7 @@ from deck import at
 from district_weather import match_plume_wind
 from mill import stock
 from rebuild import world
-from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_entries, street_passages, windows
+from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_exposure, street_passages, windows
 
 
 def saved_drive(path, *, stopped=False, wheel_paused=None, near=False):
@@ -303,8 +303,10 @@ def compare(first, second):
             result = results[(trial/"fan").read_text()]
             lines = audit_traffic(trial)
             result["observed"] = passages(lines, ticks)
-            result["entries"] = street_entries(lines, ticks, FAN_ROAD, [s["road"] for s in samples])
-            result["outletEntries"] = street_entries(lines, ticks, FAN_OUTLET, [s["outlet"] for s in samples])
+            result["entries"], result["exposure"] = street_exposure(
+                lines, ticks, FAN_ROAD, [s["road"] for s in samples])
+            result["outletEntries"], result["outletExposure"] = street_exposure(
+                lines, ticks, FAN_OUTLET, [s["outlet"] for s in samples])
     if {"stop-wide", "fixed-wide", "stop-fire", "stop-near", "auto-fire"} & results.keys():
         for result in results.values():
             traffic = result["observed"]
