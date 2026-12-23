@@ -22,15 +22,17 @@ internal sealed class SowingWatch
     private readonly TimberbornFertilizeDesignationService orders;
     private readonly FertilizerSatchel[] satchels;
     private readonly string[] previous = new string[Beds.Length];
-    private bool saved;
+    private readonly FertilizerSatchel repaintCarrier;
+    private bool saved, returning;
     private long seen = -1;
     private int frames;
 
     internal SowingWatch(EntityRegistry entities, IBlockService blocks,
-        TimberbornFertilizeDesignationService orders, bool resume)
+        TimberbornFertilizeDesignationService orders, string mode)
     {
         this.blocks = blocks;
         this.orders = orders;
+        bool resume = mode != "sowing";
         saved = resume;
         if (Beds.Any(Planted) || orders.FertilizeDesignationCount != (resume ? 7 : 4))
             throw new InvalidDataException("Unexpected opening farm");
@@ -38,6 +40,7 @@ internal sealed class SowingWatch
             foreach (var bed in Beds.Skip(1)) orders.AddFertilizeDesignation(Index(bed));
         satchels = entities.Entities.Select(e => e.GetComponent<FertilizerSatchel>())
             .Where(s => s && s.GetComponent<Planter>()).ToArray();
+        if (mode == "sowing-repaint") repaintCarrier = satchels.Single(s => s.Loaded);
     }
 
     private static int Index(Vector3Int p) => p.x + 128 * (p.y + 128 * p.z);
@@ -47,7 +50,19 @@ internal sealed class SowingWatch
     {
         if (++frames == 22)
         {
+            if (repaintCarrier)
+            {
+                int cell = Index(Beds[3]); // First carrier's destination in the pinned save.
+                orders.RemoveFertilizeDesignation(cell);
+                orders.AddFertilizeDesignation(cell);
+            }
             checkpoint("marked");
+            speed.ChangeSpeed(3);
+        }
+        if (repaintCarrier && !returning && repaintCarrier.GetComponent<FertilizerRecoveryExecutor>().Active)
+        {
+            returning = true;
+            checkpoint("returning");
             speed.ChangeSpeed(3);
         }
         if (seen == field.Revision) return;

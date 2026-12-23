@@ -9,11 +9,13 @@ const food = mode === "food" || mode === "food-control";
 const plots = mode === "plots" || mode === "plots-control";
 type Delivery = [file: string, seal: string, audit: string, finishDay: number];
 const returning: Delivery = ["returning.timber", "c8013f1d4d630da083af3598e169c845883bb7d6605276e5382157d6b0ab2178", "satchel_return.py", 221];
+const sowing: Delivery = ["sowing.timber", "3bf53cf413f323f25676cab800e02245ac70c0177018b932eaeea8cae636c5cf", "sowing.py", 222];
 const deliveries = new Map<string, Delivery>([
   ["satchel-return", returning],
   ["satchel-blocked", returning],
   ["sowing", ["end.timber", "895a441db280d617f485824b663781ace8617391473a88567c356418fb6cb122", "sowing.py", 222]],
-  ["sowing-resume", ["sowing.timber", "3bf53cf413f323f25676cab800e02245ac70c0177018b932eaeea8cae636c5cf", "sowing.py", 222]],
+  ["sowing-resume", sowing],
+  ["sowing-repaint", sowing],
 ]);
 const modes = [...deliveries.keys(), "plots", "plots-control", "mark", "control", "restart", "cancel", "route", "delivery", "light", "drift",
   "drift-resume", "sweep", "barrier", "detour", "resume", "harvest", "harvest-control", "food", "food-control", "brush"];

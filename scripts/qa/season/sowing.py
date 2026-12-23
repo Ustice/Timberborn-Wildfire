@@ -6,7 +6,7 @@ import zipfile
 from pathlib import Path
 
 from ash_balance import stock, total_ash
-from check import Reading, check_archive, digest, observed_steps, require
+from check import Reading, check_archive, check_player, digest, observed_steps, require
 from crop import SATCHEL, UNIT
 from deck import at, world
 
@@ -16,7 +16,7 @@ BEDS = MARKED | {CONTROL}
 JOB = "Wildfire.FertilizerJob"
 
 
-def changes(log, target):
+def changes(log, target, repaint=False):
     # A final green field alone cannot tell paired planting from a late visit.
     states = {cell: [] for cell in BEDS}
     for tick, cell, planted, dose in re.findall(r"^SOW t=(\d+) cell=(\d+) planted=(True|False) dose=(\d+)", log, re.M):
@@ -34,19 +34,22 @@ def changes(log, target):
             visited.add(cell)
         else:
             raise ValueError(f"Unexpected planting or dose at {cell}: {path}")
-    require(target in paired and visited, "Missing paired delivery or follow-up visit")
+    if not repaint:
+        require(target in paired and visited, "Missing paired delivery or follow-up visit")
     return states
 
 
-def carrier(entities):
+def carrier(entities, cancelled=False):
     workers = [(key, row["Components"]) for key, row in entities.items()
                if row["Components"].get(JOB, {}).get("Phase") == 2]
     require(len(workers) == 1, "Expected the first delivery in flight")
     key, worker = workers[0]
     manager = worker["BehaviorManager"]
     require(manager["RunningExecutorId"] == "FertilizerExecutor" and manager["ReturnToBehavior"] and
-            worker[JOB]["OrderCell"] in MARKED and worker[SATCHEL]["Storage"]["Goods"] == [UNIT],
+            worker[SATCHEL]["Storage"]["Goods"] == [UNIT],
             "Missing planting job, target or dose")
+    cell = worker[JOB]["OrderCell"]
+    require(cell == -1 if cancelled else cell in MARKED, f"Unexpected saved destination {cell}")
     return key, worker[JOB]
 
 
@@ -66,13 +69,15 @@ def checkpoint(path, marks, finished=False):
 
 def audit(folder, source):
     check_archive(folder)
+    check_player(folder)
     require(digest(source) == digest(folder / "copy" / (folder.name + ".timber")), "Source changed")
     log = (folder / "game.log").read_text()
     require("SEASON end" in log and not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M),
             "Incomplete trial or native error")
     mode = (folder / "crop").read_text()
-    require(mode in ("sowing", "sowing-resume"), "Unexpected sowing trial")
-    resume = mode == "sowing-resume"
+    require(mode in ("sowing", "sowing-resume", "sowing-repaint"), "Unexpected sowing trial")
+    resume = mode != "sowing"
+    repaint = mode == "sowing-repaint"
     original = {271296, 271297, 271424, 271425}
     marks = original | MARKED
     start, opening = checkpoint(folder / "opening.timber", marks if resume else original)
@@ -80,7 +85,17 @@ def audit(folder, source):
     require(start == paused == Reading(source, 128).tick, "Farm moved while paused")
     if resume:
         saved = carrier(world(source)[1])
-        require(carrier(opening) == carrier(marked) == saved, "Reload changed the farmer or the destination")
+        require(carrier(opening) == saved, "Reload changed the farmer or the destination")
+        if repaint:
+            key, job = saved
+            require(job["OrderCell"] == 271429, "Repainted the wrong plot")
+            require(carrier(marked, cancelled=True) == (key, dict(job, OrderCell=-1)), "Repaint changed the carrier")
+            tick, workers = checkpoint(folder / "returning.timber", marks)
+            farmer = workers[key]["Components"]
+            require(tick > start and JOB not in farmer and farmer["Wildfire.FertilizerRecovery"]["Active"] and
+                    farmer[SATCHEL]["Storage"]["Goods"] == [UNIT], "Cancelled dose did not enter recovery")
+        else:
+            require(carrier(marked) == saved, "Paused save changed the delivery")
     else:
         carried, workers = checkpoint(folder / "sowing.timber", marks)
         require(carried > start, "Expected a new delivery")
@@ -88,7 +103,7 @@ def audit(folder, source):
     end, _ = checkpoint(folder / "end.timber", marks, finished=True)
     ticks = [tick for _, tick in observed_steps(folder, log)]
     require(end >= start + 60 and ticks == list(range(start + 1, end + 1)), "Dispatch gap or short trial")
-    for cell, rows in sorted(changes(log, saved[1]["OrderCell"]).items()):
+    for cell, rows in sorted(changes(log, saved[1]["OrderCell"], repaint).items()):
         print(mode, cell, [(start + step, planted, dose) for step, planted, dose in rows[1:]])
     print("Four plots planted, three treated, 41 ash conserved.")
 

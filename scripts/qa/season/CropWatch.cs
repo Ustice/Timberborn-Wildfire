@@ -55,9 +55,9 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
 
     public void Prepare()
     {
-        if (mode is "sowing" or "sowing-resume")
+        if (mode is "sowing" or "sowing-resume" or "sowing-repaint")
         {
-            sowing = new SowingWatch(entities, blocks, orders, mode == "sowing-resume");
+            sowing = new SowingWatch(entities, blocks, orders, mode);
             return;
         }
         if (mode is "satchel-return" or "satchel-blocked")
