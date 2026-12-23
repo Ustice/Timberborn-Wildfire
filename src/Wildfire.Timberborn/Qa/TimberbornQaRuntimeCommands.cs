@@ -169,58 +169,13 @@ public sealed class TimberbornQaRuntimeCommands : IQaWorldChanges
 
     public TimberbornQaStoredMaterialStimulusResult QueueStoredMaterialStimulus(string target)
     {
-        string normalizedTarget = TimberbornQaStoredMaterialStimulusTargets.Normalize(target);
-        TimberbornFireSystem fireSystem = _runtime.RequireFireSystem();
-        FireGrid grid = fireSystem.RequireInitializedGrid();
-        TimberbornQaStoredMaterialInventoryTarget[] targets =
-            TimberbornQaInventoryAdjustmentApi.FindStoredMaterialTargets(_entityRegistry, grid, normalizedTarget);
-        if (targets.Length == 0)
-        {
-            throw new InvalidOperationException(
-                $"No stocked stored-material inventory targets were found for QA target '{normalizedTarget}'. Run qa-adjust-inventory stored-materials first and keep the loaded save command-responsive.");
-        }
-
-        int[] queuedCellIndices = targets
-            .SelectMany(static storedTarget => storedTarget.CellIndices)
-            .Distinct()
-            .OrderBy(static cellIndex => cellIndex)
-            .ToArray();
-        if (!_runtime.TryAllowExternalChange("qa_stored_material_stimulus", queuedCellIndices.Length))
-        {
-            return new TimberbornQaStoredMaterialStimulusResult(
-                normalizedTarget,
-                SetHeat: 15,
-                QueuedHeatChangeCount: 0,
-                Targets: Array.Empty<TimberbornQaStoredMaterialStimulusQueuedTarget>());
-        }
-
-        foreach (int index in queuedCellIndices)
-            fireSystem.RegisterChange(new FireSimChange(CellIndex: index, SetHeat: 15));
-
-        TimberbornQaStoredMaterialStimulusQueuedTarget[] queuedTargets = targets
-            .Select(storedTarget =>
-            {
-                int cellIndex = storedTarget.CellIndices.First();
-                (int x, int y, int z) = grid.FromIndex(cellIndex);
-                return new TimberbornQaStoredMaterialStimulusQueuedTarget(
-                    storedTarget.TargetKey,
-                    storedTarget.TargetSpecId,
-                    storedTarget.GoodId,
-                    storedTarget.StockBefore,
-                    cellIndex,
-                    x,
-                    y,
-                    z,
-                    storedTarget.CellIndices.Count);
-            })
-            .ToArray();
-
-        TimberbornQaStoredMaterialStimulusResult result = new(
-            normalizedTarget,
-            SetHeat: 15,
-            QueuedHeatChangeCount: queuedCellIndices.Length,
-            queuedTargets);
-        _logSink.Info(QaStimulusText.Event(result));
+        var selector = TimberbornQaStoredMaterialStimulusTargets.Normalize(target);
+        var fire = _runtime.RequireFireSystem();
+        var grid = fire.RequireInitializedGrid();
+        var stocks = TimberbornQaInventoryAdjustmentApi.FindStoredMaterialTargets(_entityRegistry, grid, selector);
+        var result = QaStoredMaterialProbe.Queue(selector, grid, stocks,
+            _runtime.TryAllowExternalChange, fire.RegisterChange);
+        if (result.Targets.Count > 0) _logSink.Info(QaStimulusText.Event(result));
         return result;
     }
 }

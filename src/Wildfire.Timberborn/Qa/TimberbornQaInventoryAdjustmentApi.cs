@@ -239,4 +239,4 @@ public sealed record TimberbornQaStoredMaterialInventoryTarget(
     string GoodId,
     int StockBefore,
     IReadOnlyList<int> CellIndices,
-    BlockObject BlockObject);
+    BlockObject BlockObject) : IStockedFootprint;
