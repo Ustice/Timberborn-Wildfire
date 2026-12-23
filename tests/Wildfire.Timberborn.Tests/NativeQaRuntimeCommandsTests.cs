@@ -87,6 +87,37 @@ public sealed class NativeQaRuntimeCommandsTests
     }
 
     [Fact]
+    public void PresetSelectionBeforeWorldLoadChangesOnlyTheEnabledDevelopmentSession()
+    {
+        int enabled = 1;
+        var runtime = NativeRuntimeSettingsTests.CreateRuntime(key =>
+            key == WildfireReleaseSettings.WildfireEnabledKey ? enabled : 1);
+        var bridge = CreateBridge(runtime, "Development");
+        object Execute(string text) => bridge.GetType().GetMethod("Execute")!.Invoke(bridge, [text])!;
+        object Status() => Read<object>(Execute("status"), "State");
+
+        var selected = Execute("qa-fire-preset HARSH");
+        Assert.True(Read<bool>(selected, "Success"), Read<string>(selected, "Message"));
+        Assert.Equal("selected_fire_sim_preset_name=harsh_ignition=9_water_ignition_penalty=1",
+            Read<string>(selected, "Message"));
+        Assert.Equal("harsh", Read<string>(Read<object>(selected, "State"), "FireSimPresetName"));
+        Assert.Equal(9u, Read<uint>(Status(), "FireSimPresetIgnitionPoint"));
+
+        Assert.False(Read<bool>(Execute("qa-fire-preset raw=1"), "Success"));
+        enabled = 0;
+        Assert.Equal("wildfire_disabled", Read<string>(Execute("qa-fire-preset default"), "Message"));
+        Assert.Equal("harsh", Read<string>(Status(), "FireSimPresetName"));
+
+        enabled = 1;
+        Assert.True(Read<bool>(Execute("qa-fire-preset slow-reactable"), "Success"));
+        Assert.Equal(96, Read<int>(Status(), "SustainedIgnitionDispatchTicks"));
+
+        bridge = CreateBridge(NativeRuntimeSettingsTests.CreateRuntime(_ => 1), "Diagnostics");
+        Assert.Equal("qa_mutations_disabled", Read<string>(Execute("qa-fire-preset harsh"), "Message"));
+        Assert.Equal("default", Read<string>(Status(), "FireSimPresetName"));
+    }
+
+    [Fact]
     public void NativeChangesReadOnlyTheEnabledSwitchBeforeBuildingTheirReply()
     {
         var reads = new List<string>();
@@ -182,6 +213,11 @@ public sealed class NativeQaRuntimeCommandsTests
         report.SetValue(runtime, report.FieldType.GetField("Placeholder")!.GetValue(null));
         var constructor = Qa("TimberbornQaRuntimeCommands").GetConstructors().Single();
         var selection = RuntimeHelpers.GetUninitializedObject(constructor.GetParameters()[1].ParameterType);
-        return constructor.Invoke([runtime, selection, null, null, null, Field("_fireSimParameterPresetState").GetValue(runtime), null]);
+        var presets = Field("_fireSimParameterPresetState").GetValue(runtime);
+        var adapter = constructor.Invoke([runtime, selection, null, null, null, presets, null]);
+        // Successful preset changes log before the simulator exists. Keep Unity out of the fixture.
+        var sink = type.Assembly.GetType("Wildfire.Timberborn.Runtime.NullTimberbornFireLogSink")!;
+        adapter.GetType().GetField("_logSink", Hidden)!.SetValue(adapter, sink.GetField("Instance")!.GetValue(null));
+        return adapter;
     }
 }
