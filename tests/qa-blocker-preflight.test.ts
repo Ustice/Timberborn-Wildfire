@@ -68,3 +68,67 @@ describe("qa-blocker-preflight", () => {
     );
   });
 });
+
+describe("settlement fixture evidence", () => {
+  const ready = "runtime_loaded=true loaded_game_ready=true simulator_integrated=true";
+  const loss = "last_delta_consumer_stored_good_burn_destroyed_items=1";
+  const ash = "fertile_ash_collected_goods=1 fertile_ash_collection_depleted_cells=1";
+  const crop = "last_delta_consumer_crop_burn_killed_crops=1";
+  const runoff = "ash_water_washout_tainted_ash_washed=1";
+  const hazards = "last_delta_consumer_stored_good_burn_hazardous_goods=1 ash_field_contaminated_burn_sources=1";
+  const status = (data: string) => `wildfire_command_result command=status success=true ${ready} ${data}`;
+  const gate = (input: string, issue = 17) =>
+    evaluateBlockers(parseStatusTokens(input)).find((report) => report.issue === issue);
+
+  test("reads only the latest response, including a prefixed readiness line", () => {
+    const transcript = [
+      status(`${loss} ${ash} ${crop}`),
+      `[log] wildfire_command_result command=qa-readiness success=true ${ready} ${loss} ${ash} ${runoff}`,
+      `unrelated_event ${crop}`,
+    ].join("\r\n");
+    expect(gate(transcript)).toMatchObject({
+      status: "blocked",
+      blockers: ["Crop-specific burn counters are not proven."],
+    });
+  });
+
+  test("keeps adjacent outbox captures separate even without a trailing newline", () => {
+    const first = status(`${crop} ${loss} ${ash}`);
+    const last = status(`${loss} ${ash} ${runoff}`);
+    expect(gate(first + last)).toEqual(gate(last));
+  });
+
+  test("does not infer a single capture from unmarked lines", () => {
+    expect(() => gate(`${ready} ${loss} ${ash}\n${crop} ${runoff}`)).toThrow();
+    expect(gate(`${ready} ${loss} ${ash} ${crop} ${runoff}`)?.status).toBe("ready");
+  });
+
+  test.each(["command=status success=false", "command=help success=true", "command=status"])(
+    "rejects an unusable final result even after a successful status (%s)",
+    (reply) => {
+      const previous = status(`${loss} ${ash} ${crop} ${runoff}`);
+      expect(() => gate(`${previous}\nwildfire_command_result ${reply}`)).toThrow();
+    },
+  );
+
+  test("requires actual loss and washout, with either receipt accepted for each", () => {
+    const base = `${loss} ${ash}`;
+    expect(gate(status(`${base} last_delta_count=12 ash_water_washout_water_taint_attempts=1`))?.blockers).toHaveLength(2);
+    expect(gate(status(`${base} ${crop} ${runoff}`))).toMatchObject({ status: "ready", blockers: [] });
+    const alternate = "last_delta_consumer_crop_burn_yield_lost=1 ash_water_washout_water_taint_successes=1";
+    expect(gate(status(`${base} ${alternate}`))).toMatchObject({ status: "ready", blockers: [] });
+  });
+
+  test("stored-material hazards alone cannot prove inventory loss", () => {
+    expect(gate(status(hazards), 60)).toMatchObject({
+      status: "blocked",
+      blockers: ["No current stored-good destruction proof in this status."],
+    });
+    expect(gate(status(`${hazards} ${loss}`), 60)).toMatchObject({ status: "ready", blockers: [] });
+  });
+
+  test("a world that is no longer loaded cannot pass either fixture gate", () => {
+    const stale = status(`${loss} ${hazards} ${ash} ${crop} ${runoff}`).replace("runtime_loaded=true", "runtime_loaded=false");
+    for (const issue of [17, 60]) expect(gate(stale, issue)?.status).not.toBe("ready");
+  });
+});

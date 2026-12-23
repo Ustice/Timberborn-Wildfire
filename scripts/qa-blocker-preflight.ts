@@ -127,18 +127,27 @@ const parseArgs = (args: string[]): Options => {
   return options;
 };
 
-export const parseStatusTokens = (input: string): StatusTokens =>
-  input
-    .split(/\s+/u)
-    .map((part) => part.match(/^([A-Za-z0-9_]+)=(.+)$/u))
-    .filter((match): match is RegExpMatchArray => match !== null)
-    .reduce<StatusTokens>(
-      (tokens, match) => ({
-        ...tokens,
-        [match[1] ?? ""]: match[2] ?? "",
-      }),
-      {},
-    );
+export const parseStatusTokens = (input: string): StatusTokens => {
+  // Command results occupy one line. Earlier saves and neighboring log
+  // events must never supply missing counters for the current fixture.
+  const start = input.lastIndexOf("wildfire_command_result");
+  const line = start < 0 ? input.trim() : input.slice(start).split(/[\r\n]/u, 1)[0];
+  if (/[\r\n]/u.test(line)) fail("Expected a status or qa-readiness result in the transcript.");
+
+  const tokens: StatusTokens = {};
+  for (const part of line.split(/\s+/u)) {
+    const match = part.match(/^([A-Za-z0-9_]+)=(.+)$/u);
+    if (match) tokens[match[1]] = match[2];
+  }
+
+  // Bare counters are supported for single-line captures. A command
+  // response must identify the request and confirm it succeeded.
+  if (start < 0 && !tokens.command && !tokens.success) return tokens;
+  if (tokens.success !== "true" || (tokens.command !== "status" && tokens.command !== "qa-readiness")) {
+    fail("The last command result must be a successful status or qa-readiness response.");
+  }
+  return tokens;
+};
 
 const boolToken = (tokens: StatusTokens, key: string): boolean => tokens[key] === "true";
 
@@ -194,6 +203,21 @@ export const evaluateBlockers = (tokens: StatusTokens): BlockerReport[] => {
     numberToken(tokens, "last_delta_consumer_crop_burn_killed_crops") > 0 ||
     numberToken(tokens, "last_delta_consumer_crop_burn_yield_lost") > 0;
 
+  const runtimeBlockers = runtimeReady ? [] : ["Load a settlement with an integrated fire simulator."];
+  const storageBlockers = [
+    ...runtimeBlockers,
+    ...(storedGoodsProven ? [] : ["No current stored-good destruction proof in this status."]),
+    ...(explosiveStoredGoodsProven ? [] : ["No explosive stored-good or native blast proof in this status."]),
+    ...(contaminatedStoredGoodsProven ? [] : ["No contaminated stored-good smoke/ash proof in this status."]),
+  ];
+  const persistenceBlockers = [
+    ...runtimeBlockers,
+    ...(storedGoodsProven ? [] : ["Stored-goods loss persistence still lacks a proven burnable stored-good target in this status."]),
+    ...(fertileAshCollectionProven ? [] : ["Fertile ash collection/depletion is not proven."]),
+    ...(cropCountersProven ? [] : ["Crop-specific burn counters are not proven."]),
+    ...(taintedWashoutProven ? [] : ["Tainted ash washout/no-resurrection is not proven."]),
+  ];
+
   return [
     {
       blockers:
@@ -234,42 +258,30 @@ export const evaluateBlockers = (tokens: StatusTokens): BlockerReport[] => {
       title: "TWF-092: Tune Burnout Cooling Behavior",
     },
     {
-      blockers: [
-        ...(storedGoodsProven ? [] : ["No current stored-good destruction proof in this status."]),
-        ...(explosiveStoredGoodsProven ? [] : ["No explosive stored-good or native blast proof in this status."]),
-        ...(contaminatedStoredGoodsProven ? [] : ["No contaminated stored-good smoke/ash proof in this status."]),
-      ],
+      blockers: storageBlockers,
       issue: 60,
       next:
-        explosiveStoredGoodsProven && contaminatedStoredGoodsProven
+        storageBlockers.length === 0
           ? ["Run focused Player.log scan and final status, then close the remaining stored-material QA gate."]
           : [
               "Use or create a save with burnable explosive stored goods and contaminated stored goods.",
               "Add a targeted stored-material fixture probe if the command bridge cannot identify those inventories from status alone.",
             ],
-      status: explosiveStoredGoodsProven && contaminatedStoredGoodsProven ? "ready" : "blocked",
+      status: storageBlockers.length === 0 ? "ready" : "blocked",
       summary: "Stored-material explosive/contaminated fixture gate.",
       title: "TWF-176: Make stored materials fuel blueprint-driven",
     },
     {
-      blockers: [
-        ...(storedGoodsProven ? [] : ["Stored-goods loss persistence still lacks a proven burnable stored-good target in this status."]),
-        ...(fertileAshCollectionProven ? [] : ["Fertile ash collection/depletion is not proven."]),
-        ...(cropCountersProven ? [] : ["Crop-specific burn counters are not proven."]),
-        ...(taintedWashoutProven ? [] : ["Tainted ash washout/no-resurrection is not proven."]),
-      ],
+      blockers: persistenceBlockers,
       issue: 17,
       next:
-        storedGoodsProven && fertileAshCollectionProven && cropCountersProven && taintedWashoutProven
+        persistenceBlockers.length === 0
           ? ["Run the controlled save/quit/reload persistence matrix and compare before/after status/log tokens."]
           : [
               "Use or create a persistence fixture with burnable stored goods, collectible fertile ash, crop targets, and tainted ash plus water contact.",
               "Add focused fixture-readiness commands for fertile ash collection and tainted washout if current status cannot prove targetability.",
             ],
-      status:
-        storedGoodsProven && fertileAshCollectionProven && cropCountersProven && taintedWashoutProven
-          ? "ready"
-          : "blocked",
+      status: persistenceBlockers.length === 0 ? "ready" : "blocked",
       summary: "World consequence persistence fixture gate.",
       title: "TWF-081: Validate World Consequence Persistence",
     },

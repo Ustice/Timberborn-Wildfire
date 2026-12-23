@@ -105,6 +105,8 @@ To evaluate captured evidence without touching Timberborn:
 bun scripts/qa-blocker-preflight.ts --from-file qa-evidence/<run>/status.txt
 ```
 
+For a transcript, the preflight reads only the last `wildfire_command_result`. It must be a successful `status` or `qa-readiness` reply. A single line of bare counters also works. Capture a fresh reply after changing settlements. The stored-material and persistence checks require a loaded game and an integrated simulator. Each check needs all its evidence in that reply. Queued heat and an attempted washout alone cannot establish crop loss or water contamination.
+
 The preflight was introduced for #17, #43, #44, #45, and #60; these issue references identify its original scope, not their current status.
 
 ## Generated Scenario Profiles
