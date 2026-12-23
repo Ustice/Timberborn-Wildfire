@@ -54,7 +54,8 @@ def _check_lifecycle(plan, dispatch):
 
 def collection_windows(rows, plans, durations):
     """Recorder samples GC.MaxGeneration. Lifecycle samples generation zero."""
-    counts = [_check_lifecycle(plan, ms) for plan, ms in zip(plans, durations, strict=True)]
+    require(len(plans) == len(durations) == rows[-1].step, "Incomplete lifecycle or dispatch timings")
+    counts = [_check_lifecycle(plan, ms) for plan, ms in zip(plans, durations)]
     result = dict(singleSteps=0, frameOnly=0, lifecycleOnly=0, both=0, peak=None)
     peak = -1
     for row in rows:
@@ -64,8 +65,12 @@ def collection_windows(rows, plans, durations):
         count = counts[row.step - 1]
         if not (row.collections or count):
             continue
-        key = "both" if row.collections and count else "frameOnly" if row.collections else "lifecycleOnly"
-        result[key] += 1
+        if row.collections and count:
+            result["both"] += 1
+        elif row.collections:
+            result["frameOnly"] += 1
+        else:
+            result["lifecycleOnly"] += 1
         if row.ms > peak:
             peak = row.ms
             duration = durations[row.step - 1]

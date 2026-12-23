@@ -91,15 +91,15 @@ def compare(windows, durations, warmup=8, fire=FireClock()):
     return dict(firstStep=warmup + 1, lastStep=stop, outer=stats(outer), inner=stats(inner), paired=paired(pairs))
 
 
-
 def report(folder, ticks, warmup, resume=False):
     require((folder / "local-trace").exists(), "Expected a single-speed timing trial")
     source = (folder / "local-source").read_text()
     require(re.fullmatch("[0-9a-f]{64}", source), "Invalid opening checksum")
     fire = saved_clock(folder / "copy" / (folder.name + ".timber")) if resume else FireClock()
-    (display, version), gaps, durations = audit_trial(folder, "wildfire", ticks, local_source=source, fire=fire)
-    result = compare(read(folder, ticks, fire), durations, warmup, fire)
-    return dict(display=display, version=version, collectionsInRecording=sum(gap.collections for gap in gaps), **result)
+    trial = audit_trial(folder, "wildfire", ticks, local_source=source, fire=fire)
+    display, version = trial.settings
+    result = compare(read(folder, ticks, fire), trial.dispatch_ms, warmup, fire)
+    return dict(display=display, version=version, collectionsInRecording=sum(gap.collections for gap in trial.rows), **result)
 
 
 if __name__ == "__main__":

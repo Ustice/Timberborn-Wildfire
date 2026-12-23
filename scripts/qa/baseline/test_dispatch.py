@@ -1,6 +1,6 @@
 import unittest
 
-from compare import Interval, rebuild_counts, verify_dispatches
+from compare import FireClock, Interval, rebuild_counts, verify_dispatches
 
 
 def dispatch(tick, duration):
@@ -49,6 +49,16 @@ class CollectionTests(unittest.TestCase):
             singleSteps=4, frameOnly=1, lifecycleOnly=1, both=1,
             peak=dict(tick=1, nativeTick=2, frameMs=188, dispatchMs=8, outsideDispatchMs=180,
                       frameCollections=1, lifecycleCollections=0)))
+
+    def test_saved_step_numbers_align_with_their_heap_and_collection_frames(self):
+        clock = FireClock(91, 2)
+        rows = [Interval(15, 0, 1, 0, fire=clock), Interval(120, 1, 3, 1, fire=clock)]
+        log = sample(92, 9, 0) + sample(93, 105, 1)
+        result = rebuild_counts(rows, log + "BASELINE complete ticks=3 frames=3\n" + sample(94, 80, 0))
+        self.assertEqual(result["medianNetHeapKiB"]["reuse"]["total"], 92)
+        self.assertEqual(result["collectionWindows"]["peak"]["tick"], 93)
+        with self.assertRaisesRegex(ValueError, "mismatch"):
+            rebuild_counts(rows, log.replace("dispatch_ms=105", "dispatch_ms=1"))
 
     def test_a_combined_frame_is_not_assigned_to_either_dispatch(self):
         rows = [Interval(240, 0, 4, 1), Interval(14, 4, 5, 0)]

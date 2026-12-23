@@ -136,9 +136,20 @@ def day_profile(rows):
     return [summarize(group) for group in hours]
 
 
+@dataclass(frozen=True)
+class AuditedTrial:
+    settings: tuple[str, str]
+    rows: list[Interval]
+    log: str
+    dispatch_ms: list[float]
+
+    def fuel(self):
+        return _fuel_report(self.rows, self.log, self.dispatch_ms)
+
+
 def audit(folder, mode, end=END, period=5, **options):
-    settings, rows, _ = audit_trial(folder, mode, end, period, **options)
-    return settings, rows
+    trial = audit_trial(folder, mode, end, period, **options)
+    return trial.settings, trial.rows
 
 
 def audit_trial(folder, mode, end=END, period=5, *, local_source=None, sweep=False, budget=False, fire=FireClock()):
@@ -164,7 +175,7 @@ def audit_trial(folder, mode, end=END, period=5, *, local_source=None, sweep=Fal
         if local_source:
             require(before.count("BASELINE local origin=") == 1, "Missing or duplicate local clock")
         durations = verify_dispatches(rows, before)
-    return settings, rows, durations
+    return AuditedTrial(settings, rows, before, durations)
 
 
 def paired_ticks(a, b):
@@ -359,6 +370,13 @@ def frame_scan(plans):
 
 
 def rebuild_counts(rows, log):
+    """Replay diagnostic excerpts without requiring a complete trial folder."""
+    before = log.partition("BASELINE complete ticks=")[0]
+    durations = verify_dispatches(rows, before) if "wildfire_timberborn_dispatch_completed " in before else []
+    return _fuel_report(rows, before, durations)
+
+
+def _fuel_report(rows, log, durations):
     """Join accepted plans only when a single step can explain the interval."""
     first = rows[-1].fire.saved_step + 1
     stop = first + rows[-1].step
@@ -374,7 +392,6 @@ def rebuild_counts(rows, log):
     changes = events("wildfire_timberborn_delta_consumer_completed")
     result = dict(ignitions=sum(int(s["started_burning"]) for s in changes), costs={})
     if any("gc_collections" in p for p in plans):
-        durations = [float(s["elapsed_ms"]) for s in events("wildfire_timberborn_dispatch_completed")]
         result["collectionWindows"] = collection_windows(rows, plans, durations)
     if any("frame_scan_cells" in p or "frame_scan_ms" in p for p in plans):
         result["frameScan"] = frame_scan(plans)
@@ -481,7 +498,8 @@ def compare_local(control, wildfire):
             == (wildfire / "phases.tsv").exists() and (sweep or not phases), "Mixed or incomplete phase recordings")
     end = 288 if sweep else 240
     settings, a = audit(control, "control", end, local_source=seal, sweep=sweep)
-    other, b = audit(wildfire, "wildfire", end, local_source=seal, sweep=sweep)
+    trial = audit_trial(wildfire, "wildfire", end, local_source=seal, sweep=sweep)
+    other, b = trial.settings, trial.rows
     require(settings == other and a[-1].last == b[-1].last == end, "Unmatched clock, build or display")
     start, work = local_schedule(control)
     other_start, other_work = local_schedule(wildfire)
@@ -496,7 +514,7 @@ def compare_local(control, wildfire):
     def overview(rows):
         return dict(all=full_window(rows), ticks=summarize([r for r in rows if r.ticks]))
 
-    fuel = rebuild_counts(b, (wildfire / "game.log").read_text())
+    fuel = trial.fuel()
     if (wildfire / "local-trace").exists():
         require("stageMedianMs" in fuel and "families" in fuel.get("membership", {}),
                 "Local trace missing stage or membership evidence")
@@ -513,9 +531,10 @@ def compare(control, wildfire):
     check_steam_pair(control, wildfire)
     period = 6 if (wildfire / "paired-ticks").exists() else 5
     settings, a = audit(control, "control", period=period)
-    other, b = audit(wildfire, "wildfire", period=period)
+    trial = audit_trial(wildfire, "wildfire", period=period)
+    other, b = trial.settings, trial.rows
     require(settings == other and a[-1].last == b[-1].last == END, "Unmatched clock, build or display")
-    fuel = rebuild_counts(b, (wildfire / "game.log").read_text())
+    fuel = trial.fuel()
     require(("membership" in fuel) == (wildfire / "watch-members").exists(), "Wrong membership build")
     return dict(display=settings[0], version=settings[1], period=period, control=groups(a), wildfire=groups(b),
                 fuel=fuel,
