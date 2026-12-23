@@ -86,7 +86,7 @@ public sealed class BorrowedDutyFixture : ILoadableSingleton
     internal bool TryOffer(Workplace donor, BorrowedDutyExecutor executor)
     {
         if (!IsArmedAt(donor)) return false;
-        bool launched = _waterTrip is { } trip ? executor.TryLaunchWater(donor, trip) : executor.TryLaunch(donor, _point);
+        bool launched = _waterTrip is { } trip ? executor.TryLaunchWater(donor, trip) : executor.TryLaunchPoint(donor, _point);
         if (!launched) return false;
         Disarm();
         return true;

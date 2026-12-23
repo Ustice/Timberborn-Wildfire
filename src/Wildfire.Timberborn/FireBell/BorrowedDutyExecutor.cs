@@ -114,16 +114,6 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
         _field.Ready && ResponseWorkplace.Available(donor) && donor.GetComponent<WardenStation>() is null &&
         Eligibility(donor).CanJoin;
 
-    internal bool TryLaunch(Workplace donor, Vector3 point)
-    {
-        if (Phase != BorrowedDutyPhase.Idle || !CanBorrow(donor)) return false;
-        TimberbornOwnedWalker.Verify();
-        _origin = _navigator.CurrentAccessOrPosition();
-        if ((point - _origin).sqrMagnitude > 16 * 16 || !_field.SafeRoute(_origin, point)) return false;
-        _donor = donor; _point = point; _progress.Begin();
-        if (Launch(point)) return true;
-        Finish(); return false;
-    }
     // A roster can still list a worker who has taken a trip from another
     // workplace. The trip remembers who lent the worker, even during recall.
     internal void RecallFrom(Workplace workplace)
@@ -132,55 +122,23 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
     }
 
     public void RequestCancel() { if (Phase != BorrowedDutyPhase.Idle) _progress.RequestCancel(); }
+
     public ExecutorStatus Tick(float hours)
     {
         if (Phase == BorrowedDutyPhase.Idle) return ExecutorStatus.Success;
         if (!_manager.IsRunningExecutor<BorrowedDutyExecutor>()) throw new InvalidOperationException("Borrowed duty does not own native movement.");
         if (_returnOnly) return TickReturn(hours);
         if (_waterIntent) return TickWater(hours);
-        if (_mortal.Dead || _mortal.ShouldDie)
-        { _movement.Stop(); _progress.Finish(); return ExecutorStatus.Failure; }
-        if (_resources.IsIndeterminate) { _movement.RejectRoute(); return ExecutorStatus.Running; }
-        bool restoreWalk = _restored;
-        _restored = false;
-        _progress.Advance(hours);
-        if (_progress.Hours >= 2 || !_field.ObservationAvailable) return Finish();
-        if (Phase != BorrowedDutyPhase.Returning &&
-            (_progress.CancellationRequested || !_field.Ready || _donor is null || !OnDutyAt(_donor) || HasDutyConflict))
-            return Return();
-        if (Phase == BorrowedDutyPhase.AtPoint) return Return();
-        if (restoreWalk)
-        {
-            _movement.Stop();
-            if (!Launch(_destination)) return Finish();
-        }
-        if (!_movement.RefreshIfNeeded()) return Phase == BorrowedDutyPhase.Returning ? Finish() : Return();
-        var status = _movement.Tick(hours);
-        if (status == ExecutorStatus.Running) return status;
-        if (status == ExecutorStatus.Failure || !At(_destination)) return Finish();
-        _movement.Stop();
-        if (Phase == BorrowedDutyPhase.Returning) return Finish();
-        _progress.Arrive(At(_point));
-        return ExecutorStatus.Running;
+        return TickPoint(hours);
     }
-    private ExecutorStatus Return()
-    {
-        _movement.Stop(); _progress.Return();
-        if (!_field.TryRetreat(_navigator.CurrentAccessOrPosition(), new[] { _origin }, out var destination) || !Launch(destination)) return Finish();
-        return ExecutorStatus.Running;
-    }
+
     private bool Launch(Vector3 destination)
     {
         if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), destination, Phase == BorrowedDutyPhase.Returning)) return false;
         _destination = destination;
         return _movement.Launch(destination);
     }
-    private bool At(Vector3 destination) => _navigation.InStoppingProximity(_navigator.CurrentAccessOrPosition(), destination);
-    private ExecutorStatus Finish()
-    {
-        _movement.Stop(); _progress.Finish(); _movement.ReleasePause();
-        return ExecutorStatus.Success;
-    }
+
     public void DeleteEntity()
     {
         try { if (_returnOnly) FinishReturn(dying: true); }
