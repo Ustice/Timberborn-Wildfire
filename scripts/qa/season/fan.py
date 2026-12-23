@@ -151,6 +151,23 @@ def circuit(rows, automatic, final, *, taint=False, fire_threshold=None):
     return shaft
 
 
+def check_strokes(samples, circuit_rows, initial):
+    """Reconstruct the shared wheel's fractional work from the street before each step."""
+    require(circuit_rows[0]["credit"] == initial, "Fan credit changed before the first challenge")
+    credit = initial
+    for i in range(1, len(samples)):
+        before = samples[i - 1]
+        power = samples[i]["power"]
+        if power and (before["near"] or before["downstream"]):
+            # These single-grade plumes arrive at the first two cells.
+            # With fewer than seven bands in the whole downstream span,
+            # even its first cell has room. A blocked outlet would need
+            # individual cell readings to establish whether work was due.
+            require(before["near"] and before["downstream"] < 7, f"Cannot confirm an open fan stroke at sample {i}")
+            credit = (credit + 2 * power) % 1000
+        require(circuit_rows[i]["credit"] == credit, f"Wrong fan credit at sample {i}")
+
+
 def audit(trial, source):
     mode = (trial / "fan").read_text()
     log = (trial / "game.log").read_text()
@@ -209,7 +226,8 @@ def audit(trial, source):
     require(assigned == crew, "Wheel crew changed")
     shaft = None
     if wired:
-        shaft = circuit(list(records(log, "circuit")), automatic, final, taint=mode == "taint-wide",
+        circuit_rows = list(records(log, "circuit"))
+        shaft = circuit(circuit_rows, automatic, final, taint=mode == "taint-wide",
                         fire_threshold=threshold if fire else None)
     else:
         require(final == initial, "Unexpected fractional change at constant full or zero power")
@@ -224,6 +242,7 @@ def audit(trial, source):
             require(r["hot"] + r["smoky"] == sum(v >= 2 for v in s["road"] + s["outlet"]),
                     "Hazard causes disagree with the crossing")
     if wired:
+        check_strokes(samples, circuit_rows, initial)
         result["powered"] = sum(bool(p) for p in shaft)
         result["offDuringHazard"] = sum(not p and max(s["road"]) >= 2 for p, s in zip(shaft, samples))
     _, opening = world(source)

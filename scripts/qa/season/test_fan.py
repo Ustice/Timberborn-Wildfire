@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from zipfile import ZipFile
 
-from fan import audit, circuit, compare, passages, warehouse_fire, records, score, windows
+from fan import audit, check_strokes, circuit, compare, passages, warehouse_fire, records, score, windows
 
 
 class FanTest(TestCase):
@@ -132,6 +132,20 @@ class FanTest(TestCase):
                                    ("signal", 0, "output"), ("smoke", 2, "output")]:
             with self.assertRaisesRegex(ValueError, reason):
                 circuit(auto[:4] + [{**auto[4], key: value}] + auto[5:], True, 0)
+
+    def test_shared_wheel_uses_previous_smoke_and_current_power_even_at_restart(self):
+        # The switch closes on the step after smoke reaches the intake.
+        # The last two samples cover an empty line and a stopped wheel.
+        samples = [dict(near=near, downstream=far, power=power) for near, far, power in
+                   [(5, 0, 0), (2, 0, 573), (8, 4, 573), (0, 0, 573), (2, 0, 573), (2, 0, 0)]]
+        rows = [dict(credit=value) for value in (584, 730, 876, 22, 22, 22)]
+        check_strokes(samples, rows, 584)
+        for i, wrong in enumerate((0, 584, 730, 876, 168, 168)):
+            with self.subTest(i=i), self.assertRaisesRegex(ValueError, "credit"):
+                check_strokes(samples, rows[:i] + [dict(credit=wrong)] + rows[i+1:], 584)
+        for near, far in [(0, 1), (8, 7)]:
+            with self.assertRaisesRegex(ValueError, "open fan stroke"):
+                check_strokes([dict(samples[0], near=near, downstream=far)] + samples[1:], rows, 584)
 
     def test_warehouse_compares_the_same_fire_with_continuous_automatic_and_idle_fans(self):
         def readings(threshold, fixed=False):

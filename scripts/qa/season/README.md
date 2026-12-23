@@ -2063,6 +2063,15 @@ them. The paired runs must agree on supply, weather and the saved
 starting conditions. `offDuringHazard` counts hazardous street readings
 that coincide with zero fan power.
 
+For the shared wheel tests here and in the warehouse, check the fan's
+fraction on every step. Use the **previous** street reading and the power
+at the **current** step. The fraction holds while the fan is off or the
+strip is empty. An open stroke adds twice the power in thousandths and
+keeps the remainder after whole bands move. These tests require smoke in
+the first two cells and fewer than seven bands downstream whenever a
+powered fan has smoke. This leaves space in the third cell. A plume at
+the outlet alone needs individual cell readings to establish a stroke.
+
 #### Warehouse fire on a shared wheel
 
 Use the same `wire` checkpoint with four wheel workers, builders on
