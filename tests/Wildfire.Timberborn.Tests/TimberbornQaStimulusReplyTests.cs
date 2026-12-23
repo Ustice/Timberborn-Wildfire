@@ -230,10 +230,8 @@ public sealed partial class TimberbornQaCommandBridgeTests
         RecordingLogSink logSink = new();
         TimberbornQaCommandBridge bridge = new(
             stateProvider,
-            NullTimberbornQaDeltaStimulus.Instance,
-            buildingBurnoutStimulus,
-            logSink,
-            access: TimberbornQaCommandAccess.Development);
+            logSink, TimberbornQaCommandAccess.Development,
+            new QaCommandHandlers { Burnout = buildingBurnoutStimulus });
 
         TimberbornQaCommandResult result = bridge.Execute("qa-building-burnout-stimulus");
 
@@ -288,11 +286,8 @@ public sealed partial class TimberbornQaCommandBridgeTests
         RecordingLogSink logSink = new();
         TimberbornQaCommandBridge bridge = new(
             stateProvider,
-            NullTimberbornQaDeltaStimulus.Instance,
-            NullTimberbornQaBuildingBurnoutStimulus.Instance,
-            waterSuppressionStimulus,
-            logSink,
-            access: TimberbornQaCommandAccess.Development);
+            logSink, TimberbornQaCommandAccess.Development,
+            new QaCommandHandlers { Suppression = waterSuppressionStimulus });
 
         TimberbornQaCommandResult result = bridge.Execute("qa-water-suppression-stimulus");
 
@@ -368,15 +363,8 @@ public sealed partial class TimberbornQaCommandBridgeTests
         RecordingLogSink logSink = new();
         TimberbornQaCommandBridge bridge = new(
             stateProvider,
-            NullTimberbornQaDeltaStimulus.Instance,
-            NullTimberbornQaBuildingBurnoutStimulus.Instance,
-            NullTimberbornQaWaterSuppressionStimulus.Instance,
-            NullTimberbornQaBurnDurationStimulus.Instance,
-            NullTimberbornQaFireSimParameterPresetSelector.Instance,
-            NullTimberbornQaSoilMoistureMapProbe.Instance,
-            logSink,
-            ashWaterStimulus: ashWaterStimulus,
-            access: TimberbornQaCommandAccess.Development);
+            logSink, TimberbornQaCommandAccess.Development,
+            new QaCommandHandlers { AshWater = ashWaterStimulus });
 
         TimberbornQaCommandResult result = bridge.Execute($"qa-ash-water-stimulus {target}");
 
@@ -444,11 +432,8 @@ public sealed partial class TimberbornQaCommandBridgeTests
             new TimberbornQaWaterSuppressionStimulusResult(selector, 91, 3, 4, 2, WildfireMaterialClass.Storage, 77u, 498, 3, 1));
         TimberbornQaCommandBridge bridge = new(
             stateProvider,
-            deltaStimulus,
-            NullTimberbornQaBuildingBurnoutStimulus.Instance,
-            waterSuppressionStimulus,
-            new RecordingLogSink(),
-            access: TimberbornQaCommandAccess.Development);
+            new RecordingLogSink(), TimberbornQaCommandAccess.Development,
+            new QaCommandHandlers { Delta = deltaStimulus, Suppression = waterSuppressionStimulus });
 
         TimberbornQaCommandResult result = bridge.Execute(command);
 
@@ -479,11 +464,8 @@ public sealed partial class TimberbornQaCommandBridgeTests
                 1));
         TimberbornQaCommandBridge bridge = new(
             new RecordingStateProvider(new TimberbornQaCommandState(IsSimulatorIntegrated: true, WildfireEnabled: true)),
-            NullTimberbornQaDeltaStimulus.Instance,
-            NullTimberbornQaBuildingBurnoutStimulus.Instance,
-            waterSuppressionStimulus,
-            new RecordingLogSink(),
-            access: TimberbornQaCommandAccess.Development);
+            new RecordingLogSink(), TimberbornQaCommandAccess.Development,
+            new QaCommandHandlers { Suppression = waterSuppressionStimulus });
 
         TimberbornQaCommandResult result = bridge.Execute("qa-water-suppression-stimulus dynamite");
 
@@ -535,12 +517,8 @@ public sealed partial class TimberbornQaCommandBridgeTests
         RecordingLogSink logSink = new();
         TimberbornQaCommandBridge bridge = new(
             stateProvider,
-            NullTimberbornQaDeltaStimulus.Instance,
-            NullTimberbornQaBuildingBurnoutStimulus.Instance,
-            NullTimberbornQaWaterSuppressionStimulus.Instance,
-            burnDurationStimulus,
-            logSink,
-            access: TimberbornQaCommandAccess.Development);
+            logSink, TimberbornQaCommandAccess.Development,
+            new QaCommandHandlers { Duration = burnDurationStimulus });
 
         TimberbornQaCommandResult result = bridge.Execute("qa-burn-duration-stimulus high");
 

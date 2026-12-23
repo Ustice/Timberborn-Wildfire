@@ -91,11 +91,9 @@ public sealed class BorrowedDutyQaCommandTests
     }
 
     private static TimberbornQaCommandBridge Bridge(ITimberbornQaBorrowedDuty? duty, TimberbornQaCommandAccess access) => new(
-        TimberbornQaCommandStateProvider.Placeholder, NullTimberbornQaDeltaStimulus.Instance,
-        NullTimberbornQaBuildingBurnoutStimulus.Instance, NullTimberbornQaWaterSuppressionStimulus.Instance,
-        NullTimberbornQaBurnDurationStimulus.Instance, NullTimberbornQaFireSimParameterPresetSelector.Instance,
-        NullTimberbornQaSoilMoistureMapProbe.Instance, new Log(), access: access, borrowedDuty: duty);
-    private sealed class Log : ITimberbornQaCommandLogSink { public void Info(string message) { } public void Warning(string message) { } }
+        TimberbornQaCommandStateProvider.Placeholder, NullTimberbornQaCommandLogSink.Instance,
+        access, new QaCommandHandlers { Duty = duty });
+
     private sealed class FakeDuty : ITimberbornQaBorrowedDuty
     {
         public int Calls;

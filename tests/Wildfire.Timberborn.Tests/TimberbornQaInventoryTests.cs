@@ -92,15 +92,8 @@ public sealed partial class TimberbornQaCommandBridgeTests
             LogsAdded: 12));
         TimberbornQaCommandBridge bridge = new(
             new RecordingStateProvider(state),
-            NullTimberbornQaDeltaStimulus.Instance,
-            NullTimberbornQaBuildingBurnoutStimulus.Instance,
-            NullTimberbornQaWaterSuppressionStimulus.Instance,
-            NullTimberbornQaBurnDurationStimulus.Instance,
-            NullTimberbornQaFireSimParameterPresetSelector.Instance,
-            NullTimberbornQaSoilMoistureMapProbe.Instance,
-            new RecordingLogSink(),
-            inventoryAdjuster: inventoryAdjuster,
-            access: TimberbornQaCommandAccess.Development);
+            new RecordingLogSink(), TimberbornQaCommandAccess.Development,
+            new QaCommandHandlers { Inventory = inventoryAdjuster });
 
         TimberbornQaCommandResult result = bridge.Execute("qa-adjust-inventory all-consequences");
 
@@ -129,15 +122,8 @@ public sealed partial class TimberbornQaCommandBridgeTests
             LogsAdded: 0));
         TimberbornQaCommandBridge bridge = new(
             new RecordingStateProvider(new TimberbornQaCommandState(IsSimulatorIntegrated: true)),
-            NullTimberbornQaDeltaStimulus.Instance,
-            NullTimberbornQaBuildingBurnoutStimulus.Instance,
-            NullTimberbornQaWaterSuppressionStimulus.Instance,
-            NullTimberbornQaBurnDurationStimulus.Instance,
-            NullTimberbornQaFireSimParameterPresetSelector.Instance,
-            NullTimberbornQaSoilMoistureMapProbe.Instance,
-            new RecordingLogSink(),
-            inventoryAdjuster: inventoryAdjuster,
-            access: TimberbornQaCommandAccess.Development);
+            new RecordingLogSink(), TimberbornQaCommandAccess.Development,
+            new QaCommandHandlers { Inventory = inventoryAdjuster });
 
         TimberbornQaCommandResult result = bridge.Execute("qa-adjust-inventory unknown");
 
@@ -179,15 +165,8 @@ public sealed partial class TimberbornQaCommandBridgeTests
             ]));
         TimberbornQaCommandBridge bridge = new(
             new RecordingStateProvider(state),
-            NullTimberbornQaDeltaStimulus.Instance,
-            NullTimberbornQaBuildingBurnoutStimulus.Instance,
-            NullTimberbornQaWaterSuppressionStimulus.Instance,
-            NullTimberbornQaBurnDurationStimulus.Instance,
-            NullTimberbornQaFireSimParameterPresetSelector.Instance,
-            NullTimberbornQaSoilMoistureMapProbe.Instance,
-            new RecordingLogSink(),
-            storedMaterialStimulus: storedMaterialStimulus,
-            access: TimberbornQaCommandAccess.Development);
+            new RecordingLogSink(), TimberbornQaCommandAccess.Development,
+            new QaCommandHandlers { StoredMaterial = storedMaterialStimulus });
 
         TimberbornQaCommandResult result = bridge.Execute("qa-stored-material-stimulus all");
 
@@ -222,15 +201,8 @@ public sealed partial class TimberbornQaCommandBridgeTests
             Targets: []));
         TimberbornQaCommandBridge bridge = new(
             new RecordingStateProvider(new TimberbornQaCommandState(IsSimulatorIntegrated: true)),
-            NullTimberbornQaDeltaStimulus.Instance,
-            NullTimberbornQaBuildingBurnoutStimulus.Instance,
-            NullTimberbornQaWaterSuppressionStimulus.Instance,
-            NullTimberbornQaBurnDurationStimulus.Instance,
-            NullTimberbornQaFireSimParameterPresetSelector.Instance,
-            NullTimberbornQaSoilMoistureMapProbe.Instance,
-            new RecordingLogSink(),
-            storedMaterialStimulus: storedMaterialStimulus,
-            access: TimberbornQaCommandAccess.Development);
+            new RecordingLogSink(), TimberbornQaCommandAccess.Development,
+            new QaCommandHandlers { StoredMaterial = storedMaterialStimulus });
 
         TimberbornQaCommandResult result = bridge.Execute("qa-stored-material-stimulus ordinary-storage");
 

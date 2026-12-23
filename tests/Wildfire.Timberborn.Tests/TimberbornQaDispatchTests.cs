@@ -13,13 +13,8 @@ public sealed partial class TimberbornQaCommandBridgeTests
             new TimberbornQaCommandState(IsSimulatorIntegrated: true, WildfireEnabled: true));
         TimberbornQaCommandBridge bridge = new(
             stateProvider,
-            NullTimberbornQaDeltaStimulus.Instance,
-            NullTimberbornQaBuildingBurnoutStimulus.Instance,
-            NullTimberbornQaWaterSuppressionStimulus.Instance,
-            NullTimberbornQaBurnDurationStimulus.Instance,
-            selector,
-            new RecordingLogSink(),
-            access: TimberbornQaCommandAccess.Development);
+            new RecordingLogSink(), TimberbornQaCommandAccess.Development,
+            new QaCommandHandlers { Preset = selector });
 
         TimberbornQaCommandResult result = bridge.Execute("qa-fire-preset slow-reactable");
 
@@ -39,13 +34,8 @@ public sealed partial class TimberbornQaCommandBridgeTests
         RecordingStateProvider stateProvider = new(TimberbornQaCommandState.Placeholder);
         TimberbornQaCommandBridge bridge = new(
             stateProvider,
-            NullTimberbornQaDeltaStimulus.Instance,
-            NullTimberbornQaBuildingBurnoutStimulus.Instance,
-            NullTimberbornQaWaterSuppressionStimulus.Instance,
-            NullTimberbornQaBurnDurationStimulus.Instance,
-            selector,
-            new RecordingLogSink(),
-            access: TimberbornQaCommandAccess.Development);
+            new RecordingLogSink(), TimberbornQaCommandAccess.Development,
+            new QaCommandHandlers { Preset = selector });
 
         TimberbornQaCommandResult result = bridge.Execute("qa-fire-preset IgnitionPoint=1");
 
