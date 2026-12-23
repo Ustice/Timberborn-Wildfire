@@ -246,8 +246,11 @@ public sealed class TimberbornIncompleteDispatchTests
         public void Dispose() => _system.Dispose();
     }
 
-    internal sealed class Simulator : IFireSimAshCollectionSimulator, IFireSimAshApplicationSimulator, IFireSimAshCollectionBackend
+    internal sealed class Simulator : IFireSimAshCollectionSimulator, IFireSimAshApplicationSimulator, IFireSimAshCollectionBackend, IDisposable
     {
+        internal Action? OnDispose;
+        public void Dispose() => OnDispose?.Invoke();
+
         private readonly FireSimStepCoordinator _core = new(1, 8);
         internal Exception? ResetFailure;
         internal Action? OnRegisterChange;

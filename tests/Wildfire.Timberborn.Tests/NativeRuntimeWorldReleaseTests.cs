@@ -12,6 +12,7 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
     public void RuntimeReleasesObservedFieldsButKeepsTheSaveForFailedPreparation(bool unload)
     {
         var f = new Fixture(synchronizationAlreadyComplete: true);
+        f.PrepareWorldRelease();
         f.CheckWorldRelease(unload);
     }
 
@@ -20,6 +21,25 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
     {
         var f = new Fixture(synchronizationAlreadyComplete: true);
         f.CheckRejectedAttachment();
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void WorldUnloadFinishesCleanupAndPreservesFailures(bool failLog, bool failSimulator)
+    {
+        var f = new Fixture(synchronizationAlreadyComplete: true);
+        f.PrepareWorldRelease();
+        f.CheckFaultedUnload(failLog, failSimulator);
+    }
+
+    [Fact]
+    public void WorldUnloadCannotDetachASystemDuringInventoryTransfer()
+    {
+        var f = new Fixture(synchronizationAlreadyComplete: true);
+        f.PrepareWorldRelease();
+        f.CheckRejectedUnload();
     }
 
     private sealed partial class Fixture
@@ -47,7 +67,64 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
             Assert.Equal(1, Simulator.Swaps);
         }
 
-        internal void CheckWorldRelease(bool unload)
+        internal void CheckRejectedUnload()
+        {
+            Transfer(() => Assert.IsType<InvalidOperationException>(InnerFailure(Unload)));
+            Assert.Equal("Ready", State);
+            Assert.Same(Simulator, GetField(_resources, "_simulator"));
+            Assert.Same(_system, GetField(_runtime, "_fireSystem"));
+            Assert.NotNull(GetField(_runtime, "_ashGrowthObservation"));
+            Assert.Equal("original scorch", GetField(_runtime, "_savedScorch"));
+            Assert.DoesNotContain(Messages, message => message.Contains("adapter_stopping"));
+            Dispatch();
+            Assert.Equal(1, Simulator.Swaps);
+            Unload();
+            AssertReleased(true);
+        }
+
+        private string State => _runtime.GetType().GetProperty("InitializationState")!.GetValue(_runtime)!.ToString()!;
+        private void Unload() => Call(_runtime, "Unload");
+
+        internal void CheckFaultedUnload(bool failLog, bool failSimulator)
+        {
+            var logError = new IOException("stopping");
+            var simulatorError = new IOException("disposing");
+            int disposals = 0;
+            Simulator.OnDispose = () =>
+            {
+                disposals++;
+                if (failSimulator) throw simulatorError;
+            };
+            Set(_runtime, "_logSink", Proxy("Runtime.ITimberbornFireLogSink", (_, args) =>
+            {
+                var message = (string)args[0]!;
+                Messages.Add(message);
+                if (failLog && message.Contains("adapter_stopping")) throw logError;
+                return null;
+            }));
+
+            var error = InnerFailure(Unload);
+            Assert.Equal(1, disposals);
+            Assert.Equal("Unloaded", State);
+            Assert.Null(GetField(_resources, "_simulator"));
+            Assert.Null(GetField(_runtime, "_dispatcher"));
+            Assert.Null(GetField(_runtime, "_fireSystem"));
+            Assert.Null(GetField(_system, "_fireSimulator"));
+            Assert.Null(_system.GetType().GetProperty("HostDispatch", Flags)!.GetValue(_system));
+            AssertReleased(true);
+            Assert.DoesNotContain(Messages, message => message.Contains("runtime_unloaded"));
+            if (failLog && failSimulator)
+                Assert.Equal(new Exception[] { logError, simulatorError }, Assert.IsType<AggregateException>(error).InnerExceptions);
+            else
+                Assert.Same(failLog ? logError : simulatorError, error);
+
+            failLog = false;
+            Unload();
+            Call(_system, "Dispose");
+            Assert.Equal(1, disposals);
+        }
+
+        internal void PrepareWorldRelease()
         {
             // Supply the remaining world services used by Unload on the native dispatch fixture.
             foreach (string name in new[] { "_vacatedTreeCells", "_changedNativeEntities", "_ashSites",
@@ -74,10 +151,18 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
                 .Invoke(_resources, [(Func<object?>)(() => Call(_runtime, "ReadAshGrowthObservation"))]);
             Assert.NotNull(observation);
             Assert.Same(observation, GetField(_runtime, "_ashGrowthObservation"));
+        }
 
-            if (unload) Call(_runtime, "Unload");
+        internal void CheckWorldRelease(bool unload)
+        {
+            if (unload) Unload();
             else Call(_runtime, "ClearPreparedWorldState");
 
+            AssertReleased(unload);
+        }
+
+        private void AssertReleased(bool unload)
+        {
             Assert.Equal(unload ? null : "original scorch", GetField(_runtime, "_savedScorch"));
             Assert.Equal(unload ? (int?)null : 42, GetField(_runtime, "_savedFirePhase"));
             Assert.Equal(-1L, GetField(_runtime, "_fireObservedRevision"));
