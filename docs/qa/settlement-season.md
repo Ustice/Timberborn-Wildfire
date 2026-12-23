@@ -5104,6 +5104,22 @@ in 31 of 440 resident observations. Neither run recorded an exposed
 resident. This checks dispatch and diagnostics during an active fire.
 It does not establish identical worker routes.
 
+#### December 22 · Repeating the warehouse reload
+
+The [warehouse replay](../../scripts/qa/season/README.md#warehouse-fire-on-a-shared-wheel)
+now saves the burning warehouse with `pulse-fire` and checks the remaining
+22 steps with `reload-fire`. The comparison passed on the original .164
+archives and a new run on Mac .223. On .223 we rebuilt the sensor circuit
+from the day 216 opening. The 31 street readings and the saved fire and
+air fields at 576 and 598 matched the .164 control.
+
+The .223 restart resumed at 57.3% power with 292 thousandths of a stroke
+saved. The sensor switched off at 593 and the fan finished with 898.
+Both branches went from four to ten logs delivered and ended at 89.8%
+of a Numbercruncher cycle. Tile or presence differed in 34 of 440
+resident observations after the save. Neither branch recorded a resident
+in hazardous air during those 22 steps.
+
 ### December 21 · Crossing fans on different shafts
 
 We replayed the [crossing tests](../../tests/Wildfire.Core.Tests/FireSimStepCoordinatorAirTests.cs)
