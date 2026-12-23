@@ -40,7 +40,7 @@ public sealed partial class TimberbornFireRuntime
         {
             // Both load reads still walk the full map. Start listening before
             // them so edits between the final audit and first tick are visible.
-            dependencies.Capture.TrackTerrain(true);
+            dependencies.Capture.BeginWorld();
             owned = saved is null
                 ? TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareInitial(grid, dependencies.Capture.CaptureDuringScope,
                     world => TimberbornNativeInitialAccounting.ComposeNew(world, factory.CurrentPreset.Parameters),
@@ -118,7 +118,7 @@ public sealed partial class TimberbornFireRuntime
         }
         catch (Exception failure)
         {
-            CleanupFailedPreparation(failure, () => dependencies.Capture.TrackTerrain(false), () => renderer?.Dispose(), () => system?.Dispose(),
+            CleanupFailedPreparation(failure, () => dependencies.Capture.ReleaseWorld(), () => renderer?.Dispose(), () => system?.Dispose(),
                 () => owned?.Dispose(), pulses.Detach);
             throw;
         }

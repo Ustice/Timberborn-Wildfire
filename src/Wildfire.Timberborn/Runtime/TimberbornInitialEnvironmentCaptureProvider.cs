@@ -78,15 +78,25 @@ public sealed partial class TimberbornInitialEnvironmentCaptureProvider
             && SettledFieldWorker.SupportsInstalledBuild();
     }
 
+    // A stopped listener still permits a full audit of the current world.
+    // Only world release invalidates even an unfinished read of the same grid.
+    internal void ReleaseWorld()
+    {
+        _lastTerrain = null;
+        _availableSoil = null;
+        _availableWater = null;
+        TrackTerrain(false);
+    }
+
     internal void TrackTerrain(bool enabled)
     {
+        _terrainVerified = false;
         _changes?.Dispose();
         _changes = enabled ? new(_terrain) : null;
         _soilLayout = enabled && _ownedMapSize is not null && _indexedSoil &&
             _columns.GetType() == typeof(IThreadSafeColumnTerrainMap).Assembly.GetType("Timberborn.TerrainSystem.ThreadSafeColumnTerrainMap")
             ? new() : null;
         _verifiedVoxels = enabled && _voxels is not null ? new() : null;
-        _terrainVerified = false;
     }
 
     // Formation, restore and independent save reads always walk every column.

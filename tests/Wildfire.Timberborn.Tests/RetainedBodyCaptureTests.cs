@@ -8,7 +8,7 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class RetainedBodyCaptureTests
 {
     [Fact]
-    public void EndingTerrainTrackingReleasesTheLastVerifiedProjection()
+    public void WorldReleaseDropsTheLastVerifiedProjection()
     {
         var fixture = new Fixture();
         fixture.CheckWorldRelease();
@@ -68,12 +68,11 @@ public sealed class RetainedBodyCaptureTests
         internal void CheckWorldRelease()
         {
             var type = _provider.GetType();
-            var track = type.GetMethod("TrackTerrain", Flags)!;
             var projection = type.GetField("_lastProjection", Flags)!;
-            track.Invoke(_provider, [true]);
+            type.GetMethod("BeginWorld", Flags)!.Invoke(_provider, null);
             type.GetMethod("Capture")!.Invoke(_provider, [new FireGrid(1, 1, 6)]);
             Assert.NotNull(projection.GetValue(_provider));
-            track.Invoke(_provider, [false]);
+            type.GetMethod("ReleaseWorld", Flags)!.Invoke(_provider, null);
             Assert.Null(projection.GetValue(_provider));
         }
 

@@ -9,15 +9,19 @@ namespace Wildfire.Timberborn.Runtime;
 public sealed partial class TimberbornInitialWorldProjectionProvider
 {
     private NativeProjection? _lastProjection;
-    internal void TrackTerrain(bool enabled)
+
+    internal void BeginWorld() => _environment.TrackTerrain(true);
+
+    internal void ReleaseWorld()
     {
+        _lastProjection = null;
+        _environment.ReleaseWorld();
 #if WILDFIRE_OBSERVE_CHANGES
-        if (!enabled) _changes.Dispose();
+        _changes.Dispose();
 #endif
 #if WILDFIRE_STREAM_PLANTS
-        if (!enabled) _stream.Dispose();
+        _stream.Dispose();
 #endif
-        _environment.TrackTerrain(enabled);
     }
 
     private NativeWorldRead ReadWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds, bool observeLifecycle,

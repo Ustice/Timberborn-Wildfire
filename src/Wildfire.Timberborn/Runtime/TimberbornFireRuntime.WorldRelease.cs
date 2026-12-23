@@ -41,7 +41,7 @@ public sealed partial class TimberbornFireRuntime
         _vacatedTreeCells.Clear();
         _changedNativeEntities.Clear();
         _ownedStructures = null;
-        cleanup.Attempt(() => _ownedDependencies?.Capture.TrackTerrain(false));
+        cleanup.Attempt(() => _ownedDependencies?.Capture.ReleaseWorld());
         cleanup.Attempt(() => _ownedSession?.Dispose());
         _ownedSession = null;
         _ownedDependencies = null;

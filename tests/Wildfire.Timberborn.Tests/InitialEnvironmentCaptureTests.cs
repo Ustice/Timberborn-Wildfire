@@ -20,12 +20,13 @@ public sealed class InitialEnvironmentCaptureTests
     }
 
     [Fact]
-    public void RestartedTerrainTrackingRejectsAnUnfinishedReadFromThePreviousWorld()
+    public void WorldReleaseRejectsAnUnfinishedTerrainReadFromThePreviousWorld()
     {
         var fixture = new NativeEnvironmentFixture();
         fixture.TrackTerrain(true);
         var abandoned = fixture.Capture();
-        fixture.TrackTerrain(false);
+        fixture.ReleaseWorld();
+        Assert.Empty(fixture.TerrainHandlers);
         fixture.TrackTerrain(true);
 
         var failed = Assert.Throws<TargetInvocationException>(() => fixture.VerifyCachedTerrain(abandoned));
@@ -383,6 +384,7 @@ internal sealed class NativeEnvironmentFixture
     }
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
     internal int TerrainColumnsRead => (int)_providerType.GetProperty("TerrainColumnsRead", Private)!.GetValue(_provider)!;
+    internal void ReleaseWorld() => _providerType.GetMethod("ReleaseWorld", Private)!.Invoke(_provider, null);
     internal void TrackTerrain(bool enabled) => _providerType.GetMethod("TrackTerrain", Private)!.Invoke(_provider, [enabled]);
     internal Delegate[] TerrainHandlers =>
         (_terrain.GetType().GetField("TerrainHeightChanged", Private)!.GetValue(_terrain) as Delegate)?.GetInvocationList() ?? [];
