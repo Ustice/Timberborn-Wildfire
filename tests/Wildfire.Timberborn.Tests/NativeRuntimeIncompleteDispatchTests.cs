@@ -50,6 +50,53 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
         Assert.Equal(1, f.Simulator.Swaps);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FailedCompletedTickListenerPreservesCauseAndBlocksBothDispatchPaths(bool explicitResource)
+    {
+        var f = new Fixture(synchronizationAlreadyComplete: true);
+        var cause = new IOException("failure while handling a completed fire tick");
+        f.OnCompleted(step =>
+        {
+            Assert.Equal(1u, step.Tick);
+            Assert.Equal(step.Tick, f.LastTick);
+            Assert.Equal(1, f.PositionReads);
+            Assert.False(f.Poisoned);
+            Assert.IsType<InvalidOperationException>(InnerFailure(f.SaveAdmission));
+            throw cause;
+        });
+
+        Assert.Same(cause, InnerFailure(explicitResource ? f.DispatchResource : f.Dispatch));
+        Assert.True(f.Poisoned);
+        Assert.IsType<InvalidOperationException>(InnerFailure(f.SaveAdmission));
+        Assert.IsType<InvalidOperationException>(InnerFailure(f.Dispatch));
+        Assert.IsType<InvalidOperationException>(InnerFailure(f.DispatchResource));
+        Assert.Equal(1, f.Simulator.Swaps);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FailedInputPreparationAllowsSavingAndRetry(bool explicitResource)
+    {
+        var f = new Fixture(synchronizationAlreadyComplete: true);
+        var cause = new IOException("failed before dispatch");
+        f.PrepareRepeatedInput();
+        f.Simulator.OnRegisterChange = () => throw cause;
+        Action dispatch = explicitResource ? f.DispatchResource : f.Dispatch;
+
+        Assert.Same(cause, InnerFailure(dispatch));
+        Assert.False(f.Poisoned);
+        Assert.Equal(0, f.Simulator.Swaps);
+        Assert.IsType<ArgumentNullException>(InnerFailure(f.SaveAdmission));
+
+        f.Simulator.OnRegisterChange = null;
+        dispatch();
+        Assert.Equal(1, f.Simulator.Swaps);
+        Assert.Equal(1, f.PositionReads);
+    }
+
     [Fact]
     public void RuntimeObservationalLogAfterReturnedFollowupsDoesNotPoisonNativeSaveAdmission()
     {
@@ -152,6 +199,8 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
             Set(_runtime, "_playerFireAlerts", New("Alerts.TimberbornPlayerFireAlertSink", notifications, log, 1u));
         }
 
+        internal void OnCompleted(Action<Wildfire.Core.GpuFireStepResult> listener) =>
+            _runtime.GetType().GetEvent("CompletedFireTick", Flags)!.GetAddMethod(true)!.Invoke(_runtime, [listener]);
         internal void Dispatch() => Call(_runtime, "DispatchFireUpdate",
             New("Runtime.TimberbornFireUpdate", ++_update, TimeSpan.FromSeconds(1)));
         internal uint? LastTick => (uint?)_system.GetType().GetProperty("LastTick")!.GetValue(_system);
