@@ -25,6 +25,7 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
     private EventInfo completed;
     private CoolingWatch cooling;
     private TrafficWatch traffic;
+    private SmokeStepWatch smoke;
     private bool observingPost;
 
     public void Load()
@@ -41,6 +42,7 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
         if (File.Exists(trafficMode))
             traffic = new TrafficWatch(entities, field,
                 File.ReadAllText(trafficMode) == "bypass" ? new TrafficBypass(navigation) : null);
+        if (SmokeSpeedWatch.IsRestart) smoke = new SmokeStepWatch(runtime);
         observingPost = File.Exists(Path.Combine(GroveDrill.Directory, "waterfalls-post"));
         update = typeof(TimberbornFireRuntime).GetField("_gameUpdateId", Private)
             ?? throw new MissingFieldException("Fire update counter unavailable");
@@ -54,6 +56,7 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
         steps.Add(((long)update.GetValue(runtime), step.Tick));
         windSamples?.Add((step.Tick, wind.CurrentWind.Normalized()));
         cooling?.Observe(step.Tick);
+        smoke?.Observe(step.Tick);
         gate.Observe(step.Tick);
         traffic?.Observe(step.Tick);
         if (idle.Active) idle.OnFireStep(step.Tick);

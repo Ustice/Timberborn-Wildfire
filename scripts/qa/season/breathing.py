@@ -7,7 +7,7 @@ from statistics import median
 from pathlib import Path
 from uuid import UUID
 
-from check import Reading, require
+from check import Reading, require, tick_samples
 from smoke_dose import audit_doses
 from proximity import classify
 from frames import intervals
@@ -86,12 +86,12 @@ def worker_rows(log, resumed, actor):
     for line in log.splitlines():
         # Projection verification disables stage tracing. The restart trial
         # has one choking adult, so dispatch totals identify each change.
-        if resumed and line.startswith("wildfire_timberborn_beaver_field_behavior_dispatched "):
+        if resumed and line.startswith(("wildfire_timberborn_beaver_field_behavior_dispatched ", "SMOKE_STEP ")):
             fields = dict(pair.split("=") for pair in line.split()[1:])
             counts = int(fields["smoke_choking_slowdowns_applied"]), int(fields["smoke_choking_slowdowns_recovered"])
             if counts != (applied, recovered):
                 if not applied:
-                    require(fields["tick"] == "609", "Unexpected first decision after the saved cooldown")
+                    require(fields["tick"] == "609" and counts == (1, 0), "Unexpected first decision after the saved cooldown")
                 require(counts in ((applied + 1, recovered), (applied, recovered + 1)), "Ambiguous smoke action")
                 target = .3 if counts[0] > applied else 1.2
                 applied, recovered = counts

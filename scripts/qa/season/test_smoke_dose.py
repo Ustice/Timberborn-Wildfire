@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 from uuid import UUID
 
-from smoke_dose import Checkpoint, check_saved_dose, checkpoint, doses
+from smoke_dose import Checkpoint, check_saved_dose, checkpoint, doses, readings
 
 
 def sample(tick):
@@ -21,6 +21,25 @@ def dispatch(tick):
 
 
 class SmokeDoseTests(unittest.TestCase):
+    def test_packaged_steps_are_complete_and_never_fill_gaps_in_diagnostic_logs(self):
+        def event(name, fields):
+            return name + " " + " ".join(f"{key}={value}" for key, value in fields.items())
+
+        fields = sample(608) | dispatch(608)
+        del fields["status"]
+        step = event("SMOKE_STEP", dict(fields, dispatcher_enabled="true", living_only="true"))
+        prefix = "wildfire_timberborn_beaver_field_"
+        diagnostic = (event(prefix + "exposure_sampled", sample(608)) + "\n" +
+                      event(prefix + "behavior_dispatched", dispatch(608)))
+        for log, player in ((step, True), (diagnostic, False)):
+            self.assertEqual(list(doses(*readings(log, 607, 608, player), 8)), [(608, 11)])
+            for broken in ("", log + "\n" + log, step + "\n" + diagnostic,
+                           step.replace("dispatcher_enabled=true", "dispatcher_enabled=false"),
+                           step.replace("living_only=true", "living_only=false"),
+                           diagnostic.replace("status=dispatched", "status=failed")):
+                with self.subTest(player=player, broken=broken), self.assertRaises(ValueError):
+                    readings(broken, 607, 608, player)
+
     def test_reload_starts_with_saved_dose_then_counts_only_new_decisions(self):
         rows = [dispatch(608), dict(dispatch(609), decisions_evaluated="4", decisions_skipped_cooldown="1",
                                     unsupported_decisions="1", smoke_exposed_samples="3", smoke_recovery_decays="1")]

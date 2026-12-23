@@ -1,10 +1,24 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import UUID
 
-from breathing import check_decay, check_recoveries, check_warnings, check_worker
+from breathing import check_decay, check_recoveries, check_warnings, check_worker, report_updates
 
 
 class WorkerSpeedTests(unittest.TestCase):
+    def test_timing_report_joins_stage_costs_to_the_complete_burn(self):
+        log = "\n".join(f"wildfire_timberborn_dispatch_completed tick={t} elapsed_ms=1\n"
+                        f"INCIDENT tick={t} flames=1\n"
+                        f"wildfire_stage_cost tick={t} capture_us=30 reread_us=10" for t in range(523, 983))
+        with TemporaryDirectory() as temp:
+            trial = Path(temp)
+            (trial / "frames.tsv").write_text(
+                "frequency\t1000\n1\t0\t0\t0\t0\n2\t5\t1\t0\t0\n3\t500\t460\t0\t0\n")
+            report_updates(trial, log)
+            with self.assertRaisesRegex(ValueError, "Incomplete wildfire_stage_cost"):
+                report_updates(trial, log.rsplit("\n", 1)[0])
+
     def test_only_choking_interrupts_a_fresh_fire_and_needs_its_own_binding(self):
         def event(tick, sent):
             return ("wildfire_timberborn_player_fire_alert_updated wildfire_timberborn_world_consequence_feedback_updated "
@@ -35,9 +49,11 @@ class WorkerSpeedTests(unittest.TestCase):
             return "\n".join(lines)
 
         log = replay(0)
-        for variant in (log, log.replace("worker=0.3", "worker=1", 1)):
+        player = log.replace("wildfire_timberborn_beaver_field_behavior_dispatched ", "SMOKE_STEP ")
+        for variant in (log, player, log.replace("worker=0.3", "worker=1", 1)):
             self.assertEqual(check_worker(variant, actor, resumed=True)[-1], (1.2, 122))
-        for broken in (replay(3), replay(1), log.replace("tick=609", "tick=608")):
+        for broken in (replay(3), replay(1), log.replace("tick=609", "tick=608"),
+                       player.replace("tick=609", "tick=608"), player.replace("bonus=0.3", "bonus=1.2", 1)):
             with self.assertRaises(ValueError):
                 check_worker(broken, actor, resumed=True)
 

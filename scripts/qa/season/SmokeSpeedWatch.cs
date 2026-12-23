@@ -18,6 +18,8 @@ public sealed class SmokeSpeedWatch(EntityRegistry entities) : ITickableSingleto
     private EntityComponent subject;
     private int elapsed;
 
+    internal static bool IsRestart => Guid.TryParse(ReadWatch(), out _);
+
     private static string ReadWatch()
     {
         string path = Path.Combine(GroveDrill.Directory, "watch-smoke-speed");

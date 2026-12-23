@@ -40,10 +40,10 @@ def audit(folder, previous):
     require(cargo(source) == cargo(opening), "Cargo changed on reload")
     log, frames = audit_day(folder, opening, 216, timing(folder), 607, 607)
     require("GROVE tick=" not in log and "wildfire_natural_ignition_result" not in log, "Repeated ignition")
-    check_worker(log, actor, resumed=True)
     closing = Reading(folder / "end.timber", 128).tick
     _, _, saves = audit_doses(folder, log, 607, closing)
     require(saves[607].records == prior.records and saves[607].adults == prior.adults, "Smoke history changed on reload")
+    check_worker(log, actor, resumed=True)
     if "wildfire_resident_projection " in log:
         print(audit_plan(log, 607, closing))
         print(audit_residents(log, 607, closing))

@@ -60,7 +60,7 @@ def doses(samples, dispatches, opening):
     balance = opening
     for sample, row in zip(samples, dispatches, strict=True):
         tick = int(row["tick"])
-        require(sample["tick"] == row["tick"] and sample["available"] == "true" and row["status"] == "dispatched"
+        require(sample["tick"] == row["tick"] and sample["available"] == "true"
                 and sample["skipped_bounded_sampling"] == sample["skipped_no_position_api"] == "0",
                 f"Missed resident observation at {tick}")
         current = {k: int(row[k]) for k in COUNTERS}
@@ -100,10 +100,24 @@ def check_saved_dose(previous, saved, sample, dispatch, expected):
             and saved.dose == expected, f"Saved smoke history mismatch at {tick}")
 
 
-def audit_doses(folder, log, start, end):
+def readings(log, start, end, player):
     prefix = "wildfire_timberborn_beaver_field_"
+    if player:
+        require(prefix + "behavior_dispatched " not in log and prefix + "exposure_sampled " not in log,
+                "Unexpected diagnostic trace in player trial")
+        steps = tick_samples(log, "SMOKE_STEP", start, end)
+        require(all(row["dispatcher_enabled"] == row["living_only"] == "true" for row in steps), "Expected active living-resident dispatcher")
+        return steps, steps
+
+    require("SMOKE_STEP " not in log, "Unexpected player trace in diagnostic trial")
     samples = tick_samples(log, prefix + "exposure_sampled", start, end)
     dispatches = tick_samples(log, prefix + "behavior_dispatched", start, end)
+    require(all(row["status"] == "dispatched" for row in dispatches), "Missed resident dispatch")
+    return samples, dispatches
+
+
+def audit_doses(folder, log, start, end):
+    samples, dispatches = readings(log, start, end, (folder / "player-package.json").exists())
     opening = checkpoint(folder / "opening.timber", start)
     balances = dict(doses(samples, dispatches, opening.dose))
     saves = {start: opening}
