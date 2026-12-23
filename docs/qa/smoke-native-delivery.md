@@ -8,6 +8,21 @@ A native toggle or bonus callback can throw after writing. The adapter records w
 
 Managed tests use the installed bonus implementation, worker tick and status events. They check non-compounding escalation, additive changes in both directions, recovery, missing actors, failed subscribers and teardown. A worker supplied without a Unity animator sets its speed before the expected missing-animator failure. Live observations separately verify the running game.
 
+## December 23 · Choking through a packaged restart
+
+Two disposable copies of the day 216 Iron Teeth [tainted grove](../../scripts/qa/season/README.md) reopened at fire step 607 on Mac Experimental 1.1.2.9. Both used the parent’s public .241 kit, including the exact compute and effects bundles. The native day fraction reopened one tick earlier. The saved Wildfire runtime and Warden cargo matched the parent.
+
+| Observation | Result |
+|---|---|
+| Saved worker | Choking, dose 8, last decision 606. Still 8 at step 608. First new dose at 609. |
+| Native bonus | 0.3 for 95 consecutive native readings, then 1.2 for 97. |
+| Worker multiplier | Native default 1.0 on the first reading, 0.3 for 94, then 1.2 for 97. |
+| Recovery | The penalty lifted at 664. The colony still held two units of dose at 707. The balance reached zero at 709. |
+
+The player omits routine dispatch logs. The original audit mistook a missing recovery event for a bonus mismatch. A private census independently reconciled the bonus against the saved actor and completed fire steps. The [packaged observer](../../scripts/qa/season/SmokeStepWatch.cs) now records the counters needed for that check only on the named worker restart. The older diagnostic replay still catches the [three-tick gap](settlement-season.md#reloading-at-step-607).
+
+The runs covered 376 dispatches and 7,653 resident observations each through dawn. All resident histories and Warden cargo matched at each checkpoint. At step 807 two new oaks at the same positions had different native identifiers across runs. The five simulation planes still matched at 807, 957 and dawn. The Warden delivered five more sprays and refilled to five by dawn. An offline replay through both .241 and .242 reproduced the first run’s actor histories and dispatch counters from the same observations. This checks the dispatcher independently of live movement and sampling. The colony never reached the 64-decision budget. Work output during the first native tick remains unmeasured.
+
 ## Historical evidence for the previous worker setter
 
 ## Actual native and runtime regression evidence
