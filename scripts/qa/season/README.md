@@ -523,17 +523,24 @@ the native save, including places that have drained. It ignores overflow
 and previous depth for this comparison. Full saturation of submerged
 fuel is specific to these quiet checkpoints.
 
-For this pinned colony the audit checks the submerged fuel and same-object
-dry top counts on days 452, 453 and 454. It finds new contacts by intersecting
-native water with the previous checkpoint's dry fuel. Each contact must keep
-its native owner and material slot. A previously dry floor directly above
-must also keep its dry fuel and slot if the water stops below it, even when
-the floor belongs to a different building.
+For this pinned colony, compare the native water at each dawn with the fuel
+that was above water at the preceding checkpoint. A fully saturated cell
+can still be above water. Each new contact must retain its native owner
+and material slot. If water stops below a previously dry floor, the floor
+must also stay dry and keep its slot, even on another building. The audit
+allows a crop that was already underwater to be replaced between saves.
 
-On Mac 0.1.0.241 badwater reached 65 dry platform cells and seven dry
-vertical power shaft cells on day 454. Of these 72 cells, 55 had dry fuel
-on another object directly above. Those 55 are separate from the 214 dry
-tops on the same object as the submerged fuel below them.
+On day 454 of the Mac .241 replay, badwater reached **81** additional fuel cells.
+
+| Moisture at day 453 | Newly submerged fuel | Report |
+| --- | --- | --- |
+| Dry | 65 platform cells and 7 vertical power shaft cells | `reached`, `changed` and map flag 8 |
+| Already damp or saturated | 5 platform cells and 4 triple floodgate cells | `damp_contacts` |
+
+Of the 72 dry cells, 55 had dry fuel on another object directly above.
+Those 55 are separate from the 214 dry tops on the same object as the
+submerged fuel below them. Six dam cells left the water, so the total
+submerged count rose from 296 to 371.
 
 The downloaded Mac 0.1.0.64 package completed 711 fire steps through
 the first badtide day on Experimental 1.1.2.9. The three saves contained

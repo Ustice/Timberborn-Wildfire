@@ -7,6 +7,7 @@ import sys
 import zipfile
 from collections import Counter
 from pathlib import Path
+from typing import NamedTuple
 from uuid import UUID
 
 from check import require
@@ -80,15 +81,32 @@ def contact_pairs(soaked, dry, area, identity):
     return {i for i in soaked if i + area in dry and identity(i) == identity(i + area)}
 
 
-def check_crossings(wet, soaked, dry, previous_dry, area):
-    # Derive contacts from native water, so disappearing fuel cannot hide a crossing.
-    reached = wet.keys() & previous_dry.keys()
-    for cell in reached:
-        require(soaked.get(cell) == previous_dry[cell], f"Lost or rebound submerged fuel at {cell}")
-        above = cell + area
-        if above in previous_dry and above not in wet:
-            require(dry.get(above) == previous_dry[above], f"Lost dry fuel above contact at {cell}")
-    return reached
+class FuelAboveWater(NamedTuple):
+    # Both groups are above native water. Fuel can retain moisture after the water leaves.
+    dry: dict[int, tuple[UUID, int]]
+    damp: dict[int, tuple[UUID, int]]
+
+
+def fuel_above_water(fuel, soaked, cells, material):
+    exposed = FuelAboveWater({}, {})
+    for i in fuel - soaked:
+        group = exposed.damp if cells[i] & 0x0c00 else exposed.dry
+        group[i] = material(i)
+    return exposed
+
+
+def check_crossings(wet, soaked, dry, previous, area):
+    def contacts(slots):
+        # Start with native water so disappearing fuel cannot hide a crossing.
+        reached = wet.keys() & slots.keys()
+        for cell in reached:
+            require(soaked.get(cell) == slots[cell], f"Lost or rebound submerged fuel at {cell}")
+            above = cell + area
+            if above in previous.dry and above not in wet:
+                require(dry.get(above) == previous.dry[above], f"Lost dry fuel above contact at {cell}")
+        return reached
+
+    return contacts(previous.dry), contacts(previous.damp)
 
 
 def tile_summary(wet, soaked, pairs, newly_wet):
@@ -101,7 +119,7 @@ def tile_summary(wet, soaked, pairs, newly_wet):
     return "".join(format(value, "x") for value in tiles)
 
 
-def summarize(file, reading, previous_dry):
+def summarize(file, reading, previous):
     with zipfile.ZipFile(file) as archive:
         world = json.loads(archive.read("world.json"))
     state = world["Singletons"]
@@ -121,9 +139,10 @@ def summarize(file, reading, previous_dry):
     def material(cell):
         return identity(cell), struct.unpack_from("<I", grid.slots, 4 * cell)[0]
 
-    dry = {i: material(i) for i in fuel if not (reading.cells[i] & 0xc00)}
-    pairs = contact_pairs(soaked, dry, 128 * 128, identity)
-    newly_wet = check_crossings(wet, {i: material(i) for i in soaked}, dry, previous_dry, 128 * 128)
+    exposed = fuel_above_water(fuel, soaked, reading.cells, material)
+    pairs = contact_pairs(soaked, exposed.dry, 128 * 128, identity)
+    submerged = {i: material(i) for i in soaked}
+    newly_wet, already_damp = check_crossings(wet, submerged, exposed.dry, previous, 128 * 128)
 
     names = {UUID(e["Id"]): e["Template"].split(".")[0] for e in world["Entities"]}
 
@@ -136,21 +155,23 @@ def summarize(file, reading, previous_dry):
     require((len(soaked), len(pairs)) == expected[reading.day],
             f"Unexpected day {reading.day} coverage: {len(soaked)} submerged, {len(pairs)} same-owner dry tops")
     reached = breakdown(newly_wet)
+    damp = breakdown(already_damp)
     if reading.day == 454:
         require(reached == {"Platform": 65, "VerticalPowerShaft": 7}, f"Unexpected dry-to-wet contacts: {reached}")
-        require(all(wet[i] == BADWATER for i in newly_wet), "Expected badwater at new contacts")
+        require(damp == {"Platform": 5, "TripleFloodgate": 4}, f"Unexpected damp fuel contacts: {damp}")
+        require(all(wet[i] == BADWATER for i in newly_wet | already_damp), "Expected badwater at new contacts")
 
-    result = dict(day=reading.day, water=len(wet), liquid=liquid, fuel=len(fuel), soaked=len(soaked), dry=len(dry),
+    result = dict(day=reading.day, water=len(wet), liquid=liquid, fuel=len(fuel), soaked=len(soaked), dry=len(exposed.dry),
                   split=len(pairs), changed=len(newly_wet), touched=breakdown(soaked), mixed=breakdown(pairs),
-                  reached=reached, map=tile_summary(wet, soaked, pairs, newly_wet))
-    return result, dry
+                  reached=reached, damp_contacts=damp, map=tile_summary(wet, soaked, pairs, newly_wet))
+    return result, exposed
 
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
     records, _, _ = audit(folder)
     summaries = []
-    prior = {}
+    prior = FuelAboveWater({}, {})
     for tag, reading in zip(("opening", "day-453", "end"), records):
         summary, prior = summarize(folder / (tag + ".timber"), reading, prior)
         summaries.append(summary)

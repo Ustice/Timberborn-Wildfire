@@ -1,7 +1,8 @@
 import struct
 import unittest
 
-from badtide import check_crossings, check_liquids, contact_pairs, coverage, tile_summary
+from badtide import (FuelAboveWater, check_crossings, check_liquids, contact_pairs,
+                     coverage, fuel_above_water, tile_summary)
 
 
 class CoverageTests(unittest.TestCase):
@@ -45,23 +46,40 @@ class CoverageTests(unittest.TestCase):
         # Cell 1 was already damp. Cell 2 is a different building above the new contact.
         soaked = {0: ("platform", 1), 1: ("wheel", 1)}
         dry = {2: ("warehouse", 3), 3: ("wheel", 2)}
-        self.assertEqual({0}, check_crossings({0: 9, 1: 9}, soaked, dry, previous, 2))
+        exposed = FuelAboveWater(previous, {1: ("wheel", 1)})
+        self.assertEqual(({0}, {1}), check_crossings({0: 9, 1: 9}, soaked, dry, exposed, 2))
+
+    def test_saturation_alone_does_not_mean_a_tile_was_under_water(self):
+        # Both lower tiles hold saturated fuel. Only the second was submerged.
+        slots = [("gate", 1), ("cattail", 1), ("platform", 1), ("path", 1)]
+        exposed = fuel_above_water(set(range(4)), {1}, [0x1c01, 0x1c01, 0x1401, 0x1001], slots.__getitem__)
+        submerged = {0: slots[0], 1: ("new plant", 1), 2: slots[2]}
+        wet = {i: 9 for i in submerged}
+        self.assertEqual((set(), {0, 2}), check_crossings(wet, submerged, {3: slots[3]}, exposed, 3))
+
+    def test_damp_support_keeps_its_owner_slot_and_the_dry_floor_above(self):
+        exposed = FuelAboveWater({1: ("path", 2)}, {0: ("gate", 1)})
+        for soaked in ({}, {0: ("other", 1)}, {0: ("gate", 2)}):
+            with self.subTest(soaked=soaked), self.assertRaisesRegex(ValueError, "submerged"):
+                check_crossings({0: 9}, soaked, exposed.dry, exposed, 1)
+        with self.assertRaisesRegex(ValueError, "above"):
+            check_crossings({0: 9}, exposed.damp, {}, exposed, 1)
 
     def test_water_reaching_both_layers_checks_both_slots_as_submerged(self):
         previous = {0: ("wheel", 1), 1: ("wheel", 2)}
-        self.assertEqual({0, 1}, check_crossings({0: 9, 1: 9}, previous, {}, previous, 1))
+        self.assertEqual(({0, 1}, set()), check_crossings({0: 9, 1: 9}, previous, {}, FuelAboveWater(previous, {}), 1))
 
     def test_crossing_rejects_missing_fuel_new_owner_or_new_slot(self):
         for soaked in ({}, {0: ("replacement", 1)}, {0: ("platform", 2)}):
             with self.subTest(soaked=soaked), self.assertRaisesRegex(ValueError, "submerged"):
-                check_crossings({0: 9}, soaked, {}, {0: ("platform", 1)}, 1)
+                check_crossings({0: 9}, soaked, {}, FuelAboveWater({0: ("platform", 1)}, {}), 1)
 
     def test_crossing_keeps_the_dry_floor_above_even_on_another_owner(self):
         soaked = {0: ("platform", 1)}
         previous = {**soaked, 1: ("warehouse", 3)}
         for dry in ({}, {1: ("warehouse", 2)}):
             with self.subTest(dry=dry), self.assertRaisesRegex(ValueError, "above"):
-                check_crossings({0: 9}, soaked, dry, previous, 1)
+                check_crossings({0: 9}, soaked, dry, FuelAboveWater(previous, {}), 1)
 
     def test_map_groups_only_after_checking_contacts_and_keeps_overlapping_flags(self):
         tile = tile_summary({0, 129, 2, 16383}, {0, 129, 2}, {0}, {129})
