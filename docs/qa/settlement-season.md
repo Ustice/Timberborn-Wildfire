@@ -5127,6 +5127,18 @@ of a Numbercruncher cycle. Tile or presence differed in 34 of 440
 resident observations after the save. Neither branch recorded a resident
 in hazardous air during those 22 steps.
 
+On December 23 the Mac .247 candidate matched all 33 dispatches and
+31 street readings from .223. The sensor again switched off at 593.
+After reloading step 576, all 22 remaining steps matched the uninterrupted
+fan and sensor readings. Residents differed in 46 of 440 tile or hazard
+readings. Neither branch recorded exposure after the save.
+
+The [reload check](../../scripts/qa/season/fan_reload.py) now compares
+the entire saved material record between branches of the same run.
+The .164, .223 and .247 pairs each matched at step 598. Changing one bit
+of the companion field in memory left fire and air unchanged and failed
+the new check.
+
 ### December 21 · Crossing fans on different shafts
 
 We replayed the [crossing tests](../../tests/Wildfire.Core.Tests/FireSimStepCoordinatorAirTests.cs)

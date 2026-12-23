@@ -2139,8 +2139,10 @@ The comparison requires a burning warehouse, an active sensor and a
 partly powered fan with a nonzero fraction saved. It checks every air
 cell along the fan, the street and bend hazards, the fire, sensor,
 power and credit on every remaining step. The clock, wind, final fields,
-wheel crew, deliveries and production must agree. Inspect worker exposure
-in each traffic report separately. Residents can take different paths.
+wheel crew, deliveries and production must agree. Both branches start
+from the same identities. The final `OWNED` records must match exactly,
+including material bindings, pending inputs and consequence history.
+Compare worker exposure separately. Residents can take different paths.
 
 #### A Smoke Fan on a Warden route
 

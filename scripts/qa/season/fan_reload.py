@@ -73,12 +73,14 @@ def compare_steps(original, resumed, tick):
 
 def closing(path, crew, final):
     require(saved_drive(path) == (final, crew), "Fan credit or wheel crew changed")
-    _, entities = world(path)
+    runtime, entities = world(path)
     check_wire(entities, True)
     machine, = (e for e in entities.values() if e["Template"] == "Numbercruncher.IronTeeth")
     progress = machine["Components"]["Manufactory"]["ProductionProgress"]
     delivered = stock(at(entities, "Dam.IronTeeth", 69, 57, 16)).get("Log", 0)
-    return delivered, progress
+    # Reading has verified the WF2 header and OWNED record. A restart of
+    # this short interval keeps the same physical owners and pending inputs.
+    return (delivered, progress), runtime["Snapshot"].splitlines()[1]
 
 
 def compare(base, restart):
@@ -106,7 +108,8 @@ def compare(base, restart):
             (left.time, left.phase, left.cells, left.air) == (right.time, right.phase, right.cells, right.air),
             "Final clock or fire fields changed")
     final = original.rows[-1]["credit"]
-    work, other = (closing(path, crew, final) for path in paths)
+    (work, material), (other, restored) = (closing(path, crew, final) for path in paths)
+    require(material == restored, "Saved material state changed after reload")
     require(work == other and work[0] > 0, "Construction or Numbercruncher progress changed")
     return dict(steps=len(resumed.steps), startCredit=credit, finalCredit=final, delivered=work[0], progress=work[1])
 
