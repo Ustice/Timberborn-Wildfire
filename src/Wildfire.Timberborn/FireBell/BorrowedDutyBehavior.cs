@@ -120,9 +120,9 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
         });
         return replaced;
     }
-    internal static bool HasReturnWater(Inventory inventory) => inventory.Enabled &&
-        inventory.AmountInStock(WardenEquipment.WaterId) == 1 && inventory.Stock.Sum(good => good.Amount) == 1 &&
-        inventory.HasUnreservedStock(WardenEquipment.Bucket);
+    internal static bool HasReturnWater(Inventory inventory) =>
+        inventory.Enabled && WardenEquipmentReturnStock.HasUnit(inventory);
+
     internal void Defer() => _retryAfterDay = _clock.PartialDayNumber + .1f / 24f;
     internal void Returned()
     {

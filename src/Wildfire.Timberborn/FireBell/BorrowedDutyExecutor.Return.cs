@@ -67,18 +67,12 @@ public sealed partial class BorrowedDutyExecutor
     private bool AtReturnStorage(Inventory inventory) =>
         _returnRoute.IsFinalAccess(BrigadeStorage.Entrances(inventory)) && _field.AtSafeEndpoint(ResponseOrigin, _returnRoute.End);
 
-    private bool ExactReturnReservation() => OwnReturnCapacity() && _reserver.StockReservation.Inventory is null;
-    private bool OwnReturnCapacity()
-    {
-        var reservation = _reserver.CapacityReservation;
-        return _returnInventory is not null && ReferenceEquals(reservation.Inventory, _returnInventory) &&
-            reservation.GoodAmount.GoodId == WardenEquipment.WaterId && reservation.GoodAmount.Amount == 1 &&
-            reservation.FixedAmount && !reservation.ConsumeGood;
-    }
     private void ReleaseReturnReservation()
     {
-        if (OwnReturnCapacity()) _reserver.UnreserveCapacity();
+        if (WardenEquipmentReturnStock.HasBucketReservation(_returnInventory, _reserver))
+            _reserver.UnreserveCapacity();
     }
+
     private ExecutorStatus TickReturn(float hours)
     {
         if (_mortal.Dead || _mortal.ShouldDie) return FinishReturn(dying: true);
@@ -122,7 +116,8 @@ public sealed partial class BorrowedDutyExecutor
                 RequireReturnOwner(expected);
                 _reserver.ReserveCapacity(expected, WardenEquipment.Bucket);
                 RequireReturnOwner(expected);
-                if (!ExactReturnReservation()) throw new InvalidOperationException("Borrowed return reservation changed during admission.");
+                if (!WardenEquipmentReturnStock.ExactCapacity(_returnInventory, _reserver))
+                    throw new InvalidOperationException("Borrowed return reservation changed during admission.");
                 reserved = true;
             });
             if (!reserved) return;
