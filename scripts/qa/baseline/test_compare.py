@@ -94,12 +94,20 @@ class FrameTests(unittest.TestCase):
         rows = [Interval(30, 0, 0, 0), Interval(25, 0, 5, 0), Interval(24, 5, 7, 0), Interval(21, 7, 7, 0)]
         self.assertEqual(scheduled_frames(rows), dict(n=2, over25=1, over25PerSecond=10))
 
+    def test_native_throughput_includes_idle_frames_and_uses_unrounded_elapsed_time(self):
+        # One multi-tick frame and a longer render-only interval.
+        series = groups([Interval(10, 0, 2, 0), Interval(30.4, 2, 2, 0)])
+        self.assertEqual(49.505, series["all"]["nativeTicksPerSecond"])
+        self.assertNotIn("nativeTicksPerSecond", series["ticks"])
+        self.assertNotIn("nativeTicksPerSecond", series["idle"])
+
     def test_speed_boundary_frame_belongs_to_the_old_speed(self):
         from compare import speed_groups
         groups = speed_groups([Interval(10, 0, 96, 0), Interval(30, 96, 96, 0),
                                Interval(20, 96, 192, 0), Interval(15, 192, 288, 0)])
         self.assertEqual([s["n"] for s in groups], [1, 2, 1])
         self.assertEqual([s["ticks"] for s in groups], [96, 96, 96])
+        self.assertEqual([s["nativeTicksPerSecond"] for s in groups], [9600, 1920, 6400])
         with self.assertRaisesRegex(ValueError, "Speed transition"):
             speed_groups([Interval(10, 0, 97, 0), Interval(10, 97, 192, 0), Interval(10, 192, 288, 0)])
 

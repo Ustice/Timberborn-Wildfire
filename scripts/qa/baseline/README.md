@@ -23,6 +23,13 @@ The fuel report groups intervals containing exactly one fire step by whether the
 
 Treat the difference as the cost of enabling this build in this colony. It includes the game's response to the mod, interactions with frame pacing and normal logging. It does not distinguish GPU work from CPU work or establish active-fire performance.
 
+The `all` summary and each complete speed segment report `nativeTicksPerSecond`.
+This divides completed Timberborn ticks by unrounded wall time, including frames
+with no ticks and frames with multiple ticks. Compare the same speed and source.
+At a capped speed, similar throughput can hide a difference in frame stalls.
+Check the frame percentiles and long frames alongside it. Subsets such as
+scheduled frames exclude elapsed time and therefore omit this rate.
+
 ## Normal speed on a private settlement
 
 Use a pre-Wildfire settlement without other mod dependencies. Set `WILDFIRE_BASELINE_SOURCE` to the original local save path and `WILDFIRE_BASELINE_SHA256` to its SHA-256 for both commands. The recorder only launches a disposable copy. Set the same compute and effect bundle overrides as above for the Wildfire run.

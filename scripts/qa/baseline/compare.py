@@ -97,6 +97,13 @@ def summarize(rows):
                 excess=round(sum(max(0, ms - 50) for ms in values), 1))
 
 
+def full_window(rows):
+    # Only a complete recording or speed segment includes every intervening frame.
+    result = summarize(rows)
+    result["nativeTicksPerSecond"] = round(1000 * result["ticks"] / math.fsum(r.ms for r in rows), 3)
+    return result
+
+
 def groups(rows):
     out = defaultdict(list)
     for row in rows:
@@ -120,7 +127,7 @@ def groups(rows):
         out[period].append(row)
         if row.opportunities:
             out[period + "Scheduled"].append(row)
-    return {key: summarize(group) for key, group in out.items()}
+    return {key: full_window(group) if key == "all" else summarize(group) for key, group in out.items()}
 
 
 def day_profile(rows):
@@ -504,7 +511,7 @@ def speed_groups(rows):
     for speed, group in enumerate(groups, 1):
         require(group and group[-1].last == speed * 96, "Speed transition crossed multiple ticks")
     return [dict(speed=speed, over25=sum(r.ms >= 25 for r in group), longFrames=long_frames(group),
-                 scheduledFrames=scheduled_frames(group), **summarize(group))
+                 scheduledFrames=scheduled_frames(group), **full_window(group))
             for speed, group in enumerate(groups, 1)]
 
 
@@ -547,7 +554,7 @@ def compare_local(control, wildfire):
                     paired=paired_ticks(a, b))
 
     def overview(rows):
-        return dict(all=summarize(rows), ticks=summarize([r for r in rows if r.ticks]))
+        return dict(all=full_window(rows), ticks=summarize([r for r in rows if r.ticks]))
 
     fuel = rebuild_counts(b, (wildfire / "game.log").read_text())
     if (wildfire / "local-trace").exists():
