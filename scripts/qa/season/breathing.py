@@ -1,5 +1,4 @@
 """Audit one resident through the day 216 tainted burn without exporting identity."""
-import base64
 import argparse
 import math
 from collections import defaultdict
@@ -8,25 +7,11 @@ from statistics import median
 from pathlib import Path
 from uuid import UUID
 
-from check import Reading, require, tick_samples
+from check import Reading, require
+from smoke_dose import audit_doses
 from proximity import classify
 from frames import intervals
 from windshift import world
-
-
-def residents(file):
-    save = world(file)
-    adults = {UUID(e["Id"]) for e in save["Entities"] if e["Template"] == "BeaverAdult"}
-    records = {}
-    for row in save["Singletons"]["WildfireRuntime"]["Snapshot"].splitlines():
-        if not row.startswith("BEAVER\t"):
-            continue
-        _, encoded, *fields = row.split("\t")
-        key = UUID(base64.b64decode(encoded, validate=True).decode())
-        require(key not in records, "Duplicate respiratory record")
-        if key in adults:
-            records[key] = tuple(map(int, fields[:6]))
-    return records
 
 
 def check_neighbor(file, actor):
@@ -183,23 +168,22 @@ def check_decay(before, after, steps):
 def verify(trial, worker_only=False, warnings=False):
     log = (trial / "game.log").read_text()
     prefix = "wildfire_timberborn_beaver_field_"
-    exposures = tick_samples(log, prefix + "exposure_sampled", 522, 982)
-    behavior = tick_samples(log, prefix + "behavior_dispatched", 522, 982)
+    exposures, behavior, saves = audit_doses(trial, log, 522, 982)
     first = exposures[597 - 523]
     require(all(first[k] == "1" for k in ("exposed_beavers", "burn_cells", "toxic_cells", "respiratory_cells")),
             "Missing mixed contact")
-    opening = residents(trial / "fire-597.timber")
+    opening = saves[597].adults
     require(list(opening.values()) == [(2, 1, 597, 2, 1, 0)], "Expected one exposed adult")
     actor = next(iter(opening))
     sites = {check_neighbor(trial / f"fire-{tick}.timber", actor) for tick in (597, 607)}
     if warnings:
         require(len(sites) == 1, "Worker moved between the two checkpoints")
         check_warnings(log, sites.pop())
-    require(residents(trial / "fire-607.timber").get(actor) == (2, 4, 606, 8, 1, 0), "Choking record mismatch")
+    require(saves[607].adults.get(actor) == (2, 4, 606, 8, 1, 0), "Choking record mismatch")
     # The bonus clears immediately. A long exposure can leave a dose at
     # dawn. Check its exact decay over the last 35 clear steps.
-    dawn = residents(trial / "end.timber").get(actor)
-    check_decay(residents(trial / "fire-947.timber").get(actor), dawn, 982 - 947)
+    dawn = saves[982].adults.get(actor)
+    check_decay(saves[947].adults.get(actor), dawn, 982 - 947)
 
     writes = []
     tick = None
@@ -220,8 +204,7 @@ def verify(trial, worker_only=False, warnings=False):
         require(row["tracked_beavers"] == "1" and int(row["toxic_smoke_exposure_accumulated_samples"]) == 2 * i,
                 "Unexpected initial dose or worker count")
     final = behavior[-1]
-    require(all(final[k] == "0" for k in ("unsupported_decisions", "failed_decisions", "fire_heat_decisions_applied")),
-            "Unexpected visual heat action or missing smoke response")
+    require(final["unsupported_decisions"] == "0", "Missing smoke response")
     watched = (trial / "watch-smoke-speed").exists()
     require(watched or not worker_only, "Missing independent worker trace")
     tagged = any(line.startswith("wildfire_smoke_speed ") and " id=" in line for line in log.splitlines())

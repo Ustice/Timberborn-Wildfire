@@ -24,6 +24,14 @@ def require(ok, why):
         raise ValueError(why)
 
 
+def owned_field(lines, size):
+    require(lines[0] == "WF\t2" and lines[1].startswith("OWNED\t"), "Expected owned material")
+    raw = base64.b64decode(lines[1].split("\t")[1], validate=True)
+    envelope, version, w, h, d, tick, seed = struct.unpack_from("<7I", raw)
+    require((envelope, version, w, h, d) == (4, 1, size, size, 33), "Unexpected field")
+    return raw, tick, seed
+
+
 class Reading:
     def __init__(self, file, size=50):
         self.path = file
@@ -32,11 +40,8 @@ class Reading:
         state = world["Singletons"]
         runtime = state["WildfireRuntime"]
         lines = runtime["Snapshot"].splitlines()
-        require(lines[0] == "WF\t2" and lines[1].startswith("OWNED\t"), "Expected owned material")
-        raw = base64.b64decode(lines[1].split("\t")[1], validate=True)
-        envelope, version, w, h, d, self.tick, self.seed = struct.unpack_from("<7I", raw)
-        require((envelope, version, w, h, d) == (4, 1, size, size, 33), "Unexpected field")
-        count = w * h * d
+        raw, self.tick, self.seed = owned_field(lines, size)
+        count = size * size * 33
         require(all(struct.unpack_from("<I", raw, offset)[0] == count for offset in (100, 104 + count*2)),
                 "Incorrect number of cells")
         self.cells = struct.unpack_from(f"<{count}H", raw, 104)
