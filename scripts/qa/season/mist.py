@@ -524,10 +524,12 @@ def compare(left, right):
             result = results[(trial/"mist").read_text()]
             lines = audit_traffic(trial)
             result["observed"] = passages(lines, ticks, count)
-            # Skip the opening field. The tower surveys from east to west.
-            samples = mist_samples((trial/"game.log").read_text())[1:]
-            risks = [list(map(int, s["road"].split(","))) for s in samples]
-            result["entries"], result["exposure"] = street_exposure(lines, ticks, MIST_ROAD[::-1], risks)
+            # The east-to-west survey before dosing supplies the prior
+            # field for the first move, even if no traffic was recorded yet.
+            samples = mist_samples((trial/"game.log").read_text())
+            opening, *risks = [list(map(int, s["road"].split(","))) for s in samples]
+            result["entries"], result["exposure"] = street_exposure(
+                lines, ticks, MIST_ROAD[::-1], risks, opening=opening)
             if "inTransit" in result:
                 result["arrivals"] = hauling_legs(lines, ticks)
     return results

@@ -40,11 +40,14 @@ def windows(rows, direction):
                for t in range(1, len(rows) - width + 1))
 
 
-def street_exposure(lines, ticks, tiles, risks):
+def street_exposure(lines, ticks, tiles, risks, *, opening=None):
     """Reconcile every outdoor hazard sample with the independent street survey."""
-    require(len(ticks) == len(risks) and all(len(row) == len(tiles) for row in risks),
+    require(ticks and len(ticks) == len(risks) and all(len(row) == len(tiles) for row in risks),
             "Missing street readings")
     danger = {(tick, tile): value >= 2 for tick, row in zip(ticks, risks) for tile, value in zip(tiles, row)}
+    if opening is not None:
+        require(len(opening) == len(tiles), "Incomplete opening street survey")
+        danger.update({(ticks[0] - 1, tile): value >= 2 for tile, value in zip(tiles, opening)})
     last = {}
     exposed = set()
     existing = new = recovered = 0
@@ -57,6 +60,8 @@ def street_exposure(lines, ticks, tiles, risks):
         if (tick, tile) not in danger:
             continue
         require((site in DANGER) == danger[tick, tile], "Traffic disagrees with street hazard")
+        if tick < ticks[0]:  # Check the opening survey without counting it.
+            continue
         previous = danger.get((tick - 1, tile))
         if previous is not None:
             require(prior == "-" or (prior in DANGER) == previous, "Traffic disagrees with prior street hazard")

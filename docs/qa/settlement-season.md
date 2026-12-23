@@ -5645,14 +5645,18 @@ Both crews delivered twelve logs.
 | Residents exposed to contaminated smoke | 2 | 3 |
 | Exposed samples / street samples | 10/37 | 16/39 |
 | Moved from clear ground into existing smoke | 4 | 6 |
-| Moved from clear ground as smoke appeared | 1 | 1 |
+| Moved from clear ground as smoke appeared | 2 | 3 |
 | Smoke appeared on the same tile | 0 | 0 |
 | Already exposed at the previous sample | 4 | 7 |
-| Previous position or survey unavailable | 1 | 2 |
+| Previous position or survey unavailable | 0 | 0 |
 
 All moves into existing smoke occurred during deliveries. The staffed
-run had one more such move outside the surveyed street. When a worker
-moved and smoke appeared between readings, we cannot tell which came first.
+run had one more such move outside the surveyed street.
+
+The survey just before the first plume showed six clear tiles. At the
+next reading a carrier had moved onto a smoky tile in each run. An ash
+gatherer had also moved onto one in the sensor run. When a worker moved
+and smoke appeared between readings, we cannot tell which came first.
 
 In each of the three archived Mac .158 Iron Teeth
 [warehouse fires](../../scripts/qa/season/README.md#warehouse-fire-on-a-shared-wheel),

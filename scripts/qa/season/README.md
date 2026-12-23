@@ -1699,7 +1699,10 @@ exposed `residents` and explain the remaining hazardous samples.
 `sameTile` means the last sample placed that resident on the same tile
 when it was clear. `continuing` means the resident was already in danger,
 even if they moved. `unknown` covers a missing previous survey or outdoor
-position, including the opening sample and exits from buildings.
+position, including exits from buildings. The tower’s survey just before
+dosing supplies the previous field for the first step. We exclude that
+survey from the totals. If the trial started without a previous resident
+position, the first exposure still counts as `unknown`.
 
 Add `existing`, `new`, `sameTile`, `continuing` and `unknown` once each
 to count all hazardous samples, including heat and flames. The

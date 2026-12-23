@@ -95,3 +95,19 @@ class TrafficTests(unittest.TestCase):
         entries, exposure = street_exposure(lines, [10, 11], ["1,3,4"], [[2], [2]])
         self.assertEqual(entries, dict(existing=0, new=0, recovered=0))
         self.assertEqual(exposure, dict(residents=2, sameTile=0, continuing=1, unknown=2))
+
+    def test_opening_survey_explains_first_move_without_adding_an_exposed_sample(self):
+        road = ["1,3,4", "2,3,4", "3,3,4"]
+        lines = [
+            "10\t0\t1,3,4\tClear\t-",
+            "10\t1\t2,3,4\tSmoke\t-",
+            "11\t0\t3,3,4\tHeat\tClear",
+            "11\t1\t2,3,4\tClear\tSmoke",
+        ]
+        entries, exposure = street_exposure(lines, [11], road, [[0, 0, 3]], opening=[0, 2, 0])
+        self.assertEqual(entries, dict(existing=0, new=1, recovered=0))
+        self.assertEqual(exposure, dict(residents=1, sameTile=0, continuing=0, unknown=0))
+        with self.assertRaisesRegex(ValueError, "prior street hazard"):
+            street_exposure(lines, [11], road, [[0, 0, 3]], opening=[0, 2, 3])
+        with self.assertRaisesRegex(ValueError, "disagrees with street hazard"):
+            street_exposure(lines, [11], road, [[0, 0, 3]], opening=[3, 2, 0])
