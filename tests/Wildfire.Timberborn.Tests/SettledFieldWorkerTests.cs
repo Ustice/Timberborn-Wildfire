@@ -26,7 +26,11 @@ public sealed class SettledFieldWorkerTests
         }, out long duration);
         Assert.Null(fields);
         Assert.Equal(1, checks);
+#if WILDFIRE_TEST_PLAYER
+        Assert.Equal(0, duration);
+#else
         Assert.True(duration >= 0);
+#endif
     }
 
     [Fact]
