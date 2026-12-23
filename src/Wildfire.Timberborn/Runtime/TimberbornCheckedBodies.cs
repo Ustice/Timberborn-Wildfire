@@ -21,8 +21,26 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private BindingChecks? _priorBindings;
         private BindingChecks? _joined;
 
-        internal BindingChecks? CheckCurrent(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection) =>
+        internal void CheckCurrent(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection) =>
             _joined = provider.CheckBindings(projection, Pairing);
+
+        internal bool TryRecordBinding(TimberbornInitialWorldProjectionProvider provider, int index)
+        {
+#if WILDFIRE_STREAM_PLANTS
+            // The notification experiment must visit every subscription.
+            return false;
+#else
+            var match = _joined?.Accepted(index) ?? BindingMatch.None;
+            if (!MatchesBinding(provider, _bodies[index], match)) return false;
+            Record(null, match);
+            return true;
+#endif
+        }
+
+        internal void ConfirmRegistry(NativeProjection projection)
+        {
+            if (_joined is not null) projection.CheckedRegistry = _joined.Registry;
+        }
 
         // A late change to a harvest or store can reject the layout after
         // both workers have already checked the other owners. Reuse those
@@ -91,13 +109,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         // A missed simple binding must go through ordinary admission. Serial
         // plant checks can still use the standing plant's saved template.
-        internal bool MatchesBinding(TimberbornInitialWorldProjectionProvider provider, BodyCheck check, BindingMatch match)
+        private bool MatchesBinding(TimberbornInitialWorldProjectionProvider provider, BodyCheck check, BindingMatch match)
         {
 #if WILDFIRE_VERIFY_PROJECTION
             if (match == BindingMatch.Simple)
             {
-                if (!check.Identity.Matches(provider._entities, out var spec) ||
-                    !provider.MatchesBody(check.Entity, check.Block, check.Facts, spec))
+                if (!provider.MatchesLiveBody(check))
                     throw new InvalidOperationException("Parallel simple body differs from the complete native reading.");
                 CheckedSimple++;
             }

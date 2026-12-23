@@ -54,7 +54,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             long before = Stopwatch.GetTimestamp();
             var previous = projection;
             projection = projection is not null && established && projection.History.Matches(wasOwned)
-                ? ValidateProjection(projection, allowRefresh: true, out refreshed, prefix) : null;
+                ? RefreshProjection(projection, prefix, out refreshed) : null;
             if (projection is null)
             {
                 _reusedBodyCaptures = _freshBodyCaptures = refreshed = 0;
@@ -105,7 +105,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             int confirmed = 0;
             if (pure && !(mixed ? VerifyMixedCapture(current, prefix, out confirmed) : SameMembers(current)))
                 throw new InvalidOperationException("Native membership or body facts changed during material planning.");
-            if (audit && ValidateProjection(current, allowRefresh: false, out _) is null)
+            if (audit && !AuditProjection(current))
                 throw new InvalidOperationException("Full native audit failed after material planning.");
 #if WILDFIRE_STREAM_PLANTS
             if (current.Reusable && observeLifecycle && _guard is NativeResourceCoordinator { DispatchCapture: not null })
@@ -183,12 +183,32 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal TimberbornInitialCaptureExclusion? Reason => Identity.Reason;
     }
 
+    // A final audit must read every identity and body again. Even a valid
+    // stock or growth refresh would change the inputs of the staged plan.
+    private bool AuditProjection(NativeProjection current)
+    {
+        if (!SameMembers(current) || !CheckOtherEntities(current)) return false;
+        foreach (int index in current.ReadOrder)
+            if (!MatchesLiveBody(current.Bodies[index])) return false;
+        return SameMembers(current);
+    }
+
+    private bool MatchesLiveBody(BodyCheck body) =>
+        body.Identity.Matches(_entities, out var specId) &&
+        MatchesBody(body.Entity, body.Block, body.Facts, specId);
+
+    // Captured checks for excluded entities, water sources and non-blocks.
+    private static bool CheckOtherEntities(NativeProjection projection)
+    {
+        foreach (var check in projection.Checks)
+            if (!check()) return false;
+        return true;
+    }
+
     private bool VerifyMixedCapture(NativeProjection current, CheckedBodies? walk, out int confirmed)
     {
         confirmed = 0;
-        if (!SameMembers(current)) return false;
-        foreach (var check in current.Checks)
-            if (!check()) return false;
+        if (!SameMembers(current) || !CheckOtherEntities(current)) return false;
         // The sealed planner only reads the captured facts. As on a wholly
         // matched walk, an unchanged member list preserves the bindings resolved
         // in this scope. A facts-only cache hit still needs the registry check.
@@ -202,8 +222,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 confirmed++;
                 continue;
             }
-            if (!identity.Matches(_entities, out var specId) ||
-                !MatchesBody(body.Entity, body.Block, body.Facts, specId)) return false;
+            if (!MatchesLiveBody(body)) return false;
         }
         return SameMembers(current);
     }
@@ -225,9 +244,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return MatchesBody(check.Entity, check.Block, check.Facts, specId);
     }
 
-    // Before planning a delivery or growth change can replace just the affected readings.
-    // During planning any change, including another delivery, must invalidate the plan.
-    private NativeProjection? ValidateProjection(NativeProjection projection, bool allowRefresh, out int refreshed, CheckedBodies? prefix = null)
+    // Only the initial walk can replace readings. A missed check leaves
+    // the verified prefix available for a full capture in this same scope.
+    private NativeProjection? RefreshProjection(NativeProjection projection, CheckedBodies? prefix, out int refreshed)
     {
         refreshed = 0;
         if (!SameMembers(projection))
@@ -236,45 +255,30 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             prefix?.CheckBeforeRebuild(this, projection);
             return null;
         }
-        foreach (var check in projection.Checks)
-            if (!check()) return null;
+        if (!CheckOtherEntities(projection)) return null;
 
-        var bindings = prefix?.CheckCurrent(this, projection);
+        prefix?.CheckCurrent(this, projection);
         BodyCheck[]? checks = null;
         List<TimberbornInitialWorldCapture.BodyRefresh>? changes = null;
         // Walk related native objects together. Refreshes still address the
         // canonical Guid ordering used by the world and its declarations.
         foreach (int i in projection.ReadOrder)
         {
+            if (prefix?.TryRecordBinding(this, i) == true) continue;
+
             var check = projection.Bodies[i];
-            var prior = check.Facts;
-#if !WILDFIRE_STREAM_PLANTS
-            // The separate notification experiment must still visit each subscription.
-            var match = bindings?.Accepted(i) ?? BindingMatch.None;
-            if (prefix is not null && prefix.MatchesBinding(this, check, match))
-            {
-                prefix.Record(null, match);
-                continue;
-            }
-#endif
-            // Only a guarded update can borrow the exact instance spelling.
-            // Restore, independent audits and new entities read Unity directly.
-            if (!check.Identity.Matches(_entities, out var specId, prefix, prior.Body.SpecId)) return null;
-            var block = check.Block;
-            if (prefix is null ? MatchesBody(check.Entity, block, prior, specId)
+            if (!check.Identity.Matches(_entities, out var specId, prefix, check.Facts.Body.SpecId)) return null;
+            if (prefix is null ? MatchesBody(check.Entity, check.Block, check.Facts, specId)
                 : MatchesRetainedBody(check, i, specId, rechecking: false))
             {
                 prefix?.Record(null);
                 continue;
             }
-            // An unowned remnant needs the stock admission test again. For an
-            // owned one RefreshBodies distinguishes partial and final pickups.
-            if (!allowRefresh || check.UnownedRemnant ||
-                !prior.Geometry.Matches(block.Blocks, block.Placement, projection.World.Grid)) return null;
-            var facts = CaptureBodyFacts(check.Entity, block, projection.World.Grid, out _, specId);
-            if (!check.Identity.Matches(_entities) || !MatchesBody(check.Entity, block, facts)) return null;
-            (checks ??= (BodyCheck[])projection.Bodies.Clone())[i] = check with { Facts = facts };
-            (changes ??= new()).Add(new(i, facts.Body, facts.Declarations));
+
+            var updated = RefreshBody(check, projection.World.Grid, specId);
+            if (updated is null) return null;
+            (checks ??= (BodyCheck[])projection.Bodies.Clone())[i] = updated;
+            (changes ??= new()).Add(new(i, updated.Facts.Body, updated.Facts.Declarations));
             prefix?.Record(checks);
         }
         if (!SameMembers(projection))
@@ -284,13 +288,24 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
         // Every slot passed either a registered binding check or a live
         // identity check. A refresh replaces facts only, never identities.
-        if (bindings is not null) projection.CheckedRegistry = bindings.Registry;
+        prefix?.ConfirmRegistry(projection);
         if (changes is null) return projection;
         if (changes.Count > 1) changes.Sort(static (a, b) => a.Index.CompareTo(b.Index));
         var world = projection.World.RefreshBodies(changes);
         if (world is null) return null;
         refreshed = changes.Count;
         return projection with { World = world, Bodies = checks! };
+    }
+
+    private BodyCheck? RefreshBody(BodyCheck check, FireGrid grid, string? specId)
+    {
+        // An unowned remnant needs the stock admission test again. For an
+        // owned one RefreshBodies distinguishes partial and final pickups.
+        var block = check.Block;
+        if (check.UnownedRemnant || !check.Facts.Geometry.Matches(block.Blocks, block.Placement, grid)) return null;
+        var facts = CaptureBodyFacts(check.Entity, block, grid, out _, specId);
+        if (!check.Identity.Matches(_entities) || !MatchesBody(check.Entity, block, facts)) return null;
+        return check with { Facts = facts };
     }
 
     private bool SameMembers(NativeProjection projection) => projection.Entities.Matches(_entities.Entities);
