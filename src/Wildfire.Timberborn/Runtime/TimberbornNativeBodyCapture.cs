@@ -8,8 +8,6 @@ namespace Wildfire.Timberborn.Runtime;
 public sealed partial class TimberbornInitialWorldProjectionProvider
 {
     private readonly ConditionalWeakTable<EntityComponent, CapturedNativeBody> _capturedBodies = new();
-    private int _reusedBodyCaptures;
-    private int _freshBodyCaptures;
 
     private CapturedNativeBody CaptureBodyFacts(EntityComponent entity, BlockObject block, FireGrid grid) =>
         CaptureBodyFacts(entity, block, grid, out _);
@@ -24,7 +22,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             MatchesBody(entity, block, previous, observedName))
         {
             matched = true;
-            _reusedBodyCaptures++;
             return previous;
         }
         var geometry = new NativeFootprintKey(block.Blocks, block.Placement, grid);
@@ -38,7 +35,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             PlantBindings.Observe(entity, body, inventories),
             SimpleBodyBindings.Observe(entity, body, inventories));
         matched = false;
-        _freshBodyCaptures++;
         _capturedBodies.Remove(entity);
         _capturedBodies.Add(entity, captured);
         return captured;
