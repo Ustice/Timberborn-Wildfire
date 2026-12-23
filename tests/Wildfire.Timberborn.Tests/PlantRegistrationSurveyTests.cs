@@ -32,6 +32,22 @@ public sealed class PlantRegistrationSurveyTests
     }
 
     [Fact]
+    public void SuspendedFootprintsStillCountEvenWhenActiveOwnersNoLongerOverlap()
+    {
+        var survey = new PlantRegistrationSurvey();
+        var damage = NewLedger();
+        var pine = Plant("pine", "Pine", 0, 1);
+        var oak = Plant("oak", "Oak", 1, 2);
+        damage.RegisterTargets(Grid, [pine, oak]);
+        Assert.True(damage.SuspendTarget(oak.TargetKey));
+
+        Assert.Equal(0, damage.LastRegistrationSummary.OverlappingCellCount);
+        Assert.Equal(new TimberbornTreeBurnTargetRegistrationSummary(2, 3), survey.Read(damage).Trees);
+        Assert.True(damage.RemoveTarget(oak.TargetKey));
+        Assert.Equal(new TimberbornTreeBurnTargetRegistrationSummary(1, 2), survey.Read(damage).Trees);
+    }
+
+    [Fact]
     public void AReplacementSettlementCannotInheritPlantCounts()
     {
         var survey = new PlantRegistrationSurvey();
