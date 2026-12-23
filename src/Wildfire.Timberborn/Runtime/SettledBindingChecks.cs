@@ -25,13 +25,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
     }
 
-    private int _checkedTogether;
-    private long _plantDuration;
-
     private enum BindingMatch : byte { None, Plant, StandingTree, Simple }
 
     private sealed record BindingChecks(bool[] Managed, BindingMatch[] Live, NativeRegistryRevision Registry)
     {
+#if WILDFIRE_STEP_MESSAGES
+        internal int Inspected { get; set; }
+        internal long WorkerTicks { get; set; }
+#endif
         internal BindingMatch Accepted(int index) => Managed[index] ? Live[index] : BindingMatch.None;
     }
 
@@ -110,9 +111,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         long other = 0;
         int first = SettledFieldWorker.ReadAlongside(() => ReadRange(0, split),
             () => second = SettledFieldWorker.ReadAlongside(() => ReadRange(split, count),
-                ReadLive, out other), out _plantDuration);
-        _plantDuration = Math.Max(_plantDuration, other);
-        _checkedTogether = first + second;
+                ReadLive, out other), out long elapsed);
+#if WILDFIRE_STEP_MESSAGES
+        result.WorkerTicks = Math.Max(elapsed, other);
+        result.Inspected = first + second;
+#endif
         return result;
 #endif
     }

@@ -90,6 +90,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal BodyCheck[] PreviousOrder => _bodies;
         internal int Retained { get; private set; }
         internal int Rechecked { get; private set; }
+#if WILDFIRE_STEP_MESSAGES
+        internal BindingChecks? WorkerRead => _joined ?? _priorBindings;
+#endif
         internal int PairedPlants { get; private set; }
         internal int CheckedTrees { get; private set; }
         internal int ConfirmedNames { get; private set; }

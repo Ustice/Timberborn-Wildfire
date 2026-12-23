@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
 using Wildfire.Core;
@@ -24,13 +23,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private NativeWorldRead ReadWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds, bool observeLifecycle,
         TimberbornFloodContact? preview = null)
     {
-        long started = Stopwatch.GetTimestamp();
-#if WILDFIRE_VERIFY_PROJECTION
-        long componentChecks = NativeListSnapshot<object>.VerifiedHits;
-        long memberChecks = NativeListSnapshot<EntityComponent>.VerifiedHits;
+#if WILDFIRE_STEP_MESSAGES
+        var trace = new NativeCaptureTrace(this, observeLifecycle);
+#else
+        const NativeCaptureTrace? trace = null;
 #endif
-        _checkedTogether = 0;
-        _plantDuration = 0;
         var projection = _lastProjection;
         bool established = projection is not null && projection.World.Grid == grid;
         // Never retain an unverified read after a failed capture. A miss before planning is a
@@ -46,10 +43,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // Reuse the published ordering instead of indexing the entire settlement.
         var wasOwned = OwnedHistoryAssociation.OwnerLookup(historicalIds);
         CapturedBodies? captured = null;
-        long checkedTicks = 0;
         void CheckBodies()
         {
-            long before = Stopwatch.GetTimestamp();
+            trace?.BeginBodyCheck();
             var previous = projection;
             projection = projection is not null && established && projection.History.Matches(wasOwned)
                 ? RefreshProjection(projection, prefix, out refreshed) : null;
@@ -59,28 +55,23 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 if (previous is not null) prefix?.BeforeFallback(this, previous);
                 captured = CaptureBodies(grid, wasOwned, prefix);
             }
-            checkedTicks = Stopwatch.GetTimestamp() - before;
+            trace?.EndBodyCheck();
         }
 
         var environment = observeLifecycle
             ? _environment.CaptureAlongside(grid, prefix is not null ? CheckBodies : null, preview)
             : _environment.CaptureFullTerrain(grid);
         if (prefix is null) CheckBodies();
-        // Charge only non-overlapping field time to the environment. The
-        // separate worker measurement is nested in the capture interval.
-        long environmentAt = Stopwatch.GetTimestamp() - checkedTicks;
+        trace?.EndEnvironment();
         bool reused = projection is not null;
         var current = projection ?? captured!.Project(environment);
-        int retained = prefix?.Retained ?? 0;
         var world = reused ? current.World.WithEnvironment(environment) : current.World;
-        long bodiesAt = Stopwatch.GetTimestamp();
+        trace?.EndCapture(current, prefix, captured, refreshed);
         // Only admitted owners can authorize the short final check. Reading
         // an excluded remnant (even twice) says nothing about those owners.
         bool mixed = established && captured is { Reusable: true, MatchedCount: > 0 };
-        bool compared = false;
 #if WILDFIRE_VERIFY_PROJECTION
-        compared = reused;
-        if ((reused || mixed || retained > 0) && !world.SameReadings(CaptureBodies(grid, new HashSet<Guid>(historicalIds).Contains).Project(environment).World))
+        if ((reused || mixed || prefix?.Retained > 0) && !world.SameReadings(CaptureBodies(grid, new HashSet<Guid>(historicalIds).Contains).Project(environment).World))
             throw new InvalidOperationException("Reused native projection differs from a full capture.");
 #endif
         return new(world, () => Finish(false), reused || mixed ? () => Finish(true) : null,
@@ -88,7 +79,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         void Finish(bool pure)
         {
-            long verificationStarted = Stopwatch.GetTimestamp();
+            trace?.BeginVerification();
             bool audit = !pure;
 #if WILDFIRE_VERIFY_PROJECTION
             audit = true;
@@ -96,7 +87,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (pure) _environment.VerifyCachedTerrain(environment);
             if (audit) _environment.RequireUnchanged(environment);
             _environment.ReleaseRead(environment);
-            long environmentVerifiedAt = Stopwatch.GetTimestamp();
+            trace?.EndTerrainCheck();
             int confirmed = 0;
             if (pure && !(mixed ? VerifyMixedCapture(current, prefix, out confirmed) : SameMembers(current)))
                 throw new InvalidOperationException("Native membership or body facts changed during material planning.");
@@ -108,24 +99,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             else _stream.Dispose();
 #endif
             if (current.Reusable) _lastProjection = current;
-            if (TimberbornStepLog.Enabled)
-            {
-                int admitted = current.Bodies.Length;
-                int reusedBodies = captured?.MatchedCount ?? admitted - refreshed;
-                int freshBodies = admitted - reusedBodies;
-                double ms = 1000d / Stopwatch.Frequency;
-                LastCaptureProfile = FormattableString.Invariant($"native_projection_reused={reused} native_pure_plan={pure} native_mixed_plan={pure && mixed} native_full_audit={audit} native_projection_compared={compared} native_terrain_columns_read={_environment.TerrainColumnsRead} native_voxel_image={pure && _environment.ComparedVoxelImage} native_surface_indices={_environment.ReusedSurfaceIndices} native_soil_geometry_reused={_environment.ReusedSoilGeometry} native_water_geometry_reused={_environment.ReusedWaterGeometry} native_field_worker_ms={_environment.FieldWorkerTicks * ms:F3} native_environment_ms={(environmentAt - started) * ms:F3} native_bodies_ms={(bodiesAt - environmentAt) * ms:F3} native_admitted_bodies={admitted} native_bodies_reused={reusedBodies} native_bodies_built={freshBodies} native_refreshed_bodies={refreshed} native_checked_prefix={retained} native_rechecked_bodies={prefix?.Rechecked ?? 0} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} plant_parallel={_checkedTogether} plant_worker_ms={_plantDuration * ms:F3} checked_trees={prefix?.CheckedTrees ?? 0} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} native_environment_verify_ms={(environmentVerifiedAt - verificationStarted) * ms:F3} native_bodies_verify_ms={(Stopwatch.GetTimestamp() - environmentVerifiedAt) * ms:F3}");
-#if WILDFIRE_VERIFY_PROJECTION
-                LastCaptureProfile += $" checked_simple={prefix?.CheckedSimple ?? 0} checked_fallbacks={prefix?.VerifiedFallbacks ?? 0} checked_component_lists={NativeListSnapshot<object>.VerifiedHits - componentChecks} checked_entity_lists={NativeListSnapshot<EntityComponent>.VerifiedHits - memberChecks}";
-#endif
-#if WILDFIRE_MEMBERSHIP_PROBE
-                if (observeLifecycle && _guard is NativeResourceCoordinator { DispatchCapture: not null })
-                    LastCaptureProfile += Membership.Compare(current.Bodies);
-#endif
-#if WILDFIRE_STREAM_PLANTS
-                LastCaptureProfile += $" streamed_plants={_stream.Reused} notified_plants={_stream.Notified} inspected_plants={_stream.Inspected} rechecked_streamed_plants={_stream.RecheckedHits}";
-#endif
-            }
+            trace?.Publish(pure, mixed, audit, confirmed);
         }
     }
 
