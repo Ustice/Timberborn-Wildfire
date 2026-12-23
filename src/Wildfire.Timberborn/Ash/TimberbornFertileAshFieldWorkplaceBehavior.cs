@@ -10,6 +10,7 @@ using Timberborn.WorkSystem;
 using Timberborn.EntitySystem;
 using UnityEngine;
 using Wildfire.Core;
+using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.Ash;
 
@@ -34,13 +35,10 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         _block = GetComponent<BlockObject>();
     }
 
-    // With a berry or other native priority let Timberborn offer its jobs
-    // first. It releases immediately if no native gathering is possible.
     public void Update()
     {
-        var position = AshHarvestGoods.Order(_prioritizer) == GatheringPriority.PlantsFirst
-            ? RoutinePosition.BeforeIdle : RoutinePosition.First;
-        TimberbornWorkplaceBehaviors.PlaceRoutine(_workplace, this, position);
+        WorkplaceJobOrder.PlaceAsh(_workplace, this, AshHarvestGoods.Order(_prioritizer));
+
         // A full ash bin yields to the plant search, which may raise its
         // own warning even when ash is in range. Keep plant jobs available.
         if (_inventory is { Enabled: true, IsFull: true }) _noWork?.DeactivateStatus();

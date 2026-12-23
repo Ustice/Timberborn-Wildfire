@@ -90,7 +90,7 @@ This catalog lists Wildfire calls into Timberborn native APIs that are currently
 
 ### Let workplaces offer jobs in priority order
 
-Timberborn accepts the first job a worker can take. Wildfire reads the private `Workplace._workplaceBehaviors` list through [TimberbornWorkplaceList](../../src/Wildfire.Timberborn/Compatibility/TimberbornWorkplaceList.cs). A [Fire Bell offer](../../src/Wildfire.Timberborn/FireBell/BorrowedDutyWorkplaceOrder.cs) temporarily goes first. When a Gatherer Flag prioritizes a plant, [ash collection](../../src/Wildfire.Timberborn/Compatibility/TimberbornWorkplaceBehaviors.cs) goes after ordinary gathering and before idle. The harvest executor already uses [CharacterAnimator](../../src/Wildfire.Timberborn/Ash/AshHarvestExecutor.cs) directly for the picking motion.
+Timberborn accepts the first job a worker can take. Wildfire reads the private `Workplace._workplaceBehaviors` list through [TimberbornWorkplaceList](../../src/Wildfire.Timberborn/Compatibility/TimberbornWorkplaceList.cs). A [Fire Bell offer](../../src/Wildfire.Timberborn/FireBell/BorrowedDutyWorkplaceBehavior.cs) temporarily goes first. When a Gatherer Flag prioritizes a plant, [ash collection](../../src/Wildfire.Timberborn/FireResponse/WorkplaceJobOrder.cs) goes after ordinary gathering and before idle. The harvest executor already uses [CharacterAnimator](../../src/Wildfire.Timberborn/Ash/AshHarvestExecutor.cs) directly for the picking motion.
 
 A public API for ordering offers relative to native jobs would let mods give a time-limited offer first refusal, then restore its previous position while preserving other mods’ changes.
 

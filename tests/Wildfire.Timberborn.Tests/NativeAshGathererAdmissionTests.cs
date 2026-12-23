@@ -108,9 +108,11 @@ public sealed class NativeAshGathererAdmissionTests
     }
 
     [Theory]
-    [InlineData("Folktails")]
-    [InlineData("IronTeeth")]
-    public void PlantPriorityOffersAshAfterGatheringButBeforeTheIdleWalk(string faction)
+    [InlineData("Folktails", true)]
+    [InlineData("Folktails", false)]
+    [InlineData("IronTeeth", true)]
+    [InlineData("IronTeeth", false)]
+    public void PlantPriorityOffersAshAfterGatheringButBeforeTheIdleWalk(string faction, bool bellUpdatesFirst)
     {
         var f = new Fixture(faction);
         f.Call(f.Remover, "GetAllowedGoods");
@@ -150,19 +152,24 @@ public sealed class NativeAshGathererAdmissionTests
 
         // If the worker declines a brigade call, the newly selected job
         // must get the next chance on this same decision.
+        void UpdateJobs()
+        {
+            if (bellUpdatesFirst) f.Call(offer, "Update");
+            f.Call(routine, "Update");
+            if (!bellUpdatesFirst) f.Call(offer, "Update");
+        }
+
         bell.Ringing = true;
-        f.Call(offer, "Update");
         foreach (var priority in new[] { "Berries", "Fertile ash", "Berries" })
         {
             f.Call(dropdown, "SetValue", priority);
-            f.Call(routine, "Update");
+            UpdateJobs();
             var expected = priority == "Berries" ? new[] { offer, gather, routine, idle } : new[] { offer, routine, gather, idle };
             Assert.Equal(expected, list.Cast<object>());
 
             // Repeated updates must leave a native iterator valid.
             var cursor = list.GetEnumerator();
-            f.Call(offer, "Update");
-            f.Call(routine, "Update");
+            UpdateJobs();
             Assert.True(cursor.MoveNext());
         }
         bell.Ringing = false;
@@ -174,9 +181,8 @@ public sealed class NativeAshGathererAdmissionTests
         list.Remove(offer);
         list.Insert(1, offer);
         bell.Ringing = true;
-        f.Call(offer, "Update");
         f.Call(dropdown, "SetValue", "Contaminated ash");
-        f.Call(routine, "Update");
+        UpdateJobs();
         Assert.Equal(new[] { offer, routine, gather, idle }, list.Cast<object>());
         bell.Ringing = false;
         f.Call(offer, "Update");

@@ -6,6 +6,7 @@ using Wildfire.Timberborn.FireResponse;
 using Timberborn.Metrics;
 using Timberborn.WorkSystem;
 using UnityEngine;
+using Wildfire.Timberborn.Ash;
 using Wildfire.Timberborn.Compatibility;
 using Wildfire.Timberborn.FireBell;
 using static Wildfire.Research.NativeBench;
@@ -65,7 +66,7 @@ internal static class WorkBench
                 Require(calls.SequenceEqual(expected), "Wrong offer order: " + string.Join(",", calls));
             }
             Check("idle");
-            TimberbornWorkplaceBehaviors.PlaceRoutine(workplace, field, RoutinePosition.First);
+            WorkplaceJobOrder.PlaceFertilizer(workplace, field);
             Check("field");
             order.Promote(workplace, bell);
             bell.Accept = false;
@@ -80,11 +81,11 @@ internal static class WorkBench
             // native offers decline, the flag can still pick up loose ash.
             field.Accept = true;
             bell.Accept = false;
-            TimberbornWorkplaceBehaviors.PlaceRoutine(workplace, field, RoutinePosition.BeforeIdle);
+            WorkplaceJobOrder.PlaceAsh(workplace, field, GatheringPriority.PlantsFirst);
             Check("idle");
             idle.Accept = false;
             Check("idle", "bell", "field");
-            TimberbornWorkplaceBehaviors.PlaceRoutine(workplace, field, RoutinePosition.First);
+            WorkplaceJobOrder.PlaceAsh(workplace, field, GatheringPriority.FertileAsh);
             Check("field");
             CheckReordering(workplace, bell, field, idle);
             Debug.Log("BENCH native worker accepted bell, fell through on refusal and restored normal order");

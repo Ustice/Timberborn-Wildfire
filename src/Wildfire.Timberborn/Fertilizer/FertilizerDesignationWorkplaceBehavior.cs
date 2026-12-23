@@ -11,8 +11,8 @@ using Timberborn.TimeSystem;
 using Timberborn.EntitySystem;
 using UnityEngine;
 using Wildfire.Core;
-using Wildfire.Timberborn.Compatibility;
 using Wildfire.Timberborn.Tools;
+using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.Fertilizer;
 
@@ -52,7 +52,8 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
     internal IReadOnlyList<int> LocalPlots(FireGrid grid) =>
         _area is null ? Array.Empty<int>() : _plots.InRange(grid, _area.GetRange());
 
-    public void Update() => TimberbornWorkplaceBehaviors.PlaceRoutine(_workplace, this, RoutinePosition.First);
+    public void Update() => WorkplaceJobOrder.PlaceFertilizer(_workplace, this);
+
     public override Decision Decide(BehaviorAgent agent)
     {
         if (Orders.Count == 0 || _clock.PartialDayNumber < _nextSearchDay ||
