@@ -148,16 +148,25 @@ public sealed class NativeAshGathererAdmissionTests
             Assert.Equal(expected, list.Cast<object>());
         }
 
-        // Switching from ash to berries during a fire must leave the brigade
-        // in front, then put ash behind native gathering when the alarm ends.
+        // If the worker declines a brigade call, the newly selected job
+        // must get the next chance on this same decision.
         bell.Ringing = true;
         f.Call(offer, "Update");
-        f.Call(dropdown, "SetValue", "Berries");
-        f.Call(routine, "Update");
-        Assert.Equal(new[] { offer, routine, gather, idle }, list.Cast<object>());
+        foreach (var priority in new[] { "Berries", "Fertile ash", "Berries" })
+        {
+            f.Call(dropdown, "SetValue", priority);
+            f.Call(routine, "Update");
+            var expected = priority == "Berries" ? new[] { offer, gather, routine, idle } : new[] { offer, routine, gather, idle };
+            Assert.Equal(expected, list.Cast<object>());
+
+            // Repeated updates must leave a native iterator valid.
+            var cursor = list.GetEnumerator();
+            f.Call(offer, "Update");
+            f.Call(routine, "Update");
+            Assert.True(cursor.MoveNext());
+        }
         bell.Ringing = false;
         f.Call(offer, "Update");
-        f.Call(routine, "Update");
         Assert.Equal(new[] { offer, gather, routine, idle }, list.Cast<object>());
     }
 
