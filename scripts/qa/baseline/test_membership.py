@@ -1,6 +1,6 @@
 import unittest
 
-from compare import membership
+from material_report import membership
 
 
 FIRST = dict(member_seed="True", member_count=8, member_created=0, member_deleted=0, member_added=0,

@@ -1,6 +1,8 @@
 import unittest
 
-from compare import FireClock, Interval, rebuild_counts, verify_dispatches
+from dispatch import verify_dispatches
+from frame_clock import FireClock, Interval
+from material_report import rebuild_counts
 
 
 def dispatch(tick, duration):

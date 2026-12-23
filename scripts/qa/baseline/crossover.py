@@ -9,7 +9,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from statistics import median
 
-from compare import FireClock, audit_trial, require
+from compare import audit_trial
+from frame_clock import FireClock
+from recording import require
 from frame_windows import read
 
 

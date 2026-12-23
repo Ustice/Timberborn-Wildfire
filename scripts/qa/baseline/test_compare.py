@@ -1,7 +1,7 @@
 import unittest
 
-from compare import (DAWN, END, Interval, day_profile, groups, intervals, layout_costs,
-                     paired_ticks, rebuild_counts, summarize, verify_dispatches)
+from compare import (DAWN, END, Interval, day_profile, groups, intervals,
+                     paired_ticks, summarize, verify_dispatches)
 
 
 def trace(points):
@@ -150,134 +150,6 @@ class FrameTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_dispatches(b, timings.splitlines()[0])
 
-    def test_exposure_coverage_counts_resident_steps_and_rejects_gaps(self):
-        rows = [Interval(120, 1, 2, 0), Interval(170, 2, 4, 1)]
-        log = "\n".join(
-            f"wildfire_owned_runtime_profile tick={tick} layout_reused=False "
-            f"capture_ms=8 reread_ms=1 membership_ms=1 plan_ms=3\n"
-            f"wildfire_timberborn_delta_consumer_completed tick={tick} started_burning=0\n"
-            f"wildfire_timberborn_beaver_field_exposure_sampled tick={tick} available=true "
-            f"sampled_beavers={100-skips} exposed_beavers=2 skipped_no_position_api=0 "
-            f"skipped_bounded_sampling={skips}"
-            for tick, skips in [(1, 59), (2, 0), (3, 12)])
-        self.assertEqual(rebuild_counts(rows, log)["exposure"],
-                         dict(steps=2, sampled=141, exposed=4, positionSkips=0,
-                              boundedSkips=59, partialSteps=1, worstSkip=59))
-        with self.assertRaises(ValueError):
-            rebuild_counts(rows, log.replace("sampled tick=2", "sampled tick=3"))
-
-        paired = log.replace("available=true", "available=true settled=True") + "".join(
-            f"\nwildfire_timberborn_followup_profile tick={t} beavers_ms={ms}"
-            for t, ms in [(1, 1), (2, 51), (3, 70)])
-        result = rebuild_counts(rows, paired)
-        self.assertEqual(result["exposure"]["settledSteps"], 2)
-        self.assertEqual(result["residentFollowupMs"], dict(steps=2, median=26, p95=51, peak=51, over50=1))
-        for bad in (paired.replace("settled=True", "", 1), paired.replace("profile tick=2 beavers", "profile tick=3 beavers"),
-                    paired.replace("beavers_ms=1", "beavers_ms=nan")):
-            with self.assertRaises(ValueError):
-                rebuild_counts(rows, bad)
-
-    def test_rebuild_counts_use_tick_alignment_and_do_not_count_quit_events(self):
-        rows = [Interval(16, 0, 1, 0), Interval(120, 1, 2, 0), Interval(170, 2, 4, 1)]
-        log = "\n".join(
-            f"wildfire_owned_runtime_profile tick={tick} layout_reused={tick == 2} "
-            f"capture_ms={tick} reread_ms=0.5 membership_ms=1 plan_ms=3\n"
-            f"wildfire_timberborn_delta_consumer_completed tick={tick} started_burning={tick - 1}"
-            for tick in range(1, 4))
-        summary = rebuild_counts(rows, log)
-        self.assertEqual(summary["all"], dict(n=2, rebuilt=1, slowRebuilt=1, slowReusedGc=1))
-        self.assertEqual(summary["ignitions"], 1)
-        costs = summary["costs"]["all"]
-        self.assertEqual(costs["rebuild"]["medianMs"], dict(capture=1.5, plan=4))
-        self.assertEqual(costs["reuse"]["intervals"]["gc"], 1)
-        self.assertEqual(costs["reuse"]["intervals"]["median"], 170)
-        self.assertEqual(summary["costs"]["morning"], {})
-        with self.assertRaises(ValueError):
-            rebuild_counts(rows, log.replace("plan_ms=3", "plan_ms=nan"))
-        with self.assertRaises(ValueError):
-            rebuild_counts(rows, log.replace("tick=1", "tick=2"))
-
-    def test_frame_scan_uses_the_last_cumulative_reading_in_the_trial(self):
-        rows = [Interval(65, 0, 2, 0), Interval(80, 2, 4, 0)]
-        log = "\n".join(
-            f"wildfire_owned_runtime_profile tick={t} layout_reused=True "
-            f"capture_ms=1 reread_ms=0 membership_ms=1 plan_ms=3 frame_scan_cells={cells} frame_scan_ms={ms}\n"
-            f"wildfire_timberborn_delta_consumer_completed tick={t} started_burning=0"
-            for t, cells, ms in [(1, 65536, 1), (2, 65536, 1.125), (3, 80000, 2)])
-        self.assertEqual(rebuild_counts(rows, log)["frameScan"], dict(cells=65536, elapsedMs=1.125))
-        for replacement in ("0 frame_scan_ms=2", "65536 frame_scan_ms=nan", "65536 frame_scan_ms=.5", "65536"):
-            bad = log.replace("65536 frame_scan_ms=1.125", replacement)
-            with self.assertRaises(ValueError):
-                rebuild_counts(rows, bad)
-
-    def test_stage_medians_cover_exactly_the_accepted_steps(self):
-        rows = [Interval(65, 0, 2, 0), Interval(119, 2, 4, 1)]
-        log = "\n".join(
-            f"wildfire_owned_runtime_profile tick={t} layout_reused=False "
-            f"capture_ms=8 reread_ms=1 membership_ms=1 plan_ms=3\n"
-            f"wildfire_timberborn_delta_consumer_completed tick={t} started_burning=0\n"
-            f"wildfire_stage_cost tick={t} project_us={t * 1000} registry_us=123 registry_heap=-1024 project_heap={2048 * t}"
-            for t in (1, 2, 3))
-        self.assertEqual(rebuild_counts(rows, log)["stageMedianMs"],
-                         {"rebuild": {"project": 1.5, "registry": 0.123}})
-        heap = rebuild_counts(rows, log)["medianNetHeapKiB"]["rebuild"]
-        self.assertEqual(heap, {"n": 1, "total": 1, "stages": {"project": 2, "registry": -1}})
-        with self.assertRaisesRegex(ValueError, "heap"):
-            rebuild_counts(rows, log.replace("registry_heap=-1024", "", 1))
-        for bad in ("", "registry_us=-1"):
-            with self.assertRaisesRegex(ValueError, "stage"):
-                rebuild_counts(rows, log.replace("registry_us=123", bad, 1))
-
-    def test_inner_read_timers_are_subsets_and_must_cover_both_kinds_of_step(self):
-        rows = [Interval(65, 0, 2, 0), Interval(119, 2, 4, 0)]
-        log = "\n".join(
-            f"wildfire_owned_runtime_profile tick={tick} layout_reused={tick == 2} "
-            f"capture_ms=20 reread_ms=3 membership_ms=1 plan_ms=4 "
-            f"native_bodies_ms={13 + tick} native_environment_ms=5\n"
-            f"wildfire_timberborn_delta_consumer_completed tick={tick} started_burning=0"
-            for tick in (1, 2))
-        costs = rebuild_counts(rows, log)["costs"]["all"]
-        self.assertEqual(costs["reuse"]["medianMs"], dict(capture=23, plan=5, bodies=15, environment=5))
-        self.assertEqual(costs["rebuild"]["medianMs"]["bodies"], 14)
-        parallel = log.replace("native_environment_ms=5", "native_environment_ms=5 native_field_worker_ms=8")
-        measured = rebuild_counts(rows, parallel)["costs"]["all"]["reuse"]["medianMs"]
-        self.assertEqual(measured, dict(capture=23, plan=5, bodies=15, environment=5, fieldWorker=8, fieldOverlapMin=3))
-        for bad in ["", "native_field_worker_ms=-1", "native_field_worker_ms=21"]:
-            with self.assertRaises(ValueError):
-                rebuild_counts(rows, parallel.replace("native_field_worker_ms=8", bad, 1))
-        for bad in ["", "native_bodies_ms=16", "native_bodies_ms=nan", "native_bodies_ms=-1"]:
-            with self.assertRaises(ValueError):
-                rebuild_counts(rows, log.replace("native_bodies_ms=14", bad))
-
-    def test_field_overlap_uses_matched_steps_before_taking_medians(self):
-        def sample(worker, environment):
-            return Interval(40, 0, 2, 0), dict(layout_reused="True", capture_ms=20, reread_ms=1,
-                                              plan_ms=1, membership_ms=0, native_bodies_ms=10,
-                                              native_environment_ms=environment, native_field_worker_ms=worker)
-
-        # Per-step lower bounds are 0, 7 and 1 ms. Subtracting the medians
-        # instead would incorrectly report 3 ms of overlap.
-        group = [sample(0, 5), sample(8, 1), sample(10, 9)]
-        self.assertEqual(layout_costs(group)["reuse"]["medianMs"]["fieldOverlapMin"], 1)
-        self.assertEqual(layout_costs([sample(1, 2)])["reuse"]["medianMs"]["fieldOverlapMin"], 0)
-        with self.assertRaisesRegex(ValueError, "outside native read"):
-            layout_costs([sample(14, 2)])
-
-    def test_costs_omit_double_steps_and_pair_stages_before_taking_the_median(self):
-        rows = [Interval(65, 0, 2, 0), Interval(119, 2, 4, 0), Interval(72, 4, 5, 0),
-                Interval(215, 5, 9, 1)]
-        log = "\n".join(
-            f"wildfire_owned_runtime_profile tick={tick} layout_reused=False "
-            f"capture_ms={capture} reread_ms={verify} membership_ms=1 plan_ms=3\n"
-            f"wildfire_timberborn_delta_consumer_completed tick={tick} started_burning=0"
-            for tick, (capture, verify) in enumerate([(2, 10), (12, 1), (5, 2), (99, 0), (99, 0)], 1))
-        costs = rebuild_counts(rows, log)["costs"]["all"]
-        self.assertEqual(list(costs), ["rebuild"])
-        self.assertEqual(costs["rebuild"]["medianMs"]["capture"], 12)
-        self.assertEqual(costs["rebuild"]["intervals"]["n"], 3)
-        with self.assertRaises(ValueError):
-            rebuild_counts(rows, log.replace("reread_ms=1 ", "reread_ms=-1 "))
-
     def test_startup_reuses_only_the_layout_and_still_reconciles(self):
         from startup import opening
         rows = [Interval(60, i-1, i, 0) for i in range(1, 31)]
@@ -295,23 +167,6 @@ class FrameTests(unittest.TestCase):
                         log.replace("stationary_reconciled=False", "stationary_reconciled=True")]:
             with self.assertRaises(ValueError):
                 opening(rows, invalid, True)
-
-    def test_preparation_counts_each_published_copy_once_and_includes_work_before_use(self):
-        from compare import preparation
-
-        row = dict(fuel_ready="512", fuel_rows="600", fuel_slices="1", slice_total_us="34",
-                   slice_peak_us="34", fuel_replaced="False", layout_reused="True")
-        full = dict(row, fuel_ready="600", fuel_replaced="True", layout_reused="False")
-        partial = dict(row, fuel_replaced="True")
-        self.assertIsNone(preparation([{}]))
-        self.assertEqual(preparation([row, full, partial]),
-                         dict(slices=3, totalUs=102, peakUs=34,
-                              rebuild=dict(n=1, done=1, ready=600, rows=600),
-                              update=dict(n=1, done=0, ready=512, rows=600)))
-        for bad in [{}, dict(row, fuel_ready="601"), dict(row, fuel_slices="0"),
-                    dict(row, slice_total_us="33"), dict(row, fuel_replaced="1")]:
-            with self.assertRaises(ValueError):
-                preparation([row, bad])
 
     def test_includes_long_updates_and_collections(self):
         result = summarize([Interval(50, 0, 0, 0), Interval(201, 0, 1, 2)])

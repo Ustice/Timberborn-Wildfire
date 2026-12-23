@@ -1,0 +1,89 @@
+"""Translate native ticks to fire steps and summarize the recorded frame intervals."""
+import math
+import statistics
+from dataclasses import dataclass
+
+from recording import require
+
+DAWN, SHIFT, END = 417, 512, 1185
+
+
+@dataclass(frozen=True)
+class FireClock:
+    # Count steps relative to the start of this recording. Saved step numbers
+    # only enter when matching the log. One phase unit is 0.2 game seconds.
+    saved_step: int = 0
+    phase: int = 0
+
+    def steps(self, tick, period=5):
+        return (tick * 3 + self.phase) // period
+
+    def due_tick(self, step, period=5):
+        return (step * period - self.phase + 2) // 3
+
+
+@dataclass(frozen=True)
+class Interval:
+    ms: float
+    first: int
+    last: int
+    collections: int
+    period: int = 5  # native ticks per three fire steps
+    fire: FireClock = FireClock()
+
+    @property
+    def ticks(self):
+        return self.last - self.first
+
+    @property
+    def step(self):
+        return self.fire.steps(self.last, self.period)
+
+    @property
+    def opportunities(self):
+        return self.step - self.fire.steps(self.first, self.period)
+
+
+def intervals(trace, end=END, period=5, *, local=False, fire=FireClock()):
+    require(period in (5, 6), "Unknown fire cadence")
+    header, *lines = trace.splitlines()
+    label, rate = header.split("\t")
+    frequency = int(rate)
+    require(label == "frequency" and frequency > 0 and len(lines) > 1, "Empty or invalid trace")
+    frames = [tuple(map(int, line.split("\t"))) for line in lines]
+    require(frames[0][2:4] == (0, 0) and frames[-2][2] < end <= frames[-1][2], "Misaligned endpoints")
+    result = []
+    for frame, stamp, tick, clock, work, gc in frames:
+        require(work in (0, 1) and abs(clock - tick) <= 1, "Clock and settled tick disagree")
+        if not local:
+            require(work == int((clock + 351) % 768 < SHIFT), "Unexpected native work schedule")
+    for previous, current in zip(frames, frames[1:]):
+        count, stamp, tick, clock, _, gc = current
+        require(count == previous[0] + 1 and stamp > previous[1] and tick >= previous[2]
+                and clock >= previous[3] and gc >= previous[5], "Frame or tick discontinuity")
+        result.append(Interval((stamp - previous[1]) * 1000 / frequency, previous[2], tick, gc - previous[5], period, fire))
+    return result
+
+
+def summarize(rows):
+    require(rows, "Missing interval group")
+    values = sorted(r.ms for r in rows)
+    n = len(values)
+    def percentile(p):
+        return round(values[math.ceil(p * n) - 1], 2)
+    return dict(n=n, ticks=sum(r.ticks for r in rows), seconds=round(sum(values)/1000, 3),
+                median=round(statistics.median(values), 2), mean=round(statistics.mean(values), 2),
+                p95=percentile(.95), p99=percentile(.99), peak=round(values[-1], 2),
+                over50=sum(ms >= 50 for ms in values), over100=sum(ms >= 100 for ms in values),
+                over200=sum(ms >= 200 for ms in values), gc=sum(r.collections for r in rows),
+                slowGc=sum(r.ms >= 100 and r.collections > 0 for r in rows),
+                over200Gc=sum(r.ms >= 200 and r.collections > 0 for r in rows),
+                excess100=round(sum(max(0, ms - 100) for ms in values), 1),
+                excess=round(sum(max(0, ms - 50) for ms in values), 1))
+
+
+def full_window(rows):
+    # Only a complete recording or speed segment includes every intervening frame.
+    result = summarize(rows)
+    result["nativeTicksPerSecond"] = round(1000 * result["ticks"] / math.fsum(r.ms for r in rows), 3)
+    return result

@@ -7,7 +7,8 @@ from math import floor, isfinite
 from pathlib import Path
 from statistics import median
 
-from compare import FireClock, intervals, require
+from frame_clock import FireClock, intervals
+from recording import require
 
 
 @dataclass(frozen=True)
