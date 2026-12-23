@@ -14,7 +14,8 @@ internal sealed class RetiredDetachmentSimulatorFixture : IFireSimMaterialResour
     private uint[] _receipt = [];
     private readonly List<CellDelta> _deltas = [];
     internal int Uploads, Applies, Simulations, Delivered;
-    public void Dispose() { }
+    internal int Disposals;
+    public void Dispose() => Disposals++;
     internal bool Accepted = true;
     internal FireSimChange[] AppliedChanges = [];
     internal string? FailAt;

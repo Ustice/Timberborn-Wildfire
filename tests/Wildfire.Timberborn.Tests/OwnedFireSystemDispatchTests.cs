@@ -6,6 +6,8 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Theory]
+    [InlineData(nameof(OwnedSessionAloneReleasesTheSimulator))]
+    [InlineData(nameof(StandaloneSystemStillReleasesTheSimulator))]
     [InlineData(nameof(MalformedIgnitionCannotPreventSaves))]
     [InlineData(nameof(DeferredHeatSurvivesControllerAttachmentAndCommitsWithWaterOnce))]
     [InlineData(nameof(FireSystemPublishesOwnedDamageAndPaidWaterAtTheSavedTick))]
@@ -20,6 +22,34 @@ public sealed partial class OwnedWorldAdvancementTests
             NullTimberbornFireLogSink.Instance, sinks ?? TimberbornFireDeltaConsumerSinks.Null);
         system.HostDispatch = f.Resources;
         return system;
+    }
+
+    private static void OwnedSessionAloneReleasesTheSimulator()
+    {
+        using var f = new RuntimeFixture();
+        var simulator = f.Session.Simulator;
+        var system = OwnedSystem(f);
+        system.PrepareNativeInputs = () => throw new Exception("Disposed system cannot prepare inputs");
+        system.Dispose();
+        Assert.Equal(0, simulator.Disposals);
+        Assert.Null(system.Simulator);
+        Assert.Null(system.HostDispatch);
+        Assert.Null(system.PrepareNativeInputs);
+        Assert.Throws<InvalidOperationException>(() => system.Tick());
+        Assert.NotNull(f.Save());
+        f.Session.Dispose();
+        system.Dispose();
+        Assert.Equal(1, simulator.Disposals);
+    }
+
+    private static void StandaloneSystemStillReleasesTheSimulator()
+    {
+        using var f = new RuntimeFixture();
+        var simulator = new RetiredDetachmentSimulatorFixture(f.Session.Simulator.CaptureSnapshot());
+        var system = new TimberbornFireSystem(simulator);
+        system.Dispose();
+        system.Dispose();
+        Assert.Equal(1, simulator.Disposals);
     }
 
     private static void FireSystemPublishesOwnedDamageAndPaidWaterAtTheSavedTick()
