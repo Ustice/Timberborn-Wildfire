@@ -9,6 +9,38 @@ public sealed class NativeQaRuntimeCommandsTests
     private const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
 
     [Theory]
+    [InlineData("Diagnostics")]
+    [InlineData("Development")]
+    public void SettlementAdvertisesOnlyAvailableCommandsInProtocolOrder(string access)
+    {
+        var runtime = NativeRuntimeSettingsTests.CreateRuntime(_ => 0);
+        var bridge = CreateBridge(runtime, access, settlement: true);
+        object Execute(string text) => bridge.GetType().GetMethod("Execute")!.Invoke(bridge, [text])!;
+        string[] diagnostics = ["help", "qa-ash-cell", "qa-borrowed-duty-status", "qa-readiness",
+            "qa-save-status", "qa-soil-moisture-range", "status"];
+        string[] changes = ["qa-adjust-inventory", "qa-ash-water-stimulus", "qa-building-burnout-stimulus",
+            "qa-burn-duration-stimulus", "qa-delta-stimulus", "qa-fire-preset", "qa-stored-material-stimulus",
+            "qa-water-suppression-stimulus"];
+        string[] controls = ["qa-borrowed-duty-arm", "qa-borrowed-duty-cancel", "qa-borrowed-duty-source",
+            "qa-borrowed-duty-water", "qa-game-speed", "qa-save-copy"];
+        var help = Execute("help");
+        var names = Read<IReadOnlyList<string>>(help, "KnownCommands");
+        if (access == "Diagnostics")
+        {
+            Assert.Equal(diagnostics, names);
+            foreach (var name in changes.Concat(controls))
+                Assert.Equal("qa_mutations_disabled", Read<string>(Execute(name), "Message"));
+            return;
+        }
+
+        Assert.Equal(diagnostics.Concat(changes).Concat(controls).Order(StringComparer.OrdinalIgnoreCase), names);
+        Assert.EndsWith("QA-only simulator change commands: " + string.Join(",", changes) + ".",
+            Read<string>(help, "Message"));
+        foreach (var name in changes)
+            Assert.Equal("wildfire_disabled", Read<string>(Execute(name), "Message"));
+    }
+
+    [Theory]
     [InlineData("Diagnostics", "qa_mutations_disabled")]
     [InlineData("Development", "wildfire_disabled")]
     public void CommandsBeforeWorldLoadRespectAccessAndReadCurrentSettings(string access, string refusal)
@@ -121,14 +153,20 @@ public sealed class NativeQaRuntimeCommandsTests
         return constructor.Invoke(constructor.GetParameters().Length == args.Length ? args : [.. args, null, null]);
     }
 
-    private static object CreateBridge(object runtime, string access)
+    private static object CreateBridge(object runtime, string access, bool settlement = false)
     {
         var adapter = CreateAdapter(runtime);
         Type Qa(string name) => adapter.GetType().Assembly.GetType("Wildfire.Timberborn.Qa." + name)!;
         object Empty(string name) => Qa(name).GetField("Instance")!.GetValue(null)!;
+        // Help and denied requests must not touch the native services.
+        var soil = settlement ? RuntimeHelpers.GetUninitializedObject(Qa("TimberbornQaSoilMoistureMapProbe"))
+            : Empty("NullTimberbornQaSoilMoistureMapProbe");
+        var duty = settlement ? RuntimeHelpers.GetUninitializedObject(
+            adapter.GetType().Assembly.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyQaApi")!) : null;
+        var session = settlement ? RuntimeHelpers.GetUninitializedObject(Qa("TimberbornQaSession")) : null;
         return adapter.GetType().GetMethod("CreateBridge", Hidden)!.Invoke(adapter,
-            [Empty("NullTimberbornQaSoilMoistureMapProbe"), Empty("NullTimberbornQaCommandLogSink"),
-                Enum.Parse(Qa("TimberbornQaCommandAccess"), access), null, null])!;
+            [soil, Empty("NullTimberbornQaCommandLogSink"),
+                Enum.Parse(Qa("TimberbornQaCommandAccess"), access), duty, session])!;
     }
 
     private static object CreateAdapter(object runtime)
