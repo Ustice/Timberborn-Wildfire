@@ -12,7 +12,7 @@ Release and Workshop packagers pass `--release-qa-policy` to the deploy script. 
 | Diagnostics | `qa-soil-moisture-range`, `qa-ash-cell <index>` | Inspect native soil moisture or one simulator ash cell without changing the world. |
 | Diagnostics | `qa-borrowed-duty-status` | Report an explicit development offer and current borrowed executor ownership; no recruitment. |
 | Diagnostics | `qa-save-status <request-guid>` | Read the result of a native QA save request. |
-| Diagnostics | `qa-frame-profile start <seconds>`, `qa-frame-profile status` | Sample frame intervals for 5 to 300 seconds or read the current profile. The file bridge handles this directly, so it does not appear in registry help. |
+| Diagnostics | `qa-frame-profile start <seconds>`, `qa-frame-profile status` | Sample frame intervals for 5 to 300 seconds or read the current profile. The settlement command host handles this separately, so it does not appear in bridge help. |
 | Development | `qa-borrowed-duty-arm <donor-guid> <x> <y> <z>`, `qa-borrowed-duty-cancel` | Arm one explicit workplace offer or request its cancellation. Arm also requires `--wildfire-enable-borrowed-duty`; [controller semantics](../qa/borrowed-duty-native-prototype.md). |
 | Development | `qa-delta-stimulus`, `qa-building-burnout-stimulus`, `qa-burn-duration-stimulus`, `qa-stored-material-stimulus` | Force heat, burn, or stored-material consequence scenarios. |
 | Development | `qa-water-suppression-stimulus`, `qa-ash-water-stimulus` | Force water/ash suppression or washout inputs. |
@@ -54,4 +54,10 @@ A pending mutation file cannot bypass diagnostic access. Development access inte
 
 Deployment copies the mod manifest, compiled assemblies, four required macOS bundles, and selected game data directories. Package validation rejects source/test/docs/QA directories and source-code extensions. Repository launch, scenario-generation, inventory, publishing, and cleanup scripts are developer tools and are not copied into the player payload. The diagnostic bundle is intentional runtime support; bundle presence does not enable debug overlays. Visual debug visibility defaults to hidden and is controlled by the existing accepted release setting.
 
-Offline command-policy tests establish rejection and deliberate opt-in dispatch. The opt-in copied-save stimulus is now backed by the native run above. Release acceptance still requires a fresh mutation rejection in a normal diagnostic process and a subsequent restart without the flag to verify development access does not persist. Do not close those gates from unit tests or an opted-in process.
+## Verifying a normal launch
+
+Use a disposable copy of the [staffed Fire Bell settlement](../../scripts/qa/bell/README.md). Launch the game normally. Wait for the new process to identify the copy and report diagnostics access. After the world loads, request `qa-readiness`, `help`, `qa-delta-stimulus`, `qa-game-speed 1` and `qa-borrowed-duty-status` in sequence. Check each fresh reply against the corresponding game log entry. Both the simulator change and the speed request must return `qa_mutations_disabled`. The three reads must succeed. Check that the bell still puts out the fire and the volunteer returns.
+
+On macOS Experimental, the .225 player package and a copy with the command changes at `0a6f916f` passed this check. A normal restart on the original package also passed. The two refusals matched byte for byte across all three runs. The first water-fetch observation varied by one step between the two control runs. The repeat control matched the changed adapter on every volunteer transition, the saved fire simulation and the water balance at tick 866.
+
+Keep the separate opt-in restart check for release acceptance. After a development session, verify that the next normal process rejects a fresh mutation. The three runs above all started in diagnostics mode.
