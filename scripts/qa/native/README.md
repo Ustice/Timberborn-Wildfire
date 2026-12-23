@@ -195,6 +195,12 @@ spray and return to the original station. Check for one unreserved water at
 each open post, the original water even at the closed post, an empty pack
 and gear off on arrival. The last save must return without replaying the spray. The Python audit reads all four receipts independently.
 
+Interrupt the return with a critical need just after the worker sprays,
+then repeat from the last save. Restock the station and clear the need.
+The same worker must keep the new reservation, refill, walk to the firing
+position and spray exactly once more. On Mac .220 the old return cancelled
+the new reservation on the first tick after dispatch.
+
 The [Gatherer Flag check](AshFlagBench.cs) uses a native block map, a living plant and a flag with its two-grade ash output. It checks protected soil without loose ash, switching between automatic work and plant and ash priorities, and cleanup of tainted soil. A supplied empty receipt releases reserved capacity. A one-unit receipt keeps the space reserved until the native carrier deposits it. The check supplies arrival and receipts. Use the settlement trial for actual walks and simulator collection.
 
 The [large fire check](ApproachLocatorBench.cs) puts 32 flames three levels above the road and one farther flame two levels above it. The first survey and a repeat on the same field miss the lower flame. Both crews must find it after the field advances. The Warden walks to the station, refills and sprays once. The volunteer also needs a route past smoke via a fifth tank. The fourth survey must produce an offer without reserving stock. Pickup then costs one Water and the worker completes the throw. These are supplied fires on native terrain graphs.

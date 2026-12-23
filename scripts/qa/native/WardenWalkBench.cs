@@ -36,6 +36,7 @@ internal sealed class WardenWalkBench : IDisposable
     private readonly Inventory tank = Empty<Inventory>();
     private readonly Inventory supply = Empty<Inventory>();
     private readonly GoodReserver reserver = Empty<GoodReserver>();
+    private readonly Need need = Empty<Need>();
     private readonly int fire;
     private readonly NativeResourceCoordinator resources = new();
     private readonly ResponseBoard board = new();
@@ -90,7 +91,7 @@ internal sealed class WardenWalkBench : IDisposable
         worker.EnableComponent();
         Set(body, "<Alive>k__BackingField", true);
         Set(mortal, "_character", body);
-        Set(list, "_needArray", Array.Empty<Need>());
+        Set(list, "_needArray", new[] { need });
         Set(needs, "_needs", list);
         ConfigureStorage(tank, Goods("Water"), "Water", "Wildfire.WardenEquipment");
         gear.InitializeInventory(tank);
@@ -163,7 +164,12 @@ internal sealed class WardenWalkBench : IDisposable
                 var save = ReadWorld(Path.Combine(directory, $"warden-{step}.json"));
                 using var run = new WardenWalkBench(graph.Connect(floor), false, save);
                 run.Resume(step);
-                if (step == WardenPhase.Returning) continue;
+                if (step == WardenPhase.Returning)
+                {
+                    using var interrupted = new WardenWalkBench(graph.Connect(floor), false, save);
+                    interrupted.InterruptAndRefill();
+                    continue;
+                }
                 using var recalled = new WardenWalkBench(graph.Connect(floor), false, save);
                 recalled.Recall();
 
@@ -351,6 +357,26 @@ internal sealed class WardenWalkBench : IDisposable
         Save(directory);
         Commit();
         Save(directory);
+        InterruptAndRefill();
+    }
+
+    private void InterruptAndRefill()
+    {
+        Set(need, "<IsCritical>k__BackingField", true);
+        Require(actor.Phase == WardenPhase.Returning && actor.Tick(.01f) == ExecutorStatus.Success &&
+            actor.Phase == WardenPhase.Idle && actor.ResponseReason == WardenResponseReason.Interrupted,
+            "Critical need did not end the return");
+
+        Set(need, "<IsCritical>k__BackingField", false);
+        supply.GiveProduced(WardenEquipment.Bucket);
+        walks.Clear();
+        Require(actor.TryLaunch(station) && reserver.HasReservedStock, "Missing second refill reservation");
+        Advance();
+        Require(actor.Phase == WardenPhase.Fetching && reserver.HasReservedStock,
+            $"Previous return interrupted refill: {actor.Status}, reserved={reserver.HasReservedStock}");
+        Aim(new[] { Door, West }, 1);
+        Commit();
+        Debug.Log("BENCH Warden refilled and sprayed after interrupted return");
     }
 
     private void Resume(WardenPhase phase)
@@ -439,10 +465,11 @@ internal sealed class WardenWalkBench : IDisposable
 
     private void Commit()
     {
+        var before = actor.SprayNumber;
         Require(actor.TryPrepareApplication(out var change, out var commit) && change.CellIndex == fire &&
             change.AddWater == 3, "Missing Warden shot");
         commit();
-        Require(tank.IsEmpty && actor.SprayNumber == 1 && !actor.TryPrepareApplication(out _, out _), "Double spray");
+        Require(tank.IsEmpty && actor.SprayNumber == before + 1 && !actor.TryPrepareApplication(out _, out _), "Double spray");
     }
 
     public void Dispose()
