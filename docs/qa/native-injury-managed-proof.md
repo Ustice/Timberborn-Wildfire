@@ -61,7 +61,7 @@ For an extracted Mac playtest, keep `WILDFIRE_QA_PACKAGE` pointed at the same un
 
 The private SeasonObserver watches the former Warden’s equipment and the district’s small and medium tanks. It records the stock changes in `bell-water.txt`. Only a one-unit tank credit immediately following that worker’s debit counts. The audit reconciles every observed tank with both saves, including drinking and hauling during treatment. For older archives without a ledger, `recovery.audit_patient` checks the patient history alone. New runs require both checks.
 
-The audit checks that injury, cargo and the fire field survive reloading. The worker must retain the water through treatment and walk to storage after recovering. Between the last loaded reading and the first empty one, the same resident must deliver one unit and storage must increase by exactly one. The following dawn must show empty equipment and no pending return.
+The audit requires the critical injury to end employment immediately. It checks that the resident stays off the station roster at every loaded observation, including after reload. A new assignment after delivery is fine. Injury, cargo and the fire field must survive reloading. The worker must retain the water through treatment and walk to storage after recovering. Between the last loaded reading and the first empty one, the same resident must deliver one unit and storage must increase by exactly one. The following dawn must show empty equipment and no pending return.
 
 An idle former Warden with a full tank can enter this recovery during post-initialization or on finishing an interrupted sortie. Neither an active Warden trip nor a different bucket assignment can be replaced. A Warden still employed by a station can keep a charge for the next call. The optional WardenTank flag on a pending return distinguishes the gear from an ordinary Folktails bucket. No stored water amount is added to the assignment.
 
@@ -71,7 +71,9 @@ On December 22, an Iron Teeth Warden was injured on approach at step 601 in Mac 
 
 All 461 shared patient readings matched. The package replay missed the rendered sample at step 1110 during the walk. The readings on either side still showed a full pack. The observer reconciled 63 stock events across 13 tanks and the worker’s equipment. Stored water fell from 361 to 315 over the day, so the district total alone could not establish the return.
 
-This verifies one approach interruption scenario. It does not prove a safe escape before the injury clears or establish a burn dose for normal play.
+A fresh December 23 replay on Mac .239 matched all 461 shared patient readings after reload and captured step 1110 with the tank still full. The same resident returned one unit at 1112. The replacement Warden started fetching sooner during the fire, so the two incidents differed before dawn.
+
+Both approach trials recorded a 2.103-tile gap between consecutive positions when the Warden switched to the native walk to treatment. That exceeds the two-tile continuity limit used for the separate spray-site trial. The approach trials establish treatment and delivery. Safe escape and a burn dose for normal play remain unverified.
 
 ## Remaining controller coverage
 

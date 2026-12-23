@@ -65,6 +65,7 @@ def check_return(log, subject, frames):
     require(any(r["recovery"] == "Returning" for r in rows[healed:empty]), "No observed return walk")
     require(all(r["equipment"] == "1,0,0" for r in rows[:empty]) and
             all(r["equipment"] == "0,0,0" for r in rows[empty:]), "Unexpected equipment change")
+    require(all(r["assigned"] == "False" for r in rows[:empty]), "Loaded resident assigned to the station")
     require(credited == empty, "Storage credit did not coincide with the equipment emptying")
     print("Healed", rows[healed]["tick"], "returned", rows[empty]["tick"], "to", destination)
     return destination, after

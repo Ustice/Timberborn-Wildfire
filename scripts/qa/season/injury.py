@@ -21,6 +21,8 @@ def check_response(log, phase="Approaching"):
     require(before["phase"] == phase and before["assigned"] == "True" and
             before["critical"] == "False" and float(before["points"]) == 0, "Unexpected initial state")
     require(after["critical"] == "True" and float(after["points"]) == -.25, "Need effect missing")
+    require(after["employed"] == "False", "Critical injury did not end employment")
+    require(all(r["assigned"] == "False" for r in rows[1:]), "Injured worker still assigned to the station")
     require(before["station"] == after["station"], "Station stock or reservations changed during injection")
     require(all(r["equipment"] == "1,0,0" for r in rows), "Water lost or equipment reserved")
     require(all(float(r["points"]) >= -.25 for r in following), "Additional injury")
