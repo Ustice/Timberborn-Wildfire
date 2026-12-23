@@ -51,6 +51,13 @@ def check_step(path, worker, store, total):
                 seat["GoodAmount"] == UNIT, f"{step} missing the exact return reservation")
 
 
+def check_rebooking(log):
+    # Both a release and a replacement can happen between two saved readings.
+    changes = re.findall(r"^SATCHEL held=(\d+) stock=(\d+)\b", log, re.M)
+    require(changes == [("1", "0"), ("0", "0")],
+            f"Expected one booking and one release after reopening, observed {changes}")
+
+
 def audit(folder, source):
     check_archive(folder)
     check_player(folder)
@@ -58,6 +65,8 @@ def audit(folder, source):
     log = (folder / "game.log").read_text()
     require("SEASON end" in log and not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M),
             "Incomplete trial or native error")
+    if (folder / "crop").read_text() == "satchel-blocked":
+        check_rebooking(log)
     rows = world(source)[1]
     cargo = stock(rows)
     (worker, _, kind, good, n), = cargo

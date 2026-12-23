@@ -60,9 +60,9 @@ public sealed class CropWatch(EntityRegistry entities, EntitySelectionService se
             sowing = new SowingWatch(entities, blocks, orders, mode == "sowing-resume");
             return;
         }
-        if (mode == "satchel-return")
+        if (mode is "satchel-return" or "satchel-blocked")
         {
-            recovery = new SatchelReturn(entities, Find("MediumWarehouse.IronTeeth", 61, 69));
+            recovery = new SatchelReturn(entities, Find("MediumWarehouse.IronTeeth", 61, 69), mode == "satchel-blocked");
             return;
         }
         if (mode is "food" or "food-control" or "plots" or "plots-control")
