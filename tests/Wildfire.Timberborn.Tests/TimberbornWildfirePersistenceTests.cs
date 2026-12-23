@@ -215,6 +215,31 @@ public sealed class TimberbornWildfirePersistenceTests
     }
 
     [Fact]
+    public void ReshapedSaveWithSameCellCountStartsFromLiveOccupants()
+    {
+        FireGrid grid = new(3, 1, 1);
+        RecordingPersistenceSimulator simulator = new(3, 1, 1);
+        using TimberbornFireSystem system = new(new RecordingPersistenceSimulatorFactory(simulator));
+        TimberbornResourceAdapter resources = new();
+        TimberbornCellSource[] sources =
+        [
+            resources.CreateTreeSource(2, 0, 0, materialTargetId: 5u),
+            resources.CreateTreeSource(0, 0, 0, materialTargetId: 7u),
+        ];
+        var fields = new TimberbornFireCellMapper().CreateMaterialFields(grid, sources);
+        var snapshot = new TimberbornFireSimPersistenceSnapshot(1, 3, 1, Tick: 89,
+            Cells: [0, 0, 0], TransportFields: [1u, 2u, 3u]);
+
+        system.InitializeFromPersistentFireSimState(grid, sources, fields, snapshot);
+
+        Assert.Empty(simulator.RestoredSnapshot.Cells);
+        Assert.Equal(0u, system.LastTick);
+        Assert.Equal([0, 2], system.ImportedTargets.Select(target => target.CellIndex));
+        Assert.Equal([7u, 5u], system.ImportedTargets.Select(target => target.CompanionTargetId));
+        Assert.All(system.ImportedTargets, target => Assert.True(PackedCell.Fuel(target.InitialCell) > 0));
+    }
+
+    [Fact]
     public void FireSystemRestorePreservesPersistedFireOnCurrentVegetationFuelCells()
     {
         FireGrid grid = new(2, 1, 1);

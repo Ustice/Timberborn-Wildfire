@@ -218,6 +218,10 @@ The legacy storage importer includes the warehouse's catalogued body plus each k
 
 On the Mac Mono player, [dispatch warmup](../src/Wildfire.Timberborn/Runtime/FireDispatchWarmup.cs) requests compiled entry points for selected Wildfire methods during the first settlement load. It discards the addresses. No gameplay code runs through them and no fire step is simulated. Ordinary first-use compilation remains available if preparation fails. The selection excludes game and third-party assemblies.
 
+For saves that predate native material ownership, the [cell mapper](../src/Wildfire.Timberborn/Mapping/TimberbornFireCellMapper.cs) resolves physical fuel and wetness separately from material identity and damage targets. A storage building can burn its contents while retaining its own damage target. Sparse updates include explicit clears in grid order.
+
+[Legacy load](../src/Wildfire.Timberborn/Runtime/TimberbornFireSystem.Legacy.cs) uses one live cell array to seed the simulator and reconcile saved fires. Removed fuel loses its flames but keeps residual heat and wetness. A mismatched grid keeps the fresh import. New settlements use the owned world path.
+
 The [delta consumer](../src/Wildfire.Timberborn/Runtime/TimberbornFireDeltaConsumer.cs) decodes every completed change before the first feedback callback. It visits that array in input order for debug state, effects, legacy gameplay when applicable, infrastructure and alerts. Effects and alerts are emitted directly. An empty update still opens and closes both kinds of presentation. Failure to start a presentation suppresses that sink's events while keeping the counts and independent gameplay intact.
 
 The consumer keeps the latest visual state for each changed cell until reset. The QA count includes cells that have since cooled. Diagnostics read the size of this same map because a callback can see a new cell before the step publishes its summary. An optional debug sink still receives each update in order.

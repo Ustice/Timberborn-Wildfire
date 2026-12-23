@@ -2,7 +2,7 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Runtime;
 
-public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
+public sealed partial class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
 {
     private readonly TimberbornFireCellMapper _cellMapper;
     private readonly ITimberbornFireSimulatorFactory? _simulatorFactory;
@@ -173,161 +173,6 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
         configurable.UpdateParameters(preset.Parameters);
         SustainedIgnition.DurationTicks = preset.SustainedIgnitionDispatchTicks;
         return true;
-    }
-
-    public void Initialize(FireGrid grid, IEnumerable<TimberbornCellSource> sources)
-    {
-        TimberbornCellSource[] sourceValues = (sources ?? throw new ArgumentNullException(nameof(sources))).ToArray();
-        Initialize(grid, sourceValues, _cellMapper.CreateMaterialFields(grid, sourceValues));
-    }
-
-    public void Initialize(
-        FireGrid grid,
-        IEnumerable<TimberbornCellSource> sources,
-        ReadOnlySpan<WildfireMaterialField> materialFields)
-    {
-        if (sources is null)
-        {
-            throw new ArgumentNullException(nameof(sources));
-        }
-
-        if (_simulatorFactory is null)
-        {
-            throw new InvalidOperationException("Timberborn fire system was constructed with an existing simulator and cannot initialize another one.");
-        }
-
-        TimberbornCellSource[] sourceValues = sources.ToArray();
-        ushort[] initialCells = _cellMapper.CreateInitialCells(grid, sourceValues);
-        WildfireMaterialField[] materialFieldValues = materialFields.ToArray();
-        DisposeSimulator();
-        _fireSimulator = _simulatorFactory.Create(grid, initialCells, materialFieldValues);
-        _grid = grid;
-        _importedTargets = CreateImportedTargets(grid, initialCells, materialFieldValues);
-        _contaminationFireSummary = TimberbornContaminationFireConsequenceTelemetry.Summarize(
-            grid,
-            sourceValues,
-            _importedTargets);
-        _registeredChangeCountSinceLastDispatch = 0;
-        ActiveQa?.Reset();
-        LastTick = 0;
-        LastDeltaCount = 0;
-        _deltaConsumer.Reset();
-        LastPersistentRestoreNoLiveFuelCellsCleared = 0;
-        _logSink.Info(
-            $"wildfire_timberborn_initialized width={grid.Width} height={grid.Height} depth={grid.Depth} cell_count={grid.CellCount}");
-        if (!Equals(_contaminationFireSummary, TimberbornContaminationFireConsequenceSummary.Empty))
-        {
-            _logSink.Info(_contaminationFireSummary.ToLogToken());
-        }
-    }
-
-    public void InitializeFromPersistentFireSimState(
-        FireGrid grid,
-        IEnumerable<TimberbornCellSource> sources,
-        ReadOnlySpan<WildfireMaterialField> materialFields,
-        TimberbornFireSimPersistenceSnapshot snapshot)
-    {
-        if (sources is null)
-        {
-            throw new ArgumentNullException(nameof(sources));
-        }
-
-        if (snapshot is null)
-        {
-            throw new ArgumentNullException(nameof(snapshot));
-        }
-
-        TimberbornCellSource[] sourceValues = sources.ToArray();
-        if (snapshot.Width != grid.Width ||
-            snapshot.Height != grid.Height ||
-            snapshot.Depth != grid.Depth ||
-            snapshot.Cells.Count != grid.CellCount)
-        {
-            Initialize(grid, sourceValues, materialFields);
-            _logSink.Warning(
-                "wildfire_timberborn_firesim_persistence_skipped " +
-                "reason=dimension_mismatch " +
-                $"saved={snapshot.Width}x{snapshot.Height}x{snapshot.Depth} " +
-                $"current={grid.Width}x{grid.Height}x{grid.Depth}");
-            return;
-        }
-
-        Initialize(grid, sourceValues, materialFields);
-        if (_fireSimulator is ITimberbornFireSimPersistenceState persistenceState)
-        {
-            TimberbornFireSimPersistenceSnapshot sanitizedSnapshot = SanitizePersistentFireSimState(
-                snapshot,
-                _cellMapper.CreateInitialCells(grid, sourceValues),
-                materialFields);
-            persistenceState.RestoreFireSimState(sanitizedSnapshot);
-            LastTick = sanitizedSnapshot.Tick;
-            LastDeltaCount = 0;
-            int clearedCellCount = snapshot.Cells
-                .Zip(sanitizedSnapshot.Cells, static (saved, restored) => saved == restored)
-                .Count(static unchanged => !unchanged);
-            LastPersistentRestoreNoLiveFuelCellsCleared = clearedCellCount;
-            _logSink.Info(
-                "wildfire_timberborn_firesim_persistence_restored " +
-                $"tick={sanitizedSnapshot.Tick} " +
-                $"cell_count={sanitizedSnapshot.Cells.Count} " +
-                $"no_live_fuel_cells_cleared={clearedCellCount}");
-        }
-        else
-        {
-            _logSink.Warning(
-                "wildfire_timberborn_firesim_persistence_skipped " +
-                "reason=snapshot_missing");
-        }
-    }
-
-    private static TimberbornFireSimPersistenceSnapshot SanitizePersistentFireSimState(
-        TimberbornFireSimPersistenceSnapshot snapshot,
-        IReadOnlyList<ushort> currentImportCells,
-        ReadOnlySpan<WildfireMaterialField> currentMaterialFields)
-    {
-        ushort[] sanitizedCells = new ushort[snapshot.Cells.Count];
-        for (int index = 0; index < sanitizedCells.Length; index++)
-        {
-            sanitizedCells[index] = ReconcilePersistentCell(
-                snapshot.Cells[index], currentImportCells[index], currentMaterialFields[index]);
-        }
-
-        return snapshot with { Cells = sanitizedCells };
-    }
-
-    private static ushort ReconcilePersistentCell(
-        ushort savedCell,
-        ushort currentImportCell,
-        WildfireMaterialField currentMaterialField)
-    {
-        if (IsLiveFuelMaterial(currentMaterialField.State.MaterialClass) &&
-            PackedCell.Fuel(currentImportCell) > 0 &&
-            PackedCell.Flammability(currentImportCell) > 0 &&
-            PackedCell.Terrain(currentImportCell) > 0)
-        {
-            return savedCell;
-        }
-
-        // Native occupancy owns fuel, while residual heat and wetness survive independently.
-        return PackedCell.Pack(
-            PackedCell.Fuel(currentImportCell),
-            PackedCell.Heat(savedCell),
-            PackedCell.Flammability(currentImportCell),
-            PackedCell.Water(savedCell),
-            PackedCell.Terrain(currentImportCell),
-            burningLevel: 0);
-    }
-
-    private static bool IsLiveFuelMaterial(WildfireMaterialClass materialClass)
-    {
-        return materialClass is WildfireMaterialClass.Tree or
-            WildfireMaterialClass.Vegetation or
-            WildfireMaterialClass.Crop or
-            WildfireMaterialClass.Building or
-            WildfireMaterialClass.Storage or
-            // An unknown body contributes zero, but known goods in its output inventory can
-            // supply the packed fuel checked above. Reload must not refill that spent stock.
-            WildfireMaterialClass.Unknown;
     }
 
     public IReadOnlyList<uint>? ReadTransportFields()
@@ -520,29 +365,6 @@ public sealed class TimberbornFireSystem : IDisposable, ITimberbornQaWorld
     public IDisposable Subscribe(IFireSimListener listener)
     {
         return RequireSimulator().Subscribe(listener);
-    }
-
-    private static TimberbornImportedFieldTarget[] CreateImportedTargets(
-        FireGrid grid,
-        IReadOnlyList<ushort> initialCells,
-        IReadOnlyList<WildfireMaterialField> materialFields)
-    {
-        return Enumerable.Range(0, grid.CellCount)
-            .Select(index =>
-            {
-                (int x, int y, int z) = grid.FromIndex(index);
-                return new TimberbornImportedFieldTarget(
-                    index,
-                    x,
-                    y,
-                    z,
-                    materialFields[index].State.MaterialClass,
-                    materialFields[index].TargetId,
-                    initialCells[index],
-                    materialFields[index].State.SoilContamination);
-            })
-            .Where(static target => target.MaterialClass != WildfireMaterialClass.Empty)
-            .ToArray();
     }
 
     private IGpuFireSimulator RequireSimulator()
