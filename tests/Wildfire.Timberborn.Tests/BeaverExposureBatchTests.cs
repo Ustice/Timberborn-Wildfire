@@ -3,6 +3,45 @@ namespace Wildfire.Core.Tests;
 public sealed partial class TimberbornBeaverFieldBehaviorTests
 {
     [Fact]
+    public void WidespreadSmokeKeepsServingResidentsAcrossReloadAndRecoversEveryoneInCleanAir()
+    {
+        static TimberbornBeaverFieldBehaviorDispatcher Create() => new(
+            new RecordingActuator(TimberbornBeaverFieldBehaviorActuatorStatus.Applied), new RecordingFireLogSink());
+
+        var ids = Enumerable.Range(0, 233).Select(i => $"resident-{i}").ToArray();
+        var smoky = Snapshot(ids.Select(id => Classification(id, respiratory: 1)).ToArray());
+        var reversed = Snapshot(smoky.Classifications.Reverse().ToArray());
+        var clean = Snapshot(ids.Select(id => Classification(id)).ToArray());
+        var control = Create();
+        var replay = Create();
+        for (uint tick = 1; tick <= 16; tick++)
+        {
+            if (tick == 6)
+            {
+                var saved = TimberbornWildfirePersistenceSnapshot.Empty with { BeaverBehavior = replay.CaptureState() };
+                replay = Create();
+                replay.RestoreState(TimberbornWildfirePersistenceCodec.Decode(
+                    TimberbornWildfirePersistenceCodec.Encode(saved)).BeaverBehavior);
+            }
+            control.Dispatch(smoky, tick);
+            replay.Dispatch(reversed, tick);
+            var entries = replay.CaptureState().Entries;
+            Assert.Equal(control.CaptureState().Entries.ToArray(), entries.ToArray());
+            if (tick < 4) continue;
+            Assert.Equal(ids.Length, entries.Count);
+            Assert.All(entries, entry => Assert.InRange(tick - entry.LastDecisionTick, 0u, 3u));
+        }
+
+        var exposed = replay.CaptureState().Entries;
+        Assert.All(exposed, entry => Assert.True(entry.IsExposed && entry.ConsecutiveExposedSamples >= 4));
+        replay.Dispatch(clean, 17);
+        Assert.All(replay.CaptureState().Entries, entry => Assert.False(entry.IsExposed));
+        int remaining = exposed.Max(entry => entry.ConsecutiveExposedSamples) - 1;
+        for (uint i = 0; i < remaining; i++) replay.Dispatch(clean, 18 + i);
+        Assert.All(replay.CaptureState().Entries, entry => Assert.Equal(0, entry.ConsecutiveExposedSamples));
+    }
+
+    [Fact]
     public void MissingObservationsCannotRecoverAWorkerAndAnySmokeSampleKeepsThePenalty()
     {
         var actuator = new RecordingActuator(TimberbornBeaverFieldBehaviorActuatorStatus.Applied);

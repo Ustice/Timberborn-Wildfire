@@ -232,6 +232,37 @@ public sealed class TimberbornBeaverFieldExposureTelemetryTests
         });
     }
 
+    [Theory]
+    [InlineData(29)]
+    [InlineData(233)]
+    [InlineData(512)]
+    public void StationaryResidentsKeepFullCoverageOnEveryTick(int population)
+    {
+        // Spacing by three gives every resident nine distinct cells.
+        var grid = new FireGrid(3 * population, 3, 1);
+        var people = Enumerable.Range(0, population)
+            .Select(i => new TimberbornBeaverPositionSample($"resident-{i}", 3 * i + 1, 1, 0)).ToArray();
+        var cells = Enumerable.Range(0, grid.CellCount).ToDictionary(i => i,
+            i => Sample(i, fire: i == grid.CellCount - 1 ? 1 : 0, smoke: 0, ash: 0));
+        var surface = new RecordingVisualFieldSurface(true, cells);
+        var telemetry = new TimberbornBeaverFieldExposureTelemetry(
+            new StaticPositionProvider(people), surface, new RecordingFireLogSink());
+
+        for (uint tick = 1; tick <= 100; tick++)
+        {
+            if (tick == 51) Array.Reverse(people);
+            surface.Reads.Clear();
+            var snapshot = telemetry.Sample(grid, tick);
+            Assert.Equal(0, snapshot.SkippedBoundedSampling);
+            Assert.Equal(population, snapshot.SampledBeavers);
+            Assert.Equal(people.Select(p => p.BeaverId), snapshot.Classifications.Select(c => c.BeaverId));
+            Assert.True(snapshot.Classifications.All(c => c.SampledCellCount == 9));
+            Assert.Equal($"resident-{population - 1}", Assert.Single(snapshot.Classifications, c => c.HasExposure).BeaverId);
+            Assert.All(surface.Reads, batch => Assert.InRange(batch.Count, 1, 256));
+            Assert.Equal(grid.CellCount, surface.Reads.Sum(batch => batch.Count));
+        }
+    }
+
     [Fact]
     public void NestedSurfaceReadKeepsEachResidentsOriginalLocationAndDose()
     {
