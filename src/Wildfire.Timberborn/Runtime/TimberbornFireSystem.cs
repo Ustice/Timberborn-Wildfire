@@ -21,7 +21,8 @@ public sealed partial class TimberbornFireSystem : IDisposable, ITimberbornQaWor
     internal TimberbornQaController? ActiveQa { get; private set; }
     public TimberbornQaController Qa => ActiveQa ??= new(this, SustainedIgnition, _logSink);
 
-    public TimberbornSustainedIgnitionScheduler SustainedIgnition { get; }
+    private TimberbornSustainedIgnitionScheduler? _sustainedIgnition;
+    public TimberbornSustainedIgnitionScheduler SustainedIgnition => _sustainedIgnition ??= new(this, _logSink);
     private TimberbornContaminationFireConsequenceSummary _contaminationFireSummary =
         TimberbornContaminationFireConsequenceSummary.Empty;
     public TimberbornFireSystem(IGpuFireSimulator fireSimulator)
@@ -60,7 +61,6 @@ public sealed partial class TimberbornFireSystem : IDisposable, ITimberbornQaWor
         _cellMapper = cellMapper;
         _logSink = logSink;
         _deltaConsumer = new TimberbornFireDeltaConsumer(logSink, deltaConsumerSinks ?? TimberbornFireDeltaConsumerSinks.Null);
-        SustainedIgnition = new TimberbornSustainedIgnitionScheduler(this, logSink);
         LastTick = 0;
         LastDeltaCount = 0;
         _logSink.Info(
@@ -97,7 +97,6 @@ public sealed partial class TimberbornFireSystem : IDisposable, ITimberbornQaWor
         _cellMapper = cellMapper;
         _logSink = logSink;
         _deltaConsumer = new TimberbornFireDeltaConsumer(logSink, deltaConsumerSinks ?? TimberbornFireDeltaConsumerSinks.Null);
-        SustainedIgnition = new TimberbornSustainedIgnitionScheduler(this, logSink);
     }
 
     public bool IsInitialized => _fireSimulator is not null;
@@ -273,10 +272,8 @@ public sealed partial class TimberbornFireSystem : IDisposable, ITimberbornQaWor
     private void PrepareInputs()
     {
         PrepareNativeInputs?.Invoke();
-        ActiveQa?.PrepareTick();
-        // Repeated ignitions yield to inputs already queued for this step.
-        string? repeatedSource = SustainedIgnition.BeforeTick();
-        ActiveQa?.CompleteTickPreparation(repeatedSource);
+        if (ActiveQa is { } qa) qa.PrepareTick();
+        else _sustainedIgnition?.BeforeTick();
     }
 
     private readonly record struct RuntimeStep(GpuFireStepResult Step, TimberbornOwnedStepDelivery? Owned);
@@ -386,7 +383,7 @@ public sealed partial class TimberbornFireSystem : IDisposable, ITimberbornQaWor
         }
 
         _fireSimulator = null;
-        SustainedIgnition.Reset();
+        _sustainedIgnition?.Reset();
         ActiveQa?.Reset();
     }
 

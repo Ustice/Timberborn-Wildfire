@@ -35,11 +35,13 @@ public sealed class TimberbornQaController
         _duration.Reset();
     }
 
-    internal void PrepareTick() => _damage.PrepareTick();
-
-    internal void CompleteTickPreparation(string? sustainedInputSource)
+    internal void PrepareTick()
     {
-        _duration.PrepareTick(sustainedInputSource);
+        // Native inputs and pending damage defer repeated heat. Exposure
+        // runs last and can share a dispatch with either one.
+        _damage.PrepareTick();
+        var repeatedSource = _ignition.BeforeTick();
+        _duration.PrepareTick(repeatedSource);
         _exposure.PrepareTick();
     }
 
