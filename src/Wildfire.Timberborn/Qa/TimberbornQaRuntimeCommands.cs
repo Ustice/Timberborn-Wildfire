@@ -1,7 +1,7 @@
 using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
 using Timberborn.SelectionSystem;
-using Wildfire.Core;
+using Selectors = Wildfire.Timberborn.Qa.TimberbornQaFieldTargetSelectors;
 
 namespace Wildfire.Timberborn.Qa;
 
@@ -50,64 +50,32 @@ public sealed class TimberbornQaRuntimeCommands : IQaWorldChanges
     public TimberbornQaDeltaStimulusResult QueueDeltaStimulus(string targetSelector)
     {
         var fire = _runtime.RequireFireSystem();
-        var bindings = _runtime.Bindings;
-        string normalizedSelector = TimberbornQaFieldTargetSelectors.Normalize(targetSelector);
-        TimberbornBeaverFieldExposureQaTarget? beaverExposureTarget =
-            normalizedSelector is TimberbornQaFieldTargetSelectors.BeaverExposure or
-                TimberbornQaFieldTargetSelectors.ToxicBeaverExposure
-                ? TimberbornBeaverFieldExposureQaTarget.Select(fire.RequireInitializedGrid(), _runtime.BeaverPositions)
-                : null;
-        TimberbornQaDeltaStimulusResult result = normalizedSelector == TimberbornQaFieldTargetSelectors.SelectedTree
-            ? fire.Qa.QueueQaSelectedTreeDeltaStimulus(_selectedTreeTargetProvider)
-            : fire.Qa.QueueQaDeltaStimulus(
-                normalizedSelector,
-                _runtime.CurrentDamage?.States,
-                bindings?.ExplosiveInfrastructure,
-                bindings?.DetonatorSafety,
-                bindings?.TunnelFire,
-                normalizedSelector is TimberbornQaFieldTargetSelectors.Default or
-                    TimberbornQaFieldTargetSelectors.Crop or
-                    TimberbornQaFieldTargetSelectors.Bush
-                    ? FindOrRegisterSelectedCropTarget(fire.RequireInitializedGrid())
-                    : null,
-                beaverExposureTarget);
-        if (normalizedSelector == TimberbornQaFieldTargetSelectors.ContaminatedTree)
-        {
+        var selector = Selectors.Normalize(targetSelector);
+        var result = QueueTarget(fire, selector);
+        if (selector == Selectors.ContaminatedTree)
             _playerFireAlertCameraFocus.FocusCell(result.CellIndex);
-        }
 
         _logSink.Info(QaStimulusText.Event(result));
         return result;
     }
 
-    private TimberbornQaSelectedCropTarget? FindOrRegisterSelectedCropTarget(FireGrid grid)
+    private TimberbornQaDeltaStimulusResult QueueTarget(TimberbornFireSystem fire, string selector)
     {
-        if (_runtime.CurrentDamage is not { } burnDamageService)
+        if (selector == Selectors.SelectedTree)
+            return fire.Qa.QueueQaSelectedTreeDeltaStimulus(_selectedTreeTargetProvider);
+
+        if (selector is Selectors.BeaverExposure or Selectors.ToxicBeaverExposure)
         {
-            return null;
+            var target = TimberbornBeaverFieldExposureQaTarget.Select(fire.RequireInitializedGrid(), _runtime.BeaverPositions);
+            return fire.Qa.QueueQaDeltaStimulus(selector, beaverExposureTarget: target);
         }
 
-        try
-        {
-            return _selectedCropTargetProvider.FindSelectedTarget(grid, burnDamageService.States);
-        }
-        catch (InvalidOperationException) when (burnDamageService.States.Count == 0)
-        {
-            TimberbornLiveCropBurnDamageTargets selectedTargets =
-                _selectedCropTargetProvider.CollectSelectedTargets(grid);
-            if (selectedTargets.Registrations.Count == 0)
-            {
-                throw;
-            }
+        if (selector is Selectors.Default or Selectors.Crop or Selectors.Bush)
+            return QaCropProbe.Queue(fire, selector, _runtime.CurrentDamage, _selectedCropTargetProvider, _logSink);
 
-            TimberbornBurnDamageRegistrationSummary registrationSummary = burnDamageService.RegisterTargets(
-                grid,
-                selectedTargets.Registrations,
-                selectedTargets.Descriptors);
-            _logSink.Info(QaStimulusText.CropRegistered(registrationSummary));
-
-            return _selectedCropTargetProvider.FindSelectedTarget(grid, burnDamageService.States);
-        }
+        var bindings = _runtime.Bindings;
+        return fire.Qa.QueueQaDeltaStimulus(selector, _runtime.CurrentDamage?.States,
+            bindings?.ExplosiveInfrastructure, bindings?.DetonatorSafety, bindings?.TunnelFire);
     }
 
     public TimberbornQaBuildingBurnoutStimulusResult QueueBuildingBurnoutStimulus()

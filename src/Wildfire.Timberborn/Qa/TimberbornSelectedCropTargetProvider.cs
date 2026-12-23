@@ -12,7 +12,7 @@ public sealed record TimberbornQaSelectedCropTarget(
     int Z,
     string TargetSource);
 
-public sealed class TimberbornSelectedCropTargetProvider
+public sealed class TimberbornSelectedCropTargetProvider : IQaCropSelection
 {
     private readonly EntitySelectionService _selectionService;
 
