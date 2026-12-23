@@ -20,6 +20,25 @@ public sealed class InitialEnvironmentCaptureTests
     }
 
     [Fact]
+    public void RestartedTerrainTrackingRejectsAnUnfinishedReadFromThePreviousWorld()
+    {
+        var fixture = new NativeEnvironmentFixture();
+        fixture.TrackTerrain(true);
+        var abandoned = fixture.Capture();
+        fixture.TrackTerrain(false);
+        fixture.TrackTerrain(true);
+
+        var failed = Assert.Throws<TargetInvocationException>(() => fixture.VerifyCachedTerrain(abandoned));
+        Assert.IsType<InvalidOperationException>(failed.InnerException);
+        var current = fixture.Capture();
+        Assert.Equal(1, fixture.TerrainColumnsRead);
+        Assert.NotSame(fixture.NativeGeometry(abandoned), fixture.NativeGeometry(current));
+        fixture.VerifyCachedTerrain(current);
+        fixture.Capture();
+        Assert.Equal(0, fixture.TerrainColumnsRead);
+    }
+
+    [Fact]
     public void PurePlanRejectsStaleReadsMissingTerrainEventsAndUnsettledTicks()
     {
         var fixture = new NativeEnvironmentFixture();

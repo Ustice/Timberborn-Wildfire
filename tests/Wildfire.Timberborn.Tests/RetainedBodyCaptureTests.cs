@@ -8,6 +8,13 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class RetainedBodyCaptureTests
 {
     [Fact]
+    public void EndingTerrainTrackingReleasesTheLastVerifiedProjection()
+    {
+        var fixture = new Fixture();
+        fixture.CheckWorldRelease();
+    }
+
+    [Fact]
     public void RetainedCaptureUsesCallerGuardWithoutNestingAndReturnsNoUnrequestedBodies()
     {
         var fixture = new Fixture();
@@ -58,6 +65,18 @@ public sealed class RetainedBodyCaptureTests
             _provider = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider")!,
                 _registry, environment.NativeProvider, Guard)!;
         }
+        internal void CheckWorldRelease()
+        {
+            var type = _provider.GetType();
+            var track = type.GetMethod("TrackTerrain", Flags)!;
+            var projection = type.GetField("_lastProjection", Flags)!;
+            track.Invoke(_provider, [true]);
+            type.GetMethod("Capture")!.Invoke(_provider, [new FireGrid(1, 1, 6)]);
+            Assert.NotNull(projection.GetValue(_provider));
+            track.Invoke(_provider, [false]);
+            Assert.Null(projection.GetValue(_provider));
+        }
+
         internal void Add(Guid id, string state)
         {
             var type = _native.LoadNative("Timberborn.EntitySystem").GetType("Timberborn.EntitySystem.EntityComponent")!;
