@@ -24,154 +24,30 @@ public sealed partial class TimberbornQaCommandBridge
     public string AccessMode => TimberbornQaCommandPolicy.Mode(Access);
     public IReadOnlyList<string> KnownCommands { get; }
 
-    public TimberbornQaCommandBridge()
-        : this(TimberbornQaCommandStateProvider.Placeholder, NullTimberbornQaCommandLogSink.Instance) { }
-
-    public TimberbornQaCommandBridge(
-        ITimberbornQaCommandStateProvider stateProvider,
-        ITimberbornQaCommandLogSink logSink,
-        TimberbornQaCommandAccess access = TimberbornQaCommandAccess.Diagnostics)
-        : this(stateProvider, NullTimberbornQaDeltaStimulus.Instance, logSink, access: access) { }
-
-    public TimberbornQaCommandBridge(
-        ITimberbornQaCommandStateProvider stateProvider,
-        ITimberbornQaDeltaStimulus deltaStimulus,
-        ITimberbornQaCommandLogSink logSink,
-        TimberbornQaCommandAccess access = TimberbornQaCommandAccess.Diagnostics)
-        : this(stateProvider, deltaStimulus, NullTimberbornQaBuildingBurnoutStimulus.Instance, logSink,
-            access: access) { }
-
-    public TimberbornQaCommandBridge(
-        ITimberbornQaCommandStateProvider stateProvider,
-        ITimberbornQaDeltaStimulus deltaStimulus,
-        ITimberbornQaBuildingBurnoutStimulus buildingBurnoutStimulus,
-        ITimberbornQaCommandLogSink logSink,
-        TimberbornQaCommandAccess access = TimberbornQaCommandAccess.Diagnostics)
-        : this(stateProvider, deltaStimulus, buildingBurnoutStimulus,
-            NullTimberbornQaWaterSuppressionStimulus.Instance, logSink, access: access) { }
-
-    public TimberbornQaCommandBridge(
-        ITimberbornQaCommandStateProvider stateProvider,
-        ITimberbornQaDeltaStimulus deltaStimulus,
-        ITimberbornQaBuildingBurnoutStimulus buildingBurnoutStimulus,
-        ITimberbornQaWaterSuppressionStimulus waterSuppressionStimulus,
-        ITimberbornQaCommandLogSink logSink,
-        TimberbornQaCommandAccess access = TimberbornQaCommandAccess.Diagnostics)
-        : this(stateProvider, deltaStimulus, buildingBurnoutStimulus, waterSuppressionStimulus,
-            NullTimberbornQaBurnDurationStimulus.Instance, logSink, access: access) { }
-
-    public TimberbornQaCommandBridge(
-        ITimberbornQaCommandStateProvider stateProvider,
-        ITimberbornQaDeltaStimulus deltaStimulus,
-        ITimberbornQaBuildingBurnoutStimulus buildingBurnoutStimulus,
-        ITimberbornQaWaterSuppressionStimulus waterSuppressionStimulus,
-        ITimberbornQaBurnDurationStimulus burnDurationStimulus,
-        ITimberbornQaCommandLogSink logSink,
-        TimberbornQaCommandAccess access = TimberbornQaCommandAccess.Diagnostics)
-        : this(stateProvider, deltaStimulus, buildingBurnoutStimulus, waterSuppressionStimulus,
-            burnDurationStimulus, NullTimberbornQaFireSimParameterPresetSelector.Instance, logSink,
-            access: access) { }
-
-    public TimberbornQaCommandBridge(
-        ITimberbornQaCommandStateProvider stateProvider,
-        ITimberbornQaDeltaStimulus deltaStimulus,
-        ITimberbornQaBuildingBurnoutStimulus buildingBurnoutStimulus,
-        ITimberbornQaWaterSuppressionStimulus waterSuppressionStimulus,
-        ITimberbornQaBurnDurationStimulus burnDurationStimulus,
-        ITimberbornQaFireSimParameterPresetSelector fireSimParameterPresetSelector,
-        ITimberbornQaCommandLogSink logSink,
-        TimberbornQaCommandAccess access = TimberbornQaCommandAccess.Diagnostics)
-        : this(stateProvider, deltaStimulus, buildingBurnoutStimulus, waterSuppressionStimulus,
-            burnDurationStimulus, fireSimParameterPresetSelector,
-            NullTimberbornQaSoilMoistureMapProbe.Instance, logSink, access: access) { }
-
-    public TimberbornQaCommandBridge(
-        ITimberbornQaCommandStateProvider stateProvider,
-        ITimberbornQaSoilMoistureMapProbe soilMoistureMapProbe,
-        ITimberbornQaCommandLogSink logSink,
-        TimberbornQaCommandAccess access = TimberbornQaCommandAccess.Diagnostics)
-        : this(stateProvider, NullTimberbornQaDeltaStimulus.Instance,
-            NullTimberbornQaBuildingBurnoutStimulus.Instance,
-            NullTimberbornQaWaterSuppressionStimulus.Instance, NullTimberbornQaBurnDurationStimulus.Instance,
-            NullTimberbornQaFireSimParameterPresetSelector.Instance, soilMoistureMapProbe, logSink,
-            access: access) { }
-
-    public TimberbornQaCommandBridge(
-        ITimberbornQaCommandStateProvider stateProvider,
-        ITimberbornQaAshCellProbe ashCellProbe,
-        ITimberbornQaCommandLogSink logSink,
-        TimberbornQaCommandAccess access = TimberbornQaCommandAccess.Diagnostics)
-        : this(stateProvider, NullTimberbornQaDeltaStimulus.Instance,
-            NullTimberbornQaBuildingBurnoutStimulus.Instance,
-            NullTimberbornQaWaterSuppressionStimulus.Instance, NullTimberbornQaBurnDurationStimulus.Instance,
-            NullTimberbornQaFireSimParameterPresetSelector.Instance,
-            NullTimberbornQaSoilMoistureMapProbe.Instance, logSink, ashCellProbe, access: access) { }
-
-    public TimberbornQaCommandBridge(
-        ITimberbornQaCommandStateProvider stateProvider,
-        ITimberbornQaDeltaStimulus deltaStimulus,
-        ITimberbornQaBuildingBurnoutStimulus buildingBurnoutStimulus,
-        ITimberbornQaWaterSuppressionStimulus waterSuppressionStimulus,
-        ITimberbornQaBurnDurationStimulus burnDurationStimulus,
-        ITimberbornQaFireSimParameterPresetSelector fireSimParameterPresetSelector,
-        ITimberbornQaSoilMoistureMapProbe soilMoistureMapProbe,
-        ITimberbornQaCommandLogSink logSink,
-        ITimberbornQaAshCellProbe? ashCellProbe = null,
-        ITimberbornQaAshWaterStimulus? ashWaterStimulus = null,
-        ITimberbornQaInventoryAdjuster? inventoryAdjuster = null,
-        ITimberbornQaStoredMaterialStimulus? storedMaterialStimulus = null,
-        TimberbornQaCommandAccess access = TimberbornQaCommandAccess.Diagnostics,
-        ITimberbornQaBorrowedDuty? borrowedDuty = null,
-        ITimberbornQaSession? session = null)
+    internal TimberbornQaCommandBridge(ITimberbornQaCommandStateProvider stateProvider,
+        ITimberbornQaCommandLogSink logSink, TimberbornQaCommandAccess access, QaCommandHandlers handlers)
     {
         _stateProvider = stateProvider ?? throw new ArgumentNullException(nameof(stateProvider));
-        if (deltaStimulus is null) throw new ArgumentNullException(nameof(deltaStimulus));
-        if (buildingBurnoutStimulus is null) throw new ArgumentNullException(nameof(buildingBurnoutStimulus));
-        if (waterSuppressionStimulus is null) throw new ArgumentNullException(nameof(waterSuppressionStimulus));
-        if (burnDurationStimulus is null) throw new ArgumentNullException(nameof(burnDurationStimulus));
-        if (fireSimParameterPresetSelector is null) throw new ArgumentNullException(nameof(fireSimParameterPresetSelector));
-        if (soilMoistureMapProbe is null) throw new ArgumentNullException(nameof(soilMoistureMapProbe));
         _logSink = logSink ?? throw new ArgumentNullException(nameof(logSink));
         Access = access;
 
         Register(StatusCommand, _ => ExecuteStatus());
         Register(HelpCommand, _ => ExecuteHelp());
         Register(QaReadinessCommand, _ => ExecuteQaReadiness());
-        if (soilMoistureMapProbe != NullTimberbornQaSoilMoistureMapProbe.Instance)
-            Register(QaSoilMoistureRangeCommand, _ => ExecuteQaSoilMoistureRange(soilMoistureMapProbe));
-        if (ashCellProbe is not null && ashCellProbe != NullTimberbornQaAshCellProbe.Instance)
-            Register(QaAshCellCommand, request => ExecuteQaAshCell(ashCellProbe, request.Argument));
+        if (handlers.Soil is { } soil && soil != NullTimberbornQaSoilMoistureMapProbe.Instance)
+            Register(QaSoilMoistureRangeCommand, _ => ExecuteQaSoilMoistureRange(soil));
+        if (handlers.Ash is { } ash && ash != NullTimberbornQaAshCellProbe.Instance)
+            Register(QaAshCellCommand, request => ExecuteQaAshCell(ash, request.Argument));
 
-        if (deltaStimulus != NullTimberbornQaDeltaStimulus.Instance)
-            RegisterChange(QaDeltaStimulusCommand, arg => ExecuteQaDeltaStimulus(deltaStimulus, arg),
-                TimberbornQaFieldTargetSelectors.IsKnown);
-        if (buildingBurnoutStimulus != NullTimberbornQaBuildingBurnoutStimulus.Instance)
-            RegisterChange(QaBuildingBurnoutStimulusCommand, _ => ExecuteQaBuildingBurnoutStimulus(buildingBurnoutStimulus));
-        if (waterSuppressionStimulus != NullTimberbornQaWaterSuppressionStimulus.Instance)
-            RegisterChange(QaWaterSuppressionStimulusCommand, arg => ExecuteQaWaterSuppressionStimulus(waterSuppressionStimulus, arg),
-                IsWaterTarget);
-        if (ashWaterStimulus is not null && ashWaterStimulus != NullTimberbornQaAshWaterStimulus.Instance)
-            RegisterChange(QaAshWaterStimulusCommand, arg => ExecuteQaAshWaterStimulus(ashWaterStimulus, arg),
-                TimberbornQaAshWaterStimulusTargets.IsKnownTarget);
-        if (burnDurationStimulus != NullTimberbornQaBurnDurationStimulus.Instance)
-            RegisterChange(QaBurnDurationStimulusCommand, arg => ExecuteQaBurnDurationStimulus(burnDurationStimulus, arg),
-                TimberbornQaBurnDurationStimulusTargets.IsKnownTarget);
-        if (fireSimParameterPresetSelector != NullTimberbornQaFireSimParameterPresetSelector.Instance)
-            RegisterChange(QaFirePresetCommand, arg => ExecuteQaFirePreset(fireSimParameterPresetSelector, arg),
-                name => TimberbornFireSimParameterPresets.TryGet(name, out _));
+        RegisterSimulatorChanges(handlers);
 
-        // These two handlers supply their own help for an unknown name.
-        if (inventoryAdjuster is not null && inventoryAdjuster != NullTimberbornQaInventoryAdjuster.Instance)
-            RegisterChange(QaAdjustInventoryCommand, arg => ExecuteQaAdjustInventory(inventoryAdjuster, arg), _ => true);
-        if (storedMaterialStimulus is not null && storedMaterialStimulus != NullTimberbornQaStoredMaterialStimulus.Instance)
-            RegisterChange(QaStoredMaterialStimulusCommand, arg => ExecuteQaStoredMaterialStimulus(storedMaterialStimulus, arg), _ => true);
-
-        if (session is not null)
+        if (handlers.Session is { } session)
             foreach (var name in SessionCommands)
                 Register(name, request => ExecuteSession(session, name, request.Text));
 
         // An unavailable brigade still has an explicit unsupported response,
         // but its commands must not appear in help.
+        var borrowedDuty = handlers.Duty;
         foreach (var name in TimberbornQaBorrowedDutyCommands.Names)
             Register(name, request => ExecuteBorrowedDuty(borrowedDuty, request.Name, request.Text),
                 advertised: borrowedDuty is not null);
@@ -181,6 +57,33 @@ public sealed partial class TimberbornQaCommandBridge
             .Select(pair => pair.Key)
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
             .ToArray());
+    }
+
+    private void RegisterSimulatorChanges(QaCommandHandlers handlers)
+    {
+        if (handlers.Delta is { } delta && delta != NullTimberbornQaDeltaStimulus.Instance)
+            RegisterChange(QaDeltaStimulusCommand, arg => ExecuteQaDeltaStimulus(delta, arg),
+                TimberbornQaFieldTargetSelectors.IsKnown);
+        if (handlers.Burnout is { } burnout && burnout != NullTimberbornQaBuildingBurnoutStimulus.Instance)
+            RegisterChange(QaBuildingBurnoutStimulusCommand, _ => ExecuteQaBuildingBurnoutStimulus(burnout));
+        if (handlers.Suppression is { } suppression && suppression != NullTimberbornQaWaterSuppressionStimulus.Instance)
+            RegisterChange(QaWaterSuppressionStimulusCommand, arg => ExecuteQaWaterSuppressionStimulus(suppression, arg),
+                IsWaterTarget);
+        if (handlers.AshWater is { } ashWater && ashWater != NullTimberbornQaAshWaterStimulus.Instance)
+            RegisterChange(QaAshWaterStimulusCommand, arg => ExecuteQaAshWaterStimulus(ashWater, arg),
+                TimberbornQaAshWaterStimulusTargets.IsKnownTarget);
+        if (handlers.Duration is { } duration && duration != NullTimberbornQaBurnDurationStimulus.Instance)
+            RegisterChange(QaBurnDurationStimulusCommand, arg => ExecuteQaBurnDurationStimulus(duration, arg),
+                TimberbornQaBurnDurationStimulusTargets.IsKnownTarget);
+        if (handlers.Preset is { } preset && preset != NullTimberbornQaFireSimParameterPresetSelector.Instance)
+            RegisterChange(QaFirePresetCommand, arg => ExecuteQaFirePreset(preset, arg),
+                name => TimberbornFireSimParameterPresets.TryGet(name, out _));
+
+        // These two handlers supply their own help for an unknown name.
+        if (handlers.Inventory is { } inventory && inventory != NullTimberbornQaInventoryAdjuster.Instance)
+            RegisterChange(QaAdjustInventoryCommand, arg => ExecuteQaAdjustInventory(inventory, arg), _ => true);
+        if (handlers.StoredMaterial is { } storedMaterial && storedMaterial != NullTimberbornQaStoredMaterialStimulus.Instance)
+            RegisterChange(QaStoredMaterialStimulusCommand, arg => ExecuteQaStoredMaterialStimulus(storedMaterial, arg), _ => true);
     }
 
     private static bool IsWaterTarget(string selector) =>

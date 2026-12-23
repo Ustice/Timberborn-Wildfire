@@ -7,15 +7,7 @@ namespace Wildfire.Timberborn.Qa;
 
 // Resolve the live simulation and bindings at command time. A world can
 // still be waiting for initialization when the file bridge starts.
-public sealed class TimberbornQaRuntimeCommands :
-    ITimberbornQaDeltaStimulus,
-    ITimberbornQaBuildingBurnoutStimulus,
-    ITimberbornQaWaterSuppressionStimulus,
-    ITimberbornQaAshWaterStimulus,
-    ITimberbornQaBurnDurationStimulus,
-    ITimberbornQaFireSimParameterPresetSelector,
-    ITimberbornQaInventoryAdjuster,
-    ITimberbornQaStoredMaterialStimulus
+public sealed class TimberbornQaRuntimeCommands : IQaWorldChanges
 {
     private readonly TimberbornFireRuntime _runtime;
     private readonly EntityRegistry _entityRegistry;
@@ -40,26 +32,19 @@ public sealed class TimberbornQaRuntimeCommands :
     }
 
     internal TimberbornQaCommandBridge CreateBridge(
-        ITimberbornQaSoilMoistureMapProbe soil, ITimberbornQaCommandLogSink log,
+        ITimberbornQaSoilMoistureMapProbe soilMoistureMapProbe, ITimberbornQaCommandLogSink logSink,
         TimberbornQaCommandAccess access, ITimberbornQaBorrowedDuty borrowedDuty, ITimberbornQaSession session)
     {
+        if (soilMoistureMapProbe is null) throw new ArgumentNullException(nameof(soilMoistureMapProbe));
         var diagnostics = new TimberbornQaRuntimeDiagnostics(_runtime, _selectedCropTargetProvider);
-        return new TimberbornQaCommandBridge(
-            stateProvider: diagnostics,
-            deltaStimulus: this,
-            buildingBurnoutStimulus: this,
-            waterSuppressionStimulus: this,
-            burnDurationStimulus: this,
-            fireSimParameterPresetSelector: this,
-            soilMoistureMapProbe: soil,
-            logSink: log,
-            ashCellProbe: diagnostics,
-            ashWaterStimulus: this,
-            inventoryAdjuster: this,
-            storedMaterialStimulus: this,
-            access: access,
-            borrowedDuty: borrowedDuty,
-            session: session);
+        var handlers = new QaCommandHandlers(this)
+        {
+            Soil = soilMoistureMapProbe,
+            Ash = diagnostics,
+            Duty = borrowedDuty,
+            Session = session,
+        };
+        return new TimberbornQaCommandBridge(diagnostics, logSink, access, handlers);
     }
 
     public TimberbornQaDeltaStimulusResult QueueDeltaStimulus(string targetSelector)
