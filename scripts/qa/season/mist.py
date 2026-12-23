@@ -2,12 +2,12 @@
 import sys
 import re
 from pathlib import Path
-from typing import NamedTuple
 
 from check import Reading, check_archive, check_package, digest, player_steps, require
 from deck import at
 from district_weather import match_plume_wind, read_wind
 from mill import stock
+from mist_cleanup import check_challenge, check_cleanup, check_path, fallout
 from mist_cloud import check_payment, check_expiry
 from rebuild import world
 from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_exposure, street_passages, windows
@@ -129,69 +129,22 @@ def west_bank_job(entities):
     return moving
 
 
-class Fallout(NamedTuple):
-    road: int
-    loose: int
-    stored: int
-    carried: int
-    district: int = 0
-
-    @property
-    def total(self):
-        # The six paths are part of the loose ash on the whole map.
-        return self.loose + self.stored + self.carried + self.district
-
-
-def fallout(path):
-    field = Reading(path)
-    _, entities = world(path)
-    flags = [e for e in entities.values() if e["Template"] == "GathererFlag.Folktails"]
-    require(len(flags) == 3, "Expected the same three Gatherer Flags")
-    stored = sum(stock(e, "Wildfire.FertileAshOutput").get("ContaminatedAsh", 0) for e in flags)
-    # A gatherer whose flag closes mid-trip returns the good to the district.
-    center, = (e for e in entities.values() if e["Template"] == "DistrictCenter.Folktails")
-    district = stock(center, "SimpleOutputInventory").get("ContaminatedAsh", 0)
-    hands = [e["Components"].get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount", {})
-             for e in entities.values()]
-    carried = sum(item["Amount"] for item in hands if item.get("Good") == "ContaminatedAsh")
-    loose = sum((v >> 9) & 7 for v in field.air if (v >> 12) & 7 == 5)
-    west = 23 + 50 * (27 + 50 * 3)
-    road = sum((v >> 9) & 7 for v in field.air[west:west+6] if (v >> 12) & 7 == 5)
-    return Fallout(road, loose, stored, carried, district)
-
-
-def check_cleanup(start, mid, paused):
-    require(start == Fallout(18, 34, 6, 1), "Expected a full road and one returning gatherer")
-    require(start.total == mid.total, "Lost or duplicated ash while the street cleared")
-    if paused:
-        require(mid == Fallout(18, 34, 6, 0, 1), "Expected the interrupted delivery at the district")
-    else:
-        require(mid.road < start.road and mid.stored > start.stored, "No road cleanup or deposit")
-
-
 def recovery(trial, source, log, paused):
-    swept = trial/"swept.timber"
-    final = trial/"final.timber"
-    start = fallout(source)
-    mid = fallout(swept)
-    end = fallout(final)
-    print(start, mid, end)
+    require(digest(source) == digest(trial / "copy" / (trial.name + ".timber")), "Changed starting save")
+    files = source, trial / "swept.timber", trial / "final.timber"
+    fields = [Reading(path) for path in files]
+    first = fields[0].tick
+    require([field.tick - first for field in fields] == [0, 60, 70], "Wrong challenge duration")
+    require([tick - first for _, tick in player_steps(trial)] == list(range(1, 71)), "Skipped sweep step")
+    start, mid, end = map(fallout, fields)
     check_cleanup(start, mid, paused)
     rows = mist_samples(log)
-    require(len(rows) == 71 and all(int(r["sample"]) == i and int(r["revision"]) == int(rows[0]["revision"]) + i
-                                    for i, r in enumerate(rows)), "Missing sweep reading")
-    require([int(rows[i]["ash"]) for i in (0, 60, 70)] == [start.road, mid.road, end.road], "Saved road differs")
-    # Natural fallout marks each path as a source for one step. The tower
-    # can first use those columns when the source clears on the next step.
-    require([(r["smoke"], r["sources"]) for r in rows[60:63]] ==
-            [("0", "0"), ("18", "6"), ("12", "0")], "Unequal smoke challenge")
-    require(all(r["present"] == "True" for r in rows[60:63]), "Operator left before the challenge")
+    check_challenge(rows, mid, end, paused)
     sprays = [i for i, r in enumerate(rows) if int(r["state"]) >> 12 == 2]
-    require(sprays == ([] if paused else [63]), "Unexpected spray after gathering")
-    require(int(rows[62]["water"]) - int(rows[63]["water"]) == len(sprays), "Wrong water debit")
-    require(Reading(swept).tick - Reading(source).tick == 60 and
-            Reading(final).tick - Reading(swept).tick == 10, "Wrong challenge duration")
-    for file, index in ((source, 0), (swept, 60), (final, 70)):
+    require(int(rows[0]["ash"]) == start.road, "Wrong opening street")
+    if not paused:
+        check_path(trial, log, (start, mid, end))
+    for file, index in zip(files, (0, 60, 70)):
         require(tower_state(file, through_road=True) == (int(rows[index]["water"]), 0, 40),
                 "Unexpected stored water, spray or reserve")
     return dict(sprays=sprays, road=mid.road, deposited=mid.stored - start.stored,
