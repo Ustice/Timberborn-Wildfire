@@ -45,6 +45,10 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
         _pending = null;
     }
 
+    // The cycle can report an upcoming hazard. Only an active stage with the native drought ID counts.
+    internal bool IsActiveDrought =>
+        _weather.IsHazardousWeather && _hazard.CurrentCycleHazardousWeather?.Id == "DroughtWeather";
+
     private void Prepare(TimberbornFireSystem system)
     {
         uint tick = checked((system.LastTick ?? 0) + 1);
@@ -72,7 +76,7 @@ public sealed class TimberbornNaturalIgnition : ILoadableSingleton, IUnloadableS
             candidates.Add(candidate);
             owners.TryAdd(candidate.CellIndex, source);
         }
-        bool drought = _weather.IsHazardousWeather && _hazard.CurrentCycleHazardousWeather is DroughtWeather;
+        bool drought = IsActiveDrought;
         var decision = NaturalIgnition.Evaluate(candidates.ToArray(), hazardTick, backend.SnapshotSeed, drought, parameters);
         _log.Info($"wildfire_natural_ignition_opportunity tick={tick} seed={backend.SnapshotSeed} " +
             $"registered={_registry.Count} sampled={sampled} no_material={noMaterial} observed={candidates.Count} buildings={decision.Buildings} dead_vegetation={decision.Vegetation} " +
