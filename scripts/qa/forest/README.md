@@ -8,6 +8,14 @@ stay open. These checks cannot tell whether someone is using a different
 app. Leave the computer alone if the owner is using it. Restoration still
 works while another Steam game is open once Timberborn and Unity close.
 
+The [Mac session check](mac-session.ts) requires at least 16 GiB available
+on both the worktree and home volumes for a new trial or Unity bench.
+This leaves room for temporary builds, recordings and system activity.
+A process query that takes longer than five seconds stops the check.
+If the game state is unknown, preserve the lock and backup until both
+Timberborn and Unity are confirmed closed. [Recovery](#recovery-and-evidence)
+can return the original mod even when free space is below the launch threshold.
+
 After staging, the Mac launcher waits 12 seconds for Documents sync.
 While Timberborn is closed it can move empty numbered directory mirrors
 to `sync-before-launch` in the private trial folder. It first verifies
@@ -147,7 +155,7 @@ This is a fixed 32 × 16 stand with an initial roster of 120 living and 20 dead 
 
 Each run lives in its own QA-Wildfire folder under `artifacts/grove/drills`. The terminal prints the path before starting. It includes the copied settlement, build, game log, screenshots, per-tick traces and the final aftermath.timber or incident.timber when completed. The shared build-deploy lock records the launcher PID, name and hashes of both installations. The original mod is moved intact to the trial folder while Timberborn runs. It must match the recorded hash on return. Avoid editing the installation or launching other saves during the drill.
 
-If the launcher was forcibly stopped, quit Timberborn, confirm the launcher is gone and run `bun scripts/qa/forest/play.ts restore QA-Wildfire-…` from the same worktree, using the full trial folder name. Recovery refuses a foreign lock or changed installation.
+If the launcher was forcibly stopped, quit Timberborn and Unity, confirm the launcher is gone and run `bun scripts/qa/forest/play.ts restore QA-Wildfire-…` from the same worktree, using the full trial folder name. Recovery refuses a foreign lock or changed installation.
 
 Generate the matching editor replay with GroveForestStudy.Windows and the forest.csv and wind.csv inputs. To verify a completed run use `python3 -B scripts/qa/field/check_forest.py artifacts/grove/drills/input/forest.timber TRIAL_DIRECTORY EDITOR_OUTPUT/start-240`, substituting the chosen offset. Run the launcher tests with `bun test tests/forest-session.test.ts`.
 
