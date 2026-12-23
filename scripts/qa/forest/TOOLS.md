@@ -16,4 +16,8 @@ These are development tools for a private Timberborn test settlement on the Mac.
 
 ## What could move into Timberborn Lab?
 
-Start with the session guard and run recorder. Expose an adapter for choosing the disposable input, collecting observations and checking the restored installation. A comparison tool can then match two recordings up to an event defined by each mod. Keep the meaning of a safe pour, reserve, flame and damaged tree in Wildfire.
+Lab can own request IDs, transport, session identity and the queue for work on the game thread. Each mod should provide a small set of typed operations. For example, a readiness request needs a boolean reply. Lab should never forward arbitrary command text from a client. Wildfire still decides which operations the current build and access settings permit.
+
+Wildfire's [command host](../../../src/Wildfire.Timberborn/Qa/TimberbornQaCommandHost.cs) can run without the file transport. The current scripts still use local files. The mod has no Lab dependency or network listener. A private experiment passed a readiness request and reply through Lab's SDK using the existing file transport. This checked the message format only. A live Lab connection still needs a handshake, command discovery, queuing and rejection of stale requests after a load.
+
+The session guard and run recorder could also move to Lab. Expose an adapter for choosing the disposable input, collecting observations and checking the restored installation. A comparison tool can then match two recordings up to an event defined by each mod. Keep the meaning of a safe pour, reserve, flame and damaged tree in Wildfire.

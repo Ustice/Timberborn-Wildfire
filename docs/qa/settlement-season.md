@@ -5544,3 +5544,16 @@ a sapling there with less than one percent growth. Its undamaged entry
 was the only additional line in the Wildfire snapshot. All 115,000 fire
 cells and transport cells matched. A second run with the same revised
 adapter matched both controls, including the full saved Wildfire state.
+
+### December 22 · Workplace permission during an unanswered call
+
+On the native bench, the fifth workplace disabled brigade duty after
+the bell called. Its employee could no longer accept. The other shops
+kept their calls. Restoring permission let the worker answer before
+another survey. The same checks passed on Mac .216 and the revised
+adapter with three shore calls, a single available bucket and tank backup.
+
+In the staffed Folktails replay we compared .216 with two runs of the
+revised adapter. One run also requested readiness through the local
+command files just before the volunteer set out. Both matched the original
+worker transitions, water and complete saved Wildfire state at tick 866.
