@@ -1816,6 +1816,13 @@ The ordinary factory fire produced no sustained direct contact in 48 steps. In a
 
 A new game session loaded step 3 one native tick earlier with the same exposure state. It reproduced both injury times without repeating the dry resident’s injury. Fire and air matched through step 48. One distant material cell differed at step 12. All ten inventory effects passed. This tests actual need delivery and save continuity. Natural paths and injury frequency still need playtesting.
 
+On December 23 the [contact observer](../../scripts/qa/season/ContactWatch.cs)
+used Timberborn's entity registry directly. The uninterrupted replay and
+a fresh session from step 3 reproduced both injuries and all ten inventory
+effects. The two runs also produced identical Gatherer Flag reports once
+per step from 4 through 48. Six flags had no loose ash in range, even
+when the map had 11 eligible deposits.
+
 ### December 15 · Working beside a burning grove
 
 In an Iron Teeth settlement, the same adult stood beside a burning oak at steps 597 and 607. Neither occupied cell was on fire. Both saves showed smoke exposure without a pending burn or native Injury. Across six incident checkpoints, 121 resident readings had two nearby flame pairs and no direct contact. Five Warden throws ended the fire. The worker’s speed and the native bonus agreed for all 600 observed game ticks, with 10 at 0.6, 100 at 0.3 and 490 back at 1.2. Residual exposure had reached zero by step 797.
@@ -5441,6 +5448,15 @@ accounts and both simulation fields at six saves matched the Mac
 .194 control. Unrelated residents took different routes even between
 two .194 controls. This comparison only covers the gatherer and the
 specified fields and inventories.
+
+On December 23 we repeated the test with Mac .245 and the .246
+candidate after moving the survey into settlement diagnostics. Both
+builds produced the same counts on request, with no earlier survey.
+All 125 dispatch records and gatherer movement samples matched.
+At all six saves we also compared the material in each cell and its
+owner. Only newly planted kohlrabi had different owner IDs. Their
+locations and goods matched. Other residents again took different
+routes.
 
 ### December 22 · A blocked approach at shift change
 
