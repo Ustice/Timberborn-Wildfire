@@ -5,58 +5,56 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed partial class BorrowedDutyRecoveryTests
 {
+    private static void ReleaseCapacity(NativeWardenReturnFixture f)
+    {
+        var executor = Activator.CreateInstance(f.Mod("FireBell.BorrowedDutyExecutor"), new object?[5])!;
+        Set(executor, "_reserver", f.Reserver);
+        Set(executor, "_returnInventory", f.Destination);
+        f.Transfer(() => f.Call(executor, "ReleaseReturnReservation"));
+        f.Call(f.Resources, "ThrowIfSaveUnsafe");
+    }
+
     [Fact]
     public void OwnCapacityCleanupDoesNotLoseIdentityWhenForeignStockReservationAppears()
     {
-        using var f = new Fixture();
-        using var water = new NativeShorelineWaterFixture(NativeManagedTestContext.ProxyContracts);
-        var destination = water.Bucket();
-        f.AttachInventory(destination);
-        var foreign = water.Bucket();
-        f.AttachInventory(foreign);
-        f.Call(destination, "Enable");
-        f.Call(foreign, "Enable");
-        var unit = Activator.CreateInstance(f.Type("Timberborn.Goods", "GoodAmount"), "Water", 1)!;
-        f.Call(foreign, "GiveExisting", unit);
-        var reserver = RuntimeHelpers.GetUninitializedObject(f.Type("Timberborn.InventorySystem", "GoodReserver"));
-        f.Call(reserver, "ReserveCapacity", destination, unit);
-        // Native reservation can appear after our return reserved capacity.
-        f.Call(reserver, "ReserveExactStockAmount", foreign, unit);
-        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), new object?[5])!;
-        Set(executor, "_reserver", reserver);
-        Set(executor, "_returnInventory", destination);
-        Assert.False((bool)f.Call(executor, "ExactReturnReservation")!);
-        Assert.True((bool)f.Call(executor, "OwnReturnCapacity")!);
-        var resources = Get(f.Behavior, "_resources")!;
-        f.Call(resources, "TransferInventory", (Action)(() => f.Call(executor, "ReleaseReturnReservation")));
-        var capacity = f.Call(reserver, "get_CapacityReservation")!;
-        var stock = f.Call(reserver, "get_StockReservation")!;
-        Assert.Null(f.Call(capacity, "get_Inventory"));
-        Assert.Same(foreign, f.Call(stock, "get_Inventory"));
-        Assert.Equal(1, water.Stock(foreign));
-        f.Call(resources, "ThrowIfSaveUnsafe");
-        // Positive Unity truth/native reserved-amount decrement remains an engine boundary;
-        // this executes the actual GoodReserver reference cleanup with no fabricated liveness.
+        using var f = new NativeWardenReturnFixture();
+        f.Give(f.Source);
+        f.Call(f.Reserver, "ReserveCapacity", f.Destination, f.Amount());
+        f.Call(f.Reserver, "ReserveExactStockAmount", f.Source, f.Amount());
+
+        Assert.False(f.Exact());
+        ReleaseCapacity(f);
+
+        Assert.Null(f.Get(f.Get(f.Reserver, "CapacityReservation")!, "Inventory"));
+        Assert.Same(f.Source, f.Get(f.Get(f.Reserver, "StockReservation")!, "Inventory"));
+        Assert.Equal(1, f.Quantity(f.Source));
     }
 
     [Fact]
     public void CleanupLeavesForeignCapacityReservationUnchanged()
     {
-        using var f = new Fixture();
-        using var water = new NativeShorelineWaterFixture(NativeManagedTestContext.ProxyContracts);
-        var ours = water.Bucket();
-        var foreign = water.Bucket();
-        f.AttachInventory(foreign);
-        f.Call(foreign, "Enable");
-        var unit = Activator.CreateInstance(f.Type("Timberborn.Goods", "GoodAmount"), "Water", 1)!;
-        var reserver = RuntimeHelpers.GetUninitializedObject(f.Type("Timberborn.InventorySystem", "GoodReserver"));
-        f.Call(reserver, "ReserveCapacity", foreign, unit);
-        var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), new object?[5])!;
-        Set(executor, "_reserver", reserver);
-        Set(executor, "_returnInventory", ours);
-        f.Call(executor, "ReleaseReturnReservation");
-        Assert.Same(foreign, f.Call(f.Call(reserver, "get_CapacityReservation")!, "get_Inventory"));
+        using var f = new NativeWardenReturnFixture();
+        f.Call(f.Reserver, "ReserveCapacity", f.Source, f.Amount());
+        ReleaseCapacity(f);
+        Assert.Same(f.Source, f.Get(f.Get(f.Reserver, "CapacityReservation")!, "Inventory"));
     }
+
+    [Theory]
+    [InlineData("FertileAsh", 1, true, false)]
+    [InlineData("Water", 2, true, false)]
+    [InlineData("Water", 1, false, false)]
+    [InlineData("Water", 1, true, true)]
+    public void CleanupLeavesOtherReservationsAtTheSameStore(string good, int amount, bool fixedAmount, bool consume)
+    {
+        using var f = new NativeWardenReturnFixture();
+        f.Reservation(f.Destination, good, amount, fixedAmount, consume);
+        var before = f.Get(f.Reserver, "CapacityReservation");
+
+        ReleaseCapacity(f);
+
+        Assert.Equal(before, f.Get(f.Reserver, "CapacityReservation"));
+    }
+
     [Fact]
     public void WalkingExitPreservesEvenAnIdenticalForeignWaterCapacityReservation()
     {
