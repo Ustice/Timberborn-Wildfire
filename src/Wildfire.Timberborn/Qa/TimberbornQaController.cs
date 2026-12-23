@@ -8,22 +8,21 @@ namespace Wildfire.Timberborn.Qa;
 /// <summary>Owns QA target selection, forced stimuli, and evidence accounting around simulator ticks.</summary>
 public sealed class TimberbornQaController
 {
-    private FireSimChange? _pendingFuelSpend;
+    private readonly QaDamageProbe _damage;
     private readonly QaBurnDurationTrial _duration;
     private readonly QaExposureCycles _exposure;
     private readonly ITimberbornQaWorld _world;
     private readonly TimberbornQaTargetSelector _targets;
-    private readonly ITimberbornFireLogSink _logSink;
     private readonly TimberbornSustainedIgnitionScheduler _ignition;
 
     internal TimberbornQaController(ITimberbornQaWorld world, TimberbornSustainedIgnitionScheduler ignition, ITimberbornFireLogSink logSink)
     {
         _world = world;
+        _damage = new(world, logSink);
         _duration = new(logSink);
         _exposure = new(world, logSink);
         _targets = new TimberbornQaTargetSelector(() => world.ImportedTargets, logSink);
         _ignition = ignition;
-        _logSink = logSink;
     }
 
     public TimberbornQaBurnDurationProofState BurnDurationProofState => _duration.State;
@@ -31,20 +30,12 @@ public sealed class TimberbornQaController
 
     internal void Reset()
     {
-        _pendingFuelSpend = null;
+        _damage.Reset();
         _exposure.Reset();
         _duration.Reset();
     }
 
-    // A probe needs two distinct steps. Never combine its fuel decrease
-    // with the initial change or with an unrelated queued input.
-    internal void PrepareTick()
-    {
-        if (_pendingFuelSpend is not { } change || _world.RegisteredChangeCountSinceLastDispatch > 0) return;
-        _world.RegisterChange(change, "qa_burn_damage_spend", shouldLog: false);
-        _world.LogRegisteredChanges("qa_burn_damage_spend", 1);
-        _pendingFuelSpend = null;
-    }
+    internal void PrepareTick() => _damage.PrepareTick();
 
     internal void CompleteTickPreparation(string? sustainedInputSource)
     {
@@ -77,7 +68,7 @@ public sealed class TimberbornQaController
         if (selector is Selectors.Crop or Selectors.Bush && burnDamageTargets is not null)
         {
             var crop = _targets.FindCropBurnDamageProbeTarget(grid, selector, burnDamageTargets, selectedCropTarget);
-            var receipt = RegisterBurnDamageProbe(selector, crop, "qa_crop_burn_damage_stimulus");
+            var receipt = _damage.Start(selector, crop, "qa_crop_burn_damage_stimulus");
             var summary = TimberbornCropBurnTargetClassifier.SummarizeRegisteredTargets(burnDamageTargets.Values);
             return receipt with
             {
@@ -96,13 +87,13 @@ public sealed class TimberbornQaController
         {
             var placed = _targets.FindDirectConsequenceTarget(grid, selector,
                 explosiveInfrastructureTargetApi, detonatorFireSafetyTargetApi, tunnelFireTargetApi);
-            return RegisterDirectConsequenceTargetProbe(placed);
+            return _damage.Start(placed);
         }
 
         if (Selectors.IsBurnDamageProbeSelector(selector))
         {
             var owner = _targets.FindBurnDamageProbeTarget(grid, selector, burnDamageTargets);
-            return RegisterBurnDamageProbe(selector, owner, "qa_burn_damage_stimulus");
+            return _damage.Start(selector, owner, "qa_burn_damage_stimulus");
         }
 
         if (selector == Selectors.TaintedAsh) return QueueTaintedAshDeltaStimulus(selector);
@@ -367,78 +358,9 @@ public sealed class TimberbornQaController
                 ? "No imported burnable field targets were found for the QA forced ignition cluster."
                 : "No imported burnable field targets were found for the QA ignition cluster.");
 
-        foreach (var change in changes) _world.RegisterChange(change, source, shouldLog: false);
-        _ignition.Start(changes, source);
-        _world.LogRegisteredChanges(source, changes.Length);
+        _ignition.Queue(changes, source);
         return new(selector, target.CellIndex, target.X, target.Y, target.Z,
             target.MaterialClass, target.CompanionTargetId, target.InitialCell,
             QaIgnitionHeat, QueuedHeatChangeCount: changes.Length);
-    }
-
-    private TimberbornQaDeltaStimulusResult RegisterBurnDamageProbe(
-        string selector, TimberbornQaBurnDamageProbeTarget target, string source)
-    {
-        FireSimChange primeChange = new(
-            CellIndex: target.FieldTarget.CellIndex,
-            SetFuel: target.ProbeFuel,
-            SetHeat: QaIgnitionHeat,
-            SetFlammability: target.ProbeFlammability);
-        ScheduleFuelSpend(source, primeChange, target.SpendFuel);
-        _logSink.Info(
-            "wildfire_timberborn_qa_burn_damage_spend_scheduled " +
-            $"source={source} " +
-            $"cell_index={target.FieldTarget.CellIndex} " +
-            $"target_material={target.FieldTarget.MaterialClass} " +
-            $"burn_damage_target_key={TimberbornLog.FormatToken(target.State.TargetKey.StableId)} " +
-            $"burn_damage_spec_id={TimberbornLog.FormatToken(target.State.SpecId)} " +
-            $"burn_damage_target_kind={target.State.TargetKind} " +
-            $"remaining_capacity={target.State.RemainingCapacity} " +
-            $"probe_fuel={target.ProbeFuel} " +
-            $"spend_fuel={target.SpendFuel} " +
-            "scheduled_changes=1");
-
-        var field = target.FieldTarget;
-        return new(selector, field.CellIndex, field.X, field.Y, field.Z,
-            field.MaterialClass, field.CompanionTargetId, field.InitialCell,
-            QaIgnitionHeat, QueuedHeatChangeCount: 2,
-            BurnDamageTargetKey: target.State.TargetKey.StableId,
-            BurnDamageSpecId: target.State.SpecId,
-            BurnDamageTargetKind: target.State.TargetKind,
-            BurnDamageRemainingCapacity: target.State.RemainingCapacity,
-            BurnDamageProbeFuel: target.ProbeFuel,
-            BurnDamageSpendFuel: target.SpendFuel);
-    }
-
-    private TimberbornQaDeltaStimulusResult RegisterDirectConsequenceTargetProbe(TimberbornQaDirectConsequenceTarget target)
-    {
-        const string source = "qa_direct_consequence_target_stimulus";
-        FireSimChange primeChange = new(
-            CellIndex: target.CellIndex,
-            SetFuel: QaIgnitionFuel,
-            SetHeat: QaIgnitionHeat,
-            SetFlammability: QaIgnitionFlammability);
-        ScheduleFuelSpend(source, primeChange, (byte)Math.Max(0, QaIgnitionFuel - 1));
-        _logSink.Info(
-            "wildfire_timberborn_qa_direct_consequence_target_stimulus_scheduled " +
-            $"source={source} " +
-            $"cell_index={target.CellIndex} " +
-            $"target_kind={TimberbornLog.FormatToken(target.Kind)} " +
-            $"stable_id={TimberbornLog.FormatToken(target.StableId)} " +
-            $"scanned_cells={target.ScannedCellCount} " +
-            "scheduled_changes=1");
-
-        return new(target.Kind, target.CellIndex, target.X, target.Y, target.Z,
-            WildfireMaterialClass.Infrastructure, CompanionTargetId: 0, target.InitialCell,
-            QaIgnitionHeat, QueuedHeatChangeCount: 2,
-            DirectTargetKind: target.Kind,
-            DirectTargetStableId: target.StableId,
-            DirectTargetScannedCellCount: target.ScannedCellCount);
-    }
-
-    private void ScheduleFuelSpend(string source, FireSimChange initial, byte remainingFuel)
-    {
-        _world.RegisterChange(initial, source, shouldLog: false);
-        _pendingFuelSpend = initial with { SetFuel = remainingFuel };
-        _world.LogRegisteredChanges(source, 1);
     }
 }
