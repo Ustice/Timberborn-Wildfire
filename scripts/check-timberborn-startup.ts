@@ -17,6 +17,14 @@ import {
   launchOrAttachTimberborn,
   recordLaunchIntentFailure,
 } from "./lib/timberborn-startup.ts";
+import {
+  captureLogBaseline,
+  defaultRequiredTokens,
+  readCurrentLogWindow,
+  startupEvidence,
+  type EvidenceResult,
+  type LogBaseline,
+} from "./lib/timberborn-startup-evidence.ts";
 
 type Mode = "attach" | "launch";
 type ScreenshotMode = "always" | "failure" | "never";
@@ -32,22 +40,10 @@ type StartupOptions = {
   mode: Mode;
   playerLogPath: string;
   requireCommandStatus: boolean;
-  requiredTokens: string[];
+  extraTokens: string[];
   screenshotMode: ScreenshotMode;
   skipResolutionCheck: boolean;
   waitSeconds: number;
-};
-
-type EvidenceResult = {
-  failureLines: string[];
-  missingTokens: string[];
-  successLines: string[];
-};
-
-type LogBaseline = {
-  exists: boolean;
-  mtimeMs: number;
-  size: number;
 };
 
 type CommandStatusResult = {
@@ -66,26 +62,12 @@ const launchIntentGuardDir = join(dirname(lockDir), "timberborn-launch-intent");
 const playerLogDefault = join(home, "Library", "Logs", "Mechanistry", "Timberborn", "Player.log");
 const commandOutboxFileName = "command-outbox.txt";
 const commandInboxFileName = "command-inbox.txt";
-const defaultRequiredTokens = [
-  "wildfire_command_bridge_ready",
-  "wildfire_timberborn_runtime_ready",
-  "wildfire_timberborn_diagnostic_asset_loaded",
-  "wildfire_timberborn_compute_asset_loaded",
-  "wildfire_timberborn_gpu_factory_created",
-  "wildfire_timberborn_runtime_simulator_initialized",
-];
-const failureTokens = [
-  "wildfire_timberborn_runtime_initialize_failed",
-  "wildfire_timberborn_compute_asset_load_failed",
-  "wildfire_timberborn_diagnostic_asset_load_failed",
-  "wildfire_timberborn_gpu_dispatch_failed",
-  "Mod JasonKleinberg.Wildfire failed",
-  "Wildfire.Timberborn",
-  "Exception",
-];
 
 const usage = `Usage:
   bun scripts/check-timberborn-startup.ts [options]
+
+Only fresh Player.log lines count, including in attach mode. Begin before loading the settlement.
+Readiness requires the GPU and world to initialize and the runtime to report status=ready.
 
 Modes:
   --attach                  Require Timberborn to already be running. Default.
@@ -169,7 +151,7 @@ const parseArgs = (args: string[]): StartupOptions => {
     mode: "attach",
     playerLogPath: playerLogDefault,
     requireCommandStatus: false,
-    requiredTokens: [...defaultRequiredTokens],
+    extraTokens: [],
     screenshotMode: "failure",
     skipResolutionCheck: false,
     waitSeconds: 90,
@@ -225,10 +207,10 @@ const parseArgs = (args: string[]): StartupOptions => {
     } else if (arg === "--require-command-status") {
       options.requireCommandStatus = true;
     } else if (arg === "--require-token") {
-      options.requiredTokens.push(requireValue(args, index + 1, arg));
+      options.extraTokens.push(requireValue(args, index + 1, arg));
       skipNext = true;
     } else if (arg.startsWith("--require-token=")) {
-      options.requiredTokens.push(arg.slice("--require-token=".length));
+      options.extraTokens.push(arg.slice("--require-token=".length));
     } else if (arg === "--screenshot") {
       options.screenshotMode = parseScreenshotMode(requireValue(args, index + 1, arg));
       skipNext = true;
@@ -398,57 +380,12 @@ const assertResolution = (expectedResolution: string): void => {
   log(`resolution_ok expected=${expectedResolution}`);
 };
 
-const matchingLines = (text: string, tokens: string[]): string[] =>
-  text
-    .split(/\r?\n/u)
-    .filter((line) => tokens.some((token) => line.includes(token)));
-
-const captureLogBaseline = (playerLogPath: string): LogBaseline => {
-  if (!existsSync(playerLogPath)) {
-    return {
-      exists: false,
-      mtimeMs: 0,
-      size: 0,
-    };
-  }
-
-  const stats = statSync(playerLogPath);
-  return {
-    exists: true,
-    mtimeMs: stats.mtimeMs,
-    size: stats.size,
-  };
-};
-
-const readCurrentLogWindow = (playerLogPath: string, baseline: LogBaseline): string => {
-  if (!existsSync(playerLogPath)) {
-    return "";
-  }
-
-  const playerLogText = readFileSync(playerLogPath, "utf8");
-  const stats = statSync(playerLogPath);
-  const canUseBaselineOffset = baseline.exists && stats.size >= baseline.size && stats.mtimeMs >= baseline.mtimeMs;
-
-  return canUseBaselineOffset ? playerLogText.slice(baseline.size) : playerLogText;
-};
-
-const getEvidence = (
-  playerLogPath: string,
-  baseline: LogBaseline,
-  requiredTokens: string[],
-): EvidenceResult => {
-  const currentLogText = readCurrentLogWindow(playerLogPath, baseline);
-  const missingTokens = requiredTokens.filter((token) => !currentLogText.includes(token));
-  return {
-    failureLines: matchingLines(currentLogText, failureTokens),
-    missingTokens,
-    successLines: matchingLines(currentLogText, requiredTokens),
-  };
-};
+const getEvidence = (options: StartupOptions, baseline: LogBaseline) =>
+  startupEvidence(readCurrentLogWindow(options.playerLogPath, baseline), options.extraTokens);
 
 const waitForEvidence = async (options: StartupOptions, baseline: LogBaseline): Promise<EvidenceResult> => {
   const startedAt = Date.now();
-  let latestEvidence = getEvidence(options.playerLogPath, baseline, options.requiredTokens);
+  let latestEvidence = getEvidence(options, baseline);
 
   while (
     latestEvidence.failureLines.length === 0 &&
@@ -456,7 +393,7 @@ const waitForEvidence = async (options: StartupOptions, baseline: LogBaseline): 
     Date.now() - startedAt <= options.waitSeconds * 1000
   ) {
     await Bun.sleep(500);
-    latestEvidence = getEvidence(options.playerLogPath, baseline, options.requiredTokens);
+    latestEvidence = getEvidence(options, baseline);
   }
 
   return latestEvidence;
@@ -577,7 +514,7 @@ const printPlan = (options: StartupOptions): void => {
   log(`artifacts_dir=${options.artifactsDir}`);
   log(`wait_seconds=${options.waitSeconds}`);
   log(`expected_resolution=${options.skipResolutionCheck ? "skipped" : options.expectedResolution}`);
-  log(`required_tokens=${options.requiredTokens.join(",")}`);
+  log(`required_tokens=${[...defaultRequiredTokens, ...options.extraTokens].join(",")}`);
   log(`require_command_status=${options.requireCommandStatus}`);
   log(`screenshot=${options.screenshotMode}`);
   log(`lock=${lockDir}`);
@@ -626,7 +563,7 @@ const main = async (): Promise<void> => {
       hasInitialRequiredEvidence && initialEvidence.failureLines.length === 0 && options.requireCommandStatus
         ? await requireCommandStatus(options)
         : null;
-    const evidence = getEvidence(options.playerLogPath, baseline, options.requiredTokens);
+    const evidence = getEvidence(options, baseline);
     const hasRequiredEvidence = evidence.missingTokens.length === 0;
     const hasFailureEvidence = evidence.failureLines.length > 0;
     const hasCommandStatus = !options.requireCommandStatus || commandStatus?.missingParts.length === 0;

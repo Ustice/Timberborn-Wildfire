@@ -104,6 +104,8 @@ bun scripts/invoke-timberborn-command.ts qa-water-suppression-stimulus --wait=6 
 bun scripts/invoke-timberborn-command.ts qa-readiness --wait=6 --require-advanced-tick --require-water-changed
 ```
 
+To check startup on a disposable settlement, run `bun scripts/check-timberborn-startup.ts --attach --require-command-status` before loading it. The check reads only fresh log lines. Both settlement and legacy paths must load the assets, initialize the GPU simulator and world, and report `status=ready`. The bridge starts earlier. The fresh status reply must report an integrated simulator. Check tick advancement separately after unpausing.
+
 Correlate command response, advancing tick, fresh `Player.log`, and the specific world effect. Runtime initialization distinguishes waiting, ready, unsupported, and failed states; unsupported/failed worlds do not repeatedly import on every update. Reset/load deliberately when retesting changed initialization prerequisites. Capture and inspect the whole scene for visual work. Counters establish execution; they do not establish rendering quality. For persistence changes, exercise save, reload, and the affected state rather than relying on serializer round trips alone.
 
 Last-dispatch counters can return to zero after an effect has occurred. The `last_positive_*` telemetry and the original dispatch log retain evidence that a later status sample may miss.
