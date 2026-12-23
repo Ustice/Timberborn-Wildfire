@@ -16,6 +16,7 @@ const deliveries = new Map<string, Delivery>([
   ["sowing", ["end.timber", "895a441db280d617f485824b663781ace8617391473a88567c356418fb6cb122", "sowing.py", 222]],
   ["sowing-resume", sowing],
   ["sowing-repaint", sowing],
+  ["sowing-cancelled", ["marked.timber", "f1d109faa2912ac2c2843e309a069e9fcd6a25416df52a61804127e1cc1d5c81", "sowing.py", 222]],
 ]);
 const modes = [...deliveries.keys(), "plots", "plots-control", "mark", "control", "restart", "cancel", "route", "delivery", "light", "drift",
   "drift-resume", "sweep", "barrier", "detour", "resume", "harvest", "harvest-control", "food", "food-control", "brush"];

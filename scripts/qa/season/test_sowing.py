@@ -36,3 +36,39 @@ class SowingHistoryTest(unittest.TestCase):
                         trace(first=[(False, 1), (False, 0), *paired]), trace(ordinary=late)):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 changes(invalid, target)
+
+    def test_same_sample_planting_needs_the_saved_dose_and_two_distinct_pickups(self):
+        opening = [f"SOW t=0 cell={cell} planted=False dose=0" for cell in (270788, 270789, 270917, 271429)]
+        moves = [
+            "DOSE worker=2 held=1 cell=271429 seedbed=True planted=False",
+            "SOW t=9 cell=270788 planted=True dose=0",
+            "DOSE worker=0 held=0 cell=270789 seedbed=False planted=True",
+            "SOW t=10 cell=270789 planted=True dose=1",
+            "SOW t=10 cell=270917 planted=True dose=0",
+            "DOSE worker=2 held=0 cell=271429 seedbed=True planted=False",
+            "SOW t=11 cell=271429 planted=False dose=1",
+            "DOSE worker=0 held=1 cell=270917 seedbed=False planted=True",
+            "SOW t=15 cell=271429 planted=True dose=1",
+            "DOSE worker=0 held=0 cell=270917 seedbed=False planted=True",
+            "SOW t=19 cell=270917 planted=True dose=1",
+        ]
+        log = "\n".join(opening + moves)
+        changes(log, -1)
+        # The later visit can be assigned to a different worker on another run.
+        changes(log.replace("worker=0 held=1 cell=270917", "worker=3 held=1 cell=270917")
+                .replace("worker=0 held=0 cell=270917", "worker=3 held=0 cell=270917"), -1)
+        with self.assertRaises(ValueError):
+            changes(log, 271429, repaint=True)
+
+        for broken in (
+            *(log.replace(line, "") for line in moves if line.startswith("DOSE ")),
+            log.replace("worker=2 held=0", "worker=1 held=0"),
+            log.replace("worker=2", "worker=0"),
+            log.replace("seedbed=True", "seedbed=False"),
+            log.replace("held=0 cell=270789", "held=0 cell=271429"),
+            log.replace(moves[2] + "\n" + moves[3], moves[3] + "\n" + moves[2]),
+            log + "\n" + moves[-2],
+            log + "\nDOSE failed",
+        ):
+            with self.subTest(broken=broken), self.assertRaises(ValueError):
+                changes(broken, -1)

@@ -14,10 +14,44 @@ CONTROL = 270788
 MARKED = {270789, 270917, 271429}
 BEDS = MARKED | {CONTROL}
 JOB = "Wildfire.FertilizerJob"
+REPAINTED = 271429
+SPARE_BED = 270789
+
+
+def check_receipts(log):
+    # Worker zero carried the cancelled job's unit through both saves.
+    # The other worker numbers are local to this trial.
+    held = {0: SPARE_BED}
+    paid = set()
+    for line in log.splitlines():
+        sample = re.fullmatch(r"SOW t=\d+ cell=(\d+) planted=\w+ dose=1", line)
+        if sample:
+            require(int(sample[1]) in paid, "Soil dose preceded the inventory debit")
+        if not line.startswith("DOSE "):
+            continue
+        event = re.fullmatch(r"DOSE worker=(\d+) held=([01]) cell=(\d+) seedbed=(True|False) planted=(True|False)", line)
+        require(event, "Invalid planting receipt")
+        worker, amount, cell = map(int, event.groups()[:3])
+        require(cell in MARKED and cell not in paid, "Duplicate or unrelated treatment")
+        seedbed = cell == REPAINTED
+        require((event[4] == "True") == seedbed and (event[5] == "True") != seedbed,
+                "Delivery does not match plant state")
+        if seedbed:
+            require(worker != 0, "Cancelled worker reclaimed the replacement mark")
+        if amount:
+            require(worker not in held and cell not in held.values(), "Overlapping pickups")
+            held[worker] = cell
+        else:
+            require(held.pop(worker, None) == cell, "Missing pickup or changed worker or plot")
+            paid.add(cell)
+    require(not held and paid == MARKED, "Expected the saved dose and two new pickups")
 
 
 def changes(log, target, repaint=False):
     # A final green field alone cannot tell paired planting from a late visit.
+    cancelled = target == -1
+    if cancelled:
+        check_receipts(log)
     states = {cell: [] for cell in BEDS}
     for tick, cell, planted, dose in re.findall(r"^SOW t=(\d+) cell=(\d+) planted=(True|False) dose=(\d+)", log, re.M):
         states[int(cell)].append((int(tick), planted == "True", int(dose)))
@@ -28,13 +62,17 @@ def changes(log, target, repaint=False):
         path = [(planted, dose) for _, planted, dose in rows[1:]]
         if cell == CONTROL:
             require(path == [(True, 0)], "Ordinary planting displaced or fertilized")
+        elif cancelled and cell == SPARE_BED:
+            require(path == [(True, 1)], "Expected planting and the saved dose in one sample")
         elif path == [(False, 1), (True, 1)]:
             paired.add(cell)
         elif path == [(True, 0), (True, 1)]:
             visited.add(cell)
         else:
             raise ValueError(f"Unexpected planting or dose at {cell}: {path}")
-    require(paired and visited and (repaint or target in paired), "Missing paired delivery or follow-up visit")
+    if cancelled:
+        require(paired == {REPAINTED}, "Replacement seedbed was not treated before planting")
+    require(paired and visited and (cancelled or repaint or target in paired), "Missing paired delivery or follow-up visit")
     return states
 
 
@@ -68,14 +106,20 @@ def checkpoint(path, marks, finished=False):
 
 def check_repaint(folder, marks, start, saved, marked):
     key, job = saved
-    require(job["OrderCell"] == 271429, "Repainted the wrong plot")
+    cancelled = job["OrderCell"] == -1
+    require(cancelled or job["OrderCell"] == REPAINTED, "Repainted the wrong plot")
     require(carrier(marked, cancelled=True) == (key, dict(job, OrderCell=-1)), "Repaint changed the carrier")
     tick, workers = checkpoint(folder / "cancelled.timber", marks)
     farmer = workers[key]["Components"]
     require(tick > start and JOB not in farmer and farmer[SATCHEL]["Storage"]["Goods"] == [UNIT],
             "Farmer kept the cancelled job or lost its dose")
-    require(farmer["BehaviorManager"]["RunningBehavior"].endswith(":YieldRemoverBehavior"),
-            "Farmer did not resume harvesting with the spare dose")
+    behavior = farmer["BehaviorManager"]["RunningBehavior"]
+    if cancelled:
+        require(behavior.endswith(":PlantBehavior") and
+                farmer["Planter"]["PlantingCoordinates"] == {"X": 69, "Y": 67, "Z": 16},
+                "Farmer did not resume planting another bed with the spare dose")
+    else:
+        require(behavior.endswith(":YieldRemoverBehavior"), "Farmer did not resume harvesting with the spare dose")
 
 
 def audit(folder, source):
@@ -86,8 +130,9 @@ def audit(folder, source):
     require("SEASON end" in log and not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M),
             "Incomplete trial or native error")
     mode = (folder / "crop").read_text()
-    require(mode in ("sowing", "sowing-resume", "sowing-repaint"), "Unexpected sowing trial")
+    require(mode in ("sowing", "sowing-resume", "sowing-repaint", "sowing-cancelled"), "Unexpected sowing trial")
     resume = mode != "sowing"
+    cancelled = mode == "sowing-cancelled"
     repaint = mode == "sowing-repaint"
     original = {271296, 271297, 271424, 271425}
     marks = original | MARKED
@@ -95,9 +140,9 @@ def audit(folder, source):
     paused, marked = checkpoint(folder / "marked.timber", marks)
     require(start == paused == Reading(source, 128).tick, "Farm moved while paused")
     if resume:
-        saved = carrier(world(source)[1])
-        require(carrier(opening) == saved, "Reload changed the farmer or the destination")
-        if repaint:
+        saved = carrier(world(source)[1], cancelled=cancelled)
+        require(carrier(opening, cancelled=cancelled) == saved, "Reload changed the farmer or the destination")
+        if repaint or cancelled:
             check_repaint(folder, marks, start, saved, marked)
         else:
             require(carrier(marked) == saved, "Paused save changed the delivery")
@@ -106,7 +151,7 @@ def audit(folder, source):
         require(carried > start, "Expected a new delivery")
         saved = carrier(workers)
     end, final = checkpoint(folder / "end.timber", marks, finished=True)
-    if repaint:
+    if repaint or cancelled:
         require(all(owner != saved[0] for owner, *_ in stock(final)),
                 "Original farmer still has the spare dose")
     ticks = [tick for _, tick in observed_steps(folder, log)]

@@ -57,7 +57,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   if (checksum(copy) !== seal) throw new Error("Copy changed");
   writeFileSync(join(path, marker), mode);
   writeFileSync(join(path, "season"), String(finishDay));
-  const farmTrial = marker === "crop" && ["plots", "plots-control", "satchel-return", "satchel-blocked", "sowing", "sowing-resume", "sowing-repaint"].includes(mode);
+  const farmTrial = marker === "crop" && ["plots", "plots-control", "satchel-return", "satchel-blocked", "sowing", "sowing-resume", "sowing-repaint", "sowing-cancelled"].includes(mode);
   const shower = marker === "soap" && ["check", "suds", "visitors", "herbalist"].includes(mode) && Bun.env.WILDFIRE_QA_PACKAGE;
   const soapChain = marker === "soap" && packagedSoap(previous, mode);
   const surfaces = marker === "platform" && (mode === "scorch" || mode === "scorch-finished");

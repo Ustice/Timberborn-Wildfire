@@ -23,6 +23,7 @@ internal sealed class SowingWatch
     private readonly FertilizerSatchel[] satchels;
     private readonly string[] previous = new string[Beds.Length];
     private readonly bool repaint;
+    private readonly SowingReceipts receipts;
     private bool saved, checkedCancellation;
     private long seen = -1;
     private int frames;
@@ -41,6 +42,7 @@ internal sealed class SowingWatch
         satchels = entities.Entities.Select(e => e.GetComponent<FertilizerSatchel>())
             .Where(s => s && s.GetComponent<Planter>()).ToArray();
         repaint = mode == "sowing-repaint";
+        if (mode == "sowing-cancelled") receipts = new SowingReceipts(satchels, blocks);
     }
 
     private static int Index(Vector3Int p) => p.x + 128 * (p.y + 128 * p.z);
@@ -61,7 +63,7 @@ internal sealed class SowingWatch
         }
         // This colony has no warehouse accepting ash. Check the original
         // farmer before there are growing plants to take the spare dose.
-        if (repaint && !checkedCancellation && field.Revision >= 3)
+        if ((repaint || receipts != null) && !checkedCancellation && field.Revision >= 3)
         {
             checkedCancellation = true;
             checkpoint("cancelled");
@@ -90,6 +92,7 @@ internal sealed class SowingWatch
             speed.ChangeSpeed(3);
         }
         if (seen < 60) return;
+        receipts?.Finish();
         checkpoint("end");
         quit();
     }
