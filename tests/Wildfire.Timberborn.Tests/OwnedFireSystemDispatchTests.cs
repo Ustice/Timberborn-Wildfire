@@ -7,6 +7,7 @@ public sealed partial class OwnedWorldAdvancementTests
 {
     [Theory]
     [InlineData(nameof(MalformedIgnitionCannotPreventSaves))]
+    [InlineData(nameof(DeferredHeatSurvivesControllerAttachmentAndCommitsWithWaterOnce))]
     [InlineData(nameof(FireSystemPublishesOwnedDamageAndPaidWaterAtTheSavedTick))]
     [InlineData(nameof(FireSystemCannotBypassDeferredMaterialWithAnExplicitResourceStep))]
     [InlineData(nameof(FireSystemPresentationFailureInvalidatesCompletedOwnedDispatch))]
@@ -56,6 +57,43 @@ public sealed partial class OwnedWorldAdvancementTests
         f.Session.Simulator.MaterialHandoffCapacity = Grid.CellCount;
         f.Resources.ExcludeSavesDuringDispatch(() => Assert.Equal(1u, system.Tick().Tick));
         Assert.Equal(1, f.Water.Commits); Assert.Equal(0, system.RegisteredChangeCountSinceLastDispatch);
+    }
+
+    private static void DeferredHeatSurvivesControllerAttachmentAndCommitsWithWaterOnce()
+    {
+        using var f = new RuntimeFixture();
+        using var system = OwnedSystem(f);
+        var simulator = f.Session.Simulator;
+        var heat = new FireSimChange(4, SetHeat: 15);
+        system.SustainedIgnition.DurationTicks = 2;
+        system.RegisterSustainedIgnitionChanges([heat], "burn_tool");
+        f.Resources.ExcludeSavesDuringDispatch(() => system.Tick());
+        Assert.Null(system.ActiveQa);
+
+        f.AddBuilding();
+        f.Water.Pending = true;
+        simulator.MaterialHandoffCapacity = 0;
+        f.Resources.ExcludeSavesDuringDispatch(() =>
+        {
+            var failure = Assert.Throws<FireSimStepInputException>(() => system.Tick());
+            Assert.Equal(FireSimStepInputOutcome.NotApplied, failure.Outcome);
+        });
+        Assert.Equal(heat, Assert.Single(f.Save().OwnedMaterial!.CaptureSimulation().PendingChanges));
+        Assert.Equal(0, f.Water.Commits);
+
+        // A probe attaches between deferral and retry. It must neither claim
+        // the user's queued heat as trial evidence nor replay it a second time.
+        var probe = system.Qa;
+        simulator.MaterialHandoffCapacity = Grid.CellCount;
+        f.Resources.ExcludeSavesDuringDispatch(() => system.Tick());
+        Assert.Single(simulator.AppliedChanges, change => change == heat);
+        Assert.Equal(1, f.Water.Commits);
+        Assert.Empty(f.Save().OwnedMaterial!.CaptureSimulation().PendingChanges);
+        simulator.AppliedChanges = [];
+        f.Resources.ExcludeSavesDuringDispatch(() => system.Tick());
+        Assert.DoesNotContain(heat, simulator.AppliedChanges);
+        Assert.Equal(1, f.Water.Commits);
+        Assert.Equal(0, probe.BurnDurationProofState.SustainedHeatAppliedTicks);
     }
 
     private static void FireSystemPresentationFailureInvalidatesCompletedOwnedDispatch()
