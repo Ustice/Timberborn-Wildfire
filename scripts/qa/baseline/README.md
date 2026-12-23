@@ -44,6 +44,8 @@ The local comparison runs for 240 native ticks at speed 1. It checks identical s
 
 For a separate diagnostic run, use `bun scripts/qa/baseline/play.ts wildfire local-trace`. This records stage times, net heap changes, and the families entering or leaving the observed set. It compares native create and delete notifications to the two settled observations. It leaves plant streaming disabled. The report includes median stage times for all steps and net managed heap changes for single-step intervals without a reported collection. The heap estimate is process-wide, can be negative, and does not count allocations. Keep these measurements separate from normal runs because tracing adds work.
 
+The [capture trace](../../../src/Wildfire.Timberborn/Qa/NativeCaptureTrace.cs) counts each material owner once. The [replay check](../field/body_counts.py) requires `native_bodies_reused + native_bodies_built = native_admitted_bodies = member_count` at every step. Older traces without the admitted count remain readable. They counted probes of excluded tree remnants, which inflated all 20 rebuilds in the day 452 replay by 56 each.
+
 Use `WildfireAuditFieldDeltas=true bun scripts/qa/baseline/play.ts wildfire local-trace` to check the settled field and both immutable views against all five GPU planes. The recorder checks the opening publication and one publication per dispatch through all 144 fire steps, starting from the loaded tick. It reports three kinds of coverage.
 
 - `handoffs` counts cold transfers checked against a complete scan.
