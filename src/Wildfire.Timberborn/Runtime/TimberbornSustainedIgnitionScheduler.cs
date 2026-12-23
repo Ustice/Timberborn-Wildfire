@@ -55,7 +55,7 @@ public sealed class TimberbornSustainedIgnitionScheduler
         }
     }
 
-    internal string? BeforeTick()
+    internal string? QueueRepeatIfIdle()
     {
         if (_remainingDispatchTicks <= 0 || _changesToRepeat.Length == 0)
         {

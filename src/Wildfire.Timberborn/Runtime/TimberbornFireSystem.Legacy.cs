@@ -44,7 +44,6 @@ public sealed partial class TimberbornFireSystem
             sourceValues,
             _importedTargets);
         _registeredChangeCountSinceLastDispatch = 0;
-        ActiveQa?.Reset();
         LastTick = 0;
         LastDeltaCount = 0;
         _deltaConsumer.Reset();

@@ -7,6 +7,7 @@ internal interface ITimberbornQaWorld : ITimberbornFireChangeQueue
     FireGrid RequireInitializedGrid();
     IReadOnlyList<TimberbornImportedFieldTarget> ImportedTargets { get; }
     uint? LastTick { get; }
+    TimberbornSustainedIgnitionScheduler SustainedIgnition { get; }
 }
 
 public interface ITimberbornQaSelectedTreeTargetProvider

@@ -23,12 +23,12 @@ internal sealed class QaBurnDurationTrial
         State = TimberbornQaBurnDurationProofState.Placeholder;
     }
 
-    internal TimberbornQaBurnDurationStimulusResult Start(TimberbornQaBurnDurationStimulusTarget target,
-        ITimberbornQaWorld world, TimberbornSustainedIgnitionScheduler ignition)
+    internal TimberbornQaBurnDurationStimulusResult Start(TimberbornQaBurnDurationStimulusTarget target, ITimberbornQaWorld world)
     {
         var heat = new FireSimChange(CellIndex: target.CellIndex, SetHeat: QaIgnitionHeat);
         world.RegisterChange(heat, Source);
         _pendingHeatTicks = 1;
+        var ignition = world.SustainedIgnition;
         ignition.Start(new[] { heat }, Source);
 
         int ticks = ignition.DurationTicks;

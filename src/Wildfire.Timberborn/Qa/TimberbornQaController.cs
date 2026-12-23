@@ -13,16 +13,14 @@ public sealed class TimberbornQaController
     private readonly QaExposureCycles _exposure;
     private readonly ITimberbornQaWorld _world;
     private readonly TimberbornQaTargetSelector _targets;
-    private readonly TimberbornSustainedIgnitionScheduler _ignition;
 
-    internal TimberbornQaController(ITimberbornQaWorld world, TimberbornSustainedIgnitionScheduler ignition, ITimberbornFireLogSink logSink)
+    internal TimberbornQaController(ITimberbornQaWorld world, ITimberbornFireLogSink logSink)
     {
         _world = world;
         _damage = new(world, logSink);
         _duration = new(logSink);
         _exposure = new(world, logSink);
         _targets = new TimberbornQaTargetSelector(() => world.ImportedTargets, logSink);
-        _ignition = ignition;
     }
 
     public TimberbornQaBurnDurationProofState BurnDurationProofState => _duration.State;
@@ -35,12 +33,11 @@ public sealed class TimberbornQaController
         _duration.Reset();
     }
 
-    internal void PrepareTick()
+    // A pending damage probe can defer a repeat. Exposure can share the step.
+    internal void BeforeHeatRepeat() => _damage.PrepareTick();
+
+    internal void AfterHeatRepeat(string? repeatedSource)
     {
-        // Native inputs and pending damage defer repeated heat. Exposure
-        // runs last and can share a dispatch with either one.
-        _damage.PrepareTick();
-        var repeatedSource = _ignition.BeforeTick();
         _duration.PrepareTick(repeatedSource);
         _exposure.PrepareTick();
     }
@@ -241,7 +238,7 @@ public sealed class TimberbornQaController
         FireGrid grid = _world.RequireInitializedGrid();
         TimberbornQaBurnDurationStimulusTarget selectedTarget =
             TimberbornQaBurnDurationStimulusTargets.SelectTarget(grid, _world.ImportedTargets, target);
-        return _duration.Start(selectedTarget, _world, _ignition);
+        return _duration.Start(selectedTarget, _world);
     }
 
     private TimberbornQaDeltaStimulusResult RegisterSustainedCropDeltaStimulus(
@@ -350,7 +347,7 @@ public sealed class TimberbornQaController
                 ? "No imported burnable field targets were found for the QA forced ignition cluster."
                 : "No imported burnable field targets were found for the QA ignition cluster.");
 
-        _ignition.Queue(changes, source);
+        _world.SustainedIgnition.Queue(changes, source);
         return new(selector, target.CellIndex, target.X, target.Y, target.Z,
             target.MaterialClass, target.CompanionTargetId, target.InitialCell,
             QaIgnitionHeat, QueuedHeatChangeCount: changes.Length);

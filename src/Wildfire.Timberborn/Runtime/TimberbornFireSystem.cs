@@ -19,7 +19,7 @@ public sealed partial class TimberbornFireSystem : IDisposable, ITimberbornQaWor
     // Only a request for a test controller attaches it. Status reports and
     // ordinary player inputs run on worlds that never make such a request.
     internal TimberbornQaController? ActiveQa { get; private set; }
-    public TimberbornQaController Qa => ActiveQa ??= new(this, SustainedIgnition, _logSink);
+    public TimberbornQaController Qa => ActiveQa ??= new(this, _logSink);
 
     private TimberbornSustainedIgnitionScheduler? _sustainedIgnition;
     public TimberbornSustainedIgnitionScheduler SustainedIgnition => _sustainedIgnition ??= new(this, _logSink);
@@ -272,8 +272,10 @@ public sealed partial class TimberbornFireSystem : IDisposable, ITimberbornQaWor
     private void PrepareInputs()
     {
         PrepareNativeInputs?.Invoke();
-        if (ActiveQa is { } qa) qa.PrepareTick();
-        else _sustainedIgnition?.BeforeTick();
+        var qa = ActiveQa;
+        qa?.BeforeHeatRepeat();
+        var repeatedSource = _sustainedIgnition?.QueueRepeatIfIdle();
+        qa?.AfterHeatRepeat(repeatedSource);
     }
 
     private readonly record struct RuntimeStep(GpuFireStepResult Step, TimberbornOwnedStepDelivery? Owned);
