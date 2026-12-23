@@ -478,6 +478,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         {
             Recruitment();
             InterruptedThrows();
+            CheckPointTrial();
             Catwalk(phase, directory, coverFire: true);
             BlockedDelivery(stillBurning: false);
             BlockedDelivery(stillBurning: true);

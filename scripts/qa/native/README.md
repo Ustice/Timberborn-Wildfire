@@ -46,6 +46,8 @@ The same bench stages three empty walks home at one bell and a fourth worker wit
 
 The same trial checks the same workplace query and the selected beaver's status before and after loading both the empty trip and the paid delivery. A cancelled empty trip shows a return until the worker stops. A recalled carrier waiting with a full bucket shows that water on the beaver and clears the workplace count. These editor checks read the game components. Use the [workplace review](../bell/README.md#follow-a-worker-from-the-workplace) for the rendered panel and its button.
 
+The [point trial](BucketWalkBench.Point.cs) sends a second volunteer to a marked destination and back with no water. On the next trip, ending the shift partway there must turn the worker back immediately. The trial must leave another worker’s full bucket and return assignment alone.
+
 The [interrupted throw check](BucketWalkBench.Assignment.cs) walks a loaded volunteer to the fire. With the bell still authorizing the trip, the worker ends a shift, refuses work, changes employer or changes district between preparation and application. Each case must reject both the prepared throw and a fresh one, then leave the full bucket and original destination available for recovery.
 
 The [shore survey](BucketWalkBench.Recruitment.cs) checks how much water is available to the next workplace after one volunteer accepts. For tank backup, the coverage planner must see exactly one expected withdrawal while an offer is open, on the walk and immediately after loading the walk. With a capacity of 30, a second worker can use the tank at 17 unreserved units and must wait at 16. After pickup, 16 is enough again, including on reload.
