@@ -10,6 +10,20 @@ NEXT = dict(FIRST, member_seed="False", layout_change="None", native_projection_
 
 
 class MembershipTests(unittest.TestCase):
+    def test_only_admitted_bodies_contribute_to_projection_totals(self):
+        seed = dict(FIRST, native_admitted_bodies=8, native_bodies_reused=0, native_bodies_built=8)
+        walk = dict(NEXT, native_admitted_bodies=8, native_bodies_reused=7, native_bodies_built=1)
+        rebuild = dict(walk, native_projection_reused="False", native_rechecked_bodies=5)
+        self.assertEqual(membership([seed, walk, rebuild])["closing"], 8)
+        for patch in (dict(native_bodies_reused=63),  # 56 extra reads on the day 452 replay.
+                      dict(native_bodies_built=-1, native_bodies_reused=9),
+                      dict(native_admitted_bodies=9, native_bodies_reused=8),
+                      dict(native_bodies_reused=4, native_bodies_built=4)):
+            with self.subTest(patch=patch), self.assertRaises(ValueError):
+                membership([seed, walk, dict(rebuild, **patch)])
+        with self.assertRaises(ValueError):
+            membership([seed, NEXT])
+
     def test_a_replacement_and_an_unrelated_creation_are_not_the_same(self):
         unrelated = dict(NEXT, member_created=1)
         replacement = dict(NEXT, member_added=1, member_removed=1, member_deleted=1, missed_added=1,

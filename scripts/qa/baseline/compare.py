@@ -14,6 +14,7 @@ from pathlib import Path
 from population import paired_population
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "field"))
+from body_counts import check_body_counts
 from player_receipt import active_mods, check_package
 
 SOURCE = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b"
@@ -330,6 +331,7 @@ def quiet_refreshes(plans):
 
 def membership(plans):
     """Distinguish native lifetime events from changes in admitted fire owners."""
+    check_body_counts(plans, membership=True)
     stats = defaultdict(int)
     families = defaultdict(int)
     grouped = any("member_changes" in p for p in plans)

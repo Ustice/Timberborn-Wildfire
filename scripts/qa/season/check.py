@@ -11,6 +11,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "field"))
+from body_counts import check_body_counts
 from player_receipt import check_archive, check_package, digest
 
 SOURCE = "0f8744f0b6de9559a7e5df422975e11f1c6044f4a1d1fdb198e020809dcdc86d"
@@ -94,6 +95,7 @@ def opportunity(log, seed):
 
 
 def summarize_refreshes(owners):
+    check_body_counts(owners)
     changes = []
     for row in owners:
         refreshed = int(row["native_refreshed_bodies"])
