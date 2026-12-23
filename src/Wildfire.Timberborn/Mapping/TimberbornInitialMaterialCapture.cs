@@ -342,7 +342,8 @@ public sealed class TimberbornInitialWorldCapture
     public TimberbornInitialWorldCapture(FireGrid grid, IEnumerable<TimberbornInitialMaterialBody> bodies,
         IEnumerable<TimberbornInitialExcludedEntity> excluded, IEnumerable<TimberbornInitialWaterSource> waterSources,
         TimberbornInitialEnvironmentCapture environment)
-        : this(grid, excluded, waterSources, environment, NativeFieldOrder.ByIdentity(bodies, static body => body.EntityId), null) { }
+        : this(grid, excluded, waterSources, environment,
+            CapturedBodyRows.Project(NativeFieldOrder.ByIdentity(bodies, static body => body.EntityId), static body => body), null) { }
 
     // The native reader has already ordered the complete checks once. Project
     // directly into private arrays and verify every owner at its final slot.
@@ -350,12 +351,12 @@ public sealed class TimberbornInitialWorldCapture
         Converter<T, TimberbornInitialMaterialBody> body, Converter<T, TimberbornBodyInventoryDeclarations> declarations,
         IEnumerable<TimberbornInitialExcludedEntity> excluded, IEnumerable<TimberbornInitialWaterSource> waterSources,
         TimberbornInitialEnvironmentCapture environment) =>
-        new(environment.Grid, excluded, waterSources, environment, Array.ConvertAll(checks, body),
+        new(environment.Grid, excluded, waterSources, environment, CapturedBodyRows.Project(checks, body),
             TimberbornInventoryDeclarationCapture.FromOrdered(checks, declarations));
 
     private TimberbornInitialWorldCapture(FireGrid grid, IEnumerable<TimberbornInitialExcludedEntity> excluded,
         IEnumerable<TimberbornInitialWaterSource> waterSources, TimberbornInitialEnvironmentCapture environment,
-        TimberbornInitialMaterialBody[] bodies, TimberbornInventoryDeclarationCapture? declarations)
+        CapturedBodyRows bodies, TimberbornInventoryDeclarationCapture? declarations)
     {
         Environment = environment ?? throw new ArgumentNullException(nameof(environment));
         if (environment.Grid != grid) throw new ArgumentException("Body and environmental captures must share a grid.");
@@ -372,7 +373,7 @@ public sealed class TimberbornInitialWorldCapture
             if (!reserved.Add(source.EntityId)) throw Duplicate();
             CheckSlots(source.Footprint);
         }
-        for (int i = 0; i < bodies.Length; i++)
+        for (int i = 0; i < bodies.Count; i++)
         {
             var body = bodies[i];
             if (declarations is not null && declarations.Bodies[i].EntityId != body.EntityId)
@@ -388,9 +389,8 @@ public sealed class TimberbornInitialWorldCapture
                 if (slots[i].CellIndex >= grid.CellCount)
                     throw new ArgumentOutOfRangeException(nameof(bodies), "A native footprint is outside the complete grid.");
         }
-        _bodyVersion = new();
-        _bodies = bodies;
-        Grid = grid; Bodies = Array.AsReadOnly(bodies); Excluded = Array.AsReadOnly(omitted); WaterSources = Array.AsReadOnly(water);
+        BodyRows = bodies;
+        Grid = grid; Excluded = Array.AsReadOnly(omitted); WaterSources = Array.AsReadOnly(water);
     }
     public TimberbornInitialWorldCapture(FireGrid grid, IEnumerable<TimberbornInitialMaterialBody> bodies,
         IEnumerable<TimberbornInitialExcludedEntity> excluded, IEnumerable<TimberbornInitialWaterSource> waterSources,
@@ -412,48 +412,19 @@ public sealed class TimberbornInitialWorldCapture
     {
         if (InventoryDeclarations is null) return null;
         if (changes.Count == 0) return this;
-        var bodies = (TimberbornInitialMaterialBody[])_bodies.Clone();
-        var slots = new int[changes.Count];
-        int previous = -1;
-        for (int n = 0; n < slots.Length; n++)
-        {
-            var change = changes[n];
-            int i = change.Index;
-            if (i <= previous || i >= Bodies.Count) return null;
-            var roles = InventoryDeclarations.Bodies[i];
-            if (roles.EntityId != change.Roles.EntityId || !roles.Declarations.SequenceEqual(change.Roles.Declarations) ||
-                _bodies[i].CompareLayout(change.Body, exactStock: false) is not (MaterialLayoutChange.None or MaterialLayoutChange.MaterialContents))
-                return null;
-            slots[n] = i;
-            previous = i;
-            bodies[i] = change.Body;
-        }
-        return new(this, Environment, (bodies, slots));
+        var rows = BodyRows.Refresh(changes, InventoryDeclarations);
+        return rows is null ? null : new(this, Environment, rows);
     }
 
-    // One transition only. The token cannot keep an earlier body array or
-    // its history alive. Environment-only readings share the same transition.
-    private readonly object _bodyVersion;
-    private readonly object? _previousVersion;
-    private readonly int[]? _refreshedSlots;
-
-    internal bool TryGetRefresh(TimberbornInitialWorldCapture previous, out ReadOnlySpan<int> slots)
-    {
-        slots = ReferenceEquals(_previousVersion, previous._bodyVersion) ? _refreshedSlots : default;
-        return !slots.IsEmpty;
-    }
+    internal bool TryGetRefresh(TimberbornInitialWorldCapture previous, out ReadOnlySpan<int> slots) =>
+        BodyRows.TryGetRefresh(previous.BodyRows, out slots);
 
     private TimberbornInitialWorldCapture(TimberbornInitialWorldCapture verified, TimberbornInitialEnvironmentCapture environment,
-        (TimberbornInitialMaterialBody[] Bodies, int[] Slots)? edit = null)
+        CapturedBodyRows? bodies = null)
     {
-        _bodyVersion = edit is null ? verified._bodyVersion : new object();
-        _previousVersion = edit is null ? verified._previousVersion : verified._bodyVersion;
-        _refreshedSlots = edit?.Slots ?? verified._refreshedSlots;
-        var bodies = edit?.Bodies;
         if (environment.Grid != verified.Grid) throw new ArgumentException("Native projection grid changed.");
         Grid = verified.Grid;
-        _bodies = bodies ?? verified._bodies;
-        Bodies = bodies is null ? verified.Bodies : Array.AsReadOnly(bodies);
+        BodyRows = bodies ?? verified.BodyRows;
         Excluded = verified.Excluded;
         WaterSources = verified.WaterSources;
         InventoryDeclarations = verified.InventoryDeclarations;
@@ -463,11 +434,8 @@ public sealed class TimberbornInitialWorldCapture
     /// <summary>Null means unavailable historical/prototype evidence; it never means every owner had no inventories.</summary>
     public TimberbornInventoryDeclarationCapture? InventoryDeclarations { get; }
     public FireGrid Grid { get; }
-    // The lifecycle reader walks the same private array as the public collection.
-    // A field-only refresh shares both views. A body change replaces both.
-    private readonly TimberbornInitialMaterialBody[] _bodies;
-    internal ReadOnlySpan<TimberbornInitialMaterialBody> BodyRows => _bodies;
-    public IReadOnlyList<TimberbornInitialMaterialBody> Bodies { get; }
+    internal CapturedBodyRows BodyRows { get; }
+    public IReadOnlyList<TimberbornInitialMaterialBody> Bodies => BodyRows;
     public IReadOnlyList<TimberbornInitialExcludedEntity> Excluded { get; }
     public IReadOnlyList<TimberbornInitialWaterSource> WaterSources { get; }
     public TimberbornInitialEnvironmentCapture Environment { get; }
@@ -496,13 +464,13 @@ public sealed class TimberbornInitialWorldCapture
         // baseline. An independent capture or a gap compares every owner.
         ReadOnlySpan<int> slots = default;
         bool direct = !exactStock && other.TryGetRefresh(this, out slots);
-        int count = direct ? slots.Length : _bodies.Length;
+        int count = direct ? slots.Length : BodyRows.Count;
         for (int n = 0; n < count; n++)
         {
             int i = direct ? slots[n] : n;
-            var change = _bodies[i].CompareLayout(other._bodies[i], exactStock);
+            var change = BodyRows[i].CompareLayout(other.BodyRows[i], exactStock);
             if (change == MaterialLayoutChange.MaterialContents && updates is not null)
-                updates.RefreshMaterial(other._bodies[i]);
+                updates.RefreshMaterial(other.BodyRows[i]);
             else if (change != MaterialLayoutChange.None) return change;
         }
         if (direct) return MaterialLayoutChange.None;
