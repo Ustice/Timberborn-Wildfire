@@ -9,6 +9,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
+from dispatch import collection_windows, verify_dispatches
 from population import paired_population
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "field"))
@@ -135,13 +136,19 @@ def day_profile(rows):
     return [summarize(group) for group in hours]
 
 
-def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False, budget=False, fire=FireClock()):
+def audit(folder, mode, end=END, period=5, **options):
+    settings, rows, _ = audit_trial(folder, mode, end, period, **options)
+    return settings, rows
+
+
+def audit_trial(folder, mode, end=END, period=5, *, local_source=None, sweep=False, budget=False, fire=FireClock()):
     if fire != FireClock():
         require(mode == "wildfire" and local_source and not sweep and not budget and period == 5 and
                 (folder / "local-trace").exists(), "Saved clocks require an individual diagnostic replay")
     log = recording_log(folder, mode, local_source, sweep=sweep, budget=budget)
     rows = intervals((folder / "native.tsv").read_text(), end, period, local=local_source is not None, fire=fire)
     settings, before = recording_settings(log, rows[-1].last, len(rows) + 1)
+    durations = []
     if mode == "control":
         require(not re.search("^wildfire_", log, re.M), "Wildfire ran during control")
     elif sweep:
@@ -154,8 +161,10 @@ def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False, bu
         require(cadence == [str(200 * period)], "Unexpected dispatcher interval")
         require(steps == [(fire.due_tick(i, period), fire.saved_step + i) for i in range(1, rows[-1].step + 1)],
                 "Missing or misaligned Wildfire step")
-        verify_dispatches(rows, before)
-    return settings, rows
+        if local_source:
+            require(before.count("BASELINE local origin=") == 1, "Missing or duplicate local clock")
+        durations = verify_dispatches(rows, before)
+    return settings, rows, durations
 
 
 def paired_ticks(a, b):
@@ -175,18 +184,6 @@ def paired_ticks(a, b):
             medianDifference=round(statistics.median(y.ms-x.ms for x, y in pairs), 2),
             longer=sum(y.ms > x.ms for x, y in pairs))
     return result
-
-
-def verify_dispatches(rows, log):
-    """The dispatch timer must fit inside the interval the native clock assigned it."""
-    times = [(int(t), float(ms)) for t, ms in re.findall(
-        r"^wildfire_timberborn_dispatch_completed tick=(\d+) .*?elapsed_ms=([0-9.]+)", log, re.M)]
-    first = rows[-1].fire.saved_step + 1
-    require([t for t, _ in times] == list(range(first, first + rows[-1].step)), "Missing dispatch timings")
-    for row in rows:
-        window = times[row.step - row.opportunities:row.step]
-        require(sum(ms for _, ms in window) <= row.ms + .0005 * len(window),
-                f"Dispatch outside native frame at {row.last}")
 
 
 def layout_costs(group):
@@ -330,7 +327,8 @@ def membership(plans):
 
 def stage_report(rows, plans, samples):
     """Timing includes all steps. Heap estimates need a single step and no collection in the full interval."""
-    clean = {r.step for r in rows if r.opportunities == 1 and r.collections == 0}
+    clean = {r.fire.saved_step + r.step for r in rows if r.opportunities == 1 and r.collections == 0
+             and int(plans[r.step - 1].get("gc_collections", 0)) == 0}
     times, heap = {}, {}
     for reused, label in [("True", "reuse"), ("False", "rebuild")]:
         group = [sample for plan, sample in zip(plans, samples) if plan["layout_reused"] == reused]
@@ -362,17 +360,22 @@ def frame_scan(plans):
 
 def rebuild_counts(rows, log):
     """Join accepted plans only when a single step can explain the interval."""
-    end = rows[-1].step
+    first = rows[-1].fire.saved_step + 1
+    stop = first + rows[-1].step
+
     def events(name):
         samples = [dict(item.split("=", 1) for item in line.split()[1:])
                    for line in log.splitlines() if line.startswith(name + " ")]
-        samples = [s for s in samples if int(s["tick"]) <= end]
-        require([int(s["tick"]) for s in samples] == list(range(1, end + 1)), "Missing " + name)
+        samples = [s for s in samples if int(s["tick"]) < stop]
+        require([int(s["tick"]) for s in samples] == list(range(first, stop)), "Missing " + name)
         return samples
 
     plans = events("wildfire_owned_runtime_profile")
     changes = events("wildfire_timberborn_delta_consumer_completed")
     result = dict(ignitions=sum(int(s["started_burning"]) for s in changes), costs={})
+    if any("gc_collections" in p for p in plans):
+        durations = [float(s["elapsed_ms"]) for s in events("wildfire_timberborn_dispatch_completed")]
+        result["collectionWindows"] = collection_windows(rows, plans, durations)
     if any("frame_scan_cells" in p or "frame_scan_ms" in p for p in plans):
         result["frameScan"] = frame_scan(plans)
     exposure = "wildfire_timberborn_beaver_field_exposure_sampled"

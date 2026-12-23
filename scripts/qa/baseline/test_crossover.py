@@ -7,7 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from compare import FireClock, Interval, verify_dispatches
-from crossover import compare, dispatches, saved_clock
+from crossover import compare, saved_clock
+from recording import recording_settings
 from frame_windows import Window
 
 
@@ -75,18 +76,17 @@ class CrossoverTests(unittest.TestCase):
         self.assertEqual([r.opportunities for r in rows], [1, 0, 1])
         log = ("BASELINE local origin=7 speed=3\n"
                "wildfire_timberborn_dispatch_completed tick=92 elapsed_ms=8\n"
-               "wildfire_timberborn_step_profile tick=92 dispatch_ms=7\n"
+               "wildfire_timberborn_step_profile tick=92 dispatch_ms=8\n"
                "wildfire_timberborn_dispatch_completed tick=93 elapsed_ms=6\n"
-               "wildfire_timberborn_step_profile tick=93 dispatch_ms=5\n"
+               "wildfire_timberborn_step_profile tick=93 dispatch_ms=6\n"
                "BASELINE complete ticks=3 frames=4\n")
-        self.assertEqual(dispatches(log, 3, 4, fire), [7, 5])
-        verify_dispatches(rows, log)
+        self.assertEqual(verify_dispatches(rows, log), [8, 6])
         with self.assertRaises(ValueError):
-            dispatches(log, 3, 4)
+            verify_dispatches([Interval(16, 0, 4, 0)], log)
         with self.assertRaises(ValueError):
             verify_dispatches(rows, log.replace("tick=92", "tick=91"))
         with self.assertRaises(ValueError):
-            verify_dispatches(rows, log.replace("elapsed_ms=6", "elapsed_ms=8"))
+            verify_dispatches(rows, log.replace("_ms=6", "_ms=8"))
 
     def test_crossover_preserves_the_saved_clock_phase_for_each_arm(self):
         for phase in range(5):
@@ -100,11 +100,16 @@ class CrossoverTests(unittest.TestCase):
                     compare(rows, [1] * 15, 0)
 
     def test_requires_consecutive_finite_dispatches_and_matching_endpoints(self):
-        log = ("BASELINE local origin=896 speed=3\n"
+        log = ("Starting game version test\nBASELINE start screen\n"
                "wildfire_timberborn_step_profile tick=1 dispatch_ms=3.1\n"
+               "wildfire_timberborn_dispatch_completed tick=1 elapsed_ms=3.1\n"
                "wildfire_timberborn_step_profile tick=2 dispatch_ms=5.4\n"
+               "wildfire_timberborn_dispatch_completed tick=2 elapsed_ms=5.4\n"
                "BASELINE complete ticks=4 frames=50\n")
-        self.assertEqual(dispatches(log, 4, 50), [3.1, 5.4])
+        def durations(text):
+            _, before = recording_settings(text, 4, 50)
+            return verify_dispatches([Interval(12, 0, 4, 0)], before)
+        self.assertEqual(durations(log), [3.1, 5.4])
         for old, new in [("tick=2", "tick=1"), ("5.4", "nan"), ("50", "51"), ("ticks=4", "ticks=3")]:
             with self.subTest(new=new), self.assertRaises(ValueError):
-                dispatches(log.replace(old, new), 4, 50)
+                durations(log.replace(old, new))

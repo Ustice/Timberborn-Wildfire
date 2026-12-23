@@ -2,7 +2,6 @@
 import argparse
 import base64
 import json
-import math
 import re
 import struct
 import zipfile
@@ -10,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from statistics import median
 
-from compare import FireClock, audit, require
+from compare import FireClock, audit_trial, require
 from frame_windows import read
 
 
@@ -27,22 +26,6 @@ def saved_clock(path):
     # Native ticks add three whole units. A sub-unit remainder can never
     # move a dispatch across a tick boundary at the standard cadence.
     return FireClock(step, phase // 2_000_000)
-
-
-def dispatches(log, ticks, frames, fire=FireClock()):
-    require(log.count("BASELINE local origin=") == 1 and
-            re.search(rf"^BASELINE complete ticks={ticks} frames={frames}$", log, re.M)
-            and "BASELINE failed" not in log, "Incomplete baseline")
-    values = []
-    for line in log.splitlines():
-        if line.startswith("wildfire_timberborn_step_profile "):
-            fields = dict(pair.split("=", 1) for pair in line.split()[1:] if "=" in pair)
-            duration = float(fields["dispatch_ms"])
-            require(int(fields["tick"]) == fire.saved_step + len(values) + 1 and math.isfinite(duration) and duration >= 0,
-                    "Discontinuous step or invalid dispatch time")
-            values.append(duration)
-    require(len(values) == fire.steps(ticks), "Expected a dispatch on every scheduled step")
-    return values
 
 
 @dataclass(frozen=True)
@@ -114,9 +97,8 @@ def report(folder, ticks, warmup, resume=False):
     source = (folder / "local-source").read_text()
     require(re.fullmatch("[0-9a-f]{64}", source), "Invalid opening checksum")
     fire = saved_clock(folder / "copy" / (folder.name + ".timber")) if resume else FireClock()
-    (display, version), gaps = audit(folder, "wildfire", ticks, local_source=source, fire=fire)
-    log = (folder / "game.log").read_text()
-    result = compare(read(folder, ticks, fire), dispatches(log, ticks, len(gaps) + 1, fire), warmup, fire)
+    (display, version), gaps, durations = audit_trial(folder, "wildfire", ticks, local_source=source, fire=fire)
+    result = compare(read(folder, ticks, fire), durations, warmup, fire)
     return dict(display=display, version=version, collectionsInRecording=sum(gap.collections for gap in gaps), **result)
 
 

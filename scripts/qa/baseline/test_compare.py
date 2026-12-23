@@ -119,7 +119,8 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(groups(paired)["morningScheduled"]["n"], 32)
         combined = intervals(trace([(0, 0), (65, 3), (190, 6)]), end=6, period=6)
         self.assertEqual([r.opportunities for r in combined], [1, 2])
-        events = "\n".join(f"wildfire_timberborn_dispatch_completed tick={i} elapsed_ms=60" for i in range(1, 4))
+        events = "\n".join(f"wildfire_timberborn_step_profile tick={i} dispatch_ms=60\n"
+                           f"wildfire_timberborn_dispatch_completed tick={i} elapsed_ms=60" for i in range(1, 4))
         verify_dispatches(combined, events)
         with self.assertRaises(ValueError):
             paired_ticks(normal, paired)
@@ -141,7 +142,8 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(paired["between"]["control"]["n"], 2)
         self.assertEqual(paired["due"]["wildfire"]["n"], 1)
         self.assertEqual(paired["due"]["medianDifference"], 50)
-        timings = "\n".join(f"wildfire_timberborn_dispatch_completed tick={i} elapsed_ms=60" for i in range(1, 4))
+        timings = "\n".join(f"wildfire_timberborn_step_profile tick={i} dispatch_ms=60\n"
+                           f"wildfire_timberborn_dispatch_completed tick={i} elapsed_ms=60" for i in range(1, 4))
         verify_dispatches(b, timings)
         with self.assertRaises(ValueError):
             verify_dispatches(a, timings)
