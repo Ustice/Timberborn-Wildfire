@@ -13,6 +13,7 @@ using Timberborn.SelectionSystem;
 using Timberborn.TemplateSystem;
 using Timberborn.Stockpiles;
 using Timberborn.TimeSystem;
+using Timberborn.TooltipSystem;
 using Timberborn.Workshops;
 using Timberborn.WaterSystem;
 using UnityEngine;
@@ -186,23 +187,8 @@ public sealed partial class SparkWatch(EntityRegistry entities, EntitySelectionS
 
     private string Hover(VisualElement bar)
     {
-        if (bar == null || bar.worldBound.width <= 0)
-            throw new InvalidDataException("Missing hazard tooltip target");
-        var target = bar.panel.Pick(bar.worldBound.center);
-        if (target != bar && (target == null || !bar.Contains(target)))
-            throw new InvalidDataException("Hazard details cannot receive a hover");
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        var registrar = Read<object>("_tips");
-        var tooltip = registrar.GetType().GetField("_tooltip", flags).GetValue(registrar);
-        using var enter = MouseEnterEvent.GetPooled();
-        enter.target = bar;
-        bar.SendEvent(enter);
-        bool enabled = (bool)tooltip.GetType().GetField("_enabled", flags).GetValue(tooltip);
-        var content = (global::Timberborn.TooltipSystem.TooltipContent)tooltip.GetType().GetField("_tooltipContent", flags).GetValue(tooltip);
-        using var leave = MouseLeaveEvent.GetPooled();
-        leave.target = bar;
-        bar.SendEvent(leave);
-        return enabled ? content.BaseText : string.Empty;
+        var (enabled, text) = TooltipProbe.Hover(bar, Read<ITooltipRegistrar>("_tips"));
+        return enabled ? text : string.Empty;
     }
 
     // Temporarily make space for one batch in two full output inventories.

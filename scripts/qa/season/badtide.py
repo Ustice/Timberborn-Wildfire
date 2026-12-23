@@ -17,9 +17,9 @@ from midgame import audit
 WATER, BADWATER = 8, 9
 
 
-def coverage(columns, terrain, cells, area):
+def wet_cells(columns, terrain, cell_count, area):
     """Native storage is layer-major. Match z before projecting anything to the map."""
-    require(len(columns) % area == len(terrain) % area == len(cells) % area == 0, "Partial layer")
+    require(len(columns) % area == len(terrain) % area == cell_count % area == 0, "Partial layer")
     wet = {}
     for ordinal, entry in enumerate(columns):
         if entry == "0":
@@ -31,12 +31,17 @@ def coverage(columns, terrain, cells, area):
                 "Invalid native column")
         if depth == 0:
             continue
-        require(floor + math.ceil(depth) <= len(cells) // area, "Water outside the fire grid")
+        require(floor + math.ceil(depth) <= cell_count // area, "Water outside the fire grid")
         for z in range(floor, floor + math.ceil(depth)):
             cell = ordinal % area + area * z
             require(cell not in wet, "Overlapping native columns")
             require(cell >= len(terrain) or terrain[cell] == "0", "Water inside solid terrain")
             wet[cell] = BADWATER if contamination > 0 else WATER
+    return wet
+
+
+def coverage(columns, terrain, cells, area):
+    wet = wet_cells(columns, terrain, len(cells), area)
     fuel = {i for i, value in enumerate(cells) if value & 15 and value & 0x1000}
     soaked = wet.keys() & fuel
     # This fixture has sustained contact. Thin films and evaporating fuel

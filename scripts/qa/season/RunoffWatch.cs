@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Reflection;
+using Timberborn.CameraSystem;
 using Timberborn.TimeSystem;
 using UnityEngine;
 using Wildfire.Core;
@@ -13,9 +14,11 @@ namespace Wildfire.Research;
 // Three upper cells sit directly over the lower river. Leave all water,
 // buildings, pumps and flow alone. Only the original run deposits ash.
 public sealed class RunoffWatch(TimberbornFireRuntime runtime, FireSafetyField field,
-    TimberbornNativeAshWashout washout, SpeedManager speed)
+    TimberbornNativeAshWashout washout, SpeedManager speed, CameraService camera, AshDepositInspector inspector)
 {
     private static string Marker => Path.Combine(GroveDrill.Directory, "runoff");
+    private readonly AshBankWatch bank = File.Exists(Marker) && File.ReadAllText(Marker) == "bank"
+        ? new AshBankWatch(runtime, field, camera, inspector, speed) : null;
     public bool Active { get; } = File.Exists(Marker);
     private long revision = -1;
     private float deadline;
@@ -28,6 +31,11 @@ public sealed class RunoffWatch(TimberbornFireRuntime runtime, FireSafetyField f
 
     public void Observe(Action<string> save, Action quit)
     {
+        if (bank != null)
+        {
+            bank.Observe(save, quit, Read<int>("_removed"));
+            return;
+        }
         if (step > 0 && Time.realtimeSinceStartup > deadline) throw new TimeoutException("Runoff did not advance");
         if (revision == field.Revision) return;
         revision = field.Revision;

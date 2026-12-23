@@ -5211,6 +5211,14 @@ Mac Experimental 1.1.2.9, with two separate settlement replays.
 - Leave the Herbalist paused and its soap output empty. Start with two bars in a warehouse, three empty Showers and a Hauling Post. Finish the post and give it two workers at high priority. On .171 the warehouse still held both bars after 870 fire steps. With native input hauling enabled at the Shower, both bars left at step 42 and arrived together at one Shower at step 45. Check the inventories before a visitor can use the soap. A delivery straight from an operating Herbalist would miss this regression.
 - Start at day 453 with one unit of fertile ash on a dry bank and one in the empty channel below. A returning badtide washed away the channel pile at step 94. On .171 the bank pile stayed fertile. With the soil rule it changed grade at step 95. At tick 383 the bank still held one unit, had no liquid above it and measured 44% soil contamination. The selected row changed to Contaminated ash. A later dose of toxic smoke increased the grade without adding a unit. The bounded and unbounded implementations agreed on the transition.
 
+The [day 453 replay](../../scripts/qa/season/README.md#badtide-soil-and-controlled-burns)
+on Mac .240 reproduced both transitions at the same steps. All 141 fire
+completions matched the game clock. The bank ledger kept one unit created
+at tick 251 through tick 391, including the smoke exposure. The selected
+goods row and hover help changed together without reselecting the pile.
+Check the bank and channel separately after smoke, which can also leave
+new deposits nearby.
+
 ### Workplace priority during a morning alarm
 
 Start from the night before the hillside fire with all 13 eligible workplaces

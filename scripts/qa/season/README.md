@@ -1645,6 +1645,16 @@ checkpoint, lets the colony run through one soil refresh, and uses the productio
 burn review and confirmation for a dry oak. The test checks its identity, contamination
 warning, fuel loss and settled contaminated ash. It never seeds soil or ash.
 
+Use the same .109 trial with `bun scripts/qa/season/badtide-burn.ts TRIAL bank`
+for the day 453 badtide. Set `WILDFIRE_QA_BRANCH` to the installed Steam
+branch and use the extracted player package. This replay adds one unit of
+fertile ash to each of two dry tiles. Leave the channel, soil and weather
+alone. Keep the bank pile selected while the channel floods. Only after
+saving the result does the observer add toxic smoke to the bank. It sends
+hover events to the visible goods row before and after each change.
+Run `python3 -B scripts/qa/season/ash_bank.py FOLDER` to recheck the saved
+fields, native soil and water, fire steps and English hover text offline.
+
 For a complete batch on the archived .113 midgame settlement, use
 `bun scripts/qa/season/badtide-burn.ts TRIAL soap`. It places a finished
 flag and Herbalist, sets work priorities and recipes and orders two burns.
