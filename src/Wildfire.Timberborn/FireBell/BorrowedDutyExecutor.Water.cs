@@ -3,14 +3,12 @@ using Timberborn.EntitySystem;
 using Timberborn.GameDistricts;
 using Timberborn.WorkSystem;
 using UnityEngine;
-using Wildfire.Core;
 using Wildfire.Timberborn.FireResponse;
 using Wildfire.Timberborn.FireSafety;
-using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.FireBell;
 
-public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProducer, INativeNaturalWaterCollector
+public sealed partial class BorrowedDutyExecutor
 {
     private const string TargetUnusable = "target_unusable";
     private BorrowedWaterTrip? _waterTrip;
@@ -114,60 +112,6 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         ReferenceEquals(district.District, _citizen.AssignedDistrict);
 
     private bool AtWaterPoint(Vector3 point) => _field.AtSafeEndpoint(Transform.position, point);
-    private bool CanCollect(BorrowedWaterTrip trip) => Phase == BorrowedDutyPhase.AwaitingCredit && CurrentWaterActor(trip) &&
-        trip.SourceUsable && trip.TargetUsable(_field) && AtWaterPoint(trip.PickupPoint);
-    private void RequirePickupOwner(BorrowedWaterTrip trip)
-    {
-        if (!CanCollect(trip)) throw new InvalidOperationException("Borrowed water pickup lost its current actor, source or physical arrival.");
-    }
-
-    // Called only by the settled native credit boundary through the existing coordinator responder list.
-    // Entity bucket ticks run while native water work can be parallel; they never read/debit that buffer here.
-    void INativeNaturalWaterCollector.TryCollectPendingWater() => TryCollectPendingWater();
-    internal void TryCollectPendingWater()
-    {
-        // The first settled credit tick can precede the actor tick after load.
-        if (_restored && _deliveryOnLoad is not null && Phase == BorrowedDutyPhase.AwaitingCredit &&
-            NativeExecutionOwned && _field.Ready && ResumeDelivery()) _restored = false;
-        if (_waterTrip is not { Source: { } source } trip || !CanCollect(trip)) return;
-        // Match a resumed shore trip. A tank can stop accepting returns on
-        // the walk or while the water task is running. Leave settled credit
-        // in the intake until a volunteer with a valid destination arrives.
-        if (trip.Bell is not null && !ReturnSearch.CanPlanReturn(trip.ReturnInventory))
-        {
-            AbortWater("return_unavailable");
-            return;
-        }
-        // Check quantity only after pending native credit has posted. An earlier
-        // water tick can leave a dry pond with one bucket still on its way.
-        if (trip.Bell is not null && !trip.Sources.CanFill(source))
-        {
-            AbortWater("source_depleted");
-            return;
-        }
-        FillBucket(trip, source);
-    }
-
-    private void FillBucket(BorrowedWaterTrip trip, TimberbornNaturalWaterSource source)
-    {
-        var delivery = AimFrom(trip, trip.PickupPoint) ?? trip;
-        _equipment.TryFillFromNaturalSource(source, () => RequirePickupOwner(trip), () =>
-        {
-            RequirePickupOwner(trip);
-            PublishLoad(delivery);
-        });
-    }
-
-    private void PublishLoad(BorrowedWaterTrip delivery)
-    {
-        if (!BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory))
-            throw new InvalidOperationException("Pickup did not produce exactly one unreserved Water good.");
-        _waterTrip = delivery;
-        _progress.Loaded();
-        _waterRoutePending = true;
-        if (!CurrentWaterActor(delivery) || Phase != BorrowedDutyPhase.ApproachingFire)
-            throw new InvalidOperationException("Pickup could not publish its loaded phase.");
-    }
 
     private BorrowedWaterTrip? AimFrom(BorrowedWaterTrip trip, Vector3 footing) =>
         trip.Bell is { } bell && bell && bell.Access.Accesses.Count > 0
@@ -197,7 +141,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
             return ExecutorStatus.Running;
         }
 
-        // ResumeDelivery consumes the save. Keep its turn until the target has been checked.
+        // Keep the saved bend until the restored target has been checked.
         var savedBypass = _deliveryOnLoad?.Bypass;
         if (_restored && !ResumeWaterDuty()) return FinishWater();
         if (_mortal.Dead || _mortal.ShouldDie) return FinishWater();
@@ -302,41 +246,6 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         return ExecutorStatus.Running;
     }
 
-    bool INativeWaterApplicationProducer.TryPrepareApplication(out FireSimChange input, out Action commit) =>
-        TryPrepareWaterApplication(out input, out commit);
-    internal bool TryPrepareWaterApplication(out FireSimChange input, out Action commit)
-    {
-        input = default; commit = null!;
-        // Fire can step before the beaver's first walking tick after loading.
-        // A worker already at the fire need not wait an extra fire interval.
-        if (_restored && _deliveryOnLoad is not null && Phase == BorrowedDutyPhase.AwaitingApplication &&
-            NativeExecutionOwned && _field.Ready && ResumeDelivery()) _restored = false;
-        if (_waterTrip is not { } trip || !CanApply(trip, out _)) return false;
-        input = new FireSimChange(trip.FireCell, AddWater: 3);
-        commit = PrepareThrow(trip);
-        return true;
-    }
-
-    private Action PrepareThrow(BorrowedWaterTrip trip) => () =>
-    {
-        if (!CanApply(trip, out var center)) throw new InvalidOperationException("Borrowed water application lost its current ready owner.");
-        _equipment.ConsumeBucket();
-        if (!CurrentWaterActor(trip) || Phase != BorrowedDutyPhase.AwaitingApplication || !AtFire(trip, out _) ||
-            _equipment.Inventory.Stock.Sum(good => good.Amount) != 0)
-            throw new InvalidOperationException("Borrowed water application changed during native consumption.");
-        _progress.Applied();
-        AppliedAt = center;
-        _returnBehavior.Returned(); // Empty equipment no longer needs retained-cargo recovery.
-        _waterRoutePending = true;
-    };
-
-    private bool CanApply(BorrowedWaterTrip trip, out Vector3 center)
-    {
-        center = default;
-        return Phase == BorrowedDutyPhase.AwaitingApplication && CurrentWaterActor(trip) &&
-            AtFire(trip, out center) && BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory);
-    }
-
     private bool AtFire(BorrowedWaterTrip trip, out Vector3 center) =>
         trip.TargetUsable(_field, out center) && !trip.Bypass.HasValue && AtWaterPoint(trip.Approach) &&
         WardenTargetSelector.InReach(center, Transform.position);
@@ -371,6 +280,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         _progress.Return(); _waterRoutePending = true;
         return ExecutorStatus.Running;
     }
+
     private ExecutorStatus TickWaterReturn(float hours)
     {
         // Native arbitration resumes only after this running executor finishes.
@@ -385,6 +295,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         var status = _movement.Tick(hours);
         return status == ExecutorStatus.Running ? status : FinishWater();
     }
+
     // A cancelled pickup can leave the water in the intake. Only an actual
     // empty inventory lets us drop the return binding without a deposit.
     private void ReleaseEmptyReturn()

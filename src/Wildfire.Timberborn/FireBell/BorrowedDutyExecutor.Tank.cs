@@ -1,4 +1,3 @@
-using Timberborn.BehaviorSystem;
 using Timberborn.InventorySystem;
 using Timberborn.Navigation;
 using UnityEngine;
@@ -61,15 +60,4 @@ public sealed partial class BorrowedDutyExecutor
     }
 
     private bool AtTank(BorrowedWaterTrip trip) => _field.AtSafeEndpoint(ResponseOrigin, trip.PickupPoint);
-
-    private ExecutorStatus CollectTankWater(BorrowedWaterTrip trip)
-    {
-        bool CanDraw() => Phase == BorrowedDutyPhase.AwaitingCredit && CurrentWaterActor(trip) &&
-            TankReady(trip) && AtTank(trip) && trip.TargetUsable(_field);
-        if (!CanDraw() || !_field.SafeRoute(trip.PickupPoint, trip.Approach))
-            return AbortWater("tank_route_closed");
-        var delivery = AimFrom(trip, trip.PickupPoint) ?? trip;
-        return _equipment.TryFillFromTank(trip.ReturnInventory, CanDraw, () => PublishLoad(delivery))
-            ? ExecutorStatus.Running : AbortWater("tank_reserve");
-    }
 }
