@@ -361,9 +361,12 @@ public static class TimberbornQaFieldTargetSelectors
                 nameof(selector));
     }
 
-    public static bool Matches(WildfireMaterialClass materialClass, string selector)
+    public static bool Matches(WildfireMaterialClass materialClass, string selector) =>
+        MatchesNormalized(materialClass, Normalize(selector));
+
+    internal static bool MatchesNormalized(WildfireMaterialClass materialClass, string selector)
     {
-        return Normalize(selector) switch
+        return selector switch
         {
             Default => true,
             Tree => materialClass == WildfireMaterialClass.Tree,

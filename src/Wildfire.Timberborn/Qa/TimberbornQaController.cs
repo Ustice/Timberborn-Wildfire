@@ -98,13 +98,13 @@ public sealed class TimberbornQaController
 
         if (selector == Selectors.TaintedAsh) return QueueTaintedAshDeltaStimulus(selector);
 
-        var ignitionTarget = _targets.FindIgnitionTarget(grid, selector);
+        var ignitionTarget = _targets.Imported.Ignition(grid, selector);
         return RegisterIgnitionCluster(grid, selector, ignitionTarget, "qa_delta_stimulus");
     }
 
     private TimberbornQaDeltaStimulusResult QueueTaintedAshDeltaStimulus(string selector)
     {
-        var target = _targets.FindTaintedAshTarget(selector);
+        var target = _targets.Imported.TaintedAsh(selector);
         _world.RegisterChange(
             new FireSimChange(
                 CellIndex: target.CellIndex,
@@ -139,7 +139,7 @@ public sealed class TimberbornQaController
 
         var grid = _world.RequireInitializedGrid();
         var target = targetProvider.FindSelectedTreeTarget(grid, _world.ImportedTargets);
-        if (!IsBurnableImportedTarget(target) || target.MaterialClass != WildfireMaterialClass.Tree)
+        if (!QaImportedTargets.IsBurnable(target) || target.MaterialClass != WildfireMaterialClass.Tree)
         {
             throw new InvalidOperationException(
                 "The selected Timberborn entity did not resolve to a burnable imported tree field target.");
@@ -176,7 +176,7 @@ public sealed class TimberbornQaController
     {
         _ = _world.RequireInitializedGrid();
         string selector = Selectors.Normalize(targetSelector);
-        var target = _targets.FindWaterSuppressionTarget(selector);
+        var target = _targets.Imported.WaterSuppression(selector);
         _world.RegisterChange(
             new FireSimChange(CellIndex: target.CellIndex, SetWater: QaWaterSuppressionWater),
             "qa_water_suppression");
@@ -202,7 +202,7 @@ public sealed class TimberbornQaController
     {
         _ = _world.RequireInitializedGrid();
         string normalizedTarget = TimberbornQaAshWaterStimulusTargets.Normalize(target);
-        var selectedTarget = _targets.FindAshWaterTarget(normalizedTarget);
+        var selectedTarget = _targets.Imported.AshWater(normalizedTarget);
         byte ashContamination = normalizedTarget == TimberbornQaAshWaterStimulusTargets.Tainted
             ? QaTaintedAshContamination
             : (byte)0;
@@ -284,10 +284,7 @@ public sealed class TimberbornQaController
         }
 
         var (x, y, z) = grid.FromIndex(cellIndex);
-        TimberbornImportedFieldTarget? importedTarget = _world.ImportedTargets
-            .Where(imported => imported.CellIndex == cellIndex)
-            .Select(imported => (TimberbornImportedFieldTarget?)imported)
-            .FirstOrDefault();
+        var importedTarget = _targets.Imported.At(cellIndex);
         bool queueToxicSmoke = selector == Selectors.ToxicBeaverExposure;
         var cycle = _exposure.Start(new(
             cellIndex,
@@ -339,14 +336,7 @@ public sealed class TimberbornQaController
         FireGrid grid, string selector, TimberbornImportedFieldTarget target, string source)
     {
         bool forceBurn = selector == Selectors.ContaminatedTree;
-        var (x, y, z) = grid.FromIndex(target.CellIndex);
-        int radius = forceBurn ? 1 : 2;
-        var changes = _world.ImportedTargets
-            .Where(IsBurnableImportedTarget)
-            .Where(cell => Math.Abs(cell.X - x) <= radius && Math.Abs(cell.Y - y) <= radius && Math.Abs(cell.Z - z) <= 1)
-            .OrderBy(cell => Math.Abs(cell.X - x) + Math.Abs(cell.Y - y) + Math.Abs(cell.Z - z))
-            .ThenBy(cell => cell.CellIndex)
-            .Take(forceBurn ? 9 : 25)
+        var changes = _targets.Imported.IgnitionCluster(grid, target.CellIndex, forceBurn)
             .Select(cell => forceBurn
                 ? new FireSimChange(CellIndex: cell.CellIndex, SetFuel: QaIgnitionFuel, SetHeat: QaIgnitionHeat,
                     SetFlammability: QaIgnitionFlammability, SetWater: QaIgnitionWater, SetBurningLevel: 7)

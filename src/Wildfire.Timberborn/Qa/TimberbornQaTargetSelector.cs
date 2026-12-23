@@ -9,7 +9,7 @@ internal sealed class TimberbornQaTargetSelector
 {
     private readonly Func<IReadOnlyList<TimberbornImportedFieldTarget>> _readTargets;
     private readonly ITimberbornFireLogSink _logSink;
-    private IReadOnlyList<TimberbornImportedFieldTarget> ImportedTargets => _readTargets();
+    internal QaImportedTargets Imported => new(_readTargets());
 
     internal TimberbornQaTargetSelector(Func<IReadOnlyList<TimberbornImportedFieldTarget>> readTargets, ITimberbornFireLogSink logSink)
     {
@@ -58,77 +58,6 @@ internal sealed class TimberbornQaTargetSelector
         }
 
         return best?.Cell;
-    }
-
-    internal TimberbornImportedFieldTarget FindIgnitionTarget(FireGrid grid, string selector)
-    {
-        return selector switch
-        {
-            Selectors.CenterTree => FindImportedTarget(
-                candidate => IsBurnableImportedTarget(candidate) &&
-                    candidate.MaterialClass == WildfireMaterialClass.Tree,
-                OrderByCenterDistance(grid),
-                $"No imported center tree field target was found for QA delta stimulus selector '{selector}'."),
-            Selectors.ContaminatedTree => FindImportedTarget(
-                candidate => IsBurnableImportedTarget(candidate) &&
-                    candidate.MaterialClass == WildfireMaterialClass.Tree &&
-                    candidate.SoilContamination > 0,
-                OrderByDescendingSoilContamination(),
-                $"No imported contaminated tree field target was found for QA delta stimulus selector '{selector}'."),
-            _ => FindImportedTarget(
-                candidate => IsBurnableImportedTarget(candidate) &&
-                    Selectors.Matches(candidate.MaterialClass, selector),
-                $"No imported burnable field target was found for QA delta stimulus selector '{selector}'."),
-        };
-    }
-
-    internal TimberbornImportedFieldTarget FindTaintedAshTarget(string selector)
-    {
-        return FindImportedTarget(
-            candidate => IsBurnableImportedTarget(candidate) &&
-                Selectors.Matches(candidate.MaterialClass, selector),
-            OrderByDescendingSoilContamination(),
-            $"No imported burnable field target was found for QA tainted ash selector '{selector}'.");
-    }
-
-    internal TimberbornImportedFieldTarget FindWaterSuppressionTarget(string selector)
-    {
-        return FindImportedTarget(
-            candidate => IsWaterSuppressionTarget(candidate, selector) &&
-                PackedCell.Water(candidate.InitialCell) < QaWaterSuppressionWater,
-            $"No imported burnable field target without maximum water was found for QA water suppression selector '{selector}'.");
-    }
-
-    internal TimberbornImportedFieldTarget FindAshWaterTarget(string normalizedTarget)
-    {
-        return FindImportedTarget(
-            candidate => IsBurnableImportedTarget(candidate) &&
-                PackedCell.Water(candidate.InitialCell) < QaWaterSuppressionWater,
-            normalizedTarget == TimberbornQaAshWaterStimulusTargets.Tainted
-                ? OrderByDescendingSoilContamination()
-                : static targets => targets.OrderBy(static target => target.CellIndex),
-            $"No imported burnable field target without maximum water was found for QA ash-water target '{normalizedTarget}'.");
-    }
-
-    private TimberbornImportedFieldTarget FindImportedTarget(
-        Func<TimberbornImportedFieldTarget, bool> predicate,
-        string notFoundMessage)
-    {
-        return FindImportedTarget(
-            predicate,
-            static targets => targets.OrderBy(static target => target.CellIndex),
-            notFoundMessage);
-    }
-
-    private TimberbornImportedFieldTarget FindImportedTarget(
-        Func<TimberbornImportedFieldTarget, bool> predicate,
-        Func<IEnumerable<TimberbornImportedFieldTarget>, IOrderedEnumerable<TimberbornImportedFieldTarget>> order,
-        string notFoundMessage)
-    {
-        IEnumerable<TimberbornImportedFieldTarget> candidates = ImportedTargets.Where(predicate);
-        return order(candidates)
-            .Select(static target => (TimberbornImportedFieldTarget?)target)
-            .FirstOrDefault() ?? throw new InvalidOperationException(notFoundMessage);
     }
 
     internal TimberbornQaDirectConsequenceTarget FindDirectConsequenceTarget(
@@ -212,7 +141,7 @@ internal sealed class TimberbornQaTargetSelector
             foreach (int cell in state.OwnedCellIndices.OrderBy(index => index))
             {
                 if ((uint)cell >= (uint)grid.CellCount) continue;
-                if (selector == Selectors.Lodge && !ImportedTargets.Any(target => target.CellIndex == cell)) continue;
+                if (selector == Selectors.Lodge && Imported.At(cell) is null) continue;
                 return CreateBurnDamageProbeTarget(grid, state, cell);
             }
         }
@@ -255,11 +184,7 @@ internal sealed class TimberbornQaTargetSelector
         TimberbornBurnDamageTargetState state,
         int cellIndex)
     {
-        TimberbornImportedFieldTarget fieldTarget = ImportedTargets
-            .Where(target => target.CellIndex == cellIndex)
-            .Select(static target => (TimberbornImportedFieldTarget?)target)
-            .FirstOrDefault() ??
-            CreateSyntheticBurnDamageFieldTarget(grid, state, cellIndex);
+        var fieldTarget = Imported.At(cellIndex) ?? CreateSyntheticBurnDamageFieldTarget(grid, state, cellIndex);
         int spendUnits = BurnDamageProbeSpendUnits(state);
         byte probeFuel = (byte)Math.Clamp(Math.Max(state.FuelValue, spendUnits), 1, 15);
         byte spendFuel = (byte)Math.Max(0, probeFuel - spendUnits);
@@ -370,58 +295,6 @@ internal sealed class TimberbornQaTargetSelector
             TimberbornBurnDamageTargetKind.Crop => WildfireMaterialClass.Crop,
             _ => WildfireMaterialClass.Empty,
         };
-    }
-
-    private static Func<IEnumerable<TimberbornImportedFieldTarget>, IOrderedEnumerable<TimberbornImportedFieldTarget>> OrderByCenterDistance(
-        FireGrid grid)
-    {
-        float centerX = (grid.Width - 1) / 2f;
-        float centerY = (grid.Height - 1) / 2f;
-        float centerZ = (grid.Depth - 1) / 2f;
-        return targets => targets
-            .OrderBy(target => SquaredDistance(target, centerX, centerY, centerZ))
-            .ThenBy(static target => target.CellIndex);
-    }
-
-    private static float SquaredDistance(TimberbornImportedFieldTarget target, float centerX, float centerY, float centerZ)
-    {
-        float dx = target.X - centerX;
-        float dy = target.Y - centerY;
-        float dz = target.Z - centerZ;
-        return dx * dx + dy * dy + dz * dz;
-    }
-
-    private static Func<IEnumerable<TimberbornImportedFieldTarget>, IOrderedEnumerable<TimberbornImportedFieldTarget>>
-        OrderByDescendingSoilContamination()
-    {
-        return targets => targets
-            .OrderByDescending(static target => target.SoilContamination)
-            .ThenByDescending(static target => PackedCell.Fuel(target.InitialCell))
-            .ThenBy(static target => target.CellIndex);
-    }
-
-    internal static bool IsBurnableImportedTarget(TimberbornImportedFieldTarget target)
-    {
-        return PackedCell.Terrain(target.InitialCell) == 1 &&
-            PackedCell.Fuel(target.InitialCell) > 0 &&
-            PackedCell.Flammability(target.InitialCell) > 0 &&
-            target.MaterialClass is WildfireMaterialClass.Tree or
-                WildfireMaterialClass.Vegetation or
-                WildfireMaterialClass.Crop or
-                WildfireMaterialClass.Building or
-                WildfireMaterialClass.Storage;
-    }
-
-    private static bool IsWaterSuppressionTarget(TimberbornImportedFieldTarget target, string normalizedSelector)
-    {
-        if (!IsBurnableImportedTarget(target) ||
-            !Selectors.Matches(target.MaterialClass, normalizedSelector))
-        {
-            return false;
-        }
-
-        return normalizedSelector != Selectors.ContaminatedTree ||
-            target.SoilContamination > 0;
     }
 
     internal sealed record CropExposureTarget(
