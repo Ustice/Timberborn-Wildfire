@@ -14,6 +14,7 @@ CONTROL = 270788
 MARKED = {270789, 270917, 271429}
 BEDS = MARKED | {CONTROL}
 JOB = "Wildfire.FertilizerJob"
+CANCELLED = -1
 REPAINTED = 271429
 SPARE_BED = 270789
 
@@ -33,9 +34,8 @@ def check_receipts(log):
         require(event, "Invalid planting receipt")
         worker, amount, cell = map(int, event.groups()[:3])
         require(cell in MARKED and cell not in paid, "Duplicate or unrelated treatment")
-        seedbed = cell == REPAINTED
-        require((event[4] == "True") == seedbed and (event[5] == "True") != seedbed,
-                "Delivery does not match plant state")
+        seedbed, planted = event[4] == "True", event[5] == "True"
+        require(seedbed != planted and seedbed == (cell == REPAINTED), "Delivery does not match plant state")
         if seedbed:
             require(worker != 0, "Cancelled worker reclaimed the replacement mark")
         if amount:
@@ -49,7 +49,7 @@ def check_receipts(log):
 
 def changes(log, target, repaint=False):
     # A final green field alone cannot tell paired planting from a late visit.
-    cancelled = target == -1
+    cancelled = target == CANCELLED
     if cancelled:
         check_receipts(log)
     states = {cell: [] for cell in BEDS}
@@ -70,9 +70,11 @@ def changes(log, target, repaint=False):
             visited.add(cell)
         else:
             raise ValueError(f"Unexpected planting or dose at {cell}: {path}")
+    require(paired and visited, "Missing paired delivery or follow-up visit")
     if cancelled:
         require(paired == {REPAINTED}, "Replacement seedbed was not treated before planting")
-    require(paired and visited and (cancelled or repaint or target in paired), "Missing paired delivery or follow-up visit")
+    elif not repaint:
+        require(target in paired, "The saved delivery missed its seedbed")
     return states
 
 
@@ -86,7 +88,7 @@ def carrier(entities, *, cancelled=False):
             worker[SATCHEL]["Storage"]["Goods"] == [UNIT],
             "Missing planting job, target or dose")
     cell = worker[JOB]["OrderCell"]
-    require(cell == -1 if cancelled else cell in MARKED, f"Unexpected saved destination {cell}")
+    require(cell == CANCELLED if cancelled else cell in MARKED, f"Unexpected saved destination {cell}")
     return key, worker[JOB]
 
 
@@ -106,12 +108,13 @@ def checkpoint(path, marks, finished=False):
 
 def check_repaint(folder, marks, start, saved, marked):
     key, job = saved
-    cancelled = job["OrderCell"] == -1
+    cancelled = job["OrderCell"] == CANCELLED
     require(cancelled or job["OrderCell"] == REPAINTED, "Repainted the wrong plot")
-    require(carrier(marked, cancelled=True) == (key, dict(job, OrderCell=-1)), "Repaint changed the carrier")
+    require(carrier(marked, cancelled=True) == (key, dict(job, OrderCell=CANCELLED)), "Repaint changed the carrier")
     tick, workers = checkpoint(folder / "cancelled.timber", marks)
     farmer = workers[key]["Components"]
-    require(tick > start and JOB not in farmer and farmer[SATCHEL]["Storage"]["Goods"] == [UNIT],
+    require(tick == start + 3, "Expected the first three steps after cancellation")
+    require(JOB not in farmer and farmer[SATCHEL]["Storage"]["Goods"] == [UNIT],
             "Farmer kept the cancelled job or lost its dose")
     behavior = farmer["BehaviorManager"]["RunningBehavior"]
     if cancelled:

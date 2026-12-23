@@ -5611,3 +5611,23 @@ booking and one release on delivery. In all three runs the farmer was
 harvesting at step 12, had booked a return by 45 and deposited the dose
 by 47. All 41 units of ash were accounted for. The duplicate reservation
 was visible in native capacity changes. We observed no loss of goods.
+
+### December 22 · Reloading a cancelled delivery before the farmer moves
+
+The Iron Teeth [sowing replay](../../scripts/qa/season/README.md#sowing-a-marked-field)
+starts this check at step 2830. A farmer already carries one dose. We
+removed and replaced the destination mark while paused, saved, then
+loaded that copy without editing the marks again.
+
+On Mac .227 the old destination stayed cancelled through both paused
+checkpoints. At step 2833 the same farmer was planting another bed with
+the spare dose. Planting and fertilization first appeared together at
+step 2840. The satchel debit showed that the plant already existed
+when the farmer spent the dose.
+
+Another worker fetched a new dose for the replacement mark and treated
+the bare bed at step 2841. Planting followed at 2845. The last dose reached
+a growing plant at 2849. The control plot received no ash. All four
+planting histories matched .225. One saved dose and two new pickups
+paid for the three treatments. The field, inventories and carried goods
+still accounted for 41 ash at step 2890.

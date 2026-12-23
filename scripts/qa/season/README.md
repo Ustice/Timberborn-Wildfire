@@ -846,13 +846,14 @@ The observer selects a farm and watches the four original kohlrabi immediately b
 
 ### Sowing a marked field
 
-Use the two archived Iron Teeth inputs pinned in `crop.ts`. Set `WILDFIRE_QA_BRANCH=experimental`, `WILDFIRE_QA_PACKAGE` and `WILDFIRE_GROVE_SHADER_SHA256`. Run each separately on the same package.
+Use the archived Iron Teeth inputs pinned in `crop.ts`. Set `WILDFIRE_QA_BRANCH=experimental`, `WILDFIRE_QA_PACKAGE` and `WILDFIRE_GROVE_SHADER_SHA256`. Run each separately on the same package.
 
 - `bun scripts/qa/season/crop.ts DAWN_ID sowing` starts from the end of the two-day four-plot trial. At dawn on day 221, the observer marks three of four empty kohlrabi plots and saves when a farmer picks up ash.
 - `bun scripts/qa/season/crop.ts DELIVERY_ID sowing-resume` uses the archived .193 pickup checkpoint. It leaves the marks alone and checks the farmer, satchel and destination across reload.
 - `bun scripts/qa/season/crop.ts DELIVERY_ID sowing-repaint` removes and replaces that farmer’s mark while paused. Save again before unpausing. The old job must now name cell `-1`. This colony has no warehouse accepting ash. Three steps later the farmer should be harvesting with the dose still in the satchel. By the end it should be empty.
+- `bun scripts/qa/season/crop.ts CANCELLED_ID sowing-cancelled` uses the pinned `marked.timber` saved while paused after the mark was replaced. Leave the marks alone this time. The same farmer must still have destination `-1` at both paused checkpoints and carry one dose into a different planting job three steps later. The observer numbers that farmer zero and follows each satchel through native stock changes. The first planting and soil dose on that bed can appear together only if the worker spent the saved unit on an existing plant. Another farmer must pick up a new dose for the replacement mark.
 
-For 60 fire steps, let Timberborn choose every planting job. Look for both a dose before planting and a later visit to an existing plant. With no cancellation, the first carrier must treat the saved seedbed before planting. The unmarked plot gets planted without ash. Compare the printed transitions by absolute step. The audit also counts ash across the field, stock and workers. Keep both source saves private.
+For 60 fire steps, let Timberborn choose every planting job. Look for both a dose before planting and a later visit to an existing plant. With no cancellation, the first carrier must treat the saved seedbed before planting. The unmarked plot gets planted without ash. Compare the printed transitions by absolute step. The audit also counts ash across the field, stock and workers. Keep the source saves private.
 
 ### Warehouse closes during a fertilizer return
 
