@@ -14,6 +14,7 @@ Use the entry point that matches the work. Source and fresh validation establish
 - [Architecture](ARCHITECTURE.md): project ownership, actual execution paths, and compatibility seams.
 - [Source map](source-map.md): concepts mapped to code and tests.
 - [Validation](TEST_PLAN.md): portable checks, shader execution, native game QA, and evidence.
+- [Resident smoke, wind and profiling backlog](reference/resident-air-and-profiling.md) covers exposure tests, the Mac Breeze pairing and proposed experiments.
 - [GitHub Issues](https://github.com/Ustice/Timberborn-Wildfire/issues): active backlog and acceptance state.
 
 ## Release validation evidence
