@@ -5739,3 +5739,28 @@ one matching credit, no refill or throw, and the same workplace in both
 ending saves. The [native storage test](../../scripts/qa/native/BucketWalkBench.Storage.cs)
 isolates the shorter retry delay after an unsuccessful search for space.
 The settlement timings also depend on other jobs and when storage opens.
+
+### December 23 · Contaminated smoke on the return trip
+
+We reloaded the Folktails operator carrying four water to the Misting
+Tower. A private observer requested contaminated smoke for ten steps.
+Five of the six head-height cells were open. The candidate recorded
+contaminated smoke over the crossing on steps 1–11, including all eight
+readings before delivery after the opening. At step 3 the operator’s
+position was unsafe. The clear control had no unsafe readings. Both
+trips kept the four reserved spaces until one delivery at step 9 and
+ended at step 40 with four water in the tank.
+
+We also compared the smoky trip on the public Mac .247 kit and the
+.248 candidate using the same .247 assets. All 41 original crossing
+readings, 40 wind and dispatch records and the final simulation fields
+matched. The original observer recorded total smoke only. One freshly
+planted carrot had a different ID at the same tile. Accounting for that
+ID and record ordering reconciled the saved Wildfire state. Native
+carrot dying progress varied. These tests cannot measure inhaled dose.
+
+At steps 0, 3, 12 and 40 in all three runs the normal command host
+rejected `qa-fire-preset default` with `qa_mutations_disabled`.
+Status reported the default preset and 12 sustained heat ticks each
+time. The [return trip audit](../../scripts/qa/season/mist.py) checks
+the smoke inputs separately from the resulting contamination.
