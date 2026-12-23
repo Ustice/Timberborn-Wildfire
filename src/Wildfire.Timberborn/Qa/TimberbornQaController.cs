@@ -59,9 +59,28 @@ public sealed class TimberbornQaController
     {
         FireGrid grid = _world.RequireInitializedGrid();
         string selector = Selectors.Normalize(targetSelector);
-        if (selector is Selectors.BeaverExposure or Selectors.ToxicBeaverExposure)
-            return RegisterSustainedBeaverExposureDeltaStimulus(grid, selector, beaverExposureTarget);
+        switch (Selectors.Source(selector))
+        {
+            case QaDeltaSource.Beaver:
+                return RegisterSustainedBeaverExposureDeltaStimulus(grid, selector, beaverExposureTarget);
+            case QaDeltaSource.Plants:
+                return QueuePlant(grid, selector, burnDamageTargets, selectedCropTarget);
+            case QaDeltaSource.Placed:
+                var placed = _targets.FindDirectConsequenceTarget(grid, selector,
+                    explosiveInfrastructureTargetApi, detonatorFireSafetyTargetApi, tunnelFireTargetApi);
+                return _damage.Start(placed);
+            case QaDeltaSource.Damage:
+                var owner = _targets.FindBurnDamageProbeTarget(grid, selector, burnDamageTargets);
+                return _damage.Start(selector, owner, "qa_burn_damage_stimulus");
+            default:
+                return QueueImported(grid, selector);
+        }
+    }
 
+    private TimberbornQaDeltaStimulusResult QueuePlant(FireGrid grid, string selector,
+        IReadOnlyDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>? burnDamageTargets,
+        TimberbornQaSelectedCropTarget? selectedCropTarget)
+    {
         // Explicit crop and bush probes spend fuel on a registered owner.
         // The default instead holds heat on a cell, even without an owner.
         if (selector is Selectors.Crop or Selectors.Bush && burnDamageTargets is not null)
@@ -82,23 +101,13 @@ public sealed class TimberbornQaController
             FindCropDeltaStimulusTarget(grid, burnDamageTargets, selectedCropTarget) is { } exposure)
             return RegisterSustainedCropDeltaStimulus(grid, selector, exposure);
 
-        if (Selectors.IsDirectConsequenceTargetSelector(selector))
-        {
-            var placed = _targets.FindDirectConsequenceTarget(grid, selector,
-                explosiveInfrastructureTargetApi, detonatorFireSafetyTargetApi, tunnelFireTargetApi);
-            return _damage.Start(placed);
-        }
+        return QueueImported(grid, selector);
+    }
 
-        if (Selectors.IsBurnDamageProbeSelector(selector))
-        {
-            var owner = _targets.FindBurnDamageProbeTarget(grid, selector, burnDamageTargets);
-            return _damage.Start(selector, owner, "qa_burn_damage_stimulus");
-        }
-
+    private TimberbornQaDeltaStimulusResult QueueImported(FireGrid grid, string selector)
+    {
         if (selector == Selectors.TaintedAsh) return QueueTaintedAshDeltaStimulus(selector);
-
-        var ignitionTarget = _targets.Imported.Ignition(grid, selector);
-        return RegisterIgnitionCluster(grid, selector, ignitionTarget, "qa_delta_stimulus");
+        return RegisterIgnitionCluster(grid, selector, _targets.Imported.Ignition(grid, selector), "qa_delta_stimulus");
     }
 
     private TimberbornQaDeltaStimulusResult QueueTaintedAshDeltaStimulus(string selector)

@@ -45,7 +45,7 @@ internal readonly struct QaImportedTargets
     // Reject impossible requests before reading the settlement. A valid
     // request can still find no suitable cells in the current import.
     internal static bool SupportsWaterSuppression(string selector) =>
-        BurnableMaterials.Any(material => Selectors.MatchesNormalized(material, selector));
+        Selectors.IsKnown(selector) && BurnableMaterials.Any(Selectors.MaterialFilter(selector));
 
     internal FieldTarget WaterSuppression(string selector) =>
         First(Matching(selector).Where(CanAddWater).OrderBy(cell => cell.CellIndex),
@@ -71,10 +71,13 @@ internal readonly struct QaImportedTargets
             .Take(forceBurn ? 9 : 25);
     }
 
-    private IEnumerable<FieldTarget> Matching(string selector) =>
-        _cells.Where(IsBurnable)
-            .Where(cell => Selectors.MatchesNormalized(cell.MaterialClass, selector))
+    private IEnumerable<FieldTarget> Matching(string selector)
+    {
+        var matches = Selectors.MaterialFilter(selector);
+        return _cells.Where(IsBurnable)
+            .Where(cell => matches(cell.MaterialClass))
             .Where(cell => selector != Selectors.ContaminatedTree || cell.SoilContamination > 0);
+    }
 
     private static bool CanAddWater(FieldTarget cell) => PackedCell.Water(cell.InitialCell) < QaWaterSuppressionWater;
 

@@ -80,21 +80,26 @@ public sealed class TimberbornQaRuntimeCommands : IQaWorldChanges, ILoadableSing
 
     private TimberbornQaDeltaStimulusResult QueueTarget(TimberbornFireSystem fire, string selector)
     {
-        if (selector == Selectors.SelectedTree)
-            return fire.Qa.QueueQaSelectedTreeDeltaStimulus(_selectedTreeTargetProvider);
-
-        if (selector is Selectors.BeaverExposure or Selectors.ToxicBeaverExposure)
+        switch (Selectors.Source(selector))
         {
-            var target = TimberbornBeaverFieldExposureQaTarget.Select(fire.RequireInitializedGrid(), _positions);
-            return fire.Qa.QueueQaDeltaStimulus(selector, beaverExposureTarget: target);
+            case QaDeltaSource.SelectedTree:
+                return fire.Qa.QueueQaSelectedTreeDeltaStimulus(_selectedTreeTargetProvider);
+            case QaDeltaSource.Beaver:
+                var target = TimberbornBeaverFieldExposureQaTarget.Select(fire.RequireInitializedGrid(), _positions);
+                return fire.Qa.QueueQaDeltaStimulus(selector, beaverExposureTarget: target);
+            case QaDeltaSource.Plants:
+                return QaCropProbe.Queue(fire, selector, _runtime.CurrentDamage, _selectedCropTargetProvider, _logSink);
+            case QaDeltaSource.Damage:
+                return fire.Qa.QueueQaDeltaStimulus(selector, _runtime.CurrentDamage?.States);
+            case QaDeltaSource.Placed:
+                var bindings = _runtime.Bindings;
+                return fire.Qa.QueueQaDeltaStimulus(selector,
+                    explosiveInfrastructureTargetApi: bindings?.ExplosiveInfrastructure,
+                    detonatorFireSafetyTargetApi: bindings?.DetonatorSafety,
+                    tunnelFireTargetApi: bindings?.TunnelFire);
+            default:
+                return fire.Qa.QueueQaDeltaStimulus(selector);
         }
-
-        if (selector is Selectors.Default or Selectors.Crop or Selectors.Bush)
-            return QaCropProbe.Queue(fire, selector, _runtime.CurrentDamage, _selectedCropTargetProvider, _logSink);
-
-        var bindings = _runtime.Bindings;
-        return fire.Qa.QueueQaDeltaStimulus(selector, _runtime.CurrentDamage?.States,
-            bindings?.ExplosiveInfrastructure, bindings?.DetonatorSafety, bindings?.TunnelFire);
     }
 
     public TimberbornQaBuildingBurnoutStimulusResult QueueBuildingBurnoutStimulus()
