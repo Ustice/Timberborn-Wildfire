@@ -47,6 +47,23 @@ public sealed class TimberbornFrameProfileTests
     }
 
     [Fact]
+    public void MixedFrameLengthsUseOnlyCapturedSamplesAndStrictHitchThresholds()
+    {
+        var profile = new TimberbornFrameProfile();
+        profile.Execute("qa-frame-profile start 5");
+        // The first 50 ms interval is exactly on a threshold. Later intervals
+        // arrive out of order by length, including one frame over 100 ms.
+        foreach (double boundary in new[] { 0, .05, .125, .15625, .21875, 5.0 })
+            profile.Sample(boundary, 1);
+
+        string status = profile.Execute("qa-frame-profile status");
+        Assert.Contains("samples=5 elapsed_seconds=5.000000", status);
+        Assert.Contains("p50_ms=62.500000 p95_ms=4781.250000 p99_ms=4781.250000", status);
+        Assert.Contains("over_33ms=4 over_50ms=3 over_100ms=1", status);
+        Assert.Equal(status, profile.Execute("qa-frame-profile status"));
+    }
+
+    [Fact]
     public void CapacityFailureIsExplicitAndActiveCaptureCannotBeOverwritten()
     {
         var profile = new TimberbornFrameProfile();
