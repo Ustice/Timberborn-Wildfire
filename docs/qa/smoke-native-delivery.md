@@ -12,6 +12,14 @@ The [threshold replay](../../tests/Wildfire.Timberborn.Tests/NativeRuntimeSmokeD
 
 The [deletion replay](../../tests/Wildfire.Timberborn.Tests/NativeSmokeDeletionTests.cs) gives two workers smoke penalties. Delete one through Timberborn’s entity component and event bus, then clear the world. Mac .242 still called both the deleted worker’s bonus and status subscribers. The listener now drops both references on deletion. The surviving worker must still recover. Repeat after recovery, when only registered statuses remain. A deletion inside an onset or recovery callback must still stop delivery and preserve the prior history. These tests omit rendering and Unity object destruction.
 
+### Deletion and restart checks
+
+A cough subscriber can delete its worker before choking starts. Clearing one bonus can also delete another worker during teardown. Both cases failed with an initial implementation that removed cached references only. The final tests check for deletion between status writes and before releasing each remaining bonus.
+
+The Iron Teeth restart below also ran with the revised adapter and the same .241 resources. The source checkpoint matched byte for byte. All 30 Warden readings matched the earlier .241 control. Across eight saves the fire and airborne fields, smoke histories, water totals, population counts and Warden cargo matched. The bonus followed the same 95 slowed and 97 recovered readings. This exercises the native service wiring and recovery. The deletion cases use the managed fixtures above.
+
+A separate .NET 10 timing check released 512 existing penalties together. With tiered compilation disabled, four interleaved runs per build measured 72 releases each after warmup. The median of run medians was 0.233 ms on .242 and 0.232 ms with the change. Both allocated 28,824 bytes per batch. This includes dispatch, installed bonus and status code and counting callbacks. It excludes rendering, real UI subscribers and field sampling. Use a populated colony for frame timing.
+
 ## December 23 · Choking through a packaged restart
 
 Two disposable copies of the day 216 Iron Teeth [tainted grove](../../scripts/qa/season/README.md) reopened at fire step 607 on Mac Experimental 1.1.2.9. Both used the parent’s public .241 kit, including the exact compute and effects bundles. The native day fraction reopened one tick earlier. The saved Wildfire runtime and Warden cargo matched the parent.
