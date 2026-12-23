@@ -119,7 +119,7 @@ public sealed partial class TimberbornFireRuntime
         catch (Exception failure)
         {
             CleanupFailedPreparation(failure, () => dependencies.Capture.TrackTerrain(false), () => renderer?.Dispose(), () => system?.Dispose(),
-                () => owned?.Dispose(), pulses.Detach, ClearPreparedWorldState);
+                () => owned?.Dispose(), pulses.Detach);
             throw;
         }
         finally { _initializingGrid = null; }

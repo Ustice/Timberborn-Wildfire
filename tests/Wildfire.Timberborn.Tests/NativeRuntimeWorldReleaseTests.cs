@@ -42,6 +42,14 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
         f.CheckRejectedUnload();
     }
 
+    [Fact]
+    public void FailedPreparationReleasesEveryResourceAndKeepsOriginalSaveEvenWhenCleanupFails()
+    {
+        var f = new Fixture(synchronizationAlreadyComplete: true);
+        f.PrepareWorldRelease();
+        f.CheckFaultedRollback();
+    }
+
     private sealed partial class Fixture
     {
         internal void CheckRejectedAttachment()
@@ -124,6 +132,18 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
             Assert.Equal(1, disposals);
         }
 
+        internal void CheckFaultedRollback()
+        {
+            var preparation = new IOException("restoring");
+            var disposal = new IOException("disposing");
+            bool detached = false;
+            Action[] releases = [() => throw disposal, () => detached = true];
+            var error = InnerFailure(() => Call(_runtime, "CleanupFailedPreparation", preparation, releases));
+            Assert.Equal(new Exception[] { preparation, disposal }, Assert.IsType<AggregateException>(error).InnerExceptions);
+            Assert.True(detached);
+            AssertReleased(false);
+        }
+
         internal void PrepareWorldRelease()
         {
             // Supply the remaining world services used by Unload on the native dispatch fixture.
@@ -156,7 +176,7 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
         internal void CheckWorldRelease(bool unload)
         {
             if (unload) Unload();
-            else Call(_runtime, "ClearPreparedWorldState");
+            else Call(_runtime, "CleanupFailedPreparation", new IOException("preparing"), Array.Empty<Action>());
 
             AssertReleased(unload);
         }

@@ -133,10 +133,7 @@ public sealed partial class TimberbornFireRuntime :
 
     public void Load()
     {
-        _resources.ResetForWorldLoad();
-        Initialization.Unload();
-        if (_ownedStructures is { } structures) _resources.TransferInventory(structures.Release);
-        ResetRuntimeSession();
+        ReleaseWorld(unloading: false);
         WildfireBundles.Select(_mods);
         Initialization.Load();
         _isLoaded = true;
@@ -148,52 +145,6 @@ public sealed partial class TimberbornFireRuntime :
             _compatibilityReport,
             _logSink,
             TimberbornFireCadence.Default);
-    }
-
-    public void Unload()
-    {
-        _resources.ResetForWorldLoad();
-        _logSink.Info(
-            $"wildfire_timberborn_adapter_stopping game_update_id={_gameUpdateId} simulator_integrated={(_fireSystem is { IsInitialized: true }).ToString().ToLowerInvariant()}");
-        Initialization.Unload();
-        ResetRuntimeSession();
-        WildfireBundles.Clear();
-        _logSink.Info("wildfire_timberborn_adapter_stopped");
-        _logSink.Info("wildfire_timberborn_runtime_unloaded");
-    }
-
-    private void ResetRuntimeSession()
-    {
-        _residents.ResetEffects();
-        _vacatedTreeCells.Clear();
-        _changedNativeEntities.Clear();
-        // On scene teardown native markers can already be destroyed. Unblocking
-        // a workplace here would notify them and interrupt GPU disposal. Native
-        // tokens die with their scene. Only a live reset needs to remove them.
-        _ownedStructures = null;
-        _ownedDependencies?.Capture.TrackTerrain(false);
-        _ownedSession?.Dispose(); _ownedSession = null; _ownedDependencies = null;
-        _fireSystem?.Dispose();
-        _gpuIndirectRenderer?.Dispose();
-        _gpuIndirectRenderer = null;
-        _storedGoodPulses?.Detach();
-        _storedGoodPulses = null;
-        ClearPreparedWorldState();
-        _taintedAshSoilPoisoningService.Clear();
-        _ashWaterWashoutSummary = TimberbornAshWaterWashoutSummary.Empty;
-        _dispatcher = null;
-        _fireSystem = null;
-        _initializingGrid = null;
-        _bindings = null;
-        _legacySession = null;
-        _persistence.Reset();
-        _savedScorch = null;
-        _savedFirePhase = null;
-        _compatibilityReport = TimberbornCompatibilityReport.Placeholder;
-        _compatibilityProbesRan = false;
-        _gameUpdateId = 0;
-        _nativeBoundaryUpdates.Clear();
-        _isLoaded = false;
     }
 
     public void Save(ISingletonSaver singletonSaver)
@@ -343,45 +294,11 @@ public sealed partial class TimberbornFireRuntime :
         }
         catch (Exception preparationFailure)
         {
-            CleanupFailedPreparation(preparationFailure, renderer.Dispose);
+            var cleanup = new WorldCleanup();
+            cleanup.Attempt(renderer.Dispose);
+            cleanup.ThrowIfFailed(preparationFailure);
             throw;
         }
-    }
-
-    private static void CleanupFailedPreparation(Exception originalFailure, params Action[] cleanupSteps)
-    {
-        List<Exception> failures = new() { originalFailure };
-        foreach (Action cleanup in cleanupSteps)
-        {
-            try
-            {
-                cleanup();
-            }
-            catch (Exception cleanupFailure)
-            {
-                failures.Add(cleanupFailure);
-            }
-        }
-
-        if (failures.Count > 1)
-        {
-            throw new AggregateException("Runtime preparation and resource cleanup both failed.", failures);
-        }
-    }
-
-    // Failed preparation and world replacement both release live observations.
-    // Only replacing the world discards the original save and its side data.
-    private void ClearPreparedWorldState()
-    {
-        ClearFieldObservations();
-        _onGround = null;
-        _gpuFieldRenderer.Clear();
-        _playerFireAlerts.Clear();
-        _playerFireAlertCameraFocus.Clear();
-        _residents.ClearSmoke();
-        _ashSites.Clear();
-        _ashFieldService.Clear();
-        _ashFieldSynchronizer.Clear();
     }
 
     public void RegisterHeat(int cellIndex, byte heat)

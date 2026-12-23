@@ -85,8 +85,7 @@ public sealed partial class TimberbornFireRuntime
             CleanupFailedPreparation(initializationFailure,
                 () => renderer?.Dispose(),
                 fireSystem.Dispose,
-                pulses.Detach,
-                ClearPreparedWorldState);
+                pulses.Detach);
             throw;
         }
         finally

@@ -375,24 +375,27 @@ public sealed partial class TimberbornFireSystem : IDisposable, ITimberbornQaWor
 
     public void Dispose()
     {
-        DisposeSimulator();
-        _ownedDispatch = null;
-        HostDispatch = null;
-        PrepareNativeInputs = null;
+        try
+        {
+            DisposeSimulator();
+        }
+        finally
+        {
+            _ownedDispatch = null;
+            HostDispatch = null;
+            PrepareNativeInputs = null;
+        }
     }
 
     private void DisposeSimulator()
     {
-        // CreateOwned borrows the backend from its world session. A standalone
-        // system and the legacy factory path own their simulator directly.
-        if (_ownedDispatch is null && _fireSimulator is IDisposable disposable)
-        {
-            disposable.Dispose();
-        }
-
+        // Only the owned session releases its backend. Detach before calling
+        // external disposal code so a failure or retry cannot release it twice.
+        var ownedHere = _ownedDispatch is null ? _fireSimulator as IDisposable : null;
         _fireSimulator = null;
         _sustainedIgnition?.Reset();
         ActiveQa?.Reset();
+        ownedHere?.Dispose();
     }
 
     private FireGrid RequireGrid()
