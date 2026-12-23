@@ -8,7 +8,7 @@ public sealed class NativeSmokeRestoreTests
     private static void Reload(NativeSmokeDeliveryFixture source, NativeSmokeDeliveryFixture destination)
     {
         var residents = destination.CreateResidents();
-        Call(residents, "RestoreSmoke", Call(source.Dispatcher, "CaptureState"));
+        Call(residents, "RestoreSmoke", source.RoundTripSmoke());
     }
 
     [Theory]

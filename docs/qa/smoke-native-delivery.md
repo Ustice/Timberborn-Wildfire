@@ -12,6 +12,20 @@ The [threshold replay](../../tests/Wildfire.Timberborn.Tests/NativeRuntimeSmokeD
 
 The [deletion replay](../../tests/Wildfire.Timberborn.Tests/NativeSmokeDeletionTests.cs) gives two workers smoke penalties. Delete one through Timberborn’s entity component and event bus, then clear the world. Mac .242 still called both the deleted worker’s bonus and status subscribers. The listener now drops both references on deletion. The surviving worker must still recover. Repeat after recovery, when only registered statuses remain. A deletion inside an onset or recovery callback must still stop delivery and preserve the prior history. These tests omit rendering and Unity object destruction.
 
+### An independent bonus changes before saving
+
+The [wellbeing replay](../../tests/Wildfire.Timberborn.Tests/NativeSmokeWellbeingTests.cs) uses the installed adult WorkingSpeed blueprint, WellbeingTierService and WellbeingTierManager. Start at wellbeing 5 with a speed multiplier of 1.2. After the seventh dose, supply a new score to the native bonus update. Encode and decode the resident history. On a second worker, let the native post-load callback apply the new tier, then restore smoke. Compare against the uninterrupted worker. This managed replay against Mac .244 supplies the score and load order. It does not simulate the needs that cause a score change.
+
+| Wellbeing at save | Coughing, live / restored | Choking, live / restored | Clear, both |
+|---|---|---|---|
+| 5 | 0.60 / 0.60 | 0.30 / 0.30 | 1.20 |
+| 10 | 0.80 / 0.70 | 0.50 / 0.35 | 1.40 |
+| 4 | 0.40 / 0.50 | 0.10 / 0.25 | 1.00 |
+
+The uninterrupted penalty keeps its original 1.2 baseline. Reloading computes a new contribution from the current native multiplier. Identical serialized dose, severity and cooldown can therefore yield different productivity until clean air. No independent change was evident during a slowdown in the six archived resident traces checked. The tests require matching histories, increasing slowdown, parity with a constant baseline and full recovery. They report both active values so a fix can close the gap.
+
+In a settlement, capture a wellbeing change while a worker is coughing, save before choking and compare both branches through recovery. Check the unclamped contribution as well as the displayed multiplier. A clamped value cannot recover the original contribution reliably. Review any persistence change alongside the dose work. Avoid writing native bonuses back into the save as if Wildfire owned them.
+
 ### Deletion and restart checks
 
 Check both sides of the first native write. A status callback on one worker can remove a later worker after positions have been sampled. Mac .243 stopped processing the batch at the missing worker. In the managed runtime replay, marking the second of 65 workers dead during the first cough left only one completed reaction. The adapter now reports an unavailable actor as unsupported before delivery. The other 64 workers receive their slowdowns and cough signals, with one combined warning. A three-worker replay deletes the middle worker through the native event bus during both onset and recovery. The last worker must still receive or release the penalty, while the deleted worker keeps the previous saved history and receives no callbacks.

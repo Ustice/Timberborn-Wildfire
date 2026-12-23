@@ -110,6 +110,20 @@ internal sealed class NativeSmokeDeliveryFixture
         return M("Beavers.TimberbornBeaverFieldExposureSnapshot").GetMethod("FromClassifications")!.Invoke(null, [ids.Length, 0, 0, values])!;
     }
     internal object[] History() => ((IEnumerable)Get(Call(Dispatcher, "CaptureState")!, "Entries")!).Cast<object>().ToArray();
+
+    // The adapter and its state types live in the native proxy load context.
+    // Round-trip just this resident history through that assembly's save codec.
+    internal object RoundTripSmoke()
+    {
+        const string envelope = "Persistence.TimberbornWildfirePersistenceSnapshot";
+        var empty = M(envelope).GetField("Empty")!.GetValue(null)!;
+        var snapshot = New(envelope, Get(empty, "PersistenceVersion"), null, Get(empty, "AshField"),
+            Call(Dispatcher, "CaptureState"), Get(empty, "Consequences"), null);
+        var codec = M("Persistence.TimberbornWildfirePersistenceCodec");
+        var text = codec.GetMethod("Encode")!.Invoke(null, [snapshot]);
+        return Get(codec.GetMethod("Decode")!.Invoke(null, [text])!, "BeaverBehavior")!;
+    }
+
     internal static Type T(string assembly, string name) => Native.LoadNative(assembly).GetType(assembly + "." + name)!;
     internal static Type M(string name) => Native.LoadMod().GetType("Wildfire.Timberborn." + name)!;
     internal static object New(string name, params object?[] args) => Activator.CreateInstance(M(name), args)!;

@@ -247,7 +247,7 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
             // fixture, ash is already synchronized for the dispatch under test.
             for (uint tick = 1; tick < nextTick; tick++) Simulator.Tick();
             Set(GetField(_runtime, "_ashFieldSynchronizer")!, "_lastSyncTick", nextTick);
-            Call(GetField(_runtime, "_residents")!, "RestoreSmoke", Call(before.Dispatcher, "CaptureState"));
+            Call(GetField(_runtime, "_residents")!, "RestoreSmoke", before.RoundTripSmoke());
         }
 
         internal void ConfigureSmoke(NativeSmokeDeliveryFixture smoke, bool exposed, params string[] ids)
