@@ -24,6 +24,8 @@ The tank check binds native stockpile inventories to three oil or biofuel tanks 
 
 The Unity flag check puts a bush in Timberborn's gathering range. A living bush or one with berries gets a turn between automatic ash pickups. An empty dead bush makes the native plant search report no work, so the worker checks for more ash first. Reserving the berries for another worker also skips the plant turn until the claim is released. The [settlement trial](../season/README.md#find-and-collect-ash-at-the-gatherer-flag) checks actual trips and the idle warning with an empty plant list.
 
+The [ash walk check](AshWalkBench.cs) reloads the executor on the way to contaminated ash and again while carrying it. It also removes the deposit on load or supplies a zero receipt before the first worker tick. In both cases the same worker must release the reservation and start a fresh trip. Expect one path to the next deposit, one path back and one unit in the flag. Mac .221 started the new outbound path twice in both interruptions. The fixture uses a native walker and a single storage slot. It keeps the worker, employer and inventory in place and supplies the field and simulator receipts.
+
 ## Workshop sparks
 
 The first session checks a finished workshop using native recipe, inventory, worker and pause components. The recipe has no inputs or products, and the worker ignores working hours to isolate fuel and staffing. A separate registry check visits eight workshops and 2,011 plants, then harvests trees and deletes a workshop. These checks cover eligibility and inspection order. They do not simulate production or ignite a live building.

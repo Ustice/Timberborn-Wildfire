@@ -45,6 +45,7 @@ public static class NativeBench
         if (phase == "save")
         {
             WalkBench.Run();
+            AshWalkBench.Run();
             CourseBench.Run(directory);
             PondBench.Run(directory);
             WorkBench.Run();
