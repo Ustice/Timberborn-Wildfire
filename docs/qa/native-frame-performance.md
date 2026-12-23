@@ -349,3 +349,25 @@ results on two consecutive reads of its own completed capture. The first
 .218 matched every volunteer transition and the complete saved Wildfire
 state at tick 866. The short captures tested the recorder, not gameplay
 frame rates.
+
+### December 22 · Plant counts in QA status
+
+The native command path used to build a complete report to check whether
+Wildfire was enabled, then build a second report for the reply. It now
+checks the switch and synchronizes the current tick before the handler.
+Repeated reports reuse crop and tree counts for one damage revision.
+
+A .NET 10 comparison against Mac .219 counted 4,000 crops and 16,000
+trees on disjoint three-cell footprints. Per count, managed allocation
+fell from about 3.5 MiB to 80 bytes on a fresh survey and zero on a
+repeat. These figures cover the plant count alone. Overlapping footprints
+can still require distinct cell sets. A separate comparison matched the
+old classifiers across 20,672 registration, suspension and removal states.
+
+In the [full Gatherer Flag replay](settlement-season.md#december-22--full-gatherer-flag-and-diagnostic-ash-counts),
+the first preflight at step 58 left the diagnostic ash survey untouched.
+Two consecutive reports agreed with an independent plant count at each
+checkpoint. Crops increased from 151 to 152 as eligible deposits dropped
+from 35 to 34. Trees stayed at 165 on 490 cells. The gatherer's 125
+movement samples, flag state, ash accounts, simulation fields and soil
+contamination at six saves matched the archived .194 run.
