@@ -42,7 +42,7 @@ def check_package(folder, observer, receipt="player-package.json"):
     return files
 
 
-def check_build(folder, log):
+def check_build(folder, log, *, recorder=False):
     """Match Steam's record to the branch, save and versions actually loaded."""
     receipt = folder / "steam-build.json"
     if not receipt.is_file():
@@ -61,7 +61,8 @@ def check_build(folder, log):
         raise ValueError("Save folder differs from branch")
     mods = active_mods(log)
     manifest = json.loads((folder / "probe/manifest.json").read_text())
-    if f"- Wildfire (v{info['mod']})" not in mods or info["mod"] != manifest["Version"]:
+    title, key = ("Frame Recorder", "recorder") if recorder else ("Wildfire", "mod")
+    if info.get(key) != manifest["Version"] or f"- {title} (v{manifest['Version']})" not in mods:
         raise ValueError("Wrong mod version")
     if re.findall(r"^Starting game version (\S+)", log, re.M) != [info["version"]]:
         raise ValueError("Game version changed")

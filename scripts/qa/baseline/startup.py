@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from compare import audit, require, summarize
+from compare import check_steam_pair, audit, require, summarize
 
 
 def opening(rows, log, prime):
@@ -38,6 +38,7 @@ def opening(rows, log, prime):
 
 
 def compare(cold, prime):
+    check_steam_pair(cold, prime, roles=("wildfire", "wildfire"))
     trials = {}
     for folder, name in ((cold, "cold"), (prime, "prime")):
         require((folder / "startup").read_text() == name, "Unexpected trial mode")

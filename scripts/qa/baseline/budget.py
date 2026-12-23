@@ -6,7 +6,7 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import median
 
-from compare import audit, local_schedule, require, speed_groups
+from compare import check_steam_pair, audit, local_schedule, require, speed_groups
 from frame_windows import read as read_frames, summary
 from population import paired_population
 
@@ -100,6 +100,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     require((args.single / "unity.tsv").is_file() == (args.spread / "unity.tsv").is_file(),
             "Mixed Unity frame recordings")
+    check_steam_pair(args.single, args.spread, roles=("control", "control"))
     single, spread = report(args.single, False), report(args.spread, True)
     require(all(single[key] == spread[key] for key in ("display", "version")) and
             (args.single / "local-source").read_text() == (args.spread / "local-source").read_text() and

@@ -1,11 +1,9 @@
 """Match every displayed update and settled tick of two disposable settlement replays."""
 import argparse
-import hashlib
 import json
 import math
 import re
 import statistics
-import subprocess
 import sys
 from collections import defaultdict
 from dataclasses import dataclass
@@ -15,15 +13,9 @@ from population import paired_population
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "field"))
 from body_counts import check_body_counts
-from player_receipt import active_mods, check_package
+from recording import SOURCE, check_steam_pair, recording_log, recording_settings, require, verify_control
 
-SOURCE = "62abd26a62fb09ebd63fdf2da7682b64e7cd0a05c37f96174afd4f37eedf0c5b"
 DAWN, SHIFT, END = 417, 512, 1185
-
-
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
 
 
 @dataclass(frozen=True)
@@ -143,59 +135,16 @@ def day_profile(rows):
     return [summarize(group) for group in hours]
 
 
-def verify_control(probe):
-    expected = {"manifest.json", "Scripts/FrameRecorder.dll"}
-    files = set()
-    for path in probe.rglob("*"):
-        require(not path.is_symlink(), "No links allowed in the control")
-        if path.is_dir():
-            continue
-        require(path.is_file(), "Unexpected control entry")
-        files.add(path.relative_to(probe).as_posix())
-    require(files == expected, "Control must contain only the recorder")
-
-
 def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False, budget=False, fire=FireClock()):
     if fire != FireClock():
         require(mode == "wildfire" and local_source and not sweep and not budget and period == 5 and
                 (folder / "local-trace").exists(), "Saved clocks require an individual diagnostic replay")
-    require((folder / "tick-budget").exists() == (folder / "budget.tsv").exists() == budget,
-            "Synthetic delays cannot be mixed with ordinary frame recordings")
-    require(not (folder / "local-verify").exists(), "Projection audit cannot provide frame timings")
-    require(not (folder / "audit-fields").exists(), "Field audit cannot provide frame timings")
-    verify = Path(__file__).resolve().parents[1] / "season/verify-archive.ts"
-    subprocess.run(["bun", str(verify), str(folder)], check=True)
-    require((folder / "baseline").read_text() == mode, "Wrong comparison side")
-    source = folder / "copy" / (folder.name + ".timber")
-    require((folder / "local-source").exists() == (local_source is not None), "Mismatched trial type")
-    require(hashlib.sha256(source.read_bytes()).hexdigest() == (local_source or SOURCE), "Input changed")
-    probe = folder / "probe"
-    assemblies = {p.name for p in (probe / "Scripts").iterdir()}
-    if mode == "control":
-        verify_control(probe)
-    else:
-        require(assemblies == {"FrameRecorder.dll", "Wildfire.Core.dll", "Wildfire.Timberborn.dll"},
-                "Unexpected Wildfire build")
-    log = (folder / "game.log").read_text()
-    # The original field audits predate the marker. Even if no local plan
-    # qualified, each publication forced an independent GPU readback.
-    require(not re.search(r"^wildfire_field_updates_verified ", log, re.M),
-            "Field audit cannot provide frame timings")
-    mods = active_mods(log)
-    title = "Frame Recorder" if mode == "control" else "Wildfire"
-    require(len(mods) == 1 and mods[0].startswith(f"- {title} (v"),
-            "Another mod is active or expected mod missing")
-    before, marker, _ = log.partition("BASELINE complete ")
-    require(marker and not re.search(r"Exception:|BASELINE failed|Shader error|^wildfire_\w+_failed ", log, re.M),
-            "Native trial failed")
-    display = re.findall(r"^BASELINE start (.+)$", before, re.M)
-    require(len(display) == 1, "Missing display settings")
+    log = recording_log(folder, mode, local_source, sweep=sweep, budget=budget)
     rows = intervals((folder / "native.tsv").read_text(), end, period, local=local_source is not None, fire=fire)
-    require(f"BASELINE complete ticks={rows[-1].last} frames={len(rows)+1}" in log, "Incomplete capture")
+    settings, before = recording_settings(log, rows[-1].last, len(rows) + 1)
     if mode == "control":
         require(not re.search("^wildfire_", log, re.M), "Wildfire ran during control")
     elif sweep:
-        check_package(folder, "FrameRecorder")
         verify_player_run(before, log, rows[-1].step)
     else:
         steps = [(int(a), int(b)) for a, b in re.findall(
@@ -206,9 +155,7 @@ def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False, bu
         require(steps == [(fire.due_tick(i, period), fire.saved_step + i) for i in range(1, rows[-1].step + 1)],
                 "Missing or misaligned Wildfire step")
         verify_dispatches(rows, before)
-    version = re.findall(r"^Starting game version (.+)$", before, re.M)
-    require(len(version) == 1, "Missing game build")
-    return (display[0], version[0]), rows
+    return settings, rows
 
 
 def paired_ticks(a, b):
@@ -517,21 +464,6 @@ def speed_groups(rows):
     return [dict(speed=speed, over25=sum(r.ms >= 25 for r in group), longFrames=long_frames(group),
                  scheduledFrames=scheduled_frames(group), **full_window(group))
             for speed, group in enumerate(groups, 1)]
-
-
-def check_steam_pair(control, wildfire):
-    # Earlier recordings only have the game version in the log. Never mix
-    # those with pinned trials or compare across a silent Steam update.
-    paths = [folder / "steam-build.json" for folder in (control, wildfire)]
-    if not any(path.exists() for path in paths):
-        return
-    require(all(path.is_file() for path in paths), "Missing paired Steam receipt")
-    a, b = (json.loads(path.read_text()) for path in paths)
-    fields = {"branch", "build", "manifest", "managedSha256", "managedCount", "version"}
-    require(isinstance(a, dict) and isinstance(b, dict) and a.keys() == fields | {"recorder"}
-            and b.keys() == fields | {"mod", "probes"}, "Wrong Steam recording roles")
-    require(all(a[key] and a[key] == b[key] for key in fields),
-            "Different Steam builds or game assemblies")
 
 
 def compare_local(control, wildfire):
