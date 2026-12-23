@@ -60,6 +60,28 @@ internal sealed class FertilizerOrders
         return order.Claim = new(this, cell, order);
     }
 
+    // Save files identify a destination by cell. Once the orders have loaded,
+    // follow that exact mark until the worker can compete for its claim.
+    internal sealed class SavedDestination
+    {
+        private readonly int _cell;
+        private FertilizerOrders? _owner;
+        private Order? _original;
+
+        internal SavedDestination(int cell) => _cell = cell;
+        internal void Bind(FertilizerOrders orders)
+        {
+            if (_owner is not null) return;
+            _owner = orders;
+            _original = orders._pending.GetValueOrDefault(_cell);
+        }
+
+        internal int Cell => _owner is null || _owner.IsCurrent(_cell, _original) ? _cell : -1;
+    }
+
+    private bool IsCurrent(int cell, Order? original) =>
+        original is not null && ReferenceEquals(_pending.GetValueOrDefault(cell), original);
+
     internal sealed class Lease : IDisposable
     {
         private readonly FertilizerOrders _owner;
@@ -68,8 +90,8 @@ internal sealed class FertilizerOrders
         private bool _released;
         internal Lease(FertilizerOrders owner, int cell, Order identity) => (_owner, _cell, _identity) = (owner, cell, identity);
         internal byte Limit => _owner.Limit(_cell);
-        internal bool IsCurrent => !_released && _owner._pending.TryGetValue(_cell, out var order) &&
-            ReferenceEquals(order, _identity) && ReferenceEquals(order.Claim, this);
+        internal bool IsCurrent => !_released && _owner.IsCurrent(_cell, _identity) &&
+            ReferenceEquals(_identity.Claim, this);
         internal void Report(FertilizerProgress progress)
         {
             if (IsCurrent) _identity.Progress = progress;

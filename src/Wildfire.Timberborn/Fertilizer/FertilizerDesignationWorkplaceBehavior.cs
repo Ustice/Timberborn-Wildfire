@@ -34,11 +34,13 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
     public FertilizerDesignationWorkplaceBehavior(TimberbornFertilizeDesignationService designations,
         TimberbornFireRuntime runtime, IBlockService blocks, IDayNightCycle clock, PlantingService planting) =>
         (_designations, _runtime, _blocks, _clock, _planting) = (designations, runtime, blocks, clock, planting);
+    private FertilizerOrders Orders => _designations.Orders;
+
     public void Awake()
     {
         _workplace = GetComponent<Workplace>();
         _finder = NativePlanting.For(_workplace);
-        _plots = new(_designations.Orders);
+        _plots = new(Orders);
         _area = GetComponent<BuildingTerrainRange>();
         if (_area is not null) _area.RangeChanged += (_, _) => _plots.Invalidate();
     }
@@ -53,7 +55,7 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
     public void Update() => TimberbornWorkplaceBehaviors.PlaceRoutine(_workplace, this, RoutinePosition.First);
     public override Decision Decide(BehaviorAgent agent)
     {
-        if (_designations.FertilizeDesignationCount == 0 || _clock.PartialDayNumber < _nextSearchDay ||
+        if (Orders.Count == 0 || _clock.PartialDayNumber < _nextSearchDay ||
             !_runtime.IsWildfireEnabled() || !_workplace.Enabled ||
             !ReferenceEquals(agent.GetComponent<Worker>().Workplace, _workplace) ||
             agent.GetComponent<Planter>().PlantingCoordinates.HasValue ||
@@ -101,7 +103,7 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         if (spot.PlantingBlocker || (uint)p.x >= grid.Width || (uint)p.y >= grid.Height || (uint)p.z >= grid.Depth)
             return null;
         int cell = grid.ToIndex(p.x, p.y, p.z);
-        return _designations.Orders.MayPairWithPlanting(cell) && _runtime.CanAcceptFertileAsh(cell, 1)
+        return Orders.MayPairWithPlanting(cell) && _runtime.CanAcceptFertileAsh(cell, 1)
             ? new FertilizerSite(cell, new PlantingTrip(_planting, finder, spot)) : null;
     }
 
@@ -130,7 +132,7 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         for (int i = 0; i < plots.Count; i++)
         {
             int cell = plots[i];
-            if (!_runtime.CanAcceptFertileAsh(cell, _designations.Orders.Limit(cell))) continue;
+            if (!_runtime.CanAcceptFertileAsh(cell, Orders.Limit(cell))) continue;
             var (x, y, z) = grid.FromIndex(cell);
             var position = new Vector3Int(x, y, z);
             var plant = _blocks.GetBottomObjectComponentAt<Plantable>(position);
@@ -146,7 +148,7 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
     {
         foreach (var source in _sources)
         {
-            var lease = _designations.Orders.TryClaim(site.Cell);
+            var lease = Orders.TryClaim(site.Cell);
             if (lease is null) return false;
             bool launched = false;
             try
@@ -159,18 +161,27 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         return false;
     }
 
-    internal PlantingTrip? SavedPlanting(Vector3Int position) =>
+    internal PlantingTrip? RestorePlanting(FertilizerOrders.SavedDestination destination, Vector3Int size)
+    {
+        destination.Bind(Orders);
+        var grid = new FireGrid(size.x, size.y, size.z);
+        int cell = destination.Cell;
+        if ((uint)cell >= grid.CellCount) return null;
+        var (x, y, z) = grid.FromIndex(cell);
+        return SavedPlanting(new Vector3Int(x, y, z));
+    }
+
+    private PlantingTrip? SavedPlanting(Vector3Int position) =>
         PlantingTrip.Restore(_planting, _finder, position, _workplace.GetComponent<PlanterBuilding>().CanPlant);
 
     internal bool TryResume(FertilizerExecutor executor, int? savedCell)
     {
-        var orders = _designations.Orders;
         if (!_runtime.IsWildfireEnabled() || !_workplace.Enabled || _runtime.InitializedGrid is not { } grid ||
-            orders.ResumeCell(savedCell) is not int cell || (uint)cell >= grid.CellCount ||
-            !_runtime.CanAcceptFertileAsh(cell, _designations.Orders.Limit(cell))) return false;
+            Orders.ResumeCell(savedCell) is not int cell || (uint)cell >= grid.CellCount ||
+            !_runtime.CanAcceptFertileAsh(cell, Orders.Limit(cell))) return false;
 
         if (RestoredSite(grid, cell, savedCell) is not { } site) return false;
-        var lease = orders.TryClaim(site.Cell);
+        var lease = Orders.TryClaim(site.Cell);
         if (lease is null) return false;
         bool accepted = false;
         try { return accepted = executor.ResumeCarried(_workplace, site, lease); }
@@ -187,7 +198,7 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
                 ? new FertilizerSite(cell, plant) : null;
 
         // An older visit with no destination must never claim a seedbed.
-        if (savedCell != cell || !_designations.Orders.Maintained(cell)) return null;
+        if (savedCell != cell || !Orders.Maintained(cell)) return null;
         return SavedPlanting(position) is { } sowing ? new FertilizerSite(cell, sowing) : null;
     }
 

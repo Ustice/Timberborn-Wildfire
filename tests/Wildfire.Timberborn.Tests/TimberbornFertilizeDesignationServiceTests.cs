@@ -38,6 +38,35 @@ public sealed class TimberbornFertilizeDesignationServiceTests
     }
 
     [Fact]
+    public void LoadedDestinationObservesTheOriginalMarkWithoutClaimingIt()
+    {
+        var orders = new FertilizerOrders();
+        var saved = new FertilizerOrders.SavedDestination(12);
+        orders.Add(12);
+        saved.Bind(orders);
+        orders.Add(12, maintain: true);
+        orders.Add(13);
+        using var claim = orders.TryClaim(12);
+        Assert.NotNull(claim);
+        Assert.Equal(12, saved.Cell);
+        orders.Remove(12);
+        orders.Add(12, maintain: true);
+        Assert.Equal(-1, saved.Cell);
+        Assert.Null(orders.ResumeCell(saved.Cell));
+        Assert.False(claim.IsCurrent);
+    }
+
+    [Fact]
+    public void MissingMarkOnLoadCannotBeRecreatedForTheOldCarrier()
+    {
+        var orders = new FertilizerOrders();
+        var saved = new FertilizerOrders.SavedDestination(12);
+        saved.Bind(orders);
+        orders.Add(12);
+        Assert.Equal(-1, saved.Cell);
+    }
+
+    [Fact]
     public void OnlyOneUnambiguousOrderCanResumeAnOlderSave()
     {
         var orders = new FertilizerOrders();

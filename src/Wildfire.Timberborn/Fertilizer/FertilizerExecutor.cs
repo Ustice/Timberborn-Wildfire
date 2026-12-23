@@ -58,7 +58,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private TimberbornFireWalk _walk = null!;
     private FertilizerJobTarget? _target;
     private Inventory? _source;
-    private int? _savedOrderCell;
+    private FertilizerOrders.SavedDestination? _savedDestination;
     private PlantingTrip? _savedPlot;
     private Vector3 _destination;
     // Intermediate native destinations are disposable. On load the satchel
@@ -227,13 +227,9 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     public void PostLoadEntity()
     {
         if (!_restored || Phase is not (FertilizerJobPhase.Approaching or FertilizerJobPhase.Ready) ||
-            _savedOrderCell is not int cell || !_worker.Employed || !_satchel.Loaded ||
+            _savedDestination is null || !_worker.Employed || !_satchel.Loaded ||
             _worker.Workplace.GetComponent<FertilizerDesignationWorkplaceBehavior>() is not { } work) return;
-        var size = _indices.TerrainSize;
-        var grid = new FireGrid(size.x, size.y, size.z);
-        if ((uint)cell >= grid.CellCount) return;
-        var (x, y, z) = grid.FromIndex(cell);
-        _savedPlot = work.SavedPlanting(new Vector3Int(x, y, z));
+        _savedPlot = work.RestorePlanting(_savedDestination, _indices.TerrainSize);
         _savedPlot?.Reserve();
     }
 
@@ -248,13 +244,13 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         // Reacquire synchronously under the full live job checks.
         ReleaseSavedPlot();
         if (Phase is not (FertilizerJobPhase.Approaching or FertilizerJobPhase.Ready) ||
-            _savedOrderCell is < 0 || !_field.Ready || !Eligible || !NoReservations || !_satchel.AvailableForOrder ||
+            _savedDestination?.Cell is < 0 || !_field.Ready || !Eligible || !NoReservations || !_satchel.AvailableForOrder ||
             _worker.Workplace.GetComponent<FertilizerDesignationWorkplaceBehavior>() is not { } work)
             return false;
         _walk.Stop();
-        if (!work.TryResume(this, _savedOrderCell)) return false;
+        if (!work.TryResume(this, _savedDestination?.Cell)) return false;
         _restored = false;
-        _savedOrderCell = null;
+        _savedDestination = null;
         return true;
     }
 
@@ -422,7 +418,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
             _route = default;
             _source = null;
             _restored = false;
-            _savedOrderCell = null;
+            _savedDestination = null;
             _launchApproach = false;
             if (!_exited) _walk.ReleasePause();
         });
@@ -457,7 +453,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
             // Preserve a legacy save without a key until the worker gets a turn.
             // Explicitly cancelled work must never infer an unrelated destination.
             if (!_restored) state.Set(OrderCellKey, _target is { Order.IsCurrent: true } target ? target.CellIndex : -1);
-            else if (_savedOrderCell is int cell) state.Set(OrderCellKey, cell);
+            else if (_savedDestination?.Cell is int cell) state.Set(OrderCellKey, cell);
         }
         if (_source is not null && _source) state.Set(SourceKey, _source, _references.Of<Inventory>());
     }
@@ -470,7 +466,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         _source = null;
         if (state.Has(SourceKey)) state.GetObsoletable(SourceKey, _references.Of<Inventory>(), out _source);
         _target = null;
-        _savedOrderCell = state.Has(OrderCellKey) ? state.Get(OrderCellKey) : null;
+        _savedDestination = state.Has(OrderCellKey) ? new(state.Get(OrderCellKey)) : null;
         _restored = Phase != FertilizerJobPhase.Idle;
     }
 }
