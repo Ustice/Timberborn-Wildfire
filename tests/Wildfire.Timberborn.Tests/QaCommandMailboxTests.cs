@@ -58,6 +58,24 @@ public sealed class QaCommandMailboxTests : IDisposable
         Assert.Equal(bridge.Execute("status").ResultToken, Reply());
     }
 
+    [Theory]
+    [InlineData("qa-readiness", true)]
+    [InlineData("unknown", false)]
+    public void PublishedReplyMatchesTheLogAndReportsOnlyOnce(string command, bool accepted)
+    {
+        var bridge = new TimberbornQaCommandBridge(TimberbornQaCommandStateProvider.Placeholder, _log);
+        var mailbox = new QaCommandMailbox(_folder.FullName, _log, bridge.KnownCommands, bridge.Execute);
+        File.WriteAllText(Inbox, command);
+
+        mailbox.Poll();
+        mailbox.Poll();
+
+        Assert.Equal($"wildfire_command_request command={command}", _log.InfoMessages[0]);
+        Assert.Equal(accepted ? 2 : 1, _log.InfoMessages.Count);
+        Assert.Equal(accepted ? 0 : 1, _log.Warnings.Count);
+        Assert.Equal(accepted ? _log.InfoMessages[1] : _log.Warnings[0], Reply());
+    }
+
     [Fact]
     public void BlockedReplyCannotRetryACommandOrDestroyThePreviousReply()
     {
@@ -101,7 +119,8 @@ public sealed class QaCommandMailboxTests : IDisposable
     private sealed class Log : ITimberbornQaCommandLogSink
     {
         internal List<string> Warnings { get; } = [];
-        public void Info(string message) { }
+        internal List<string> InfoMessages { get; } = [];
+        public void Info(string message) => InfoMessages.Add(message);
         public void Warning(string message) => Warnings.Add(message);
     }
 }
