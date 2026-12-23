@@ -7,9 +7,6 @@ namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornFireRuntime
 {
-    internal event Action<TimberbornFireSystem>? PreparingFireTick;
-    internal event Action<GpuFireStepResult>? CompletedFireTick;
-
     internal bool SentWarningAt(uint tick) => _playerFireAlerts.SentWarningAt(tick);
 
     internal void ExpectNaturalIgnition(uint tick, int cell, NaturalIgnitionSource source)

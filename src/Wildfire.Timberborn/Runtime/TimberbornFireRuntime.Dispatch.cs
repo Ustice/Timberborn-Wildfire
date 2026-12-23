@@ -1,10 +1,45 @@
-using Wildfire.Core;
 using System.Diagnostics;
+using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornFireRuntime
 {
+    internal event Action<TimberbornFireSystem>? PreparingFireTick;
+    internal event Action<GpuFireStepResult>? CompletedFireTick;
+
+    internal void DispatchFireUpdate(TimberbornFireUpdate update) =>
+        _resources.ExcludeSavesDuringDispatch(() => DispatchFireUpdateCore(update));
+
+    private void DispatchFireUpdateCore(TimberbornFireUpdate update)
+    {
+        try
+        {
+            var result = _dispatcher!.Update(update);
+            if (!result.DidDispatch) return;
+            if (result.Step is { } step) CompleteFireStep(step);
+#if WILDFIRE_QUIET_TRACE
+            QuietDispatchTrace.Complete(result.Step?.Tick, update.GameUpdateId);
+#elif WILDFIRE_STEP_MESSAGES
+            _logSink.Info(
+                $"wildfire_timberborn_runtime_dispatched game_update_id={update.GameUpdateId} tick={result.Step?.Tick} delta_count={result.Step?.Deltas.Count}");
+#endif
+        }
+        catch (Exception exception)
+        {
+            try
+            {
+                _logSink.Warning(
+                    $"wildfire_timberborn_runtime_dispatch_failed game_update_id={update.GameUpdateId} message=\"{exception.Message}\"");
+            }
+            catch
+            {
+                // Preserve the original failure after recording the correct safety state.
+            }
+            throw;
+        }
+    }
+
     /// <summary>Run an explicit resource admission through ordinary native consequences and runtime publication.</summary>
     internal GpuFireStepResult DispatchResourceStep(Func<GpuFireStepResult> dispatch)
     {
@@ -14,17 +49,27 @@ public sealed partial class TimberbornFireRuntime
         _resources.ExcludeSavesDuringDispatch(() =>
         {
             result = system.TickResourceStep(dispatch);
-            try { CompleteFireStep(result); }
-            catch
-            {
-                _resources.InvalidateIncompleteDispatch();
-                throw;
-            }
+            CompleteFireStep(result);
         });
         return result;
     }
 
+    // The simulator has committed. If a native effect or a tick listener
+    // fails, neither entry point may allow another step or a save.
     private void CompleteFireStep(GpuFireStepResult step)
+    {
+        try
+        {
+            ApplyStepEffects(step);
+        }
+        catch
+        {
+            _resources.InvalidateIncompleteDispatch();
+            throw;
+        }
+    }
+
+    private void ApplyStepEffects(GpuFireStepResult step)
     {
         long start = Stopwatch.GetTimestamp();
         if (_onGround is not null && _ownedSession is { } session &&

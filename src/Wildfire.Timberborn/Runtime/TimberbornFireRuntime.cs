@@ -269,45 +269,6 @@ public sealed partial class TimberbornFireRuntime :
         _gpuIndirectRenderer?.OnUpdate(_levels.MaxVisibleLevel);
     }
 
-    // Native update supplies time above; this dispatch/completion path itself does not read Unity time.
-    internal void DispatchFireUpdate(TimberbornFireUpdate update) =>
-        _resources.ExcludeSavesDuringDispatch(() => DispatchFireUpdateCore(update));
-
-    private void DispatchFireUpdateCore(TimberbornFireUpdate update)
-    {
-        bool awaitingFollowups = false;
-        try
-        {
-            TimberbornFireDispatchResult result = _dispatcher!.Update(update);
-            if (result.DidDispatch)
-            {
-                awaitingFollowups = true;
-                if (result.Step is { } step) CompleteFireStep(step);
-                awaitingFollowups = false;
-#if WILDFIRE_QUIET_TRACE
-                QuietDispatchTrace.Complete(result.Step?.Tick, update.GameUpdateId);
-#elif WILDFIRE_STEP_MESSAGES
-                _logSink.Info(
-                    $"wildfire_timberborn_runtime_dispatched game_update_id={update.GameUpdateId} tick={result.Step?.Tick} delta_count={result.Step?.Deltas.Count}");
-#endif
-            }
-        }
-        catch (Exception exception)
-        {
-            if (awaitingFollowups) _resources.InvalidateIncompleteDispatch();
-            try
-            {
-                _logSink.Warning(
-                    $"wildfire_timberborn_runtime_dispatch_failed game_update_id={update.GameUpdateId} message=\"{exception.Message}\"");
-            }
-            catch
-            {
-                // Preserve the original failure after recording the correct safety state.
-            }
-            throw;
-        }
-    }
-
     internal event Action<Vector3> Cough
     {
         add => _residents.Cough += value;

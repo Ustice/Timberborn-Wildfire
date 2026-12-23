@@ -393,6 +393,8 @@ The [frame recorder](../src/Wildfire.Timberborn/Qa/TimberbornFrameProfile.cs) me
 
 [Cadence](../src/Wildfire.Timberborn/Runtime/TimberbornFixedCadenceFireDispatcher.cs) decides when to step. Once the save guard admits a step, FireSystem prepares native inputs, lets an attached controller queue any pending probe, and checks for a sustained ignition. It then dispatches once and delivers the result to the delta consumers. An attached controller records success only after delivery. If the simulator committed or might have committed and the handoff fails, the host blocks saving the incomplete result.
 
+[Runtime dispatch](../src/Wildfire.Timberborn/Runtime/TimberbornFireRuntime.Dispatch.cs) keeps saves blocked through preparation, the simulator step and completion. Scheduled and explicit resource steps share one completion path. It updates scorch, ash and residents before notifying `CompletedFireTick` listeners. An exception escaping this path blocks further steps and saves until reload. The scheduled dispatch log runs after completion. A failure in that log alone leaves the completed world safe to save.
+
 [Step profiling](../src/Wildfire.Timberborn/Runtime/TimberbornStepProfile.cs) records preparation, dispatch and delivery in development builds. The quiet recorder measures only dispatch. The compiler removes these timing calls from player packages.
 
 [Adapter presets](../src/Wildfire.Timberborn/Simulation/TimberbornFireSimParameterPresets.cs) specify `SustainedIgnitionDispatchTicks`: 12 by default, 96 for `slow-reactable`. This controls forced test inputs. Normal sparks and shader cadence are independent. Status exposes `sustained_ignition_dispatch_ticks`. The old shader-unused `FireCellStepIntervalTicks` parameter was removed.
