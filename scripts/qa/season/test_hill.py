@@ -1,6 +1,7 @@
 from unittest import TestCase
 
-from hill import check_waiting, pollute, recall_opening, verify_refill_route, verify_sprays
+from hill import (check_released, check_return_duty, check_waiting, pollute, recall_opening,
+                  verify_refill_route, verify_sprays)
 
 
 def spray(remaining):
@@ -56,6 +57,30 @@ class HillsideTest(TestCase):
             recall_opening(partial, settle=True)
         with self.assertRaisesRegex(ValueError, "unused water"):
             recall_opening(district(3), settle=True)
+
+    def test_interrupted_return_keeps_the_assignment_but_releases_the_executor(self):
+        waiting = (1, "carrier", "Idle", "True", "False", "True")
+        walking = (2, "carrier", "Returning", "True", "True", "True")
+        deposited = (5, "carrier", "Idle", "False", "False", "False")
+        check_return_duty([waiting, walking, (3, *waiting[1:]), (4, *walking[1:]), deposited])
+        for phase, loaded, owned in [("Idle", "True", "True"), ("Returning", "True", "False"),
+                                     ("Idle", "False", "True")]:
+            with self.subTest(phase=phase, loaded=loaded), self.assertRaisesRegex(ValueError, "executor"):
+                check_return_duty([(1, "carrier", phase, loaded, owned, loaded)])
+        with self.assertRaisesRegex(ValueError, "assignment"):
+            check_return_duty([(1, "carrier", "Idle", "True", "False", "False")])
+
+    def test_only_credited_workers_must_be_free_of_brigade_duty_in_the_save(self):
+        active = {"Wildfire.BorrowedDutyExecutor": {"Phase": "Returning"}, "BehaviorManager": {
+            "RunningExecutorId": "BorrowedDutyExecutor", "RunningBehavior": "a-b:BorrowedDutyBehavior",
+            "ReturnToBehavior": False}}
+        workers = [{"Id": "a-b", "Template": "BeaverAdult", "Components": active},
+                   {"Id": "c-d", "Template": "BeaverAdult", "Components": {}}]
+        check_released({"cd"}, workers)
+        with self.assertRaisesRegex(ValueError, "kept the brigade executor"):
+            check_released({"ab", "cd"}, workers)
+        with self.assertRaisesRegex(ValueError, "Missing recalled worker"):
+            check_released({"ef"}, workers)
 
     def test_only_the_excess_can_wait_for_storage(self):
         for workers, space in [(4, 3), (5, 2)]:

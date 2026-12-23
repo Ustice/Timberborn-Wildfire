@@ -5664,3 +5664,24 @@ the one exposed street sample in 15 belonged to a resident recorded on
 that same tile while it was clear one step earlier. None of the 11
 outlet samples in each run showed exposure. These counts measure where
 residents met danger. They do not establish injury or a safer route.
+
+### December 23 · Builders at work after returning unused water
+
+On Mac Experimental .229 we reloaded the [hillside recall](../../scripts/qa/season/README.md#a-tower-and-a-fire-bell-on-the-same-hill)
+with two buckets still assigned to District Center builders. The Fire Bell
+and four tanks were full. One builder started back at step 27 and stopped
+at 36, still carrying water. That builder tried again at 122 and deposited
+at 129. The other deposited at 127. Each tank credit matched one bucket.
+Neither builder refilled or threw water.
+
+For this run we extended the usual 240 steps to 400. At step 240, after
+work hours, we cleared one carrot on the west bank, ordered a high-priority
+dam and supplied 20 logs at the east pile. The next shift began at 270.
+The district assigned jobs and routes. The same two builders each made
+two deliveries of two logs, with the dam receiving them at 317, 318, 363
+and 367. Both also started building. The final save had eight logs on site,
+four more on the way with matching reservations and eight at the pile.
+
+The regular replay checks executor ownership during the return and release
+in the save. The extra construction order tested whether these two workers
+could take productive jobs on the next shift.

@@ -6,7 +6,7 @@ from pathlib import Path
 from bell_backup import tanks
 from bell_water import audit_water, check_buckets
 from check import Reading, check_archive, check_package, digest, player_steps, require
-from district import duties, saved_buckets, water_trips, world
+from district import duties, saved_buckets, saved_duty, water_trips, world
 from district_weather import match_plume_wind
 from incident import PINE, verify_advanced, write_advanced
 from mill import stock
@@ -130,6 +130,25 @@ def check_waiting(waiting, *, recalled, free_at_bell, stores_full, settle):
                 "Unused water still in transit")
 
 
+def check_return_duty(rows):
+    # A bucket can remain assigned while its carrier waits for tank space.
+    # Only an active trip should own Timberborn's executor.
+    for _, _, phase, loaded, owned, bound, *_ in rows:
+        require(loaded == bound, "Return assignment disagrees with cargo")
+        require(owned == ("False" if phase == "Idle" else "True"),
+                "Brigade executor ownership disagrees with duty phase")
+
+
+def check_released(credits, after):
+    pending = set(credits)
+    for entity in after:
+        actor = entity["Id"].replace("-", "")
+        if actor in pending:
+            require(not saved_duty(entity), "Deposited water but kept the brigade executor")
+            pending.remove(actor)
+    require(not pending, "Missing recalled worker")
+
+
 def recall(trial, source, end, log, settle):
     before, after = (world(save)["Entities"] for save in (source, end))
     opening, rack, initial, limits = recall_opening(before, settle)
@@ -140,12 +159,13 @@ def recall(trial, source, end, log, settle):
     lines = (trial / "bell-water.txt").read_text().splitlines()
     flow = audit_water(lines, initial, closing, allow_tank=False, capacities=limits, loaded_workers=opening)
     rows = duties(log)
-    require(all(loaded == bound for _, _, _, loaded, _, bound, *_ in rows), "Return assignment disagrees with cargo")
+    check_return_duty(rows)
     check_buckets(flow, rows, [])
     require(not flow.pickups and flow.opening == opening and not flow.throws, "New duty after recall")
     require(flow.carried.keys() == saved_buckets(after), "Saved water missing or duplicated")
     credits = flow.single_returns()
     require(credits.keys() == opening - flow.carried.keys(), "Missing storage receipt")
+    check_released(credits, after)
     received = sum(credit.tank == rack for credit in credits.values())
     require(settle or received, "Missing bell fallback")
     check_waiting(len(flow.carried), recalled=len(opening), free_at_bell=limits[rack] - initial[rack],

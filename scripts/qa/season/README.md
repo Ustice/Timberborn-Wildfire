@@ -1938,7 +1938,10 @@ return. An active trip needs the same beaver’s `BorrowedDutyBehavior` and
 `BorrowedDutyExecutor` in the native behavior manager, with
 `ReturnToBehavior` off. A beaver can keep an assigned bucket while waiting
 at a workplace. The return assignment alone does not make that beaver an
-active firefighter.
+active firefighter. Both hillside checks compare the observed duty phase
+with the running executor. A worker waiting for space keeps the bucket
+assignment while idle. After a deposit the end save must contain that
+same worker with no brigade executor.
 
 ### Iron Teeth smoke fan
 
