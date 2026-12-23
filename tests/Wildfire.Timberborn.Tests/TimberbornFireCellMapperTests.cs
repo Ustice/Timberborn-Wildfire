@@ -433,6 +433,41 @@ public sealed class TimberbornFireCellMapperTests
     }
 
     [Fact]
+    public void OverlappingOccupantsSelectFuelMaterialAndTargetIndependently()
+    {
+        FireGrid grid = new(1, 1, 1);
+        TimberbornFireCellMapper mapper = new();
+        TimberbornCellSource[] sources =
+        [
+            new(default, Building: new(7, 1), MaterialClass: WildfireMaterialClass.Building, CompanionTargetId: 3),
+            new(default, Building: new(5, 3), MaterialClass: WildfireMaterialClass.Unknown, CompanionTargetId: 8),
+            new(default, Building: new(7, 2), MaterialClass: WildfireMaterialClass.Storage, CompanionTargetId: 8),
+            new(default, Terrain: new(false, Wetness: 2, SoilContamination: 3), CompanionTargetId: 10),
+        ];
+
+        // Fuel ties use flammability. The material uses the largest ID (stable on ties),
+        // while damage keeps the first identifiable occupant at that priority.
+        Assert.Equal(PackedCell.Pack(7, 0, 2, 2, 1, 0), Assert.Single(mapper.CreateInitialCells(grid, sources)));
+        var field = Assert.Single(mapper.CreateMaterialFields(grid, sources));
+        Assert.Equal(WildfireMaterialClass.Unknown, field.State.MaterialClass);
+        Assert.Equal(3u, field.TargetId);
+        Assert.Equal(3, field.State.SoilContamination);
+    }
+
+    [Fact]
+    public void SparseUpdatesKeepExplicitClearsAndDoNotStackGoodsWithoutABuilding()
+    {
+        FireGrid grid = new(3, 1, 1);
+        TimberbornFireCellMapper mapper = new();
+        TimberbornCellSource goods = new(default, Resource: new(4, 2, TimberbornResourceKind.StockpileResource),
+            MaterialClass: WildfireMaterialClass.Storage);
+        var updates = mapper.CreateMappedCells(grid, [new(new(2, 0, 0)), goods, goods]);
+
+        Assert.Equal([new TimberbornMappedCell(0, PackedCell.Pack(4, 0, 2, 0, 1, 0)),
+            new TimberbornMappedCell(2, 0)], updates);
+    }
+
+    [Fact]
     public void CreateMappedCellsRejectsOutOfBoundsSources()
     {
         FireGrid grid = new(1, 1, 1);
