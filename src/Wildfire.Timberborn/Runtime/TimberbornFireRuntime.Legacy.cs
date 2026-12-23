@@ -34,16 +34,14 @@ public sealed partial class TimberbornFireRuntime
 
         RunCompatibilityProbesIfNeeded();
         TimberbornCompatibilityRuntimeGate.ThrowIfRequiredProbesFailed(_compatibilityReport, _logSink);
-        TimberbornQueuedFireSimHeatPulseSink heatPulseSink = new(grid);
-        TimberbornQueuedStoredGoodContaminationPulseSink contaminationPulseSink = new(grid);
-        var hazards = CreateStoredHazards(grid, bindings.Shared.BlastRadius, heatPulseSink, contaminationPulseSink);
+        var pulses = new StoredGoodPulses(grid, bindings.Shared.BlastRadius, _releaseSettings);
         var bodies = new LegacyBodySinks(
             damage,
             new(bindings.BuildingBurnout),
             new(bindings.StructureRollback, logSink: _logSink, burnDamageTargets: damage),
             new(damage, bindings.CropBurn),
             new(damage, bindings.TreeBurn, _logSink),
-            new(bindings.StoredInventory, hazards, logSink: _logSink, burnDamageTargets: damage));
+            new(bindings.StoredInventory, pulses.Consequences, logSink: _logSink, burnDamageTargets: damage));
         TimberbornFireSystem fireSystem = new(
             simulatorFactory,
             new TimberbornFireCellMapper(),
@@ -69,14 +67,7 @@ public sealed partial class TimberbornFireRuntime
 
             RestoreLegacyState(_persistence.LoadedSnapshot, damage);
             renderer = PrepareRenderer(fireSystem, grid);
-            heatPulseSink.Attach(fireSystem);
-            contaminationPulseSink.Attach(fireSystem);
-            _observedCellsReader = fireSystem.Simulator as ITimberbornCellFieldReader ??
-                throw new InvalidOperationException("Warden response requires native cell observations.");
-            _observedTransportReader = fireSystem.Simulator as ITimberbornTransportFieldReader ??
-                throw new InvalidOperationException("Warden response requires native smoke observations.");
-            _resources.Attach(fireSystem.Simulator!);
-            fireSystem.HostDispatch = _resources;
+            pulses.Attach(fireSystem);
             ConfigureAlertGrid(grid);
             _gpuFieldRenderer.RefreshSoil(fireSystem.LastTick ?? 0, _ashFieldService.WorkedSoil, initial: true);
             TimberbornFixedCadenceFireDispatcher dispatcher = new(
@@ -85,26 +76,16 @@ public sealed partial class TimberbornFireRuntime
             _logSink.Info(
                 $"wildfire_timberborn_runtime_simulator_initialized width={fireSystem.Width} height={fireSystem.Height} depth={fireSystem.Depth} {import.Summary.StatusToken}");
 
-            // Commit only after every setup/restore operation has completed. All
-            // access and dispatch remain gated by lifecycle Ready until we return.
-            _bindings = bindings.Shared;
-            _legacySession = new(damage, import.Summary);
-            _fireSystem = fireSystem;
-            _gpuIndirectRenderer = renderer;
-            _explosiveInfrastructureHeatPulseSink = heatPulseSink;
-            _storedGoodContaminationPulseSink = contaminationPulseSink;
-            _dispatcher = dispatcher;
-            _gameUpdateId = 0;
-            _nativeBoundaryUpdates.Clear();
-            _persistence.ReleaseRestoredSnapshot();
+            var session = new LegacySession(damage, import.Summary);
+            PublishPreparedSystem(fireSystem, dispatcher, renderer, bindings.Shared, pulses);
+            _legacySession = session;
         }
         catch (Exception initializationFailure)
         {
             CleanupFailedPreparation(initializationFailure,
                 () => renderer?.Dispose(),
                 fireSystem.Dispose,
-                heatPulseSink.Detach,
-                contaminationPulseSink.Detach,
+                pulses.Detach,
                 ClearPreparedWorldState);
             throw;
         }

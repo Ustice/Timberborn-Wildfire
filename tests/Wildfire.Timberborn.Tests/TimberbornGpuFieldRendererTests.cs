@@ -221,7 +221,7 @@ public sealed class TimberbornGpuFieldRendererTests
         int rendererPreparation = runtimeSource.IndexOf("renderer = PrepareRenderer(fireSystem, grid);", StringComparison.Ordinal);
         int fieldPresentation = runtimeSource.IndexOf(
             "_gpuFieldRenderer.RefreshSoil(fireSystem.LastTick ?? 0, _ashFieldService.WorkedSoil, initial: true);", StringComparison.Ordinal);
-        int publication = runtimeSource.IndexOf("_fireSystem = fireSystem;", StringComparison.Ordinal);
+        int publication = runtimeSource.IndexOf("PublishPreparedSystem(fireSystem,", StringComparison.Ordinal);
 
         Assert.True(restore >= 0 && restore < rendererPreparation);
         Assert.True(rendererPreparation < fieldPresentation && fieldPresentation < publication);

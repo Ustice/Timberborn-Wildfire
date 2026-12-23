@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Wildfire.Core;
 using static Wildfire.Timberborn.Tests.NativeSmokeDeliveryFixture;
 
@@ -14,8 +15,38 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
         f.CheckWorldRelease(unload);
     }
 
+    [Fact]
+    public void RejectedWorldAttachmentCannotPublishEitherReaderOrReplaceTheDispatchTarget()
+    {
+        var f = new Fixture(synchronizationAlreadyComplete: true);
+        f.CheckRejectedAttachment();
+    }
+
     private sealed partial class Fixture
     {
+        internal void CheckRejectedAttachment()
+        {
+            // The candidate supplies the actual simulator interfaces. No GPU operation
+            // can run here. The transaction must reject attachment before publication.
+            var candidate = RuntimeHelpers.GetUninitializedObject(M("Simulation.TimberbornComputeFireSimulator"));
+            Set(candidate, "<Grid>k__BackingField", new FireGrid(1, 1, 1));
+            var system = New("Runtime.TimberbornFireSystem", candidate);
+            var dispatcher = New("Runtime.TimberbornFixedCadenceFireDispatcher", system);
+            var original = GetField(_runtime, "_dispatcher");
+            Transfer(() =>
+            {
+                var failure = InnerFailure(() => Call(_runtime, "PublishPreparedSystem", system, dispatcher, null, null, null));
+                Assert.IsType<InvalidOperationException>(failure);
+            });
+            Assert.Same(Simulator, GetField(_resources, "_simulator"));
+            Assert.Same(_system, GetField(_runtime, "_fireSystem"));
+            Assert.Same(original, GetField(_runtime, "_dispatcher"));
+            Assert.Null(GetField(_runtime, "_observedCellsReader"));
+            Assert.Null(GetField(_runtime, "_observedTransportReader"));
+            Dispatch();
+            Assert.Equal(1, Simulator.Swaps);
+        }
+
         internal void CheckWorldRelease(bool unload)
         {
             // Supply the remaining world services used by Unload on the native dispatch fixture.

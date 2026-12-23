@@ -42,8 +42,7 @@ public sealed partial class TimberbornFireRuntime :
     private readonly TimberbornFireSimParameterPresetState _fireSimParameterPresetState;
     private readonly ITimberbornWindProvider _windProvider;
     private TimberbornRuntimeBindings? _bindings;
-    private TimberbornQueuedFireSimHeatPulseSink? _explosiveInfrastructureHeatPulseSink;
-    private TimberbornQueuedStoredGoodContaminationPulseSink? _storedGoodContaminationPulseSink;
+    private StoredGoodPulses? _storedGoodPulses;
     private TimberbornFireSystem? _fireSystem;
     private TimberbornFixedCadenceFireDispatcher? _dispatcher;
     private TimberbornGpuIndirectFireRenderer? _gpuIndirectRenderer;
@@ -177,8 +176,8 @@ public sealed partial class TimberbornFireRuntime :
         _fireSystem?.Dispose();
         _gpuIndirectRenderer?.Dispose();
         _gpuIndirectRenderer = null;
-        _explosiveInfrastructureHeatPulseSink?.Detach();
-        _storedGoodContaminationPulseSink?.Detach();
+        _storedGoodPulses?.Detach();
+        _storedGoodPulses = null;
         ClearPreparedWorldState();
         _taintedAshSoilPoisoningService.Clear();
         _ashWaterWashoutSummary = TimberbornAshWaterWashoutSummary.Empty;
@@ -187,8 +186,6 @@ public sealed partial class TimberbornFireRuntime :
         _initializingGrid = null;
         _bindings = null;
         _legacySession = null;
-        _explosiveInfrastructureHeatPulseSink = null;
-        _storedGoodContaminationPulseSink = null;
         _persistence.Reset();
         _savedScorch = null;
         _savedFirePhase = null;
@@ -296,6 +293,32 @@ public sealed partial class TimberbornFireRuntime :
     {
         _ashFieldSynchronizer.Sync(_fireSystem, tick, CurrentDayNumber());
         _gpuFieldRenderer.RefreshSoil(tick, _ashFieldService.WorkedSoil);
+    }
+
+    // Owned and legacy worlds publish through the same gate. All restore work,
+    // presentation and callbacks must finish before the coordinator can tick.
+    private void PublishPreparedSystem(TimberbornFireSystem system, TimberbornFixedCadenceFireDispatcher dispatcher,
+        TimberbornGpuIndirectFireRenderer? renderer, TimberbornRuntimeBindings bindings, StoredGoodPulses pulses)
+    {
+        var simulator = system.Simulator ?? throw new InvalidOperationException("Cannot publish a system without a simulator.");
+        var cells = simulator as ITimberbornCellFieldReader ??
+            throw new InvalidOperationException("Warden response requires native cell observations.");
+        var transport = simulator as ITimberbornTransportFieldReader ??
+            throw new InvalidOperationException("Warden response requires native smoke observations.");
+        _resources.Attach(simulator);
+
+        // Only assignments and private state resets after successful attachment.
+        system.HostDispatch = _resources;
+        _observedCellsReader = cells;
+        _observedTransportReader = transport;
+        _bindings = bindings;
+        _fireSystem = system;
+        _dispatcher = dispatcher;
+        _gpuIndirectRenderer = renderer;
+        _storedGoodPulses = pulses;
+        _gameUpdateId = 0;
+        _nativeBoundaryUpdates.Clear();
+        _persistence.ReleaseRestoredSnapshot();
     }
 
     private TimberbornGpuIndirectFireRenderer? PrepareRenderer(TimberbornFireSystem fireSystem, FireGrid grid)
@@ -446,12 +469,6 @@ public sealed partial class TimberbornFireRuntime :
             key => _loc.T(key));
         _playerFireAlertCameraFocus.ConfigureGrid(grid);
     }
-
-    private TimberbornStoredGoodHazardConsequenceSink CreateStoredHazards(
-        FireGrid grid, ITimberbornNativeBlastRadiusApi blasts, TimberbornQueuedFireSimHeatPulseSink heat,
-        TimberbornQueuedStoredGoodContaminationPulseSink contamination) =>
-        new(grid, () => TimberbornExplosiveInfrastructureConsequenceSettings.FromSnapshot(_releaseSettings.GetSnapshot()),
-            blasts, heat, contamination);
 
     private TimberbornFireDeltaConsumerSinks CreateDeltaConsumerSinks(
         TimberbornRuntimeBindings bindings, ITimberbornBurnDamageTargetStateProvider observedDamage,

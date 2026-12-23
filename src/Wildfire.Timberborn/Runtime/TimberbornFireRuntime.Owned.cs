@@ -28,12 +28,10 @@ public sealed partial class TimberbornFireRuntime
             throw new ArgumentException("Owned initialization and native world must share the complete world grid.");
         RunCompatibilityProbesIfNeeded();
         TimberbornCompatibilityRuntimeGate.ThrowIfRequiredProbesFailed(_compatibilityReport, _logSink);
-        var heat = new TimberbornQueuedFireSimHeatPulseSink(grid);
-        var contamination = new TimberbornQueuedStoredGoodContaminationPulseSink(grid);
         var blasts = new OwnedBlastQueue(bindings.BlastRadius, _resources.RequireDispatchInProgress);
-        var hazards = CreateStoredHazards(grid, blasts, heat, contamination);
+        var pulses = new StoredGoodPulses(grid, blasts, _releaseSettings);
         var textures = new TimberbornRuntimeBurnedTextureDeriver(_logSink) { Atlas = _structureAtlas };
-        var native = dependencies.CreateEffects(hazards, _logSink, textures, FlareOil);
+        var native = dependencies.CreateEffects(pulses.Consequences, _logSink, textures, FlareOil);
         TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>? owned = null;
         TimberbornFireSystem? system = null;
         TimberbornGpuIndirectFireRenderer? renderer = null;
@@ -79,8 +77,7 @@ public sealed partial class TimberbornFireRuntime
                 TimberbornWildfirePersistenceCodec.RestoreAshState(_ashFieldService, saved, CurrentDayNumber());
                 _residents.RestoreSmoke(saved.BeaverBehavior);
             }
-            heat.Attach(system); contamination.Attach(system);
-            _resources.Attach(session.Simulator); system.HostDispatch = _resources;
+            pulses.Attach(system);
             native.Presentation.ObserveScorch((id, plant) =>
             {
                 var p = plant.Coordinates;
@@ -101,8 +98,6 @@ public sealed partial class TimberbornFireRuntime
             if (session.SynchronizeStructureClosure(native.Structures).Unavailable > 0)
                 throw new InvalidOperationException("Saved owned structure closure is unavailable.");
             factory.PublishOwned(session.Simulator);
-            _observedCellsReader = session.Simulator;
-            _observedTransportReader = session.Simulator;
             ConfigureAlertGrid(grid);
             _onGround = index =>
             {
@@ -112,17 +107,19 @@ public sealed partial class TimberbornFireRuntime
             if (_savedScorch is not null && !_gpuFieldRenderer.Scorch.Restore(_savedScorch, grid.CellCount))
                 _logSink.Warning("wildfire_ignored_invalid_ground_scorch");
             _gpuFieldRenderer.RefreshSoil(system.LastTick ?? 0, _ashFieldService.WorkedSoil, initial: true);
-            _bindings = bindings; _ownedSession = session; _ownedDependencies = dependencies; _ownedStructures = native.Structures;
-            _fireSystem = system; _gpuIndirectRenderer = renderer; _dispatcher = dispatcher;
-            _explosiveInfrastructureHeatPulseSink = heat; _storedGoodContaminationPulseSink = contamination;
-            _gameUpdateId = 0; _nativeBoundaryUpdates.Clear(); _changedNativeEntities.Clear(); _vacatedTreeCells.Clear();
-            _persistence.ReleaseRestoredSnapshot();
             _logSink.Info($"wildfire_owned_runtime_initialized origin={(saved is null ? "new_world" : "saved_world")} tick={system.LastTick} width={grid.Width} height={grid.Height} depth={grid.Depth} owners={session.Damage.States.Count}");
+
+            PublishPreparedSystem(system, dispatcher, renderer, bindings, pulses);
+            _ownedSession = session;
+            _ownedDependencies = dependencies;
+            _ownedStructures = native.Structures;
+            _changedNativeEntities.Clear();
+            _vacatedTreeCells.Clear();
         }
         catch (Exception failure)
         {
             CleanupFailedPreparation(failure, () => dependencies.Capture.TrackTerrain(false), () => renderer?.Dispose(), () => system?.Dispose(),
-                () => owned?.Dispose(), heat.Detach, contamination.Detach, ClearPreparedWorldState);
+                () => owned?.Dispose(), pulses.Detach, ClearPreparedWorldState);
             throw;
         }
         finally { _initializingGrid = null; }
