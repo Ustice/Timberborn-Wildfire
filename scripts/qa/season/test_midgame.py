@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from compare_import import check_pine, compare_fields
 from frames import Interval
-from midgame import native_sites
+from midgame import compare, ignition_sample, native_sites
 from workday import summary, windows
 from owned_grid import Grid
 
@@ -15,6 +15,37 @@ def tree(x, **state):
 
 def save(targets, **world):
     return None, Grid(b"", b"", b"", targets, b"", b"", {1: "pine"}), world
+
+
+class IgnitionSampleTests(unittest.TestCase):
+    sample = ("wildfire_natural_ignition_opportunity seed=2041634612 roll=40 registered=2019 sampled=64 "
+              "no_material=1 observed=63 buildings=1 dead_vegetation=34 inactive=26 wet=2 spent_or_hot=0")
+    workshops = " registered_workshops=8 sampled_workshops=8"
+
+    def test_mixed_and_workshop_samples_can_be_compared_in_either_order(self):
+        old = ignition_sample(self.sample, packaged=False)
+        current = ignition_sample(self.sample + self.workshops, packaged=True)
+
+        def opening(air=0):
+            return SimpleNamespace(day=452, time=0, tick=0, phase=0, cells=[1], air=[air])
+
+        for first, second in [(old, current), (current, old)]:
+            compare(([opening()], first, 1), ([opening()], second, 1))
+            with self.assertRaisesRegex(ValueError, "Opening fields differ"):
+                compare(([opening()], first, 1), ([opening(8)], second, 1))
+        for extra, packaged in [("", True), (" registered_workshops=8", False), (" sampled_workshops=8", False)]:
+            with self.assertRaises(ValueError):
+                ignition_sample(self.sample + extra, packaged)
+
+    def test_requires_each_owner_to_have_one_outcome(self):
+        sample = self.sample + self.workshops
+        for old, new in [("inactive=26", "inactive=27"), ("wet=2", "wet=-1"),
+                         ("no_material=1", "no_material=0"), ("registered=2019", "registered=63"),
+                         ("observed=63", "observed=0 observed=63"), ("spent_or_hot=0", ""),
+                         ("buildings=1 dead_vegetation=34", "buildings=9 dead_vegetation=26"),
+                         ("dead_vegetation=34 inactive=26", "dead_vegetation=57 inactive=3")]:
+            with self.subTest(new=new), self.assertRaises(ValueError):
+                ignition_sample(sample.replace(old, new), packaged=True)
 
 
 class SiteTests(unittest.TestCase):

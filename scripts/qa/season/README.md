@@ -381,7 +381,7 @@ The game may tick during shutdown. The audit stops at the observer's final save,
 
 Set `WILDFIRE_STOCK_WATCH=1` on the midgame run to inspect four buildings while paused before the first checkpoint. The observer checks resin in storage, a badwater tank, two risks in one factory and a clean water tank in order. It compares localized quantities, then reviews two dry wheat plants one tile apart. Only the one touching the flour warehouse should show an explosive stock warning. Both dialogs are canceled. The check saves six private screenshots, moves no goods and orders no fires. Review wrapping and available space in each image.
 
-To test the extracted build, set `WILDFIRE_QA_PACKAGE` to its Wildfire folder and run the ordinary `midgame` watch. The pinned settlement has eight fuel workshops. The audit requires all eight in the 64-owner check, even if none are operating. It still expects the normal badtide roll.
+To test the extracted build, set `WILDFIRE_QA_PACKAGE` to its Wildfire folder and run the ordinary `midgame` watch. The pinned settlement has eight fuel workshops. The audit requires all eight in the 64-owner check, even if none are operating. Each sampled owner must either lack fuel material or have one recorded outcome. The counts for eligible, inactive, wet and spent or hot sources must add up to the observed total. The audit still expects the normal badtide roll.
 
 Run `python3 -B scripts/qa/season/tree_growth.py TRIAL` on a completed, quiet
 `midgame` watch. It runs the ordinary colony checks, reads the native living

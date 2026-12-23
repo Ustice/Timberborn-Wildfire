@@ -64,18 +64,35 @@ def audit(folder):
         profile(observed, states[1].tick, states[2].tick)
     rolls = [line for line in observed.splitlines() if line.startswith("wildfire_natural_ignition_")]
     require(len(rolls) == 1 and rolls[0].startswith("wildfire_natural_ignition_opportunity "), "Expected one roll")
-    roll = dict(item.split("=", 1) for item in rolls[0].split()[1:])
+    roll = ignition_sample(rolls[0], packaged)
     expected = 480 // pace
     require(roll["interval"] == "480" and int(roll["tick"]) == expected and
             steps[expected - 1] == (800, expected) and roll["seed"] == str(states[0].seed) and
             roll["drought"] == "false" and roll["drought_multiplier"] == "1" and roll["chance"] == "1/64" and
             roll["roll"] == "40" and roll["selected"] == "none", "Unexpected badtide ignition check")
-    if packaged or "registered_workshops" in roll:
-        require(roll.get("sampled") == "64" and roll.get("registered_workshops") == "8" and
-                roll.get("sampled_workshops") == "8", "Expected all eight workshops inside the 64-owner sample")
     print(rolls[0])
     print("Clock divisor", pace, "hazard check at native update 800")
     return states, roll, pace
+
+
+def ignition_sample(line, packaged):
+    pairs = [item.split("=", 1) for item in line.split()[1:]]
+    roll = dict(pairs)
+    require(len(roll) == len(pairs), "Repeated ignition field")
+    outcomes = ("buildings", "dead_vegetation", "inactive", "wet", "spent_or_hot")
+    fields = ("registered", "sampled", "no_material", "observed", *outcomes)
+    require(all(re.fullmatch(r"0|[1-9][0-9]*", roll.get(key, "")) for key in fields), "Invalid ignition count")
+    counts = {key: int(roll[key]) for key in fields}
+    require(counts["registered"] >= counts["sampled"] == 64 and
+            counts["no_material"] + counts["observed"] == counts["sampled"], "Incomplete ignition sample")
+    require(sum(counts[key] for key in outcomes) == counts["observed"], "Missing or repeated ignition outcome")
+
+    # Early development runs used one mixed sample and reported no workshop counts.
+    if packaged or "registered_workshops" in roll or "sampled_workshops" in roll:
+        require(roll.get("registered_workshops") == roll.get("sampled_workshops") == "8",
+                "Expected all eight workshops inside the 64-owner sample")
+        require(counts["buildings"] <= 8 and counts["dead_vegetation"] <= 56, "More eligible owners than sampled")
+    return roll
 
 
 def branch_trial(folder, expected):
@@ -156,9 +173,9 @@ def compare(before, after):
     old, first, old_pace = before
     new, second, new_pace = after
     require(first["seed"] == second["seed"] and first["roll"] == second["roll"], "Ignition sequence changed")
-    for key in sorted(first):
-        if first[key] != second[key]:
-            print("Opportunity changed", key, first[key], second[key])
+    for key in sorted(first.keys() | second.keys()):
+        if first.get(key) != second.get(key):
+            print("Opportunity changed", key, first.get(key, "unrecorded"), second.get(key, "unrecorded"))
     for a, b in zip(old, new, strict=True):
         require(a.time == b.time and (a.tick * 10_000_000 + a.phase) * old_pace ==
                 (b.tick * 10_000_000 + b.phase) * new_pace, "Misaligned checkpoints")
