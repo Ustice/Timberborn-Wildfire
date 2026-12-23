@@ -3,7 +3,8 @@ import { dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { layout } from "../forest/launch";
 import { checksum, requireArchivedProbe } from "../forest/session";
-import { packagedSoap, watchRecovery } from "./recovery";
+import { watchRecovery } from "./recovery";
+import { packagedSoap } from "./recovery-build";
 
 function checkChain(probe: string) {
   const folder = dirname(probe);

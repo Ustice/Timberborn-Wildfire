@@ -5,10 +5,7 @@ import { stagePlayerObserver } from "../field/player";
 import { stageResponse } from "../field/response";
 import { layout, launch, newTrial } from "../forest/launch";
 import { checksum } from "../forest/session";
-
-export function needsWardenBundle(mode: string) {
-  return ["day", "night", "empty", "late", "late-empty", "late-extra", "late-reopen"].includes(mode) || mode.startsWith("closure");
-}
+import { recoveryBuild } from "./recovery-build";
 
 export function markFieldAudit(path: string) {
   if (Bun.env.WildfireAuditFieldDeltas?.toLowerCase() !== "true") return;
@@ -32,17 +29,6 @@ export async function withPrivateFixture(script: string, mode: string, input: st
   }
 }
 
-const playerTrials = new Set([
-  "fan", "mist", "ash-dawn", "runoff",
-  "brigade-panel", "bakery", "ash-loss", "plant-surfaces", "bell-review", "bell-backup", "bell-spread", "tank", "heat-view",
-  "factory-day", "cooling", "warehouse", "shaft", "mill", "warden-shift",
-]);
-
-export function packagedSoap(previous: string, mode: string) {
-  return mode === "chain" || mode === "supply" ||
-    (mode === "paid" && ["chain", "supply"].includes(readFileSync(join(previous, "soap"), "utf8")));
-}
-
 export async function watchRecovery(previous: string, source: string, seal: string, marker: string,
     mode: string, finishDay: number, audit: string, prepare?: (probe: string) => void) {
   if (checksum(source) !== seal || JSON.parse(readFileSync(join(layout.mod, "manifest.json"), "utf8")).Id !== "JasonKleinberg.Wildfire")
@@ -57,16 +43,8 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   if (checksum(copy) !== seal) throw new Error("Copy changed");
   writeFileSync(join(path, marker), mode);
   writeFileSync(join(path, "season"), String(finishDay));
-  const farmTrial = marker === "crop" && ["plots", "plots-control", "satchel-return", "satchel-blocked", "sowing", "sowing-resume", "sowing-repaint", "sowing-cancelled"].includes(mode);
-  const shower = marker === "soap" && ["check", "suds", "visitors", "herbalist"].includes(mode) && Bun.env.WILDFIRE_QA_PACKAGE;
-  const soapChain = marker === "soap" && packagedSoap(previous, mode);
-  const surfaces = marker === "platform" && (mode === "scorch" || mode === "scorch-finished");
-  const survey = marker === "collect-ash" && ["ordinary", "ash-only", "mismatch", "capacity", "clearance", "stacked", "stumps", "ordinary-before", "ordinary-return", "survey", "survey-return", "berries", "pair", "pair-outbound", "pair-pending"].includes(mode);
-  const sparkPanel = marker === "factory" && mode === "hold" && Bun.env.WILDFIRE_SPARK_WATCH === "1" &&
-    Bun.env.WILDFIRE_QA_PACKAGE;
-  if (sparkPanel && !Bun.env.WILDFIRE_GROVE_SHADER_SHA256)
-    throw new Error("Pin the player compute bundle for the spark panel check");
-  if ((farmTrial && Bun.env.WILDFIRE_QA_PACKAGE) || soapChain || shower || surfaces || survey || sparkPanel || playerTrials.has(marker)) stagePlayerObserver(path, "season");
+  const plan = recoveryBuild(previous, marker, mode, Bun.env);
+  if (plan.build === "player") stagePlayerObserver(path, "season");
   else stageResponse(path, "season");
   const traffic = Bun.env.WILDFIRE_TRAFFIC;
   const traceTraffic = traffic === "1" || traffic === "bypass";
@@ -76,20 +54,7 @@ export async function watchRecovery(previous: string, source: string, seal: stri
   }
   prepare?.(join(path, "probe"));
   const bundle = "ComputeShaders/wildfire_compute_mac";
-  // Fresh comparison runs can use a new, explicitly pinned shader against
-  // the same archived input. Continuations retain the parent shader.
-  const comparison = (marker === "plant-surfaces" && (mode === "scar" || mode === "pine")) ||
-    (marker === "ash-dawn" && (mode === "queue" || mode === "last")) || marker === "mist" || marker === "runoff" || marker === "fan" || shower || marker === "brigade-panel" ||
-    marker === "bakery" || marker === "ash-loss" || surfaces || farmTrial ||
-    (survey && ["ordinary", "ash-only", "mismatch", "capacity", "clearance", "stacked", "stumps", "ordinary-before", "survey", "berries", "pair"].includes(mode)) ||
-    (marker === "heat-view" && (mode === "air" || mode === "plume")) ||
-    (marker === "warden-shift" && (["watch", "idle"].includes(mode) || needsWardenBundle(mode))) ||
-    marker === "factory-day" || marker === "bell-review" || marker === "bell-backup" || (marker === "bell-spread" && mode === "seeded") ||
-    (marker === "tank" && mode === "start") ||
-    (marker === "timber" && mode === "burn") ||
-    (marker === "factory" && (mode === "hold" || mode === "hold-live")) ||
-    (marker === "soap" && ["field", "batch", "mill", "chain"].includes(mode))
-    ? Bun.env.WILDFIRE_GROVE_SHADER_SHA256 : undefined;
+  const comparison = plan.allowPin ? Bun.env.WILDFIRE_GROVE_SHADER_SHA256 : undefined;
   const expected = comparison ?? checksum(join(previous, "probe", bundle));
   if (expected !== checksum(join(path, "probe", bundle)))
     throw new Error("Use the same compute bundle on restart");

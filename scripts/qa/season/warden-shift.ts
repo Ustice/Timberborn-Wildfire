@@ -2,7 +2,8 @@ import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { layout } from "../forest/launch";
 import { requireArchivedProbe } from "../forest/session";
-import { needsWardenBundle, watchRecovery } from "./recovery";
+import { watchRecovery } from "./recovery";
+import { needsWardenBundle } from "./recovery-build";
 
 const [parent, requested = "watch", ...extra] = Bun.argv.slice(2);
 const inspectTank = requested === "tank";

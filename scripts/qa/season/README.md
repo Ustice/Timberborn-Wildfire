@@ -6,6 +6,12 @@ intend to test. For example, use `export WILDFIRE_PLAYTEST_BUILD=154`
 for 0.1.0.154. Update this value when switching packages. A validation
 error expecting 0.1.0.2 can mean the variable is unset.
 
+The [replay build rules](recovery-build.ts) select either the packaged
+player mod or a local build for each `watchRecovery` run. They also say
+when the launcher may compare a pinned compute shader with an older
+settlement. Without a permitted pin the staged shader must match the
+parent. Individual trials can additionally require the same player package.
+
 ## Follow a player burn through dawn
 
 Set `WILDFIRE_QA_PACKAGE` to the extracted Mac build and
