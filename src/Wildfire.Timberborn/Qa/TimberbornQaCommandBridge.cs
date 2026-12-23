@@ -68,7 +68,7 @@ public sealed partial class TimberbornQaCommandBridge
             RegisterChange(QaBuildingBurnoutStimulusCommand, _ => ExecuteQaBuildingBurnoutStimulus(burnout));
         if (handlers.Suppression is { } suppression && suppression != NullTimberbornQaWaterSuppressionStimulus.Instance)
             RegisterChange(QaWaterSuppressionStimulusCommand, arg => ExecuteQaWaterSuppressionStimulus(suppression, arg),
-                IsWaterTarget);
+                QaImportedTargets.SupportsWaterSuppression);
         if (handlers.AshWater is { } ashWater && ashWater != NullTimberbornQaAshWaterStimulus.Instance)
             RegisterChange(QaAshWaterStimulusCommand, arg => ExecuteQaAshWaterStimulus(ashWater, arg),
                 TimberbornQaAshWaterStimulusTargets.IsKnownTarget);
@@ -85,11 +85,6 @@ public sealed partial class TimberbornQaCommandBridge
         if (handlers.StoredMaterial is { } storedMaterial && storedMaterial != NullTimberbornQaStoredMaterialStimulus.Instance)
             RegisterChange(QaStoredMaterialStimulusCommand, arg => ExecuteQaStoredMaterialStimulus(storedMaterial, arg), _ => true);
     }
-
-    private static bool IsWaterTarget(string selector) =>
-        TimberbornQaFieldTargetSelectors.IsKnown(selector) &&
-        selector != TimberbornQaFieldTargetSelectors.BeaverExposure &&
-        !TimberbornQaFieldTargetSelectors.IsDirectConsequenceTargetSelector(selector);
 
     private readonly record struct Request(string Name, string Text, bool HasArguments, string? Argument)
     {

@@ -66,12 +66,12 @@ public sealed class TimberbornQaController
         // The default instead holds heat on a cell, even without an owner.
         if (selector is Selectors.Crop or Selectors.Bush && burnDamageTargets is not null)
         {
-            var crop = _targets.FindCropBurnDamageProbeTarget(grid, selector, burnDamageTargets, selectedCropTarget);
+            var (crop, source) = _targets.FindCropBurnDamageProbeTarget(grid, selector, burnDamageTargets, selectedCropTarget);
             var receipt = _damage.Start(selector, crop, "qa_crop_burn_damage_stimulus");
             var summary = TimberbornCropBurnTargetClassifier.SummarizeRegisteredTargets(burnDamageTargets.Values);
             return receipt with
             {
-                TargetSource = selectedCropTarget?.TargetSource ?? "registered_crop_target",
+                TargetSource = source,
                 RegisteredBurnDamageTargetCount = burnDamageTargets.Count,
                 RegisteredCropBurnTargetCount = summary.TargetCount,
                 RegisteredCropBurnOwnedCellCount = summary.OwnedCellCount,

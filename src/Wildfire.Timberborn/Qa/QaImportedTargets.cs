@@ -9,6 +9,12 @@ namespace Wildfire.Timberborn.Qa;
 // command reads the current targets before choosing cells.
 internal readonly struct QaImportedTargets
 {
+    private static readonly HashSet<WildfireMaterialClass> BurnableMaterials = new()
+    {
+        WildfireMaterialClass.Tree, WildfireMaterialClass.Vegetation, WildfireMaterialClass.Crop,
+        WildfireMaterialClass.Building, WildfireMaterialClass.Storage,
+    };
+
     private readonly IReadOnlyList<FieldTarget> _cells;
 
     internal QaImportedTargets(IReadOnlyList<FieldTarget> cells) => _cells = cells;
@@ -35,6 +41,11 @@ internal readonly struct QaImportedTargets
     internal FieldTarget TaintedAsh(string selector) =>
         First(MostContaminated(Matching(selector)),
             $"No imported burnable field target was found for QA tainted ash selector '{selector}'.");
+
+    // Reject impossible requests before reading the settlement. A valid
+    // request can still find no suitable cells in the current import.
+    internal static bool SupportsWaterSuppression(string selector) =>
+        BurnableMaterials.Any(material => Selectors.MatchesNormalized(material, selector));
 
     internal FieldTarget WaterSuppression(string selector) =>
         First(Matching(selector).Where(CanAddWater).OrderBy(cell => cell.CellIndex),
@@ -71,8 +82,7 @@ internal readonly struct QaImportedTargets
         PackedCell.Terrain(cell.InitialCell) == 1 &&
         PackedCell.Fuel(cell.InitialCell) > 0 &&
         PackedCell.Flammability(cell.InitialCell) > 0 &&
-        cell.MaterialClass is WildfireMaterialClass.Tree or WildfireMaterialClass.Vegetation or
-            WildfireMaterialClass.Crop or WildfireMaterialClass.Building or WildfireMaterialClass.Storage;
+        BurnableMaterials.Contains(cell.MaterialClass);
 
     private static IEnumerable<FieldTarget> MostContaminated(IEnumerable<FieldTarget> cells) =>
         cells.OrderByDescending(cell => cell.SoilContamination)

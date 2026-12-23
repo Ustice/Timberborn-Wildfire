@@ -150,7 +150,7 @@ internal sealed class TimberbornQaTargetSelector
             $"No TWF-075 burn-damage owned target was found for QA selector '{selector}'.");
     }
 
-    internal TimberbornQaBurnDamageProbeTarget FindCropBurnDamageProbeTarget(
+    internal (TimberbornQaBurnDamageProbeTarget Probe, string Source) FindCropBurnDamageProbeTarget(
         FireGrid grid,
         string selector,
         IReadOnlyDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState> burnDamageTargets,
@@ -170,13 +170,13 @@ internal sealed class TimberbornQaTargetSelector
         {
             int cell = grid.ToIndex(selected.X, selected.Y, selected.Z);
             var owner = candidateStates.FirstOrDefault(state => state.OwnedCellIndices.Contains(cell));
-            if (owner is not null) return CreateBurnDamageProbeTarget(grid, owner, cell);
+            if (owner is not null) return (CreateBurnDamageProbeTarget(grid, owner, cell), selected.TargetSource);
         }
 
         int index = NearestCropCell(grid, candidateStates.SelectMany(state => state.OwnedCellIndices))
             ?? throw new InvalidOperationException("No crop or harvestable burn-damage target was found for QA crop stimulus.");
         var chosen = candidateStates.First(state => state.OwnedCellIndices.Contains(index));
-        return CreateBurnDamageProbeTarget(grid, chosen, index);
+        return (CreateBurnDamageProbeTarget(grid, chosen, index), "registered_crop_target");
     }
 
     private TimberbornQaBurnDamageProbeTarget CreateBurnDamageProbeTarget(
