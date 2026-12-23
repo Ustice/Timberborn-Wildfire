@@ -168,6 +168,19 @@ public sealed class NativeAshGathererAdmissionTests
         bell.Ringing = false;
         f.Call(offer, "Update");
         Assert.Equal(new[] { offer, gather, routine, idle }, list.Cast<object>());
+
+        // The flag can also register its bell between native gathering and
+        // ash. Moving ash across the offer must preserve the other jobs.
+        list.Remove(offer);
+        list.Insert(1, offer);
+        bell.Ringing = true;
+        f.Call(offer, "Update");
+        f.Call(dropdown, "SetValue", "Contaminated ash");
+        f.Call(routine, "Update");
+        Assert.Equal(new[] { offer, routine, gather, idle }, list.Cast<object>());
+        bell.Ringing = false;
+        f.Call(offer, "Update");
+        Assert.Equal(new[] { routine, gather, offer, idle }, list.Cast<object>());
     }
 
     private sealed class Fixture

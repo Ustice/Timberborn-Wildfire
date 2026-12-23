@@ -6,21 +6,33 @@ namespace Wildfire.Timberborn.Compatibility;
 
 internal enum RoutinePosition { First, BeforeIdle }
 
-// WorkerRootBehavior accepts the first non-releasing offer. Both ash jobs
-// must yield priority while the workplace is lending a worker to the bell.
+// WorkerRootBehavior tries jobs in order. The bell gets first refusal,
+// then the worker follows the current gathering or planting priority.
 internal static class TimberbornWorkplaceBehaviors
 {
     internal static void PlaceRoutine(Workplace workplace, WorkplaceBehavior owner, RoutinePosition position)
     {
+        int RoutineIndex() => position == RoutinePosition.First ? 0 : BeforeIdle(workplace.WorkplaceBehaviors, owner);
+
         var current = workplace.WorkplaceBehaviors;
-        int order = position == RoutinePosition.BeforeIdle ? BeforeIdle(current, owner) : 0;
-        if (current.Count == 0 || (order < current.Count && ReferenceEquals(current[order], owner))) return;
-        if (workplace.GetComponent<BorrowedDutyWorkplaceBehavior>()?.IsArmed == true) return;
+        if (current.Count == 0) return;
+        int order = RoutineIndex();
+        if (order < current.Count && ReferenceEquals(current[order], owner)) return;
+
+        var bell = workplace.GetComponent<BorrowedDutyWorkplaceBehavior>();
+        var armed = bell?.IsArmed == true ? bell : null;
+        if (armed is not null && position == RoutinePosition.First && current.Count > 1 &&
+            ReferenceEquals(current[0], armed) && ReferenceEquals(current[1], owner)) return;
+
+        // Change the ordinary order first. Either neighbor of the promoted
+        // offer can move, so take a fresh snapshot when promoting it again.
+        bell?.RestoreOrder();
         var list = TimberbornWorkplaceList.Mutable(workplace);
         int index = list.IndexOf(owner);
         if (index < 0) throw new InvalidOperationException("Ash behavior is absent from its workplace.");
         list.RemoveAt(index);
-        list.Insert(order, owner);
+        list.Insert(RoutineIndex(), owner);
+        armed?.Promote();
     }
 
     // The native idle walk always claims the turn. Count only the jobs

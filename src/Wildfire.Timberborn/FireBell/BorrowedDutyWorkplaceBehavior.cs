@@ -18,9 +18,12 @@ public sealed class BorrowedDutyWorkplaceBehavior : WorkplaceBehavior, IAwakable
 
     public void Update()
     {
-        if (IsArmed) (_order ??= new()).Promote(_workplace, this);
-        else _order?.Restore();
+        if (IsArmed) Promote();
+        else RestoreOrder();
     }
+
+    internal void Promote() => (_order ??= new()).Promote(_workplace, this);
+    internal void RestoreOrder() => _order?.Restore();
 
     public override Decision Decide(BehaviorAgent agent)
     {
@@ -28,7 +31,7 @@ public sealed class BorrowedDutyWorkplaceBehavior : WorkplaceBehavior, IAwakable
         if (executor is null || !_offers.TryOffer(_workplace, executor)) return Decision.ReleaseNow();
 
         // The volunteer owns the trip now. The next worker can resume normal jobs.
-        _order?.Restore();
+        RestoreOrder();
         return agent.GetComponent<BorrowedDutyBehavior>().Own(executor);
     }
 }
