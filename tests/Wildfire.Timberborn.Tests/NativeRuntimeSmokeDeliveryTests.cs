@@ -7,6 +7,60 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class NativeRuntimeIncompleteDispatchTests
 {
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void RestoredSmokeOwnsOnlyItsBonusAcrossChokingAndRelease(bool recovery, bool failCallback)
+    {
+        var before = new NativeSmokeDeliveryFixture();
+        before.Add(A, worker: true);
+        before.AddSpeed(A, .2f);
+        // The eighth dose at tick 24 escalates coughing to choking.
+        uint nextTick = recovery ? 25u : 24u;
+        for (uint tick = 3; tick < nextTick; tick++) before.Dispatch(tick, true, A);
+
+        var runtime = new Fixture(synchronizationAlreadyComplete: false);
+        var smoke = new NativeSmokeDeliveryFixture();
+        smoke.Add(A, worker: true);
+        smoke.AddSpeed(A, .2f);
+        runtime.ConfigureSmoke(smoke, !recovery, A);
+        runtime.ResumeSmoke(before, nextTick);
+        Assert.Equal(before.History(), smoke.History());
+        Assert.Equal(recovery ? .3f : .6f, smoke.Speed(A), 5);
+        smoke.AddSpeed(A, .125f); // Another bonus changes while Wildfire owns its contribution.
+        int warnings = 0;
+        runtime.OnAlert(() => warnings++);
+
+        if (failCallback)
+        {
+            var cause = new InvalidOperationException("after the native bonus write");
+            smoke.OnBonus(A, () => throw cause);
+            Assert.Same(cause, Assert.Throws<TargetInvocationException>(runtime.Dispatch).GetBaseException());
+            Assert.True(runtime.Poisoned);
+            Assert.IsType<InvalidOperationException>(Assert.Throws<TargetInvocationException>(runtime.SaveAdmission).InnerException);
+            Assert.Throws<TargetInvocationException>(runtime.Dispatch);
+            Assert.Equal((int)nextTick, runtime.Simulator.Swaps);
+            Assert.Equal(before.History(), smoke.History());
+            Assert.Equal(0, warnings);
+        }
+        else
+        {
+            runtime.Dispatch();
+            Assert.False(runtime.Poisoned);
+            Assert.IsType<ArgumentNullException>(Assert.Throws<TargetInvocationException>(runtime.SaveAdmission).InnerException);
+            var state = Assert.Single(smoke.History());
+            Assert.Equal(!recovery, Get(state, "IsExposed"));
+            Assert.Equal(recovery ? 7 : 8, Get(state, "ConsecutiveExposedSamples"));
+            Assert.Equal(recovery ? 0 : 1, warnings);
+        }
+
+        Assert.Equal(recovery ? 1.325f : .425f, smoke.Speed(A), 5);
+        Call(smoke.Dispatcher, "Clear");
+        Assert.Equal(1.325f, smoke.Speed(A), 5);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void NativeSmokeCallbackFailureBlocksRealRuntimeSaveAndContinuation(bool warningAlsoFails)
@@ -160,6 +214,15 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
                     throw cause;
                 }),
                 Proxy("Runtime.ITimberbornFireLogSink", (_, _) => throw cause), 1u));
+
+        internal void ResumeSmoke(NativeSmokeDeliveryFixture before, uint nextTick)
+        {
+            // Advance the scripted field to the checkpoint. As in the first-tick
+            // fixture, ash is already synchronized for the dispatch under test.
+            for (uint tick = 1; tick < nextTick; tick++) Simulator.Tick();
+            Set(GetField(_runtime, "_ashFieldSynchronizer")!, "_lastSyncTick", nextTick);
+            Call(GetField(_runtime, "_residents")!, "RestoreSmoke", Call(before.Dispatcher, "CaptureState"));
+        }
 
         internal void ConfigureSmoke(NativeSmokeDeliveryFixture smoke, bool exposed, params string[] ids)
         {
