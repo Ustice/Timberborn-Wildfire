@@ -86,8 +86,10 @@ public sealed class NativeLifecycleReadTests
         provider.GetType().GetMethod("ReadLifecycleDuringScope", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(provider, [new FireGrid(1, 1, 6), Array.Empty<Guid>(), null])!;
 
-    [Fact]
-    public void ShortNativeCheckRequiresAProjectionMatchAndTheSameDispatchCapture()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RejectedMembershipChangeRequiresFreshCaptureBeforeReuse(bool useShortCheck)
     {
         var environment = new NativeEnvironmentFixture();
         var native = NativeEnvironmentFixture.Context;
@@ -123,6 +125,24 @@ public sealed class NativeLifecycleReadTests
             read.Invoke(guard, [repeat]);
             Func<object> later = () => Assert.Throws<InvalidOperationException>(escaped!);
             read.Invoke(guard, [later]);
+
+            // Reject a late membership change even after two successful reads.
+            // Restoring the exact same list must not revive the rejected capture.
+            Func<object> changed = () =>
+            {
+                var state = Observe();
+                var finish = useShortCheck ? Short(state)
+                    : (Action?)state.GetType().GetProperty("ValidateUnchanged")!.GetValue(state);
+                Assert.NotNull(finish);
+                var entities = (IList)registry.GetType().GetField("_entitiesInInstantiationOrder", members)!.GetValue(registry)!;
+                entities.Add(null);
+                try { Assert.Throws<InvalidOperationException>(finish); }
+                finally { entities.RemoveAt(entities.Count - 1); }
+                return state;
+            };
+            read.Invoke(guard, [changed]);
+            read.Invoke(guard, [first]);
+            read.Invoke(guard, [repeat]);
         };
         dispatch.Invoke(guard, [run]);
         Assert.Throws<InvalidOperationException>(escaped!);
