@@ -71,8 +71,9 @@ public sealed partial class TimberbornFireRuntime
         }
     }
 
-    // A copy taken after FinishFullTick needs ash and worked soil at that same tick.
-    internal uint? SynchronizeSaveTick()
+    // Keep ash and worked soil current before a simulator change or a save
+    // taken after FinishFullTick. Neither needs the diagnostic range survey.
+    internal uint? SynchronizeCurrentTick()
     {
         if (ReadySystem is not { } fire) return null;
         SyncAshReadModelFromSimulator(fire.LastTick ?? 0);

@@ -75,7 +75,7 @@ public sealed class TimberbornQaSession : ITimberbornQaSession
             _ticker.FinishFullTick();
             RequireCurrent(request);
             request.NativeDayAtSave = _clock.PartialDayNumber;
-            request.RuntimeTick = _runtime.SynchronizeSaveTick();
+            request.RuntimeTick = _runtime.SynchronizeCurrentTick();
             request.Publish(_saver.SaveWithoutFinishingTick);
             request.State = "completed";
         }

@@ -242,8 +242,8 @@ public sealed partial class TimberbornQaCommandBridge
             if (!route.Accepts(request))
                 return Reject(command, $"Command '{command}' does not accept arguments.");
 
-            var state = _stateProvider.GetState();
-            if (!state.WildfireEnabled) return Reject(command, "wildfire_disabled", state);
+            if (PrepareChangeOrGetDisabledState() is { } disabled)
+                return Reject(command, "wildfire_disabled", disabled);
         }
 
         try
@@ -254,6 +254,15 @@ public sealed partial class TimberbornQaCommandBridge
         {
             return Reject(command, exception.Message, ReadStateAfterFailure());
         }
+    }
+
+    private TimberbornQaCommandState? PrepareChangeOrGetDisabledState()
+    {
+        if (_stateProvider is ITimberbornQaSimulatorPreflight live)
+            return live.PrepareSimulatorChange() ? null : _stateProvider.GetState();
+
+        var state = _stateProvider.GetState();
+        return state.WildfireEnabled ? null : state;
     }
 
     private QaCommandDispatch Reject(string command, string message, TimberbornQaCommandState? state = null)

@@ -4,7 +4,8 @@ namespace Wildfire.Timberborn.Qa;
 
 // Translate the live runtime into the stable command protocol only on demand.
 // In particular, an unloaded world must not retain the last world's readings.
-internal sealed class TimberbornQaRuntimeDiagnostics : ITimberbornQaCommandStateProvider, ITimberbornQaAshCellProbe
+internal sealed class TimberbornQaRuntimeDiagnostics :
+    ITimberbornQaCommandStateProvider, ITimberbornQaSimulatorPreflight, ITimberbornQaAshCellProbe
 {
     private readonly TimberbornFireRuntime _runtime;
     private readonly TimberbornSelectedCropTargetProvider _crops;
@@ -13,6 +14,13 @@ internal sealed class TimberbornQaRuntimeDiagnostics : ITimberbornQaCommandState
     {
         _runtime = runtime;
         _crops = crops;
+    }
+
+    public bool PrepareSimulatorChange()
+    {
+        if (!_runtime.IsWildfireEnabled()) return false;
+        _runtime.SynchronizeCurrentTick();
+        return true;
     }
 
     public TimberbornQaCommandState GetState()

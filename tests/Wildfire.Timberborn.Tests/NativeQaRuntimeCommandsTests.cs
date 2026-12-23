@@ -31,7 +31,7 @@ public sealed class NativeQaRuntimeCommandsTests
         var denied = Execute("qa-delta-stimulus");
         Assert.False(Read<bool>(denied, "Success"));
         Assert.Equal(refusal, Read<string>(denied, "Message"));
-        Assert.Null(runtime.GetType().GetMethod("SynchronizeSaveTick", Hidden)!.Invoke(runtime, null));
+        Assert.Null(runtime.GetType().GetMethod("SynchronizeCurrentTick", Hidden)!.Invoke(runtime, null));
     }
 
     [Theory]
@@ -52,6 +52,37 @@ public sealed class NativeQaRuntimeCommandsTests
 
         Assert.Equal("qa_mutations_disabled", Refusal("Diagnostics"));
         Assert.Equal(unavailable, Refusal("Development"));
+    }
+
+    [Fact]
+    public void NativeChangesReadOnlyTheEnabledSwitchBeforeBuildingTheirReply()
+    {
+        var reads = new List<string>();
+        int enabled = 1;
+        var runtime = NativeRuntimeSettingsTests.CreateRuntime(key =>
+        {
+            reads.Add(key);
+            return key == WildfireReleaseSettings.WildfireEnabledKey ? enabled : 1;
+        });
+        var bridge = CreateBridge(runtime, "Development");
+        object Execute(string text) => bridge.GetType().GetMethod("Execute")!.Invoke(bridge, [text])!;
+        Execute("status");
+        var reportReads = reads.ToArray();
+        reads.Clear();
+
+        // A valid command reaches the native handler. Even a world that is still
+        // loading must return a current report with the refusal.
+        var unavailable = Execute("qa-adjust-inventory all-consequences");
+        Assert.Contains("unavailable until", Read<string>(unavailable, "Message"));
+        Assert.True(Read<bool>(Read<object>(unavailable, "State"), "WildfireEnabled"));
+        Assert.Equal([WildfireReleaseSettings.WildfireEnabledKey, .. reportReads], reads);
+
+        enabled = 0;
+        reads.Clear();
+        var disabled = Execute("qa-adjust-inventory all-consequences");
+        Assert.Equal("wildfire_disabled", Read<string>(disabled, "Message"));
+        Assert.False(Read<bool>(Read<object>(disabled, "State"), "WildfireEnabled"));
+        Assert.Single(reads, key => key == WildfireReleaseSettings.VisualIntensityPercentKey);
     }
 
     [Fact]

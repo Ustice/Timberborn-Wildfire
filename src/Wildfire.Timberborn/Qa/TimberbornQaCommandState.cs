@@ -5,6 +5,13 @@ public interface ITimberbornQaCommandStateProvider
     TimberbornQaCommandState GetState();
 }
 
+// Native commands can check permission and synchronize the current tick
+// without surveying the settlement. Snapshot-only providers use GetState.
+internal interface ITimberbornQaSimulatorPreflight
+{
+    bool PrepareSimulatorChange();
+}
+
 public sealed class TimberbornQaCommandStateProvider : ITimberbornQaCommandStateProvider
 {
     public static readonly TimberbornQaCommandStateProvider Placeholder = new(TimberbornQaCommandState.Placeholder);
