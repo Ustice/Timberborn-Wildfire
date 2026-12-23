@@ -556,30 +556,32 @@ public sealed partial class OwnedWorldAdvancementTests
     {
         internal readonly NativeResourceTransaction Guard = new();
         internal readonly OwnedConsequenceBatchTests.NativeFake Native = new();
-        internal TimberbornOwnedRestoreObservation Current = Observe();
+        internal TimberbornOwnedRestoreObservation Current;
         internal Action? AfterCapture;
         internal TimberbornOwnedNativeEffects Effects => new(Native, Native, Native, Native, Native);
         internal readonly TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture> Session;
         internal Fixture(TimberbornInitialMaterialBody[]? bodies = null)
+            : this(bodies is null ? Observe() : ObserveBodies(bodies)) { }
+
+        internal Fixture(TimberbornOwnedRestoreObservation current)
         {
-            if (bodies is not null) Current = ObserveBodies(bodies);
+            Current = current;
             Native.Live.Clear(); Native.Live.UnionWith(Current.RetainedBodies.Select(body => body.EntityId));
-            Session = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareInitial(Grid,
+            Session = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareInitial(current.CurrentWorld.Grid,
                 _ => Current.CurrentWorld, capture => TimberbornNativeInitialAccounting.Compose(capture, FireSimParameters.Default, 0),
                 snapshot => new(snapshot), Effects, Guard);
         }
         internal TimberbornOwnedStepDelivery? Step() => Session.AdvanceRetainedWorld((_, _) =>
         { var observed = Current; AfterCapture?.Invoke(); return observed; });
-        internal TimberbornOwnedStepDelivery? LifecycleStep() => Session.AdvanceNativeWorld((_, ids) =>
-            {
-                var observed = new TimberbornOwnedLifecycleObservation(Current,
-                    ids.Select(id => new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id, Native.ObservePresence(id))));
-                AfterCapture?.Invoke(); return observed;
-            });
+        internal TimberbornOwnedStepDelivery? LifecycleStep() => Session.AdvanceNativeWorld(CaptureLifecycle);
+
+        internal TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture> Restore(TimberbornWildfirePersistenceSnapshot saved) =>
+            TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareCompleteRestore(saved,
+                snapshot => new(snapshot), (_, _) => Current, Effects, Guard);
+
         internal void AssertCompleteRestore(TimberbornWildfirePersistenceSnapshot saved)
         {
-            using var restored = TimberbornOwnedWorldSession<RetiredDetachmentSimulatorFixture>.PrepareCompleteRestore(saved,
-                snapshot => new(snapshot), (_, _) => Current, Effects, Guard);
+            using var restored = Restore(saved);
             var empty = TimberbornWildfirePersistenceSnapshot.Empty;
             Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(saved),
                 TimberbornWildfirePersistenceCodec.Encode(restored.Capture(empty.AshField, empty.BeaverBehavior)));
@@ -592,7 +594,7 @@ public sealed partial class OwnedWorldAdvancementTests
         }
         internal TimberbornOwnedLifecycleObservation CaptureLifecycle(FireGrid grid, IReadOnlyList<Guid> ids)
         {
-            Assert.Equal(Grid, grid);
+            Assert.Equal(Current.CurrentWorld.Grid, grid);
             var observed = new TimberbornOwnedLifecycleObservation(Current,
                 ids.Select(id => new KeyValuePair<Guid, TimberbornOwnedBodyPresence>(id, Native.ObservePresence(id))));
             AfterCapture?.Invoke();

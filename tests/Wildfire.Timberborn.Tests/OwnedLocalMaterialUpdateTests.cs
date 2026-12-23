@@ -1,5 +1,6 @@
 using Wildfire.Core;
 using Wildfire.Timberborn.Mapping;
+using Wildfire.Timberborn.Persistence;
 
 namespace Wildfire.Timberborn.Tests;
 
@@ -132,6 +133,72 @@ public sealed partial class OwnedWorldAdvancementTests
         f.Native.Live.Remove(C);
         Assert.True(consumer.RetireNativeOwner(C));
         Assert.Null(old.ResolveCell(5).Owner);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RestockingWhileAPineGrowsAddsOnlyTheNewLayer(bool saveBeforeStep)
+    {
+        var initial = PineAndWarehouse(.2f, "Log");
+        using var f = new Fixture(initial);
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 2));
+        f.Session.Simulator.RegisterChange(new(5, SetFuel: 1));
+        f.LifecycleStep();
+        var prior = f.Session.Registry;
+        var before = f.Save().OwnedMaterial!.CaptureSimulation();
+        f.Current = PineAndWarehouse(.7f, "Plank");
+        var changes = new MaterialLayoutUpdates();
+        Assert.Equal(MaterialLayoutChange.None, initial.CompareLayout(f.Current, changes));
+        Assert.Equal((1, 1), (changes.Buildings, changes.Plants));
+        // The test simulator uses full reconciliation. Check admission to both
+        // compute shortcuts explicitly against the same pair of observations.
+        var staged = prior.WithUpdates(changes, f.Current.CurrentWorld.Environment);
+        Assert.False(changes.KeepsBuildingSlots(prior, staged, before));
+        Assert.Null(TimberbornTreeGrowth.Plan(prior, staged, changes, f.Current, before, f.Session.Simulator));
+
+        var waiting = saveBeforeStep ? f.SaveNative() : null;
+        f.LifecycleStep();
+        var saved = f.Save();
+        var after = saved.OwnedMaterial!.CaptureSimulation();
+        Assert.Equal(before.MaterialAuthority.LastAttemptToken + 1, after.MaterialAuthority.LastAttemptToken);
+        Assert.Equal(before.TargetIds[3], after.TargetIds[6]);
+        Assert.Equal(before.TargetIds[5], after.TargetIds[5]);
+        Assert.NotEqual(after.SlotIds[3], after.SlotIds[6]);
+        Assert.Equal(2, PackedCell.Fuel(after.Cells[3]));
+        Assert.Equal(1, PackedCell.Fuel(after.Cells[5]));
+        Assert.Equal(8, PackedCell.Fuel(after.Cells[6]));
+        Assert.Same(prior.CaptureBindings(), f.Session.Registry.CaptureBindings());
+        Assert.Contains(Assert.Single(prior.ResolveCell(5).Contributors).Parts, part => part.Key == "stored:Log");
+        Assert.Contains(Assert.Single(f.Session.Registry.ResolveCell(5).Contributors).Parts, part => part.Key == "stored:Plank");
+        f.AssertCompleteRestore(saved);
+        f.LifecycleStep();
+        Assert.Equal(after.MaterialAuthority.LastAttemptToken,
+            f.Save().OwnedMaterial!.CaptureSimulation().MaterialAuthority.LastAttemptToken);
+
+        if (waiting is null) return;
+        Assert.Equal(0u, waiting.OwnedMaterial!.CaptureSimulation().TargetIds[6]);
+        using var restored = f.Restore(waiting);
+        restored.AdvanceNativeWorld(f.CaptureLifecycle);
+        var empty = TimberbornWildfirePersistenceSnapshot.Empty;
+        var resumed = restored.Capture(empty.AshField, empty.BeaverBehavior);
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(saved), TimberbornWildfirePersistenceCodec.Encode(resumed));
+    }
+
+    private static TimberbornOwnedRestoreObservation PineAndWarehouse(float growth, string good)
+    {
+        var grid = new FireGrid(3, 1, 3);
+        var environment = TimberbornInitialEnvironmentCapture.ForOwnedDomain(new(grid, new(3, 1, 1)), [0, 1, 2],
+            [new(3, 0, 0, false, false), new(4, 0, 0, false, false), new(5, 0, 0, false, false)], []);
+        var pine = new TimberbornInitialMaterialBody(A, "Pine", TimberbornInitialBodyShape.Tree,
+            [new(new(0, 0, 0), 3), new(new(0, 0, 1), 6)], Tree(A, 3, enabled: false).Yields, [], null,
+            isHarvestedTree: false, treeGrowth: growth);
+        var store = Warehouse(2, good);
+        var world = new TimberbornInitialWorldCapture(grid, [pine, store], [], [], environment,
+            new([new(A, []), new(C, [store.Inventories[0].Declaration])]));
+        return new(world, (body, roles) => body.EntityId == A
+            ? new(roles, null, false, true, growth, false, false, false)
+            : new(roles, null, null, false, null, false, false, false));
     }
 
     [Fact]
