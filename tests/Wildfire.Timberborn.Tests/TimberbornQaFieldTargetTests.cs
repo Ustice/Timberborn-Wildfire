@@ -277,8 +277,10 @@ public sealed partial class TimberbornQaCommandBridgeTests
         Assert.Null(change.SetTerrain);
     }
 
-    [Fact]
-    public void QueueQaDeltaStimulusBushTargetsRegisteredHarvestableResource()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BushProbeReportsTheRegisteredFallbackEvenWithACropSelected(bool selectCrop)
     {
         RecordingFireSimulator simulator = new(width: 50, height: 50, depth: 23);
         TimberbornFireSystem fireSystem = new(simulator);
@@ -298,17 +300,18 @@ public sealed partial class TimberbornQaCommandBridgeTests
             [bushCellIndex],
             ["Blueberry"]);
 
+        var targets = new[] { cropTarget, bushTarget }.ToDictionary(t => t.TargetKey);
         TimberbornQaDeltaStimulusResult result = fireSystem.Qa.QueueQaDeltaStimulus(
             targetSelector: TimberbornQaFieldTargetSelectors.Bush,
-            burnDamageTargets: new Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>
-            {
-                [cropTarget.TargetKey] = cropTarget,
-                [bushTarget.TargetKey] = bushTarget,
-            });
+            burnDamageTargets: targets,
+            selectedCropTarget: selectCrop
+                ? TimberbornSelectedCropTargetProvider.ResolveSelectedTarget(grid, targets, [cropCellIndex])
+                : null);
 
         Assert.Equal(TimberbornQaFieldTargetSelectors.Bush, result.TargetSelector);
         Assert.Equal(bushCellIndex, result.CellIndex);
         Assert.Equal("resource-blueberry-bush", result.BurnDamageTargetKey);
+        Assert.Equal("registered_crop_target", result.TargetSource);
         Assert.Equal("BlueberryBush", result.BurnDamageSpecId);
         Assert.Equal(TimberbornBurnDamageTargetKind.Resource, result.BurnDamageTargetKind);
         Assert.Equal(2, result.RegisteredCropBurnTargetCount);

@@ -447,31 +447,30 @@ public sealed partial class TimberbornQaCommandBridgeTests
             waterSuppressionStimulus.TargetSelectors);
     }
 
-    [Fact]
-    public void WaterSuppressionStimulusRejectsDirectConsequenceTargetSelectors()
+    [Theory]
+    [InlineData("dynamite")]
+    [InlineData("detonator")]
+    [InlineData("tunnel")]
+    [InlineData("beaver-exposure")]
+    [InlineData("TOXIC-BEAVER-EXPOSURE")]
+    [InlineData("infrastructure")]
+    [InlineData("path-infrastructure")]
+    [InlineData("water-infrastructure")]
+    [InlineData("power-infrastructure")]
+    public void WaterSuppressionRejectsSelectorsWithoutBurnableImportedCellsBeforeReadingTheWorld(string selector)
     {
-        RecordingWaterSuppressionStimulus waterSuppressionStimulus = new(
-            new TimberbornQaWaterSuppressionStimulusResult(
-                TimberbornQaFieldTargetSelectors.Dynamite,
-                91,
-                3,
-                4,
-                2,
-                WildfireMaterialClass.Infrastructure,
-                77u,
-                498,
-                3,
-                1));
-        TimberbornQaCommandBridge bridge = new(
-            new RecordingStateProvider(new TimberbornQaCommandState(IsSimulatorIntegrated: true, WildfireEnabled: true)),
-            new RecordingLogSink(), TimberbornQaCommandAccess.Development,
-            new QaCommandHandlers { Suppression = waterSuppressionStimulus });
+        var state = new RecordingStateProvider(new(IsSimulatorIntegrated: true, WildfireEnabled: true));
+        var water = new RecordingWaterSuppressionStimulus(
+            new(selector, 91, 3, 4, 2, WildfireMaterialClass.Infrastructure, 77u, 498, 3, 1));
+        var bridge = new TimberbornQaCommandBridge(state, new RecordingLogSink(),
+            TimberbornQaCommandAccess.Development, new QaCommandHandlers { Suppression = water });
 
-        TimberbornQaCommandResult result = bridge.Execute("qa-water-suppression-stimulus dynamite");
+        var result = bridge.Execute($"qa-water-suppression-stimulus {selector}");
 
         Assert.False(result.Success);
         Assert.Contains("does not accept arguments", result.Message);
-        Assert.Equal(0, waterSuppressionStimulus.CallCount);
+        Assert.Equal(0, water.CallCount);
+        Assert.Equal(0, state.CallCount);
     }
 
     [Fact]
