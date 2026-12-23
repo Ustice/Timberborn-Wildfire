@@ -1,3 +1,5 @@
+using Wildfire.Timberborn.FireSafety;
+
 namespace Wildfire.Timberborn.FireResponse;
 
 public enum WardenPhase { Idle, Fetching, Approaching, Applying, AwaitingApplication, Returning, Retargeting }
@@ -12,6 +14,17 @@ public sealed class WardenSortie
     public WardenPhase Phase { get; private set; }
     public float HoursInPhase { get; private set; }
     public bool AwaitingApplication => Phase == WardenPhase.AwaitingApplication;
+
+    internal bool TimedOut => HoursInPhase > 2;
+    internal bool IsAiming => Phase is WardenPhase.Applying or WardenPhase.AwaitingApplication;
+    internal bool NeedsFireTarget => Phase is WardenPhase.Fetching or WardenPhase.Approaching || IsAiming;
+
+    internal FireWalkMode WalkMode() => Phase switch
+    {
+        WardenPhase.Fetching or WardenPhase.Approaching => FireWalkMode.Outbound,
+        WardenPhase.Returning => FireWalkMode.Escape,
+        _ => FireWalkMode.Ignore
+    };
 
     public void Begin(bool alreadyLoaded) => Set(alreadyLoaded ? WardenPhase.Approaching : WardenPhase.Fetching);
 

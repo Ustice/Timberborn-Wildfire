@@ -1,9 +1,27 @@
+using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.Tests;
 
 public sealed class WardenSortieTests
 {
+    [Theory]
+    [InlineData(WardenPhase.Idle, nameof(FireWalkMode.Ignore), false, false)]
+    [InlineData(WardenPhase.Fetching, nameof(FireWalkMode.Outbound), true, false)]
+    [InlineData(WardenPhase.Approaching, nameof(FireWalkMode.Outbound), true, false)]
+    [InlineData(WardenPhase.Applying, nameof(FireWalkMode.Ignore), true, true)]
+    [InlineData(WardenPhase.AwaitingApplication, nameof(FireWalkMode.Ignore), true, true)]
+    [InlineData(WardenPhase.Returning, nameof(FireWalkMode.Escape), false, false)]
+    [InlineData(WardenPhase.Retargeting, nameof(FireWalkMode.Ignore), false, false)]
+    public void RestoredPhaseDeterminesRouteAndTargetRequirements(WardenPhase phase, string mode, bool needsTarget, bool aiming)
+    {
+        var sortie = new WardenSortie();
+        sortie.Restore((int)phase, 0);
+        Assert.Equal(mode, sortie.WalkMode().ToString());
+        Assert.Equal(needsTarget, sortie.NeedsFireTarget);
+        Assert.Equal(aiming, sortie.IsAiming);
+    }
+
     [Fact]
     public void StoppedOutboundWalkDoesNotBecomeApplication()
     {
@@ -40,8 +58,10 @@ public sealed class WardenSortieTests
         resumed.Cancel();
         Assert.Equal(WardenWalk.Restore, resumed.TakePendingWalk());
         Assert.Equal(WardenWalk.None, resumed.TakePendingWalk());
-        resumed.Advance(.6f);
-        Assert.True(resumed.HoursInPhase > 2);
+        resumed.Advance(.5f);
+        Assert.False(resumed.TimedOut);
+        resumed.Advance(.1f);
+        Assert.True(resumed.TimedOut);
     }
 
     [Fact]
