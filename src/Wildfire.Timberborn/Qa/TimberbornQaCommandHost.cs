@@ -53,13 +53,13 @@ internal sealed class TimberbornQaCommandHost
         _session.Update();
     }
 
-    internal TimberbornQaCommandResult Execute(string commandText)
+    internal QaCommandDispatch Dispatch(string commandText)
     {
         var commandName = commandText.Split(new[] { ' ', '\t', '\r', '\n' },
             StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? string.Empty;
         if (commandName == TimberbornFrameProfile.Command)
-            return TimberbornQaCommandResult.CreateSuccess(commandName, TimberbornQaCommandState.Placeholder,
-                new[] { TimberbornFrameProfile.Command }, _frameProfile.Execute(commandText));
+            return new(TimberbornQaCommandResult.CreateSuccess(commandName, TimberbornQaCommandState.Placeholder,
+                new[] { TimberbornFrameProfile.Command }, _frameProfile.Execute(commandText)));
 
 #if WILDFIRE_DEVELOPMENT_QA
         bool water = TimberbornNativeWaterTaintDiagnostics.Commands.Contains(commandName, StringComparer.Ordinal);
@@ -67,9 +67,9 @@ internal sealed class TimberbornQaCommandHost
         {
             if (!TimberbornQaCommandPolicy.CanExecute(_commandBridge.Access, commandName))
                 throw new InvalidOperationException("qa_mutations_disabled");
-            return water ? _nativeWater.Execute(commandText) : _owned.ExecuteSession(commandText);
+            return new(water ? _nativeWater.Execute(commandText) : _owned.ExecuteSession(commandText));
         }
 #endif
-        return _commandBridge.Execute(commandText);
+        return _commandBridge.Dispatch(commandText);
     }
 }

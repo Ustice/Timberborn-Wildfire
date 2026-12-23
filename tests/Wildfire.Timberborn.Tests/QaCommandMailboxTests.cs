@@ -16,7 +16,7 @@ public sealed class QaCommandMailboxTests : IDisposable
     public void IdlePollLeavesTheLastReplyAloneUntilACompleteRequestArrives()
     {
         var bridge = new TimberbornQaCommandBridge();
-        var mailbox = new QaCommandMailbox(_folder.FullName, _log, bridge.KnownCommands, bridge.Execute);
+        var mailbox = new QaCommandMailbox(_folder.FullName, _log, bridge.KnownCommands, bridge.Dispatch);
         mailbox.Load(bridge.AccessMode);
         File.WriteAllText(Outbox, "previous");
         File.WriteAllText(Inbox + ".next", "  status\n");
@@ -41,7 +41,7 @@ public sealed class QaCommandMailboxTests : IDisposable
         {
             seen.Add(File.Exists(Inbox) ? "still pending" : command);
             if (seen.Count == 1) throw new ArgumentException("invalid duration");
-            return bridge.Execute(command);
+            return bridge.Dispatch(command);
         });
 
         File.WriteAllText(Inbox, " \tqa-frame-profile\tstart  2\r\n");
@@ -58,13 +58,28 @@ public sealed class QaCommandMailboxTests : IDisposable
         Assert.Equal(bridge.Execute("status").ResultToken, Reply());
     }
 
+    [Fact]
+    public void TypedReadinessCanBeInspectedBeforeProducingALogLine()
+    {
+        var bridge = new TimberbornQaCommandBridge(TimberbornQaCommandStateProvider.Placeholder, _log);
+
+        var reply = bridge.Dispatch("qa-readiness");
+
+        Assert.True(reply.Result.Success);
+        Assert.False(reply.Result.State.IsLoadedGameReady);
+        Assert.Equal(["wildfire_command_request command=qa-readiness"], _log.InfoMessages);
+        string line = reply.FormatAndLog();
+        Assert.Contains("loaded_game_ready=false", line);
+        Assert.Equal(line, _log.InfoMessages[1]);
+    }
+
     [Theory]
     [InlineData("qa-readiness", true)]
     [InlineData("unknown", false)]
     public void PublishedReplyMatchesTheLogAndReportsOnlyOnce(string command, bool accepted)
     {
         var bridge = new TimberbornQaCommandBridge(TimberbornQaCommandStateProvider.Placeholder, _log);
-        var mailbox = new QaCommandMailbox(_folder.FullName, _log, bridge.KnownCommands, bridge.Execute);
+        var mailbox = new QaCommandMailbox(_folder.FullName, _log, bridge.KnownCommands, bridge.Dispatch);
         File.WriteAllText(Inbox, command);
 
         mailbox.Poll();
@@ -84,7 +99,7 @@ public sealed class QaCommandMailboxTests : IDisposable
         var mailbox = new QaCommandMailbox(_folder.FullName, _log, bridge.KnownCommands, command =>
         {
             calls++;
-            return bridge.Execute(command);
+            return bridge.Dispatch(command);
         });
         File.WriteAllText(Outbox, "previous");
         Directory.CreateDirectory(Outbox + ".tmp");

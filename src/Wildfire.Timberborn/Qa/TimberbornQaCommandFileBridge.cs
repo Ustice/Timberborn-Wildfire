@@ -13,7 +13,7 @@ public sealed class TimberbornQaCommandFileBridge : ILoadableSingleton, IUnloada
     {
         _host = host;
         _mailbox = new QaCommandMailbox(Path.Combine(Application.persistentDataPath, "WildfireQA"),
-            log, host.KnownCommands, host.Execute);
+            log, host.KnownCommands, host.Dispatch);
     }
 
     public void Load() => _mailbox.Load(_host.AccessMode);

@@ -60,7 +60,8 @@ public sealed class NativeQaRuntimeCommandsTests
         var runtime = NativeRuntimeSettingsTests.CreateRuntime(_ => 0);
         var host = CreateHost(runtime);
         var type = host.GetType();
-        object Execute(string command) => type.GetMethod("Execute", Hidden)!.Invoke(host, [command])!;
+        object Execute(string command) =>
+            Read<object>(type.GetMethod("Dispatch", Hidden)!.Invoke(host, [command])!, "Result");
         var access = TimberbornQaCommandPolicy.FromProcessArguments(Environment.GetCommandLineArgs());
         bool diagnostics = access == TimberbornQaCommandAccess.Diagnostics;
 

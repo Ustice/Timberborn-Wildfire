@@ -28,3 +28,15 @@ public sealed record TimberbornQaCommandResult(
         return new TimberbornQaCommandResult(command, false, "failure", state, knownCommands, message);
     }
 }
+
+// Dispatch itself needs no text payload. The existing log and file clients
+// share one rendering, including the warning for a refused request.
+internal readonly record struct QaCommandDispatch(TimberbornQaCommandResult Result, Action<string>? LogReply = null)
+{
+    internal string FormatAndLog()
+    {
+        string text = Result.ResultToken;
+        LogReply?.Invoke(text);
+        return text;
+    }
+}

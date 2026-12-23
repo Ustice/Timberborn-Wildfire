@@ -219,6 +219,13 @@ public sealed partial class TimberbornQaCommandBridge
 
     public TimberbornQaCommandResult Execute(string? commandText)
     {
+        var reply = Dispatch(commandText);
+        reply.FormatAndLog();
+        return reply.Result;
+    }
+
+    internal QaCommandDispatch Dispatch(string? commandText)
+    {
         var request = Request.Parse(commandText ?? "null");
         string command = request.Name;
         _logSink.Info($"wildfire_command_request command={TimberbornLog.FormatToken(command)}");
@@ -241,9 +248,7 @@ public sealed partial class TimberbornQaCommandBridge
 
         try
         {
-            var result = route.Run(request);
-            _logSink.Info(result.ResultToken);
-            return result;
+            return new(route.Run(request), _logSink.Info);
         }
         catch (Exception exception)
         {
@@ -251,12 +256,11 @@ public sealed partial class TimberbornQaCommandBridge
         }
     }
 
-    private TimberbornQaCommandResult Reject(string command, string message, TimberbornQaCommandState? state = null)
+    private QaCommandDispatch Reject(string command, string message, TimberbornQaCommandState? state = null)
     {
         var failure = TimberbornQaCommandResult.CreateFailure(
             command, message, state ?? TimberbornQaCommandState.Placeholder, KnownCommands);
-        _logSink.Warning(failure.ResultToken);
-        return failure;
+        return new(failure, _logSink.Warning);
     }
 
     private TimberbornQaCommandState ReadStateAfterFailure()

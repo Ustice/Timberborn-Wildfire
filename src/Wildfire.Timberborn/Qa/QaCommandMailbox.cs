@@ -11,17 +11,17 @@ internal sealed class QaCommandMailbox
     private readonly string _outboxPath;
     private readonly ITimberbornQaCommandLogSink _log;
     private readonly IReadOnlyList<string> _knownCommands;
-    private readonly Func<string, TimberbornQaCommandResult> _execute;
+    private readonly Func<string, QaCommandDispatch> _dispatch;
 
     internal QaCommandMailbox(string directory, ITimberbornQaCommandLogSink log,
-        IReadOnlyList<string> knownCommands, Func<string, TimberbornQaCommandResult> execute)
+        IReadOnlyList<string> knownCommands, Func<string, QaCommandDispatch> dispatch)
     {
         _directory = directory;
         _inboxPath = Path.Combine(directory, "command-inbox.txt");
         _outboxPath = Path.Combine(directory, "command-outbox.txt");
         _log = log;
         _knownCommands = knownCommands;
-        _execute = execute;
+        _dispatch = dispatch;
     }
 
     internal void Load(string accessMode)
@@ -38,42 +38,43 @@ internal sealed class QaCommandMailbox
     internal void Poll()
     {
         if (!File.Exists(_inboxPath)) return;
-        var result = Consume();
+        var reply = Consume();
         try
         {
-            WriteOutbox(result);
+            WriteOutbox(reply.Text);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             // The command may already have changed the settlement. Never retry it here.
-            _log.Warning($"wildfire_command_reply_unavailable command={TimberbornLog.FormatToken(result.Command)} " +
+            _log.Warning($"wildfire_command_reply_unavailable command={TimberbornLog.FormatToken(reply.Command)} " +
                 $"exception_type={exception.GetType().Name}");
         }
     }
 
-    private TimberbornQaCommandResult Consume()
+    private (string Command, string Text) Consume()
     {
         try
         {
             string text = File.ReadAllText(_inboxPath).Trim();
             File.Delete(_inboxPath);
-            return _execute(text);
+            var reply = _dispatch(text);
+            return (reply.Result.Command, reply.FormatAndLog());
         }
         catch (Exception exception)
         {
             var failure = TimberbornQaCommandResult.CreateFailure(
                 "file_bridge", exception.Message, TimberbornQaCommandState.Placeholder, _knownCommands);
-            _log.Warning(failure.ResultToken);
-            return failure;
+            var reply = new QaCommandDispatch(failure, _log.Warning);
+            return (failure.Command, reply.FormatAndLog());
         }
     }
 
-    private void WriteOutbox(TimberbornQaCommandResult result)
+    private void WriteOutbox(string text)
     {
         Directory.CreateDirectory(_directory);
         string tempPath = $"{_outboxPath}.tmp";
         string payload =
-            result.ResultToken +
+            text +
             Environment.NewLine +
             $"updated_at_utc={DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture)}" +
             Environment.NewLine;
