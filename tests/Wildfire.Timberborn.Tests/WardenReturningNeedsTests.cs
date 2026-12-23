@@ -33,6 +33,24 @@ public sealed class WardenReturningNeedsTests
         }
     }
 
+    [Theory]
+    [InlineData(true, "Interrupted", "Critical needs; water retained")]
+    [InlineData(false, "TimedOut", "Response timed out; water retained")]
+    public void RestoredReturnChecksCriticalNeedsAndTimeoutBeforeReplanning(bool critical, string reason, string status)
+    {
+        var f = new Fixture(critical, unsafePosition: true);
+        f.RestoreReturn(2f, status);
+        // Both the timeout and the saved route are due. No station or navigator
+        // is supplied, so starting a new walk here would also fail this test.
+        f.Call(f.Executor, "Tick", .01f);
+
+        Assert.Equal("Idle", f.Call(f.Executor, "get_Phase")!.ToString());
+        Assert.Equal(reason, f.Call(f.Executor, "get_ResponseReason")!.ToString());
+        Assert.Equal(1, f.Water);
+        Assert.Equal(new[] { "stop", "release" }, f.Walk.Trace);
+        f.Call(f.Resources, "ThrowIfSaveUnsafe");
+    }
+
     [Fact]
     public void CriticalNeedDoesNotBypassIndeterminateDeliveryHold()
     {
@@ -115,6 +133,14 @@ public sealed class WardenReturningNeedsTests
             Assert.Equal(!unsafePosition, Call(field, "SafePosition", position));
             return field;
         }
+        internal void RestoreReturn(float hours, string expectedStatus)
+        {
+            var sortie = Get(Executor, "_sortie")!;
+            int returning = Convert.ToInt32(Call(Executor, "get_Phase"));
+            Call(sortie, "Restore", returning, hours);
+            Set(Executor, "_status", expectedStatus); // Suppress Unity-only logging as in the constructor.
+        }
+
         internal void Tick() => Call(Manager, "TickRunningExecutor");
         private object New(string name, params object?[] args) => Activator.CreateInstance(_mod.GetType("Wildfire.Timberborn." + name)!, args)!;
         private Type T(string assembly, string name) => _native.LoadNative(assembly).GetType(assembly + "." + name)!;
