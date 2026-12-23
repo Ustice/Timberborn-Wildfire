@@ -70,6 +70,8 @@ python3 -B scripts/qa/baseline/compare.py CONTROL_TRIAL WILDFIRE_TRIAL
 
 Leave the camera and controls alone. The recorder runs the first 96 native ticks at the first speed, the next 96 at the second, and the final 96 at the third. Each interval ending on a transition counts toward the previous speed. A missed transition invalidates the pair. Compare the same segment across runs since the three segments cover different parts of the day. This measures the opening minutes after loading a save with a stationary camera. It cannot establish how motion looks during camera pans or in a developed colony.
 
+Both `speeds` and `phases` record adult, child and bot counts while paused and at each late tick. The comparison checks all 289 samples, even when the opening and closing totals match. The report shows the opening, changes and final counts in `population`. Pairs recorded before these counts were available report `null`. Mixing the two protocols fails, including when using `--previous`. Matching counts alone cannot establish that the same individuals did the same work.
+
 The treatment copies the player package and adds the same recorder used in the control. The audit verifies all player file hashes against the local package receipt and checks the active Wildfire version in the game log against that manifest. Release builds omit detailed dispatch logging, so this comparison uses the runtime and GPU summaries.
 
 ### Opening comparison on macOS Experimental 1.1.2.9
@@ -476,6 +478,7 @@ bun scripts/qa/baseline/play.ts control spread
 python3 -B scripts/qa/baseline/budget.py BUDGET_TRIAL SPREAD_TRIAL
 ```
 
+The same population check applies to these calibration pairs.
 Both runs add the same 0–14 ms of synthetic work at each native tick.
 The first spends it all in the late tick. The second spends at most
 2 ms there and the rest in 2 ms slices on consecutive updates. The

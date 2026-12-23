@@ -8,6 +8,7 @@ from statistics import median
 
 from compare import audit, local_schedule, require, speed_groups
 from frame_windows import read as read_frames, summary
+from population import paired_population
 
 
 def plan(tick, spread):
@@ -103,4 +104,5 @@ if __name__ == "__main__":
     require(all(single[key] == spread[key] for key in ("display", "version")) and
             (args.single / "local-source").read_text() == (args.spread / "local-source").read_text() and
             local_schedule(args.single) == local_schedule(args.spread), "Different calibration conditions")
-    print(json.dumps(dict(single=single, spread=spread), indent=2))
+    population = paired_population(args.single, args.spread)
+    print(json.dumps(dict(single=single, spread=spread, population=population), indent=2))
