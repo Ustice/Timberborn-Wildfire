@@ -326,3 +326,26 @@ during play. Its only extra Wildfire state was one undamaged tree record.
 A repeat with the same adapter passed the unchanged strict comparison
 against .217, including the Fire Bell trip and full saved Wildfire state
 at tick 866.
+
+### December 22 · Diagnostic replies and frame captures
+
+An isolated .NET 10 comparison with .218 used an already populated
+snapshot and an in-memory log sink. Preparing the readiness result for
+both the log and the file took 104,032 bytes of managed allocations in
+.218. Sharing the formatted line took 52,184 bytes. Reading just the
+typed result took 272 bytes. These figures exclude world inspection and
+file I/O. Idle frames do none of this work.
+
+With 120,000 recorded intervals, preparing the first completed frame
+summary allocated 2,496 bytes and reading it again allocated 168 bytes.
+Previously each read allocated 962,336 bytes. The recorder now releases
+its sample buffer after the first completed read. A recording that has
+yet to be read still owns its buffer.
+
+A native Fire Bell trial compared .218 against the replacement adapter.
+Both wrote identical readiness lines at tick 841. Each returned identical
+results on two consecutive reads of its own completed capture. The first
+.218 run observed the volunteer start fetching one update later. Repeating
+.218 matched every volunteer transition and the complete saved Wildfire
+state at tick 866. The short captures tested the recorder, not gameplay
+frame rates.
