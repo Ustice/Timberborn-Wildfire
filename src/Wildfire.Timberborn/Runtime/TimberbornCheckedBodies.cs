@@ -8,7 +8,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // A late mismatch may force a rebuild after thousands of successful reads.
     // Carry just this synchronous dispatch's checked prefix into the fallback.
     // A new scope, full audit or independent capture always starts empty.
-    private sealed class CheckedBodies
+    private sealed partial class CheckedBodies
     {
         private readonly int[] _order;
         private readonly TimberbornInventoryDeclarationCapture _declarations;
@@ -88,25 +88,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
 
         internal BodyCheck[] PreviousOrder => _bodies;
-        internal int Retained { get; private set; }
-        internal int Rechecked { get; private set; }
-#if WILDFIRE_STEP_MESSAGES
-        internal BindingChecks? WorkerRead => _joined ?? _priorBindings;
-#endif
-        internal int PairedPlants { get; private set; }
-        internal int CheckedTrees { get; private set; }
-        internal int ConfirmedNames { get; private set; }
-#if WILDFIRE_VERIFY_PROJECTION
-        internal int CheckedSimple { get; private set; }
-        internal int VerifiedFallbacks { get; private set; }
-#endif
+
+        // Only diagnostic builds supply these observers.
+        partial void CountConfirmedName(BindingMatch match);
+        partial void CountPlantPair();
+        partial void CountAlignedBody(bool retained);
 
         internal string? ConfirmName(BlockIdentity identity, string? name)
         {
             if (name is null || !identity.Ordinary ||
                 !identity.Entity.TryGetComponent<TemplateSpec>(out var template) ||
                 !TimberbornMaterialName.MatchesTemplate(name, template.TemplateName)) return null;
-            ConfirmedNames++;
+            CountConfirmedName(BindingMatch.None);
             return name;
         }
 
@@ -119,13 +112,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             {
                 if (!provider.MatchesLiveBody(check))
                     throw new InvalidOperationException("Parallel simple body differs from the complete native reading.");
-                CheckedSimple++;
             }
             else if (match != BindingMatch.None && !MatchesSerially(provider, check))
                 throw new InvalidOperationException("Parallel plant comparison differs from the complete native reading.");
 #endif
             if (match == BindingMatch.None && !MatchesSerially(provider, check)) return false;
-            ConfirmedNames++;
+            CountConfirmedName(match);
             return true;
         }
 
@@ -161,18 +153,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             if (refreshed is not null) _bodies = refreshed;
             int index = _order[_count++];
-            if (match == BindingMatch.StandingTree)
+            // Both readers already staged a matched standing tree.
+            if (match != BindingMatch.StandingTree)
             {
-                // Both readers matched. Keep the staged observation.
-                CheckedTrees++;
-                PairedPlants++;
-                return;
+                var check = _bodies[index];
+                var facts = check.Facts;
+                if (facts.Plant is not { } plant) return;
+                plant.ReadState(check.Entity, facts.Body, _declarations.Rows[index], check.Reason, Pairing);
             }
-            var check = _bodies[index];
-            var facts = check.Facts;
-            if (facts.Plant is not { } plant) return;
-            plant.ReadState(check.Entity, facts.Body, _declarations.Rows[index], check.Reason, Pairing);
-            PairedPlants++;
+            CountPlantPair();
         }
 
         internal void Discard()
@@ -185,11 +174,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
 #if !WILDFIRE_STREAM_PLANTS
             var match = _priorBindings?.Accepted(index) ?? BindingMatch.None;
-            if (MatchesBinding(provider, prior, match))
-            {
-                if (match == BindingMatch.StandingTree) CheckedTrees++;
-                return true;
-            }
+            if (MatchesBinding(provider, prior, match)) return true;
 #endif
             return prior.Identity.Matches(provider._entities, out var specId, this, prior.Facts.Body.SpecId) &&
                 provider.MatchesRetainedBody(prior, index, specId, rechecking: true);
@@ -202,7 +187,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (slot < 0) return null;
             var prior = _bodies[slot];
             if (!prior.Identity.Ordinary) return null;
-            if (prior.NativeIndex < _count)
+            bool retained = prior.NativeIndex < _count;
+            if (retained)
             {
                 // Already read during this dispatch, before a late mismatch.
                 if (_priorBindings is null || _priorBindings.Accepted(slot) == BindingMatch.None)
@@ -218,16 +204,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     VerifiedFallbacks++;
                 }
 #endif
-                Retained++;
             }
             else
             {
                 // A new tree can change membership without moving any older plants.
                 // Position is only a hint. Even a watched plant must still match.
                 if (!Recheck(provider, prior, slot)) return null;
-                Rechecked++;
             }
             _alignment.Confirm(index, slot);
+            CountAlignedBody(retained);
             return prior.MatchedAtCapture && prior.NativeIndex == index
                 ? prior : prior with { MatchedAtCapture = true, NativeIndex = index };
         }

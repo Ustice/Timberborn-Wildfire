@@ -6,6 +6,39 @@ namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornInitialWorldProjectionProvider
 {
+#if WILDFIRE_STEP_MESSAGES || WILDFIRE_VERIFY_PROJECTION
+    private sealed partial class CheckedBodies
+    {
+        internal BindingChecks? WorkerRead => _joined ?? _priorBindings;
+        internal int Retained { get; private set; }
+        internal int Rechecked { get; private set; }
+        internal int PairedPlants { get; private set; }
+        internal int CheckedTrees { get; private set; }
+        internal int ConfirmedNames { get; private set; }
+#if WILDFIRE_VERIFY_PROJECTION
+        internal int CheckedSimple { get; private set; }
+        internal int VerifiedFallbacks { get; private set; }
+#endif
+
+        partial void CountConfirmedName(BindingMatch match)
+        {
+            ConfirmedNames++;
+            if (match == BindingMatch.StandingTree) CheckedTrees++;
+#if WILDFIRE_VERIFY_PROJECTION
+            if (match == BindingMatch.Simple) CheckedSimple++;
+#endif
+        }
+
+        partial void CountPlantPair() => PairedPlants++;
+
+        partial void CountAlignedBody(bool retained)
+        {
+            if (retained) Retained++;
+            else Rechecked++;
+        }
+    }
+#endif
+
     // One trace per synchronous read, including its final check. No counters
     // survive on the provider where they could influence the next admission.
     private sealed class NativeCaptureTrace
