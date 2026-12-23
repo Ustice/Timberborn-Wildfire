@@ -186,6 +186,30 @@ frequent short skips unexplained. The older pair lacks population
 samples, so these independent comparisons cannot establish a change
 between releases.
 
+## Settled cell storage
+
+The .249 Mac candidate used the player assemblies from `80597600` with
+the .248 resources. A fresh recorder-only control and the candidate
+repeated the same day 452 opening. The population stayed at 92 adults,
+eight children and no bots on all 289 readings in each run. The first
+number in each pair is the control.
+
+| Speed | Native ticks/s | Added regular-to-scheduling median (ms) | Scheduled tick frames ≥25 ms out of 57 |
+| --- | ---: | ---: | ---: |
+| 1× | 1.683 / 1.683 | 10.24 | 2 / 39 |
+| 2× | 2.920 / 2.920 | 8.76 | 1 / 38 |
+| 3× | 4.177 / 4.176 | 8.25 | 2 / 31 |
+
+Against the archived .247 player on the same source, the median paired
+change in the scheduling span was −0.48 ms across the 171 complete
+scheduled windows. Their median change in peak Unity frame time was
+only −0.03 ms. A collection again coincided with the largest callback
+interval at native tick 180 (183.15 ms). Of 108 slow scheduled tick
+frames, 107 had no collection in the corresponding interval. This
+single comparison cannot establish a frame rate improvement from
+[storing the channels inline](../../../docs/reference/resident-air-and-profiling.md).
+Routine native capture remains a profiling priority.
+
 ## How often would a player notice a skip?
 
 The `pacing` entry at each speed in `frameWindows.control` and
