@@ -376,11 +376,16 @@ public sealed partial class TimberbornFireSystem : IDisposable, ITimberbornQaWor
     public void Dispose()
     {
         DisposeSimulator();
+        _ownedDispatch = null;
+        HostDispatch = null;
+        PrepareNativeInputs = null;
     }
 
     private void DisposeSimulator()
     {
-        if (_fireSimulator is IDisposable disposable)
+        // CreateOwned borrows the backend from its world session. A standalone
+        // system and the legacy factory path own their simulator directly.
+        if (_ownedDispatch is null && _fireSimulator is IDisposable disposable)
         {
             disposable.Dispose();
         }

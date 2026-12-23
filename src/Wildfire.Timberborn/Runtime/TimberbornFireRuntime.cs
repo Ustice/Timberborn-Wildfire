@@ -179,23 +179,18 @@ public sealed partial class TimberbornFireRuntime :
         _gpuIndirectRenderer = null;
         _explosiveInfrastructureHeatPulseSink?.Detach();
         _storedGoodContaminationPulseSink?.Detach();
-        _gpuFieldRenderer.Clear();
-        _playerFireAlerts.Clear();
-        _playerFireAlertCameraFocus.Clear();
-        _residents.ClearSmoke();
-        _ashSites.Clear();
-        _ashFieldService.Clear();
+        ClearPreparedWorldState();
         _taintedAshSoilPoisoningService.Clear();
         _ashWaterWashoutSummary = TimberbornAshWaterWashoutSummary.Empty;
         _dispatcher = null;
         _fireSystem = null;
-        _ashFieldSynchronizer.Clear();
         _initializingGrid = null;
         _bindings = null;
         _legacySession = null;
         _explosiveInfrastructureHeatPulseSink = null;
         _storedGoodContaminationPulseSink = null;
         _persistence.Reset();
+        _savedScorch = null;
         _savedFirePhase = null;
         _compatibilityReport = TimberbornCompatibilityReport.Placeholder;
         _compatibilityProbesRan = false;
@@ -351,8 +346,12 @@ public sealed partial class TimberbornFireRuntime :
         }
     }
 
+    // Failed preparation and world replacement both release live observations.
+    // Only replacing the world discards the original save and its side data.
     private void ClearPreparedWorldState()
     {
+        ClearFieldObservations();
+        _onGround = null;
         _gpuFieldRenderer.Clear();
         _playerFireAlerts.Clear();
         _playerFireAlertCameraFocus.Clear();

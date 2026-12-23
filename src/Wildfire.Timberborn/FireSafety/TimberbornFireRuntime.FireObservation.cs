@@ -13,6 +13,18 @@ public sealed partial class TimberbornFireRuntime
     private FireFieldObservation? _fireObservation;
     private ITimberbornCellFieldReader? _observedCellsReader;
     private ITimberbornTransportFieldReader? _observedTransportReader;
+
+    private void ClearFieldObservations()
+    {
+        _observedCellsReader = null;
+        _observedTransportReader = null;
+        _fireObservedSystem = null;
+        _fireObservedRevision = -1;
+        _fireObservation = null;
+        _ashGrowthField = null;
+        _ashGrowthObservation = null;
+    }
+
     internal long FireObservationRevision => _resources.FieldRevision;
     internal bool FireResponseEnabled => IsAutoDispatchEnabled() && !_resources.IsIndeterminate;
 
