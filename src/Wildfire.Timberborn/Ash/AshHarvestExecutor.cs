@@ -49,7 +49,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private int _cell;
     private Vector3 _target;
     private DeliveryRoute _route;
-    private bool _replan;
+    private bool _needsReturnRoute;
     private bool _restored;
     private bool _picking;
     public AshHarvestPhase Phase => _cycle.Phase;
@@ -140,39 +140,47 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
             _ownedWalk.RejectRoute();
             return ExecutorStatus.Running;
         }
-        if (_restored)
+        // Only this tick may resume a saved approach. A failed pickup can
+        // release the worker before we reach the walk below.
+        bool resume = _restored;
+        if (resume)
         {
             CompleteCargoLoad();
             _restored = false;
             _cargo.Validate();
             _ownedWalk.Stop();
-            _replan = true;
+            _needsReturnRoute = _cycle.HasCargo;
         }
         if (!_cycle.HasCargo && (!JobActive || !_field.Ready || !LiveDestination || !_runtime.IsAshAvailable(_cell, _cycle.Contamination)))
             return CancelBeforeReceipt();
         if (!_field.ObservationAvailable)
             return _cycle.HasCargo ? Hold("Wildfire.Ash.NoObservation") : CancelBeforeReceipt();
         _cycle.Advance(hours);
-        if (_cycle.HasCargo)
+        return _cycle.HasCargo ? Deliver(hours) : PickUp(hours, resume);
+    }
+
+    private ExecutorStatus Deliver(float hours)
+    {
+        if (!_needsReturnRoute && _cycle.WaitingForStorage) return ExecutorStatus.Running;
+        bool retry = Phase == AshHarvestPhase.HoldingForDeposit;
+        if (retry || _needsReturnRoute || !LiveDestination)
         {
-            if (!_replan && _cycle.WaitingForStorage) return ExecutorStatus.Running;
-            if (Phase == AshHarvestPhase.HoldingForDeposit || _replan || !LiveDestination)
+            _needsReturnRoute = false;
+            if (!PlanReturn())
             {
-                bool retried = Phase == AshHarvestPhase.HoldingForDeposit;
-                _replan = false;
-                if (!PlanReturn())
-                {
-                    if (retried || _needs.AnyNeedIsInCriticalState()) _recovery.Request(this);
-                    return Hold("Wildfire.Ash.Holding");
-                }
+                if (retry || _needs.AnyNeedIsInCriticalState()) _recovery.Request(this);
+                return Hold("Wildfire.Ash.Holding");
             }
-            return WalkAndDeposit(hours);
         }
-        if (_replan)
+        return WalkAndDeposit(hours);
+    }
+
+    private ExecutorStatus PickUp(float hours, bool resume)
+    {
+        if (resume && Phase == AshHarvestPhase.Approaching && !LaunchWalk(_target))
         {
-            _replan = false;
-            if (Phase == AshHarvestPhase.Approaching && !LaunchWalk(_target))
-            { DeferRoute(_cell); return CancelBeforeReceipt(); }
+            DeferRoute(_cell);
+            return CancelBeforeReceipt();
         }
         if (Phase is AshHarvestPhase.Harvesting or AshHarvestPhase.ReadyToCollect)
         {
@@ -210,8 +218,13 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
             if (receipt.Collected > 0)
                 UnityEngine.Debug.Log($"wildfire_ash_pickup cell={receipt.CellIndex} units={receipt.Collected} band={receipt.RequiredContamination}");
 #endif
-            _replan = receipt.Collected == 1;
-            if (receipt.Collected == 0) _ownedWalk.ReleasePause();
+            _needsReturnRoute = _cycle.HasCargo;
+            if (!_cycle.HasCargo)
+            {
+                // A receipt can end the restored job before its first tick.
+                _restored = false;
+                _ownedWalk.ReleasePause();
+            }
         };
         return true;
     }
