@@ -1424,9 +1424,13 @@ with the survey archive to reload the saved carrier before delivery.
 
 Run `bun scripts/qa/season/ash.ts GROVE capacity` on a disposable copy.
 The observer fills the flag with 20 fertile ash, shortens the shift, then
-reopens it. Check that the flag reports full through the break and refills
-one freed slot. Compare stock-1.png (ash only) with stock-5.png (mixed
-grades and berries). The last checkpoint adds test goods to check layout.
+reopens it. The ash amount and grade on each tile must match across the
+break. After the observer frees one slot, exactly one clean deposit must
+lose one unit and the flag must refill. Compare stock-1.png (ash only)
+with stock-5.png (mixed grades and berries). For the last checkpoint the
+observer pauses the clock, swaps two units for contaminated ash and adds
+three berries. The audit checks both grades in the ash output and all
+three berries in the regular output at the same fire step as stock-4.
 
 Run `bun scripts/qa/season/ash.ts GROVE mismatch` with the same parent
 to check hauling. The disposable flag starts with 20 contaminated ash,
