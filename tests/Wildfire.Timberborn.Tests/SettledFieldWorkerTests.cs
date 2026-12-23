@@ -29,6 +29,32 @@ public sealed class SettledFieldWorkerTests
         Assert.True(duration >= 0);
     }
 
+    [Fact]
+    public void AFailedLiveReadDrainsBothBindingRangesAndPreservesAllThreeFailures()
+    {
+        using var release = new ManualResetEventSlim();
+        var live = new InvalidOperationException("live");
+        var left = new ArgumentException("left");
+        var right = new ArgumentException("right");
+        int Range(Exception error)
+        {
+            Assert.True(release.Wait(TimeSpan.FromSeconds(5)));
+            throw error;
+        }
+
+        var failure = Assert.Throws<AggregateException>(() =>
+            SettledFieldWorker.ReadAlongside(() => Range(left), () =>
+                SettledFieldWorker.ReadAlongside(() => Range(right), () =>
+                {
+                    release.Set();
+                    throw live;
+                }, out _), out _));
+
+        var inner = Assert.IsType<AggregateException>(failure.InnerExceptions[0]);
+        Assert.Equal(new Exception[] { live, right }, inner.InnerExceptions);
+        Assert.Same(left, failure.InnerExceptions[1]);
+    }
+
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
