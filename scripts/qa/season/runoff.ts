@@ -19,6 +19,10 @@ const check = Bun.spawnSync(["python3", "-B", join(import.meta.dir, "runoff.py")
   { stdout: "inherit", stderr: "inherit" });
 if (!check.success) throw new Error("Unexpected native pools or ash state");
 await watchRecovery(previous, source, seal, "runoff", mode, 217, "runoff.py", probe => {
+  // The Dec 20 builders save predates the runoff experiment. Only this
+  // sealed input can start a new pair with a different player package.
+  const builders = "cf0652ee1ac63c4847d707d9f183086cd203d11f6e407b8cca6a07d89824d239";
+  if (!resume && seal === builders) return;
   if (checksum(join(previous, "player-package.json")) !== checksum(join(probe, "..", "player-package.json")))
     throw new Error("Use the same packaged build for the entire comparison");
 });

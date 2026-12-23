@@ -2,15 +2,41 @@
 from pathlib import Path
 import re
 import sys
+from typing import NamedTuple
 
 from ash_dawn import singletons
-from check import Reading, check_archive, check_package, digest, require
+from check import Reading, check_archive, check_package, digest, player_steps, require
+from player_receipt import check_build
 
 AREA = 128 * 128
 POOLS = (67 + 59 * 128, 67 + 60 * 128, 68 + 61 * 128)
 CELLS = tuple(i + AREA * 14 for i in POOLS)
 DOSES = (2, 1, 3)
 GRADES = (5, 0, 7)
+
+
+class Clock(NamedTuple):
+    tick: int
+    phase: int
+    time: int
+
+
+def check_clock(start, checkpoints, events):
+    # A game update advances 0.6 seconds toward a one-second fire interval.
+    # Use the remainder from the actual save, including mid-washout reloads.
+    interval, update = 10_000_000, 6_000_000
+    require(0 <= start.phase < interval, "Invalid initial fire phase")
+    for clock in checkpoints:
+        elapsed = (clock.time - start.time) * update + start.phase
+        require(clock.time >= start.time and divmod(elapsed, interval) == (clock.tick - start.tick, clock.phase),
+                "Fire clock drifted during washout")
+    if events is None:
+        return
+    expected = []
+    for tick in range(start.tick + 1, checkpoints[-1].tick + 1):
+        due = (tick - start.tick) * interval - start.phase
+        expected.append(((due + update - 1) // update, tick))
+    require(events == expected, "Missing, repeated or mistimed fire completion")
 
 
 def water(state, count):
@@ -51,10 +77,10 @@ def inspect(path, count):
         require(reading.air[i] >> 9 & 63 == n + 8 * g, "Wrong packed ash")
     levels = water(state, count)
     print(path.name, reading.tick, cursor, levels)
-    return reading.tick, cursor, levels
+    return Clock(reading.tick, reading.phase, reading.time), cursor, levels
 
 
-def audit(folder, source):
+def audit(folder, source, *, recorded=True):
     check_archive(folder)
     package = check_package(folder, "SeasonObserver")
     require(digest(source) == digest(folder / "copy" / (folder.name + ".timber")), "Input changed")
@@ -62,6 +88,8 @@ def audit(folder, source):
     require(mode in ("start", "resume"), "Unexpected trial")
     resume = mode == "resume"
     log = (folder / "game.log").read_text()
+    build, _ = check_build(folder, log)
+    require(recorded or build["mod"] == "0.1.0.137", "Missing player completion trace")
     require(not any(m in log for m in ("SEASON failed", "Exception:", "Shader error", "washout disabled")),
             "Native failure")
     receipts = re.findall(r"^RUNOFF count=(\d+) volume=(\S+)", log, re.M)
@@ -76,7 +104,9 @@ def audit(folder, source):
     if resume:
         stages.insert(0, first)
     stages.append(inspect(folder / "settled.timber", 6))
-    ticks = [t for t, _, _ in stages]
+    clocks = [clock for clock, _, _ in stages]
+    check_clock(first[0], clocks, player_steps(folder) if recorded else None)
+    ticks = [clock.tick for clock in clocks]
     require([t - ticks[0] for t in ticks] == [0, 1, 2, 7], "Interrupted washout sequence")
     require([cursor["LastDoseTick"] for _, cursor, _ in stages] == [ticks[0], ticks[0], ticks[2], ticks[2]],
             "Warning clock must only advance on contaminated doses")
@@ -92,13 +122,17 @@ if __name__ == "__main__":
         first, second = map(Path, sys.argv[2:])
         require((first / "runoff").read_text() == "start" and (second / "runoff").read_text() == "resume",
                 "Expected the original run and its reload")
-        package, stages = audit(first, first / "copy" / (first.name + ".timber"))
-        other, resumed = audit(second, first / "removed-2.timber")
+        # Neither .137 archive retains the event file. New runs require both.
+        recorded = any((folder / "player-dispatch.tsv").exists() for folder in (first, second))
+        package, stages = audit(first, first / "copy" / (first.name + ".timber"), recorded=recorded)
+        other, resumed = audit(second, first / "removed-2.timber", recorded=recorded)
+        if not recorded:
+            print("Historical comparison of saves only, no fire completion traces")
         require(package == other, "Player packages differ")
         require((first / "steam-build.json").read_bytes() == (second / "steam-build.json").read_bytes(),
                 "Game builds differ")
-        for (tick, cursor, water_a), (t, c, water_b) in zip(stages, resumed):
-            require((tick, cursor) == (t, c), "Changed washout timing or order")
+        for (clock, cursor, water_a), (other_clock, other_cursor, water_b) in zip(stages, resumed):
+            require((clock, cursor) == (other_clock, other_cursor), "Changed washout timing or order")
             require(all(abs(a - b) < 1e-5 for a, b in zip(water_a, water_b)), "Changed pollution after reload")
     else:
         audit(*map(Path, sys.argv[1:]))

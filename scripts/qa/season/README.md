@@ -1513,9 +1513,12 @@ different times after a reload.
 
 ### Save during runoff above another river
 
-Use the Iron Teeth Smoke Fan builders checkpoint on day 216 and the
-same packaged build with `WILDFIRE_QA_BRANCH=experimental` for the Steam
-build comparison. The check looks for three flooded tiles on level
+Use the Iron Teeth Smoke Fan builders checkpoint on day 216. The sealed
+December 20 save can start a new comparison on a later build. Other
+builders checkpoints require their original package. Keep the same player
+package and Steam build for both runoff runs. Set `WILDFIRE_QA_BRANCH=experimental`,
+`WILDFIRE_QA_PACKAGE` and `WILDFIRE_GROVE_SHADER_SHA256` for each run.
+The check looks for three flooded tiles on level
 14 with clean water on level 2 below them. The first two share a pool.
 The third is separate. Leave the pumps and builders running.
 
@@ -1528,7 +1531,10 @@ python3 -B scripts/qa/season/runoff.py compare START_FOLDER RESUME_FOLDER
 Only the first run adds ash. Save after the first contaminated dose,
 then follow a clean deposit and another contaminated dose. Compare
 the saved ash, native water in both layers, washout order, contamination
-volume and the number of new runoff warnings across reload.
+volume and the number of new runoff warnings across reload. The audit
+uses the saved fire interval remainder to check every completion against
+the expected game update. The original .137 pair retains only the saves
+and logs for this comparison, so it cannot verify individual callbacks.
 
 ### Demolish a flag before the gatherer returns
 
