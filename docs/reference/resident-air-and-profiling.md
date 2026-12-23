@@ -93,7 +93,7 @@ Both [Breeze's mapping](https://github.com/BM123499/timberborn-mods/blob/fbf7f42
 | 2 | 2.921 | 2.919 | 50.12 / 183.75 ms |
 | 3 | 4.174 | 4.176 | 50.30 / 34.94 ms |
 
-Similar throughput can coexist with long stalls. This pair cannot attribute the speed 2 peak to GPU synchronization or predict dense smoke cost.
+A [fresh .247 pair](../../scripts/qa/baseline/phase-cost.md#a-second-district-replay-with-population-checks) matched native throughput at all three speeds to three decimal places. The longest callback interval with Wildfire included a garbage collection in each pair. In .247, 109 other scheduled tick frames took at least 25 ms without a recorded collection in the corresponding interval. Measure routine capture work and allocation pressure separately. Neither pair isolates GPU wait time or predicts dense smoke cost.
 
 | Data | Consistency | Next measurement |
 |---|---|---|
@@ -104,7 +104,7 @@ Similar throughput can coexist with long stalls. This pair cannot attribute the 
 
 [GPU airflow](https://github.com/BM123499/timberborn-mods/blob/fbf7f426/Beaver_Breeze/src/BeaverBreeze/Gpu/GpuAirFlow.cs#L356-L405) bounds outstanding requests and joins several callbacks. A callback can finish after an error. Require all parts to succeed, match lengths, world and generation before publishing. Keep a single request in flight per observation set, drop old completions on reload, and test disposal and GPU failure. Never serialize the most recent asynchronous observation as authoritative state.
 
-**Next paired captures.** Use the same source, build, speed, display, population and recorder configuration for quiet, active fire, dense plume and aftermath windows. Record population and bots at both ends, compare shared native ticks, and label divergence after an incident. Keep frame-only runs separate from deep instrumentation. Compare p95, p99, peak, throughput, collection and main-thread wait against the existing phase trace. Never add a worker's overlapping duration to main-thread time.
+**Next paired captures.** Use the same source, build, speed, display, population and recorder configuration for quiet, active fire, dense plume and aftermath windows. The three-speed comparison now checks adult, child and bot counts at every tick. If an incident changes those counts, retain the first divergence and analyze the shared prefix separately. Keep frame-only runs separate from deep instrumentation. Compare p95, p99, peak, throughput, collection and main-thread wait against the existing phase trace. Never add a worker's overlapping duration to main-thread time.
 
 **Profiler pilot.** [Timber Profiler](https://github.com/BM123499/timberborn-mods/tree/fbf7f426/TimberProfiler) can complement the existing recorder with independent frame and managed method views. First measure its own overhead with identical dependencies on both sides. [Report comparison](https://github.com/BM123499/timberborn-mods/blob/fbf7f426/TimberProfiler/src/TimberProfiler/Core/ReportComparison.cs) warns about speed, population, capture mode and mod differences. Retain our strict source, assemblies, mod isolation, clock and audit checks. Add explicit population and mode checks before accepting external pairs. Evaluate session-scoped counters and worker timings through the [discovery contract](https://github.com/BM123499/timberborn-mods/blob/fbf7f426/TimberProfiler/kit/PerfKit.cs) only after agreement on a compatible interface. Managed method totals cannot measure all rendering and native work.
 

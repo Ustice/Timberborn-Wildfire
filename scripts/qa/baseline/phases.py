@@ -7,6 +7,8 @@ from statistics import median
 from compare import compare_local, intervals, require
 from frame_windows import build_comparison, paired_sweep, read as read_windows
 
+TIMINGS = ("total", "before", "regularToLate", "lateToScheduling", "after", "regularToScheduling", "buckets")
+
 
 def measure(trace, stamps):
     header, *rows = trace.splitlines()
@@ -34,7 +36,8 @@ def measure(trace, stamps):
         require(0 < native <= end - start + tolerance and schedule - regular <= native + tolerance,
                 "Native bucket duration does not enclose the singleton pass")
 
-        result.append(dict(speed=1 + frame.first // 96, due=bool(frame.opportunities), total=frame.ms,
+        result.append(dict(speed=1 + frame.first // 96, due=bool(frame.opportunities),
+                           collections=frame.collections, total=frame.ms,
                            before=ms(regular - start), regularToLate=ms(late - regular),
                            lateToScheduling=ms(schedule - late), after=ms(end - schedule),
                            regularToScheduling=ms(schedule - regular), buckets=ms(native)))
@@ -51,8 +54,25 @@ def differences(control, wildfire):
     # Both traces must have exactly one sample per native tick, in order.
     require(len(control) == len(wildfire) == 288, "Expected complete speed sweeps")
     return [dict(speed=a["speed"], due=a["due"], **{
-        key: b[key] - a[key] for key in a if key not in ("speed", "due")
+        key: b[key] - a[key] for key in TIMINGS
     }) for a, b in zip(control, wildfire)]
+
+
+def peak_ticks(control, wildfire):
+    """Compare each side's slowest tick interval with the very same tick on the other side."""
+    def reading(row):
+        return dict(totalMs=round(row["total"], 3), regularToSchedulingMs=round(row["regularToScheduling"], 3),
+                    collections=row["collections"])
+
+    result = []
+    for speed in (1, 2, 3):
+        indices = [i for i, row in enumerate(control) if row["speed"] == speed]
+        control_peak = max(indices, key=lambda i: control[i]["total"])
+        wildfire_peak = max(indices, key=lambda i: wildfire[i]["total"])
+        for i in sorted({control_peak, wildfire_peak}):
+            result.append(dict(speed=speed, tick=i + 1, due=control[i]["due"],
+                               control=reading(control[i]), wildfire=reading(wildfire[i])))
+    return result
 
 
 def summarize(rows):
@@ -60,8 +80,7 @@ def summarize(rows):
     for speed in (1, 2, 3):
         for due in (False, True):
             group = [r for r in rows if r["speed"] == speed and r["due"] == due]
-            medians = {key: round(median(r[key] for r in group), 3) for key in group[0]
-                       if key not in ("speed", "due")}
+            medians = {key: round(median(r[key] for r in group), 3) for key in TIMINGS}
             result.append(dict(speed=speed, due=due, count=len(group), mediansMs=medians))
     return result
 
@@ -75,7 +94,8 @@ if __name__ == "__main__":
     summary = compare_local(args.control, args.wildfire)
     a, b = read(args.control), read(args.wildfire)
     deltas = differences(a, b)
-    summary["phases"] = dict(control=summarize(a), wildfire=summarize(b), paired=summarize(deltas))
+    summary["phases"] = dict(control=summarize(a), wildfire=summarize(b), paired=summarize(deltas),
+                             peakTicks=peak_ticks(a, b))
     windows = paired_sweep(args.control, args.wildfire, deltas)
     if windows is not None:
         summary["frameWindows"] = windows

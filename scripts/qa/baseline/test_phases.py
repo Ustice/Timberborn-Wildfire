@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from compare import compare_local
-from phases import differences, measure, summarize
+from phases import differences, measure, peak_ticks, summarize
 
 
 class PhaseTests(unittest.TestCase):
@@ -19,10 +19,32 @@ class PhaseTests(unittest.TestCase):
 
     def test_anchors_the_singleton_pass_to_its_enclosing_frame(self):
         rows = measure(self.trace, "\n".join(self.samples))
-        self.assertEqual(rows[0], dict(speed=1, due=False, before=4, regularToLate=3,
+        self.assertEqual(rows[0], dict(speed=1, due=False, collections=0, before=4, regularToLate=3,
                                        lateToScheduling=10, after=13, regularToScheduling=13, total=30, buckets=15))
         self.assertEqual([sum(x["due"] for x in rows if x["speed"] == speed) for speed in range(1, 4)],
                          [57, 58, 57])
+
+    def test_each_peak_keeps_both_readings_at_the_same_tick(self):
+        control = measure(self.trace, "\n".join(self.samples))
+        mod = [row.copy() for row in control]
+        control[95].update(total=75, collections=1)
+        mod[1].update(total=100, regularToScheduling=90, collections=2)
+        peaks = peak_ticks(control, mod)
+        self.assertEqual([row["tick"] for row in peaks], [2, 96, 97, 193])
+        self.assertEqual(peaks[1]["control"]["collections"], 1)
+        self.assertEqual(peaks[1]["wildfire"]["collections"], 0)
+        self.assertEqual(peaks[0], dict(speed=1, tick=2, due=True,
+            control=dict(totalMs=30, regularToSchedulingMs=13, collections=0),
+            wildfire=dict(totalMs=100, regularToSchedulingMs=90, collections=2)))
+        self.assertNotIn("collections", summarize(differences(control, mod))[0]["mediansMs"])
+
+    def test_collection_between_ticks_is_not_charged_to_the_next_tick(self):
+        rows = self.trace.splitlines()
+        for i in range(2, len(rows)):
+            rows[i] = rows[i].rsplit("\t", 1)[0] + "\t" + ("1" if i == 2 else "2")
+        ticks = measure("\n".join(rows), "\n".join(self.samples))
+        self.assertEqual(sum(row["collections"] for row in ticks), 1)
+        self.assertEqual(ticks[0]["collections"], 1)
 
     def test_rejects_stamps_from_another_frame_or_callback_order(self):
         for wrong in ("1 2 15 31", "1 11 16 41", "1 11 16 15", "1 15 12 16", "2 11 12 13"):

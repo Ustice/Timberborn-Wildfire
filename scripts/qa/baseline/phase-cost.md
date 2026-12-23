@@ -19,6 +19,12 @@ Each `fromMs` starts a one-millisecond interval. For example, 7 includes
 The four counts say whether a frame reached 25 ms only in the control,
 only with Wildfire, in both runs or in neither.
 
+For each speed, `phases.peakTicks` selects each run's longest callback
+interval containing a tick, breaking ties at the first occurrence. It
+shows both runs at the selected tick, once if they coincide. The
+collection count covers that interval. Use the overall peak and Unity
+windows as well, since long frames can fall between ticks.
+
 ## Fresh Plains before ignition
 
 Three downloaded Mac builds ran on the same Easy Folktails opening with
@@ -147,6 +153,38 @@ included a collection. The player build records no layout labels, so
 this comparison identifies steps to investigate. It cannot attribute
 each long interval to a rebuild. Even on the 121 reused steps, reading
 native bodies took a median 4.46 ms inside capture.
+
+## A second district replay with population checks
+
+The public Mac .247 kit and a fresh recorder-only control repeated the
+quiet day 452 opening on the same game build and display settings.
+All 289 observations on each side recorded 92 adults, eight children
+and zero bots. Both ran 96 native ticks at each speed. Each pair of
+numbers below lists the control first. The added time is the median
+paired difference from the regular callback to scheduling on fire steps.
+
+| Speed | Native ticks/s, both | Callback p99 (ms) | Callback peak (ms) | Added time (ms) | Scheduled tick frames ≥25 ms out of 57 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1× | 1.683 | 25.49 / 33.41 | 77.75 / 111.42 | 10.77 | 1 / 42 |
+| 2× | 2.921 | 25.12 / 34.12 | 53.33 / 200.22 | 9.37 | 0 / 38 |
+| 3× | 4.174 | 25.34 / 26.93 | 57.31 / 34.38 | 8.55 | 2 / 30 |
+
+The 200.22 ms callback interval at tick 180 included one collection.
+The regular-to-scheduling span was 179.13 ms, compared with 0.18 ms
+in the control. Unity measured 183.27 ms on that tick frame. In the
+older .233 pair the single collection coincided with the peak at
+tick 177 instead. Neither control recorded a collection. These
+observations cannot separate collection time from other work.
+
+Of the 110 slow scheduled tick frames in .247, 109 had no collection
+in the corresponding tick interval. Using the same diagnostic labels
+and exclusions as above, all 16 rebuild positions and 72 of 121 reuse
+positions reached 25 ms. Only one reuse position had a callback span
+of at least 20 ms. Measure routine native capture costs alongside
+allocation pressure. Fixing the largest stall alone would leave the
+frequent short skips unexplained. The older pair lacks population
+samples, so these independent comparisons cannot establish a change
+between releases.
 
 ## How often would a player notice a skip?
 
