@@ -5,7 +5,7 @@ import re
 import sys
 
 from ash import check_settling, field
-from check import Reading, check_archive, check_package, digest, require
+from check import Reading, check_archive, check_package, digest, player_steps, require
 from deck import at, world
 
 
@@ -88,5 +88,60 @@ def audit(folder, source):
     require((folder/"observed.timber").exists(), "Missing follow-up save")
 
 
+def timeline(folder):
+    start, end = (Reading(folder / f"{name}.timber", 128).tick for name in ("opening", "observed"))
+    ticks = [tick for _, tick in player_steps(folder)]
+    require(ticks[:end - start] == list(range(start + 1, end + 1)), "Missing fire steps in gatherer replay")
+    changes = []
+    for line in (folder / "game.log").read_text().splitlines():
+        if not line.startswith("ASH_TEAM step="):
+            continue
+        match = re.fullmatch(r"ASH_TEAM step=(\d+) worker=(\S+) phase=(\w+) cell=(\d+)", line)
+        require(match, "Malformed gatherer observation")
+        step, worker, phase, cell = match.groups()
+        tick = start + int(step)
+        require(tick <= end, "Gatherer observation outside the saved interval")
+        changes.append((tick, worker, phase, int(cell)))
+    return start, end, changes
+
+
+def compare_trips(original, restart, saved_jobs):
+    begin, end, before = original
+    loaded, finish, after = restart
+    require(begin < loaded < end < finish, "Expected an overlapping restart")
+
+    # The first sample after load repeats the saved state. At the other
+    # boundary Checkpoint finishes the tick after the observer sampled it.
+    # Compare ordered changes per worker between these two boundaries.
+    def interior(rows):
+        return sorted((row for row in rows if loaded < row[0] < end), key=lambda row: row[1])
+
+    expected = interior(before)
+    require(any(row[2] == "Returning" for row in expected), "No paid pickup in the shared interval")
+    require(expected == interior(after), "Different gatherer trips between checkpoints")
+
+    # Use the actual final save for the last tick, including any worker
+    # who arrived after the last observation but before serialization.
+    active = {worker: (phase, cell) for tick, worker, phase, cell in after if tick <= end}
+    require({k: v for k, v in active.items() if v[0] != "Idle"} == saved_jobs, "Different final gatherer jobs")
+    return len(expected), end - loaded - 1
+
+
+def compare(pair, restart, source):
+    mode = (restart / "collect-ash").read_text()
+    require((pair / "collect-ash").read_text() == "pair" and mode in ("pair-outbound", "pair-pending"),
+            "Expected a two-flag run and its restart")
+    audit(pair, source)
+    audit(restart, pair / (mode.removeprefix("pair-") + ".timber"))
+    _, trips = accounts(world(pair / "observed.timber")[1])
+    phases = ("Idle", "Approaching", "Harvesting", "ReadyToCollect", "Returning", "HoldingForDeposit")
+    jobs = {worker: (phases[job["Phase"]], job["Cell"]) for worker, (job, _, _) in trips.items()}
+    changes, steps = compare_trips(timeline(pair), timeline(restart), jobs)
+    print(f"Matched {changes} gatherer transitions over {steps} interior steps. Active jobs at the boundary: {len(jobs)}")
+
+
 if __name__ == "__main__":
-    audit(*map(Path, sys.argv[1:]))
+    if sys.argv[1] == "compare":
+        compare(*map(Path, sys.argv[2:]))
+    else:
+        audit(*map(Path, sys.argv[1:]))

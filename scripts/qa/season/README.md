@@ -1447,6 +1447,15 @@ loss from the field against native hands and inventory. Reload each
 checkpoint with the pair archive ID and `pair-outbound` or `pair-pending`
 on the same package.
 
+For a strict comparison, use the two trial folders and the original
+grove save. The check follows each worker over the shared fire steps.
+A checkpoint can finish a native tick after the last observer sample.
+For that boundary the original save supplies the final phase and cell.
+
+```sh
+python3 -B scripts/qa/season/ash_team.py compare PAIR_FOLDER RESTART_FOLDER GROVE_FOLDER/end.timber
+```
+
 ### Save while ash is due to decay
 
 Use the pinned Iron Teeth day 220 checkpoint from the marked plots trial

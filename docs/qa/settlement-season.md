@@ -5373,6 +5373,30 @@ Field, inventory and carried ash totaled 41 at every checkpoint.
 The observer sets the marks directly. This trial exercises job
 selection and persistence, leaving brush input to the tool tests.
 
+### December 22 · Two gatherers at different stages of pickup
+
+In the [two-flag replay](../../scripts/qa/season/README.md#find-and-collect-ash-at-the-gatherer-flag)
+on Mac .222, we saved the Iron Teeth settlement at step 15. One worker was
+walking to a deposit and another was waiting for the simulator to confirm
+pickup. Both had empty hands and a reserved space. On reload each
+received exactly one unit, at steps 1 and 5. The same workers in the
+uninterrupted run received them at 16 and 20.
+
+The restart matched 16 phase changes by worker, cell and fire step
+across the next 80 steps. At the last shared step the original observer
+still showed a worker approaching. Finishing the tick for the save put
+that worker in Harvesting at the same site as the restart. The original
+ended with 37 units on the ground and four stored. The restart ran 15
+steps farther and ended with 36 on the ground, four stored and one in
+transit. Neither flag reported an idle warning on a trip.
+
+In both runs a farmer planted at (67, 52, 16) while a gatherer worked
+there. Both executors occupied that tile at fire ticks 1490 and 1491.
+The gatherer stopped without a pickup. Both final saves had a new
+growing kohlrabi with one clean unit still underneath. This differs from
+[the earlier single-flag run](#harvesting-the-groves-own-ash) where the
+gatherer removed the unit before planting.
+
 ### December 22 · Full Gatherer Flag and diagnostic ash counts
 
 Use the Iron Teeth day 218 [capacity replay](../../scripts/qa/season/ash_capacity.py)
