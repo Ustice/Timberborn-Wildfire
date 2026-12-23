@@ -291,15 +291,52 @@ internal sealed partial class BucketWalkBench
 
     // Round-trip only the executor. Keep the live pond, inventory and
     // native manager so a pending intake request settles on its original owner.
-    private void RestoreAtBank(bool workerFirst)
+    private void ReloadExecutor()
     {
         var record = new SerializedEntity(owner.EntityId, "Bucket");
         actor.Save(new EntitySaver(record));
         actor.Load(new EntityLoader(record));
         actor.PostInitializeEntity();
+    }
+
+    private void RestoreAtBank(bool workerFirst)
+    {
+        ReloadExecutor();
         Require(actor.Rejoining && actor.PendingIntake != null && actor.ReturnAssigned,
             "Lost pending shore pickup on load");
         if (workerFirst) Fetch();
+    }
+
+    private static void ResumeBeforeWorkerTick()
+    {
+        using var pond = new WaterBench(.5f, 0);
+        using var worker = new BucketWalkBench(backup: true, pond: pond);
+        var runner = worker.actor;
+        worker.ReachSupply();
+        pond.CompleteDemand();
+        Require(runner.Phase == BorrowedDutyPhase.AwaitingCredit && worker.bucket.IsEmpty, "No pending demand");
+
+        float hours = runner.ElapsedHours;
+        worker.RestoreAtBank(workerFirst: false);
+        Require(!runner.TryPrepareWaterApplication(out _, out _) && runner.Rejoining, "Fire took the bank plan");
+        pond.CompleteDemand();
+        Require(!runner.Rejoining && runner.Phase == BorrowedDutyPhase.ApproachingFire &&
+            runner.ElapsedHours == hours && worker.bucket.AmountInStock("Water") == 1 &&
+            Mathf.Approximately(pond.RemainingWater, .3f), "Credit failed to resume the saved pickup");
+
+        worker.ReachFire(1);
+        hours = runner.ElapsedHours;
+        worker.ReloadExecutor();
+        pond.CompleteDemand();
+        Require(runner.Rejoining && runner.PendingIntake == null && runner.ReturnAssigned, "Water took the fire plan");
+        Require(runner.TryPrepareWaterApplication(out var input, out var commit) &&
+            input.CellIndex == worker.fire && input.AddWater == 3 && !runner.Rejoining &&
+            runner.ElapsedHours == hours && worker.bucket.AmountInStock("Water") == 1, "Lost the saved throw");
+        commit();
+        Require(runner.Phase == BorrowedDutyPhase.Returning && worker.bucket.IsEmpty && !runner.ReturnAssigned &&
+            !runner.TryPrepareWaterApplication(out _, out _) && Mathf.Approximately(pond.RemainingWater, .3f) &&
+            worker.tank.AmountInStock("Water") == 16, "Repeated or misdirected payment");
+        Debug.Log("BENCH resumed shore credit and throw before worker ticks, one bucket spent");
     }
 
     // Arrival and payment happen on different clocks. Displace a volunteer
@@ -415,6 +452,7 @@ internal sealed partial class BucketWalkBench
         string loaded = Path.Combine(directory, "tank-bucket.json");
         if (phase == "save")
         {
+            ResumeBeforeWorkerTick();
             LeaveBankBeforeCredit();
             LeaveFireBeforeThrow();
             Debug.Log("BENCH displacement before intake or throw preserved the pond or a full bucket for return");
