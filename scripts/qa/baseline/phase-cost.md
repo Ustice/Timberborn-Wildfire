@@ -120,6 +120,34 @@ all 25 local stock plans matched complete rebuilds and 145 field
 publications passed. Steps without stock changes still spend several
 milliseconds reading the settlement. Measure frame pacing separately.
 
+## Which steps take longest in the same district?
+
+The downloaded Mac .233 kit and a fresh recorder-only control each ran
+288 ticks from the same day 452 save on Experimental 1.1.2.9, at
+1920×1080 with VSync. At 1×, 2× and 3× the median paired increase from
+the regular callback to scheduling was 10.64, 9.28 and 8.48 ms on fire
+steps and at most 0.04 ms between steps. In 133 of 171 scheduled windows
+a frame reached 25 ms with Wildfire, compared with 33 in the control.
+On the tick frame itself the counts were 129 and 6.
+
+A separate normal-speed diagnostic replay of the same source recorded
+the material layout decision on 144 fire steps. Match by fire step
+number to the downloaded kit, skipping the first six steps and the
+speed transition. Both earlier .130 diagnostic runs gave the same
+layout decisions. Individual changes to settlement members varied.
+
+| Layout in the diagnostic replay | Steps | Median callback span in .233 | Spans ≥20 ms | Median native capture in diagnostic | Median planning in diagnostic |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reused | 121 | 9.20 ms | 1 | 5.12 ms | <0.01 ms |
+| Rebuilt | 16 | 27.13 ms | 15 | 8.53 ms | 5.88 ms |
+
+The 16 rebuilds followed eight membership changes, four harvest changes
+and four inventory changes. One of the corresponding .233 intervals
+included a collection. The player build records no layout labels, so
+this comparison identifies steps to investigate. It cannot attribute
+each long interval to a rebuild. Even on the 121 reused steps, reading
+native bodies took a median 4.46 ms inside capture.
+
 ## How often would a player notice a skip?
 
 The `pacing` entry at each speed in `frameWindows.control` and
