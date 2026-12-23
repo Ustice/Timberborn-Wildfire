@@ -1,3 +1,5 @@
+using static Wildfire.Timberborn.Qa.QaFieldText;
+
 namespace Wildfire.Timberborn.Qa;
 
 // Stable single-line format read by the file client and archived player logs.
@@ -401,25 +403,10 @@ internal static class QaCommandText
             $"message={TimberbornLog.FormatToken(result.Message)}";
     }
 
-    private static string FormatNumber(int? value)
-    {
-        return value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "placeholder";
-    }
-
-    private static string FormatNumber(uint? value)
-    {
-        return value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "placeholder";
-    }
-
     private static string FormatFraction(uint? numerator, uint? denominator)
     {
         return numerator.HasValue && denominator.HasValue
             ? $"{FormatNumber(numerator)}/{FormatNumber(denominator)}"
             : "placeholder";
-    }
-
-    private static string FormatFloat(float? value)
-    {
-        return value?.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) ?? "placeholder";
     }
 }

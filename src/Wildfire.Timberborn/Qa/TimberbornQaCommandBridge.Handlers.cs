@@ -1,3 +1,5 @@
+using static Wildfire.Timberborn.Qa.QaFieldText;
+
 namespace Wildfire.Timberborn.Qa;
 
 public sealed partial class TimberbornQaCommandBridge
@@ -106,78 +108,18 @@ public sealed partial class TimberbornQaCommandBridge
                 KnownCommands);
         }
 
-        TimberbornQaInventoryAdjustmentResult adjustmentResult =
-            inventoryAdjuster.AdjustInventory(profile);
-        TimberbornQaCommandState state = _stateProvider.GetState();
-
+        var result = inventoryAdjuster.AdjustInventory(profile);
         return TimberbornQaCommandResult.CreateSuccess(
-            QaAdjustInventoryCommand,
-            state,
-            KnownCommands,
-            "adjusted_inventory_" +
-            $"profile={adjustmentResult.Profile}_" +
-            $"targets_scanned={adjustmentResult.TargetsScanned}_" +
-            $"targets_adjusted={adjustmentResult.TargetsAdjusted}_" +
-            $"explosives_added={adjustmentResult.ExplosivesAdded}_" +
-            $"badwater_added={adjustmentResult.BadwaterAdded}_" +
-            $"fertile_ash_added={adjustmentResult.FertileAshAdded}_" +
-            $"logs_added={adjustmentResult.LogsAdded}");
+            QaAdjustInventoryCommand, _stateProvider.GetState(), KnownCommands, QaStimulusText.Reply(result));
     }
 
     private TimberbornQaCommandResult ExecuteQaDeltaStimulus(
         ITimberbornQaDeltaStimulus deltaStimulus, string? selector)
     {
         string targetSelector = selector ?? TimberbornQaFieldTargetSelectors.Default;
-        TimberbornQaDeltaStimulusResult stimulusResult = deltaStimulus.QueueDeltaStimulus(targetSelector);
-        TimberbornQaCommandState state = _stateProvider.GetState();
-
+        var result = deltaStimulus.QueueDeltaStimulus(targetSelector);
         return TimberbornQaCommandResult.CreateSuccess(
-            QaDeltaStimulusCommand,
-            state,
-            KnownCommands,
-            "queued_imported_field_stimulus_" +
-            $"target_selector={stimulusResult.TargetSelector}_" +
-            $"target_material={stimulusResult.MaterialClass}_" +
-            $"companion_target_id={stimulusResult.CompanionTargetId}_" +
-            $"target_index={stimulusResult.CellIndex}_" +
-            $"target_x={stimulusResult.X}_" +
-            $"target_y={stimulusResult.Y}_" +
-            $"target_z={stimulusResult.Z}_" +
-            $"initial_cell={stimulusResult.InitialCell}_" +
-            $"set_heat={stimulusResult.SetHeat}_" +
-            $"set_ash={FormatNumber(stimulusResult.SetAsh)}_" +
-            $"set_ash_contamination={FormatNumber(stimulusResult.SetAshContamination)}_" +
-            $"queued_heat_changes={stimulusResult.QueuedHeatChangeCount}_" +
-            $"queued_ash_changes={FormatNumber(stimulusResult.QueuedAshChangeCount)}_" +
-            $"set_smoke={FormatNumber(stimulusResult.SetSmoke)}_" +
-            $"set_smoke_contamination={FormatNumber(stimulusResult.SetSmokeContamination)}_" +
-            $"queued_smoke_changes={FormatNumber(stimulusResult.QueuedSmokeChangeCount)}_" +
-            $"burn_damage_target_key={TimberbornLog.FormatToken(stimulusResult.BurnDamageTargetKey)}_" +
-            $"burn_damage_spec_id={TimberbornLog.FormatToken(stimulusResult.BurnDamageSpecId)}_" +
-            $"burn_damage_target_kind={TimberbornLog.FormatToken(stimulusResult.BurnDamageTargetKind?.ToString())}_" +
-            $"burn_damage_remaining_capacity={FormatNumber(stimulusResult.BurnDamageRemainingCapacity)}_" +
-            $"burn_damage_probe_fuel={FormatNumber(stimulusResult.BurnDamageProbeFuel)}_" +
-            $"burn_damage_spend_fuel={FormatNumber(stimulusResult.BurnDamageSpendFuel)}_" +
-            $"direct_target_kind={TimberbornLog.FormatToken(stimulusResult.DirectTargetKind)}_" +
-            $"direct_target_stable_id={TimberbornLog.FormatToken(stimulusResult.DirectTargetStableId)}_" +
-            $"direct_target_scanned_cells={FormatNumber(stimulusResult.DirectTargetScannedCellCount)}_" +
-            $"target_source={TimberbornLog.FormatToken(stimulusResult.TargetSource)}_" +
-            $"registered_burn_damage_targets={FormatNumber(stimulusResult.RegisteredBurnDamageTargetCount)}_" +
-            $"registered_crop_burn_targets={FormatNumber(stimulusResult.RegisteredCropBurnTargetCount)}_" +
-            $"registered_crop_burn_owned_cells={FormatNumber(stimulusResult.RegisteredCropBurnOwnedCellCount)}_" +
-            $"sustained_heat_set_cell={FormatNumber(stimulusResult.SustainedHeatSetCell)}_" +
-            $"sustained_heat_requested_cycles={FormatNumber(stimulusResult.SustainedHeatRequestedCycleCount)}_" +
-            $"sustained_heat_completed_cycles={FormatNumber(stimulusResult.SustainedHeatCompletedCycleCount)}_" +
-            $"sustained_heat_remaining_cycles={FormatNumber(stimulusResult.SustainedHeatRemainingCycleCount)}_" +
-            $"sustained_heat_queued_cycle={FormatNumber(stimulusResult.SustainedHeatQueuedCycleNumber)}_" +
-            $"beaver_exposure_target_beaver_id={TimberbornLog.FormatToken(stimulusResult.BeaverExposureTargetBeaverId)}_" +
-            $"beaver_exposure_target_beaver_x={FormatNumber(stimulusResult.BeaverExposureTargetBeaverX)}_" +
-            $"beaver_exposure_target_beaver_y={FormatNumber(stimulusResult.BeaverExposureTargetBeaverY)}_" +
-            $"beaver_exposure_target_beaver_z={FormatNumber(stimulusResult.BeaverExposureTargetBeaverZ)}_" +
-            $"beaver_exposure_target_candidate_cells={FormatNumber(stimulusResult.BeaverExposureTargetCandidateCells)}_" +
-            $"beaver_exposure_target_sampled_beavers={FormatNumber(stimulusResult.BeaverExposureTargetSampledBeavers)}_" +
-            $"beaver_exposure_target_skipped_no_position_api={FormatNumber(stimulusResult.BeaverExposureTargetSkippedNoPositionApi)}_" +
-            $"beaver_exposure_target_skipped_bounded_sampling={FormatNumber(stimulusResult.BeaverExposureTargetSkippedBoundedSampling)}");
+            QaDeltaStimulusCommand, _stateProvider.GetState(), KnownCommands, QaStimulusText.Reply(result));
     }
 
     private TimberbornQaCommandResult ExecuteQaStoredMaterialStimulus(
@@ -192,81 +134,26 @@ public sealed partial class TimberbornQaCommandBridge
                 KnownCommands);
         }
 
-        TimberbornQaStoredMaterialStimulusResult stimulusResult =
-            storedMaterialStimulus.QueueStoredMaterialStimulus(target);
-        TimberbornQaCommandState state = _stateProvider.GetState();
-        TimberbornQaStoredMaterialStimulusQueuedTarget? primaryTarget = stimulusResult.Targets.FirstOrDefault();
-
+        var result = storedMaterialStimulus.QueueStoredMaterialStimulus(target);
         return TimberbornQaCommandResult.CreateSuccess(
-            QaStoredMaterialStimulusCommand,
-            state,
-            KnownCommands,
-            "queued_stored_material_stimulus_" +
-            $"target={stimulusResult.Target}_" +
-            $"target_count={stimulusResult.Targets.Count}_" +
-            $"target_key={TimberbornLog.FormatToken(primaryTarget?.TargetKey)}_" +
-            $"target_spec_id={TimberbornLog.FormatToken(primaryTarget?.TargetSpecId)}_" +
-            $"target_good_id={TimberbornLog.FormatToken(primaryTarget?.GoodId)}_" +
-            $"target_stock_before={FormatNumber(primaryTarget?.StockBefore)}_" +
-            $"target_index={FormatNumber(primaryTarget?.CellIndex)}_" +
-            $"target_x={FormatNumber(primaryTarget?.X)}_" +
-            $"target_y={FormatNumber(primaryTarget?.Y)}_" +
-            $"target_z={FormatNumber(primaryTarget?.Z)}_" +
-            $"target_keys={TimberbornLog.FormatToken(string.Join("|", stimulusResult.Targets.Select(static item => item.TargetKey).Distinct(StringComparer.Ordinal)))}_" +
-            $"target_good_ids={TimberbornLog.FormatToken(string.Join("|", stimulusResult.Targets.Select(static item => item.GoodId).Distinct(StringComparer.Ordinal)))}_" +
-            $"set_heat={stimulusResult.SetHeat}_" +
-            $"queued_heat_changes={stimulusResult.QueuedHeatChangeCount}");
+            QaStoredMaterialStimulusCommand, _stateProvider.GetState(), KnownCommands, QaStimulusText.Reply(result));
     }
 
     private TimberbornQaCommandResult ExecuteQaBuildingBurnoutStimulus(
         ITimberbornQaBuildingBurnoutStimulus buildingBurnoutStimulus)
     {
-        TimberbornQaBuildingBurnoutStimulusResult stimulusResult =
-            buildingBurnoutStimulus.QueueBuildingBurnoutStimulus();
-        TimberbornQaCommandState state = _stateProvider.GetState();
-
+        var result = buildingBurnoutStimulus.QueueBuildingBurnoutStimulus();
         return TimberbornQaCommandResult.CreateSuccess(
-            QaBuildingBurnoutStimulusCommand,
-            state,
-            KnownCommands,
-            "queued_building_burnout_stimulus_" +
-            $"target_index={stimulusResult.CellIndex}_" +
-            $"target_x={stimulusResult.X}_" +
-            $"target_y={stimulusResult.Y}_" +
-            $"target_z={stimulusResult.Z}_" +
-            $"scanned_cells={stimulusResult.ScannedCellCount}_" +
-            $"set_heat={stimulusResult.SetHeat}_" +
-            $"set_fuel={stimulusResult.SetFuel}_" +
-            $"queued_field_changes={stimulusResult.QueuedFieldChangeCount}");
+            QaBuildingBurnoutStimulusCommand, _stateProvider.GetState(), KnownCommands, QaStimulusText.Reply(result));
     }
 
     private TimberbornQaCommandResult ExecuteQaWaterSuppressionStimulus(
         ITimberbornQaWaterSuppressionStimulus waterSuppressionStimulus, string? selector)
     {
         string targetSelector = selector ?? TimberbornQaFieldTargetSelectors.Default;
-        TimberbornQaWaterSuppressionStimulusResult stimulusResult =
-            waterSuppressionStimulus.QueueWaterSuppressionStimulus(targetSelector);
-        TimberbornQaCommandState state = _stateProvider.GetState();
-
+        var result = waterSuppressionStimulus.QueueWaterSuppressionStimulus(targetSelector);
         return TimberbornQaCommandResult.CreateSuccess(
-            QaWaterSuppressionStimulusCommand,
-            state,
-            KnownCommands,
-            "queued_water_suppression_stimulus_" +
-            $"target_selector={stimulusResult.TargetSelector}_" +
-            $"target_index={stimulusResult.CellIndex}_" +
-            $"target_x={stimulusResult.X}_" +
-            $"target_y={stimulusResult.Y}_" +
-            $"target_z={stimulusResult.Z}_" +
-            $"target_material={stimulusResult.MaterialClass}_" +
-            $"companion_target_id={stimulusResult.CompanionTargetId}_" +
-            $"target_soil_contamination={stimulusResult.TargetSoilContamination}_" +
-            $"affected_cell_contaminated={stimulusResult.IsAffectedCellContaminated.ToString().ToLowerInvariant()}_" +
-            $"contaminated_suppression_input={stimulusResult.IsContaminatedSuppressionInput.ToString().ToLowerInvariant()}_" +
-            $"badwater_suppression_input={stimulusResult.IsBadwaterSuppressionInput.ToString().ToLowerInvariant()}_" +
-            $"initial_cell={stimulusResult.InitialCell}_" +
-            $"set_water={stimulusResult.SetWater}_" +
-            $"queued_water_changes={stimulusResult.QueuedWaterChangeCount}");
+            QaWaterSuppressionStimulusCommand, _stateProvider.GetState(), KnownCommands, QaStimulusText.Reply(result));
     }
 
     private TimberbornQaCommandResult ExecuteQaAshWaterStimulus(
@@ -281,31 +168,9 @@ public sealed partial class TimberbornQaCommandBridge
                 KnownCommands);
         }
 
-        TimberbornQaAshWaterStimulusResult stimulusResult =
-            ashWaterStimulus.QueueAshWaterStimulus(target);
-        TimberbornQaCommandState state = _stateProvider.GetState();
-
+        var result = ashWaterStimulus.QueueAshWaterStimulus(target);
         return TimberbornQaCommandResult.CreateSuccess(
-            QaAshWaterStimulusCommand,
-            state,
-            KnownCommands,
-            "queued_ash_water_stimulus_" +
-            $"target={stimulusResult.Target}_" +
-            $"ash_quality={stimulusResult.AshQuality}_" +
-            $"target_index={stimulusResult.CellIndex}_" +
-            $"target_x={stimulusResult.X}_" +
-            $"target_y={stimulusResult.Y}_" +
-            $"target_z={stimulusResult.Z}_" +
-            $"target_material={stimulusResult.MaterialClass}_" +
-            $"companion_target_id={stimulusResult.CompanionTargetId}_" +
-            $"initial_cell={stimulusResult.InitialCell}_" +
-            $"set_ash={stimulusResult.SetAsh}_" +
-            $"set_ash_contamination={stimulusResult.SetAshContamination}_" +
-            $"set_water={stimulusResult.SetWater}_" +
-            $"queued_ash_changes={stimulusResult.QueuedAshChangeCount}_" +
-            $"queued_water_changes={stimulusResult.QueuedWaterChangeCount}_" +
-            $"expected_water_taint_attempts={stimulusResult.ExpectedWaterTaintAttemptCount}_" +
-            $"expected_water_taint={stimulusResult.ExpectedWaterTaint.ToString().ToLowerInvariant()}");
+            QaAshWaterStimulusCommand, _stateProvider.GetState(), KnownCommands, QaStimulusText.Reply(result));
     }
 
     private TimberbornQaCommandResult ExecuteQaBurnDurationStimulus(
@@ -320,28 +185,9 @@ public sealed partial class TimberbornQaCommandBridge
                 KnownCommands);
         }
 
-        TimberbornQaBurnDurationStimulusResult stimulusResult =
-            burnDurationStimulus.QueueBurnDurationStimulus(target);
-        TimberbornQaCommandState state = _stateProvider.GetState();
-
+        var result = burnDurationStimulus.QueueBurnDurationStimulus(target);
         return TimberbornQaCommandResult.CreateSuccess(
-            QaBurnDurationStimulusCommand,
-            state,
-            KnownCommands,
-            "queued_burn_duration_stimulus_" +
-            $"target={stimulusResult.Target}_" +
-            $"target_index={stimulusResult.CellIndex}_" +
-            $"target_x={stimulusResult.X}_" +
-            $"target_y={stimulusResult.Y}_" +
-            $"target_z={stimulusResult.Z}_" +
-            $"target_material={stimulusResult.MaterialClass}_" +
-            $"companion_target_id={stimulusResult.CompanionTargetId}_" +
-            $"initial_cell={stimulusResult.InitialCell}_" +
-            $"initial_fuel={stimulusResult.InitialFuel}_" +
-            $"set_heat={stimulusResult.SetHeat}_" +
-            $"timeout_ticks={stimulusResult.TimeoutTicks}_" +
-            $"sustained_heat_ticks={stimulusResult.SustainedHeatTicks}_" +
-            $"queued_heat_changes={stimulusResult.QueuedHeatChangeCount}");
+            QaBurnDurationStimulusCommand, _stateProvider.GetState(), KnownCommands, QaStimulusText.Reply(result));
     }
 
     private TimberbornQaCommandResult ExecuteQaFirePreset(
@@ -356,37 +202,8 @@ public sealed partial class TimberbornQaCommandBridge
                 KnownCommands);
         }
 
-        TimberbornQaFireSimParameterPresetResult presetResult =
-            fireSimParameterPresetSelector.SelectFireSimParameterPreset(presetName);
-        TimberbornQaCommandState state = _stateProvider.GetState();
-
+        var result = fireSimParameterPresetSelector.SelectFireSimParameterPreset(presetName);
         return TimberbornQaCommandResult.CreateSuccess(
-            QaFirePresetCommand,
-            state,
-            KnownCommands,
-            "selected_fire_sim_preset_" +
-            $"name={presetResult.Name}_" +
-            $"ignition={presetResult.Parameters.IgnitionPoint}_" +
-            $"water_ignition_penalty={presetResult.Parameters.FireWaterIgnitionPenalty}");
-    }
-
-    private static string FormatFloat(float? value)
-    {
-        return value?.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) ?? "placeholder";
-    }
-
-    private static string FormatNumber(int? value)
-    {
-        return value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "placeholder";
-    }
-
-    private static string FormatNumber(byte? value)
-    {
-        return value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "placeholder";
-    }
-
-    private static string FormatNumber(uint? value)
-    {
-        return value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "placeholder";
+            QaFirePresetCommand, _stateProvider.GetState(), KnownCommands, QaStimulusText.Reply(result));
     }
 }

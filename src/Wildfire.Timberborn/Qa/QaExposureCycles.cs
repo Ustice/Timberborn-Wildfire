@@ -1,4 +1,5 @@
 using Wildfire.Core;
+using static Wildfire.Timberborn.Qa.QaFieldText;
 using static Wildfire.Timberborn.Qa.TimberbornQaStimulusValues;
 
 namespace Wildfire.Timberborn.Qa;
@@ -102,7 +103,4 @@ internal sealed class QaExposureCycles
             $"remaining_cycles={State.RemainingCycleCount} " +
             $"active={State.IsActive.ToString().ToLowerInvariant()}");
     }
-
-    private static string FormatNumber(byte? value) =>
-        value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "placeholder";
 }

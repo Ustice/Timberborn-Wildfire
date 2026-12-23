@@ -91,47 +91,7 @@ public sealed class TimberbornQaRuntimeCommands :
             _playerFireAlertCameraFocus.FocusCell(result.CellIndex);
         }
 
-        _logSink.Info(
-            "wildfire_timberborn_qa_delta_stimulus_queued " +
-            $"target_selector={result.TargetSelector} " +
-            $"cell_index={result.CellIndex} " +
-            $"x={result.X} " +
-            $"y={result.Y} " +
-            $"z={result.Z} " +
-            $"target_material={result.MaterialClass} " +
-            $"companion_target_id={result.CompanionTargetId} " +
-            $"initial_cell={result.InitialCell} " +
-            $"set_heat={result.SetHeat} " +
-            $"queued_heat_changes={result.QueuedHeatChangeCount} " +
-            $"set_smoke={FormatNumber(result.SetSmoke)} " +
-            $"set_smoke_contamination={FormatNumber(result.SetSmokeContamination)} " +
-            $"queued_smoke_changes={FormatNumber(result.QueuedSmokeChangeCount)} " +
-            $"burn_damage_target_key={TimberbornLog.FormatToken(result.BurnDamageTargetKey)} " +
-            $"burn_damage_spec_id={TimberbornLog.FormatToken(result.BurnDamageSpecId)} " +
-            $"burn_damage_target_kind={TimberbornLog.FormatToken(result.BurnDamageTargetKind?.ToString())} " +
-            $"burn_damage_remaining_capacity={FormatNumber(result.BurnDamageRemainingCapacity)} " +
-            $"burn_damage_probe_fuel={FormatNumber(result.BurnDamageProbeFuel)} " +
-            $"burn_damage_spend_fuel={FormatNumber(result.BurnDamageSpendFuel)} " +
-            $"direct_target_kind={TimberbornLog.FormatToken(result.DirectTargetKind)} " +
-            $"direct_target_stable_id={TimberbornLog.FormatToken(result.DirectTargetStableId)} " +
-            $"direct_target_scanned_cells={FormatNumber(result.DirectTargetScannedCellCount)} " +
-            $"target_source={TimberbornLog.FormatToken(result.TargetSource)} " +
-            $"registered_burn_damage_targets={FormatNumber(result.RegisteredBurnDamageTargetCount)} " +
-            $"registered_crop_burn_targets={FormatNumber(result.RegisteredCropBurnTargetCount)} " +
-            $"registered_crop_burn_owned_cells={FormatNumber(result.RegisteredCropBurnOwnedCellCount)} " +
-            $"sustained_heat_requested_cycles={FormatNumber(result.SustainedHeatRequestedCycleCount)} " +
-            $"sustained_heat_completed_cycles={FormatNumber(result.SustainedHeatCompletedCycleCount)} " +
-            $"sustained_heat_remaining_cycles={FormatNumber(result.SustainedHeatRemainingCycleCount)} " +
-            $"sustained_heat_queued_cycle={FormatNumber(result.SustainedHeatQueuedCycleNumber)} " +
-            $"beaver_exposure_target_beaver_id={TimberbornLog.FormatToken(result.BeaverExposureTargetBeaverId)} " +
-            $"beaver_exposure_target_beaver_x={FormatNumber(result.BeaverExposureTargetBeaverX)} " +
-            $"beaver_exposure_target_beaver_y={FormatNumber(result.BeaverExposureTargetBeaverY)} " +
-            $"beaver_exposure_target_beaver_z={FormatNumber(result.BeaverExposureTargetBeaverZ)} " +
-            $"beaver_exposure_target_candidate_cells={FormatNumber(result.BeaverExposureTargetCandidateCells)} " +
-            $"beaver_exposure_target_sampled_beavers={FormatNumber(result.BeaverExposureTargetSampledBeavers)} " +
-            $"beaver_exposure_target_skipped_no_position_api={FormatNumber(result.BeaverExposureTargetSkippedNoPositionApi)} " +
-            $"beaver_exposure_target_skipped_bounded_sampling={FormatNumber(result.BeaverExposureTargetSkippedBoundedSampling)}");
-
+        _logSink.Info(QaStimulusText.Event(result));
         return result;
     }
 
@@ -159,10 +119,7 @@ public sealed class TimberbornQaRuntimeCommands :
                 grid,
                 selectedTargets.Registrations,
                 selectedTargets.Descriptors);
-            _logSink.Info(
-                "wildfire_timberborn_selected_crop_target_registered " +
-                $"targets={registrationSummary.TargetCount} " +
-                $"owned_cells={registrationSummary.OwnedCellCount}");
+            _logSink.Info(QaStimulusText.CropRegistered(registrationSummary));
 
             return _selectedCropTargetProvider.FindSelectedTarget(grid, burnDamageService.States);
         }
@@ -176,108 +133,39 @@ public sealed class TimberbornQaRuntimeCommands :
 
         var targets = new TimberbornQaBuildingBurnoutStimulusTargets(_blocks);
         var result = _runtime.RequireFireSystem().Qa.QueueBuildingBurnoutQaStimulus(targets);
-        _logSink.Info(
-            "wildfire_timberborn_qa_building_burnout_stimulus_queued " +
-            $"cell_index={result.CellIndex} " +
-            $"x={result.X} " +
-            $"y={result.Y} " +
-            $"z={result.Z} " +
-            $"scanned_cells={result.ScannedCellCount} " +
-            $"set_heat={result.SetHeat} " +
-            $"set_fuel={result.SetFuel} " +
-            $"queued_field_changes={result.QueuedFieldChangeCount}");
-
+        _logSink.Info(QaStimulusText.Event(result));
         return result;
     }
 
     public TimberbornQaWaterSuppressionStimulusResult QueueWaterSuppressionStimulus(string targetSelector)
     {
-        TimberbornQaWaterSuppressionStimulusResult result =
-            _runtime.RequireFireSystem().Qa.QueueWaterSuppressionQaStimulus(targetSelector);
-        _logSink.Info(
-            "wildfire_timberborn_qa_water_suppression_queued " +
-            $"target_selector={result.TargetSelector} " +
-            $"cell_index={result.CellIndex} " +
-            $"x={result.X} " +
-            $"y={result.Y} " +
-            $"z={result.Z} " +
-            $"target_material={result.MaterialClass} " +
-            $"companion_target_id={result.CompanionTargetId} " +
-            $"target_soil_contamination={result.TargetSoilContamination} " +
-            $"affected_cell_contaminated={result.IsAffectedCellContaminated.ToString().ToLowerInvariant()} " +
-            $"contaminated_suppression_input={result.IsContaminatedSuppressionInput.ToString().ToLowerInvariant()} " +
-            $"badwater_suppression_input={result.IsBadwaterSuppressionInput.ToString().ToLowerInvariant()} " +
-            $"initial_cell={result.InitialCell} " +
-            $"set_water={result.SetWater} " +
-            $"queued_water_changes={result.QueuedWaterChangeCount}");
-
+        var result = _runtime.RequireFireSystem().Qa.QueueWaterSuppressionQaStimulus(targetSelector);
+        _logSink.Info(QaStimulusText.Event(result));
         return result;
     }
 
     public TimberbornQaAshWaterStimulusResult QueueAshWaterStimulus(string target)
     {
-        TimberbornQaAshWaterStimulusResult result =
-            _runtime.RequireFireSystem().Qa.QueueAshWaterQaStimulus(target);
-        _logSink.Info(
-            "wildfire_timberborn_qa_ash_water_stimulus_queued " +
-            $"target={result.Target} " +
-            $"ash_quality={result.AshQuality} " +
-            $"cell_index={result.CellIndex} " +
-            $"x={result.X} " +
-            $"y={result.Y} " +
-            $"z={result.Z} " +
-            $"target_material={result.MaterialClass} " +
-            $"companion_target_id={result.CompanionTargetId} " +
-            $"initial_cell={result.InitialCell} " +
-            $"set_ash={result.SetAsh} " +
-            $"set_ash_contamination={result.SetAshContamination} " +
-            $"set_water={result.SetWater} " +
-            $"queued_ash_changes={result.QueuedAshChangeCount} " +
-            $"queued_water_changes={result.QueuedWaterChangeCount} " +
-            $"expected_water_taint_attempts={result.ExpectedWaterTaintAttemptCount}");
-
+        var result = _runtime.RequireFireSystem().Qa.QueueAshWaterQaStimulus(target);
+        _logSink.Info(QaStimulusText.Event(result));
         return result;
     }
 
     public TimberbornQaBurnDurationStimulusResult QueueBurnDurationStimulus(string target)
     {
-        TimberbornQaBurnDurationStimulusResult result =
-            _runtime.RequireFireSystem().Qa.QueueBurnDurationQaStimulus(target);
-        _logSink.Info(
-            "wildfire_timberborn_qa_burn_duration_stimulus_queued " +
-            $"target={result.Target} " +
-            $"cell_index={result.CellIndex} " +
-            $"x={result.X} " +
-            $"y={result.Y} " +
-            $"z={result.Z} " +
-            $"target_material={result.MaterialClass} " +
-            $"companion_target_id={result.CompanionTargetId} " +
-            $"initial_cell={result.InitialCell} " +
-            $"initial_fuel={result.InitialFuel} " +
-            $"set_heat={result.SetHeat} " +
-            $"timeout_ticks={result.TimeoutTicks} " +
-            $"sustained_heat_ticks={result.SustainedHeatTicks} " +
-            $"queued_heat_changes={result.QueuedHeatChangeCount}");
-
+        var result = _runtime.RequireFireSystem().Qa.QueueBurnDurationQaStimulus(target);
+        _logSink.Info(QaStimulusText.Event(result));
         return result;
     }
 
     public TimberbornQaFireSimParameterPresetResult SelectFireSimParameterPreset(string presetName)
     {
-        TimberbornQaFireSimParameterPresetResult result =
-            _fireSimParameterPresetState.SelectFireSimParameterPreset(presetName);
-        _logSink.Info(
-            "wildfire_timberborn_fire_sim_preset_selected " +
-            $"preset={TimberbornLog.FormatToken(result.Name)} " +
-            $"ignition={result.Parameters.IgnitionPoint} " +
-            $"water_ignition_penalty={result.Parameters.FireWaterIgnitionPenalty}");
+        var result = _fireSimParameterPresetState.SelectFireSimParameterPreset(presetName);
+        _logSink.Info(QaStimulusText.Event(result));
         if (_runtime.FireSystem is { } fireSystem)
         {
             bool applied = fireSystem.TryApplyPreset(_fireSimParameterPresetState.CurrentPreset);
-            _logSink.Info(
-                "wildfire_timberborn_fire_sim_preset_live_update " +
-                $"preset={TimberbornLog.FormatToken(result.Name)} " +
-                $"applied={applied.ToString().ToLowerInvariant()}");
+            _logSink.Info(QaStimulusText.PresetApplied(result, applied));
         }
 
         return result;
@@ -290,16 +178,7 @@ public sealed class TimberbornQaRuntimeCommands :
                 "QA inventory adjustment is unavailable until the Timberborn fire runtime is initialized.");
 
         var result = new TimberbornQaInventoryAdjustmentApi(_entityRegistry).AdjustInventory(profile);
-        _logSink.Info(
-            "wildfire_timberborn_qa_inventory_adjusted " +
-            $"profile={TimberbornLog.FormatToken(result.Profile)} " +
-            $"targets_scanned={result.TargetsScanned} " +
-            $"targets_adjusted={result.TargetsAdjusted} " +
-            $"explosives_added={result.ExplosivesAdded} " +
-            $"badwater_added={result.BadwaterAdded} " +
-            $"fertile_ash_added={result.FertileAshAdded} " +
-            $"logs_added={result.LogsAdded}");
-
+        _logSink.Info(QaStimulusText.Event(result));
         return result;
     }
 
@@ -356,32 +235,7 @@ public sealed class TimberbornQaRuntimeCommands :
             SetHeat: 15,
             QueuedHeatChangeCount: queuedCellIndices.Length,
             queuedTargets);
-        TimberbornQaStoredMaterialStimulusQueuedTarget primaryTarget = queuedTargets[0];
-        _logSink.Info(
-            "wildfire_timberborn_qa_stored_material_stimulus_queued " +
-            $"target={TimberbornLog.FormatToken(result.Target)} " +
-            $"target_count={result.Targets.Count} " +
-            $"target_key={TimberbornLog.FormatToken(primaryTarget.TargetKey)} " +
-            $"target_spec_id={TimberbornLog.FormatToken(primaryTarget.TargetSpecId)} " +
-            $"target_good_id={TimberbornLog.FormatToken(primaryTarget.GoodId)} " +
-            $"target_stock_before={primaryTarget.StockBefore} " +
-            $"cell_index={primaryTarget.CellIndex} " +
-            $"x={primaryTarget.X} " +
-            $"y={primaryTarget.Y} " +
-            $"z={primaryTarget.Z} " +
-            $"set_heat={result.SetHeat} " +
-            $"queued_heat_changes={result.QueuedHeatChangeCount}");
-
+        _logSink.Info(QaStimulusText.Event(result));
         return result;
-    }
-
-    private static string FormatNumber(int? value)
-    {
-        return value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "placeholder";
-    }
-
-    private static string FormatNumber(byte? value)
-    {
-        return value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "placeholder";
     }
 }

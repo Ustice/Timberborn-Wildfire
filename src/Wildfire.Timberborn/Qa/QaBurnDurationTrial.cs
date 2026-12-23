@@ -1,4 +1,5 @@
 using Wildfire.Core;
+using static Wildfire.Timberborn.Qa.QaFieldText;
 using static Wildfire.Timberborn.Qa.TimberbornQaStimulusValues;
 
 namespace Wildfire.Timberborn.Qa;
@@ -121,7 +122,4 @@ internal sealed class QaBurnDurationTrial
             $"sustained_heat_complete={State.SustainedHeatComplete.ToString().ToLowerInvariant()} " +
             $"timed_out={State.TimedOut.ToString().ToLowerInvariant()} " +
             $"status={State.Status}");
-
-    private static string FormatNumber(uint? value) =>
-        value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "placeholder";
 }
