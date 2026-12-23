@@ -25,9 +25,11 @@ def verify_pair(clean, polluted):
     a, x = input_fields(clean)
     b, y = input_fields(polluted)
     require(a == b and len(x) == len(y), "Native world or snapshot length changed")
-    # Independently compare all bytes. Each oak occupies three layers. Only
-    # bits 1..3 of the high byte of each material word should differ.
-    expected = {112 + 6*540672 + 4*(root + 16384*z) + 3: 14 for root in SITES for z in range(3)}
+    # The old soil grade occupies bits 25–27. Switching the fuel
+    # behavior from 1 to 2 flips bits 22 and 23 in the preceding byte.
+    mode = (polluted / "tainted-oaks").read_text()
+    offset, mask = {"5": (3, 14), "fuel": (2, 192)}[mode]
+    expected = {112 + 6*540672 + 4*(root + 16384*z) + offset: mask for root in SITES for z in range(3)}
     actual = {i: left ^ right for i, (left, right) in enumerate(zip(x, y)) if left != right}
     require(actual == expected, "Unexpected material changes")
 

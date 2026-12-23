@@ -24,8 +24,9 @@ def timing(folder):
     return 1 if slow else 3
 
 
-def taint_oaks(data):
-    """Change just the imported soil contamination of five oaks in this private copy."""
+def taint_oaks(data, mode):
+    """Only the three fuel layers of each of the five test oaks may change."""
+    require(mode in ("5", "fuel"), "Unexpected tainted oak fixture")
     line = json.loads(data)["Singletons"]["WildfireRuntime"]["Snapshot"].splitlines()[1]
     key, encoded = line.split("\t")
     count = 128 * 128 * 33
@@ -34,13 +35,17 @@ def taint_oaks(data):
             "Unexpected grove snapshot")
     require(data.count(encoded.encode()) == 1 and struct.unpack_from("<I", raw, 108 + 6*count)[0] == count,
             "Ambiguous field")
+    # The historical fixture ("5") set soil grade seven. The native
+    # soil sweep can clear it before the fire. Mark the fuel itself
+    # as TaintedSource (2) instead of TaintIfSourceContaminated (1).
     for root in SITES:
         for layer in range(3):
             index = root + layer * 128 * 128
             offset = 112 + 6*count + 4*index
             word, = struct.unpack_from("<I", raw, offset)
             require(word == 0x500c04, "Expected a clean oak")
-            struct.pack_into("<I", raw, offset, word | (7 << 25))
+            changed = word | (7 << 25) if mode == "5" else (word & ~(7 << 22)) | (2 << 22)
+            struct.pack_into("<I", raw, offset, changed)
     return data.replace(encoded.encode(), base64.b64encode(raw))
 
 
@@ -58,7 +63,8 @@ def transform(data, rate, folder):
         require(delayed.count(heading(1)) == 1 and (folder / "tainted-oaks").exists(), "Unexpected wind trial")
         delayed = delayed.replace(heading(1), heading(-1))
     advanced = advance_tick(delayed, 128, 174, SEED, 174 * rate)
-    return taint_oaks(advanced) if (folder / "tainted-oaks").exists() else advanced
+    taint = folder / "tainted-oaks"
+    return taint_oaks(advanced, taint.read_text()) if taint.exists() else advanced
 
 
 def prepare(source, dest):
@@ -86,6 +92,16 @@ def reserve(save, target):
     return goods[0]["Amount"] if goods else 0
 
 
+def check_tainted_smoke(air, log, review):
+    if review:
+        previews = [line.split() for line in log.splitlines() if line.startswith("GROVE_REVIEW ")]
+        require(len(previews) == 1 and "tainted=True" in previews[0], "Missing contaminated fuel warning")
+    # Dense clean smoke can cause a toxic decision. Verify the actual
+    # contamination channel on the first five emissions.
+    require(all((air[i] >> 3 & 7) and (air[i] >> 6 & 7) for i in SITES),
+            "Expected contaminated smoke from each test oak at ignition")
+
+
 def audit_burns(folder, source, orders):
     check_archive(folder)
     require(digest(source) in (LATE, STOCK_DAWN), "Wrong dawn")
@@ -111,6 +127,8 @@ def audit_burns(folder, source, orders):
     first = folder / f"fire-{hit}.timber"
     opening = Reading(first, 128)
     require(tuple(i for i, cell in enumerate(opening.cells) if cell >> 13) == orders[0][1], "Unexpected first flames")
+    if (folder / "tainted-oaks").exists():
+        check_tainted_smoke(opening.air, log, (folder / "review-grove").exists())
     sprays = [t - hit for t in applied_ticks(log)]
     receipts = re.findall(r'^wildfire_warden beaver=\S+ phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
     if (folder / "foam-batch").exists():

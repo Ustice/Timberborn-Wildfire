@@ -86,7 +86,7 @@ const watchSpeed = mode === "tainted-standard" && process.env.WildfireStageTrace
 if (watchSpeed)
   writeFileSync(join(path, "watch-smoke-speed"), "1");
 if (tainted) {
-  writeFileSync(join(path, "tainted-oaks"), "5");
+  writeFileSync(join(path, "tainted-oaks"), "fuel");
   writeFileSync(join(path, "review-grove"), "1");
 }
 if (mode === "reversed-standard") writeFileSync(join(path, "reverse-wind"), "1");
