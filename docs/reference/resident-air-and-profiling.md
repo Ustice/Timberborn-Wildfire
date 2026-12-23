@@ -51,6 +51,8 @@ The December 14 [worker change](https://github.com/Ustice/Timberborn-Wildfire/co
 
 ## Weather and optional airflow
 
+See [weather, ignition and civilian hazards](weather-and-ignition.md) for active drought identity, rain, Wet Fur and shared environmental test cases.
+
 **Verified global gusts on Mac.** On a disposable 100-resident day 452 colony, Timberborn Experimental 1.1.2.9 build 26732583 loaded Harmony 2.4.1, Mod Settings 1.1.1.0, Beaver Breeze 1.2.0 built from [fbf7f426](https://github.com/BM123499/timberborn-mods/tree/fbf7f426) and the public Mac Wildfire .241 kit with a private observer. The first staging attempt kept the source Data directory and failed to find the fan blueprint. The project's deployment target places its contents at the mod root. That package passed all ten Wildfire startup checks.
 
 - On 36 consecutive completed fire steps, Breeze's last written direction and strength matched native wind. Wildfire's global reading at the same callback matched the normalized grid conversion within 0.000001. All 36 global wind vectors were distinct. Gust strength differed from the underlying weather by up to 0.102. Both saved wind records matched the final observation. All 100 beavers had a FreshAir entry. This did not test simultaneous respiratory penalties or a game reload.
