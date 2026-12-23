@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from hill import (check_released, check_return_duty, check_waiting, pollute, recall_opening,
+from hill import (check_return_steps, check_released, check_return_duty, check_waiting, pollute, recall_opening,
                   verify_refill_route, verify_sprays)
 
 
@@ -25,6 +25,14 @@ def district(bell_water, *carriers):
 
 
 class HillsideTest(TestCase):
+    def test_return_samples_must_cover_the_committed_clock_in_order(self):
+        ticks = [16602, 16603, 16604]
+        check_return_steps(["16602", "16603", "16604"], ticks)
+        for defect in ([], ["16602", "16604"], ["16602", "16602", "16604"],
+                       ["16602", "16604", "16603"], ["16602", "16603", "16604", "16605"]):
+            with self.subTest(defect=defect), self.assertRaisesRegex(ValueError, "return observations"):
+                check_return_steps(defect, ticks)
+
     def test_only_the_assigned_operator_must_wait_walk_clear_and_deliver(self):
         samples = [dict(tick=str(i), actor="1", present=str(i != 2), water="0", cloud="0", waiting=str(i == 1))
                    for i in (1, 2, 3)]

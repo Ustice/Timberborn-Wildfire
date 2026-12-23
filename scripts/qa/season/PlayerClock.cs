@@ -51,6 +51,8 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
         completed.GetAddMethod(true).Invoke(runtime, new object[] { (Action<GpuFireStepResult>)Observe });
     }
 
+    internal event Action<uint> Committed;
+
     private void Observe(GpuFireStepResult step)
     {
         steps.Add(((long)update.GetValue(runtime), step.Tick));
@@ -59,6 +61,7 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
         smoke?.Observe(step.Tick);
         gate.Observe(step.Tick);
         traffic?.Observe(step.Tick);
+        Committed?.Invoke(step.Tick);
         if (idle.Active) idle.OnFireStep(step.Tick);
         if (observingPost) UnityEngine.Debug.Log($"WATERFALLS settled={step.Tick}");
     }
@@ -88,6 +91,7 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
     {
         completed?.GetRemoveMethod(true).Invoke(runtime, new object[] { (Action<GpuFireStepResult>)Observe });
         completed = null;
+        Committed = null;
         cooling = null;
         traffic = null;
         windSamples = null;

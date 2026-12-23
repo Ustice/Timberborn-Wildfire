@@ -48,7 +48,27 @@ public sealed partial class DistrictWatch(ConstructionFactory construction, Temp
 
     private FireBellStation bell;
     private BellWaterLedger waterLedger;
-    internal void SaveWaterLedger(string path) => waterLedger?.Save(path);
+    private List<uint> returnSteps;
+
+    // HILL samples run once per rendered update and can skip a return between
+    // frames. Sample only volunteer state here. Keep tank actions and UI outside dispatch.
+    internal void FollowReturns(PlayerClock clock)
+    {
+        returnSteps = new(240);
+        clock.Committed += tick =>
+        {
+            ObserveVolunteers(tick);
+            returnSteps.Add(tick);
+        };
+    }
+
+    internal void SaveWaterLedger(string path)
+    {
+        waterLedger?.Save(path);
+        if (returnSteps != null)
+            File.WriteAllLines(Path.Combine(GroveDrill.Directory, "return-steps.txt"), returnSteps.Select(t => t.ToString()));
+    }
+
     private WardenStation station;
     private readonly FoamWatch foam = File.Exists(Path.Combine(GroveDrill.Directory, "warden-foam")) ? new() : null;
     public void ObserveFoam(Action<string> save) => foam?.Observe(station, save, selection);
@@ -478,6 +498,30 @@ public sealed partial class DistrictWatch(ConstructionFactory construction, Temp
         }
         haze?.Observe(tick);
         waterTrial.Observe(tick);
+        if (returnSteps == null) ObserveVolunteers(tick);
+
+        if (bell && waterLedger != null)
+        {
+            var connection = WarehouseBell.Connection(bell);
+            if (lastConnection != connection) Debug.Log($"BELL_LINK tick={tick} {connection}");
+            lastConnection = connection;
+        }
+        var summary = bell
+            ? $"staff={bell.Workplace.NumberOfAssignedWorkers} keeper={bell.HasKeeper} status={response.Describe(bell, loc)}"
+            : "removed";
+        if (summary == previous) return;
+        previous = summary;
+        if (!captured && bell && IsRecall(summary))
+        {
+            captured = true;
+            Debug.Log($"BELL_RECALL tick={tick}");
+            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "recall.png"));
+        }
+        Debug.Log($"DISTRICT tick={tick} {summary}");
+    }
+
+    private void ObserveVolunteers(long tick)
+    {
         foreach (var entity in entities.Entities)
         {
             var worker = entity.GetComponent<BorrowedDutyExecutor>();
@@ -526,25 +570,6 @@ public sealed partial class DistrictWatch(ConstructionFactory construction, Temp
                      Bypass?.GetValue(worker) is true && bypassing.Add(worker.EntityId))
                 Debug.Log($"BYPASS tick={tick} actor={worker.EntityId:N}");
         }
-
-        if (bell && waterLedger != null)
-        {
-            var connection = WarehouseBell.Connection(bell);
-            if (lastConnection != connection) Debug.Log($"BELL_LINK tick={tick} {connection}");
-            lastConnection = connection;
-        }
-        var summary = bell
-            ? $"staff={bell.Workplace.NumberOfAssignedWorkers} keeper={bell.HasKeeper} status={response.Describe(bell, loc)}"
-            : "removed";
-        if (summary == previous) return;
-        previous = summary;
-        if (!captured && bell && IsRecall(summary))
-        {
-            captured = true;
-            Debug.Log($"BELL_RECALL tick={tick}");
-            FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "recall.png"));
-        }
-        Debug.Log($"DISTRICT tick={tick} {summary}");
     }
 
     private bool IsRecall(string summary)

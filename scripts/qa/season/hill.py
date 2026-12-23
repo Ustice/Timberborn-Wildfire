@@ -130,6 +130,10 @@ def check_waiting(waiting, *, recalled, free_at_bell, stores_full, settle):
                 "Unused water still in transit")
 
 
+def check_return_steps(samples, ticks):
+    require(samples == [str(tick) for tick in ticks], "Missing or out-of-order return observations")
+
+
 def check_return_duty(rows):
     # A bucket can remain assigned while its carrier waits for tank space.
     # Only an active trip should own Timberborn's executor.
@@ -190,6 +194,11 @@ def audit(trial, source):
         return finish.tick
     if mode in ("hill-recall", "hill-settle"):
         require(len(ticks) == (240 if mode == "hill-settle" else 80), "Incomplete return window")
+        # Current runs create this file before launch. Older archives only
+        # observed transitions on rendered updates and still prove receipts.
+        samples = trial / "return-steps.txt"
+        if samples.exists():
+            check_return_steps(samples.read_text().splitlines(), ticks)
         return recall(trial, source, end, log, mode == "hill-settle")
     route = mode in ("hill-route", "hill-route-tank")
     require((route or mode in ("hill-hold", "hill-spray", "hill-tank")) and tower_state(source) == (4, 0, 0),

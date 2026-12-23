@@ -27,6 +27,7 @@ if (recall) {
 const opening = "2b3513ed2c6e579b7c1fa1208e7563df62442a181c23001d5d5f9ee5d29ee2a2";
 async function run(file: string) {
   await watchRecovery(previous, file, setup ? opening : checksum(file), "mist", "hill-" + mode, 81, "hill.py", probe => {
+    if (recall) writeFileSync(join(probe, "..", "return-steps.txt"), "", { flag: "wx" });
     if (!setup) writeFileSync(join(probe, "..", "bell-backup"), recall ? "resume-dry" : "dry-on", { flag: "wx" });
   });
 }

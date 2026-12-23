@@ -2001,6 +2001,12 @@ leaves storage and water use to the colony for another 240 fire steps.
 Every remaining bucket must have a matching deposit by the end.
 Both commands check the opening stocks before launching Timberborn.
 
+For both runs the observer records volunteer state on every committed
+fire step. The audit compares `return-steps.txt` against the player clock
+and checks the reported changes of duty against water receipts.
+Tower samples still follow rendered updates. Older archives without the
+return clock can verify deposits but may miss a brief change of duty.
+
 The [save check](district.py) distinguishes an active trip from a pending
 return. An active trip needs the same beaver’s `BorrowedDutyBehavior` and
 `BorrowedDutyExecutor` in the native behavior manager, with

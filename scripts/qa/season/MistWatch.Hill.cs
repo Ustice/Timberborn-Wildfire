@@ -34,6 +34,7 @@ public sealed partial class MistWatch
             "hill-settle" => "recalled",
             _ => "rejoin"
         });
+        if (modeName is "hill-recall" or "hill-settle") district.FollowReturns(clock);
         if (setup)
         {
             var bell = entities.Entities.Select(e => e.GetComponent<FireBellStation>()).Single(b => b);
