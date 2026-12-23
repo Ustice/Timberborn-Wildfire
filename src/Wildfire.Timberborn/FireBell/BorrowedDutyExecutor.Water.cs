@@ -23,8 +23,8 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         ? BrigadePanel.Duty(Phase, WaterStock) : BucketDuty.None;
     // An independent recovery trip no longer belongs to a lending workplace.
     internal BucketDuty DutyFor(Workplace workplace) =>
-        ReferenceEquals(_donor, workplace) && _worker.Employed && ReferenceEquals(_worker.Workplace, workplace)
-        && !_entity.Deleted ? CurrentBucketDuty : BucketDuty.None;
+        ReferenceEquals(_donor, workplace) && EmployedAt(workplace) && !_entity.Deleted
+            ? CurrentBucketDuty : BucketDuty.None;
 
     internal bool WaterIntent => _waterIntent;
     internal bool TakingBypass => Phase == BorrowedDutyPhase.ApproachingFire &&
@@ -53,8 +53,7 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
 
     internal bool CanReceiveWaterOffer(Workplace donor) =>
         _entity && _entity.Initialized && !_entity.Deleted && Phase == BorrowedDutyPhase.Idle &&
-        _worker.Employed && ReferenceEquals(_worker.Workplace, donor) &&
-        _equipment.Inventory.Enabled && _equipment.Inventory.IsEmpty && Eligibility(donor).CanReceiveOffer;
+        EmployedAt(donor) && _equipment.Inventory.Enabled && _equipment.Inventory.IsEmpty && Eligibility(donor).CanReceiveOffer;
 
     internal bool PrepareWaterOffer(Workplace donor)
     {
@@ -98,14 +97,21 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
         FinishWater(); return false;
     }
 
-    private bool CurrentWaterActor(BorrowedWaterTrip trip) => _entity && _entity.Initialized && !_entity.Deleted &&
-        _waterIntent && trip.Authorized && ReferenceEquals(_waterTrip, trip) && !_restored && NativeExecutionOwned &&
-        !_resources.IsIndeterminate && !_mortal.Dead && !_mortal.ShouldDie && !_needs.AnyNeedIsInCriticalState() &&
-        !_carrier.IsCarrying && !HasReservations && !_progress.CancellationRequested && _progress.Hours < 2 &&
-        _donor is not null && ResponseWorkplace.Available(_donor) && _worker.Employed && ReferenceEquals(_worker.Workplace, _donor) &&
-        _hours.AreWorkingHours && !_refuser.RefusesWork && _citizen.HasAssignedDistrict &&
-        _donor.GetComponent<DistrictBuilding>() is { } district && ReferenceEquals(district.District, _citizen.AssignedDistrict) &&
+    // Recheck at pickup and application. Unlike a new recruit, this worker
+    // must own the running executor and may already have water.
+    private bool CurrentWaterActor(BorrowedWaterTrip trip) =>
+        OwnsWaterTrip(trip) && CanContinueWaterDuty() &&
         _returnBehavior.RecoveryReady && ReferenceEquals(_returnBehavior.ReturnDestination, trip.ReturnInventory);
+
+    private bool OwnsWaterTrip(BorrowedWaterTrip trip) =>
+        _entity && _entity.Initialized && !_entity.Deleted && _waterIntent && trip.Authorized &&
+        ReferenceEquals(_waterTrip, trip) && !_restored && NativeExecutionOwned;
+
+    private bool CanContinueWaterDuty() =>
+        !_resources.IsIndeterminate && !_mortal.Dead && !_mortal.ShouldDie && !HasDutyConflict &&
+        !_progress.CancellationRequested && _progress.Hours < 2 && _donor is not null && OnDutyAt(_donor) &&
+        _citizen.HasAssignedDistrict && _donor.GetComponent<DistrictBuilding>() is { } district &&
+        ReferenceEquals(district.District, _citizen.AssignedDistrict);
 
     private bool AtWaterPoint(Vector3 point) => _field.AtSafeEndpoint(Transform.position, point);
     private bool CanCollect(BorrowedWaterTrip trip) => Phase == BorrowedDutyPhase.AwaitingCredit && CurrentWaterActor(trip) &&

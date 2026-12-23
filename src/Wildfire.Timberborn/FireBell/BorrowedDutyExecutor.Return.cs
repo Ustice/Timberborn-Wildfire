@@ -17,7 +17,6 @@ public sealed partial class BorrowedDutyExecutor
     private bool ReturnEligible => _returnBehavior.RecoveryReady && !_resources.IsIndeterminate &&
         !_mortal.Dead && !_mortal.ShouldDie && !_needs.AnyNeedIsInCriticalState() &&
         _citizen.HasAssignedDistrict && !_carrier.IsCarrying && BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory) && _field.ObservationAvailable;
-    internal bool HasReservations => _reserver.StockReservation.Inventory is not null || _reserver.CapacityReservation.Inventory is not null;
     internal Vector3 ResponseOrigin => _navigator.CurrentAccessOrPosition();
 
     private BucketReturnSearch ReturnSearch => new(_citizen, _equipment, _field, _roster);

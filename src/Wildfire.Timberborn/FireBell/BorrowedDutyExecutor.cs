@@ -88,10 +88,22 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
         _navigator = GetComponent<Navigator>();
         _resources.Register((INativeWaterApplicationProducer)this);
     }
+
+    private bool EmployedAt(Workplace workplace) =>
+        _worker.Employed && ReferenceEquals(_worker.Workplace, workplace);
+
+    private bool OnDutyAt(Workplace workplace) =>
+        ResponseWorkplace.Available(workplace) && EmployedAt(workplace) && _hours.AreWorkingHours && !_refuser.RefusesWork;
+
+    internal bool HasReservations =>
+        _reserver.StockReservation.Inventory is not null || _reserver.CapacityReservation.Inventory is not null;
+
+    private bool HasDutyConflict => _needs.AnyNeedIsInCriticalState() || _carrier.IsCarrying || HasReservations;
+
     private BorrowedDutyEligibility Eligibility(Workplace donor)
     {
         var district = donor.GetComponent<DistrictBuilding>();
-        return new(_worker.Employed && ReferenceEquals(_worker.Workplace, donor),
+        return new(EmployedAt(donor),
             district is not null && _citizen.HasAssignedDistrict && ReferenceEquals(_citizen.AssignedDistrict, district.District),
             _hours.AreWorkingHours, _refuser.RefusesWork, _needs.AnyNeedIsInCriticalState(), _mortal.Dead || _mortal.ShouldDie,
             _carrier.IsCarrying, HasReservations, _equipment.Loaded, !string.IsNullOrEmpty(_manager.RunningExecutor.Name),
@@ -134,10 +146,8 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
         _progress.Advance(hours);
         if (_progress.Hours >= 2 || !_field.ObservationAvailable) return Finish();
         if (Phase != BorrowedDutyPhase.Returning &&
-            (_progress.CancellationRequested || !_field.Ready || _donor is null || !ResponseWorkplace.Available(_donor) ||
-             !_worker.Employed || !ReferenceEquals(_worker.Workplace, _donor) || !_hours.AreWorkingHours ||
-             _refuser.RefusesWork || _needs.AnyNeedIsInCriticalState() || _carrier.IsCarrying ||
-             _reserver.StockReservation.Inventory is not null || _reserver.CapacityReservation.Inventory is not null)) return Return();
+            (_progress.CancellationRequested || !_field.Ready || _donor is null || !OnDutyAt(_donor) || HasDutyConflict))
+            return Return();
         if (Phase == BorrowedDutyPhase.AtPoint) return Return();
         if (restoreWalk)
         {
