@@ -97,10 +97,10 @@ def records(log, first="sample"):
             yield {k: list(map(int, v.split(","))) if k in ("road", "outlet", "source") else int(v) for k, v in fields.items()}
 
 
-FIRE_CIRCUITS = {"auto-fire", "high-fire", "fixed-fire"}
+FIRE_CIRCUITS = {"auto-fire", "high-fire", "fixed-fire", "pulse-fire"}
 
 
-def check_wire(entities, connected, taint=False, threshold=3):
+def check_wire(entities, connected, taint=False, threshold=3, *, smoke=0):
     sensor = at(entities, "Wildfire.AirQualitySensor.IronTeeth", 71, 59, 16)
     data = sensor["Components"]["Wildfire.AirQualitySensor"]
     expected = ("Contamination", 1) if taint else ("Smoke", threshold)
@@ -109,7 +109,9 @@ def check_wire(entities, connected, taint=False, threshold=3):
     fan = at(entities, "Wildfire.SmokeFan.IronTeeth", 70, 56, 16)
     source = fan["Components"].get("Automatable", {}).get("Input")
     require(source == (sensor["Id"] if connected else None), "Wrong fan input")
-    require(data["Smoke"] == 0 and sensor["Components"]["Automator"]["State"] == "Off", "Expected clean air")
+    state = "On" if smoke >= threshold else "Off"
+    require(data["Smoke"] == smoke and sensor["Components"]["Automator"]["State"] == state,
+            "Unexpected saved smoke or automation signal")
 
 
 def circuit(rows, automatic, final, *, taint=False, fire_threshold=None):

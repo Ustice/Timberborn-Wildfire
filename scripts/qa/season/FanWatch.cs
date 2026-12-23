@@ -42,6 +42,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
     private readonly int[] road = new int[4];
     private Transform rotor;
     private Quaternion previous;
+    private const int PulseSample = 8;
     private bool stopped;
     private float reopenedAt;
     private Workplace wheelPost;
@@ -86,7 +87,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
                 parked.GetComponent<PausableBuilding>().Pause();
                 fan = district.AddBlock("Wildfire.SmokeFan.IronTeeth", new Vector3Int(69, 56, 16)).GetComponent<SmokeFan>();
             }
-            if (WarehouseFire)
+            if (WarehouseFire && mode != "reload-fire")
             {
                 district.ClearPlot("Kohlrabi", 68, 58, 1, 1);
                 district.AddBlock("SmallWarehouse.IronTeeth", new Vector3Int(68, 58, 16), Orientation.Cw90);
@@ -105,7 +106,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
                 if (stopped) fan.GetComponent<PausableBuilding>().Pause();
             }
             if (mode is "share" or "resume" or "wire" or "auto-wide" or "taint-wide" or "fixed-wide"
-                or "auto-fire" or "high-fire" or "fixed-fire")
+                or "auto-fire" or "high-fire" or "fixed-fire" or "pulse-fire" or "reload-fire")
             {
                 drive = wheel.GetComponent<PausableBuilding>();
                 load = entities.Entities.Single(e => e.GetComponent<TemplateSpec>()?.TemplateName == "Numbercruncher.IronTeeth")
@@ -191,7 +192,13 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
             quit();
             return;
         }
-        if (step < 4) return;
+        if (mode == "reload-fire")
+        {
+            // The checkpoint already contains the fire and the sensor connection.
+            if (clock.CompletedSteps == 0) return;
+            sample = PulseSample + clock.CompletedSteps;
+        }
+        else if (step < 4) return;
         if (parked && parked.Power != 0) throw new InvalidDataException("Wrong fan powered");
         if (sensor) RecordCircuit(node);
         else if (stopped != (fan.Power == 0)) throw new InvalidDataException("Unexpected fan power");
@@ -199,6 +206,11 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         TraceOutlet(checkOutline: sample == 0);
         if (sample == 0) previous = rotor.localRotation;
         RecordStreet();
+        if (mode == "pulse-fire" && sample == PulseSample)
+        {
+            checkpoint("pulse");
+            speed.ChangeSpeed(1);
+        }
         if (++sample < 31) return;
         checkpoint("after");
         quit();
@@ -276,15 +288,19 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
         // The existing path bends north here. Both tiles are beyond the crossing.
         int bend = Risk(70, 59), approach = Risk(70, 60);
         int near = 0, downstream = 0;
+        uint levels = 0;
         for (int i = 0; i < reach; ++i)
         {
             var p = air[i];
             int index = grid.ToIndex(p.x, p.y, p.z);
             var gas = WildfireTransportFieldState.Unpack(data.TransportFields[index]);
             if (gas.Smoke > 0 && gas.SmokeContamination != grade) throw new InvalidDataException("Mixed grade");
+            levels |= (uint)gas.Smoke << (3 * i);
             if (i < 2) near += gas.Smoke;
             else downstream += gas.Smoke;
         }
+        if (mode is "pulse-fire" or "reload-fire")
+            Debug.Log($"LINE tick={clock.LastTick} levels={levels}");
         var source = WarehouseFire ? new Vector3Int(68, 58, 16) : UpwindSource;
         int radius = Wide ? 1 : 0;
         int emitted = !WarehouseFire && PulseDue() ? 5 : 0;
