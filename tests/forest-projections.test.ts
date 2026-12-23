@@ -25,6 +25,12 @@ test("every completed dispatch must have exactly one matching profile", () => {
   expect(() => verifyProjections("")).toThrow();
 });
 
+test("duplicate readings cannot conceal a changed dispatch or an unchecked projection", () => {
+  expect(() => verifyProjections(trial + " tick=42")).toThrow("duplicate");
+  expect(() => verifyProjections(trial.replace("layout_compared=True", "layout_compared=False layout_compared=True")))
+    .toThrow("duplicate");
+});
+
 test("plant and pile refreshes need the same independent comparison as a building", () => {
   for (const kind of ["plant", "pile"]) {
     const change = trial.replaceAll("refreshed_buildings=2 refreshed_baseline=True",

@@ -37,7 +37,13 @@ The local comparison runs for 240 native ticks at speed 1. It checks identical s
 
 For a separate diagnostic run, use `bun scripts/qa/baseline/play.ts wildfire local-trace`. This records stage times, net heap changes, and the families entering or leaving the observed set. It compares native create and delete notifications to the two settled observations. It leaves plant streaming disabled. The report includes median stage times for all steps and net managed heap changes for single-step intervals without a reported collection. The heap estimate is process-wide, can be negative, and does not count allocations. Keep these measurements separate from normal runs because tracing adds work.
 
-Use `WildfireAuditFieldDeltas=true bun scripts/qa/baseline/play.ts wildfire local-trace` to check each settled field and both immutable views against a fresh read of all five GPU planes. This keeps the normal rest and cold edit paths active. The cumulative `audited_handoffs` count on `wildfire_field_updates_verified` records how many cold transfers the scanner checked against a complete scan. A zero count leaves that optimization untested. When a single growing tree qualifies for a local plan, the same run compares its bindings, fuel, contributors and handoff requests with a full rebuild. Check for both `tree_growth_planned=True` and `layout_compared=True` on the same step. A slow full projection audit can leave no settled intervals for that shortcut. Use the resulting frames only for correctness checks.
+Use `WildfireAuditFieldDeltas=true bun scripts/qa/baseline/play.ts wildfire local-trace` to check the settled field and both immutable views against all five GPU planes. The recorder checks the opening publication and one publication per dispatch through all 144 fire steps, starting from the loaded tick. It reports three kinds of coverage.
+
+- `handoffs` counts cold transfers checked against a complete scan.
+- `stock` counts building updates that kept their occupied slots without requesting transfers.
+- `growth` counts single tree updates that requested new slots.
+
+For both local plans the runtime checks bindings, fuel, contributors and handoff requests against a full rebuild. A simultaneous stock and plant change needs full planning and earns neither count. Zero means the run did not cover that path. The extra GPU reads affect every step, even when all three counts are zero. The frame comparison rejects these recordings, including older trials identified by their verification messages.
 
 To audit the same settlement against fresh projections, run `bun scripts/qa/baseline/play.ts wildfire local-verify`. This checks 30 native ticks at speed 1 and requires independently verified layout reuse. It includes extra native reads and GPU synchronization. Never use its frames for a performance comparison.
 

@@ -59,15 +59,17 @@ class FrameTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "No links"):
                 verify_control(probe)
 
-    def test_projection_audit_cannot_be_used_as_a_frame_baseline(self):
+    def test_correctness_audits_cannot_be_used_as_frame_baselines(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory
         from compare import audit
         with TemporaryDirectory() as directory:
             folder = Path(directory)
-            (folder / "local-verify").touch()
-            with self.assertRaisesRegex(ValueError, "Projection audit"):
-                audit(folder, "wildfire")
+            for marker, kind in [("local-verify", "Projection"), ("audit-fields", "Field")]:
+                (folder / marker).touch()
+                with self.assertRaisesRegex(ValueError, kind + " audit"):
+                    audit(folder, "wildfire")
+                (folder / marker).unlink()
 
     def test_player_run_requires_finished_simulation_without_fire_alerts(self):
         from compare import verify_player_run

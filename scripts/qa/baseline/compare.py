@@ -152,6 +152,7 @@ def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False, bu
     require((folder / "tick-budget").exists() == (folder / "budget.tsv").exists() == budget,
             "Synthetic delays cannot be mixed with ordinary frame recordings")
     require(not (folder / "local-verify").exists(), "Projection audit cannot provide frame timings")
+    require(not (folder / "audit-fields").exists(), "Field audit cannot provide frame timings")
     verify = Path(__file__).resolve().parents[1] / "season/verify-archive.ts"
     subprocess.run(["bun", str(verify), str(folder)], check=True)
     require((folder / "baseline").read_text() == mode, "Wrong comparison side")
@@ -166,6 +167,10 @@ def audit(folder, mode, end=END, period=5, *, local_source=None, sweep=False, bu
         require(assemblies == {"FrameRecorder.dll", "Wildfire.Core.dll", "Wildfire.Timberborn.dll"},
                 "Unexpected Wildfire build")
     log = (folder / "game.log").read_text()
+    # The original field audits predate the marker. Even if no local plan
+    # qualified, each publication forced an independent GPU readback.
+    require(not re.search(r"^wildfire_field_updates_verified ", log, re.M),
+            "Field audit cannot provide frame timings")
     mods = active_mods(log)
     title = "Frame Recorder" if mode == "control" else "Wildfire"
     require(len(mods) == 1 and mods[0].startswith(f"- {title} (v"),
