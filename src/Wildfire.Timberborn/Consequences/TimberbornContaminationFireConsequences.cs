@@ -47,37 +47,27 @@ public static class TimberbornContaminationFireConsequenceTelemetry
             throw new ArgumentNullException(nameof(importedTargets));
         }
 
-        TimberbornCellSource[] sourceValues = sources.ToArray();
-        WaterSuppressionInput[] waterInputs = sourceValues
-            .Where(static source => source.Water is { Water: > 0 })
-            .Select(source => new WaterSuppressionInput(
-                ToIndex(grid, source),
-                source.Water!.Value.IsContaminated,
-                source.Water.Value.IsBadwater))
-            .GroupBy(static input => input.CellIndex)
-            .Select(static group => new WaterSuppressionInput(
-                group.Key,
-                group.Any(static input => input.IsContaminated),
-                group.Any(static input => input.IsBadwater)))
-            .ToArray();
-        TimberbornImportedFieldTarget[] burnableTargets = importedTargets
-            .Where(IsBurnableImportedTarget)
-            .ToArray();
+        // Several observations can describe one wet cell. The two flags overlap.
+        var badwater = new HashSet<int>();
+        var contaminated = new HashSet<int>();
+        foreach (var source in sources)
+        {
+            if (source.Water is not { Water: > 0 } water) continue;
+            var (x, y, z) = source.Coordinates;
+            int index = grid.ToIndex(x, y, z);
+            if (water.IsBadwater) badwater.Add(index);
+            if (water.IsContaminated) contaminated.Add(index);
+        }
 
-        int badwaterWaterLikeMapCells = waterInputs.Count(static input => input.IsBadwater);
-        int contaminatedWaterLikeMapCells = waterInputs.Count(static input => input.IsContaminated);
+        int affected = importedTargets.Count(static target =>
+            target.SoilContamination > 0 && IsBurnableImportedTarget(target));
         return new TimberbornContaminationFireConsequenceSummary(
-            ContaminatedAffectedMapCellCount: burnableTargets.Count(static target => target.SoilContamination > 0),
-            BadwaterWaterLikeMapCellCount: badwaterWaterLikeMapCells,
-            ContaminatedWaterLikeMapCellCount: contaminatedWaterLikeMapCells,
+            ContaminatedAffectedMapCellCount: affected,
+            BadwaterWaterLikeMapCellCount: badwater.Count,
+            ContaminatedWaterLikeMapCellCount: contaminated.Count,
             BadwaterSuppressionInputCellCount: 0,
             ContaminatedWaterSuppressionInputCellCount: 0,
             NativeDecontaminationAttemptCount: 0);
-    }
-
-    private static int ToIndex(FireGrid grid, TimberbornCellSource source)
-    {
-        return grid.ToIndex(source.Coordinates.X, source.Coordinates.Y, source.Coordinates.Z);
     }
 
     private static bool IsBurnableImportedTarget(TimberbornImportedFieldTarget target)
@@ -91,9 +81,4 @@ public static class TimberbornContaminationFireConsequenceTelemetry
                 WildfireMaterialClass.Building or
                 WildfireMaterialClass.Storage;
     }
-
-    private readonly record struct WaterSuppressionInput(
-        int CellIndex,
-        bool IsContaminated,
-        bool IsBadwater);
 }

@@ -344,6 +344,9 @@ public sealed class TimberbornFireCellMapperTests
         [
             terrainAdapter.CreateSource(0, 0, 0, isSolid: true, soilContamination: 7),
             resourceAdapter.CreateTreeSource(0, 0, 0, materialTargetId: 1u),
+            waterAdapter.CreateSource(0, 0, 0, water: 0, isContaminated: true, isBadwater: true),
+            waterAdapter.CreateSource(1, 0, 0, water: 2, isBadwater: true),
+            waterAdapter.CreateSource(1, 0, 0, water: 1, isContaminated: true),
             waterAdapter.CreateSource(1, 0, 0, water: 3, isContaminated: true, isBadwater: true),
         ];
         TimberbornImportedFieldTarget[] importedTargets =
