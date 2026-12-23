@@ -11,6 +11,7 @@ internal sealed class NativeSmokeDeliveryFixture
     private static readonly NativeManagedTestContext Native = NativeManagedTestContext.ProxyContracts;
     internal const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     internal readonly object Registry, Adapter, Actuator, Dispatcher;
+    private readonly object _loc;
     internal readonly Dictionary<string, object> Coughs = new();
     internal readonly Dictionary<string, object> Workers = new();
     internal readonly Dictionary<string, object> Characters = new();
@@ -21,12 +22,21 @@ internal sealed class NativeSmokeDeliveryFixture
     internal NativeSmokeDeliveryFixture()
     {
         Registry = Activator.CreateInstance(T("Timberborn.EntitySystem", "EntityRegistry"))!;
-        var loc = NativePersistenceProxy.Create(T("Timberborn.Localization", "ILoc"), (_, args) => args[0]);
-        Adapter = New("Beavers.TimberbornEntityRegistryBeaverWorkerSpeedAdapter", Registry, loc);
+        _loc = NativePersistenceProxy.Create(T("Timberborn.Localization", "ILoc"), (_, args) => args[0]);
+        Adapter = New("Beavers.TimberbornEntityRegistryBeaverWorkerSpeedAdapter", Registry, _loc);
         Actuator = New("Beavers.TimberbornWorkerSpeedBeaverFieldBehaviorActuator", Adapter);
         var log = Proxy("Runtime.ITimberbornFireLogSink", (_, args) => { OnLog?.Invoke((string)args[0]!); return null; });
         var options = Record("Beavers.TimberbornBeaverFieldBehaviorOptions", new() { ["SmokeCoughingThresholdSamples"] = 1 });
         Dispatcher = New("Beavers.TimberbornBeaverFieldBehaviorDispatcher", Actuator, log, options);
+    }
+
+    internal object CreateResidents(object positions, object surface, object log)
+    {
+        var residents = New("Beavers.ResidentExposure", Registry, positions, surface, _loc, log);
+        // Preserve the fixture's native status toggles and single-sample threshold.
+        Set(residents, "_reactions", Adapter);
+        Set(residents, "_behavior", Dispatcher);
+        return residents;
     }
 
     internal void Add(string id, bool status = true, bool worker = false)

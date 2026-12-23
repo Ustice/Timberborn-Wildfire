@@ -77,7 +77,7 @@ public sealed partial class TimberbornFireRuntime
             if (saved is not null)
             {
                 TimberbornWildfirePersistenceCodec.RestoreAshState(_ashFieldService, saved, CurrentDayNumber());
-                RestoreBeaverState(saved.BeaverBehavior);
+                _residents.RestoreSmoke(saved.BeaverBehavior);
             }
             heat.Attach(system); contamination.Attach(system);
             _resources.Attach(session.Simulator); system.HostDispatch = _resources;
@@ -179,7 +179,7 @@ public sealed partial class TimberbornFireRuntime
     private TimberbornWildfirePersistenceSnapshot CaptureOwnedState()
     {
         var session = _ownedSession ?? throw new InvalidOperationException("Owned session is unavailable.");
-        return session.CaptureCurrentNativeWorld(_ashFieldService.SaveSnapshot(), _beaverFieldBehaviorDispatcher.CaptureState(),
+        return session.CaptureCurrentNativeWorld(_ashFieldService.SaveSnapshot(), _residents.CaptureSmoke(),
             _ownedDependencies!.Capture.CaptureForLifecycleDuringScope);
     }
 }

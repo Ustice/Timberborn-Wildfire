@@ -145,9 +145,9 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
                 return M("Beavers.TimberbornBeaverPositionSnapshot").GetMethod("Unavailable")!.Invoke(null, ["fixture-no-native-positions"]);
             });
             var visual = Proxy("Visuals.ITimberbornGpuVisualFieldSurface", (method, _) => throw new InvalidOperationException(method.Name));
-            Set(_runtime, "_beaverFieldExposureTelemetry", New("Beavers.TimberbornBeaverFieldExposureTelemetry", positions, visual, log, false));
-            var actuator = Proxy("Beavers.ITimberbornBeaverFieldBehaviorActuator", (method, _) => throw new InvalidOperationException(method.Name));
-            Set(_runtime, "_beaverFieldBehaviorDispatcher", New("Beavers.TimberbornBeaverFieldBehaviorDispatcher", actuator, log, null));
+            var registry = Activator.CreateInstance(NativeSmokeDeliveryFixture.T("Timberborn.EntitySystem", "EntityRegistry"))!;
+            var loc = NativePersistenceProxy.Create(NativeSmokeDeliveryFixture.T("Timberborn.Localization", "ILoc"), (_, args) => args[0]);
+            Set(_runtime, "_residents", New("Beavers.ResidentExposure", registry, positions, visual, loc, log));
             var notifications = Proxy("Alerts.ITimberbornPlayerNotificationSink", (method, _) => throw new InvalidOperationException(method.Name));
             Set(_runtime, "_playerFireAlerts", New("Alerts.TimberbornPlayerFireAlertSink", notifications, log, 1u));
         }

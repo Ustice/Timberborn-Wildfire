@@ -32,12 +32,9 @@ public sealed partial class TimberbornFireRuntime :
     private readonly TimberbornGpuFieldRendererSink _gpuFieldRenderer;
     private readonly TimberbornPlayerFireAlertSink _playerFireAlerts;
     private readonly TimberbornPlayerFireAlertCameraFocus _playerFireAlertCameraFocus;
-    private readonly BeaverFlameInjuries _flameInjuries = new();
-    private readonly TimberbornBeaverFieldExposureTelemetry _beaverFieldExposureTelemetry;
-    private readonly TimberbornBeaverFieldBehaviorDispatcher _beaverFieldBehaviorDispatcher;
+    private readonly ResidentExposure _residents;
     private readonly ILoc _loc;
     private readonly FireResponseCoverage _coverage;
-    private readonly TimberbornEntityRegistryBeaverWorkerSpeedAdapter _smokeReactions;
     private readonly TimberbornAshFieldService _ashFieldService;
     private readonly TimberbornTaintedAshSoilPoisoningService _taintedAshSoilPoisoningService;
     private TimberbornAshWaterWashoutSummary _ashWaterWashoutSummary = TimberbornAshWaterWashoutSummary.Empty;
@@ -125,14 +122,8 @@ public sealed partial class TimberbornFireRuntime :
             _playerFireAlertCameraFocus,
             _logSink);
         BeaverPositions = new TimberbornEntityRegistryBeaverPositionProvider(_entityRegistry, population);
-        _beaverFieldExposureTelemetry = new TimberbornBeaverFieldExposureTelemetry(
-            BeaverPositions,
-            visualFieldSurface,
-            _logSink);
         _loc = loc;
-        _smokeReactions = new TimberbornEntityRegistryBeaverWorkerSpeedAdapter(_entityRegistry, loc);
-        _beaverFieldBehaviorDispatcher = new TimberbornBeaverFieldBehaviorDispatcher(
-            new TimberbornWorkerSpeedBeaverFieldBehaviorActuator(_smokeReactions), _logSink);
+        _residents = new(_entityRegistry, BeaverPositions, visualFieldSurface, loc, _logSink);
         _ashFieldService = new TimberbornAshFieldService(_logSink);
         _resources.FertilizerApplied += _ashFieldService.RecordApplication;
         _ashFieldSynchronizer = new TimberbornAshFieldSynchronizer(_ashFieldService, _logSink);
@@ -180,7 +171,7 @@ public sealed partial class TimberbornFireRuntime :
 
     private void ResetRuntimeSession()
     {
-        _flameInjuries.Clear();
+        _residents.FlameContacts.Clear();
         _vacatedTreeCells.Clear();
         _changedNativeEntities.Clear();
         // On scene teardown native markers can already be destroyed. Unblocking
@@ -197,7 +188,7 @@ public sealed partial class TimberbornFireRuntime :
         _gpuFieldRenderer.Clear();
         _playerFireAlerts.Clear();
         _playerFireAlertCameraFocus.Clear();
-        _beaverFieldBehaviorDispatcher.Clear();
+        _residents.ClearSmoke();
         _ashSites.Clear();
         _ashFieldService.Clear();
         _taintedAshSoilPoisoningService.Clear();
@@ -239,7 +230,7 @@ public sealed partial class TimberbornFireRuntime :
         state.Set(TimberbornWildfirePersistenceKeys.Snapshot, encoded);
         if ((_ownedSession is null ? _savedScorch : _gpuFieldRenderer.Scorch.Encode()) is { } scorch)
             state.Set(TimberbornWildfirePersistenceKeys.GroundScorch, scorch);
-        if (_flameInjuries.Encode() is { } contacts)
+        if (_residents.FlameContacts.Encode() is { } contacts)
             state.Set(TimberbornWildfirePersistenceKeys.FlameContacts, contacts);
         int? phase = _ownedSession is null ? _savedFirePhase : checked((int)_dispatcher!.Remainder.Ticks);
         if (phase.HasValue) state.Set(TimberbornWildfirePersistenceKeys.FirePhaseTicks, phase.Value);
@@ -317,45 +308,13 @@ public sealed partial class TimberbornFireRuntime :
         }
     }
 
-    internal event Action<Vector3>? Cough;
-    internal TimberbornComputeFireSimulator? AudioField => _ownedSession?.Simulator;
-
-    private void TryDispatchBeaverFieldBehavior(uint tick)
+    internal event Action<Vector3> Cough
     {
-        if (_fireSystem is not { IsInitialized: true } fireSystem)
-        {
-            return;
-        }
-
-        try
-        {
-            var grid = new FireGrid(fireSystem.Width!.Value, fireSystem.Height!.Value, fireSystem.Depth!.Value);
-            TimberbornBeaverFieldExposureSnapshot beaverExposure = _beaverFieldExposureTelemetry.Sample(
-                grid, tick, fireSystem.Simulator as TimberbornComputeFireSimulator, out var residents);
-            _beaverFieldBehaviorDispatcher.Dispatch(beaverExposure, tick);
-            if (fireSystem.Simulator is TimberbornComputeFireSimulator simulator)
-                _flameInjuries.Observe(_entityRegistry, simulator, tick, residents);
-            if (_beaverFieldBehaviorDispatcher.NewSmokeReactions is { Count: > 0 } warning)
-                _playerFireAlerts.PublishSmokeWarning(tick, grid, warning, _loc.T(warning.MessageKey));
-            if (Cough is { } cough && beaverExposure.ExposedBeavers != 0)
-                foreach (var resident in beaverExposure.Classifications)
-                    if (_beaverFieldBehaviorDispatcher.AppliedSlowdown(resident.BeaverId, tick))
-                        cough(new(resident.X + .5f, resident.Z + .45f, resident.Y + .5f));
-        }
-        catch (TimberbornBeaverFieldDeliveryException)
-        {
-            throw; // Existing dispatch guard owns incomplete native/history delivery.
-        }
-        catch (Exception exception)
-        {
-            try
-            {
-                _logSink.Warning(
-                    $"wildfire_timberborn_beaver_field_behavior_dispatch_failed tick={tick} message={TimberbornLog.FormatToken(exception.Message)}");
-            }
-            catch { /* Observation/preflight diagnostic failure cannot invalidate completed actor state. */ }
-        }
+        add => _residents.Cough += value;
+        remove => _residents.Cough -= value;
     }
+
+    internal TimberbornComputeFireSimulator? AudioField => _ownedSession?.Simulator;
 
     private void TryApplyAshWorldEffects(uint tick)
     {
@@ -442,7 +401,7 @@ public sealed partial class TimberbornFireRuntime :
         _gpuFieldRenderer.Clear();
         _playerFireAlerts.Clear();
         _playerFireAlertCameraFocus.Clear();
-        _beaverFieldBehaviorDispatcher.Clear();
+        _residents.ClearSmoke();
         _ashSites.Clear();
         _ashFieldService.Clear();
         _ashFieldSynchronizer.Clear();
@@ -497,7 +456,7 @@ public sealed partial class TimberbornFireRuntime :
             _savedScorch = loader.Has(TimberbornWildfirePersistenceKeys.GroundScorch)
                 ? loader.Get(TimberbornWildfirePersistenceKeys.GroundScorch) : null;
             if (loader.Has(TimberbornWildfirePersistenceKeys.FlameContacts))
-                _flameInjuries.Restore(loader.Get(TimberbornWildfirePersistenceKeys.FlameContacts));
+                _residents.FlameContacts.Restore(loader.Get(TimberbornWildfirePersistenceKeys.FlameContacts));
             if (loader.Has(TimberbornWildfirePersistenceKeys.FirePhaseTicks))
                 _savedFirePhase = loader.Get(TimberbornWildfirePersistenceKeys.FirePhaseTicks);
             return loader.Get(TimberbornWildfirePersistenceKeys.Snapshot);
@@ -526,12 +485,6 @@ public sealed partial class TimberbornFireRuntime :
         }
 
         _logSink.Info("wildfire_timberborn_persistence_load_skipped reason=no_saved_state");
-    }
-
-    private void RestoreBeaverState(TimberbornBeaverFieldBehaviorSnapshot state)
-    {
-        _beaverFieldBehaviorDispatcher.RestoreState(state);
-        _smokeReactions.RestoreActive(_beaverFieldBehaviorDispatcher.ActiveSmokeReactions);
     }
 
     private void ConfigureAlertGrid(FireGrid grid)

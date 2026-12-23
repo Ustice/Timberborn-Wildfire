@@ -31,8 +31,8 @@ public sealed partial class TimberbornFireRuntime
     internal TimberbornRuntimeBindings? Bindings => _bindings;
     internal TimberbornBurnDamageService? CurrentDamage => _ownedSession?.Damage ?? _legacySession?.Damage;
     internal ITimberbornBeaverPositionProvider BeaverPositions { get; }
-    internal TimberbornBeaverFieldExposureSnapshot LastExposure => _beaverFieldExposureTelemetry.LastSnapshot;
-    internal TimberbornBeaverFieldBehaviorCounters BeaverBehavior => _beaverFieldBehaviorDispatcher.Counters;
+    internal TimberbornBeaverFieldExposureSnapshot LastExposure => _residents.LastExposure;
+    internal TimberbornBeaverFieldBehaviorCounters BeaverBehavior => _residents.Counters;
 
     internal RuntimeOverview DescribeWorld() => new(_isLoaded, _fireSimParameterPresetState.CurrentPreset,
         _releaseSettings.GetSnapshot(), _compatibilityReport, _legacySession?.Summary);

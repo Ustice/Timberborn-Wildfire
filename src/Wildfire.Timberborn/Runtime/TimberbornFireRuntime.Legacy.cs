@@ -120,7 +120,7 @@ public sealed partial class TimberbornFireRuntime
             TimberbornWildfirePersistenceSnapshot.CurrentPersistenceVersion,
             _fireSystem?.CapturePersistentFireSimState(),
             _ashFieldService.SaveSnapshot(),
-            _beaverFieldBehaviorDispatcher.CaptureState(),
+            _residents.CaptureSmoke(),
             TimberbornWildfirePersistenceCodec.CaptureConsequences(_legacySession?.Damage));
     }
 
@@ -138,7 +138,7 @@ public sealed partial class TimberbornFireRuntime
                 $"targets={consequenceRestore.LegacyUnmatchedDamagedTargets} policy=skip_unmatched_damage " +
                 "reason=runtime_object_hashes_cannot_identify_reloaded_entities");
         TimberbornWildfirePersistenceCodec.RestoreAshState(_ashFieldService, snapshot, CurrentDayNumber());
-        RestoreBeaverState(snapshot.BeaverBehavior);
+        _residents.RestoreSmoke(snapshot.BeaverBehavior);
         _logSink.Info(
             "wildfire_timberborn_persistence_runtime_state_restored " +
             $"ash_entries={snapshot.AshField.Entries.Count} " +

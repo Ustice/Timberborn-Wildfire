@@ -34,7 +34,8 @@ public sealed partial class TimberbornFireRuntime
         long ash = Stopwatch.GetTimestamp();
         TryApplyAshWorldEffects(step.Tick);
         long effects = Stopwatch.GetTimestamp();
-        TryDispatchBeaverFieldBehavior(step.Tick);
+        if (_fireSystem is { IsInitialized: true } fire)
+            _residents.Observe(fire, step.Tick, _playerFireAlerts);
         long beavers = Stopwatch.GetTimestamp();
         CompletedFireTick?.Invoke(step);
         double scale = 1000d / Stopwatch.Frequency;

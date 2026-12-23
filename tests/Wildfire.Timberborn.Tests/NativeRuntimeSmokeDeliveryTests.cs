@@ -163,8 +163,6 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
 
         internal void ConfigureSmoke(NativeSmokeDeliveryFixture smoke, bool exposed, params string[] ids)
         {
-            Set(_runtime, "_loc", NativePersistenceProxy.Create(T("Timberborn.Localization", "ILoc"), (_, args) => args[0]));
-            Set(_runtime, "_beaverFieldBehaviorDispatcher", smoke.Dispatcher);
             Array positions = Array.CreateInstance(M("Beavers.TimberbornBeaverPositionSample"), ids.Length);
             for (int i = 0; i < ids.Length; i++) positions.SetValue(Record("Beavers.TimberbornBeaverPositionSample",
                 new() { ["BeaverId"] = ids[i] }), i);
@@ -178,8 +176,7 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
                 "InspectCells" => samples,
                 _ => throw new NotSupportedException(method.Name),
             });
-            Set(_runtime, "_beaverFieldExposureTelemetry", New("Beavers.TimberbornBeaverFieldExposureTelemetry",
-                provider, visual, NativeSmokeDeliveryFixture.Proxy("Runtime.ITimberbornFireLogSink", (_, _) => null), false));
+            Set(_runtime, "_residents", smoke.CreateResidents(provider, visual, GetField(_runtime, "_logSink")!));
         }
     }
 }

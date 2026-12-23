@@ -7,9 +7,10 @@ public sealed class NativeSmokeRestoreTests
 {
     private static void Reload(NativeSmokeDeliveryFixture source, NativeSmokeDeliveryFixture destination)
     {
-        Call(destination.Dispatcher, "RestoreState", Call(source.Dispatcher, "CaptureState"));
-        var active = destination.Dispatcher.GetType().GetProperty("ActiveSmokeReactions", Flags)!;
-        Call(destination.Adapter, "RestoreActive", active.GetValue(destination.Dispatcher));
+        object Unused(string name) => Proxy(name, (method, _) => throw new InvalidOperationException(method.Name));
+        var residents = destination.CreateResidents(Unused("Beavers.ITimberbornBeaverPositionProvider"),
+            Unused("Visuals.ITimberbornGpuVisualFieldSurface"), Unused("Runtime.ITimberbornFireLogSink"));
+        Call(residents, "RestoreSmoke", Call(source.Dispatcher, "CaptureState"));
     }
 
     [Theory]

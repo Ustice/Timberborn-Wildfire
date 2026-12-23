@@ -21,8 +21,8 @@ internal sealed class ContactWatch(ITimberbornBeaverPositionProvider original, T
     string dry, string wet) : ITimberbornBeaverPositionProvider
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
-    private static T Read<T>(TimberbornFireRuntime runtime, string field) =>
-        (T)typeof(TimberbornFireRuntime).GetField(field, Private).GetValue(runtime);
+    private static T Read<T>(object owner, string field) =>
+        (T)owner.GetType().GetField(field, Private).GetValue(owner);
 
     public static void Install(TimberbornFireRuntime runtime, string file)
     {
@@ -42,7 +42,11 @@ internal sealed class ContactWatch(ITimberbornBeaverPositionProvider original, T
         string[] pair = File.ReadAllLines(file);
         if (pair.Length != 2 || Guid.Parse(pair[0]) == Guid.Parse(pair[1]))
             throw new InvalidDataException("Expected two distinct residents");
-        var telemetry = Read<TimberbornBeaverFieldExposureTelemetry>(runtime, "_beaverFieldExposureTelemetry");
+        // Keep the archived contact trial usable with packages through .231.
+        var exposure = typeof(TimberbornFireRuntime).GetField("_residents", Private)?.GetValue(runtime);
+        var telemetry = exposure is null
+            ? Read<TimberbornBeaverFieldExposureTelemetry>(runtime, "_beaverFieldExposureTelemetry")
+            : Read<TimberbornBeaverFieldExposureTelemetry>(exposure, "_telemetry");
         var provider = telemetry.GetType().GetField("_positionProvider", Private);
         provider.SetValue(telemetry, new ContactWatch((ITimberbornBeaverPositionProvider)provider.GetValue(telemetry),
             runtime, pair[0], pair[1]));
