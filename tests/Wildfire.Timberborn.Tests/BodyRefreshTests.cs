@@ -53,4 +53,60 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Equal(MaterialLayoutChange.None, previous.CompareLayout(current, new()));
         Assert.Throws<NotSupportedException>(() => current.RequireSupportedCurrentWorld(previous));
     }
+
+    [Fact]
+    public void RefreshesPreserveOlderAndSiblingReadingsAcrossPageBoundaries()
+    {
+        var original = PineStand(259);
+        var slots = new[] { 0, 126, 127, 128, 129, 255, 256, 258 };
+        var changes = slots.Select(i => DisableTree(original, i)).ToArray();
+        var next = original.RefreshBodies(changes)!;
+        var sibling = original.RefreshBodies([changes[^1]])!;
+        var later = next.RefreshBodies([DisableTree(next, 130)])!;
+
+        Assert.Null(original.RefreshBodies([changes[0], changes[2], changes[1]]));
+        Assert.Null(next.RefreshBodies([changes[0], changes[1], changes[1]]));
+        Assert.True(next.TryGetRefresh(original, out var edited));
+        Assert.Equal(slots, edited.ToArray());
+        Assert.False(later.TryGetRefresh(original, out _));
+        Assert.False(next.TryGetRefresh(sibling, out _));
+        Assert.Equal(original.Bodies.Select(b => b.EntityId), next.Bodies.Select(b => b.EntityId));
+        for (int i = 0; i < original.Bodies.Count; i++)
+        {
+            Assert.True(original.Bodies[i].Yields.Single().YieldEnabled);
+            Assert.Equal(!slots.Contains(i), next.Bodies[i].Yields.Single().YieldEnabled);
+            Assert.Equal(i != slots[^1], sibling.Bodies[i].Yields.Single().YieldEnabled);
+            Assert.Equal(i != 130 && !slots.Contains(i), later.Bodies[i].Yields.Single().YieldEnabled);
+            if (!slots.Contains(i)) Assert.Same(original.Bodies[i], next.Bodies[i]);
+        }
+        Assert.Throws<ArgumentOutOfRangeException>(() => next.Bodies[-1]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => next.Bodies[next.Bodies.Count]);
+    }
+
+    [Fact]
+    public void SparseRefreshDoesNotCopyEveryOwnerReference()
+    {
+        const int count = 4146;
+        var world = PineStand(count);
+        var patch = new[] { DisableTree(world, count / 2) };
+        var restore = new[] { patch[0] with { Body = world.Bodies[count / 2] } };
+        var current = world.RefreshBodies(patch)!.RefreshBodies(restore)!;
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 4; i++)
+            current = current.RefreshBodies(patch)!.RefreshBodies(restore)!;
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.True(bytes < count * IntPtr.Size, $"Eight single-owner refreshes allocated {bytes} bytes");
+        Assert.True(world.SameReadings(current));
+    }
+
+    private static TimberbornInitialWorldCapture PineStand(int count)
+    {
+        var grid = new FireGrid(count, 1, 2);
+        var trees = Enumerable.Range(0, count).Select(i => Tree(new Guid(i + 1, 0, 0, new byte[8]), i)).ToArray();
+        return new(grid, trees, [], [], new(grid, [], [], []),
+            new(trees.Select(tree => new TimberbornBodyInventoryDeclarations(tree.EntityId, []))));
+    }
+
+    private static TimberbornInitialWorldCapture.BodyRefresh DisableTree(TimberbornInitialWorldCapture world, int i) =>
+        new(i, Tree(world.Bodies[i].EntityId, i, enabled: false), world.InventoryDeclarations!.Bodies[i]);
 }
