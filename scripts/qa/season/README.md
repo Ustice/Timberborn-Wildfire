@@ -512,7 +512,7 @@ Use two fresh copies of the ordinary midgame replay with the same compute and ef
 
 Sum `project_us`, `registry_us`, `index_us`, `handoff_us`, `damage_us` and `consumer_us` within each single-step rebuild before taking medians. Older traces include index work in `consumer_us`. Exclude requested captures and recorded collections. In the worker run the damage stage counts the remaining wait after handoff planning. With three or more logical processors a new owner index can run concurrently too. In that case the index stage includes scheduling, and the handoff stage includes joining the index and checking current damage. Compare the combined time. The profile's `worker_ms` measures the job itself and `overlap_ms` measures its intersection with material planning. Adding either to the step total would double count time. Net heap samples are process-wide and can cross stages. Compare the whole update as well as these parts.
 
-### Compare the cost of two paced runs
+### Check fuel across the first badtide
 
 Run `python3 -B scripts/qa/season/badtide.py FOLDER` on a completed midgame trial. It checks the native terrain and liquid columns against the saved fire field at each checkpoint. A dry top counts only if it belongs to the same object as the wet cell immediately below. The last line contains aggregate counts and a 64 × 64 map. Each hexadecimal digit describes a 2 × 2 patch with flags for water (1), submerged fuel (2), a dry top on the same object (4) and contact on a previously dry cell of the same object (8). Keep private archives and the full command output out of the public board.
 
@@ -522,6 +522,18 @@ saved liquid class with the current depth, floor and contamination in
 the native save, including places that have drained. It ignores overflow
 and previous depth for this comparison. Full saturation of submerged
 fuel is specific to these quiet checkpoints.
+
+For this pinned colony the audit checks the submerged fuel and same-object
+dry top counts on days 452, 453 and 454. It finds new contacts by intersecting
+native water with the previous checkpoint's dry fuel. Each contact must keep
+its native owner and material slot. A previously dry floor directly above
+must also keep its dry fuel and slot if the water stops below it, even when
+the floor belongs to a different building.
+
+On Mac 0.1.0.241 badwater reached 65 dry platform cells and seven dry
+vertical power shaft cells on day 454. Of these 72 cells, 55 had dry fuel
+on another object directly above. Those 55 are separate from the 214 dry
+tops on the same object as the submerged fuel below them.
 
 The downloaded Mac 0.1.0.64 package completed 711 fire steps through
 the first badtide day on Experimental 1.1.2.9. The three saves contained
@@ -533,6 +545,8 @@ above on that same object. The stock warnings and the ordinary ignition
 check at step 480 also passed. No fire started in this run.
 
 `WildfireVerifyProjection=true` also compares packed ground columns with an independent read of each voxel using native coordinates. It checks soil and water order against full sorts. A timing run must leave this off.
+
+### Compare the cost of two paced runs
 
 Run `python3 -B scripts/qa/season/cost.py BEFORE_FOLDER AFTER_FOLDER` on two completed `midgame-paced` trials. The comparison requires the same private source, Mac shader, initial field, clock and ignition sequence, then checks the dispatch and planning records by tick. It excludes runs with independent rebuild checks enabled. The last line gives aggregate timings for the whole window, the 83 checks before dawn and the 154 checks in the badtide. The histogram groups elapsed milliseconds into half-open 100 ms intervals and ends with 800 ms or more. Long checks are strictly greater than 500 ms. These are synchronous mod dispatch measurements. Rendering, ordinary native updates and later effects take additional time.
 

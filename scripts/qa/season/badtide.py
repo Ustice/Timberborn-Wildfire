@@ -2,6 +2,7 @@
 import base64
 import json
 import math
+import struct
 import sys
 import zipfile
 from collections import Counter
@@ -79,6 +80,17 @@ def contact_pairs(soaked, dry, area, identity):
     return {i for i in soaked if i + area in dry and identity(i) == identity(i + area)}
 
 
+def check_crossings(wet, soaked, dry, previous_dry, area):
+    # Derive contacts from native water, so disappearing fuel cannot hide a crossing.
+    reached = wet.keys() & previous_dry.keys()
+    for cell in reached:
+        require(soaked.get(cell) == previous_dry[cell], f"Lost or rebound submerged fuel at {cell}")
+        above = cell + area
+        if above in previous_dry and above not in wet:
+            require(dry.get(above) == previous_dry[above], f"Lost dry fuel above contact at {cell}")
+    return reached
+
+
 def tile_summary(wet, soaked, pairs, newly_wet):
     # Each digit is a two-by-two map tile. Preserve the separate observations
     # as four flags so a dry top cannot hide liquid underneath it.
@@ -106,18 +118,32 @@ def summarize(file, reading, previous_dry):
     def identity(cell):
         return grid.entities[grid.targets[cell]]
 
-    names = {UUID(e["Id"]): e["Template"].split(".")[0] for e in world["Entities"]}
-    dry = {i for i in fuel if not (reading.cells[i] & 0xc00)}
+    def material(cell):
+        return identity(cell), struct.unpack_from("<I", grid.slots, 4 * cell)[0]
+
+    dry = {i: material(i) for i in fuel if not (reading.cells[i] & 0xc00)}
     pairs = contact_pairs(soaked, dry, 128 * 128, identity)
-    newly_wet = {i for i in soaked if previous_dry.get(i) == identity(i)}
+    newly_wet = check_crossings(wet, {i: material(i) for i in soaked}, dry, previous_dry, 128 * 128)
+
+    names = {UUID(e["Id"]): e["Template"].split(".")[0] for e in world["Entities"]}
 
     def breakdown(indices):
         return dict(sorted(Counter(names[identity(i)] for i in indices).items()))
 
+    # Pinned day 452 colony only. Crops can differ between runs, but the
+    # submerged fuel and immediately adjacent tops persist at both clock rates.
+    expected = {452: (301, 215), 453: (296, 210), 454: (371, 214)}
+    require((len(soaked), len(pairs)) == expected[reading.day],
+            f"Unexpected day {reading.day} coverage: {len(soaked)} submerged, {len(pairs)} same-owner dry tops")
+    reached = breakdown(newly_wet)
+    if reading.day == 454:
+        require(reached == {"Platform": 65, "VerticalPowerShaft": 7}, f"Unexpected dry-to-wet contacts: {reached}")
+        require(all(wet[i] == BADWATER for i in newly_wet), "Expected badwater at new contacts")
+
     result = dict(day=reading.day, water=len(wet), liquid=liquid, fuel=len(fuel), soaked=len(soaked), dry=len(dry),
                   split=len(pairs), changed=len(newly_wet), touched=breakdown(soaked), mixed=breakdown(pairs),
-                  reached=breakdown(newly_wet), map=tile_summary(wet, soaked, pairs, newly_wet))
-    return result, {i: identity(i) for i in dry}
+                  reached=reached, map=tile_summary(wet, soaked, pairs, newly_wet))
+    return result, dry
 
 
 if __name__ == "__main__":

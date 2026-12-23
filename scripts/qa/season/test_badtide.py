@@ -1,7 +1,7 @@
 import struct
 import unittest
 
-from badtide import check_liquids, contact_pairs, coverage, tile_summary
+from badtide import check_crossings, check_liquids, contact_pairs, coverage, tile_summary
 
 
 class CoverageTests(unittest.TestCase):
@@ -39,6 +39,29 @@ class CoverageTests(unittest.TestCase):
     def test_dry_top_requires_same_owner_and_directly_adjacent_height(self):
         identity = {0: "wheel", 1: "dam", 2: "cattail", 3: "wheel", 4: "path", 8: "cattail"}
         self.assertEqual({0}, contact_pairs({0, 1, 2}, {3, 4, 8}, 3, identity.__getitem__))
+
+    def test_crossings_follow_previous_dry_slots_at_the_native_water_height(self):
+        previous = {0: ("platform", 1), 2: ("warehouse", 3), 3: ("wheel", 2)}
+        # Cell 1 was already damp. Cell 2 is a different building above the new contact.
+        soaked = {0: ("platform", 1), 1: ("wheel", 1)}
+        dry = {2: ("warehouse", 3), 3: ("wheel", 2)}
+        self.assertEqual({0}, check_crossings({0: 9, 1: 9}, soaked, dry, previous, 2))
+
+    def test_water_reaching_both_layers_checks_both_slots_as_submerged(self):
+        previous = {0: ("wheel", 1), 1: ("wheel", 2)}
+        self.assertEqual({0, 1}, check_crossings({0: 9, 1: 9}, previous, {}, previous, 1))
+
+    def test_crossing_rejects_missing_fuel_new_owner_or_new_slot(self):
+        for soaked in ({}, {0: ("replacement", 1)}, {0: ("platform", 2)}):
+            with self.subTest(soaked=soaked), self.assertRaisesRegex(ValueError, "submerged"):
+                check_crossings({0: 9}, soaked, {}, {0: ("platform", 1)}, 1)
+
+    def test_crossing_keeps_the_dry_floor_above_even_on_another_owner(self):
+        soaked = {0: ("platform", 1)}
+        previous = {**soaked, 1: ("warehouse", 3)}
+        for dry in ({}, {1: ("warehouse", 2)}):
+            with self.subTest(dry=dry), self.assertRaisesRegex(ValueError, "above"):
+                check_crossings({0: 9}, soaked, dry, previous, 1)
 
     def test_map_groups_only_after_checking_contacts_and_keeps_overlapping_flags(self):
         tile = tile_summary({0, 129, 2, 16383}, {0, 129, 2}, {0}, {129})
