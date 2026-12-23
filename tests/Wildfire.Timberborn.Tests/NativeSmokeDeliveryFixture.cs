@@ -111,6 +111,29 @@ internal sealed class NativeSmokeDeliveryFixture
     }
     internal object[] History() => ((IEnumerable)Get(Call(Dispatcher, "CaptureState")!, "Entries")!).Cast<object>().ToArray();
 
+    // Write the companion fields through Timberborn's own singleton serializer.
+    // Each save uses a fresh object so clearing the last penalty drops the key.
+    internal static object SavedEffects(object residents, bool ready = true)
+    {
+        object NewGameType(string assembly, string name, params object[] args) =>
+            Activator.CreateInstance(T(assembly, name), args)!;
+        var version = T("Timberborn.Versioning", "Version").GetMethod("Create")!.Invoke(null, ["1.0.0.0"])!;
+        var world = NewGameType("Timberborn.WorldSerialization", "SerializedWorld", version);
+        var saver = NewGameType("Timberborn.WorldPersistence", "SingletonSaver", world);
+        var key = NewGameType("Timberborn.WorldPersistence", "SingletonKey", "WildfireRuntime");
+        var state = NativeInjuryFixture.Call(saver, "GetSingleton", key)!;
+        Call(residents, "SaveEffects", state, ready);
+        var saved = NativeInjuryFixture.Call(world, "GetSingleton", "WildfireRuntime")!;
+        return NewGameType("Timberborn.Persistence", "ObjectLoader", saved);
+    }
+
+    internal void RestoreFrom(NativeSmokeDeliveryFixture before)
+    {
+        var residents = CreateResidents();
+        Call(residents, "LoadEffects", SavedEffects(before.CreateResidents()));
+        Call(residents, "RestoreSmoke", before.RoundTripSmoke());
+    }
+
     // The adapter and its state types live in the native proxy load context.
     // Round-trip just this resident history through that assembly's save codec.
     internal object RoundTripSmoke()

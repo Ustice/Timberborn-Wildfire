@@ -430,6 +430,7 @@ public static class TimberbornWildfirePersistenceKeys
 
     public static readonly PropertyKey<string> GroundScorch = new("GroundScorchV1");
     public static readonly PropertyKey<string> FlameContacts = new("FlameContacts");
+    public static readonly PropertyKey<string> SmokeBaselines = new("SmokeBaselinesV1");
     public static readonly PropertyKey<int> FirePhaseTicks = new("FirePhaseTicks");
     public static readonly PropertyKey<string> Snapshot = new("Snapshot");
 }

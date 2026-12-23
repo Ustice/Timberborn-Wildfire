@@ -28,19 +28,30 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
         _loc = loc ?? throw new ArgumentNullException(nameof(loc));
     }
 
+    internal string? EncodeBaselines() => _penalties.Count == 0 ? null :
+        SmokeBaselines.Encode(_penalties.Select(p => (p.Key, p.Value.Baseline)));
+
     // Bonuses and status toggles belong to this native session. Recreate
     // only active effects without advancing exposure, cooldown or alerts.
-    internal void RestoreActive(IEnumerable<TimberbornBeaverFieldBehaviorStateEntry> reactions)
+    internal void RestoreActive(IEnumerable<TimberbornBeaverFieldBehaviorStateEntry> reactions, string? saved)
     {
+        // Validate every association before the first native write. Old saves
+        // and residents without a Worker have no recorded contribution.
+        var baselines = saved is null ? null : SmokeBaselines.Decode(saved, reactions);
         foreach (var entry in reactions)
         {
-            ApplySmokeReaction(entry.BeaverId, entry.LastAction,
-                TimberbornWorkerSpeedBeaverFieldBehaviorActuator.SmokeReactionWorkingSpeedMultiplier(entry.LastAction));
+            float multiplier = TimberbornWorkerSpeedBeaverFieldBehaviorActuator
+                .SmokeReactionWorkingSpeedMultiplier(entry.LastAction);
+            ApplyReaction(entry.BeaverId, entry.LastAction, multiplier, baselines?[entry.BeaverId]);
         }
     }
 
     public TimberbornBeaverWorkerSpeedResult ApplySmokeReaction(
-        string beaverId, TimberbornBeaverFieldBehaviorAction action, float multiplier)
+        string beaverId, TimberbornBeaverFieldBehaviorAction action, float multiplier) =>
+        ApplyReaction(beaverId, action, multiplier, null);
+
+    private TimberbornBeaverWorkerSpeedResult ApplyReaction(string beaverId,
+        TimberbornBeaverFieldBehaviorAction action, float multiplier, float? restoredBaseline)
     {
         if (LivingBeaver(beaverId) is not { } entity) return MissingResident;
         var speed = ReadSpeed(entity, beaverId);
@@ -59,7 +70,8 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
                 toggles!.Apply(entity, action);
                 speed = AfterStatus(entity, beaverId);
             }
-            if (speed is { } worker) ApplyPenalty(beaverId, worker, multiplier, action);
+            if (speed is { } worker)
+                ApplyPenalty(beaverId, worker, multiplier, action, restoredBaseline);
             return TimberbornBeaverWorkerSpeedResult.Applied;
         }
         catch (Exception exception)
@@ -102,10 +114,11 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
         internal void Release() => Manager.RemoveBonus(WorkingSpeed, Delta);
     }
 
-    private void ApplyPenalty(string id, WorkerSpeed speed, float multiplier, TimberbornBeaverFieldBehaviorAction action)
+    private void ApplyPenalty(string id, WorkerSpeed speed, float multiplier,
+        TimberbornBeaverFieldBehaviorAction action, float? restoredBaseline)
     {
         _penalties.TryGetValue(id, out var prior);
-        float baseline = prior?.Baseline ?? speed.Multiplier;
+        float baseline = prior?.Baseline ?? restoredBaseline ?? speed.Multiplier;
         float delta = baseline * (multiplier - 1f);
         float difference = delta - (prior?.Delta ?? 0f);
         if (difference < 0)

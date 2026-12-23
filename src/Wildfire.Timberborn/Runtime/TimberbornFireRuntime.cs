@@ -169,7 +169,7 @@ public sealed partial class TimberbornFireRuntime :
 
     private void ResetRuntimeSession()
     {
-        _residents.FlameContacts.Clear();
+        _residents.ResetEffects();
         _vacatedTreeCells.Clear();
         _changedNativeEntities.Clear();
         // On scene teardown native markers can already be destroyed. Unblocking
@@ -228,8 +228,7 @@ public sealed partial class TimberbornFireRuntime :
         state.Set(TimberbornWildfirePersistenceKeys.Snapshot, encoded);
         if ((_ownedSession is null ? _savedScorch : _gpuFieldRenderer.Scorch.Encode()) is { } scorch)
             state.Set(TimberbornWildfirePersistenceKeys.GroundScorch, scorch);
-        if (_residents.FlameContacts.Encode() is { } contacts)
-            state.Set(TimberbornWildfirePersistenceKeys.FlameContacts, contacts);
+        _residents.SaveEffects(state, InitializationState == TimberbornRuntimeInitializationState.Ready);
         int? phase = _ownedSession is null ? _savedFirePhase : checked((int)_dispatcher!.Remainder.Ticks);
         if (phase.HasValue) state.Set(TimberbornWildfirePersistenceKeys.FirePhaseTicks, phase.Value);
         _logSink.Info(
@@ -414,8 +413,7 @@ public sealed partial class TimberbornFireRuntime :
                 !loader.Has(TimberbornWildfirePersistenceKeys.Snapshot)) return null;
             _savedScorch = loader.Has(TimberbornWildfirePersistenceKeys.GroundScorch)
                 ? loader.Get(TimberbornWildfirePersistenceKeys.GroundScorch) : null;
-            if (loader.Has(TimberbornWildfirePersistenceKeys.FlameContacts))
-                _residents.FlameContacts.Restore(loader.Get(TimberbornWildfirePersistenceKeys.FlameContacts));
+            _residents.LoadEffects(loader);
             if (loader.Has(TimberbornWildfirePersistenceKeys.FirePhaseTicks))
                 _savedFirePhase = loader.Get(TimberbornWildfirePersistenceKeys.FirePhaseTicks);
             return loader.Get(TimberbornWildfirePersistenceKeys.Snapshot);

@@ -23,7 +23,7 @@ public sealed class NativeSmokeWellbeingTests(Xunit.Abstractions.ITestOutputHelp
         resumed.Add(A, worker: true);
         LoadTiers(resumed, score);
         Assert.Equal(expected, resumed.Speed(A), 5);
-        Call(resumed.CreateResidents(), "RestoreSmoke", live.RoundTripSmoke());
+        resumed.RestoreFrom(live);
         Compare("coughing", expected, expected);
 
         float liveCough = live.Speed(A);
@@ -47,8 +47,7 @@ public sealed class NativeSmokeWellbeingTests(Xunit.Abstractions.ITestOutputHelp
             Assert.Equal(live.History(), resumed.History());
             Assert.True(live.Speed(A) < previousLive);
             Assert.True(resumed.Speed(A) < previousResumed);
-            // Measure the restart gap without requiring it to persist.
-            if (score == 5) Assert.Equal(live.Speed(A), resumed.Speed(A), 5);
+            Assert.Equal(live.Speed(A), resumed.Speed(A), 5);
             output.WriteLine($"{phase} live={live.Speed(A):F3} resumed={resumed.Speed(A):F3}");
         }
     }

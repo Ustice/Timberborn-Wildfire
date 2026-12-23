@@ -1,5 +1,6 @@
 using Timberborn.EntitySystem;
 using Timberborn.Localization;
+using Timberborn.Persistence;
 using Timberborn.SingletonSystem;
 using UnityEngine;
 using Wildfire.Core;
@@ -10,6 +11,7 @@ namespace Wildfire.Timberborn.Beavers;
 // Their saved state has different lifetimes during world preparation.
 public sealed class ResidentExposure : ILoadableSingleton, IUnloadableSingleton
 {
+    private readonly BeaverFlameInjuries _flameContacts = new();
     private readonly EventBus _events;
     private readonly EntityRegistry _registry;
     private readonly ILoc _loc;
@@ -37,9 +39,35 @@ public sealed class ResidentExposure : ILoadableSingleton, IUnloadableSingleton
     public void OnDeleted(EntityDeletedEvent deleted) => _reactions.ForgetDeleted(deleted.Entity);
 
     internal event Action<Vector3>? Cough;
-    internal BeaverFlameInjuries FlameContacts { get; } = new();
     internal TimberbornBeaverFieldExposureSnapshot LastExposure => _telemetry.LastSnapshot;
     internal TimberbornBeaverFieldBehaviorCounters Counters => _behavior.Counters;
+
+    // World preparation can clear the live reactions more than once. Keep
+    // the original field until a ready save can replace it alongside the dose.
+    private string? _savedBaselines;
+
+    internal void ResetEffects()
+    {
+        _savedBaselines = null;
+        _flameContacts.Clear();
+    }
+
+    internal void LoadEffects(IObjectLoader loader)
+    {
+        if (loader.Has(TimberbornWildfirePersistenceKeys.FlameContacts))
+            _flameContacts.Restore(loader.Get(TimberbornWildfirePersistenceKeys.FlameContacts));
+        _savedBaselines = loader.Has(TimberbornWildfirePersistenceKeys.SmokeBaselines)
+            ? loader.Get(TimberbornWildfirePersistenceKeys.SmokeBaselines) : null;
+    }
+
+    internal void SaveEffects(IObjectSaver state, bool ready)
+    {
+        if (_flameContacts.Encode() is { } contacts)
+            state.Set(TimberbornWildfirePersistenceKeys.FlameContacts, contacts);
+        if (ready) _savedBaselines = _reactions.EncodeBaselines();
+        if (_savedBaselines is not null)
+            state.Set(TimberbornWildfirePersistenceKeys.SmokeBaselines, _savedBaselines);
+    }
 
     internal void ClearSmoke() => _behavior.Clear();
     internal TimberbornBeaverFieldBehaviorSnapshot CaptureSmoke() => _behavior.CaptureState();
@@ -47,7 +75,7 @@ public sealed class ResidentExposure : ILoadableSingleton, IUnloadableSingleton
     internal void RestoreSmoke(TimberbornBeaverFieldBehaviorSnapshot state)
     {
         _behavior.RestoreState(state);
-        _reactions.RestoreActive(_behavior.ActiveSmokeReactions);
+        _reactions.RestoreActive(_behavior.ActiveSmokeReactions, _savedBaselines);
     }
 
     internal void Observe(TimberbornFireSystem fire, uint tick, TimberbornPlayerFireAlertSink alerts)
@@ -58,7 +86,7 @@ public sealed class ResidentExposure : ILoadableSingleton, IUnloadableSingleton
             var exposure = _telemetry.Sample(grid, tick, fire.Simulator as TimberbornComputeFireSimulator, out var residents);
             _behavior.Dispatch(exposure, tick);
             if (fire.Simulator is TimberbornComputeFireSimulator simulator)
-                FlameContacts.Observe(_registry, simulator, tick, residents);
+                _flameContacts.Observe(_registry, simulator, tick, residents);
 
             if (_behavior.NewSmokeReactions is { Count: > 0 } warning)
                 alerts.PublishSmokeWarning(tick, grid, warning, _loc.T(warning.MessageKey));
