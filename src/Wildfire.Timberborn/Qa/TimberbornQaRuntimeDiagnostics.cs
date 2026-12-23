@@ -8,6 +8,7 @@ internal sealed class TimberbornQaRuntimeDiagnostics :
     ITimberbornQaCommandStateProvider, ITimberbornQaSimulatorPreflight, ITimberbornQaAshCellProbe
 {
     private readonly TimberbornFireRuntime _runtime;
+    private readonly PlantRegistrationSurvey _plants = new();
     private readonly TimberbornSelectedCropTargetProvider _crops;
 
     internal TimberbornQaRuntimeDiagnostics(TimberbornFireRuntime runtime, TimberbornSelectedCropTargetProvider crops)
@@ -89,9 +90,7 @@ internal sealed class TimberbornQaRuntimeDiagnostics :
         var beaverFieldBehaviorCounters = _runtime.BeaverBehavior;
         var damage = _runtime.CurrentDamage;
         var burnDamageRegistrationSummary = damage?.LastRegistrationSummary ?? TimberbornBurnDamageRegistrationSummary.Empty;
-        var targets = damage?.States.Values ?? Array.Empty<TimberbornBurnDamageTargetState>();
-        var cropBurnSummary = TimberbornCropBurnTargetClassifier.SummarizeRegisteredTargets(targets);
-        var treeBurnSummary = TimberbornTreeBurnTargetClassifier.SummarizeRegisteredTargets(targets);
+        var (cropBurnSummary, treeBurnSummary) = _plants.Read(damage);
         var sustainedHeatState = fireSystem.ActiveQa?.QaDeltaStimulusSustainedHeatState;
         var selectedCropDiagnostics = _crops.LastDiagnostics;
         var ash = _runtime.ReadAsh(fireSystem.LastTick ?? 0);
