@@ -41,9 +41,14 @@ public sealed class NativeSmokeDeliveryTests
     [Fact]
     public void CompletedActorHistorySurvivesLaterUnchangedPreflightFailureWithoutIncompleteClassification()
     {
-        var f = new NativeSmokeDeliveryFixture(); f.Add(A); // B is absent from the actual registry.
+        var f = new NativeSmokeDeliveryFixture();
+        f.Add(A);
+        f.Add(B, worker: true);
+        // A malformed native worker is still an error before the first write.
+        ((System.Collections.IDictionary)GetField(f.Bonuses(B), "_bonuses")!).Remove("WorkingSpeed");
         var error = Assert.Throws<TargetInvocationException>(() => f.Dispatch(1, true, A, B));
-        Assert.NotEqual(Incomplete, error.InnerException!.GetType().FullName);
+        Assert.IsType<KeyNotFoundException>(error.InnerException);
+        Assert.False(f.Active(B));
         Assert.True(f.Active(A));
         Assert.Equal(A, Get(Assert.Single(f.History()), "BeaverId"));
     }

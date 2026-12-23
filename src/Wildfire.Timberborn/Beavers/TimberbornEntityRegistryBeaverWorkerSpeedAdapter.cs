@@ -10,6 +10,11 @@ namespace Wildfire.Timberborn.Beavers;
 
 public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbornBeaverWorkerSpeedAdapter
 {
+    // Another resident's callback can remove this actor after sampling.
+    // Only a lookup before the first write can safely skip the reaction.
+    private static readonly TimberbornBeaverWorkerSpeedResult MissingResident =
+        new(TimberbornBeaverFieldBehaviorActuatorStatus.Unsupported, "no_living_beaver");
+
     private const string WorkingSpeed = "WorkingSpeed";
     private readonly EntityRegistry _entityRegistry;
     private readonly ILoc _loc;
@@ -29,7 +34,6 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
     {
         foreach (var entry in reactions)
         {
-            if (LivingBeaver(entry.BeaverId) is null) continue;
             ApplySmokeReaction(entry.BeaverId, entry.LastAction,
                 TimberbornWorkerSpeedBeaverFieldBehaviorActuator.SmokeReactionWorkingSpeedMultiplier(entry.LastAction));
         }
@@ -38,7 +42,7 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
     public TimberbornBeaverWorkerSpeedResult ApplySmokeReaction(
         string beaverId, TimberbornBeaverFieldBehaviorAction action, float multiplier)
     {
-        var entity = GetEntityOrThrow(beaverId);
+        if (LivingBeaver(beaverId) is not { } entity) return MissingResident;
         var speed = ReadSpeed(entity, beaverId);
         entity.TryGetComponent(out StatusSubject status);
         bool register = !_statusTogglesByBeaverId.TryGetValue(beaverId, out var toggles);
@@ -66,7 +70,7 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
 
     public TimberbornBeaverWorkerSpeedResult RecoverSmokeReaction(string beaverId)
     {
-        var entity = GetEntityOrThrow(beaverId);
+        if (LivingBeaver(beaverId) is not { } entity) return MissingResident;
         var speed = ReadSpeed(entity, beaverId);
         try
         {
@@ -132,10 +136,9 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
 
     private WorkerSpeed? AfterStatus(EntityComponent expected, string id)
     {
-        var current = GetEntityOrThrow(id);
-        if (!ReferenceEquals(current, expected))
+        if (!ReferenceEquals(LivingBeaver(id), expected))
             throw new InvalidOperationException("Smoke actor changed during native status callbacks.");
-        return ReadSpeed(current, id);
+        return ReadSpeed(expected, id);
     }
 
 #if WILDFIRE_STAGE_TRACE
@@ -169,9 +172,6 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
         foreach (var id in _statusTogglesByBeaverId.Keys.ToArray())
             if (_statusTogglesByBeaverId.Remove(id, out var toggles)) toggles.DeactivateForTeardown();
     }
-
-    private EntityComponent GetEntityOrThrow(string beaverId) =>
-        LivingBeaver(beaverId) ?? throw new InvalidOperationException($"No living beaver for {beaverId}.");
 
     private EntityComponent? LivingBeaver(string beaverId)
     {

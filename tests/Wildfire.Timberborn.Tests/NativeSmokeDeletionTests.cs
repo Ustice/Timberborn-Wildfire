@@ -102,6 +102,37 @@ public sealed class NativeSmokeDeletionTests
         Call(residents, "Unload");
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DeletionOfNextWorkerDoesNotInterruptOtherSmokeReactions(bool recovery)
+    {
+        const string third = "00000000-0000-0000-0000-000000000003";
+        var f = new NativeSmokeDeliveryFixture();
+        foreach (var id in new[] { A, B, third }) f.Add(id, worker: true);
+        var residents = Load(f);
+        if (recovery) f.Dispatch(1, true, A, B, third);
+        object? HistoryOf(string id) => f.History().SingleOrDefault(entry => id.Equals(Get(entry, "BeaverId")));
+        var before = HistoryOf(B);
+        f.OnToggle(A, () => Delete(f, B));
+        int writes = 0;
+        f.OnToggle(B, () => writes++);
+        f.OnBonus(B, () => writes++);
+
+        f.Dispatch(4, !recovery, A, B, third);
+
+        Assert.Equal(0, writes);
+        Assert.Equal(before, HistoryOf(B));
+        Assert.Equal(1, Get(Get(f.Dispatcher, "Counters")!, "UnsupportedDecisions"));
+        foreach (var id in new[] { A, third })
+        {
+            Assert.Equal(!recovery, f.Active(id));
+            Assert.Equal(recovery ? 1f : .5f, f.Speed(id));
+            Assert.Equal(!recovery, Get(HistoryOf(id)!, "IsExposed"));
+        }
+        Call(residents, "Unload");
+    }
+
     private static object Load(NativeSmokeDeliveryFixture f)
     {
         var residents = f.CreateResidents();

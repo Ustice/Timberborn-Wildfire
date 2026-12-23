@@ -98,7 +98,7 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void UnchangedActorPreflightFailureDoesNotInvalidateEarlierCompletedActor(bool completedPrefix)
+    public void MissingResidentLeavesCompletedReactionsSaveable(bool completedPrefix)
     {
         var runtime = new Fixture(synchronizationAlreadyComplete: true);
         var smoke = new NativeSmokeDeliveryFixture();
@@ -107,6 +107,7 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
         runtime.Dispatch();
         Assert.False(runtime.Poisoned);
         Assert.Equal(completedPrefix ? 1 : 0, smoke.History().Length);
+        Assert.Equal(1, Get(Get(smoke.Dispatcher, "Counters")!, "UnsupportedDecisions"));
         if (completedPrefix) { Assert.True(smoke.Active(A)); Assert.Equal(A, Get(smoke.History()[0], "BeaverId")); }
         Assert.IsType<ArgumentNullException>(Assert.Throws<TargetInvocationException>(runtime.SaveAdmission).InnerException);
     }
@@ -184,6 +185,31 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
         Assert.Empty(calls);
         Assert.Equal(stillExposed, smoke.Active(A));
         Assert.False(runtime.Poisoned);
+    }
+
+    [Fact]
+    public void DeathBeforeDeliveryLeavesAllSixtyFourReactionsAndTheirFeedbackAvailable()
+    {
+        var runtime = new Fixture(synchronizationAlreadyComplete: true);
+        var smoke = new NativeSmokeDeliveryFixture();
+        var ids = Enumerable.Range(1, 65).Select(i => $"00000000-0000-0000-0000-{i:D12}").ToArray();
+        foreach (var id in ids) smoke.Add(id, worker: true);
+        smoke.OnToggle(A, () => Set(smoke.Characters[B], "<Alive>k__BackingField", false));
+        runtime.ConfigureSmoke(smoke, true, ids);
+        int alerts = 0, coughs = 0;
+        runtime.OnAlert(() => alerts++);
+        runtime.OnCough(_ => coughs++);
+
+        runtime.Dispatch();
+
+        Assert.False(runtime.Poisoned);
+        Assert.Equal(64, smoke.History().Length);
+        Assert.False(smoke.Active(B));
+        Assert.Equal(1f, smoke.Speed(B));
+        Assert.Equal(.5f, smoke.Speed(ids[^1]));
+        Assert.Equal(1, alerts);
+        Assert.Equal(64, coughs);
+        Assert.IsType<ArgumentNullException>(Assert.Throws<TargetInvocationException>(runtime.SaveAdmission).InnerException);
     }
 
     private sealed partial class Fixture
