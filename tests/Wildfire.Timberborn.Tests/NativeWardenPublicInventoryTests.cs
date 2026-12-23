@@ -11,10 +11,33 @@ public sealed class NativeWardenPublicInventoryTests
     private const string Equipment = "FireResponse.WardenEquipment";
 
     [Fact]
+    public void ShowerOffersHaulersAJobForStoredSoapWithoutAnOperatingHerbalist()
+    {
+        using var f = new Fixture();
+        var (dish, weight) = f.Shower();
+        Assert.Equal("Wildfire.SoapDish", f.Get(dish, "ComponentName"));
+        f.Call(f.District, "Add", dish);
+        Assert.Same(dish, Assert.Single(f.Capacity("WildfireSoap")));
+        Assert.Empty(f.Capacity("Water"));
+        Assert.True(f.IsTaking(dish, "WildfireSoap"));
+        Assert.Equal(1f, weight());
+
+        var blocker = new object();
+        f.Call(f.Blockable!, "Block", blocker);
+        Assert.Null(weight());
+        f.Call(f.Blockable!, "Unblock", blocker);
+        f.Call(dish, "GiveExisting", f.Amount(2, "WildfireSoap"));
+        Assert.Equal(.5f, weight());
+        f.Call(dish, "ReserveCapacity", f.Amount(2, "WildfireSoap"));
+        Assert.False(f.IsTaking(dish, "WildfireSoap"));
+        Assert.Empty(f.Capacity("WildfireSoap"));
+    }
+
+    [Fact]
     public void PublicStationInputUsesNativeEmptyingAndBlockingAdmission()
     {
         using var f = new Fixture();
-        var components = f.TemplateTypes();
+        var components = f.StationTemplateTypes();
         foreach (string name in new[] { "Emptiable", "EmptyInventoriesWorkplaceBehavior", "RemoveUnwantedStockWorkplaceBehavior", "EmptiableHaulBehaviorProvider", "UnwantedStockHaulBehaviorProvider" })
             Assert.Single(components, t => t == f.T("Timberborn.Emptying", name));
         Assert.Contains(f.T("Timberborn.BlockingSystem", "BlockableObject"), components);
@@ -165,7 +188,7 @@ public sealed class NativeWardenPublicInventoryTests
             _factory = Activator.CreateInstance(T("Timberborn.InventorySystem", "InventoryInitializerFactory"), new object?[] { null })!;
             District = RuntimeHelpers.GetUninitializedObject(T("Timberborn.InventorySystem", "DistrictInventoryRegistry"));
             var registry = Activator.CreateInstance(T("Timberborn.InventorySystem", "InventoryRegistry"),
-                ReadOnly(typeof(string), new List<string> { "Water", "WildfireFoam" }))!;
+                ReadOnly(typeof(string), new List<string> { "Water", "WildfireFoam", "WildfireSoap" }))!;
             Set(District, "_publicInventoryRegistry", registry);
         }
         internal Type T(string assembly, string name) => _native.LoadNative(assembly).GetType(assembly + "." + name)!;
@@ -252,10 +275,56 @@ public sealed class NativeWardenPublicInventoryTests
             if (Emptiable is not null) SetBase(Emptiable, "<Enabled>k__BackingField", true);
             return (owner, inventory);
         }
-        internal Type[] TemplateTypes()
+        internal (object Dish, Func<float?> Weight) Shower()
+        {
+            var initializer = Activator.CreateInstance(Mod("Wildfire.Timberborn.Ash.SoapDishInitializer"), _factory)!;
+            var module = Activator.CreateInstance(Mod("Wildfire.Timberborn.Soap.SoapDishModule"), initializer)!;
+            var types = TemplateTypes(module, "Shower.Folktails", "Soap.WildfireSoapDishSpec");
+            Type Member(Type expected)
+            {
+                Assert.Contains(expected, types);
+                return Assert.Single(types, type => type == expected);
+            }
+            var owner = RuntimeHelpers.GetUninitializedObject(Member(Mod("Wildfire.Timberborn.Ash.SoapDish")));
+            var fetch = RuntimeHelpers.GetUninitializedObject(Member(T("Timberborn.Workshops", "FillInputWorkplaceBehavior")));
+            var provider = Activator.CreateInstance(Member(T("Timberborn.Workshops", "FillInputHaulBehaviorProvider")),
+                Activator.CreateInstance(T("Timberborn.InventorySystem", "InventoryFillCalculator")))!;
+            Blockable = Activator.CreateInstance(Member(T("Timberborn.BlockingSystem", "BlockableObject")))!;
+            Emptiable = RuntimeHelpers.GetUninitializedObject(Member(T("Timberborn.Emptying", "Emptiable")));
+            var inventory = BareInventory();
+            Cache([owner, fetch, provider, Blockable, Emptiable, inventory,
+                Activator.CreateInstance(T("Timberborn.InventorySystem", "Inventories"))!]);
+            Call(initializer, "Initialize", owner, inventory);
+            SetBase(Emptiable, "<Enabled>k__BackingField", true);
+            SetBase(inventory, "<Enabled>k__BackingField", true);
+            // Notify the real native Inventories list without starting district assignment.
+            var enabled = (EventHandler)inventory.GetType().GetField("InventoryEnabled", Flags)!.GetValue(inventory)!;
+            enabled(inventory, EventArgs.Empty);
+            Call(fetch, "Awake");
+            Call(provider, "Awake");
+
+            var jobList = typeof(List<>).MakeGenericType(T("Timberborn.Hauling", "WeightedBehavior"));
+            float? Weight()
+            {
+                var jobs = (IList)Activator.CreateInstance(jobList)!;
+                Call(provider, "GetWeightedBehaviors", jobs);
+                if (jobs.Count == 0) return null;
+                var job = Assert.Single(jobs.Cast<object>());
+                Assert.Same(fetch, Get(job, "WorkplaceBehavior"));
+                return (float)Get(job, "Weight")!;
+            }
+            return (inventory, Weight);
+        }
+
+        internal Type[] StationTemplateTypes()
         {
             var provider = Activator.CreateInstance(Mod("Wildfire.Timberborn.Runtime.WildfireConfigurator+WardenTemplateModuleProvider"),
                 Flags, null, new object?[] { null, null }, null)!;
+            return TemplateTypes(provider, "Wildfire.WardenStation.IronTeeth", "FireResponse.WildfireWardenStationSpec");
+        }
+
+        private Type[] TemplateTypes(object provider, string template, string spec)
+        {
             var building = RuntimeHelpers.GetUninitializedObject(T("Timberborn.Buildings", "BuildingsConfigurator"));
             var modules = Array.CreateInstance(T("Timberborn.TemplateInstantiation", "TemplateModule"), 3);
             modules.SetValue(Call(provider, "Get"), 0);
@@ -264,11 +333,11 @@ public sealed class NativeWardenPublicInventoryTests
             var factory = Activator.CreateInstance(T("Timberborn.TemplateInstantiation", "TemplateInstantiatorProvider"), null, null, modules)!;
             var instantiator = Call(factory, "Get")!;
             var specs = Array.CreateInstance(T("Timberborn.BlueprintSystem", "ComponentSpec"), 2);
-            specs.SetValue(Activator.CreateInstance(Mod("Wildfire.Timberborn.FireResponse.WildfireWardenStationSpec")), 0);
+            specs.SetValue(Activator.CreateInstance(Mod("Wildfire.Timberborn." + spec)), 0);
             specs.SetValue(Activator.CreateInstance(T("Timberborn.Buildings", "BuildingSpec")), 1);
             var blueprintType = T("Timberborn.BlueprintSystem", "Blueprint");
             var children = typeof(System.Collections.Immutable.ImmutableArray<>).MakeGenericType(blueprintType).GetField("Empty")!.GetValue(null);
-            var blueprint = Activator.CreateInstance(blueprintType, "Wildfire.WardenStation.IronTeeth", specs, children)!;
+            var blueprint = Activator.CreateInstance(blueprintType, template, specs, children)!;
             object?[] args = [blueprint, null, null];
             instantiator.GetType().GetMethod("GetInstanceComponents", Flags)!.Invoke(instantiator, args);
             return ((IEnumerable)args[2]!).Cast<Type>().ToArray();
@@ -287,17 +356,10 @@ public sealed class NativeWardenPublicInventoryTests
             while ((bool)Call(iterator, "MoveNext")!) result.Add(Get(iterator, "Current")!);
             return result.ToArray();
         }
-        internal bool IsTaking(object inventory) => (bool)T("Timberborn.InventorySystem", "DistrictInventoryPicker")
-            .GetMethod("InventoryIsTaking", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [inventory, Amount(1)])!;
-        private void Cache(List<object> components)
-        {
-            var cache = RuntimeHelpers.GetUninitializedObject(T("Timberborn.BaseComponentSystem", "ComponentCache"));
-            var map = Activator.CreateInstance(T("Timberborn.BaseComponentSystem", "TypeIndexMap"))!;
-            foreach (var type in components.Select(c => c.GetType()).Concat(new[] { T("Timberborn.InventorySystem", "IInventoryValidator"), T("Timberborn.BlockingSystem", "BlockableObject") }).Distinct())
-                map.GetType().GetMethod("CacheType")!.MakeGenericMethod(type).Invoke(map, [ReadOnly(typeof(object), components)]);
-            Set(cache, "_components", components); Set(cache, "_typeIndexMap", map); Set(cache, "_name", "Supplied station components");
-            foreach (var component in components) SetBase(component, "_componentCache", cache);
-        }
+        internal bool IsTaking(object inventory, string good = "Water") => (bool)T("Timberborn.InventorySystem", "DistrictInventoryPicker")
+            .GetMethod("InventoryIsTaking", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [inventory, Amount(1, good)])!;
+        private void Cache(List<object> components) => _native.AttachComponents(components,
+            T("Timberborn.InventorySystem", "IInventoryValidator"), T("Timberborn.BlockingSystem", "BlockableObject"));
         private object ReadOnly(Type element, object list) => Activator.CreateInstance(T("Timberborn.Common", "ReadOnlyList`1").MakeGenericType(element), Flags, null, [list], null)!;
         private void SetBase(object owner, string field, object value) => T("Timberborn.BaseComponentSystem", "BaseComponent").GetField(field, Flags)!.SetValue(owner, value);
         internal void Set(object owner, string field, object? value) => owner.GetType().GetField(field, Flags)!.SetValue(owner, value);
