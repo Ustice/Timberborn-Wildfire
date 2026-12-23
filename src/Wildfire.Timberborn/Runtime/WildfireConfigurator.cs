@@ -12,6 +12,7 @@ using Timberborn.InventorySystem;
 using Timberborn.Emptying;
 using Timberborn.Gathering;
 using Timberborn.TemplateInstantiation;
+using Wildfire.Timberborn.Qa;
 
 namespace Wildfire.Timberborn.Runtime;
 

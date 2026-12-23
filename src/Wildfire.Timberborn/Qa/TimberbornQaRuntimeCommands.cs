@@ -132,7 +132,8 @@ public sealed class TimberbornQaRuntimeCommands : IQaWorldChanges, ILoadableSing
 
     public TimberbornQaFireSimParameterPresetResult SelectFireSimParameterPreset(string presetName)
     {
-        var result = _fireSimParameterPresetState.SelectFireSimParameterPreset(presetName);
+        var preset = _fireSimParameterPresetState.Select(presetName);
+        var result = new TimberbornQaFireSimParameterPresetResult(preset.Name, preset.Parameters);
         _logSink.Info(QaStimulusText.Event(result));
         if (_runtime.FireSystem is { } fireSystem)
         {

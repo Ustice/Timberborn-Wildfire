@@ -397,13 +397,12 @@ public sealed partial class TimberbornQaCommandBridgeTests
     {
         TimberbornFireSimParameterPresetState state = new();
 
-        TimberbornQaFireSimParameterPresetResult selected =
-            state.SelectFireSimParameterPreset("harsh");
+        var selected = state.Select(" HARSH ");
         ArgumentException exception = Assert.Throws<ArgumentException>(
-            () => state.SelectFireSimParameterPreset("raw=1"));
+            () => state.Select("raw=1"));
 
         Assert.Equal("harsh", selected.Name);
-        Assert.Equal("harsh", state.CurrentPreset.Name);
+        Assert.Same(selected, state.CurrentPreset);
         Assert.Contains("Known presets", exception.Message);
     }
 

@@ -305,7 +305,7 @@ public sealed class TimberbornGpuVisualFieldSurfaceTests
         object visualFieldsBuffer = new();
         TimberbornGpuVisualFieldSurface consumerSurface = new(new RecordingFireLogSink());
         TimberbornFireSimParameterPresetState presetState = new();
-        presetState.SelectFireSimParameterPreset("harsh");
+        presetState.Select("harsh");
         TimberbornComputeFireSimulatorFactory factory = new(
             consumerSurface,
             presetState,

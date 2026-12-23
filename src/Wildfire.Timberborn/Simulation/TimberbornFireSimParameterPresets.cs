@@ -117,14 +117,14 @@ public static class TimberbornFireSimParameterPresets
     }
 }
 
-public sealed class TimberbornFireSimParameterPresetState : ITimberbornQaFireSimParameterPresetSelector
+public sealed class TimberbornFireSimParameterPresetState
 {
     public TimberbornFireSimParameterPreset CurrentPreset { get; private set; } =
         TimberbornFireSimParameterPresets.Default;
 
-    public TimberbornQaFireSimParameterPresetResult SelectFireSimParameterPreset(string presetName)
+    internal TimberbornFireSimParameterPreset Select(string presetName)
     {
-        if (!TimberbornFireSimParameterPresets.TryGet(presetName, out TimberbornFireSimParameterPreset? preset))
+        if (!TimberbornFireSimParameterPresets.TryGet(presetName, out var preset))
         {
             throw new ArgumentException(
                 $"Unknown fire sim preset '{presetName}'. Known presets: {string.Join(",", TimberbornFireSimParameterPresets.All.Select(static known => known.Name))}.",
@@ -132,6 +132,6 @@ public sealed class TimberbornFireSimParameterPresetState : ITimberbornQaFireSim
         }
 
         CurrentPreset = preset;
-        return new TimberbornQaFireSimParameterPresetResult(CurrentPreset.Name, CurrentPreset.Parameters);
+        return preset;
     }
 }
