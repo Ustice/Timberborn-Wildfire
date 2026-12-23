@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Reflection;
 using static Wildfire.Timberborn.Tests.NativeSmokeDeliveryFixture;
 
@@ -76,9 +77,79 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
         Assert.IsType<ArgumentNullException>(Assert.Throws<TargetInvocationException>(runtime.SaveAdmission).InnerException);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SmokeReactionReachesStatusThenWarningThenAudioBeforeSave(bool audioFails)
+    {
+        var runtime = new Fixture(synchronizationAlreadyComplete: true);
+        var smoke = new NativeSmokeDeliveryFixture();
+        smoke.Add(A);
+        var order = new List<string>();
+        smoke.OnToggle(A, () => order.Add("status"));
+        runtime.ConfigureSmoke(smoke, true, A);
+        runtime.OnAlert(() => order.Add("warning"));
+        object? heard = null;
+        runtime.OnCough(position =>
+        {
+            heard = position;
+            order.Add("audio");
+            if (audioFails) throw new IOException("audio unavailable");
+        });
+
+        runtime.Dispatch();
+
+        Assert.Equal(["status", "warning", "audio"], order);
+        Assert.NotNull(heard);
+        Assert.Equal(.5f, GetField(heard, "x"));
+        Assert.Equal(.45f, GetField(heard, "y"));
+        Assert.Equal(.5f, GetField(heard, "z"));
+        Assert.True(smoke.Active(A));
+        Assert.Single(smoke.History());
+        Assert.False(runtime.Poisoned);
+        Assert.IsType<ArgumentNullException>(Assert.Throws<TargetInvocationException>(runtime.SaveAdmission).InnerException);
+        Assert.Equal(audioFails, runtime.Warnings.Any(message => message.Contains("beaver_field_behavior_dispatch_failed")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RecoveryAndCooldownDoNotRepeatTheWarningOrCough(bool stillExposed)
+    {
+        var runtime = new Fixture(synchronizationAlreadyComplete: true);
+        var smoke = new NativeSmokeDeliveryFixture();
+        smoke.Add(A);
+        smoke.Dispatch(0, true, A);
+        runtime.ConfigureSmoke(smoke, stillExposed, A);
+        var calls = new List<string>();
+        runtime.OnAlert(() => calls.Add("warning"));
+        runtime.OnCough(_ => calls.Add("audio"));
+
+        runtime.Dispatch();
+
+        Assert.Empty(calls);
+        Assert.Equal(stillExposed, smoke.Active(A));
+        Assert.False(runtime.Poisoned);
+    }
+
     private sealed partial class Fixture
     {
         internal readonly List<(string, int)> Alerts = new();
+
+        internal void OnCough(Action<object> hear)
+        {
+            // The native Vector3 belongs to the fixture's assembly load context.
+            var signal = _runtime.GetType().GetEvent("Cough", Flags)!;
+            var handler = signal.EventHandlerType!;
+            var position = Expression.Parameter(handler.GenericTypeArguments.Single());
+            var call = Expression.Invoke(Expression.Constant(hear), Expression.Convert(position, typeof(object)));
+            signal.GetAddMethod(true)!.Invoke(_runtime, [Expression.Lambda(handler, call, position).Compile()]);
+        }
+
+        internal void OnAlert(Action notify) => Set(_runtime, "_playerFireAlerts",
+            New("Alerts.TimberbornPlayerFireAlertSink",
+                Proxy("Alerts.ITimberbornPlayerNotificationSink", (_, _) => { notify(); return null; }),
+                GetField(_runtime, "_logSink"), 1u));
 
         internal void ThrowPlayerAlert(Exception cause) => Set(_runtime, "_playerFireAlerts",
             New("Alerts.TimberbornPlayerFireAlertSink",
