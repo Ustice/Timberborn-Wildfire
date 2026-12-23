@@ -859,6 +859,12 @@ Use the archived day 220 Iron Teeth `returning.timber` from cancelling the fourt
 
 The observer clears the warehouse filter before unpausing and restores it after 12 field updates. Check that the farmer releases the stale reservation, resumes harvesting, then reserves space again and delivers one dose. The three treated plots stay treated and the cancelled plot stays bare of ash. A gatherer can pick up ash elsewhere during this interval, so the audit balances the whole field, inventories and carried goods at each checkpoint.
 
+Use `satchel-blocked` with the same parent to close the building as well
+as its filter before the first tick. Once it reopens, the observer counts
+native capacity changes. Expect one reservation and one release on delivery.
+A cancellation followed by another reservation between saves can otherwise
+leave the same inventory totals.
+
 ### Smoke on the way to a crop
 
 Run `bun scripts/qa/season/crop.ts PARENT_ID route` with the same day 219 parent and compute bundle. This pauses the colony. The source is the gatherer flag access where we observed pickup. Timberborn supplies the navigation mesh and path corners. A separate empty field gets one patch of smoke at head height halfway to the kohlrabi. The probe checks light, toxic and dense smoke, then moves the smoke away. It tries pairs of waypoints on either side and checks each complete journey without resetting exposure. The Python audit verifies segment crossings from the corner files and compares the saved entities and fire state. No walker is assigned this route. The probe only tests whether a path exists.

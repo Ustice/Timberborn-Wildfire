@@ -202,7 +202,16 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
         if (!dying && !_resources.IsIndeterminate) _walk.ReleasePause();
         return dying ? ExecutorStatus.Failure : ExecutorStatus.Success;
     }
-    private void ClearReturn() { Active = false; _destination = null; _root.Defer(); }
+
+    private void ClearReturn()
+    {
+        Active = false;
+        _destination = null;
+        // The saved destination can close before the first tick gets to replan.
+        _restored = false;
+        _root.Defer();
+    }
+
     public void DeleteEntity()
     {
         try { if (Active) Finish(dying: true); }
