@@ -41,6 +41,9 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
     public Inventory Returns { get; internal set; } = null!;
     public bool Finished { get; private set; }
     public bool Operational => Finished && ResponseWorkplace.PostAvailable(Workplace);
+    internal bool Covers(UnityEngine.Vector3 origin) => Access.Accesses.Count > 0 &&
+        (origin - Access.Accesses[0]).sqrMagnitude <= ResponseRange * ResponseRange;
+
     public bool HasKeeper => KeeperIssue is null;
 
     // Some workers ignore district hours. Use the same eligibility check

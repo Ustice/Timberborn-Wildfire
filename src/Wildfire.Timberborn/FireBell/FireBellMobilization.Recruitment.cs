@@ -10,8 +10,8 @@ public sealed partial class FireBellMobilization
 
     private BellStandby Recruit(FireBellStation bell, Vector3 anchor, int active)
     {
-        bool Idle() => active == 0 && PendingCount(bell) == 0;
-        bool HasRoom() => active + PendingCount(bell) < FireBellStation.BrigadeLimit;
+        bool Idle() => active == 0 && _pending.CountAt(bell) == 0;
+        bool HasRoom() => active + _pending.CountAt(bell) < FireBellStation.BrigadeLimit;
 
         var standby = BellStandby.NoVolunteer;
         bool distant = false, nearby = false;
@@ -23,7 +23,7 @@ public sealed partial class FireBellMobilization
         for (int offset = 0; offset < donors.Length && HasRoom(); offset++)
         {
             var donor = donors[(bell.FirstWorkplace + offset) % donors.Length];
-            if (Authorized(bell, donor) && !_offers.ContainsKey(donor.Workplace))
+            if (Authorized(bell, donor) && !_pending.Contains(donor.Workplace))
                 SurveyWorkplace(donor);
         }
 
@@ -57,7 +57,7 @@ public sealed partial class FireBellMobilization
         bool TryRecruit(FireBrigadeWorkplace donor, BorrowedDutyExecutor actor)
         {
             var origin = actor.ResponseOrigin;
-            if (!InRange(bell, origin))
+            if (!bell.Covers(origin))
             {
                 distant = true;
                 return false;
@@ -106,7 +106,7 @@ public sealed partial class FireBellMobilization
     private bool StillEligible(FireBellStation bell, Volunteer volunteer)
     {
         var (donor, actor, origin, _) = volunteer;
-        return actor && Authorized(bell, donor) && !_offers.ContainsKey(donor.Workplace) &&
+        return actor && Authorized(bell, donor) && !_pending.Contains(donor.Workplace) &&
             actor.CanReceiveWaterOffer(donor.Workplace) && actor.ResponseOrigin == origin;
     }
 }

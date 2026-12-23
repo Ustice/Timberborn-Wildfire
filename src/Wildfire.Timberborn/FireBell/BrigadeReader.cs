@@ -11,15 +11,15 @@ internal sealed class BrigadeReader
     private readonly BrigadeAssignments _active;
     private readonly NativeResourceCoordinator _resources;
     private readonly FireSafetyField _field;
-    private readonly Func<FireBellStation, int> _pendingCount;
+    private readonly PendingBrigadeCalls _pending;
 
     internal BrigadeReader(BrigadeAssignments active,
-        NativeResourceCoordinator resources, FireSafetyField field, Func<FireBellStation, int> pendingCount)
+        NativeResourceCoordinator resources, FireSafetyField field, PendingBrigadeCalls pending)
     {
         _active = active;
         _resources = resources;
         _field = field;
-        _pendingCount = pendingCount;
+        _pending = pending;
     }
 
     // Resolve on click. A runner can finish or leave the crew between panel updates.
@@ -93,7 +93,7 @@ internal sealed class BrigadeReader
         bool burning = activity.Returning == FireBellStation.BrigadeLimit &&
             bell.AlarmCell >= 0 && _field.Ready && _field.CanSuppress(bell.AlarmCell);
         var standby = BrigadePanel.CurrentStandby(bell.Standby, bell.KeeperIssue, ResponseWorkplace.HasDistrict(bell.Workplace));
-        return new(activity, standby, _pendingCount(bell), burning)
+        return new(activity, standby, _pending.CountAt(bell), burning)
         {
             KeeperObstruction = standby == BellStandby.AwaitingKeeper ? bell.GetComponent<KeeperEntry>().Obstruction : null,
             FetchingTank = fetchingTank,

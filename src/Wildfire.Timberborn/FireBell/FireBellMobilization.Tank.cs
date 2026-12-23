@@ -6,18 +6,16 @@ public sealed partial class FireBellMobilization
     // Permit one backup runner, never a second wave while that crew is out.
     private BellStandby TryOfferBackup(FireBellStation bell, List<Volunteer> waiting)
     {
-        var pending = PendingTankDraws();
+        var pending = _pending.TankDraws();
         foreach (var volunteer in waiting)
         {
             if (!StillEligible(bell, volunteer)) continue;
-            var (donor, actor, origin, target) = volunteer;
+            var (_, actor, origin, target) = volunteer;
             var routes = bell.Routes(actor.EntityId, target, tank: true);
             foreach (var candidate in routes.Plan(_field, origin, target, actor.EmergencyTanks(origin, pending)))
             {
                 var pickup = new TankPickup(candidate.Input, candidate.Pickup);
-                var trip = new BorrowedWaterTrip(_sources, pickup, target.CellIndex,
-                    candidate.Approach, candidate.Input, () => Authorized(bell, donor)) { Bell = bell };
-                _offers.Add(donor.Workplace, new Offer(bell, donor, actor, origin, trip, _field.Revision));
+                OfferTrip(bell, volunteer, pickup, candidate.Approach, candidate.Input);
                 return BellStandby.NoVolunteer;
             }
             bell.Obstruction ??= routes.Obstruction;

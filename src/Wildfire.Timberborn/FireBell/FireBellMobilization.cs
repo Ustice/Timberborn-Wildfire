@@ -21,7 +21,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
     private readonly NaturalWaterSourceFactory _sources;
     private readonly NaturalWaterSourceShore _shore;
     private readonly NativeResourceCoordinator _resources;
-    private readonly Dictionary<Workplace, Offer> _offers = new();
+    private readonly PendingBrigadeCalls _pending;
     private readonly BrigadeAssignments _active = new();
     private float _nextRefresh;
     private bool _failed;
@@ -35,12 +35,13 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         _sources = sources;
         _shore = shore;
         _resources = resources;
-        Crew = new(_active, resources, field, PendingCount);
+        _pending = new(_active);
+        Crew = new(_active, resources, field, _pending);
     }
 
     public void Unload()
     {
-        _offers.Clear();
+        _pending.Clear();
         _active.Clear();
         Roster.Bells.Clear();
         Roster.Workplaces.Clear();
@@ -60,50 +61,21 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             {
                 if (!bell || !bell.Finished) continue;
                 bell.BeginSurvey();
-                if (_offers.Count > 0) PassUnansweredCall(bell);
+                _pending.Rotate(bell, _field, Roster);
             }
-            // Always survey the shore again before authorizing tank backup.
-            foreach (var pair in _offers.ToArray())
-                if (pair.Value.Trip.FromTank || !OfferUsable(pair.Value)) _offers.Remove(pair.Key);
+            _pending.DiscardExpired();
             foreach (var bell in bells)
                 if (bell && bell.Finished) bell.Standby = Prepare(bell);
-            // The next employee to ask for work may be a new hire. Prepare
-            // recovery only at workplaces with an offer, before Decide runs.
-            foreach (var workplace in _offers.Keys)
-                foreach (var worker in workplace.AssignedWorkers)
-                    worker.GetComponent<BorrowedDutyExecutor>()?.PrepareWaterOffer(workplace);
+            _pending.PrepareWorkers();
         }
         catch (Exception failure)
         {
             _failed = true;
-            _offers.Clear();
+            _pending.Clear();
             foreach (var (actor, _) in _active) actor.RequestCancel();
             foreach (var bell in bells) if (bell) bell.Standby = BellStandby.Error;
             Debug.LogError($"wildfire_firebell_mobilization_failed error={failure}");
         }
-    }
-
-    // Rotate at most one unanswered call per bell after the field advances.
-    // Keep the others available while Timberborn finishes the workers' jobs.
-    private void PassUnansweredCall(FireBellStation bell)
-    {
-        long revision = _field.Revision;
-        if (bell.LastRotation == revision) return;
-        int pending = PendingCount(bell);
-        if (pending == 0 || !_field.Ready || !bell.HasKeeper) return;
-        bool otherWorkplaces = bell.Staffing.Staffed > pending;
-        Offer? oldest = null;
-        foreach (var offer in _offers.Values)
-        {
-            if (!ReferenceEquals(offer.Bell, bell) || offer.Revision == revision || !offer.Donor ||
-                (!otherWorkplaces && offer.Donor.Workplace.AssignedWorkers.Count < 2)) continue;
-            if (oldest is null || offer.Revision < oldest.Revision) oldest = offer;
-        }
-        if (oldest is null) return;
-        _offers.Remove(oldest.Donor.Workplace);
-        bell.LastRotation = revision;
-        bell.FirstWorkplace = Array.IndexOf(Roster.Workplaces.Snapshot, oldest.Donor) + 1;
-        oldest.Donor.StartAfter(oldest.Actor);
     }
 
     internal BrigadeReport Observe(FireBellStation bell) => Crew.Observe(bell);
@@ -128,7 +100,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
 
     private bool TryOfferShore(FireBellStation bell, Volunteer volunteer, ref BellStandby standby)
     {
-        var (donor, actor, origin, target) = volunteer;
+        var (_, actor, origin, target) = volunteer;
         var storage = actor.FindReturnInventory(origin, bell);
         if (storage is null)
         {
@@ -136,14 +108,12 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             return false;
         }
         var routes = bell.Routes(actor.EntityId, target, tank: false);
-        var banks = _shore.Candidates(origin, FireBellStation.ResponseRange, PendingShoreDraws()) ?? Array.Empty<(Vector3Int, Vector3)>();
+        var banks = _shore.Candidates(origin, FireBellStation.ResponseRange, _pending.ShoreDraws()) ?? Array.Empty<(Vector3Int, Vector3)>();
         foreach (var candidate in routes.Plan(_field, origin, target, banks, _sources.CanUseBank))
         {
             if (!_sources.TryGetOrCreate(candidate.Input, candidate.Pickup, out var source)) continue;
             var pickup = new ShorePickup(source, candidate.Pickup);
-            var trip = new BorrowedWaterTrip(_sources, pickup, target.CellIndex, candidate.Approach,
-                storage, () => Authorized(bell, donor)) { Bell = bell };
-            _offers.Add(donor.Workplace, new Offer(bell, donor, actor, origin, trip, _field.Revision));
+            OfferTrip(bell, volunteer, pickup, candidate.Approach, storage);
             return true;
         }
         if (routes.Obstruction is { } blocked)
@@ -155,19 +125,27 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         return false;
     }
 
+    private void OfferTrip(FireBellStation bell, Volunteer volunteer, BucketPickup pickup, Vector3 approach, Inventory storage)
+    {
+        var (donor, actor, origin, target) = volunteer;
+        var trip = new BorrowedWaterTrip(_sources, pickup, target.CellIndex, approach,
+            storage, () => Authorized(bell, donor)) { Bell = bell };
+        _pending.Add(new(bell, donor, actor, origin, trip, _field.Revision));
+    }
+
     // Planning uses a fixed bell origin. Each actual trip starts at its
     // volunteer and still needs a safe journey there, to the fire and back.
     internal IEnumerable<Vector3> WaterAccess(FireBellStation bell, Vector3 center, HashSet<Guid>? targets = null)
     {
         if (_failed || !_field.Ready) yield break;
         const int range = FireBellStation.ResponseRange;
-        var banks = _shore.Candidates(center, range, PendingShoreDraws());
+        var banks = _shore.Candidates(center, range, _pending.ShoreDraws());
         if (banks != null)
             foreach (var (input, bank) in banks)
                 if (_field.SafePosition(bank) && _sources.CanUseBank(input, bank)) yield return bank;
 
         if (!bell.AllowTankWater || bell.GetComponent<DistrictBuilding>()?.District is not { } district) yield break;
-        var pending = PendingTankDraws();
+        var pending = _pending.TankDraws();
         var registry = district.GetComponent<DistrictInventoryRegistry>();
         foreach (var tank in registry.ActiveInventoriesWithStock(WardenEquipment.WaterId))
         {
@@ -184,37 +162,9 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
     {
         if (_failed || !_field.Ready || bell.Access.Accesses.Count == 0) return null;
         var center = bell.Access.Accesses[0];
-        var candidates = _shore.Candidates(center, FireBellStation.ResponseRange, PendingShoreDraws());
+        var candidates = _shore.Candidates(center, FireBellStation.ResponseRange, _pending.ShoreDraws());
         return candidates is null ? null : NaturalWaterSourceShore.Nearest(center, candidates,
             _field.SafePosition, _sources.CanUseBank);
-    }
-
-    // Banks sharing a water column compete for the same physical supply.
-    private Dictionary<Vector3Int, int> PendingShoreDraws() =>
-        PendingDraws(static (ShorePickup pickup) => pickup.Source.Coordinate);
-
-    private Dictionary<Inventory, int> PendingTankDraws() =>
-        PendingDraws(static (TankPickup pickup) => pickup.Tank);
-
-    // Recount across all bells for each new offer. These are estimates,
-    // never reservations. Only the requested kind of source needs a map.
-    private Dictionary<TKey, int> PendingDraws<TPickup, TKey>(Func<TPickup, TKey> source)
-        where TPickup : BucketPickup
-        where TKey : notnull
-    {
-        var counts = new Dictionary<TKey, int>();
-        foreach (var offer in _offers.Values) Count(offer.Trip.Pickup);
-        foreach (var (actor, _) in _active)
-            if (actor) Count(actor.PendingPickup);
-        return counts;
-
-        void Count(BucketPickup? pickup)
-        {
-            if (pickup is not TPickup pending) return;
-            var key = source(pending);
-            counts.TryGetValue(key, out int ahead);
-            counts[key] = ahead + 1;
-        }
     }
 
     internal void HoldPlace(BorrowedDutyExecutor actor, FireBellStation bell) => _active.TryRejoin(actor, bell);
@@ -256,20 +206,6 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         bell.GetComponent<DistrictBuilding>()?.District is { } district &&
         ReferenceEquals(donor.GetComponent<DistrictBuilding>()?.District, district);
 
-    private int PendingCount(FireBellStation bell)
-    {
-        int count = 0;
-        foreach (var offer in _offers.Values)
-            if (ReferenceEquals(offer.Bell, bell)) count++;
-        return count;
-    }
-
-    private static bool InRange(FireBellStation bell, Vector3 origin) => bell.Access.Accesses.Count > 0 &&
-        (origin - bell.Access.Accesses[0]).sqrMagnitude <= FireBellStation.ResponseRange * FireBellStation.ResponseRange;
-
-    private bool OfferUsable(Offer offer) => Authorized(offer.Bell, offer.Donor) && offer.Actor &&
-        InRange(offer.Bell, offer.Actor.ResponseOrigin) && offer.Actor.WaterOfferUsable(offer.Donor.Workplace, offer.Trip);
-
     internal bool TryRedirect(FireBellStation bell, Vector3 origin, Vector3 from, out WardenTarget target)
     {
         target = default;
@@ -277,37 +213,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             _targets.TryRedirect(from, bell.Access.Accesses[0], origin, FireBellStation.ResponseRange, out target);
     }
 
-    internal bool IsArmedAt(Workplace workplace) => OpenOffer(workplace) is not null;
+    internal bool IsArmedAt(Workplace workplace) => _pending.IsArmedAt(workplace);
 
-    private Offer? OpenOffer(Workplace workplace)
-    {
-        if (!_offers.TryGetValue(workplace, out var offer) || !Authorized(offer.Bell, offer.Donor)) return null;
-        if (offer.Trip.FromTank && !offer.Bell.AllowTankWater) return null;
-        return _active.CountAt(offer.Bell) < FireBellStation.BrigadeLimit ? offer : null;
-    }
-
-    internal bool TryOffer(Workplace workplace, BorrowedDutyExecutor actor)
-    {
-        if (!actor || OpenOffer(workplace) is not { } offer || _active.Contains(actor)) return false;
-        if (offer.TripFor(actor) is not { } trip || !_active.TryLaunch(actor, offer.Bell, workplace, trip)) return false;
-        _offers.Remove(workplace);
-        offer.Bell.ClearSearch(actor.EntityId);
-        return true;
-    }
-
-    private sealed record Offer(FireBellStation Bell, FireBrigadeWorkplace Donor, BorrowedDutyExecutor Actor,
-        Vector3 Origin, BorrowedWaterTrip Trip, long Revision)
-    {
-        // A coworker setting out from a different place needs a fresh
-        // return route. Only a new survey can authorize tank use there.
-        internal BorrowedWaterTrip? TripFor(BorrowedDutyExecutor worker)
-        {
-            var from = worker.ResponseOrigin;
-            if (!InRange(Bell, from)) return null;
-            if (ReferenceEquals(Actor, worker) || from.Equals(Origin)) return Trip;
-            if (Trip.FromTank || !worker.CanReceiveWaterOffer(Donor.Workplace) ||
-                worker.FindReturnInventory(from, Bell) is not { } storage) return null;
-            return Trip with { ReturnInventory = storage };
-        }
-    }
+    internal bool TryOffer(Workplace workplace, BorrowedDutyExecutor actor) => _pending.TryAccept(workplace, actor);
 }
