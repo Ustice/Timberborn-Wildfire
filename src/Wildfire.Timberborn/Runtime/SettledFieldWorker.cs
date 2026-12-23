@@ -48,22 +48,34 @@ internal static class SettledFieldWorker
         }
     }
 
-    internal static T ReadAlongside<T>(Func<T> readFields, Action checkBodies, out long duration)
+    internal static T ReadAlongside<T>(Func<T> readFields, Action checkBodies)
     {
-        var task = Task.Run(() =>
-        {
-            long start = Stopwatch.GetTimestamp();
-            var fields = readFields();
-            return (fields, elapsed: Stopwatch.GetTimestamp() - start);
-        });
+        var task = Task.Run(readFields);
         try { checkBodies(); }
         catch (Exception bodies)
         {
             PlanningWorker.DrainOnFailure(task, bodies);
             throw;
         }
-        var result = task.GetAwaiter().GetResult();
+        return task.GetAwaiter().GetResult();
+    }
+
+    // Time only the work on the borrowed thread. The join and its failure
+    // handling are the same in a trace, a quiet recording and a player build.
+    internal static T ReadAlongside<T>(Func<T> readFields, Action checkBodies, out long duration)
+    {
+#if WILDFIRE_STEP_MESSAGES
+        var result = ReadAlongside(() =>
+        {
+            long start = Stopwatch.GetTimestamp();
+            var fields = readFields();
+            return (fields, elapsed: Stopwatch.GetTimestamp() - start);
+        }, checkBodies);
         duration = result.elapsed;
         return result.fields;
+#else
+        duration = 0;
+        return ReadAlongside(readFields, checkBodies);
+#endif
     }
 }

@@ -70,7 +70,7 @@ public sealed class TimberbornOwnedBodyLiveness : ITimberbornOwnedBodyLiveness
                 _registered[i] = row;
                 if (row.Entity is not null) RequireValid(row.Entity);
             }
-        }, out _);
+        });
         for (int i = 0; i < first; i++)
             if (_registered[i].Entity is { } entity) RequireValid(entity);
     }

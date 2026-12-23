@@ -58,7 +58,7 @@ internal sealed class TimberbornFloodContact
             validate();
             planned = ready.Changes;
         }
-        else planned = SettledFieldWorker.ReadAlongside(() => Plan(field, handoff), validate, out _);
+        else planned = SettledFieldWorker.ReadAlongside(() => Plan(field, handoff), validate);
 #if WILDFIRE_VERIFY_PROJECTION
         if (!planned.SequenceEqual(Plan(field, handoff)))
             throw new InvalidOperationException("Concurrent moisture exchange differs from the serial projection.");
