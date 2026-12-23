@@ -90,17 +90,20 @@ def audit(folder, source):
             key, job = saved
             require(job["OrderCell"] == 271429, "Repainted the wrong plot")
             require(carrier(marked, cancelled=True) == (key, dict(job, OrderCell=-1)), "Repaint changed the carrier")
-            tick, workers = checkpoint(folder / "returning.timber", marks)
+            tick, workers = checkpoint(folder / "cancelled.timber", marks)
             farmer = workers[key]["Components"]
-            require(tick > start and JOB not in farmer and farmer["Wildfire.FertilizerRecovery"]["Active"] and
-                    farmer[SATCHEL]["Storage"]["Goods"] == [UNIT], "Cancelled dose did not enter recovery")
+            require(tick > start and JOB not in farmer and
+                    farmer[SATCHEL]["Storage"]["Goods"] == [UNIT], "Farmer kept the cancelled job or lost its dose")
         else:
             require(carrier(marked) == saved, "Paused save changed the delivery")
     else:
         carried, workers = checkpoint(folder / "sowing.timber", marks)
         require(carried > start, "Expected a new delivery")
         saved = carrier(workers)
-    end, _ = checkpoint(folder / "end.timber", marks, finished=True)
+    end, final = checkpoint(folder / "end.timber", marks, finished=True)
+    if repaint:
+        require(not final[saved[0]]["Components"].get(SATCHEL, {}).get("Storage", {}).get("Goods"),
+                "Original farmer still has the spare dose")
     ticks = [tick for _, tick in observed_steps(folder, log)]
     require(end >= start + 60 and ticks == list(range(start + 1, end + 1)), "Dispatch gap or short trial")
     for cell, rows in sorted(changes(log, saved[1]["OrderCell"], repaint).items()):

@@ -22,8 +22,8 @@ internal sealed class SowingWatch
     private readonly TimberbornFertilizeDesignationService orders;
     private readonly FertilizerSatchel[] satchels;
     private readonly string[] previous = new string[Beds.Length];
-    private readonly FertilizerSatchel repaintCarrier;
-    private bool saved, returning;
+    private readonly bool repaint;
+    private bool saved, checkedCancellation;
     private long seen = -1;
     private int frames;
 
@@ -40,7 +40,7 @@ internal sealed class SowingWatch
             foreach (var bed in Beds.Skip(1)) orders.AddFertilizeDesignation(Index(bed));
         satchels = entities.Entities.Select(e => e.GetComponent<FertilizerSatchel>())
             .Where(s => s && s.GetComponent<Planter>()).ToArray();
-        if (mode == "sowing-repaint") repaintCarrier = satchels.Single(s => s.Loaded);
+        repaint = mode == "sowing-repaint";
     }
 
     private static int Index(Vector3Int p) => p.x + 128 * (p.y + 128 * p.z);
@@ -50,7 +50,7 @@ internal sealed class SowingWatch
     {
         if (++frames == 22)
         {
-            if (repaintCarrier)
+            if (repaint)
             {
                 int cell = Index(Beds[3]); // First carrier's destination in the pinned save.
                 orders.RemoveFertilizeDesignation(cell);
@@ -59,10 +59,12 @@ internal sealed class SowingWatch
             checkpoint("marked");
             speed.ChangeSpeed(3);
         }
-        if (repaintCarrier && !returning && repaintCarrier.GetComponent<FertilizerRecoveryExecutor>().Active)
+        // This colony has no warehouse accepting ash. Check the original
+        // farmer before there are growing plants to take the spare dose.
+        if (repaint && !checkedCancellation && field.Revision >= 3)
         {
-            returning = true;
-            checkpoint("returning");
+            checkedCancellation = true;
+            checkpoint("cancelled");
             speed.ChangeSpeed(3);
         }
         if (seen == field.Revision) return;
