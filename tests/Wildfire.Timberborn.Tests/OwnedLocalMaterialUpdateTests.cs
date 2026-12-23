@@ -26,12 +26,14 @@ public sealed partial class OwnedWorldAdvancementTests
         if (saveFirst)
         {
             var pending = f.SaveNative();
+            Assert.Equal(A, f.Session.Registry.ResolveCell(3).Owner?.EntityId);
             AssertLifecycleProfile("layout_change=Session ", f.Session.LastLifecycleProfile);
             Assert.Equal(before.TargetIds[3], pending.OwnedMaterial!.CaptureSimulation().TargetIds[5]);
             f.AssertCompleteRestore(pending);
         }
 
         f.LifecycleStep();
+        Assert.Equal(A, f.Session.Registry.ResolveCell(3).Owner?.EntityId);
         AssertLifecycleProfile(saveFirst ? "layout_change=None " : "layout_change=Session ", f.Session.LastLifecycleProfile);
         Assert.NotSame(moved, f.Session.Registry);
         var saved = f.Save();
