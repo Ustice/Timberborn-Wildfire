@@ -850,8 +850,9 @@ Use the two archived Iron Teeth inputs pinned in `crop.ts`. Set `WILDFIRE_QA_BRA
 
 - `bun scripts/qa/season/crop.ts DAWN_ID sowing` starts from the end of the two-day four-plot trial. At dawn on day 221, the observer marks three of four empty kohlrabi plots and saves when a farmer picks up ash.
 - `bun scripts/qa/season/crop.ts DELIVERY_ID sowing-resume` uses the archived .193 pickup checkpoint. It leaves the marks alone and checks the farmer, satchel and destination across reload.
+- `bun scripts/qa/season/crop.ts DELIVERY_ID sowing-repaint` removes and replaces that farmer’s mark while paused. Save again before unpausing. The old job must now name cell `-1`. This colony has no warehouse accepting ash. Three steps later the farmer should be harvesting with the dose still in the satchel. By the end it should be empty.
 
-For 60 fire steps, let Timberborn choose every planting job. Check that the first carrier fertilizes a bare plot before planting, another plot receives a later visit and the unmarked plot gets planted without ash. Compare the printed transitions by absolute step. The audit also counts ash across the field, stock and workers. Keep both source saves private.
+For 60 fire steps, let Timberborn choose every planting job. Look for both a dose before planting and a later visit to an existing plant. With no cancellation, the first carrier must treat the saved seedbed before planting. The unmarked plot gets planted without ash. Compare the printed transitions by absolute step. The audit also counts ash across the field, stock and workers. Keep both source saves private.
 
 ### Warehouse closes during a fertilizer return
 

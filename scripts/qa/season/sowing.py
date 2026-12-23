@@ -34,12 +34,11 @@ def changes(log, target, repaint=False):
             visited.add(cell)
         else:
             raise ValueError(f"Unexpected planting or dose at {cell}: {path}")
-    if not repaint:
-        require(target in paired and visited, "Missing paired delivery or follow-up visit")
+    require(paired and visited and (repaint or target in paired), "Missing paired delivery or follow-up visit")
     return states
 
 
-def carrier(entities, cancelled=False):
+def carrier(entities, *, cancelled=False):
     workers = [(key, row["Components"]) for key, row in entities.items()
                if row["Components"].get(JOB, {}).get("Phase") == 2]
     require(len(workers) == 1, "Expected the first delivery in flight")
@@ -67,6 +66,18 @@ def checkpoint(path, marks, finished=False):
     return reading.tick, entities
 
 
+def check_repaint(folder, marks, start, saved, marked):
+    key, job = saved
+    require(job["OrderCell"] == 271429, "Repainted the wrong plot")
+    require(carrier(marked, cancelled=True) == (key, dict(job, OrderCell=-1)), "Repaint changed the carrier")
+    tick, workers = checkpoint(folder / "cancelled.timber", marks)
+    farmer = workers[key]["Components"]
+    require(tick > start and JOB not in farmer and farmer[SATCHEL]["Storage"]["Goods"] == [UNIT],
+            "Farmer kept the cancelled job or lost its dose")
+    require(farmer["BehaviorManager"]["RunningBehavior"].endswith(":YieldRemoverBehavior"),
+            "Farmer did not resume harvesting with the spare dose")
+
+
 def audit(folder, source):
     check_archive(folder)
     check_player(folder)
@@ -87,13 +98,7 @@ def audit(folder, source):
         saved = carrier(world(source)[1])
         require(carrier(opening) == saved, "Reload changed the farmer or the destination")
         if repaint:
-            key, job = saved
-            require(job["OrderCell"] == 271429, "Repainted the wrong plot")
-            require(carrier(marked, cancelled=True) == (key, dict(job, OrderCell=-1)), "Repaint changed the carrier")
-            tick, workers = checkpoint(folder / "cancelled.timber", marks)
-            farmer = workers[key]["Components"]
-            require(tick > start and JOB not in farmer and
-                    farmer[SATCHEL]["Storage"]["Goods"] == [UNIT], "Farmer kept the cancelled job or lost its dose")
+            check_repaint(folder, marks, start, saved, marked)
         else:
             require(carrier(marked) == saved, "Paused save changed the delivery")
     else:
@@ -102,7 +107,7 @@ def audit(folder, source):
         saved = carrier(workers)
     end, final = checkpoint(folder / "end.timber", marks, finished=True)
     if repaint:
-        require(not final[saved[0]]["Components"].get(SATCHEL, {}).get("Storage", {}).get("Goods"),
+        require(all(owner != saved[0] for owner, *_ in stock(final)),
                 "Original farmer still has the spare dose")
     ticks = [tick for _, tick in observed_steps(folder, log)]
     require(end >= start + 60 and ticks == list(range(start + 1, end + 1)), "Dispatch gap or short trial")
