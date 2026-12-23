@@ -4,7 +4,8 @@ import json
 import re
 from pathlib import Path
 
-from compare import check_steam_pair, audit, require, summarize
+from recording import check_steam_pair
+from compare import audit, require, summarize
 
 
 def opening(rows, log, prime):

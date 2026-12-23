@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from compare import audit
+from recording import check_session, check_steam_pair, verify_control
 
 
 class RecordingTests(unittest.TestCase):
@@ -32,7 +33,7 @@ class RecordingTests(unittest.TestCase):
     def read(self, log=None, **changes):
         (self.folder / "steam-build.json").write_text(json.dumps({**self.receipt, **changes}))
         (self.folder / "game.log").write_text(log or self.log)
-        with patch("subprocess.run"):  # No native installation in this fixture.
+        with patch("recording.check_archive"):  # No native installation in this fixture.
             return audit(self.folder, "control", 1, local_source=(self.folder / "local-source").read_text(), sweep=True)
 
     def test_pinned_recorder_must_match_the_launch_and_actual_save(self):
@@ -42,6 +43,34 @@ class RecordingTests(unittest.TestCase):
                        dict(log=self.log.replace("trial.timber", "other.timber"))):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 self.read(**change)
+
+    def test_wildfire_must_match_its_mod_and_compatibility_results(self):
+        log = self.log.replace("Frame Recorder", "Wildfire") + "wildfire_timberborn_compatibility_probe_result probe=test\n"
+        info = self.receipt.copy()
+        info.update(mod=info.pop("recorder"), probes=1)
+        path = self.folder / "steam-build.json"
+        path.write_text(json.dumps(info))
+        check_session(self.folder, "wildfire", log)
+        for change in (dict(mod="0.1.0.1"), dict(probes=2), dict(probes=True)):
+            path.write_text(json.dumps({**info, **change}))
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check_session(self.folder, "wildfire", log)
+
+    def test_calibration_and_startup_compare_two_recordings_of_the_same_kind(self):
+        other = self.folder.parent / "other"
+        other.mkdir()
+        for role in ("control", "wildfire"):
+            receipt = self.receipt.copy()
+            if role == "wildfire":
+                receipt.update(mod=receipt.pop("recorder"), probes=10)
+            for folder in (self.folder, other):
+                (folder / "steam-build.json").write_text(json.dumps(receipt))
+            check_steam_pair(self.folder, other, roles=(role, role))
+            with self.assertRaisesRegex(ValueError, "roles"):
+                check_steam_pair(self.folder, other)
+            (other / "steam-build.json").write_text(json.dumps(dict(receipt, build="124")))
+            with self.assertRaisesRegex(ValueError, "Different Steam"):
+                check_steam_pair(self.folder, other, roles=(role, role))
 
     def test_only_one_exact_completion_can_close_the_recording(self):
         for log in (self.log.replace("frames=2", "frames=20"), self.log + "BASELINE complete ticks=1 frames=2\n",
@@ -53,3 +82,45 @@ class RecordingTests(unittest.TestCase):
         (self.folder / "speed-sweep").write_text("32")
         with self.assertRaises(ValueError):
             self.read()
+
+
+class ArchiveTests(unittest.TestCase):
+    def test_steam_pair_requires_matching_depot_and_assemblies_if_either_run_is_pinned(self):
+        with TemporaryDirectory() as directory:
+            control, wildfire = (Path(directory) / role for role in ("control", "wildfire"))
+            control.mkdir()
+            wildfire.mkdir()
+            check_steam_pair(control, wildfire)
+            common = dict(branch="experimental", build="123", manifest="234",
+                          managedSha256="a"*64, managedCount=345, version="1.1.2.9")
+            (control / "steam-build.json").write_text(json.dumps(dict(common, recorder="0.1.0.0")))
+            with self.assertRaises(ValueError):
+                check_steam_pair(control, wildfire)
+            treatment = dict(common, mod="0.1.0.127", probes=10)
+            target = wildfire / "steam-build.json"
+            target.write_text(json.dumps(treatment))
+            check_steam_pair(control, wildfire)
+            for change in (dict(branch="public"), dict(build="124"), dict(manifest="235"),
+                           dict(managedSha256="b"*64), dict(managedCount=344), dict(version="1.0"),
+                           dict(recorder="0.1.0.0")):
+                target.write_text(json.dumps({**treatment, **change}))
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    check_steam_pair(control, wildfire)
+
+    def test_control_accepts_empty_roots_but_no_other_content(self):
+        with TemporaryDirectory() as directory:
+            probe = Path(directory)
+            (probe / "Scripts").mkdir()
+            (probe / "manifest.json").touch()
+            (probe / "Scripts/FrameRecorder.dll").touch()
+            extra = probe / "Goods/Water"
+            extra.mkdir(parents=True)
+            verify_control(probe)
+            file = extra / "water.json"
+            file.touch()
+            with self.assertRaisesRegex(ValueError, "only the recorder"):
+                verify_control(probe)
+            file.unlink()
+            file.symlink_to(probe / "Scripts")
+            with self.assertRaisesRegex(ValueError, "No links"):
+                verify_control(probe)

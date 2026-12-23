@@ -6,7 +6,8 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import median
 
-from compare import check_steam_pair, audit, local_schedule, require, speed_groups
+from recording import check_steam_pair
+from compare import audit, local_schedule, require, speed_groups
 from frame_windows import read as read_frames, summary
 from population import paired_population
 

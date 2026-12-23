@@ -27,13 +27,7 @@ def verify_control(probe):
     require(files == expected, "Control must contain only the recorder")
 
 
-def recording_log(folder, mode, local_source, *, sweep, budget):
-    require((folder / "tick-budget").exists() == (folder / "budget.tsv").exists() == budget,
-            "Synthetic delays cannot be mixed with ordinary frame recordings")
-    require(not (folder / "local-verify").exists(), "Projection audit cannot provide frame timings")
-    require(not (folder / "audit-fields").exists(), "Field audit cannot provide frame timings")
-    if sweep:
-        require((folder / "speed-sweep").read_text() == "96", "Expected 96 ticks per speed")
+def check_probe(folder, mode, local_source, sweep):
     check_archive(folder)
     require((folder / "baseline").read_text() == mode, "Wrong comparison side")
     source = folder / "copy" / (folder.name + ".timber")
@@ -46,36 +40,51 @@ def recording_log(folder, mode, local_source, *, sweep, budget):
         assemblies = {p.name for p in (probe / "Scripts").iterdir()}
         require(assemblies == {"FrameRecorder.dll", "Wildfire.Core.dll", "Wildfire.Timberborn.dll"},
                 "Unexpected Wildfire build")
-    log = (folder / "game.log").read_text()
-    # The original field audits predate the marker. Even if no local plan
-    # qualified, each publication forced an independent GPU readback.
-    require(not re.search(r"^wildfire_field_updates_verified ", log, re.M),
-            "Field audit cannot provide frame timings")
+        if sweep:
+            check_package(folder, "FrameRecorder")
+
+
+def check_session(folder, mode, log):
     if (folder / "steam-build.json").exists():
         info, mods = check_build(folder, log, recorder=mode == "control")
         if mode == "wildfire":
             probes = re.findall(r"^wildfire_timberborn_compatibility_probe_result ", log, re.M)
-            require(info.get("probes") == len(probes) > 0, "Wrong compatibility probe count")
+            require(type(info.get("probes")) is int and info["probes"] == len(probes) > 0,
+                    "Wrong compatibility probe count")
     else:
         mods = active_mods(log)
     title = "Frame Recorder" if mode == "control" else "Wildfire"
     require(len(mods) == 1 and mods[0].startswith(f"- {title} (v"),
             "Another mod is active or expected mod missing")
-    if mode == "wildfire" and sweep:
-        check_package(folder, "FrameRecorder")
+
+
+def recording_log(folder, mode, local_source, *, sweep, budget):
+    require((folder / "tick-budget").exists() == (folder / "budget.tsv").exists() == budget,
+            "Synthetic delays cannot be mixed with ordinary frame recordings")
+    require(not (folder / "local-verify").exists(), "Projection audit cannot provide frame timings")
+    require(not (folder / "audit-fields").exists(), "Field audit cannot provide frame timings")
+    if sweep:
+        require((folder / "speed-sweep").read_text() == "96", "Expected 96 ticks per speed")
+    check_probe(folder, mode, local_source, sweep)
+    log = (folder / "game.log").read_text()
+    # The original field audits predate the marker. Even if no local plan
+    # qualified, each publication forced an independent GPU readback.
+    require(not re.search(r"^wildfire_field_updates_verified ", log, re.M),
+            "Field audit cannot provide frame timings")
+    check_session(folder, mode, log)
     return log
 
 
 def recording_settings(log, ticks, frames):
-    events = re.findall(r"^BASELINE (?:start|complete) .*$", log, re.M)
-    require(len(events) == 2 and events[0].startswith("BASELINE start ") and
-            events[1] == f"BASELINE complete ticks={ticks} frames={frames}", "Incomplete capture")
-    before = log.partition(events[1])[0]
+    events = list(re.finditer(r"^BASELINE (start|complete) (.*)$", log, re.M))
+    require([event[1] for event in events] == ["start", "complete"] and
+            events[1][2] == f"ticks={ticks} frames={frames}", "Incomplete capture")
+    before = log[:events[1].start()]
     require(not re.search(r"Exception:|BASELINE failed|Shader error|^wildfire_\w+_failed ", log, re.M),
             "Native trial failed")
     version = re.findall(r"^Starting game version (.+)$", before, re.M)
     require(len(version) == 1, "Missing game build")
-    display = events[0].removeprefix("BASELINE start ")
+    display = events[0][2]
     require(display, "Missing display settings")
     return (display, version[0]), before
 

@@ -13,7 +13,7 @@ from population import paired_population
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "field"))
 from body_counts import check_body_counts
-from recording import SOURCE, check_steam_pair, recording_log, recording_settings, require, verify_control
+from recording import check_steam_pair, recording_log, recording_settings, require
 
 DAWN, SHIFT, END = 417, 512, 1185
 
