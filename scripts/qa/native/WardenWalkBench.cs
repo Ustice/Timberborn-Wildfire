@@ -362,6 +362,7 @@ internal sealed class WardenWalkBench : IDisposable
 
     private void InterruptAndRefill()
     {
+        uint sprays = actor.SprayNumber;
         Set(need, "<IsCritical>k__BackingField", true);
         Require(actor.Phase == WardenPhase.Returning && actor.Tick(.01f) == ExecutorStatus.Success &&
             actor.Phase == WardenPhase.Idle && actor.ResponseReason == WardenResponseReason.Interrupted,
@@ -375,7 +376,7 @@ internal sealed class WardenWalkBench : IDisposable
         Require(actor.Phase == WardenPhase.Fetching && reserver.HasReservedStock,
             $"Previous return interrupted refill: {actor.Status}, reserved={reserver.HasReservedStock}");
         Aim(new[] { Door, West }, 1);
-        Commit();
+        Commit(sprays + 1);
         Debug.Log("BENCH Warden refilled and sprayed after interrupted return");
     }
 
@@ -463,13 +464,12 @@ internal sealed class WardenWalkBench : IDisposable
         Debug.Log($"BENCH Warden approach ticks={tick} stops={string.Join(", ", walks)}");
     }
 
-    private void Commit()
+    private void Commit(uint expectedSprays = 1)
     {
-        var before = actor.SprayNumber;
         Require(actor.TryPrepareApplication(out var change, out var commit) && change.CellIndex == fire &&
             change.AddWater == 3, "Missing Warden shot");
         commit();
-        Require(tank.IsEmpty && actor.SprayNumber == before + 1 && !actor.TryPrepareApplication(out _, out _), "Double spray");
+        Require(tank.IsEmpty && actor.SprayNumber == expectedSprays && !actor.TryPrepareApplication(out _, out _), "Double spray");
     }
 
     public void Dispose()

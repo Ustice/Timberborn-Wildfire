@@ -50,7 +50,6 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
     private WardenStation? _station;
     private WardenTarget _target;
     private DeliveryRoute _route;
-    private bool _restoreWalk;
     private Guid _entityId;
     public WardenPhase Phase => _sortie.Phase;
 
@@ -227,13 +226,14 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         _sortie.Advance(deltaTimeInHours);
         if (_sortie.HoursInPhase > 2)
             return Finish(WardenResponseReason.TimedOut, "Response timed out; water retained");
-        if (_needsReturnRoute)
+        switch (_sortie.TakePendingWalk())
         {
-            _needsReturnRoute = false;
-            return Retreat(ResponseReason, "Replanning return route");
+            case WardenWalk.PlanReturn:
+                return Retreat(ResponseReason, "Replanning return route");
+            case WardenWalk.Restore:
+                if (!RestoreWalk()) return Retreat(WardenResponseReason.UnsafeRoute, "Saved route no longer safe");
+                break;
         }
-        if (_restoreWalk && !RestoreWalk())
-            return Retreat(WardenResponseReason.UnsafeRoute, "Saved route no longer safe");
 
         return _sortie.Phase switch
         {
@@ -264,7 +264,6 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         // Native load may restore a paused path even for a stationary worker.
         // Stop it before deciding whether this phase needs a fresh route.
         _movement.Stop();
-        _restoreWalk = false;
         return CurrentWalkMode() == FireWalkMode.Ignore || LaunchWalk(_route.End);
     }
 
@@ -421,15 +420,12 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         AppliedFoam = foam;
         SprayNumber++;
         ResponseReason = WardenResponseReason.Applied;
-        _restoreWalk = true;
         // Save the verified stop until the next actor tick. That tick plans
         // the return or foam follow-up from the current native access.
         _route = new(_field.Revision, _target.Approach, null);
         Status = foam ? "Foam applied" : "Water applied";
-        _needsReturnRoute = !foam;
     };
 
-    private bool _needsReturnRoute;
     private ExecutorStatus Retreat(WardenResponseReason responseReason, string reason)
     {
         // Set the phase first: a stopped native walk reports Success, not cancellation.
@@ -439,7 +435,6 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         var accesses = _station is not null && _station ? _station.Access.Accesses : Enumerable.Empty<Vector3>();
         if (!_field.TryWardenReturn(_navigator.CurrentAccessOrPosition(), accesses, out _route))
             return Finish(WardenResponseReason.NoSafeReturn, reason + "; no safe route, water retained");
-        _restoreWalk = true; // Replan on the next executor tick after the synchronous native stop.
         ResponseReason = responseReason;
         Status = reason + "; withdrawing";
         return ExecutorStatus.Running;
@@ -519,13 +514,9 @@ public sealed class WardenExecutor : BaseComponent, IExecutor, IAwakableComponen
         AppliedAt = null;
         _approaches = null;
         _sortie.Restore(state.Get(PhaseKey), state.Get(HoursKey));
-        _restoreWalk = false;
-        _needsReturnRoute = false;
         if (_sortie.Phase == WardenPhase.Idle) return; // Never stop or pause somebody else's saved walk.
         if (state.Has(StationKey)) state.GetObsoletable(StationKey, _references.Of<WardenStation>(), out _station);
         _target = new WardenTarget(state.Get(CellKey), state.Get(ApproachKey));
         _route = new(-1, state.Get(DestinationKey), null);
-        _restoreWalk = true; // Physical stop is deferred until our first owned tick after world loading.
-        _needsReturnRoute = _sortie.Phase == WardenPhase.Returning;
     }
 }

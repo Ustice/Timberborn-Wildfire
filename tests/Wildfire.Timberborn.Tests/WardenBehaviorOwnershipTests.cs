@@ -87,8 +87,8 @@ public sealed class WardenBehaviorOwnershipTests
         manager.GetType().GetMethod("LoadRunningExecutor", Flags)!.Invoke(manager, [loader, Proxy("IObjectLoader")]);
         Assert.Equal(behaviorSurvives ? 1 : 0, executorLoads);
         Assert.Equal(behaviorSurvives ? 5 : 0, Convert.ToInt32(restored.GetType().GetProperty("Phase")!.GetValue(restored)));
-        Assert.Equal(behaviorSurvives, Get(restored, "_restoreWalk"));
-        Assert.Equal(behaviorSurvives, Get(restored, "_needsReturnRoute"));
+        var loaded = Get(restored, "_sortie")!;
+        Assert.Equal(behaviorSurvives ? .75f : 0f, loaded.GetType().GetProperty("HoursInPhase")!.GetValue(loaded));
         Assert.Same(behaviorSurvives ? restored : null, Get(manager, "_runningExecutor"));
         // No Unity GameObject liveness, native deletion or movement is simulated here.
         // The null behavior is the native ReferenceSerializer missing-entity result established separately below.

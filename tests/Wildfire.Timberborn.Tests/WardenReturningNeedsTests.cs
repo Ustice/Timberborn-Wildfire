@@ -64,7 +64,9 @@ public sealed class WardenReturningNeedsTests
             Resources = New("Resources.NativeResourceCoordinator");
             var field = ObservableField(unsafePosition);
             Executor = New("FireResponse.WardenExecutor", field, null, Resources, null, null);
-            Call(Get(Executor, "_sortie")!, "Restore", 5, .1f); // Actual Returning restoration; no saved-route launch.
+            var sortie = Get(Executor, "_sortie")!;
+            Call(sortie, "Cancel");
+            Call(sortie, "TakePendingWalk"); // Walk driver below supplies an already installed return.
             Set(Executor, "_movement", Walk.Helper);
             // Avoid unsupported Unity Debug ECall only; the production status outcome remains asserted.
             Set(Executor, "_status", "Critical needs; water retained");

@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Wardens who stop to meet a critical need after spraying keep their next refill reservation when they return to work.
+
 - Gatherers with a plant priority now collect loose ash when they have no plant work. You can leave berries selected between harvests.
 
 - Fire Bell keepers, Wardens and Misting Tower operators check their route before heading to work. Select their workplace to find smoke, heat or fire blocking the way.

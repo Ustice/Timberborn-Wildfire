@@ -116,10 +116,11 @@ public sealed class TimberbornFireWalkTests
     }
 
     [Theory]
-    [InlineData("FireResponse.WardenExecutor", "_movement")]
-    [InlineData("Ash.AshHarvestExecutor", "_ownedWalk")]
-    [InlineData("FireBell.BorrowedDutyExecutor", "_movement")]
-    public void ActiveRestoreDoesNotTouchWalkingUntilItsOwnedTick(string name, string walkField)
+    [InlineData("FireResponse.WardenExecutor", "_movement", 0)]
+    [InlineData("FireResponse.WardenExecutor", "_movement", 1)]
+    [InlineData("Ash.AshHarvestExecutor", "_ownedWalk", 1)]
+    [InlineData("FireBell.BorrowedDutyExecutor", "_movement", 1)]
+    public void RestoreLeavesTheWalkerAloneUntilAnOwnedTick(string name, string walkField, int phase)
     {
         var f = new Fixture();
         var type = f.Mod.GetType("Wildfire.Timberborn." + name)!;
@@ -132,14 +133,15 @@ public sealed class TimberbornFireWalkTests
         {
             if (method.Name == "Has") return false;
             if (method.Name != "Get") throw new NotSupportedException(method.Name);
-            if (Equals(args[0], phaseKey)) return 1;
+            if (Equals(args[0], phaseKey)) return phase;
             if (Equals(args[0], hoursKey)) return .25f;
             return Activator.CreateInstance(method.ReturnType);
         });
         var loader = NativePersistenceProxy.Create(f.Native.LoadNative("Timberborn.WorldPersistence")
             .GetType("Timberborn.WorldPersistence.IEntityLoader")!, (_, _) => objectLoader);
         type.GetMethod("Load")!.Invoke(executor, [loader]);
-        Assert.Equal(1, Convert.ToInt32(type.GetProperty("Phase")!.GetValue(executor)));
+        Assert.Equal(phase, Convert.ToInt32(type.GetProperty("Phase")!.GetValue(executor)));
+        if (phase == 0) Assert.Equal("Success", type.GetMethod("Tick")!.Invoke(executor, [.01f])!.ToString());
         Assert.Empty(f.Trace);
     }
 

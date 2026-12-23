@@ -36,9 +36,38 @@ public sealed class WardenSortieTests
         sortie.Advance(1.5f);
         var resumed = new WardenSortie();
         resumed.Restore((int)sortie.Phase, sortie.HoursInPhase);
+        Assert.Equal(WardenWalk.PlanReturn, resumed.TakePendingWalk());
         resumed.Cancel();
+        Assert.Equal(WardenWalk.Restore, resumed.TakePendingWalk());
+        Assert.Equal(WardenWalk.None, resumed.TakePendingWalk());
         resumed.Advance(.6f);
         Assert.True(resumed.HoursInPhase > 2);
+    }
+
+    [Fact]
+    public void RestoredWardenFinishingAimStillStopsTheSavedWalkOnce()
+    {
+        var sortie = new WardenSortie();
+        sortie.Restore((int)WardenPhase.Applying, .04f);
+        sortie.Advance(.02f);
+        Assert.True(sortie.AwaitingApplication);
+        Assert.Equal(WardenWalk.Restore, sortie.TakePendingWalk());
+        Assert.Equal(WardenWalk.None, sortie.TakePendingWalk());
+    }
+
+    [Fact]
+    public void OnlyTheInterruptedTripOwnsItsReturn()
+    {
+        var sortie = new WardenSortie();
+        sortie.Restore((int)WardenPhase.Returning, 1);
+        sortie.Finish();
+        Assert.Equal(WardenWalk.None, sortie.TakePendingWalk());
+
+        // A native handoff can also replace the job without a final tick.
+        sortie.Restore((int)WardenPhase.Returning, 1);
+        sortie.Begin(alreadyLoaded: false);
+        Assert.Equal(WardenWalk.None, sortie.TakePendingWalk());
+        Assert.Equal(0, sortie.HoursInPhase);
     }
 
     [Fact]
