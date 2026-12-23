@@ -5,6 +5,43 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed partial class OwnedWorldAdvancementTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MovingBackAfterARetainedStepCannotReuseTheOldLayout(bool saveFirst)
+    {
+        using var f = new Fixture();
+        f.Session.Simulator.RegisterChange(new(3, SetFuel: 5));
+        f.LifecycleStep();
+        var initial = f.Session.Registry;
+        var before = f.Save().OwnedMaterial!.CaptureSimulation();
+        f.Current = Observe(move: true);
+        f.Step();
+        var moved = f.Session.Registry;
+        Assert.NotSame(initial, moved);
+        Assert.Equal(before.TargetIds[3], f.Save().OwnedMaterial!.CaptureSimulation().TargetIds[5]);
+
+        // The observation now matches the old layout, but a different registry is live.
+        f.Current = Observe();
+        if (saveFirst)
+        {
+            var pending = f.SaveNative();
+            AssertLifecycleProfile("layout_change=Session ", f.Session.LastLifecycleProfile);
+            Assert.Equal(before.TargetIds[3], pending.OwnedMaterial!.CaptureSimulation().TargetIds[5]);
+            f.AssertCompleteRestore(pending);
+        }
+
+        f.LifecycleStep();
+        AssertLifecycleProfile(saveFirst ? "layout_change=None " : "layout_change=Session ", f.Session.LastLifecycleProfile);
+        Assert.NotSame(moved, f.Session.Registry);
+        var saved = f.Save();
+        var after = saved.OwnedMaterial!.CaptureSimulation();
+        Assert.Equal(before.TargetIds[3], after.TargetIds[3]);
+        Assert.Equal(0u, after.TargetIds[5]);
+        Assert.Equal(5, PackedCell.Fuel(after.Cells[3]));
+        f.AssertCompleteRestore(saved);
+    }
+
     [Fact]
     public void StandingTreeDeathRequiresCurrentEvidenceEvenWithUnchangedMaterial()
     {
