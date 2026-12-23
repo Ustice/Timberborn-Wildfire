@@ -16,8 +16,9 @@ internal static class QaCropProbe
         TimberbornBurnDamageService? damage, IQaCropSelection selection, ITimberbornFireLogSink log)
     {
         var controller = fire.Qa;
-        return controller.QueueQaDeltaStimulus(selector, damage?.States,
-            selectedCropTarget: FindOrRegister(fire.RequireInitializedGrid(), damage, selection, log));
+        var crop = FindOrRegister(fire.RequireInitializedGrid(), damage, selection, log);
+        // RegisterTargets publishes a new dictionary. Read it only after selection.
+        return controller.QueueQaDeltaStimulus(selector, damage?.States, selectedCropTarget: crop);
     }
 
     private static TimberbornQaSelectedCropTarget? FindOrRegister(FireGrid grid,
