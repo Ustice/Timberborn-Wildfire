@@ -5597,3 +5597,17 @@ In the staffed Folktails replay we compared .216 with two runs of the
 revised adapter. One run also requested readiness through the local
 command files just before the volunteer set out. Both matched the original
 worker transitions, water and complete saved Wildfire state at tick 866.
+
+### December 22 · A warehouse closes before a farmer resumes a return
+
+We [reloaded the day 220 farmer](../../scripts/qa/season/README.md#warehouse-closes-during-a-fertilizer-return)
+with one dose in the satchel. On Mac .223 withdrawing the warehouse’s ash
+filter and restoring it at step 12 led to one new booking. When we also
+blocked the building during those 12 steps, the farmer made two bookings.
+The first was released and immediately replaced between checkpoints.
+
+Clearing the pending walk when the saved job ends reduced that to one
+booking and one release on delivery. In all three runs the farmer was
+harvesting at step 12, had booked a return by 45 and deposited the dose
+by 47. All 41 units of ash were accounted for. The duplicate reservation
+was visible in native capacity changes. We observed no loss of goods.
