@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 
 namespace Wildfire.Timberborn.Qa;
@@ -16,6 +17,11 @@ public sealed class TimberbornFrameProfile
     private string _state = "idle";
     private int _previousCollections, _collections, _framesWithCollection;
     private double _worstWithCollection, _worstWithoutCollection;
+
+    internal void SampleCurrentFrame()
+    {
+        if (_state == "capturing") Sample((double)Stopwatch.GetTimestamp() / Stopwatch.Frequency);
+    }
 
     public void Sample(double timestamp)
     {

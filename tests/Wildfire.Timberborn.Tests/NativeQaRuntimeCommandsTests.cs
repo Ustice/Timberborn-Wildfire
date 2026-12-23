@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using Wildfire.Timberborn.Qa;
 
 namespace Wildfire.Timberborn.Tests;
 
@@ -53,15 +54,56 @@ public sealed class NativeQaRuntimeCommandsTests
         Assert.Equal(unavailable, Refusal("Development"));
     }
 
+    [Fact]
+    public void CommandHostUsesLiveAccessAndClearsProfilingWithoutAFileTransport()
+    {
+        var runtime = NativeRuntimeSettingsTests.CreateRuntime(_ => 0);
+        var host = CreateHost(runtime);
+        var type = host.GetType();
+        object Execute(string command) => type.GetMethod("Execute", Hidden)!.Invoke(host, [command])!;
+        var access = TimberbornQaCommandPolicy.FromProcessArguments(Environment.GetCommandLineArgs());
+        bool diagnostics = access == TimberbornQaCommandAccess.Diagnostics;
+
+        Assert.False(Read<bool>(Read<object>(Execute("status"), "State"), "WildfireEnabled"));
+        Assert.Equal(diagnostics ? "qa_mutations_disabled" : "wildfire_disabled",
+            Read<string>(Execute("qa-delta-stimulus"), "Message"));
+        Assert.Contains("profile_state=capturing", Read<string>(Execute("qa-frame-profile\tstart 5"), "Message"));
+        type.GetMethod("Update", Hidden)!.Invoke(host, null);
+        type.GetMethod("Unload", Hidden)!.Invoke(host, null);
+        Assert.Contains("profile_state=idle", Read<string>(Execute("qa-frame-profile status"), "Message"));
+    }
+
     private static T Read<T>(object instance, string name) =>
         (T)instance.GetType().GetProperty(name)!.GetValue(instance)!;
 
+    private static object CreateHost(object runtime)
+    {
+        var assembly = runtime.GetType().Assembly;
+        Type Qa(string name) => assembly.GetType("Wildfire.Timberborn.Qa." + name)!;
+        var constructor = Qa("TimberbornQaCommandHost").GetConstructors(Hidden).Single();
+        object Empty(string name) => Qa(name).GetField("Instance")!.GetValue(null)!;
+        var session = RuntimeHelpers.GetUninitializedObject(Qa("TimberbornQaSession"));
+        object?[] args = [CreateAdapter(runtime), Empty("NullTimberbornQaSoilMoistureMapProbe"),
+            Empty("NullTimberbornQaCommandLogSink"), null, session];
+        // The development build also wires two optional world probes.
+        return constructor.Invoke(constructor.GetParameters().Length == args.Length ? args : [.. args, null, null]);
+    }
+
     private static object CreateBridge(object runtime, string access)
+    {
+        var adapter = CreateAdapter(runtime);
+        Type Qa(string name) => adapter.GetType().Assembly.GetType("Wildfire.Timberborn.Qa." + name)!;
+        object Empty(string name) => Qa(name).GetField("Instance")!.GetValue(null)!;
+        return adapter.GetType().GetMethod("CreateBridge", Hidden)!.Invoke(adapter,
+            [Empty("NullTimberbornQaSoilMoistureMapProbe"), Empty("NullTimberbornQaCommandLogSink"),
+                Enum.Parse(Qa("TimberbornQaCommandAccess"), access), null, null])!;
+    }
+
+    private static object CreateAdapter(object runtime)
     {
         // Use the native adapter's load context, without starting Unity or creating a world.
         var type = runtime.GetType();
         Type Qa(string name) => type.Assembly.GetType("Wildfire.Timberborn.Qa." + name)!;
-        object Empty(string name) => Qa(name).GetField("Instance")!.GetValue(null)!;
         FieldInfo Field(string name) => type.GetField(name, Hidden)!;
         void Initialize(string name) => Field(name).SetValue(runtime, Activator.CreateInstance(Field(name).FieldType));
         Initialize("<Initialization>k__BackingField");
@@ -70,9 +112,6 @@ public sealed class NativeQaRuntimeCommandsTests
         report.SetValue(runtime, report.FieldType.GetField("Placeholder")!.GetValue(null));
         var constructor = Qa("TimberbornQaRuntimeCommands").GetConstructors().Single();
         var selection = RuntimeHelpers.GetUninitializedObject(constructor.GetParameters()[1].ParameterType);
-        var adapter = constructor.Invoke([runtime, selection, null, null, null, Field("_fireSimParameterPresetState").GetValue(runtime)]);
-        return adapter.GetType().GetMethod("CreateBridge", Hidden)!.Invoke(adapter,
-            [Empty("NullTimberbornQaSoilMoistureMapProbe"), Empty("NullTimberbornQaCommandLogSink"),
-                Enum.Parse(Qa("TimberbornQaCommandAccess"), access), null, null])!;
+        return constructor.Invoke([runtime, selection, null, null, null, Field("_fireSimParameterPresetState").GetValue(runtime)]);
     }
 }
