@@ -29,7 +29,7 @@ public sealed class TimberbornQaCommandStateProvider : ITimberbornQaCommandState
     }
 }
 
-public sealed record TimberbornQaCommandState(
+public sealed partial record TimberbornQaCommandState(
     bool IsSimulatorIntegrated,
     bool IsGameContextRuntimeLoaded = false,
     bool WildfireEnabled = true,
