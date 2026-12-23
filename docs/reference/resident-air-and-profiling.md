@@ -28,7 +28,19 @@ A separate .241 dispatcher replay supplied identical observations for 64 ticks, 
 | 233 | 7–12 | 22–32 |
 | 512 | 17–24 | 57–64 |
 
-Every continuously exposed resident eventually reacted. Mixed smoke and unsupported heat produced the same ranges. Toxic exposure reached choking at tick 10 for one resident and ticks 25–32 for 512. Three smoky ticks followed by one clean tick, repeated, never reached coughing in these runs. The first clear observation after sustained exposure released all penalties. Residual ordinary dose took up to 22 clean ticks to clear for 233 residents and eight for 512. Reversing order and round-tripping the codec at ticks 6, 24, 64, 65 and 72 reproduced the same ranges. This tests the dispatcher with synthetic observations. The colony size alone does not create the effect. The number simultaneously exposed matters.
+Every continuously exposed resident eventually reacted. Mixed smoke and unsupported heat produced the same ranges. Toxic exposure reached choking at tick 10 for one resident and ticks 25–32 for 512. Three ticks of ordinary smoke followed by one clean tick, repeated, never reached coughing in these runs. The first clear observation after sustained exposure released all penalties. Residual ordinary dose took up to 22 clean ticks to clear for 233 residents and eight for 512. Reversing order and round-tripping the codec at ticks 6, 24, 64, 65 and 72 reproduced the same ranges. This tests the dispatcher with synthetic observations. The colony size alone does not create the effect. The number simultaneously exposed matters.
+
+**Intermittent toxic smoke.** The [repeated plume test](../../tests/Wildfire.Timberborn.Tests/BeaverExposureBatchTests.cs) gives every resident three identical toxic observations followed by one clean observation, 128 times. Reversing resident order and restoring saved histories around clean intervals preserved every tick’s history. With the Mac .242 dispatcher and a successful test actuator, every resident received decisions within each three-cycle window. The work penalties still varied sharply.
+
+| Simultaneously exposed | Decisions per resident | Ever coughed | Ever choked |
+|---:|---:|---:|---:|
+| 192 | 128 | 192 | 192 |
+| 233 | 96–128 | 233 | 233 |
+| 383 | 64–77 | 7 | 5 |
+| 384 | 64 | 0 | 0 |
+| 512 | 48 | 0 | 0 |
+
+At 384 residents, the 192 available decisions per plume alternate between two groups. Each decision adds two dose units. Two clean ticks remove both before that resident’s next decision. The coughing threshold is three. This is a synthetic stress case. The contaminated five-oak trial below peaked at two simultaneous respiratory observations. Use the 192-resident case as the timing reference when testing a separate dose clock. Compare individual doses before comparing the time it takes to deliver a penalty. The test guards coverage, recovery and replay while reporting the imbalance so an improvement can change these counts.
 
 **Short bursts can delay decisions below 192.** The Mac .241 [five-oak replay](../../scripts/qa/season/README.md#five-oaks-with-contaminated-fuel) exposed a test setup error. The live soil update cleared the artificial soil grade before ignition. All five oaks emitted clean smoke. Dense smoke still produced three decisions at the higher weight. Check the actual contamination band before treating a run as evidence about pollution.
 

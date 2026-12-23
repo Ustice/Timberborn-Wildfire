@@ -1,6 +1,6 @@
 namespace Wildfire.Core.Tests;
 
-public sealed partial class TimberbornBeaverFieldBehaviorTests
+public sealed partial class TimberbornBeaverFieldBehaviorTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     [Fact]
     public void WidespreadSmokeKeepsServingResidentsAcrossReloadAndRecoversEveryoneInCleanAir()
@@ -16,13 +16,7 @@ public sealed partial class TimberbornBeaverFieldBehaviorTests
         var replay = Create();
         for (uint tick = 1; tick <= 16; tick++)
         {
-            if (tick == 6)
-            {
-                var saved = TimberbornWildfirePersistenceSnapshot.Empty with { BeaverBehavior = replay.CaptureState() };
-                replay = Create();
-                replay.RestoreState(TimberbornWildfirePersistenceCodec.Decode(
-                    TimberbornWildfirePersistenceCodec.Encode(saved)).BeaverBehavior);
-            }
+            if (tick == 6) replay = Reload(replay, Create);
             control.Dispatch(smoky, tick);
             replay.Dispatch(reversed, tick);
             var entries = replay.CaptureState().Entries;
@@ -39,6 +33,62 @@ public sealed partial class TimberbornBeaverFieldBehaviorTests
         int remaining = exposed.Max(entry => entry.ConsecutiveExposedSamples) - 1;
         for (uint i = 0; i < remaining; i++) replay.Dispatch(clean, 18 + i);
         Assert.All(replay.CaptureState().Entries, entry => Assert.Equal(0, entry.ConsecutiveExposedSamples));
+    }
+
+    [Theory]
+    [InlineData(192)]
+    [InlineData(233)]
+    [InlineData(383)]
+    [InlineData(384)]
+    [InlineData(512)]
+    public void RepeatedToxicPlumesKeepServingResidentsThroughCleanIntervalsAndReload(int population)
+    {
+        var ids = Enumerable.Range(0, population).Select(i => $"resident-{i:D4}").ToArray();
+        var plume = Snapshot(ids.Select(id => Classification(id, respiratory: 1, toxic: 1)).ToArray());
+        var reversed = Snapshot(plume.Classifications.Reverse().ToArray());
+        var clean = Snapshot(ids.Select(id => Classification(id)).ToArray());
+        var applied = TimberbornBeaverFieldBehaviorActuatorStatus.Applied;
+        var control = new TimberbornBeaverFieldBehaviorDispatcher(new RecordingActuator(applied), new RecordingFireLogSink());
+        var actuator = new RecordingActuator(applied);
+        TimberbornBeaverFieldBehaviorDispatcher Create() => new(actuator, new RecordingFireLogSink());
+        var replay = Create();
+
+        // Three smoky ticks, one clean. Reload on both sides of the clean boundary.
+        for (uint tick = 1; tick <= 512; tick++)
+        {
+            if (tick is 3 or 4 or 5 or 63 or 64 or 65) replay = Reload(replay, Create);
+            bool clear = tick % 4 == 0;
+            control.Dispatch(clear ? clean : plume, tick);
+            replay.Dispatch(clear ? clean : reversed, tick);
+            var rows = replay.CaptureState().Entries;
+            Assert.True(rows.SequenceEqual(control.CaptureState().Entries), $"Divergent history at tick {tick}");
+            if (!clear) continue;
+            Assert.DoesNotContain(rows, row => row.IsExposed);
+            // Three complete cycles allow 9 × 64 decisions, enough even for 512 residents.
+            if (tick < 12) continue;
+            Assert.Equal(population, rows.Count);
+            Assert.DoesNotContain(rows, row => tick - row.LastDecisionTick >= 12);
+        }
+
+        // Measure the current imbalance without requiring a future fix to reproduce it.
+        var workers = actuator.Decisions.GroupBy(d => d.BeaverId).ToArray();
+        int Reached(TimberbornBeaverFieldBehaviorAction action) => workers.Count(w => w.Any(d => d.Action == action));
+        Assert.Equal(population, workers.Length);
+        if (population == 192)
+            Assert.Equal(population, Reached(TimberbornBeaverFieldBehaviorAction.ChokingWorkSlowdown));
+        output.WriteLine($"Residents {population}, decisions {workers.Min(w => w.Count())}–{workers.Max(w => w.Count())}, " +
+            $"coughed {Reached(TimberbornBeaverFieldBehaviorAction.CoughingWorkSlowdown)}, " +
+            $"choked {Reached(TimberbornBeaverFieldBehaviorAction.ChokingWorkSlowdown)}");
+    }
+
+    private static TimberbornBeaverFieldBehaviorDispatcher Reload(
+        TimberbornBeaverFieldBehaviorDispatcher source, Func<TimberbornBeaverFieldBehaviorDispatcher> create)
+    {
+        var saved = TimberbornWildfirePersistenceSnapshot.Empty with { BeaverBehavior = source.CaptureState() };
+        var restored = create();
+        restored.RestoreState(TimberbornWildfirePersistenceCodec.Decode(
+            TimberbornWildfirePersistenceCodec.Encode(saved)).BeaverBehavior);
+        return restored;
     }
 
     [Fact]
