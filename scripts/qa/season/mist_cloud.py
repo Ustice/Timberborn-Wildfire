@@ -1,0 +1,50 @@
+"""Check the six paid paths in the day 80 Folktails street replay."""
+from check import require
+
+# The tower points west from (28, 27, 3). Slot zero is the easternmost path.
+AREA = 50 * 50
+EAST = 28 + 50 * 27 + AREA * 3
+STREET = range(EAST, EAST - 6, -1)
+
+
+def street_ash(air):
+    piles = []
+    for cell in STREET:
+        amount = (air[cell] >> 9) & 7
+        require(amount <= 3 and (not amount or (air[cell] >> 12) & 7 == 5), "Wrong street ash amount or grade")
+        piles.append(amount)
+    return piles
+
+
+def paid_columns(row, charge, air):
+    # MistCurtain packs six two-bit counters under its remaining lifetime.
+    require(charge >> 12 == 2 and int(row["state"]) == charge and int(row["water"]) == 3,
+            "Paid spray differs from the save")
+    piles = street_ash(air)
+    smoke = [(air[cell + AREA] >> 3) & 7 for cell in STREET]
+    require(max(smoke) < 2, "Expected no remaining plume dense enough to settle")
+    require((sum(piles), sum(smoke)) == (int(row["ash"]), int(row["smoke"])), "Wrong saved street totals")
+    deposits = 0
+    for slot, pile in enumerate(piles):
+        left = (charge >> (slot * 2)) & 3
+        require(left in (1, 2) and pile >= 2 - left, f"Missing ash or invalid droplets at slot {slot}")
+        deposits += 2 - left
+    require(deposits, "Paid spray settled no smoke")
+    return deposits
+
+
+def check_payment(rows, charge, air):
+    require(len(rows) >= 2 and [int(r["sample"]) for r in rows] == list(range(len(rows))), "Missing spray sample")
+    require(all(int(r["water"]) == 4 and int(r["state"]) == 0 for r in rows[:-1]), "Early water debit or spray")
+    deposits = paid_columns(rows[-1], charge, air)
+    require(int(rows[-1]["ash"]) - int(rows[-2]["ash"]) == deposits, "Wrong fallout from the first spray")
+
+
+def check_expiry(rows, charge, air):
+    require([int(r["sample"]) for r in rows] == [0, 1, 2], "Missing paid mist samples")
+    paid_columns(rows[0], charge, air)
+    # Smoke injected on load can only settle on the second update. Until
+    # then each path must keep its own droplets, even after the shift ends.
+    require(int(rows[1]["state"]) == charge - (1 << 12) and int(rows[2]["state"]) == 0,
+            "Paid droplets changed paths or expired at the wrong step")
+    require(all(int(r["water"]) == 3 for r in rows), "Charged for a saved spray")

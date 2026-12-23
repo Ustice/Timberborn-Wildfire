@@ -8,6 +8,7 @@ from check import Reading, check_archive, check_package, digest, player_steps, r
 from deck import at
 from district_weather import match_plume_wind, read_wind
 from mill import stock
+from mist_cloud import check_payment, check_expiry
 from rebuild import world
 from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_exposure, street_passages, windows
 
@@ -361,7 +362,8 @@ def audit_shift(trial, source, log, bands):
     ticks = [tick for _, tick in player_steps(trial)]
     require(ticks == list(range(before.tick + 1, after.tick + 1)) and len(rows) == len(ticks) + 1, "Missing field updates")
     water, charge, reserve = tower_state(source, through_road=True)
-    require((water, charge >> 12, reserve) == (3, 2, 40) and int(rows[0]["state"]) == charge, "Missing paid cloud")
+    require((water, reserve) == (3, 40), "Wrong shift opening stock or reserve")
+    check_expiry(rows[:3], charge, before.air)
     require(tower_state(final, through_road=True) == (2, 0, reserve), "Unmatched closing water or reserve")
     return shift_response(rows, bands)
 
@@ -387,9 +389,10 @@ def audit(trial, source):
     if mode in ("sweep", "clogged"):
         return recovery(trial, source, log, mode == "clogged")
     if mode in ("street", "reserve"):
-        water, droplets, reserve = tower_state(trial/"paid.timber")
-        require(reserve == (40 if mode == "reserve" else 0) and water == 3 and droplets >> 12 == 2,
-                "Expected a single paid spray")
+        paid = trial / "paid.timber"
+        water, droplets, reserve = tower_state(paid)
+        require(reserve == (40 if mode == "reserve" else 0) and water == 3, "Wrong stock or reserve after spray")
+        check_payment(mist_samples(log), droplets, Reading(paid).air)
         return dict(water=water, droplets=droplets, reserve=reserve)
     previous, charge, reserve = tower_state(source, through_road=mode == "builders" or mode in BUDGETS or mode in SENSOR_TRIALS)
     if mode == "builders":
@@ -399,7 +402,12 @@ def audit(trial, source):
         _, entities = world(saved)
         return dict(water=previous, reserve=reserve, inTransit=west_bank_job(entities))
     if mode == "reload":
-        require(charge and tower_state(trial/"after.timber") == (previous, 0, reserve), "Unexpected recharge")
+        require(digest(source) == digest(trial / "copy" / (trial.name + ".timber")), "Changed starting save")
+        before = Reading(source)
+        after = trial / "after.timber"
+        check_expiry(mist_samples(log), charge, before.air)
+        require(Reading(after).tick == before.tick + 2, "Wrong expiry tick")
+        require(previous == 3 and tower_state(after) == (previous, 0, reserve), "Unexpected recharge")
         return dict(water=previous, reserve=reserve)
     require(mode in BUDGETS or mode in SENSOR_TRIALS, "Unknown mist trial")
     result = repeated(log, BUDGETS.get(mode, 3), len(player_steps(trial)), circuit=mode if mode in SENSOR_TRIALS else None)

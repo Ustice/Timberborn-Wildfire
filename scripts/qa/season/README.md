@@ -1772,6 +1772,12 @@ that same reload to compare zero and one available water. Start with
 a fresh setup. A platform now links the six spray tiles to the levee road
 on the west side. Earlier checkpoints end in a carrot field.
 
+The paid checkpoint records a single water debit. The audit checks each
+path for ash under spent droplets and compares new deposits with the ash
+increase on the street. These saves have less than two smoke bands above
+each path. The first update after loading must preserve all six droplet
+counts. The second expires the cloud. Neither update can spend more water.
+
 Use `mist.ts <reserve-trial> shift-light` and `shift` on the same
 `paid.timber` checkpoint. These modes shorten working hours on a copy,
 restore them at sample 12 and wait for the operator to get back inside.
