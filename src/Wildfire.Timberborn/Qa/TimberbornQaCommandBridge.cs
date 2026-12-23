@@ -18,7 +18,7 @@ public sealed partial class TimberbornQaCommandBridge
 
     private readonly ITimberbornQaCommandStateProvider _stateProvider;
     private readonly ITimberbornQaCommandLogSink _logSink;
-    private readonly Dictionary<string, Route> _commands = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Route?> _commands = new(StringComparer.OrdinalIgnoreCase);
 
     public TimberbornQaCommandAccess Access { get; }
     public string AccessMode => TimberbornQaCommandPolicy.Mode(Access);
@@ -53,7 +53,7 @@ public sealed partial class TimberbornQaCommandBridge
                 advertised: borrowedDuty is not null);
 
         KnownCommands = Array.AsReadOnly(_commands
-            .Where(pair => pair.Value.Advertised && TimberbornQaCommandPolicy.CanExecute(access, pair.Key))
+            .Where(pair => pair.Value is { Advertised: true })
             .Select(pair => pair.Key)
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
             .ToArray());
@@ -112,12 +112,17 @@ public sealed partial class TimberbornQaCommandBridge
             !request.HasArguments || (request.Argument is { } arg && AcceptsArgument?.Invoke(arg) == true);
     }
 
+    // Access is fixed when the settlement opens. Keep the name of a denied
+    // command for its refusal, without retaining a callable handler.
+    private void AddRoute(string name, Route route) =>
+        _commands.Add(name, TimberbornQaCommandPolicy.CanExecute(Access, name) ? route : null);
+
     private void Register(string name, Func<Request, TimberbornQaCommandResult> run, bool advertised = true) =>
-        _commands.Add(name, new Route(run, advertised, ChangesSimulator: false, null));
+        AddRoute(name, new Route(run, advertised, ChangesSimulator: false, null));
 
     private void RegisterChange(string name, Func<string?, TimberbornQaCommandResult> run,
         Func<string, bool>? acceptsArgument = null) =>
-        _commands.Add(name, new Route(request => run(request.Argument),
+        AddRoute(name, new Route(request => run(request.Argument),
             Advertised: true, ChangesSimulator: true, acceptsArgument));
 
     public TimberbornQaCommandResult Execute(string? commandText)
@@ -134,8 +139,8 @@ public sealed partial class TimberbornQaCommandBridge
         _logSink.Info($"wildfire_command_request command={TimberbornLog.FormatToken(command)}");
 
         if (commandText is null) return Reject(command, "Command text is required.");
-        if (!_commands.TryGetValue(command, out var route)) return Reject(command, $"Unknown command '{command}'.");
-        if (!TimberbornQaCommandPolicy.CanExecute(Access, command)) return Reject(command, "qa_mutations_disabled");
+        if (!_commands.TryGetValue(command, out var registered)) return Reject(command, $"Unknown command '{command}'.");
+        if (registered is not { } route) return Reject(command, "qa_mutations_disabled");
 
         // Session and brigade commands pass the same access check and
         // enforce their own argument and readiness rules.

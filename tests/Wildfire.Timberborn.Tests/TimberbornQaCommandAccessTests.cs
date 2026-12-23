@@ -2,6 +2,22 @@ namespace Wildfire.Core.Tests;
 
 public sealed partial class TimberbornQaCommandBridgeTests(Xunit.Abstractions.ITestOutputHelper output)
 {
+    [Fact]
+    public void PublicBridgeDistinguishesMissingRequiredArgumentsFromUnavailableCommands()
+    {
+        var state = new RecordingStateProvider(TimberbornQaCommandState.Placeholder);
+        var log = new RecordingLogSink();
+        Assert.Throws<ArgumentNullException>("deltaStimulus",
+            () => new TimberbornQaCommandBridge(state, deltaStimulus: null!, log));
+
+        var bridge = new TimberbornQaCommandBridge(state, NullTimberbornQaDeltaStimulus.Instance, log);
+        Assert.Equal("Unknown command 'qa-delta-stimulus'.", bridge.Execute("qa-delta-stimulus").Message);
+        Assert.Equal("qa_mutations_disabled", bridge.Execute("qa-borrowed-duty-arm").Message);
+        Assert.Equal(0, state.CallCount);
+        Assert.Equal("borrowed_duty_unsupported", bridge.Execute("qa-borrowed-duty-status").Message);
+        Assert.Equal(["help", "qa-readiness", "status"], bridge.KnownCommands);
+    }
+
     [Theory]
     [InlineData("qa-delta-stimulus")]
     [InlineData("qa-building-burnout-stimulus")]

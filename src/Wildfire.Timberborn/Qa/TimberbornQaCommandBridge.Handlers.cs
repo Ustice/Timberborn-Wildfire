@@ -13,7 +13,7 @@ public sealed partial class TimberbornQaCommandBridge
     {
         string writableCommands = string.Join(
             ",",
-            KnownCommands.Where(name => _commands[name].ChangesSimulator));
+            KnownCommands.Where(name => _commands[name] is { ChangesSimulator: true }));
         string message = string.IsNullOrEmpty(writableCommands)
             ? $"Supported commands are read-only: {string.Join(", ", KnownCommands)}."
             : "Supported commands: " +
