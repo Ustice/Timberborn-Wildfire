@@ -103,20 +103,26 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
     private bool OnDutyAt(Workplace workplace) =>
         ResponseWorkplace.Available(workplace) && EmployedAt(workplace) && _hours.AreWorkingHours && !_refuser.RefusesWork;
 
-    internal bool HasReservations =>
-        _reserver.StockReservation.Inventory is not null || _reserver.CapacityReservation.Inventory is not null;
+    internal bool HasReservations => WorkerReservations.HasAny(_reserver);
 
     private bool HasDutyConflict => _needs.AnyNeedIsInCriticalState() || _carrier.IsCarrying || HasReservations;
 
-    private BorrowedDutyEligibility Eligibility(Workplace donor)
-    {
-        var district = donor.GetComponent<DistrictBuilding>();
-        return new(EmployedAt(donor),
-            district is not null && _citizen.HasAssignedDistrict && ReferenceEquals(_citizen.AssignedDistrict, district.District),
-            _hours.AreWorkingHours, _refuser.RefusesWork, _needs.AnyNeedIsInCriticalState(), _mortal.Dead || _mortal.ShouldDie,
-            _carrier.IsCarrying, HasReservations, _equipment.Loaded, !string.IsNullOrEmpty(_manager.RunningExecutor.Name),
-            _resources.IsIndeterminate);
-    }
+    private bool InDonorDistrict(Workplace donor) =>
+        _citizen.HasAssignedDistrict && donor.GetComponent<DistrictBuilding>() is { } district &&
+        ReferenceEquals(district.District, _citizen.AssignedDistrict);
+
+    private BorrowedDutyEligibility Eligibility(Workplace donor) => new(
+        EmployedAtDonor: EmployedAt(donor),
+        SameDistrict: InDonorDistrict(donor),
+        DuringWorkHours: _hours.AreWorkingHours,
+        RefusesWork: _refuser.RefusesWork,
+        CriticalNeed: _needs.AnyNeedIsInCriticalState(),
+        Mortal: _mortal.Dead || _mortal.ShouldDie,
+        CarriesGoods: _carrier.IsCarrying,
+        HasReservation: HasReservations,
+        HoldsResponseWater: _equipment.Loaded,
+        HasRunningExecutor: !string.IsNullOrEmpty(_manager.RunningExecutor.Name),
+        ResourceStateUnsafe: _resources.IsIndeterminate);
 
     private bool CanBorrow(Workplace donor) =>
         _field.Ready && ResponseWorkplace.Available(donor) && donor.GetComponent<WardenStation>() is null &&

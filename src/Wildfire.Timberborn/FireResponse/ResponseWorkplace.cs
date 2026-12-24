@@ -5,6 +5,7 @@ using Timberborn.Buildings;
 using Timberborn.GameDistricts;
 using Timberborn.InventorySystem;
 using Timberborn.WorkSystem;
+using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.FireResponse;
 
@@ -37,8 +38,7 @@ internal static class ResponseWorkplace
         FreeToWalk(agent.GetComponent<GoodCarrier>(), agent.GetComponent<GoodReserver>());
 
     internal static bool FreeToWalk(GoodCarrier carrier, GoodReserver reserver) =>
-        !carrier.IsCarrying && reserver.StockReservation.Inventory is null &&
-        reserver.CapacityReservation.Inventory is null;
+        !carrier.IsCarrying && !WorkerReservations.HasAny(reserver);
 
     // Enabled can remain true after pausing, including on the first tick
     // after a reload. A workplace without a pause control can still serve.

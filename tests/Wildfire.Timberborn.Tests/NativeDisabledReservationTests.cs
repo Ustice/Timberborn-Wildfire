@@ -28,6 +28,27 @@ public sealed class NativeDisabledReservationTests
         Assert.Equal(0, fixture.Reserved(stock));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BellWorkerStaysBusyUntilTheOriginalJobReleasesItsDisabledInventory(bool capacity)
+    {
+        using var fixture = new NativeReservationFixture(capacity ? "FertileAsh" : "Water");
+        var volunteer = fixture.Volunteer();
+        Assert.Equal(false, fixture.Get(volunteer, "HasReservations"));
+
+        fixture.Reserve(capacity);
+        fixture.Disable();
+        Assert.Equal(true, fixture.Get(volunteer, "HasReservations"));
+
+        if (capacity)
+            fixture.Transfer(() => fixture.Call(fixture.CreateAshCargo(), "ReleaseReservation"));
+        else
+            fixture.Call(fixture.Warden(ownedStation: true), "ReleaseReservation");
+        Assert.Equal(false, fixture.Get(volunteer, "HasReservations"));
+        fixture.Call(fixture.Resources, "ThrowIfSaveUnsafe");
+    }
+
     [Fact]
     public void AshClearsRawStaleReferenceWithoutReenteringGuard()
     {
@@ -208,6 +229,12 @@ internal sealed class NativeReservationFixture : IDisposable
     internal object? ReservedInventory(bool capacity) => Get(Get(Reserver, capacity ? "CapacityReservation" : "StockReservation")!, "Inventory");
     internal void Disable() => _baseType.GetField("<Enabled>k__BackingField", Flags)!.SetValue(Inventory, false);
     internal void Transfer(Action action) => Call(Resources, "TransferInventory", action);
+    internal object Volunteer()
+    {
+        var volunteer = Make(_mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyExecutor")!);
+        Set(volunteer, "_reserver", Reserver);
+        return volunteer;
+    }
     internal object Warden(bool ownedStation)
     {
         var station = Make(_mod.GetType("Wildfire.Timberborn.FireResponse.WardenStation")!);

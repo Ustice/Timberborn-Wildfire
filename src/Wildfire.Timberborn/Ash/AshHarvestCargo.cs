@@ -19,7 +19,7 @@ internal sealed class AshHarvestCargo
     { _carrier = carrier; _reserver = reserver; _resources = resources; _cycle = cycle; }
     internal Inventory? Destination => _reserver.HasReservedCapacity ? _reserver.CapacityReservation.Inventory : null;
     internal bool Empty => !_carrier.IsCarrying;
-    internal bool HasAnyReservation => _reserver.CapacityReservation.Inventory is not null || _reserver.StockReservation.Inventory is not null;
+    internal bool HasAnyReservation => WorkerReservations.HasAny(_reserver);
     internal bool HasExactReservation => _reserver.HasReservedCapacity &&
         IsUnit(_reserver.CapacityReservation.GoodAmount) && AcceptsReservedUnit(_reserver.CapacityReservation.Inventory);
 

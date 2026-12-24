@@ -111,12 +111,9 @@ public sealed class FertilizerSatchel : BaseComponent, IAwakableComponent, IInit
         reservation.FixedAmount && !reservation.ConsumeGood &&
         reservation.GoodAmount.GoodId == FertilizerSatchelStock.GoodId && reservation.GoodAmount.Amount == 1;
 
-    internal static bool HasNoReservations(GoodReserver reserver) =>
-        reserver.StockReservation.Inventory is null && reserver.CapacityReservation.Inventory is null;
-
     private static void RequireNoReservations(GoodReserver reserver)
     {
-        if (!HasNoReservations(reserver))
+        if (WorkerReservations.HasAny(reserver))
             throw new InvalidOperationException("Native callback replaced the fertilizer worker's reservation.");
     }
 }

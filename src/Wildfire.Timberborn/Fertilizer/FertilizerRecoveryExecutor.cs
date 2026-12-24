@@ -60,7 +60,7 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
         !_needs.AnyNeedIsInCriticalState() && _citizen.HasAssignedDistrict && !_carrier.IsCarrying &&
         FertilizerRecoveryRoot.HasDepositRequest(_satchel.Inventory) && _field.ObservationAvailable;
 
-    private bool NoReservations => FertilizerSatchel.HasNoReservations(_reserver);
+    private bool NoReservations => !WorkerReservations.HasAny(_reserver);
 
     internal bool TryLaunch()
     {

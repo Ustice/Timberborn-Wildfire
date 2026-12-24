@@ -1,4 +1,5 @@
 using Timberborn.InventorySystem;
+using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.FireResponse;
 
@@ -28,7 +29,7 @@ internal static class WardenEquipmentReturnStock
 
     internal static void RequireReleased(GoodReserver reserver)
     {
-        if (reserver.CapacityReservation.Inventory is not null || reserver.StockReservation.Inventory is not null)
+        if (WorkerReservations.HasAny(reserver))
             throw new InvalidOperationException("Native callback replaced the Warden return reservation.");
     }
 

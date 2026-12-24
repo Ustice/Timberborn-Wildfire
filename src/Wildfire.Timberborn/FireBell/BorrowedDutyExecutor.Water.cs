@@ -1,6 +1,5 @@
 using Timberborn.BehaviorSystem;
 using Timberborn.EntitySystem;
-using Timberborn.GameDistricts;
 using Timberborn.WorkSystem;
 using UnityEngine;
 using Wildfire.Timberborn.FireResponse;
@@ -108,8 +107,7 @@ public sealed partial class BorrowedDutyExecutor
     private bool CanContinueWaterDuty() =>
         !_resources.IsIndeterminate && !_mortal.Dead && !_mortal.ShouldDie && !HasDutyConflict &&
         !_progress.CancellationRequested && _progress.Hours < 2 && _donor is not null && OnDutyAt(_donor) &&
-        _citizen.HasAssignedDistrict && _donor.GetComponent<DistrictBuilding>() is { } district &&
-        ReferenceEquals(district.District, _citizen.AssignedDistrict);
+        InDonorDistrict(_donor);
 
     private bool AtWaterPoint(Vector3 point) => _field.AtSafeEndpoint(Transform.position, point);
 

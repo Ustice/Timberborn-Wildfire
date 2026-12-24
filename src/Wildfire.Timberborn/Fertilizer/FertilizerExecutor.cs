@@ -109,7 +109,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         ReferenceEquals(_worker.Workplace, _target.Employer) &&
         ReferenceEquals(_target.Employer.GetComponent<DistrictBuilding>()?.District, _citizen.AssignedDistrict) &&
         _target.IsCurrent(_indices, _columns);
-    private bool NoReservations => FertilizerSatchel.HasNoReservations(_reserver);
+    private bool NoReservations => !WorkerReservations.HasAny(_reserver);
 
     internal bool Planting => _target?.Sowing is not null;
 
