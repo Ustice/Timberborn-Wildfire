@@ -4,8 +4,9 @@ import re
 import sys
 
 from bell_backup import verify_water
+from bell_crew import check_reloaded_crew
 from bell_dry_reload import check_work
-from bell_resume import check_runner_limit, rejoin, restored_warning
+from bell_resume import rejoin, restored_warning
 from check import check_player, require
 from district import duties, saved_duty, workplaces, world
 from incident import PINE
@@ -64,12 +65,7 @@ def check_opening(log, cells):
 
 
 def check_calls(rows, workers):
-    empty, delivery, deposit = (workers[name] for name in ("empty", "delivery", "deposit"))
-    opening = {r[1]: r[2:6] for r in rows if int(r[0]) == START}
-    require(opening == {empty: ("Returning", "False", "True", "False"),
-                        delivery: ("ApproachingFire", "True", "True", "True"),
-                        deposit: ("Returning", "True", "True", "True")},
-            "New or missing volunteer at the opening")
+    empty, delivery = workers["empty"], workers["delivery"]
     # Only the empty walker and the delivery occupy slots. While both
     # are still on duty exactly one further worker can join this crew.
     home = next((int(t) for t, who, phase, *_ in rows if who == empty and phase == "Idle"), None)
@@ -78,7 +74,7 @@ def check_calls(rows, workers):
             "Missing saved delivery during the walk home")
     calls = [(int(t), who) for t, who, phase, *_ in rows if phase == "FetchingWater"]
     early = [who for t, who in calls if t < home]
-    require(len(early) == 1 and early[0] not in opening, "Expected only one replacement before the empty return ended")
+    require(len(early) == 1 and early[0] not in workers.values(), "Expected only one replacement before the empty return ended")
     require(any(who == empty and t > home for t, who in calls), "The empty walker never volunteered again")
     print("First replacement at", calls[0][0]-PINE.hit, "empty walk ended at", home-PINE.hit)
 
@@ -96,7 +92,7 @@ def audit(folder, source):
             "Missing pre-save throw")
     check_opening(log, opening.cells)
     rows = duties(log)
-    check_runner_limit(rows)
+    check_reloaded_crew(rows, START, assignments)
     check_calls(rows, workers)
     saved = {workers["delivery"], workers["deposit"]}
     checkpoints = [f"fire-{START+n}.timber" for n in (0, 10, 40, 100, 200, 350)] + ["end.timber"]

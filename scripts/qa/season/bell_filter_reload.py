@@ -6,7 +6,8 @@ import re
 import sys
 
 from bell_backup import closed_crew, pending_bell_return, verify_water
-from bell_resume import START, check_runner_limit, rejoin
+from bell_crew import check_reloaded_crew
+from bell_resume import START, rejoin
 from check import check_player, require
 from district import duties, world
 from incident import PINE
@@ -72,7 +73,7 @@ def audit(folder, source):
     if legacy:
         version = json.loads((source.parent/"probe/manifest.json").read_text())["Version"]
         require(tuple(map(int, version.split("."))) < (0, 1, 0, 94), "Empty walker lost the bell")
-    check_runner_limit(rows, unassigned=legacy)
+    check_reloaded_crew(rows, START, crew, unassigned=legacy)
     parent = (source.parent/"game.log").read_text()
     for worker, (trip, _) in crew.items():
         # A volunteer waiting at the pond must reject a closed tank on

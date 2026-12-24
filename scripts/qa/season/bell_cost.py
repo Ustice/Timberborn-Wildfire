@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 
 from bell_backup import verify
+from bell_crew import duty_steps
 from check import CELLS, Reading, check_player, require
 from delivery import apply_frame
 from district import duties, tree_outcomes, world
@@ -29,25 +30,23 @@ def duty_cost(rows, dawn):
     # a bucket to return after going idle. Count only time actually on duty.
     active = {}
     volunteers, outbound = set(), set()
-    previous = peak = 0
-    steps = periods = 0
-    for tick, actor, phase, _, owned, *_ in rows:
-        now = int(tick)
-        require(previous <= now <= dawn and owned in ("True", "False"), "Unexpected duty state")
-        previous = now
-        if owned == "True" and actor not in active:
-            periods += 1
-            volunteers.add(actor)
-            active[actor] = now
-        elif owned == "False" and actor in active:
-            steps += now - active.pop(actor)
-        # A loaded return can resume while the bell dispatches a replacement.
-        # It costs labor but does not put another bucket on the way to the fire.
-        if actor in active and phase in ("FetchingWater", "AwaitingCredit", "ApproachingFire", "AwaitingApplication"):
-            outbound.add(actor)
-            peak = max(peak, len(outbound))
-        else:
-            outbound.discard(actor)
+    steps = periods = peak = 0
+    for now, changes in duty_steps(rows):
+        require(now <= dawn, "Unexpected duty state after dawn")
+        for _, actor, phase, _, owned, *_ in changes:
+            require(owned in ("True", "False"), "Unexpected duty state")
+            if owned == "True" and actor not in active:
+                periods += 1
+                volunteers.add(actor)
+                active[actor] = now
+            elif owned == "False" and actor in active:
+                steps += now - active.pop(actor)
+            # Deposits and empty walks home still cost labor.
+            if actor in active and phase in ("FetchingWater", "AwaitingCredit", "ApproachingFire", "AwaitingApplication"):
+                outbound.add(actor)
+            else:
+                outbound.discard(actor)
+        peak = max(peak, len(outbound))
     steps += sum(dawn - started for started in active.values())
     return DutyCost(periods, steps, len(volunteers), peak)
 

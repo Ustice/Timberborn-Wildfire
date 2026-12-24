@@ -5,9 +5,10 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from bell_crew import check_runner_limit
 from check import Reading, require
 from delivery import apply_frame, coordinates
-from district import district, saved_duty, world
+from district import district, observed_duties, saved_duty, world
 from incident import PINE, digest, trip_timing, wind
 
 # The fixed-step GPU bucket replay uses the original archived checkpoint.
@@ -38,18 +39,19 @@ def jobs(save, actors):
 
 
 def history(log):
+    rows, _ = observed_duties(log)
+    check_runner_limit(rows)
+    # A worker still owes a stand-down after leaving the brigade to deposit
+    # a bucket. Track that obligation separately from the three crew places.
     active = set()
     steps = []
-    for tick, actor, phase, owned in re.findall(r"^DUTY tick=(\d+) actor=(\w+) phase=(\w+) loaded=\w+ owned=(\w+)", log, re.M):
-        age = int(tick) - PINE.hit
+    for tick, actor, phase, *_ in rows:
         if phase == "FetchingWater":
-            require(actor not in active and owned == "True", "Duplicate or unowned trip")
+            require(actor not in active, "Duplicate trip")
             active.add(actor)
-            steps.append((age, actor))
-        if phase == "Idle":
-            require(owned == "False", "Idle actor still owns the executor")
+            steps.append((int(tick) - PINE.hit, actor))
+        elif phase == "Idle":
             active.discard(actor)
-        require(len(active) <= 3, "Bell exceeded its crew limit")
     require(steps and not active, "Unfinished crew at dawn")
     return steps
 

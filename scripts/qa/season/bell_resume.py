@@ -1,10 +1,10 @@
 """Follow the same crew, intake and committed throws across a live district reload."""
 from collections import Counter, defaultdict
-from itertools import groupby
 from pathlib import Path
 import re
 import sys
 
+from bell_crew import check_reloaded_crew
 from check import CELLS, Reading, check_archive, digest, observed_steps, require
 from delivery import apply_frame, coordinates
 from district import duties, saved_duty, water_trips, workplaces, world
@@ -24,29 +24,6 @@ def restored_warning(log, start, cells):
             f"wildfire_restored_fire_alert tick={start} cell={cell}\n" in early and
             cell < len(cells) and cells[cell] >> 13, "Warning did not target an opening flame in time")
     return early
-
-
-def check_runner_limit(rows, *, unassigned=()):
-    """Count the bell's runners at each observation, including empty trips home."""
-    crew = set()
-    legacy = set(unassigned)
-    last = -1
-    # The observer samples workers in entity order. A departure and a
-    # stand-down in the same step need not appear in chronological order.
-    for tick, changes in groupby(rows, lambda row: int(row[0])):
-        require(tick > last, "Unordered duty observations")
-        last = tick
-        for _, actor, phase, loaded, owned, *_ in changes:
-            if phase != "Returning":
-                legacy.discard(actor)
-            # A trip to deposit unused water is independent of the bell.
-            if phase == "Idle" or phase == "Returning" and loaded == "True":
-                crew.discard(actor)
-            elif actor not in legacy:
-                require(owned == "True", "Unowned brigade trip")
-                crew.add(actor)
-        require(len(crew) <= 3, f"More than three Fire Bell runners at step {tick-PINE.hit}")
-    require(not crew, "Fire Bell runners still on duty at dawn")
 
 
 def crew(file):
@@ -162,7 +139,9 @@ def audit(folder, source):
     approaching = phases == {4: 1, 5: 1, 6: 1}
     require(approaching or phases == {4: 1, 5: 1, 7: 1}, "Expected fetching, waiting and carrying")
     print("Opening phases", phases)
-    pours = verify_receipts(folder, source.parent, duties(log), trips)
+    rows = duties(log)
+    check_reloaded_crew(rows, START, trips)
+    pours = verify_receipts(folder, source.parent, rows, trips)
     if approaching:
         # The slower buildup fixture has one spark and one successful throw.
         # Preserve the containment outcome even if path timing varies slightly.

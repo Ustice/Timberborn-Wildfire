@@ -1,7 +1,7 @@
 import unittest
 
 from bell_after_throw import START, check_opening
-from bell_resume import check_runner_limit
+from bell_crew import check_runner_limit
 from district import water_trips
 
 

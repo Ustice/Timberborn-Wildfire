@@ -89,12 +89,19 @@ owned the job. Two simultaneous workers count twice. Idle time with a bucket
 awaiting storage does not count. This estimates time away from work. It
 cannot tell us how many goods a workplace would have produced.
 
-Read **Distinct volunteers** across the entire incident and **peak fetching
-or delivering** as simultaneous outbound trips observed in the duty log.
-Both waiting for a fill and waiting to throw count as outbound. A volunteer
-returning an unused bucket still costs labor. A return can resume while the
-bell recruits a replacement, so counting everyone on duty can overstate
-the size of the outgoing brigade.
+**Distinct volunteers** covers the entire incident. **Peak fetching or
+delivering** uses the last observed state of each worker on each fire step.
+Waiting for a fill and waiting to throw both count. The observer visits
+workers in entity order, so one bucket can appear on its new carrier before
+the previous carrier appears empty. Count after both updates. This measure
+can miss a short trip that starts and ends within a step.
+
+The [crew check](bell_crew.py) uses the same step boundary. An empty walk
+home takes one of the three places. An independent return of unused water
+costs labor and leaves the place free for a replacement. On reload, match
+each opening worker's phase, cargo, executor ownership and return assignment
+to the checkpoint before checking later calls. A pre-.94 save can omit
+the bell for an empty walk. The filter replay exempts that walk alone.
 
 In the Mac 0.1.0.1 playtest on Experimental 1.1.2.9, each run covered 431
 steps from the same pine ignition to dawn. The dry pair lost the same 71

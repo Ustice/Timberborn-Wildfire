@@ -5,7 +5,8 @@ import re
 import sys
 
 from bell_backup import verify_water
-from bell_resume import START, check_runner_limit, crew, rejoin, restored_warning
+from bell_crew import check_reloaded_crew
+from bell_resume import START, crew, rejoin, restored_warning
 from check import check_player, require
 from district import duties
 
@@ -73,7 +74,7 @@ def audit(folder, source):
             "Missing deposits, paid throws or empty packs at dawn")
     production = re.findall(r"^BELL_PRODUCING tick=(\d+) actor=([0-9a-f]{32}) employer=([0-9a-f]{32})$", log, re.M)
     rows = duties(log)
-    check_runner_limit(rows)
+    check_reloaded_crew(rows, START, saved[0])
     check_work(rows, returning, production)
     print("Saved buckets", len(flow.opening), "throws", sum(flow.throws.values()), "deposits", sum(flow.deposits.values()))
 
