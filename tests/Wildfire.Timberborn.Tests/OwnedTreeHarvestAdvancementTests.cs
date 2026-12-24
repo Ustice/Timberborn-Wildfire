@@ -76,6 +76,35 @@ public sealed partial class OwnedWorldAdvancementTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HarvestIndexChecksCurrentEvidenceEvenAfterTheStockOwnerRetires(bool retire)
+    {
+        using var f = new Fixture([HarvestTree(true, 4)]);
+        f.Current = HarvestObservation(4);
+        f.Native.InventoryAvailable.Add(A);
+        f.Native.Amounts[A] = 4;
+        if (retire)
+        {
+            f.Native.Live.Remove(A);
+            f.Current = ObserveBodies([]);
+            Assert.NotNull(f.LifecycleStep());
+        }
+
+        var saved = f.Save().OwnedMaterial!;
+        var bindings = saved.Bindings;
+        var history = saved.History!;
+        Assert.Equal(retire ? OwnedBodyRetention.RetiredNativeOwner : OwnedBodyRetention.RetainedBody,
+            Assert.Single(history.Owners).Retention);
+        var index = new OwnedHistoryAssociation(history, bindings);
+        index.RequireRetainedHarvestState(bindings, ObserveBodies([]));
+        index.RequireRetainedHarvestState(bindings, HarvestObservation(0));
+        var standing = ObserveBodies([HarvestTree(false, 2)]);
+        Assert.Throws<NotSupportedException>(() => index.RequireRetainedHarvestState(bindings, standing));
+        Assert.Throws<InvalidOperationException>(() => index.RequireRetainedHarvestState(bindings with { }, standing));
+    }
+
     [Fact]
     public void InitialHarvestStockOwnsOnlyPresentWoodWithoutInventingPriorTreeFuelOrDamage()
     {

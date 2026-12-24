@@ -12,11 +12,16 @@ internal static class TimberbornOwnedRemnantValidation
         for (int i = 0; i < binding.Slots.Count; i++)
         {
             if (binding.Slots[i].MaterialGeneration != HarvestedStockGeneration) continue;
-            if (NativeFieldOrder.Find(observation.States, binding.EntityId, static s => s.EntityId) is { } state &&
-                (state.Exclusion != TimberbornInitialCaptureExclusion.TreeLeftover || state.IsDead != true || !state.SupportsHarvestedTreeStock))
-                throw new NotSupportedException("Harvested tree material cannot return to its original tree generation.");
+            RequireHarvestedTree(binding.EntityId, observation);
             break;
         }
+    }
+
+    internal static void RequireHarvestedTree(Guid id, TimberbornOwnedRestoreObservation observation)
+    {
+        if (NativeFieldOrder.Find(observation.States, id, static s => s.EntityId) is { } state &&
+            (state.Exclusion != TimberbornInitialCaptureExclusion.TreeLeftover || state.IsDead != true || !state.SupportsHarvestedTreeStock))
+            throw new NotSupportedException("Harvested tree material cannot return to its original tree generation.");
     }
 
     internal static void RequireSupported(TimberbornOwnedRestoreObservation observation,

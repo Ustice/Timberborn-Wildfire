@@ -113,9 +113,11 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         IReadOnlyCollection<Guid> eligible, bool requireExistingBindings, bool checkStagedHistory, bool parallelIndex)
     {
         var history = checkpoint.History;
-        // Only this registry's own published version 1 proves that no slot
-        // has a harvested generation. Independent inputs still need a full scan.
-        if (checkpoint.Bindings.Version != 1 || !ReferenceEquals(checkpoint.Bindings, Registry.CaptureBindings()))
+        // Membership can change the staged history. The incoming bindings
+        // still belong to the association validated before the native read.
+        if (checkpoint.PriorAssociation is { } prior)
+            prior.RequireRetainedHarvestState(checkpoint.Bindings, current);
+        else
             TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(checkpoint.Bindings, current);
         var projection = TimberbornOwnedRemnantValidation.CreatePlan(current, history, checkpoint.Consequences);
         MarkStage("project");
@@ -202,7 +204,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     }
 
     private sealed record OwnedWorldCheckpoint(FireSimSnapshot Simulation, TimberbornMaterialBindingSnapshot Bindings,
-        TimberbornOwnedConsequenceSnapshot History, TimberbornConsequencePersistenceSnapshot Consequences);
+        TimberbornOwnedConsequenceSnapshot History, TimberbornConsequencePersistenceSnapshot Consequences,
+        OwnedHistoryAssociation? PriorAssociation = null);
 
     private sealed record PreparedWorld(TimberbornNativeMaterialRegistry Registry,
         TimberbornBurnDamageService Damage, TimberbornOwnedDeltaConsumer Consumer, FireSimMaterialHandoffBatch? Handoff,

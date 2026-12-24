@@ -97,7 +97,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var local = LocalMaterialPlan.None;
         var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates, association,
             field != FieldMatch.None, out local) :
-            StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences),
+            StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences, association),
                 observation.Current, membership.FreshEligibleOwners, requireExistingBindings: false, checkStagedHistory: finishMatched is not null);
         bool compared = false;
 #if WILDFIRE_VERIFY_PROJECTION

@@ -14,6 +14,7 @@ internal sealed class OwnedHistoryAssociation
     private readonly TimberbornMaterialBindingSnapshot _bindings;
     private readonly HashSet<uint> _unownedTargets;
     private readonly List<FireSimMaterialIdentity> _creditSlots = new();
+    private readonly List<Guid>? _harvestedTrees;
     private readonly int _retainedCount;
     private readonly int[] _damage;
     private TimberbornConsequencePersistenceSnapshot? _indexedDamage;
@@ -87,6 +88,7 @@ internal sealed class OwnedHistoryAssociation
                 binding.Slots.Any(slot => slot.MaterialGeneration != 0 &&
                     (slot.MaterialGeneration != TimberbornOwnedRemnantValidation.HarvestedStockGeneration || slot.LocalCoordinates.Z != 0)))
                 throw new ArgumentException("Noninitial material generation requires exact harvested-tree ground-stock history.");
+            (_harvestedTrees ??= new()).Add(binding.EntityId);
         }
         if (index != ids.Length || witnessIndex != (definitions?.Definitions.Count ?? 0))
             throw new ArgumentException("History has no retained native binding.");
@@ -114,6 +116,20 @@ internal sealed class OwnedHistoryAssociation
             return ordered;
         }
         return rows;
+    }
+
+    // Include retired identities. If one reappears, its ground stock still
+    // cannot become a standing tree. Always read the current native evidence.
+    internal void RequireRetainedHarvestState(TimberbornMaterialBindingSnapshot bindings, TimberbornOwnedRestoreObservation observation)
+    {
+        if (!ReferenceEquals(_bindings, bindings))
+            throw new InvalidOperationException("Harvested tree index belongs to different material bindings.");
+        if (_harvestedTrees is not null)
+            foreach (var id in _harvestedTrees)
+                TimberbornOwnedRemnantValidation.RequireHarvestedTree(id, observation);
+#if WILDFIRE_VERIFY_PROJECTION
+        TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(bindings, observation);
+#endif
     }
 
     private static bool HasNewGeneration(IReadOnlyList<TimberbornMaterialSlotBinding> slots)
