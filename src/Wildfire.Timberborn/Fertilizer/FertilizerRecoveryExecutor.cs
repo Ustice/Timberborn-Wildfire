@@ -60,12 +60,11 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
         !_needs.AnyNeedIsInCriticalState() && _citizen.HasAssignedDistrict && !_carrier.IsCarrying &&
         FertilizerRecoveryRoot.HasDepositRequest(_satchel.Inventory) && _field.ObservationAvailable;
 
-    private bool HasNoReservations => _reserver.StockReservation.Inventory is null &&
-        _reserver.CapacityReservation.Inventory is null;
+    private bool NoReservations => FertilizerSatchel.HasNoReservations(_reserver);
 
     internal bool TryLaunch()
     {
-        if (Active || !Eligible || !HasNoReservations || !string.IsNullOrEmpty(_manager.RunningExecutor.Name)) return false;
+        if (Active || !Eligible || !NoReservations || !string.IsNullOrEmpty(_manager.RunningExecutor.Name)) return false;
         TimberbornOwnedWalker.Verify();
         _hours = 0;
         return PlanReturn();
@@ -73,7 +72,7 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
 
     private bool PlanReturn()
     {
-        if (!Eligible || !HasNoReservations) return false;
+        if (!Eligible || !NoReservations) return false;
         var start = _navigator.CurrentAccessOrPosition();
         var district = _citizen.AssignedDistrict;
         var registry = district.GetComponent<DistrictInventoryRegistry>();
@@ -111,7 +110,7 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
         _point = access;
         _resources.TransferInventory(() =>
         {
-            if (!EligibleIn(district) || !Usable(inventory, registry) || !HasNoReservations ||
+            if (!EligibleIn(district) || !Usable(inventory, registry) || !NoReservations ||
                 !inventory.HasUnreservedCapacity(FertilizerSatchelStock.Unit)) return;
 
             _reserver.ReserveCapacity(inventory, FertilizerSatchelStock.Unit);
@@ -184,10 +183,7 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
     private bool At(Vector3 point) => _navigation.InStoppingProximity(_navigator.CurrentAccessOrPosition(), point);
     private void ReleaseOwnedReservation()
     {
-        var reservation = _reserver.CapacityReservation;
-        if (_destination is not null && ReferenceEquals(reservation.Inventory, _destination) &&
-            reservation.GoodAmount.GoodId == FertilizerSatchelStock.GoodId && reservation.GoodAmount.Amount == 1 &&
-            reservation.FixedAmount && !reservation.ConsumeGood)
+        if (FertilizerSatchel.MatchesDose(_destination, _reserver.CapacityReservation))
             _reserver.UnreserveCapacity();
     }
     private ExecutorStatus Finish(bool dying = false)

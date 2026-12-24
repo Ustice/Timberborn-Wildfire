@@ -98,25 +98,25 @@ public sealed class FertilizerSatchel : BaseComponent, IAwakableComponent, IInit
 
     private bool Live => !_registration.Exited && this && Inventory && Inventory.Enabled && _mortal && !_mortal.Dead && !_mortal.ShouldDie;
 
-    internal static bool ExactStockReservation(Inventory source, GoodReserver reserver)
-    {
-        var reservation = reserver.StockReservation;
-        return ReferenceEquals(reservation.Inventory, source) && IsUnit(reservation.GoodAmount) &&
-            !reservation.ConsumeGood && reservation.FixedAmount && reserver.CapacityReservation.Inventory is null;
-    }
+    // A transfer requires exclusive use of the reserver. Cancellation can release
+    // our own half even when another job has already claimed the other half.
+    internal static bool ExactStockReservation(Inventory source, GoodReserver reserver) =>
+        MatchesDose(source, reserver.StockReservation) && reserver.CapacityReservation.Inventory is null;
 
-    internal static bool ExactCapacityReservation(Inventory destination, GoodReserver reserver)
-    {
-        var reservation = reserver.CapacityReservation;
-        return ReferenceEquals(reservation.Inventory, destination) && IsUnit(reservation.GoodAmount) &&
-            reservation.FixedAmount && !reservation.ConsumeGood && reserver.StockReservation.Inventory is null;
-    }
+    internal static bool ExactCapacityReservation(Inventory destination, GoodReserver reserver) =>
+        MatchesDose(destination, reserver.CapacityReservation) && reserver.StockReservation.Inventory is null;
 
-    private static bool IsUnit(GoodAmount good) => good.GoodId == FertilizerSatchelStock.GoodId && good.Amount == 1;
+    internal static bool MatchesDose(Inventory? inventory, GoodReservation reservation) =>
+        inventory is not null && ReferenceEquals(reservation.Inventory, inventory) &&
+        reservation.FixedAmount && !reservation.ConsumeGood &&
+        reservation.GoodAmount.GoodId == FertilizerSatchelStock.GoodId && reservation.GoodAmount.Amount == 1;
+
+    internal static bool HasNoReservations(GoodReserver reserver) =>
+        reserver.StockReservation.Inventory is null && reserver.CapacityReservation.Inventory is null;
 
     private static void RequireNoReservations(GoodReserver reserver)
     {
-        if (reserver.StockReservation.Inventory is not null || reserver.CapacityReservation.Inventory is not null)
+        if (!HasNoReservations(reserver))
             throw new InvalidOperationException("Native callback replaced the fertilizer worker's reservation.");
     }
 }
