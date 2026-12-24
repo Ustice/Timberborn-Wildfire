@@ -62,7 +62,7 @@ public sealed class TimberbornQaController
         switch (Selectors.Source(selector))
         {
             case QaDeltaSource.Beaver:
-                return RegisterSustainedBeaverExposureDeltaStimulus(grid, selector, beaverExposureTarget);
+                return _exposure.StartBeaver(grid, selector, beaverExposureTarget, _targets.Imported);
             case QaDeltaSource.Plants:
                 return QueuePlant(grid, selector, burnDamageTargets, selectedCropTarget);
             case QaDeltaSource.Placed:
@@ -99,7 +99,7 @@ public sealed class TimberbornQaController
 
         if (selector is Selectors.Default or Selectors.Crop &&
             FindCropDeltaStimulusTarget(grid, burnDamageTargets, selectedCropTarget) is { } exposure)
-            return RegisterSustainedCropDeltaStimulus(grid, selector, exposure);
+            return _exposure.StartCrop(grid, selector, exposure);
 
         return QueueImported(grid, selector);
     }
@@ -248,96 +248,6 @@ public sealed class TimberbornQaController
         TimberbornQaBurnDurationStimulusTarget selectedTarget =
             TimberbornQaBurnDurationStimulusTargets.SelectTarget(grid, _world.ImportedTargets, target);
         return _duration.Start(selectedTarget, _world);
-    }
-
-    private TimberbornQaDeltaStimulusResult RegisterSustainedCropDeltaStimulus(
-        FireGrid grid, string selector, CropExposureTarget target)
-    {
-        var (x, y, z) = grid.FromIndex(target.CellIndex);
-        var cycle = _exposure.Start(new(
-            target.CellIndex, x, y, z,
-            QaDeltaStimulusCell,
-            target.TargetSource,
-            QaDeltaStimulusSustainedHeatCycleCount));
-
-        return new TimberbornQaDeltaStimulusResult(
-            selector,
-            target.CellIndex, x, y, z,
-            WildfireMaterialClass.Crop,
-            CompanionTargetId: 0,
-            QaDeltaStimulusCell,
-            QaIgnitionHeat,
-            QueuedHeatChangeCount: cycle.QueuedCycleNumber.HasValue ? 1 : 0,
-            TargetSource: target.TargetSource,
-            RegisteredBurnDamageTargetCount: target.RegisteredBurnDamageTargetCount,
-            RegisteredCropBurnTargetCount: target.RegisteredCropBurnTargetCount,
-            RegisteredCropBurnOwnedCellCount: target.RegisteredCropBurnOwnedCellCount,
-            SustainedHeatSetCell: QaDeltaStimulusCell,
-            SustainedHeatRequestedCycleCount: QaDeltaStimulusSustainedHeatCycleCount,
-            SustainedHeatCompletedCycleCount: cycle.CompletedCycleCount,
-            SustainedHeatRemainingCycleCount: cycle.RemainingCycleCount,
-            SustainedHeatQueuedCycleNumber: cycle.QueuedCycleNumber);
-    }
-
-    private TimberbornQaDeltaStimulusResult RegisterSustainedBeaverExposureDeltaStimulus(
-        FireGrid grid,
-        string selector,
-        TimberbornBeaverFieldExposureQaTarget? target)
-    {
-        if (target is not { Beaver: { } beaver, CellIndex: int cellIndex })
-        {
-            string reason = target?.UnavailableReason ?? "beaver_position_unavailable";
-            throw new InvalidOperationException(
-                $"QA beaver-exposure stimulus requires available beaver position sampling: {reason}.");
-        }
-
-        var (x, y, z) = grid.FromIndex(cellIndex);
-        var importedTarget = _targets.Imported.At(cellIndex);
-        bool queueToxicSmoke = selector == Selectors.ToxicBeaverExposure;
-        var cycle = _exposure.Start(new(
-            cellIndex,
-            x,
-            y,
-            z,
-            QaBeaverSmokeExposureStimulusCell,
-            queueToxicSmoke ? "beaver_candidate_toxic_smoke_cell" : "beaver_candidate_cell",
-            QaDeltaStimulusSustainedHeatCycleCount,
-            QueueFullFieldState: true,
-            CellIndices: target.CellIndices,
-            SetSmoke: queueToxicSmoke ? QaBeaverToxicSmokeExposureSmoke : null,
-            SetSmokeContamination: queueToxicSmoke ? QaBeaverToxicSmokeExposureContamination : null));
-        int queuedCellCount = cycle.QueuedCycleNumber.HasValue
-            ? target.CellIndices.Count
-            : 0;
-
-        return new TimberbornQaDeltaStimulusResult(
-            selector,
-            cellIndex,
-            x,
-            y,
-            z,
-            importedTarget?.MaterialClass ?? WildfireMaterialClass.Unknown,
-            importedTarget?.CompanionTargetId ?? 0,
-            importedTarget?.InitialCell ?? 0,
-            QaIgnitionHeat,
-            QueuedHeatChangeCount: queuedCellCount,
-            TargetSource: cycle.TargetSource,
-            SustainedHeatSetCell: QaBeaverSmokeExposureStimulusCell,
-            SustainedHeatRequestedCycleCount: QaDeltaStimulusSustainedHeatCycleCount,
-            SustainedHeatCompletedCycleCount: cycle.CompletedCycleCount,
-            SustainedHeatRemainingCycleCount: cycle.RemainingCycleCount,
-            SustainedHeatQueuedCycleNumber: cycle.QueuedCycleNumber,
-            BeaverExposureTargetBeaverId: beaver.BeaverId,
-            BeaverExposureTargetBeaverX: beaver.X,
-            BeaverExposureTargetBeaverY: beaver.Y,
-            BeaverExposureTargetBeaverZ: beaver.Z,
-            BeaverExposureTargetCandidateCells: target.CellIndices.Count,
-            BeaverExposureTargetSampledBeavers: target.SampledBeaverCount,
-            BeaverExposureTargetSkippedNoPositionApi: target.SkippedNoPositionApiCount,
-            BeaverExposureTargetSkippedBoundedSampling: 0,
-            SetSmoke: queueToxicSmoke ? QaBeaverToxicSmokeExposureSmoke : null,
-            SetSmokeContamination: queueToxicSmoke ? QaBeaverToxicSmokeExposureContamination : null,
-            QueuedSmokeChangeCount: queueToxicSmoke ? queuedCellCount : null);
     }
 
     private TimberbornQaDeltaStimulusResult RegisterIgnitionCluster(

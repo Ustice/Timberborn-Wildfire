@@ -1,4 +1,5 @@
 using Wildfire.Core;
+using Selectors = Wildfire.Timberborn.Qa.TimberbornQaFieldTargetSelectors;
 using static Wildfire.Timberborn.Qa.QaFieldText;
 using static Wildfire.Timberborn.Qa.TimberbornQaStimulusValues;
 
@@ -31,6 +32,7 @@ internal sealed class QaExposureCycles
 {
     private readonly ITimberbornFireChangeQueue _changes;
     private readonly ITimberbornFireLogSink _log;
+    private FireSimChange[] _batch = Array.Empty<FireSimChange>();
 
     internal QaExposureCycles(ITimberbornFireChangeQueue changes, ITimberbornFireLogSink log)
     {
@@ -40,13 +42,93 @@ internal sealed class QaExposureCycles
 
     internal TimberbornQaDeltaStimulusSustainedHeatState? State { get; private set; }
 
-    internal void Reset() => State = null;
-
-    internal TimberbornQaDeltaStimulusSustainedHeatState Start(TimberbornQaDeltaStimulusSustainedHeatState request)
+    internal void Reset()
     {
+        State = null;
+        _batch = Array.Empty<FireSimChange>();
+    }
+
+    internal TimberbornQaDeltaStimulusResult StartCrop(FireGrid grid, string selector,
+        TimberbornQaTargetSelector.CropExposureTarget target)
+    {
+        var (x, y, z) = grid.FromIndex(target.CellIndex);
+        var receipt = Start(selector, new(target.CellIndex, x, y, z, QaDeltaStimulusCell,
+            target.TargetSource, QaDeltaStimulusSustainedHeatCycleCount), WildfireMaterialClass.Crop);
+        return receipt with
+        {
+            RegisteredBurnDamageTargetCount = target.RegisteredBurnDamageTargetCount,
+            RegisteredCropBurnTargetCount = target.RegisteredCropBurnTargetCount,
+            RegisteredCropBurnOwnedCellCount = target.RegisteredCropBurnOwnedCellCount,
+        };
+    }
+
+    internal TimberbornQaDeltaStimulusResult StartBeaver(FireGrid grid, string selector,
+        TimberbornBeaverFieldExposureQaTarget? target, QaImportedTargets imported)
+    {
+        if (target is not { Beaver: { } beaver, CellIndex: int cellIndex })
+        {
+            string reason = target?.UnavailableReason ?? "beaver_position_unavailable";
+            throw new InvalidOperationException(
+                $"QA beaver-exposure stimulus requires available beaver position sampling: {reason}.");
+        }
+
+        var (x, y, z) = grid.FromIndex(cellIndex);
+        var field = imported.At(cellIndex);
+        bool toxic = selector == Selectors.ToxicBeaverExposure;
+        var request = new TimberbornQaDeltaStimulusSustainedHeatState(
+            cellIndex, x, y, z, QaBeaverSmokeExposureStimulusCell,
+            toxic ? "beaver_candidate_toxic_smoke_cell" : "beaver_candidate_cell",
+            QaDeltaStimulusSustainedHeatCycleCount, QueueFullFieldState: true, CellIndices: target.CellIndices,
+            SetSmoke: toxic ? QaBeaverToxicSmokeExposureSmoke : null,
+            SetSmokeContamination: toxic ? QaBeaverToxicSmokeExposureContamination : null);
+        var receipt = Start(selector, request, field?.MaterialClass ?? WildfireMaterialClass.Unknown);
+        return receipt with
+        {
+            CompanionTargetId = field?.CompanionTargetId ?? 0,
+            InitialCell = field?.InitialCell ?? 0,
+            BeaverExposureTargetBeaverId = beaver.BeaverId,
+            BeaverExposureTargetBeaverX = beaver.X,
+            BeaverExposureTargetBeaverY = beaver.Y,
+            BeaverExposureTargetBeaverZ = beaver.Z,
+            BeaverExposureTargetCandidateCells = target.CellIndices.Count,
+            BeaverExposureTargetSampledBeavers = target.SampledBeaverCount,
+            BeaverExposureTargetSkippedNoPositionApi = target.SkippedNoPositionApiCount,
+            BeaverExposureTargetSkippedBoundedSampling = 0,
+        };
+    }
+
+    private TimberbornQaDeltaStimulusResult Start(string selector,
+        TimberbornQaDeltaStimulusSustainedHeatState request, WildfireMaterialClass material)
+    {
+        // Only the cycle number changes between steps. Build the inputs once
+        // and report what will actually be submitted for this footprint.
+        _batch = BuildBatch(request);
         State = request;
         PrepareTick();
-        return State;
+        int queued = State.QueuedCycleNumber.HasValue ? _batch.Length : 0;
+        return new(selector, State.CellIndex, State.X, State.Y, State.Z, material,
+            CompanionTargetId: 0, InitialCell: 0, SetHeat: QaIgnitionHeat, QueuedHeatChangeCount: queued,
+            TargetSource: State.TargetSource, SustainedHeatSetCell: State.SetCell,
+            SustainedHeatRequestedCycleCount: State.RequestedCycleCount,
+            SustainedHeatCompletedCycleCount: State.CompletedCycleCount,
+            SustainedHeatRemainingCycleCount: State.RemainingCycleCount,
+            SustainedHeatQueuedCycleNumber: State.QueuedCycleNumber,
+            SetSmoke: State.SetSmoke, SetSmokeContamination: State.SetSmokeContamination,
+            QueuedSmokeChangeCount: State.SetSmoke.HasValue ? queued : null);
+    }
+
+    private static FireSimChange[] BuildBatch(TimberbornQaDeltaStimulusSustainedHeatState request)
+    {
+        // Crop probes heat one existing cell. Only a beaver probe replaces
+        // the field values across an entire neighborhood.
+        if (request.CellIndices is not { } cells)
+            return new[] { new FireSimChange(request.CellIndex, SetHeat: QaIgnitionHeat) };
+
+        var batch = new FireSimChange[cells.Count];
+        for (int i = 0; i < cells.Count; i++)
+            batch[i] = new(cells[i], SetCell: request.SetCell, SetSmoke: request.SetSmoke,
+                SetSmokeContamination: request.SetSmokeContamination);
+        return batch;
     }
 
     internal void PrepareTick()
@@ -54,12 +136,7 @@ internal sealed class QaExposureCycles
         if (State is not { IsActive: true, QueuedCycleNumber: null } state) return;
 
         int cycleNumber = state.CompletedCycleCount + 1;
-        IReadOnlyList<int> cellIndices = state.CellIndices is { Count: > 0 } ? state.CellIndices : new[] { state.CellIndex };
-        var batch = cellIndices.Select(cell => state.QueueFullFieldState
-            ? new FireSimChange(CellIndex: cell, SetCell: state.SetCell,
-                SetSmoke: state.SetSmoke, SetSmokeContamination: state.SetSmokeContamination)
-            : new FireSimChange(CellIndex: cell, SetHeat: QaIgnitionHeat)).ToArray();
-        foreach (var change in batch)
+        foreach (var change in _batch)
             _changes.RegisterChange(change, "qa_delta_stimulus_sustained_heat", shouldLog: false);
 
         State = state with { QueuedCycleNumber = cycleNumber };
@@ -74,7 +151,7 @@ internal sealed class QaExposureCycles
             $"set_smoke={FormatNumber(state.SetSmoke)} " +
             $"set_smoke_contamination={FormatNumber(state.SetSmokeContamination)} " +
             $"queue_full_field_state={state.QueueFullFieldState.ToString().ToLowerInvariant()} " +
-            $"queued_cells={cellIndices.Count} " +
+            $"queued_cells={_batch.Length} " +
             $"target_source={TimberbornLog.FormatToken(state.TargetSource)} " +
             $"cycle={cycleNumber} " +
             $"requested_cycles={state.RequestedCycleCount} " +
@@ -93,6 +170,7 @@ internal sealed class QaExposureCycles
             QueuedCycleNumber = null,
             LastCompletedTick = tick,
         };
+        if (!State.IsActive) _batch = Array.Empty<FireSimChange>();
         _log.Info(
             "wildfire_timberborn_qa_delta_stimulus_sustained_heat_completed " +
             $"target_index={State.CellIndex} " +

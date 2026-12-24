@@ -183,6 +183,28 @@ public sealed partial class TimberbornQaCommandBridgeTests
     }
 
     [Fact]
+    public void SwitchingFromToxicSmokeToCropHeatReplacesTheWholeBatch()
+    {
+        var simulator = new RecordingFireSimulator(4, 6, 2);
+        using var fire = CreateInitializedFireSystem(simulator);
+        fire.Qa.QueueQaDeltaStimulus("toxic-beaver-exposure", beaverExposureTarget:
+            TimberbornBeaverFieldExposureQaTarget.Available(fire.RequireInitializedGrid(),
+                new BeaverNeighborhood(new("beaver-1", 2, 3, 1), [37, 38, 39]), sampledBeaverCount: 1));
+        fire.Tick();
+        simulator.RegisteredChanges.Clear();
+
+        var receipt = fire.Qa.QueueQaDeltaStimulus(selectedCropTarget: new(32, 0, 2, 1, "selected_crop_target"));
+        Assert.Equal(1, receipt.QueuedHeatChangeCount);
+        Assert.Null(receipt.QueuedSmokeChangeCount);
+        Assert.Null(receipt.SetSmoke);
+        Assert.Null(receipt.SetSmokeContamination);
+        fire.Tick();
+        fire.Tick();
+        Assert.Equal(2, simulator.RegisteredChanges.Count);
+        Assert.All(simulator.RegisteredChanges, change => Assert.Equal(new FireSimChange(32, SetHeat: 15), change));
+    }
+
+    [Fact]
     public void ReinitializingTheFieldDropsThePendingExposureAndItsFootprint()
     {
         var simulator = new RecordingFireSimulator(4, 6, 2);
