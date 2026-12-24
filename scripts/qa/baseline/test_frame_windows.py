@@ -38,6 +38,16 @@ class FrameWindowsTests(unittest.TestCase):
         self.assertEqual(engine["intervalsOver25"], 5)
         self.assertEqual(engine["excess25Ms"], 53)
 
+    def test_counts_first_slow_frame_after_the_tick_once_per_window(self):
+        frames = [(16,), (25, 50), (16, 25, 50), (16, 16, 33), (16, 16)]
+        rows = [Window(i, True, (50,), durations) for i, durations in enumerate(frames)]
+        engine = summary(rows)["unity"]
+        self.assertEqual(engine["over25"], 3)
+        self.assertEqual(engine["tickFrameOver25"], 1)
+        self.assertEqual(engine["laterOnlyOver25"], 2)
+        self.assertEqual(engine["nextFrameFirstOver25"], 1)
+        self.assertEqual(engine["intervalsOver25"], 5)
+
     def test_rejects_shifted_ticks_invalid_deltas_and_incomplete_recordings(self):
         for bad in ("19 20 16000", "21 22 16000", "21 20 0", "21 18 16000", ""):
             with self.subTest(bad=bad), self.assertRaises(ValueError):

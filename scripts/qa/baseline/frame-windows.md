@@ -23,10 +23,40 @@ through the window. That leaves 95 complete windows at each speed.
 Within `unity`, `tickFrameOver25` counts windows where the tick frame
 itself took at least 25 ms. `laterOnlyOver25` counts windows where only
 subsequent frames crossed that threshold. These add up to `over25`.
+Within `laterOnlyOver25`, `nextFrameFirstOver25` counts windows where the next
+frame reached 25 ms. If both the tick and the next frame ran long, the
+window counts under `tickFrameOver25` alone.
 `intervalsOver25` counts every long frame, including repeat occurrences
 within a window. `excess25Ms` sums the time above 25 ms across those
 frames. It measures severity at that threshold. A long frame later in
 the window can have other causes.
+
+## When a slow frame follows a tick
+
+The day 452 replay on 0.1.0.261 matched all 289 population readings
+(92 adults and eight children), the native clock and the recorder code
+against recorder-only Timberborn. Both runs used Mac Experimental
+1.1.2.9 at 1920×1080 with VSync. The table groups each speed’s 57
+scheduled windows by the first Unity interval to reach 25 ms.
+
+| Speed | Tick frame | Next frame | Later | None | Control with any slow frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1× | 15 | 12 | 0 | 30 | 0 |
+| 2× | 14 | 35 | 0 | 8 | 0 |
+| 3× | 0 | 48 | 0 | 9 | 0 |
+
+In all 35 next-frame cases at 2× the callback gap enclosing the tick
+already exceeded 25 ms. The median callback gaps were 30.97 and
+19.35 ms. The median Unity intervals were 16.68 and 33.32 ms.
+The clocks put the long interval on different sides of the same
+boundary. A late Unity interval alone cannot identify which frame
+started the expensive work.
+
+A separate replay with stage timings reused the native layout on
+those same 35 ticks. On 34 of them the long interval now appeared
+on the tick frame. Use the player package for frame pacing and a
+separate diagnostic run to locate costs. The extra instrumentation
+can affect the timing under investigation.
 
 ## Plains before ignition
 

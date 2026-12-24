@@ -62,9 +62,11 @@ def summary(windows):
     # Count each affected window once, even if later frames also ran long.
     unity = stats([w.frames for w in windows])
     immediate = sum(w.frames[0] >= 25 for w in windows)
+    following = sum(len(w.frames) > 1 and w.frames[0] < 25 <= w.frames[1] for w in windows)
     slow = [ms for w in windows for ms in w.frames if ms >= 25]
     unity.update(tickFrameOver25=immediate, laterOnlyOver25=unity["over25"] - immediate,
-                 intervalsOver25=len(slow), excess25Ms=round(sum(ms - 25 for ms in slow), 3))
+                 nextFrameFirstOver25=following, intervalsOver25=len(slow),
+                 excess25Ms=round(sum(ms - 25 for ms in slow), 3))
     return dict(count=len(windows), callbacks=stats([w.callbacks for w in windows]), unity=unity)
 
 
