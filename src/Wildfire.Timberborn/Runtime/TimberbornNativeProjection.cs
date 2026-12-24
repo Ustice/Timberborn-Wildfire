@@ -43,21 +43,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         int refreshed = 0;
         var prefix = observeLifecycle && projection is not null && established && _guard is NativeResourceCoordinator { DispatchCapture: not null }
             ? new CheckedBodies(projection) : null;
-        // Only water intakes and tree remnants need historical membership.
-        // Reuse the published ordering instead of indexing the entire settlement.
-        var wasOwned = OwnedHistoryAssociation.OwnerLookup(historicalIds);
         CapturedBodies? captured = null;
         void CheckBodies()
         {
             trace?.BeginBodyCheck();
             var previous = projection;
-            projection = projection is not null && established && projection.History.Matches(wasOwned)
+            projection = projection is not null && established && projection.History.Matches(historicalIds)
                 ? RefreshProjection(projection, prefix, out refreshed) : null;
             if (projection is null)
             {
                 refreshed = 0;
                 if (previous is not null) prefix?.BeforeFallback(this, previous);
-                captured = CaptureBodies(grid, wasOwned, prefix);
+                captured = CaptureBodies(grid, historicalIds, prefix);
             }
             trace?.EndBodyCheck();
         }
@@ -75,7 +72,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // an excluded remnant (even twice) says nothing about those owners.
         bool mixed = established && captured is { Reusable: true, MatchedCount: > 0 };
 #if WILDFIRE_VERIFY_PROJECTION
-        if ((reused || mixed || prefix?.Retained > 0) && !world.SameReadings(CaptureBodies(grid, new HashSet<Guid>(historicalIds).Contains).Project(environment).World))
+        if ((reused || mixed || prefix?.Retained > 0) && !world.SameReadings(CaptureBodies(grid, historicalIds.ToArray()).Project(environment).World))
             throw new InvalidOperationException("Reused native projection differs from a full capture.");
 #endif
         return new(world, () => Finish(false), reused || mixed ? () => Finish(true) : null,
@@ -307,9 +304,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
     }
 
-    private CapturedBodies CaptureBodies(FireGrid grid, Predicate<Guid> wasOwned, CheckedBodies? prefix = null)
+    private CapturedBodies CaptureBodies(FireGrid grid, IReadOnlyList<Guid> historicalIds, CheckedBodies? prefix = null)
     {
-        var history = new NativeAdmissionHistory();
+        var history = new NativeAdmissionHistory(historicalIds);
         var membership = new NativeListSnapshot<EntityComponent>(_entities.Entities);
         var entities = membership.Items;
         var excluded = new List<TimberbornInitialExcludedEntity>();
@@ -341,7 +338,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             // Older saves still need their exact previously admitted material owners.
             var intake = entity.GetComponent<NaturalWaterIntakeSpec>();
             var identity = new BlockIdentity(entity, block, id, reason, intake);
-            if (intake is not null && !history.WasOwned(id, wasOwned))
+            if (intake is not null && !history.WasOwned(id))
             {
                 var intakeIdentity = identity;
                 validate.Add(() => intakeIdentity.Matches(_entities));
@@ -360,7 +357,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     water.Block.Placement.Equals(waterPlacement) && ReferenceEquals(water.Block.Blocks, waterBlocks));
                 continue;
             }
-            bool unownedRemnant = reason == TimberbornInitialCaptureExclusion.TreeLeftover && !history.WasOwned(id, wasOwned);
+            bool unownedRemnant = reason == TimberbornInitialCaptureExclusion.TreeLeftover && !history.WasOwned(id);
             if (reason is { } omission && (omission != TimberbornInitialCaptureExclusion.TreeLeftover ||
                 unownedRemnant && !HasUnownedHarvestStock(entity, block, grid)))
             {

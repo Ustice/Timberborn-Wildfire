@@ -7,6 +7,27 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Fact]
+    public void AdmissionCanReuseOnlyThePublishedOwnerSetThatSuppliedItsAnswers()
+    {
+        using var f = new Fixture();
+        var material = f.Save().OwnedMaterial!;
+        var ids = new OwnedHistoryAssociation(material.History!, material.Bindings).Ids;
+        var history = new NativeAdmissionHistory(ids);
+        Assert.True(history.WasOwned(A));
+        Assert.False(history.WasOwned(C));
+        Assert.True(history.Matches(ids));
+        Assert.True(history.Matches([A]));
+        Assert.False(history.Matches([B]));
+
+        f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 5)]);
+        f.LifecycleStep();
+        var next = f.Save().OwnedMaterial!;
+        Assert.False(history.Matches(new OwnedHistoryAssociation(next.History!, next.Bindings).Ids));
+        Assert.True(history.Matches(ids));
+    }
+
+    [Fact]
     public void OwnerIndexHandlesUnsortedAndExtraBindingsWithoutLosingWitnesses()
     {
         using var f = new Fixture();
