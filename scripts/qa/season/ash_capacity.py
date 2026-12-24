@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 
 from ash import field, same_ash
-from ash_team import accounts
+from ash_team import gatherer_balance
 from check import Reading, check_archive, check_package, digest, require
 from deck import at, world
 
@@ -48,7 +48,9 @@ def audit(folder, source):
     for stage in range(1, 6):
         path = folder/f"stock-{stage}.timber"
         _, entities = world(path)
-        units, trips = accounts(entities)
+        totals, trips = gatherer_balance(entities)
+        units = totals["FertileAsh"]
+        require(totals["ContaminatedAsh"] == (2 if stage == 5 else 0), "Unexpected contaminated ash total")
         current = Reading(path, 128)
         if previous is not None:
             check_ground(previous, current, stage)

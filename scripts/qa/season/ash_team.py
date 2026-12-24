@@ -5,29 +5,37 @@ import re
 import sys
 
 from ash import check_settling, field
+from ash_balance import ash_goods
 from check import Reading, check_archive, check_package, digest, player_steps, require
 from deck import at, world
 
 
 def accounts(entities):
-    units = 0
+    # Paired gatherers compete for the same fertile deposits.
+    totals, trips = gatherer_balance(entities)
+    return totals["FertileAsh"], trips
+
+
+def gatherer_balance(entities):
+    totals = Counter()
     trips = {}
     for key, entity in entities.items():
         c = entity["Components"]
-        good = c.get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount", {})
-        carrying = good.get("Amount", 0) if good.get("Good") == "FertileAsh" else 0
-        units += carrying
-        for name, inv in c.items():
-            if name.startswith("Inventory:"):
-                units += sum(g["Amount"] for g in inv.get("Storage", {}).get("Goods", []) if g["Good"] == "FertileAsh")
+        for _, grade, amount in ash_goods(c):
+            totals[grade] += amount
         job = c.get("Wildfire.AshHarvestExecutor")
-        if job:
-            seat = c["GoodReserver"]["CapacityReservation"]
-            require(seat["Inventory"] == job["Workplace"] + ":Wildfire.FertileAshOutput" and
-                    seat["GoodAmount"] == {"Good": "FertileAsh", "Amount": 1}, "Lost a gatherer reservation")
-            require(carrying == int(job["Phase"] >= 4), "Cargo before receipt or missing unit")
-            trips[key] = job, seat, good
-    return units, trips
+        if not job:
+            continue
+        # These replays gather only fertile ash. Haulers can move either grade.
+        seat = c["GoodReserver"]["CapacityReservation"]
+        require(job.get("AshContamination", 0) == 0 and
+                seat["Inventory"] == job["Workplace"] + ":Wildfire.FertileAshOutput" and
+                seat["GoodAmount"] == {"Good": "FertileAsh", "Amount": 1}, "Lost a gatherer reservation")
+        good = c.get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount", {})
+        expected = seat["GoodAmount"] if job["Phase"] >= 4 else {}
+        require(good == expected, "Cargo does not match the gatherer’s phase and reservation")
+        trips[key] = job, seat, good
+    return totals, trips
 
 
 def audit(folder, source):
@@ -40,17 +48,18 @@ def audit(folder, source):
     require(not re.search(r"^ASH_ACTIVE .*warning=True", log, re.M), "No-work warning on an active ash trip")
     before, original = world(source)
     opened, workers = world(folder/"opening.timber")
-    require(before == opened and accounts(original) == accounts(workers), "Changed field, job or inventory at load")
-    total = field(Reading(source, 128)) + accounts(original)[0]
+    initial, returning = gatherer_balance(workers)
+    require(before == opened and gatherer_balance(original) == (initial, returning), "Changed field, job or inventory at load")
+    start = Reading(source, 128)
+    total = field(start) + initial["FertileAsh"]
     mode = (folder/"collect-ash").read_text()
     if mode == "pair":
-        check_settling(folder, Reading(source, 128))
+        check_settling(folder, start)
     else:
         require(files == check_package(source.parent, "SeasonObserver"), "Different build on reload")
     if mode in ("pair-outbound", "pair-pending"):
         expected_phase = 1 if mode == "pair-outbound" else 3
-        units, returning = accounts(workers)
-        require(units == 0 and 1 <= len(returning) <= 2, "Wrong unpaid roster at restart")
+        require(initial["FertileAsh"] == 0 and 1 <= len(returning) <= 2, "Wrong unpaid roster at restart")
         require(any(job["Phase"] == expected_phase for job, _, _ in returning.values()), "Wrong restart phase")
         for owner, (job, _, _) in returning.items():
             require(log.count(f"worker={owner} phase=Returning cell={job['Cell']}\n") == 1,
@@ -63,7 +72,9 @@ def audit(folder, source):
         if not path.exists():
             continue
         _, entities = world(path)
-        units, trips = accounts(entities)
+        totals, trips = gatherer_balance(entities)
+        require(totals["ContaminatedAsh"] == initial["ContaminatedAsh"], "Unexpected contaminated ash total")
+        units = totals["FertileAsh"]
         reading = Reading(path, 128)
         ground = field(reading)
         incoming = Counter(job["Cell"] for job, _, _ in trips.values() if job["Phase"] < 4)

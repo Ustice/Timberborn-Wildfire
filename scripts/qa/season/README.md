@@ -1479,6 +1479,9 @@ of its 64 kohlrabies and sets it to accept fertile ash. After 55 steps it
 changes only the warehouse filter. Compare the two screenshots and saves.
 All 20 contaminated units must reach storage and the flag must start
 bringing in fertile ash without any change in priority.
+The full flag and warehouse checks count both grades across all stores
+and carriers. A reservation alone adds nothing. A second copy left in a
+hauler’s hands fails the check even if the destination stock is correct.
 
 Run `bun scripts/qa/season/ash.ts GROVE clearance` with a pinned package.
 The observer pauses gathering, clears one dead oak on bare soil and holds
