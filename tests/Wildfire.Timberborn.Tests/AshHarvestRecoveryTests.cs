@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json.Nodes;
 using Wildfire.Timberborn.Ash;
 using static Wildfire.Timberborn.Tests.NativeSoilFixture;
@@ -6,6 +7,31 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class AshHarvestRecoveryTests
 {
+    [Theory]
+    [InlineData("FertileAsh", 0, false)]
+    [InlineData("ContaminatedAsh", 4, true)]
+    public void AStaleSlotCannotCompletePickupOrDeposit(string good, int grade, bool returning)
+    {
+        using var f = new NativeReservationFixture(good);
+        var cargo = f.CreateAshCargo(out var carrier, out var cycle, grade);
+        var phase = returning ? AshHarvestPhase.Returning : AshHarvestPhase.ReadyToCollect;
+        f.Call(cycle, "Restore", (int)phase, 0f);
+        if (returning) Load(f, carrier);
+        f.Reserve(capacity: true);
+        f.Disable();
+
+        // A stale native reference still needs cleanup, but cannot be used.
+        var error = Assert.Throws<TargetInvocationException>(() => returning
+            ? f.Call(cargo, "TryDeposit")
+            : f.Call(cargo, "Receive", (byte)0));
+        Assert.IsType<InvalidOperationException>(error.InnerException);
+        Assert.Equal(phase.ToString(), f.Get(cycle, "Phase")!.ToString());
+        Assert.Equal(returning, f.Get(cargo, "IsOwnedUnit"));
+        Assert.Same(f.Inventory, f.ReservedInventory(capacity: true));
+        Assert.Equal(0, f.Call(f.Inventory, "AmountInStock", good));
+        f.Call(f.Resources, "ThrowIfSaveUnsafe");
+    }
+
     [Theory]
     [InlineData("FertileAsh", 0)]
     [InlineData("ContaminatedAsh", 7)]
@@ -20,6 +46,10 @@ public sealed class AshHarvestRecoveryTests
         f.Call(filter, "Allow", "Kohlrabi");
         Assert.Equal(1, f.Reserved(stock: false));
         Assert.Equal(false, f.Call(cargo, "AcceptsReservedUnit", f.Inventory));
+        f.Call(filter, "Allow", good);
+        Assert.Equal(true, f.Call(cargo, "AcceptsReservedUnit", f.Inventory));
+        Assert.Equal(false, f.Call(f.Inventory, "HasUnreservedCapacity", f.Amount));
+        f.Call(filter, "Allow", "Kohlrabi");
         f.Call(f.Inventory, "UnreserveCapacity", f.Amount);
         Assert.Equal(false, f.Call(f.Inventory, "HasUnreservedCapacity", f.Amount));
         f.Call(filter, "Allow", good);

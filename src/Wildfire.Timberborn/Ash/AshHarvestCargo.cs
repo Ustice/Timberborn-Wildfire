@@ -17,11 +17,20 @@ internal sealed class AshHarvestCargo
     private readonly NativeResourceCoordinator _resources;
     internal AshHarvestCargo(GoodCarrier carrier, GoodReserver reserver, NativeResourceCoordinator resources, AshHarvestCycle cycle)
     { _carrier = carrier; _reserver = reserver; _resources = resources; _cycle = cycle; }
-    internal Inventory? Destination => _reserver.HasReservedCapacity ? _reserver.CapacityReservation.Inventory : null;
     internal bool Empty => !_carrier.IsCarrying;
     internal bool HasAnyReservation => WorkerReservations.HasAny(_reserver);
-    internal bool HasExactReservation => _reserver.HasReservedCapacity &&
-        IsUnit(_reserver.CapacityReservation.GoodAmount) && AcceptsReservedUnit(_reserver.CapacityReservation.Inventory);
+
+    // Timberborn checks that the reserved inventory is live and enabled.
+    // Never cache this across a walk, route search or inventory callback.
+    internal Inventory? ReservedDestination
+    {
+        get
+        {
+            if (!_reserver.HasReservedCapacity) return null;
+            var slot = _reserver.CapacityReservation;
+            return IsUnit(slot.GoodAmount) && AcceptsReservedUnit(slot.Inventory) ? slot.Inventory : null;
+        }
+    }
 
     // Changing a warehouse filter leaves the native reservation enabled.
     // Count our own slot even when no unreserved capacity remains.
@@ -87,7 +96,7 @@ internal sealed class AshHarvestCargo
             _reserver.ReserveCapacity(inventory, Unit);
             // Native reservation listeners may disable the target without throwing. Do not create
             // an active phase when admission will return false and no manager will tick this job.
-            if (!HasExactReservation) { ReleaseReservation(); return; }
+            if (ReservedDestination is null) { ReleaseReservation(); return; }
             commitPhase?.Invoke();
             reserved = true;
         });
@@ -102,7 +111,8 @@ internal sealed class AshHarvestCargo
     // Already inside the shared simulator resource transaction; phase transition is part of the callback.
     internal void Receive(byte collected)
     {
-        if (!Empty || !HasExactReservation) throw new InvalidOperationException("Ash receipt lost its empty hands or exact capacity reservation.");
+        if (!Empty || ReservedDestination is null)
+            throw new InvalidOperationException("Ash receipt lost its empty hands or exact capacity reservation.");
         if (collected == 1) TimberbornInventoryMutations.CarryHarvest(_carrier, Unit);
         else if (collected == 0) ReleaseReservation();
         _cycle.Received(collected);
@@ -110,8 +120,7 @@ internal sealed class AshHarvestCargo
     internal bool TryDeposit()
     {
         Validate();
-        var destination = Destination;
-        if (!IsOwnedUnit || !HasExactReservation || destination is null || !destination || !destination.Enabled)
+        if (!IsOwnedUnit || ReservedDestination is not { } destination)
             throw new InvalidOperationException("Ash deposit requires live exact native ownership.");
         bool deposited = false;
         _resources.TransferInventory(() =>

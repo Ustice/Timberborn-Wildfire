@@ -248,6 +248,15 @@ internal static class AshFlagBench
         Require(cargo.TryReserve(store, cycle.Begin) && Refresh().Contains("Reserved 1"), "Missing cleanup trip");
         cycle.Arrived(true);
         cycle.Advance(.1f);
+        // Both grades fit in this flag. A fertile receipt still cannot use
+        // the slot reserved for a contaminated unit.
+        var otherTrip = new AshHarvestCycle();
+        otherTrip.Restore((int)AshHarvestPhase.ReadyToCollect, 0);
+        var fertile = new AshHarvestCargo(hands, reserver, resources, otherTrip);
+        bool rejected = false;
+        try { fertile.Receive(0); }
+        catch (InvalidOperationException) { rejected = true; }
+        Require(rejected && reserver.HasReservedCapacity, "Wrong grade released the cleanup reservation");
         cargo.Receive(0);
         Require(!Refresh().Contains("Reserved") && store.IsEmpty && !hands.IsCarrying, "Phantom cleanup receipt");
 
@@ -268,6 +277,7 @@ internal static class AshFlagBench
         ash.SyncFromTransportFields(6, board.Air);
         priority.PrioritizeGatherable(Choice("ContaminatedAshField"));
         Require(Refresh().Contains("No dirty ash"), "Fertile pickup hid missing contaminated ash");
+        Require(ReferenceEquals(reserver.CapacityReservation.Inventory, store), "Changing priority lost the reserved flag");
         priority.PrioritizeGatherable(Choice("FertileAshField"));
         var carrying = Refresh();
         Debug.Log("BENCH ash incoming " + carrying);

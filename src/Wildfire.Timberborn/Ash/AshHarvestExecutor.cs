@@ -164,7 +164,8 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
             _ownedWalk.Stop();
             _needsReturnRoute = _cycle.HasCargo;
         }
-        if (!_cycle.HasCargo && (!JobActive || !_field.Ready || !LiveDestination || !_runtime.IsAshAvailable(_cell, _cycle.Contamination)))
+        if (!_cycle.HasCargo && (!JobActive || !_field.Ready || _cargo.ReservedDestination is null ||
+            !_runtime.IsAshAvailable(_cell, _cycle.Contamination)))
             return CancelBeforeReceipt();
         if (!_field.ObservationAvailable)
             return _cycle.HasCargo ? Hold(waitingForObservation: true) : CancelBeforeReceipt();
@@ -176,7 +177,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     {
         if (!_needsReturnRoute && _cycle.WaitingForStorage) return ExecutorStatus.Running;
         bool retry = Phase == AshHarvestPhase.HoldingForDeposit;
-        if (retry || _needsReturnRoute || !LiveDestination)
+        if (retry || _needsReturnRoute || _cargo.ReservedDestination is null)
         {
             _needsReturnRoute = false;
             if (!PlanReturn())
@@ -197,7 +198,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         }
         if (Phase is AshHarvestPhase.Harvesting or AshHarvestPhase.ReadyToCollect)
         {
-            if (!AtAsh() || !_cargo.HasExactReservation)
+            if (!AtAsh() || _cargo.ReservedDestination is null)
                 return CancelBeforeReceipt();
             return ExecutorStatus.Running;
         }
@@ -216,7 +217,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     {
         input = default; commit = null!;
         if (Phase != AshHarvestPhase.ReadyToCollect || !_behavior.IsRunningExecutor<AshHarvestExecutor>() ||
-            !JobActive || !_field.Ready || !_cargo.Empty || !_cargo.HasExactReservation || !LiveDestination ||
+            !JobActive || !_field.Ready || !_cargo.Empty || _cargo.ReservedDestination is null ||
             !AtAsh() || !_runtime.IsAshAvailable(_cell, _cycle.Contamination)) return false;
         input = new FireSimAshCollectionInput(_cell, 1, _cycle.Contamination);
         commit = receipt =>
@@ -243,13 +244,12 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
 
     private bool JobActive => _workplace is not null && _workplace && _workplace.Enabled &&
         _worker.Employed && _worker.Workplace == _workplace && !_needs.AnyNeedIsInCriticalState() && !_mortal.Dead && !_mortal.ShouldDie;
-    private bool LiveDestination => _cargo.Destination is { } inventory && inventory && inventory.Enabled && _cargo.HasExactReservation;
 
     private bool PlanReturn()
     {
         _ownedWalk.Stop();
         _cycle.Return();
-        if (LiveDestination && TryWalkToInventory(_cargo.Destination!)) return true;
+        if (_cargo.ReservedDestination is { } reserved && TryWalkToInventory(reserved)) return true;
 
         _resources.TransferInventory(_cargo.ReleaseReservation);
         if (_workplace is not null && _workplace &&
@@ -273,9 +273,8 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool TryWalkToInventory(Inventory inventory)
     {
         if (!_field.TryPlanReturn(_navigator.CurrentAccessOrPosition(), Accesses(inventory), out _route) ||
-            !LiveDestination || _cargo.Destination != inventory) return false;
-        if (!_ownedWalk.Launch(_route.Current)) return false;
-        return true;
+            !ReferenceEquals(_cargo.ReservedDestination, inventory)) return false;
+        return _ownedWalk.Launch(_route.Current);
     }
     private bool TrySafeAccess(Inventory inventory, out Vector3 position)
     {
@@ -295,7 +294,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         if (status == ExecutorStatus.Failure) return Hold();
         if (status == ExecutorStatus.Running) return status;
         if (_route.Via.HasValue) return ContinueReturn();
-        if (!LiveDestination || !_route.IsFinalAccess(Accesses(_cargo.Destination!)) ||
+        if (_cargo.ReservedDestination is not { } destination || !_route.IsFinalAccess(Accesses(destination)) ||
             !_field.AtSafeEndpoint(_navigator.CurrentAccessOrPosition(), _route.End))
             return Hold();
         _ownedWalk.Stop();
@@ -307,7 +306,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     {
         // A stopped native walk can report success. Check the actual worker
         // at each bend and the latest smoke before starting the next leg.
-        if (!LiveDestination || !_field.AtSafeEndpoint(Transform.position, _route.Current))
+        if (_cargo.ReservedDestination is null || !_field.AtSafeEndpoint(Transform.position, _route.Current))
             return Hold();
         _ownedWalk.Stop();
         _route = _route.Next();
