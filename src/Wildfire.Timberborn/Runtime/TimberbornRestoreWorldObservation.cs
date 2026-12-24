@@ -81,13 +81,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 throw new InvalidOperationException("Native body checks are out of order.");
             // A shifted or newly admitted body can match cached facts without
             // a registry lookup. Resolve it before recording live presence.
-            if (validated.Mixed && validated.Walk?.Resolved(check) != true &&
+            var pairing = validated.Pairing;
+            if (validated.Mixed && validated.Walk?.TryResolveLifecycle(check, out pairing) != true &&
                 !ReferenceEquals(RequireRetainedEntity(body.EntityId), check.Entity))
                 throw new InvalidOperationException("Body identity differs from the native registry.");
             if (check.Facts.Plant is { } plant && (!validated.Mixed || check.MatchedAtCapture))
             {
-                if (validated.Pairing is { } token) return plant.PairedState(token);
-                if (validated.Walk is { } walk && walk.MatchedTree(check)) return plant.PairedState(walk.Pairing);
+                if (pairing is not null) return plant.PairedState(pairing);
                 return plant.ReadState(check.Entity, body, declarations, check.Reason);
             }
             if (check.Facts.Simple is { } simple && (!validated.Mixed || check.MatchedAtCapture))

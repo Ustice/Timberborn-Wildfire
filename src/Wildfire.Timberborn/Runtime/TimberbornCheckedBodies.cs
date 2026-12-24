@@ -67,14 +67,22 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             _priorBindings = provider.CheckBindings(projection, Pairing, count);
         }
 
-        // A harvest shifts native positions. The plant reading still belongs to
-        // the old Guid slot, and only to the exact body verified by this walk.
-        internal bool MatchedTree(BodyCheck check) =>
-            _priorBindings is not null && ResolvedSlot(check) is int slot &&
-            _priorBindings.Accepted(slot) == BindingMatch.StandingTree &&
-            // The joined pass used the world's declarations. A rebuild
-            // switches to the body's own, possibly distinct, role objects.
-            (_joined is null || ReferenceEquals(_declarations.Rows[slot], check.Facts.Declarations));
+        // A shifted owner can still be registered even when we need a new
+        // plant reading. Resolve the old slot once for both decisions.
+        internal bool TryResolveLifecycle(BodyCheck check, out PlantReadToken? pairing)
+        {
+            pairing = null;
+            if (ResolvedSlot(check) is not int slot) return false;
+            // Joined checks staged the old world's declarations. A membership
+            // rebuild instead stages each body's own declarations.
+            if (_priorBindings?.Accepted(slot) == BindingMatch.StandingTree &&
+                (_joined is null || ReferenceEquals(_declarations.Rows[slot], check.Facts.Declarations)))
+            {
+                pairing = Pairing;
+                CountRebuildTreePair();
+            }
+            return true;
+        }
 
         internal bool Resolved(BodyCheck check) => ResolvedSlot(check).HasValue;
 
@@ -92,6 +100,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // Only diagnostic builds supply these observers.
         partial void CountConfirmedName(BindingMatch match);
         partial void CountPlantPair();
+        partial void CountRebuildTreePair();
         partial void CountAlignedBody(bool retained);
 
         internal string? ConfirmName(BlockIdentity identity, string? name)

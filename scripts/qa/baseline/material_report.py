@@ -14,48 +14,57 @@ sys.path.append(str(Path(__file__).resolve().parents[1] / "field"))
 from body_counts import check_body_counts
 
 
+def duration(value):
+    ms = float(value)
+    require(math.isfinite(ms) and ms >= 0, "Invalid stage time")
+    return ms
+
+
+def read_costs(plan):
+    """Nested elapsed times for one step. The field worker joins before world assembly."""
+    capture, reread = duration(plan["capture_ms"]), duration(plan["reread_ms"])
+    costs = dict(capture=capture + reread, plan=duration(plan["membership_ms"]) + duration(plan["plan_ms"]))
+    if any(key in plan for key in ("native_bodies_ms", "native_environment_ms", "native_body_walk_ms")):
+        bodies = duration(plan.get("native_bodies_ms", "nan"))
+        environment = duration(plan.get("native_environment_ms", "nan"))
+        require(bodies + environment <= capture + .002, "Inner capture timers exceed capture time")
+        costs.update(bodies=bodies, environment=environment)
+    if "native_body_walk_ms" in plan:
+        walk = duration(plan.get("native_body_walk_ms", "nan"))
+        body_verify = duration(plan.get("native_bodies_verify_ms", "nan"))
+        environment_verify = duration(plan.get("native_environment_verify_ms", "nan"))
+        require(walk <= costs["bodies"] and body_verify + environment_verify <= reread + .002,
+                "Native body walk or verification exceeds its enclosing stage")
+        costs.update(bodyWalk=walk, bodyAssembly=costs["bodies"] - walk,
+                     bodyVerify=body_verify, environmentVerify=environment_verify)
+    if "native_field_worker_ms" in plan:
+        elapsed = duration(plan["native_field_worker_ms"])
+        require(elapsed <= capture + .001, "Field worker outside capture")
+        costs["fieldWorker"] = elapsed
+        if "environment" in costs:
+            window = costs["environment"] + costs.get("bodyWalk", costs["bodies"])
+            require(elapsed <= window + .002, "Field worker outside native read")
+            costs["fieldOverlapMin"] = max(0, elapsed - costs["environment"])
+    return costs
+
+
 def layout_costs(group):
     """One dispatch per interval. Preserve collections in the wall and stage samples."""
-    def duration(value):
-        ms = float(value)
-        require(math.isfinite(ms) and ms >= 0, "Invalid stage time")
-        return ms
-
+    # Older recordings lack nested timers. Require complete coverage as soon
+    # as one step reports a split. Subtract within each step before grouping.
+    grouped = defaultdict(list)
+    expected = None
+    for row, plan in group:
+        costs = read_costs(plan)
+        if expected is None:
+            expected = costs.keys()
+        require(costs.keys() == expected, "Incomplete native timing coverage")
+        grouped["reuse" if plan["layout_reused"] == "True" else "rebuild"].append((row, costs))
     result = {}
-    stages_by_name = dict(capture=("capture_ms", "reread_ms"), plan=("membership_ms", "plan_ms"))
-    # Old traces lack the inner capture timers. Never compare a partial sample
-    # with a full one, or add either nested timer to the total capture time.
-    inner = ("native_bodies_ms", "native_environment_ms")
-    if any(key in p for _, p in group for key in inner):
-        for _, p in group:
-            require(all(k in p for k in inner), "Missing inner capture timer")
-            require(sum(duration(p[k]) for k in inner) <= duration(p["capture_ms"]) + .002,
-                    "Inner capture timers exceed capture time")
-        stages_by_name.update(bodies=(inner[0],), environment=(inner[1],))
-    worker = "native_field_worker_ms"
-    if any(worker in p for _, p in group):
-        for _, p in group:
-            require(worker in p and duration(p[worker]) <= duration(p["capture_ms"]) + .001,
-                    "Missing field worker time or worker outside capture")
-            if "bodies" in stages_by_name:
-                require(duration(p[worker]) <= sum(duration(p[k]) for k in inner) + .002,
-                        "Field worker outside native read")
-        stages_by_name["fieldWorker"] = (worker,)
-    for kind, flag in (("rebuild", "False"), ("reuse", "True")):
-        selected = [(r, plan) for r, plan in group if plan["layout_reused"] == flag]
-        if not selected:
-            continue
-        stages = {}
-        for name, keys in stages_by_name.items():
-            values = [sum(duration(plan[key]) for key in keys) for _, plan in selected]
-            stages[name] = round(statistics.median(values), 2)
-        if "fieldWorker" in stages and "environment" in stages:
-            # The reader starts and joins inside the native walk. Even if all
-            # non-body time ran alongside the worker, the rest had to overlap
-            # body checks. Subtract within each step, including serial zeros.
-            overlap = [max(0, duration(p[worker]) - duration(p["native_environment_ms"])) for _, p in selected]
-            stages["fieldOverlapMin"] = round(statistics.median(overlap), 2)
-        result[kind] = dict(intervals=summarize([r for r, _ in selected]), medianMs=stages)
+    for kind, selected in grouped.items():
+        rows, samples = zip(*selected)
+        stages = {key: round(statistics.median(s[key] for s in samples), 2) for key in samples[0]}
+        result[kind] = dict(intervals=summarize(rows), medianMs=stages)
     return result
 
 
@@ -142,6 +151,8 @@ def membership(plans):
             stats["unannounced"] += int(missed_a + missed_r > 0)
             stats["eventOnly"] += int(created + deleted > 0 and added + removed == 0)
             stats["membershipRebuilds"] += int(p["layout_change"] == "Membership")
+            if "native_rebuild_tree_pairs" in p:
+                stats["rebuildTreePairs"] += int(p["native_rebuild_tree_pairs"])
             stats["fallbackSteps"] += int(hits > 0)
             for key, n in (("created", created), ("deleted", deleted), ("added", added), ("removed", removed),
                            ("missedAdds", missed_a), ("missedRemovals", missed_r), ("fallbackHits", hits)):

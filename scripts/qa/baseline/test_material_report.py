@@ -104,6 +104,29 @@ class MaterialReportTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 rebuild_counts(rows, log.replace("native_bodies_ms=14", bad))
 
+    def test_body_walk_ends_before_assembly_and_verification_belongs_to_reread(self):
+        def sample(bodies, walk, **changes):
+            plan = dict(layout_reused="False", capture_ms=20, reread_ms=5, plan_ms=1, membership_ms=0,
+                        native_environment_ms=2, native_field_worker_ms=3, native_bodies_ms=bodies,
+                        native_body_walk_ms=walk, native_environment_verify_ms=.5, native_bodies_verify_ms=3)
+            return Interval(40, 0, 2, 0), dict(plan, **changes)
+
+        # Assembly takes 1, 2 and 9 ms. Subtracting medians would give 7 ms.
+        group = [sample(10, 9), sample(4, 2), sample(12, 3)]
+        costs = layout_costs(group)["rebuild"]["medianMs"]
+        self.assertEqual(costs, dict(capture=25, plan=1, bodies=10, environment=2, fieldWorker=3,
+                                     fieldOverlapMin=1, bodyWalk=3, bodyAssembly=2,
+                                     bodyVerify=3, environmentVerify=.5))
+        for invalid in (sample(10, 11), sample(10, -1), sample(10, 2, native_field_worker_ms=5),
+                        sample(10, 3, native_bodies_verify_ms=4.6), sample(10, float("nan"))):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                layout_costs([group[0], invalid])
+        for key in ("native_body_walk_ms", "native_bodies_verify_ms", "native_environment_verify_ms", "native_bodies_ms"):
+            row, plan = sample(10, 3)
+            del plan[key]
+            with self.subTest(missing=key), self.assertRaises(ValueError):
+                layout_costs([group[0], (row, plan)])
+
     def test_field_overlap_uses_matched_steps_before_taking_medians(self):
         def sample(worker, environment):
             return Interval(40, 0, 2, 0), dict(layout_reused="True", capture_ms=20, reread_ms=1,

@@ -24,6 +24,21 @@ class MembershipTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             membership([seed, NEXT])
 
+    def test_tree_pairs_on_rebuild_need_both_alignment_and_standing_tree_checks(self):
+        seed = dict(FIRST, native_admitted_bodies=8, native_bodies_reused=0, native_bodies_built=8,
+                    native_checked_prefix=0, checked_trees=0, native_rebuild_tree_pairs=0)
+        walk = dict(seed, member_seed="False", native_projection_reused="True",
+                    native_bodies_reused=8, native_bodies_built=0, checked_trees=7)
+        rebuild = dict(walk, native_projection_reused="False", native_checked_prefix=1,
+                       native_rechecked_bodies=4, native_rebuild_tree_pairs=5)
+        self.assertEqual(membership([seed, walk, rebuild])["rebuildTreePairs"], 5)
+        self.assertNotIn("rebuildTreePairs", membership([FIRST, NEXT]))
+        for invalid in (dict(rebuild, native_rebuild_tree_pairs=-1), dict(rebuild, checked_trees=4),
+                        dict(rebuild, native_rechecked_bodies=3), dict(walk, native_rebuild_tree_pairs=1),
+                        {k: v for k, v in rebuild.items() if k != "native_rebuild_tree_pairs"}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                membership([seed, invalid])
+
     def test_a_replacement_and_an_unrelated_creation_are_not_the_same(self):
         unrelated = dict(NEXT, member_created=1)
         replacement = dict(NEXT, member_added=1, member_removed=1, member_deleted=1, missed_added=1,

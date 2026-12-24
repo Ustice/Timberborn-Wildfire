@@ -253,6 +253,21 @@ for those facts. Neither run proves coverage on other saves.
 
 For the ordinary clock, run `bun scripts/qa/baseline/play.ts wildfire` without trial flags. Under `fuel.costs.all`, the `bodies` timer covers live object projection including identity and history checks. The `environment` timer measures field capture outside body checks. When present, `fieldWorker` measures the water and soil work that can overlap those checks, including any early moisture planning. Serial reads report zero worker time. Do not add worker time to the frame total. All three measurements fall inside `capture`, which includes the recheck. Separate medians are not additive. Older logs without either detailed timer still work.
 
+New diagnostic recordings split `bodies` into `bodyWalk` and `bodyAssembly`.
+The walk includes live checks and ordering any rebuilt list. Assembly
+combines the checked bodies with the settled fields after the worker joins.
+The report subtracts the walk from the body time on each step before taking
+medians. `bodyVerify` and `environmentVerify` measure the final checks inside
+the reread. All four times come from the existing capture clocks.
+
+The membership report counts `rebuildTreePairs` across intervals after
+the opening sample. A pair means the lifecycle reader could use a standing
+tree observation made in this same dispatch while rebuilding the native
+projection. A checked tree can miss this count if its owner moved without
+a confirmed match or the staged inventory declarations differ. The older
+`native_paired_plants` counter covers only complete projection reuse and
+stays zero on rebuilds. Older recordings omit the new count.
+
 With both inner timers, `fieldOverlapMin` estimates how much of the field
 worker ran during the body checks. The worker starts and finishes inside
 the [native walk](../../../src/Wildfire.Timberborn/Runtime/TimberbornNativeProjection.cs).
