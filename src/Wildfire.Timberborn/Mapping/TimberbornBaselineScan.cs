@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Mapping;
@@ -185,19 +186,11 @@ internal sealed class TimberbornBaselineScan
         return end;
     }
 
-    // Ignore all dynamic attributes including heat, fuel, ash and wetness.
-    private const uint StaticCellMask = 0x1300u;
-    private const uint StaticCompanionMask = FireSimMaterialHandoffProtocol.CompanionMaterialMask & ~0xf000u;
-
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool RequiresBaselineChange(TimberbornNativeMaterialRegistry registry,
         ReadOnlySpan<ushort> cells, ReadOnlySpan<uint> companion, ReadOnlySpan<uint> targets, int i)
     {
-        if (targets[i] == 0)
-        {
-            var baseline = registry.GetBaselineDefinition(i);
-            if (((cells[i] ^ baseline.PackedMaterial) & StaticCellMask) == 0 &&
-                ((companion[i] ^ baseline.CompanionMaterial) & StaticCompanionMask) == 0) return false;
-        }
+        if (targets[i] == 0 && registry.Baseline.MatchesStaticMaterial(i, cells[i], companion[i])) return false;
         return !registry.DesiredCells.TryGetValue(i, out var cell) || cell.Owner is null;
     }
 }

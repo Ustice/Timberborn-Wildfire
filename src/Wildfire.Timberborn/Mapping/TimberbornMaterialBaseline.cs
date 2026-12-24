@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Mapping;
@@ -70,6 +71,18 @@ public sealed class TimberbornMaterialBaseline
     }
 
     public FireGrid Grid { get; }
+
+    // A material scan ignores heat, fuel, ash and wetness. Compare the
+    // static bits directly against the canonical definition for this code.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool MatchesStaticMaterial(int cellIndex, ushort cell, uint companion)
+    {
+        const uint staticCell = 0x1300u;
+        const uint staticCompanion = FireSimMaterialHandoffProtocol.CompanionMaterialMask & ~0xf000u;
+        ref readonly var baseline = ref Definitions[_cells[cellIndex]];
+        return ((cell ^ baseline.PackedMaterial) & staticCell) == 0 &&
+            ((companion ^ baseline.CompanionMaterial) & staticCompanion) == 0;
+    }
 
     public FireSimBaselineDefinition GetCell(int cellIndex)
     {

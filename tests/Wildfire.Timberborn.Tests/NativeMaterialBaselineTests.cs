@@ -12,6 +12,28 @@ public sealed class NativeMaterialBaselineTests
         [FireSimBaselineDefinition.Empty, FireSimBaselineDefinition.SolidTerrain, FireSimBaselineDefinition.OpenSoil,
          FireSimBaselineDefinition.Water, FireSimBaselineDefinition.Badwater];
 
+    [Fact]
+    public void StaticScanDistinguishesEveryBaselineWhileIgnoringChangingFieldState()
+    {
+        var baseline = new TimberbornMaterialBaseline(Grid,
+            Definitions.Select((value, i) => new KeyValuePair<int, FireSimBaselineDefinition>(i, value)));
+        ushort active = PackedCell.Pack(fuel: 15, heat: 15, flammability: 0, water: 3, terrain: 0, burningLevel: 7);
+        uint residue = (WildfireMaterialFieldState.Empty with { BurnHistory = 15, AshStrength = 15, SoilContamination = 7 }).Pack();
+        for (int i = 0; i < Definitions.Length; i++)
+        {
+            foreach (var candidate in Definitions)
+            {
+                ushort cell = (ushort)(candidate.PackedMaterial | active);
+                uint companion = candidate.CompanionMaterial | residue;
+                Assert.Equal(candidate == Definitions[i], baseline.MatchesStaticMaterial(i, cell, companion));
+            }
+            var expected = Definitions[i];
+            ushort packed = (ushort)expected.PackedMaterial;
+            Assert.False(baseline.MatchesStaticMaterial(i, PackedCell.SetFlammability(packed, 1), expected.CompanionMaterial));
+            Assert.False(baseline.MatchesStaticMaterial(i, packed, expected.CompanionMaterial ^ (1u << 22)));
+        }
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(.125f)]
