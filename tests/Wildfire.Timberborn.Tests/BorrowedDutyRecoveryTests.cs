@@ -197,8 +197,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         // Missing assignment rejects before touching Unity liveness, route, cargo or reservations.
         Assert.False((bool)f.Call(f.Behavior, "TryReplaceReturnDestination", null, replacement)!);
         Assert.False((bool)f.Call(f.Behavior, "get_ReturnAssigned")!);
-        f.AssignMissingDestination();
-        Set(f.Behavior, "<ReturnDestination>k__BackingField", newer);
+        f.Call(f.Behavior, "RestoreReturn", newer, false);
         Assert.False((bool)f.Call(f.Behavior, "TryReplaceReturnDestination", old, replacement)!);
         Assert.Same(newer, f.Call(f.Behavior, "get_ReturnDestination"));
         f.Call(Get(f.Behavior, "_resources")!, "ThrowIfSaveUnsafe");
@@ -280,7 +279,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         internal Type Mod(string name) => Native.LoadMod().GetType("Wildfire.Timberborn.FireBell." + name)!;
         internal bool Ready => (bool)Call(Behavior, "get_RecoveryReady")!;
         internal void StageRecovery(object actor) => Call(actor, "RestoreDuty", 3, .25f, false, false, true);
-        internal void AssignMissingDestination() => Set(Behavior, "<ReturnAssigned>k__BackingField", true);
+        internal void AssignMissingDestination() => Call(Behavior, "RestoreReturn", null, false);
         internal bool Release(object decision) => (bool)Call(decision, "get_ShouldReleaseNow")!;
         internal object NewSerialized() => Activator.CreateInstance(Type("Timberborn.WorldSerialization", "SerializedEntity"), Guid.NewGuid(), "Fixture.BorrowedAdult")!;
         internal object Loader(object serialized) => Activator.CreateInstance(Type("Timberborn.WorldPersistence", "EntityLoader"), serialized)!;

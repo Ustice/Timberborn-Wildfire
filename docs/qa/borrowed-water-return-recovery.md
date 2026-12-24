@@ -1,4 +1,16 @@
-# Inactive borrowed-water return recovery
+# Returning unused water
+
+The [return assignment](../../src/Wildfire.Timberborn/FireBell/BorrowedDutyBehavior.cs)
+survives an interrupted brigade job or a former Warden’s walk. It records
+the kind of equipment and an optional destination. The native equipment
+inventory owns the water. On reload a missing store leaves the assignment
+in place. The next eligible worker decision can [choose another
+store](../../src/Wildfire.Timberborn/FireBell/BucketReturnSearch.cs).
+Only a brigade bucket can use a bell rack. See the [four-bucket
+recall](settlement-season.md#december-20--four-unused-buckets-and-three-places-at-the-bell)
+for a full bell and a deferred deposit after reload.
+
+## Historical fixed-destination prototype
 
 Source checkpoints: `e176c30` (shared native root verification), `89b299b` (recovery), `ca7150e` (native cache fixture), `622baa2` (arrival-only reservation). Equipment dependency: `fed0a21` / `793dfcb`, documented in [reserved water return](warden-reserved-return.md). These checkpoints had no caller of BindReturn or water application. The newer [finite water sortie](folktails-finite-water-sortie.md) supplies an explicit QA caller; shipping station/grade selection and physical end-to-end acceptance remain separate.
 

@@ -15,8 +15,7 @@ public sealed partial class BorrowedDutyExecutor
     // Transient receipt for the current trip. A cancelled trip or a deposit never creates one.
     internal Vector3? AppliedAt { get; private set; }
     internal bool CarriesTank => RecoveringWater && _returnBehavior.ReturningTank;
-    internal bool CarriesBucket => OnWaterTrip ||
-        (RecoveringWater && _returnBehavior.ReturnAssigned && !_returnBehavior.ReturningTank);
+    internal bool CarriesBucket => OnWaterTrip || RecoveringWater && _returnBehavior.ReturningBucket;
     internal BucketDuty CurrentBucketDuty => CarriesBucket && NativeExecutionOwned
         ? BrigadePanel.Duty(Phase, WaterStock) : BucketDuty.None;
     // An independent recovery trip no longer belongs to a lending workplace.
@@ -41,7 +40,7 @@ public sealed partial class BorrowedDutyExecutor
         {
             var active = CurrentBucketDuty;
             if (active != BucketDuty.None) return active;
-            return ReturnAssigned && !_returnBehavior.ReturningTank && WaterStock == 1
+            return _returnBehavior is { ReturningBucket: true } && WaterStock == 1
                 ? BucketDuty.Holding : BucketDuty.None;
         }
     }

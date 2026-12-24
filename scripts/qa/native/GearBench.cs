@@ -49,8 +49,9 @@ internal static class GearBench
             Set(manager, "_runningExecutor", duty);
             Require(!Protected(), "Stale phase protected a volunteer");
             duty.RestoreDuty((int)BorrowedDutyPhase.Returning, 0, false, waterSortie: false, returnOnly: true);
+            recovery.RestoreReturn(null, wardenTank: false);
             Require(!Protected(), "Bucket return used Warden gear");
-            Set(recovery, "<ReturningTank>k__BackingField", true);
+            recovery.RestoreReturn(null, wardenTank: true);
             Require(Protected(), "Tank return lost gear");
             Set(manager, "_runningExecutor", null);
             Require(!Protected(), "Retained cargo kept gear");

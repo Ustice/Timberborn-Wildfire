@@ -13,6 +13,51 @@ public sealed class BorrowedDutyPersistenceTests
     private const string Component = "Wildfire.BorrowedDutyExecutor";
     private static JsonNode Components(string json) => JsonNode.Parse(json)!["Entities"]![0]!["Components"]!;
 
+    [Fact]
+    public void MissingStoreKeepsTheReturnJobAndGearUntilAnUnassignedLoad()
+    {
+        using var native = new NativeManagedTestContext();
+        var world = new NativeEntityWorld(native);
+        var mod = native.LoadMod();
+        var type = mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyBehavior")!;
+        var resources = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!)!;
+        var registry = Activator.CreateInstance(native.LoadNative("Timberborn.EntitySystem")
+            .GetType("Timberborn.EntitySystem.EntityRegistry")!);
+        var references = Activator.CreateInstance(native.LoadNative("Timberborn.WorldPersistence")
+            .GetType("Timberborn.WorldPersistence.ReferenceSerializer")!, registry);
+        var behavior = Activator.CreateInstance(type, resources, references, null)!;
+        const string binding = "Wildfire.BorrowedReturn";
+        var state = Components(EmptyWorld);
+        var job = new JsonObject
+        {
+            ["Version"] = 1, ["Assigned"] = true,
+            ["Destination"] = "2997d753-1065-4596-91af-50eeb683028e:Stockpile"
+        };
+        state[binding] = job;
+
+        void RoundTrip(bool assigned, bool tank)
+        {
+            var loader = world.Loader(state.Root.ToJsonString());
+            type.GetMethod("Load")!.Invoke(behavior, [loader]);
+            var saved = world.Save(EmptyWorld, saver => type.GetMethod("Save")!.Invoke(behavior, [saver]));
+            var expected = new JsonObject { ["Version"] = 1, ["Assigned"] = assigned };
+            if (tank) expected["WardenTank"] = true;
+            Assert.True(JsonNode.DeepEquals(expected, Components(saved)[binding]), saved);
+        }
+
+        RoundTrip(true, false);
+        job["WardenTank"] = true;
+        RoundTrip(true, true);
+        job["Assigned"] = false;
+        RoundTrip(false, false); // Ignore stale gear and destination when there is no job.
+        job["Assigned"] = true;
+        job["WardenTank"] = false;
+        job.Remove("Destination");
+        RoundTrip(true, false);
+        state.AsObject().Remove(binding);
+        RoundTrip(false, false);
+    }
+
     [Theory]
     [InlineData(1, false, false, 0, 3)] // Unversioned point walks
     [InlineData(2, false, false, 0, 3)]

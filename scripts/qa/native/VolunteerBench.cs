@@ -158,7 +158,7 @@ internal sealed class VolunteerBench : IDisposable
             {
                 var recovery = runner.actor.GetComponent<BorrowedDutyBehavior>();
                 runner.bucket.GiveProduced(WardenEquipment.Bucket);
-                Set(recovery, "<ReturnAssigned>k__BackingField", true);
+                recovery.RestoreReturn(null, wardenTank: false);
                 recovery.Turnback = turnback;
             }
             try { inspect(); }

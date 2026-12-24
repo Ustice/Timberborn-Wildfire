@@ -26,13 +26,20 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     private WardenEquipment _equipment = null!;
     private bool _initialized;
     private float _retryAfterDay;
-    internal bool ReturnAssigned { get; private set; }
+
+    // The assignment outlives the walk and can outlive its store. A missing
+    // destination still leaves a bucket or a Warden tank to return.
+    private readonly record struct ReturnAssignment(Inventory? Destination, bool WardenTank);
+    private ReturnAssignment? _assignment;
+    internal bool ReturnAssigned => _assignment.HasValue;
+    internal bool ReturningTank => _assignment is { WardenTank: true };
+    internal bool ReturningBucket => _assignment is { WardenTank: false };
+    internal Inventory? ReturnDestination => _assignment?.Destination;
+
     // A past obstruction explains this bucket only. After a reload the
     // inventory and destination remain authoritative, but the cause is unknown.
     internal BlockedThrow? Turnback { get; set; }
-    internal bool ReturningTank { get; private set; }
     internal bool WearingTank => ReturningTank && _executor.CarriesTank && _executor.NativeExecutionOwned;
-    internal Inventory? ReturnDestination { get; private set; }
     public string? UnsupportedReason { get; private set; }
     internal bool RecoveryReady => ReturnAssigned && RecoveryPrepared;
     internal bool RecoveryPrepared
@@ -53,6 +60,7 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
         _executor = GetComponent<BorrowedDutyExecutor>();
         _equipment = GetComponent<WardenEquipment>();
     }
+
     public void PostInitializeEntity()
     {
         _initialized = true;
@@ -66,9 +74,7 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     {
         if (ReturnAssigned || _executor.Phase != BorrowedDutyPhase.Idle ||
             !HasReturnWater(_equipment.Inventory)) return;
-        ReturnDestination = null;
-        ReturningTank = true;
-        ReturnAssigned = true;
+        _assignment = new ReturnAssignment(null, WardenTank: true);
         if (_initialized) InstallReturn();
     }
 
@@ -93,33 +99,34 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
         _resources.TransferInventory(() =>
         {
             if (!RecoveryPrepared) throw new InvalidOperationException("Prepared borrowed recovery order changed before binding.");
-            ReturnAssigned = true;
-            ReturningTank = false;
-            ReturnDestination = destination;
+            _assignment = new ReturnAssignment(destination, WardenTank: false);
         });
     }
+
     public override Decision Decide(BehaviorAgent agent)
     {
-        if (!ReturnAssigned || !RecoveryReady || !HasReturnWater(_equipment.Inventory) || _clock.PartialDayNumber < _retryAfterDay ||
+        if (!RecoveryReady || !HasReturnWater(_equipment.Inventory) || _clock.PartialDayNumber < _retryAfterDay ||
             !string.IsNullOrEmpty(_manager.RunningExecutor.Name)) return Decision.ReleaseNow();
         Defer();
         return _executor.TryRecoverWater() ? Decision.ReleaseWhenFinished(_executor) : Decision.ReleaseNow();
     }
+
     internal bool TryReplaceReturnDestination(Inventory? expected, Inventory replacement)
     {
-        bool CanReplace() => ReturnAssigned && ReferenceEquals(ReturnDestination, expected) && RecoveryReady &&
+        bool CanReplace() => ReferenceEquals(ReturnDestination, expected) && RecoveryReady &&
             string.IsNullOrEmpty(_manager.RunningExecutor.Name) && _executor.Phase == BorrowedDutyPhase.Idle &&
             !_executor.HasReservations && HasReturnWater(_equipment.Inventory);
         if (!CanReplace() || !replacement || ReferenceEquals(replacement, _equipment.Inventory)) return false;
         bool replaced = false;
         _resources.TransferInventory(() =>
         {
-            if (!CanReplace() || !replacement) return;
-            ReturnDestination = replacement;
+            if (!CanReplace() || !replacement || _assignment is not { } current) return;
+            _assignment = current with { Destination = replacement };
             replaced = true;
         });
         return replaced;
     }
+
     internal static bool HasReturnWater(Inventory inventory) =>
         inventory.Enabled && WardenEquipmentReturnStock.HasUnit(inventory);
 
@@ -127,36 +134,41 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     internal void Returned()
     {
         Turnback = null;
-        ReturnAssigned = false;
-        ReturningTank = false;
-        ReturnDestination = null;
+        _assignment = null;
     }
+
     internal Decision Own(BorrowedDutyExecutor executor)
     {
         var decision = Decision.ReleaseWhenFinished(executor);
         return Decision.TransferNow(this, in decision);
     }
+
     public void Save(IEntitySaver saver)
     {
         _resources.ThrowIfSaveUnsafe();
         var state = saver.GetComponent(Key);
         state.Set(Version, 1);
         state.Set(Assigned, ReturnAssigned);
-        if (ReturningTank) state.Set(WardenTank, true);
-        if (ReturnDestination is not null && ReturnDestination)
-            state.Set(Destination, ReturnDestination, _references.Of<Inventory>());
+        if (_assignment is not { } job) return;
+        if (job.WardenTank) state.Set(WardenTank, true);
+        if (job.Destination is { } store && store)
+            state.Set(Destination, store, _references.Of<Inventory>());
     }
+
     public void Load(IEntityLoader loader)
     {
         Returned();
         if (!loader.TryGetComponent(Key, out var state)) return;
         if (state.Get(Version) != 1) throw new InvalidOperationException("Unsupported borrowed return binding.");
-        ReturnAssigned = state.Get(Assigned);
-        ReturningTank = ReturnAssigned && state.Has(WardenTank) && state.Get(WardenTank);
-        if (ReturnAssigned && state.Has(Destination))
-        {
-            state.GetObsoletable(Destination, _references.Of<Inventory>(), out var destination);
-            ReturnDestination = destination;
-        }
+        if (!state.Get(Assigned)) return;
+        bool tank = state.Has(WardenTank) && state.Get(WardenTank);
+        Inventory? destination = null;
+        if (state.Has(Destination))
+            state.GetObsoletable(Destination, _references.Of<Inventory>(), out destination);
+        RestoreReturn(destination, tank);
     }
+
+    // Load restores the binding alone. PostInitializeEntity installs its root.
+    internal void RestoreReturn(Inventory? destination, bool wardenTank) =>
+        _assignment = new ReturnAssignment(destination, wardenTank);
 }
