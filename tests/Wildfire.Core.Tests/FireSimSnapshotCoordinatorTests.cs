@@ -345,12 +345,14 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.Throws<InvalidOperationException>(() => step.CaptureSnapshot(backend));
         Assert.Throws<InvalidOperationException>(() => step.CaptureForPlanning(backend, new()));
         Assert.NotNull(step.CaptureLegacySnapshot(backend));
+        Assert.Equal(empty.TransportFields[0], step.InspectTransportCell(backend, 0));
         Assert.Throws<InvalidOperationException>(() => step.IsSlotKnown(new(2, 22)));
         var failed = new FireSimStepCoordinator(2, 2);
         Assert.Throws<InvalidOperationException>(() => failed.InitializeLegacyBuffers(4, () => throw new InvalidOperationException("upload failed")));
         Assert.Throws<InvalidOperationException>(() => failed.InitializeLegacyBuffers(4, () => { }));
         Assert.Throws<InvalidOperationException>(() => failed.CaptureSnapshot(backend));
         Assert.Throws<InvalidOperationException>(() => failed.CaptureLegacySnapshot(backend));
+        Assert.Throws<InvalidOperationException>(() => failed.InspectTransportCell(backend, 0));
         Assert.Throws<InvalidOperationException>(() => failed.Tick(backend));
     }
 

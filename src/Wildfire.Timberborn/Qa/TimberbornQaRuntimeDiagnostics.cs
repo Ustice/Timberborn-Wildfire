@@ -1,5 +1,4 @@
 using Timberborn.EntitySystem;
-using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Qa;
 
@@ -118,69 +117,6 @@ internal sealed class TimberbornQaRuntimeDiagnostics :
         }
     }
 
-    public TimberbornQaAshCellProbeResult InspectAshCell(int cellIndex)
-    {
-        if (_runtime.FireSystem is not { IsInitialized: true } fireSystem ||
-            fireSystem.Width is null ||
-            fireSystem.Height is null ||
-            fireSystem.Depth is null)
-        {
-            return InvalidAshCellProbeResult(cellIndex);
-        }
-
-        FireGrid grid = new(fireSystem.Width.Value, fireSystem.Height.Value, fireSystem.Depth.Value);
-        if (cellIndex < 0 || cellIndex >= grid.CellCount)
-        {
-            return InvalidAshCellProbeResult(cellIndex);
-        }
-
-        TimberbornFireSimPersistenceSnapshot? snapshot = fireSystem.CapturePersistentFireSimState();
-        if (snapshot?.TransportFields is not { Count: > 0 } transportFields ||
-            cellIndex >= transportFields.Count)
-        {
-            return InvalidAshCellProbeResult(cellIndex);
-        }
-
-        uint packedTransport = transportFields[cellIndex];
-        WildfireTransportFieldState transport = WildfireTransportFieldState.Unpack(packedTransport);
-        (int x, int y, int z) = grid.FromIndex(cellIndex);
-        bool hasEntry = _runtime.AshEntries.TryGetValue(cellIndex, out var entry);
-
-        return new TimberbornQaAshCellProbeResult(
-            cellIndex,
-            IsValid: true,
-            X: x,
-            Y: y,
-            Z: z,
-            PackedTransport: packedTransport,
-            Steam: transport.Steam,
-            Smoke: transport.Smoke,
-            SmokeContamination: transport.SmokeContamination,
-            Ash: transport.Ash,
-            AshContamination: transport.AshContamination,
-            Source: transport.Source,
-            ReadModelPresent: hasEntry,
-            ReadModelStrength: hasEntry ? entry.Strength : null,
-            ReadModelQuality: hasEntry ? entry.Quality.ToString() : null);
-    }
-
-    private static TimberbornQaAshCellProbeResult InvalidAshCellProbeResult(int cellIndex)
-    {
-        return new TimberbornQaAshCellProbeResult(
-            cellIndex,
-            IsValid: false,
-            X: null,
-            Y: null,
-            Z: null,
-            PackedTransport: null,
-            Steam: null,
-            Smoke: null,
-            SmokeContamination: null,
-            Ash: null,
-            AshContamination: null,
-            Source: false,
-            ReadModelPresent: false,
-            ReadModelStrength: null,
-            ReadModelQuality: null);
-    }
+    public TimberbornQaAshCellProbeResult InspectAshCell(int cellIndex) =>
+        TimberbornQaAshCellProbe.Inspect(_runtime.FireSystem, _runtime.AshEntries, cellIndex);
 }

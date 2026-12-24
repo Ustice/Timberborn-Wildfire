@@ -14,7 +14,7 @@ public sealed partial class TimberbornComputeFireSimulator :
     ITimberbornGpuVisualFieldStateProvider,
     ITimberbornConfigurableFireSimParameters,
     ITimberbornFireSimPersistenceState,
-    ITimberbornTransportFieldReader, ITimberbornCellFieldReader,
+    ITimberbornTransportFieldReader, ITimberbornTransportCellInspector, ITimberbornCellFieldReader,
     IFireSimAshCollectionBackend, IFireSimMaterialHandoffSimulator, IFireSimMaterialHandoffBackend,
     IDisposable
 {
@@ -243,6 +243,12 @@ public sealed partial class TimberbornComputeFireSimulator :
         uint[] transportFields = new uint[Grid.CellCount];
         _readTransportFields.GetData(transportFields);
         return transportFields;
+    }
+
+    uint ITimberbornTransportCellInspector.InspectTransportCell(int cellIndex)
+    {
+        ThrowIfDisposed();
+        return _step.InspectTransportCell(this, cellIndex);
     }
 
     public TimberbornFireSimPersistenceSnapshot CaptureFireSimState()

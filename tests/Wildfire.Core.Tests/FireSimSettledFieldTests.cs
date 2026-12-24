@@ -21,6 +21,47 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     }
 
     [Fact]
+    public void TransportInspectionReadsFreshIntoScratchAndKeepsTheSaveIndependent()
+    {
+        var source = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new DirectBackend(source);
+        var saved = step.CaptureSnapshot(backend);
+        step.StageSettledField(backend, 5);
+        source.TransportFields[1] = 0x1234;
+        backend.OnCapture = () =>
+            Assert.Throws<InvalidOperationException>(() => step.InspectTransportCell(backend, 0));
+
+        Assert.Equal(0x1234u, step.InspectTransportCell(backend, 1));
+        Assert.Equal(3, backend.Writes.Count);
+        Assert.Same(backend.Writes[1], backend.Writes[2]);
+        Assert.False(step.TryObserveSettledField(backend, out _, out _));
+        FireSimSnapshotInspection.RequireUnchanged(FireSimSnapshotValidationTests.Valid(), saved);
+        backend.OnCapture = null;
+        Assert.Equal(source.PendingChanges, step.CaptureSnapshot(backend).PendingChanges);
+    }
+
+    [Fact]
+    public void TransportInspectionStillRejectsPartialReadsAndUnrelatedCorruption()
+    {
+        var source = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new DirectBackend(source) { FailAfterCells = true };
+        Assert.Throws<ArgumentOutOfRangeException>(() => step.InspectTransportCell(backend, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => step.InspectTransportCell(backend, 2));
+        Assert.Empty(backend.Writes);
+        Assert.Throws<IOException>(() => step.InspectTransportCell(backend, 0));
+        backend.FailAfterCells = false;
+        source.CompanionFields[1] = uint.MaxValue;
+        Assert.Throws<ArgumentException>(() => step.InspectTransportCell(backend, 0));
+        source.CompanionFields[1] = 0;
+        Assert.Equal(0u, step.InspectTransportCell(backend, 0));
+        backend.Targets[1] = 9;
+        Assert.Throws<InvalidOperationException>(() => step.InspectTransportCell(backend, 0));
+        Assert.Throws<InvalidOperationException>(() => step.Tick(backend));
+    }
+
+    [Fact]
     public void DirectReadReusesAllPlanesWithoutOverwritingTheSaveOrItsIndependentComparison()
     {
         var source = FireSimSnapshotValidationTests.Valid();

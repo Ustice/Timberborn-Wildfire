@@ -62,6 +62,18 @@ public sealed partial class FireSimStepCoordinator
         return new(snapshot.Tick, snapshot.Cells, snapshot.TransportFields);
     }
 
+    /// <summary>Read a fresh, validated transport word without publishing a snapshot.
+    /// Like a legacy capture this also works after a buffer-only restore.</summary>
+    public uint InspectTransportCell(IFireSimSnapshotBackend backend, int cellIndex)
+    {
+        if ((uint)cellIndex >= _cellCount) throw new ArgumentOutOfRangeException(nameof(cellIndex));
+        return ReadSnapshot(backend, _settledWorkspace, snapshot =>
+        {
+            FireSimSnapshotValidation.ValidateBorrowed(snapshot);
+            return snapshot.TransportFields[cellIndex];
+        });
+    }
+
     private ValidatedFireSimSnapshot CaptureSnapshotCore(IFireSimSnapshotBackend backend) =>
         ReadSnapshot(backend, _settledWorkspace, ValidatedFireSimSnapshot.Create);
 
