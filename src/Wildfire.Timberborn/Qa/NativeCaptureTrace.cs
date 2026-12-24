@@ -9,7 +9,28 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 #if WILDFIRE_STEP_MESSAGES || WILDFIRE_VERIFY_PROJECTION
     private sealed partial class CheckedBodies
     {
-        internal BindingChecks? WorkerRead => _joined ?? _priorBindings;
+#if WILDFIRE_STEP_MESSAGES
+        // Keep the observation even if fallback discards both binding arrays.
+        private long _started, _liveStarted, _liveEnded;
+        internal int Inspected { get; private set; }
+        internal long WorkerTicks { get; private set; }
+        internal long BindingTicks { get; private set; }
+        internal long LiveTicks => _liveEnded - _liveStarted;
+        internal long TailTicks { get; private set; }
+
+        partial void BeginBindingRead() => _started = Stopwatch.GetTimestamp();
+        partial void BeginLiveChecks() => _liveStarted = Stopwatch.GetTimestamp();
+        partial void EndLiveChecks() => _liveEnded = Stopwatch.GetTimestamp();
+
+        partial void EndBindingRead(int inspected, long workerTicks)
+        {
+            long end = Stopwatch.GetTimestamp();
+            BindingTicks = end - _started;
+            TailTicks = end - _liveEnded;
+            Inspected = inspected;
+            WorkerTicks = workerTicks;
+        }
+#endif
         internal int Retained { get; private set; }
         internal int Rechecked { get; private set; }
         internal int PairedPlants { get; private set; }
@@ -95,7 +116,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var prefix = _prefix;
             bool reused = !_matched.HasValue;
             int reusedBodies = _matched ?? admitted - _refreshed;
-            var workers = prefix?.WorkerRead;
 #if WILDFIRE_VERIFY_PROJECTION
             bool compared = reused;
 #else
@@ -108,7 +128,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 FormattableString.Invariant($"native_field_worker_ms={environment.FieldWorkerTicks * ms:F3} native_environment_ms={(_environmentAt - _started) * ms:F3} native_bodies_ms={(_bodiesAt - _environmentAt) * ms:F3} native_body_walk_ms={_bodyTicks * ms:F3} ") +
                 $"native_admitted_bodies={admitted} native_bodies_reused={reusedBodies} native_bodies_built={admitted - reusedBodies} native_refreshed_bodies={_refreshed} " +
                 $"native_checked_prefix={prefix?.Retained ?? 0} native_rechecked_bodies={prefix?.Rechecked ?? 0} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} " +
-                FormattableString.Invariant($"plant_parallel={workers?.Inspected ?? 0} plant_worker_ms={(workers?.WorkerTicks ?? 0) * ms:F3} ") +
+                FormattableString.Invariant($"plant_parallel={prefix?.Inspected ?? 0} plant_worker_ms={(prefix?.WorkerTicks ?? 0) * ms:F3} ") +
+                FormattableString.Invariant($"native_bindings_ms={(prefix?.BindingTicks ?? 0) * ms:F3} native_live_ms={(prefix?.LiveTicks ?? 0) * ms:F3} native_join_tail_ms={(prefix?.TailTicks ?? 0) * ms:F3} ") +
                 $"checked_trees={prefix?.CheckedTrees ?? 0} native_rebuild_tree_pairs={prefix?.RebuildTreePairs ?? 0} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} " +
                 FormattableString.Invariant($"native_environment_verify_ms={(_terrainVerified - _verificationStarted) * ms:F3} native_bodies_verify_ms={(finished - _terrainVerified) * ms:F3}");
 #if WILDFIRE_VERIFY_PROJECTION

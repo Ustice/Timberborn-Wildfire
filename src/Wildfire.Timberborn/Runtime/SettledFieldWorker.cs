@@ -48,6 +48,19 @@ internal static class SettledFieldWorker
         }
     }
 
+    // Both workers launch from the caller. Nest the joins so a failure
+    // starting, running or joining the second half still drains the first.
+    internal static (int Inspected, long WorkerTicks) ReadHalves(int count, Func<int, int, int> read, Action checkLive)
+    {
+        int split = count / 2;
+        int right = 0;
+        long rightTicks = 0;
+        void ReadRight() => right = ReadAlongside(() => read(split, count), checkLive, out rightTicks);
+
+        int left = ReadAlongside(() => read(0, split), ReadRight, out long leftTicks);
+        return (left + right, Math.Max(leftTicks, rightTicks));
+    }
+
     internal static T ReadAlongside<T>(Func<T> readFields, Action checkBodies)
     {
         var task = Task.Run(readFields);

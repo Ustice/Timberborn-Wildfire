@@ -22,7 +22,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private BindingChecks? _joined;
 
         internal void CheckCurrent(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection) =>
-            _joined = provider.CheckBindings(projection, Pairing);
+            _joined = CheckBindings(provider, projection);
 
         internal bool TryRecordBinding(TimberbornInitialWorldProjectionProvider provider, int index)
         {
@@ -64,7 +64,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             int count = 0;
             for (int i = 0; i < limit && count < _order.Length; i++)
                 if (ReferenceEquals(previous.Items[i], _bodies[_order[count]].Entity)) count++;
-            _priorBindings = provider.CheckBindings(projection, Pairing, count);
+            _priorBindings = CheckBindings(provider, projection, count);
         }
 
         // A shifted owner can still be registered even when we need a new

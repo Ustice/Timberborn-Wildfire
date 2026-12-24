@@ -33,6 +33,42 @@ public sealed class SettledFieldWorkerTests
 #endif
     }
 
+    [Theory]
+    [InlineData(768)]
+    [InlineData(769)]
+    public void BindingReadersCoverOnlyThePrefixAndLiveChecksRunOnceOnTheCaller(int count)
+    {
+        int owner = Environment.CurrentManagedThreadId;
+        int checks = 0;
+        using var started = new CountdownEvent(2);
+        int[] visits = new int[count + 1];
+        int Read(int start, int end)
+        {
+            Assert.NotEqual(owner, Environment.CurrentManagedThreadId);
+            started.Signal();
+            Assert.True((start, end) == (0, count / 2) || (start, end) == (count / 2, count));
+            for (int i = start; i < end; i++) Interlocked.Increment(ref visits[i]);
+            return end - start;
+        }
+
+        var result = SettledFieldWorker.ReadHalves(count, Read, () =>
+        {
+            Assert.Equal(owner, Environment.CurrentManagedThreadId);
+            // An immediate join can inline a queued task on the test thread.
+            Assert.True(started.Wait(TimeSpan.FromSeconds(5)));
+            checks++;
+        });
+        Assert.Equal(1, checks);
+        Assert.Equal(count, result.Inspected);
+        Assert.All(visits[..count], n => Assert.Equal(1, n));
+        Assert.Equal(0, visits[count]);
+#if WILDFIRE_TEST_PLAYER
+        Assert.Equal(0, result.WorkerTicks);
+#else
+        Assert.True(result.WorkerTicks >= 0);
+#endif
+    }
+
     [Fact]
     public void AFailedLiveReadDrainsBothBindingRangesAndPreservesAllThreeFailures()
     {
@@ -47,12 +83,11 @@ public sealed class SettledFieldWorkerTests
         }
 
         var failure = Assert.Throws<AggregateException>(() =>
-            SettledFieldWorker.ReadAlongside(() => Range(left), () =>
-                SettledFieldWorker.ReadAlongside(() => Range(right), () =>
-                {
-                    release.Set();
-                    throw live;
-                }, out _), out _));
+            SettledFieldWorker.ReadHalves(769, (start, _) => Range(start == 0 ? left : right), () =>
+            {
+                release.Set();
+                throw live;
+            }));
 
         var inner = Assert.IsType<AggregateException>(failure.InnerExceptions[0]);
         Assert.Equal(new Exception[] { live, right }, inner.InnerExceptions);

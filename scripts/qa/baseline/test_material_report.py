@@ -142,6 +142,32 @@ class MaterialReportTests(unittest.TestCase):
             with self.subTest(missing=key), self.assertRaises(ValueError):
                 layout_costs([group[0], (row, plan)])
 
+    def test_binding_worker_overlaps_live_checks_and_both_fit_inside_the_walk(self):
+        row = Interval(40, 0, 2, 0)
+        plan = dict(layout_reused="True", capture_ms=20, reread_ms=5, plan_ms=1, membership_ms=0,
+                    native_environment_ms=2, native_bodies_ms=15, native_body_walk_ms=9,
+                    native_environment_verify_ms=.5, native_bodies_verify_ms=3, plant_worker_ms=7)
+        old = layout_costs([(row, plan)])["reuse"]["medianMs"]
+        self.assertEqual(old["bindingWorker"], 7)
+        self.assertNotIn("bindings", old)
+        split = dict(plan, native_bindings_ms=8, native_live_ms=6, native_join_tail_ms=1)
+        costs = layout_costs([(row, split)])["reuse"]["medianMs"]
+        self.assertEqual(costs, dict(old, bindings=8, bindingLive=6, bindingTail=1, walkOutsideBindings=1))
+        for key in ("native_bindings_ms", "native_live_ms", "native_join_tail_ms", "plant_worker_ms",
+                    "native_body_walk_ms"):
+            bad = split.copy()
+            del bad[key]
+            with self.subTest(missing=key), self.assertRaises(ValueError):
+                layout_costs([(row, bad)])
+        for change in (dict(native_bindings_ms=10), dict(native_live_ms=7.01), dict(native_join_tail_ms=-1),
+                       dict(plant_worker_ms=8.1), dict(plant_worker_ms=float("nan"))):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                layout_costs([(row, dict(split, **change))])
+        with self.assertRaisesRegex(ValueError, "Incomplete native timing"):
+            layout_costs([(row, split), (row, plan)])
+        with self.assertRaises(ValueError):
+            layout_costs([(row, dict(plan, plant_worker_ms=10))])
+
     def test_field_overlap_uses_matched_steps_before_taking_medians(self):
         def sample(worker, environment):
             return Interval(40, 0, 2, 0), dict(layout_reused="True", capture_ms=20, reread_ms=1,

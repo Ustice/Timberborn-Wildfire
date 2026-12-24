@@ -20,6 +20,26 @@ def duration(value):
     return ms
 
 
+def binding_costs(plan):
+    """The longer managed range can overlap live checks. Count each wall-clock span once."""
+    split = ("native_bindings_ms", "native_live_ms", "native_join_tail_ms")
+    if not any(key in plan for key in split):
+        if "plant_worker_ms" not in plan:
+            return {}
+        # Older traces may lack the walk or both inner capture clocks.
+        window = plan.get("native_body_walk_ms", plan.get("native_bodies_ms", plan["capture_ms"]))
+        worker = duration(plan["plant_worker_ms"])
+        require(worker <= duration(window), "Binding worker outside native read")
+        return dict(bindingWorker=worker)
+
+    walk = duration(plan.get("native_body_walk_ms", "nan"))
+    total, live, tail = (duration(plan.get(key, "nan")) for key in split)
+    worker = duration(plan.get("plant_worker_ms", "nan"))
+    require(worker <= total <= walk and live + tail <= total + .002, "Binding checks exceed their enclosing stage")
+    return dict(bindingWorker=worker, bindings=total, bindingLive=live, bindingTail=tail,
+                walkOutsideBindings=walk - total)
+
+
 def read_costs(plan):
     """Nested elapsed times for one step. The field worker joins before world assembly."""
     capture, reread = duration(plan["capture_ms"]), duration(plan["reread_ms"])
@@ -45,6 +65,7 @@ def read_costs(plan):
             window = costs["environment"] + costs.get("bodyWalk", costs["bodies"])
             require(elapsed <= window + .002, "Field worker outside native read")
             costs["fieldOverlapMin"] = max(0, elapsed - costs["environment"])
+    costs.update(binding_costs(plan))
     return costs
 
 

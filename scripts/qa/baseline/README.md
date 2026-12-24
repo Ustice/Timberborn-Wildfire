@@ -264,6 +264,21 @@ The report subtracts the walk from the body time on each step before taking
 medians. `bodyVerify` and `environmentVerify` measure the final checks inside
 the reread. All four times come from the existing capture clocks.
 
+The binding timers separate two possible costs inside the walk. `bindingLive`
+covers checks that run on the game thread, including Unity object validity and
+tree growth. `bindingTail` starts when those checks end and stops after both
+managed ranges have joined. It includes scheduling and return overhead, so a
+long tail alone does not prove that a worker blocked the game thread.
+`bindings` spans launch through both joins. `walkOutsideBindings` is the rest
+of that step's walk, including fallback checks. Serial steps have zero binding
+times. A discarded result still counts as work in the new recordings.
+
+`bindingWorker` is the longer of the two managed range durations, measured
+inside the tasks. It can overlap the above times and includes simple buildings
+as well as plants. Older recordings may have only this timer and may report
+zero if a fallback discarded the result. Never add it to `bindingLive` to
+estimate frame cost.
+
 The membership report counts `rebuildTreePairs` across intervals after
 the opening sample. A pair means the lifecycle reader could use a standing
 tree observation made in this same dispatch while rebuilding the native

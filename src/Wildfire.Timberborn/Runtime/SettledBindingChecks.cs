@@ -29,10 +29,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private sealed record BindingChecks(bool[] Managed, BindingMatch[] Live, NativeRegistryRevision Registry)
     {
-#if WILDFIRE_STEP_MESSAGES
-        internal int Inspected { get; set; }
-        internal long WorkerTicks { get; set; }
-#endif
         internal BindingMatch Accepted(int index) => Managed[index] ? Live[index] : BindingMatch.None;
     }
 
@@ -40,43 +36,40 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         check.Identity.Ordinary && !check.Facts.Body.IsHarvestedTree &&
         check.Facts.Plant is { Template: not null } plant ? plant : null;
 
-    private BindingChecks? CheckBindings(NativeProjection projection, PlantReadToken pairing, int? retainedPrefix = null)
+    private sealed partial class CheckedBodies
     {
-#if WILDFIRE_STREAM_PLANTS
-        return null;
-#else
-        int size = projection.Bodies.Length;
-        int count = retainedPrefix ?? size;
-        if (count < size / 2 || !SettledFieldWorker.CanReadEntities(size)) return null;
-        // Both readers stop before the first changed entity. The array is
-        // indexed by the prior Guid order, including holes in that order.
-        var registry = NativeRegistryRevision.Capture(_entities);
-        bool registered = registry.Matches(projection.CheckedRegistry);
-        var result = new BindingChecks(new bool[size], new BindingMatch[size], registry);
-        int ReadRange(int start, int end)
+        partial void BeginBindingRead();
+        partial void BeginLiveChecks();
+        partial void EndLiveChecks();
+        partial void EndBindingRead(int inspected, long workerTicks);
+
+        private BindingChecks? CheckBindings(TimberbornInitialWorldProjectionProvider provider,
+            NativeProjection projection, int? retainedPrefix = null)
         {
-            int inspected = 0;
-            for (int i = start; i < end; i++)
-            {
-                int index = projection.ReadOrder[i];
-                var check = projection.Bodies[index];
-                if (check.Facts.Simple is { Template: not null } simple && check.Identity.Ordinary)
-                {
-                    result.Managed[index] = ManagedBindingMatches(check, simple.Components, registered) &&
-                        simple.MatchesManaged(check);
-                    continue;
-                }
-                if (StandingPlant(check) is not { } plant) continue;
-                result.Managed[index] = ManagedBindingMatches(check, plant.Components, registered) &&
-                    plant.MatchesAmounts(check.Facts) && plant.Links.Cut?.CanShowLeftoverModel != true &&
-                    ManagedLinksMatch(check, plant);
-                inspected++;
-            }
-            return inspected;
+#if WILDFIRE_STREAM_PLANTS
+            return null;
+#else
+            int size = projection.Bodies.Length;
+            int count = retainedPrefix ?? size;
+            if (count < size / 2 || !SettledFieldWorker.CanReadEntities(size)) return null;
+
+            // Both readers stop before the first changed entity. Results
+            // keep the prior Guid slots, including holes in that ordering.
+            var registry = NativeRegistryRevision.Capture(provider._entities);
+            bool registered = registry.Matches(projection.CheckedRegistry);
+            var result = new BindingChecks(new bool[size], new BindingMatch[size], registry);
+            BeginBindingRead();
+            var read = SettledFieldWorker.ReadHalves(count,
+                (start, end) => provider.ReadManagedBindings(projection, result.Managed, registered, start, end),
+                () => ReadLiveBindings(projection, result.Live, count, retainedPrefix.HasValue));
+            EndBindingRead(read.Inspected, read.WorkerTicks);
+            return result;
+#endif
         }
 
-        void ReadLive()
+        private void ReadLiveBindings(NativeProjection projection, BindingMatch[] live, int count, bool rebuilding)
         {
+            BeginLiveChecks();
             var roles = projection.World.InventoryDeclarations!.Rows;
             for (int i = 0; i < count; i++)
             {
@@ -85,7 +78,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 if (check.Facts.Simple is { Template: { } template } simple && check.Identity.Ordinary)
                 {
                     if (LiveBlockMatches(check) && template.MatchesName && simple.HasLiveSite(check.Facts))
-                        result.Live[index] = BindingMatch.Simple;
+                        live[index] = BindingMatch.Simple;
                     continue;
                 }
                 if (StandingPlant(check) is not { } plant) continue;
@@ -96,28 +89,36 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     // A growth refresh can retain the old world's equivalent
                     // declarations. A membership rebuild publishes the checked
                     // body's own declarations, even if its sorted slot moves.
-                    var declarations = retainedPrefix.HasValue ? check.Facts.Declarations : roles[index];
-                    if (!plant.TryStageStandingTree(check.Facts.Body, declarations, pairing)) continue;
+                    var declarations = rebuilding ? check.Facts.Declarations : roles[index];
+                    if (!plant.TryStageStandingTree(check.Facts.Body, declarations, Pairing)) continue;
                 }
                 else if (!MatchesTreeHeight(check.Entity, check.Facts)) continue;
-                result.Live[index] = tree ? BindingMatch.StandingTree : BindingMatch.Plant;
+                live[index] = tree ? BindingMatch.StandingTree : BindingMatch.Plant;
             }
+            EndLiveChecks();
         }
+    }
 
-        // Launch both ranges from the game thread. Each writes disjoint
-        // indices. Both joins must complete even if a live check throws.
-        int split = count / 2;
-        int second = 0;
-        long other = 0;
-        int first = SettledFieldWorker.ReadAlongside(() => ReadRange(0, split),
-            () => second = SettledFieldWorker.ReadAlongside(() => ReadRange(split, count),
-                ReadLive, out other), out long elapsed);
-#if WILDFIRE_STEP_MESSAGES
-        result.WorkerTicks = Math.Max(elapsed, other);
-        result.Inspected = first + second;
-#endif
-        return result;
-#endif
+    private int ReadManagedBindings(NativeProjection projection, bool[] managed, bool registered, int start, int end)
+    {
+        int inspected = 0;
+        for (int i = start; i < end; i++)
+        {
+            int index = projection.ReadOrder[i];
+            var check = projection.Bodies[index];
+            if (check.Facts.Simple is { Template: not null } simple && check.Identity.Ordinary)
+            {
+                managed[index] = ManagedBindingMatches(check, simple.Components, registered) &&
+                    simple.MatchesManaged(check);
+                continue;
+            }
+            if (StandingPlant(check) is not { } plant) continue;
+            managed[index] = ManagedBindingMatches(check, plant.Components, registered) &&
+                plant.MatchesAmounts(check.Facts) && plant.Links.Cut?.CanShowLeftoverModel != true &&
+                ManagedLinksMatch(check, plant);
+            inspected++;
+        }
+        return inspected;
     }
 
     // Only immutable bindings choose the path. A changed native link or
