@@ -181,6 +181,33 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void PartialRemnantReadUsesTheOriginalOwnerAndProgressAcrossGaps()
+    {
+        using var f = new Fixture([Tree(A, 3), Building(B, 4), Tree(C, 5)]);
+        var original = f.Save().OwnedMaterial!.History!;
+        var retired = new OwnedConsequenceOwner(A, NativeBurnTargetFamily.Tree, OwnedBodyRetention.RetiredNativeOwner, null);
+        var history = new TimberbornOwnedConsequenceSnapshot([original.Owners[2], retired, original.Owners[1]],
+            [new(C, 2, false, true, true, OwnedCharredPresentation.BurnedLeftover), original.Natural[0]], []);
+
+        HashSet<Guid> Read(Guid id)
+        {
+            var tree = ObserveBodies([Tree(id, 5, false)]);
+            var current = new TimberbornOwnedRestoreObservation(tree.CurrentWorld, tree.RetainedBodies,
+                [new(id, TimberbornInitialCaptureExclusion.TreeLeftover, true, true, [])]);
+            return TimberbornOwnedRemnantValidation.CaptureDetachedHarvests(current, history, (owner, body) =>
+            {
+                Assert.Equal((2, 0), (owner, body));
+                return history.Owners[owner].Profile!.Capacity;
+            });
+        }
+
+        Assert.Empty(Read(C));
+        Assert.Throws<NotSupportedException>(() => Read(A));
+        Assert.Throws<NotSupportedException>(() => Read(B));
+        Assert.Throws<NotSupportedException>(() => Read(new Guid("00000000-0000-0000-0000-000000000004")));
+    }
+
+    [Fact]
     public void AChangedDamageLedgerInvalidatesAReusedBurnedRemnant()
     {
         using var f = new Fixture([ThreeCellTree()]);

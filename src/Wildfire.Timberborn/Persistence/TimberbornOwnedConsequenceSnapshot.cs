@@ -182,6 +182,25 @@ public sealed class TimberbornOwnedConsequenceSnapshot
         StorageCredits = previous.StorageCredits;
     }
 
+    // Both arrays are sorted by ID, but only trees and crops have progress.
+    // Search the private arrays directly even for a single stump in a long history.
+    private readonly record struct HistoryKey(Guid Id) : IComparable<OwnedConsequenceOwner>, IComparable<OwnedNaturalProgress>
+    {
+        public int CompareTo(OwnedConsequenceOwner owner) => Id.CompareTo(owner.EntityId);
+        public int CompareTo(OwnedNaturalProgress progress) => Id.CompareTo(progress.EntityId);
+    }
+
+    internal (int OwnerIndex, OwnedBodyAccountingProfile Profile, OwnedNaturalProgress Progress) RequireRetainedTree(Guid id)
+    {
+        var key = new HistoryKey(id);
+        int owner = _owners.AsSpan().BinarySearch(key);
+        int progress = _natural.AsSpan().BinarySearch(key);
+        if (owner < 0 || progress < 0 || _owners[owner] is not
+            { Family: NativeBurnTargetFamily.Tree, Retention: OwnedBodyRetention.RetainedBody, Profile: { } profile })
+            throw new NotSupportedException("Native tree remnant requires its original retained tree accounting.");
+        return (owner, profile, _natural[progress]);
+    }
+
     // These arrays are canonical by Guid. Walk them together, including retired
     // owners, so neither a duplicate nor a substitution can satisfy the count.
     private static void RequireProgress(OwnedConsequenceOwner[] owners, OwnedNaturalProgress[] natural)

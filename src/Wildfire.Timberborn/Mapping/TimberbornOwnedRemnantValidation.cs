@@ -113,12 +113,7 @@ internal static class TimberbornOwnedRemnantValidation
         {
             var remnant = states[index];
             if (remnant.Exclusion != TimberbornInitialCaptureExclusion.TreeLeftover) continue;
-            int ownerIndex = NativeFieldOrder.IndexOf(history.Owners, remnant.EntityId, static o => o.EntityId);
-            var owner = ownerIndex >= 0 ? history.Owners[ownerIndex] : null;
-            var progress = NativeFieldOrder.Find(history.Natural, remnant.EntityId, static p => p.EntityId);
-            if (owner is not { Family: NativeBurnTargetFamily.Tree, Retention: OwnedBodyRetention.RetainedBody,
-                    Profile: { } profile } || progress is null)
-                throw new NotSupportedException("Native tree remnant requires its original retained tree accounting.");
+            var (ownerIndex, profile, progress) = history.RequireRetainedTree(remnant.EntityId);
             bool completedBurn = profile.Capacity > 0 && progress.DeathRequestSatisfied && progress.LeftoverRequestSatisfied &&
                 progress.DesiredPresentation == OwnedCharredPresentation.BurnedLeftover &&
                 damageAt(ownerIndex, index) == profile.Capacity;
