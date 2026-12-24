@@ -38,8 +38,9 @@ resolve to one tested download.
 - Run `zsh -f scripts/playtest/test-update.zsh` on macOS to check the
   installer with a disposable home, synthetic ZIP and simulated Steam.
   The README pins an installer revision. When the script changes, test
-  it and update the pinned URL. The script selects the latest verified
-  game package each time it runs.
+  it and pin both README URLs to the same script using its commit ID
+  and Git blob ID. The script selects the latest verified game package
+  each time it runs.
 - Run `bun run playtest:prepare` for the same checks without publishing.
   The publisher exports the commit, rebuilds the four Unity bundles,
   checks the ZIP against staging and runs the managed tests and native
