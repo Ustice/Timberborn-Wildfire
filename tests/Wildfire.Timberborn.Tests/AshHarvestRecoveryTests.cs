@@ -129,6 +129,11 @@ public sealed class AshHarvestRecoveryTests
         f.Call(actor, "Load", world.Loader(state.Root.ToJsonString()));
         if (phase is AshHarvestPhase.Returning or AshHarvestPhase.HoldingForDeposit) Load(f, carrier);
 
+        // A second offer must leave the saved trip intact, even before the first owned tick.
+        var otherTarget = Activator.CreateInstance(Mod("Runtime.AshHarvestTarget"));
+        Assert.Equal(false, f.Call(actor, "TryLaunch", null, f.Inventory, otherTarget));
+        Assert.Equal(false, f.Get(cargo, "HasAnyReservation"));
+
         var saved = world.Save(empty, saver => f.Call(actor, "Save", saver));
         Assert.True(JsonNode.DeepEquals(job, Components(saved)[key]), saved);
         Assert.Equal("Wildfire.Ash." + status, f.Get(actor, "StatusKey"));

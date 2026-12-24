@@ -20,6 +20,12 @@ using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.Ash;
 
+internal enum AshLaunch
+{
+    Started, AlreadyActive, FieldNotReady, ResourcesIndeterminate, HandsOccupied,
+    ReservationOccupied, UnsafeRoute, CapacityReservationFailed, UnreachableTarget
+}
+
 /// <summary>One receipted ash unit, from actual arrival through guarded native deposit.</summary>
 public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComponent, IPostInitializableEntity, IDeletableEntity
 {
@@ -58,8 +64,6 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private AshRouteFailures? _failedRoutes;
     internal AshRouteFailures FailedRoutes => _failedRoutes ??= new();
     private void DeferRoute(int cell) => FailedRoutes.Record(cell, _field.Revision);
-
-    internal string AdmissionStatus { get; private set; } = "idle";
 
     // The native panel can open on a paused load before the first worker tick.
     // The phase survives a save. Detours and observation failures need fresh evidence.
@@ -107,30 +111,33 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         _picking = active;
     }
 
-    public bool TryLaunch(Workplace workplace, Inventory inventory, AshHarvestTarget target)
+    public bool TryLaunch(Workplace workplace, Inventory inventory, AshHarvestTarget target) =>
+        Launch(workplace, inventory, target) == AshLaunch.Started;
+
+    internal AshLaunch Launch(Workplace workplace, Inventory inventory, AshHarvestTarget target)
     {
-        if (Phase != AshHarvestPhase.Idle) return Refuse("already_active");
-        if (!_field.Ready) return Refuse("field_not_ready");
-        if (_resources.IsIndeterminate) return Refuse("resources_indeterminate");
-        if (!_cargo.Empty) return Refuse("hands_occupied");
-        if (_cargo.HasAnyReservation) return Refuse("reservation_occupied");
+        if (Phase != AshHarvestPhase.Idle) return AshLaunch.AlreadyActive;
+        if (!_field.Ready) return AshLaunch.FieldNotReady;
+        if (_resources.IsIndeterminate) return AshLaunch.ResourcesIndeterminate;
+        if (!_cargo.Empty) return AshLaunch.HandsOccupied;
+        if (_cargo.HasAnyReservation) return AshLaunch.ReservationOccupied;
         TimberbornOwnedWalker.Verify();
         if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), target.WalkPosition))
         {
             DeferRoute(target.CellIndex);
-            return Refuse("unsafe_route");
+            return AshLaunch.UnsafeRoute;
         }
         _workplace = workplace;
         _cycle.SelectGrade(target.Contamination);
         _cell = target.CellIndex;
         _target = target.WalkPosition;
-        if (!_cargo.TryReserve(inventory, _cycle.Begin)) return Refuse("capacity_reservation_failed");
-        if (!LaunchWalk(_target)) { DeferRoute(_cell); CancelBeforeReceipt(); return Refuse("unreachable_target"); }
-        AdmissionStatus = "launched";
-        return true;
-    }
+        if (!_cargo.TryReserve(inventory, _cycle.Begin)) return AshLaunch.CapacityReservationFailed;
+        if (LaunchWalk(_target)) return AshLaunch.Started;
 
-    private bool Refuse(string reason) { AdmissionStatus = reason; return false; }
+        DeferRoute(_cell);
+        CancelBeforeReceipt();
+        return AshLaunch.UnreachableTarget;
+    }
 
     public ExecutorStatus Tick(float hours)
     {

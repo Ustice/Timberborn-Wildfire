@@ -7,14 +7,13 @@ using Timberborn.Gathering;
 using Timberborn.InventorySystem;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.WorkSystem;
-using Timberborn.EntitySystem;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.Ash;
 
-public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavior, IAwakableComponent, IUpdatableComponent
+public sealed partial class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavior, IAwakableComponent, IUpdatableComponent
 {
     private readonly TimberbornFireRuntime _runtime;
     private GatherablePrioritizer _prioritizer = null!;
@@ -24,7 +23,7 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
     private BlockObject _block = null!;
     private readonly AshGatheringPolicy _policy = new();
     private readonly List<Yielder> _plants = new();
-    private string? _lastWait;
+
     public TimberbornFertileAshFieldWorkplaceBehavior(TimberbornFireRuntime runtime) => _runtime = runtime;
     public void Awake()
     {
@@ -56,8 +55,13 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
     public override Decision Decide(BehaviorAgent agent)
     {
         if (!_runtime.IsWildfireEnabled()) return Decision.ReleaseNow();
-        if (!_workplace.Enabled) return YieldToGathering("workplace_disabled");
-        if (!_inventory.Enabled) return YieldToGathering("inventory_disabled");
+        bool enabled = _workplace.Enabled;
+        if (!enabled || !_inventory.Enabled)
+        {
+            ReportWait(enabled ? "inventory_disabled" : "workplace_disabled");
+            return Decision.ReleaseNow();
+        }
+
         var priority = AshHarvestGoods.Order(_prioritizer);
         var grade = priority.AshGrade();
         bool automatic = grade == WildfireAshQuality.None;
@@ -65,7 +69,12 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         var candidates = new AshCandidates(grade,
             _inventory.HasUnreservedCapacity(AshHarvestGoods.Unit(WildfireAshQuality.Fertile)),
             _inventory.HasUnreservedCapacity(AshHarvestGoods.Unit(WildfireAshQuality.Tainted)));
-        if (!candidates.Any) return YieldToGathering("no_ash_capacity");
+        if (!candidates.Any)
+        {
+            ReportWait("no_ash_capacity");
+            return Decision.ReleaseNow();
+        }
+
         long revision = _runtime.FireObservationRevision;
         // Yielding to an empty plant search would start an idle walk and
         // flash the no-work warning between two viable ash trips.
@@ -76,7 +85,11 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
                 return Decision.ReleaseNow();
         }
 
-        if (Center(_block) is not { } center) return YieldToGathering("no_occupied_blocks");
+        if (Center(_block) is not { } center)
+        {
+            ReportWait("no_occupied_blocks");
+            return Decision.ReleaseNow();
+        }
         var executor = agent.GetComponent<AshHarvestExecutor>();
         var tiles = GetComponent<BuildingTerrainRange>().GetRange();
         if (!_runtime.TryFindAshHarvestTarget(center, tiles, candidates, executor.FailedRoutes, out var target))
@@ -86,23 +99,22 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
                 _policy.NoTarget(revision);
                 return Decision.ReleaseNow();
             }
-            return YieldToGathering(grade == WildfireAshQuality.Fertile ? "no_clean_ash_target" : "no_contaminated_ash_target");
-        }
-        if (executor.TryLaunch(_workplace, _inventory, target))
-        {
-            // Native gathering only knows about plant searches. A reserved,
-            // reachable ash job supersedes its last unsuccessful search.
-            _noWork?.DeactivateStatus();
-            _policy.Started(priority);
-            return agent.GetComponent<AshHarvestBehavior>().Own(executor);
+            ReportWait(grade == WildfireAshQuality.Fertile ? "no_clean_ash_target" : "no_contaminated_ash_target");
+            return Decision.ReleaseNow();
         }
 
-        if (executor.FailedRoutes.TryAlternative(target.CellIndex, revision))
+        var launch = executor.Launch(_workplace, _inventory, target);
+        if (launch != AshLaunch.Started)
         {
-            ReportWait(executor.AdmissionStatus);
-            return Decision.ReleaseNextTick();
+            bool retry = executor.FailedRoutes.TryAlternative(target.CellIndex, revision);
+            ReportRefusal(launch);
+            return retry ? Decision.ReleaseNextTick() : Decision.ReleaseNow();
         }
-        return YieldToGathering(executor.AdmissionStatus);
+
+        // A reserved, reachable ash job supersedes the last failed plant search.
+        _noWork?.DeactivateStatus();
+        _policy.Started(priority);
+        return agent.GetComponent<AshHarvestBehavior>().Own(executor);
     }
 
     internal bool HasPlantTargets()
@@ -116,17 +128,6 @@ public sealed class TimberbornFertileAshFieldWorkplaceBehavior : WorkplaceBehavi
         return found;
     }
 
-    private Decision YieldToGathering(string reason)
-    {
-        ReportWait(reason);
-        return Decision.ReleaseNow();
-    }
-
-    [System.Diagnostics.Conditional("WILDFIRE_STEP_MESSAGES")]
-    private void ReportWait(string reason)
-    {
-        if (_lastWait == reason) return;
-        _lastWait = reason;
-        Debug.Log($"wildfire_ash_harvest_wait workplace={GetComponent<EntityComponent>().EntityId:D} reason={reason}");
-    }
+    partial void ReportWait(string reason);
+    partial void ReportRefusal(AshLaunch refusal);
 }

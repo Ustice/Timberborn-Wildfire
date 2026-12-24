@@ -103,7 +103,8 @@ public sealed class NativeAshGathererAdmissionTests
             .SetValue(workplace, true);
         Set("_workplace", workplace);
         Set("_inventory", stock.Inventory);
-        Set("_lastWait", "no_ash_capacity"); // Suppress duplicate Unity diagnostics outside the game.
+        // Only builds with routine step messages have a Unity diagnostic to suppress.
+        type.GetField("_lastWait", flags)?.SetValue(behavior, "no_ash_capacity");
         CheckFallback();
         Assert.False((bool)stock.Call(stock.Inventory, "HasUnreservedCapacity", stock.Amount)!);
     }

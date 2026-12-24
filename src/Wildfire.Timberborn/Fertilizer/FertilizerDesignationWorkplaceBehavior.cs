@@ -8,7 +8,6 @@ using Timberborn.InventorySystem;
 using Timberborn.BuildingsNavigation;
 using Timberborn.WorkSystem;
 using Timberborn.TimeSystem;
-using Timberborn.EntitySystem;
 using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.Tools;
@@ -17,7 +16,7 @@ using Wildfire.Timberborn.FireResponse;
 namespace Wildfire.Timberborn.Fertilizer;
 
 /// <summary>A marked plant offers one physical trip to its farmer or forester, with a bounded retry interval.</summary>
-public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, IAwakableComponent, IUpdatableComponent, IFinishedStateListener
+public sealed partial class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, IAwakableComponent, IUpdatableComponent, IFinishedStateListener
 {
     private readonly TimberbornFertilizeDesignationService _designations;
     private readonly TimberbornFireRuntime _runtime;
@@ -29,7 +28,6 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
     private BuildingTerrainRange? _area;
     private FertilizerPlots _plots = null!;
     private float _nextSearchDay;
-    private string? _lastWait;
     private readonly List<Inventory> _sources = new();
     public FertilizerDesignationWorkplaceBehavior(TimberbornFertilizeDesignationService designations,
         TimberbornFireRuntime runtime, IBlockService blocks, IDayNightCycle clock, PlantingService planting) =>
@@ -67,7 +65,11 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         // Bound unsuccessful searches, including workplaces far from any marked field.
         _nextSearchDay = _clock.PartialDayNumber + .25f / 24f;
         var executor = agent.GetComponent<FertilizerExecutor>();
-        if (executor is null) return Wait("no_executor");
+        if (executor is null)
+        {
+            ReportWait("no_executor");
+            return Decision.ReleaseNow();
+        }
         var satchel = agent.GetComponent<FertilizerSatchel>();
 
         // If the game picked a seedbed, either accompany that job or yield it.
@@ -80,7 +82,11 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         }
 
         var plots = sowing is null ? LocalPlots(grid) : Array.Empty<int>();
-        if (sowing is null && plots.Count == 0) return Wait("no_eligible_trip");
+        if (sowing is null && plots.Count == 0)
+        {
+            ReportWait("no_eligible_trip");
+            return Decision.ReleaseNow();
+        }
 
         try
         {
@@ -94,7 +100,11 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
             bool launched = sowing is { } seedbed
                 ? Launch(executor, seedbed)
                 : VisitGrowingPlant(executor, grid, plots);
-            if (!launched) return Wait("no_eligible_trip");
+            if (!launched)
+            {
+                ReportWait("no_eligible_trip");
+                return Decision.ReleaseNow();
+            }
         }
         finally { _sources.Clear(); }
 
@@ -189,18 +199,5 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         return SavedPlanting(position) is { } sowing ? new FertilizerSite(cell, sowing) : null;
     }
 
-    private Decision Wait(string reason)
-    {
-        ReportWait(reason);
-        return Decision.ReleaseNow();
-    }
-
-    [System.Diagnostics.Conditional("WILDFIRE_STEP_MESSAGES")]
-    private void ReportWait(string? reason)
-    {
-        if (_lastWait == reason) return;
-        _lastWait = reason;
-        if (reason is not null)
-            Debug.Log($"wildfire_fertilizer_wait workplace={GetComponent<EntityComponent>().EntityId:D} reason={reason}");
-    }
+    partial void ReportWait(string? reason);
 }
