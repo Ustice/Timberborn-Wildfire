@@ -37,7 +37,9 @@ public sealed class TimberbornBeaverFieldExposureQaTarget
         FireGrid grid, BeaverNeighborhood selected, int sampledBeaverCount)
     {
         var beaver = selected.Beaver;
-        var cells = selected.CellIndices;
+        // Repeated dispatches and the status report must keep the same
+        // footprint even if the caller reuses its selection buffer.
+        var cells = Array.AsReadOnly(selected.CellIndices.ToArray());
         int center = grid.ToIndex(beaver.X, beaver.Y, beaver.Z);
         return new TimberbornBeaverFieldExposureQaTarget
         {

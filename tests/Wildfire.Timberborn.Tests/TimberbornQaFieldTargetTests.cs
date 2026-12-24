@@ -154,6 +154,51 @@ public sealed partial class TimberbornQaCommandBridgeTests
         });
     }
 
+    [Theory]
+    [InlineData("beaver-exposure")]
+    [InlineData("toxic-beaver-exposure")]
+    public void ExposureRepeatsTheOriginalCellsEvenIfTheSelectionBufferIsReused(string selector)
+    {
+        var simulator = new RecordingFireSimulator(4, 6, 2);
+        using var fire = CreateInitializedFireSystem(simulator);
+        int[] cells = [37, 38, 39];
+        var target = TimberbornBeaverFieldExposureQaTarget.Available(fire.RequireInitializedGrid(),
+            new BeaverNeighborhood(new("beaver-1", 2, 3, 1), cells), sampledBeaverCount: 1);
+        var receipt = fire.Qa.QueueQaDeltaStimulus(selector, beaverExposureTarget: target);
+        var first = simulator.RegisteredChanges.ToArray();
+        Assert.Equal(3, receipt.QueuedHeatChangeCount);
+        Assert.Equal(cells, first.Select(change => change.CellIndex));
+
+        fire.Tick();
+        cells[0] = 40;
+        simulator.FailNextTick = true;
+        Assert.Throws<InvalidOperationException>(() => fire.Tick());
+        Assert.Equal(first, simulator.RegisteredChanges.Skip(first.Length));
+        Assert.Equal([37, 38, 39], fire.Qa.QaDeltaStimulusSustainedHeatState!.CellIndices);
+
+        for (int i = 0; i < 12; i++) fire.Tick();
+        Assert.Equal(12, fire.Qa.QaDeltaStimulusSustainedHeatState.CompletedCycleCount);
+        Assert.Equal(12 * first.Length, simulator.RegisteredChanges.Count);
+        Assert.All(simulator.RegisteredChanges.Chunk(first.Length), batch => Assert.Equal(first, batch));
+    }
+
+    [Fact]
+    public void ReinitializingTheFieldDropsThePendingExposureAndItsFootprint()
+    {
+        var simulator = new RecordingFireSimulator(4, 6, 2);
+        using var fire = CreateInitializedFireSystem(simulator);
+        var grid = fire.RequireInitializedGrid();
+        fire.Qa.QueueQaDeltaStimulus("toxic-beaver-exposure", beaverExposureTarget:
+            TimberbornBeaverFieldExposureQaTarget.Available(grid,
+                new BeaverNeighborhood(new("beaver-1", 2, 3, 1), [37, 38, 39]), sampledBeaverCount: 1));
+        fire.Initialize(grid, []);
+        simulator.RegisteredChanges.Clear();
+        fire.Tick();
+
+        Assert.Null(fire.Qa.QaDeltaStimulusSustainedHeatState);
+        Assert.Empty(simulator.RegisteredChanges);
+    }
+
     [Fact]
     public void QueueQaDeltaStimulusBeaverExposureDoesNotQueueWhenPositionSamplingIsUnavailable()
     {
