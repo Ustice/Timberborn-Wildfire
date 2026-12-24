@@ -29,17 +29,18 @@ internal readonly struct QaImportedTargets
     internal FieldTarget Ignition(FireGrid grid, string selector)
     {
         var candidates = Matching(selector);
-        var (ranked, kind) = selector switch
+        var (selected, kind) = selector switch
         {
             Selectors.CenterTree => (NearestCenter(candidates, grid), "center tree"),
             Selectors.ContaminatedTree => (MostContaminated(candidates), "contaminated tree"),
-            _ => (candidates.OrderBy(cell => cell.CellIndex), "burnable"),
+            _ => (FirstInGrid(candidates), "burnable"),
         };
-        return First(ranked, $"No imported {kind} field target was found for QA delta stimulus selector '{selector}'.");
+        return selected ?? throw new InvalidOperationException(
+            $"No imported {kind} field target was found for QA delta stimulus selector '{selector}'.");
     }
 
     internal FieldTarget TaintedAsh(string selector) =>
-        First(MostContaminated(Matching(selector)),
+        MostContaminated(Matching(selector)) ?? throw new InvalidOperationException(
             $"No imported burnable field target was found for QA tainted ash selector '{selector}'.");
 
     // Reject impossible requests before reading the settlement. A valid
@@ -48,16 +49,17 @@ internal readonly struct QaImportedTargets
         Selectors.IsKnown(selector) && BurnableMaterials.Any(Selectors.MaterialFilter(selector));
 
     internal FieldTarget WaterSuppression(string selector) =>
-        First(Matching(selector).Where(CanAddWater).OrderBy(cell => cell.CellIndex),
+        FirstInGrid(Matching(selector).Where(CanAddWater)) ?? throw new InvalidOperationException(
             $"No imported burnable field target without maximum water was found for QA water suppression selector '{selector}'.");
 
     internal FieldTarget AshWater(string target)
     {
         var candidates = _cells.Where(IsBurnable).Where(CanAddWater);
-        var ranked = target == TimberbornQaAshWaterStimulusTargets.Tainted
+        var selected = target == TimberbornQaAshWaterStimulusTargets.Tainted
             ? MostContaminated(candidates)
-            : candidates.OrderBy(cell => cell.CellIndex);
-        return First(ranked, $"No imported burnable field target without maximum water was found for QA ash-water target '{target}'.");
+            : FirstInGrid(candidates);
+        return selected ?? throw new InvalidOperationException(
+            $"No imported burnable field target without maximum water was found for QA ash-water target '{target}'.");
     }
 
     internal IEnumerable<FieldTarget> IgnitionCluster(FireGrid grid, int center, bool forceBurn)
@@ -87,30 +89,39 @@ internal readonly struct QaImportedTargets
         PackedCell.Flammability(cell.InitialCell) > 0 &&
         BurnableMaterials.Contains(cell.MaterialClass);
 
-    private static IEnumerable<FieldTarget> MostContaminated(IEnumerable<FieldTarget> cells) =>
-        cells.OrderByDescending(cell => cell.SoilContamination)
-            .ThenByDescending(cell => PackedCell.Fuel(cell.InitialCell))
-            .ThenBy(cell => cell.CellIndex);
+    private static FieldTarget? FirstInGrid(IEnumerable<FieldTarget> candidates) =>
+        Best(candidates, static cell => cell.CellIndex);
 
-    private static IEnumerable<FieldTarget> NearestCenter(IEnumerable<FieldTarget> cells, FireGrid grid)
+    private static FieldTarget? MostContaminated(IEnumerable<FieldTarget> candidates) =>
+        Best(candidates, static cell => (-cell.SoilContamination, -PackedCell.Fuel(cell.InitialCell), cell.CellIndex));
+
+    private static FieldTarget? NearestCenter(IEnumerable<FieldTarget> candidates, FireGrid grid)
     {
         float x = (grid.Width - 1) / 2f;
         float y = (grid.Height - 1) / 2f;
         float z = (grid.Depth - 1) / 2f;
-        float DistanceSquared(FieldTarget cell)
+        return Best(candidates, cell =>
         {
             float dx = cell.X - x;
             float dy = cell.Y - y;
             float dz = cell.Z - z;
-            return dx * dx + dy * dy + dz * dz;
-        }
-
-        return cells.OrderBy(DistanceSquared).ThenBy(cell => cell.CellIndex);
+            return (dx * dx + dy * dy + dz * dz, cell.CellIndex);
+        });
     }
 
-    private static FieldTarget First(IEnumerable<FieldTarget> ranked, string missing)
+    // Single-cell commands only need the lowest rank. Keep the first exact
+    // tie, as a stable sort would, without buffering the whole import.
+    private static FieldTarget? Best<TRank>(IEnumerable<FieldTarget> candidates, Func<FieldTarget, TRank> rank)
+        where TRank : IComparable<TRank>
     {
-        foreach (var cell in ranked) return cell;
-        throw new InvalidOperationException(missing);
+        (FieldTarget Cell, TRank Rank)? best = null;
+        foreach (var cell in candidates)
+        {
+            var score = rank(cell);
+            if (best is null || score.CompareTo(best.Value.Rank) < 0)
+                best = (cell, score);
+        }
+
+        return best?.Cell;
     }
 }

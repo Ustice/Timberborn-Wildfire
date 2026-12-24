@@ -113,28 +113,15 @@ public sealed class TimberbornQaController
     private TimberbornQaDeltaStimulusResult QueueTaintedAshDeltaStimulus(string selector)
     {
         var target = _targets.Imported.TaintedAsh(selector);
-        _world.RegisterChange(
-            new FireSimChange(
-                CellIndex: target.CellIndex,
-                SetAsh: QaTaintedAshAmount,
-                SetAshContamination: QaTaintedAshContamination),
-            "qa_tainted_ash_stimulus");
-
-        return new TimberbornQaDeltaStimulusResult(
-            selector,
-            target.CellIndex,
-            target.X,
-            target.Y,
-            target.Z,
-            target.MaterialClass,
-            target.CompanionTargetId,
-            target.InitialCell,
-            SetHeat: 0,
-            QueuedHeatChangeCount: 0,
-            SetAsh: QaTaintedAshAmount,
-            SetAshContamination: QaTaintedAshContamination,
-            QueuedAshChangeCount: 1,
-            TargetSource: "qa_tainted_ash_field");
+        var result = new TimberbornQaDeltaStimulusResult(
+            selector, target.CellIndex, target.X, target.Y, target.Z,
+            target.MaterialClass, target.CompanionTargetId, target.InitialCell,
+            SetHeat: 0, QueuedHeatChangeCount: 0,
+            SetAsh: QaTaintedAshAmount, SetAshContamination: QaTaintedAshContamination,
+            QueuedAshChangeCount: 1, TargetSource: "qa_tainted_ash_field");
+        _world.RegisterChange(new(result.CellIndex, SetAsh: result.SetAsh,
+            SetAshContamination: result.SetAshContamination), "qa_tainted_ash_stimulus");
+        return result;
     }
 
     public TimberbornQaDeltaStimulusResult QueueQaSelectedTreeDeltaStimulus(
@@ -185,61 +172,33 @@ public sealed class TimberbornQaController
         _ = _world.RequireInitializedGrid();
         string selector = Selectors.Normalize(targetSelector);
         var target = _targets.Imported.WaterSuppression(selector);
-        _world.RegisterChange(
-            new FireSimChange(CellIndex: target.CellIndex, SetWater: QaWaterSuppressionWater),
-            "qa_water_suppression");
-
-        return new TimberbornQaWaterSuppressionStimulusResult(
-            selector,
-            target.CellIndex,
-            target.X,
-            target.Y,
-            target.Z,
-            target.MaterialClass,
-            target.CompanionTargetId,
-            target.InitialCell,
-            QaWaterSuppressionWater,
-            QueuedWaterChangeCount: 1,
+        bool badwater = target.MaterialClass == WildfireMaterialClass.Badwater;
+        var result = new TimberbornQaWaterSuppressionStimulusResult(
+            selector, target.CellIndex, target.X, target.Y, target.Z,
+            target.MaterialClass, target.CompanionTargetId, target.InitialCell,
+            QaWaterSuppressionWater, QueuedWaterChangeCount: 1,
             TargetSoilContamination: target.SoilContamination,
             IsAffectedCellContaminated: target.SoilContamination > 0,
-            IsContaminatedSuppressionInput: target.MaterialClass == WildfireMaterialClass.Badwater,
-            IsBadwaterSuppressionInput: target.MaterialClass == WildfireMaterialClass.Badwater);
+            IsContaminatedSuppressionInput: badwater, IsBadwaterSuppressionInput: badwater);
+        _world.RegisterChange(new(result.CellIndex, SetWater: result.SetWater), "qa_water_suppression");
+        return result;
     }
 
     public TimberbornQaAshWaterStimulusResult QueueAshWaterQaStimulus(string target)
     {
         _ = _world.RequireInitializedGrid();
-        string normalizedTarget = TimberbornQaAshWaterStimulusTargets.Normalize(target);
-        var selectedTarget = _targets.Imported.AshWater(normalizedTarget);
-        byte ashContamination = normalizedTarget == TimberbornQaAshWaterStimulusTargets.Tainted
-            ? QaTaintedAshContamination
-            : (byte)0;
-
-        _world.RegisterChange(
-            new FireSimChange(
-                CellIndex: selectedTarget.CellIndex,
-                SetAsh: QaTaintedAshAmount,
-                SetAshContamination: ashContamination,
-                SetWater: QaWaterSuppressionWater),
-            "qa_ash_water_stimulus");
-
-        return new TimberbornQaAshWaterStimulusResult(
-            normalizedTarget,
-            normalizedTarget,
-            selectedTarget.CellIndex,
-            selectedTarget.X,
-            selectedTarget.Y,
-            selectedTarget.Z,
-            selectedTarget.MaterialClass,
-            selectedTarget.CompanionTargetId,
-            selectedTarget.InitialCell,
-            QaTaintedAshAmount,
-            ashContamination,
-            QaWaterSuppressionWater,
-            QueuedAshChangeCount: 1,
-            QueuedWaterChangeCount: 1,
-            ExpectedWaterTaintAttemptCount: normalizedTarget == TimberbornQaAshWaterStimulusTargets.Tainted ? 1 : 0,
-            ExpectedWaterTaint: normalizedTarget == TimberbornQaAshWaterStimulusTargets.Tainted);
+        string quality = TimberbornQaAshWaterStimulusTargets.Normalize(target);
+        var cell = _targets.Imported.AshWater(quality);
+        bool tainted = quality == TimberbornQaAshWaterStimulusTargets.Tainted;
+        var result = new TimberbornQaAshWaterStimulusResult(
+            quality, quality, cell.CellIndex, cell.X, cell.Y, cell.Z,
+            cell.MaterialClass, cell.CompanionTargetId, cell.InitialCell,
+            SetAsh: QaTaintedAshAmount, SetAshContamination: tainted ? QaTaintedAshContamination : (byte)0,
+            SetWater: QaWaterSuppressionWater, QueuedAshChangeCount: 1, QueuedWaterChangeCount: 1,
+            ExpectedWaterTaintAttemptCount: tainted ? 1 : 0, ExpectedWaterTaint: tainted);
+        _world.RegisterChange(new(result.CellIndex, SetAsh: result.SetAsh,
+            SetAshContamination: result.SetAshContamination, SetWater: result.SetWater), "qa_ash_water_stimulus");
+        return result;
     }
 
     public TimberbornQaBurnDurationStimulusResult QueueBurnDurationQaStimulus(string target)
