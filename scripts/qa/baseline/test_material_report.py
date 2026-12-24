@@ -65,6 +65,21 @@ class MaterialReportTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 rebuild_counts(rows, bad)
 
+    def test_index_wait_cannot_also_be_counted_as_part_of_handoff(self):
+        rows = [Interval(70, 0, 2, 0)]
+        log = ("wildfire_owned_runtime_profile tick=1 layout_reused=False "
+               "capture_ms=8 reread_ms=1 membership_ms=1 plan_ms=12\n"
+               "wildfire_timberborn_delta_consumer_completed tick=1 started_burning=0\n"
+               "wildfire_stage_cost tick=1 index_us=400 index_heap=0 reconcile_us=6000 reconcile_heap=0 "
+               "index_wait_us=2200 index_wait_heap=1024 index_check_us=1400 index_check_heap=0")
+        report = rebuild_counts(rows, log)
+        self.assertEqual(report["stageTotalMedianMs"], {"rebuild": 10})
+        self.assertEqual(report["stageMedianMs"]["rebuild"]["index_wait"], 2.2)
+        for bad in (log + " handoff_us=9600 handoff_heap=1024", log.replace("index_check", "other"),
+                    log.replace("layout_reused=False", "layout_reused=True")):
+            with self.assertRaisesRegex(ValueError, "index"):
+                rebuild_counts(rows, bad)
+
     def test_stage_medians_cover_exactly_the_accepted_steps(self):
         rows = [Interval(65, 0, 2, 0), Interval(119, 2, 4, 1)]
         log = "\n".join(

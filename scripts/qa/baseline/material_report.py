@@ -221,6 +221,10 @@ def stage_report(rows, plans, samples):
         keys = sorted(k[:-3] for k in group[0] if k.endswith("_us"))
         require(keys and all(sorted(k[:-3] for k in row if k.endswith("_us")) == keys for row in group) and
                 all(int(row[k + "_us"]) >= 0 for row in group for k in keys), "Incomplete stage timing")
+        split = {"reconcile", "index_wait", "index_check"}
+        if split.intersection(keys):
+            require(label == "rebuild" and split.issubset(keys) and "index" in keys and "handoff" not in keys,
+                    "Incomplete or overlapping index timings")
         totals[label] = statistics.median(map(stage_total_us, group)) / 1000
         times[label] = {k: statistics.median(int(row[k + "_us"]) for row in group) / 1000 for k in keys}
         require(all(sorted(k[:-5] for k in row if k.endswith("_heap")) == keys for row in group),

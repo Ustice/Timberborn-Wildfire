@@ -42,7 +42,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     // Only active inside one synchronous runtime dispatch. Capture all counters before
     // formatting so the trace itself doesn't become part of the next stage.
 #if WILDFIRE_STAGE_TRACE
-    private readonly List<(string Name, long Time, long Heap)> _stageSamples = new(20);
+    private readonly List<(string Name, long Time, long Heap)> _stageSamples = new(24);
 #endif
 
     [Conditional("WILDFIRE_STAGE_TRACE")]
@@ -64,6 +64,16 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     }
 
 #if WILDFIRE_STAGE_TRACE
+    // Keep the same columns on serial and parallel rebuilds without
+    // charging an extra clock read to work that never ran.
+    private void SkipStage(string name)
+    {
+        if (_stageSamples.Count == 0) return;
+        var sample = _stageSamples[^1];
+        sample.Name = name;
+        _stageSamples.Add(sample);
+    }
+
     // Process-wide heap estimate. Never request a collection. Deltas can be
     // negative and must not be interpreted as a count of thread allocations.
     private void RecordStage(string name) =>

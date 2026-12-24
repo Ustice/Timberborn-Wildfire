@@ -155,6 +155,24 @@ class IntervalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             stages([row], [quiet], [dict(sample, plan_us=1200)])
 
+    def test_split_index_wait_is_a_separate_stage_on_rebuilds_only(self):
+        row = Interval(120, 1, 90, 0, 0)
+        plan = dict(layout_reused="False")
+        names = ("simulation history bindings association capture membership project registry "
+                 "index index_check damage consumer plan reread verify dispatch closure")
+        sample = {name + "_us": 100 for name in names.split()}
+        sample.update(reconcile_us=4000, index_wait_us=61000)
+        self.assertEqual(slow_stages([row], [plan], [sample], minimum_ms=100)[False], {"index_wait": 1})
+        serial = dict(sample, index_wait_us=0)
+        self.assertEqual(stages([row], [plan], [serial])[True][0]["index_wait"], 0)
+        with self.assertRaises(ValueError):
+            stages([row], [plan], [dict(sample, handoff_us=5000)])
+        for name in ("index", "index_wait", "index_check", "reconcile"):
+            incomplete = sample.copy()
+            del incomplete[name + "_us"]
+            with self.assertRaises(ValueError):
+                stages([row], [plan], [incomplete])
+
     def test_slow_stages_keep_collection_intervals_separate_and_skip_ambiguous_updates(self):
         row = Interval(200, 1, 170, 2, 0)
         plans = [dict(layout_reused="True")] * 7

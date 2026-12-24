@@ -318,11 +318,15 @@ def stage_intervals(rows, plans, samples, *, include_collections=False):
         keys = ["simulation", "history", "bindings", "association", "capture", "membership"]
         if rebuilt:
             keys.extend(["project", "damage", "registry", "consumer"])
-            if "index_us" in sample:
-                keys.append("index")
-            # Older traces include material reconciliation in the final plan check.
-            if "handoff_us" in sample:
-                keys.append("handoff")
+            if any(key in sample for key in ("reconcile_us", "index_wait_us", "index_check_us")):
+                keys.extend(["index", "reconcile", "index_wait", "index_check"])
+            else:
+                # Earlier traces combine reconciliation and the worker join,
+                # or include them both in the final plan check.
+                if "index_us" in sample:
+                    keys.append("index")
+                if "handoff_us" in sample:
+                    keys.append("handoff")
         keys.extend(["plan", "reread", "verify", "dispatch", "closure"])
         # Earlier traces include field readback and owner checks in closure.
         if "settle_us" in sample:

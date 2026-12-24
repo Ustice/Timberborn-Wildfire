@@ -141,30 +141,38 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         if (association is null && parallelIndex)
         {
             var worker = OwnedHistoryAssociation.BuildAsync(history, nextBindings);
-            try { batch = PlanHandoff(); }
+            try
+            {
+                MarkStage("index");
+                batch = PlanHandoff();
+                MarkStage("reconcile");
+            }
             catch (Exception planningFailure)
             {
                 PlanningWorker.DrainOnFailure(worker, planningFailure);
                 throw;
             }
             association = worker.GetAwaiter().GetResult();
+            MarkStage("index_wait");
             association.Validate(checkpoint.Simulation, checkpoint.Consequences);
+            MarkStage("index_check");
         }
         else
         {
             association ??= new OwnedHistoryAssociation(history, nextBindings);
+            MarkStage("index");
+#if WILDFIRE_STAGE_TRACE
+            SkipStage("index_wait");
+#endif
             association.Validate(checkpoint.Simulation, checkpoint.Consequences);
+            MarkStage("index_check");
             batch = PlanHandoff();
+            MarkStage("reconcile");
         }
-        MarkStage("handoff");
         return new(registry, projection, nextBindings, association, batch);
 
-        FireSimMaterialHandoffBatch? PlanHandoff()
-        {
-            MarkStage("index");
-            return _materials.PlanCaptured(registry,
-                history.Retention, Simulator, checkpoint.Simulation, eligible, projection.DetachedHarvests);
-        }
+        FireSimMaterialHandoffBatch? PlanHandoff() => _materials.PlanCaptured(registry,
+            history.Retention, Simulator, checkpoint.Simulation, eligible, projection.DetachedHarvests);
     }
 
     private TimberbornNativeMaterialRegistry StageRegistry(TimberbornInitialEnvironmentCapture environment,
