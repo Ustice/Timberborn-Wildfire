@@ -49,6 +49,35 @@ public sealed class OwnedConsequenceHistoryCodecTests
         Assert.Equal(100, history.Owners.Single().Profile!.Capacity);
         Assert.Equal(encoded, TimberbornWildfirePersistenceCodec.Encode(restored));
     }
+
+    [Fact]
+    public void RepeatedEncodingKeepsSimulationPrivateAndRechecksMutableDamage()
+    {
+        var saved = Fixture();
+        var original = saved.OwnedMaterial!;
+        var input = original.CaptureSimulation();
+        var rows = saved.Consequences.BurnDamageStates.ToArray();
+        saved = saved with
+        {
+            OwnedMaterial = new(input, original.Bindings, original.History),
+            Consequences = new(rows)
+        };
+        var encoded = TimberbornWildfirePersistenceCodec.Encode(saved);
+        input.TransportFields[0] = uint.MaxValue;
+        var exported = saved.OwnedMaterial.CaptureSimulation();
+        exported.MaterialAuthority.KnownSlots[0] = default;
+        exported.PendingChanges[0] = new(0, SetWater: 3);
+
+        var ash = new TimberbornAshFieldService();
+        TimberbornWildfirePersistenceCodec.RestoreAshState(ash, saved, 10);
+        Assert.Equal(encoded, TimberbornWildfirePersistenceCodec.Encode(saved));
+        var first = rows[0];
+        rows[0] = first with { LastDamagedTick = uint.MaxValue };
+        Assert.Throws<ArgumentException>(() => TimberbornWildfirePersistenceCodec.Encode(saved));
+        rows[0] = first;
+        Assert.Equal(encoded, TimberbornWildfirePersistenceCodec.Encode(saved));
+    }
+
     [Fact]
     public void LegacyOwnedOneNeverPretendsEmptyCompleteHistory()
     {

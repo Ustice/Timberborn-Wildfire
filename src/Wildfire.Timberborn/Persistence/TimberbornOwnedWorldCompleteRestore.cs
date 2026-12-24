@@ -120,7 +120,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var history = material.History ?? throw new NotSupportedException("OWNED1 has no authoritative consequence history.");
         if (history.NativeDefinitions is null)
             throw new NotSupportedException("OWNED2 has no saved native static-definition evidence.");
-        history.ValidateAssociation(material.CaptureSimulation(), material.Bindings, snapshot.Consequences);
+        material.ValidateConsequences(snapshot.Consequences);
         return material;
     }
 

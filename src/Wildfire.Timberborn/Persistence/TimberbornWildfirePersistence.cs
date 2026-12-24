@@ -79,7 +79,7 @@ public static class TimberbornWildfirePersistenceCodec
         };
 
         if (snapshot.OwnedMaterial is { } owned)
-            lines.Add(string.Join(Separator, "OWNED", TimberbornOwnedMaterialCodec.Encode(owned)));
+            lines.Add(string.Join(Separator, "OWNED", owned.Encode()));
 
         if (snapshot.FireSim is { } fireSim)
         {
@@ -225,8 +225,7 @@ public static class TimberbornWildfirePersistenceCodec
         bool legacy = snapshot.PersistenceVersion == TimberbornWildfirePersistenceSnapshot.CurrentPersistenceVersion && snapshot.OwnedMaterial is null;
         bool owned = snapshot.PersistenceVersion == TimberbornWildfirePersistenceSnapshot.OwnedMaterialPersistenceVersion &&
             snapshot.OwnedMaterial is not null && snapshot.FireSim is null;
-        if (snapshot.OwnedMaterial?.History is { } history)
-            history.ValidateAssociation(snapshot.OwnedMaterial.CaptureSimulation(), snapshot.OwnedMaterial.Bindings, snapshot.Consequences);
+        snapshot.OwnedMaterial?.ValidateConsequences(snapshot.Consequences);
         if (!legacy && !owned) throw new FormatException("WF1 requires legacy fire state; WF2 requires one paired owned-material payload and forbids FIRE.");
     }
 
@@ -251,10 +250,7 @@ public static class TimberbornWildfirePersistenceCodec
         // Saved entries retain decay history; transport alone owns current material.
         if (snapshot.OwnedMaterial is { } owned)
         {
-            var simulation = owned.CaptureSimulation();
-            ash.RestoreSnapshot(simulation.Tick, snapshot.AshField, dayNumber);
-            ash.SyncFromTransportFields(simulation.Tick, simulation.TransportFields, dayNumber);
-            ash.RestorePendingDecay(simulation.Tick, dayNumber, simulation.PendingChanges);
+            owned.RestoreAsh(ash, snapshot.AshField, dayNumber);
             return;
         }
         ash.RestoreSnapshot(snapshot.FireSim?.Tick ?? 0, snapshot.AshField, dayNumber);

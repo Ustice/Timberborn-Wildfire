@@ -7,12 +7,12 @@ namespace Wildfire.Timberborn.Persistence;
 /// <summary>WF2's single paired fire payload. Explicit little-endian primitives; no property-reflection serialization.</summary>
 internal static partial class TimberbornOwnedMaterialCodec
 {
-    internal static string Encode(TimberbornOwnedMaterialSnapshot owned)
+    internal static string Encode(FireSimSnapshot simulation, TimberbornMaterialBindingSnapshot bindings,
+        TimberbornOwnedConsequenceSnapshot? history)
     {
-        var simulation = owned.CaptureSimulation();
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
-        int envelope = owned.History is null ? 1 : owned.History.NativeDefinitions is null ? 2 : owned.History.NativeDefinitions.HasInventoryDeclarations ? 4 : 3;
+        int envelope = history is null ? 1 : history.NativeDefinitions is null ? 2 : history.NativeDefinitions.HasInventoryDeclarations ? 4 : 3;
         bool ignitionInputs = simulation.PendingChanges.Any(change => change.Ignite);
         // Bit 8 extends pending commands with an ignition flag; older readers reject it.
         writer.Write(envelope | (ignitionInputs ? 256 : 0));
@@ -32,19 +32,20 @@ internal static partial class TimberbornOwnedMaterialCodec
         });
         WriteArray(writer, simulation.PendingChanges, (output, change) =>
         { WriteChange(output, change); if (ignitionInputs) output.Write(change.Ignite); });
-        writer.Write(owned.Bindings.Version); writer.Write(owned.Bindings.NextTargetId);
-        WriteArray(writer, owned.Bindings.Entities, (output, entity) =>
+        writer.Write(bindings.Version); writer.Write(bindings.NextTargetId);
+        WriteArray(writer, bindings.Entities, (output, entity) =>
         {
             output.Write(entity.EntityId.ToByteArray()); output.Write(entity.TargetId); output.Write(entity.NextSlotId);
             WriteArray(output, entity.Slots, (slotOutput, slot) =>
             {
                 slotOutput.Write(slot.LocalCoordinates.X); slotOutput.Write(slot.LocalCoordinates.Y); slotOutput.Write(slot.LocalCoordinates.Z);
                 slotOutput.Write(slot.SlotId);
-                if (owned.Bindings.Version >= 2) slotOutput.Write(slot.MaterialGeneration);
+                if (bindings.Version >= 2) slotOutput.Write(slot.MaterialGeneration);
             });
         });
-        if (owned.History is { } history) WriteHistory(writer, history);
-        return Convert.ToBase64String(stream.ToArray());
+        if (history is not null) WriteHistory(writer, history);
+        writer.Flush();
+        return Convert.ToBase64String(stream.GetBuffer(), 0, checked((int)stream.Length));
     }
 
     internal static TimberbornOwnedMaterialSnapshot Decode(string encoded)

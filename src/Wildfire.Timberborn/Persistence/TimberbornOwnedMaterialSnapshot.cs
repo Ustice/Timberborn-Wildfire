@@ -29,6 +29,21 @@ public sealed class TimberbornOwnedMaterialSnapshot
     internal FireGrid Grid => _simulation.Grid;
     internal int FirstBurningCell => PackedCell.FindBurningFuel(_simulation.Cells);
 
+    // The constructor owns a validated copy. Fixed reads can use it directly.
+    // Only CaptureSimulation hands mutable state to a caller, as a fresh copy.
+    internal void ValidateConsequences(TimberbornConsequencePersistenceSnapshot damage) =>
+        History?.ValidateAssociation(_simulation, _bindings, damage);
+
+    internal string Encode() => TimberbornOwnedMaterialCodec.Encode(_simulation, _bindings, History);
+
+    internal void RestoreAsh(TimberbornAshFieldService ash, TimberbornAshFieldSnapshot saved, int dayNumber)
+    {
+        uint tick = _simulation.Tick;
+        ash.RestoreSnapshot(tick, saved, dayNumber);
+        ash.SyncSettledTransport(tick, _simulation.TransportFields, dayNumber);
+        ash.RestorePendingDecay(tick, dayNumber, _simulation.PendingChanges);
+    }
+
     public FireSimSnapshot CaptureSimulation() => FireSimSnapshotValidation.ValidateAndClone(_simulation);
     public TimberbornMaterialBindingSnapshot Bindings => _bindings;
 
