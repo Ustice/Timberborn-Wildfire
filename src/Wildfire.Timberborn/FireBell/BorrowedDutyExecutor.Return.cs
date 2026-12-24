@@ -25,7 +25,7 @@ public sealed partial class BorrowedDutyExecutor
 
     internal bool TryRecoverWater()
     {
-        if (!string.IsNullOrEmpty(_manager.RunningExecutor.Name) || !ReturnEligible || HasReservations) return false;
+        if (_manager.IsRunningExecutor<IExecutor>() || !ReturnEligible || HasReservations) return false;
         var previous = _returnBehavior.ReturnDestination;
         var plan = ReturnSearch.PlanRecovery(ResponseOrigin, previous, _returnBehavior.ReturningTank, _resources.WaterReturns);
         if (plan is not (var inventory, var route)) return false;
@@ -36,7 +36,7 @@ public sealed partial class BorrowedDutyExecutor
 
     private bool TryLaunchReturn(Inventory inventory, DeliveryRoute route)
     {
-        if (!string.IsNullOrEmpty(_manager.RunningExecutor.Name) || !ReturnEligible || HasReservations ||
+        if (_manager.IsRunningExecutor<IExecutor>() || !ReturnEligible || HasReservations ||
             !ReferenceEquals(inventory, _returnBehavior.ReturnDestination) ||
             !ReturnSearch.CanReceiveNow(inventory) || !BrigadeStorage.Entrances(inventory).Contains(route.End))
             return false;

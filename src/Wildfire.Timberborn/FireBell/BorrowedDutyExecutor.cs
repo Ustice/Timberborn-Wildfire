@@ -111,22 +111,34 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
         _citizen.HasAssignedDistrict && donor.GetComponent<DistrictBuilding>() is { } district &&
         ReferenceEquals(district.District, _citizen.AssignedDistrict);
 
-    private BorrowedDutyEligibility Eligibility(Workplace donor) => new(
-        EmployedAtDonor: EmployedAt(donor),
-        SameDistrict: InDonorDistrict(donor),
-        DuringWorkHours: _hours.AreWorkingHours,
-        RefusesWork: _refuser.RefusesWork,
-        CriticalNeed: _needs.AnyNeedIsInCriticalState(),
-        Mortal: _mortal.Dead || _mortal.ShouldDie,
-        CarriesGoods: _carrier.IsCarrying,
-        HasReservation: HasReservations,
-        HoldsResponseWater: _equipment.Loaded,
-        HasRunningExecutor: !string.IsNullOrEmpty(_manager.RunningExecutor.Name),
-        ResourceStateUnsafe: _resources.IsIndeterminate);
+    // An invitation can wait for ordinary work to finish. Read hands,
+    // reservations and movement ownership only when taking the job.
+    private bool EligibleForDuty(Workplace donor, bool accepting)
+    {
+        var candidate = new BorrowedDutyEligibility
+        {
+            EmployedAtDonor = EmployedAt(donor),
+            SameDistrict = InDonorDistrict(donor),
+            DuringWorkHours = _hours.AreWorkingHours,
+            RefusesWork = _refuser.RefusesWork,
+            CriticalNeed = _needs.AnyNeedIsInCriticalState(),
+            Mortal = _mortal.Dead || _mortal.ShouldDie,
+            HoldsResponseWater = _equipment.Loaded,
+            ResourceStateUnsafe = _resources.IsIndeterminate
+        };
+        if (!accepting) return candidate.CanReceiveOffer;
+        var current = candidate with
+        {
+            CarriesGoods = _carrier.IsCarrying,
+            HasReservation = HasReservations,
+            HasRunningExecutor = _manager.IsRunningExecutor<IExecutor>()
+        };
+        return current.CanJoin;
+    }
 
     private bool CanBorrow(Workplace donor) =>
         _field.Ready && ResponseWorkplace.Available(donor) && donor.GetComponent<WardenStation>() is null &&
-        Eligibility(donor).CanJoin;
+        EligibleForDuty(donor, accepting: true);
 
     // A roster can still list a worker who has taken a trip from another
     // workplace. The trip remembers who lent the worker, even during recall.

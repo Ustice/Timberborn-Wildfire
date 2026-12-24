@@ -180,10 +180,28 @@ public sealed partial class BorrowedDutyRecoveryTests
         using var f = new Fixture();
         var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), new object?[5])!;
         Set(executor, "_manager", f.Roots.Manager);
-        Set(f.Roots.Manager, "_runningExecutor", f.Wait);
-        Assert.False((bool)f.Call(executor, "TryLaunchReturn", new object?[] { null, null })!);
-        Assert.False((bool)f.Call(executor, "TryRecoverWater")!);
-        Assert.Same(f.Wait, Get(f.Roots.Manager, "_runningExecutor"));
+
+        var manager = f.Roots.Manager;
+        var running = manager.GetType().GetMethod("IsRunningExecutor")!
+            .MakeGenericMethod(f.Type("Timberborn.BehaviorSystem", "IExecutor"));
+        bool HasExecutor() => (bool)running.Invoke(manager, null)!;
+
+        // A workplace can be choosing a job without owning movement yet.
+        Set(manager, "_runningBehavior", f.WorkplaceIdle());
+        Assert.False(HasExecutor());
+        var walk = RuntimeHelpers.GetUninitializedObject(f.Type("Timberborn.WalkingSystem", "WalkToAccessibleExecutor"));
+        var fertilizer = RuntimeHelpers.GetUninitializedObject(
+            f.Native.LoadMod().GetType("Wildfire.Timberborn.Fertilizer.FertilizerRecoveryExecutor")!);
+        foreach (var owner in new[] { f.Wait, walk, fertilizer })
+        {
+            Set(manager, "_runningExecutor", owner);
+            Assert.True(HasExecutor());
+            Assert.False((bool)f.Call(executor, "TryLaunchReturn", new object?[] { null, null })!);
+            Assert.False((bool)f.Call(executor, "TryRecoverWater")!);
+            Assert.Same(owner, Get(manager, "_runningExecutor"));
+            Set(manager, "_runningExecutor", null);
+            Assert.False(HasExecutor());
+        }
     }
 
     [Fact]

@@ -49,7 +49,7 @@ public sealed partial class BorrowedDutyExecutor
 
     internal bool CanReceiveWaterOffer(Workplace donor) =>
         _entity && _entity.Initialized && !_entity.Deleted && Phase == BorrowedDutyPhase.Idle &&
-        EmployedAt(donor) && _equipment.Inventory.Enabled && _equipment.Inventory.IsEmpty && Eligibility(donor).CanReceiveOffer;
+        EmployedAt(donor) && _equipment.Inventory.Enabled && _equipment.Inventory.IsEmpty && EligibleForDuty(donor, accepting: false);
 
     internal bool PrepareWaterOffer(Workplace donor)
     {

@@ -94,7 +94,7 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     internal void BindReturn(Inventory destination)
     {
         if (!_initialized || !destination || ReferenceEquals(destination, _equipment.Inventory) ||
-            !string.IsNullOrEmpty(_manager.RunningExecutor.Name) || _executor.HasReservations || !RecoveryPrepared)
+            _manager.IsRunningExecutor<IExecutor>() || _executor.HasReservations || !RecoveryPrepared)
             throw new InvalidOperationException("Borrowed return binding requires a prepared idle actor and destination.");
         _resources.TransferInventory(() =>
         {
@@ -106,7 +106,7 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     public override Decision Decide(BehaviorAgent agent)
     {
         if (!RecoveryReady || !HasReturnWater(_equipment.Inventory) || _clock.PartialDayNumber < _retryAfterDay ||
-            !string.IsNullOrEmpty(_manager.RunningExecutor.Name)) return Decision.ReleaseNow();
+            _manager.IsRunningExecutor<IExecutor>()) return Decision.ReleaseNow();
         Defer();
         return _executor.TryRecoverWater() ? Decision.ReleaseWhenFinished(_executor) : Decision.ReleaseNow();
     }
@@ -114,7 +114,7 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     internal bool TryReplaceReturnDestination(Inventory? expected, Inventory replacement)
     {
         bool CanReplace() => ReferenceEquals(ReturnDestination, expected) && RecoveryReady &&
-            string.IsNullOrEmpty(_manager.RunningExecutor.Name) && _executor.Phase == BorrowedDutyPhase.Idle &&
+            !_manager.IsRunningExecutor<IExecutor>() && _executor.Phase == BorrowedDutyPhase.Idle &&
             !_executor.HasReservations && HasReturnWater(_equipment.Inventory);
         if (!CanReplace() || !replacement || ReferenceEquals(replacement, _equipment.Inventory)) return false;
         bool replaced = false;

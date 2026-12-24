@@ -118,7 +118,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         if (Phase != FertilizerJobPhase.Idle || !Eligible || !_field.Ready || _resources.IsIndeterminate) return false;
         bool carried = ReferenceEquals(source, _satchel.Inventory);
         if (!carried && !_satchel.Inventory.IsEmpty) return false;
-        if (!NoReservations || !string.IsNullOrEmpty(_manager.RunningExecutor.Name) ||
+        if (!NoReservations || _manager.IsRunningExecutor<IExecutor>() ||
             !ReferenceEquals(_worker.Workplace, employer)) return false;
 
         // A spare dose can treat an existing plant. Only a restored order can reclaim a seedbed.

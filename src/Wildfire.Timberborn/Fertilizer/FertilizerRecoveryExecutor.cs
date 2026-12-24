@@ -64,7 +64,7 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
 
     internal bool TryLaunch()
     {
-        if (Active || !Eligible || !NoReservations || !string.IsNullOrEmpty(_manager.RunningExecutor.Name)) return false;
+        if (Active || !Eligible || !NoReservations || _manager.IsRunningExecutor<IExecutor>()) return false;
         TimberbornOwnedWalker.Verify();
         _hours = 0;
         return PlanReturn();
