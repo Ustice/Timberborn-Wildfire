@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Ash;
@@ -26,7 +25,7 @@ public sealed class TimberbornAshFieldSynchronizer
             return;
         }
 
-        long started = Stopwatch.GetTimestamp();
+        long started = StepClock.Now;
         FireSimStepCoordinator.StationarySequence? sequence = null;
         var settled = fireSystem?.Simulator is TimberbornComputeFireSimulator compute
             ? compute.SettledTransport(tick, out sequence) : default;
@@ -37,13 +36,14 @@ public sealed class TimberbornAshFieldSynchronizer
         var fallback = settled.IsEmpty ? fireSystem?.ReadTransportFields() : null;
         if (settled.IsEmpty && fallback is not { Count: > 0 }) return;
 
-        long readAt = Stopwatch.GetTimestamp();
+        long readAt = StepClock.Now;
         if (settled.IsEmpty) _ashFieldService.SyncFromTransportFields(tick, fallback!, dayNumber);
         else _ashFieldService.SyncSettledTransport(tick, settled, dayNumber, sequence);
         _lastSyncTick = tick;
-        double milliseconds = 1000d / Stopwatch.Frequency;
-        _logSink.StepInfo(FormattableString.Invariant(
-            $"wildfire_ash_sync_profile tick={tick} settled={!settled.IsEmpty} read_ms={(readAt - started) * milliseconds:F3} model_ms={(Stopwatch.GetTimestamp() - readAt) * milliseconds:F3}"));
+        long completed = StepClock.Now;
+        _logSink.StepInfo(
+            $"wildfire_ash_sync_profile tick={tick} settled={!settled.IsEmpty} " +
+            $"read_ms={StepClock.FormatMs(started, readAt)} model_ms={StepClock.FormatMs(readAt, completed)}");
     }
 
     internal void QueueDayDecay(ITimberbornFireChangeQueue system, uint tick, int dayNumber)

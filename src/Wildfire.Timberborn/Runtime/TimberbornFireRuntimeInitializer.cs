@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Timberborn.BlockSystem;
 using Timberborn.ConstructionSites;
 using Timberborn.EntitySystem;
@@ -220,21 +219,23 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
     private void RefreshLegacyDamage(FireGrid grid, TimberbornBurnDamageService burnDamageService,
         IReadOnlyCollection<Guid> changedIds)
     {
-        long started = Stopwatch.GetTimestamp();
+        long started = StepClock.Now;
         EntityComponent[] changedEntities = changedIds.Select(id => _entityRegistry.GetEntity(id))
             .Where(static entity => entity is not null).ToArray()!;
         var bodies = TimberbornLiveBurnDamageTargetCollector.CollectEntities(changedEntities, grid);
-        long bodiesAt = Stopwatch.GetTimestamp();
+        long bodiesAt = StepClock.Now;
         var plants = TimberbornLiveCropBurnDamageTargetCollector.CollectEntities(changedEntities, grid);
-        long plantsAt = Stopwatch.GetTimestamp();
+        long plantsAt = StepClock.Now;
         var affectedKeys = changedIds.SelectMany(id => Enum.GetValues(typeof(NativeBurnTargetFamily))
             .Cast<NativeBurnTargetFamily>().Select(family => new TimberbornBurnDamageTargetKey(
                 TimberbornBurnDamageIdentity.ForEntity(id, family)))).ToArray();
         if (burnDamageService.ReconcileNativeChanges(grid, affectedKeys, bodies.Registrations.Concat(plants.Registrations)))
             _logSink.Info($"wildfire_native_damage_membership_refreshed targets={burnDamageService.States.Count}");
-        double milliseconds = 1000d / Stopwatch.Frequency;
-        _logSink.Info(FormattableString.Invariant(
-            $"wildfire_membership_profile changed_entities={changedIds.Count} bodies_ms={(bodiesAt - started) * milliseconds:F3} plants_ms={(plantsAt - bodiesAt) * milliseconds:F3} reconcile_ms={(Stopwatch.GetTimestamp() - plantsAt) * milliseconds:F3}"));
+        long completed = StepClock.Now;
+        _logSink.StepInfo(
+            $"wildfire_membership_profile changed_entities={changedIds.Count} " +
+            $"bodies_ms={StepClock.FormatMs(started, bodiesAt)} plants_ms={StepClock.FormatMs(bodiesAt, plantsAt)} " +
+            $"reconcile_ms={StepClock.FormatMs(plantsAt, completed)}");
     }
 
     private ITimberbornWorldCellSourceProvider[] CreateLiveWorldCellSourceProviders()

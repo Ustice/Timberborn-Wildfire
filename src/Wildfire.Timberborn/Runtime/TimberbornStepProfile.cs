@@ -40,7 +40,8 @@ internal struct TimberbornStepProfile
         double deliveryMs = Milliseconds(Stopwatch.GetTimestamp() - _prepared) - _dispatchMs;
         log.Info(FormattableString.Invariant(
             $"wildfire_timberborn_step_profile tick={result.Tick} prepare_ms={prepareMs:F3} dispatch_ms={_dispatchMs:F3} delivery_ms={deliveryMs:F3}"));
-        log.Info($"wildfire_timberborn_dispatch_completed tick={result.Tick} delta_count={result.Deltas.Count} elapsed_ms={_dispatchMs:F3}");
+        log.Info(FormattableString.Invariant(
+            $"wildfire_timberborn_dispatch_completed tick={result.Tick} delta_count={result.Deltas.Count} elapsed_ms={_dispatchMs:F3}"));
 #endif
     }
 

@@ -1,5 +1,4 @@
 using Timberborn.BlockSystem;
-using System.Diagnostics;
 
 namespace Wildfire.Timberborn.Runtime;
 
@@ -22,7 +21,7 @@ public sealed partial class TimberbornFireRuntime
         _changedNativeEntities.Clear(); // Initial import already observed the loaded world.
         system.PrepareNativeInputs = () =>
         {
-            long started = Stopwatch.GetTimestamp();
+            long started = StepClock.Now;
             bool membershipChanged = _changedNativeEntities.Count > 0;
             if (membershipChanged)
             {
@@ -31,17 +30,19 @@ public sealed partial class TimberbornFireRuntime
                 try { refreshDamageMembership(pending); }
                 catch { _changedNativeEntities.UnionWith(pending); throw; }
             }
-            long membershipAt = Stopwatch.GetTimestamp();
+            long membershipAt = StepClock.Now;
             bool retired = _vacatedTreeCells.HasPending;
-            if (_vacatedTreeCells.HasPending)
+            if (retired)
                 _vacatedTreeCells.Flush(system.RequireInitializedGrid(), observeSources(), system);
-            long retirementAt = Stopwatch.GetTimestamp();
+            long retirementAt = StepClock.Now;
             _fertilizerCleanup.Prepare(system, _ashFieldService);
             PreparingFireTick?.Invoke(system);
-            long completed = Stopwatch.GetTimestamp();
-            double milliseconds = 1000d / Stopwatch.Frequency;
-            _logSink.Info(FormattableString.Invariant(
-                $"wildfire_native_inputs_profile tick={(system.LastTick ?? 0) + 1} membership={membershipChanged} retirement={retired} membership_ms={(membershipAt - started) * milliseconds:F3} retirement_ms={(retirementAt - membershipAt) * milliseconds:F3} ignition_ms={(completed - retirementAt) * milliseconds:F3}"));
+            long completed = StepClock.Now;
+            _logSink.StepInfo(
+                $"wildfire_native_inputs_profile tick={(system.LastTick ?? 0) + 1} membership={membershipChanged} " +
+                $"retirement={retired} membership_ms={StepClock.FormatMs(started, membershipAt)} " +
+                $"retirement_ms={StepClock.FormatMs(membershipAt, retirementAt)} " +
+                $"ignition_ms={StepClock.FormatMs(retirementAt, completed)}");
         };
     }
 

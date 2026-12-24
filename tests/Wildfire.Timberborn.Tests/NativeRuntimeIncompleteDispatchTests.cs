@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
@@ -5,6 +6,66 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed partial class NativeRuntimeIncompleteDispatchTests
 {
+    [Fact]
+    public void DispatchDurationsUseTheDecimalPointExpectedByTheRecorder()
+    {
+        var f = new Fixture(synchronizationAlreadyComplete: true);
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.NumberFormat.NumberDecimalSeparator = ",";
+            CultureInfo.CurrentCulture = culture;
+            f.Dispatch();
+        }
+        finally { CultureInfo.CurrentCulture = previous; }
+
+        var reports = f.Messages.Where(m => m.StartsWith("wildfire_timberborn_dispatch_completed ")).ToArray();
+        var followups = f.Messages.Where(m => m.StartsWith("wildfire_timberborn_followup_profile ")).ToArray();
+        if (!TimberbornStepLog.Enabled)
+        {
+            Assert.Empty(reports);
+            Assert.Empty(followups);
+            return;
+        }
+        Assert.Matches(@" elapsed_ms=[0-9]+\.[0-9]{3}$", Assert.Single(reports));
+        Assert.Matches(@" completed_events_ms=[0-9]+\.[0-9]{3}$", Assert.Single(followups));
+    }
+
+    [Fact]
+    public void LegacyMembershipRetryKeepsNewChangesAndOnlyReportsTimingsWhenEnabled()
+    {
+        var f = new Fixture(synchronizationAlreadyComplete: true);
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var calls = 0;
+        f.AttachLegacyInputs(changed =>
+        {
+            if (++calls == 1)
+            {
+                Assert.Equal(first, Assert.Single(changed));
+                f.ChangeMembership(second);
+                throw new IOException("membership read failed");
+            }
+            Assert.Equal(2, changed.Count);
+            Assert.Contains(first, changed);
+            Assert.Contains(second, changed);
+        });
+
+        f.ChangeMembership(first);
+        Assert.IsType<IOException>(InnerFailure(f.Dispatch));
+        Assert.False(f.Poisoned);
+        Assert.Equal(0, f.Simulator.Swaps);
+        f.Dispatch();
+        Assert.Equal(2, calls);
+        Assert.Equal(1, f.Simulator.Swaps);
+
+        var profiles = f.Messages.Where(m => m.StartsWith("wildfire_native_inputs_profile ")).ToArray();
+        if (TimberbornStepLog.Enabled)
+            Assert.StartsWith("wildfire_native_inputs_profile tick=1 membership=True retirement=False ", Assert.Single(profiles));
+        else Assert.Empty(profiles);
+    }
+
     [Fact]
     public void ExplicitResourceStepPublishesTickAndRuntimeFollowupsBeforeSaveAdmission()
     {
@@ -197,6 +258,17 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
                 Activator.CreateInstance(NativeSmokeDeliveryFixture.T("Timberborn.SingletonSystem", "EventBus"))));
             var notifications = Proxy("Alerts.ITimberbornPlayerNotificationSink", (method, _) => throw new InvalidOperationException(method.Name));
             Set(_runtime, "_playerFireAlerts", New("Alerts.TimberbornPlayerFireAlertSink", notifications, log, 1u));
+        }
+
+        internal void ChangeMembership(Guid id) => Call(_runtime, "NotifyNativeMembershipChanged", id, false);
+
+        internal void AttachLegacyInputs(Action<IReadOnlyCollection<Guid>> refresh)
+        {
+            Set(_runtime, "_changedNativeEntities", new HashSet<Guid>());
+            Set(_runtime, "_vacatedTreeCells", New("Runtime.TimberbornVacatedFuelCells"));
+            Set(_runtime, "_fertilizerCleanup", New("Fertilizer.FertilizerCleanup", null, null, null));
+            // No retired cells or worked plots. Only membership needs a native read.
+            Call(_runtime, "AttachNativeFireInputs", null, refresh);
         }
 
         internal void OnCompleted(Action<Wildfire.Core.GpuFireStepResult> listener) =>

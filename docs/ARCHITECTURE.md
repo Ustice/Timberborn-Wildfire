@@ -429,7 +429,7 @@ The [frame recorder](../src/Wildfire.Timberborn/Qa/TimberbornFrameProfile.cs) me
 
 [Runtime dispatch](../src/Wildfire.Timberborn/Runtime/TimberbornFireRuntime.Dispatch.cs) keeps saves blocked through preparation, the simulator step and completion. Scheduled and explicit resource steps share one completion path. It updates scorch, ash and residents before notifying `CompletedFireTick` listeners. An exception escaping this path blocks further steps and saves until reload. The scheduled dispatch log runs after completion. A failure in that log alone leaves the completed world safe to save.
 
-[Step profiling](../src/Wildfire.Timberborn/Runtime/TimberbornStepProfile.cs) records preparation, dispatch and delivery in development builds. The quiet recorder measures only dispatch. The compiler removes these timing calls from player packages.
+[Step profiling](../src/Wildfire.Timberborn/Runtime/TimberbornStepProfile.cs) records preparation, dispatch and delivery in development builds. [StepClock](../src/Wildfire.Timberborn/Runtime/TimberbornStepLog.cs) supplies timestamps for detailed input, GPU, ash and followup messages. Durations use a decimal point in every locale. The quiet recorder measures only dispatch. Player packages omit both the routine messages and the corresponding clock reads. Native changes, warnings and failures still reach the normal log.
 
 [Lifecycle profiling](../src/Wildfire.Timberborn/Qa/LifecycleTrace.cs) follows one material plan from snapshot through verification. A failed read leaves the last complete report in place. Player and quiet builds skip the trace, including the clock and collection counts. The separate stage recorder still measures its own intervals.
 

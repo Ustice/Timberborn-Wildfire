@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Runtime;
@@ -71,20 +70,22 @@ public sealed partial class TimberbornFireRuntime
 
     private void ApplyStepEffects(GpuFireStepResult step)
     {
-        long start = Stopwatch.GetTimestamp();
+        long start = StepClock.Now;
         if (_onGround is not null && _ownedSession is { } session &&
             session.Simulator.TryObserveSettledField(out var cells, out _))
             _gpuFieldRenderer.Scorch.Advance(step.ReadDeltas(), cells, CurrentDayNumber(), _onGround);
         SyncAshReadModelFromSimulator(step.Tick);
-        long ash = Stopwatch.GetTimestamp();
+        long ash = StepClock.Now;
         TryApplyAshWorldEffects(step.Tick);
-        long effects = Stopwatch.GetTimestamp();
+        long effects = StepClock.Now;
         if (_fireSystem is { IsInitialized: true } fire)
             _residents.Observe(fire, step.Tick, _playerFireAlerts);
-        long beavers = Stopwatch.GetTimestamp();
+        long beavers = StepClock.Now;
         CompletedFireTick?.Invoke(step);
-        double scale = 1000d / Stopwatch.Frequency;
-        _logSink.StepInfo(FormattableString.Invariant(
-            $"wildfire_timberborn_followup_profile tick={step.Tick} ash_sync_ms={(ash - start) * scale:F3} ash_effects_ms={(effects - ash) * scale:F3} beavers_ms={(beavers - effects) * scale:F3} completed_events_ms={(Stopwatch.GetTimestamp() - beavers) * scale:F3}"));
+        long completed = StepClock.Now;
+        _logSink.StepInfo(
+            $"wildfire_timberborn_followup_profile tick={step.Tick} ash_sync_ms={StepClock.FormatMs(start, ash)} " +
+            $"ash_effects_ms={StepClock.FormatMs(ash, effects)} beavers_ms={StepClock.FormatMs(effects, beavers)} " +
+            $"completed_events_ms={StepClock.FormatMs(beavers, completed)}");
     }
 }

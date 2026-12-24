@@ -497,13 +497,14 @@ public sealed partial class TimberbornComputeFireSimulator :
 
     private void DispatchKernel(int kernel, string kernelName, uint tick, int changeCount, int groupsX, int groupsY, int groupsZ)
     {
-        Stopwatch stopwatch = Stopwatch.StartNew();
+        long started = StepClock.Now;
         _logSink.StepInfo(
             $"wildfire_timberborn_gpu_dispatch_kernel_started kernel={kernelName} tick={tick} groups={groupsX}x{groupsY}x{groupsZ} change_count={changeCount}");
         _shader.Dispatch(kernel, groupsX, groupsY, groupsZ);
-        stopwatch.Stop();
+        long completed = StepClock.Now;
         _logSink.StepInfo(
-            $"wildfire_timberborn_gpu_dispatch_kernel_completed kernel={kernelName} tick={tick} elapsed_ms={stopwatch.Elapsed.TotalMilliseconds:F3}");
+            $"wildfire_timberborn_gpu_dispatch_kernel_completed kernel={kernelName} tick={tick} " +
+            $"elapsed_ms={StepClock.FormatMs(started, completed)}");
     }
 
     // A newly installed Metal shader can spend hundreds of milliseconds

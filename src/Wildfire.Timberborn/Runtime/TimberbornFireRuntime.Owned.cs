@@ -1,6 +1,5 @@
 using Wildfire.Core;
 using Wildfire.Timberborn.FireSafety;
-using System.Diagnostics;
 
 namespace Wildfire.Timberborn.Runtime;
 
@@ -150,12 +149,12 @@ public sealed partial class TimberbornFireRuntime
     private TimberbornOwnedStepDelivery? AdvanceOwnedRuntime(TimberbornOwnedWorldSession<TimberbornComputeFireSimulator> session,
         TimberbornOwnedRuntimeDependencies dependencies, TimberbornOwnedStructureClosureApi structures, OwnedBlastQueue blasts)
     {
-        long started = Stopwatch.GetTimestamp();
+        long started = StepClock.Now;
         session.StartStageTrace();
         var result = session.AdvanceRuntimeNativeWorld(_resources, dependencies.Capture.ReadLifecycleDuringScope,
             workedSoil: _ashFieldService.WorkedSoil);
         session.MarkStage("dispatch");
-        long advanced = Stopwatch.GetTimestamp();
+        long advanced = StepClock.Now;
         try
         {
             _changedNativeEntities.Clear();
@@ -163,8 +162,11 @@ public sealed partial class TimberbornFireRuntime
                 throw new InvalidOperationException("Owned structure closure is unavailable after a completed step.");
             if (result is not null) blasts.Deliver();
             session.FinishStageTrace(result?.Step.Tick, _logSink);
-            double ms = 1000d / Stopwatch.Frequency;
-            _logSink.StepInfo(FormattableString.Invariant($"wildfire_owned_runtime_profile tick={result?.Step.Tick} advance_ms={(advanced - started) * ms:F3} closure_ms={(Stopwatch.GetTimestamp() - advanced) * ms:F3} {session.LastLifecycleProfile} {dependencies.Capture.LastCaptureProfile}"));
+            long completed = StepClock.Now;
+            _logSink.StepInfo(
+                $"wildfire_owned_runtime_profile tick={result?.Step.Tick} " +
+                $"advance_ms={StepClock.FormatMs(started, advanced)} closure_ms={StepClock.FormatMs(advanced, completed)} " +
+                $"{session.LastLifecycleProfile} {dependencies.Capture.LastCaptureProfile}");
             return result;
         }
         catch

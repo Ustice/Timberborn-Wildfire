@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using UnityEngine;
 using Wildfire.Core;
@@ -24,7 +23,7 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimFieldDeltaB
     private CellDelta[] ReadChanges(uint tick, ref FireSimFieldPatch patch)
     {
         _logSink.StepInfo($"wildfire_timberborn_gpu_readback_started tick={tick}");
-        var timer = Stopwatch.StartNew();
+        long started = StepClock.Now;
         var raw = ReadDeltaWords();
         int count = 0;
         foreach (var delta in raw)
@@ -47,8 +46,10 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimFieldDeltaB
             if (delta.ChangesFire)
                 result[next++] = new(checked((int)delta.Index), (ushort)(delta.OldCell & 0xffffu),
                     (ushort)(delta.NewCell & 0xffffu), delta.TargetId, delta.SlotId);
-        timer.Stop();
-        _logSink.StepInfo($"wildfire_timberborn_gpu_readback_completed tick={tick} delta_count={count} elapsed_ms={timer.Elapsed.TotalMilliseconds:F3}");
+        long completed = StepClock.Now;
+        _logSink.StepInfo(
+            $"wildfire_timberborn_gpu_readback_completed tick={tick} delta_count={count} " +
+            $"elapsed_ms={StepClock.FormatMs(started, completed)}");
 #if WILDFIRE_STAGE_TRACE
         _logSink.Info($"wildfire_field_updates tick={tick} records={raw.Length} fire={count} patched={patch.Enabled}");
 #endif
