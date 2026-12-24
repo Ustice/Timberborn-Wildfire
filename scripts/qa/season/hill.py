@@ -10,7 +10,7 @@ from district import duties, saved_buckets, saved_duty, water_trips, world
 from district_weather import match_plume_wind
 from incident import PINE, verify_advanced, write_advanced
 from mill import stock
-from mist import refill_worker, tower_state
+from mist_refill import refill_worker, tower_state
 from mist_cloud import check_cloud
 
 

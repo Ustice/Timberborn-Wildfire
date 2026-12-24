@@ -71,6 +71,49 @@ def compare_steps(original, resumed, tick):
     require(resumed.rows[0]["power"] and not resumed.rows[-1]["power"], "Expected the fan to run and then stop")
 
 
+def cell_risk(cell, air):
+    """Ordinary WalkHazards crossing, with smoke winning ties inside a cell."""
+    heat = 4 * (cell >> 13) + ((cell >> 4) & 15)
+    smoke = (air >> 3) & 7
+    fumes = 2 if smoke >= 3 else 0
+    if smoke and ((air >> 6) & 7):
+        fumes = 3
+    return max(heat, fumes), fumes > 0 and fumes >= heat
+
+
+def saved_street(field, row):
+    """Match FanWatch.RecordStreet to the day 216 warehouse field at a save."""
+    require(field.tick == row["tick"], "Wrong saved street tick")
+
+    def index(x, y, z):
+        return x + 128 * (y + 128 * z)
+
+    source = index(*row["source"])
+    cell = field.cells[source]
+    fire = (cell & 15, cell >> 13, (cell >> 10) & 3, (cell >> 4) & 15, (field.air[source] >> 3) & 7)
+    require(fire == tuple(row[key] for key in ("fuel", "burning", "water", "heat", "gas")),
+            "Saved warehouse fire differs from the observation")
+
+    for slot in range(row["reach"]):
+        air = field.air[index(70, 57 + slot, 17)]
+        smoke = (air >> 3) & 7
+        require(smoke == ((row["levels"] >> (3 * slot)) & 7) and
+                (not smoke or ((air >> 6) & 7) == row["grade"]), f"Wrong saved plume at fan slot {slot}")
+
+    def risk(i):
+        return cell_risk(field.cells[i], field.air[i])
+
+    sites = [(x, 58) for x in range(69, 73)] + [(70, 59), (70, 60)]
+    hazards = []
+    for x, y in sites:
+        foot, head = risk(index(x, y, 16)), risk(index(x, y, 17))
+        hazards.append(head if head[0] > foot[0] else foot)
+    require([value for value, _ in hazards] == row["road"] + row["outlet"], "Saved street or outlet risk differs")
+    smoky = sum(fumes for _, fumes in hazards)
+    hot = sum(value >= 2 and not fumes for value, fumes in hazards)
+    require((hot, smoky) == (row["hot"], row["smoky"]), "Wrong saved crossing hazard causes")
+
+
 def closing(path, crew, final):
     require(saved_drive(path) == (final, crew), "Fan credit or wheel crew changed")
     runtime, entities = world(path)
@@ -101,12 +144,15 @@ def compare(base, restart):
     _, entities = world(pulse)
     check_wire(entities, True, smoke=row["smoke"])
     require(f"FAN start credit={credit} " in (restart / "game.log").read_text(), "Credit missing on load")
-    compare_steps(original, resumed, Reading(pulse, 128).tick)
+    checkpoint = Reading(pulse, 128)
+    saved_street(checkpoint, row)
+    compare_steps(original, resumed, checkpoint.tick)
     paths = [folder / "after.timber" for folder in (base, restart)]
     left, right = (Reading(path, 128) for path in paths)
     require(left.tick == right.tick == original.rows[-1]["tick"] and
             (left.time, left.phase, left.cells, left.air) == (right.time, right.phase, right.cells, right.air),
             "Final clock or fire fields changed")
+    saved_street(left, original.rows[-1])
     final = original.rows[-1]["credit"]
     (work, material), (other, restored) = (closing(path, crew, final) for path in paths)
     require(material == restored, "Saved material state changed after reload")

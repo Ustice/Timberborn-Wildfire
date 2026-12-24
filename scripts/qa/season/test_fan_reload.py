@@ -1,6 +1,8 @@
+from collections import defaultdict
+from types import SimpleNamespace
 from unittest import TestCase
 
-from fan_reload import END, PULSE, Trace, compare_steps, street
+from fan_reload import END, PULSE, Trace, compare_steps, saved_street, street
 
 
 class FanReloadTest(TestCase):
@@ -55,3 +57,36 @@ class FanReloadTest(TestCase):
         after.wind[self.ticks[-1]] = 0
         with self.assertRaisesRegex(ValueError, "Wind"):
             compare_steps(self.before, after, self.ticks[PULSE])
+
+
+class SavedStreetTest(TestCase):
+    def setUp(self):
+        def index(x, y, z=16):
+            return x + 128 * (y + 128 * z)
+
+        self.field = SimpleNamespace(tick=576, cells=defaultdict(int), air=defaultdict(int))
+        cells, air = self.field.cells, self.field.air
+        cells[index(68, 58)] = 2 | (15 << 4) | (3 << 13)
+        air[index(68, 58)] = 5 << 3
+        # Equal risk at different heights keeps the heat at the feet.
+        cells[index(69, 58)] = 2 << 4
+        air[index(69, 58, 17)] = 3 << 3
+        cells[index(72, 58)] = 1 << 13
+        # In the same cell smoke wins. Even thin tainted smoke is dangerous.
+        cells[index(70, 59, 17)] = 2 << 4
+        air[index(70, 59, 17)] = 3 << 3
+        air[index(70, 60)] = (1 << 3) | (5 << 6)
+        self.row = dict(tick=576, source=[68, 58, 16], fuel=2, burning=3, water=0, heat=15, gas=5,
+                        reach=5, grade=0, levels=3 << 6, road=[2, 0, 0, 4], outlet=[2, 3], hot=2, smoky=2)
+        saved_street(self.field, self.row)
+
+    def test_matching_totals_do_not_locate_a_safe_crossing(self):
+        for change in (dict(road=[0, 2, 0, 4]), dict(outlet=[3, 2]), dict(hot=1, smoky=3),
+                       dict(grade=5), dict(levels=3 << 9)):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                saved_street(self.field, self.row | change)
+
+    def test_warehouse_state_is_bound_to_the_saved_field(self):
+        for key in ("tick", "fuel", "burning", "water", "heat", "gas"):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                saved_street(self.field, self.row | {key: self.row[key] + 1})

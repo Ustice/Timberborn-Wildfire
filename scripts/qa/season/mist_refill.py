@@ -1,0 +1,190 @@
+"""Audit the day 80 Misting Tower from its last three water through the return trip."""
+from check import Reading, digest, player_steps, require
+from mill import stock
+from mist_cloud import AREA, STREET, check_cloud
+from rebuild import world
+from traffic import require_paths
+
+HEAT_READINGS = 19  # Opening observation and 18 consecutive fire updates.
+
+
+def tower_state(path, *, through_road=False):
+    _, entities = world(path)
+    if through_road:
+        require_paths(entities.values(), ((x, 27, 3) for x in range(19, 29)))
+    building, = (e for e in entities.values() if e["Template"] == "Wildfire.MistTower.Folktails")
+    water = stock(building, "Wildfire.MistWater").get("Water", 0)
+    tower = building["Components"]
+    return water, tower["Wildfire.MistTower"]["Droplets"], tower["Wildfire.MistTower"]["Reserve"]
+
+
+def heat_window(rows, protected):
+    require(len(rows) == HEAT_READINGS, "Incomplete heat exposure window")
+    starts = [] if protected else [2, 8, 14]
+    previous = 0
+    for i, row in enumerate(rows):
+        expected_water = 3 - sum(start <= i for start in starts)
+        cloud = int(row["state"])
+        sprayed = check_cloud(previous, cloud, row["staffed"] == "True")
+        require(int(row["water"]) == expected_water and sprayed == (i in starts),
+                "Unexpected spray timing or water debit")
+        previous = cloud
+        require(int(row["reserve"]) == (200 if protected else 40), "Wrong reserve during heat pulses")
+        if i <= 14:
+            require(row["staffed"] == "True", "Unstaffed during the three pulses")
+    peaks = [int(row["peak"]) for row in rows[1:]]
+    require(all(peaks[i] >= 4 for i in (0, 6, 12)), "Missed a pulse at the tower threshold")
+    return dict(spent=len(starts), heat=sum(int(r["heat"]) for r in rows[1:]),
+                peak=max(peaks), hot=sum(v >= 4 for v in peaks), wet=sum(int(r["wet"]) for r in rows[1:]))
+
+
+def check_pickup(rows):
+    # Up to, but excluding, the first sample with the four water on board.
+    reserved = False
+    for i, row in enumerate(rows):
+        require(row["cargo"] == "0", "Loaded before the carrying checkpoint")
+        if i >= HEAT_READINGS:
+            require((row["water"], row["state"], row["reserve"]) == ("0", "0", "40"),
+                    "Empty tower changed before pickup")
+        if row["reserved"] == "4":
+            require(row["water"] == "0", "Four water would overflow the tower")
+            reserved = True
+        else:
+            require(not reserved and row["reserved"] == "0", "Lost refill reservation before pickup")
+
+
+def check_street(row, cells):
+    strip = [cells[slot + height] for slot in STREET for height in (0, AREA)]
+    heat = [(word >> 4) & 15 for word in strip]
+    wet = sum((word >> 10) & 3 for word in strip)
+    require((sum(heat), max(heat), wet) == tuple(int(row[k]) for k in ("heat", "peak", "wet")),
+            "Saved street heat or wetness differs from the refill reading")
+
+
+def confirm_delivery(rows, resumed):
+    # While raising the reserve, the existing trip may finish but the
+    # operator cannot spend the load until the player releases it.
+    filled = next((i for i, r in enumerate(rows) if r["water"] == "4"), None)
+    require(filled is not None and 0 < filled <= len(rows) - 8, "Missing loaded return or reserve interval")
+    for row in rows[:filled]:
+        require(row["state"] == "0", "Spray during the loaded return")
+        require((row["cargo"], row["reserved"], row["water"]) == ("4", "4", "0"), "Water lost in transit")
+    for row in rows[filled:]:
+        require(row["cargo"] == row["reserved"] == "0", "Duplicate delivery")
+    require(all(r["water"] == "4" and r["state"] == "0" for r in rows[filled:-1]), "Premature spray")
+    # The observer records before moving the slider. The carrying save
+    # includes the new reserve, while the departure sample still shows 40.
+    for i, row in enumerate(rows):
+        raised = (resumed or i > 0) and i <= filled + 5
+        require(row["reserve"] == ("200" if raised else "40"), "Missing reserve transition")
+    require(int(rows[filled + 1]["peak"]) >= 4 and int(rows[-2]["peak"]) >= 4, "Missing heat challenge")
+    require(rows[-1]["water"] == "3" and check_cloud(0, int(rows[-1]["state"]), rows[-1]["staffed"] == "True"),
+            "Wrong first spray")
+    return filled
+
+
+def refill_worker(path, loaded):
+    _, entities = world(path)
+    tower, = (e for e in entities.values() if e["Template"] == "Wildfire.MistTower.Folktails")
+    worker, = (e for e in entities.values() if e["Components"].get("Worker", {}).get("Workplace") == tower["Id"])
+    c = worker["Components"]
+    target = tower["Id"] + ":Wildfire.MistWater"
+    reservations = [e["Id"] for e in entities.values() if
+                    e["Components"].get("GoodReserver", {}).get("CapacityReservation", {}).get("Inventory") == target]
+    require(reservations == ([worker["Id"]] if loaded else []), "Unexpected tower capacity reservations")
+    if loaded:
+        goods = c["GoodCarrier"]["CarriedGood"]["GoodAmount"]
+        require(goods == {"Good": "Water", "Amount": 4} == c["GoodReserver"]["CapacityReservation"]["GoodAmount"],
+                "Wrong cargo or destination amount")
+    else:
+        require("GoodCarrier" not in c, "Operator still carrying after delivery")
+    return tower["Id"], worker["Id"]
+
+
+def return_trip(rows, smoke):
+    require([int(r["return"]) for r in rows] == list(range(41)), "Missing return samples")
+    require([int(r["tick"]) for r in rows] == list(range(41)), "Skipped field during return")
+    filled = next((i for i, r in enumerate(rows) if r["water"] == "4"), None)
+    require(filled is not None and filled > 0 and rows[-1]["staffed"] == "True", "Operator did not finish the trip")
+    for i, r in enumerate(rows):
+        require(r["safe"] in ("True", "False"), "Missing operator safety reading")
+        state = int(r["cargo"]), int(r["held"]), int(r["water"])
+        require(state == ((4, 4, 0) if i < filled else (0, 0, 4)), "Return cargo or reservation mismatch")
+    plume = [int(r["smoke"]) for r in rows]
+    require(all(value >= 0 for value in plume), "Invalid smoke reading")
+    if smoke:
+        require(plume[0] == 0 and any(plume[1:filled]), "Missing plume before delivery")
+    else:
+        require(not any(plume), "Unexpected smoke in control")
+    result = dict(delivered=filled, unsafe=sum(r["safe"] == "False" for r in rows[:filled]), peak=max(plume))
+    if not any("tainted" in row or "sources" in row for row in rows):
+        return result  # Original crossing recordings measured only total smoke.
+
+    require(all("tainted" in row and "sources" in row for row in rows), "Incomplete crossing readings")
+    # One of the six head-height cells is solid in this saved street.
+    expected = [5 if smoke and i < 10 else 0 for i in range(len(rows))]
+    require([int(row["sources"]) for row in rows] == expected, "Wrong smoke inputs over the crossing")
+    tainted = [int(row["tainted"]) for row in rows]
+    require(all(0 <= amount <= total for amount, total in zip(tainted, plume)), "Invalid contaminated smoke reading")
+    if smoke:
+        require(any(tainted[1:filled]), "No contaminated smoke over the crossing before delivery")
+    return dict(result, taintedPeak=max(tainted))
+
+
+def audit_return(trial, source, mode, log):
+    require(digest(source) == digest(trial / "copy" / (trial.name + ".timber")), "Changed starting save")
+    end = trial / "final.timber"
+    require(tower_state(source) == (0, 0, 200) and tower_state(end) == (4, 0, 200), "Tower stock or reserve changed")
+    require(refill_worker(source, True) == refill_worker(end, False), "Different operator or tower")
+    start = Reading(source).tick
+    require(Reading(end).tick == start + 40, "Wrong final fire step")
+    require([tick for _, tick in player_steps(trial)] == list(range(start + 1, start + 41)), "Missing fire step")
+    rows = [dict(item.split("=") for item in line.split()[1:]) for line in log.splitlines()
+            if line.startswith("MIST return=")]
+    return return_trip(rows, mode == "return-smoke")
+
+
+def audit_refill(trial, source, mode, log):
+    rows = [dict(item.split("=") for item in line.split()[1:]) for line in log.splitlines()
+            if line.startswith("MIST refill=")]
+    require(rows and [int(row["refill"]) for row in rows] == list(range(1, len(rows) + 1)), "Missing refill samples")
+    ticks = [tick for _, tick in player_steps(trial)]
+    opening = Reading(source).tick
+    require(ticks == list(range(opening + 1, opening + len(rows))), "Missing or repeated fire step")
+    require(digest(source) == digest(trial / "copy" / (trial.name + ".timber")), "Changed starting save")
+
+    def checkpoint(path, index):
+        saved = Reading(path)
+        require(saved.tick == opening + index, f"Wrong fire tick in {path.name}")
+        check_street(rows[index], saved.cells)
+
+    if mode == "carry":
+        require(tower_state(source) == (0, 0, 200), "Unexpected carrying save")
+        worker = refill_worker(source, True)
+        result = {}
+        loaded = trial / "restored.timber"
+    else:
+        require(tower_state(source) == (3, 0, 40), "Wrong opening reserve")
+        worker = refill_worker(source, False)
+        result = heat_window(rows[:HEAT_READINGS], mode == "hold")
+        if mode == "hold":
+            require(len(rows) == HEAT_READINGS and tower_state(trial / "held.timber") == (3, 0, 200), "Spent protected water")
+            check_pickup(rows)
+            checkpoint(trial / "held.timber", len(rows) - 1)
+            return result
+        loaded = trial / "carrying.timber"
+    require(tower_state(loaded) == (0, 0, 200) and refill_worker(loaded, True) == worker, "Wrong refill trip")
+    saved = Reading(loaded)
+    start = saved.tick - opening
+    require(0 <= start < len(rows) and (start == 0) == (mode == "carry"), "Wrong carrying checkpoint tick")
+    check_street(rows[start], saved.cells)
+    check_pickup(rows[:start])
+    filled = confirm_delivery(rows[start:], mode == "carry")
+    for name, index in (("full", start + filled), ("spray", len(rows) - 1)):
+        path = trial / (name + ".timber")
+        checkpoint(path, index)
+        row = rows[index]
+        require(tower_state(path) == tuple(int(row[k]) for k in ("water", "state", "reserve")),
+                "Wrong tank or droplets after delivery")
+        require(refill_worker(path, False) == worker, "Tower or operator changed during refill")
+    return dict(result, returnSteps=filled)

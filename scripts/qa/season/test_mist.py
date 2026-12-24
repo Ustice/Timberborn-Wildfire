@@ -1,7 +1,7 @@
 from unittest import TestCase
 
-from mist import (confirm_delivery, hauling_legs, heat_window, passages,
-                  recall_trip, repeated, return_trip, shift_response, warning_window, west_bank_job)
+from mist import hauling_legs, passages, recall_trip, repeated, shift_response, warning_window, west_bank_job
+from mist_refill import check_pickup, check_street, confirm_delivery, heat_window, return_trip
 from traffic import require_paths
 
 
@@ -76,21 +76,44 @@ class MistTest(TestCase):
         for n, pulse in enumerate((1, 7, 13)):
             rows[pulse].update(heat="5", peak="5")
             for i, row in enumerate(rows[pulse + 1:pulse + 7]):
-                row.update(water=str(2 - n), state=str(max(0, 2 - i) << 12))
+                row.update(water=str(2 - n), state=str((10922, 6826)[i] if i < 2 else 0))
         self.assertEqual(heat_window(rows, False), dict(spent=3, peak=5, hot=3, wet=18, heat=15))
+        for i, bad in [(2, "8192"), (3, "4096"), (4, "1")]:
+            with self.subTest(i=i), self.assertRaises(ValueError):
+                heat_window(rows[:i] + [dict(rows[i], state=bad)] + rows[i+1:], False)
         rows[14]["water"] = "1"
         with self.assertRaisesRegex(ValueError, "debit"):
             heat_window(rows, False)
 
     def test_a_returning_operator_must_keep_the_load_and_wait_for_the_reserve(self):
-        trip = dict(water="0", reserved="4", cargo="4", reserve="200", peak="0", state="0")
+        trip = dict(water="0", reserved="4", cargo="4", reserve="200", peak="0", state="0", staffed="True")
         full = dict(trip, water="4", reserved="0", cargo="0")
         rows = [trip, trip.copy(), full, dict(full, peak="5"), full, full, full, full,
-                dict(full, reserve="40", peak="5"), dict(full, reserve="40", water="3", state="8192")]
+                dict(full, reserve="40", peak="5"), dict(full, reserve="40", water="3", state="10922")]
         self.assertEqual(confirm_delivery(rows, resumed=True), 2)
-        for i, bad in [(1, dict(cargo="0")), (2, dict(reserved="4")), (4, dict(water="3"))]:
+        for i, bad in [(1, dict(cargo="0")), (2, dict(reserved="4")), (4, dict(water="3")),
+                       (1, dict(state="10922")), (9, dict(staffed="False")), (9, dict(state="8192"))]:
             with self.subTest(i=i), self.assertRaises(ValueError):
                 confirm_delivery(rows[:i] + [dict(rows[i], **bad)] + rows[i+1:], resumed=True)
+
+    def test_empty_tower_keeps_the_reservation_until_pickup(self):
+        idle = dict(water="0", state="0", reserve="40", reserved="0", cargo="0")
+        held = dict(idle, reserved="4")
+        rows = [idle] * 19 + [held, held]
+        check_pickup(rows)
+        for bad in [dict(water="4"), dict(reserved="0"), dict(cargo="4"), dict(state="10922")]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                check_pickup(rows[:-1] + [held | bad])
+
+    def test_refill_heat_and_wetness_include_both_ends_and_heights(self):
+        cells = [0] * (50 * 50 * 5)
+        cells[28 + 50 * (27 + 50 * 3)] = (2 << 4) | (3 << 10)
+        cells[23 + 50 * (27 + 50 * 4)] = (5 << 4) | (1 << 10)
+        row = dict(heat="7", peak="5", wet="4")
+        check_street(row, cells)
+        for key in row:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                check_street(row | {key: "0"}, cells)
 
     def test_hauling_requires_both_ends_and_a_carrier_on_the_street(self):
         west, east = "22,27,3", "29,26,3"

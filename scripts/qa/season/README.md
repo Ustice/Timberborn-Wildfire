@@ -1844,7 +1844,10 @@ sum of heat and wetness across the foot and head cells.
 Run `mist.ts <refill-trial> carry` to reload the operator in transit with
 four water. The observer raises the reserve after pickup and lowers it
 after another heat pulse. The audit checks the actual worker and native
-reservation in the saves. Compare the number of fire steps until the
+reservation in the saves. It follows each spray’s six droplet counters,
+checks that the empty tank stays empty until delivery, and compares
+heat, peak heat and wetness at both heights on the six street tiles
+with each checkpoint. Compare the number of fire steps until the
 tank refills with the uninterrupted trip. A different return time alone
 doesn’t mean the load was lost.
 
@@ -2161,7 +2164,10 @@ warehouse fire and wiring in place. To recheck the archived pair, run
 The comparison requires a burning warehouse, an active sensor and a
 partly powered fan with a nonzero fraction saved. It checks every air
 cell along the fan, the street and bend hazards, the fire, sensor,
-power and credit on every remaining step. The clock, wind, final fields,
+power and credit on every remaining step. At samples 8 and 30 the audit
+also reads the saved warehouse fire and plume, recalculates risk at
+each crossing and outlet tile, and checks the heat and smoke counts
+against the observer. The clock, wind, final fields,
 wheel crew, deliveries and production must agree. Both branches start
 from the same identities. The final `OWNED` records must match exactly,
 including material bindings, pending inputs and consequence history.
