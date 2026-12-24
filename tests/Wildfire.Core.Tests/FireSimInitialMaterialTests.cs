@@ -108,6 +108,7 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     [InlineData("solid")]
     [InlineData("contamination")]
     [InlineData("river")]
+    [InlineData("ash")]
     [InlineData("heat")]
     [InlineData("queued")]
     [InlineData("paid")]
@@ -121,6 +122,11 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         if (reason == "solid") source.Cells[1] = (ushort)FireSimBaselineDefinition.SolidTerrain.PackedMaterial;
         if (reason == "contamination") source.CompanionFields[1] =
             (WildfireMaterialFieldState.Empty with { SoilContamination = 1 }).Pack();
+        if (reason == "ash")
+        {
+            source.CompanionFields[1] = FireSimBaselineDefinition.OpenSoil.CompanionMaterial;
+            source.TransportFields[1] = new WildfireTransportFieldState(0, 0, 0, 1, 0, false).Pack();
+        }
         if (reason == "river") source.CompanionFields[1] = FireSimBaselineDefinition.Badwater.CompanionMaterial;
         if (reason == "heat") source.Cells[1] = PackedCell.SetHeat(0, 1);
         var step = new FireSimStepCoordinator(source, 2);

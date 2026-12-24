@@ -52,9 +52,8 @@ public static class FireSimRest
         return expected;
     }
 
-    // Material transfers never introduce heat or burning. Changing a supporting
-    // material can dislodge ash in the same cell or immediately above, so leave
-    // those cases to transport even when the rest of the world is cold.
+    // Only called on a stationary field. A harvest can reveal soil beneath
+    // a deposit, and planting can cover it again without displacing the ash.
     public static bool PreservesAsh(FireSimSnapshot stationary, FireSimMaterialHandoffBatch batch)
     {
         int layer = stationary.Grid.Width * stationary.Grid.Height;
@@ -62,8 +61,12 @@ public static class FireSimRest
         foreach (var request in batch.Requests)
         {
             int i = request.CellIndex;
-            if ((uint)i >= (uint)air.Length || air[i] != 0 || i < air.Length - layer && air[i + layer] != 0)
-                return false;
+            // A change below any deposit wakes transport. This also guarantees
+            // the lower neighbor used by SupportsAsh is unchanged by this batch.
+            if ((uint)i >= (uint)air.Length || i < air.Length - layer && air[i + layer] != 0) return false;
+            if (air[i] == 0) continue;
+            if (request.Mode is not (FireSimMaterialHandoffMode.Baseline or FireSimMaterialHandoffMode.Fresh) ||
+                !SupportsAsh(stationary, i, (ushort)request.PackedMaterial, request.CompanionMaterial)) return false;
         }
         return true;
     }
@@ -88,15 +91,16 @@ public static class FireSimRest
             // bit or noncanonical packing all require a real transport step.
             var field = WildfireTransportFieldState.Unpack(air);
             if (field.Ash == 0 || field.Steam != 0 || field.Smoke != 0 || field.Source ||
-                field.Pack() != air || !Landed(state, i)) return false;
+                field.Pack() != air || !SupportsAsh(state, i, cell, state.CompanionFields[i])) return false;
         }
         return true;
     }
 
-    private static bool Landed(FireSimSnapshot state, int i)
+    // Mirrors IsAshLandingSurfaceForCell in FireSim.compute.
+    private static bool SupportsAsh(FireSimSnapshot state, int i, ushort cell, uint companion)
     {
-        if (PackedCell.Terrain(state.Cells[i]) != 0) return true;
-        var material = WildfireMaterialFieldState.Unpack(state.CompanionFields[i]).MaterialClass;
+        if (PackedCell.Terrain(cell) != 0) return true;
+        var material = WildfireMaterialFieldState.Unpack(companion).MaterialClass;
         if (material == WildfireMaterialClass.Terrain) return true;
         if (material is < WildfireMaterialClass.Vegetation or > WildfireMaterialClass.Infrastructure) return false;
         int below = i - state.Grid.Width * state.Grid.Height;

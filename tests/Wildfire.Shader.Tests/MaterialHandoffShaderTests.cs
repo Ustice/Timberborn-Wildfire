@@ -43,6 +43,37 @@ public sealed class MaterialHandoffShaderTests
         [FireSimMaterialHandoffRequest.Fresh(0, A0, B0, Definition(9)), FireSimMaterialHandoffRequest.Fresh(1, A1, B1, Definition(9))]);
 
     [UnityShaderFact]
+    public void FullStepKeepsCleanAndTaintedAshAcrossHarvestAndPlanting()
+    {
+        var crop = new FireSimMaterialDefinition(WildfireMaterialClass.Crop, 3,
+            WildfireAshQuality.Fertile, WildfireContaminationBehavior.None, 3, 1, 0);
+        var soil = FireSimBaselineDefinition.OpenSoil;
+        var batch = new FireSimMaterialHandoffBatch(1, [
+            FireSimMaterialHandoffRequest.SetBaseline(0, A0, soil),
+            FireSimMaterialHandoffRequest.Fresh(1, default, B0, crop)]);
+        var wet = PackedCell.SetWater(0, 2);
+        var planted = PackedCell.SetWater((ushort)crop.PackedMaterial, 2);
+        var clean = new WildfireTransportFieldState(0, 0, 0, 1, 0, false);
+        var fixture = Fixture("cold-plots-with-ash", batch) with
+        {
+            InitialCells = [planted, wet],
+            InitialAtmosphericFields = [clean.Pack(), (clean with { Ash = 3, AshContamination = 7 }).Pack()],
+            CompanionFields = [crop.CompanionMaterial, soil.CompanionMaterial],
+            InitialTargetIds = [1, 0],
+            InitialSlotIds = [11, 0],
+        };
+
+        var capture = Capture(fixture);
+        Assert.True(Receipt(capture, batch).Accepted);
+        Assert.Empty(Assert.Single(capture.Ticks).Deltas);
+        Assert.Equal(fixture.InitialAtmosphericFields, capture.FinalAtmosphericFields);
+        Assert.Equal(new ushort[] { wet, planted }, capture.FinalPackedCells);
+        Assert.Equal(new[] { soil.CompanionMaterial, crop.CompanionMaterial }, capture.FinalCompanionFields);
+        Assert.Equal(new uint[] { 0, 2 }, capture.FinalTargetIds);
+        Assert.Equal(new uint[] { 0, 21 }, capture.FinalSlotIds);
+    }
+
+    [UnityShaderFact]
     public void FreshDifferentSlotsOfSameTargetAreAcceptedWithoutResettingOutgoingHistory()
     {
         var batch = new FireSimMaterialHandoffBatch(1,

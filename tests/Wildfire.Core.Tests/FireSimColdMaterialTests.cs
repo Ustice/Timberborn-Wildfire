@@ -197,7 +197,7 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    public void MaterialUnderLandedAshAlwaysWakesTransport(int ashIndex)
+    public void FloodingTheDepositOrChangingTheCellBelowItWakesTransport(int ashIndex)
     {
         var source = Quiet() with { Grid = new(1, 1, 2) };
         source.CompanionFields[1] = (uint)WildfireMaterialClass.Tree;
