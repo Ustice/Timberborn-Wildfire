@@ -34,6 +34,17 @@ public static class PackedCell
 
     public static bool HasBurningFuel(ushort cell) => (cell & BurningLevelMask) != 0 && (cell & FuelMask) != 0;
 
+    // Even a spent flame with no remaining fuel requires a simulation step.
+    internal static bool HasHeatOrFlame(ReadOnlySpan<ushort> cells)
+    {
+        const ushort active = HeatMask | BurningLevelMask;
+        var words = System.Runtime.InteropServices.MemoryMarshal.Cast<ushort, ulong>(cells);
+        if (PackedFieldScan.Find(words, 0, active * PackedFieldScan.FourCells) < words.Length) return true;
+        for (int i = words.Length * 4; i < cells.Length; i++)
+            if ((cells[i] & active) != 0) return true;
+        return false;
+    }
+
     /// <summary>Next flame with fuel in grid order, or -1 when none remain.</summary>
     public static int FindBurningFuel(IReadOnlyList<ushort> cells, int start = 0)
     {

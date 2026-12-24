@@ -32,9 +32,10 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.Throws<NotSupportedException>(() => ((IList<ushort>)burning)[0] = 0);
     }
 
-    private static FireSimSnapshot LargeQuietField()
+    private static FireSimSnapshot LargeQuietField() => QuietField(new(257, 257, 1));
+
+    private static FireSimSnapshot QuietField(FireGrid grid)
     {
-        var grid = new FireGrid(257, 257, 1);
         int count = grid.CellCount;
         return Quiet() with
         {
@@ -310,6 +311,59 @@ public sealed partial class FireSimSnapshotCoordinatorTests
             Assert.Equal(bit is < 4 or (>= 8 and < 13), FireSimRest.IsStationary(source));
             source.Cells[1] = 0;
         }
+    }
+
+    [Fact]
+    public void RestChecksEveryLaneAndPartialBlockOfBothPlanes()
+    {
+        uint landed = new WildfireTransportFieldState(0, 0, 0, 2, 7, false).Pack();
+        for (int length = 96; length < 160; length++)
+        {
+            var source = QuietField(new(length, 1, 1));
+            Array.Fill(source.Cells, PackedCell.Pack(15, 0, 3, 3, 1, 0));
+            for (int i = 0; i < length; i++)
+            {
+                ushort cold = source.Cells[i];
+                source.Cells[i] = PackedCell.SetHeat(cold, 1);
+                Assert.False(FireSimRest.IsStationary(source));
+                source.Cells[i] = PackedCell.SetBurningLevel(PackedCell.SetFuel(cold, 0), 1);
+                Assert.False(FireSimRest.IsStationary(source));
+                source.Cells[i] = cold;
+
+                // A valid deposit in one half of a pair cannot hide its neighbor.
+                if (i % 2 == 1) source.TransportFields[i - 1] = landed;
+                source.TransportFields[i] = landed;
+                Assert.True(FireSimRest.IsStationary(source));
+                source.TransportFields[i] |= 1u << 31;
+                Assert.False(FireSimRest.IsStationary(source));
+                source.TransportFields[i] = 1;
+                Assert.False(FireSimRest.IsStationary(source));
+                source.TransportFields[i] = 0;
+                if (i % 2 == 1) source.TransportFields[i - 1] = 0;
+            }
+        }
+    }
+
+    [Fact]
+    public void LandedAshAtBatchBoundariesStillUsesTheOriginalCellAndItsSupport()
+    {
+        // One layer is a cell shorter than the scan batch.
+        var source = QuietField(new(129, 127, 5));
+        int layer = source.Grid.Width * source.Grid.Height;
+        foreach (int i in new[] { layer, layer + 1, layer + 2, source.Cells.Length - 1 })
+        {
+            source.TransportFields[i] = new WildfireTransportFieldState(0, 0, 0, 1, 0, false).Pack();
+            Assert.False(FireSimRest.IsStationary(source));
+            source.CompanionFields[i] = (uint)WildfireMaterialClass.Tree;
+            Assert.True(FireSimRest.IsStationary(source));
+            source.CompanionFields[i - layer] = (uint)WildfireMaterialClass.Tree;
+            Assert.False(FireSimRest.IsStationary(source));
+            source.CompanionFields[i - layer] = 0;
+            source.TransportFields[i] = 0;
+            source.CompanionFields[i] = 0;
+        }
+        source.Cells[^1] = PackedCell.SetHeat(0, 1);
+        Assert.False(FireSimRest.IsStationary(source));
     }
 
     [Fact]

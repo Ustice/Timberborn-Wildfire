@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace Wildfire.Core;
 
 /// <summary>Opt in only when a cold, stationary field is a fixed point of the backend.
@@ -81,19 +83,40 @@ public static class FireSimRest
         if (state.PendingChanges.Length != 0 || ignition <= 3 ||
             state.Parameters.FireWaterIgnitionPenalty > (uint.MaxValue - ignition) / 3) return false;
 
-        for (int i = 0; i < state.Cells.Length; i++)
+        // Check nearby heat and air together so a plume near the start can
+        // still wake a large field without reading the entire fire plane.
+        const int batchSize = 16 * 1024;
+        for (int start = 0; start < state.Cells.Length;)
         {
-            ushort cell = state.Cells[i];
-            if (PackedCell.Heat(cell) != 0 || PackedCell.BurningLevel(cell) != 0) return false;
-            uint air = state.TransportFields[i];
-            if (air == 0) continue;
-            // Stationary ash may be contaminated. Smoke, steam, a lingering source
-            // bit or noncanonical packing all require a real transport step.
-            var field = WildfireTransportFieldState.Unpack(air);
-            if (field.Ash == 0 || field.Steam != 0 || field.Smoke != 0 || field.Source ||
-                field.Pack() != air || !SupportsAsh(state, i, cell, state.CompanionFields[i])) return false;
+            int count = Math.Min(batchSize, state.Cells.Length - start);
+            if (PackedCell.HasHeatOrFlame(state.Cells.AsSpan(start, count)) ||
+                !HasOnlyLandedAsh(state, start, count)) return false;
+            start += count;
         }
         return true;
+    }
+
+    private static bool HasOnlyLandedAsh(FireSimSnapshot state, int start, int count)
+    {
+        // Skip only empty transport words. Each nonzero cell still needs its
+        // own canonical packing and support check, including contaminated ash.
+        var pairs = MemoryMarshal.Cast<uint, ulong>(state.TransportFields.AsSpan(start, count));
+        for (int pair = PackedFieldScan.Find(pairs, 0, ulong.MaxValue); pair < pairs.Length;
+             pair = PackedFieldScan.Find(pairs, pair + 1, ulong.MaxValue))
+        {
+            int i = start + pair * 2;
+            if (!EmptyOrLandedAsh(state, i) || !EmptyOrLandedAsh(state, i + 1)) return false;
+        }
+        return count % 2 == 0 || EmptyOrLandedAsh(state, start + count - 1);
+    }
+
+    private static bool EmptyOrLandedAsh(FireSimSnapshot state, int i)
+    {
+        uint air = state.TransportFields[i];
+        if (air == 0) return true;
+        var field = WildfireTransportFieldState.Unpack(air);
+        return field.Ash != 0 && field.Steam == 0 && field.Smoke == 0 && !field.Source &&
+            field.Pack() == air && SupportsAsh(state, i, state.Cells[i], state.CompanionFields[i]);
     }
 
     // Mirrors IsAshLandingSurfaceForCell in FireSim.compute.
