@@ -1,13 +1,11 @@
 using Wildfire.Core;
 using Wildfire.Timberborn.Simulation;
-using System.Diagnostics;
 
 namespace Wildfire.Timberborn.Persistence;
 
 public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     where TSimulator : class, IGpuFireSimulator, IFireSimSnapshotSimulator, IDisposable
 {
-    internal string LastLifecycleProfile { get; private set; } = "planning=unmeasured";
     private NativeLayout? _nativeLayout;
     private readonly TimberbornDesiredMaterialReconciliation _materials = new();
     private readonly TimberbornDamageReadings _damageReadings = new();
@@ -20,34 +18,33 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         NativeLifecycleReader capture,
         EnvironmentInputs? inputs = null, CompletedHomeRepair? repair = null)
     {
-        long started = Stopwatch.GetTimestamp();
-        int collections = GC.CollectionCount(0);
+#if WILDFIRE_STEP_MESSAGES
+        var trace = new LifecycleTrace(this);
+#else
+        const LifecycleTrace? trace = null;
+#endif
         // The compute runtime can exclude field writes throughout planning. Save
         // operations and external simulators retain the independent final read.
         if (inputs is not null && Simulator is IPlanningSnapshotSource source)
             return source.WithPlanningSnapshot(snapshot =>
-                PlanNativeLifecycle(snapshot, capture, inputs, started, collections, guarded: true, repair));
+                PlanNativeLifecycle(snapshot, capture, inputs, trace, guarded: true, repair));
         return PlanNativeLifecycle(FireSimSnapshotValidation.CaptureIndependent(Simulator),
-            capture, inputs, started, collections, guarded: false, repair);
+            capture, inputs, trace, guarded: false, repair);
     }
 
     private PreparedWorld PlanNativeLifecycle(FireSimSnapshot simulation,
         NativeLifecycleReader capture,
-        EnvironmentInputs? inputs, long started, int collections, bool guarded, CompletedHomeRepair? repair)
+        EnvironmentInputs? inputs, LifecycleTrace? trace, bool guarded, CompletedHomeRepair? repair)
     {
-#if WILDFIRE_SLICE_REGISTRY
-        int ready = Registry.PreparedRows;
-        int rows = Registry.SourceRows;
-#endif
         MarkStage("simulation");
-        long simulationAt = Stopwatch.GetTimestamp();
+        trace?.EndSnapshot();
         var previous = Consumer.CopyHistoryForLifecycleDuringCapture();
         MarkStage("history");
-        long historyAt = Stopwatch.GetTimestamp();
+        trace?.EndHistory();
         var previousDamage = _damageReadings.Capture(Damage);
         var bindings = Registry.CaptureBindings();
         MarkStage("bindings");
-        long bindingsAt = Stopwatch.GetTimestamp();
+        trace?.EndBindings();
         // Borrow only the static index validated for this exact history and registry.
         // Damage, known slots and native presence must still agree on every step.
         var association = _nativeLayout?.World.Association;
@@ -61,7 +58,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         previous.ValidateAssociation(simulation, bindings, independent);
 #endif
         MarkStage("association");
-        long savedAt = Stopwatch.GetTimestamp();
+        trace?.EndAssociation(reusedHistory);
         var compute = Simulator as TimberbornComputeFireSimulator;
         var nativePlan = guarded && compute is not null &&
             _effects.Bodies is TimberbornOwnedBodyLiveness;
@@ -77,7 +74,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var read = capture(simulation.Grid, association.Ids, preview) ?? throw new InvalidOperationException("No complete native lifecycle read returned.");
         var observation = read.Observation;
         MarkStage("capture");
-        long capturedAt = Stopwatch.GetTimestamp();
+        trace?.EndCapture();
         var updates = new MaterialLayoutUpdates();
         var change = CompareNativeLayout(observation.Current, association, previousDamage, updates);
         bool reuse = change == MaterialLayoutChange.None;
@@ -85,15 +82,12 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             observation.Current.RequireSupportedCurrentWorld(prior);
         var membership = reuse ? null : TimberbornOwnedMembershipPlan.Build(previous, previousDamage, observation);
         MarkStage("membership");
-        long membershipAt = Stopwatch.GetTimestamp();
+        trace?.EndMembership(change);
         var sequence = compute?.PlanningSequence;
         var field = reuse
             ? _nativeLayout!.MatchField(association, simulation, sequence, guarded ? compute?.BaselineScan : null)
             : FieldMatch.None;
         var finishMatched = nativePlan ? read.FinishPurePlan : null;
-#if WILDFIRE_DAMAGE_WORKER
-        _damageDuration = _damageOverlap = 0;
-#endif
         var local = LocalMaterialPlan.None;
         var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates, association,
             field != FieldMatch.None, out local) :
@@ -115,7 +109,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             repair.Plan(simulation, prepared.Registry, prepared.Damage) is { } rebuild)
             prepared = prepared with { Handoff = rebuild };
         MarkStage("plan");
-        long plannedAt = Stopwatch.GetTimestamp();
+        trace?.EndPlan(field, local, compared);
         // After a guarded read, rebuilding the registry and preparing its material
         // handoff are still just plans. The only native adapter queried by consumer
         // staging is body liveness. Restrict that lookup to the sealed registry reader.
@@ -132,7 +126,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         else
             (finishMatched ?? read.ValidateUnchanged)();
         MarkStage("reread");
-        long rereadAt = Stopwatch.GetTimestamp();
+        trace?.EndReread();
         if (!guarded)
         {
             if (Simulator is IFireSimSnapshotInspector inspector) inspector.RequireUnchanged(simulation);
@@ -157,24 +151,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         // A later read still needs proof the GPU applied exactly this transition.
         if (sequence is not null && prepared.Handoff is { } batch && compute is not null)
             compute.BaselineScan.ExpectHandoff(sequence, prepared.Registry, batch);
-        if (TimberbornStepLog.Enabled)
-        {
-            bool stationary = field == FieldMatch.Stationary && !updates.Any;
-            bool scanned = field == FieldMatch.Scanned && !updates.Any;
-            double ms = 1000d / Stopwatch.Frequency;
-            LastLifecycleProfile = FormattableString.Invariant($"history_reused={reusedHistory} stationary_reconciled={stationary} scanned_reconciled={scanned} tree_growth_planned={local == LocalMaterialPlan.Growth} building_slots_kept={local == LocalMaterialPlan.Stock} layout_reused={reuse} layout_change={change} refreshed_buildings={(reuse ? updates.Buildings : 0)} refreshed_baseline={reuse && updates.RefreshBaseline} layout_compared={compared} refreshed_plants={(reuse ? updates.Plants : 0)} refreshed_piles={(reuse ? updates.Piles : 0)} gc_collections={GC.CollectionCount(0) - collections} snapshot_ms={(savedAt - started) * ms:F3} gpu_snapshot_ms={(simulationAt - started) * ms:F3} history_ms={(historyAt - simulationAt) * ms:F3} bindings_ms={(bindingsAt - historyAt) * ms:F3} association_ms={(savedAt - bindingsAt) * ms:F3} capture_ms={(capturedAt - savedAt) * ms:F3} membership_ms={(membershipAt - capturedAt) * ms:F3} plan_ms={(plannedAt - membershipAt) * ms:F3} reread_ms={(rereadAt - plannedAt) * ms:F3} verify_ms={(Stopwatch.GetTimestamp() - rereadAt) * ms:F3} baseline_reused={ReferenceEquals(Registry.Baseline, prepared.Registry.Baseline)} damage_map_reused={ReferenceEquals(Damage.TargetKeyByCellIndex, prepared.Damage.TargetKeyByCellIndex)}");
-#if WILDFIRE_STAGE_TRACE || WILDFIRE_VERIFY_PROJECTION
-            LastLifecycleProfile += MaterialProfile(simulation, prepared.Handoff, stationary);
-#endif
-#if WILDFIRE_SLICE_REGISTRY
-            if (compute is not null)
-                LastLifecycleProfile += $" fuel_ready={ready} fuel_rows={rows} fuel_replaced={!ReferenceEquals(Registry.DesiredCells, prepared.Registry.DesiredCells)}" +
-                    compute.TakeSliceProfile();
-#endif
-#if WILDFIRE_DAMAGE_WORKER
-            LastLifecycleProfile += FormattableString.Invariant($" worker_ms={_damageDuration * ms:F3} overlap_ms={_damageOverlap * ms:F3}");
-#endif
-        }
+        trace?.Publish(simulation, prepared, updates);
         // Keep transient soil inputs out of the reusable layout and save-only plans.
         return nativePlan && inputs is { } step && environment.SoilChanges(simulation, step) is { } soil
             ? prepared with { SoilChanges = soil } : prepared;

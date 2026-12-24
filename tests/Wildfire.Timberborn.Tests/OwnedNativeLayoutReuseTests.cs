@@ -13,6 +13,34 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void OnlyFinishedPlansPublishLifecycleTimings()
+    {
+        using var f = new Fixture();
+        f.LifecycleStep();
+        var first = f.Session.LastLifecycleProfile;
+        f.AfterCapture = () => throw new IOException("native read failed");
+        Assert.Throws<IOException>(() => f.LifecycleStep());
+        Assert.Equal(first, f.Session.LastLifecycleProfile);
+
+        f.AfterCapture = null;
+        Assert.Equal(2u, f.LifecycleStep()!.Value.Step.Tick);
+        var profile = f.Session.LastLifecycleProfile;
+        if (!TimberbornStepLog.Enabled)
+        {
+            Assert.Equal("planning=unmeasured", profile);
+            return;
+        }
+
+        var fields = profile.Split(' ').Select(pair => pair.Split('=')).ToDictionary(pair => pair[0], pair => pair[1]);
+        Assert.Equal("None", fields["layout_change"]);
+        double Time(string key) => double.Parse(fields[key + "_ms"], System.Globalization.CultureInfo.InvariantCulture);
+        double parts = Time("gpu_snapshot") + Time("history") + Time("bindings") + Time("association");
+        Assert.InRange(Math.Abs(Time("snapshot") - parts), 0, .003); // Five rounded millisecond values.
+        foreach (string key in new[] { "capture", "membership", "plan", "reread", "verify" })
+            Assert.True(Time(key) >= 0);
+    }
+
+    [Fact]
     public void RetainedMaterialStillNeedsLiveSupportAfterDeathEvenIfTheWorldIsShared()
     {
         var initial = ObserveBodies([Tree(A, 3)]).CurrentWorld;

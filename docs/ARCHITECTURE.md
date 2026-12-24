@@ -431,6 +431,8 @@ The [frame recorder](../src/Wildfire.Timberborn/Qa/TimberbornFrameProfile.cs) me
 
 [Step profiling](../src/Wildfire.Timberborn/Runtime/TimberbornStepProfile.cs) records preparation, dispatch and delivery in development builds. The quiet recorder measures only dispatch. The compiler removes these timing calls from player packages.
 
+[Lifecycle profiling](../src/Wildfire.Timberborn/Qa/LifecycleTrace.cs) follows one material plan from snapshot through verification. A failed read leaves the last complete report in place. Player and quiet builds skip the trace, including the clock and collection counts. The separate stage recorder still measures its own intervals.
+
 The simulator factory and natural ignition service read the same world’s preset. [QA commands](../src/Wildfire.Timberborn/Qa/TimberbornQaRuntimeCommands.cs) translate a successful selection into the command reply and request a live update when a fire system exists. Selection before world initialization supplies the next simulator in that world. The state object no longer implements the QA selector. Use the gated `qa-fire-preset` command for development trials.
 
 [Adapter presets](../src/Wildfire.Timberborn/Simulation/TimberbornFireSimParameterPresets.cs) specify `SustainedIgnitionDispatchTicks`: 12 by default, 96 for `slow-reactable`. This controls forced test inputs. Normal sparks and shader cadence are independent. Status exposes `sustained_ignition_dispatch_ticks`. The old shader-unused `FireCellStepIntervalTicks` parameter was removed.
