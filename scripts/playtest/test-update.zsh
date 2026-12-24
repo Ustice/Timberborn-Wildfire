@@ -6,7 +6,10 @@ updater="${0:A:h}/Update-Wildfire.command"
 HOME=$(mktemp -d)
 export HOME
 cleanup() {
-  if [[ -n "$worker" ]]; then kill "$worker" 2>/dev/null || true; wait "$worker" 2>/dev/null || true; fi
+  if [[ -n "$worker" ]]; then
+    kill -KILL "$worker" 2>/dev/null || true
+    wait "$worker" 2>/dev/null || true
+  fi
   rm -rf "$HOME"
 }
 worker=''
@@ -162,7 +165,12 @@ print keep > "$lock/.private"
 reject 'Unexpected contents' <<< y
 [[ "$(cat "$lock/.private")" == keep ]]
 rm "$lock/.private"
-rmdir "$lock"
+mkdir "$lock/zsh-flock"
+print keep > "$lock/zsh-flock/unknown"
+reject 'Unexpected contents' <<< y
+[[ "$(cat "$lock/zsh-flock/unknown")" == keep ]]
+rm "$lock/zsh-flock/unknown"
+rmdir "$lock/zsh-flock" "$lock"
 ln -s "$target" "$lock"
 reject 'Unexpected item' <<< y
 [[ -L "$lock" ]]
@@ -171,6 +179,12 @@ print keep > "$lock"
 reject 'Unexpected item' <<< y
 [[ "$(cat "$lock")" == keep ]]
 rm "$lock"
+mutex="$base/.wildfire-updater.lock"
+rm "$mutex"
+ln -s "$target/manifest.json" "$mutex"
+reject 'Unexpected item' <<< y
+[[ -L "$mutex" ]]
+rm "$mutex"
 
 # Pause one updater inside its first download. Even a yes response must
 # never admit a second one. A hard exit cannot leave an active file lock.
@@ -190,6 +204,7 @@ kill -KILL "$worker"
 wait "$worker" 2>/dev/null || true
 worker=''
 run_update --install-only </dev/null
+grep -q 'Retrying an interrupted Wildfire update' result
 grep -q 'already installed' result
 [[ ! -e "$lock" && ! -e calls ]]
 diff -qr Wildfire "$target"
@@ -197,4 +212,4 @@ print damage >>package.zip
 reject 'checksum failed'
 [[ ! -e calls ]]
 diff -qr Wildfire "$target"
-print 'Passed Mac install, restart, no-op, repair, cancellation and failed verification.'
+print 'Passed Mac install, restart, no-op, repair, cancellation, verification, concurrency and lock recovery.'

@@ -101,6 +101,54 @@ fetch() {
   done
   fail "Download failed after three attempts. Your installed mod is unchanged. Try again later or visit https://ustice.github.io/Timberborn-Wildfire/playtest/"
 }
+# Keep one stable inode. macOS releases the advisory lock even if Terminal
+# closes mid-download. Never unlink the file while another process can open it.
+lock_updater() {
+  local file="$base/.wildfire-updater.lock"
+  if [[ -e "$file" || -L "$file" ]]; then
+    [[ -f "$file" && ! -L "$file" && -O "$file" && ! -s "$file" ]] ||
+      fail "Unexpected item at $file. Leave it in place and use the manual install."
+  fi
+  : >> "$file" || fail "Cannot create the update lock in $base."
+  zmodload zsh/system || fail "Cannot lock the updater. Use the manual install."
+  zsystem flock -t 0.1 "$file" || {
+    if (( $? == 2 )); then fail "Another Wildfire update is running. Wait for it to finish."; fi
+    fail "Cannot lock $file. Check Terminal's access to Documents."
+  }
+}
+
+# Older pasted commands only check for this directory. Keep them out of
+# our install and distinguish their untagged locks from interrupted new runs.
+claim_directory() {
+  local -a entries
+  local before
+  if mkdir "$lock" 2>/dev/null; then
+    mkdir "$tag" || fail "Cannot mark the update folder. Check $lock."
+    return
+  fi
+
+  [[ -e "$lock" || -L "$lock" ]] || fail "Cannot create $lock. Check Terminal's access to Documents."
+  [[ -d "$lock" && ! -L "$lock" && -O "$lock" ]] ||
+    fail "Unexpected item at $lock. Leave it in place and use the manual install."
+  [[ -r "$lock" && -w "$lock" && -x "$lock" ]] || fail "Check Terminal's access to $lock."
+  before=$(stat -f '%d:%i' "$lock")
+  entries=("$lock"/*(DN))
+  if (( ${#entries} )); then
+    [[ ${#entries} == 1 && "$entries[1]" == "$tag" && -d "$tag" && ! -L "$tag" && -O "$tag" ]] ||
+      fail "Unexpected contents in $lock. Leave them in place and use the manual install."
+    entries=("$tag"/*(DN))
+    (( ${#entries} == 0 )) || fail "Unexpected contents in $tag. Leave them in place and use the manual install."
+    print "Retrying an interrupted Wildfire update."
+    return
+  fi
+
+  # The old installer recorded no PID. Recheck the folder after the prompt.
+  confirm "An older Wildfire update may still be running. Type y to retry only if every other Wildfire updater has stopped."
+  entries=("$lock"/*(DN))
+  [[ ! -L "$lock" && ${#entries} == 0 && "$(stat -f '%d:%i' "$lock")" == "$before" ]] ||
+    fail "Update folder changed. Try again."
+  mkdir "$tag" || fail "Cannot mark the update folder. Check $lock."
+}
 identity() { plutil -extract Id raw -o - "$1/manifest.json"; }
 play=yes
 if (( $# )); then
@@ -115,8 +163,10 @@ target="$mods/Wildfire"
 id=JasonKleinberg.Wildfire
 mkdir -p "$base"
 [[ ! -L "$mods" && ! -L "$target" ]] || fail "Move the linked Mods or Wildfire folder manually."
-temp=$(mktemp -d "$base/.wildfire-update.XXXXXXXX")
+lock_updater
 lock="$base/.wildfire-installing"
+tag="$lock/zsh-flock"
+temp=$(mktemp -d "$base/.wildfire-update.XXXXXXXX")
 locked=no
 backup=''
 previous=''
@@ -125,12 +175,14 @@ cleanup() {
   if [[ "$installed" == no && -n "$backup" && -d "$backup" && ! -e "$previous" ]]; then
     mv "$backup" "$previous"
   fi
-  if [[ "$locked" == yes ]]; then rmdir "$lock"; fi
+  if [[ "$locked" == yes && ! -L "$lock" ]]; then
+    rmdir "$tag" "$lock" || print -u2 -r -- "Could not remove the update marker. Check $lock."
+  fi
   rm -rf "$temp"
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM HUP
-mkdir "$lock" 2>/dev/null || fail "Another updater may be running. Check $lock."
+claim_directory
 locked=yes
 print 'Checking the latest Wildfire playtest for Timberborn Experimental…'
 fetch 'https://ustice.github.io/Timberborn-Wildfire/playtest/' "$temp/page"
