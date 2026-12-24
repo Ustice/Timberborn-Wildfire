@@ -1,9 +1,10 @@
 """Follow fallout from a blocked street through gathering and the next plume."""
 import json
+from itertools import pairwise
 from typing import NamedTuple
 
+from ash_balance import stock as ash_stock
 from check import require
-from mill import stock
 from mist_cloud import street_ash
 from rebuild import world
 
@@ -25,18 +26,53 @@ class Fallout(NamedTuple):
         return self.loose + self.stored + self.carried + self.district
 
 
-def fallout(field):
+def check_return(worker, flags):
+    job = worker.get("Wildfire.AshHarvestExecutor", {})
+    target = job.get("Workplace")
+    require(job.get("Phase") == 4 and job.get("AshContamination") == 5 and target in flags,
+            "Expected a gatherer returning grade-five ash to a flag")
+    seat = worker.get("GoodReserver", {}).get("CapacityReservation", {})
+    require(seat.get("Inventory") == target + ":Wildfire.FertileAshOutput" and
+            seat.get("GoodAmount") == {"Good": "ContaminatedAsh", "Amount": 1},
+            "Missing reservation at the returning gatherer's flag")
+
+
+def saved_goods(entities, *, paused):
+    flags = {k: e for k, e in entities.items() if e["Template"] == "GathererFlag.Folktails"}
+    require(len(flags) == 3 and all(e["Components"].get("PausableBuilding", {}).get("Paused", False) == paused
+                                    for e in flags.values()), "Wrong Gatherer Flag pause state")
+    center, = (k for k, e in entities.items() if e["Template"] == "DistrictCenter.Folktails")
+    stored = carried = district = 0
+    seen = set()
+    for owner, _, component, good, amount in ash_stock(entities):
+        if good != "ContaminatedAsh":
+            continue
+        require((owner, component) not in seen and amount > 0, "Duplicate or invalid ash entry")
+        seen.add((owner, component))
+        if owner in flags and component == "Inventory:Wildfire.FertileAshOutput":
+            stored += amount
+        elif owner == center and component == "Inventory:SimpleOutputInventory":
+            # A gatherer whose flag closes mid-trip returns the good to the district.
+            district += amount
+        elif component == "GoodCarrier":
+            require(amount == 1, "Wrong gatherer load")
+            check_return(entities[owner]["Components"], flags)
+            carried += amount
+        else:
+            raise ValueError("Unexpected contaminated ash outside the flags and district")
+    return stored, carried, district
+
+
+def fallout(field, *, paused):
     _, entities = world(field.path)
-    flags = [e for e in entities.values() if e["Template"] == "GathererFlag.Folktails"]
-    require(len(flags) == 3, "Expected the same three Gatherer Flags")
-    stored = sum(stock(e, "Wildfire.FertileAshOutput").get("ContaminatedAsh", 0) for e in flags)
-    # A gatherer whose flag closes mid-trip returns the good to the district.
-    center, = (e for e in entities.values() if e["Template"] == "DistrictCenter.Folktails")
-    district = stock(center, "SimpleOutputInventory").get("ContaminatedAsh", 0)
-    hands = [e["Components"].get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount", {})
-             for e in entities.values()]
-    carried = sum(item["Amount"] for item in hands if item.get("Good") == "ContaminatedAsh")
-    loose = sum((v >> 9) & 7 for v in field.air if (v >> 12) & 7 == 5)
+    stored, carried, district = saved_goods(entities, paused=paused)
+    loose = 0
+    for word in field.air:
+        amount = (word >> 9) & 7
+        grade = (word >> 12) & 7
+        if amount and grade:
+            require(grade == 5, "Wrong contamination in loose ash")
+            loose += amount
     return Fallout(tuple(street_ash(field.air)), loose, stored, carried, district)
 
 
@@ -49,12 +85,30 @@ def check_cleanup(start, mid, paused):
         require(mid.road < start.road and mid.stored > start.stored, "No road cleanup or deposit")
 
 
+def check_plume(rows):
+    # Six grade-five plumes lose a band per step. At 63 each surviving
+    # column has just one band, so its hazard must account for one unit.
+    for i, row in enumerate(rows):
+        risks = row["road"].split(",")
+        require(len(risks) == 6 and set(risks) <= {"0", "3"}, f"Invalid path hazards at sample {i}")
+        smoke = int(row["smoke"])
+        if i == 63:
+            require(smoke == risks.count("3"), "Remaining smoke disagrees with hazardous paths")
+        else:
+            expected = {61: 18, 62: 12}.get(i, 0)
+            require(smoke == expected and risks.count("3") == (6 if expected else 0),
+                    f"Unequal smoke challenge at sample {i}")
+        require(int(row["foot"]) == 0 and int(row["sources"]) == (6 if i == 61 else 0),
+                f"Unexpected ground smoke or sources at sample {i}")
+
+
 def check_challenge(rows, mid, end, paused):
     require(len(rows) == 71 and all(int(r["sample"]) == int(r["completed"]) == i and
                                     int(r["revision"]) == int(rows[0]["revision"]) + i
                                     for i, r in enumerate(rows)), "Missing sweep reading")
-    require([(r["smoke"], r["sources"]) for r in rows[60:63]] ==
-            [("0", "0"), ("18", "6"), ("12", "0")], "Unequal smoke challenge")
+    check_plume(rows)
+    amounts = [int(row["ash"]) for row in rows]
+    require(all(a >= b for a, b in pairwise(amounts[:61])), "Street ash increased before the plume")
     require(all(r["present"] == "True" for r in rows[60:63]), "Operator left before the challenge")
 
     # Sample 61 adds natural fallout. Each path with room for a second
@@ -63,9 +117,11 @@ def check_challenge(rows, mid, end, paused):
     final = tuple(min(3, n + 1) for n in natural)
     require(end.piles == final and end.total - mid.total == sum(final) - mid.road,
             "Fresh fallout changed paths or went missing")
-    require([int(r["ash"]) for r in rows[60:]] == [mid.road] + [sum(natural)] * 2 + [end.road] * 8,
+    require(amounts[60:] == [mid.road] + [sum(natural)] * 2 + [end.road] * 8,
             "Wrong natural or tower deposit")
-    if not paused:
+    if paused:
+        require(end == mid, "Interrupted delivery or full street changed after the plume")
+    else:
         require(final != natural, "Gathering left no room for a spray")
     check_spray(rows, natural, paused)
 

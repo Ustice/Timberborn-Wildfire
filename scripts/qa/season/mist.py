@@ -125,7 +125,9 @@ def recovery(trial, source, log, paused):
     first = fields[0].tick
     require([field.tick - first for field in fields] == [0, 60, 70], "Wrong challenge duration")
     require([tick - first for _, tick in player_steps(trial)] == list(range(1, 71)), "Skipped sweep step")
-    start, mid, end = map(fallout, fields)
+    # The control pauses the flags only after loading the common opening.
+    start = fallout(fields[0], paused=False)
+    mid, end = (fallout(field, paused=paused) for field in fields[1:])
     check_cleanup(start, mid, paused)
     rows = mist_samples(log)
     check_challenge(rows, mid, end, paused)

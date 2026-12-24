@@ -1925,10 +1925,16 @@ save includes a gatherer carrying contaminated ash. Only `clogged`
 pauses all three Gatherer Flags. Both let the settlement run for 60
 fire steps, save and add four bands of grade-five smoke above each
 path. Use `mist.py compare` on the two directories. Check the balance
-of loose, carried and stored ash before the new plume, then check the
-spray and water debit over the following ten steps. The audit follows the
-last water through all 71 readings. It separates natural fallout at sample
-61 from deposits by the tower at 63 and checks which paths spent droplets.
+of loose, carried and stored ash before the new plume. The audit checks
+each saved flag’s pause state and matches carried ash to the gatherer’s
+return job and reserved space. In the paused trial the district must
+keep the interrupted delivery through the final save.
+
+Follow the last water and the hazards on all six paths through 71 readings.
+The audit separates natural fallout at sample 61 from deposits by the
+tower at 63 and checks which paths spent droplets. At 63 each remaining
+band of contaminated smoke should correspond to one hazardous path.
+The street should be clear again at 64.
 Starting with Mac .140, `sweep` also selects a path. The replay checks the
 three readings against the corresponding saved piles and requires the
 captures. Inspect the goods row in the three `path-*.png` captures at
