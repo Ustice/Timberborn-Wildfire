@@ -114,38 +114,17 @@ public sealed class NativeAshGathererAdmissionTests
     [InlineData("IronTeeth", false)]
     public void PlantPriorityOffersAshAfterGatheringButBeforeTheIdleWalk(string faction, bool bellUpdatesFirst)
     {
-        var f = new Fixture(faction);
-        f.Call(f.Remover, "GetAllowedGoods");
-        f.Call(f.Flag, "InitializeEntity");
-        var dropdown = f.Dropdown();
-        f.Call(dropdown, "InitializeEntity");
-
-        using var native = new NativeFertilizerSatchelFixture(NativeManagedTestContext.ProxyContracts);
-        var mod = native.Resources.GetType().Assembly;
-        var workplace = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.WorkSystem", "Workplace"));
-        var routine = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.TimberbornFertileAshFieldWorkplaceBehavior")!,
-            new object?[1])!;
-        var gather = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.Gathering", "GatherWorkplaceBehavior"));
-        var idle = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.WorkSystem", "WaitInsideIdlyWorkplaceBehavior"));
-        var listType = typeof(List<>).MakeGenericType(f.T("Timberborn.WorkSystem", "WorkplaceBehavior"));
-        var list = (IList)Activator.CreateInstance(listType)!;
-        var bell = new NativeBrigadeOffer(mod, workplace);
-        var offer = bell.Job;
+        using var flag = new FlagWorkplace(faction);
+        var (offer, gather, routine, idle) = (flag.Bell.Job, flag.Gather, flag.Ash, flag.Idle);
+        var list = flag.Jobs;
         list.Add(offer); list.Add(gather); list.Add(idle); list.Add(routine);
-        NativeFertilizerSatchelFixture.Set(workplace, "_workplaceBehaviors", list);
-        native.AttachCache(workplace, offer, routine, f.Prioritizer,
-            Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.FertileAshOutput")!)!,
-            RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.WorkSystem", "NothingToDoInRangeStatus")),
-            RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.BlockSystem", "BlockObject")));
-        f.Call(offer, "Awake");
-        f.Call(routine, "Awake");
 
         foreach (var priority in new[] { "Berries", "Fertile ash", "Berries", "Contaminated ash" })
         {
-            f.Call(dropdown, "SetValue", priority);
-            Assert.Equal(priority, f.Call(dropdown, "GetValue"));
-            f.Call(routine, "Update");
-            f.Call(routine, "Update");
+            flag.Select(priority);
+            Assert.Equal(priority, flag.Selected);
+            flag.UpdateAsh();
+            flag.UpdateAsh();
             var expected = priority == "Berries" ? new[] { offer, gather, routine, idle } : new[] { routine, offer, gather, idle };
             Assert.Equal(expected, list.Cast<object>());
         }
@@ -154,15 +133,15 @@ public sealed class NativeAshGathererAdmissionTests
         // must get the next chance on this same decision.
         void UpdateJobs()
         {
-            if (bellUpdatesFirst) f.Call(offer, "Update");
-            f.Call(routine, "Update");
-            if (!bellUpdatesFirst) f.Call(offer, "Update");
+            if (bellUpdatesFirst) flag.UpdateBell();
+            flag.UpdateAsh();
+            if (!bellUpdatesFirst) flag.UpdateBell();
         }
 
-        bell.Ringing = true;
+        flag.Bell.Ringing = true;
         foreach (var priority in new[] { "Berries", "Fertile ash", "Berries" })
         {
-            f.Call(dropdown, "SetValue", priority);
+            flag.Select(priority);
             UpdateJobs();
             var expected = priority == "Berries" ? new[] { offer, gather, routine, idle } : new[] { offer, routine, gather, idle };
             Assert.Equal(expected, list.Cast<object>());
@@ -172,21 +151,105 @@ public sealed class NativeAshGathererAdmissionTests
             UpdateJobs();
             Assert.True(cursor.MoveNext());
         }
-        bell.Ringing = false;
-        f.Call(offer, "Update");
+        flag.Bell.Ringing = false;
+        flag.UpdateBell();
         Assert.Equal(new[] { offer, gather, routine, idle }, list.Cast<object>());
 
         // The flag can also register its bell between native gathering and
         // ash. Moving ash across the offer must preserve the other jobs.
         list.Remove(offer);
         list.Insert(1, offer);
-        bell.Ringing = true;
-        f.Call(dropdown, "SetValue", "Contaminated ash");
+        flag.Bell.Ringing = true;
+        flag.Select("Contaminated ash");
         UpdateJobs();
         Assert.Equal(new[] { offer, routine, gather, idle }, list.Cast<object>());
-        bell.Ringing = false;
-        f.Call(offer, "Update");
+        flag.Bell.Ringing = false;
+        flag.UpdateBell();
         Assert.Equal(new[] { routine, gather, offer, idle }, list.Cast<object>());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PlantFallbackFollowsTheFirstIdleCutoffEvenAsOtherJobsChange(bool hasIdle)
+    {
+        using var flag = new FlagWorkplace("Folktails");
+        var (bell, gather, ash, idle) = (flag.Bell, flag.Gather, flag.Ash, flag.Idle);
+        var jobs = flag.Jobs;
+        var extra = RuntimeHelpers.GetUninitializedObject(gather.GetType());
+        flag.Select("Berries");
+        flag.Bell.Ringing = true;
+
+        // Components can update before Timberborn has populated the list.
+        flag.UpdateBell();
+        flag.UpdateAsh();
+        Assert.Empty(jobs);
+
+        jobs.Add(gather);
+        jobs.Add(bell.Job);
+        if (hasIdle) jobs.Add(idle);
+        jobs.Add(extra);
+        jobs.Add(ash);
+        flag.UpdateBell();
+        flag.UpdateAsh();
+        Assert.Equal(hasIdle ? new[] { bell.Job, gather, ash, idle, extra } : new[] { bell.Job, gather, extra, ash },
+            jobs.Cast<object>());
+
+        // Another job registers while the bell is ringing. Keep it when
+        // changing priority and restore the offer next to its old neighbor.
+        var newcomer = RuntimeHelpers.GetUninitializedObject(gather.GetType());
+        jobs.Insert(2, newcomer);
+        flag.Select("Fertile ash");
+        flag.UpdateAsh();
+        Assert.Equal(new[] { bell.Job, ash, gather, newcomer }, jobs.Cast<object>().Take(4));
+        flag.Bell.Ringing = false;
+        flag.UpdateBell();
+        Assert.Equal(hasIdle ? new[] { ash, gather, newcomer, bell.Job, idle, extra }
+                             : new[] { ash, gather, newcomer, bell.Job, extra }, jobs.Cast<object>());
+    }
+
+    private sealed class FlagWorkplace : IDisposable
+    {
+        private readonly NativeFertilizerSatchelFixture _native = new(NativeManagedTestContext.ProxyContracts);
+        private readonly Fixture _flag;
+        private readonly object _dropdown;
+        internal NativeBrigadeOffer Bell { get; }
+        internal object Gather { get; }
+        internal object Ash { get; }
+        internal object Idle { get; }
+        internal IList Jobs { get; }
+
+        internal FlagWorkplace(string faction)
+        {
+            _flag = new Fixture(faction);
+            _flag.Call(_flag.Remover, "GetAllowedGoods");
+            _flag.Call(_flag.Flag, "InitializeEntity");
+            _dropdown = _flag.Dropdown();
+            _flag.Call(_dropdown, "InitializeEntity");
+
+            var mod = _native.Resources.GetType().Assembly;
+            var workplace = RuntimeHelpers.GetUninitializedObject(_flag.T("Timberborn.WorkSystem", "Workplace"));
+            Ash = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.TimberbornFertileAshFieldWorkplaceBehavior")!,
+                new object?[1])!;
+            Gather = RuntimeHelpers.GetUninitializedObject(_flag.T("Timberborn.Gathering", "GatherWorkplaceBehavior"));
+            Idle = RuntimeHelpers.GetUninitializedObject(_flag.T("Timberborn.WorkSystem", "WaitInsideIdlyWorkplaceBehavior"));
+            var listType = typeof(List<>).MakeGenericType(_flag.T("Timberborn.WorkSystem", "WorkplaceBehavior"));
+            Jobs = (IList)Activator.CreateInstance(listType)!;
+            Bell = new NativeBrigadeOffer(mod, workplace);
+            NativeFertilizerSatchelFixture.Set(workplace, "_workplaceBehaviors", Jobs);
+            _native.AttachCache(workplace, Bell.Job, Ash, _flag.Prioritizer,
+                Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.FertileAshOutput")!)!,
+                RuntimeHelpers.GetUninitializedObject(_flag.T("Timberborn.WorkSystem", "NothingToDoInRangeStatus")),
+                RuntimeHelpers.GetUninitializedObject(_flag.T("Timberborn.BlockSystem", "BlockObject")));
+            _flag.Call(Bell.Job, "Awake");
+            _flag.Call(Ash, "Awake");
+        }
+
+        internal void Select(string priority) => _flag.Call(_dropdown, "SetValue", priority);
+        internal object? Selected => _flag.Call(_dropdown, "GetValue");
+        internal void UpdateBell() => _flag.Call(Bell.Job, "Update");
+        internal void UpdateAsh() => _flag.Call(Ash, "Update");
+        public void Dispose() => _native.Dispose();
     }
 
     private sealed class Fixture
