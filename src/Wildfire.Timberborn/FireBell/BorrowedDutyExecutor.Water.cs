@@ -12,11 +12,12 @@ public sealed partial class BorrowedDutyExecutor
 {
     private const string TargetUnusable = "target_unusable";
     private BorrowedWaterTrip? _waterTrip;
-    private bool _waterIntent, _waterRoutePending;
+    private bool _waterRoutePending;
     // Transient receipt for the current trip. A cancelled trip or a deposit never creates one.
     internal Vector3? AppliedAt { get; private set; }
-    internal bool CarriesTank => _returnOnly && _returnBehavior.ReturningTank;
-    internal bool CarriesBucket => _waterIntent || (_returnOnly && _returnBehavior.ReturnAssigned && !CarriesTank);
+    internal bool CarriesTank => RecoveringWater && _returnBehavior.ReturningTank;
+    internal bool CarriesBucket => OnWaterTrip ||
+        (RecoveringWater && _returnBehavior.ReturnAssigned && !_returnBehavior.ReturningTank);
     internal BucketDuty CurrentBucketDuty => CarriesBucket && NativeExecutionOwned
         ? BrigadePanel.Duty(Phase, WaterStock) : BucketDuty.None;
     // An independent recovery trip no longer belongs to a lending workplace.
@@ -24,7 +25,6 @@ public sealed partial class BorrowedDutyExecutor
         ReferenceEquals(_donor, workplace) && EmployedAt(workplace) && !_entity.Deleted
             ? CurrentBucketDuty : BucketDuty.None;
 
-    internal bool WaterIntent => _waterIntent;
     internal bool TakingBypass => Phase == BorrowedDutyPhase.ApproachingFire &&
         (_waterTrip?.Bypass is not null || _deliveryOnLoad?.Bypass is not null);
     internal string? WaterAbortReason { get; private set; }
@@ -85,7 +85,7 @@ public sealed partial class BorrowedDutyExecutor
             return false;
         }
         _origin = origin; _donor = donor; _waterTrip = trip;
-        _waterIntent = true; _waterRoutePending = false; _restored = false;
+        _waterDuty = WaterDuty.Brigade; _waterRoutePending = false; _restored = false;
         AppliedAt = null;
         WaterAbortReason = null;
         WaterAbortHours = null;
@@ -102,7 +102,7 @@ public sealed partial class BorrowedDutyExecutor
         _returnBehavior.RecoveryReady && ReferenceEquals(_returnBehavior.ReturnDestination, trip.ReturnInventory);
 
     private bool OwnsWaterTrip(BorrowedWaterTrip trip) =>
-        _entity && _entity.Initialized && !_entity.Deleted && _waterIntent && trip.Authorized &&
+        _entity && _entity.Initialized && !_entity.Deleted && OnWaterTrip && trip.Authorized &&
         ReferenceEquals(_waterTrip, trip) && !_restored && NativeExecutionOwned;
 
     private bool CanContinueWaterDuty() =>
@@ -310,7 +310,7 @@ public sealed partial class BorrowedDutyExecutor
         ReleaseEmptyReturn();
         AppliedAt = null;
         _returningBell = null;
-        _waterIntent = false; _waterTrip = null; _waterRoutePending = false;
+        _waterDuty = WaterDuty.None; _waterTrip = null; _waterRoutePending = false;
         _movement.ReleasePause();
         return ExecutorStatus.Success;
     }

@@ -218,11 +218,8 @@ internal sealed class VolunteerBench : IDisposable
 
     private void Stage(Workplace workplace, BorrowedDutyPhase phase)
     {
-        var progress = new BorrowedDutyProgress();
-        progress.Restore((int)phase, .25f, false);
-        Set(actor, "_progress", progress);
+        actor.RestoreDuty((int)phase, .25f, false, waterSortie: true, returnOnly: false);
         Set(actor, "_donor", workplace);
-        Set(actor, "_waterIntent", true);
         Set(actor.GetComponent<BehaviorManager>(), "_runningExecutor", actor);
     }
 

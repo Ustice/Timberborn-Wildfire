@@ -38,6 +38,14 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
     private readonly NativeResourceCoordinator _resources;
     private readonly ReferenceSerializer _references;
     private readonly INavigationService _navigation;
+
+    // All three walks can be Returning. The job determines whether to
+    // finish a point walk, go home empty or deposit unused water.
+    private enum WaterDuty { None, Brigade, Recovery }
+    private WaterDuty _waterDuty;
+    internal bool OnWaterTrip => _waterDuty == WaterDuty.Brigade;
+    private bool RecoveringWater => _waterDuty == WaterDuty.Recovery;
+
     private readonly BorrowedDutyProgress _progress = new();
     private Worker _worker = null!;
     private Citizen _citizen = null!;
@@ -127,9 +135,13 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
     {
         if (Phase == BorrowedDutyPhase.Idle) return ExecutorStatus.Success;
         if (!_manager.IsRunningExecutor<BorrowedDutyExecutor>()) throw new InvalidOperationException("Borrowed duty does not own native movement.");
-        if (_returnOnly) return TickReturn(hours);
-        if (_waterIntent) return TickWater(hours);
-        return TickPoint(hours);
+        return _waterDuty switch
+        {
+            WaterDuty.Brigade => TickWater(hours),
+            WaterDuty.Recovery => TickReturn(hours),
+            WaterDuty.None => TickPoint(hours),
+            _ => throw new InvalidOperationException("Unknown borrowed duty.")
+        };
     }
 
     private bool Launch(Vector3 destination)
@@ -141,50 +153,67 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
 
     public void DeleteEntity()
     {
-        try { if (_returnOnly) FinishReturn(dying: true); }
+        try { if (RecoveringWater) FinishReturn(dying: true); }
         finally
         {
             _movement.Dispose();
             _resources.Unregister((INativeWaterApplicationProducer)this);
         }
     }
+
     public void Save(IEntitySaver saver)
     {
-        if (_returnOnly || _waterIntent) _resources.ThrowIfSaveUnsafe();
+        if (_waterDuty != WaterDuty.None) _resources.ThrowIfSaveUnsafe();
         var state = saver.GetComponent(Key);
         state.Set(VersionKey, 3);
         SaveDelivery(state);
-        state.Set(WaterIntentKey, _waterIntent);
-        state.Set(ReturnOnlyKey, _returnOnly);
-        if (_returnOnly && _returnInventory is not null && _returnInventory)
+        state.Set(WaterIntentKey, OnWaterTrip);
+        state.Set(ReturnOnlyKey, RecoveringWater);
+        if (RecoveringWater && _returnInventory is not null && _returnInventory)
             state.Set(ReturnInventoryKey, _returnInventory, _references.Of<Inventory>());
         state.Set(PhaseKey, (int)Phase); state.Set(HoursKey, _progress.Hours); state.Set(CancelKey, _progress.CancellationRequested);
         if (_donor is not null && _donor) state.Set(DonorKey, _donor, _references.Of<Workplace>());
         state.Set(OriginKey, _origin); state.Set(PointKey, _point); state.Set(DestinationKey, _destination);
     }
+
     public void Load(IEntityLoader loader)
     {
         var state = loader.GetComponent(Key);
-        int version = state.Has(VersionKey) ? state.Get(VersionKey) : 1;
-        if (state.Has(VersionKey) && version is not (2 or 3))
+        bool versioned = state.Has(VersionKey);
+        int version = versioned ? state.Get(VersionKey) : 1;
+        if (versioned && version is not (2 or 3))
             throw new InvalidOperationException("Unsupported borrowed executor version.");
-        _returnOnly = version >= 2 && state.Get(ReturnOnlyKey);
-        _waterIntent = version >= 3 && state.Get(WaterIntentKey);
+        RestoreDuty(state.Get(PhaseKey), state.Get(HoursKey), state.Get(CancelKey),
+            waterSortie: version >= 3 && state.Get(WaterIntentKey),
+            returnOnly: version >= 2 && state.Get(ReturnOnlyKey));
         _waterTrip = null; _waterRoutePending = false;
         _returnInventory = null;
         _returnRoute = default;
-        if (_returnOnly && state.Has(ReturnInventoryKey))
+        if (RecoveringWater && state.Has(ReturnInventoryKey))
             state.GetObsoletable(ReturnInventoryKey, _references.Of<Inventory>(), out _returnInventory);
-        _progress.Restore(state.Get(PhaseKey), state.Get(HoursKey), state.Get(CancelKey));
-        if (_waterIntent && (_returnOnly || Phase is BorrowedDutyPhase.Idle or BorrowedDutyPhase.Outbound or BorrowedDutyPhase.AtPoint) ||
-            !_waterIntent && (int)Phase > (int)BorrowedDutyPhase.Returning)
-            throw new InvalidOperationException("Borrowed water phases require their own finite intent version.");
-        if (_returnOnly && Phase != BorrowedDutyPhase.Returning)
-            throw new InvalidOperationException("Borrowed recovery has a non-return phase.");
         if (state.Has(DonorKey)) state.GetObsoletable(DonorKey, _references.Of<Workplace>(), out _donor);
         _origin = state.Get(OriginKey); _point = state.Get(PointKey); _destination = state.Get(DestinationKey);
         LoadDelivery(state);
         _restored = Phase != BorrowedDutyPhase.Idle;
         // No movement or employment changes during Load; the first owned Tick replans.
+    }
+
+    // Keep the two historical flags at the save boundary. An older point
+    // walk must never acquire a bucket by loading a newer phase number.
+    internal void RestoreDuty(int phase, float hours, bool cancel, bool waterSortie, bool returnOnly)
+    {
+        var savedPhase = (BorrowedDutyPhase)phase;
+        var duty = (waterSortie, returnOnly) switch
+        {
+            (false, false) when savedPhase is BorrowedDutyPhase.Idle or BorrowedDutyPhase.Outbound or
+                BorrowedDutyPhase.AtPoint or BorrowedDutyPhase.Returning => WaterDuty.None,
+            (true, false) when savedPhase is BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit or
+                BorrowedDutyPhase.ApproachingFire or BorrowedDutyPhase.AwaitingApplication or
+                BorrowedDutyPhase.Returning => WaterDuty.Brigade,
+            (false, true) when savedPhase == BorrowedDutyPhase.Returning => WaterDuty.Recovery,
+            _ => throw new InvalidOperationException("Saved borrowed duty does not match its phase.")
+        };
+        _progress.Restore(phase, hours, cancel);
+        _waterDuty = duty;
     }
 }

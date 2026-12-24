@@ -1,6 +1,4 @@
-using System.Collections;
 using System.Reflection;
-using System.Text;
 using System.Text.Json.Nodes;
 using static Wildfire.Timberborn.Tests.NativePartialYieldFixture;
 
@@ -97,20 +95,16 @@ public sealed class NativePlantWorldTests
     private sealed class Pine : IDisposable
     {
         public readonly NativePartialYieldFixture Native = new();
-        private readonly object _serializer, _sap;
+        private readonly NativeEntityWorld _world;
+        private readonly object _sap;
         public readonly object Wood;
         public int Logs => Native.RawQuantity(Wood);
         public int Resin => Native.RawQuantity(_sap);
 
         public Pine(string json, bool restore = true)
         {
-            Native.UseGameJson();
-            var reader = Create("SerializationSystem", "SerializedObjectReaderWriter", new object?[1]);
-            _serializer = Create("WorldSerialization", "WorldSerializer", reader);
-            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
-            var world = Call(_serializer, "ReadFromSaveEntryStream", stream);
-            var entity = ((IEnumerable)Call(world, "Entities")).Cast<object>().Single();
-            Native.LastNativeLoader = Create("WorldPersistence", "EntityLoader", entity);
+            _world = Native.CreateWorld();
+            Native.LastNativeLoader = _world.Loader(json);
             Wood = Load("Cuttable", "Log");
             _sap = Load("Gatherable", "PineResin");
             if (restore) Restore();
@@ -143,22 +137,16 @@ public sealed class NativePlantWorldTests
         {
             var empty = JsonNode.Parse(Seed)!;
             Components(empty).AsObject().Remove("Yielder:Gatherable");
-            using var input = new MemoryStream(Encoding.UTF8.GetBytes(empty.ToJsonString()));
-            var world = Call(_serializer, "ReadFromSaveEntryStream", input);
-            var entity = ((IEnumerable)Call(world, "Entities")).Cast<object>().Single();
-            var saver = Create("WorldPersistence", "EntitySaver", entity);
-            foreach (var yielder in new[] { Wood, _sap })
+            return _world.Save(empty.ToJsonString(), saver =>
             {
-                Call(yielder, "Save", saver);
-                Call(Native.Correction(yielder), "Save", saver);
-            }
-            using var bytes = new MemoryStream();
-            Call(_serializer, "WriteToSaveEntryStream", bytes, world);
-            return Encoding.UTF8.GetString(bytes.ToArray());
+                foreach (var yielder in new[] { Wood, _sap })
+                {
+                    Call(yielder, "Save", saver);
+                    Call(Native.Correction(yielder), "Save", saver);
+                }
+            });
         }
 
-        private object Create(string assembly, string type, params object?[] args) =>
-            Activator.CreateInstance(Native.Type($"Timberborn.{assembly}", $"Timberborn.{assembly}.{type}"), args)!;
         private static object Call(object target, string method, params object[] args) =>
             target.GetType().GetMethod(method)!.Invoke(target, args)!;
         public void Dispose() => Native.Dispose();

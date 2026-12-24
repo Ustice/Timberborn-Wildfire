@@ -235,38 +235,15 @@ public sealed partial class BorrowedDutyRecoveryTests
         var mortal = RuntimeHelpers.GetUninitializedObject(f.Type("Timberborn.MortalSystem", "Mortal"));
         Set(mortal, "_character", actor.ModelActorAwake());
         Set(executor, "_mortal", mortal);
-        Set(executor, "_returnOnly", true);
         Set(executor, "_restored", true);
         f.AssignMissingDestination();
-        f.Call(Get(executor, "_progress")!, "Restore", 3, .25f, false);
+        f.StageRecovery(executor);
         Assert.Equal("Success", f.Call(executor, "Tick", .01f)!.ToString());
         Assert.Equal("Idle", f.Call(executor, "get_Phase")!.ToString());
         Assert.True((bool)f.Call(f.Behavior, "get_ReturnAssigned")!);
         Assert.Contains("stop", walk.Trace);
         Assert.DoesNotContain("launch", walk.Trace);
         f.Call(resources, "ThrowIfSaveUnsafe");
-    }
-
-    [Fact]
-    public void VersionedReturnLoadDoesNotTouchWorldAndRejectsNonreturnPhase()
-    {
-        using var f = new Fixture();
-        var resources = Get(f.Behavior, "_resources")!;
-        var source = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), null, resources, null, null, null)!;
-        Set(source, "_returnOnly", true);
-        f.Call(Get(source, "_progress")!, "Restore", 3, .25f, false);
-        var serialized = f.NewSerialized();
-        var saver = Activator.CreateInstance(f.Type("Timberborn.WorldPersistence", "EntitySaver"), serialized)!;
-        f.Call(source, "Save", saver);
-        var restored = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), new object?[5])!;
-        f.Call(restored, "Load", f.Loader(serialized));
-        Assert.True((bool)Get(restored, "_returnOnly")!);
-        Assert.True((bool)Get(restored, "_restored")!);
-        Assert.Null(Get(restored, "_returnInventory"));
-        f.Call(Get(source, "_progress")!, "Restore", 1, .25f, false);
-        f.Call(source, "Save", saver);
-        var failure = Assert.Throws<TargetInvocationException>(() => f.Call(restored, "Load", f.Loader(serialized)));
-        Assert.IsType<InvalidOperationException>(failure.InnerException);
     }
 
     private sealed class Fixture : IDisposable
@@ -302,6 +279,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         internal Type Type(string assembly, string name) => Native.LoadNative(assembly).GetType(assembly + "." + name)!;
         internal Type Mod(string name) => Native.LoadMod().GetType("Wildfire.Timberborn.FireBell." + name)!;
         internal bool Ready => (bool)Call(Behavior, "get_RecoveryReady")!;
+        internal void StageRecovery(object actor) => Call(actor, "RestoreDuty", 3, .25f, false, false, true);
         internal void AssignMissingDestination() => Set(Behavior, "<ReturnAssigned>k__BackingField", true);
         internal bool Release(object decision) => (bool)Call(decision, "get_ShouldReleaseNow")!;
         internal object NewSerialized() => Activator.CreateInstance(Type("Timberborn.WorldSerialization", "SerializedEntity"), Guid.NewGuid(), "Fixture.BorrowedAdult")!;

@@ -22,8 +22,7 @@ internal sealed class NativePartialYieldFixture : IDisposable
         Yielder = NewYielder(family);
         Reservable = YielderType.GetProperty("Reservable")!.GetValue(Yielder)!;
     }
-    // Unity ships a different JToken.WriteTo overload than the xUnit host.
-    internal void UseGameJson() => _native.LoadNative("Newtonsoft.Json");
+    internal NativeEntityWorld CreateWorld() => new(_native);
     internal object GroupOwner(object entity) => ModType("Wildfire.Timberborn.Runtime.NativeComponentOwner")
         .GetMethod("Group", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [entity])!;
     internal Type ModType(string name) => _native.LoadMod().GetType(name)!;

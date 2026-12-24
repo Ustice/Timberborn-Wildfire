@@ -1,61 +1,71 @@
 using System.Reflection;
+using System.Text.Json.Nodes;
 
 namespace Wildfire.Timberborn.Tests;
 
 public sealed class BorrowedDutyPersistenceTests
 {
-    // DispatchProxy caches generated interface implementations; use one native type identity.
-    private static readonly NativeManagedTestContext Native = NativeManagedTestContext.ProxyContracts;
+    private const string EmptyWorld = """
+        {"GameVersion":"1.1.2.9-2ca4f6e-xsm","Singletons":{},"Entities":[{
+          "Id":"ef995a26-980c-475c-8be8-30e2c1a0159d","Template":"Fixture.Adult","Components":{}
+        }]}
+        """;
+    private const string Component = "Wildfire.BorrowedDutyExecutor";
+    private static JsonNode Components(string json) => JsonNode.Parse(json)!["Entities"]![0]!["Components"]!;
+
     [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    public void ExecutorRoundTripDoesNotNeedOptInMovementOrEmploymentServices(int phase)
+    [InlineData(1, false, false, 0, 3)] // Unversioned point walks
+    [InlineData(2, false, false, 0, 3)]
+    [InlineData(2, false, true, 3, 3)]  // Independent recovery
+    [InlineData(3, false, false, 0, 3)]
+    [InlineData(3, false, true, 3, 3)]
+    [InlineData(3, true, false, 3, 7)]  // Delivery includes the walk home
+    [InlineData(3, true, true, -1, -1)] // Conflicting jobs
+    [InlineData(4, false, false, -1, -1)] // Unknown version
+    public void SavedDutyAcceptsOnlyItsOwnPhasesAndKeepsItsJobOnResave(
+        int version, bool water, bool recovery, int first, int last)
     {
-        var native = Native;
+        using var native = new NativeManagedTestContext();
+        var world = new NativeEntityWorld(native);
         var mod = native.LoadMod();
         var type = mod.GetType("Wildfire.Timberborn.FireBell.BorrowedDutyExecutor")!;
-        var source = Activator.CreateInstance(type, new object?[5])!;
-        var progressField = type.GetField("_progress", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var progress = progressField.GetValue(source)!;
-        progress.GetType().GetMethod("Restore")!.Invoke(progress, new object[] { phase, .75f, true });
-        var values = new Dictionary<object, object?>();
-        var persistence = native.LoadNative("Timberborn.Persistence");
-        var world = native.LoadNative("Timberborn.WorldPersistence");
-        object ObjectProxy(string name) => NativePersistenceProxy.Create(persistence.GetType("Timberborn.Persistence." + name)!, (method, args) =>
-        {
-            if (method.Name == "Set") { values[args[0]!] = args[1]; return null; }
-            if (method.Name == "Has") return values.ContainsKey(args[0]!);
-            if (method.Name == "Get") return values[args[0]!];
-            throw new NotSupportedException(method.Name);
-        });
-        var saver = NativePersistenceProxy.Create(world.GetType("Timberborn.WorldPersistence.IEntitySaver")!, (_, _) => ObjectProxy("IObjectSaver"));
-        type.GetMethod("Save")!.Invoke(source, new[] { saver });
-        // Exercise the actual old unversioned empty-trip payload, not an upgraded save.
-        values.Remove(type.GetField("VersionKey", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!);
-        values.Remove(type.GetField("ReturnOnlyKey", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!);
-        var loader = NativePersistenceProxy.Create(world.GetType("Timberborn.WorldPersistence.IEntityLoader")!, (_, _) => ObjectProxy("IObjectLoader"));
-        var restored = Activator.CreateInstance(type, new object?[5])!;
-        type.GetMethod("Load")!.Invoke(restored, new[] { loader });
-        var restoredProgress = progressField.GetValue(restored)!;
-        Assert.Equal(phase, Convert.ToInt32(type.GetProperty("Phase")!.GetValue(restored)));
-        Assert.Equal(.75f, restoredProgress.GetType().GetProperty("Hours")!.GetValue(restoredProgress));
-        Assert.Equal(true, restoredProgress.GetType().GetProperty("CancellationRequested")!.GetValue(restoredProgress));
-        Assert.Equal(phase != 0, type.GetField("_restored", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(restored));
-        // All movement, worker, fixture and native resource dependencies are deliberately absent.
-        // Idle execution must remain a no-op; active execution must await manager-owned native Tick.
-        if (phase == 0) Assert.Equal("Success", type.GetMethod("Tick")!.Invoke(restored, new object[] { .01f })!.ToString());
-    }
-}
+        var resources = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!)!;
+        var state = Components(EmptyWorld);
+        var job = new JsonObject { ["Hours"] = .75f, ["Cancel"] = true };
+        static JsonObject Position(float x) => new() { ["X"] = x, ["Y"] = 2f, ["Z"] = 3.5f };
+        job["Origin"] = Position(1.5f);
+        job["Point"] = Position(2.5f);
+        job["Destination"] = Position(3.5f);
+        if (version > 1) job["Version"] = version;
+        if (version >= 2) job["ReturnOnly"] = recovery;
+        if (version >= 3) job["WaterSortie"] = water;
+        state[Component] = job;
 
-public class NativePersistenceProxy : DispatchProxy
-{
-    private Func<MethodInfo, object?[], object?> _call = null!;
-    internal static object Create(Type contract, Func<MethodInfo, object?[], object?> call)
-    {
-        var proxy = (NativePersistenceProxy)Create(contract, typeof(NativePersistenceProxy));
-        proxy._call = call; return proxy;
+        for (int phase = 0; phase <= 8; phase++)
+        {
+            job["Phase"] = phase;
+            var loader = world.Loader(state.Root.ToJsonString());
+            var actor = Activator.CreateInstance(type, null, resources, null, null, null)!;
+            void Load() => type.GetMethod("Load")!.Invoke(actor, [loader]);
+            if (phase < first || phase > last)
+            {
+                var error = Assert.Throws<TargetInvocationException>(Load);
+                Assert.IsType<InvalidOperationException>(error.InnerException);
+                continue;
+            }
+
+            Load();
+            Assert.Equal(phase != 0, type.GetField("_restored", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(actor));
+            if (phase == 0) Assert.Equal("Success", type.GetMethod("Tick")!.Invoke(actor, [.01f])!.ToString());
+
+            // Save again before the first worker tick. All three jobs use
+            // phase 3, even when the return inventory has disappeared.
+            var saved = world.Save(EmptyWorld, saver => type.GetMethod("Save")!.Invoke(actor, [saver]));
+            var expected = job.DeepClone();
+            expected["Version"] = 3;
+            expected["ReturnOnly"] = recovery;
+            expected["WaterSortie"] = water;
+            Assert.True(JsonNode.DeepEquals(expected, Components(saved)[Component]), saved);
+        }
     }
-    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => _call(targetMethod!, args ?? Array.Empty<object?>());
 }

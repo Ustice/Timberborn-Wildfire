@@ -27,14 +27,14 @@ public sealed partial class BorrowedDutyExecutor
     private SavedWaterTrip? _deliveryOnLoad;
     private FireBellStation? _returningBell;
 
-    private bool WalkingHome => _waterIntent && !_returnOnly && Phase == BorrowedDutyPhase.Returning;
+    private bool WalkingHome => OnWaterTrip && Phase == BorrowedDutyPhase.Returning;
     private bool BeforePickup => Phase is BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit;
 
     // The bell can survey a restored runner before its first worker tick.
     // Once the bucket is full, its source no longer counts against supply.
     internal BucketPickup? PendingPickup => BeforePickup ? _waterTrip?.Pickup ?? _deliveryOnLoad?.Pickup : null;
 
-    private bool ActiveDelivery => _waterIntent && !_returnOnly && !CancellationRequested &&
+    private bool ActiveDelivery => OnWaterTrip && !CancellationRequested &&
         (BeforePickup || Phase is BorrowedDutyPhase.ApproachingFire or BorrowedDutyPhase.AwaitingApplication);
 
     private void SaveDelivery(IObjectSaver state)

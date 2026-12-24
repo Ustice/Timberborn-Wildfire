@@ -70,11 +70,10 @@ public sealed partial class BorrowedDutyRecoveryTests
         var walk = new TimberbornFireWalkTests.Fixture();
         Set(executor, "_reserver", reserver);
         Set(executor, "_returnInventory", destination);
-        Set(executor, "_returnOnly", true);
         Set(executor, "_returnBehavior", f.Behavior);
         Set(executor, "_movement", walk.Helper);
         f.AssignMissingDestination();
-        f.Call(Get(executor, "_progress")!, "Restore", 3, .25f, false);
+        f.StageRecovery(executor);
         Assert.Null(f.Call(f.Call(reserver, "get_CapacityReservation")!, "get_Inventory"));
         // Supplied walking phase has no reservation; an unrelated native reservation then appears.
         f.Call(reserver, "ReserveCapacity", destination, unit);

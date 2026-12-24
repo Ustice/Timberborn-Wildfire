@@ -12,7 +12,6 @@ public sealed partial class BorrowedDutyExecutor
 {
     private BorrowedDutyBehavior _returnBehavior = null!;
     private Inventory? _returnInventory;
-    private bool _returnOnly;
     private DeliveryRoute _returnRoute;
     private bool ReturnEligible => _returnBehavior.RecoveryReady && !_resources.IsIndeterminate &&
         !_mortal.Dead && !_mortal.ShouldDie && !_needs.AnyNeedIsInCriticalState() &&
@@ -48,7 +47,7 @@ public sealed partial class BorrowedDutyExecutor
         _destination = route.End;
         _progress.Begin();
         _progress.Return();
-        _returnOnly = true;
+        _waterDuty = WaterDuty.Recovery;
         _restored = false;
         _donor = null;
         try { if (LaunchReturnLeg(escaping: !_returnRoute.Via.HasValue)) return true; }
@@ -136,7 +135,7 @@ public sealed partial class BorrowedDutyExecutor
     }
     private void RequireReturnOwner(Inventory expected)
     {
-        if (!_manager.IsRunningExecutor<BorrowedDutyExecutor>() || !_returnOnly || Phase != BorrowedDutyPhase.Returning ||
+        if (!_manager.IsRunningExecutor<BorrowedDutyExecutor>() || !RecoveringWater || Phase != BorrowedDutyPhase.Returning ||
             !_returnBehavior.ReturnAssigned || !ReferenceEquals(_returnBehavior.ReturnDestination, expected) ||
             !ReferenceEquals(_returnInventory, expected) || _mortal.Dead || _mortal.ShouldDie ||
             !_citizen.HasAssignedDistrict || !ReturnSearch.IsOpen(expected) ||
@@ -158,7 +157,7 @@ public sealed partial class BorrowedDutyExecutor
     {
         _resources.WaterReturns.Finish(this);
         _progress.Finish();
-        _returnOnly = false;
+        _waterDuty = WaterDuty.None;
         _returnInventory = null;
         _returnRoute = default;
         _returnBehavior.Defer();

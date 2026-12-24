@@ -27,7 +27,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         Set(executor, "_movement", walk.Helper);
         restored.LoadActor(restored.Loader(serialized), restored.Behavior);
         Assert.Same(executor, Get(restored.Roots.Manager, "_runningExecutor"));
-        Assert.True((bool)Get(executor, "_waterIntent")!);
+        Assert.True((bool)restored.Call(executor, "get_OnWaterTrip")!);
         Assert.Null(Get(executor, "_waterTrip"));
         Assert.Empty(walk.Trace);
         Assert.True((bool)restored.Call(restored.Behavior, "get_ReturnAssigned")!);
@@ -35,7 +35,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         // This verifies intent cancellation, not a positive actor pickup or full inventory restore.
         Assert.Equal("Success", restored.Call(executor, "Tick", .01f)!.ToString());
         Assert.Equal("Idle", restored.Call(executor, "get_Phase")!.ToString());
-        Assert.False((bool)Get(executor, "_waterIntent")!);
+        Assert.False((bool)restored.Call(executor, "get_OnWaterTrip")!);
         Assert.True((bool)restored.Call(restored.Behavior, "get_ReturnAssigned")!);
         Assert.Equal(new[] { "stop", "release" }, walk.Trace);
         restored.Call(Get(restored.Behavior, "_resources")!, "ThrowIfSaveUnsafe");
@@ -59,7 +59,7 @@ public sealed partial class BorrowedDutyRecoveryTests
 
         Assert.Null(Get(restored.Roots.Manager, "_runningExecutor"));
         Assert.Equal("Idle", restored.Call(executor, "get_Phase")!.ToString());
-        Assert.False((bool)Get(executor, "_waterIntent")!);
+        Assert.False((bool)restored.Call(executor, "get_OnWaterTrip")!);
         Assert.True((bool)restored.Call(restored.Behavior, "get_ReturnAssigned")!);
         restored.Call(restored.Behavior, "PostInitializeEntity");
         Assert.True(restored.Ready);
@@ -158,7 +158,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         Assert.Equal("Success", f.Call(executor, "AbortWater", "actor_ineligible")!.ToString());
         Assert.Equal(1, nativeWater.Stock(inventory));
         Assert.True((bool)f.Call(f.Behavior, "get_ReturnAssigned")!);
-        Assert.False((bool)Get(executor, "_waterIntent")!);
+        Assert.False((bool)f.Call(executor, "get_OnWaterTrip")!);
         Assert.Equal(new[] { "stop", "release" }, walk.Trace);
         f.Call(Get(f.Behavior, "_resources")!, "ThrowIfSaveUnsafe");
     }
@@ -211,7 +211,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         Assert.True((bool)restored.Call(restored.Behavior, "get_ReturnAssigned")!);
         Assert.False((bool)restored.Call(actor, "get_CarriesTank")!);
         Assert.False((bool)restored.Call(actor, "get_CarriesBucket")!);
-        Set(actor, "_returnOnly", true);
+        restored.StageRecovery(actor);
         Assert.Equal(tank, restored.Call(actor, "get_CarriesTank"));
         Assert.Equal(!tank, restored.Call(actor, "get_CarriesBucket"));
         restored.Call(restored.Behavior, "Returned");
@@ -236,19 +236,6 @@ public sealed partial class BorrowedDutyRecoveryTests
         f.AssignMissingDestination();
         f.Call(executor, "RequestCancel");
         return (executor, inventory, walk);
-    }
-
-    [Fact]
-    public void LegacySaveCannotReinterpretAnExtendedPhaseAsAWaterJob()
-    {
-        using var f = new Fixture();
-        var source = WaterExecutor(f, 7);
-        Set(source, "_waterIntent", false); // malformed inactive save; production never emits this phase pairing.
-        var serialized = f.NewSerialized();
-        f.Call(source, "Save", Activator.CreateInstance(f.Type("Timberborn.WorldPersistence", "EntitySaver"), serialized)!);
-        var restored = WaterExecutor(f, 0);
-        var error = Assert.Throws<TargetInvocationException>(() => f.Call(restored, "Load", f.Loader(serialized)));
-        Assert.IsType<InvalidOperationException>(error.InnerException);
     }
 
     [Theory]
@@ -309,7 +296,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         var args = new object?[] { null, null };
         Assert.False((bool)executor.GetType().GetMethod("TryPrepareWaterApplication", Flags)!.Invoke(executor, args)!);
         Assert.Null(args[1]);
-        Assert.True((bool)Get(executor, "_waterIntent")!); // observation did not mutate restore state
+        Assert.True((bool)f.Call(executor, "get_OnWaterTrip")!); // observation did not mutate restore state
     }
 
     private static object WaterExecutor(Fixture f, int phase)
@@ -317,8 +304,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         var executor = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), null, Get(f.Behavior, "_resources"), null, null, null)!;
         Set(executor, "_manager", f.Roots.Manager);
         Set(executor, "_returnBehavior", f.Behavior);
-        Set(executor, "_waterIntent", phase != 0);
-        f.Call(Get(executor, "_progress")!, "Restore", phase, .25f, false);
+        f.Call(executor, "RestoreDuty", phase, .25f, false, phase != 0, false);
         return executor;
     }
 }

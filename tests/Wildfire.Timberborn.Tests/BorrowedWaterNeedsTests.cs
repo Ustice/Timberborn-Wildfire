@@ -28,7 +28,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         {
             Assert.Null(Get(f.Roots.Manager, "_runningExecutor"));
             Assert.Equal("Idle", f.Call(executor, "get_Phase")!.ToString());
-            Assert.False((bool)Get(executor, "_waterIntent")!);
+            Assert.False((bool)f.Call(executor, "get_OnWaterTrip")!);
             Assert.Equal(new[] { "stop", "release" }, walk.Trace);
         }
         else

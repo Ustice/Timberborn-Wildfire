@@ -66,7 +66,7 @@ public sealed class BorrowedDutyFixture : ILoadableSingleton
 
     private static BorrowedDutyQaActor Describe(BorrowedDutyExecutor actor) =>
         new(actor.EntityId, actor.Phase.ToString(), actor.CancellationRequested, actor.NativeExecutionOwned,
-            actor.WaterIntent, actor.WaterStock, actor.WaterSourceId, actor.ReturnAssigned,
+            actor.OnWaterTrip, actor.WaterStock, actor.WaterSourceId, actor.ReturnAssigned,
             actor.ElapsedHours, actor.WaterAbortReason, actor.WaterAbortHours);
 
     public void Disarm()

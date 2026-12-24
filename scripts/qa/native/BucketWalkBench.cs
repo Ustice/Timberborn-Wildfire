@@ -157,10 +157,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         {
             recovery.BindReturn(depot);
             Set(actor, "_donor", workplace);
-            var progress = new BorrowedDutyProgress();
-            progress.Restore((int)BorrowedDutyPhase.ApproachingFire, .25f, false);
-            Set(actor, "_progress", progress);
-            Set(actor, "_waterIntent", true);
+            actor.RestoreDuty((int)BorrowedDutyPhase.ApproachingFire, .25f, false, waterSortie: true, returnOnly: false);
             Set(actor, "_waterRoutePending", true);
             Set(actor, "_origin", host.transform.position);
             Set(actor, "_waterTrip", new BorrowedWaterTrip(null, null, fire, approach, depot, () => true) { Bell = bell });
