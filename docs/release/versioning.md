@@ -42,8 +42,9 @@ resolve to one tested download.
   and Git blob ID. The script selects the latest verified game package
   each time it runs.
 - Run `bun run playtest:prepare` for the same checks without publishing.
-  The publisher exports the commit, rebuilds the four Unity bundles,
-  checks the ZIP against staging and runs the managed tests and native
+  The publisher exports the commit except for `docs/reference/screenshots`
+  and removes the temporary tar file after extraction. It rebuilds the four
+  Unity bundles, checks the ZIP against staging and runs the managed tests and native
   Unity bench on the extracted package. The process does not install the
   mod, launch Timberborn, touch saves or require a new live playthrough.
 - Only successful kits reach `release/verified/<commit>-<version>/assets`.

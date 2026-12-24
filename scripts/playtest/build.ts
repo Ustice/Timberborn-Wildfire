@@ -56,8 +56,11 @@ export function verifiedKit(head: string, version: string) {
       const candidate = join(scratch, "candidate");
       for (const dir of [source, opened, candidate]) mkdirSync(dir);
       const tar = join(scratch, "commit.tar");
-      execFileSync("git", ["archive", "--format=tar", "-o", tar, head], { cwd: root });
+      // Keep reference screenshots out of both copies and free the archive before Unity starts.
+      execFileSync("git", ["archive", "--format=tar", "-o", tar, head, "--", ".",
+        ":(exclude)docs/reference/screenshots"], { cwd: root });
       execFileSync("tar", ["-xf", tar, "-C", source]);
+      rmSync(tar);
       const env = { ...process.env, WILDFIRE_PLAYTEST_BUILD: version.split(".")[3],
         WILDFIRE_QA_PACKAGE: join(opened, "Wildfire") };
       function run(file: string, ...args: string[]) {
