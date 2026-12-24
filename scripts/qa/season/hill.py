@@ -70,8 +70,7 @@ def verify_sprays(log, samples):
         require(sample["tick"] == tick, "Mismatched tower reading")
         stock, cloud = int(sample["water"]), int(sample["cloud"])
         require(0 <= stock <= 4, "Invalid tower stock")
-        check_cloud(previous, cloud, sample["present"] == "True")
-        spray = cloud >> 12 == 2
+        spray = check_cloud(previous, cloud, sample["present"] == "True")
         # A refill and a spray can share a step. A 0 -> 3 reading then
         # needs two receipts in order, the delivery of 4 and a debit of 1.
         expected = []

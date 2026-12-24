@@ -22,19 +22,22 @@ def droplets(charge):
 
 
 def check_cloud(previous, cloud, staffed):
+    """Validate one fire step and report whether a fresh spray needs payment."""
     steps, remaining = cloud >> 12, previous >> 12
     if steps == 2:
-        require(not remaining and staffed, "Unstaffed or overlapping spray")
+        require(staffed, "Unstaffed spray")
+        require(not remaining, "Started overlapping spray")
         # A blocked path gets nothing. An exposed path can settle ash immediately.
         left = droplets(cloud)
         require(any(left) and max(left) <= 2, "Invalid initial droplet count")
-        return
-    require(steps == max(remaining - 1, 0), "Changed spray lifetime")
+        return True
+    require(steps == max(remaining - 1, 0), "Unexpected spray duration")
     if steps == 0:
         require(cloud == 0, "Expired spray retained droplets")
-        return
+        return False
     for slot, (before, after) in enumerate(zip(droplets(previous), droplets(cloud))):
         require(before - after in (0, 1), f"Invalid droplet change at slot {slot}")
+    return False
 
 
 def paid_columns(row, charge, air):

@@ -8,7 +8,7 @@ from deck import at
 from district_weather import match_plume_wind, read_wind
 from mill import stock
 from mist_cleanup import check_challenge, check_cleanup, check_path, fallout
-from mist_cloud import check_payment, check_expiry
+from mist_cloud import check_cloud, check_payment, check_expiry
 from rebuild import world
 from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_exposure, street_passages, windows
 
@@ -73,7 +73,7 @@ def repeated(log, budget, completed, *, circuit=None):
     mask = int(samples[0]["dose"])
     require(0 < mask < 1 << 30, "Missing plume")
     road, ash = [], []
-    water, steps = 3, 0
+    water, previous = 3, 0
     total = 0
     doses = RECALL if circuit == "recall" else TWO_PLUMES if circuit else DOSES
     present, sprays = [], []
@@ -89,20 +89,18 @@ def repeated(log, budget, completed, *, circuit=None):
         risks = list(map(int, s["road"].split(",")))
         require(len(risks) == 6 and all(0 <= risk <= 3 for risk in risks), "Unexpected road hazard")
         road.append(risks)
-        # Only the first step of each three-step spray spends water.
-        remaining = int(s["state"]) >> 12
-        require(i > 0 or not remaining, "Unexpected opening spray")
-        if remaining == 2 and not steps:
-            require(present[-1] or present[-2], "Unstaffed spray")
+        cloud = int(s["state"])
+        require(i > 0 or not cloud, "Unexpected opening spray")
+        # A circuit can recall the operator between the spray and the reading.
+        staffed = present[-1] or (i > 0 and present[-2])
+        if check_cloud(previous, cloud, staffed):
             water -= 1
             sprays.append(i)
-        else:
-            require(remaining == max(0, steps-1), "Unexpected spray duration")
-        steps = remaining
+        previous = cloud
         require(water == int(s["water"]) and water >= 3-budget, "Unexplained water change")
         ash.append(int(s["ash"]))
         total += int(s["smoke"])
-    require(not steps and (budget == 3 or water == 3-budget), "Incomplete spray trial")
+    require(not previous and (budget == 3 or water == 3-budget), "Incomplete spray trial")
     require(total > 0 and f"MIST repeated budget={budget} massSteps={total} ash={ash[-1]} remaining={water}" in log,
             "Trace does not match observed totals")
     # The strip starts on the east side. Ambient fallout can affect both arms.
@@ -291,10 +289,9 @@ def shift_response(rows, bands):
     require(arrived >= 12 and len(rows) == arrived + 7, "Missing operator return or unexpected staffing")
     mask = int(rows[0]["dose"])
     require(0 < mask < 1 << 30, "Missing smoke footprint")
-    sprays = [i for i, row in enumerate(rows) if i and int(row["state"]) >> 12 == 2]
-    require(len(sprays) == 1 and sprays[0] > arrived, "Expected one new spray after the operator returned")
-    spray, = sprays
-    require(spray + 2 < len(rows), "Missing end of spray")
+    previous = int(rows[0]["state"])
+    require(previous >> 12 == 2, "Missing opening paid spray")
+    spray = None
     for i, row in enumerate(rows):
         require(int(row["sample"]) == i == int(row["completed"]) == int(row["revision"]), "Skipped fire step")
         require(row["present"] == str(i >= arrived), "Unexpected staffing change")
@@ -302,9 +299,13 @@ def shift_response(rows, bands):
         require((int(row["bands"]), int(row["dose"])) == ((bands, mask) if pulse else (0, 0)), "Unequal plume")
         if pulse:
             require(row["smoke"] == row["foot"] == "0", "Residual smoke before pulse")
-        age = i if i < spray else i - spray
-        require(int(row["state"]) >> 12 == max(0, 2 - age), "Paid spray did not expire on time")
-        require(int(row["water"]) == (3 if i < spray else 2), "Unexpected water debit")
+        cloud = int(row["state"])
+        if i and check_cloud(previous, cloud, row["present"] == "True"):
+            require(spray is None and i > arrived, "Expected one new spray after the operator returned")
+            spray = i
+        previous = cloud
+        require(int(row["water"]) == (3 if spray is None else 2), "Unexpected water debit")
+    require(spray is not None and not previous, "Missing complete spray after the shift change")
     # Only the first off-duty pulse overlaps the paid droplets. At four
     # bands the street makes its own ash and blocks further settling.
     require(int(rows[1]["smoke"]) == int(rows[7]["smoke"]) == 6 * (bands - 1), "Unmatched street smoke")

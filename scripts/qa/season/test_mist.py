@@ -57,12 +57,14 @@ class MistTest(TestCase):
             pulse = i in (0, 6, 15)
             left = max(0, 2 - (i if i < 17 else i - 17))
             return dict(sample=i, completed=i, revision=i, present=str(i >= 15), bands=3 if pulse else 0,
-                        dose=63 if pulse else 0, state=left << 12, water=3 if i < 17 else 2, foot="0",
+                        dose=63 if pulse else 0, state=(left << 12) | (0x555 if left else 0),
+                        water=3 if i < 17 else 2, foot="0",
                         ash=4 if i < 2 else 10, smoke=str({1: 12, 7: 12, 8: 6, 16: 8}.get(i, 0)))
 
         rows = [sample(i) for i in range(22)]
         self.assertEqual(shift_response(rows, 3), dict(returned=15, spray=17, smoke=[12, 18, 8]))
-        for i, edit, error in [(1, dict(water=2), "debit"), (2, dict(state=1 << 12), "expire"),
+        for i, edit, error in [(1, dict(water=2), "debit"), (2, dict(state=1 << 12), "duration"),
+                               (17, dict(state=2 << 12), "droplet"), (18, dict(state=(1 << 12) | 2), "droplet"),
                                (6, dict(dose=31), "plume"), (9, dict(present="True"), "staffing"),
                                (2, dict(ash=4), "settle"), (7, dict(smoke="0"), "street smoke")]:
             with self.subTest(edit=edit), self.assertRaisesRegex(ValueError, error):
@@ -140,7 +142,7 @@ class MistTest(TestCase):
             road = "3,0,0,0,0,0" if i == 1 else "0,0,0,0,0,0"
             bands = [3, 3, 3, 2, 2, 2][i // 2] if i < 12 and i % 2 == 0 else 0
             dose = 17 if bands else 0
-            state = {2: 8192, 3: 4096}.get(i, 0) if budget else 0
+            state = {2: (2 << 12) | 1, 3: (1 << 12) | 1}.get(i, 0) if budget else 0
             lines.append(f"MIST sample={i} revision={i+5} completed={i} present=True state={state} water={3 - (i >= 2)*budget} "
                          f"dose={dose} bands={bands} smoke={int(i == 1)} ash={3 + (i >= 2)} road={road}")
         return "\n".join(lines + [f"MIST repeated budget={budget} massSteps=1 ash=4 remaining={3-budget}"])
@@ -178,7 +180,9 @@ class MistTest(TestCase):
                                        ("bands=2 ", "bands=3 ", "bands"),
                                        ("completed=8 ", "completed=9 ", "fire steps"),
                                        ("present=True", "present=False", "Operator"),
-                                       ("state=4096", "state=0", "duration"),
+                                       ("state=4097", "state=0", "duration"),
+                                       ("state=4097", "state=4098", "droplet"),
+                                       ("state=8193", "state=8192", "droplet"),
                                        ("water=3", "water=2", "water"),
                                        ("massSteps=1", "massSteps=9", "totals")]:
             with self.assertRaisesRegex(ValueError, message):

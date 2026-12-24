@@ -1820,6 +1820,9 @@ path for ash under spent droplets and compares new deposits with the ash
 increase on the street. These saves have less than two smoke bands above
 each path. The first update after loading must preserve all six droplet
 counts. The second expires the cloud. Neither update can spend more water.
+For fresh sprays during shift changes and repeated plume trials, check each
+path independently. A path can spend at most one droplet per step and cannot
+recover droplets until the next paid spray.
 
 Use `mist.ts <reserve-trial> shift-light` and `shift` on the same
 `paid.timber` checkpoint. These modes shorten working hours on a copy,
