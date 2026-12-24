@@ -87,3 +87,12 @@ test("a failing package reader leaves neither a scratch probe nor a changed tria
   mkdirSync(join(folder, "original"));
   expect(() => requireArchivedProbe(folder)).toThrow("closed archived probe");
 });
+
+test("tar padding cannot hide a second copy of the requested adapter", () => {
+  const { pack, entry, marker, folder, dll } = fixture();
+  const tar = Bun.zstdDecompressSync(readFileSync(pack));
+  writeFileSync(pack, Bun.zstdCompressSync(Buffer.concat([tar, Buffer.alloc(65536), tar])));
+  writeFileSync(marker, JSON.stringify({ ...entry, sha256: checksum(pack) }));
+  expect(() => requireArchivedProbe(folder)).toThrow();
+  expect(existsSync(dll)).toBe(false);
+});

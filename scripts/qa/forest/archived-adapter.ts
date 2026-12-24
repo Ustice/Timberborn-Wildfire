@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,8 +30,12 @@ function unpack(folder: string, marker: string) {
     const stat = lstatSync(pack, { throwIfNoEntry: false });
     if (!stat?.isFile() || stat.size > 128 * 1024 ** 2 || hash(readFileSync(pack)) !== entry.sha256) continue;
     // Only the named member's contents reach us. Never extract archive paths.
-    const bytes = execFileSync("/usr/bin/tar", ["-xOf", pack, "--", trial + "/probe/" + assembly],
+    // Read past tar padding to EOF. Stopping at the first zero block can
+    // close the Mac zstd pipe early or hide another member of the same name.
+    const result = Bun.spawnSync(["/usr/bin/tar", "--ignore-zeros", "-xOf", pack, "--", trial + "/probe/" + assembly],
       { maxBuffer: limit, timeout: 30000 });
+    if (!result.success) throw new Error("Could not decompress archived adapter");
+    const bytes = result.stdout;
     if (bytes.length !== entry.size || hash(bytes) !== entry.dll_sha256)
       throw new Error("Archived adapter differs from its receipt");
     return { bytes, digest: entry.dll_sha256 };
