@@ -52,6 +52,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool _needsReturnRoute;
     private bool _restored;
     private bool _picking;
+    private bool _waitingForObservation;
     public AshHarvestPhase Phase => _cycle.Phase;
     internal void ReportTrip(AshTripSurvey survey) => survey.Include(_cell, _cycle);
     private AshRouteFailures? _failedRoutes;
@@ -59,7 +60,20 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private void DeferRoute(int cell) => FailedRoutes.Record(cell, _field.Revision);
 
     internal string AdmissionStatus { get; private set; } = "idle";
-    public string StatusKey { get; private set; } = "Wildfire.Ash.Ready";
+
+    // The native panel can open on a paused load before the first worker tick.
+    // The phase survives a save. Detours and observation failures need fresh evidence.
+    public string StatusKey => Phase switch
+    {
+        AshHarvestPhase.Approaching => "Wildfire.Ash.Approaching",
+        AshHarvestPhase.Harvesting => "Wildfire.Ash.Harvesting",
+        AshHarvestPhase.ReadyToCollect => "Wildfire.Ash.WaitingReceipt",
+        AshHarvestPhase.Returning when !_restored && !_needsReturnRoute && _route.Via.HasValue => "Wildfire.Ash.Detour",
+        AshHarvestPhase.Returning => "Wildfire.Ash.Returning",
+        AshHarvestPhase.HoldingForDeposit when _waitingForObservation => "Wildfire.Ash.NoObservation",
+        AshHarvestPhase.HoldingForDeposit => "Wildfire.Ash.Holding",
+        _ => "Wildfire.Ash.Ready"
+    };
 
     public AshHarvestExecutor(TimberbornFireRuntime runtime, FireSafetyField field,
         NativeResourceCoordinator resources, ReferenceSerializer references, INavigationService navigation, AshHarvestRecovery recovery)
@@ -113,7 +127,6 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         if (!_cargo.TryReserve(inventory, _cycle.Begin)) return Refuse("capacity_reservation_failed");
         if (!LaunchWalk(_target)) { DeferRoute(_cell); CancelBeforeReceipt(); return Refuse("unreachable_target"); }
         AdmissionStatus = "launched";
-        StatusKey = "Wildfire.Ash.Approaching";
         return true;
     }
 
@@ -154,7 +167,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         if (!_cycle.HasCargo && (!JobActive || !_field.Ready || !LiveDestination || !_runtime.IsAshAvailable(_cell, _cycle.Contamination)))
             return CancelBeforeReceipt();
         if (!_field.ObservationAvailable)
-            return _cycle.HasCargo ? Hold("Wildfire.Ash.NoObservation") : CancelBeforeReceipt();
+            return _cycle.HasCargo ? Hold(waitingForObservation: true) : CancelBeforeReceipt();
         _cycle.Advance(hours);
         return _cycle.HasCargo ? Deliver(hours) : PickUp(hours, resume);
     }
@@ -169,7 +182,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
             if (!PlanReturn())
             {
                 if (retry || _needs.AnyNeedIsInCriticalState()) _recovery.Request(this);
-                return Hold("Wildfire.Ash.Holding");
+                return Hold();
             }
         }
         return WalkAndDeposit(hours);
@@ -186,7 +199,6 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         {
             if (!AtAsh() || !_cargo.HasExactReservation)
                 return CancelBeforeReceipt();
-            StatusKey = Phase == AshHarvestPhase.ReadyToCollect ? "Wildfire.Ash.WaitingReceipt" : "Wildfire.Ash.Harvesting";
             return ExecutorStatus.Running;
         }
         var status = AdvanceWalk(hours);
@@ -237,7 +249,6 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     {
         _ownedWalk.Stop();
         _cycle.Return();
-        StatusKey = "Wildfire.Ash.Returning";
         if (LiveDestination && TryWalkToInventory(_cargo.Destination!)) return true;
 
         _resources.TransferInventory(_cargo.ReleaseReservation);
@@ -264,7 +275,6 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         if (!_field.TryPlanReturn(_navigator.CurrentAccessOrPosition(), Accesses(inventory), out _route) ||
             !LiveDestination || _cargo.Destination != inventory) return false;
         if (!_ownedWalk.Launch(_route.Current)) return false;
-        if (_route.Via.HasValue) StatusKey = "Wildfire.Ash.Detour";
         return true;
     }
     private bool TrySafeAccess(Inventory inventory, out Vector3 position)
@@ -282,16 +292,15 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private ExecutorStatus WalkAndDeposit(float hours)
     {
         var status = AdvanceWalk(hours);
-        if (status == ExecutorStatus.Failure) return Hold("Wildfire.Ash.Holding");
+        if (status == ExecutorStatus.Failure) return Hold();
         if (status == ExecutorStatus.Running) return status;
         if (_route.Via.HasValue) return ContinueReturn();
         if (!LiveDestination || !_route.IsFinalAccess(Accesses(_cargo.Destination!)) ||
             !_field.AtSafeEndpoint(_navigator.CurrentAccessOrPosition(), _route.End))
-            return Hold("Wildfire.Ash.Holding");
+            return Hold();
         _ownedWalk.Stop();
-        if (!_cargo.TryDeposit()) return Hold("Wildfire.Ash.Holding");
+        if (!_cargo.TryDeposit()) return Hold();
         _ownedWalk.ReleasePause();
-        StatusKey = "Wildfire.Ash.Ready";
         return ExecutorStatus.Success;
     }
     private ExecutorStatus ContinueReturn()
@@ -299,12 +308,11 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         // A stopped native walk can report success. Check the actual worker
         // at each bend and the latest smoke before starting the next leg.
         if (!LiveDestination || !_field.AtSafeEndpoint(Transform.position, _route.Current))
-            return Hold("Wildfire.Ash.Holding");
+            return Hold();
         _ownedWalk.Stop();
         _route = _route.Next();
         if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), _route.Current) ||
-            !_ownedWalk.Launch(_route.Current)) return Hold("Wildfire.Ash.Holding");
-        if (!_route.Via.HasValue) StatusKey = "Wildfire.Ash.Returning";
+            !_ownedWalk.Launch(_route.Current)) return Hold();
         return ExecutorStatus.Running;
     }
 
@@ -330,12 +338,13 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         _ownedWalk.Stop();
         _resources.TransferInventory(() => { _cargo.ReleaseReservation(); _cycle.Finish(); });
         _ownedWalk.ReleasePause();
-        StatusKey = "Wildfire.Ash.Ready";
         return ExecutorStatus.Failure;
     }
-    private ExecutorStatus Hold(string reason)
+    private ExecutorStatus Hold(bool waitingForObservation = false)
     {
-        _ownedWalk.Stop(); _cycle.Hold(); StatusKey = reason;
+        _ownedWalk.Stop();
+        _cycle.Hold();
+        _waitingForObservation = waitingForObservation;
         return ExecutorStatus.Running;
     }
     internal void CompleteCargoLoad()
@@ -353,7 +362,6 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         if (place == null) return;
         _cargo.SetDown(place);
         _ownedWalk.ReleasePause();
-        StatusKey = "Wildfire.Ash.Ready";
     }
 
     public void DeleteEntity()
@@ -384,6 +392,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         if (state.Has(WorkplaceKey)) state.GetObsoletable(WorkplaceKey, _references.Of<Workplace>(), out _workplace);
         _cycle.SelectGrade(state.Has(GradeKey) ? state.Get(GradeKey) : 0);
         _cell = state.Get(CellKey); _target = state.Get(TargetKey);
+        _waitingForObservation = false;
         _restored = Phase != AshHarvestPhase.Idle;
         if (_cycle.HasCargo)
         {

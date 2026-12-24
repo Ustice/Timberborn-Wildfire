@@ -1,3 +1,7 @@
+using System.Text.Json.Nodes;
+using Wildfire.Timberborn.Ash;
+using static Wildfire.Timberborn.Tests.NativeSoilFixture;
+
 namespace Wildfire.Timberborn.Tests;
 
 public sealed class AshHarvestRecoveryTests
@@ -29,7 +33,7 @@ public sealed class AshHarvestRecoveryTests
     {
         using var f = new NativeReservationFixture(good);
         var cargo = f.CreateAshCargo(out var carrier, out var cycle, grade);
-        f.Call(cycle, "Restore", (int)Ash.AshHarvestPhase.HoldingForDeposit, .1f);
+        f.Call(cycle, "Restore", (int)AshHarvestPhase.HoldingForDeposit, .1f);
         if (carrierFirst) Load(f, carrier);
         f.Call(cargo, "BeginLoad");
         if (!carrierFirst) Load(f, carrier);
@@ -49,12 +53,55 @@ public sealed class AshHarvestRecoveryTests
     {
         using var f = new NativeReservationFixture(good);
         var cargo = f.CreateAshCargo(out var carrier, out var cycle, 0);
-        f.Call(cycle, "Restore", (int)Ash.AshHarvestPhase.Returning, 0f);
+        f.Call(cycle, "Restore", (int)AshHarvestPhase.Returning, 0f);
         f.Call(cargo, "BeginLoad");
         if (loaded) Load(f, carrier);
         f.Call(carrier, "EmptyHands");
         f.Call(cargo, "CompleteLoad", alive);
         Assert.Equal(true, f.Get(cargo, "Empty"));
+    }
+
+    [Theory]
+    [InlineData(AshHarvestPhase.Approaching, 0, "Approaching")]
+    [InlineData(AshHarvestPhase.Harvesting, 0, "Harvesting")]
+    [InlineData(AshHarvestPhase.ReadyToCollect, 7, "WaitingReceipt")]
+    [InlineData(AshHarvestPhase.Returning, 7, "Returning")]
+    [InlineData(AshHarvestPhase.HoldingForDeposit, 0, "Holding")]
+    [InlineData(AshHarvestPhase.HoldingForDeposit, 7, "Holding")]
+    public void PausedLoadDescribesTheSavedJobBeforeTheWorkerMoves(AshHarvestPhase phase, int grade, string status)
+    {
+        const string empty = """
+            {"GameVersion":"1.1.2.9-2ca4f6e-xsm","Singletons":{},"Entities":[{
+              "Id":"00000000-0000-0000-0000-000000000001","Template":"Fixture.Adult","Components":{}
+            }]}
+            """;
+        const string key = "Wildfire.AshHarvestExecutor";
+        static JsonNode Components(string json) => JsonNode.Parse(json)!["Entities"]![0]!["Components"]!;
+
+        // A flag can disappear while the worker is carrying one unit. No
+        // workplace, stock reservation or movement is needed to describe it.
+        var state = Components(empty);
+        var job = new JsonObject
+        {
+            ["Phase"] = (int)phase, ["Hours"] = .09375f, ["Cell"] = 7,
+            ["Target"] = new JsonObject { ["X"] = 2.5f, ["Y"] = 1f, ["Z"] = 3.5f }
+        };
+        if (grade != 0) job["AshContamination"] = grade;
+        state[key] = job;
+
+        using var f = new NativeReservationFixture(grade == 0 ? "FertileAsh" : "ContaminatedAsh", Native);
+        var cargo = f.CreateAshCargo(out var carrier, out var cycle, 0);
+        var recovery = Activator.CreateInstance(Mod("Ash.AshHarvestRecovery"), new object?[] { null, null })!;
+        var actor = Activator.CreateInstance(Mod("Ash.AshHarvestExecutor"), null, null, f.Resources, null, null, recovery)!;
+        Set(actor, "_cycle", cycle);
+        Set(actor, "_cargo", cargo);
+        var world = new NativeEntityWorld(Native);
+        f.Call(actor, "Load", world.Loader(state.Root.ToJsonString()));
+        if (phase is AshHarvestPhase.Returning or AshHarvestPhase.HoldingForDeposit) Load(f, carrier);
+
+        var saved = world.Save(empty, saver => f.Call(actor, "Save", saver));
+        Assert.True(JsonNode.DeepEquals(job, Components(saved)[key]), saved);
+        Assert.Equal("Wildfire.Ash." + status, f.Get(actor, "StatusKey"));
     }
 
     private static void Load(NativeReservationFixture f, object carrier)
