@@ -44,7 +44,7 @@ internal sealed class NativeAdultRecoveryFixture : IDisposable
     }
 
     internal bool Ready => (bool)Call(Recovery, "get_RecoveryReady")!;
-    internal string UnsupportedReason => (string)Call(Recovery, "get_UnsupportedReason")!;
+    internal string? UnsupportedReason => (string?)Call(Recovery, "get_UnsupportedReason");
     internal int Version => (int)Order.GetType().GetField("_version", Flags)!.GetValue(Order)!;
     internal void PostInitialize() => Call(_entity, "PostInitialize");
 

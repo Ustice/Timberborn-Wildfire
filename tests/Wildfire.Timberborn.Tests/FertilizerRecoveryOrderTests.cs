@@ -48,7 +48,7 @@ public sealed class FertilizerRecoveryOrderTests
         Assert.Null(adult.UnsupportedReason);
         stock.Give(stock.Inventory);
         ExpectRelease();
-        Assert.NotEmpty(adult.UnsupportedReason);
+        Assert.Contains("ordered adult roots", adult.UnsupportedReason);
         Assert.Equal(0, reads);
         Assert.Equal(version, adult.Version);
         Assert.Equal(1, stock.Quantity(stock.Inventory));
@@ -103,7 +103,7 @@ public sealed class FertilizerRecoveryOrderTests
         var before = f.Order.Cast<object>().ToArray();
         f.PostInitialize();
         Assert.False(f.Ready);
-        Assert.NotEmpty(f.UnsupportedReason);
+        Assert.False(string.IsNullOrEmpty(f.UnsupportedReason));
         Assert.Equal(before, f.Order.Cast<object>());
     }
 
