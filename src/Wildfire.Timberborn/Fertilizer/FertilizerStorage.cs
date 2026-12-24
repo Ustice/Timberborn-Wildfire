@@ -1,4 +1,5 @@
 using Timberborn.BlockingSystem;
+using Timberborn.GameDistricts;
 using Timberborn.InventorySystem;
 using Timberborn.Navigation;
 using UnityEngine;
@@ -23,6 +24,21 @@ internal static class FertilizerStorage
         int free = inventory.UnreservedAmountInStock(FertilizerSatchelStock.GoodId);
         if (free <= 0) return default;
         return IsOpen(inventory) ? (free, false) : (0, true);
+    }
+
+    // Read after native plot selection. An interrupted delivery leaves a
+    // personal dose. Even a reserved dose rules out a second pickup.
+    internal static void CollectSources(FertilizerSatchel satchel, DistrictCenter district, List<Inventory> sources)
+    {
+        sources.Clear();
+        if (satchel.Loaded)
+        {
+            if (satchel.AvailableForOrder) sources.Add(satchel.Inventory);
+            return;
+        }
+
+        foreach (var source in district.GetComponent<DistrictInventoryRegistry>().Inventories)
+            if (Supply(source).Available > 0) sources.Add(source);
     }
 
     internal static bool ValidAndOpen(Inventory inventory) =>

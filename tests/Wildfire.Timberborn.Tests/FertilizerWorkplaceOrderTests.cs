@@ -18,6 +18,53 @@ public sealed class FertilizerWorkplaceOrderTests
     private static object TerrainRange(NativeFertilizerSatchelFixture f) =>
         Activator.CreateInstance(f.T("Timberborn.BuildingsNavigation", "BuildingTerrainRange"), new object?[3])!;
 
+    private static (object District, object Stock, object Gate) RegisterFlag(NativeFertilizerSatchelFixture f)
+    {
+        var district = RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.GameDistricts", "DistrictCenter"));
+        f.AttachCache(district, f.District);
+        var (flag, stock) = f.CreateAshOutput();
+        var gate = Activator.CreateInstance(f.T("Timberborn.BlockingSystem", "BlockableObject"))!;
+        f.AttachCache(stock, gate, Activator.CreateInstance(f.T("Timberborn.InventorySystem", "Inventories"))!);
+        f.Call(flag, "OnEnterFinishedState");
+        var ids = Activator.CreateInstance(f.T("Timberborn.Common", "ReadOnlyList`1").MakeGenericType(typeof(string)),
+            NativeFertilizerSatchelFixture.Flags, null, [new List<string> { "FertileAsh", "ContaminatedAsh" }], null);
+        NativeFertilizerSatchelFixture.Set(f.District, "_publicInventoryRegistry",
+            Activator.CreateInstance(f.T("Timberborn.InventorySystem", "InventoryRegistry"), ids));
+        f.Call(f.District, "Add", stock);
+        return (district, stock, gate);
+    }
+
+    [Fact]
+    public void ALoadedFarmerNeverCompetesForASecondDoseEvenWhenTheFirstIsReserved()
+    {
+        using var f = new NativeFertilizerSatchelFixture();
+        var collect = f.Mod("FertilizerStorage").GetMethod("CollectSources", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var sources = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(f.Inventory.GetType()))!;
+        var (district, stock, gate) = RegisterFlag(f);
+        f.Give(stock, 2);
+
+        void ExpectSource(object? expected)
+        {
+            collect.Invoke(null, [f.Satchel, district, sources]);
+            if (expected is null) Assert.Empty(sources);
+            else Assert.Same(expected, Assert.Single(sources));
+        }
+
+        ExpectSource(stock);
+        f.Transfer(() => Assert.True(f.Move(stock, f.Inventory)));
+        ExpectSource(f.Inventory);
+        f.Call(f.Inventory, "ReserveStock", f.Amount());
+        ExpectSource(null);
+        f.Call(f.Inventory, "UnreserveStock", f.Amount());
+        ExpectSource(f.Inventory);
+        f.Transfer(() => Assert.True(f.Move(f.Inventory, stock)));
+        ExpectSource(stock);
+        f.Call(gate, "Block", new object());
+        ExpectSource(null);
+        Assert.Equal(2, f.Quantity(stock));
+        Assert.Equal(0, f.Consumption);
+    }
+
     [Fact]
     public void NativeNavigationAndReconstructionInvalidateThePlantersOutline()
     {

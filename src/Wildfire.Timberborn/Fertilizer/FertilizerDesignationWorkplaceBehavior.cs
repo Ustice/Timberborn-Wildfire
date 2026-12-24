@@ -82,18 +82,23 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         var plots = sowing is null ? LocalPlots(grid) : Array.Empty<int>();
         if (sowing is null && plots.Count == 0) return Wait("no_eligible_trip");
 
-        bool launched;
         try
         {
-            if (!TryFindSources(satchel, district, out var reason)) return Wait(reason);
-            launched = sowing is { } seedbed
+            FertilizerStorage.CollectSources(satchel, district, _sources);
+            if (_sources.Count == 0)
+            {
+                ReportWait(satchel.Loaded ? "satchel_unavailable" : "no_source_stock");
+                return Decision.ReleaseNow();
+            }
+
+            bool launched = sowing is { } seedbed
                 ? Launch(executor, seedbed)
                 : VisitGrowingPlant(executor, grid, plots);
+            if (!launched) return Wait("no_eligible_trip");
         }
         finally { _sources.Clear(); }
 
-        if (!launched) return Wait("no_eligible_trip");
-        _lastWait = null;
+        ReportWait(null);
         _nextSearchDay = 0;
         return agent.GetComponent<FertilizerBehavior>().Own(executor);
     }
@@ -106,25 +111,6 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
         int cell = grid.ToIndex(p.x, p.y, p.z);
         return Orders.MayPairWithPlanting(cell) && _runtime.CanAcceptFertileAsh(cell, 1)
             ? new FertilizerSite(cell, new PlantingTrip(_planting, finder, spot)) : null;
-    }
-
-    // Check again after native plot selection. A cancelled trip leaves a
-    // dose that only its carrier can spend, even if district stock is empty.
-    private bool TryFindSources(FertilizerSatchel satchel, DistrictCenter district, out string reason)
-    {
-        _sources.Clear();
-        if (satchel.Loaded)
-        {
-            reason = "satchel_unavailable";
-            if (!satchel.AvailableForOrder) return false;
-            _sources.Add(satchel.Inventory);
-            return true;
-        }
-
-        reason = "no_source_stock";
-        foreach (var source in district.GetComponent<DistrictInventoryRegistry>().Inventories)
-            if (FertilizerStorage.Supply(source).Available > 0) _sources.Add(source);
-        return _sources.Count != 0;
     }
 
     private bool VisitGrowingPlant(FertilizerExecutor executor, FireGrid grid, IReadOnlyList<int> plots)
@@ -205,11 +191,16 @@ public sealed class FertilizerDesignationWorkplaceBehavior : WorkplaceBehavior, 
 
     private Decision Wait(string reason)
     {
-        if (_lastWait != reason)
-        {
-            _lastWait = reason;
-            Debug.Log($"wildfire_fertilizer_wait workplace={GetComponent<EntityComponent>().EntityId:D} reason={reason}");
-        }
+        ReportWait(reason);
         return Decision.ReleaseNow();
+    }
+
+    [System.Diagnostics.Conditional("WILDFIRE_STEP_MESSAGES")]
+    private void ReportWait(string? reason)
+    {
+        if (_lastWait == reason) return;
+        _lastWait = reason;
+        if (reason is not null)
+            Debug.Log($"wildfire_fertilizer_wait workplace={GetComponent<EntityComponent>().EntityId:D} reason={reason}");
     }
 }
