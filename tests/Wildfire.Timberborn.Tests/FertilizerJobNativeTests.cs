@@ -1,3 +1,4 @@
+using Wildfire.Core;
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -138,6 +139,52 @@ public sealed class FertilizerJobNativeTests
         Assert.False(f.Stock.Poisoned);
         // Actual native UnreserveStock clears this reference. Positive native reservation-counter
         // removal additionally requires Unity liveness and is not simulated here.
+    }
+
+    [Theory]
+    [MemberData(nameof(NativeFertilizerSatchelTests.ForeignDoses), MemberType = typeof(NativeFertilizerSatchelTests))]
+    public void CancelledPickupLeavesReplacementBookingAtSameSource(string good, int quantity, bool fixedAmount, bool consume)
+    {
+        using var f = new Fixture();
+        f.Stock.Give(f.Stock.Source);
+        f.Set(f.Executor, "_source", f.Stock.Source);
+        f.Set(f.Executor, "_restored", true);
+        f.Phase(1);
+        f.Stock.SetReservation("Stock", f.Stock.Source, good, quantity, fixedAmount, consume);
+        var replacement = f.Stock.Get(f.Stock.Reserver, "StockReservation");
+
+        Assert.Equal("Success", f.Tick());
+        Assert.Equal(0, f.CurrentPhase);
+        Assert.Equal(replacement, f.Stock.Get(f.Stock.Reserver, "StockReservation"));
+        Assert.Equal(1, f.Stock.Quantity(f.Stock.Source));
+        Assert.False(f.Stock.Poisoned);
+    }
+
+    [Theory]
+    [InlineData(FireSimAshApplicationOutcome.Full)]
+    [InlineData(FireSimAshApplicationOutcome.Tainted)]
+    [InlineData(FireSimAshApplicationOutcome.InvalidSurface)]
+    public void RejectedPlantVisitReleasesOrderOnceAndKeepsDose(FireSimAshApplicationOutcome outcome)
+    {
+        using var f = new Fixture();
+        f.Stock.Give(f.Stock.Inventory);
+        var target = f.AssignPlot();
+        f.Phase(3);
+        object?[] args = [target, null, null];
+        f.Stock.Call(f.Executor, "PrepareReceipts", args);
+        var reject = Assert.IsType<Action<FireSimAshApplicationReceipt>>(args[2]);
+
+        reject(new(Fixture.Cell, 1, 0, outcome));
+        Assert.Equal(4, f.CurrentPhase);
+        Assert.Equal(outcome, f.Stock.Get(f.Executor, "LastOutcome"));
+        Assert.Throws<InvalidOperationException>(() => reject(new(Fixture.Cell, 1, 0, outcome)));
+        Assert.Equal("Success", f.Tick());
+        Assert.Equal("Success", f.Tick());
+        Assert.Equal(0, f.CurrentPhase);
+        Assert.Equal(new[] { "stop", "release" }, f.Walk.Trace);
+        Assert.Equal(1, f.Stock.Quantity(f.Stock.Inventory));
+        Assert.Equal(0, f.Stock.Consumption);
+        f.ClaimPlot(); // A later worker can try the mark again.
     }
 
     [Fact]

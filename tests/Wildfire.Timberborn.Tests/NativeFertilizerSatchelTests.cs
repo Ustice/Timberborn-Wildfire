@@ -133,11 +133,16 @@ public sealed class NativeFertilizerSatchelTests
         Assert.Equal(1, f.Call(f.Source.GetType().GetField("_reservedStock", NativeFertilizerSatchelFixture.Flags)!.GetValue(f.Source)!, "Amount", "FertileAsh"));
     }
 
+    public static TheoryData<string, int, bool, bool> ForeignDoses => new()
+    {
+        { "Water", 1, true, false },
+        { "FertileAsh", 2, true, false },
+        { "FertileAsh", 1, false, false },
+        { "FertileAsh", 1, true, true }
+    };
+
     [Theory]
-    [InlineData("Water", 1, true, false)]
-    [InlineData("FertileAsh", 2, true, false)]
-    [InlineData("FertileAsh", 1, false, false)]
-    [InlineData("FertileAsh", 1, true, true)]
+    [MemberData(nameof(ForeignDoses))]
     public void PickupReservationMustBeExactNonconsumingUnit(string good, int quantity, bool fixedAmount, bool consume)
     {
         using var f = new NativeFertilizerSatchelFixture();

@@ -36,6 +36,24 @@ public sealed class FertilizerRecoveryExecutorTests
         Assert.Null(f.Stock.Get(f.Stock.Get(f.Stock.Reserver, "CapacityReservation")!, "Inventory"));
     }
 
+    [Theory]
+    [MemberData(nameof(NativeFertilizerSatchelTests.ForeignDoses), MemberType = typeof(NativeFertilizerSatchelTests))]
+    public void InterruptedReturnLeavesReplacementBookingAtSameWarehouse(string good, int quantity, bool fixedAmount, bool consume)
+    {
+        using var f = new Fixture();
+        f.Stock.Give(f.Stock.Inventory);
+        f.Reserve();
+        f.Stock.SetReservation("Capacity", f.Stock.Source, good, quantity, fixedAmount, consume);
+        var replacement = f.Stock.Get(f.Stock.Reserver, "CapacityReservation");
+        f.Critical();
+
+        Assert.Equal("Success", f.Tick());
+        Assert.False(f.Active);
+        Assert.Equal(replacement, f.Stock.Get(f.Stock.Reserver, "CapacityReservation"));
+        Assert.Equal(1, f.Stock.Quantity(f.Stock.Inventory));
+        Assert.False(f.Stock.Poisoned);
+    }
+
     [Fact]
     public void PoisonPausesOwnedMovementButNativeMortalityStillWinsWithoutReenabling()
     {
