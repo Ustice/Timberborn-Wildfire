@@ -98,15 +98,11 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
         return bell.Staffing.Shortage ?? Recruit(bell, anchor, active);
     }
 
-    private bool TryOfferShore(FireBellStation bell, Volunteer volunteer, ref BellStandby standby)
+    private ShoreOffer OfferShore(FireBellStation bell, Volunteer volunteer)
     {
         var (_, actor, origin, target) = volunteer;
         var storage = actor.FindReturnInventory(origin, bell);
-        if (storage is null)
-        {
-            if (standby != BellStandby.NoShore) standby = BellStandby.NoStorage;
-            return false;
-        }
+        if (storage is null) return ShoreOffer.NoStorage;
         var routes = bell.Routes(actor.EntityId, target, tank: false);
         var banks = _shore.Candidates(origin, FireBellStation.ResponseRange, _pending.ShoreDraws()) ?? Array.Empty<(Vector3Int, Vector3)>();
         foreach (var candidate in routes.Plan(_field, origin, target, banks, _sources.CanUseBank))
@@ -114,15 +110,11 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             if (!_sources.TryGetOrCreate(candidate.Input, candidate.Pickup, out var source)) continue;
             var pickup = new ShorePickup(source, candidate.Pickup);
             OfferTrip(bell, volunteer, pickup, candidate.Approach, storage);
-            return true;
+            return ShoreOffer.Offered;
         }
-        if (routes.Obstruction is { } blocked)
-        {
-            bell.Obstruction = blocked;
-            standby = BellStandby.NoApproach;
-        }
-        else standby = BellStandby.NoShore;
-        return false;
+        if (routes.Obstruction is not { } blocked) return ShoreOffer.NoShore;
+        bell.Obstruction = blocked;
+        return ShoreOffer.Blocked;
     }
 
     private void OfferTrip(FireBellStation bell, Volunteer volunteer, BucketPickup pickup, Vector3 approach, Inventory storage)
