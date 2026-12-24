@@ -119,6 +119,38 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.True(standing.SharesRemnants(ObserveBodies([HarvestTree(false, 1)])));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RemnantDamageFollowsTheExactTreeAcrossRetirementAndUnorderedSaves(bool partial)
+    {
+        using var f = new Fixture([Tree(A, 3)]);
+        var profile = Assert.Single(f.Save().OwnedMaterial!.History!.Owners).Profile!;
+        var retired = new OwnedConsequenceOwner(A, NativeBurnTargetFamily.Tree, OwnedBodyRetention.RetiredNativeOwner, null);
+        var standing = new OwnedConsequenceOwner(B, NativeBurnTargetFamily.Tree, OwnedBodyRetention.RetainedBody, profile);
+        var burned = new OwnedConsequenceOwner(C, NativeBurnTargetFamily.Tree, OwnedBodyRetention.RetainedBody, profile);
+        var history = new TimberbornOwnedConsequenceSnapshot([retired, standing, burned],
+            [new(A, 0, false, false, false, OwnedCharredPresentation.None),
+             new(B, 0, false, false, false, OwnedCharredPresentation.None),
+             new(C, 2, false, true, true, OwnedCharredPresentation.BurnedLeftover)], []);
+        var observed = ObserveBodies(partial ? [Tree(C, 5, false)] : [Tree(B, 4), Tree(C, 5, false)]);
+        var stump = new TimberbornRetainedBodyObservation(C, TimberbornInitialCaptureExclusion.TreeLeftover, true, true, []);
+        var current = new TimberbornOwnedRestoreObservation(observed.CurrentWorld, observed.RetainedBodies,
+            partial ? [stump] : [observed.States[0], stump]);
+        var other = new TimberbornBurnDamagePersistenceEntry(standing.TargetKey.StableId, 0, 0);
+        var complete = new TimberbornBurnDamagePersistenceEntry(burned.TargetKey.StableId, profile.Capacity, 1);
+        void Check(params TimberbornBurnDamagePersistenceEntry[] rows) =>
+            TimberbornOwnedRemnantValidation.RequireSupported(current, history, new(rows));
+
+        Check(other, complete);
+        Check(complete, other);
+        Assert.Throws<NotSupportedException>(() => Check(other with { DamageTaken = profile.Capacity },
+            complete with { DamageTaken = profile.Capacity - 1 }));
+        Assert.Throws<NotSupportedException>(() => Check(other));
+        Assert.Throws<ArgumentException>(() => Check(other, complete, complete));
+        Assert.Throws<ArgumentException>(() => Check(complete, complete));
+    }
+
     [Fact]
     public void AChangedDamageLedgerInvalidatesAReusedBurnedRemnant()
     {

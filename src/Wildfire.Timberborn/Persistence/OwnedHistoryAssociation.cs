@@ -140,7 +140,7 @@ internal sealed class OwnedHistoryAssociation
     // The caller consumes this index synchronously, before the next validation.
     internal HashSet<Guid> DetachedHarvests(TimberbornOwnedRestoreObservation observation) =>
         TimberbornOwnedRemnantValidation.CaptureDetachedHarvests(observation, _history,
-            index => _damage[index]);
+            (ownerIndex, _) => _damage[ownerIndex]);
 
     internal void Validate(FireSimSnapshot simulation, TimberbornConsequencePersistenceSnapshot damage)
     {
