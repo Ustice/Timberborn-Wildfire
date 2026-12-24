@@ -7,7 +7,8 @@ from pathlib import Path
 from check import Reading, digest, player_steps, require
 from deck import at
 from district_weather import read_wind
-from fan import audit, check_wire, records, saved_drive
+from fan import audit, check_wire, records
+from fan_drive import saved_drive as saved_drive, street_drive  # Archived comparisons also import saved_drive here.
 from mill import stock
 from rebuild import world
 from traffic import audit as audit_traffic
@@ -115,15 +116,16 @@ def saved_street(field, row):
 
 
 def closing(path, crew, final):
-    require(saved_drive(path) == (final, crew), "Fan credit or wheel crew changed")
     runtime, entities = world(path)
+    drive = street_drive(entities, wired=True)
+    require((drive.credit, drive.crew) == (final, crew), "Fan credit or wheel crew changed")
     check_wire(entities, True)
-    machine, = (e for e in entities.values() if e["Template"] == "Numbercruncher.IronTeeth")
+    machine = entities[drive.machine]
     progress = machine["Components"]["Manufactory"]["ProductionProgress"]
     delivered = stock(at(entities, "Dam.IronTeeth", 69, 57, 16)).get("Log", 0)
     # Reading has verified the WF2 header and OWNED record. A restart of
     # this short interval keeps the same physical owners and pending inputs.
-    return (delivered, progress), runtime["Snapshot"].splitlines()[1]
+    return (delivered, progress), runtime["Snapshot"].splitlines()[1], drive.equipment
 
 
 def compare(base, restart):
@@ -138,12 +140,12 @@ def compare(base, restart):
     original = trace(base, 0)
     resumed = trace(restart, PULSE + 1)
     row = original.rows[PULSE]
-    credit, crew = saved_drive(pulse)
-    require(row["burning"] and row["signal"] and 0 < row["power"] < 1000 and credit == row["credit"] > 0,
-            "Expected an active fire and fractional fan work at the checkpoint")
     _, entities = world(pulse)
+    drive = street_drive(entities, wired=True)
+    require(row["burning"] and row["signal"] and 0 < row["power"] < 1000 and drive.credit == row["credit"] > 0,
+            "Expected an active fire and fractional fan work at the checkpoint")
     check_wire(entities, True, smoke=row["smoke"])
-    require(f"FAN start credit={credit} " in (restart / "game.log").read_text(), "Credit missing on load")
+    require(f"FAN start credit={drive.credit} " in (restart / "game.log").read_text(), "Credit missing on load")
     checkpoint = Reading(pulse, 128)
     saved_street(checkpoint, row)
     compare_steps(original, resumed, checkpoint.tick)
@@ -154,10 +156,11 @@ def compare(base, restart):
             "Final clock or fire fields changed")
     saved_street(left, original.rows[-1])
     final = original.rows[-1]["credit"]
-    (work, material), (other, restored) = (closing(path, crew, final) for path in paths)
+    (work, material, left_shaft), (other, restored, right_shaft) = (closing(path, drive.crew, final) for path in paths)
+    require(left_shaft == right_shaft == drive.equipment, "Shared shaft equipment changed on reload")
     require(material == restored, "Saved material state changed after reload")
     require(work == other and work[0] > 0, "Construction or Numbercruncher progress changed")
-    return dict(steps=len(resumed.steps), startCredit=credit, finalCredit=final, delivered=work[0], progress=work[1])
+    return dict(steps=len(resumed.steps), startCredit=drive.credit, finalCredit=final, delivered=work[0], progress=work[1])
 
 
 if __name__ == "__main__":

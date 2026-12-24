@@ -2120,6 +2120,13 @@ At 315 HP supplied against 550 HP demand, the fan runs at 573
 thousandths of rated power. Its first stroke leaves 146 thousandths.
 A second stroke at the same power leaves 292.
 
+The [saved drive check](fan_drive.py) follows the same wheel, fan and
+Numbercruncher through the pause. The stopped wheel must have released
+its crew. After restart, four workers must be assigned, inside and
+running the wheel's own job. New workers can supply a different amount
+of power. For a street without the Numbercruncher, keep checking
+assignments only. That fan can reach full power before everyone arrives.
+
 For a sensor-controlled fan, run `wire` on the day 216 opening. This
 connects a native Air Quality Sensor beside the bend, waits for all four
 wheel workers and the 500 HP load, and saves with a delivery underway.
@@ -2181,7 +2188,9 @@ power and credit on every remaining step. At samples 8 and 30 the audit
 also reads the saved warehouse fire and plume, recalculates risk at
 each crossing and outlet tile, and checks the heat and smoke counts
 against the observer. The clock, wind, final fields,
-wheel crew, deliveries and production must agree. Both branches start
+wheel crew, deliveries and production must agree. When the sensor
+switches the fan off, all four workers must still be working inside
+the wheel at the final save. Both branches start
 from the same identities. The final `OWNED` records must match exactly,
 including material bindings, pending inputs and consequence history.
 Compare worker exposure separately. Residents can take different paths.

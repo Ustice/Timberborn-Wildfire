@@ -35,12 +35,17 @@ def storage_preferences(components):
     ))
 
 
-def world(file):
+def read_save(file):
     with zipfile.ZipFile(file) as archive:
         data = json.loads(archive.read("world.json"))
     entities = {e["Id"]: e for e in data["Entities"]}
     require(len(entities) == len(data["Entities"]), "Duplicate entity")
-    return data["Singletons"]["WildfireRuntime"], entities
+    return data["Singletons"], entities
+
+
+def world(file):
+    singletons, entities = read_save(file)
+    return singletons["WildfireRuntime"], entities
 
 
 def loose_stock(components):

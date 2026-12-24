@@ -3761,6 +3761,13 @@ The fan retained 146 through four stopped steps and a save. Reloading
 showed 146 before the wheel restarted and throughout four more stopped
 steps. At 315 HP the next movement left 292, as expected.
 
+The paused save had no assigned workers or occupants at the wheel.
+The next save had four workers assigned, all four inside and running
+the wheel's work executor. The wheel, fan and Numbercruncher kept
+their identities. In the [warehouse fire](#december-21--reloading-a-powered-fan-during-the-warehouse-fire)
+the sensor switched the fan off while the same four workers kept
+running the wheel. The two tests cover different reasons for a stopped fan.
+
 An earlier restart measured a power change during the stroke. Several
 steady readings can occur between workers entering the wheel. The
 successful restart waited for all four beavers inside before testing.

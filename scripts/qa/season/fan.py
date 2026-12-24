@@ -4,43 +4,14 @@ import json
 import re
 from pathlib import Path
 import sys
-from zipfile import ZipFile
 
 from check import require
 from deck import at
 from district_weather import match_plume_wind
+from fan_drive import audit_shortage, saved_drive, street_drive
 from mill import stock
-from rebuild import world
-from traffic import audit as audit_traffic, logs_in_transit, require_paths, street_exposure, street_passages, windows
-
-
-def saved_drive(path, *, stopped=False, wheel_paused=None, near=False):
-    with ZipFile(path) as save:
-        world = json.loads(save.read("world.json"))
-    wheel, = (e for e in world["Entities"] if e["Template"] == "LargePowerWheel.IronTeeth")
-    fans = [e["Components"] for e in world["Entities"] if e["Template"] == "Wildfire.SmokeFan.IronTeeth"]
-    if near:
-        fan, parked = sorted(fans, key=lambda f: f["BlockObject"]["Coordinates"]["X"])
-        for unit, x in [(fan, 69), (parked, 70)]:
-            require(unit["BlockObject"]["Coordinates"] == dict(X=x, Y=56, Z=16), "Fan moved")
-        require(parked.get("PausableBuilding", {}).get("Paused") is True, "Original fan should be paused")
-    else:
-        fan, = fans
-    require(fan.get("PausableBuilding", {}).get("Paused", False) is stopped, "Wrong saved fan state")
-    paused = wheel["Components"].get("PausableBuilding", {}).get("Paused", False)
-    require(paused is bool(wheel_paused), "Wrong saved wheel state")
-    crew = set()
-    if wheel_paused is not None:
-        require(any(e["Template"] == "Numbercruncher.IronTeeth" for e in world["Entities"]), "Missing power load")
-    else:
-        require_paths(world["Entities"], [(69, 58, 16), (70, 58, 16), (71, 58, 16), (72, 58, 16),
-                                          (70, 59, 16), (70, 60, 16)])
-        crew = {e["Id"] for e in world["Entities"]
-                if e["Components"].get("Worker", {}).get("Workplace") == wheel["Id"]}
-        require(crew, "Wheel is unstaffed")
-    result = fan["Wildfire.SmokeFan"]["Fraction"]
-    require(0 <= result < 1000, "Invalid fan fraction")
-    return result, crew
+from rebuild import read_save, world
+from traffic import audit as audit_traffic, logs_in_transit, street_exposure, street_passages, windows
 
 
 def warehouse_fire(rows):
@@ -184,33 +155,21 @@ def audit(trial, source):
         ready = trial / "ready.timber"
         _, entities = world(ready)
         if mode == "builders":
-            require(saved_drive(source) == saved_drive(ready), "Wheel staffing or power credit changed")
+            _, opening = world(source)
+            require(street_drive(opening) == street_drive(entities), "Wheel staffing or power credit changed")
         else:
             check_wire(entities, True)
-            require(saved_drive(ready, wheel_paused=False)[0] == 0, "Unexpected starting credit")
+            require(street_drive(entities, wired=True).credit == 0, "Unexpected starting credit")
         site = at(entities, "Dam.IronTeeth", 69, 57, 16)
         moving = logs_in_transit(entities, site)
         require(moving and not stock(site) and "ConstructionSite" in site["Components"], "Expected first log trip")
         return dict(inTransit=moving)
     if mode in ("share", "resume"):
-        resume = mode == "resume"
-        shared = re.findall(r"^FAN shared supply=(\d+) demand=(\d+) fan=(\d+) load=(\d+) power=(\d+) "
-                            r"before=(\d+) after=(\d+)$", log, re.M)
-        require(len(shared) == 1, "Expected one shared stroke")
-        supply, demand, fan, load, power, before, after = map(int, shared[0])
-        require(0 < supply < demand and fan == 50 and load == 500 and demand == fan + load,
-                "Expected the fan and Numbercruncher on one overloaded wheel")
-        require(power == round(supply * 1000 / demand), "Wrong share of power")
-        partial = 2 * power % 1000
-        initial = saved_drive(source, wheel_paused=True)[0] if resume else 0
-        require(partial and (not resume or initial), "Missing partial stroke")
-        require(before == initial and f"FAN start credit={initial} " in log, "Fraction not restored")
-        final, _ = saved_drive(trial / ("after.timber" if resume else "partial.timber"), wheel_paused=not resume)
-        require(final == after == (initial + partial) % 1000, "Unexpected stroke after load")
-        held = f"FAN held=4 credit={initial if resume else final} power=0"
-        require(log.count(held) == log.count("FAN shared ") == 1 and (log.index(held) < log.index("FAN shared ")) == resume,
-                "Expected one shared stroke and four stopped steps in order")
-        return dict(before=initial, after=final)
+        return audit_shortage(trial, source, log, resume=mode == "resume")
+    return audit_street(trial, source, mode, log)
+
+
+def audit_street(trial, source, mode, log):
     wired = mode in FIRE_CIRCUITS or mode in ("auto-wide", "taint-wide", "fixed-wide")
     automatic = mode not in ("fixed-wide", "fixed-fire")
     threshold = 7 if mode == "high-fire" else 3
@@ -219,11 +178,17 @@ def audit(trial, source):
         fire_lane = 70
     fire = fire_lane is not None
     require(wired or fire or mode in ("run", "stop", "run-clean", "stop-clean", "run-wide", "stop-wide"), "Unknown fan treatment")
-    initial, crew = saved_drive(source)
+    _, opening = world(source)
+    start = street_drive(opening, wired=wired)
+    initial = start.credit
     require(f"FAN start credit={initial} " in log, "Fraction not restored")
     powered = wired or mode.startswith("run")
-    final, assigned = saved_drive(trial / "after.timber", stopped=not powered, near=fire_lane == 69)
-    require(assigned == crew, "Wheel crew changed")
+    singletons, end = read_save(trial / "after.timber")
+    require("WildfireRuntime" in singletons, "Missing Wildfire runtime after the crossing")
+    finish = street_drive(end, stopped=not powered, near=fire_lane == 69, wired=wired)
+    require(start.crew == finish.crew, "Wheel crew changed")
+    require(start.equipment == finish.equipment, "Street equipment changed")
+    final = finish.credit
     shaft = None
     if wired:
         circuit_rows = list(records(log, "circuit"))
@@ -245,20 +210,15 @@ def audit(trial, source):
         check_strokes(samples, circuit_rows, initial)
         result["powered"] = sum(bool(p) for p in shaft)
         result["offDuringHazard"] = sum(not p and max(s["road"]) >= 2 for p, s in zip(shaft, samples))
-    _, opening = world(source)
     if any(e["Template"] == "Dam.IronTeeth" and e["Components"]["BlockObject"]["Coordinates"] ==
            {"X": 69, "Y": 57, "Z": 16} for e in opening.values()):
         site = at(opening, "Dam.IronTeeth", 69, 57, 16)
-        _, end = world(trial / "after.timber")
         if wired:
             check_wire(opening, True)
             check_wire(end, automatic, taint=mode == "taint-wide", threshold=threshold)
             if fire:
-                require(len(crew) == 4, "Missing wheel workers")
-                machine, = (e for e in end.values() if e["Template"] == "Numbercruncher.IronTeeth")
+                machine = end[finish.machine]
                 result["productionProgress"] = machine["Components"]["Manufactory"].get("ProductionProgress", 0)
-                with ZipFile(trial / "after.timber") as save:
-                    singletons = json.loads(save.read("world.json"))["Singletons"]
                 result["clock"] = singletons["DayNightCycle"]
                 result["science"] = singletons["ScienceService"]["SciencePoints"]
         result["inTransit"] = logs_in_transit(opening, site)

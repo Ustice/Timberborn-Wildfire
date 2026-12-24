@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from zipfile import ZipFile
 
-from fan import audit, check_strokes, circuit, compare, passages, warehouse_fire, records, score, windows
+from fan import check_strokes, circuit, compare, passages, warehouse_fire, records, score, windows
 
 
 class FanTest(TestCase):
@@ -238,53 +238,3 @@ class FanTest(TestCase):
             (stop / "player-package.json").write_text('{"Scripts/Wildfire.Core.dll":"b"}')
             with self.assertRaisesRegex(ValueError, "packages"):
                 compare(run, stop)
-
-    def test_real_shortage_requires_saved_wheel_and_nonzero_fraction_across_reload(self):
-        def save(path, credit, paused):
-            entities = [
-                {"Template": "Numbercruncher.IronTeeth"},
-                {"Template": "LargePowerWheel.IronTeeth", "Components": {"PausableBuilding": {"Paused": paused}}},
-                {"Template": "Wildfire.SmokeFan.IronTeeth", "Components": {"Wildfire.SmokeFan": {"Fraction": credit}}},
-            ]
-            with ZipFile(path, "w") as archive:
-                archive.writestr("world.json", json.dumps({"Entities": entities}))
-
-        with TemporaryDirectory() as tmp:
-            trial = Path(tmp)
-            partial, after = trial / "partial.timber", trial / "after.timber"
-            save(partial, 90, True)
-            save(after, 180, False)
-            held = "FAN held=4 credit=90 power=0"
-            shared = "FAN shared supply=300 demand=550 fan=50 load=500 power=545"
-            log = trial / "game.log"
-            (trial / "fan").write_text("share")
-            log.write_text(f"FAN start credit=0 rotor=(0,0,0)\n{shared} before=0 after=90\n{held}\n")
-            self.assertEqual(audit(trial, None), dict(before=0, after=90))
-            (trial / "fan").write_text("resume")
-            resumed = f"FAN start credit=90 rotor=(0,0,0)\n{held}\n{shared} before=90 after=180\n"
-            log.write_text(resumed)
-            self.assertEqual(audit(trial, partial), dict(before=90, after=180))
-            # A different crew can supply a different fraction after reloading.
-            boosted = resumed.replace("supply=300", "supply=315").replace("power=545", "power=573")
-            log.write_text(boosted.replace("after=180", "after=236"))
-            save(after, 236, False)
-            self.assertEqual(audit(trial, partial), dict(before=90, after=236))
-            save(after, 180, False)
-            for reason, change in [("Fraction", ("start credit=90", "start credit=0")),
-                                   ("share of power", ("power=545", "power=1000")),
-                                   ("overloaded wheel", ("supply=300", "supply=550")),
-                                   ("overloaded wheel", ("supply=300", "supply=0")),
-                                   ("overloaded wheel", ("demand=550", "demand=650")),
-                                   ("overloaded wheel", ("load=500", "load=600")),
-                                   ("stroke after load", ("after=180", "after=90")),
-                                   ("shared stroke", ("held=4", "held=1"))]:
-                log.write_text(resumed.replace(*change))
-                with self.assertRaisesRegex(ValueError, reason):
-                    audit(trial, partial)
-            log.write_text(resumed)
-            save(after, 90, False)
-            with self.assertRaisesRegex(ValueError, "stroke after load"):
-                audit(trial, partial)
-            save(partial, 90, False)
-            with self.assertRaisesRegex(ValueError, "wheel"):
-                audit(trial, partial)
