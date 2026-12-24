@@ -5,7 +5,12 @@ set -eu -o pipefail
 updater="${0:A:h}/Update-Wildfire.command"
 HOME=$(mktemp -d)
 export HOME
-trap 'rm -rf "$HOME"' EXIT
+cleanup() {
+  if [[ -n "$worker" ]]; then kill "$worker" 2>/dev/null || true; wait "$worker" 2>/dev/null || true; fi
+  rm -rf "$HOME"
+}
+worker=''
+trap cleanup EXIT
 cd "$HOME"
 app="$HOME/Library/Application Support/Steam/steamapps/appmanifest_1062090.acf"
 base="$HOME/Documents/Timberborn"
@@ -38,7 +43,12 @@ sleep() { :; }
 curl() {
   local last="${@[-1]}"
   case "${@[-3]}" in
-    */playtest/) cp page "$last" ;;
+    */playtest/)
+      if [[ -f pause ]]; then
+        print waiting > started
+        read -r line <pause-pipe
+      fi
+      cp page "$last" ;;
     */SHA256.txt) cp SHA256.txt "$last" ;;
     *.zip)
       if [[ -e interrupt ]]; then
@@ -135,6 +145,53 @@ diff -qr Wildfire "$target"
 rm persist attempts running
 run_update --install-only
 [[ "$(cat attempts)" == try && ! -e calls ]]
+diff -qr Wildfire "$target"
+# An old pasted command creates an empty directory with no owner record.
+# It must take an explicit confirmation to recover that case.
+lock="$base/.wildfire-installing"
+mkdir "$lock"
+reject 'Cancelled' <<< n
+[[ -d "$lock" && ! -e calls ]]
+run_update --install-only <<< y
+grep -q 'already installed' result
+[[ ! -e "$lock" && ! -e calls ]]
+
+# Leave unfamiliar contents, links and non-directory collisions alone.
+mkdir "$lock"
+print keep > "$lock/.private"
+reject 'Unexpected contents' <<< y
+[[ "$(cat "$lock/.private")" == keep ]]
+rm "$lock/.private"
+rmdir "$lock"
+ln -s "$target" "$lock"
+reject 'Unexpected item' <<< y
+[[ -L "$lock" ]]
+rm "$lock"
+print keep > "$lock"
+reject 'Unexpected item' <<< y
+[[ "$(cat "$lock")" == keep ]]
+rm "$lock"
+
+# Pause one updater inside its first download. Even a yes response must
+# never admit a second one. A hard exit cannot leave an active file lock.
+mkfifo pause-pipe
+touch pause
+/bin/zsh -f -c "$(<test.command)" updater --install-only >first 2>&1 &
+worker=$!
+for i in {1..100}; do
+  [[ ! -e started ]] || break
+  /bin/sleep .05
+done
+[[ -e started && -d "$lock" ]] || { cat first; exit 1; }
+rm pause
+reject 'Another Wildfire update is running' <<< y
+[[ -d "$lock" && ! -e calls ]]
+kill -KILL "$worker"
+wait "$worker" 2>/dev/null || true
+worker=''
+run_update --install-only </dev/null
+grep -q 'already installed' result
+[[ ! -e "$lock" && ! -e calls ]]
 diff -qr Wildfire "$target"
 print damage >>package.zip
 reject 'checksum failed'
