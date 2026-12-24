@@ -83,18 +83,14 @@ public sealed class TimberbornMaterialProjection
         if (entityId == Guid.Empty) throw new ArgumentException("Native entity identity is required.", nameof(entityId));
         EntityId = entityId;
         MaterialGeneration = materialGeneration;
-        var slots = footprint.ToArray();
+        Footprint = CapturedFootprint.ForProjection(footprint);
         var definitions = parts.ToArray();
-        if (slots.Length == 0 || slots.Select(slot => slot.LocalCoordinates).Distinct().Count() != slots.Length ||
-            slots.Select(slot => slot.CellIndex).Distinct().Count() != slots.Length)
-            throw new ArgumentException("Projection requires a nonempty bijective footprint.", nameof(footprint));
         if (definitions.Length == 0 || definitions.Select(part => part.Key).Distinct(StringComparer.Ordinal).Count() != definitions.Length)
             throw new ArgumentException("Projection requires unique material part keys.", nameof(parts));
         if (definitions.Count(part => !part.IsStorage) > 1)
             throw new ArgumentException("Multiple non-storage definitions for one native entity are unsupported.", nameof(parts));
-        Footprint = Array.AsReadOnly(slots);
         ExposedFootprint = fuelHeight is null ? Footprint :
-            Array.AsReadOnly(slots.Where(slot => slot.LocalCoordinates.Z < fuelHeight.Value).ToArray());
+            Array.AsReadOnly(Footprint.Where(slot => slot.LocalCoordinates.Z < fuelHeight.Value).ToArray());
         if (ExposedFootprint.Count == 0) throw new ArgumentException("A growing tree requires a base.");
         Parts = Array.AsReadOnly(definitions);
     }

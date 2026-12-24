@@ -123,11 +123,9 @@ public sealed class TimberbornInitialMaterialBody
         if (constructionResources is null && shape is TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile)
             throw new ArgumentException("A native building requires captured construction costs, including an explicitly empty cost.");
         ConstructionResources = constructionResources is null ? null : CopyConstruction(constructionResources);
-        var slots = footprint.ToArray(); var yieldParts = yields.OrderBy(yield => yield.ComponentName, StringComparer.Ordinal).ToArray();
+        CapturedSlots = CapturedFootprint.ForBody(footprint);
+        var yieldParts = yields.OrderBy(yield => yield.ComponentName, StringComparer.Ordinal).ToArray();
         var inventoryParts = inventories.OrderBy(inventory => inventory.Declaration.Role).ToArray();
-        if (slots.Length == 0 || slots.Any(slot => slot.CellIndex < 0 || slot.LocalCoordinates.X < 0 || slot.LocalCoordinates.Y < 0 || slot.LocalCoordinates.Z < 0) ||
-            slots.Select(slot => slot.LocalCoordinates).Distinct().Count() != slots.Length || slots.Select(slot => slot.CellIndex).Distinct().Count() != slots.Length)
-            throw new ArgumentException("Initial body requires a complete bijective native footprint.");
         if (yieldParts.Select(yield => yield.ComponentName).Distinct(StringComparer.Ordinal).Count() != yieldParts.Length ||
             inventoryParts.Select(inventory => inventory.Declaration.Role).Distinct().Count() != inventoryParts.Length ||
             inventoryParts.Select(inventory => inventory.Declaration.ComponentName).Distinct(StringComparer.Ordinal).Count() != inventoryParts.Length)
@@ -138,7 +136,6 @@ public sealed class TimberbornInitialMaterialBody
             yieldParts.Any(yield => yield.Role == TimberbornCapturedYieldRole.Cuttable && (yield.ActualAmount != 0 || yield.RemoveOnCut))))
             throw new ArgumentException("Harvested-tree evidence requires its exact removed native wood yield.");
         IsHarvestedTree = isHarvestedTree;
-        Footprint = Array.AsReadOnly(slots.OrderBy(slot => slot.LocalCoordinates.Z).ThenBy(slot => slot.LocalCoordinates.Y).ThenBy(slot => slot.LocalCoordinates.X).ToArray());
         Yields = Array.AsReadOnly(yieldParts); Inventories = Array.AsReadOnly(inventoryParts);
         YieldFacts = CapturedYieldFacts.Read(yieldParts, shape);
         BodyProfile = TimberbornBurnableCatalog.Default.Lookup(specId);
@@ -183,7 +180,8 @@ public sealed class TimberbornInitialMaterialBody
     public NativeBurnTargetFamily? Family { get; }
     public TimberbornBurnDamageTargetKind PhysicalBodyKind { get; }
     public TimberbornBurnableProfile BodyProfile { get; }
-    public IReadOnlyList<TimberbornMaterialFootprintSlot> Footprint { get; }
+    internal CapturedFootprint CapturedSlots { get; }
+    public IReadOnlyList<TimberbornMaterialFootprintSlot> Footprint => CapturedSlots;
     public IReadOnlyList<TimberbornNamedYieldMaterial> Yields { get; }
     internal CapturedYieldFacts YieldFacts { get; }
     public IReadOnlyList<TimberbornInventoryMaterial> Inventories { get; }
@@ -329,12 +327,10 @@ public sealed class TimberbornInitialWaterSource
 {
     public TimberbornInitialWaterSource(Guid entityId, string specId, bool badwater, IEnumerable<TimberbornMaterialFootprintSlot> footprint)
     {
-        var slots = footprint.ToArray();
-        if (entityId == Guid.Empty || string.IsNullOrWhiteSpace(specId) || slots.Length == 0 ||
-            slots.Any(slot => slot.CellIndex < 0 || slot.LocalCoordinates.X < 0 || slot.LocalCoordinates.Y < 0 || slot.LocalCoordinates.Z < 0) ||
-            slots.Select(slot => slot.LocalCoordinates).Distinct().Count() != slots.Length || slots.Select(slot => slot.CellIndex).Distinct().Count() != slots.Length)
+        if (entityId == Guid.Empty || string.IsNullOrWhiteSpace(specId))
             throw new ArgumentException("Water source requires a complete native footprint and identity.");
-        EntityId = entityId; SpecId = specId; Badwater = badwater; Footprint = Array.AsReadOnly(slots);
+        EntityId = entityId; SpecId = specId; Badwater = badwater;
+        Footprint = CapturedFootprint.ForWaterSource(footprint);
     }
     public Guid EntityId { get; }
     public string SpecId { get; }
@@ -378,7 +374,7 @@ public sealed class TimberbornInitialWorldCapture
         foreach (var source in water)
         {
             if (!reserved.Add(source.EntityId)) throw Duplicate();
-            CheckSlots(source.Footprint);
+            foreach (var slot in source.Footprint) CheckCell(slot.CellIndex);
         }
         for (int i = 0; i < bodies.Count; i++)
         {
@@ -387,14 +383,13 @@ public sealed class TimberbornInitialWorldCapture
                 throw new ArgumentException("Native declarations and bodies must have the same owners in the same order.");
             if ((i > 0 && bodies[i - 1].EntityId == body.EntityId) || reserved.Contains(body.EntityId))
                 throw Duplicate();
-            CheckSlots(body.Footprint);
+            CheckCell(body.CapturedSlots.HighestCellIndex);
         }
         static ArgumentException Duplicate() => new("Native snapshot contains duplicate entity identities.");
-        void CheckSlots(IReadOnlyList<TimberbornMaterialFootprintSlot> slots)
+        void CheckCell(int index)
         {
-            for (int i = 0; i < slots.Count; i++)
-                if (slots[i].CellIndex >= grid.CellCount)
-                    throw new ArgumentOutOfRangeException(nameof(bodies), "A native footprint is outside the complete grid.");
+            if (index >= grid.CellCount)
+                throw new ArgumentOutOfRangeException(nameof(bodies), "A native footprint is outside the complete grid.");
         }
         BodyRows = bodies;
         Grid = grid; Excluded = Array.AsReadOnly(omitted); WaterSources = Array.AsReadOnly(water);

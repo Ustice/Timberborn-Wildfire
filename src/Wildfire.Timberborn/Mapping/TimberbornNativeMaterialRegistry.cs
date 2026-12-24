@@ -253,11 +253,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
                 staged[projection.EntityId] = entry;
             }
             uint firstNewSlot = entry.NextSlotId;
-            IEnumerable<TimberbornMaterialFootprintSlot> slots = projection.Footprint;
-            if (projection.Footprint.Count > 1)
-                slots = slots.OrderBy(slot => slot.LocalCoordinates.Z)
-                    .ThenBy(slot => slot.LocalCoordinates.Y).ThenBy(slot => slot.LocalCoordinates.X);
-            foreach (var slot in slots)
+            foreach (var slot in CapturedFootprint.InLocalOrder(projection.Footprint))
             {
                 _grid.FromIndex(slot.CellIndex);
                 affected?.Add(slot.CellIndex);

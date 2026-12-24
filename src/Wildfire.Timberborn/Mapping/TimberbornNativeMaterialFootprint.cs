@@ -37,15 +37,12 @@ public static class TimberbornNativeMaterialFootprint
     public static IReadOnlyList<TimberbornMaterialFootprintSlot> Project(Blocks blocks, Placement placement, FireGrid grid)
     {
         if (blocks is null) throw new ArgumentNullException(nameof(blocks));
-        var slots = blocks.GetOccupiedCoordinates().Select(local =>
+        var slots = CapturedFootprint.FromBlocks(blocks.GetOccupiedCoordinates().Select(local =>
         {
             var world = blocks.Transform(local, placement);
             return new TimberbornMaterialFootprintSlot(new TimberbornCellCoordinates(local.x, local.y, local.z),
                 grid.ToIndex(world.x, world.y, world.z));
-        }).OrderBy(slot => slot.LocalCoordinates.Z).ThenBy(slot => slot.LocalCoordinates.Y).ThenBy(slot => slot.LocalCoordinates.X).ToArray();
-        if (slots.Select(slot => slot.LocalCoordinates).Distinct().Count() != slots.Length ||
-            slots.Select(slot => slot.CellIndex).Distinct().Count() != slots.Length)
-            throw new InvalidOperationException("Native footprint did not transform bijectively.");
+        }));
         var positioned = PositionedBlocks.From(blocks, placement).GetOccupiedCoordinates()
             .Select(world => grid.ToIndex(world.x, world.y, world.z)).ToHashSet();
         var expectedOccupation = slots.Select(slot => slot.CellIndex).ToHashSet();
@@ -60,6 +57,6 @@ public static class TimberbornNativeMaterialFootprint
         }
         if (!positioned.SetEquals(expectedOccupation))
             throw new InvalidOperationException("Local slot projection differs from native positioned occupied blocks.");
-        return Array.AsReadOnly(slots);
+        return slots;
     }
 }
