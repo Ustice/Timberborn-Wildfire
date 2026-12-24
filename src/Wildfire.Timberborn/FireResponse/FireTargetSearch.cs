@@ -13,7 +13,7 @@ internal sealed class FireTargetSearch
     private (float Distance, int Cell)? _after, _next;
 
     internal IEnumerable<(int Index, Vector3 Position)> Survey(
-        IEnumerable<(int Index, Vector3 Position)> fires, Vector3 start, Vector3 station, long revision)
+        List<(int Index, Vector3 Position)> fires, Vector3 start, Vector3 station, long revision, int range)
     {
         var route = (start, station);
         if (_route != route) _after = null;
@@ -22,30 +22,53 @@ internal sealed class FireTargetSearch
         _revision = revision;
         _next = null;
 
-        // The field scan already puts ties in ascending cell order.
-        // Filter before sorting so only the next 32 plus one lookahead
-        // need ordering. Never build paths for the lookahead.
-        float Distance((int Index, Vector3 Position) fire) => (fire.Position - start).sqrMagnitude;
-        var candidates = _after is { } boundary
-            ? fires.Where(fire => (Distance(fire), fire.Index).CompareTo(boundary) > 0)
-            : fires;
-        int count = 0;
-        (float, int) last = default;
-        foreach (var fire in candidates.OrderBy(Distance).Take(Limit + 1))
+        var nearest = new Candidate[Math.Min(Limit, fires.Count)];
+        int count = Collect(fires, start, station, range, nearest);
+        if (count == 0 && _after.HasValue)
         {
-            if (count == Limit)
-            {
-                _next = last;
-                yield break;
-            }
-            count++;
-            last = (Distance(fire), fire.Index);
-            yield return fire;
+            // The far edge burned out. Use this survey for the nearest flames.
+            _after = null;
+            // This retry does not advance the cursor a second time.
+            count = Math.Min(Limit, Collect(fires, start, station, range, nearest));
         }
 
-        // If the whole far edge went out, spend the unused budget nearby.
-        if (count != 0 || !_after.HasValue) yield break;
-        _after = null;
-        foreach (var fire in fires.OrderBy(Distance).Take(Limit)) yield return fire;
+        for (int i = 0; i < Math.Min(count, Limit); i++)
+            yield return (nearest[i].Key.Cell, nearest[i].Position);
+
+        // Only an exhausted search moves on. Finding a route, even at the
+        // last stop, leaves the next survey free to start nearby again.
+        if (count > Limit) _next = nearest[Limit - 1].Key;
+    }
+
+    private readonly record struct Candidate((float Distance, int Cell) Key, Vector3 Position);
+
+    // Count every eligible flame, but keep only the nearest group in order.
+    // The field arrives in ascending cell order, so equal distances stay put.
+    private int Collect(List<(int Index, Vector3 Position)> fires, Vector3 start, Vector3 station, int range,
+        Candidate[] nearest)
+    {
+        int count = 0;
+        foreach (var fire in fires)
+        {
+            float radiusSquared = (fire.Position - station).sqrMagnitude;
+            if (!float.IsFinite(radiusSquared) || radiusSquared > range * range) continue;
+            var key = ((fire.Position - start).sqrMagnitude, fire.Index);
+            if (_after is { } boundary && key.CompareTo(boundary) <= 0) continue;
+            Insert(nearest, count, new(key, fire.Position));
+            count++;
+        }
+        return count;
+    }
+
+    private static void Insert(Candidate[] nearest, int count, Candidate fire)
+    {
+        // When the group is full, only a closer fire can displace its last member.
+        int last = Math.Min(count, Limit - 1);
+        float distance = fire.Key.Distance;
+        if (count >= Limit && distance.CompareTo(nearest[last].Key.Distance) >= 0) return;
+        int slot = last;
+        while (slot > 0 && distance.CompareTo(nearest[slot - 1].Key.Distance) < 0) slot--;
+        if (slot < last) Array.Copy(nearest, slot, nearest, slot + 1, last - slot);
+        nearest[slot] = fire;
     }
 }

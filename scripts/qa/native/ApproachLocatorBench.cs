@@ -194,7 +194,7 @@ internal static class ApproachLocatorBench
         var search = new FireTargetSearch();
         var fires = Enumerable.Range(0, 66).Select(i => (Index: i, Position: Vector3.right)).ToList();
         int[] Survey(long revision, float start = 0) =>
-            search.Survey(fires, Vector3.right * start, Vector3.zero, revision).Select(f => f.Index).ToArray();
+            search.Survey(fires, Vector3.right * start, Vector3.zero, revision, 16).Select(f => f.Index).ToArray();
         Require(Survey(1).SequenceEqual(Enumerable.Range(0, 32)), "Wrong first group");
         fires.RemoveRange(0, 32);
         Require(Survey(2).SequenceEqual(Enumerable.Range(32, 32)), "Skipped after burnout");

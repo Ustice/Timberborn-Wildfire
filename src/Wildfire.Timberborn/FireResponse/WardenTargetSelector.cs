@@ -228,13 +228,8 @@ public sealed class WardenTargetSelector
         (point - origin).sqrMagnitude <= range * range;
 
     private IEnumerable<(int Index, Vector3 Position)> Nearby(Vector3 start, Vector3 station, int range,
-        FireTargetSearch? search = null)
-    {
-        var nearby = _burning.Where(item => InRange(item.Position, station, range));
-        return search is null
-            ? nearby.OrderBy(item => (item.Position - start).sqrMagnitude).Take(FireTargetSearch.Limit)
-            : search.Survey(nearby, start, station, _field.Revision);
-    }
+        FireTargetSearch? search = null) =>
+        (search ?? new FireTargetSearch()).Survey(_burning, start, station, _field.Revision, range);
 
     internal bool TryCenter(int cellIndex, out Vector3 center)
     {
