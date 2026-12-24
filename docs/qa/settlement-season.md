@@ -4415,6 +4415,16 @@ their buckets into the space that opened up. The other two returned
 theirs to the Fire Bell. All four deposits completed within 41 fire
 steps. No volunteer drew another bucket or threw one after recall.
 
+The longer `route-tank` replay on December 23 started from the same
+contaminated hillside save on Mac .204 and .257. In both runs the tower
+sprayed four times, the operator left on step 105 and delivered four
+water on step 131. Volunteers threw seven tank buckets and carried none
+at the last save. On .204 they drew nine and returned two. On .257
+they drew eight and returned one. Both settlements ended with 110 water
+in inventories. Four units at the pumps in .204 were in tanks in .257.
+The dispatch records matched for all 160 steps, while nine hillside
+readings differed.
+
 ### December 20 · Four unused buckets and three places at the bell
 
 We replayed both hillside saves on Mac .142. Each had four volunteers
@@ -5667,6 +5677,10 @@ a growing plant at 2849. The control plot received no ash. All four
 planting histories matched .225. One saved dose and two new pickups
 paid for the three treatments. The field, inventories and carried goods
 still accounted for 41 ash at step 2890.
+
+After the fertilizer job refactor, the December 23 replay on Mac .258
+matched .227 on all 60 dispatch steps, all ten plot observations and all
+five satchel transfers, including which worker spent the saved dose.
 
 ### December 22 · How workers encountered smoke
 
