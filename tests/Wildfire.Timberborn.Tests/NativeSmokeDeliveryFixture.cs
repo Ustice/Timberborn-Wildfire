@@ -24,9 +24,9 @@ internal sealed class NativeSmokeDeliveryFixture
     {
         Registry = Activator.CreateInstance(T("Timberborn.EntitySystem", "EntityRegistry"))!;
         _loc = NativePersistenceProxy.Create(T("Timberborn.Localization", "ILoc"), (_, args) => args[0]);
-        Adapter = New("Beavers.TimberbornEntityRegistryBeaverWorkerSpeedAdapter", Registry, _loc);
-        Actuator = New("Beavers.TimberbornWorkerSpeedBeaverFieldBehaviorActuator", Adapter);
         var log = Proxy("Runtime.ITimberbornFireLogSink", (_, args) => { OnLog?.Invoke((string)args[0]!); return null; });
+        Adapter = New("Beavers.TimberbornEntityRegistryBeaverWorkerSpeedAdapter", Registry, _loc, log);
+        Actuator = New("Beavers.TimberbornWorkerSpeedBeaverFieldBehaviorActuator", Adapter);
         var options = Record("Beavers.TimberbornBeaverFieldBehaviorOptions", new() { ["SmokeCoughingThresholdSamples"] = 1 });
         Dispatcher = New("Beavers.TimberbornBeaverFieldBehaviorDispatcher", Actuator, log, options);
     }

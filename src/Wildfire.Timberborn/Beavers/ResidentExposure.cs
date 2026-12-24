@@ -28,7 +28,7 @@ public sealed class ResidentExposure : ILoadableSingleton, IUnloadableSingleton
         _loc = loc;
         _log = log;
         _telemetry = new(positions, surface, log);
-        _reactions = new(registry, loc);
+        _reactions = new(registry, loc, log);
         _behavior = new(new TimberbornWorkerSpeedBeaverFieldBehaviorActuator(_reactions), log);
     }
 

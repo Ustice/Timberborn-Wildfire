@@ -18,12 +18,21 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
     private const string WorkingSpeed = "WorkingSpeed";
     private readonly EntityRegistry _entityRegistry;
     private readonly ILoc _loc;
+#if WILDFIRE_STAGE_TRACE
+    private readonly ITimberbornFireLogSink _log;
+#endif
     private readonly Dictionary<string, SmokePenalty> _penalties = new(StringComparer.Ordinal);
     private readonly Dictionary<string, TimberbornBeaverSmokeStatusToggles> _statusTogglesByBeaverId =
         new(StringComparer.Ordinal);
 
     public TimberbornEntityRegistryBeaverWorkerSpeedAdapter(EntityRegistry entityRegistry, ILoc loc)
+        : this(entityRegistry, loc, NullTimberbornFireLogSink.Instance) { }
+
+    public TimberbornEntityRegistryBeaverWorkerSpeedAdapter(EntityRegistry entityRegistry, ILoc loc, ITimberbornFireLogSink log)
     {
+#if WILDFIRE_STAGE_TRACE
+        _log = log ?? throw new ArgumentNullException(nameof(log));
+#endif
         _entityRegistry = entityRegistry ?? throw new ArgumentNullException(nameof(entityRegistry));
         _loc = loc ?? throw new ArgumentNullException(nameof(loc));
     }
@@ -155,8 +164,8 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
     }
 
 #if WILDFIRE_STAGE_TRACE
-    private static void TraceSpeed(string id, string action, WorkerSpeed speed, float baseline) =>
-        UnityEngine.Debug.Log(FormattableString.Invariant(
+    private void TraceSpeed(string id, string action, WorkerSpeed speed, float baseline) =>
+        _log.Info(FormattableString.Invariant(
             $"wildfire_smoke_speed action={action} baseline={baseline:R} actual={speed.Manager.Multiplier(WorkingSpeed):R} worker={speed.PreviousTick:R} id={id}"));
 #endif
 
