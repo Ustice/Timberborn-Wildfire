@@ -1954,8 +1954,10 @@ python3 -B scripts/qa/season/hill.py compare HOLD_DIRECTORY SPRAY_DIRECTORY
 
 Use the same setup ID for both continuations. One raises the district
 reserve to 200 before the first step. The other leaves it at zero.
-The audit checks the wind and colony, matches tower payments against
-inventory changes, and reconciles bucket trips with the final save.
+The audit checks the wind and colony and reconciles bucket trips with the
+final save. It matches each tower refill and spray to that step’s inventory
+events, including a delivery followed immediately by a spray. It tracks
+the six paths separately so a droplet spent on one cannot reappear on another.
 Read heat and smoke as sums over the six path cells and the air directly
 above them across 80 steps. Ash is the peak stock on the path. None of
 these measurements counts individual beavers affected by smoke.

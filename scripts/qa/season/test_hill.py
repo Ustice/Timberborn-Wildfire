@@ -4,12 +4,22 @@ from hill import (check_return_steps, check_released, check_return_duty, check_w
                   verify_refill_route, verify_sprays)
 
 
+def cloud(steps, *left):
+    return str((steps << 12) | sum(count << (2 * i) for i, count in enumerate(left)))
+
+
 def spray(remaining):
-    return [dict(water=str(remaining), cloud=str(age << 12), present="True") for age in (2, 1, 0)]
+    states = (cloud(2, 2, 2), cloud(1, 2, 2), "0")
+    return [dict(water=str(remaining), cloud=state, present="True") for state in states]
 
 
-def transfers(*levels):
-    return "\n".join(f"HILL transfer=None water={n}" for n in levels)
+def observed(rows, events):
+    samples = [dict(row, tick=str(step)) for step, row in enumerate(rows, 1)]
+    lines = []
+    for step, row in enumerate(samples, 1):
+        lines.extend(f"HILL transfer=None water={level}" for level in events.get(step, ()))
+        lines.append(f"HILL tick={step} water={row['water']} cloud={row['cloud']}")
+    return "\n".join(lines), samples
 
 
 def district(bell_water, *carriers):
@@ -36,7 +46,7 @@ class HillsideTest(TestCase):
     def test_only_the_assigned_operator_must_wait_walk_clear_and_deliver(self):
         samples = [dict(tick=str(i), actor="1", present=str(i != 2), water="0", cloud="0", waiting=str(i == 1))
                    for i in (1, 2, 3)]
-        samples[-1]["cloud"] = str(2 << 12)  # Spent the delivery immediately.
+        samples[-1]["cloud"] = cloud(2, 2)  # Spent the delivery immediately.
         rows = ["1\t1\t-\tAbsent\t-\t-\tWork\t-",
                 "2\t0\t5,3,4\tHeat\t-\t-\tCarryRootBehavior\tWalk",
                 "2\t1\t3,3,4\tClear\t-\t-\tCarryRootBehavior\tWalk",
@@ -112,23 +122,61 @@ class HillsideTest(TestCase):
 
     def test_refill_and_first_spray_can_share_a_step_but_need_both_receipts(self):
         rows = spray(3) + spray(2) + spray(1) + spray(0) + spray(3)
-        self.assertEqual(verify_sprays(transfers(3, 2, 1, 0, 4, 3), rows), (5, 4))
-        for ledger in (transfers(3, 2, 1, 0, 3), transfers(3, 2, 1, 0, 4)):
-            with self.assertRaisesRegex(ValueError, "inventory events"):
-                verify_sprays(ledger, rows)
+        payments = {1: [3], 4: [2], 7: [1], 10: [0], 13: [4, 3]}
+        self.assertEqual(verify_sprays(*observed(rows, payments)), (5, 4))
+        for final in ([3], [4], [3, 4]):
+            with self.subTest(final=final), self.assertRaisesRegex(ValueError, "inventory events"):
+                verify_sprays(*observed(rows, payments | {13: final}))
+
+    def test_same_stock_totals_cannot_hide_a_late_debit_or_other_inventory_activity(self):
+        rows = spray(3)
+        log, samples = observed(rows, {1: [3]})
+        late, _ = observed(rows, {2: [3]})
+        for changed in (late, log.replace("None", "Produced"),
+                        log + "\nHILL transfer=None water=4", log + "\nHILL transfer=None water=x"):
+            with self.subTest(log=changed), self.assertRaisesRegex(ValueError, "inventory events"):
+                verify_sprays(changed, samples)
+
+    def test_each_column_can_spend_one_droplet_but_cannot_move_it_or_create_more(self):
+        rows = spray(3)
+        rows[1]["cloud"] = cloud(1, 1, 2)
+        self.assertEqual(verify_sprays(*observed(rows, {1: [3]})), (1, 0))
+        for first, second in (
+            (cloud(2), cloud(1)),                  # No exposed path.
+            (cloud(2, 3), cloud(1, 2)),            # Overpaid path.
+            (cloud(2, 1), cloud(1, 2)),            # Created one.
+            (cloud(2, 2), cloud(1, 0)),            # Spent two.
+            (cloud(2, 1, 2), cloud(1, 2, 1)),      # Moved one.
+            (cloud(2, 1), cloud(1, 1, 0, 0, 0, 0, 1)),  # Last path was blocked.
+        ):
+            with self.subTest(first=first, second=second), self.assertRaisesRegex(ValueError, "droplet"):
+                rows[0]["cloud"], rows[1]["cloud"] = first, second
+                verify_sprays(*observed(rows, {1: [3]}))
+
+    def test_last_droplet_can_be_spent_before_expiry_but_none_can_survive_it(self):
+        rows = spray(3)
+        rows[0]["cloud"], rows[1]["cloud"] = cloud(2, 1), cloud(1)
+        self.assertEqual(verify_sprays(*observed(rows, {1: [3]})), (1, 0))
+        rows[1]["cloud"] = cloud(1, 1)
+        rows[2]["cloud"] = cloud(0, 1)
+        with self.assertRaisesRegex(ValueError, "Expired"):
+            verify_sprays(*observed(rows, {1: [3]}))
 
     def test_a_paid_cloud_can_outlast_the_operator_but_cannot_overlap(self):
         rows = spray(3)
         rows[1]["present"] = "False"
-        self.assertEqual(verify_sprays(transfers(3), rows), (1, 0))
+        self.assertEqual(verify_sprays(*observed(rows, {1: [3]})), (1, 0))
+        overlap = rows[:2] + spray(2)
         with self.assertRaisesRegex(ValueError, "overlapping"):
-            verify_sprays(transfers(3, 2), rows[:2] + spray(2))
+            verify_sprays(*observed(overlap, {1: [3], 3: [2]}))
         rows[0]["present"] = "False"
         with self.assertRaisesRegex(ValueError, "Unstaffed"):
-            verify_sprays(transfers(3), rows)
+            verify_sprays(*observed(rows, {1: [3]}))
 
     def test_no_free_spray_or_top_up_while_holding_water(self):
+        rows = spray(4)
         with self.assertRaisesRegex(ValueError, "Unexpected transfer"):
-            verify_sprays("", spray(4))
+            verify_sprays(*observed(rows, {}))
+        idle = [dict(water="4", cloud="0", present="True")]
         with self.assertRaisesRegex(ValueError, "inventory events"):
-            verify_sprays(transfers(3), [dict(water="4", cloud="0", present="True")])
+            verify_sprays(*observed(idle, {1: [3]}))

@@ -11,6 +11,7 @@ from district_weather import match_plume_wind
 from incident import PINE, verify_advanced, write_advanced
 from mill import stock
 from mist import refill_worker, tower_state
+from mist_cloud import check_cloud
 
 
 def pollute(data):
@@ -48,32 +49,42 @@ def check_bell(trial, source, end, log, tanks_only):
                 thrown=len(pours), returned=sum(flow.deposits.values()), carrying=len(flow.carried))
 
 
+def tower_transfers(log):
+    """Group native stock changes by the first fire reading after each change."""
+    pending = []
+    for line in log.splitlines():
+        if line.startswith("HILL transfer="):
+            match = re.fullmatch(r"HILL transfer=None water=(\d+)", line)
+            require(match, f"Unexpected tower inventory events at {line}")
+            pending.append(int(match[1]))
+        elif line.startswith("HILL tick="):
+            yield line.split()[1].removeprefix("tick="), pending
+            pending = []
+    require(not pending, "Tower inventory events after final reading")
+
+
 def verify_sprays(log, samples):
-    # The operator can arrive and spray between two readings. Reconstruct
-    # that pair from native stock events instead of treating 0 -> 3 as a
-    # partial delivery or assuming a free spray.
-    events = [int(n) for n in re.findall(r"^HILL transfer=\w+ water=(\d+)$", log, re.M)]
-    expected = []
-    water, remaining = 4, 0
+    water, previous = 4, 0
     charges = refills = 0
-    for sample in samples:
+    for sample, (tick, events) in zip(samples, tower_transfers(log), strict=True):
+        require(sample["tick"] == tick, "Mismatched tower reading")
         stock, cloud = int(sample["water"]), int(sample["cloud"])
-        steps = cloud >> 12
-        require(0 <= stock <= 4 and (steps or not cloud), "Invalid tower state")
-        if steps == 2:
-            require(not remaining and sample["present"] == "True", "Unstaffed or overlapping spray")
-            charges += 1
-        else:
-            require(steps == max(remaining - 1, 0), "Changed spray lifetime")
-        added = stock + (steps == 2) - water
+        require(0 <= stock <= 4, "Invalid tower stock")
+        check_cloud(previous, cloud, sample["present"] == "True")
+        spray = cloud >> 12 == 2
+        # A refill and a spray can share a step. A 0 -> 3 reading then
+        # needs two receipts in order, the delivery of 4 and a debit of 1.
+        expected = []
+        added = stock + spray - water
         if added:
             require(water == 0 and 0 < added <= 4, "Unexpected transfer")
             refills += added
             expected.append(added)
-        if steps == 2:
+        if spray:
+            charges += 1
             expected.append(stock)
-        water, remaining = stock, steps
-    require(expected == events, "Tower payments disagree with inventory events")
+        require(expected == events, f"Tower payments disagree with inventory events at tick {tick}")
+        water, previous = stock, cloud
     return charges, refills
 
 

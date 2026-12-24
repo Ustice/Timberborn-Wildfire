@@ -1,4 +1,4 @@
-"""Check the six paid paths in the day 80 Folktails street replay."""
+"""Check paid mist droplets and the day 80 Folktails street replay."""
 from check import require
 
 # The tower points west from (28, 27, 3). Slot zero is the easternmost path.
@@ -16,8 +16,28 @@ def street_ash(air):
     return piles
 
 
-def paid_columns(row, charge, air):
+def droplets(charge):
     # MistCurtain packs six two-bit counters under its remaining lifetime.
+    return tuple((charge >> (slot * 2)) & 3 for slot in range(6))
+
+
+def check_cloud(previous, cloud, staffed):
+    steps, remaining = cloud >> 12, previous >> 12
+    if steps == 2:
+        require(not remaining and staffed, "Unstaffed or overlapping spray")
+        # A blocked path gets nothing. An exposed path can settle ash immediately.
+        left = droplets(cloud)
+        require(any(left) and max(left) <= 2, "Invalid initial droplet count")
+        return
+    require(steps == max(remaining - 1, 0), "Changed spray lifetime")
+    if steps == 0:
+        require(cloud == 0, "Expired spray retained droplets")
+        return
+    for slot, (before, after) in enumerate(zip(droplets(previous), droplets(cloud))):
+        require(before - after in (0, 1), f"Invalid droplet change at slot {slot}")
+
+
+def paid_columns(row, charge, air):
     require(charge >> 12 == 2 and int(row["state"]) == charge and int(row["water"]) == 3,
             "Paid spray differs from the save")
     piles = street_ash(air)
@@ -25,8 +45,7 @@ def paid_columns(row, charge, air):
     require(max(smoke) < 2, "Expected no remaining plume dense enough to settle")
     require((sum(piles), sum(smoke)) == (int(row["ash"]), int(row["smoke"])), "Wrong saved street totals")
     deposits = 0
-    for slot, pile in enumerate(piles):
-        left = (charge >> (slot * 2)) & 3
+    for slot, (pile, left) in enumerate(zip(piles, droplets(charge), strict=True)):
         require(left in (1, 2) and pile >= 2 - left, f"Missing ash or invalid droplets at slot {slot}")
         deposits += 2 - left
     require(deposits, "Paid spray settled no smoke")
