@@ -153,11 +153,56 @@ def membership(plans):
     return dict(stats, closing=before, withoutLifetimeEvents=quiet_refreshes(plans))
 
 
+def stage_total_us(sample):
+    # Stage boundaries are consecutive, including extra stages on rebuilds.
+    return sum(int(value) for key, value in sample.items() if key.endswith("_us"))
+
+
+def field_paths(rows, plans, samples, log):
+    """A readback may acknowledge a cold edit. Only a simulation kernel proves a solver step."""
+    cold = {"wildfire_field_rest": "rest", "wildfire_field_material": "material", "wildfire_field_wetness": "wetness"}
+    kernel = "wildfire_timberborn_gpu_dispatch_kernel_completed"
+    paths = {}
+    first = rows[-1].fire.saved_step + 1
+    for line in log.splitlines():
+        name, _, details = line.partition(" ")
+        if name not in cold and name != kernel:
+            continue
+        fields = dict(item.split("=", 1) for item in details.split())
+        if name == kernel and fields["kernel"] not in ("SimulateChangedFields", "SimulateFullGrid"):
+            continue
+        tick = int(fields["tick"])
+        if first <= tick < first + len(plans):
+            require(tick not in paths, f"Duplicate field path at {tick}")
+            paths[tick] = cold.get(name, "simulation")
+    if not paths:
+        return None
+    require(len(paths) == len(plans), "Missing field path")
+    require(all("settle_us" in sample for sample in samples), "Missing settle timing")
+
+    groups = defaultdict(list)
+    for row in rows:
+        if row.opportunities != 1:
+            continue
+        plan, sample = plans[row.step - 1], samples[row.step - 1]
+        changes = plan["member_changes"]
+        members = "multiple" if "," in changes else changes
+        key = (plan["layout_change"], members, paths[int(sample["tick"])])
+        groups[key].append((row.ms, stage_total_us(sample), int(sample["settle_us"])))
+
+    result = []
+    for (layout, members, path), group in sorted(groups.items()):
+        frame, stages, settle = map(statistics.median, zip(*group))
+        result.append(dict(layout=layout, members=members, path=path, n=len(group),
+                           frameMs=round(frame, 2), stagesMs=stages / 1000, settleMs=settle / 1000))
+    return result
+
+
 def stage_report(rows, plans, samples):
     """Timing includes all steps. Heap estimates need a single step and no collection in the full interval."""
     clean = {r.fire.saved_step + r.step for r in rows if r.opportunities == 1 and r.collections == 0
              and int(plans[r.step - 1].get("gc_collections", 0)) == 0}
-    times, heap = {}, {}
+    times, totals, heap = {}, {}, {}
     for reused, label in [("True", "reuse"), ("False", "rebuild")]:
         group = [sample for plan, sample in zip(plans, samples) if plan["layout_reused"] == reused]
         if not group:
@@ -165,6 +210,7 @@ def stage_report(rows, plans, samples):
         keys = sorted(k[:-3] for k in group[0] if k.endswith("_us"))
         require(keys and all(sorted(k[:-3] for k in row if k.endswith("_us")) == keys for row in group) and
                 all(int(row[k + "_us"]) >= 0 for row in group for k in keys), "Incomplete stage timing")
+        totals[label] = statistics.median(map(stage_total_us, group)) / 1000
         times[label] = {k: statistics.median(int(row[k + "_us"]) for row in group) / 1000 for k in keys}
         require(all(sorted(k[:-5] for k in row if k.endswith("_heap")) == keys for row in group),
                 "Incomplete stage heap samples")
@@ -172,7 +218,7 @@ def stage_report(rows, plans, samples):
         if net:
             heap[label] = dict(n=len(net), total=statistics.median(sum(r.values()) for r in net),
                                stages={k: statistics.median(r[k] for r in net) for k in keys})
-    return dict(stageMedianMs=times, medianNetHeapKiB=heap)
+    return dict(stageMedianMs=times, stageTotalMedianMs=totals, medianNetHeapKiB=heap)
 
 
 def frame_scan(plans):
@@ -238,6 +284,10 @@ def fuel_report(rows, log, durations):
     if "wildfire_stage_cost " in log:
         samples = events("wildfire_stage_cost")
         result.update(stage_report(rows, plans, samples))
+        if "families" in result.get("membership", {}) and any("settle_us" in s for s in samples):
+            paths = field_paths(rows, plans, samples, log)
+            if paths is not None:
+                result["fieldPaths"] = paths
     slices = preparation(plans)
     if slices is not None:
         result["preparation"] = slices
