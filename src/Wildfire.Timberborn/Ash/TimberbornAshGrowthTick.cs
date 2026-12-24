@@ -39,11 +39,3 @@ internal sealed class TimberbornAshGrowthTick : ITickableSingleton, ILateTickabl
         });
     }
 }
-
-internal sealed class TimberbornAshGrowthObservation
-{
-    internal FireGrid Grid { get; }
-    internal IReadOnlyList<TimberbornAshGrowthBonusRequest> Requests { get; }
-    internal TimberbornAshGrowthObservation(FireGrid grid, IEnumerable<TimberbornAshGrowthBonusRequest> requests) =>
-        (Grid, Requests) = (grid, Array.AsReadOnly(requests.ToArray()));
-}

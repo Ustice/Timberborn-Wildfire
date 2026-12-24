@@ -30,6 +30,23 @@ public sealed class NativeAshGrowthMappingTests
     }
 
     [Fact]
+    public void RepeatedLookupsKeepTheFirstRequestForEachPlantInEncounterOrder()
+    {
+        var f = new NativeAshGrowthFixture();
+        var (blocks, _, upper) = Blocks(f);
+        var requests = Requests(f, 3, 1, 3, 1);
+        // Later observations of either plant must not replace the prepared multiplier.
+        var request = requests.GetType().GetElementType()!;
+        requests.SetValue(Activator.CreateInstance(request, 3, 1f + .1f / 3, WildfireAshQuality.Fertile, 1), 2);
+        var plan = f.Call(Adapter(f, blocks), "Prepare", new FireGrid(1, 1, 4), .01f, requests)!;
+        var candidates = (Array)plan.GetType().GetField("_candidates", NativeAshGrowthFixture.Flags)!.GetValue(plan)!;
+        Assert.Equal(2, candidates.Length);
+        Assert.Same(upper, f.Get(candidates.GetValue(0)!, "Growable"));
+        Assert.Equal(1.1f, f.Get(candidates.GetValue(0)!, "Multiplier"));
+        Assert.Same(f.Growable, f.Get(candidates.GetValue(1)!, "Growable"));
+    }
+
+    [Fact]
     public void UnknownOwnerRejectsDuringReadPreparationWithoutPoison()
     {
         var f = new NativeAshGrowthFixture();

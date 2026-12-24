@@ -2,6 +2,7 @@ using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Wildfire.Core;
+using Wildfire.Timberborn.Ash;
 
 namespace Wildfire.Timberborn.Tests;
 
@@ -47,6 +48,28 @@ public sealed class NativeAshGrowthReadinessTests
         Assert.False(f.ObserveField());
         Assert.Null(f.Field("_fireObservation"));
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void GrowthKeepsCleanDepositsInCellOrderAcrossPlumesAndTheLastPartialBlock(bool published)
+    {
+        var smoke = WildfireTransportFieldState.Empty with { Smoke = 4, SmokeContamination = 5 };
+        var words = Enumerable.Repeat(smoke.Pack(), 257).ToArray();
+        words[0] = (smoke with { Ash = 1 }).Pack();
+        words[63] = (smoke with { Ash = 3, AshContamination = 5 }).Pack();
+        words[64] = (smoke with { Ash = 2, Source = true }).Pack();
+        words[^1] = (smoke with { Ash = 3 }).Pack();
+        var captured = TimberbornAshGrowthObservation.Capture(new(words.Length, 1, 1,
+            new ushort[words.Length], published ? Publish(words) : words));
+        Array.Clear(words);
+        Assert.Equal(new[] { 0, 64, 256 }, captured.Requests.Select(r => r.CellIndex));
+        Assert.Equal(new[] { 1, 2, 3 }, captured.Requests.Select(r => r.Strength));
+        Assert.All(captured.Requests, r => Assert.Equal(WildfireAshQuality.Fertile, r.Quality));
+    }
+
+    private static PublishedPlane<uint> Publish(uint[] words) => (PublishedPlane<uint>)Activator.CreateInstance(
+        typeof(PublishedPlane<uint>), Fixture.Flags, null, [words.ToArray(), false], null)!;
 
     [Fact]
     public void OnlyPublishedTransportCanReuseRequestsAcrossRevisionsOfTheSameWorld()
@@ -170,11 +193,14 @@ public sealed class NativeAshGrowthReadinessTests
         Assert.Null(f.Field("_ashGrowthObservation"));
     }
 
-    [Fact]
-    public void UnusedAshBitCannotBecomeACachedGrowthRequest()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UnusedAshBitCannotBecomeACachedGrowthRequest(bool published)
     {
         var f = new Fixture();
         f.Transport = [4u << 9]; // Bit 11 is unused; legitimate Core/HLSL outputs saturate ash at 3.
+        if (published) f.PublishTransport();
         Assert.Contains("simulator application range", Assert.Throws<TargetInvocationException>(() => f.Read()).GetBaseException().Message);
         Assert.Null(f.Field("_ashGrowthObservation"));
         f.Call(f.Resources, "ThrowIfSaveUnsafe");
@@ -262,8 +288,7 @@ public sealed class NativeAshGrowthReadinessTests
         }
         internal void ReplaceSystem() => Set(Runtime, "_fireSystem", New("Runtime.TimberbornFireSystem", new TimberbornIncompleteDispatchTests.Simulator()));
         private IReadOnlyList<uint>? _published;
-        internal void PublishTransport() => _published = (IReadOnlyList<uint>)Activator.CreateInstance(
-            typeof(PublishedPlane<uint>), Flags, null, [Transport.ToArray(), false], null)!;
+        internal void PublishTransport() => _published = Publish(Transport);
         internal void ReplaceReaders()
         {
             Set(Runtime, "_observedCellsReader", Proxy("Simulation.ITimberbornCellFieldReader", (_, _) => Cells));

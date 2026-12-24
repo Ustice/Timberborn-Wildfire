@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Growing;
@@ -30,6 +31,7 @@ internal sealed class TimberbornGrowableAshGrowthAdapter
     {
         TimberbornAshGrowthRate.Validate(elapsedDays, 1, 1);
         var candidates = new List<Candidate>();
+        HashSet<Growable>? seen = null;
         foreach (var request in requests)
         {
             if (request.Quality != WildfireAshQuality.Fertile || request.Strength <= 0 || request.Strength > TimberbornAshFieldService.MaxStrength)
@@ -48,14 +50,22 @@ internal sealed class TimberbornGrowableAshGrowthAdapter
                     throw new InvalidOperationException("Ash growth candidate lacks its native entity.");
                 if (entity.EntityId == Guid.Empty)
                     throw new InvalidOperationException("Ash growth candidate lacks a native identity.");
-                // Exact references, never integer hash identity. A repeated physical target gets one bonus.
-                int existing = candidates.FindIndex(candidate => ReferenceEquals(candidate.Growable, growable));
-                if (existing >= 0) continue;
+                // Keep the first eligible request in field order, even if the
+                // block lookup returns the same plant more than once.
+                seen ??= new(GrowableIdentity.Instance);
+                if (!seen.Add(growable)) continue;
                 candidates.Add(new(growable, body, entity, entity.EntityId, coordinates, column,
                     duration, request.GrowthMultiplier));
             }
         }
         return new(this, elapsedDays, candidates.ToArray());
+    }
+
+    private sealed class GrowableIdentity : IEqualityComparer<Growable>
+    {
+        internal static readonly GrowableIdentity Instance = new();
+        public bool Equals(Growable? x, Growable? y) => ReferenceEquals(x, y);
+        public int GetHashCode(Growable plant) => RuntimeHelpers.GetHashCode(plant);
     }
 
     internal sealed record Candidate(Growable Growable, BlockObject Body, EntityComponent Entity, Guid Id,
