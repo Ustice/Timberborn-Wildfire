@@ -5220,8 +5220,10 @@ the middle tower could reach both.
 | Third pair | 1 | 1 |
 | Total | 5 | 3 |
 
-The third pair drifted one tile west. Both runs settled one puff into
-ash and the other thinned away. Wind matched across 13 steps. The ten
+The third pair drifted one tile west. The western puff reached tile 1,
+where the path crosses a platform. The tower needs ground beneath the
+path to deposit ash. Both runs settled the eastern puff into ash while
+the western one thinned away. Wind matched across 13 steps. The ten
 smoke and ash readings matched at every step, including five units of
 ash at the end. The saved tanks held 3, 3 and 0 water on .160 and 4, 2
 and 2 in the new run. All paid droplets had expired.

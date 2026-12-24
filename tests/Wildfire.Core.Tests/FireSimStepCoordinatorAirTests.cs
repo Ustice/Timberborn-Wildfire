@@ -2,6 +2,96 @@ namespace Wildfire.Core.Tests;
 
 public sealed partial class FireSimStepCoordinatorTests
 {
+    [Fact]
+    public void DeviceReceiptsFollowTheInputAndSurviveClearingTheNextOffers()
+    {
+        var step = new FireSimStepCoordinator(16, 5);
+        var backend = new RecordingBackend();
+        var order = new List<string>();
+        var input = new FireSimChange(13, AddHeat: 1);
+        step.OfferFan(default, 750, [Gas(8, 3), Gas(9)], next =>
+        {
+            Assert.Equal(500, next.Remainder);
+            order.Add("fan");
+        });
+        step.OfferMist(default, Plume(), next =>
+        {
+            Assert.True(next.Active);
+            order.Add("mist");
+        });
+        using var subscription = step.Subscribe(new Listener(_ => order.Add("listener")));
+        Assert.NotNull(step.TryTickWithInput(backend, input, () =>
+        {
+            Assert.Equal("swap:1", backend.Events.Last());
+            step.ClearAirOffers();
+            order.Add("input");
+        }));
+        Assert.Equal([1, 5, 8, 9, 13], backend.AppliedChanges.Select(c => c.CellIndex));
+        Assert.Equal(["input", "mist", "fan", "listener"], order);
+    }
+
+    [Fact]
+    public void ARefusedFanKeepsItsFractionUntilTheMistClearsTheCrossing()
+    {
+        var step = new FireSimStepCoordinator(16, 4);
+        var backend = new RecordingBackend();
+        FanDraft motor = new(112);
+        var mist = default(MistCurtain);
+        void OfferFan() => step.OfferFan(motor, 573, [Gas(5, 6), Gas(6)], next => motor = next);
+        OfferFan();
+        step.OfferMist(mist, Plume(), next => mist = next);
+        step.Tick(backend);
+        Assert.Equal([1, 5], backend.AppliedChanges.Select(c => c.CellIndex));
+        Assert.Equal(112, motor.Remainder);
+
+        // A paid cloud still ages without a new spray or deposit.
+        step.OfferMist(mist, new MistColumn[MistCurtain.Width], next => mist = next);
+        OfferFan();
+        step.Tick(backend);
+        Assert.Equal([Puff(5, 5), Puff(6, 1)], backend.AppliedChanges);
+        Assert.Equal(258, motor.Remainder);
+        Assert.True(mist.Active);
+    }
+
+    [Fact]
+    public void RejectedStripDiscardsStagedWaterAndPendingDraftsBeforeRetry()
+    {
+        var step = new FireSimStepCoordinator(16, 6);
+        var backend = new RecordingBackend();
+        var invalid = Plume();
+        invalid[0] = invalid[2] with { Lower = 7, Upper = 8 };
+        invalid[1] = invalid[0];
+        step.OfferMist(default, Plume(hot: true), _ => Assert.Fail("Paid for an abandoned spray"));
+        step.OfferMist(default, invalid, _ => Assert.Fail("Paid for overlapping columns"));
+        step.OfferFan(default, 250, [Gas(10, 3), Gas(11)], _ => Assert.Fail("Replayed an old draft"));
+        Assert.Throws<ArgumentException>(() => step.Tick(backend));
+        Assert.Empty(backend.Events);
+
+        step.OfferFan(default, 1000, [Gas(5, 3), Gas(6)], _ => { });
+        step.Tick(backend);
+        Assert.Equal([Puff(5, 1), Puff(6, 2)], backend.AppliedChanges);
+    }
+
+    [Fact]
+    public void FailedPaymentAfterSwapStopsLaterReceiptsAndCannotBeRetried()
+    {
+        var step = new FireSimStepCoordinator(16, 4);
+        var backend = new RecordingBackend();
+        int attempts = 0;
+        step.OfferMist(default, Plume(), _ =>
+        {
+            attempts++;
+            throw new InvalidOperationException("Stock changed");
+        });
+        step.OfferFan(default, 250, [Gas(10, 3), Gas(11)], _ => Assert.Fail("Advanced a later motor"));
+        var failure = Assert.Throws<FireSimStepInputException>(() => step.Tick(backend));
+        Assert.Equal(FireSimStepInputOutcome.Indeterminate, failure.Outcome);
+        Assert.Equal("Stock changed", failure.InnerException!.Message);
+        Assert.Equal("swap:1", backend.Events.Last());
+        Assert.Throws<InvalidOperationException>(() => step.Tick(backend));
+        Assert.Equal(1, attempts);
+    }
+
     [Theory]
     [InlineData(250, 250, 20, 20)]
     [InlineData(125, 125, 10, 10)]
