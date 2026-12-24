@@ -85,6 +85,60 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void UnsortedPresenceInputQueriesOnlyOwnersOutsideTheVerifiedWorld()
+    {
+        var world = ObserveBodies([Tree(A, 3), Tree(C, 4)]).CurrentWorld;
+        var reader = new TimberbornOwnedLifecycleObservation.VerifiedPresence();
+        var queries = new List<Guid>();
+        var ids = new[] { C, B, A };
+        var reading = reader.Capture(LiveReading(world), ids, id =>
+        {
+            queries.Add(id);
+            return TimberbornOwnedBodyPresence.Deleted;
+        });
+        Assert.Equal([B], queries);
+        Array.Clear(ids);
+        Assert.Equal(TimberbornOwnedBodyPresence.Live, reading.PresenceAt(0, A));
+        Assert.Equal(TimberbornOwnedBodyPresence.Deleted, reading.PresenceAt(1, B));
+        Assert.Equal(TimberbornOwnedBodyPresence.Live, reading.PresenceAt(2, C));
+    }
+
+    [Fact]
+    public void IndependentPresenceUsesTheOriginalInputEvenIfARegistryCallbackChangesIt()
+    {
+        var current = ObserveBodies([Tree(A, 3), Tree(B, 4)]);
+        var ids = new[] { B, A };
+        var observed = TimberbornOwnedLifecycleObservation.Capture(current, ids, id =>
+        {
+            ids[1] = C;
+            return id == B ? TimberbornOwnedBodyPresence.Uninitialized : TimberbornOwnedBodyPresence.Live;
+        });
+        Assert.Equal(TimberbornOwnedBodyPresence.Live, observed.PresenceAt(0, A));
+        Assert.Equal(TimberbornOwnedBodyPresence.Uninitialized, observed.PresenceAt(1, B));
+        Assert.Throws<ArgumentException>(() =>
+            TimberbornOwnedLifecycleObservation.Capture(current, [B, Guid.Empty], _ => TimberbornOwnedBodyPresence.Absent));
+    }
+
+    [Fact]
+    public void FailedPresenceRefreshCannotPublishPartOfTheNextReading()
+    {
+        using var f = new Fixture();
+        var saved = f.Save().OwnedMaterial!;
+        var ids = new OwnedHistoryAssociation(saved.History!, saved.Bindings).Ids;
+        var world = ObserveBodies([]).CurrentWorld;
+        var reader = new TimberbornOwnedLifecycleObservation.VerifiedPresence();
+        var original = reader.Capture(LiveReading(world), ids, _ => TimberbornOwnedBodyPresence.Absent);
+        Assert.Throws<InvalidOperationException>(() => reader.Capture(LiveReading(world), ids, id =>
+            id == A ? TimberbornOwnedBodyPresence.Live : throw new InvalidOperationException()));
+        Assert.Throws<ArgumentException>(() => reader.Capture(LiveReading(world), ids, id =>
+            id == A ? TimberbornOwnedBodyPresence.Live : (TimberbornOwnedBodyPresence)(-1)));
+        var later = reader.Capture(LiveReading(world), ids, _ => TimberbornOwnedBodyPresence.Absent);
+        Assert.True(original.SameReadings(later));
+        Assert.Equal(TimberbornOwnedBodyPresence.Absent, original.PresenceAt(0, A));
+        Assert.Equal(TimberbornOwnedBodyPresence.Absent, original.PresenceAt(1, B));
+    }
+
+    [Fact]
     public void ForeignMutableIdsNeverStandInForPublishedHistory()
     {
         var ids = new[] { A, B };
