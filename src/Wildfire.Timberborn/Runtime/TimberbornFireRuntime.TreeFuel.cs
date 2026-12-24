@@ -36,6 +36,7 @@ public sealed partial class TimberbornFireRuntime
             if (_vacatedTreeCells.HasPending)
                 _vacatedTreeCells.Flush(system.RequireInitializedGrid(), observeSources(), system);
             long retirementAt = Stopwatch.GetTimestamp();
+            _fertilizerCleanup.Prepare(system, _ashFieldService);
             PreparingFireTick?.Invoke(system);
             long completed = Stopwatch.GetTimestamp();
             double milliseconds = 1000d / Stopwatch.Frequency;

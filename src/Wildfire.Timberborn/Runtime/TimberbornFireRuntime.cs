@@ -56,6 +56,7 @@ public sealed partial class TimberbornFireRuntime :
     private readonly TimberbornRuntimePersistence _persistence = new();
     private readonly StructureAtlas _structureAtlas;
     private readonly IBlockService _blocks;
+    private readonly Fertilizer.FertilizerCleanup _fertilizerCleanup;
     private readonly ITerrainService _scorchTerrain;
     private Func<int, bool>? _onGround;
     private string? _savedScorch;
@@ -77,6 +78,7 @@ public sealed partial class TimberbornFireRuntime :
         MapSize mapSize,
         ITerrainService terrainService,
         IBlockService blockService,
+        Fertilizer.FertilizerCleanup fertilizerCleanup,
         ILevelVisibilityService levels,
         ISoilContaminationService soilContaminationService,
         MapIndexService mapIndexService,
@@ -92,6 +94,7 @@ public sealed partial class TimberbornFireRuntime :
         _coverage = coverage;
         _resources = resources;
         _blocks = blockService;
+        _fertilizerCleanup = fertilizerCleanup;
         _scorchTerrain = terrainService;
         _levels = levels;
         _visualFieldSurface = visualFieldSurface ?? throw new ArgumentNullException(nameof(visualFieldSurface));

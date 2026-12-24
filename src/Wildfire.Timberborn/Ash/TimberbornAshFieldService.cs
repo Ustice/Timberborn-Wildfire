@@ -96,17 +96,37 @@ public sealed class TimberbornAshFieldService
         return ApplyDayDecay(tick, dayNumber);
     }
 
-    // The save can land between the day boundary and the next fire upload.
-    // Only day decay queues a standalone RemoveAsh. Collection and washout
-    // use receipts, and a construction move sets the remaining amount.
+    // Removing a dose uses the same committed transport edit as decay, but
+    // does not restart the clock on loose fallout. A due edit already removes
+    // the bound unit first. Leave the published soil unchanged until commit.
+    internal void QueueClearedPlots(ITimberbornFireChangeQueue system, uint tick, Func<int, bool> inUse)
+    {
+        const string source = "cleared_plot";
+        int count = 0;
+        foreach (int cell in WorkedSoil)
+        {
+            if (_pendingDecayDays.ContainsKey(cell) || inUse(cell)) continue;
+            system.RegisterChange(new FireSimChange(cell, RemoveAsh: 1), source, shouldLog: false);
+            _pendingDecayDays[cell] = _entries[cell].UpdatedDayNumber;
+            _decayQueuedAt = tick;
+            count++;
+        }
+        if (count > 0) system.LogRegisteredChanges(source, count);
+    }
+
+    // Day decay and cleared plots are the only standalone RemoveAsh edits.
+    // Collection and washout use receipts, and a move sets the remaining amount.
     internal void RestorePendingDecay(uint tick, int dayNumber, ReadOnlySpan<FireSimChange> pending)
     {
         foreach (var change in pending)
         {
-            if (change.RemoveAsh is not > 0 || !_entries.TryGetValue(change.CellIndex, out var entry) ||
-                DecayEntryByDay(entry, dayNumber) is not { } due || change != DecayChange(due)) continue;
+            if (change.RemoveAsh is not > 0 || !_entries.TryGetValue(change.CellIndex, out var entry)) continue;
+            if (DecayEntryByDay(entry, dayNumber) is { } due && change == DecayChange(due))
+                _pendingDecayDays[entry.CellIndex] = NextDecayDay(entry, dayNumber, due.StrengthRemoved);
+            else if (entry.BoundStrength > 0 && change == new FireSimChange(entry.CellIndex, RemoveAsh: 1))
+                _pendingDecayDays[entry.CellIndex] = entry.UpdatedDayNumber;
+            else continue;
             _decayQueuedAt = tick;
-            _pendingDecayDays[entry.CellIndex] = NextDecayDay(entry, dayNumber, due.StrengthRemoved);
         }
     }
 

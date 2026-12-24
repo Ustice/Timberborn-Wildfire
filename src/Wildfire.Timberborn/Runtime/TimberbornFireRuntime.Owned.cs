@@ -68,6 +68,7 @@ public sealed partial class TimberbornFireRuntime
                         _playerFireAlerts.AnnounceRestoredFire(tick, openingFire);
                     openingFire = -1;
                 }
+                _fertilizerCleanup.Prepare(preparedSystem, _ashFieldService);
                 ClearSiteAsh(dependencies.Water);
                 PrepareAir();
                 PreparingFireTick?.Invoke(preparedSystem);
