@@ -51,9 +51,11 @@ public sealed class FertilizerWorkplaceOrderTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void EmergencyGetsFirstRefusalOnlyWhileArmed(bool planter)
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public void EmergencyGetsFirstRefusalOnlyWhileArmed(bool planter, bool bellCancelsFirst)
     {
         using var f = new NativeFertilizerSatchelFixture();
         var mod = f.Resources.GetType().Assembly;
@@ -84,8 +86,14 @@ public sealed class FertilizerWorkplaceOrderTests
         f.Call(offer, "Update");
         f.Call(routine, "Update");
         Assert.Equal(new[] { offer, routine, idle }, list.Cast<object>());
+        // Either job can observe the cancellation first. Only one check
+        // should be needed to restore the ordinary order.
         bell.Ringing = false;
-        f.Call(offer, "Update");
+        int checks = bell.Checks;
+        f.Call(bellCancelsFirst ? offer : routine, "Update");
+        Assert.Equal(checks + 1, bell.Checks);
+        Assert.Equal(new[] { routine, offer, idle }, list.Cast<object>());
+        f.Call(bellCancelsFirst ? routine : offer, "Update");
         Assert.Equal(new[] { routine, offer, idle }, list.Cast<object>());
     }
 }

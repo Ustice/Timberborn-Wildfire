@@ -4,8 +4,8 @@ using Wildfire.Timberborn.FireBell;
 
 namespace Wildfire.Timberborn.FireResponse;
 
-// Timberborn tries jobs in order until one accepts. Apply the player's
-// routine priority underneath any temporary Fire Bell offer.
+// Timberborn tries jobs in order until one accepts. A temporary Fire Bell
+// offer gets first refusal over either routine position.
 internal static class WorkplaceJobOrder
 {
     private enum RoutinePosition { First, BeforeIdle }
@@ -21,35 +21,34 @@ internal static class WorkplaceJobOrder
     {
         var jobs = workplace.WorkplaceBehaviors;
         if (jobs.Count == 0) return;
-        int index = RoutineIndex(jobs, job, position);
-        if (index < jobs.Count && ReferenceEquals(jobs[index], job)) return;
+        int slot = position == RoutinePosition.First ? 0 : IdleIndex(jobs) - 1;
+        if (slot >= 0 && ReferenceEquals(jobs[slot], job)) return;
 
-        var offer = workplace.GetComponent<BorrowedDutyWorkplaceBehavior>();
-        var armed = offer?.IsArmed == true ? offer : null;
-        if (position == RoutinePosition.First && armed is not null && jobs.Count > 1 &&
-            ReferenceEquals(jobs[0], armed) && ReferenceEquals(jobs[1], job)) return;
+        // Read the offer once before mutating the list. A job immediately
+        // behind a ringing bell is already first among routine jobs.
+        var bell = workplace.GetComponent<BorrowedDutyWorkplaceBehavior>();
+        var activeOffer = bell?.IsArmed == true ? bell : null;
+        if (activeOffer is not null && position == RoutinePosition.First && jobs.Count > 1 &&
+            ReferenceEquals(jobs[0], activeOffer) && ReferenceEquals(jobs[1], job)) return;
 
-        // A priority change can move either neighbor of the bell. Restore
-        // it first so the next promotion remembers the revised order.
-        offer?.RestoreOrder();
-        var mutable = TimberbornWorkplaceList.Mutable(workplace);
-        if (!mutable.Remove(job)) throw new InvalidOperationException("Ash behavior is absent from its workplace.");
-        mutable.Insert(RoutineIndex(workplace.WorkplaceBehaviors, job, position), job);
-        armed?.Promote();
+        // Move the job in the ordinary list so promotion remembers its new neighbors.
+        bell?.RestoreOrder();
+        Move(workplace, job, position);
+        activeOffer?.Promote();
     }
 
-    private static int RoutineIndex(ReadOnlyList<WorkplaceBehavior> jobs, WorkplaceBehavior job, RoutinePosition position)
+    private static void Move(Workplace workplace, WorkplaceBehavior job, RoutinePosition position)
     {
-        if (position == RoutinePosition.First) return 0;
+        var jobs = TimberbornWorkplaceList.Mutable(workplace);
+        if (!jobs.Remove(job)) throw new InvalidOperationException("Routine job is absent from its workplace.");
+        jobs.Insert(position == RoutinePosition.First ? 0 : IdleIndex(workplace.WorkplaceBehaviors), job);
+    }
 
-        // The idle walk always accepts. Count only the jobs that will
-        // precede ours once it leaves its current position.
-        int index = 0;
-        foreach (var other in jobs)
-        {
-            if (other is WaitInsideIdlyWorkplaceBehavior) break;
-            if (!ReferenceEquals(other, job)) index++;
-        }
-        return index;
+    // The first idle walk always accepts. Without one, ash is the last fallback.
+    private static int IdleIndex(ReadOnlyList<WorkplaceBehavior> jobs)
+    {
+        for (int i = 0; i < jobs.Count; i++)
+            if (jobs[i] is WaitInsideIdlyWorkplaceBehavior) return i;
+        return jobs.Count;
     }
 }
