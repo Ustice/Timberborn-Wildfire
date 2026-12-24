@@ -30,7 +30,7 @@ public sealed class NativeAshSoilSchedulerTests
     {
         var f = new Fixture(); var wrapper = f.Marker("soil");
         var contract = f.Contract();
-        foreach (var entries in new[] { new[] { f.Simulator, f.Simulator }, new[] { wrapper } })
+        foreach (object[] entries in new object[][] { [f.Simulator, f.Simulator], [wrapper], [f.Simulator, wrapper] })
         {
             f.SetEntries(entries);
             Assert.Throws<TargetInvocationException>(() => f.Call(contract, "Replace", f.Simulator, wrapper));
@@ -40,6 +40,71 @@ public sealed class NativeAshSoilSchedulerTests
         var error = Assert.Throws<TargetInvocationException>(() => f.Contract(foreignMap: true));
         Assert.Contains("same current column map", error.GetBaseException().Message);
         Assert.Equal(new[] { f.Simulator }, f.Entries);
+    }
+
+    [Fact]
+    public void ReplacementKeepsAnEqualButDistinctNeighborInPlace()
+    {
+        var f = new Fixture();
+        var other = DispatchProxy.Create(NativeSoilFixture.T("TickSystem.IParallelTickableSingleton"),
+            typeof(TickWithCustomEquality));
+        var wrapper = f.Marker("soil");
+        var contract = f.Contract();
+        f.SetEntries(other, f.Simulator);
+        f.Call(contract, "Replace", f.Simulator, wrapper);
+        Assert.Same(other, f.Entries[0]);
+        Assert.Same(wrapper, f.Entries[1]);
+        f.Call(contract, "Replace", wrapper, f.Simulator);
+        Assert.Same(other, f.Entries[0]);
+        Assert.Same(f.Simulator, f.Entries[1]);
+    }
+
+    [Fact]
+    public void TickGuardReadsTheCurrentScheduleAndRequiresExactlyOneMatch()
+    {
+        var f = new Fixture();
+        var contract = f.Contract();
+        var wrapper = f.Marker("soil");
+        bool Installed() => (bool)f.Call(contract, "ContainsExactlyOnce", wrapper)!;
+
+        Assert.False(Installed());
+        f.SetEntries(wrapper);
+        Assert.True(Installed());
+        f.SetEntries(wrapper, wrapper);
+        Assert.False(Installed());
+        f.SetEntries(f.Simulator);
+        Assert.False(Installed());
+        f.SetEntries(f.Marker("other"), wrapper);
+        Assert.True(Installed());
+    }
+
+    public class TickWithCustomEquality : DispatchProxy
+    {
+        public override bool Equals(object? obj) => obj is not null;
+        public override int GetHashCode() => 0;
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public void RejectedSecondSourceLeavesTheOriginalTickAvailableForRetry()
+    {
+        var f = new Fixture();
+        var runtime = RuntimeHelpers.GetUninitializedObject(NativeSoilFixture.Mod("Runtime.TimberbornFireRuntime"));
+        var first = f.Source(runtime);
+        var second = f.Source(runtime);
+        f.SetEntries(f.Simulator);
+        f.Call(first, "PostLoad");
+        // A scheduler rebuild put Timberborn's original back before the first source unloaded.
+        f.SetEntries(f.Simulator);
+        var error = Assert.Throws<TargetInvocationException>(() => f.Call(second, "PostLoad"));
+        Assert.IsType<InvalidOperationException>(error.InnerException);
+        Assert.Same(f.Simulator, Assert.Single(f.Entries));
+        Assert.Same(first, NativeSoilFixture.Field(runtime, "_nativeAshSoil"));
+        f.Call(first, "Unload");
+        f.Call(second, "PostLoad");
+        Assert.NotSame(f.Simulator, Assert.Single(f.Entries));
+        f.Call(second, "Unload");
+        Assert.Same(f.Simulator, Assert.Single(f.Entries));
     }
 
     private sealed class Fixture
@@ -68,6 +133,8 @@ public sealed class NativeAshSoilSchedulerTests
             Assert.True((bool)Get(Scheduler, "IsStartingParallelTick")!);
             Events.Add(name); return null;
         });
+        internal object Source(object runtime) => Activator.CreateInstance(NativeSoilFixture.Mod("Ash.TimberbornNativeAshSoil"),
+            runtime, _soil, Scheduler, _indices, _columns)!;
         internal object Contract(bool foreignMap = false) => Activator.CreateInstance(
             _native.LoadMod().GetType("Wildfire.Timberborn.Compatibility.TimberbornNativeSoilContract")!, Flags, null,
             [_soil, Scheduler, foreignMap ? New("MapIndexSystem", "MapIndexService") : _indices, _columns], null)!;

@@ -47,13 +47,22 @@ public sealed class TimberbornNativeAshSoil : IPostLoadableSingleton, IUnloadabl
             Debug.LogWarning("Wildfire native ash soil source unavailable: " + exception.Message);
             return;
         }
-        _contract = contract; _sources = sources;
-        _runtime.RegisterNativeAshSoil(this);
+
+        // A rebuilt scheduler can expose the original tick while the runtime
+        // still owns a previous source. Never leave a rejected tick installed.
+        try { _runtime.RegisterNativeAshSoil(this); }
+        catch
+        {
+            contract.Replace(_tick, contract.Original);
+            throw;
+        }
+        _contract = contract;
+        _sources = sources;
     }
 
     public void Unload()
     {
-        if (_contract is { } contract && contract.Contains(_tick)) contract.Replace(_tick, contract.Original);
+        if (_contract is { } contract && contract.ContainsExactlyOnce(_tick)) contract.Replace(_tick, contract.Original);
         _runtime.UnregisterNativeAshSoil(this);
         _contract = null; _sources = null; SourceSchedules = 0; LastSourceCount = 0;
     }
@@ -82,7 +91,8 @@ public sealed class TimberbornNativeAshSoil : IPostLoadableSingleton, IUnloadabl
 
     private void StartParallelTick()
     {
-        if (Environment.CurrentManagedThreadId != _thread || !_ticks.IsStartingParallelTick || _contract is null || !_contract.Contains(_tick))
+        if (Environment.CurrentManagedThreadId != _thread || !_ticks.IsStartingParallelTick ||
+            _contract is null || !_contract.ContainsExactlyOnce(_tick))
             throw new InvalidOperationException("Ash soil source requires the original native scheduling boundary.");
         var tasks = _contract.Tasks;
         var sources = CaptureSources(tasks);

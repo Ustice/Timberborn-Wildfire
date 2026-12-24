@@ -36,6 +36,8 @@ Source mapping now has its own adapter around actual native ceiling lookup. Nati
 
 The actual native scheduler invokes the replacement exactly once in the original position, with its native starting flag set, and retains other tasks when the original entry is restored. Duplicate or missing originals and a foreign column map fail before list mutation. All 2,086 native tests pass (`soil-source-boundary-full-tests.log`), including six focused task, mapping and scheduling tests (`soil-source-boundary-tests.log`). These managed controls supplement the live load/reload sequence; they do not claim a terrain-editing UI test.
 
+The [scheduler tests](../../tests/Wildfire.Timberborn.Tests/NativeAshSoilSchedulerTests.cs) also exercise two compatibility failures with the installed scheduler. A neighboring task can compare equal to the simulator. Installation and removal use the slot found by reference identity so that neighbor keeps its place. If the scheduler restores its original task while a previous source still owns the runtime registration, a rejected second source puts the original task back and can retry after unload. The per-tick guard reads the current schedule and requires one occurrence of the installed wrapper. These cases simulate scheduler changes in managed tests. No specific mod conflict has been observed in play.
+
 ## Stronger native badwater control
 
 Source `02b7e9fb` was deployed with all 45 artifacts matching and loaded normally. The authored badwater fixture placed one tainted ash unit at (46,25,8), cell 42546, preserving existing native soil and water. Its native source strength is 0.333, below the existing soil candidate and level of 0.4285712. Nearby native water at (51,25,11) retained contamination 0.9999999 and continued flowing.

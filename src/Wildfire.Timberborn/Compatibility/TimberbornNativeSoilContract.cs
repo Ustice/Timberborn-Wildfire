@@ -1,10 +1,11 @@
-using System.Collections.Immutable;
+using System.Linq.Expressions;
 using System.Reflection;
 using static Wildfire.Timberborn.Compatibility.NativeAssemblyProfile;
 using Timberborn.SoilContaminationSystem;
 using Timberborn.TickSystem;
 using Timberborn.MapIndexSystem;
 using Timberborn.TerrainSystem;
+using TickSchedule = System.Collections.Immutable.ImmutableArray<Timberborn.TickSystem.IParallelTickableSingleton>;
 
 namespace Wildfire.Timberborn.Compatibility;
 
@@ -13,6 +14,7 @@ internal sealed class TimberbornNativeSoilContract
     private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic;
     private readonly ITickableSingletonService _scheduler;
     private readonly FieldInfo _entries;
+    private readonly Func<TickSchedule> _readEntries;
     internal readonly IParallelTickableSingleton Original;
     internal readonly TimberbornNativeSoilTasks Tasks;
 
@@ -35,20 +37,36 @@ internal sealed class TimberbornNativeSoilContract
                 throw new NotSupportedException("Ash source and native soil authority must share the same current column map.");
         Original = (IParallelTickableSingleton)simulator;
         _entries = schedulerType.GetField("_parallelTickableSingletons", Fields)!;
+        // Re-read the current schedule every tick without boxing its immutable array.
+        _readEntries = Expression.Lambda<Func<TickSchedule>>(
+            Expression.Field(Expression.Constant(scheduler), _entries)).Compile();
         Tasks = new(simulator);
     }
 
     internal void Replace(IParallelTickableSingleton before, IParallelTickableSingleton after)
     {
-        var entries = (ImmutableArray<IParallelTickableSingleton>)_entries.GetValue(_scheduler)!;
-        if (entries.IsDefault || entries.Count(value => ReferenceEquals(value, before)) != 1 ||
-            entries.Any(value => ReferenceEquals(value, after)))
+        var entries = _readEntries();
+        int slot = UniqueSlot(entries, before);
+        if (slot < 0 || entries.Any(value => ReferenceEquals(value, after)))
             throw new NotSupportedException("Native soil scheduling must contain exactly one original entry.");
-        _entries.SetValue(_scheduler, entries.SetItem(entries.IndexOf(before), after));
+        _entries.SetValue(_scheduler, entries.SetItem(slot, after));
     }
 
-    internal bool Contains(IParallelTickableSingleton value) =>
-        ((ImmutableArray<IParallelTickableSingleton>)_entries.GetValue(_scheduler)!).Count(entry => ReferenceEquals(entry, value)) == 1;
+    internal bool ContainsExactlyOnce(IParallelTickableSingleton value) => UniqueSlot(_readEntries(), value) >= 0;
+
+    // Use the exact slot we validated. IndexOf can call another mod's Equals.
+    private static int UniqueSlot(TickSchedule entries, IParallelTickableSingleton target)
+    {
+        if (entries.IsDefault) return -1;
+        int slot = -1;
+        for (int i = 0; i < entries.Length; i++)
+        {
+            if (!ReferenceEquals(entries[i], target)) continue;
+            if (slot >= 0) return -1;
+            slot = i;
+        }
+        return slot;
+    }
 
     private static void RequireSupported()
     {
