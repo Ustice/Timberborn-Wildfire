@@ -4,6 +4,19 @@ namespace Wildfire.Core.Tests;
 
 public sealed partial class TimberbornQaCommandBridgeTests
 {
+    [Fact]
+    public void LegacyImportPublishesOccupiedCellsInGridOrderAcrossReinitialization()
+    {
+        var simulator = new RecordingFireSimulator(8, 1, 1);
+        using var fire = CreateInitializedFireSystem(simulator,
+            CreateBurnDurationSource(7, 0, 0, 5), CreateBurnDurationSource(0, 0, 0, 2),
+            CreateBurnDurationSource(3, 0, 0, 9));
+        Assert.Equal([0, 3, 7], fire.ImportedTargets.Select(cell => cell.CellIndex));
+        fire.Initialize(new FireGrid(8, 1, 1), [
+            CreateBurnDurationSource(4, 0, 0, 5), CreateBurnDurationSource(1, 0, 0, 5)]);
+        Assert.Equal([1, 4], fire.ImportedTargets.Select(cell => cell.CellIndex));
+    }
+
     [Theory]
     [InlineData("tree", 0)]
     [InlineData("center-tree", 3)]
@@ -53,6 +66,38 @@ public sealed class QaImportedTargetRankingTests
         var (x, y, z) = Grid.FromIndex(cell);
         return new(cell, x, y, z, WildfireMaterialClass.Tree, (uint)cell,
             PackedCell.Pack(fuel, 0, 3, water, 1, 0), soil);
+    }
+
+    [Fact]
+    public void ExactCellQueriesDoNotWalkTheImportForEachMissingFootprintCell()
+    {
+        var cells = new SparseImport();
+        var targets = new QaImportedTargets(cells);
+        foreach (int index in new[] { -1, 0, 1, 2, 4000, 8190, 8191, 8192 })
+        {
+            cells.Reads = 0;
+            int? expected = index is >= 0 and < 8192 && index % 2 == 0 ? index : null;
+            Assert.Equal(expected, targets.At(index)?.CellIndex);
+            Assert.InRange(cells.Reads, 0, 13);
+        }
+        Assert.Null(new QaImportedTargets([]).At(0));
+    }
+
+    private sealed class SparseImport : IReadOnlyList<TimberbornImportedFieldTarget>
+    {
+        public int Reads;
+        public int Count => 4096;
+        public TimberbornImportedFieldTarget this[int index]
+        {
+            get
+            {
+                Reads++;
+                return new(index * 2, index * 2, 0, 0, WildfireMaterialClass.Tree, 1, 0);
+            }
+        }
+        public IEnumerator<TimberbornImportedFieldTarget> GetEnumerator() =>
+            Enumerable.Range(0, Count).Select(i => this[i]).GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     [Theory]

@@ -12,7 +12,8 @@ public sealed class TimberbornQaController
     private readonly QaBurnDurationTrial _duration;
     private readonly QaExposureCycles _exposure;
     private readonly ITimberbornQaWorld _world;
-    private readonly TimberbornQaTargetSelector _targets;
+    private readonly ITimberbornFireLogSink _log;
+    private QaImportedTargets Imported => new(_world.ImportedTargets);
 
     internal TimberbornQaController(ITimberbornQaWorld world, ITimberbornFireLogSink logSink)
     {
@@ -20,7 +21,7 @@ public sealed class TimberbornQaController
         _damage = new(world, logSink);
         _duration = new(logSink);
         _exposure = new(world, logSink);
-        _targets = new TimberbornQaTargetSelector(() => world.ImportedTargets, logSink);
+        _log = logSink;
     }
 
     public TimberbornQaBurnDurationProofState BurnDurationProofState => _duration.State;
@@ -58,15 +59,15 @@ public sealed class TimberbornQaController
         switch (Selectors.Source(selector))
         {
             case QaDeltaSource.Beaver:
-                return _exposure.StartBeaver(grid, selector, beaverExposureTarget, _targets.Imported);
+                return _exposure.StartBeaver(grid, selector, beaverExposureTarget, Imported);
             case QaDeltaSource.Plants:
                 return QueuePlant(grid, selector, burnDamageTargets, selectedCropTarget);
             case QaDeltaSource.Placed:
-                var placed = _targets.FindDirectConsequenceTarget(grid, selector,
+                var placed = new QaPlacedTargets(
                     explosiveInfrastructureTargetApi, detonatorFireSafetyTargetApi, tunnelFireTargetApi);
-                return _damage.Start(placed);
+                return _damage.Start(placed.Find(grid, selector, _log));
             case QaDeltaSource.Damage:
-                var owner = _targets.FindBurnDamageProbeTarget(grid, selector, burnDamageTargets);
+                var owner = Imported.FindBurnDamageProbeTarget(grid, selector, burnDamageTargets);
                 return _damage.Start(selector, owner, "qa_burn_damage_stimulus");
             default:
                 return QueueImported(grid, selector);
@@ -81,7 +82,7 @@ public sealed class TimberbornQaController
         // The default instead holds heat on a cell, even without an owner.
         if (selector is Selectors.Crop or Selectors.Bush && burnDamageTargets is not null)
         {
-            var (crop, source) = _targets.FindCropBurnDamageProbeTarget(grid, selector, burnDamageTargets, selectedCropTarget);
+            var (crop, source) = Imported.FindCropBurnDamageProbeTarget(grid, selector, burnDamageTargets, selectedCropTarget);
             var receipt = _damage.Start(selector, crop, "qa_crop_burn_damage_stimulus");
             var summary = TimberbornCropBurnTargetClassifier.SummarizeRegisteredTargets(burnDamageTargets.Values);
             return receipt with
@@ -103,12 +104,12 @@ public sealed class TimberbornQaController
     private TimberbornQaDeltaStimulusResult QueueImported(FireGrid grid, string selector)
     {
         if (selector == Selectors.TaintedAsh) return QueueTaintedAshDeltaStimulus(selector);
-        return RegisterIgnitionCluster(grid, selector, _targets.Imported.Ignition(grid, selector), "qa_delta_stimulus");
+        return RegisterIgnitionCluster(grid, selector, Imported.Ignition(grid, selector), "qa_delta_stimulus");
     }
 
     private TimberbornQaDeltaStimulusResult QueueTaintedAshDeltaStimulus(string selector)
     {
-        var target = _targets.Imported.TaintedAsh(selector);
+        var target = Imported.TaintedAsh(selector);
         var result = new TimberbornQaDeltaStimulusResult(
             selector, target.CellIndex, target.X, target.Y, target.Z,
             target.MaterialClass, target.CompanionTargetId, target.InitialCell,
@@ -167,7 +168,7 @@ public sealed class TimberbornQaController
     {
         _ = _world.RequireInitializedGrid();
         string selector = Selectors.Normalize(targetSelector);
-        var target = _targets.Imported.WaterSuppression(selector);
+        var target = Imported.WaterSuppression(selector);
         bool badwater = target.MaterialClass == WildfireMaterialClass.Badwater;
         var result = new TimberbornQaWaterSuppressionStimulusResult(
             selector, target.CellIndex, target.X, target.Y, target.Z,
@@ -184,7 +185,7 @@ public sealed class TimberbornQaController
     {
         _ = _world.RequireInitializedGrid();
         string quality = TimberbornQaAshWaterStimulusTargets.Normalize(target);
-        var cell = _targets.Imported.AshWater(quality);
+        var cell = Imported.AshWater(quality);
         bool tainted = quality == TimberbornQaAshWaterStimulusTargets.Tainted;
         var result = new TimberbornQaAshWaterStimulusResult(
             quality, quality, cell.CellIndex, cell.X, cell.Y, cell.Z,
@@ -209,7 +210,7 @@ public sealed class TimberbornQaController
         FireGrid grid, string selector, TimberbornImportedFieldTarget target, string source)
     {
         bool forceBurn = selector == Selectors.ContaminatedTree;
-        var changes = _targets.Imported.IgnitionCluster(grid, target.CellIndex, forceBurn)
+        var changes = Imported.IgnitionCluster(grid, target.CellIndex, forceBurn)
             .Select(cell => forceBurn
                 ? new FireSimChange(CellIndex: cell.CellIndex, SetFuel: QaIgnitionFuel, SetHeat: QaIgnitionHeat,
                     SetFlammability: QaIgnitionFlammability, SetWater: QaIgnitionWater, SetBurningLevel: 7)

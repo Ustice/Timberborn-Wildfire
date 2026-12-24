@@ -21,8 +21,17 @@ internal readonly struct QaImportedTargets
 
     internal FieldTarget? At(int index)
     {
-        foreach (var cell in _cells)
+        // The runtime emits occupied cells in strictly increasing grid order.
+        // A lodge can own many cells missing from this sparse import.
+        int low = 0, high = _cells.Count - 1;
+        while (low <= high)
+        {
+            int middle = low + (high - low) / 2;
+            var cell = _cells[middle];
             if (cell.CellIndex == index) return cell;
+            if (cell.CellIndex < index) low = middle + 1;
+            else high = middle - 1;
+        }
         return null;
     }
 

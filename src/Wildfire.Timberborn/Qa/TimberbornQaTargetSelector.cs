@@ -4,19 +4,9 @@ using static Wildfire.Timberborn.Qa.TimberbornQaStimulusValues;
 
 namespace Wildfire.Timberborn.Qa;
 
-/// <summary>Resolves imported and live consequence targets without registering simulator inputs.</summary>
-internal sealed class TimberbornQaTargetSelector
+// Resolve registered owners against the import for this command.
+internal static class TimberbornQaTargetSelector
 {
-    private readonly Func<IReadOnlyList<TimberbornImportedFieldTarget>> _readTargets;
-    private readonly ITimberbornFireLogSink _logSink;
-    internal QaImportedTargets Imported => new(_readTargets());
-
-    internal TimberbornQaTargetSelector(Func<IReadOnlyList<TimberbornImportedFieldTarget>> readTargets, ITimberbornFireLogSink logSink)
-    {
-        _readTargets = readTargets;
-        _logSink = logSink;
-    }
-
     internal static CropExposureTarget? FindCropDeltaStimulusTarget(
         FireGrid grid,
         IReadOnlyDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>? burnDamageTargets,
@@ -60,65 +50,8 @@ internal sealed class TimberbornQaTargetSelector
         return best?.Cell;
     }
 
-    internal TimberbornQaDirectConsequenceTarget FindDirectConsequenceTarget(
-        FireGrid grid,
-        string selector,
-        ITimberbornExplosiveInfrastructureTargetApi? explosives,
-        ITimberbornDetonatorFireSafetyTargetApi? detonators,
-        ITimberbornTunnelFireTargetApi? tunnels)
-    {
-        Func<int, string?> lookup = selector switch
-        {
-            Selectors.Dynamite when explosives != null => i =>
-                explosives.ResolveTarget(new(i, Tick: 0, Heat: QaIgnitionHeat, IsBurning: true))?.StableId,
-            Selectors.Detonator when detonators != null => i =>
-                PlacedId(detonators.ResolveTarget(new(i, Tick: 0, Heat: QaIgnitionHeat, IsBurning: true))?.StableId,
-                    TimberbornDetonatorFireSafetyStableIds.UnavailablePrefix),
-            Selectors.Tunnel when tunnels != null => i =>
-                PlacedId(tunnels.ResolveTarget(new(i, Tick: 0, Heat: QaIgnitionHeat, IsBurning: true))?.StableId,
-                    "tunnel-unavailable:"),
-            Selectors.Dynamite => throw new InvalidOperationException(
-                "QA dynamite stimulus requires the explosive infrastructure target API."),
-            Selectors.Detonator => throw new InvalidOperationException(
-                "QA detonator stimulus requires the detonator fire-safety target API."),
-            Selectors.Tunnel => throw new InvalidOperationException(
-                "QA tunnel stimulus requires the tunnel fire target API."),
-            _ => throw new ArgumentException($"Unsupported direct consequence QA selector '{selector}'.", nameof(selector)),
-        };
-
-        // Native targets can be absent from the import. Walking the grid in
-        // index order already visits every imported cell, exactly once.
-        for (int cell = 0; cell < grid.CellCount; cell++)
-        {
-            string? id;
-            try
-            {
-                id = lookup(cell);
-            }
-            catch (Exception exception)
-            {
-                _logSink.Warning(
-                    "wildfire_timberborn_qa_direct_consequence_target_unresolved " +
-                    $"selector={TimberbornLog.FormatToken(selector)} " +
-                    $"cell_index={cell} " +
-                    $"exception_type={exception.GetType().Name}");
-                continue;
-            }
-
-            if (id is null) continue;
-            var (x, y, z) = grid.FromIndex(cell);
-            ushort initial = PackedCell.Pack(fuel: QaIgnitionFuel, heat: 0, flammability: QaIgnitionFlammability,
-                water: QaIgnitionWater, terrain: QaIgnitionTerrain, burningLevel: 0);
-            return new(selector, id, cell, x, y, z, initial, ScannedCellCount: cell + 1);
-        }
-
-        throw new InvalidOperationException($"No placed Timberborn target was found for QA selector '{selector}'.");
-    }
-
-    private static string? PlacedId(string? id, string unavailablePrefix) =>
-        id is null || id.StartsWith(unavailablePrefix, StringComparison.Ordinal) ? null : id;
-
-    internal TimberbornQaBurnDamageProbeTarget FindBurnDamageProbeTarget(
+    internal static TimberbornQaBurnDamageProbeTarget FindBurnDamageProbeTarget(
+        this QaImportedTargets imported,
         FireGrid grid,
         string selector,
         IReadOnlyDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>? burnDamageTargets)
@@ -141,8 +74,9 @@ internal sealed class TimberbornQaTargetSelector
             foreach (int cell in state.OwnedCellIndices.OrderBy(index => index))
             {
                 if ((uint)cell >= (uint)grid.CellCount) continue;
-                if (selector == Selectors.Lodge && Imported.At(cell) is null) continue;
-                return CreateBurnDamageProbeTarget(grid, state, cell);
+                var field = imported.At(cell);
+                if (selector == Selectors.Lodge && field is null) continue;
+                return Probe(state, field ?? CreateSyntheticBurnDamageFieldTarget(grid, state, cell));
             }
         }
 
@@ -150,7 +84,8 @@ internal sealed class TimberbornQaTargetSelector
             $"No TWF-075 burn-damage owned target was found for QA selector '{selector}'.");
     }
 
-    internal (TimberbornQaBurnDamageProbeTarget Probe, string Source) FindCropBurnDamageProbeTarget(
+    internal static (TimberbornQaBurnDamageProbeTarget Probe, string Source) FindCropBurnDamageProbeTarget(
+        this QaImportedTargets imported,
         FireGrid grid,
         string selector,
         IReadOnlyDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState> burnDamageTargets,
@@ -165,26 +100,26 @@ internal sealed class TimberbornQaTargetSelector
             .ThenBy(static state => state.SpecId, StringComparer.Ordinal)
             .ToArray();
 
+        TimberbornQaBurnDamageProbeTarget CropProbe(TimberbornBurnDamageTargetState state, int cell) =>
+            Probe(state, imported.At(cell) ?? CreateSyntheticBurnDamageFieldTarget(grid, state, cell));
+
         // Retain stable owner order when several states claim the same cell.
         if (selectedCropTarget is { } selected)
         {
             int cell = grid.ToIndex(selected.X, selected.Y, selected.Z);
             var owner = candidateStates.FirstOrDefault(state => state.OwnedCellIndices.Contains(cell));
-            if (owner is not null) return (CreateBurnDamageProbeTarget(grid, owner, cell), selected.TargetSource);
+            if (owner is not null) return (CropProbe(owner, cell), selected.TargetSource);
         }
 
         int index = NearestCropCell(grid, candidateStates.SelectMany(state => state.OwnedCellIndices))
             ?? throw new InvalidOperationException("No crop or harvestable burn-damage target was found for QA crop stimulus.");
         var chosen = candidateStates.First(state => state.OwnedCellIndices.Contains(index));
-        return (CreateBurnDamageProbeTarget(grid, chosen, index), "registered_crop_target");
+        return (CropProbe(chosen, index), "registered_crop_target");
     }
 
-    private TimberbornQaBurnDamageProbeTarget CreateBurnDamageProbeTarget(
-        FireGrid grid,
-        TimberbornBurnDamageTargetState state,
-        int cellIndex)
+    private static TimberbornQaBurnDamageProbeTarget Probe(
+        TimberbornBurnDamageTargetState state, TimberbornImportedFieldTarget fieldTarget)
     {
-        var fieldTarget = Imported.At(cellIndex) ?? CreateSyntheticBurnDamageFieldTarget(grid, state, cellIndex);
         int spendUnits = BurnDamageProbeSpendUnits(state);
         byte probeFuel = (byte)Math.Clamp(Math.Max(state.FuelValue, spendUnits), 1, 15);
         byte spendFuel = (byte)Math.Max(0, probeFuel - spendUnits);

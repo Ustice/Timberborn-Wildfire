@@ -5,6 +5,7 @@ namespace Wildfire.Timberborn.Runtime;
 internal interface ITimberbornQaWorld : ITimberbornFireChangeQueue
 {
     FireGrid RequireInitializedGrid();
+    // Sparse, in strictly increasing CellIndex order. Empty on owned worlds.
     IReadOnlyList<TimberbornImportedFieldTarget> ImportedTargets { get; }
     uint? LastTick { get; }
     TimberbornSustainedIgnitionScheduler SustainedIgnition { get; }
