@@ -428,6 +428,48 @@ public sealed partial class TimberbornQaCommandBridgeTests
         Assert.Null(controller.QaDeltaStimulusSustainedHeatState);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void FinalHeatCountsOnlyAfterSuccessfulRetryEvenWhenNoRepeatsRemain(int duration)
+    {
+        var simulator = new RecordingFireSimulator(4, 6, 2);
+        using var fire = CreateInitializedFireSystem(simulator, CreateBurnDurationSource(1, 3, 1, 4));
+        Assert.True(fire.TryApplyPreset(new TimberbornFireSimParameterPreset(
+            "short", FireSimParameters.Default, SustainedIgnitionDispatchTicks: duration)));
+        fire.Qa.QueueBurnDurationQaStimulus("low");
+        for (int i = 1; i < duration; i++) fire.Tick();
+
+        simulator.FailNextTick = true;
+        Assert.Throws<InvalidOperationException>(() => fire.Tick());
+        Assert.Equal(duration - 1, fire.Qa.BurnDurationProofState.SustainedHeatAppliedTicks);
+        Assert.False(fire.Qa.BurnDurationProofState.SustainedHeatComplete);
+
+        fire.Tick();
+        Assert.Equal(duration, fire.Qa.BurnDurationProofState.SustainedHeatAppliedTicks);
+        Assert.True(fire.Qa.BurnDurationProofState.SustainedHeatComplete);
+        fire.Tick();
+        Assert.Equal(duration, simulator.RegisteredChanges.Count);
+    }
+
+    [Fact]
+    public void ReplacementIgnitionWithTheSameLogLabelCannotCompleteABurnTrial()
+    {
+        var simulator = new RecordingFireSimulator(4, 6, 2);
+        using var fire = CreateInitializedFireSystem(simulator, CreateBurnDurationSource(1, 3, 1, 4));
+        fire.Qa.QueueBurnDurationQaStimulus("low");
+        fire.Tick();
+
+        FireSimChange other = new(38, SetHeat: 15);
+        int duration = fire.RegisterSustainedIgnitionChanges([other], "qa_burn_duration_stimulus");
+        for (int i = 0; i < duration; i++) fire.Tick();
+
+        Assert.Equal(duration + 1, simulator.RegisteredChanges.Count);
+        Assert.All(simulator.RegisteredChanges.Skip(1), change => Assert.Equal(other, change));
+        Assert.Equal(1, fire.Qa.BurnDurationProofState.SustainedHeatAppliedTicks);
+        Assert.False(fire.Qa.BurnDurationProofState.SustainedHeatComplete);
+    }
+
     [Fact]
     public void RepeatedHeatPrecedesExposureAndNeitherTrialAdvancesOnRetry()
     {

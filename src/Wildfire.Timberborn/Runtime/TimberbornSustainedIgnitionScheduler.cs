@@ -8,9 +8,7 @@ public sealed class TimberbornSustainedIgnitionScheduler
     public const byte IgnitionHeat = 15;
     private readonly ITimberbornFireChangeQueue _changes;
     private readonly ITimberbornFireLogSink _logSink;
-    private FireSimChange[] _changesToRepeat = Array.Empty<FireSimChange>();
-    private int _remainingDispatchTicks;
-    private string _source = "placeholder";
+    private IgnitionSequence? _active;
     public int DurationTicks { get; internal set; } = 12;
 
     internal TimberbornSustainedIgnitionScheduler(ITimberbornFireChangeQueue changes, ITimberbornFireLogSink logSink)
@@ -30,62 +28,63 @@ public sealed class TimberbornSustainedIgnitionScheduler
         // Reject a malformed batch before enqueueing even its valid prefix.
         foreach (var change in ignitionChanges) FireSimGpuProtocol.ValidateIgnition(change);
         foreach (var change in ignitionChanges) _changes.RegisterChange(change, source, shouldLog: false);
-        RepeatSnapshot(ignitionChanges, source);
+        var sequence = RepeatSnapshot(ignitionChanges, source);
         _changes.LogRegisteredChanges(source, ignitionChanges.Length);
-        return DurationTicks;
+        return sequence.DurationTicks;
     }
 
-    // QA may have already queued the first application.
-    internal void Start(FireSimChange[] changes, string source) => RepeatSnapshot(changes.ToArray(), source);
+    // The first input is already in the simulator queue. The caller can
+    // follow this sequence even if another ignition takes its place.
+    internal IgnitionSequence RepeatAfterFirst(FireSimChange change, string source) =>
+        RepeatSnapshot(new[] { change }, source);
 
-    private void RepeatSnapshot(FireSimChange[] snapshot, string source)
+    private IgnitionSequence RepeatSnapshot(FireSimChange[] snapshot, string source)
     {
-        _changesToRepeat = snapshot;
-        _source = source;
-        int requestedTicks = DurationTicks;
-        _remainingDispatchTicks = Math.Max(0, requestedTicks - 1);
-        if (_remainingDispatchTicks > 0)
+        var sequence = new IgnitionSequence(snapshot, DurationTicks);
+        _active = sequence.RemainingTicks > 0 ? sequence : null;
+        if (_active is not null)
         {
             _logSink.Info(
                 "wildfire_timberborn_qa_ignition_heat_peg_started " +
                 $"source={source} " +
-                $"cell_count={_changesToRepeat.Length} " +
-                $"requested_dispatch_ticks={requestedTicks} " +
-                $"remaining_dispatch_ticks={_remainingDispatchTicks}");
+                $"cell_count={snapshot.Length} " +
+                $"requested_dispatch_ticks={sequence.DurationTicks} " +
+                $"remaining_dispatch_ticks={sequence.RemainingTicks}");
         }
+        return sequence;
     }
 
-    internal string? QueueRepeatIfIdle()
+    internal void QueueRepeatIfIdle()
     {
-        if (_remainingDispatchTicks <= 0 || _changesToRepeat.Length == 0)
-        {
-            return null;
-        }
-
-        if (_changes.RegisteredChangeCountSinceLastDispatch > 0)
-        {
-            return null;
-        }
-
-        foreach (var change in _changesToRepeat)
-            _changes.RegisterChange(change, "qa_ignition_heat_peg", shouldLog: false);
-        string source = _source;
-
-        _remainingDispatchTicks--;
-        _changes.LogRegisteredChanges("qa_ignition_heat_peg", _changesToRepeat.Length);
-        if (_remainingDispatchTicks == 0)
-        {
-            Reset();
-        }
-
-        return source;
+        if (_active is not { } sequence || _changes.RegisteredChangeCountSinceLastDispatch > 0) return;
+        const string source = "qa_ignition_heat_peg";
+        int count = sequence.QueueNext(_changes, source);
+        if (sequence.RemainingTicks == 0) Reset();
+        _changes.LogRegisteredChanges(source, count);
     }
 
-    internal void Reset()
+    internal void Reset() => _active = null;
+}
+
+// Queuing is distinct from applying. A failed step can leave the last
+// batch pending until the simulator successfully dispatches it.
+internal sealed class IgnitionSequence
+{
+    private readonly FireSimChange[] _changes;
+    internal int DurationTicks { get; }
+    internal int QueuedTicks { get; private set; } = 1;
+    internal int RemainingTicks => DurationTicks - QueuedTicks;
+
+    internal IgnitionSequence(FireSimChange[] changes, int durationTicks)
     {
-        _changesToRepeat = Array.Empty<FireSimChange>();
-        _remainingDispatchTicks = 0;
-        _source = "placeholder";
+        _changes = changes;
+        DurationTicks = durationTicks;
     }
 
+    internal int QueueNext(ITimberbornFireChangeQueue queue, string source)
+    {
+        foreach (var change in _changes) queue.RegisterChange(change, source, shouldLog: false);
+        QueuedTicks++;
+        return _changes.Length;
+    }
 }

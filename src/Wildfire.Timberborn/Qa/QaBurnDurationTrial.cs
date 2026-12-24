@@ -11,7 +11,7 @@ internal sealed class QaBurnDurationTrial
 {
     private const string Source = "qa_burn_duration_stimulus";
     private readonly ITimberbornFireLogSink _log;
-    private int _pendingHeatTicks;
+    private IgnitionSequence? _heat;
 
     internal TimberbornQaBurnDurationProofState State { get; private set; } = TimberbornQaBurnDurationProofState.Placeholder;
 
@@ -19,7 +19,7 @@ internal sealed class QaBurnDurationTrial
 
     internal void Reset()
     {
-        _pendingHeatTicks = 0;
+        _heat = null;
         State = TimberbornQaBurnDurationProofState.Placeholder;
     }
 
@@ -27,11 +27,8 @@ internal sealed class QaBurnDurationTrial
     {
         var heat = new FireSimChange(CellIndex: target.CellIndex, SetHeat: QaIgnitionHeat);
         world.RegisterChange(heat, Source);
-        _pendingHeatTicks = 1;
-        var ignition = world.SustainedIgnition;
-        ignition.Start(new[] { heat }, Source);
-
-        int ticks = ignition.DurationTicks;
+        _heat = world.SustainedIgnition.RepeatAfterFirst(heat, Source);
+        int ticks = _heat.DurationTicks;
         const uint timeout = TimberbornQaBurnDurationStimulusTargets.DefaultTimeoutTicks;
         State = new(target.Target, target.CellIndex, target.X, target.Y, target.Z, target.InitialFuel,
             world.LastTick ?? 0, timeout, SustainedHeatTicks: ticks);
@@ -41,23 +38,14 @@ internal sealed class QaBurnDurationTrial
             ticks, QueuedHeatChangeCount: ticks);
     }
 
-    internal void PrepareTick(string? sustainedInputSource)
-    {
-        if (sustainedInputSource == Source) _pendingHeatTicks++;
-    }
-
     internal void AfterTick(GpuFireStepResult result)
     {
-        if (_pendingHeatTicks > 0)
+        if (_heat is { } heat && heat.QueuedTicks > State.SustainedHeatAppliedTicks)
         {
-            int pending = _pendingHeatTicks;
-            _pendingHeatTicks = 0;
-            if (State.Status == "placeholder") return;
-            int applied = Math.Min(State.SustainedHeatTicks, State.SustainedHeatAppliedTicks + pending);
             Publish(State with
             {
-                SustainedHeatAppliedTicks = applied,
-                SustainedHeatComplete = applied >= State.SustainedHeatTicks,
+                SustainedHeatAppliedTicks = heat.QueuedTicks,
+                SustainedHeatComplete = heat.RemainingTicks == 0,
             });
         }
 

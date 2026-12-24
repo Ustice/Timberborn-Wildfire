@@ -275,8 +275,8 @@ public sealed partial class TimberbornFireSystem : IDisposable, ITimberbornQaWor
         PrepareNativeInputs?.Invoke();
         var qa = ActiveQa;
         qa?.BeforeHeatRepeat();
-        var repeatedSource = _sustainedIgnition?.QueueRepeatIfIdle();
-        qa?.AfterHeatRepeat(repeatedSource);
+        _sustainedIgnition?.QueueRepeatIfIdle();
+        qa?.AfterHeatRepeat();
     }
 
     private readonly record struct RuntimeStep(GpuFireStepResult Step, TimberbornOwnedStepDelivery? Owned);

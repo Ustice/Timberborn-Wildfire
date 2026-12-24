@@ -36,11 +36,7 @@ public sealed class TimberbornQaController
     // A pending damage probe can defer a repeat. Exposure can share the step.
     internal void BeforeHeatRepeat() => _damage.PrepareTick();
 
-    internal void AfterHeatRepeat(string? repeatedSource)
-    {
-        _duration.PrepareTick(repeatedSource);
-        _exposure.PrepareTick();
-    }
+    internal void AfterHeatRepeat() => _exposure.PrepareTick();
 
     internal void AfterTick(GpuFireStepResult result)
     {

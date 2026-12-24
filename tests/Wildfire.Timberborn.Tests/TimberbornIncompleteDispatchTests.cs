@@ -236,7 +236,7 @@ public sealed class TimberbornIncompleteDispatchTests
         {
             Assert.Throws<InvalidOperationException>(Guard.ThrowIfSaveUnsafe);
             int swaps = Simulator.Swaps;
-            _system.SustainedIgnition.Start([new(0, AddHeat: 3)], "blocked-next-preparation");
+            _system.SustainedIgnition.RepeatAfterFirst(new(0, AddHeat: 3), "blocked-next-preparation");
             int queued = Simulator.RegisteredChanges;
             Assert.Throws<InvalidOperationException>(Dispatch);
             Assert.Equal(swaps, Simulator.Swaps);

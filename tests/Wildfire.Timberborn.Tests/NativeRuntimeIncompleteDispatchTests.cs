@@ -207,7 +207,8 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
         internal void DispatchResource() => Call(_runtime, "DispatchResourceStep",
             new Func<Wildfire.Core.GpuFireStepResult>(() => (Wildfire.Core.GpuFireStepResult)Call(_resources, "Tick")!));
         internal void PrepareRepeatedInput() => Call(_system.GetType().GetProperty("SustainedIgnition")!.GetValue(_system)!,
-            "Start", new Wildfire.Core.FireSimChange[] { new(0, AddHeat: 1) }, "scope-test");
+            nameof(Runtime.TimberbornSustainedIgnitionScheduler.RepeatAfterFirst),
+            new Wildfire.Core.FireSimChange(0, AddHeat: 1), "scope-test");
         internal void Transfer(Action action) => Call(_resources, "TransferInventory", action);
         internal void Capture(Action action) => _resources.GetType().GetMethod("CaptureAtRest")!
             .MakeGenericMethod(typeof(int)).Invoke(_resources, [new Func<int>(() => { action(); return 1; })]);
