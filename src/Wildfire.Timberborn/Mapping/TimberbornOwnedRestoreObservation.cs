@@ -384,7 +384,7 @@ internal sealed class TimberbornOwnedRestoreObservation
     private static bool IsFreshEligible(TimberbornInitialMaterialBody body, TimberbornRetainedBodyObservation state)
     {
         if (body.IsHarvestedTree && state.Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover && state.IsDead == true &&
-            state.SupportsHarvestedTreeStock && body.Inventories.Any(inventory => inventory.Stock.Count != 0)) return true;
+            state.SupportsHarvestedTreeStock && body.HasCapturedStock()) return true;
         if (state.Exclusion is not null) return false;
         if (body.Shape == TimberbornInitialBodyShape.Tree && !body.BodyProfile.Known) return true;
         if (body.Family == NativeBurnTargetFamily.Passive) return state.IsDead != true;

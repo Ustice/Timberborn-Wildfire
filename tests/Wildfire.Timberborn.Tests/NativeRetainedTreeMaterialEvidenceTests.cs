@@ -27,15 +27,20 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
     }
 
     [Theory]
-    [InlineData("disabled-wood", false)]
-    [InlineData("empty", true)]
-    [InlineData("stock", false)]
-    [InlineData("blocked-leftover", false)]
-    [InlineData("foreign-inventory", false)]
-    public void EmptyRemnantRequiresRemovedWoodAndItsOwnEmptyNativeStack(string state, bool supported)
+    [InlineData("disabled-wood", true, false, false)]
+    [InlineData("empty", true, true, true)]
+    [InlineData("stock", true, true, false)]
+    [InlineData("captured-stock", true, true, false)]
+    [InlineData("blocked-leftover", true, false, false)]
+    [InlineData("foreign-inventory", true, false, false)]
+    [InlineData("foreign-stack", true, false, false)]
+    [InlineData("missing-stack", true, false, false)]
+    [InlineData("removal-policy", false, false, false)]
+    public void EmptyRemnantRequiresRemovedWoodAndItsOwnEmptyNativeStack(
+        string state, bool retained, bool harvested, bool empty)
     {
-        using var f = new Fixture();
-        var inventory = f.AttachStack();
+        using var f = new Fixture(capturedStock: state == "captured-stock");
+        var (stack, inventory) = f.AttachStack();
         if (state == "disabled-wood") f.Native.EnabledField.SetValue(f.Yielder, false);
         else f.Native.YielderType.GetMethod("RemoveRemainingYield")!.Invoke(f.Yielder, null);
         if (state == "stock")
@@ -45,8 +50,12 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
         }
         if (state == "blocked-leftover") f.Cuttable.GetType().GetMethod("BlockLeftoverModel")!.Invoke(f.Cuttable, null);
         if (state == "foreign-inventory") f.GiveForeignOwner(inventory);
-        Assert.Equal(supported, f.ObserveEmptyRemnant());
-        Assert.Equal(state is "empty" or "stock", f.ObserveHarvest());
+        if (state == "foreign-stack") f.GiveForeignOwner(stack);
+        if (state == "missing-stack") f.Indices[stack.GetType()] = null;
+        if (state == "removal-policy") f.Components.Add(Activator.CreateInstance(
+            f.Native.Type("Timberborn.Cutting", "Timberborn.Cutting.DeadCuttableYieldRemoverSpec"))!);
+        Assert.Equal((retained, harvested, empty), f.Lifecycle());
+        Assert.Equal(harvested, f.ObserveHarvest());
     }
 
     [Fact]
@@ -130,8 +139,9 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
         internal readonly IDictionary Indices;
         private readonly object _body;
         private readonly object _evidence;
+        private readonly object _declarations;
 
-        internal Fixture()
+        internal Fixture(bool capturedStock = false)
         {
             using var archive = ZipFile.OpenRead(Path.Combine(Path.GetDirectoryName(Native.Type("Timberborn.Cutting", "Timberborn.Cutting.Cuttable").Assembly.Location)!,
                 "../StreamingAssets/Modding/Blueprints.zip"));
@@ -157,10 +167,14 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
             CuttableSpec.GetType().GetProperty("Yielder")!.SetValue(CuttableSpec, spec);
             NativePartialYieldFixture.Set(Cuttable, "_cuttableSpec", CuttableSpec);
             NativePartialYieldFixture.Set(Cuttable, "<Yielder>k__BackingField", Yielder);
-            Components = [Entity, Tree, Cuttable, Yielder, CuttableSpec];
+            var life = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.NaturalResourcesLifecycle",
+                "Timberborn.NaturalResourcesLifecycle.LivingNaturalResource"));
+            NativePartialYieldFixture.Set(life, "<IsDead>k__BackingField", true);
+            Components = [Entity, Tree, Cuttable, Yielder, CuttableSpec, life];
             var cache = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.ComponentCache"));
             var map = Activator.CreateInstance(Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.TypeIndexMap"))!;
             Indices = (IDictionary)NativePartialYieldFixture.Get(map, "_typeIndex");
+            Indices.Add(Native.Type("Timberborn.Growing", "Timberborn.Growing.Growable"), null);
             for (int index = 0; index < Components.Count; index++) Indices.Add(Components[index].GetType(), index);
             NativePartialYieldFixture.Set(cache, "_components", Components);
             NativePartialYieldFixture.Set(cache, "_typeIndexMap", map);
@@ -174,9 +188,31 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
             var coordinate = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornCellCoordinates"), 0, 0, 0)!;
             var footprint = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornMaterialFootprintSlot"), coordinate, 0)!;
             var shape = Enum.Parse(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInitialBodyShape"), "Tree");
-            _body = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInitialMaterialBody"), Guid.NewGuid(), "Pine", shape,
-                ArrayOf(footprint), ArrayOf(captured), Array.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInventoryMaterial"), 0), null)!;
+            var id = Guid.NewGuid();
+            var stackRole = Enum.Parse(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornNativeInventoryRole"), "GoodStack");
+            var declaration = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInventoryDeclaration"),
+                stackRole, "GoodStack")!;
+            _declarations = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornBodyInventoryDeclarations"),
+                id, ArrayOf(declaration))!;
+            var goods = Native.ModType("Wildfire.Timberborn.Consequences.TimberbornStoredGoodStack");
+            var stock = capturedStock ? ArrayOf(Activator.CreateInstance(goods, "Log", 1)!) : Array.CreateInstance(goods, 0);
+            var inventory = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInventoryMaterial"),
+                declaration, true, stock)!;
+            _body = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInitialMaterialBody"), id, "Pine", shape,
+                ArrayOf(footprint), ArrayOf(captured), ArrayOf(inventory), null)!;
             _evidence = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Runtime.TimberbornPlantEvidence"))!;
+        }
+
+        internal (bool Supported, bool Harvested, bool Empty) Lifecycle()
+        {
+            var provider = Native.ModType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider");
+            var reader = RuntimeHelpers.GetUninitializedObject(provider);
+            NativePartialYieldFixture.Set(reader, "_plants", _evidence);
+            var state = provider.GetMethod("ReadState", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(reader, [Entity, _body, _declarations, null])!;
+            bool ReadFlag(string name) => (bool)state.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(state)!;
+            return (ReadFlag("SupportsRetainedTreeMaterial"), ReadFlag("SupportsHarvestedTreeStock"), ReadFlag("SupportsEmptyTreeRemnant"));
         }
 
         private object? _links;
@@ -187,13 +223,11 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
             return (bool)_links.GetType().GetMethod("Supports",
                 BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_links, [Native.GroupOwner(Entity)])!;
         }
-        internal bool Observe() => Read("SupportsTree");
-        internal bool ObserveEmptyRemnant() => Read("ObserveEmpty");
-        internal bool ObserveHarvest() => Read("ObserveHarvest");
-        private bool Read(string name) => (bool)_evidence.GetType().GetMethod(name,
+        internal bool Observe() => Lifecycle().Supported;
+        internal bool ObserveHarvest() => (bool)_evidence.GetType().GetMethod("ObserveHarvest",
             BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_evidence, [Entity, _body])!;
 
-        internal object AttachStack()
+        internal (object Stack, object Inventory) AttachStack()
         {
             var stack = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.GoodStackSystem", "Timberborn.GoodStackSystem.GoodStack"));
             var inventory = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.InventorySystem", "Timberborn.InventorySystem.Inventory"));
@@ -207,7 +241,7 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
                 Indices.Add(component.GetType(), Components.Count); Components.Add(component);
                 field.SetValue(component, cache);
             }
-            return inventory;
+            return (stack, inventory);
         }
         internal void GiveForeignOwner(object component)
         {

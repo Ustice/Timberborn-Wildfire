@@ -111,7 +111,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private bool HasUnownedHarvestStock(EntityComponent entity, BlockObject block, FireGrid grid)
     {
         var body = CaptureBodyFacts(entity, block, grid).Body;
-        return body.IsHarvestedTree && body.Inventories.Any(inventory => inventory.Stock.Count != 0);
+        return body.IsHarvestedTree && body.HasCapturedStock();
     }
 
     private static IReadOnlyList<TimberbornBurnDamageResourceStack>? CaptureConstruction(EntityComponent entity)

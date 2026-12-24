@@ -13,18 +13,43 @@ internal sealed class TimberbornPlantEvidence
 {
     private readonly List<Yielder> _yielders = new();
 
-    internal bool SupportsTree(EntityComponent entity, TimberbornInitialMaterialBody body) =>
-        TreeYielder(entity, body) is { } yielder && !TimberbornNativeYieldRemovalPolicy.HasDeathRemoval(entity) &&
-        MatchesYield(entity, body, yielder);
+    internal readonly record struct TreeEvidence(bool Supported, bool Harvested, bool Empty)
+    {
+        // The stack must belong to this tree and represent removed wood.
+        internal static TreeEvidence FromSupported(TimberbornInitialMaterialBody body, GoodStack? harvest) =>
+            new(true, harvest is not null, harvest is not null && harvest.Inventory.IsEmpty && !body.HasCapturedStock());
+    }
 
-    private static Yielder? TreeYielder(EntityComponent entity, TimberbornInitialMaterialBody body)
+    internal TreeEvidence ObserveTree(EntityComponent entity, TimberbornInitialMaterialBody body)
     {
         if (body.Shape != TimberbornInitialBodyShape.Tree ||
-            !entity.TryGetComponent<TreeComponent>(out var tree) ||
-            !entity.TryGetComponent<Cuttable>(out var cuttable) || cuttable.RemoveOnCut)
-            return null;
-        return ReadTree(new(entity), tree, cuttable);
+            !entity.TryGetComponent<Cuttable>(out var cut) || !SupportsTree(entity, body, cut))
+            return default;
+        return TreeEvidence.FromSupported(body, HasRemovedWood(cut) ? OwnedStack(entity) : null);
     }
+
+    // Body capture only needs harvest status. Reject standing trees before checking
+    // the full native composition, and leave stock readings to the lifecycle check.
+    internal bool ObserveHarvest(EntityComponent entity, TimberbornInitialMaterialBody body) =>
+        body.Shape == TimberbornInitialBodyShape.Tree &&
+        entity.TryGetComponent<Cuttable>(out var cut) && HasRemovedWood(cut) &&
+        SupportsTree(entity, body, cut) && OwnedStack(entity) is not null;
+
+    internal static bool HasRemovedWood(Cuttable? cut) =>
+        cut is not null && cut.CanShowLeftoverModel && cut.Yielder is { IsYieldRemoved: true };
+
+    private static GoodStack? OwnedStack(EntityComponent entity)
+    {
+        if (!entity.TryGetComponent<GoodStack>(out var stack) ||
+            !ReferenceEquals(stack.GetComponent<EntityComponent>(), entity)) return null;
+        var inventory = stack.Inventory;
+        return inventory is not null && ReferenceEquals(inventory.GetComponent<EntityComponent>(), entity) ? stack : null;
+    }
+
+    private bool SupportsTree(EntityComponent entity, TimberbornInitialMaterialBody body, Cuttable cut) =>
+        !cut.RemoveOnCut && entity.TryGetComponent<TreeComponent>(out var tree) &&
+        ReadTree(new(entity), tree, cut) is { } yielder && !TimberbornNativeYieldRemovalPolicy.HasDeathRemoval(entity) &&
+        MatchesYield(entity, body, yielder);
 
     private static Yielder? ReadTree(NativeComponentOwner owner, TreeComponent tree, Cuttable cuttable)
     {
@@ -138,26 +163,5 @@ internal sealed class TimberbornPlantEvidence
             cuttable = value;
         }
         return cuttable;
-    }
-
-    internal bool ObserveEmpty(EntityComponent entity, TimberbornInitialMaterialBody body)
-    {
-        if (!ObserveHarvest(entity, body)) return false;
-        var inventory = entity.GetComponent<GoodStack>().Inventory;
-        return inventory.IsEmpty && !body.Inventories.Any(value => value.Stock.Count != 0);
-    }
-
-    internal bool ObserveHarvest(EntityComponent entity, TimberbornInitialMaterialBody body)
-    {
-        // Most observed trees still have their wood. Reject that ordinary state before
-        // inspecting the complete remnant topology and death-time yield policy.
-        if (body.Shape != TimberbornInitialBodyShape.Tree ||
-            !entity.TryGetComponent<Cuttable>(out var cuttable) || !cuttable.CanShowLeftoverModel ||
-            cuttable.Yielder is null || !cuttable.Yielder.IsYieldRemoved ||
-            !SupportsTree(entity, body) ||
-            !entity.TryGetComponent<GoodStack>(out var stack) ||
-            !ReferenceEquals(stack.GetComponent<EntityComponent>(), entity)) return false;
-        var inventory = stack.Inventory;
-        return inventory is not null && ReferenceEquals(inventory.GetComponent<EntityComponent>(), entity);
     }
 }

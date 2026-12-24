@@ -55,15 +55,17 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             PlantReadToken? token = null)
         {
             var owner = NativeComponentOwner.Group(entity);
-            var cut = Links.Cut;
             bool supported = !HasDeathRemoval && (body.Shape == TimberbornInitialBodyShape.Vegetation
                 ? TimberbornPlantEvidence.HasBushYield(entity, body, Gather)
                 : Links.Supports(owner));
-            bool tree = supported && body.Shape == TimberbornInitialBodyShape.Tree;
-            bool harvested = tree && Stack is not null && cut is not null && cut.CanShowLeftoverModel && cut.Yielder.IsYieldRemoved;
-            bool empty = harvested && Stack!.Inventory.IsEmpty && !body.Inventories.Any(value => value.Stock.Count != 0);
-            var state = new NativePlantState(exclusion, CurrentDeath(owner, body.Shape, Life), tree,
-                CurrentGrowth(owner, Growth), supported && !tree, empty, harvested);
+            var tree = default(TimberbornPlantEvidence.TreeEvidence);
+            if (supported && body.Shape == TimberbornInitialBodyShape.Tree)
+            {
+                var harvest = TimberbornPlantEvidence.HasRemovedWood(Links.Cut) ? Stack : null;
+                tree = TimberbornPlantEvidence.TreeEvidence.FromSupported(body, harvest);
+            }
+            var state = new NativePlantState(exclusion, CurrentDeath(owner, body.Shape, Life), tree.Supported,
+                CurrentGrowth(owner, Growth), supported && !tree.Supported, tree.Empty, tree.Harvested);
             var observation = _observations.Observe(state, declarations);
             _paired = token;
             return observation;
@@ -104,8 +106,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             if (!MatchesLinks(entity, captured) || !MatchesAmounts(captured)) return false;
             var body = captured.Body;
-            var cut = Links.Cut;
-            bool harvested = body.Shape == TimberbornInitialBodyShape.Tree && cut is not null && cut.CanShowLeftoverModel && cut.Yielder.IsYieldRemoved &&
+            bool harvested = body.Shape == TimberbornInitialBodyShape.Tree && TimberbornPlantEvidence.HasRemovedWood(Links.Cut) &&
                 provider._plants.ObserveHarvest(entity, body) && ReadDeathState(entity, body.Shape) == true;
             return body.IsHarvestedTree == harvested;
         }

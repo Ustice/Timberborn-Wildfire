@@ -41,7 +41,7 @@ internal static class TimberbornOwnedRemnantValidation
             bool remnant = state.Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover;
             if (remnant && detached.Contains(state.EntityId)) continue;
             var body = observation.RetainedBodies[i];
-            if (remnant && state.SupportsHarvestedTreeStock && HasStock(body))
+            if (remnant && state.SupportsHarvestedTreeStock && body.HasCapturedStock())
             {
                 harvested.Add(state.EntityId);
                 projections[next++] = TimberbornHarvestedTreeMaterial.Compile(body);
@@ -99,13 +99,6 @@ internal static class TimberbornOwnedRemnantValidation
         return next == rows.Count;
     }
 
-    private static bool HasStock(TimberbornInitialMaterialBody body)
-    {
-        for (int i = 0; i < body.Inventories.Count; i++)
-            if (body.Inventories[i].Stock.Count != 0) return true;
-        return false;
-    }
-
     internal static HashSet<Guid> CaptureDetachedHarvests(TimberbornOwnedRestoreObservation observation,
         TimberbornOwnedConsequenceSnapshot history, Func<int, int, int?> damageAt)
     {
@@ -125,7 +118,7 @@ internal static class TimberbornOwnedRemnantValidation
                 progress.DesiredPresentation == OwnedCharredPresentation.BurnedLeftover &&
                 damageAt(ownerIndex, index) == profile.Capacity;
             var body = observation.RetainedBodies[index];
-            bool stocked = HasStock(body);
+            bool stocked = body.HasCapturedStock();
             if (completedBurn)
             {
                 if (stocked)

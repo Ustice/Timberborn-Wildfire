@@ -129,10 +129,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private TimberbornRetainedBodyObservation ReadState(EntityComponent entity, TimberbornInitialMaterialBody body,
         TimberbornBodyInventoryDeclarations declarations, TimberbornInitialCaptureExclusion? exclusion)
     {
-        return new(declarations, exclusion, ReadDeathState(entity, body.Shape),
-            _plants.SupportsTree(entity, body), ReadInitialGrowth(entity, body.Shape),
-            _plants.SupportsCrop(entity, body) || TimberbornPlantEvidence.SupportsBush(entity, body), _plants.ObserveEmpty(entity, body),
-            _plants.ObserveHarvest(entity, body));
+        var dead = ReadDeathState(entity, body.Shape);
+        var tree = _plants.ObserveTree(entity, body);
+        return new(declarations, exclusion, dead, tree.Supported, ReadInitialGrowth(entity, body.Shape),
+            _plants.SupportsCrop(entity, body) || TimberbornPlantEvidence.SupportsBush(entity, body),
+            tree.Empty, tree.Harvested);
     }
 
     private static float? ReadInitialGrowth(EntityComponent entity, TimberbornInitialBodyShape shape)

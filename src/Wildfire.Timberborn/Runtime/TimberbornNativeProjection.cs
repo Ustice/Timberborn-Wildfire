@@ -376,7 +376,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             }
             var captured = CaptureBodyFacts(entity, block, grid, out bool matched, specId);
             var body = captured.Body;
-            if (unownedRemnant && (!body.IsHarvestedTree || !body.Inventories.Any(inventory => inventory.Stock.Count != 0)))
+            if (unownedRemnant && (!body.IsHarvestedTree || !body.HasCapturedStock()))
                 throw new InvalidOperationException("Unowned harvested stock changed during native admission.");
             checks.Add(new(identity, captured, unownedRemnant, matched, checks.Count));
         }
@@ -397,10 +397,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     {
         var captured = CaptureBodyFacts(entity, block, grid);
         var body = captured.Body;
-        if (ReadDeathState(entity, body.Shape) != true || !_plants.ObserveEmpty(entity, body))
+        if (ReadDeathState(entity, body.Shape) != true || !_plants.ObserveTree(entity, body).Empty)
             return false;
         validate.Add(() => MatchesBody(entity, block, captured) &&
-            ReadDeathState(entity, body.Shape) == true && _plants.ObserveEmpty(entity, body));
+            ReadDeathState(entity, body.Shape) == true && _plants.ObserveTree(entity, body).Empty);
         return true;
     }
 }

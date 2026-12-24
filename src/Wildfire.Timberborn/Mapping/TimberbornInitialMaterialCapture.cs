@@ -160,6 +160,13 @@ public sealed class TimberbornInitialMaterialBody
     // band contributes fuel. Never include a live growth fraction in identity.
     internal int? FuelHeight { get; }
 
+    internal bool HasCapturedStock()
+    {
+        for (int i = 0; i < Inventories.Count; i++)
+            if (Inventories[i].Stock.Count != 0) return true;
+        return false;
+    }
+
     internal bool MatchesFuelHeight(float? growth) => FuelHeight == HeightAt(growth);
 
     private int? HeightAt(float? growth)
