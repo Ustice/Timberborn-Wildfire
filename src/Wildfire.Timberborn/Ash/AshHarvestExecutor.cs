@@ -214,10 +214,6 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
                 throw new InvalidOperationException("Unexpected ash receipt identity.");
             SetPicking(false);
             _cargo.Receive(receipt.Collected);
-#if WILDFIRE_STAGE_TRACE
-            if (receipt.Collected > 0)
-                UnityEngine.Debug.Log($"wildfire_ash_pickup cell={receipt.CellIndex} units={receipt.Collected} band={receipt.RequiredContamination}");
-#endif
             _needsReturnRoute = _cycle.HasCargo;
             if (!_cycle.HasCargo)
             {
@@ -225,6 +221,10 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
                 _restored = false;
                 _ownedWalk.ReleasePause();
             }
+#if WILDFIRE_STAGE_TRACE
+            if (receipt.Collected > 0)
+                _runtime.StageLog.Info($"wildfire_ash_pickup cell={receipt.CellIndex} units={receipt.Collected} band={receipt.RequiredContamination}");
+#endif
         };
         return true;
     }

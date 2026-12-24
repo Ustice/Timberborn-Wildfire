@@ -165,7 +165,7 @@ public sealed class TimberbornNativeAshWashout : INativeAshWashoutProducer, ILoa
             _taintVolume += volume;
 #if WILDFIRE_STAGE_TRACE
             if (receipt.Removed > 0)
-                UnityEngine.Debug.Log(FormattableString.Invariant($"wildfire_ash_washout cell={receipt.CellIndex} units={receipt.Removed} band={receipt.Contamination} volume={volume:R}"));
+                _runtime.StageLog.Info(FormattableString.Invariant($"wildfire_ash_washout cell={receipt.CellIndex} units={receipt.Removed} band={receipt.Contamination} volume={volume:R}"));
 #endif
         };
 }

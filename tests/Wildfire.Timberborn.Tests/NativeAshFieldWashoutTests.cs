@@ -12,6 +12,7 @@ public sealed class NativeAshFieldWashoutTests
         private readonly object _service, _producer;
         private delegate bool TryPrepare(out FireSimAshWashoutInput input, out Action<FireSimAshWashoutReceipt> commit);
         private readonly TryPrepare _prepare;
+        private readonly List<string> _messages = new();
 
         internal Washout(object water, object? index = null, object? saved = null)
         {
@@ -19,6 +20,11 @@ public sealed class NativeAshFieldWashoutTests
             Set(ticks, "<ParalleTicklIsFinished>k__BackingField", true);
             _service = _fixture.New("Ash.TimberbornAshFieldService", new object?[] { null });
             Fixture.Set(_fixture.Runtime, "_ashFieldService", _service);
+            Fixture.Set(_fixture.Runtime, "_logSink", _fixture.Proxy("Runtime.ITimberbornFireLogSink", (_, args) =>
+            {
+                _messages.Add((string)args[0]!);
+                return null;
+            }));
             Fixture.Set(_fixture.Field("_fireSystem")!, "_grid", new FireGrid(64, 64, 1));
             var loader = saved is null ? null : New("WorldPersistence.WorldSingletonLoader",
                 Proxy("WorldPersistence.ISerializedWorldSupplier", _ => saved));
@@ -47,6 +53,12 @@ public sealed class NativeAshFieldWashoutTests
             return world;
         }
 
+        internal void ExpectTrace(string message)
+        {
+            if (_fixture.Runtime.GetType().GetProperty("StageLog", Flags) is null) Assert.Empty(_messages);
+            else Assert.Equal(message, Assert.Single(_messages));
+        }
+
         internal void Poll()
         {
             if (_prepare(out _, out _)) throw new InvalidOperationException("Dry ash washed away");
@@ -71,6 +83,8 @@ public sealed class NativeAshFieldWashoutTests
         Assert.Equal(.5f, pond.Read(1, "WaterDepth"));
         Assert.Throws<InvalidOperationException>(() => first(new(1, 3, 2, 7)));
 
+        scan.ExpectTrace("wildfire_ash_washout cell=1 units=2 band=7 volume=0.04");
+
         // Native singleton reload with one contaminated unit still on the first tile.
         uint remaining = new WildfireTransportFieldState(0, 0, 0, 1, 7, false).Pack();
         scan = new Washout(pond.Map, pond.Index, scan.Save());
@@ -82,6 +96,7 @@ public sealed class NativeAshFieldWashoutTests
         Assert.Equal(.08f, pond.Read(1, "Contamination"), 5);
         pond.SetDepth(1, 0);
         scan.Poll();
+        scan.ExpectTrace("wildfire_ash_washout cell=3 units=1 band=0 volume=0");
     }
 
     [Fact]

@@ -25,6 +25,10 @@ public sealed partial class TimberbornFireRuntime
     internal event Action<uint>? TracingAsh;
 #endif
 
+#if WILDFIRE_STAGE_TRACE
+    internal ITimberbornFireLogSink StageLog => _logSink;
+#endif
+
     internal TimberbornFireSystem? FireSystem => _fireSystem;
     internal TimberbornFireSystem? ReadySystem =>
         InitializationState == TimberbornRuntimeInitializationState.Ready && _fireSystem is { IsInitialized: true }
