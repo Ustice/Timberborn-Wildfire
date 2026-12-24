@@ -6,6 +6,7 @@ using Timberborn.TerrainSystem;
 using Timberborn.WaterSystem;
 using UnityEngine;
 using Wildfire.Core;
+using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Timberborn.Fan;
@@ -14,6 +15,22 @@ internal readonly record struct FanLine(Vector3Int First, Vector3Int Direction, 
 {
     internal Vector3Int At(int slot) => First + Direction * slot;
     internal Vector3Int? Outlet => Count < 2 ? null : At(Count - 1);
+
+    // Native range can extend beyond the current fire grid or meet terrain
+    // in the settled field. Only the uninterrupted prefix can move smoke.
+    internal int Sample(FireGrid grid, FireFieldObservation field, Span<FanCell> cells)
+    {
+        int count = 0;
+        for (; count < Count; ++count)
+        {
+            var p = At(count);
+            if (!TimberbornEntityComponentCells.IsInsideGrid(p, grid)) break;
+            int index = grid.ToIndex(p.x, p.y, p.z);
+            if (PackedCell.Terrain(field.Cells[index]) != 0) break;
+            cells[count] = new(index, WildfireTransportFieldState.Unpack(field.TransportFields[index]));
+        }
+        return count;
+    }
 }
 
 // The fan blows horizontally at head height, including over trenches.

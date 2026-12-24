@@ -66,12 +66,12 @@ public sealed class SmokeFan : BaseComponent, IAwakableComponent, IFinishedState
     public void OnEnterFinishedState()
     {
         _finished = true;
-        _runtime.AddFan(this);
+        _runtime.SmokeControls.Fans.Register(GetComponent<EntityComponent>().EntityId, this);
     }
 
     public void OnExitFinishedState()
     {
-        _runtime.RemoveFan(this);
+        _runtime.SmokeControls.Fans.Remove(GetComponent<EntityComponent>().EntityId, this);
         _finished = false;
     }
 

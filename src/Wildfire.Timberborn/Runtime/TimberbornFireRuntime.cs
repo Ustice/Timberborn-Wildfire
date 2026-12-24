@@ -30,6 +30,7 @@ public sealed partial class TimberbornFireRuntime :
     private readonly TimberbornPlayerFireAlertSink _playerFireAlerts;
     private readonly TimberbornPlayerFireAlertCameraFocus _playerFireAlertCameraFocus;
     private readonly ResidentExposure _residents;
+    internal SmokeControls SmokeControls { get; }
     private readonly ILoc _loc;
     private readonly FireResponseCoverage _coverage;
     private readonly TimberbornAshFieldService _ashFieldService;
@@ -121,6 +122,7 @@ public sealed partial class TimberbornFireRuntime :
         _loc = loc;
         _residents = residents;
         _ashFieldService = new TimberbornAshFieldService(_logSink);
+        SmokeControls = new(() => TryObserveFireField(out var field) ? field : null, _ashFieldService, resources);
         _resources.FertilizerApplied += _ashFieldService.RecordApplication;
         _ashFieldSynchronizer = new TimberbornAshFieldSynchronizer(_ashFieldService, _logSink);
         _taintedAshSoilPoisoningService = new TimberbornTaintedAshSoilPoisoningService(

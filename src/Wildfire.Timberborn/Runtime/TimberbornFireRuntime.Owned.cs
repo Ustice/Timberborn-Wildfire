@@ -131,19 +131,17 @@ public sealed partial class TimberbornFireRuntime
         var simulator = session.Simulator;
         var steps = simulator.AirSteps;
         steps.ClearAirOffers();
-        if ((_fans.Count == 0 && _towers.Count == 0) || !FireResponseEnabled) return;
+        if (!SmokeControls.HasDevices || !FireResponseEnabled) return;
 
         // A stationary publication proves both zero heat and zero smoke.
         // Skip the district stock survey and all range queries, but let
         // previously paid droplets age on the same successful step as usual.
         if (simulator.HasStationaryField())
         {
-            AgeMist(steps);
+            SmokeControls.AgeMist(steps);
             return;
         }
-        if (CurrentGrid() is not { } grid) return;
-        if (_towers.Count > 0) PrepareMist(steps, grid);
-        if (_fans.Count > 0) PrepareFans(steps, grid);
+        if (CurrentGrid() is { } grid) SmokeControls.Prepare(steps, grid);
     }
 
     private TimberbornOwnedStepDelivery? AdvanceOwnedRuntime(TimberbornOwnedWorldSession<TimberbornComputeFireSimulator> session,

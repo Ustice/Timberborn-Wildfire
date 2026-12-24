@@ -1,5 +1,7 @@
+using System.Runtime.CompilerServices;
 using Wildfire.Core;
 using Wildfire.Timberborn.Runtime;
+using static Wildfire.Timberborn.Tests.NativeSoilFixture;
 
 namespace Wildfire.Timberborn.Tests;
 
@@ -8,6 +10,61 @@ public sealed class AirResponseOrderTests
     private sealed record Device(Guid Id, int Outlet, bool Active = true);
     private static readonly Device West = new(new Guid("00000000-0000-0000-0000-000000000001"), 1);
     private static readonly Device East = new(new Guid("00000000-0000-0000-0000-000000000002"), 3);
+
+    private static object ControlsWithoutWorld() =>
+        Activator.CreateInstance(Mod("Runtime.SmokeControls"), Flags, null, [null, null, null], null)!;
+
+    [Fact]
+    public void FinishedFanCallbacksKeepTheReplacementUntilItsOwnExit()
+    {
+        var controls = ControlsWithoutWorld();
+        var runtime = RuntimeHelpers.GetUninitializedObject(Mod("Runtime.TimberbornFireRuntime"));
+        Set(runtime, "<SmokeControls>k__BackingField", controls);
+        object Finish()
+        {
+            var entity = RuntimeHelpers.GetUninitializedObject(T("EntitySystem.EntityComponent"));
+            Set(entity, "<EntityId>k__BackingField", West.Id);
+            var fan = Activator.CreateInstance(Mod("Fan.SmokeFan"), runtime)!;
+            Native.AttachComponents([entity, fan]);
+            Call(fan, "OnEnterFinishedState");
+            return fan;
+        }
+
+        var first = Finish();
+        var replacement = Finish();
+        Call(first, "OnExitFinishedState");
+        Assert.True((bool)Get(controls, "HasDevices"));
+        Assert.Same(replacement, Call(Get(controls, "Fans"), "At", 0));
+        Call(replacement, "OnExitFinishedState");
+        Assert.False((bool)Get(controls, "HasDevices"));
+    }
+
+    [Fact]
+    public void StationaryFieldAgesPaidMistOnlyAfterCommitWithoutReadingTheDistrictOrField()
+    {
+        var controls = ControlsWithoutWorld();
+        var towers = Get(controls, "Towers");
+        var paid = Activator.CreateInstance(Mod("Mist.MistTower"), new object?[] { null, null })!;
+        var idle = Activator.CreateInstance(Mod("Mist.MistTower"), new object?[] { null, null })!;
+        Call(towers, "Register", East.Id, idle);
+        Call(towers, "Register", West.Id, paid);
+        // Six columns with two charges and two steps left from the refill trial.
+        Set(paid, "<Cloud>k__BackingField", new MistCurtain(10922));
+        Set(idle, "<LastDemand>k__BackingField", MistDemand.AshBlocked);
+
+        var steps = new FireSimStepCoordinator(12, 6);
+        var backend = new Capture();
+        Call(controls, "AgeMist", steps);
+        Assert.Equal(MistDemand.None, Get(idle, "LastDemand"));
+        Assert.Equal(new MistCurtain(10922), Get(paid, "Cloud"));
+        steps.Tick(backend);
+        Assert.Equal(new MistCurtain(6826), Get(paid, "Cloud"));
+        Call(controls, "AgeMist", steps);
+        steps.Tick(backend);
+        Assert.Equal(default(MistCurtain), Get(paid, "Cloud"));
+        Assert.Equal(default(MistCurtain), Get(idle, "Cloud"));
+        Assert.Empty(backend.Changes);
+    }
 
     [Fact]
     public void LateRemovalCannotUnregisterAReplacementWithTheSameSavedId()

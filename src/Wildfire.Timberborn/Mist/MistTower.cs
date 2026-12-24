@@ -75,12 +75,12 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     {
         Finished = true;
         Tank.Enable();
-        _runtime.AddTower(this);
+        _runtime.SmokeControls.Towers.Register(GetComponent<EntityComponent>().EntityId, this);
     }
 
     public void OnExitFinishedState()
     {
-        _runtime.RemoveTower(this);
+        _runtime.SmokeControls.Towers.Remove(GetComponent<EntityComponent>().EntityId, this);
         Finished = false;
         LastDemand = MistDemand.None;
         RefillBlocked = false;
