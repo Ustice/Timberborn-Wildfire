@@ -27,7 +27,7 @@ internal sealed class TimberbornDesiredMaterialReconciliation
         IReadOnlyCollection<Guid> freshEligibleOwners, IReadOnlyCollection<Guid> detachedHarvestOwners) =>
         new TimberbornDesiredMaterialReconciliation().PlanCore(registry, canonicalOwners,
             simulator, freshEligibleOwners, detachedHarvestOwners,
-            () => FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot()));
+            () => FireSimSnapshotValidation.CaptureIndependent(simulator));
 
     // Caller owns the guarded operation and has already copied/validated this complete
     // checkpoint and owner map. Final simulator revalidation remains mandatory before publication.

@@ -49,7 +49,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     private PreparedWorld PrepareRetainedWorld(
         Func<FireGrid, IReadOnlyList<Guid>, TimberbornOwnedRestoreObservation> capture)
     {
-        var simulation = FireSimSnapshotValidation.ValidateAndClone(Simulator.CaptureSnapshot());
+        var simulation = FireSimSnapshotValidation.CaptureIndependent(Simulator);
         var history = Consumer.CopyHistoryDuringCapture();
         var consequences = TimberbornWildfirePersistenceCodec.CaptureConsequences(Damage);
         var bindings = Registry.CaptureBindings();

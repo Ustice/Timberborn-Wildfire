@@ -60,14 +60,14 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 if (simulator.Width != grid.Width || simulator.Height != grid.Height || simulator.Depth != grid.Depth ||
                     simulator.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory)
                     throw new ArgumentException("Initial simulator must retain complete material history on the captured grid.");
-                var actual = FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot());
+                var actual = FireSimSnapshotValidation.CaptureIndependent(simulator);
                 FireSimSnapshotInspection.RequireUnchanged(initial, actual);
                 // This invokes native liveness callbacks; the complete reread below must follow it.
                 consumer.CopyHistoryDuringCapture().ValidateAssociation(actual, bindings, consequences);
                 var final = captureDuringScope(grid) ?? throw new InvalidOperationException("No final native capture returned.");
                 if (!capture.SameReadings(final)) throw new ArgumentException("Native world changed during initial staging; no session was published.");
                 FireSimSnapshotInspection.RequireUnchanged(initial,
-                    FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot()));
+                    FireSimSnapshotValidation.CaptureIndependent(simulator));
                 var session = new TimberbornOwnedWorldSession<TSimulator>(simulator, registry, damage, consumer, guard, effects, TimberbornDesiredWorldCapability.CompleteStaged);
 #if !WILDFIRE_COLD_LAYOUT
                 // Initial accounting has no independent lifecycle observations.

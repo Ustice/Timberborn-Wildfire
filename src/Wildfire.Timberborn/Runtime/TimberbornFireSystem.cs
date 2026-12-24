@@ -205,7 +205,7 @@ public sealed partial class TimberbornFireSystem : IDisposable, ITimberbornQaWor
         if (simulator is not IFireSimSnapshotSimulator snapshots ||
             snapshots.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory)
             throw new ArgumentException("Owned runtime attachment requires complete saved material authority.");
-        var saved = FireSimSnapshotValidation.ValidateAndClone(snapshots.CaptureSnapshot());
+        var saved = FireSimSnapshotValidation.CaptureIndependent(snapshots);
         if (saved.Grid != new FireGrid(simulator.Width, simulator.Height, simulator.Depth))
             throw new ArgumentException("Owned simulator snapshot belongs to a different grid.");
         return new TimberbornFireSystem(simulator, new TimberbornFireCellMapper(), log, sinks)

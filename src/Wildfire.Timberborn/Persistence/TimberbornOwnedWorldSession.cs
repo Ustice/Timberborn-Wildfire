@@ -124,7 +124,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator> : IDisposabl
                     .Zip(finalFacts.OrderBy(body => body.EntityId), (before, after) => before.SameReadings(after)).All(same => same))
                 throw new ArgumentException("Native body facts changed during restore staging.");
             FireSimSnapshotInspection.RequireUnchanged(simulation,
-                FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot()));
+                FireSimSnapshotValidation.CaptureIndependent(simulator));
             return new(simulator, registry, damage, consumer, guard, effects, TimberbornDesiredWorldCapability.DiagnosticOnly);
         }
         catch

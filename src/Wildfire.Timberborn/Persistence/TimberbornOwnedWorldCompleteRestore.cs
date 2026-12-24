@@ -99,7 +99,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                     TimberbornWildfirePersistenceCodec.CaptureConsequences(damage));
                 restore.ValidateUnchanged();
                 FireSimSnapshotInspection.RequireUnchanged(simulation,
-                    FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot()));
+                    FireSimSnapshotValidation.CaptureIndependent(simulator));
                 var session = new TimberbornOwnedWorldSession<TSimulator>(simulator, registry, damage, consumer, guard, effects, TimberbornDesiredWorldCapability.CompleteStaged);
                 session.RememberLoadedLayout(observation.CurrentWorld, history, observation, projection);
                 return session;
@@ -133,7 +133,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             if (simulator.Width != simulation.Grid.Width || simulator.Height != simulation.Grid.Height || simulator.Depth != simulation.Grid.Depth ||
                 simulator.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory)
                 throw new ArgumentException("Restored simulator must retain complete material history on the paired native grid.");
-            var actual = FireSimSnapshotValidation.ValidateAndClone(simulator.CaptureSnapshot());
+            var actual = FireSimSnapshotValidation.CaptureIndependent(simulator);
             FireSimSnapshotInspection.RequireUnchanged(simulation, actual);
             return simulator;
         }
