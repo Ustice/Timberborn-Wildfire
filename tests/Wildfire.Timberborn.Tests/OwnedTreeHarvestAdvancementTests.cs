@@ -103,6 +103,61 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void RemnantReuseRequiresTheSameStockAndLifecycleRowsEvenWhenLayoutMatches()
+    {
+        var initial = HarvestObservation(4);
+        var partial = HarvestObservation(2);
+        var same = new TimberbornOwnedRestoreObservation(initial.CurrentWorld, initial.RetainedBodies, initial.States);
+        Assert.True(initial.SharesRemnants(same));
+        Assert.False(initial.SharesRemnants(ObserveBodies([])));
+        Assert.False(initial.SharesRemnants(new(initial.CurrentWorld, initial.RetainedBodies, partial.States)));
+        Assert.False(initial.SharesRemnants(new(partial.CurrentWorld, partial.RetainedBodies, initial.States)));
+
+        var standing = ObserveBodies([HarvestTree(false, 2)]);
+        Assert.False(initial.SharesRemnants(standing));
+        Assert.False(standing.SharesRemnants(initial));
+        Assert.True(standing.SharesRemnants(ObserveBodies([HarvestTree(false, 1)])));
+    }
+
+    [Fact]
+    public void AChangedDamageLedgerInvalidatesAReusedBurnedRemnant()
+    {
+        using var f = new Fixture([ThreeCellTree()]);
+        f.Native.TreeYieldReceipt = 2;
+        for (int cell = 3; cell <= 5; cell++) f.Session.Simulator.RegisterChange(new(cell, SetFuel: 0));
+        Assert.NotNull(f.LifecycleStep());
+        f.Current = ObserveTreeRemnant();
+        for (int i = 0; i < 4; i++) Assert.NotNull(f.LifecycleStep());
+        var burned = Assert.Single(f.Session.Damage.CaptureState());
+        Assert.Equal(24, burned.DamageTaken);
+        f.Session.Damage.RestoreState([burned with { DamageTaken = 23 }]);
+        Assert.Throws<NotSupportedException>(() => f.LifecycleStep());
+        Assert.False(f.Guard.IsIndeterminate);
+        f.Session.Damage.RestoreState([burned]);
+        Assert.NotNull(f.LifecycleStep());
+    }
+
+    [Fact]
+    public void RepeatedRemnantChecksCannotHideTheLastLogOrRestoreSpentFuel()
+    {
+        using var f = new Fixture([HarvestTree(false, 0)]);
+        f.Current = HarvestObservation(4);
+        f.Native.InventoryAvailable.Add(A);
+        f.Native.Amounts[A] = 4;
+        for (int i = 0; i < 4; ++i) Assert.NotNull(f.LifecycleStep());
+        var stocked = f.Session.Simulator.CaptureSnapshot();
+        Assert.NotEqual(0u, stocked.TargetIds[3]);
+        f.Current = HarvestObservation(0);
+        f.Native.Amounts[A] = 0;
+        for (int i = 0; i < 4; ++i) Assert.NotNull(f.LifecycleStep());
+        var empty = f.SaveCurrent();
+        var simulation = empty.OwnedMaterial!.CaptureSimulation();
+        Assert.Equal(0u, simulation.TargetIds[3]);
+        Assert.Equal(stocked.MaterialAuthority.Archives.Length + 1, simulation.MaterialAuthority.Archives.Length);
+        f.AssertCompleteRestore(empty);
+    }
+
+    [Fact]
     public void PartialLogPickupRefreshesTheReadButTheFinalPickupRequiresNewAdmission()
     {
         var original = HarvestObservation(4).CurrentWorld;

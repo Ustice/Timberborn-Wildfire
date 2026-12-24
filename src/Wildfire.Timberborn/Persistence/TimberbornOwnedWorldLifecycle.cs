@@ -79,7 +79,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         MarkStage("capture");
         long capturedAt = Stopwatch.GetTimestamp();
         var updates = new MaterialLayoutUpdates();
-        var change = CompareNativeLayout(observation.Current, association, updates);
+        var change = CompareNativeLayout(observation.Current, association, previousDamage, updates);
         bool reuse = change == MaterialLayoutChange.None;
         if (guarded && _nativeLayout?.Observation is { } prior)
             observation.Current.RequireSupportedCurrentWorld(prior);
@@ -148,7 +148,11 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         MarkStage("verify");
         // A new layout has not yet seen a stationary step with its new bindings.
         _nativeLayout = new(observation.Current.CurrentWorld, observation.Current, prepared, reuse ? sequence : null, prepared.Registry.DesiredCells,
-            prepared.Handoff?.Token ?? simulation.MaterialAuthority.LastAttemptToken);
+            prepared.Handoff?.Token ?? simulation.MaterialAuthority.LastAttemptToken)
+        {
+            // A rebuild may have staged different owners and damage.
+            RemnantDamage = reuse ? previousDamage : null
+        };
         // The complete plan covers every difference from the desired layout.
         // A later read still needs proof the GPU applied exactly this transition.
         if (sequence is not null && prepared.Handoff is { } batch && compute is not null)
@@ -177,7 +181,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     }
 
     private MaterialLayoutChange CompareNativeLayout(TimberbornOwnedRestoreObservation current,
-        OwnedHistoryAssociation association, MaterialLayoutUpdates updates)
+        OwnedHistoryAssociation association, TimberbornConsequencePersistenceSnapshot damage, MaterialLayoutUpdates updates)
     {
         if (_nativeLayout is not { } layout) return MaterialLayoutChange.FirstRead;
 
@@ -189,6 +193,11 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 
         var change = layout.CompareLayout(current, updates);
         if (change != MaterialLayoutChange.None) return change;
+        // The exact immutable inputs to the previous successful remnant
+        // check are still available. All native facts were sampled again.
+        if (ReferenceEquals(association, world.Association) && ReferenceEquals(damage, layout.RemnantDamage) &&
+            layout.Observation?.SharesRemnants(current) == true)
+            return MaterialLayoutChange.None;
         return association.DetachedHarvests(current).SetEquals(world.DetachedHarvests)
             ? MaterialLayoutChange.None : MaterialLayoutChange.Harvest;
     }
@@ -260,6 +269,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         FireSimStepCoordinator.StationarySequence? Sequence,
         IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> Desired, uint? ExpectedToken)
     {
+        internal TimberbornConsequencePersistenceSnapshot? RemnantDamage { get; init; }
+
         internal MaterialLayoutChange CompareLayout(TimberbornOwnedRestoreObservation current, MaterialLayoutUpdates updates)
         {
             if (Observation is not null) return Observation.CompareLayout(current, updates);

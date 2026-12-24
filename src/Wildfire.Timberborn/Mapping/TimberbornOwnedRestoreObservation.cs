@@ -132,6 +132,24 @@ internal sealed class TimberbornOwnedRestoreObservation
         RetainedBodies.Zip(other.RetainedBodies, (a, b) => a.SameReadings(b)).All(equal => equal) &&
         States.Zip(other.States, (a, b) => a.SameReadings(b)).All(equal => equal);
 
+    // Matching layout alone can hide a partial pickup. A remnant decision
+    // depends on the exact stock, yields and lifecycle evidence for each
+    // leftover. Both captures own immutable rows in the same Guid order.
+    internal bool SharesRemnants(TimberbornOwnedRestoreObservation other)
+    {
+        if (_states.Length != other._states.Length) return false;
+        for (int i = 0; i < _states.Length; i++)
+        {
+            var prior = _states[i];
+            var current = other._states[i];
+            if (prior.Exclusion != TimberbornInitialCaptureExclusion.TreeLeftover &&
+                current.Exclusion != TimberbornInitialCaptureExclusion.TreeLeftover) continue;
+            if (!ReferenceEquals(prior, current) ||
+                !ReferenceEquals(RetainedBodies[i], other.RetainedBodies[i])) return false;
+        }
+        return true;
+    }
+
     // The body compares exposed tree layers. Exact growth is still read
     // separately for first activation and the final native recheck.
     internal MaterialLayoutChange CompareLayout(TimberbornOwnedRestoreObservation other, MaterialLayoutUpdates updates)
