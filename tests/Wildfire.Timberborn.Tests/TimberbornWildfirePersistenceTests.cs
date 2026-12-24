@@ -5,6 +5,15 @@ namespace Wildfire.Core.Tests;
 public sealed class TimberbornWildfirePersistenceTests
 {
     [Fact]
+    public void LegacyFireRecordKeepsItsOwnFormat()
+    {
+        const string canonical = "WF\t1\nFIRE\t1\t1\t1\t0\tAAA=\tAAAAAA==";
+        var saved = TimberbornWildfirePersistenceCodec.Decode("\n" + canonical.Replace("\n", "\r\n\n") + "\r\n");
+        Assert.Equal(canonical, TimberbornWildfirePersistenceCodec.Encode(saved));
+        Assert.Equal("WF\t1", TimberbornWildfirePersistenceCodec.Encode(TimberbornWildfirePersistenceSnapshot.Empty));
+    }
+
+    [Fact]
     public void CodecRoundTripsFireSimAshAndConsequenceState()
     {
         TimberbornWildfirePersistenceSnapshot snapshot = new(

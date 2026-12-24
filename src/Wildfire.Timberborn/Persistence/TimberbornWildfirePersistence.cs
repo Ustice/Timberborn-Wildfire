@@ -60,6 +60,7 @@ public static class TimberbornWildfirePersistenceCodec
 {
     private const char Separator = '\t';
     private const string HeaderRecord = "WF";
+    private const string OwnedPrefix = "OWNED\t";
     private const string FireSimRecord = "FIRE";
     private const string AshRecord = "ASH";
     private const string BeaverBehaviorRecord = "BEAVER";
@@ -73,17 +74,27 @@ public static class TimberbornWildfirePersistenceCodec
         }
 
         ValidateFirePayload(snapshot);
-        List<string> lines = new()
+        List<string> fragments = new()
         {
             string.Join(Separator, HeaderRecord, snapshot.PersistenceVersion.ToString(CultureInfo.InvariantCulture)),
         };
 
+        // Keep the large Base64 payload separate until the final string is allocated.
         if (snapshot.OwnedMaterial is { } owned)
-            lines.Add(string.Join(Separator, "OWNED", owned.Encode()));
+        {
+            fragments.Add("\n" + OwnedPrefix);
+            fragments.Add(owned.Encode());
+        }
+
+        void AddRecord(string record)
+        {
+            fragments.Add("\n");
+            fragments.Add(record);
+        }
 
         if (snapshot.FireSim is { } fireSim)
         {
-            lines.Add(string.Join(
+            AddRecord(string.Join(
                 Separator,
                 FireSimRecord,
                 fireSim.Width.ToString(CultureInfo.InvariantCulture),
@@ -94,10 +105,9 @@ public static class TimberbornWildfirePersistenceCodec
                 EncodeUInt32Array(fireSim.TransportFields)));
         }
 
-        snapshot.AshField.Entries
-            .OrderBy(static entry => entry.CellIndex)
-            .ToList()
-            .ForEach(entry => lines.Add(string.Join(
+        foreach (var entry in snapshot.AshField.Entries.OrderBy(static entry => entry.CellIndex))
+        {
+            AddRecord(string.Join(
                 Separator,
                 AshRecord,
                 entry.CellIndex.ToString(CultureInfo.InvariantCulture),
@@ -108,12 +118,12 @@ public static class TimberbornWildfirePersistenceCodec
                 entry.UpdatedTick.ToString(CultureInfo.InvariantCulture),
                 entry.PersistenceVersion.ToString(CultureInfo.InvariantCulture),
                 entry.CreatedDayNumber.ToString(CultureInfo.InvariantCulture),
-                entry.UpdatedDayNumber.ToString(CultureInfo.InvariantCulture))));
+                entry.UpdatedDayNumber.ToString(CultureInfo.InvariantCulture)));
+        }
 
-        snapshot.BeaverBehavior.Entries
-            .OrderBy(static entry => entry.BeaverId, StringComparer.Ordinal)
-            .ToList()
-            .ForEach(entry => lines.Add(string.Join(
+        foreach (var entry in snapshot.BeaverBehavior.Entries.OrderBy(static entry => entry.BeaverId, StringComparer.Ordinal))
+        {
+            AddRecord(string.Join(
                 Separator,
                 BeaverBehaviorRecord,
                 EncodeString(entry.BeaverId),
@@ -123,19 +133,20 @@ public static class TimberbornWildfirePersistenceCodec
                 entry.ConsecutiveExposedSamples.ToString(CultureInfo.InvariantCulture),
                 entry.IsExposed ? "1" : "0",
                 entry.ConsecutiveFireHeatExposedSamples.ToString(CultureInfo.InvariantCulture),
-                entry.PersistenceVersion.ToString(CultureInfo.InvariantCulture))));
+                entry.PersistenceVersion.ToString(CultureInfo.InvariantCulture)));
+        }
 
-        snapshot.Consequences.BurnDamageStates
-            .OrderBy(static entry => entry.TargetKey, StringComparer.Ordinal)
-            .ToList()
-            .ForEach(entry => lines.Add(string.Join(
+        foreach (var entry in snapshot.Consequences.BurnDamageStates.OrderBy(static entry => entry.TargetKey, StringComparer.Ordinal))
+        {
+            AddRecord(string.Join(
                 Separator,
                 BurnDamageRecord,
                 EncodeString(entry.TargetKey),
                 entry.DamageTaken.ToString(CultureInfo.InvariantCulture),
-                entry.LastDamagedTick.ToString(CultureInfo.InvariantCulture))));
+                entry.LastDamagedTick.ToString(CultureInfo.InvariantCulture)));
+        }
 
-        return string.Join("\n", lines);
+        return string.Concat(fragments.ToArray());
     }
 
     public static TimberbornWildfirePersistenceSnapshot Decode(string? encoded)
@@ -145,65 +156,49 @@ public static class TimberbornWildfirePersistenceCodec
             throw new FormatException("Wildfire persistence payload is empty.");
         }
 
-        string[] lines = encoded
-            .Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)
-            .Select(static line => line.TrimEnd('\r'))
-            .ToArray();
-        if (lines.Length == 0)
-        {
-            throw new FormatException("Wildfire persistence payload has no header.");
-        }
-
-        string[] header = SplitLine(lines[0]);
-        if (header.Length != 2 ||
-            header[0] != HeaderRecord ||
-            ParseInt(header[1]) is not (TimberbornWildfirePersistenceSnapshot.CurrentPersistenceVersion or
-                TimberbornWildfirePersistenceSnapshot.OwnedMaterialPersistenceVersion))
-        {
-            throw new FormatException("Wildfire persistence header or version is unsupported.");
-        }
-
-        int version = ParseInt(header[1]);
+        var remaining = encoded.AsSpan().TrimStart('\n');
+        int version = DecodeHeader(TakeLine(ref remaining));
         TimberbornOwnedMaterialSnapshot? owned = null;
         TimberbornFireSimPersistenceSnapshot? fireSim = null;
         List<TimberbornAshFieldEntry> ashEntries = new();
         List<TimberbornBeaverFieldBehaviorStateEntry> beaverBehaviorEntries = new();
         List<TimberbornBurnDamagePersistenceEntry> burnDamageEntries = new();
 
-        lines.Skip(1)
-            .Select(SplitLine)
-            .ToList()
-            .ForEach(parts =>
+        while (!remaining.IsEmpty)
+        {
+            var line = TakeLine(ref remaining);
+            if (line.StartsWith(OwnedPrefix.AsSpan(), StringComparison.Ordinal))
             {
-                if (parts.Length == 0)
-                {
-                    return;
-                }
+                var payload = line[OwnedPrefix.Length..];
+                if (version != TimberbornWildfirePersistenceSnapshot.OwnedMaterialPersistenceVersion ||
+                    owned is not null || payload.IndexOf(Separator) >= 0)
+                    throw new FormatException("Wildfire persistence record 'OWNED' is unsupported or malformed.");
+                owned = TimberbornOwnedMaterialCodec.Decode(payload);
+                continue;
+            }
 
-                switch (parts[0])
-                {
-                    case "OWNED" when version == TimberbornWildfirePersistenceSnapshot.OwnedMaterialPersistenceVersion && parts.Length == 2 && owned is null:
-                        owned = TimberbornOwnedMaterialCodec.Decode(parts[1]);
-                        break;
-                    case FireSimRecord when version == TimberbornWildfirePersistenceSnapshot.CurrentPersistenceVersion && parts.Length == 7 && fireSim is null:
-                        fireSim = DecodeFireSim(parts);
-                        break;
-                    case AshRecord when parts.Length is 8 or 10:
-                        ashEntries.Add(DecodeAshEntry(parts));
-                        break;
-                    case BeaverBehaviorRecord when parts.Length is 7 or 8 or 9:
-                        beaverBehaviorEntries.Add(DecodeBeaverBehaviorEntry(parts));
-                        break;
-                    case BurnDamageRecord when parts.Length == 4:
-                        burnDamageEntries.Add(new TimberbornBurnDamagePersistenceEntry(
-                            DecodeString(parts[1]),
-                            ParseInt(parts[2]),
-                            ParseUInt(parts[3])));
-                        break;
-                    default:
-                        throw new FormatException($"Wildfire persistence record '{parts[0]}' is unsupported or malformed.");
-                }
-            });
+            var parts = line.ToString().Split(Separator);
+            switch (parts[0])
+            {
+                case FireSimRecord when version == TimberbornWildfirePersistenceSnapshot.CurrentPersistenceVersion && parts.Length == 7 && fireSim is null:
+                    fireSim = DecodeFireSim(parts);
+                    break;
+                case AshRecord when parts.Length is 8 or 10:
+                    ashEntries.Add(DecodeAshEntry(parts));
+                    break;
+                case BeaverBehaviorRecord when parts.Length is 7 or 8 or 9:
+                    beaverBehaviorEntries.Add(DecodeBeaverBehaviorEntry(parts));
+                    break;
+                case BurnDamageRecord when parts.Length == 4:
+                    burnDamageEntries.Add(new TimberbornBurnDamagePersistenceEntry(
+                        DecodeString(parts[1]),
+                        ParseInt(parts[2]),
+                        ParseUInt(parts[3])));
+                    break;
+                default:
+                    throw new FormatException($"Wildfire persistence record '{parts[0]}' is unsupported or malformed.");
+            }
+        }
 
         var snapshot = new TimberbornWildfirePersistenceSnapshot(
             version,
@@ -218,6 +213,29 @@ public static class TimberbornWildfirePersistenceCodec
         try { ValidateFirePayload(snapshot); }
         catch (ArgumentException exception) { throw new FormatException("Inconsistent complete owned-world association.", exception); }
         return snapshot;
+    }
+
+    // The OWNED line can contain tens of millions of characters. Slice it in place.
+    private static ReadOnlySpan<char> TakeLine(ref ReadOnlySpan<char> remaining)
+    {
+        int end = remaining.IndexOf('\n');
+        if (end < 0) end = remaining.Length;
+        var line = remaining[..end].TrimEnd('\r');
+        remaining = remaining[end..].TrimStart('\n');
+        return line;
+    }
+
+    private static int DecodeHeader(ReadOnlySpan<char> line)
+    {
+        var header = line.ToString().Split(Separator);
+        if (header.Length != 2 || header[0] != HeaderRecord)
+            throw new FormatException("Wildfire persistence header or version is unsupported.");
+
+        int version = ParseInt(header[1]);
+        if (version is not (TimberbornWildfirePersistenceSnapshot.CurrentPersistenceVersion or
+            TimberbornWildfirePersistenceSnapshot.OwnedMaterialPersistenceVersion))
+            throw new FormatException("Wildfire persistence header or version is unsupported.");
+        return version;
     }
 
     private static void ValidateFirePayload(TimberbornWildfirePersistenceSnapshot snapshot)
@@ -350,11 +368,6 @@ public static class TimberbornWildfirePersistenceCodec
             exposedSamples,
             fireHeatSamples,
             ParseInt(hasLastAction ? parts[6] : parts[5]) != 0);
-    }
-
-    private static string[] SplitLine(string line)
-    {
-        return line.Split(Separator);
     }
 
     private static string EncodeString(string value)

@@ -48,11 +48,15 @@ internal static partial class TimberbornOwnedMaterialCodec
         return Convert.ToBase64String(stream.GetBuffer(), 0, checked((int)stream.Length));
     }
 
-    internal static TimberbornOwnedMaterialSnapshot Decode(string encoded)
+    internal static TimberbornOwnedMaterialSnapshot Decode(ReadOnlySpan<char> encoded)
     {
         try
         {
-            using var stream = new MemoryStream(Convert.FromBase64String(encoded), writable: false);
+            // Every complete quartet produces at most three bytes. Exclude padding from the stream.
+            var bytes = new byte[encoded.Length / 4 * 3];
+            if (!Convert.TryFromBase64Chars(encoded, bytes, out int length))
+                throw new FormatException("Invalid Base64 in owned-material payload.");
+            using var stream = new MemoryStream(bytes, 0, length, writable: false);
             using var reader = new BinaryReader(stream);
             int envelope = reader.ReadInt32();
             bool ignitionInputs = (envelope & 256) != 0;

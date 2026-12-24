@@ -53,6 +53,29 @@ public sealed class OwnedMaterialPersistenceTests
     }
 
     [Fact]
+    public void OwnedRecordMayFollowOtherRecordsAndAcceptsBase64SpacesAndCrLf()
+    {
+        string canonical = TimberbornWildfirePersistenceCodec.Encode(Fixture());
+        string[] lines = canonical.Split('\n');
+        string owned = lines[1].Insert(11, "  ");
+        string input = "\n" + string.Join("\r\n\n", lines.Take(1).Concat(lines.Skip(2)).Append(owned)) + "\r\n";
+        Assert.Equal(canonical, TimberbornWildfirePersistenceCodec.Encode(TimberbornWildfirePersistenceCodec.Decode(input)));
+    }
+
+    [Fact]
+    public void OwnedRecordAloneHasNoTrailingSeparator()
+    {
+        var saved = TimberbornWildfirePersistenceSnapshot.Empty with
+        {
+            PersistenceVersion = 2,
+            OwnedMaterial = Fixture().OwnedMaterial
+        };
+        string canonical = TimberbornWildfirePersistenceCodec.Encode(saved);
+        Assert.Equal(2, canonical.Split('\n').Length);
+        Assert.Equal(canonical, TimberbornWildfirePersistenceCodec.Encode(TimberbornWildfirePersistenceCodec.Decode(canonical)));
+    }
+
+    [Fact]
     public void PendingIgnitionUsesAnExplicitEnvelopeExtensionAndRoundtripsInOrder()
     {
         var source = Fixture();
@@ -126,6 +149,8 @@ public sealed class OwnedMaterialPersistenceTests
     }
 
     [Theory]
+    [InlineData("extra-field")]
+    [InlineData("invalid-base64")]
     [InlineData("duplicate")]
     [InlineData("trailing")]
     [InlineData("truncated")]
@@ -141,7 +166,9 @@ public sealed class OwnedMaterialPersistenceTests
         string ownedLine = valid.Split('\n').Single(line => line.StartsWith("OWNED\t"));
         byte[] bytes = Convert.FromBase64String(ownedLine[6..]);
         string malformed;
-        if (corruption == "duplicate") malformed = valid + "\n" + ownedLine;
+        if (corruption == "extra-field") malformed = valid.Replace(ownedLine, ownedLine.Insert(10, "\t"));
+        else if (corruption == "invalid-base64") malformed = valid.Replace(ownedLine, ownedLine.Insert(10, "?"));
+        else if (corruption == "duplicate") malformed = valid + "\n" + ownedLine;
         else if (corruption == "legacy-and-owned") malformed = valid + "\nFIRE\t1\t1\t1\t0\tAAA=\tAAAAAA==";
         else
         {
