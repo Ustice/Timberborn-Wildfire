@@ -2,10 +2,11 @@ import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from check import digest
 from midgame import check_branches
-from player_receipt import adapter_run, compare_adapters
+from player_receipt import adapter_run, check_package, compare_adapters
 
 
 def trial(root, branch):
@@ -36,6 +37,24 @@ def seal(folder):
 
 
 class BranchTests(unittest.TestCase):
+    def test_receipt_requires_the_checked_archived_adapter_and_all_other_files(self):
+        with TemporaryDirectory() as directory:
+            folder = trial(Path(directory), "experimental")
+            files = json.loads((folder / "player-package.json").read_text())
+            adapter = "Scripts/Wildfire.Timberborn.dll"
+            (folder / "probe" / adapter).unlink()
+            (folder / "archived-adapter.json").touch()
+            with patch("player_receipt.check_archive", return_value=files[adapter]) as verify:
+                self.assertEqual(check_package(folder, "SeasonObserver"), files)
+                verify.assert_called_once_with(folder)
+                verify.return_value = "0" * 64
+                with self.assertRaisesRegex(ValueError, "local package"):
+                    check_package(folder, "SeasonObserver")
+                verify.return_value = files[adapter]
+                (folder / "probe/Scripts/Wildfire.Core.dll").unlink()
+                with self.assertRaisesRegex(ValueError, "local package"):
+                    check_package(folder, "SeasonObserver")
+
     def test_adapter_comparison_needs_a_changed_adapter_and_unchanged_core(self):
         with TemporaryDirectory() as directory:
             folder = trial(Path(directory), "experimental")

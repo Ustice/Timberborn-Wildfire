@@ -5,14 +5,30 @@ import re
 import subprocess
 from pathlib import Path
 
+ADAPTER = "Scripts/Wildfire.Timberborn.dll"
+
 
 def digest(file):
-    return hashlib.sha256(file.read_bytes()).hexdigest()
+    try:
+        return hashlib.sha256(file.read_bytes()).hexdigest()
+    except FileNotFoundError:
+        if file.parts[-3:] != ("probe", *Path(ADAPTER).parts):
+            raise
+        folder = file.parents[2]
+        if not (folder / "archived-adapter.json").is_file():
+            raise
+        packed = check_archive(folder)
+        if not packed:
+            raise
+        return packed
 
 
 def check_archive(folder):
     verify = Path(__file__).resolve().parents[1] / "season/verify-archive.ts"
-    subprocess.run(["bun", str(verify), str(folder)], check=True)
+    packed = subprocess.check_output(["bun", str(verify), str(folder)], text=True).strip()
+    if packed and not re.fullmatch(r"[a-f0-9]{64}", packed):
+        raise ValueError("Unexpected archived adapter digest")
+    return packed or None
 
 
 def active_mods(log):
@@ -27,7 +43,9 @@ def check_package(folder, observer, receipt="player-package.json"):
     probe = folder / "probe"
     actual = {p.relative_to(probe).as_posix() for p in probe.rglob("*") if p.is_file()}
     extra = f"Scripts/{observer}.dll"
-    required = {"manifest.json", "Scripts/Wildfire.Core.dll", "Scripts/Wildfire.Timberborn.dll"}
+    required = {"manifest.json", "Scripts/Wildfire.Core.dll", ADAPTER}
+    if ADAPTER not in actual and (folder / "archived-adapter.json").is_file():
+        actual.add(ADAPTER)
     if (not isinstance(files, dict) or extra in files or actual != set(files) | {extra}
             or not required <= files.keys()
             or any(digest(probe / name) != expected for name, expected in files.items())):

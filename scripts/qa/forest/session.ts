@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { withProbeFiles } from "./archived-adapter";
 import { type Branch, saveDirectory } from "./steam";
 
 export function checksum(file: string) {
@@ -183,10 +184,17 @@ export function requireStaged(layout: Layout, name: string) {
 
 // Recovery can preserve extra files. A closed lock alone is insufficient
 // evidence that the game ran with the exact probe we built.
-export function requireArchivedProbe(folder: string) {
+export function inspectArchivedProbe<T>(folder: string, read: (probe: string, packedDigest?: string) => T) {
   const journal = readJournal(join(folder, "completed-lock", "lock.json"), basename(folder));
-  if (inventory(join(folder, "probe")) !== journal.staged)
-    throw new Error("Archived probe differs from staged installation");
+  return withProbeFiles(folder, (probe, packedDigest) => {
+    if (inventory(probe) !== journal.staged)
+      throw new Error("Archived probe differs from staged installation");
+    return read(probe, packedDigest);
+  });
+}
+
+export function requireArchivedProbe(folder: string) {
+  return inspectArchivedProbe(folder, (_, packedDigest) => packedDigest);
 }
 
 export function restore(layout: Layout, name: string) {

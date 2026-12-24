@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { validateTimberbornModArtifact } from "../../release-package-validation";
 import { layout } from "../forest/launch";
-import { checksum, inventory, requireArchivedProbe } from "../forest/session";
+import { checksum, inventory, inspectArchivedProbe } from "../forest/session";
 import { checkStartup, saveDirectory } from "../forest/steam";
 import { checkPackageSave, checkPackageSession } from "./audit";
 
@@ -109,9 +109,9 @@ export function checkContinuedFire(paused: unknown, later: unknown) {
 function trial(name: string, reload: boolean, continued = false) {
   if (!/^QA-Wildfire-[a-f0-9]{32}$/.test(name)) throw new Error("Expected a packaged trial ID");
   const folder = join(layout.runs, name);
-  requireArchivedProbe(folder);
-  const probe = join(folder, "probe");
-  const artifact = validateTimberbornModArtifact(probe, "Wildfire");
+  const { artifact, files } = inspectArchivedProbe(folder, probe => ({
+    artifact: validateTimberbornModArtifact(probe, "Wildfire"), files: inventory(probe),
+  }));
   const build = record(JSON.parse(readFileSync(join(folder, "steam-build.json"), "utf8")));
   const { branch, manifest } = build;
   for (const id of [build.build, manifest])
@@ -127,7 +127,7 @@ function trial(name: string, reload: boolean, continued = false) {
   checkPackageSave(save, artifact.manifest);
   const later = join(folder, "copy", "later.timber");
   if (continued) checkPackageSave(later, artifact.manifest);
-  return { save, later, source: join(folder, "copy", name + ".timber"), build, files: inventory(probe) };
+  return { save, later, source: join(folder, "copy", name + ".timber"), build, files };
 }
 
 function world(file: string): unknown {

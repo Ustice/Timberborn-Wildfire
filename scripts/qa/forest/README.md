@@ -159,6 +159,22 @@ If the launcher was forcibly stopped, quit Timberborn and Unity, confirm the lau
 
 Generate the matching editor replay with GroveForestStudy.Windows and the forest.csv and wind.csv inputs. To verify a completed run use `python3 -B scripts/qa/field/check_forest.py artifacts/grove/drills/input/forest.timber TRIAL_DIRECTORY EDITOR_OUTPUT/start-240`, substituting the chosen offset. Run the launcher tests with `bun test tests/forest-session.test.ts`.
 
+### Reading a packed trial
+
+Older closed trials may have an `archived-adapter.json` receipt beside the
+probe. Keep the matching `archives-*` directory beside `drills`. Replay
+checks use the system tar with Zstandard support to read just the missing
+adapter. They verify the archive and library checksums, then check a temporary
+copy of the complete probe against the original staging journal. The copy
+lasts only for the synchronous inspection. A local DLL always takes precedence,
+so an archive cannot hide changes to an unpacked trial.
+
+Use `requireArchivedProbe` to verify a recording or `inspectArchivedProbe` when
+you need to read the full package. Python audits use `player_receipt`. These
+helpers leave the original trial packed. Direct file access outside the tools
+still requires extraction. Installation, live recovery and release validation
+continue to require ordinary complete files.
+
 ## Rendering
 
 Rebuild the field bundle for GPU selection of smoke and flame billboards. Older bundles keep the mesh renderer. The compact path preserves the original transparency order, includes both ends of the interpolation interval, and keeps the original particle seeds and elevations. It does not skip fire, air or transport steps.
