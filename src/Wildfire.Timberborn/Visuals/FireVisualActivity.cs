@@ -5,21 +5,31 @@ namespace Wildfire.Timberborn.Visuals;
 /// smoothed buffer, including any restored effects or core flashes.</summary>
 internal sealed class FireVisualActivity
 {
-    private readonly float _slowestDecay;
-    private double _remaining;
-
-    internal FireVisualActivity(float slowestDecay) => _slowestDecay = slowestDecay;
-
     // WildfireSmoothing.compute bounds each residual by exp(-rate * dt).
     // After 18 time constants the upper bound is below 2e-8, well under
     // all append cutoffs even with the smoke gain. No GPU readback needed.
-    internal void MarkActive() => _remaining = 18;
+    private const double FadeBudget = 18;
+    private readonly float _slowestDecay;
+    private double _remaining;
+    private uint? _emptyRestoreTick;
 
-    internal bool ShouldRender(bool stationary, bool flash, float deltaTime)
+    internal FireVisualActivity(float slowestDecay) => _slowestDecay = slowestDecay;
+
+    internal void Restore(uint tick, bool hasEffects)
     {
+        _remaining = hasEffects ? FadeBudget : 0;
+        _emptyRestoreTick = hasEffects ? null : tick;
+    }
+
+    internal bool ShouldRender(uint? publishedTick, bool stationary, bool flash, float deltaTime)
+    {
+        // Before the first step there is no stationary verdict. The restored
+        // buffers prove emptiness only while that exact tick is still published.
+        if (_emptyRestoreTick is uint tick && publishedTick == tick && !flash) return false;
+        _emptyRestoreTick = null;
         if (!stationary || flash)
         {
-            MarkActive();
+            _remaining = FadeBudget;
             return true;
         }
         if (_remaining <= 0) return false;

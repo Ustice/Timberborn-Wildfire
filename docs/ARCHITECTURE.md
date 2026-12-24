@@ -25,7 +25,7 @@ flowchart TD
 3. **The field advances.** The [coordinator](../src/Wildfire.Core/FireSimStepCoordinator.cs) orders inputs and runs the [compute shader](../src/Wildfire.Unity/FireSim.compute). The shader knows about water at a cell. It has no concept of a Warden. Each cell reads its neighbors from the same previous field, so a flame cannot spread twice just because one GPU thread ran first.
 4. **The game accounts for the spray.** Once the buffers swap, the callback checks the original assignment and spends the charge. Rechecking for flames here would make a successful extinguishment free. Saving is blocked during this transition. The next worker update can plan a return or a foam follow-up.
 
-The [native clock](#fire-clock) gives three fire steps per five ordinary game ticks. The renderer smooths the last result every frame. Pausing freezes the fire. Saving preserves the fraction of a step already earned. A new tree planted at the same coordinates gets its own identity, so the previous tree’s damage stays with the previous tree.
+The [native clock](#fire-clock) gives three fire steps per five ordinary game ticks. The renderer smooths active effects every frame. Pausing freezes the fire. Saving preserves the fraction of a step already earned. A new tree planted at the same coordinates gets its own identity, so the previous tree’s damage stays with the previous tree.
 
 The cost of this separation is checking that our view of the colony still agrees with Timberborn. The GPU can return just the changed cells, but it cannot tell us that a worker removed a log or that the player demolished a warehouse. [Native capture](../src/Wildfire.Timberborn/Runtime/TimberbornNativeProjection.cs) checks those facts on the game thread. Some planning on immutable copies can run concurrently. [The dense farm comparison](qa/settlement-season.md#december-16--building-the-owner-index-during-handoff-planning) shows why saving time in one stage can leave the visible pause almost unchanged.
 
@@ -303,6 +303,8 @@ The optional `WildfireRuntime.FirePhaseTicks` integer stores the partial interva
 ### Which work can overlap?
 
 The fire clock and the renderer have separate cadences. Both enter through the game thread.
+
+On reload the [renderer](../src/Wildfire.Timberborn/Visuals/TimberbornGpuIndirectFireRenderer.cs) already reads the visual and atmospheric buffers to seed the fade. If every layer has zero fire, smoke and steam in both the seed and its targets, it can skip the smoothing, compaction and cloud passes while the restored tick is published. The first changed or unknown tick goes through the normal stationary field check. A core flash always wakes the renderer. Ash and scorch use separate presentation paths.
 
 [Settled field workers](../src/Wildfire.Timberborn/Runtime/SettledFieldWorker.cs) share one rule for finishing a read. The caller waits for each task it started, even when a live check throws. If both fail, the exception preserves the live failure first and the worker failure second. With two binding workers, the inner pair finishes before the outer join. [Tests](../tests/Wildfire.Timberborn.Tests/SettledFieldWorkerTests.cs) exercise all three failures together.
 

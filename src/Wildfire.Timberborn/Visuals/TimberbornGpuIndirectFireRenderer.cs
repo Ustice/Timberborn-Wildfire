@@ -197,7 +197,8 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
 
         Scorch?.Advance();
         float elapsed = Time.deltaTime;
-        if (!_activity.ShouldRender(_simulator.HasStationaryField(), _flashes.Count > 0, elapsed))
+        if (!_activity.ShouldRender(_simulator.VisualFieldSurfaceState.LastUpdatedTick,
+                _simulator.HasStationaryField(), _flashes.Count > 0, elapsed))
         {
             if (!_suspended)
             {
@@ -261,16 +262,16 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
             return;
         }
 
-        SeedSmoothedFields(_grid.CellCount, _simulator.VisualFieldsBuffer.GetData,
+        bool hasEffects = SeedSmoothedFields(_grid.CellCount, _simulator.VisualFieldsBuffer.GetData,
             _simulator.CurrentAtmosphericFieldsBuffer.GetData, _smoothedFieldsBuffer!.SetData);
-        _activity.MarkActive();
+        _activity.Restore(tick, hasEffects);
         _logSink.Info(
             "wildfire_timberborn_gpu_indirect_renderer_seeded " +
             $"tick={tick} " +
             $"cell_count={_grid.CellCount}");
     }
 
-    internal static void SeedSmoothedFields(int count, Action<Vector4[]> readVisual,
+    internal static bool SeedSmoothedFields(int count, Action<Vector4[]> readVisual,
         Action<uint[]> readAtmosphere, Action<Vector4[]> upload)
     {
         var fields = new Vector4[count];
@@ -280,13 +281,18 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
 
         // The two layouts share fire and smoke. Reuse the readback, replacing ash
         // and visibility with the contamination and steam consumed by SmoothFields.
+        bool hasEffects = false;
         for (int i = 0; i < count; i++)
         {
             var air = WildfireTransportFieldState.Unpack(atmosphere[i]);
+            // Smoke starts at the visual value and moves toward the atmospheric
+            // value. Either can make a plume, including above the current cutaway.
+            hasEffects |= fields[i].x != 0 || fields[i].y != 0 || air.Smoke != 0 || air.Steam != 0;
             fields[i].z = air.SmokeContamination / 7f;
             fields[i].w = air.Steam / 7f;
         }
         upload(fields);
+        return hasEffects;
     }
 
     public void Dispose()
