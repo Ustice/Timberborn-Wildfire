@@ -25,6 +25,36 @@ public sealed class FertilizerRecoveryOrderTests
     }
 
     [Fact]
+    public void EmptySatchelSkipsOrderAndClockUntilStockNeedsReturning()
+    {
+        using var stock = new NativeFertilizerSatchelFixture(NativeManagedTestContext.ProxyContracts);
+        int reads = 0;
+        using var adult = new NativeAdultRecoveryFixture(() => ++reads);
+        NativeFertilizerSatchelFixture.Set(adult.Recovery, "_satchel", stock.Satchel);
+        adult.PostInitialize();
+        void ExpectRelease()
+        {
+            var decision = stock.Call(adult.Recovery, "Decide", new object?[] { null })!;
+            Assert.True(stock.Get(decision, "ShouldReleaseNow") is true);
+        }
+
+        ExpectRelease();
+        Assert.Equal(0, reads);
+
+        // A foreign change during ordinary work must still block the first real return.
+        adult.Order.Remove(adult.Stranded);
+        int version = adult.Version;
+        ExpectRelease();
+        Assert.Null(adult.UnsupportedReason);
+        stock.Give(stock.Inventory);
+        ExpectRelease();
+        Assert.NotEmpty(adult.UnsupportedReason);
+        Assert.Equal(0, reads);
+        Assert.Equal(version, adult.Version);
+        Assert.Equal(1, stock.Quantity(stock.Inventory));
+    }
+
+    [Fact]
     public void RecoveryDeclineLetsOrdinaryWorkProceedAndNoReturnFlagBypassesUrgentRoots()
     {
         using var f = new NativeAdultRecoveryFixture(); f.PostInitialize();

@@ -47,6 +47,9 @@ public sealed class FertilizerRecoveryRoot : RootBehavior, IAwakableComponent, I
     }
     public override Decision Decide(BehaviorAgent agent)
     {
+        // Every adult reaches this decision before ordinary work.
+        if (!_installed || _satchel.Inventory.IsEmpty) return Decision.ReleaseNow();
+
         if (!RecoveryReady || _clock.PartialDayNumber < _retryAfterDay || !HasDepositRequest(_satchel.Inventory))
             return Decision.ReleaseNow();
         Defer(); // A failed search cannot immediately reacquire in this arbitration cycle.
