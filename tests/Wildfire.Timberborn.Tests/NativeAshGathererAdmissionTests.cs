@@ -1,6 +1,7 @@
 using System.Collections;
 using System.IO.Compression;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 
@@ -206,6 +207,91 @@ public sealed class NativeAshGathererAdmissionTests
         flag.UpdateBell();
         Assert.Equal(hasIdle ? new[] { ash, gather, newcomer, bell.Job, idle, extra }
                              : new[] { ash, gather, newcomer, bell.Job, extra }, jobs.Cast<object>());
+    }
+
+    [Fact]
+    public void AshPriorityMovesOnlyTheRegisteredJob()
+    {
+        using var flag = new FlagWorkplace("Folktails");
+        var other = EqualNeighbor();
+        flag.Jobs.Add(other);
+        flag.Jobs.Add(flag.Ash);
+        flag.Select("Fertile ash");
+        flag.UpdateAsh();
+        Assert.Same(flag.Ash, flag.Jobs[0]);
+        Assert.Same(other, flag.Jobs[1]);
+    }
+
+    [Fact]
+    public void PromotionMovesOnlyTheRegisteredOffer()
+    {
+        using var flag = new FlagWorkplace("IronTeeth");
+        var other = EqualNeighbor();
+        flag.Jobs.Add(other);
+        flag.Jobs.Add(flag.Bell.Job);
+        flag.Bell.Ringing = true;
+        flag.UpdateBell();
+        Assert.Same(flag.Bell.Job, flag.Jobs[0]);
+        Assert.Same(other, flag.Jobs[1]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CancellationFindsTheSurvivingNeighborByIdentity(bool keepSuccessor)
+    {
+        using var flag = new FlagWorkplace("Folktails");
+        var jobs = flag.Jobs;
+        jobs.Add(flag.Gather);
+        jobs.Add(flag.Bell.Job);
+        jobs.Add(flag.Idle);
+        flag.Bell.Ringing = true;
+        flag.UpdateBell();
+        if (!keepSuccessor) jobs.RemoveAt(2);
+        var other = EqualNeighbor();
+        jobs.Insert(1, other);
+
+        flag.Bell.Ringing = false;
+        flag.UpdateBell();
+        Assert.Same(other, jobs[0]);
+        Assert.Same(flag.Gather, jobs[1]);
+        Assert.Same(flag.Bell.Job, jobs[2]);
+        if (keepSuccessor) Assert.Same(flag.Idle, jobs[3]);
+    }
+
+    [Fact]
+    public void CancellationDoesNotReinsertAnOfferThatAnotherComponentRemoved()
+    {
+        using var flag = new FlagWorkplace("IronTeeth");
+        var jobs = flag.Jobs;
+        jobs.Add(flag.Gather);
+        jobs.Add(flag.Bell.Job);
+        flag.Bell.Ringing = true;
+        flag.UpdateBell();
+        var other = EqualNeighbor();
+        jobs[0] = other;
+        flag.Bell.Ringing = false;
+        flag.UpdateBell();
+        Assert.Same(other, jobs[0]);
+        Assert.Same(flag.Gather, jobs[1]);
+    }
+
+    // Model a modded job that compares equal to other jobs. Use the native
+    // idle class for its default constructor and concrete Decide method.
+    private static readonly Lazy<Type> NeighborType = new(BuildNeighborType);
+    private static object EqualNeighbor() => RuntimeHelpers.GetUninitializedObject(NeighborType.Value);
+
+    private static Type BuildNeighborType()
+    {
+        var work = NativeManagedTestContext.ProxyContracts.LoadNative("Timberborn.WorkSystem");
+        var idle = work.GetType("Timberborn.WorkSystem.WaitInsideIdlyWorkplaceBehavior", true)!;
+        var assembly = AssemblyBuilder.DefineDynamicAssembly(new AssemblyName("OtherJobs"), AssemblyBuilderAccess.Run);
+        var job = assembly.DefineDynamicModule("Main").DefineType("OtherJob", TypeAttributes.Public, idle);
+        var equals = job.DefineMethod(nameof(Equals), MethodAttributes.Public | MethodAttributes.Virtual,
+            typeof(bool), [typeof(object)]).GetILGenerator();
+        equals.Emit(OpCodes.Ldc_I4_1);
+        equals.Emit(OpCodes.Ret);
+        return job.CreateType()!;
     }
 
     private sealed class FlagWorkplace : IDisposable

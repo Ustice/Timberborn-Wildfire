@@ -40,7 +40,7 @@ internal static class WorkplaceJobOrder
     private static void Move(Workplace workplace, WorkplaceBehavior job, RoutinePosition position)
     {
         var jobs = TimberbornWorkplaceList.Mutable(workplace);
-        if (!jobs.Remove(job)) throw new InvalidOperationException("Routine job is absent from its workplace.");
+        if (!jobs.RemoveInstance(job)) throw new InvalidOperationException("Routine job is absent from its workplace.");
         jobs.Insert(position == RoutinePosition.First ? 0 : IdleIndex(workplace.WorkplaceBehaviors), job);
     }
 

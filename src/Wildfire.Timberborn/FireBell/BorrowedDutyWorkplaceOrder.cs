@@ -15,7 +15,7 @@ internal sealed class BorrowedDutyWorkplaceOrder
         if (_active is { } active && active.StillFirst(jobs, offer)) return;
 
         Restore();
-        int index = jobs.IndexOf(offer);
+        int index = jobs.IndexOfInstance(offer);
         if (index < 0) throw new InvalidOperationException("Borrowed duty offer is not registered at its donor.");
         if (index == 0) return; // Already first without our intervention.
 
@@ -41,14 +41,14 @@ internal sealed class BorrowedDutyWorkplaceOrder
 
         internal void Restore()
         {
-            if (Jobs.Remove(Offer)) Jobs.Insert(ReturnIndex(), Offer);
+            if (Jobs.RemoveInstance(Offer)) Jobs.Insert(ReturnIndex(), Offer);
         }
 
         private int ReturnIndex()
         {
-            int next = Next is null ? -1 : Jobs.IndexOf(Next);
+            int next = Next is null ? -1 : Jobs.IndexOfInstance(Next);
             if (next >= 0) return next;
-            int previous = Jobs.IndexOf(Previous);
+            int previous = Jobs.IndexOfInstance(Previous);
             return previous >= 0 ? previous + 1 : Jobs.Count;
         }
     }
