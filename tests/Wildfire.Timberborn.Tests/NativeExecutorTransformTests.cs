@@ -55,27 +55,23 @@ public sealed class NativeExecutorTransformTests
         var transformType = native.LoadNative("UnityEngine.CoreModule").GetType("UnityEngine.Transform")!;
         // A reference sentinel only: no Unity liveness or transform.position call is fabricated.
         var cachedTransform = RuntimeHelpers.GetUninitializedObject(transformType);
-        var cacheType = T("Timberborn.BaseComponentSystem", "ComponentCache");
-        var cache = RuntimeHelpers.GetUninitializedObject(cacheType);
-        cacheType.GetField("<CachedTransform>k__BackingField", Flags)!.SetValue(cache, cachedTransform);
-        cacheType.GetField("_components", Flags)!.SetValue(cache, components);
-        var indexType = T("Timberborn.BaseComponentSystem", "TypeIndexMap");
-        var index = Activator.CreateInstance(indexType)!;
-        var list = Activator.CreateInstance(T("Timberborn.Common", "ReadOnlyList`1").MakeGenericType(typeof(object)),
-            Flags, null, [components], null)!;
-        foreach (var componentType in components.Select(c => c.GetType()).Append(transformType))
-            indexType.GetMethod("CacheType")!.MakeGenericMethod(componentType).Invoke(index, [list]);
-        cacheType.GetField("_typeIndexMap", Flags)!.SetValue(cache, index);
         var baseType = T("Timberborn.BaseComponentSystem", "BaseComponent");
-        foreach (object component in components)
-            baseType.GetField("_componentCache", Flags)!.SetValue(component, cache);
+        native.AttachComponents(components, transformType, T("Timberborn.BehaviorSystem", "IExecutor"));
+        var cache = baseType.GetField("_componentCache", Flags)!.GetValue(executor)!;
+        cache.GetType().GetField("<CachedTransform>k__BackingField", Flags)!.SetValue(cache, cachedTransform);
+        if (name == "Beavers.Emergency.WildfireCarryEmergencyExecutor")
+        {
+            var session = type.GetField("_session", Flags)!.GetValue(executor)!;
+            session.GetType().GetField("<AdmissionsEnabled>k__BackingField", Flags)!.SetValue(session, true);
+        }
 
         Assert.Same(cachedTransform, baseType.GetProperty("Transform")!.GetValue(executor));
         Assert.Null(baseType.GetMethod("GetComponent")!.MakeGenericMethod(transformType).Invoke(executor, null));
         type.GetMethod("Awake")!.Invoke(executor, null); // Actual production wiring, including actual native path-event subscription.
         if (name == "Beavers.Emergency.WildfireCarryEmergencyExecutor")
         {
-            Assert.Same(cachedTransform, type.GetField("_transform", Flags)!.GetValue(executor));
+            var emergencyWalk = type.GetField("_walk", Flags)!.GetValue(executor)!;
+            Assert.Same(cachedTransform, emergencyWalk.GetType().GetField("_transform", Flags)!.GetValue(emergencyWalk));
             return; // Emergency keeps its explicit native carrying ownership protocol.
         }
         var walkField = name == "Ash.AshHarvestExecutor" ? "_ownedWalk" : "_movement";

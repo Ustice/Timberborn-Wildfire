@@ -5,6 +5,9 @@ using Timberborn.TickSystem;
 using Timberborn.BehaviorSystem;
 using Timberborn.Carrying;
 using Timberborn.Characters;
+using Timberborn.CharacterControlSystem;
+using Timberborn.EnterableSystem;
+using Timberborn.NeedSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
 using Timberborn.InventorySystem;
@@ -39,7 +42,7 @@ internal sealed class CarryBench : IDisposable
     private readonly WildfireCarryEmergencyExecutor emergency;
     private readonly CarryEmergencyState state;
 
-    private CarryBench(Guid worker, Guid destination)
+    private CarryBench(Guid worker, Guid destination, bool admissions = false)
     {
         var registry = new EntityRegistry();
         var references = new ReferenceSerializer(registry);
@@ -67,10 +70,12 @@ internal sealed class CarryBench : IDisposable
         Set(manager, "_tickService", ticks);
         Set(manager, "_dayNightCycle", clock);
         emergency = new WildfireCarryEmergencyExecutor(session, null, null, resources);
-        Set(emergency, "_manager", manager);
-        Set(emergency, "_carryBehavior", carry);
+        Set(session, "<AdmissionsEnabled>k__BackingField", admissions);
         state = (CarryEmergencyState)emergency.GetType().GetField("_state", Fields).GetValue(emergency);
-        Bind(actor, beaver, new TemplateSpec { TemplateName = "Carrier" }, hands, reserver, carry, walk, manager, emergency, Empty<Character>());
+        Bind(actor, beaver, new TemplateSpec { TemplateName = "Carrier" }, hands, reserver, carry, walk, manager, emergency,
+            Empty<Character>(), Empty<ControllableCharacter>(), Empty<Enterer>(), Empty<NeedManager>(),
+            Empty<Walker>(), Empty<WalkerMover>(), Empty<WalkToPositionExecutor>());
+        emergency.Awake();
         registry.AddEntity(beaver);
     }
 
@@ -182,7 +187,7 @@ internal sealed class CarryBench : IDisposable
         string alternative = Path.Combine(directory, "replacement.json");
         if (phase == "save")
         {
-            using var first = new CarryBench(Guid.NewGuid(), Guid.NewGuid());
+            using var first = new CarryBench(Guid.NewGuid(), Guid.NewGuid(), admissions: true);
             first.Pause();
             first.Save(held);
             Debug.Log("BENCH native water delivery paused with one reservation");
@@ -227,6 +232,7 @@ internal sealed class CarryBench : IDisposable
 
     public void Dispose()
     {
+        emergency.DeleteEntity();
         UnityEngine.Object.DestroyImmediate(actor);
         UnityEngine.Object.DestroyImmediate(depot);
     }

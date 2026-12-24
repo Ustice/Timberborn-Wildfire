@@ -29,7 +29,7 @@ The change preserves every existing physical `.position` read, installed-path pr
 
 ## Executed regression and remaining live boundary
 
-`NativeExecutorTransformTests` runs each actual production constructor and Awake against the installed native ComponentCache/TypeIndexMap/GetComponent/Transform getters and actual native path-event subscription. Its supplied cache has a reference sentinel in the native CachedTransform field and no Transform decorator in the component list. Both getter results are checked, then the actual executor field must retain the native cached reference.
+`NativeExecutorTransformTests` runs each actual production constructor and Awake against the installed native ComponentCache/TypeIndexMap/GetComponent/Transform getters and actual native path-event subscription. Its supplied cache has a reference sentinel in the native CachedTransform field and no Transform decorator in the component list. Both getter results are checked, then the executor or its movement driver must retain the native cached reference. The carrying case enables admissions only on its fixture so Awake binds `CarryEmergencyWalk`. `CarryEmergencyPathTests` also checks the default path and the guard restored by a saved emergency with admissions off.
 
 All four cases failed before the fix: Awake stored null despite the populated native Transform property. They passed afterward; the combined focused native Transform and existing FireSafety suite passed 17 tests. The fixture does not call sentinel `.position`, fake Unity liveness or claim a rendered GameObject. It proves the exact reference-binding contract; real engine coordinates and successful travel remain controller acceptance tests.
 
