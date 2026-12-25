@@ -1,3 +1,4 @@
+using Timberborn.Common;
 using Timberborn.Cutting;
 using Timberborn.EntitySystem;
 using Timberborn.Gathering;
@@ -94,7 +95,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var inventory = binding.Inventory;
             // Dormant empty harvest stacks remain declarations, without material.
             if (binding.Declaration.Role == TimberbornNativeInventoryRole.GoodStack && !inventory.Enabled &&
-                EmptyStock(inventory)) continue;
+                HasStockCount(inventory.Stock, 0)) continue;
             if (materialIndex == saved.Count || saved[materialIndex].Declaration != binding.Declaration ||
                 !SameInventoryStockReading(saved[materialIndex], inventory)) return false;
             materialIndex++;
@@ -102,30 +103,35 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return materialIndex == saved.Count;
     }
 
-    private static bool EmptyStock(Inventory inventory)
+    private static bool HasStockCount(ReadOnlyList<GoodAmount> current, int expected)
     {
-        foreach (var good in inventory.Stock)
-            if (good.Amount != 0 || string.IsNullOrWhiteSpace(good.GoodId)) return false;
-        return true;
+        int count = 0;
+        foreach (var good in current)
+        {
+            if (string.IsNullOrWhiteSpace(good.GoodId) || good.Amount < 0) return false;
+            if (good.Amount > 0 && ++count > expected) return false;
+        }
+        return count == expected;
     }
 
     private static bool SameInventoryStockReading(TimberbornInventoryMaterial saved, Inventory inventory)
     {
         if (saved.Enabled != inventory.Enabled) return false;
-        // Most native stores have zero or one good. A second nonzero row
-        // must fail even when it repeats the same resource and amount.
         var stock = saved.Stock;
-        var seen = stock.Count > 1 ? new HashSet<string>(StringComparer.Ordinal) : null;
-        int count = 0;
-        foreach (var good in inventory.Stock)
-        {
-            if (string.IsNullOrWhiteSpace(good.GoodId) || good.Amount < 0) return false;
-            if (good.Amount == 0) continue;
-            if (++count > stock.Count || seen is not null && !seen.Add(good.GoodId)) return false;
-            int i = 0;
-            while (i < stock.Count && stock[i].ResourceId != good.GoodId) i++;
-            if (i == stock.Count || stock[i].Amount != good.Amount) return false;
-        }
-        return count == stock.Count;
+        var current = inventory.Stock;
+        if (!HasStockCount(current, stock.Count)) return false;
+
+        // Capture guarantees distinct, positive goods. If every one is
+        // present, the equal row count leaves no room for duplicates.
+        for (int i = 0; i < stock.Count; i++)
+            if (!ContainsStock(current, stock[i])) return false;
+        return true;
+    }
+
+    private static bool ContainsStock(ReadOnlyList<GoodAmount> current, TimberbornStoredGoodStack expected)
+    {
+        foreach (var good in current)
+            if (good.GoodId == expected.ResourceId && good.Amount == expected.Amount) return true;
+        return false;
     }
 }

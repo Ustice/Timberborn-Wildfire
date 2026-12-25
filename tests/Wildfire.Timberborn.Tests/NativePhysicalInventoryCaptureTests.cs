@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Wildfire.Timberborn.Mapping;
@@ -85,6 +86,72 @@ public sealed class NativePhysicalInventoryCaptureTests
         Assert.Equal(0, f.Native.Consumption);
     }
 
+    [Fact]
+    public void MixedStockMatchesByGoodEvenWhenNativeUpdatesChangeTheOrder()
+    {
+        using var f = new Fixture();
+        var storage = NativeInventoryRoleFixture.GetField(f.Native.Inventory, "_storage");
+        object Amount(string id, int n) => Activator.CreateInstance(f.Native.Stock.Amount.GetType(), id, n)!;
+        object Add(string id, int n)
+        {
+            var amount = Amount(id, n);
+            f.Native.Call(storage, "Add", amount);
+            return amount;
+        }
+
+        var log = Add("Log", 2);
+        var plank = Add("Plank", 2);
+        var saved = f.CaptureRaw(f.Discover())[1];
+        bool Matches() => f.SameStock(saved, f.Native.Inventory);
+        Assert.True(Matches());
+        var extra = Add("Log", 1);
+        Assert.False(Matches());
+        f.Native.Call(storage, "Subtract", extra); // Registry now lists Plank before Log.
+        Assert.True(Matches());
+
+        // Deliberately malformed native rows, including two equal entries
+        // in place of a missing good. Comparing row counts alone misses it.
+        var rows = (IList)NativeInventoryRoleFixture.GetField(storage, "_registry");
+        Assert.Equal(plank, rows[0]);
+        rows[0] = log;
+        Assert.False(Matches());
+        rows[0] = Amount("plank", 2);
+        Assert.False(Matches());
+        rows[0] = plank;
+        rows.Add(Amount("Plank", 0));
+        Assert.True(Matches());
+        rows[2] = Amount(" ", 0);
+        Assert.False(Matches());
+        rows[2] = Amount("Water", -1);
+        Assert.False(Matches());
+        rows[2] = log;
+        Assert.False(Matches());
+        rows.Clear();
+        Assert.False(Matches());
+    }
+
+    [Fact]
+    public void CheckingMixedStockDoesNotAllocatePerInventory()
+    {
+        using var f = new Fixture();
+        var storage = NativeInventoryRoleFixture.GetField(f.Native.Inventory, "_storage");
+        foreach (string good in new[] { "Log", "Plank", "MetalBlock" })
+            f.Native.Call(storage, "Add", Activator.CreateInstance(f.Native.Stock.Amount.GetType(), good, 2));
+        var saved = f.CaptureRaw(f.Discover())[1];
+        var matches = f.BindStockCheck(saved, f.Native.Inventory);
+        Assert.True(matches());
+
+        // The day 452 colony had 218 mixed inventories on block objects.
+        // Keep reflection, setup and assertions out of the measured loop.
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        int accepted = 0;
+        for (int i = 0; i < 218; i++)
+            if (matches()) accepted++;
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.Equal(218, accepted);
+        Assert.True(allocated < 4096, $"Allocated {allocated} bytes checking mixed stock.");
+    }
+
     private sealed class Fixture : IDisposable
     {
         internal readonly NativeInventoryRoleFixture Native = new(input: true);
@@ -121,8 +188,10 @@ public sealed class NativePhysicalInventoryCaptureTests
         }
         internal object[] CaptureRaw(object bindings) => ((IEnumerable)_provider.GetMethod("CaptureInventories",
             BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [bindings])!).Cast<object>().ToArray();
-        internal bool SameStock(object saved, object inventory) => (bool)_provider.GetMethod("SameInventoryStockReading",
-            BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [saved, inventory])!;
+        private MethodInfo StockCheck => _provider.GetMethod("SameInventoryStockReading", BindingFlags.Static | BindingFlags.NonPublic)!;
+        internal bool SameStock(object saved, object inventory) => (bool)StockCheck.Invoke(null, [saved, inventory])!;
+        internal Func<bool> BindStockCheck(object saved, object inventory) => Expression.Lambda<Func<bool>>(
+            Expression.Call(StockCheck, Expression.Constant(saved), Expression.Constant(inventory))).Compile();
         internal TimberbornInventoryMaterial[] Capture(object bindings) => CaptureRaw(bindings).Select(value =>
         {
             var declaration = Native.Property(value, "Declaration")!;

@@ -840,6 +840,28 @@ before the smaller map change. The next test should measure whether
 moving work out of the scheduled callback reduces slow frames across
 the entire interval, including the frames that receive that work.
 
+## Checking mixed inventory stock
+
+The [stock comparison](../../../tests/Wildfire.Timberborn.Tests/NativePhysicalInventoryCaptureTests.cs)
+used to allocate a set for every inventory with multiple goods. Paid
+construction accounted for 189 of the 218 mixed inventories in the day
+452 opening. A standalone Mono probe rebuilt the positive rows of each
+nonempty block inventory in a Timberborn `GoodRegistry`, preserving
+native order. It compared unchanged stock once per inventory using
+the installed managed assemblies and Release builds before and after
+removing the set (parent `06d96898`).
+
+| Opening | Inventories | Mixed | Median time per pass | Managed bytes per pass |
+| --- | ---: | ---: | ---: | ---: |
+| Folktails day 452 | 549 | 218 | 0.136 → 0.093 ms | 42,272 → 0 |
+| Dense Iron Teeth | 7,023 | 1,609 | 1.284 → 0.889 ms | 309,344 → 0 |
+
+Each value is the median of four process medians per build, with
+interleaved builds, 100 warmup passes and 500 measured passes per
+process. Only the equality check ran inside the measurement. These
+counts include inventories that live projection may skip. The probe
+cannot establish a frame rate change or explain the periodic stutter.
+
 ## Memory used by intermittent contamination
 
 A separate .NET 10 test measured managed bytes allocated per water
