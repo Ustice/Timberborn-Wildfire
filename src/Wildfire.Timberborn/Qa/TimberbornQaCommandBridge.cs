@@ -59,33 +59,6 @@ public sealed partial class TimberbornQaCommandBridge
             .ToArray());
     }
 
-    private void RegisterSimulatorChanges(QaCommandHandlers handlers)
-    {
-        if (handlers.Delta is { } delta && delta != NullTimberbornQaDeltaStimulus.Instance)
-            RegisterChange(QaDeltaStimulusCommand, arg => ExecuteQaDeltaStimulus(delta, arg),
-                TimberbornQaFieldTargetSelectors.IsKnown);
-        if (handlers.Burnout is { } burnout && burnout != NullTimberbornQaBuildingBurnoutStimulus.Instance)
-            RegisterChange(QaBuildingBurnoutStimulusCommand, _ => ExecuteQaBuildingBurnoutStimulus(burnout));
-        if (handlers.Suppression is { } suppression && suppression != NullTimberbornQaWaterSuppressionStimulus.Instance)
-            RegisterChange(QaWaterSuppressionStimulusCommand, arg => ExecuteQaWaterSuppressionStimulus(suppression, arg),
-                QaImportedTargets.SupportsWaterSuppression);
-        if (handlers.AshWater is { } ashWater && ashWater != NullTimberbornQaAshWaterStimulus.Instance)
-            RegisterChange(QaAshWaterStimulusCommand, arg => ExecuteQaAshWaterStimulus(ashWater, arg),
-                TimberbornQaAshWaterStimulusTargets.IsKnownTarget);
-        if (handlers.Duration is { } duration && duration != NullTimberbornQaBurnDurationStimulus.Instance)
-            RegisterChange(QaBurnDurationStimulusCommand, arg => ExecuteQaBurnDurationStimulus(duration, arg),
-                TimberbornQaBurnDurationStimulusTargets.IsKnownTarget);
-        if (handlers.Preset is { } preset && preset != NullTimberbornQaFireSimParameterPresetSelector.Instance)
-            RegisterChange(QaFirePresetCommand, arg => ExecuteQaFirePreset(preset, arg),
-                name => TimberbornFireSimParameterPresets.TryGet(name, out _));
-
-        // These two handlers supply their own help for an unknown name.
-        if (handlers.Inventory is { } inventory && inventory != NullTimberbornQaInventoryAdjuster.Instance)
-            RegisterChange(QaAdjustInventoryCommand, arg => ExecuteQaAdjustInventory(inventory, arg), _ => true);
-        if (handlers.StoredMaterial is { } storedMaterial && storedMaterial != NullTimberbornQaStoredMaterialStimulus.Instance)
-            RegisterChange(QaStoredMaterialStimulusCommand, arg => ExecuteQaStoredMaterialStimulus(storedMaterial, arg), _ => true);
-    }
-
     private readonly record struct Request(string Name, string Text, bool HasArguments, string? Argument)
     {
         internal static Request Parse(string text)
@@ -114,11 +87,6 @@ public sealed partial class TimberbornQaCommandBridge
 
     private void Register(string name, Func<Request, TimberbornQaCommandResult> run, bool advertised = true) =>
         AddRoute(name, new Route(run, advertised, ChangesSimulator: false, null));
-
-    private void RegisterChange(string name, Func<string?, TimberbornQaCommandResult> run,
-        Func<string, bool>? acceptsArgument = null) =>
-        AddRoute(name, new Route(request => run(request.Argument),
-            Advertised: true, ChangesSimulator: true, acceptsArgument));
 
     public TimberbornQaCommandResult Execute(string? commandText)
     {

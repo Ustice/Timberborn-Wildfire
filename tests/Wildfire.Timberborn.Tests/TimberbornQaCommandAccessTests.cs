@@ -88,6 +88,41 @@ public sealed partial class TimberbornQaCommandBridgeTests(Xunit.Abstractions.IT
     }
 
     [Theory]
+    [InlineData("qa-ash-water-stimulus", "target: clean or tainted")]
+    [InlineData("qa-burn-duration-stimulus", "target: low, medium, or high")]
+    [InlineData("qa-fire-preset", "preset: default, natural-ignition-test, slow-reactable, harsh, wildfire, conservative, high-threshold-high-bonus")]
+    [InlineData("QA-ADJUST-INVENTORY unknown", "profile: stored-materials, persistence-matrix, all-consequences")]
+    [InlineData("qa-stored-material-stimulus unknown", "target: explosive, contaminated, all")]
+    public void UsageRepliesFollowPreflightAndKeepTheRegisteredCommandName(string input, string expected)
+    {
+        var state = new RecordingStateProvider(TimberbornQaCommandState.Placeholder);
+        var log = new RecordingLogSink();
+        var handlers = new QaCommandHandlers
+        {
+            AshWater = new RecordingAshWaterStimulus(default!),
+            Duration = new RecordingBurnDurationStimulus(default!),
+            Preset = new RecordingFireSimParameterPresetSelector(),
+            Inventory = new RecordingInventoryAdjuster(default!),
+            StoredMaterial = new RecordingStoredMaterialStimulus(default!),
+        };
+        var bridge = new TimberbornQaCommandBridge(state, log, TimberbornQaCommandAccess.Development, handlers);
+        var result = bridge.Execute(input);
+
+        string name = input.Split(' ')[0].ToLowerInvariant();
+        Assert.False(result.Success);
+        Assert.Equal(name, result.Command);
+        Assert.Equal($"Command '{name}' requires one {expected}.", result.Message);
+        Assert.Equal(2, state.CallCount);
+        Assert.Contains(result.ResultToken, log.InfoMessages);
+        Assert.Empty(log.WarningMessages);
+
+        var disabled = new RecordingStateProvider(TimberbornQaCommandState.Placeholder with { WildfireEnabled = false });
+        bridge = new TimberbornQaCommandBridge(disabled, log, TimberbornQaCommandAccess.Development, handlers);
+        Assert.Equal("wildfire_disabled", bridge.Execute(input).Message);
+        Assert.Equal(1, disabled.CallCount);
+    }
+
+    [Theory]
     [InlineData("help")]
     [InlineData("status")]
     [InlineData("qa-readiness")]
