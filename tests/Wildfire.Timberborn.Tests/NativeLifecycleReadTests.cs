@@ -82,14 +82,15 @@ public sealed class NativeLifecycleReadTests
         else Assert.Throws<InvalidOperationException>(Verify);
     }
 
-    private static object ReadLifecycle(object provider) =>
+    private static object ReadLifecycle(object provider, params Guid[] history) =>
         provider.GetType().GetMethod("ReadLifecycleDuringScope", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(provider, [new FireGrid(1, 1, 6), Array.Empty<Guid>(), null])!;
+            .Invoke(provider, [new FireGrid(1, 1, 6), history, null])!;
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void RejectedMembershipChangeRequiresFreshCaptureBeforeReuse(bool useShortCheck)
+    [InlineData("full")]
+    [InlineData("short")]
+    [InlineData("historical-owner")]
+    public void RejectedNativeReadRequiresFreshCaptureBeforeReuse(string check)
     {
         var environment = new NativeEnvironmentFixture();
         var native = NativeEnvironmentFixture.Context;
@@ -101,7 +102,8 @@ public sealed class NativeLifecycleReadTests
         const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
         var dispatch = guard.GetType().GetMethod("ExcludeSavesDuringDispatch", members)!;
         var read = guard.GetType().GetMethod("CaptureDuringDispatch", members)!.MakeGenericMethod(typeof(object));
-        object Observe() => ReadLifecycle(provider);
+        var retired = Guid.NewGuid();
+        object Observe() => ReadLifecycle(provider, retired);
         Action? Short(object state) => (Action?)state.GetType().GetProperty("FinishPurePlan", members)!.GetValue(state);
         Action? escaped = null;
         Action run = () =>
@@ -126,18 +128,17 @@ public sealed class NativeLifecycleReadTests
             Func<object> later = () => Assert.Throws<InvalidOperationException>(escaped!);
             read.Invoke(guard, [later]);
 
-            // Reject a late membership change even after two successful reads.
+            // Reject a late change even after two successful reads.
             // Restoring the exact same list must not revive the rejected capture.
             Func<object> changed = () =>
             {
                 var state = Observe();
-                var finish = useShortCheck ? Short(state)
+                var finish = check == "short" ? Short(state)
                     : (Action?)state.GetType().GetProperty("ValidateUnchanged")!.GetValue(state);
                 Assert.NotNull(finish);
-                var entities = (IList)registry.GetType().GetField("_entitiesInInstantiationOrder", members)!.GetValue(registry)!;
-                entities.Add(null);
+                var revert = check == "historical-owner" ? RestoreHistoricalOwner(registry, retired) : AppendMember(registry);
                 try { Assert.Throws<InvalidOperationException>(finish); }
-                finally { entities.RemoveAt(entities.Count - 1); }
+                finally { revert(); }
                 return state;
             };
             read.Invoke(guard, [changed]);
@@ -148,6 +149,27 @@ public sealed class NativeLifecycleReadTests
         Assert.Throws<InvalidOperationException>(escaped!);
         Assert.Null(Short(guard.GetType().GetMethod("CaptureAtRest")!.MakeGenericMethod(typeof(object))
             .Invoke(guard, [(Func<object>)Observe])!));
+    }
+
+    private static Action AppendMember(object registry)
+    {
+        const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        var entities = (IList)registry.GetType().GetField("_entitiesInInstantiationOrder", fields)!.GetValue(registry)!;
+        entities.Add(null);
+        return () => entities.RemoveAt(entities.Count - 1);
+    }
+
+    // Membership stays fixed. Only the final lifecycle reread can see
+    // that an absent historical owner has reappeared in the ID index.
+    private static Action RestoreHistoricalOwner(object registry, Guid retired)
+    {
+        const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        var entries = (IDictionary)registry.GetType().GetField("_entities", fields)!.GetValue(registry)!;
+        var type = registry.GetType().Assembly.GetType("Timberborn.EntitySystem.EntityComponent")!;
+        var entity = System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(type);
+        type.GetField("<EntityId>k__BackingField", fields)!.SetValue(entity, retired);
+        entries.Add(retired, entity);
+        return () => entries.Remove(retired);
     }
 
     [Theory]

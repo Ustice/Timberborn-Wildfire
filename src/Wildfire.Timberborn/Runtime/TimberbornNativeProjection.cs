@@ -70,42 +70,82 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         trace?.EndCapture(current, prefix, captured, refreshed);
         // Only admitted owners can authorize the short final check. Reading
         // an excluded remnant (even twice) says nothing about those owners.
-        bool mixed = established && captured is { Reusable: true, MatchedCount: > 0 };
+        var match = captured switch
+        {
+            null => ProjectionMatch.Reused,
+            { Reusable: true, MatchedCount: > 0 } when established => ProjectionMatch.Mixed,
+            _ => ProjectionMatch.None
+        };
 #if WILDFIRE_VERIFY_PROJECTION
-        if ((reused || mixed || prefix?.Retained > 0) && !world.SameReadings(CaptureBodies(grid, historicalIds.ToArray()).Project(environment).World))
+        if ((match != ProjectionMatch.None || prefix?.Retained > 0) && !world.SameReadings(CaptureBodies(grid, historicalIds.ToArray()).Project(environment).World))
             throw new InvalidOperationException("Reused native projection differs from a full capture.");
 #endif
-        return new(world, () => Finish(false), reused || mixed ? () => Finish(true) : null,
-            current.Bodies, mixed, mixed ? prefix : null, reused ? prefix?.Pairing : null);
-
-        void Finish(bool pure)
-        {
-            trace?.BeginVerification();
-            bool audit = !pure;
-#if WILDFIRE_VERIFY_PROJECTION
-            audit = true;
-#endif
-            if (pure) _environment.VerifyCachedTerrain(environment);
-            if (audit) _environment.RequireUnchanged(environment);
-            _environment.ReleaseRead(environment);
-            trace?.EndTerrainCheck();
-            int confirmed = 0;
-            if (pure && !(mixed ? VerifyMixedCapture(current, prefix, out confirmed) : SameMembers(current)))
-                throw new InvalidOperationException("Native membership or body facts changed during material planning.");
-            if (audit && !AuditProjection(current))
-                throw new InvalidOperationException("Full native audit failed after material planning.");
-#if WILDFIRE_STREAM_PLANTS
-            if (current.Reusable && observeLifecycle && _guard is NativeResourceCoordinator { DispatchCapture: not null })
-                _stream.Accept(current.Bodies);
-            else _stream.Dispose();
-#endif
-            if (current.Reusable) _lastProjection = current;
-            trace?.Publish(pure, mixed, audit, confirmed);
-        }
+        return new(world, current, match, prefix, trace);
     }
 
-    private sealed record NativeWorldRead(TimberbornInitialWorldCapture World, Action ValidateUnchanged, Action? FinishMatched,
-        BodyCheck[] Bodies, bool Mixed, CheckedBodies? Walk, PlantReadToken? Pairing);
+    private enum ProjectionMatch { None, Mixed, Reused }
+
+    private sealed record NativeWorldRead(TimberbornInitialWorldCapture World, NativeProjection Projection,
+        ProjectionMatch Match, CheckedBodies? Walk, NativeCaptureTrace? Trace)
+    {
+        internal bool CanFinishPurePlan => Match != ProjectionMatch.None;
+        internal bool Mixed => Match == ProjectionMatch.Mixed;
+        internal PlantReadToken? Pairing => Match == ProjectionMatch.Reused ? Walk?.Pairing : null;
+    }
+
+    // A read is reusable only after every check succeeds. Historical owners
+    // can change even when the current member list and all bodies still match.
+    private void FinishRead(NativeWorldRead read, TimberbornOwnedLifecycleObservation? lifecycle, bool pure)
+    {
+        bool audit = !pure;
+#if WILDFIRE_VERIFY_PROJECTION
+        audit = true;
+#endif
+        ValidateWorld(read, pure, audit);
+        if (lifecycle is not null)
+        {
+            if (audit)
+            {
+                var liveness = new TimberbornOwnedBodyLiveness(_entities);
+                lifecycle.RequireLifecycleUnchanged(ReadRetainedState, liveness.ObservePresence);
+            }
+            _environment.RequireSettled(read.World.Grid);
+        }
+
+        var current = read.Projection;
+#if WILDFIRE_STREAM_PLANTS
+        if (current.Reusable && lifecycle is not null && _guard is NativeResourceCoordinator { DispatchCapture: not null })
+            _stream.Accept(current.Bodies);
+        else _stream.Dispose();
+#endif
+        if (current.Reusable) _lastProjection = current;
+    }
+
+    private void ValidateWorld(NativeWorldRead read, bool pure, bool audit)
+    {
+        var environment = read.World.Environment;
+        var current = read.Projection;
+        read.Trace?.BeginVerification();
+        if (pure) _environment.VerifyCachedTerrain(environment);
+        if (audit) _environment.RequireUnchanged(environment);
+        _environment.ReleaseRead(environment);
+        read.Trace?.EndTerrainCheck();
+
+        int confirmed = 0;
+        if (pure)
+        {
+            bool unchanged = read.Match switch
+            {
+                ProjectionMatch.Reused => SameMembers(current),
+                ProjectionMatch.Mixed => VerifyMixedCapture(current, read.Walk, out confirmed),
+                _ => false
+            };
+            if (!unchanged) throw new InvalidOperationException("Native membership or body facts changed during material planning.");
+        }
+        if (audit && !AuditProjection(current))
+            throw new InvalidOperationException("Full native audit failed after material planning.");
+        read.Trace?.Publish(pure, read.Mixed, audit, confirmed);
+    }
 
     private sealed record NativeProjection(TimberbornInitialWorldCapture World, NativeListSnapshot<EntityComponent> Entities,
         NativeAdmissionHistory History, List<Func<bool>> Checks, BodyCheck[] Bodies, int[] ReadOrder, bool Reusable)

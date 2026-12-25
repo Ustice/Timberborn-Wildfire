@@ -42,7 +42,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private TimberbornInitialWorldCapture CaptureWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
     {
         var read = ReadWorldDuringScope(grid, historicalIds, observeLifecycle: false);
-        read.ValidateUnchanged();
+        FinishRead(read, lifecycle: null, pure: false);
         return read.World;
     }
 

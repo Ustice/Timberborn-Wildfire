@@ -30,36 +30,23 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         _changes.Sample(_entities);
 #endif
         var read = ReadWorldDuringScope(grid, historicalIds, observeLifecycle: true, preview);
-        var validated = read.FinishMatched is not null && _guard is NativeResourceCoordinator { DispatchCapture: not null }
+        var validated = read.CanFinishPurePlan && _guard is NativeResourceCoordinator { DispatchCapture: not null }
             ? read : null;
         var observation = ObserveLifecycle(read.World, historicalIds, validated);
 #if WILDFIRE_OBSERVE_CHANGES
-        _changes.Compare(read.Bodies, observation.Current.States);
+        _changes.Compare(read.Projection.Bodies, observation.Current.States);
 #endif
-        var result = new TimberbornOwnedLifecycleRead(observation, () =>
+        Action? finish = null;
+        if (read.CanFinishPurePlan && _guard is NativeResourceCoordinator { DispatchCapture: { } scope } resources)
         {
-            read.ValidateUnchanged();
-            CheckLifecycle();
-        });
-        if (_guard is not NativeResourceCoordinator resources || resources.DispatchCapture is not { } scope ||
-            read.FinishMatched is not { } finish) return result;
-        return result with { FinishPurePlan = () =>
-        {
-            if (!ReferenceEquals(scope, resources.DispatchCapture))
-                throw new InvalidOperationException("Native dispatch capture ended.");
-            finish();
-#if WILDFIRE_VERIFY_PROJECTION
-            CheckLifecycle();
-#endif
-            _environment.RequireSettled(grid);
-        } };
-
-        void CheckLifecycle()
-        {
-            var liveness = new TimberbornOwnedBodyLiveness(_entities);
-            observation.RequireLifecycleUnchanged(ReadRetainedState, liveness.ObservePresence);
-            _environment.RequireSettled(grid);
+            finish = () =>
+            {
+                if (!ReferenceEquals(scope, resources.DispatchCapture))
+                    throw new InvalidOperationException("Native dispatch capture ended.");
+                FinishRead(read, observation, pure: true);
+            };
         }
+        return new(observation, () => FinishRead(read, observation, pure: false)) { FinishPurePlan = finish };
     }
 
     private TimberbornOwnedLifecycleObservation ObserveLifecycle(TimberbornInitialWorldCapture world,
@@ -76,7 +63,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             // Both sets are sorted by the native identity. A changed member
             // list can still contain plants verified against all prior facts.
             int slot = index++;
-            var check = validated!.Bodies[slot];
+            var check = validated!.Projection.Bodies[slot];
             if (!ReferenceEquals(check.Facts.Body, body))
                 throw new InvalidOperationException("Native body checks are out of order.");
             // A shifted or newly admitted body can match cached facts without
