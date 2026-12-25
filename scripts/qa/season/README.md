@@ -1652,6 +1652,13 @@ the unit before attempting a paused save. Use the successful recovery
 or removal trial for `pile`. Confirm the pile identity, grade and count
 survive and all field ash remains unchanged. Keep every archive private.
 
+At each carrying checkpoint, verify the same gatherer is running the
+return job with the original cell, target and contamination value. The
+unit must be uncountable. A booked destination needs exactly one fixed,
+non-consuming capacity reservation and no stock reservation. Check that
+the reservation disappears on demolition and on reload of a withdrawn
+warehouse filter.
+
 For a contaminated load, use the day 217 cleanup archive with carrying
 save hash `def773d90512`. Use that archive for each of these trials.
 

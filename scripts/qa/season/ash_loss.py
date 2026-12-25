@@ -1,6 +1,7 @@
 """Follow one native ash unit after its reserved flag disappears."""
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 from ash import same_ash
@@ -9,20 +10,75 @@ from check import Reading, check_archive, check_player, digest, require
 from deck import at, world
 
 
-def check_warehouse(rows, store_id, worker, expected, allowed):
-    store = rows[store_id]["Components"]
-    require(store["SingleGoodAllower"]["AllowedGood"] == allowed, "Wrong warehouse filter")
-    seat = rows[worker]["Components"]["GoodReserver"]["CapacityReservation"]
-    require(seat["Inventory"] == store_id + ":Stockpile" and
-            seat["GoodAmount"] == {"Good": expected, "Amount": 1}, "Expected one reservation at the warehouse")
+@dataclass(frozen=True)
+class AshTrip:
+    worker: str
+    source_job: dict
+
+    @property
+    def good(self):
+        return "ContaminatedAsh" if self.source_job.get("AshContamination", 0) else "FertileAsh"
+
+    def check(self, rows, inventory):
+        components = rows[self.worker]["Components"]
+        manager = components.get("BehaviorManager", {})
+        require(manager.get("RunningBehavior") == self.worker + ":AshHarvestBehavior" and
+                manager.get("RunningExecutorId") == "AshHarvestExecutor" and
+                manager.get("ReturnToBehavior") is False, "Gatherer lost control of the return walk")
+        # The walk timer advances and a demolished workplace reference can disappear.
+        job = components.get("Wildfire.AshHarvestExecutor", {})
+        require(all(job.get(key) == self.source_job[key] for key in ("Phase", "Cell", "Target")) and
+                job.get("AshContamination", 0) == self.source_job.get("AshContamination", 0),
+                "Changed harvest trip")
+        unit = {"Good": self.good, "Amount": 1}
+        cargo = components.get("GoodCarrier", {}).get("CarriedGood")
+        require(cargo == {"GoodAmount": unit, "Type": "Uncountable"}, "Wrong native ash cargo")
+        if inventory is None:
+            require("GoodReserver" not in components, "Kept invalid reservation")
+            return
+        reservation = {"CapacityReservation": {
+            "Inventory": inventory, "GoodAmount": unit, "FixedAmount": True, "ConsumeGood": False,
+        }}
+        require(components.get("GoodReserver") == reservation, "Wrong ash reservation")
+
+    def check_warehouse(self, rows, store_id, allowed):
+        store = rows[store_id]["Components"]
+        require(store["SingleGoodAllower"]["AllowedGood"] == allowed, "Wrong warehouse filter")
+        self.check(rows, store_id + ":Stockpile")
 
 
-def check_withdrawal(folder, start, before, store_id, worker, expected, log):
+def check_opening(before, restored, mode):
+    worker, = [k for k, e in before.items() if "Wildfire.AshHarvestExecutor" in e["Components"]]
+    job = before[worker]["Components"]["Wildfire.AshHarvestExecutor"]
+    trip = AshTrip(worker, job)
+    require(job["Phase"] == (5 if mode == "reload" else 4), "Expected a returning gatherer")
+    require(stock(before) == [(worker, "BeaverAdult", "GoodCarrier", trip.good, 1)], "Wrong initial cargo")
+    # A same-frame demolition save can still name the vanished flag.
+    # Native reference loading drops just that obsolete identity.
+    loaded_job = job.copy()
+    if mode == "immediate" and "Workplace" in job:
+        require(job["Workplace"] not in before, "Destination still exists")
+        del loaded_job["Workplace"]
+    require(loaded_job == restored[worker]["Components"]["Wildfire.AshHarvestExecutor"], "Changed harvest state")
+    source_worker, loaded_worker = before[worker]["Components"], restored[worker]["Components"]
+    require(source_worker["GoodCarrier"] == loaded_worker["GoodCarrier"], "Changed native hands")
+    if mode == "resume":
+        store = at(before, "MediumWarehouse.IronTeeth", 61, 69, 16)
+        trip.check_warehouse(before, store["Id"], "Kohlrabi")
+        trip.check(restored, None)
+    else:
+        inventory = None if mode in ("immediate", "reload") else job["Workplace"] + ":Wildfire.FertileAshOutput"
+        trip.check(before, inventory)
+        trip.check(restored, inventory)
+    return trip
+
+
+def check_withdrawal(folder, start, before, store_id, trip, log):
     require("ASH filter reserved=True limit=0" in log, "Did not reproduce stale reservation")
-    for step, allowed in (("rerouted", expected), ("withdrawn", "Kohlrabi")):
+    for step, allowed in (("rerouted", trip.good), ("withdrawn", "Kohlrabi")):
         file = folder/(step + ".timber")
         rows = world(file)[1]
-        check_warehouse(rows, store_id, worker, expected, allowed)
+        trip.check_warehouse(rows, store_id, allowed)
         require(same_ash(start, Reading(file, 128)) and stock(rows) == stock(before), "Filter changed ash")
 
 
@@ -45,25 +101,8 @@ def audit(folder, source):
         print("Pile and one", good, "survived reload")
         return
 
-    worker, = [k for k, e in before.items() if "Wildfire.AshHarvestExecutor" in e["Components"]]
-    job = before[worker]["Components"]["Wildfire.AshHarvestExecutor"]
-    expected = "ContaminatedAsh" if job.get("AshContamination", 0) else "FertileAsh"
-    require(stock(before) == [(worker, "BeaverAdult", "GoodCarrier", expected, 1)], "Wrong initial cargo")
-    # A same-frame demolition save can still name the vanished flag.
-    # Native reference loading drops just that obsolete identity.
-    loaded_job = job.copy()
-    if mode == "immediate" and "Workplace" in job:
-        require(job["Workplace"] not in before, "Destination still exists")
-        del loaded_job["Workplace"]
-    require(loaded_job == restored[worker]["Components"]["Wildfire.AshHarvestExecutor"], "Changed harvest state")
-    source_worker, loaded_worker = before[worker]["Components"], restored[worker]["Components"]
-    require(source_worker["GoodCarrier"] == loaded_worker["GoodCarrier"], "Changed native hands")
-    if mode == "resume":
-        store = at(before, "MediumWarehouse.IronTeeth", 61, 69, 16)
-        check_warehouse(before, store["Id"], worker, expected, "Kohlrabi")
-        require("GoodReserver" not in loaded_worker, "Kept invalid reservation")
-    else:
-        require(source_worker.get("GoodReserver") == loaded_worker.get("GoodReserver"), "Changed reservation")
+    trip = check_opening(before, restored, mode)
+    worker, expected = trip.worker, trip.good
     file = folder/"after.timber"
     final = world(file)[1]
     settled = final[worker]["Components"]
@@ -75,6 +114,7 @@ def audit(folder, source):
         flag = at(before, "GathererFlag.IronTeeth", 59, 65, 16)
         deleted = folder/"deleted.timber"
         rows = world(deleted)[1]
+        trip.check(rows, None)
         snap = Reading(deleted, 128)
         require(flag["Id"] not in rows and flag["Id"] not in final, "Flag still present")
         require((snap.tick, snap.time) == (start.tick, start.time) and same_ash(start, snap) and
@@ -89,7 +129,7 @@ def audit(folder, source):
         goods = opened.get("Inventory:Stockpile", {}).get("Storage", {}).get("Goods", [])
         require(goods == (food if mode == "blocked" else []), "Unexpected warehouse contents")
         if mode == "withdraw":
-            check_withdrawal(folder, start, before, store["Id"], worker, expected, log)
+            check_withdrawal(folder, start, before, store["Id"], trip, log)
     if mode == "keep":
         flag = at(before, "GathererFlag.IronTeeth", 59, 65, 16)
         require(target == flag["Id"] and kind == "Inventory:Wildfire.FertileAshOutput", "Missed ordinary delivery")
@@ -101,7 +141,7 @@ def audit(folder, source):
         for name, receiver in (("first", first), ("alternate", target)):
             path = folder / (name + ".timber")
             stage = world(path)[1]
-            check_warehouse(stage, receiver, worker, expected, expected)
+            trip.check_warehouse(stage, receiver, expected)
             require(stock(stage) == stock(before) and same_ash(start, Reading(path, 128)),
                     "Changing destination changed the cargo or field ash")
     elif mode == "redirect":
@@ -109,8 +149,7 @@ def audit(folder, source):
     else:
         require(template == "RecoveredGoodStack" and kind == "Inventory:GoodStack", "Missing pile")
         if mode in ("reload", "immediate"):
-            require(job["Phase"] == (5 if mode == "reload" else 4) and
-                    "Emptying hands due to failed reservation." in log, "Expected a stranded native carrier")
+            require("Emptying hands due to failed reservation." in log, "Expected a stranded native carrier")
     print(mode, "verified. One", good, "at", template, "and no change to field ash.")
 
 
