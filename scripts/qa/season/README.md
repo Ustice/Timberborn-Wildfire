@@ -1849,16 +1849,19 @@ totals within each run. The third pulse may arrive in different weather.
 
 To test heat without injecting more smoke, run `mist.ts <reload-trial> hold`
 and `mist.ts <reload-trial> refill` from that same `reserve` → `reload` chain.
-One keeps all three water in the tower. The other lets the operator spend
-them. Use `mist.py compare` with the two trial directories. The comparison
-checks source, package, weather and the first 18 updates on the six tiles.
+The protected tower must stay staffed through all 19 readings and keep
+all three water. The other lets the operator spend them. Run
+`mist.py compare` with the two trial directories. The comparison checks
+source, package, weather and the first 18 updates on the six tiles.
 It reports peak heat, updates at or above the spray threshold, and the
 sum of heat and wetness across the foot and head cells.
 
 Run `mist.ts <refill-trial> carry` to reload the operator in transit with
 four water. The observer raises the reserve after pickup and lowers it
-after another heat pulse. The audit checks the actual worker and native
-reservation in the saves. It follows each spray’s six droplet counters,
+after another heat pulse. At pickup and reload the operator must be
+outside with only a fixed delivery of four water booked to the tower.
+The held, full and spray checkpoints require the original operator inside
+without cargo or reservations. The audit follows each spray’s six droplet counters,
 checks that the empty tank stays empty until delivery, and compares
 heat, peak heat and wetness at both heights on the six street tiles
 with each checkpoint. Compare the number of fire steps until the

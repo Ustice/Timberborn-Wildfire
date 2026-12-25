@@ -1,7 +1,7 @@
 from unittest import TestCase
 
 from mist import hauling_legs, passages, recall_trip, repeated, shift_response, warning_window, west_bank_job
-from mist_refill import check_pickup, check_street, confirm_delivery, heat_window, return_trip
+from mist_refill import check_pickup, check_street, confirm_delivery, heat_window, refill_operator, return_trip
 from traffic import require_paths
 
 
@@ -24,6 +24,37 @@ class MistTest(TestCase):
             recall_trip(log.replace("tick=63 actor=4", "tick=63 actor=5"), ticks, lines, result)
         with self.assertRaisesRegex(ValueError, "stale route warning"):
             recall_trip(log.replace("warning=False", "warning=True"), ticks, lines, result)
+
+    def test_operator_only_owns_the_fixed_delivery_after_pickup(self):
+        tower = dict(Id="tower")
+        water = dict(Good="Water", Amount=4)
+        booking = dict(Inventory="tower:Wildfire.MistWater", GoodAmount=water, FixedAmount=True, ConsumeGood=False)
+        components = dict(Worker=dict(Workplace="tower"), GoodCarrier=dict(CarriedGood=dict(GoodAmount=water)))
+        worker = dict(Id="operator", Components=components)
+
+        def check(loaded, **claims):
+            components["GoodReserver"] = claims
+            return refill_operator({"operator": worker}, tower, loaded=loaded)
+
+        self.assertIs(check(True, CapacityReservation=booking), worker)
+        for change in [dict(FixedAmount=False), dict(ConsumeGood=True), dict(Inventory="elsewhere"),
+                       dict(GoodAmount=dict(Good="Water", Amount=3))]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check(True, CapacityReservation=booking | change)
+        with self.assertRaisesRegex(ValueError, "stock reservation"):
+            check(True, CapacityReservation=booking, StockReservation=dict(Inventory="source"))
+
+        del components["GoodCarrier"]
+        self.assertIs(check(False), worker)
+        for claim in ("StockReservation", "CapacityReservation"):
+            with self.subTest(claim=claim), self.assertRaises(ValueError):
+                check(False, **{claim: dict(Inventory="elsewhere")})
+
+    def test_protected_tower_keeps_its_operator_through_the_last_heat_reading(self):
+        row = dict(water="3", state="0", staffed="True", heat="5", wet="1", peak="5", reserve="200")
+        self.assertEqual(heat_window([row] * 19, True)["spent"], 0)
+        with self.assertRaisesRegex(ValueError, "Unstaffed"):
+            heat_window([row] * 18 + [dict(row, staffed="False")], True)
 
     def test_operator_keeps_water_and_capacity_until_one_delivery(self):
         rows = [{"return": str(i), "tick": str(i), "cargo": "4", "held": "4", "water": "0",
