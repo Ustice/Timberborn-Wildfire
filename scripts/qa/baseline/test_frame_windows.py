@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from frame_windows import Window, build_comparison, by_speed, measure, pacing, paired_sweep, stalls_by_cost, summary
+from frame_windows import Window, build_comparison, by_speed, measure, pacing, paired_sweep, scheduled_shifts, stalls_by_cost, summary
 
 
 class FrameWindowsTests(unittest.TestCase):
@@ -53,6 +53,33 @@ class FrameWindowsTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 measure(self.trace, self.frames.replace("21 20 16000\n", bad + "\n" if bad else ""), 3)
 
+    def test_four_frames_before_tick_exclude_both_ticks_in_either_callback_order(self):
+        # The second tick is on frame 31. Frames 27..30 have a median offset of 9 ms.
+        for after_update in (False, True):
+            callbacks, frames = ["frequency\t1000"], []
+            start = 0
+            for i in range(18 + int(after_update)):
+                tick = (i + 1 - int(after_update)) // 6
+                duration = 33 if i == 9 else 16
+                start += duration
+                now = start + {7: 5, 8: 8, 9: 10, 10: 11}.get(i, 0)
+                callbacks.append(f"{20+i}\t{now}\t{tick}\t{tick}\t1\t0")
+                frames.append(f"{20+i} {19 + 6*tick if tick else 0} {duration*1000}")
+            rows = measure("\n".join(callbacks), "\n".join(frames), 3)
+            self.assertEqual([w.prior_phase for w in rows], [0, 9])
+        self.assertIsNone(measure(self.trace, self.frames, 3)[1].prior_phase)
+
+    def test_shift_uses_previous_scheduled_tick_and_never_bridges_a_missing_phase(self):
+        def row(tick, phase, ms, due=True):
+            return Window(tick, due, (16,), (ms, 40), phase)
+
+        rows = [row(1, 0, 16), row(2, 100, 16, False), row(3, 9, 25), row(4, -1, 16),
+                row(5, 4, 16), row(6, None, 26), row(7, 12, 32)]
+        self.assertCountEqual(scheduled_shifts(rows), [
+            dict(shift="earlier", count=1, medianChangeMs=-10, tickFrameOver25=0),
+            dict(shift="within5ms", count=1, medianChangeMs=5, tickFrameOver25=0),
+            dict(shift="later", count=1, medianChangeMs=9, tickFrameOver25=1)])
+
     def test_pacing_keeps_all_frames_in_order_across_scheduled_and_other_ticks(self):
         windows = [
             Window(1, False, (90,), (16, 25, 34)),
@@ -74,12 +101,13 @@ class FrameWindowsTests(unittest.TestCase):
             pacing([quiet, Window(3, False, (16,), (16,))])
 
     def test_sweep_omits_speed_changes_and_keeps_scheduled_ticks_in_their_group(self):
-        rows = [Window(tick, tick * 3 // 5 > (tick - 1) * 3 // 5, (16,), (70 if tick % 96 == 0 else 16,))
+        rows = [Window(tick, tick * 3 // 5 > (tick - 1) * 3 // 5, (16,), (70 if tick % 96 == 0 else 16,), 0.0)
                 for tick in range(1, 288)]
         groups = by_speed(rows)
         self.assertEqual([r["scheduled"]["count"] for r in groups], [57, 57, 57])
         for row in groups:
             self.assertEqual(row["scheduled"]["count"] + row["between"]["count"], 95)
+            self.assertEqual(row["scheduledByPriorShift"][0]["count"], 56)
             self.assertEqual(row["pacing"]["intervalsOver25"], 0)
             self.assertEqual(row["pacing"]["elapsedMs"], 95 * 16)
             self.assertEqual(row["scheduled"]["unity"]["over25"] + row["between"]["unity"]["over25"], 0)

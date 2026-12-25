@@ -17,6 +17,7 @@ class Window:
     due: bool
     callbacks: tuple[float, ...]
     frames: tuple[float, ...]
+    prior_phase: float | None = None
 
 
 def measure(trace, unity, end, fire=FireClock()):
@@ -25,9 +26,14 @@ def measure(trace, unity, end, fire=FireClock()):
     require(len(samples) == len(gaps) + 1, "Missing or extra Unity frames")
     native = trace.splitlines()[1:]
     starts = []
+    # Relative callback position within its frame. The first callback
+    # supplies an arbitrary zero, so only compare nearby differences.
+    phase = [0.0]
     last = 0
     for index, (frame, tick_frame, delta) in enumerate(samples):
         require(frame == int(native[index].split()[0]) and delta > 0, "Invalid Unity frame")
+        if index:
+            phase.append(phase[-1] + gaps[index - 1].ms - delta / 1000)
         if index and gaps[index - 1].ticks:
             gap = gaps[index - 1]
             require(gap.ticks == 1, "Multiple ticks per frame")
@@ -39,10 +45,14 @@ def measure(trace, unity, end, fire=FireClock()):
     # Tick F consumes time after frame F starts. Unity first reports that
     # interval in F+1. The final tick has no measured end and is excluded.
     result = []
+    previous_tick_frame = -1
     for (i, first, gap), (j, stop, _) in zip(starts, starts[1:]):
         callbacks = tuple(row.ms for row in gaps[i:j])
         frames = tuple(samples[k + 1][2] / 1000 for k in range(first, stop))
-        result.append(Window(gap.last, bool(gap.opportunities), callbacks, frames))
+        # Exclude both tick frames. The update can precede or follow the tick.
+        prior = median(phase[first - 4:first]) if first - previous_tick_frame > 4 else None
+        previous_tick_frame = first
+        result.append(Window(gap.last, bool(gap.opportunities), callbacks, frames, prior))
     return result
 
 
@@ -92,6 +102,21 @@ def pacing(windows):
                 longestUnder25Ms=round(max(longest, elapsed - end_of_slow), 3))
 
 
+def scheduled_shifts(windows):
+    """Group tick frames by callback movement already visible before the tick."""
+    scheduled = [w for w in windows if w.due]
+    groups = {"earlier": [], "within5ms": [], "later": []}
+    for previous, current in zip(scheduled, scheduled[1:]):
+        if previous.prior_phase is None or current.prior_phase is None:
+            continue
+        shift = round(current.prior_phase - previous.prior_phase, 3)
+        band = "earlier" if shift < -5 else "later" if shift > 5 else "within5ms"
+        groups[band].append((shift, current.frames[0]))
+    return [dict(shift=band, count=len(rows), medianChangeMs=round(median(s for s, _ in rows), 3),
+                 tickFrameOver25=sum(ms >= 25 for _, ms in rows))
+            for band, rows in groups.items() if rows]
+
+
 def by_speed(windows):
     # A speed change can happen in the middle of a window on a boundary
     # tick. Include only the 95 complete windows within each speed.
@@ -99,7 +124,8 @@ def by_speed(windows):
     result = []
     for speed in (1, 2, 3):
         rows = [w for w in windows if (speed - 1) * 96 < w.tick < speed * 96]
-        result.append(dict(speed=speed, pacing=pacing(rows), scheduled=summary([w for w in rows if w.due]),
+        result.append(dict(speed=speed, pacing=pacing(rows), scheduledByPriorShift=scheduled_shifts(rows),
+                           scheduled=summary([w for w in rows if w.due]),
                            between=summary([w for w in rows if not w.due])))
     return result
 

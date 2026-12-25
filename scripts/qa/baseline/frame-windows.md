@@ -31,6 +31,28 @@ within a window. `excess25Ms` sums the time above 25 ms across those
 frames. It measures severity at that threshold. A long frame later in
 the window can have other causes.
 
+## Where the callback landed before the tick
+
+In the paired report, `scheduledByPriorShift` compares consecutive
+scheduled ticks at the same speed. Subtract elapsed Unity frame time
+from elapsed stopwatch time to track how the recorder callback moves
+within the frame. The starting offset is arbitrary. For each tick,
+take the median offset of the four frames immediately before it.
+Skip the comparison if either sample would include a native tick.
+This keeps the current tick’s own duration out of the grouping.
+
+Each speed has at most 56 comparisons. Group shifts larger than 5 ms
+in either direction separately from smaller changes. Count only
+the current tick’s first Unity interval in `tickFrameOver25`. The
+whole-window counts above still include later skips.
+
+On the same day 452 colony, Mac .264 had a long tick frame after
+61 of 62 later shifts and 14 of 62 earlier shifts. The matched
+recorder alone shifted that far only twice. On .262 all 168 player
+comparisons stayed within 5 ms, yet 61 tick frames still ran long.
+The shift helps distinguish runs with similar simulation costs.
+It cannot establish the cause of a stall or a version regression.
+
 ## When a slow frame follows a tick
 
 The day 452 replay on 0.1.0.261 matched all 289 population readings
