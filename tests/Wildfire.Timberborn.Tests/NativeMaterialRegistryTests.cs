@@ -310,6 +310,7 @@ public sealed class NativeMaterialRegistryTests
         var pine = Project(TreeId, 10, TimberbornMaterialPart.Tree("Pine"));
         var building = Project(BuildingId, 10, TimberbornMaterialPart.Building("SmallWarehouse.IronTeeth"));
         original.Reconcile([pine, building], []);
+        original = original.Rebuild(original.Baseline, [pine, building]);
         var environment = new TimberbornInitialEnvironmentCapture(Grid, [], [], [new(10, 0, 0, 4, .2f, 0, 0)]);
         var updates = new MaterialLayoutUpdates { RefreshBaseline = true };
         updates.RefreshMaterial(new(BuildingId, "SmallWarehouse.IronTeeth", TimberbornInitialBodyShape.Stockpile,
@@ -321,6 +322,9 @@ public sealed class NativeMaterialRegistryTests
         Assert.True(staged.ResolveCell(10).HasSameEntityStorageComposite);
         Assert.Equal(2, staged.ResolveCell(10).Contributors.Count);
         Assert.Equal(BuildingId, staged.ResolveCell(10).Owner!.Value.EntityId);
+        var unloaded = staged.Rebuild(staged.Baseline, [pine, building]);
+        Assert.False(unloaded.ResolveCell(10).HasSameEntityStorageComposite);
+        Assert.True(staged.ResolveCell(10).HasSameEntityStorageComposite);
         staged.Reconcile([], [BuildingId]);
         Assert.Equal(TreeId, staged.ResolveCell(10).Owner!.Value.EntityId);
         staged.Reconcile([], [TreeId]);

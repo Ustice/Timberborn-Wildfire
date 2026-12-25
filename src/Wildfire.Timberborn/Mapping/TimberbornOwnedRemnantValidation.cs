@@ -35,24 +35,7 @@ internal static class TimberbornOwnedRemnantValidation
         TimberbornOwnedConsequenceSnapshot history, TimberbornConsequencePersistenceSnapshot consequences)
     {
         var detached = CaptureDetachedHarvests(observation, history, consequences);
-        // Restore observations require paired states and bodies in canonical ID order.
-        var harvested = new HashSet<Guid>();
-        var projections = new TimberbornMaterialProjection[observation.RetainedBodies.Count - detached.Count];
-        var states = observation.StateSpan;
-        int next = 0;
-        for (int i = 0; i < states.Length; i++)
-        {
-            var state = states[i];
-            bool remnant = state.Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover;
-            if (remnant && detached.Contains(state.EntityId)) continue;
-            var body = observation.RetainedBodies[i];
-            if (remnant && state.SupportsHarvestedTreeStock && body.HasCapturedStock())
-            {
-                harvested.Add(state.EntityId);
-                projections[next++] = TimberbornHarvestedTreeMaterial.Compile(body);
-            }
-            else projections[next++] = body.Material;
-        }
+        var projections = CapturedProjections.Compile(observation, detached, out var harvested);
         return new(projections, detached, harvested);
     }
 
