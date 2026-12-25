@@ -13,9 +13,15 @@ public sealed partial class BorrowedDutyExecutor
     private BorrowedDutyBehavior _returnBehavior = null!;
     private Inventory? _returnInventory;
     private DeliveryRoute _returnRoute;
+    // Planning may replace the destination. Recheck movement and both native
+    // reservations before starting a walk to the chosen store.
+    private bool CanStartReturn => !_manager.IsRunningExecutor<IExecutor>() && ReturnEligible && !HasReservations;
+
     private bool ReturnEligible => _returnBehavior.RecoveryReady && !_resources.IsIndeterminate &&
         !_mortal.Dead && !_mortal.ShouldDie && !_needs.AnyNeedIsInCriticalState() &&
-        _citizen.HasAssignedDistrict && !_carrier.IsCarrying && BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory) && _field.ObservationAvailable;
+        _citizen.HasAssignedDistrict && !_carrier.IsCarrying &&
+        BorrowedDutyBehavior.HasReturnWater(_equipment.Inventory) && _field.ObservationAvailable;
+
     internal Vector3 ResponseOrigin => _navigator.CurrentAccessOrPosition();
 
     private BucketReturnSearch ReturnSearch => new(_citizen, _equipment, _field, _roster);
@@ -25,7 +31,7 @@ public sealed partial class BorrowedDutyExecutor
 
     internal bool TryRecoverWater()
     {
-        if (_manager.IsRunningExecutor<IExecutor>() || !ReturnEligible || HasReservations) return false;
+        if (!CanStartReturn) return false;
         var previous = _returnBehavior.ReturnDestination;
         var plan = ReturnSearch.PlanRecovery(ResponseOrigin, previous, _returnBehavior.ReturningTank, _resources.WaterReturns);
         if (plan is not (var inventory, var route)) return false;
@@ -36,7 +42,7 @@ public sealed partial class BorrowedDutyExecutor
 
     private bool TryLaunchReturn(Inventory inventory, DeliveryRoute route)
     {
-        if (_manager.IsRunningExecutor<IExecutor>() || !ReturnEligible || HasReservations ||
+        if (!CanStartReturn ||
             !ReferenceEquals(inventory, _returnBehavior.ReturnDestination) ||
             !ReturnSearch.CanReceiveNow(inventory) || !BrigadeStorage.Entrances(inventory).Contains(route.End))
             return false;
@@ -104,22 +110,30 @@ public sealed partial class BorrowedDutyExecutor
         TryDepositAtArrival(_returnInventory);
         return FinishReturn();
     }
-    private void TryDepositAtArrival(Inventory expected)
+
+    // The prediction in WaterReturns never owns native capacity. Only the
+    // worker at the entrance can book a slot, and callbacks can change its owner.
+    private bool TryReserveAtArrival(Inventory expected)
     {
         bool reserved = false;
+        _resources.TransferInventory(() =>
+        {
+            if (HasReservations || !expected.HasUnreservedCapacity(WardenEquipment.Bucket)) return;
+            RequireReturnOwner(expected);
+            _reserver.ReserveCapacity(expected, WardenEquipment.Bucket);
+            RequireReturnOwner(expected);
+            if (!WardenEquipmentReturnStock.ExactCapacity(expected, _reserver))
+                throw new InvalidOperationException("Borrowed return reservation changed during admission.");
+            reserved = true;
+        });
+        return reserved;
+    }
+
+    private void TryDepositAtArrival(Inventory expected)
+    {
+        if (!TryReserveAtArrival(expected)) return;
         try
         {
-            _resources.TransferInventory(() =>
-            {
-                if (HasReservations || !expected.HasUnreservedCapacity(WardenEquipment.Bucket)) return;
-                RequireReturnOwner(expected);
-                _reserver.ReserveCapacity(expected, WardenEquipment.Bucket);
-                RequireReturnOwner(expected);
-                if (!WardenEquipmentReturnStock.ExactCapacity(_returnInventory, _reserver))
-                    throw new InvalidOperationException("Borrowed return reservation changed during admission.");
-                reserved = true;
-            });
-            if (!reserved) return;
             RequireReturnOwner(expected);
             _equipment.TryReturn(expected, _reserver, () =>
             {
@@ -130,9 +144,10 @@ public sealed partial class BorrowedDutyExecutor
         }
         finally
         {
-            if (reserved && !_resources.IsIndeterminate) _resources.TransferInventory(ReleaseReturnReservation);
+            if (!_resources.IsIndeterminate) _resources.TransferInventory(ReleaseReturnReservation);
         }
     }
+
     private void RequireReturnOwner(Inventory expected)
     {
         if (!_manager.IsRunningExecutor<BorrowedDutyExecutor>() || !RecoveringWater || Phase != BorrowedDutyPhase.Returning ||
@@ -142,6 +157,7 @@ public sealed partial class BorrowedDutyExecutor
             !AtReturnStorage(expected))
             throw new InvalidOperationException("Borrowed return lost its native execution or destination.");
     }
+
     private ExecutorStatus FinishReturn(bool dying = false)
     {
         try
@@ -153,6 +169,7 @@ public sealed partial class BorrowedDutyExecutor
         if (!dying && !_resources.IsIndeterminate) _movement.ReleasePause();
         return dying ? ExecutorStatus.Failure : ExecutorStatus.Success;
     }
+
     private void ClearReturn()
     {
         _resources.WaterReturns.Finish(this);

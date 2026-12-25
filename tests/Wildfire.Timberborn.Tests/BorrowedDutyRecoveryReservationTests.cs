@@ -55,8 +55,10 @@ public sealed partial class BorrowedDutyRecoveryTests
         Assert.Equal(before, f.Get(f.Reserver, "CapacityReservation"));
     }
 
-    [Fact]
-    public void WalkingExitPreservesEvenAnIdenticalForeignWaterCapacityReservation()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WalkingExitReleasesOnlyThePredictedDepositAndPreservesNativeCapacity(bool bookedByOtherJob)
     {
         using var f = new Fixture();
         using var water = new NativeShorelineWaterFixture(NativeManagedTestContext.ProxyContracts);
@@ -75,12 +77,20 @@ public sealed partial class BorrowedDutyRecoveryTests
         f.AssignMissingDestination();
         f.StageRecovery(executor);
         Assert.Null(f.Call(f.Call(reserver, "get_CapacityReservation")!, "get_Inventory"));
-        // Supplied walking phase has no reservation; an unrelated native reservation then appears.
-        f.Call(reserver, "ReserveCapacity", destination, unit);
+        var returns = f.Call(resources, "get_WaterReturns")!;
+        var other = Activator.CreateInstance(f.Mod("BorrowedDutyExecutor"), null, resources, null, null, null)!;
+        Assert.True((bool)f.Call(returns, "TryStart", executor, destination)!);
+        Assert.False((bool)f.Call(returns, "TryStart", other, destination)!);
+        // An incoming bucket counts against other walks but leaves native capacity available.
+        Assert.True((bool)f.Call(destination, "HasUnreservedCapacity", unit)!);
+        if (bookedByOtherJob) f.Call(reserver, "ReserveCapacity", destination, unit);
+
         Assert.Equal("Success", f.Call(executor, "FinishReturn", false)!.ToString());
-        Assert.Same(destination, f.Call(f.Call(reserver, "get_CapacityReservation")!, "get_Inventory"));
         Assert.True((bool)f.Call(f.Behavior, "get_ReturnAssigned")!);
         Assert.Equal("Idle", f.Call(executor, "get_Phase")!.ToString());
+        var booking = f.Call(reserver, "get_CapacityReservation")!;
+        Assert.Same(bookedByOtherJob ? destination : null, f.Call(booking, "get_Inventory"));
+        Assert.Equal(!bookedByOtherJob, f.Call(returns, "TryStart", other, destination));
         f.Call(resources, "ThrowIfSaveUnsafe");
     }
 
