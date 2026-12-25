@@ -1234,16 +1234,23 @@ workers already assigned. Kohlrabi has no fuel in this fixture. Forcing
 its final damage tests the adapter alone. Pass the ID of each burn
 trial to its resume command to restart from the exact post-damage
 save. Check that the worker loses both the exhausted offer and its
-delivery reservation. A neighbor should still collect the full amount.
-Compare native completion events to the original plants, since a worker
-may immediately claim another job.
+delivery reservation. The native offer must match a single fixed reservation
+at that workplace’s output. An oak offering eight logs can have a two-log
+pickup. Compare the slot to the worker’s reserved amount. A neighbor should
+still collect the full amount. On a paused reload, compare the fire state,
+entity identities, jobs, cargo, yields and inventories. Watering and character
+poses can refresh during loading.
 
 The wheat pair makes room for six wheat in the farmhouse and waits for
 a real worker to claim a crop. Both send the same conditional spark.
 Only `grain-dry` clears the cell's moisture first, in a separate
 command. No damage or job is scripted. A disabled native yielder can
 offer zero while retaining material. Use `IsYieldRemoved` or the
-plant's disappearance for the depletion checkpoint.
+plant's disappearance for the depletion checkpoint. Follow the original
+plant’s completion event and the same farmer’s hands. In the dry trial the
+farmer gets no wheat and immediately reserves a different live plant for the
+same farm. In the damp control the original harvest pays three wheat and
+the farmer has released the claim at that checkpoint.
 
 ### Warehouse water supply
 
