@@ -8,11 +8,16 @@ from traffic import require_paths
 HEAT_READINGS = 19  # Opening observation and 18 consecutive fire updates.
 
 
-def tower_state(path, *, through_road=False):
+def read_tower(path, through_road):
     _, entities = world(path)
     if through_road:
         require_paths(entities.values(), ((x, 27, 3) for x in range(19, 29)))
-    return tank_state(mist_tower(entities))
+    return entities, mist_tower(entities)
+
+
+def tower_state(path, *, through_road=False):
+    _, tower = read_tower(path, through_road)
+    return tank_state(tower)
 
 
 def mist_tower(entities):
@@ -121,14 +126,18 @@ def refill_worker(path, loaded):
     return tower["Id"], refill_operator(entities, tower, loaded=loaded)["Id"]
 
 
-def refill_checkpoint(path, expected, *, loaded=False):
-    _, entities = world(path)
-    tower = mist_tower(entities)
-    require(tank_state(tower) == expected, f"Wrong tank, droplets or reserve in {path.name}")
+def read_checkpoint(path, *, loaded=False, through_road=False):
+    entities, tower = read_tower(path, through_road)
     worker = refill_operator(entities, tower, loaded=loaded)
     building = worker["Components"].get("Enterer", {}).get("CurrentBuilding")
     require(building == (None if loaded else tower["Id"]), f"Wrong operator location in {path.name}")
-    return tower["Id"], worker["Id"]
+    return (tower["Id"], worker["Id"]), tank_state(tower)
+
+
+def refill_checkpoint(path, expected, *, loaded=False):
+    crew, state = read_checkpoint(path, loaded=loaded)
+    require(state == expected, f"Wrong tank, droplets or reserve in {path.name}")
+    return crew
 
 
 def return_trip(rows, smoke):

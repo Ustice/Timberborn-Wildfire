@@ -1879,6 +1879,12 @@ path for ash under spent droplets and compares new deposits with the ash
 increase on the street. These saves have less than two smoke bands above
 each path. The first update after loading must preserve all six droplet
 counts. The second expires the cloud. Neither update can spend more water.
+In the quiet reload, match each hazardous path to the last band of
+contaminated smoke above it. Those paths must clear on the first update.
+Compare the six ash piles and wetness at both heights with the closing
+save. The operator must still be inside the same tower without another
+delivery booked. The two .125 recordings predate path and dispatch traces.
+
 For fresh sprays during shift changes and repeated plume trials, check each
 path independently. A path can spend at most one droplet per step and cannot
 recover droplets until the next paid spray.

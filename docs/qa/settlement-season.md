@@ -4609,6 +4609,18 @@ left the tank during the break. The third plume reached a street with
 different ash and wetness, so the last column measures recovery in
 play. It cannot isolate the effect of staffing.
 
+On December 25 we repeated the lighter pulse on Mac .266 using the same
+paid save. All 27 street readings and the dispatch clock matched .140.
+Away from the six paths, a carrot had been replanted and one unit of
+contaminated ash was in a Gatherer Flag instead of on a path. Both runs
+accounted for 78 units of ash at the end.
+
+We also reloaded the .135 paid save with one band of contaminated smoke
+above each of four paths. Those four paths were unsafe on load and clear
+after one step. The spray expired after two steps with three water still
+in the tank. All 82,500 packed cells and transport words matched the .135
+closing save.
+
 ### December 20 · Ash under dead oaks
 
 On Mac .140 a dead oak stump showed “Fertilized · +3.3% growth” for
