@@ -124,7 +124,7 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
     // count. Share the reading until the next survey. Coverage reviews and
     // actual water offers must still check live permission independently.
     private BrigadeStaffing? _staffing;
-    internal BrigadeStaffing Staffing => _staffing ??= Mobilization.ReadStaffing(this);
+    internal BrigadeStaffing Staffing => _staffing ??= BrigadeStaffing.Count(this);
 
     internal void BeginSurvey()
     {

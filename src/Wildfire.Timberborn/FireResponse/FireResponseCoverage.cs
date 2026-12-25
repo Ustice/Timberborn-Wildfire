@@ -80,11 +80,9 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
                 BellStandby.AwaitingKeeper => Watch.AwaitingKeeper,
                 _ => Watch.NoKeeper
             };
-        // Recheck actual assignments on confirmation, even with the clock
-        // stopped. A workplace in the ignition set cannot supply volunteers.
-        var staffing = bell.Mobilization.ReadStaffing(bell, targets);
-        if (staffing.Participants == 0) return Watch.NoBrigade;
-        if (staffing.Staffed == 0) return Watch.NoCrew;
+        var shortage = BrigadeStaffing.CoverageShortage(bell, targets);
+        if (shortage == BellStandby.NoParticipation) return Watch.NoBrigade;
+        if (shortage == BellStandby.NoCrew) return Watch.NoCrew;
         // Tank settings can change while the game and the bell roster are paused.
         return BrigadeStorage.HasStorageForTrip(bell, targets) ? Watch.Keeper : Watch.NoBucketStorage;
     }

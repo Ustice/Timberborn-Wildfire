@@ -195,13 +195,7 @@ internal static class BurnRangeBench
             Require(Review() == shortHanded && Alert(0) == "Wildfire.FireBell.NoCrew" &&
                 coverage.AlertKey(grid, sites[0].Cell, true) == "Wildfire.BuildingFire.NoCrew",
                 "Consent at an empty workplace counted as a brigade");
-            var runner = Empty<Worker>();
-            var shift = Empty<WorkerWorkingHours>();
-            Bind(runnerHost, runner, shift, new BorrowedDutyExecutor(null, null, null, null, roster));
-            Set(shift, "_ignoreWorkingHours", true);
-            Set(runner, "<Workplace>k__BackingField", donorJobs);
-            runner.EnableComponent();
-            crew.Add(runner);
+            crew.Add(Volunteer(runnerHost, donorJobs, roster));
             bell.BeginSurvey();
             Require(bell.Staffing == new BrigadeStaffing(1, 1), "Missing staffed donor");
             Set(donorPause, "<Paused>k__BackingField", true);
@@ -211,6 +205,7 @@ internal static class BurnRangeBench
             var donorBurn = plan with { Sites = new[] { new BurnSite(donorId, sites[0].Cell) } };
             Require(coverage.Review(grid, donorBurn, (_, _) => throw new InvalidOperationException("Surveyed an unstaffed bell")) == donorBurn with { SitesWithoutBrigadeStaff = 1 },
                 "An ignition target supplied its own volunteers");
+            CheckSecondWorkplace(bell, district, plan => coverage.Review(grid, plan, (_, _) => true), donorBurn);
             Require(Review() == covered with { SitesWithoutWardenWater = 1 } &&
                 Alert(0) == "Wildfire.FireAlert.Keeper" &&
                 !stores.ActiveInventoriesWithCapacity("Water").Contains(bell.Returns),
@@ -302,6 +297,63 @@ internal static class BurnRangeBench
             UnityEngine.Object.DestroyImmediate(bellHost);
             UnityEngine.Object.DestroyImmediate(stationHost);
         }
+    }
+
+    // The first workplace is itself a burn target. Only the second one
+    // can cover it, even if the panel still shows both crews on shift.
+    private static void CheckSecondWorkplace(FireBellStation bell, DistrictCenter district,
+        Func<PlannedBurn, PlannedBurn> review, PlannedBurn target)
+    {
+        var roster = bell.Mobilization.Roster;
+        var id = Guid.NewGuid();
+        var donor = new FireBrigadeWorkplace(roster);
+        var host = new GameObject("Second workplace");
+        var workerHost = new GameObject("Second volunteer");
+        try
+        {
+            var jobs = Empty<Workplace>();
+            var membership = Empty<DistrictBuilding>();
+            var entity = Empty<EntityComponent>();
+            Set(entity, "<EntityId>k__BackingField", id);
+            Set(membership, "<District>k__BackingField", district);
+            Bind(host, donor, membership, entity, jobs, Empty<PausableBuilding>());
+            var worker = Volunteer(workerHost, jobs, roster);
+            Set(jobs, "_assignedWorkers", new List<Worker> { worker });
+            jobs.EnableComponent();
+            Set(donor, "<Workplace>k__BackingField", jobs);
+            Set(donor, "<Supported>k__BackingField", true);
+            donor.SetVolunteers(true);
+            roster.Workplaces.Register(id, donor);
+
+            bell.BeginSurvey();
+            Require(FireResponseCoverage.OnWatch(bell) && bell.Staffing == new BrigadeStaffing(2, 2),
+                "Coverage lost a workplace from the full count");
+            Require(review(target) == target, "Review stopped at the targeted donor");
+            BucketWalkBench.EndKeeperShift(worker.GetComponent<WorkerWorkingHours>());
+            Require(review(target) == target with { SitesWithoutBrigadeStaff = 1 } && FireResponseCoverage.OnWatch(bell),
+                "A fresh burn review must exclude both the target and the off-duty crew");
+            Require(bell.Staffing == new BrigadeStaffing(2, 2), "Review changed the panel survey");
+            bell.BeginSurvey();
+            Require(bell.Staffing == new BrigadeStaffing(2, 1), "The next survey missed the shift change");
+        }
+        finally
+        {
+            roster.Workplaces.Remove(id, donor);
+            bell.BeginSurvey();
+            UnityEngine.Object.DestroyImmediate(workerHost);
+            UnityEngine.Object.DestroyImmediate(host);
+        }
+    }
+
+    private static Worker Volunteer(GameObject host, Workplace jobs, FireBellRoster roster)
+    {
+        var runner = Empty<Worker>();
+        var shift = Empty<WorkerWorkingHours>();
+        Bind(host, runner, shift, new BorrowedDutyExecutor(null, null, null, null, roster));
+        Set(shift, "_ignoreWorkingHours", true);
+        Set(runner, "<Workplace>k__BackingField", jobs);
+        runner.EnableComponent();
+        return runner;
     }
 
     private static Worker Assign(GameObject host, Workplace workplace, Enterable building, Inventory pack = null)

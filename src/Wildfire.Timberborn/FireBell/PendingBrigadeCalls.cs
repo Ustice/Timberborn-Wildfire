@@ -70,7 +70,9 @@ internal sealed class PendingBrigadeCalls
 
     private Offer? OpenOffer(Workplace workplace)
     {
-        if (!_offers.TryGetValue(workplace, out var offer) || !offer.Trip.Authorized) return null;
+        // Every workplace asks each frame, including long after the last alarm.
+        if (_offers.Count == 0 || !_offers.TryGetValue(workplace, out var offer)) return null;
+        if (!offer.Trip.Authorized) return null;
         if (offer.Trip.FromTank && !offer.Bell.AllowTankWater) return null;
         return _active.CountAt(offer.Bell) < FireBellStation.BrigadeLimit ? offer : null;
     }

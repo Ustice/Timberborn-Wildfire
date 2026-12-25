@@ -181,17 +181,6 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             () => Authorized(bell, donor)) { Bell = bell, Rerouted = saved.Rerouted };
     }
 
-    // Reviews and alarms need current consent, even while the clock is
-    // paused between the panel's refreshes. Availability is checked at dispatch.
-    private IEnumerable<FireBrigadeWorkplace> Participants(FireBellStation bell)
-    {
-        var district = bell.GetComponent<DistrictBuilding>()?.District;
-        if (district is null) yield break;
-        foreach (var donor in Roster.Workplaces.Snapshot)
-            if (donor && donor.Volunteers && ReferenceEquals(donor.GetComponent<DistrictBuilding>()?.District, district))
-                yield return donor;
-    }
-
     private bool Authorized(FireBellStation bell, FireBrigadeWorkplace donor) =>
         _field.Ready && !_resources.IsIndeterminate && bell && donor && donor.Supported && donor.Volunteers &&
         bell.HasKeeper && ResponseWorkplace.Available(donor.Workplace) &&
