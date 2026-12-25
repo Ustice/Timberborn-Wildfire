@@ -27,7 +27,7 @@ def check_offer(worker, offer):
     workplace = worker["Worker"]["Workplace"]
     slot = {"Inventory": workplace + ":SimpleOutputInventory", "GoodAmount": offer,
             "FixedAmount": True, "ConsumeGood": False}
-    require(worker["YielderRemover"]["ReservedYield"] == offer and
+    require(worker.get("YielderRemover", {}).get("ReservedYield") == offer and
             worker.get("GoodReserver") == {"CapacityReservation": slot} and not worker.get("GoodCarrier"),
             "Expected an unpaid harvest with matching delivery space")
     return workplace

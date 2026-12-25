@@ -913,7 +913,7 @@ For 60 fire steps, let Timberborn choose every planting job. Look for both a dos
 
 Use the archived day 220 Iron Teeth `returning.timber` from cancelling the fourth plot with a dose already in the farmer's satchel. The farmer has reserved one space in the empty Medium Warehouse. Set `WILDFIRE_QA_BRANCH=experimental`, `WILDFIRE_QA_PACKAGE` and `WILDFIRE_GROVE_SHADER_SHA256`. Run `bun scripts/qa/season/crop.ts PARENT_ID satchel-return`.
 
-The observer clears the warehouse filter before unpausing and restores it after 12 field updates. Check that the farmer releases the stale reservation, resumes harvesting, then reserves space again and delivers one dose. The three treated plots stay treated and the cancelled plot stays bare of ash. A gatherer can pick up ash elsewhere during this interval, so the audit balances the whole field, inventories and carried goods at each checkpoint.
+The observer clears the warehouse filter before unpausing and restores it after 12 field updates. Check that the same farmer owns the return walk and its one fixed, non-consuming storage reservation. While the warehouse is closed, the farmer must release that booking and reserve output for a two-kohlrabi harvest. After reopening, the farmer books storage again and delivers one dose. The three treated plots stay treated and the cancelled plot stays bare of ash. A gatherer can pick up ash elsewhere during this interval, so the audit balances the whole field, inventories and carried goods at each checkpoint.
 
 Use `satchel-blocked` with the same parent to close the building as well
 as its filter before the first tick. Once it reopens, the observer counts

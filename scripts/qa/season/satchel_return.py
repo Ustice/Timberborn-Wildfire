@@ -9,6 +9,7 @@ from ash_balance import stock, total_ash
 from check import Reading, check_archive, check_player, digest, require
 from crop import SATCHEL, UNIT
 from deck import at, world
+from harvest import check_offer
 
 ASH = UNIT["Good"]
 RECOVERY = "Wildfire.FertilizerRecovery"
@@ -37,18 +38,35 @@ def check_step(path, worker, store, total):
     expected = (store, "Inventory:Stockpile") if step == "end" else (worker, SATCHEL)
     require(held == [(*expected, ASH, 1)], f"{step} wrong holder for the cancelled dose")
 
-    farmer = rows[worker]["Components"]
-    seat = farmer.get("GoodReserver", {}).get("CapacityReservation", {})
+    check_farmer(rows[worker]["Components"], worker, store, step)
+
+
+def check_farmer(farmer, worker, store, step):
+    manager = farmer["BehaviorManager"]
+    booking = farmer.get("GoodReserver", {})
+    target = store + ":Stockpile"
+    root = worker + ":FertilizerRecoveryRoot"
+    executor = "FertilizerRecoveryExecutor"
     if step in ("waiting", "end"):
-        require(RECOVERY not in farmer and seat.get("Inventory") != store + ":Stockpile" and
-                seat.get("GoodAmount", {}).get("Good") != ASH, f"{step} kept a stale return")
+        require(RECOVERY not in farmer and manager.get("RunningBehavior") != root and
+                manager.get("RunningExecutorId") != executor, f"{step} kept the return job")
+        for claim in booking.values():
+            require(claim.get("Inventory") != target and claim.get("GoodAmount", {}).get("Good") != ASH,
+                    f"{step} kept a stale return")
         if step == "waiting":
-            require(farmer["BehaviorManager"]["RunningBehavior"].endswith(":YieldRemoverBehavior"),
+            require(manager.get("RunningBehavior") == worker + ":YieldRemoverBehavior" and
+                    manager.get("RunningExecutorId") == "RemoveYieldExecutor" and manager.get("ReturnToBehavior") is False,
                     "Waiting for storage blocked the farmer's next harvest")
-    else:
-        job = farmer[RECOVERY]
-        require(job["Active"] and job["Destination"] == seat["Inventory"] == store + ":Stockpile" and
-                seat["GoodAmount"] == UNIT, f"{step} missing the exact return reservation")
+            check_offer(farmer, dict(Good="Kohlrabi", Amount=2))
+        return
+
+    job = farmer.get(RECOVERY, {})
+    require(job.get("Active") is True and job.get("Destination") == target and
+            manager.get("RunningBehavior") == root and manager.get("RunningExecutorId") == executor and
+            manager.get("ReturnToBehavior") is False, f"{step} lost the return job")
+    slot = {"Inventory": target, "GoodAmount": UNIT, "FixedAmount": True, "ConsumeGood": False}
+    require(booking == {"CapacityReservation": slot} and not farmer.get("GoodCarrier"),
+            f"{step} missing the exact return reservation")
 
 
 def check_rebooking(log):
