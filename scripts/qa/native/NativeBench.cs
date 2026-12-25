@@ -60,6 +60,7 @@ public static class NativeBench
             StockWarningBench.Run();
             ConstructionBench.Run();
             ClosureBench.Run();
+            InventoryRoleBench.Run();
             TankBench.Run();
             VolunteerBench.Run();
             GearBench.Run();

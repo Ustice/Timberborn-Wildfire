@@ -16,6 +16,8 @@ Compare the `before`, `damaged` and `restored` PNGs in the bench directory. The 
 
 ## Selected stock
 
+[InventoryRoleBench](InventoryRoleBench.cs) binds each supported owner to a real Unity host with a supplied Timberborn component cache. It checks that discovery and revalidation agree on the exact inventory and reject a changed reference. A broken owner must still fail when the inventory is missing from both the component list and the owner property. No stock or recipes are initialized.
+
 The storage fixture starts with a paid construction inventory and two empty goods inventories. It delivers sunflower oil, reserves it, fills a second inventory and removes both units. It also checks that selecting another object releases the subscription. No fire step is needed.
 
 The tank check binds native stockpile inventories to three oil or biofuel tanks and a water control. It uses a Unity instance name for the saved material and the ordinary template for the panel. A reserved unit still warns but cannot be consumed. After release of the reservation, a complete fuel debit emits one flare at the paying cell and clears the warning. The fixture supplies fire deltas and checks receipts separately from compute and rendering.
