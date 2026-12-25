@@ -10,6 +10,26 @@ public sealed class AshGatheringAreaTests
     private static TimberbornAshFieldEntry Candidate(int cell, WildfireAshQuality quality = WildfireAshQuality.Fertile) =>
         new(cell, quality, 1, TimberbornAshSourceKind.Tree, 1, 1, TimberbornAshFieldEntry.CurrentPersistenceVersion);
 
+    private static NearbyAsh? Read(AshGatheringArea area, TimberbornAshFieldEntry entry, ReadOnlyHashSet<Vector3Int> tiles)
+    {
+        var search = new AshGatheringArea.Search(area, tiles, new() { [entry.CellIndex] = entry },
+            new(WildfireAshQuality.None, true, true));
+        return search.TryNext(out _, out var deposit, out _) ? deposit : null;
+    }
+
+    [Fact]
+    public void FlagCenterUsesTheUpperMiddleOccupiedTileInGridOrder()
+    {
+        Assert.Null(GathererFootprint.MiddleTile([]));
+        Vector3Int only = new(1, 7, 2);
+        Assert.Equal(only, GathererFootprint.MiddleTile([only]));
+
+        Vector3Int[] tiles = [new(3, 2, 1), new(3, 0, 3), new(4, 0, 0), new(3, 2, 2), new(2, 5, 0), new(3, 2, 0)];
+        Assert.Equal(new Vector3Int(3, 2, 1), GathererFootprint.MiddleTile(tiles));
+        Assert.Equal(new Vector3Int(3, 2, 1), GathererFootprint.MiddleTile(tiles.Reverse()));
+        Assert.Equal(new Vector3Int(3, 2, 0), GathererFootprint.MiddleTile(tiles.Where(t => t.x != 4)));
+    }
+
     [Fact]
     public void HoverFindsLooseAshOnThePickedLevelWithoutReadingTransport()
     {
@@ -55,13 +75,13 @@ public sealed class AshGatheringAreaTests
         var b = a with { X = 6 };
         var tiles = new HashSet<Vector3Int> { new(21, 1, 0) }.AsReadOnlyHashSet();
         var far = Candidate(grid.ToIndex(21, 1, 0));
-        Assert.Equal(400, a.Read(far, tiles)?.DistanceSquared);
-        Assert.Equal(225, b.Read(far, tiles)?.DistanceSquared);
-        Assert.Equal((byte)3, a.Read(far, tiles)?.Strength);
-        Assert.Equal((byte)3, b.Read(far, tiles)?.Strength);
-        Assert.Null(a.Read(Candidate(grid.ToIndex(2, 1, 0)), tiles));
-        Assert.Null(a.Read(Candidate(grid.ToIndex(21, 1, 1)), tiles));
-        Assert.Null(a.Read(Candidate(-1), tiles));
+        Assert.Equal(400, Read(a, far, tiles)?.DistanceSquared);
+        Assert.Equal(225, Read(b, far, tiles)?.DistanceSquared);
+        Assert.Equal((byte)3, Read(a, far, tiles)?.Strength);
+        Assert.Equal((byte)3, Read(b, far, tiles)?.Strength);
+        Assert.Null(Read(a, Candidate(grid.ToIndex(2, 1, 0)), tiles));
+        Assert.Null(Read(a, Candidate(grid.ToIndex(21, 1, 1)), tiles));
+        Assert.Null(Read(a, Candidate(-1), tiles));
     }
 
     [Fact]
@@ -77,10 +97,10 @@ public sealed class AshGatheringAreaTests
         var fallout = clean with { AshContamination = 5 };
         transport[0] = (fallout with { Source = true }).Pack();
         Assert.Equal(new NearbyAsh(0, 0, 1, 5), site.AtCenter(tainted with { IsActiveSource = true }));
-        Assert.Null(site.Read(tainted, tiles));
+        Assert.Null(Read(site, tainted, tiles));
 
         transport[0] = fallout.Pack();
-        Assert.Equal(new NearbyAsh(0, 0, 1, 5), site.Read(tainted, tiles));
+        Assert.Equal(new NearbyAsh(0, 0, 1, 5), Read(site, tainted, tiles));
         transport[0] = 0;
         Assert.Null(site.AtCenter(tainted));
     }
@@ -92,11 +112,35 @@ public sealed class AshGatheringAreaTests
         uint[] transport = [0, state.Pack(), (state with { Source = true }).Pack(), 7u << 9];
         var tiles = Enumerable.Range(0, 4).Select(x => new Vector3Int(x, 0, 0)).ToHashSet().AsReadOnlyHashSet();
         var area = new AshGatheringArea(new(4, 1, 1), 0, 0, 0, transport);
-        Assert.Null(area.Read(Candidate(0), tiles));
-        Assert.Null(area.Read(Candidate(1), tiles));
-        Assert.Null(area.Read(Candidate(2, WildfireAshQuality.Tainted), tiles));
-        Assert.Null(area.Read(Candidate(3), tiles));
-        Assert.Equal(new NearbyAsh(1, 1, 2, 4), area.Read(Candidate(1, WildfireAshQuality.Tainted), tiles));
+        Assert.Null(Read(area, Candidate(0), tiles));
+        Assert.Null(Read(area, Candidate(1), tiles));
+        Assert.Null(Read(area, Candidate(2, WildfireAshQuality.Tainted), tiles));
+        Assert.Null(Read(area, Candidate(3), tiles));
+        Assert.Equal(new NearbyAsh(1, 1, 2, 4), Read(area, Candidate(1, WildfireAshQuality.Tainted), tiles));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SearchSkipsInvalidIndicesAndMissingTransportBeforeReturningAnElevatedTile(bool dense)
+    {
+        var grid = new FireGrid(4, 3, 2);
+        var target = new Vector3Int(3, 1, 1);
+        int index = grid.ToIndex(target.x, target.y, target.z);
+        uint[] transport = new uint[index + 1];
+        transport[index] = (WildfireTransportFieldState.Empty with { Ash = 2 }).Pack();
+        var tiles = new HashSet<Vector3Int> { new(3, 2, 1), target, new(0, 0, 0), new(1, 0, 0), new(2, 0, 0) };
+        var entries = new[] { -1, grid.CellCount, grid.CellCount - 1, index }.ToDictionary(i => i, i => Candidate(i));
+        // A stale key must not send a worker to the wrong level.
+        if (dense) entries.Add(0, Candidate(index));
+        var search = new AshGatheringArea.Search(new(grid, 2, 0, 0, transport), tiles.AsReadOnlyHashSet(), entries,
+            new(WildfireAshQuality.None, true, false));
+
+        Assert.True(search.TryNext(out var entry, out var deposit, out var tile));
+        Assert.Equal(index, entry.CellIndex);
+        Assert.Equal(target, tile);
+        Assert.Equal(new NearbyAsh(index, 3, 2, 0), deposit);
+        Assert.False(search.TryNext(out _, out _, out _));
     }
 
     [Theory]
@@ -125,16 +169,23 @@ public sealed class AshGatheringAreaTests
 
         var survey = new AshSurvey(new NearbyAsh(1, 1, 3, 0));
         var all = new AshGatheringArea.Search(area, tiles, entries, new(WildfireAshQuality.None, true, true));
-        while (all.TryNext(out var entry, out var deposit)) survey.Include(deposit, false, entry);
+        while (all.TryNext(out var entry, out var deposit, out var tile))
+        {
+            Assert.True(tiles.Contains(tile));
+            Assert.Equal(grid.FromIndex(entry.CellIndex), (tile.x, tile.y, tile.z));
+            Assert.Equal(entry.CellIndex, deposit.Index);
+            survey.Include(deposit, false, entry);
+        }
         Assert.Equal((6, 2), (survey.Fertile, survey.Tainted));
         Assert.Equal(1, survey.NearestFertile?.Index);
         Assert.Equal(3, survey.Locate(WildfireAshQuality.Fertile)?.Index);
 
         var onlyTainted = new AshGatheringArea.Search(area, tiles, entries, new(WildfireAshQuality.Tainted, true, true));
-        Assert.True(onlyTainted.TryNext(out var selected, out var site));
+        Assert.True(onlyTainted.TryNext(out var selected, out var site, out var elevated));
+        Assert.Equal(new Vector3Int(2, 0, 1), elevated);
         Assert.Equal(upper, selected.CellIndex);
         Assert.Equal(new NearbyAsh(upper, 1, 2, 4), site);
-        Assert.False(onlyTainted.TryNext(out _, out _));
+        Assert.False(onlyTainted.TryNext(out _, out _, out _));
     }
 
     [Fact]

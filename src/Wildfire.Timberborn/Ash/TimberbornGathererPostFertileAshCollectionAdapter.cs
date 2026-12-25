@@ -60,12 +60,9 @@ public sealed class TimberbornGathererPostFertileAshCollectionAdapter : ITimberb
             flag.Component.GetComponents<Inventory>(inventories);
             if (inventories.Count == 0 || inventories[0] is null) continue;
 
-            var occupied = flag.BlockObject.PositionedBlocks.GetOccupiedCoordinates().ToArray();
-            if (occupied.Length == 0) continue;
-            // Larger modded footprints use the middle occupied tile in x/y/z order.
-            var center = occupied.Length == 1 ? occupied[0] :
-                occupied.OrderBy(p => p.x).ThenBy(p => p.y).ThenBy(p => p.z).ElementAt(occupied.Length / 2);
-            flags.Add((center.x, center.y, center.z));
+            var occupied = flag.BlockObject.PositionedBlocks.GetOccupiedCoordinates();
+            if (GathererFootprint.MiddleTile(occupied) is { } center)
+                flags.Add((center.x, center.y, center.z));
         }
         return flags;
     }

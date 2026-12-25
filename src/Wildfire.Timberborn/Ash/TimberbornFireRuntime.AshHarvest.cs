@@ -1,4 +1,5 @@
 using Timberborn.Common;
+using Timberborn.Coordinates;
 using UnityEngine;
 using Wildfire.Core;
 
@@ -33,10 +34,9 @@ public sealed partial class TimberbornFireRuntime
         if (!IsWildfireEnabled() || GatheringArea(center) is not { } area) return null;
         var survey = new AshSurvey(previous);
         var search = _ashFieldService.Search(area, tiles, new(WildfireAshQuality.None, true, true));
-        while (search.TryNext(out var entry, out var deposit))
+        while (search.TryNext(out var entry, out var deposit, out var tile))
         {
-            var (x, y, z) = area.Grid.FromIndex(deposit.Index);
-            survey.Include(deposit, ProtectedFertilizer(x, y, z, deposit.Contamination), entry);
+            survey.Include(deposit, ProtectedFertilizer(tile, deposit.Contamination), entry);
         }
         return survey;
     }
@@ -53,17 +53,16 @@ public sealed partial class TimberbornFireRuntime
         AshTripSurvey? trips = null;
         long revision = FireObservationRevision;
         var search = _ashFieldService.Search(area, tiles, candidates);
-        while (search.TryNext(out var candidate, out var deposit))
+        while (search.TryNext(out var candidate, out var deposit, out var tile))
         {
             deposit = deposit.Loose(candidate);
             if (deposit.Strength == 0) continue;
             if (!failedRoutes.Prefer(deposit, best, revision)) continue;
-            var (x, y, z) = area.Grid.FromIndex(deposit.Index);
-            if (ProtectedFertilizer(x, y, z, deposit.Contamination)) continue;
+            if (ProtectedFertilizer(tile, deposit.Contamination)) continue;
             trips ??= _resources.ReadAshTrips();
             if (trips.Covered(deposit)) continue;
             best = deposit;
-            target = new AshHarvestTarget(deposit.Index, new Vector3(x + .5f, z, y + .5f), deposit.Contamination);
+            target = new AshHarvestTarget(deposit.Index, CoordinateSystem.GridToWorldCentered(tile), deposit.Contamination);
         }
         return best.HasValue;
     }
@@ -76,10 +75,10 @@ public sealed partial class TimberbornFireRuntime
         var (x, y, z) = new FireGrid(field.Width, field.Height, field.Depth).FromIndex(cellIndex);
         if (contamination == 0 && _ashFieldService.TryGetEntry(cellIndex, out var entry) &&
             state.Ash <= entry.BoundStrength) return false;
-        return !ProtectedFertilizer(x, y, z, contamination);
+        return !ProtectedFertilizer(new Vector3Int(x, y, z), contamination);
     }
 
     // Living crops keep their fertilizer. A tainted deposit poisons the same soil.
-    private bool ProtectedFertilizer(int x, int y, int z, byte contamination) =>
-        contamination == 0 && TimberbornAshHarvestPlantProtection.IsProtected(_blocks, new Vector3Int(x, y, z));
+    private bool ProtectedFertilizer(Vector3Int tile, byte contamination) =>
+        contamination == 0 && TimberbornAshHarvestPlantProtection.IsProtected(_blocks, tile);
 }

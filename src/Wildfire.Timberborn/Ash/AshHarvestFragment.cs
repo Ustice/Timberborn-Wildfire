@@ -86,7 +86,7 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
         {
             _stock.Attach(_root.parent, _output!.Inventory);
             _priority = entity.GetComponent<GatherablePrioritizer>();
-            _center = TimberbornFertileAshFieldWorkplaceBehavior.Center(entity.GetComponent<BlockObject>());
+            _center = GathererFootprint.Center(entity.GetComponent<BlockObject>());
         }
         UpdateFragment();
     }

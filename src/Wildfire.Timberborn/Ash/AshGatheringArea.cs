@@ -23,17 +23,12 @@ internal readonly record struct AshGatheringArea(FireGrid Grid, int X, int Y, in
 
     // A selected pile stays visible while fallout changes its grade.
     // Both worker search paths must still wait for the source to settle.
-    internal NearbyAsh? AtCenter(TimberbornAshFieldEntry entry) =>
-        ReadCurrent(entry, requireSettled: false) is { DistanceSquared: 0 } deposit && deposit.Loose(entry) is { Strength: > 0 } loose
-            ? loose : null;
-
-    // Membership follows Timberborn's terrain outline. Distance only
-    // orders deposits already inside it. The inspector checks one tile.
-    internal NearbyAsh? Read(TimberbornAshFieldEntry entry, ReadOnlyHashSet<Vector3Int> tiles)
+    internal NearbyAsh? AtCenter(TimberbornAshFieldEntry entry)
     {
-        if ((uint)entry.CellIndex >= Grid.CellCount) return null;
-        var (x, y, z) = Grid.FromIndex(entry.CellIndex);
-        return tiles.Contains(new Vector3Int(x, y, z)) ? ReadCurrent(entry, requireSettled: true) : null;
+        var tile = new Vector3Int(X, Y, Z);
+        if (IndexOf(Grid, tile) != entry.CellIndex) return null;
+        return ReadCurrent(entry, tile, requireSettled: false) is { } deposit && deposit.Loose(entry) is { Strength: > 0 } loose
+            ? loose : null;
     }
 
     // A flag in a burned forest should only probe its own outline. On a
@@ -63,46 +58,58 @@ internal readonly record struct AshGatheringArea(FireGrid Grid, int X, int Y, in
             }
         }
 
-        internal bool TryNext(out TimberbornAshFieldEntry entry, out NearbyAsh deposit)
+        internal bool TryNext(out TimberbornAshFieldEntry entry, out NearbyAsh deposit, out Vector3Int tile)
+        {
+            while (TryNextCandidate(out entry, out tile))
+            {
+                if (_area.ReadCurrent(entry, tile, requireSettled: true) is not { } found) continue;
+                deposit = found;
+                return true;
+            }
+            deposit = default;
+            return false;
+        }
+
+        // Keep the tile used to prove membership for distance, crop protection and walking.
+        private bool TryNextCandidate(out TimberbornAshFieldEntry entry, out Vector3Int tile)
         {
             if (_lookup is null)
             {
                 while (_entries.MoveNext())
                 {
                     entry = _entries.Current;
-                    if (!_candidates.Accepts(entry.Quality) || _area.Read(entry, _tiles) is not { } found) continue;
-                    deposit = found;
-                    return true;
+                    if (!_candidates.Accepts(entry.Quality) || (uint)entry.CellIndex >= _area.Grid.CellCount) continue;
+                    var (x, y, z) = _area.Grid.FromIndex(entry.CellIndex);
+                    tile = new Vector3Int(x, y, z);
+                    if (_tiles.Contains(tile)) return true;
                 }
             }
             else
             {
                 while (_positions.MoveNext())
                 {
-                    if (IndexOf(_area.Grid, _positions.Current) is not { } index || !_lookup.TryGetValue(index, out entry) ||
-                        !_candidates.Accepts(entry.Quality) || _area.ReadCurrent(entry, requireSettled: true) is not { } found) continue;
-                    deposit = found;
-                    return true;
+                    tile = _positions.Current;
+                    if (IndexOf(_area.Grid, tile) is not { } index || !_lookup.TryGetValue(index, out entry)) continue;
+                    if (entry.CellIndex == index && _candidates.Accepts(entry.Quality)) return true;
                 }
             }
             entry = default;
-            deposit = default;
+            tile = default;
             return false;
         }
     }
 
-    private NearbyAsh? ReadCurrent(TimberbornAshFieldEntry entry, bool requireSettled)
+    private NearbyAsh? ReadCurrent(TimberbornAshFieldEntry entry, Vector3Int tile, bool requireSettled)
     {
         int index = entry.CellIndex;
         if (entry.Strength <= 0 || entry.Quality is not (WildfireAshQuality.Fertile or WildfireAshQuality.Tainted) ||
-            (uint)index >= Grid.CellCount || (uint)index >= Transport.Count) return null;
-        var (x, y, z) = Grid.FromIndex(index);
+            (uint)index >= Transport.Count) return null;
 
         // A washout or change of grade takes precedence over the sparse index.
         var state = WildfireTransportFieldState.Unpack(Transport[index]);
         if (state.Ash is 0 or > TimberbornAshFieldService.MaxStrength || (requireSettled && state.Source) ||
             (state.AshContamination != 0) != (entry.Quality == WildfireAshQuality.Tainted)) return null;
-        return new(index, TimberbornBoundedCellRange.DistanceSquared(X, Y, Z, x, y, z),
+        return new(index, TimberbornBoundedCellRange.DistanceSquared(X, Y, Z, tile.x, tile.y, tile.z),
             state.Ash, state.AshContamination);
     }
 }

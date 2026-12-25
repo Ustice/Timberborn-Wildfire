@@ -7,7 +7,6 @@ using Timberborn.Gathering;
 using Timberborn.InventorySystem;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.WorkSystem;
-using UnityEngine;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireResponse;
 
@@ -43,15 +42,6 @@ public sealed partial class TimberbornFertileAshFieldWorkplaceBehavior : Workpla
         if (_inventory is { Enabled: true, IsFull: true }) _noWork?.DeactivateStatus();
     }
 
-    internal static Vector3Int? Center(BlockObject block)
-    {
-        if (!block || !block.Positioned) return null;
-        var occupied = block.PositionedBlocks?.GetOccupiedCoordinates().ToArray();
-        if (occupied is null || occupied.Length == 0) return null;
-        if (occupied.Length == 1) return occupied[0];
-        return occupied.OrderBy(p => p.x).ThenBy(p => p.y).ThenBy(p => p.z).ElementAt(occupied.Length / 2);
-    }
-
     public override Decision Decide(BehaviorAgent agent)
     {
         if (!_runtime.IsWildfireEnabled()) return Decision.ReleaseNow();
@@ -85,7 +75,7 @@ public sealed partial class TimberbornFertileAshFieldWorkplaceBehavior : Workpla
                 return Decision.ReleaseNow();
         }
 
-        if (Center(_block) is not { } center)
+        if (GathererFootprint.Center(_block) is not { } center)
         {
             ReportWait("no_occupied_blocks");
             return Decision.ReleaseNow();
