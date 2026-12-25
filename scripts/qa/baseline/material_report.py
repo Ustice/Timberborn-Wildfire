@@ -12,14 +12,19 @@ from native_read_costs import read_costs as read_costs, validate_reads
 from recording import require
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "field"))
-from body_counts import check_body_counts
+from body_counts import check_body_counts, projection_kind
 
 
 def layout_costs(group):
     """One dispatch per interval. Preserve collections in the wall and stage samples."""
+    return grouped_costs(("reuse" if reading.reused else "rebuild", row, reading.costs)
+                         for row, reading in group)
+
+
+def grouped_costs(entries):
     grouped = defaultdict(list)
-    for row, reading in group:
-        grouped["reuse" if reading.reused else "rebuild"].append((row, reading.costs))
+    for kind, row, costs in entries:
+        grouped[kind].append((row, costs))
     result = {}
     for kind, selected in grouped.items():
         rows, samples = zip(*selected)
@@ -111,6 +116,8 @@ def membership(plans):
             stats["unannounced"] += int(missed_a + missed_r > 0)
             stats["eventOnly"] += int(created + deleted > 0 and added + removed == 0)
             stats["membershipRebuilds"] += int(p["layout_change"] == "Membership")
+            if "native_rebuild_crop_pairs" in p:
+                stats["rebuildCropPairs"] += int(p["native_rebuild_crop_pairs"])
             if "native_rebuild_tree_pairs" in p:
                 stats["rebuildTreePairs"] += int(p["native_rebuild_tree_pairs"])
             stats["fallbackSteps"] += int(hits > 0)
@@ -256,6 +263,8 @@ def fuel_report(rows, log, durations):
             peak=times[-1], over50=sum(t >= 50 for t in times))
     if any("member_seed" in p for p in plans):
         result["membership"] = membership(plans)
+    else:
+        check_body_counts(plans)
     if "wildfire_stage_cost " in log:
         samples = events("wildfire_stage_cost")
         result.update(stage_report(rows, plans, samples))
@@ -269,9 +278,14 @@ def fuel_report(rows, log, durations):
     # Validate every step, even when multiple dispatches share a frame.
     # Only one-to-one intervals can contribute to the layout comparison.
     measured = validate_reads(plans)
+    if plans and "native_refreshed_bodies" in plans[0]:
+        result["projectionCosts"] = {}
     for label, start, stop in [("all", 0, END + 1), ("morning", DAWN, DAWN + 64)]:
         group = [(r, measured[r.step - 1]) for r in rows if start <= r.last < stop and r.opportunities == 1]
         result["costs"][label] = layout_costs(group)
+        if "projectionCosts" in result:
+            result["projectionCosts"][label] = grouped_costs(
+                (projection_kind(plans[row.step - 1]), row, reading.costs) for row, reading in group)
         rebuilt = [r for r, reading in group if not reading.reused]
         result[label] = dict(n=len(group), rebuilt=len(rebuilt), slowRebuilt=sum(r.ms >= 100 for r in rebuilt),
                              slowReusedGc=sum(r.ms >= 100 and r.collections > 0 for r, reading in group

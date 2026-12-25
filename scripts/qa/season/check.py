@@ -96,14 +96,8 @@ def opportunity(log, seed):
 
 def summarize_refreshes(owners):
     check_body_counts(owners)
-    changes = []
-    for row in owners:
-        refreshed = int(row["native_refreshed_bodies"])
-        expected = int(row["native_bodies_built"]) if row["native_projection_reused"] == "True" else 0
-        require(refreshed >= 0 and refreshed == expected, "Inconsistent native refresh accounting")
-        if refreshed:
-            changes.append(refreshed)
-    return len(changes), sum(changes), max(changes, default=0)
+    counts = [int(row["native_refreshed_bodies"]) for row in owners]
+    return sum(n > 0 for n in counts), sum(counts), max(counts, default=0)
 
 
 def summarize_geometry(owners):
@@ -275,7 +269,7 @@ def profile(observed, start, end):
         if any("native_paired_plants" in row for row in owners):
             steps, total, peak = summarize_paired_plants(owners)
             print("Plant state paired with fuel on", steps, "steps,", total, "observations, peak", peak)
-        if "native_refreshed_bodies" in owners[0]:
+        if any("native_refreshed_bodies" in row for row in owners):
             steps, total, peak = summarize_refreshes(owners)
             print("Native refreshes", steps, "steps,", total, "bodies, peak", peak)
     for value, label in [("True", "Reused"), ("False", "Rebuilt")]:

@@ -197,6 +197,8 @@ def compare_local(control, wildfire):
     # The day 452 morning bins have no meaning on another settlement.
     fuel.pop("morning")
     fuel["costs"].pop("morning")
+    if "projectionCosts" in fuel:
+        fuel["projectionCosts"].pop("morning")
     return dict(display=settings[0], version=settings[1], control=overview(a), wildfire=overview(b),
                 paired=paired_ticks(a, b), fuel=fuel)
 

@@ -39,6 +39,25 @@ class MembershipTests(unittest.TestCase):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 membership([seed, invalid])
 
+    def test_rebuilt_crops_and_trees_share_the_verified_body_budget(self):
+        seed = dict(FIRST, native_admitted_bodies=8, native_bodies_reused=0, native_bodies_built=8,
+                    native_checked_prefix=0, checked_trees=0, checked_crops=0,
+                    native_rebuild_tree_pairs=0, native_rebuild_crop_pairs=0)
+        rebuild = dict(seed, member_seed="False", native_bodies_reused=7, native_bodies_built=1,
+                       native_checked_prefix=2, native_rechecked_bodies=3, checked_trees=4, checked_crops=3,
+                       native_rebuild_tree_pairs=3, native_rebuild_crop_pairs=2)
+        for patch in (dict(checked_crops=1), dict(native_rebuild_crop_pairs=-1),
+                      dict(native_rebuild_crop_pairs=3), dict(native_checked_prefix=1)):
+            with self.subTest(patch=patch), self.assertRaises(ValueError):
+                membership([seed, dict(rebuild, **patch)])
+        for key in ("native_rebuild_crop_pairs", "checked_crops"):
+            with self.assertRaises(ValueError):
+                membership([seed, {k: v for k, v in rebuild.items() if k != key}])
+        with self.assertRaises(ValueError):
+            membership([{k: v for k, v in row.items() if k != "native_rebuild_crop_pairs"} for row in (seed, rebuild)])
+        stats = membership([seed, rebuild])
+        self.assertEqual((stats["rebuildCropPairs"], stats["rebuildTreePairs"]), (2, 3))
+
     def test_a_replacement_and_an_unrelated_creation_are_not_the_same(self):
         unrelated = dict(NEXT, member_created=1)
         replacement = dict(NEXT, member_added=1, member_removed=1, member_deleted=1, missed_added=1,

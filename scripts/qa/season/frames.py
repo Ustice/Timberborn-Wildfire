@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import NamedTuple, Optional
 
 from check import require, tick_samples
+from body_counts import check_body_counts, projection_kind
 
 
 class Interval(NamedTuple):
@@ -272,6 +273,7 @@ def report_planning(groups):
 def native_groups(rows, plans):
     """Split the live read from verification, excluding ambiguous or interrupted samples."""
     require(sum(r.steps for r in rows) == len(plans), "Incomplete native trace")
+    check_body_counts(plans)
     groups = defaultdict(list)
     index = 0
     for row in rows:
@@ -279,12 +281,9 @@ def native_groups(rows, plans):
         if row.steps != 1 or row.capture or row.collections:
             continue
         plan = plans[index - 1]
-        reuse = plan["native_projection_reused"]
-        refreshed = int(plan["native_refreshed_bodies"])
+        kind = projection_kind(plan)
         columns = int(plan["native_terrain_columns_read"])
-        require(reuse in ("True", "False") and columns >= 0 and refreshed >= 0 and
-                (reuse == "True" or not refreshed), "Inconsistent native read")
-        kind = "rebuild" if reuse == "False" else "refresh" if refreshed else "match"
+        require(columns >= 0, "Invalid terrain column count")
         capture = float(plan["capture_ms"])
         parts = {key: float(plan[f"native_{key}_ms"])
                  for key in ("environment", "bodies", "environment_verify", "bodies_verify")}

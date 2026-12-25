@@ -128,6 +128,7 @@ class MaterialReportTests(unittest.TestCase):
             f"wildfire_timberborn_delta_consumer_completed tick={tick} started_burning=0"
             for tick, (capture, verify) in enumerate([(2, 10), (12, 1), (5, 2), (99, 0), (99, 0)], 1))
         costs = rebuild_counts(rows, log)["costs"]["all"]
+        self.assertNotIn("projectionCosts", rebuild_counts(rows, log))
         self.assertEqual(list(costs), ["rebuild"])
         self.assertEqual(costs["rebuild"]["medianMs"]["capture"], 12)
         self.assertEqual(costs["rebuild"]["intervals"]["n"], 3)
@@ -139,6 +140,28 @@ class MaterialReportTests(unittest.TestCase):
         for change in ("capture_ms=-1", "capture_ms=99 native_field_worker_ms=1", "capture_ms=99 native_left=-"):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 rebuild_counts(rows, log.replace("capture_ms=99", change, 1))
+
+    def test_native_projections_and_material_layouts_can_change_independently(self):
+        rows = [Interval(40, 0, 2, 0), Interval(60, 2, 4, 0), Interval(70, 4, 5, 1), Interval(150, 5, 9, 0)]
+        log = "\n".join(
+            f"wildfire_owned_runtime_profile tick={tick} layout_reused={tick != 1} "
+            f"capture_ms={tick} reread_ms=1 membership_ms=1 plan_ms=3 "
+            f"native_projection_reused={tick != 3} native_bodies_built={built} native_refreshed_bodies={refresh}\n"
+            f"wildfire_timberborn_delta_consumer_completed tick={tick} started_burning=0"
+            for tick, (built, refresh) in enumerate([(0, 0), (2, 2), (6, 0), (1, 1), (0, 0)], 1))
+        report = rebuild_counts(rows, log)
+        self.assertEqual(report["costs"]["all"]["reuse"]["intervals"]["n"], 2)
+        native = report["projectionCosts"]["all"]
+        self.assertEqual({k: g["intervals"]["median"] for k, g in native.items()},
+                         dict(match=40, refresh=60, rebuild=70))
+        self.assertEqual(native["refresh"]["medianMs"]["capture"], 3)
+        self.assertEqual(native["rebuild"]["intervals"]["gc"], 1)
+        # Neither plan in the final frame gets its duration, but both must be valid.
+        for bad in ("native_refreshed_bodies=0", "", "native_refreshed_bodies=-1"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                rebuild_counts(rows, log.replace("native_refreshed_bodies=1", bad))
+        with self.assertRaises(ValueError):
+            rebuild_counts(rows, log.replace("built=6 native_refreshed_bodies=0", "built=6 native_refreshed_bodies=6"))
 
     def test_preparation_counts_each_published_copy_once_and_includes_work_before_use(self):
 
