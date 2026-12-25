@@ -21,8 +21,9 @@ public sealed class MaterialHandoffBuffers : IDisposable
         Requests.Upload(FireSimMaterialHandoffProtocol.EncodeRequests(batch));
         Receipts.Upload(new uint[FireSimMaterialHandoffProtocol.ReceiptWords]);
     }
+    internal uint[] ReadRows(int requestCount) => Receipts.ReadElements(0, checked(requestCount + 1));
     public uint[] ReadHeader() => Receipts.ReadElements(0, 1).Take(FireSimMaterialHandoffProtocol.HeaderWords).ToArray();
-    public uint[] ReadReceipts(int count) => Receipts.ReadElements(0, checked(count + 1)).Skip(FireSimMaterialHandoffProtocol.ReceiptWords).ToArray();
+    public uint[] ReadReceipts(int count) => ReadRows(count).Skip(FireSimMaterialHandoffProtocol.ReceiptWords).ToArray();
     private void Resize(int count)
     {
         if (count <= 0 || count > _maximum) throw new ArgumentOutOfRangeException(nameof(count));

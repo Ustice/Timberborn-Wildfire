@@ -41,6 +41,8 @@ public sealed partial class UnityComputeFireSimulatorTests
         simulator.RegisterChange(new(99, AddWater: 1)); // Ignored input must not shift the uploaded marker index.
         simulator.RegisterChange(new(0, AddWater: 1));
         simulator.TryHandoffMaterial(batch, receipt => Assert.Equal(2, receipt.Cells.Count));
+        var receipts = Assert.IsType<RecordingComputeBufferHandle>(grid.MaterialHandoff.Receipts);
+        Assert.Equal((0, 3), Assert.Single(receipts.Reads));
         Assert.NotSame(initialRequests, grid.MaterialHandoff.Requests);
         Assert.Equal(2, grid.MaterialHandoff.Requests.Count);
         Assert.Equal(2, dispatcher.Dispatches.Count);
@@ -48,9 +50,12 @@ public sealed partial class UnityComputeFireSimulatorTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void UnexecutedOrStaleMaterialHeaderCannotCommitOrAllowContinuation(bool staleReceipt)
+    [InlineData("unexecuted")]
+    [InlineData("stale")]
+    [InlineData("partial header")]
+    [InlineData("short row")]
+    [InlineData("wrong count")]
+    public void InvalidMaterialReadCannotCommitOrAllowContinuation(string fault)
     {
         using var grid = ComputeBufferGrid.FromCells(2, 1, 1, [0, 0], new RecordingComputeBufferAllocator());
         var definition = new FireSimMaterialDefinition(WildfireMaterialClass.Tree, 7,
@@ -61,8 +66,21 @@ public sealed partial class UnityComputeFireSimulatorTests
         {
             AfterDispatch = dispatch =>
             {
-                if (staleReceipt && dispatch.KernelName == UnityComputeFireSimulator.ApplyExternalChangesKernelName)
-                    dispatch.MaterialReceipts.Upload(new uint[] { 1, 1, 1, uint.MaxValue, 0, 0, 0, 0, 0, 0 });
+                if (dispatch.KernelName != UnityComputeFireSimulator.ApplyExternalChangesKernelName ||
+                    fault == "unexecuted") return;
+                uint[] rows =
+                [
+                    2, 1, 1, uint.MaxValue, 0, 0, 0, 0, 0, 0,
+                    0, 0, 0, 0, 0, 2, 21, definition.PackedMaterial, definition.CompanionMaterial, 1,
+                ];
+                switch (fault)
+                {
+                    case "stale": rows[0]--; break;
+                    case "wrong count": rows[2] = uint.MaxValue; break;
+                    case "partial header": Array.Resize(ref rows, 9); break;
+                    case "short row": Array.Resize(ref rows, 19); break;
+                }
+                dispatch.MaterialReceipts.Upload(rows);
             }
         };
         IFireSimMaterialHandoffSimulator simulator = new UnityComputeFireSimulator(grid, dispatcher);
@@ -70,8 +88,43 @@ public sealed partial class UnityComputeFireSimulatorTests
         int commits = 0;
         var failure = Assert.Throws<FireSimStepInputException>(() => simulator.TryHandoffMaterial(batch, _ => commits++));
         Assert.Equal(FireSimStepInputOutcome.Indeterminate, failure.Outcome);
+        var receipts = Assert.IsType<RecordingComputeBufferHandle>(grid.MaterialHandoff.Receipts);
+        Assert.Equal((0, 2), Assert.Single(receipts.Reads));
         Assert.Equal(0, commits);
         Assert.Throws<InvalidOperationException>(() => simulator.Tick());
+    }
+
+    [Fact]
+    public void RejectedTransferReadsOnlyTheRequestedRowsFromALargerBuffer()
+    {
+        using var grid = ComputeBufferGrid.FromCells(2, 1, 1, [0, 0], new RecordingComputeBufferAllocator());
+        var definition = new FireSimMaterialDefinition(WildfireMaterialClass.Tree, 7,
+            WildfireAshQuality.Fertile, WildfireContaminationBehavior.None, 9, 2, 1);
+        var request = FireSimMaterialHandoffRequest.Fresh(0, default, new(2, 21), definition);
+        grid.MaterialHandoff.Upload(new(1, [request, FireSimMaterialHandoffRequest.Fresh(1, default, new(2, 22), definition)]));
+        var dispatcher = new RecordingFireSimComputeDispatcher
+        {
+            AfterDispatch = dispatch =>
+            {
+                if (dispatch.KernelName != UnityComputeFireSimulator.ApplyExternalChangesKernelName) return;
+                dispatch.MaterialReceipts.Upload(new uint[]
+                {
+                    2, 2, 1, 0, 9, 9, 9, 9, 9, 9, // Padding has no authority.
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 2,
+                    1, 0, 0, 0, 0, 2, 22, definition.PackedMaterial, definition.CompanionMaterial, 1,
+                });
+            }
+        };
+        IFireSimMaterialHandoffSimulator simulator = new UnityComputeFireSimulator(grid, dispatcher);
+        var observed = new List<FireSimMaterialHandoffReceipt>();
+        simulator.TryHandoffMaterial(new(2, [request]), observed.Add);
+        var receipt = Assert.Single(observed);
+        Assert.False(receipt.Accepted);
+        Assert.Single(receipt.Cells);
+        Assert.False(simulator.IsSlotKnown(request.Incoming));
+        var receipts = Assert.IsType<RecordingComputeBufferHandle>(grid.MaterialHandoff.Receipts);
+        Assert.Equal(3, receipts.Count);
+        Assert.Equal((0, 2), Assert.Single(receipts.Reads));
     }
 
     [Fact]

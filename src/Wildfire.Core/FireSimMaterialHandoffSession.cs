@@ -17,6 +17,13 @@ public interface IFireSimMaterialHandoffBackend : IFireSimStepBackend
     uint[] ReadMaterialHandoffReceipts(int count);
 }
 
+/// <summary>The header and cell receipts share one buffer. Read exactly
+/// one padded header row followed by one row per requested cell.</summary>
+public interface IFireSimPackedMaterialHandoffBackend : IFireSimMaterialHandoffBackend
+{
+    uint[] ReadMaterialHandoffRows(int requestCount);
+}
+
 /// <summary>Host-side authority and exact archived bytes; this class does not evolve material/fire.</summary>
 internal sealed class FireSimMaterialHandoffSession
 {

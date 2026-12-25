@@ -795,6 +795,7 @@ public sealed partial class UnityComputeFireSimulatorTests
         public uint[] AppendedData { get; set; } = [];
 
         public List<int> ReadAppendedDataCounts { get; } = [];
+        public List<(int Start, int Count)> Reads { get; } = [];
 
         public void Upload(ReadOnlySpan<uint> values)
         {
@@ -809,6 +810,7 @@ public sealed partial class UnityComputeFireSimulatorTests
 
         public uint[] ReadElements(int firstElement, int elementCount)
         {
+            Reads.Add((firstElement, elementCount));
             int words = StrideBytes / sizeof(uint);
             return UploadedValues.Skip(firstElement * words).Take(elementCount * words).ToArray();
         }

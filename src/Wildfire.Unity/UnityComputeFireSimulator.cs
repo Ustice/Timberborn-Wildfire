@@ -3,7 +3,9 @@ using Wildfire.Core;
 
 namespace Wildfire.Unity;
 
-public sealed partial class UnityComputeFireSimulator : IFireSimAshCollectionSimulator, IFireSimAshApplicationSimulator, IFireSimAshWashoutSimulator, IFireSimAshCollectionBackend, IFireSimMaterialHandoffSimulator, IFireSimMaterialHandoffBackend
+public sealed partial class UnityComputeFireSimulator : IFireSimAshCollectionSimulator, IFireSimAshApplicationSimulator,
+    IFireSimAshWashoutSimulator, IFireSimAshCollectionBackend, IFireSimMaterialHandoffSimulator,
+    IFireSimPackedMaterialHandoffBackend
 {
     public const string ApplyExternalChangesKernelName = "ApplyExternalChanges";
     public const string FullGridKernelName = "SimulateFullGrid";
@@ -187,6 +189,8 @@ public sealed partial class UnityComputeFireSimulator : IFireSimAshCollectionSim
         BufferGrid!.ReserveStepCapacity(orderedCommandCount);
         BufferGrid.MaterialHandoff.Upload(batch);
     }
+    uint[] IFireSimPackedMaterialHandoffBackend.ReadMaterialHandoffRows(int requestCount) =>
+        BufferGrid!.MaterialHandoff.ReadRows(requestCount);
     uint[] IFireSimMaterialHandoffBackend.ReadMaterialHandoffHeader() => BufferGrid!.MaterialHandoff.ReadHeader();
     uint[] IFireSimMaterialHandoffBackend.ReadMaterialHandoffReceipts(int count) => BufferGrid!.MaterialHandoff.ReadReceipts(count);
 

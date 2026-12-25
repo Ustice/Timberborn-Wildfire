@@ -9,8 +9,13 @@ public sealed partial class FireSimStepCoordinator
     private sealed record MaterialTransfer(IFireSimMaterialHandoffBackend Backend, FireSimMaterialHandoffBatch Batch)
     {
         private FireSimMaterialHandoffReceipt? _receipt;
-        public FireSimMaterialHandoffReceipt Receipt => _receipt ??= FireSimMaterialHandoffProtocol.DecodeReceipt(
-            Batch, Backend.ReadMaterialHandoffHeader(), Backend.ReadMaterialHandoffReceipts(Batch.Requests.Count));
+        public FireSimMaterialHandoffReceipt Receipt => _receipt ??= ReadReceipt();
+
+        private FireSimMaterialHandoffReceipt ReadReceipt() =>
+            Backend is IFireSimPackedMaterialHandoffBackend packed
+                ? FireSimMaterialHandoffProtocol.DecodeRows(Batch, packed.ReadMaterialHandoffRows(Batch.Requests.Count))
+                : FireSimMaterialHandoffProtocol.DecodeReceipt(Batch, Backend.ReadMaterialHandoffHeader(),
+                    Backend.ReadMaterialHandoffReceipts(Batch.Requests.Count));
 
         public Action? Prepare(FireSimMaterialHandoffSession material, int commands, ColdEdit? cold)
         {

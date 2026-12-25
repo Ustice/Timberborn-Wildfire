@@ -43,6 +43,14 @@ public static class FireSimMaterialHandoffProtocol
         return words;
     }
 
+    internal static FireSimMaterialHandoffReceipt DecodeRows(FireSimMaterialHandoffBatch batch, ReadOnlySpan<uint> rows)
+    {
+        // The request, never a GPU-reported count, bounds the read. The
+        // header uses the same stride as a cell but only its first four words.
+        if (rows.Length < ReceiptWords) throw InvalidReceipt();
+        return DecodeReceipt(batch, rows.Slice(0, HeaderWords), rows.Slice(ReceiptWords));
+    }
+
     public static FireSimMaterialHandoffReceipt DecodeReceipt(FireSimMaterialHandoffBatch batch,
         ReadOnlySpan<uint> header, ReadOnlySpan<uint> words)
     {

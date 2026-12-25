@@ -27,8 +27,9 @@ internal sealed class TimberbornMaterialHandoffBuffers : IDisposable
         Requests.SetData(FireSimMaterialHandoffProtocol.EncodeRequests(batch));
         Receipts.SetData(new uint[FireSimMaterialHandoffProtocol.ReceiptWords]);
     }
+    public uint[] ReadRows(int requestCount) => ReadWords(checked(requestCount + 1));
     public uint[] ReadHeader() => ReadWords(1).Take(FireSimMaterialHandoffProtocol.HeaderWords).ToArray();
-    public uint[] ReadReceipts(int count) => ReadWords(checked(count + 1)).Skip(FireSimMaterialHandoffProtocol.ReceiptWords).ToArray();
+    public uint[] ReadReceipts(int count) => ReadRows(count).Skip(FireSimMaterialHandoffProtocol.ReceiptWords).ToArray();
     private uint[] ReadWords(int rows)
     {
         uint[] words = new uint[checked(rows * FireSimMaterialHandoffProtocol.ReceiptWords)];
