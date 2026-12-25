@@ -290,8 +290,10 @@ dotnet run --project scripts/qa/packaged/save -c Release -- "/private/fire.timbe
 ```
 
 The check prints both assembly hashes and numbers the saves in argument
-order. It requires an exact round trip of the version 2 Wildfire snapshot,
-restores ash from transport twice and checks for changes to the ash history.
+order. Use saves made with Wildfire active. The check requires an exact
+round trip of the version 2 snapshot and any separate `FlameContacts` field.
+Include a checkpoint with unfinished doses and the next one after injury.
+The check restores ash from transport twice and checks for changes to the ash history.
 It also reads saved Misting Tower droplets and Smoke Fan power fractions
 through their packed value constructors.
 

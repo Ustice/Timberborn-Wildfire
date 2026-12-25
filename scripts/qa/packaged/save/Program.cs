@@ -47,11 +47,21 @@ for (int i = 0; i < args.Length; i++)
         int day = singletons.GetProperty("DayNightCycle").GetProperty("DayNumber").GetInt32();
 
         stage = "decode owned material";
-        string? raw = singletons.GetProperty("WildfireRuntime").GetProperty("Snapshot").GetString();
+        var runtime = singletons.GetProperty("WildfireRuntime");
+        string? raw = runtime.GetProperty("Snapshot").GetString();
         var saved = TimberbornWildfirePersistenceCodec.Decode(raw);
         var simulation = saved.OwnedMaterial?.CaptureSimulation() ?? throw new InvalidDataException();
         stage = "round-trip snapshot";
         if (TimberbornWildfirePersistenceCodec.Encode(saved) != raw) throw new InvalidDataException();
+
+        stage = "round-trip flame contacts";
+        if (runtime.TryGetProperty("FlameContacts", out var contacts))
+        {
+            string encoded = contacts.GetString() ?? throw new InvalidDataException();
+            var exposure = new FlameExposure();
+            exposure.Restore(encoded);
+            if (exposure.Encode() != encoded) throw new InvalidDataException();
+        }
 
         stage = "compare retained fuel profiles";
         int checkedBodies = CheckProfiles(saved.OwnedMaterial.History, catalog);
