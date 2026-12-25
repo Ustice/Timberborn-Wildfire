@@ -56,11 +56,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             trace?.BeginBodyCheck();
             if (previous is not null && previous.History.Matches(historicalIds))
                 retained = RefreshProjection(previous, prefix, out refreshed);
-            if (retained is null)
-            {
-                if (previous is not null) prefix?.BeforeFallback(this, previous);
-                rebuilt = CaptureBodies(grid, historicalIds, prefix);
-            }
+            if (retained is null) rebuilt = CaptureBodies(grid, historicalIds, prefix);
             trace?.EndBodyCheck();
         }
 
@@ -165,13 +161,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // The guarded capture takes this projection out of circulation until
         // both readers have joined and the plan is validated. A facts-only
         // refresh keeps the same slots. A membership rebuild gets new rows.
-        internal BindingChecks BeginBindings(NativeRegistryRevision registry)
+        internal BindingChecks BeginBindings(NativeRegistryRevision registry,
+            TimberbornInventoryDeclarationCapture? retainedDeclarations)
         {
             var (managed, live) = _bindingRows ??= (new bool[Bodies.Length], new BindingMatch[Bodies.Length]);
             // A native prefix can leave holes anywhere in Guid order.
             Array.Clear(managed, 0, managed.Length);
             Array.Clear(live, 0, live.Length);
-            return new(managed, live, registry);
+            return new(managed, live, registry, retainedDeclarations);
         }
     }
 
@@ -300,17 +297,17 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
         if (!CheckOtherEntities(projection)) return null;
 
-        prefix?.CheckCurrent(this, projection);
+        var bindings = prefix?.CheckCurrent(this, projection);
         BodyCheck[]? checks = null;
         List<TimberbornInitialWorldCapture.BodyRefresh>? changes = null;
         // Walk related native objects together. Refreshes still address the
         // canonical Guid ordering used by the world and its declarations.
         foreach (int i in projection.ReadOrder)
         {
-            if (prefix?.TryRecordBinding(this, i) == true) continue;
+            if (prefix?.TryRecordBinding(this, i, bindings) == true) continue;
 
             var check = projection.Bodies[i];
-            if (!check.Identity.Matches(_entities, out var specId, prefix, check.Facts.Body.SpecId)) return null;
+            if (!check.Identity.Matches(_entities, out var specId, prefix, check.Facts.Body.SpecId)) return RequireRebuild();
             if (prefix is null ? MatchesBody(check.Entity, check.Block, check.Facts, specId)
                 : MatchesRetainedBody(check, i, specId, rechecking: false))
             {
@@ -319,7 +316,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             }
 
             var updated = RefreshBody(check, projection.World.Grid, specId);
-            if (updated is null) return null;
+            if (updated is null) return RequireRebuild();
             (checks ??= (BodyCheck[])projection.Bodies.Clone())[i] = updated;
             (changes ??= new()).Add(new(i, updated.Facts.Body, updated.Facts.Declarations));
             prefix?.Record(checks);
@@ -331,13 +328,19 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
         // Every slot passed either a registered binding check or a live
         // identity check. A refresh replaces facts only, never identities.
-        prefix?.ConfirmRegistry(projection);
+        if (bindings is not null) projection.CheckedRegistry = bindings.Registry;
         if (changes is null) return projection;
         if (changes.Count > 1) changes.Sort(static (a, b) => a.Index.CompareTo(b.Index));
         var world = projection.World.RefreshBodies(changes);
-        if (world is null) return null;
+        if (world is null) return RequireRebuild();
         refreshed = changes.Count;
         return projection with { World = world, Bodies = checks! };
+
+        NativeProjection? RequireRebuild()
+        {
+            if (bindings is not null) prefix?.RetainForRebuild(this, projection, bindings);
+            return null;
+        }
     }
 
     private BodyCheck? RefreshBody(BodyCheck check, FireGrid grid, string? specId)

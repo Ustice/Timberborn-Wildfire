@@ -99,7 +99,7 @@ public sealed class NativeOwnedBodyLivenessTests
         Assert.NotNull(begin);
         (bool[] Managed, Array Live) Read(object layout)
         {
-            var checks = begin.Invoke(layout, [null])!;
+            var checks = begin.Invoke(layout, [null, null])!;
             var type = checks.GetType();
             return ((bool[])type.GetProperty("Managed")!.GetValue(checks)!,
                 (Array)type.GetProperty("Live")!.GetValue(checks)!);

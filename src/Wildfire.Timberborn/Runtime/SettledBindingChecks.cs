@@ -25,14 +25,27 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
     }
 
-    private enum BindingMatch : byte { None, Plant, StandingTree, Simple, StandingCrop }
+    internal enum BindingMatch : byte { None, Plant, StandingTree, Simple, StandingCrop }
 
     private static bool HasStagedLifecycle(BindingMatch match) =>
         match is BindingMatch.StandingTree or BindingMatch.StandingCrop;
 
-    private sealed record BindingChecks(bool[] Managed, BindingMatch[] Live, NativeRegistryRevision Registry)
+    internal sealed record BindingChecks(bool[] Managed, BindingMatch[] Live, NativeRegistryRevision Registry,
+        TimberbornInventoryDeclarationCapture? RetainedDeclarations)
     {
         internal BindingMatch Accepted(int index) => Managed[index] ? Live[index] : BindingMatch.None;
+
+        // A facts-only refresh can keep the old world's equal declarations.
+        // A membership rebuild always publishes the body's own instance.
+        internal TimberbornBodyInventoryDeclarations DeclarationsAt(int index, TimberbornBodyInventoryDeclarations body) =>
+            RetainedDeclarations is { } retained ? retained.Rows[index] : body;
+
+        internal BindingMatch RebuiltLifecycle(int index, TimberbornBodyInventoryDeclarations body)
+        {
+            var match = Accepted(index);
+            return HasStagedLifecycle(match) && ReferenceEquals(DeclarationsAt(index, body), body)
+                ? match : BindingMatch.None;
+        }
     }
 
     // Only the immutable capture chooses which checks to try. Neither a
@@ -62,20 +75,19 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         partial void EndBindingRead(int inspected);
 
         private BindingChecks? CheckBindings(TimberbornInitialWorldProjectionProvider provider,
-            NativeProjection projection, int? retainedPrefix = null)
+            NativeProjection projection, int count, TimberbornInventoryDeclarationCapture? retainedDeclarations)
         {
 #if WILDFIRE_STREAM_PLANTS
             return null;
 #else
             int size = projection.Bodies.Length;
-            int count = retainedPrefix ?? size;
             if (count < size / 2 || !SettledFieldWorker.CanReadEntities(size)) return null;
 
             // Both readers stop before the first changed entity. Results
             // keep the prior Guid slots, including holes in that ordering.
             var registry = NativeRegistryRevision.Capture(provider._entities);
             bool registered = registry.Matches(projection.CheckedRegistry);
-            var result = projection.BeginBindings(registry);
+            var result = projection.BeginBindings(registry, retainedDeclarations);
             int Read(int start, int end)
             {
                 BeginRange(start);
@@ -86,16 +98,16 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
             BeginBindingRead();
             int inspected = SettledFieldWorker.ReadHalves(count, Read,
-                () => ReadLiveBindings(projection, result.Live, count, retainedPrefix.HasValue));
+                () => ReadLiveBindings(projection, result, count));
             EndBindingRead(inspected);
             return result;
 #endif
         }
 
-        private void ReadLiveBindings(NativeProjection projection, BindingMatch[] live, int count, bool rebuilding)
+        private void ReadLiveBindings(NativeProjection projection, BindingChecks checks, int count)
         {
             BeginLiveChecks();
-            var roles = projection.World.InventoryDeclarations!.Rows;
+            var live = checks.Live;
             for (int i = 0; i < count; i++)
             {
                 int index = projection.ReadOrder[i];
@@ -112,10 +124,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     !LivePlantMatches(check, plant, match == BindingMatch.StandingTree)) continue;
                 if (HasStagedLifecycle(match))
                 {
-                    // A growth refresh can retain the old world's equivalent
-                    // declarations. A membership rebuild publishes the checked
-                    // body's own declarations, even if its sorted slot moves.
-                    var declarations = rebuilding ? check.Facts.Declarations : roles[index];
+                    var declarations = checks.DeclarationsAt(index, check.Facts.Declarations);
                     if (match == BindingMatch.StandingCrop) plant.StageCrop(declarations, Pairing);
                     else if (!plant.TryStageStandingTree(check.Facts.Body, declarations, Pairing)) continue;
                 }
