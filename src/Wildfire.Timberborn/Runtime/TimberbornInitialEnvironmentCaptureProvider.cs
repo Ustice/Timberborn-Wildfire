@@ -36,7 +36,6 @@ public sealed partial class TimberbornInitialEnvironmentCaptureProvider
     private readonly ISoilMoistureService _moisture;
     private readonly bool _indexedSoil;
     private readonly bool _reviewedFields;
-    internal long FieldWorkerTicks { get; private set; }
     private readonly ISoilContaminationService _contamination;
     private readonly IThreadSafeWaterMap _water;
     private readonly ITickableSingletonService _ticks;
@@ -133,12 +132,16 @@ public sealed partial class TimberbornInitialEnvironmentCaptureProvider
 
     public TimberbornInitialEnvironmentCapture Capture(FireGrid grid) => CaptureAlongside(grid, null, null);
 
+    partial void ResetFieldTiming();
+    partial void BeginFieldRead();
+    partial void EndFieldRead();
+
     // The callback stays on the owner thread and runs exactly once, even
     // when the fast reader finds a changed water site and falls back.
     internal TimberbornInitialEnvironmentCapture CaptureAlongside(FireGrid grid, Action? checkBodies,
         TimberbornFloodContact? preview)
     {
-        FieldWorkerTicks = 0;
+        ResetFieldTiming();
         var capture = ReadEnvironment(grid, ref checkBodies, preview);
         checkBodies?.Invoke();
         return capture;
@@ -156,13 +159,14 @@ public sealed partial class TimberbornInitialEnvironmentCaptureProvider
         // next native tick or mutate the surface list before this join.
         TimberbornInitialEnvironmentCapture? ReadAndPlan()
         {
+            BeginFieldRead();
             var environment = Read();
             if (environment is not null) preview?.Prepare(environment);
+            EndFieldRead();
             return environment;
         }
-        var result = SettledFieldWorker.ReadAlongside(ReadAndPlan, checkBodies, out long duration);
+        var result = SettledFieldWorker.ReadAlongside(ReadAndPlan, checkBodies);
         checkBodies = null;
-        FieldWorkerTicks = duration;
         return result;
     }
 

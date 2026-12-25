@@ -1,5 +1,4 @@
 using Timberborn.EntitySystem;
-using System.Diagnostics;
 using Timberborn.SoilMoistureSystem;
 using Wildfire.Timberborn.Compatibility;
 using static Wildfire.Timberborn.Compatibility.NativeAssemblyProfile;
@@ -50,15 +49,14 @@ internal static class SettledFieldWorker
 
     // Both workers launch from the caller. Nest the joins so a failure
     // starting, running or joining the second half still drains the first.
-    internal static (int Inspected, long WorkerTicks) ReadHalves(int count, Func<int, int, int> read, Action checkLive)
+    internal static int ReadHalves(int count, Func<int, int, int> read, Action checkLive)
     {
         int split = count / 2;
         int right = 0;
-        long rightTicks = 0;
-        void ReadRight() => right = ReadAlongside(() => read(split, count), checkLive, out rightTicks);
+        void ReadRight() => right = ReadAlongside(() => read(split, count), checkLive);
 
-        int left = ReadAlongside(() => read(0, split), ReadRight, out long leftTicks);
-        return (left + right, Math.Max(leftTicks, rightTicks));
+        int left = ReadAlongside(() => read(0, split), ReadRight);
+        return left + right;
     }
 
     internal static T ReadAlongside<T>(Func<T> readFields, Action checkBodies)
@@ -71,24 +69,5 @@ internal static class SettledFieldWorker
             throw;
         }
         return task.GetAwaiter().GetResult();
-    }
-
-    // Time only the work on the borrowed thread. The join and its failure
-    // handling are the same in a trace, a quiet recording and a player build.
-    internal static T ReadAlongside<T>(Func<T> readFields, Action checkBodies, out long duration)
-    {
-#if WILDFIRE_STEP_MESSAGES
-        var result = ReadAlongside(() =>
-        {
-            long start = Stopwatch.GetTimestamp();
-            var fields = readFields();
-            return (fields, elapsed: Stopwatch.GetTimestamp() - start);
-        }, checkBodies);
-        duration = result.elapsed;
-        return result.fields;
-#else
-        duration = 0;
-        return ReadAlongside(readFields, checkBodies);
-#endif
     }
 }

@@ -41,7 +41,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         partial void BeginBindingRead();
         partial void BeginLiveChecks();
         partial void EndLiveChecks();
-        partial void EndBindingRead(int inspected, long workerTicks);
+        partial void BeginRange(int start);
+        partial void EndRange(int start);
+        partial void EndBindingRead(int inspected);
 
         private BindingChecks? CheckBindings(TimberbornInitialWorldProjectionProvider provider,
             NativeProjection projection, int? retainedPrefix = null)
@@ -58,11 +60,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var registry = NativeRegistryRevision.Capture(provider._entities);
             bool registered = registry.Matches(projection.CheckedRegistry);
             var result = new BindingChecks(new bool[size], new BindingMatch[size], registry);
+            int Read(int start, int end)
+            {
+                BeginRange(start);
+                int plants = provider.ReadManagedBindings(projection, result.Managed, registered, start, end);
+                EndRange(start);
+                return plants;
+            }
+
             BeginBindingRead();
-            var read = SettledFieldWorker.ReadHalves(count,
-                (start, end) => provider.ReadManagedBindings(projection, result.Managed, registered, start, end),
+            int inspected = SettledFieldWorker.ReadHalves(count, Read,
                 () => ReadLiveBindings(projection, result.Live, count, retainedPrefix.HasValue));
-            EndBindingRead(read.Inspected, read.WorkerTicks);
+            EndBindingRead(inspected);
             return result;
 #endif
         }

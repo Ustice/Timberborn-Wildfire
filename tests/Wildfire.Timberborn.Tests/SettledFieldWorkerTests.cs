@@ -23,14 +23,9 @@ public sealed class SettledFieldWorkerTests
             Assert.True(started.Wait(TimeSpan.FromSeconds(5)));
             checks++;
             release.Set();
-        }, out long duration);
+        });
         Assert.Null(fields);
         Assert.Equal(1, checks);
-#if WILDFIRE_TEST_PLAYER
-        Assert.Equal(0, duration);
-#else
-        Assert.True(duration >= 0);
-#endif
     }
 
     [Theory]
@@ -59,15 +54,43 @@ public sealed class SettledFieldWorkerTests
             checks++;
         });
         Assert.Equal(1, checks);
-        Assert.Equal(count, result.Inspected);
+        Assert.Equal(count, result);
         Assert.All(visits[..count], n => Assert.Equal(1, n));
         Assert.Equal(0, visits[count]);
-#if WILDFIRE_TEST_PLAYER
-        Assert.Equal(0, result.WorkerTicks);
-#else
-        Assert.True(result.WorkerTicks >= 0);
-#endif
     }
+
+#if WILDFIRE_STEP_MESSAGES
+    [Fact]
+    public void TraceDistinguishesAQueuedReadOnTheCallerFromAnOverlappingWorker()
+    {
+        var trace = new BindingReadTrace();
+        Assert.Contains("native_left=- native_right=-", trace.Describe(1));
+        using var started = new ManualResetEventSlim();
+        trace.Begin();
+        int inspected = SettledFieldWorker.ReadAlongside(() =>
+        {
+            trace.BeginRange(0);
+            started.Set();
+            trace.EndRange(0);
+            return 4;
+        }, () =>
+        {
+            trace.BeginLive();
+            Assert.True(started.Wait(TimeSpan.FromSeconds(5)));
+            trace.EndLive();
+            // Model a second read inlined on this thread during the join.
+            trace.BeginRange(384);
+            trace.EndRange(384);
+        });
+        trace.End(inspected);
+        var fields = trace.Describe(1000d / System.Diagnostics.Stopwatch.Frequency)
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(item => item.Split('='))
+            .ToDictionary(item => item[0], item => item[1]);
+        Assert.Equal("4", fields["plant_parallel"]);
+        Assert.EndsWith(",worker", fields["native_left"]);
+        Assert.EndsWith(",caller", fields["native_right"]);
+    }
+#endif
 
     [Fact]
     public void AFailedLiveReadDrainsBothBindingRangesAndPreservesAllThreeFailures()
@@ -113,7 +136,7 @@ public sealed class SettledFieldWorkerTests
         {
             release.Set();
             if (failBodies) throw bodyFailure;
-        }, out _));
+        }));
         Assert.True(completed);
         if (failBodies && failFields)
             Assert.Equal(new Exception[] { bodyFailure, fieldFailure }, Assert.IsType<AggregateException>(failure).InnerExceptions);
