@@ -79,6 +79,12 @@ The observer checks native inventory changes against worker histories and
 saved stock. A tank pickup needs a matching one-unit debit and at least 15
 unreserved units remaining in the small tank. Other workers can still drink
 or haul water. An empty pond does not rule out other natural sources.
+
+Each unused bucket must immediately credit one unit to a district tank or
+the Fire Bell return rack, including after a reload. The rack cannot supply
+emergency pickups. Older crossing recordings (`bell-watch` set to `1`)
+watched only the tanks. They report unmatched returns as unverified.
+New recordings (`stores`) fail if any storage receipt is missing.
 Keep the private saves, ledger and traces out of the release.
 
 For each pair run `python3 -B scripts/qa/season/bell_cost.py OFF_FOLDER ON_FOLDER`

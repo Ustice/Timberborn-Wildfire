@@ -8,6 +8,7 @@ from cooling import check_elapsed
 from deck import at
 from factory import read_world
 from rebuild import check_order, check_paused, world
+from saved_stock import stock
 from warehouse import check_restart
 from warehouse_bell import building_damage
 
@@ -18,13 +19,6 @@ def settings(entity):
             c["Workplace"]["DesiredWorkers"], c["WorkplaceWorkerType"]["WorkerType"],
             c.get("Wildfire.FireBrigadeWorkplace"), c.get("WorkplacePriority"),
             c.get("HaulPrioritizable"), c.get("PausableBuilding"))
-
-
-def stock(entity, inventory="ConstructionSite"):
-    goods = entity["Components"].get("Inventory:" + inventory, {}).get("Storage", {}).get("Goods", [])
-    amounts = {g["Good"]: g["Amount"] for g in goods}
-    require(len(amounts) == len(goods), "Duplicate inventory entry")
-    return amounts
 
 
 def check_payment(cost, previous, current):

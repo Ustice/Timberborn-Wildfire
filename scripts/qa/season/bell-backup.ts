@@ -43,7 +43,7 @@ async function start() {
 
 async function watch(previous: string, fixture: string, mode: string, incident: string, audit: string) {
   await watchRecovery(previous, fixture, checksum(fixture), "bell-backup", mode, 81, audit, probe => {
-    const flags = { incident, district: "rejoin", "bell-watch": "1", "hold-wind": "81.25" };
+    const flags = { incident, district: "rejoin", "bell-watch": "stores", "hold-wind": "81.25" };
     for (const [name, value] of Object.entries(flags))
       writeFileSync(join(probe, "..", name), value, { flag: "wx" });
   });

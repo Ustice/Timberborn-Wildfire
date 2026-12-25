@@ -30,8 +30,10 @@ internal sealed class BellTanks(EntityRegistry entities)
         var ledger = new BellWaterLedger();
         var tanks = WaterTanks();
         foreach (var tank in tanks) ledger.Tank(tank);
+        // A volunteer may return to the bell just before an unrelated tank refill.
+        // Record both destinations in the same callback order.
+        ledger.Tank(rack);
         var mode = File.ReadAllText(path);
-        if (mode == "hill-stores") ledger.Tank(rack);
         closed = mode == "resume-filters";
         if (closed || mode == "wet-filters") filtered = tanks;
         foreach (var worker in entities.Entities.Select(e => e.GetComponent<BorrowedDutyExecutor>()))

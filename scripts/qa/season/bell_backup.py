@@ -4,7 +4,7 @@ import re
 import sys
 
 from bell_resume import check_trace
-from bell_water import audit_water
+from bell_stores import audit_stores, tanks
 from check import Reading, check_player, digest, require
 from delivery import coordinates
 from district import duties, saved_duty, water_trips, workplaces, world
@@ -30,11 +30,12 @@ def prepare(mode, source, dest):
     verify_advanced(source, dest, toggle)
 
 
-def tanks(entities):
-    def stock(c):
-        goods = c['Inventory:Stockpile'].get('Storage', {}).get('Goods', [])
-        return sum(g['Amount'] for g in goods if g['Good'] == 'Water')
-    return {e['Id'].replace('-', ''): stock(e['Components']) for e in entities if e['Template'] == 'SmallTank.Folktails'}
+def crossing_water(folder, before, after, *, allow_tank, handoffs=(), loaded_workers=()):
+    recording = (folder / "bell-watch").read_text()
+    require(recording in ("1", "stores"), "Unknown crossing water recording")
+    lines = (folder / "bell-water.txt").read_text().splitlines()
+    return audit_stores(lines, before, after, include_rack=recording == "stores", allow_tank=allow_tank,
+                        handoffs=handoffs, loaded_workers=loaded_workers)
 
 
 def pending_bell_return(trip, binding, bell):
@@ -140,8 +141,7 @@ def verify_water(folder, source, mode, saves, *, handoffs=(), saved_shore=()):
     for entities in (world(source)["Entities"], before, end):
         bell, _, _ = workplaces(entities)
         require(bell["Components"]["Wildfire.FireBell"]["AllowTankWater"] is allow, "Lost water policy")
-    flow = audit_water((folder / 'bell-water.txt').read_text().splitlines(), tanks(before), tanks(end),
-                       allow_tank=allow, handoffs=handoffs, loaded_workers=saved_shore)
+    flow = crossing_water(folder, before, end, allow_tank=allow, handoffs=handoffs, loaded_workers=saved_shore)
     rows = duties(log)
     pours = water_trips(rows, end, flow=flow)
     if mode == "wet-filters":
@@ -150,7 +150,8 @@ def verify_water(folder, source, mode, saves, *, handoffs=(), saved_shore=()):
     receipts = [(PINE.hit + age, coordinates(point)) for age, point in pours]
     states = [Reading(folder / name) for name in saves]
     check_trace(folder, Reading(folder / "opening.timber"), states[-1], receipts, False, checkpoints=states[:-1])
-    print(mode, "tank", sum(t != "-" for _, t in flow.pickups), "shore", sum(t == "-" for _, t in flow.pickups))
+    print(mode, "tank", sum(t != "-" for _, t in flow.pickups), "shore", sum(t == "-" for _, t in flow.pickups),
+          "returned", len(flow.credited), "unverified", flow.uncredited_returns)
     return flow
 
 

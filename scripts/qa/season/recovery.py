@@ -10,7 +10,7 @@ from check import Reading, check_archive, digest, require
 from district import world
 from grove import cargo
 from ironfire import audit_day
-from mill import stock
+from saved_stock import stock
 
 
 def parent(previous):

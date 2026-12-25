@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 from check import Reading, check_package, digest, require
-from mill import stock
+from saved_stock import stock
 from waterfalls import POST, entities
 
 STORE = "Wildfire.WardenStation"

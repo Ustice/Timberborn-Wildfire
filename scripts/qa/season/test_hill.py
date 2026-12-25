@@ -1,5 +1,8 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+from bell_backup import crossing_water
 from hill import (brigade_water, check_return_steps, check_released, check_return_duty, check_waiting, pollute,
                   recall_buckets, recall_opening, verify_refill_route, verify_sprays)
 
@@ -38,12 +41,39 @@ def district(bell_water, *carriers):
             *({"Id": tank_id, "Template": "SmallTank.Folktails", "Components": tank} for tank_id in TANKS)]
 
 
-class HillsideWaterTest(TestCase):
+class BrigadeWaterTest(TestCase):
     actor = "b" * 32
     tanks = [f"tank {tank} Open 30 30 -" for tank in TANKS]
 
     def openings(self, water):
         return [*self.tanks, f"tank {RACK} Open {water} {water} -"]
+
+    def test_loaded_crossing_needs_a_real_return_even_if_final_stock_matches(self):
+        with TemporaryDirectory() as directory:
+            folder = Path(directory)
+            marker = folder / "bell-watch"
+            ledger = folder / "bell-water.txt"
+
+            def replay(lines):
+                ledger.write_text("\n".join(lines))
+                return crossing_water(folder, district(0), district(1), allow_tank=False,
+                                      loaded_workers={self.actor})
+
+            load = [f"bucket {self.actor} Open 1 1 -", f"bucket {self.actor} None 0 0 -"]
+            marker.write_text("stores")
+            rows = [*self.openings(0), *load]
+            flow = replay([*rows, f"tank {RACK} None 1 1 -"])
+            self.assertEqual(flow.single_returns()[self.actor].tank, RACK)
+            with self.assertRaisesRegex(ValueError, "immediate storage credit"):
+                replay([*rows, f"tank {RACK} Produced 1 1 -"])
+            old = [*self.tanks, *load]
+            with self.assertRaisesRegex(ValueError, "saved stock"):
+                replay(old)
+            marker.write_text("unknown")
+            with self.assertRaisesRegex(ValueError, "Unknown"):
+                replay(old)
+            marker.write_text("1")
+            self.assertEqual(replay(old).uncredited_returns, 1)
 
     def test_same_volunteer_can_deposit_twice_but_needs_both_credits(self):
         trip = [f"bucket {self.actor} Produced 1 1 -", f"bucket {self.actor} None 0 0 -"]

@@ -1,8 +1,8 @@
 """Audit the day 80 Misting Tower from its last three water through the return trip."""
 from check import Reading, digest, player_steps, require
-from mill import stock
 from mist_cloud import AREA, STREET, check_cloud
 from rebuild import world
+from saved_stock import stock
 from traffic import require_paths
 
 HEAT_READINGS = 19  # Opening observation and 18 consecutive fire updates.

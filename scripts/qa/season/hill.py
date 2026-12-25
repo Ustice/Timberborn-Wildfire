@@ -3,14 +3,13 @@ import re
 import sys
 from pathlib import Path
 
-from bell_backup import tanks
 from bell_crew import duty_steps
+from bell_stores import audit_stores, return_stores, store_limits
 from bell_water import audit_water, check_buckets
 from check import Reading, check_archive, check_package, digest, player_steps, require
 from district import duties, saved_buckets, saved_duty, water_trips, world
 from district_weather import match_plume_wind
 from incident import PINE, verify_advanced, write_advanced
-from mill import stock
 from mist_refill import refill_worker, tower_state
 from mist_cloud import check_cloud
 
@@ -112,33 +111,9 @@ def verify_refill_route(samples, traffic):
     return dict(wait=waits[0], departure=walks[0], delivered=delivery, clear_samples=len(walks))
 
 
-def return_stores(entities):
-    bell, = [e for e in entities if e["Template"] == "Wildfire.FireBell.Folktails"]
-    rack = bell["Id"].replace("-", "")
-    stores = tanks(entities)
-    stores[rack] = stock(bell, "Wildfire.BucketReturns").get("Water", 0)
-    return rack, stores
-
-
-def store_limits(rack, stores):
-    require(len(stores) == 5, "Expected four district tanks and the Fire Bell")
-    return {key: 3 if key == rack else 30 for key in stores}
-
-
 def brigade_water(lines, before, after, mode):
-    # Archived dry-on runs watched only tanks. A bucket debit without
-    # a matching tank credit cannot prove a deposit at the bell.
-    if mode == "dry-on":
-        return audit_water(lines, tanks(before), tanks(after), allow_tank=True)
-    require(mode == "hill-stores", "Unknown hillside water recording")
-    rack, initial = return_stores(before)
-    final_rack, closing = return_stores(after)
-    require(rack == final_rack, "Fire Bell changed during response")
-    flow = audit_water(lines, initial, closing, allow_tank=True, capacities=store_limits(rack, initial))
-    require(all(source != rack for _, source in flow.pickups), "Drew emergency water from the Fire Bell")
-    # Unlike recall, a volunteer can make several trips in one fire.
-    require(flow.uncredited_returns == 0, "Missing immediate storage credit")
-    return flow
+    require(mode in ("dry-on", "hill-stores"), "Unknown hillside water recording")
+    return audit_stores(lines, before, after, include_rack=mode == "hill-stores", allow_tank=True)
 
 
 def recall_buckets(entities, *, allow_delivery):
