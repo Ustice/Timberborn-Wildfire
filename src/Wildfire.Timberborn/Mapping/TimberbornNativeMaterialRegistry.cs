@@ -54,27 +54,12 @@ public sealed partial class TimberbornNativeMaterialRegistry
     {
         if (environment.Grid != Grid) throw new ArgumentException("Native grid changed during refresh.");
         var baseline = updates.RefreshBaseline ? TimberbornMaterialBaseline.FromEnvironment(environment) : _baseline;
-        var next = new TimberbornNativeMaterialRegistry(baseline)
+        var changes = updates.MaterialChanges;
+        var replacements = changes.Count == 0
+            ? Array.Empty<TimberbornMaterialProjection>() : new TimberbornMaterialProjection[changes.Count];
+        for (int i = 0; i < changes.Count; i++)
         {
-            _entries = _entries, _cells = _cells, _exposedCellCount = _exposedCellCount, _targets = _targets,
-            _nextTargetId = _nextTargetId, _capturedBindings = CaptureBindings()
-        };
-        if (updates.MaterialChanges.Count == 0)
-        {
-            var affected = ExposedBaselineChanges(baseline);
-            if (affected.Count == 0)
-            {
-                next._copy = _copy;
-                _copy = null;
-            }
-            else (next._cells, next._exposedCellCount) = next.ResolveCells(_entries, this, affected,
-                Array.Empty<TimberbornMaterialProjection>(), TakeCopy());
-            return next;
-        }
-
-        var replacements = new List<TimberbornMaterialProjection>(updates.MaterialChanges.Count);
-        foreach (var body in updates.MaterialChanges)
-        {
+            var body = changes[i];
             var replacement = body.Material;
             if (body.IsHarvestedTree || body.Shape is not (TimberbornInitialBodyShape.Structure or
                 TimberbornInitialBodyShape.Stockpile or TimberbornInitialBodyShape.RecoveredGoodStack or
@@ -82,11 +67,36 @@ public sealed partial class TimberbornNativeMaterialRegistry
                 _entries[body.EntityId].Projection is not { } old || old.MaterialGeneration != replacement.MaterialGeneration ||
                 !old.Footprint.SequenceEqual(replacement.Footprint))
                 throw new InvalidOperationException("Material refresh requires the same body and slot bindings.");
-            replacements.Add(replacement);
+            replacements[i] = replacement;
         }
         // Growth can add a contributor where the previous cell was empty.
         // Re-resolve only affected cells, including hidden and overlapping stock.
-        next.ApplyChanges(replacements, Array.Empty<Guid>(), this);
+        return Stage(baseline, replacements, Array.Empty<Guid>());
+    }
+
+    // Both partial refreshes and complete observations stage the same way.
+    // A baseline-only change can still affect a cell with no selected owner.
+    private TimberbornNativeMaterialRegistry Stage(TimberbornMaterialBaseline baseline,
+        IReadOnlyList<TimberbornMaterialProjection> changed, IReadOnlyCollection<Guid> removed)
+    {
+        var next = new TimberbornNativeMaterialRegistry(baseline)
+        {
+            _entries = _entries, _cells = _cells, _exposedCellCount = _exposedCellCount, _targets = _targets,
+            _nextTargetId = _nextTargetId, _capturedBindings = CaptureBindings()
+        };
+        if (changed.Count != 0 || removed.Count != 0)
+        {
+            next.ApplyChanges(changed, removed, this);
+            return next;
+        }
+
+        var affected = ExposedBaselineChanges(baseline);
+        if (affected.Count == 0)
+        {
+            next._copy = _copy;
+            _copy = null;
+        }
+        else (next._cells, next._exposedCellCount) = next.ResolveCells(_entries, this, affected, changed, TakeCopy());
         return next;
     }
 
@@ -163,49 +173,46 @@ public sealed partial class TimberbornNativeMaterialRegistry
         IReadOnlyList<TimberbornMaterialProjection> projections)
     {
         if (baseline.Grid != Grid) throw new ArgumentException("Cannot reuse bindings across different grids.");
-        var next = new TimberbornNativeMaterialRegistry(baseline)
-        {
-            _entries = _entries,
-            _nextTargetId = _nextTargetId
-        };
-        // The native plan and the durable bindings are both in Guid order.
-        // Merge them directly. Older retired slots stay bound but inactive.
-        var prior = CaptureBindings().Entities;
+        var ordered = InOwnerOrder(projections);
         var changed = new List<TimberbornMaterialProjection>();
         var removed = new List<Guid>();
         int cursor = 0;
-        var ordered = InOwnerOrder(projections);
-        for (int i = 0; i < ordered.Count; i++)
+        // Match the current projection to its durable binding. New arrivals
+        // between bindings have no old projection. Retired IDs stay bound.
+        foreach (var binding in CaptureBindings().Entities)
         {
-            var projection = ordered[i];
-            var id = projection.EntityId;
-            if (i > 0 && ordered[i - 1].EntityId == id)
-                throw new ArgumentException("Each native entity must have one projection.", nameof(projections));
-            while (cursor < prior.Count && prior[cursor].EntityId.CompareTo(id) < 0)
-                RemoveIfActive(prior[cursor++].EntityId);
-            if (cursor < prior.Count && prior[cursor].EntityId == id)
-            {
-                cursor++;
-                if (ReferenceEquals(_entries[id].Projection, projection)) continue;
-            }
-            changed.Add(projection);
-        }
-        while (cursor < prior.Count) RemoveIfActive(prior[cursor++].EntityId);
-        next.ApplyChanges(changed, removed, this);
-        return next;
+            var id = binding.EntityId;
+            while (cursor < ordered.Length && ordered[cursor].EntityId.CompareTo(id) < 0)
+                changed.Add(ordered[cursor++]);
 
-        void RemoveIfActive(Guid id)
-        {
-            if (_entries[id].Projection is not null) removed.Add(id);
+            var prior = _entries[id].Projection;
+            if (cursor == ordered.Length || ordered[cursor].EntityId != id)
+            {
+                if (prior is not null) removed.Add(id);
+                continue;
+            }
+            var current = ordered[cursor++];
+            if (!ReferenceEquals(prior, current)) changed.Add(current);
         }
+        while (cursor < ordered.Length) changed.Add(ordered[cursor++]);
+        return Stage(baseline, changed, removed);
     }
 
-    private static IReadOnlyList<TimberbornMaterialProjection> InOwnerOrder(IReadOnlyList<TimberbornMaterialProjection> rows)
+    private static TimberbornMaterialProjection[] InOwnerOrder(IReadOnlyList<TimberbornMaterialProjection> projections)
     {
-        for (int i = 1; i < rows.Count; i++)
-            if (rows[i - 1].EntityId.CompareTo(rows[i].EntityId) > 0)
-                return rows.OrderBy(row => row.EntityId).ToArray();
-        return rows;
+        // Native captures supply an ordered array. Never reorder a caller's rows.
+        if (projections is TimberbornMaterialProjection[] rows && InStrictOrder(rows)) return rows;
+        var ordered = NativeFieldOrder.ByIdentity(projections, static row => row.EntityId);
+        if (!InStrictOrder(ordered))
+            throw new ArgumentException("Each native entity must have one projection.", nameof(projections));
+        return ordered;
+
+        static bool InStrictOrder(TimberbornMaterialProjection[] values)
+        {
+            for (int i = 1; i < values.Length; i++)
+                if (values[i - 1].EntityId.CompareTo(values[i].EntityId) >= 0) return false;
+            return true;
+        }
     }
 
     public void Reconcile(IEnumerable<TimberbornMaterialProjection> projections, IEnumerable<Guid> removals)

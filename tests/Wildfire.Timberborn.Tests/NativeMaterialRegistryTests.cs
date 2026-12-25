@@ -38,16 +38,22 @@ public sealed class NativeMaterialRegistryTests
         Assert.Null(original.ResolveCell(11).Owner);
     }
 
-    [Fact]
-    public void APartialCopyCanFollowUnchangedOwnersIntoANewBaselineWithoutPublishingItEarly()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APartialCopyCanFollowUnchangedOwnersIntoANewBaselineWithoutPublishingItEarly(bool completeObservation)
     {
         var source = new TimberbornNativeMaterialRegistry(Grid, []);
         var tree = Project(TreeId, 10, TimberbornMaterialPart.Tree("Pine"));
         source.Reconcile([tree], []);
         Assert.Equal(1, source.PrepareCopy(1));
         var environment = new TimberbornInitialEnvironmentCapture(Grid, [], [], [new(10, 0, 0, 4, .2f, 0, 0)]);
-        var flooded = source.WithUpdates(new() { RefreshBaseline = true }, environment);
+        var flooded = completeObservation
+            ? source.Rebuild(TimberbornMaterialBaseline.FromEnvironment(environment), [tree])
+            : source.WithUpdates(new() { RefreshBaseline = true }, environment);
 
+        Assert.Same(source.CaptureBindings(), flooded.CaptureBindings());
+        Assert.Same(source.DesiredCells, flooded.DesiredCells);
         Assert.Equal(0, source.PreparedRows);
         Assert.Equal(1, flooded.PreparedRows);
         Assert.Equal(TreeId, flooded.ResolveCell(10).Owner!.Value.EntityId);
@@ -145,7 +151,9 @@ public sealed class NativeMaterialRegistryTests
         var harvest = new TimberbornMaterialProjection(TreeId, [Slot(0, 10)], [pine], 1);
         TimberbornMaterialProjection[] active =
             [Project(after, 16, pine), harvest, Project(between, 14, pine), Project(before, 13, pine)];
+        Assert.Throws<ArgumentException>(() => original.Rebuild(original.Baseline, [active[0], harvest, active[0]]));
         var rebuilt = original.Rebuild(new(Grid, []), active);
+        Assert.Equal(new[] { after, TreeId, between, before }, active.Select(p => p.EntityId));
         var second = rebuilt.CaptureBindings();
 
         Assert.Equal(new[] { before, TreeId, between, BuildingId, after }, second.Entities.Select(e => e.EntityId));
