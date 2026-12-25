@@ -110,6 +110,29 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
         Assert.True(f.Observe());
     }
 
+    [Fact]
+    public void FreshCropFactsChooseTheChecksButDoNotApproveTheLiveYield()
+    {
+        using var f = new Fixture();
+        Assert.Equal("None", f.CaptureCandidate());
+        var template = Activator.CreateInstance(f.Native.Type("Timberborn.TemplateSystem", "Timberborn.TemplateSystem.TemplateSpec"))!;
+        template.GetType().GetProperty("TemplateName")!.SetValue(template, "Canola");
+        f.Indices[template.GetType()] = f.Components.Count;
+        f.Components.Add(template);
+        Assert.Equal("Plant", f.CaptureCandidate());
+
+        var life = f.Native.Type("Timberborn.NaturalResourcesLifecycle", "Timberborn.NaturalResourcesLifecycle.LivingNaturalResource");
+        f.Indices[life] = f.Components.Count;
+        f.Components.Add(RuntimeHelpers.GetUninitializedObject(life));
+        Assert.Equal("StandingCrop", f.CaptureCandidate());
+        Assert.True(f.ObserveMatched());
+        f.CuttableSpec.GetType().GetProperty("RemoveOnCut")!.SetValue(f.CuttableSpec, false);
+        Assert.False(f.ObserveMatched());
+        Assert.Equal("StandingCrop", f.CaptureCandidate());
+        f.Components.Add(Activator.CreateInstance(f.Native.Type("Timberborn.Cutting", "Timberborn.Cutting.DeadCuttableYieldRemoverSpec"))!);
+        Assert.Equal("Plant", f.CaptureCandidate());
+    }
+
     private sealed class Fixture : IDisposable
     {
         internal readonly NativePartialYieldFixture Native = new();
@@ -150,6 +173,14 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
             var cache = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.ComponentCache"));
             var map = Activator.CreateInstance(Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.TypeIndexMap"))!;
             Indices = (IDictionary)NativePartialYieldFixture.Get(map, "_typeIndex");
+            // Model the empty native lookup slots as well as the attached components.
+            foreach (var (assembly, componentName) in new[] { ("GoodStackSystem", "GoodStack"), ("Gathering", "Gatherable"),
+                ("Growing", "Growable"), ("NaturalResourcesLifecycle", "LivingNaturalResource"), ("TemplateSystem", "TemplateSpec") })
+            {
+                var type = Native.Type($"Timberborn.{assembly}", $"Timberborn.{assembly}.{componentName}");
+                Indices.Add(type, null);
+            }
+            Indices[Native.ModType("Wildfire.Timberborn.FireBell.NaturalWaterIntakeSpec")] = null;
             for (int index = 0; index < Components.Count; index++) Indices.Add(Components[index].GetType(), index);
             NativePartialYieldFixture.Set(cache, "_components", Components);
             NativePartialYieldFixture.Set(cache, "_typeIndexMap", map);
@@ -166,6 +197,17 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
             _body = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInitialMaterialBody"), Guid.NewGuid(), "Canola", shape,
                 ArrayOf(footprint), ArrayOf(captured), Array.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInventoryMaterial"), 0), null)!;
             _evidence = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Runtime.TimberbornPlantEvidence"))!;
+        }
+
+        internal string CaptureCandidate()
+        {
+            var provider = Native.ModType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider");
+            var plant = provider.GetNestedType("PlantBindings", BindingFlags.NonPublic)!;
+            var empty = Array.CreateInstance(Native.ModType("Wildfire.Timberborn.Runtime.TimberbornDeclaredInventory"), 0);
+            var bindings = plant.GetMethod("Observe", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Entity, _body, empty]);
+            var capture = provider.GetNestedType("CapturedNativeBody", BindingFlags.NonPublic)!;
+            var facts = Activator.CreateInstance(capture, null, _body, empty, null, bindings, null);
+            return capture.GetProperty("Candidate", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(facts)!.ToString()!;
         }
 
         private object? _links;

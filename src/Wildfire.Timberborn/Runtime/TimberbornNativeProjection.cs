@@ -164,6 +164,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     {
         internal NativeComponentOwner OwnerCache { get; } = Facts.Plant is null && Facts.Simple?.Template is null ? default :
             NativeComponentOwner.AtAdmission(Identity.Entity, Identity.Block);
+        internal BindingMatch Candidate => Identity.Ordinary ? Facts.Candidate : BindingMatch.None;
         internal EntityComponent Entity => Identity.Entity;
         internal BlockObject Block => Identity.Block;
         internal TimberbornInitialCaptureExclusion? Reason => Identity.Reason;

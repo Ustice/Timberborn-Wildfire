@@ -77,5 +77,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private sealed record CapturedNativeBody(NativeFootprintKey Geometry,
         TimberbornInitialMaterialBody Body,
         IReadOnlyList<TimberbornDeclaredInventory> Inventories, TimberbornBodyInventoryDeclarations Declarations,
-        PlantBindings? Plant, SimpleBodyBindings? Simple);
+        PlantBindings? Plant, SimpleBodyBindings? Simple)
+    {
+        internal BindingMatch Candidate { get; } = SelectBinding(Body, Plant, Simple);
+    }
 }
