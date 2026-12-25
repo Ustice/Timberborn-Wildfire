@@ -1502,6 +1502,13 @@ observer pauses the clock, swaps two units for contaminated ash and adds
 three berries. The audit checks both grades in the ash output and all
 three berries in the regular output at the same fire step as stock-4.
 
+Use `WILDFIRE_TRAFFIC=1 bun scripts/qa/season/ash.ts GROVE capacity`
+with a pinned player package to check where the pickup happened.
+Only one worker may be observed gathering ash, and only after stock-3
+through stock-4. That worker must visit the exact tile that lost ash,
+including its elevation. Archives without traffic still check the
+deposits and inventories but cannot establish who visited the pile.
+
 Run `bun scripts/qa/season/ash.ts GROVE mismatch` with the same parent
 to check hauling. The disposable flag starts with 20 contaminated ash,
 prioritizing fertile ash. The observer empties the nearby Medium Warehouse

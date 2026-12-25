@@ -28,6 +28,23 @@ class AshCapacityTests(unittest.TestCase):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
                 check_ground(before, reading(105, *changed), 4)
 
+    def test_gatherer_must_visit_the_depleted_tile_while_the_slot_is_open(self):
+        def visit(tick, actor=4, position="3,2,1", action="AshHarvestExecutor"):
+            return f"{tick}\t{actor}\t{position}\tClear\tClear\t-\tAshHarvestBehavior\t{action}"
+
+        cell = 3 + 128 * (2 + 128)
+        before = SimpleNamespace(tick=58, air=[0] * cell + [2 << 9])
+        after = SimpleNamespace(tick=105, air=[0] * cell + [1 << 9])
+        neighbor = visit(59, position="4,2,1")
+        bystander = visit(60, actor=5, action="WalkInsideExecutor")
+        check_ground(before, after, 4, [neighbor, visit(60), bystander])
+
+        for rows in ([], [visit(58)], [visit(106)], [visit(60, position="3,2,0")],
+                     [neighbor, bystander], [visit(60), visit(61, actor=5)],
+                     [visit(40), visit(60)], [visit(60), visit(120)]):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                check_ground(before, after, 4, rows)
+
     def test_mixed_panel_requires_a_paused_clock_and_separate_bins(self):
         saved = reading(105, 1)
         check_ground(saved, saved, 5)

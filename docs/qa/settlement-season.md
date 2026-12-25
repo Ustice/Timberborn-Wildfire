@@ -5495,6 +5495,12 @@ owner. Only newly planted kohlrabi had different owner IDs. Their
 locations and goods matched. Other residents again took different
 routes.
 
+On December 25, Mac .264 matched .246 on all 125 dispatches and
+gatherer positions. One gatherer visited the depleted tile (70, 53, 16)
+while the slot was open. Moving the loss to a different clean pile
+in a copy of the field preserved the totals and passed the old check.
+The traffic check rejected it because the gatherer never visited that pile.
+
 ### December 22 · A blocked approach at shift change
 
 Two copies of the same Folktails night ran on Mac .201, one with the
