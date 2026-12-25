@@ -201,6 +201,14 @@ spray and return to the original station. Check for one unreserved water at
 each open post, the original water even at the closed post, an empty pack
 and gear off on arrival. The last save must return without replaying the spray. The Python audit reads all four receipts independently.
 
+The refill save has two more branches. Set the critical need flag while
+the worker still holds the station’s stock reservation. Expect one free
+Water at the post immediately and an idle worker with an empty pack on
+the next tick. In a separate copy, replace the fixed transfer with a
+variable reservation for the same Water. At the entrance the Warden must
+leave that reservation intact and withdraw empty. The fixture supplies
+the interruption and the replacement reservation.
+
 Interrupt the return with a critical need just after the worker sprays,
 then repeat from the last save. Restock the station and clear the need.
 The same worker must keep the new reservation, refill, walk to the firing

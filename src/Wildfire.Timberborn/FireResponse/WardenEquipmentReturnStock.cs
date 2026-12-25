@@ -16,13 +16,8 @@ internal static class WardenEquipmentReturnStock
 
     // A callback can reserve unrelated stock after we reserve room for a
     // bucket. We can still release our slot, but cannot deposit the water.
-    internal static bool HasBucketReservation(Inventory? destination, GoodReserver reserver)
-    {
-        var reservation = reserver.CapacityReservation;
-        return destination is not null && ReferenceEquals(reservation.Inventory, destination) &&
-            reservation.GoodAmount.GoodId == WardenEquipment.WaterId && reservation.GoodAmount.Amount == 1 &&
-            reservation.FixedAmount && !reservation.ConsumeGood;
-    }
+    internal static bool HasBucketReservation(Inventory? destination, GoodReserver reserver) =>
+        WorkerReservations.MatchesTransfer(destination, reserver.CapacityReservation, WardenEquipment.Bucket);
 
     internal static bool ExactCapacity(Inventory? destination, GoodReserver reserver) =>
         HasBucketReservation(destination, reserver) && reserver.StockReservation.Inventory is null;

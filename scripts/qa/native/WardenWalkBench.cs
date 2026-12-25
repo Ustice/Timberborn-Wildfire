@@ -164,6 +164,13 @@ internal sealed class WardenWalkBench : IDisposable
                 var save = ReadWorld(Path.Combine(directory, $"warden-{step}.json"));
                 using var run = new WardenWalkBench(graph.Connect(floor), false, save);
                 run.Resume(step);
+                if (step == WardenPhase.Fetching)
+                {
+                    using var interruptedRefill = new WardenWalkBench(graph.Connect(floor), false, save);
+                    interruptedRefill.InterruptRefill();
+                    using var replaced = new WardenWalkBench(graph.Connect(floor), false, save);
+                    replaced.ReplaceRefill();
+                }
                 if (step == WardenPhase.Returning)
                 {
                     using var interrupted = new WardenWalkBench(graph.Connect(floor), false, save);
@@ -358,6 +365,35 @@ internal sealed class WardenWalkBench : IDisposable
         Commit();
         Save(directory);
         InterruptAndRefill();
+    }
+
+    private void InterruptRefill()
+    {
+        Require(reserver.HasReservedStock && supply.UnreservedAmountInStock("Water") == 0,
+            "Expected a restored refill claim");
+        Set(need, "<IsCritical>k__BackingField", true);
+        Require(actor.Tick(.01f) == ExecutorStatus.Running && actor.Phase == WardenPhase.Returning &&
+            !reserver.HasReservedStock && supply.UnreservedAmountInStock("Water") == 1,
+            "Critical need left the station water reserved");
+        Require(actor.Tick(.01f) == ExecutorStatus.Success && actor.Phase == WardenPhase.Idle &&
+            tank.IsEmpty && supply.AmountInStock("Water") == 1 && actor.SprayNumber == 0,
+            "Interrupted refill spent water or kept the worker");
+        resources.ThrowIfSaveUnsafe();
+    }
+
+    private void ReplaceRefill()
+    {
+        // Same station, same good and count, different native reservation.
+        reserver.ReserveNotLessThanStockAmount(supply, WardenEquipment.Bucket);
+        for (int ticks = 0; actor.Phase == WardenPhase.Fetching && ticks < 100; ticks++) Advance();
+        Require(actor.Phase == WardenPhase.Returning && actor.ResponseReason == WardenResponseReason.NoWater &&
+            field.AtSafeEndpoint(host.transform.position, Door) && tank.IsEmpty && actor.SprayNumber == 0,
+            "A different stock claim authorized a refill");
+        Require(reserver.HasReservedStock && !reserver.StockReservation.FixedAmount &&
+            supply.AmountInStock("Water") == 1 && supply.UnreservedAmountInStock("Water") == 0,
+            "Interrupted refill released another job's water");
+        reserver.UnreserveStock();
+        resources.ThrowIfSaveUnsafe();
     }
 
     private void InterruptAndRefill()

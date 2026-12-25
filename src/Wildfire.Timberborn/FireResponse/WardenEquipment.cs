@@ -31,15 +31,23 @@ public sealed partial class WardenEquipment : BaseComponent, IAwakableComponent,
     public void PostLoadEntity() => _registration.Restore();
     public void DeleteEntity() => _registration.Exit();
 
+    // A refill needs exclusive use of the reserver. Cleanup still owns
+    // our stock if a callback has since booked capacity for another job.
+    internal static bool OwnsRefill(Inventory? source, GoodReserver reserver) =>
+        WorkerReservations.MatchesTransfer(source, reserver.StockReservation, Bucket);
+
+    internal static bool ExactRefill(Inventory source, GoodReserver reserver) =>
+        OwnsRefill(source, reserver) && reserver.CapacityReservation.Inventory is null;
+
     public bool TryFill(Inventory source, GoodReserver reserver)
     {
-        if (Loaded || !Inventory.Enabled || !reserver.HasReservedStock || reserver.StockReservation.Inventory != source ||
+        if (Loaded || !Inventory.Enabled || !ExactRefill(source, reserver) || !reserver.HasReservedStock ||
             !source.Enabled || !Inventory.HasUnreservedCapacity(Bucket)) return false;
         var filled = false;
         _delivery.TransferInventory(() =>
         {
             reserver.UnreserveStock();
-            if (!source.HasUnreservedStock(Bucket)) return;
+            if (WorkerReservations.HasAny(reserver) || !source.Enabled || !source.HasUnreservedStock(Bucket)) return;
             source.TakeExisting(Bucket);
             if (!Inventory.Enabled || !Inventory.HasUnreservedCapacity(Bucket))
                 throw new InvalidOperationException("Warden equipment changed after native water pickup.");

@@ -107,9 +107,7 @@ public sealed class FertilizerSatchel : BaseComponent, IAwakableComponent, IInit
         MatchesDose(destination, reserver.CapacityReservation) && reserver.StockReservation.Inventory is null;
 
     internal static bool MatchesDose(Inventory? inventory, GoodReservation reservation) =>
-        inventory is not null && ReferenceEquals(reservation.Inventory, inventory) &&
-        reservation.FixedAmount && !reservation.ConsumeGood &&
-        reservation.GoodAmount.GoodId == FertilizerSatchelStock.GoodId && reservation.GoodAmount.Amount == 1;
+        WorkerReservations.MatchesTransfer(inventory, reservation, FertilizerSatchelStock.Unit);
 
     private static void RequireNoReservations(GoodReserver reserver)
     {

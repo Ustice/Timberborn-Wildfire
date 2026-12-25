@@ -113,7 +113,7 @@ public sealed partial class WardenExecutor : BaseComponent, IExecutor, IAwakable
 
     public void DeleteEntity()
     {
-        ReleaseReservation();
+        ReleaseRefill(Phase);
         _movement.Dispose();
         _delivery.Unregister(this);
     }
@@ -165,10 +165,11 @@ public sealed partial class WardenExecutor : BaseComponent, IExecutor, IAwakable
         bool reserved = false;
         _delivery.TransferInventory(() =>
         {
-            _reserver.ReserveExactStockAmount(station.Inventory, WardenEquipment.Bucket);
-            if (!_reserver.HasReservedStock)
+            var source = station.Inventory;
+            _reserver.ReserveExactStockAmount(source, WardenEquipment.Bucket);
+            if (!WardenEquipment.ExactRefill(source, _reserver) || !_reserver.HasReservedStock)
             {
-                _reserver.UnreserveStock();
+                if (WardenEquipment.OwnsRefill(source, _reserver)) _reserver.UnreserveStock();
                 return;
             }
             _sortie.Begin(alreadyLoaded: false);
@@ -179,7 +180,7 @@ public sealed partial class WardenExecutor : BaseComponent, IExecutor, IAwakable
         foreach (var access in station.Access.Accesses)
             if (WalkToRefill(access)) return true;
 
-        ReleaseReservation();
+        ReleaseRefill(Phase);
         return CancelLaunch("Water access unsafe");
     }
 
@@ -197,7 +198,7 @@ public sealed partial class WardenExecutor : BaseComponent, IExecutor, IAwakable
             throw new InvalidOperationException("Active warden does not own BehaviorManager's executor.");
         if (_mortal.Dead || _mortal.ShouldDie)
         {
-            ReleaseReservation();
+            ReleaseRefill(Phase);
             _movement.Stop();
             _sortie.Finish();
             return ExecutorStatus.Failure;
@@ -376,9 +377,10 @@ public sealed partial class WardenExecutor : BaseComponent, IExecutor, IAwakable
 
     private ExecutorStatus Retreat(WardenResponseReason responseReason, string reason)
     {
-        // Set the phase first: a stopped native walk reports Success, not cancellation.
+        // Cancel before stopping the walk. Native Stop reports success.
+        var interrupted = Phase;
         _sortie.Cancel();
-        ReleaseReservation();
+        ReleaseRefill(interrupted);
         _movement.Stop();
         var accesses = _station is not null && _station ? _station.Access.Accesses : Enumerable.Empty<Vector3>();
         if (!_field.TryWardenReturn(_navigator.CurrentAccessOrPosition(), accesses, out _route))
@@ -397,7 +399,7 @@ public sealed partial class WardenExecutor : BaseComponent, IExecutor, IAwakable
 
     private ExecutorStatus Finish(WardenResponseReason responseReason, string reason)
     {
-        ReleaseReservation();
+        ReleaseRefill(Phase);
         _movement.Stop();
         _sortie.Finish();
         AppliedAt = null;
@@ -407,12 +409,13 @@ public sealed partial class WardenExecutor : BaseComponent, IExecutor, IAwakable
         Status = reason;
         return ExecutorStatus.Success;
     }
-    private void ReleaseReservation()
+
+    private void ReleaseRefill(WardenPhase phase)
     {
-        // Do not retry uncertain writes during mortality/deletion. A live disabled inventory can
-        // still own reserved stock even though HasReservedStock reports false.
-        if (_delivery.IsIndeterminate || _station is null || _reserver is null ||
-            _reserver.StockReservation.Inventory is null || _reserver.StockReservation.Inventory != _station.Inventory) return;
+        // The station reference outlives a refill. Disabled inventories can
+        // still own reserved stock even when HasReservedStock is false.
+        if (phase != WardenPhase.Fetching || _delivery.IsIndeterminate || _station is null ||
+            _reserver is null || !WardenEquipment.OwnsRefill(_station.Inventory, _reserver)) return;
         _delivery.TransferInventory(_reserver.UnreserveStock);
     }
 

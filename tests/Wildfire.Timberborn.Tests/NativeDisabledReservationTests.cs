@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.Tests;
 
@@ -33,7 +34,8 @@ public sealed class NativeDisabledReservationTests
     [InlineData(true)]
     public void BellWorkerStaysBusyUntilTheOriginalJobReleasesItsDisabledInventory(bool capacity)
     {
-        using var fixture = new NativeReservationFixture(capacity ? "FertileAsh" : "Water");
+        var walk = new TimberbornFireWalkTests.Fixture();
+        using var fixture = new NativeReservationFixture(capacity ? "FertileAsh" : "Water", walk.Native);
         var volunteer = fixture.Volunteer();
         Assert.Equal(false, fixture.Get(volunteer, "HasReservations"));
 
@@ -44,7 +46,7 @@ public sealed class NativeDisabledReservationTests
         if (capacity)
             fixture.Transfer(() => fixture.Call(fixture.CreateAshCargo(), "ReleaseReservation"));
         else
-            fixture.Call(fixture.Warden(ownedStation: true), "ReleaseReservation");
+            fixture.DeleteWarden(walk, ownedStation: true);
         Assert.Equal(false, fixture.Get(volunteer, "HasReservations"));
         fixture.Call(fixture.Resources, "ThrowIfSaveUnsafe");
     }
@@ -122,11 +124,13 @@ public sealed class NativeDisabledReservationTests
     [InlineData(true)]
     public void WardenClearsOwnedRawStaleStockButDoesNotRetryPoisonedWrites(bool poisoned)
     {
-        using var fixture = new NativeReservationFixture("Water");
+        var walk = new TimberbornFireWalkTests.Fixture();
+        using var fixture = new NativeReservationFixture("Water", walk.Native);
         fixture.Reserve(capacity: false);
         fixture.Disable();
+        Assert.True(fixture.ExactRefill()); // Raw claim still matches, even though the inventory is disabled.
         if (poisoned) Assert.Throws<TargetInvocationException>(() => fixture.Transfer(() => throw new InvalidOperationException("prior fault")));
-        fixture.Call(fixture.Warden(ownedStation: true), "ReleaseReservation");
+        fixture.DeleteWarden(walk, ownedStation: true);
         Assert.Equal(poisoned, fixture.ReservedInventory(capacity: false) is not null);
         Assert.Equal(poisoned, fixture.Get(fixture.Resources, "IsIndeterminate"));
     }
@@ -134,12 +138,59 @@ public sealed class NativeDisabledReservationTests
     [Fact]
     public void WardenDoesNotReleaseForeignDisabledStock()
     {
-        using var fixture = new NativeReservationFixture("Water");
+        var walk = new TimberbornFireWalkTests.Fixture();
+        using var fixture = new NativeReservationFixture("Water", walk.Native);
         fixture.Reserve(capacity: false);
         fixture.Disable();
-        fixture.Call(fixture.Warden(ownedStation: false), "ReleaseReservation");
+        fixture.DeleteWarden(walk, ownedStation: false);
+        Assert.Same(fixture.Inventory, fixture.ReservedInventory(capacity: false));
         Assert.Equal(1, fixture.Reserved(stock: true));
         fixture.Call(fixture.Resources, "ThrowIfSaveUnsafe");
+    }
+
+    [Theory]
+    [InlineData(WardenPhase.Idle, "Water", 1, "ReserveExactStockAmount")]
+    [InlineData(WardenPhase.Returning, "Water", 1, "ReserveExactStockAmount")]
+    [InlineData(WardenPhase.Fetching, "WildfireFoam", 1, "ReserveExactStockAmount")]
+    [InlineData(WardenPhase.Fetching, "Water", 2, "ReserveExactStockAmount")]
+    [InlineData(WardenPhase.Fetching, "Water", 1, "ReserveNotLessThanStockAmount")]
+    [InlineData(WardenPhase.Fetching, "Water", 1, "ReserveNotLessThanStockAmountConsuming")]
+    public void WardenDeletionPreservesOtherClaimsAtTheSameStation(
+        WardenPhase phase, string good, int units, string reserve)
+    {
+        var walk = new TimberbornFireWalkTests.Fixture();
+        using var fixture = new NativeReservationFixture(good, walk.Native, units);
+        fixture.Call(fixture.Inventory, "GiveExisting", fixture.Amount);
+        fixture.Call(fixture.Reserver, reserve, fixture.Inventory, fixture.Amount);
+        var before = fixture.Get(fixture.Reserver, "StockReservation");
+        fixture.Disable();
+
+        fixture.DeleteWarden(walk, ownedStation: true, phase);
+
+        Assert.Same(fixture.Inventory, fixture.ReservedInventory(capacity: false));
+        Assert.Equal(before, fixture.Get(fixture.Reserver, "StockReservation"));
+        Assert.Equal(1, walk.Unsubscriptions);
+        fixture.Call(fixture.Resources, "ThrowIfSaveUnsafe");
+    }
+
+    [Fact]
+    public void CapacityBookedByAStockCallbackBlocksPickupButOnlyTheRefillClaimIsReleased()
+    {
+        var walk = new TimberbornFireWalkTests.Fixture();
+        using var station = new NativeReservationFixture("Water", walk.Native);
+        using var store = new NativeReservationFixture("Water", walk.Native);
+        station.Call(station.Inventory, "GiveExisting", station.Amount);
+        station.OnInventoryChanged(() => station.Call(station.Reserver, "ReserveCapacity", store.Inventory, store.Amount));
+        station.Call(station.Reserver, "ReserveExactStockAmount", station.Inventory, station.Amount);
+
+        Assert.False(station.ExactRefill());
+        Assert.Same(station.Inventory, station.ReservedInventory(capacity: false));
+        Assert.Same(store.Inventory, station.ReservedInventory(capacity: true));
+        station.DeleteWarden(walk, ownedStation: true);
+        Assert.Null(station.ReservedInventory(capacity: false));
+        Assert.Same(store.Inventory, station.ReservedInventory(capacity: true));
+        Assert.Equal(1, store.Reserved(stock: false));
+        station.Call(station.Resources, "ThrowIfSaveUnsafe");
     }
 
     [Fact]
@@ -172,7 +223,7 @@ internal sealed class NativeReservationFixture : IDisposable
     internal object Reserver { get; }
     internal object Resources { get; }
     internal object Amount { get; }
-    internal NativeReservationFixture(string goodId, NativeManagedTestContext? native = null)
+    internal NativeReservationFixture(string goodId, NativeManagedTestContext? native = null, int units = 1)
     {
         _native = native ?? new();
         _mod = _native.LoadMod();
@@ -184,13 +235,13 @@ internal sealed class NativeReservationFixture : IDisposable
         Reserver = Make(inventories.GetType("Timberborn.InventorySystem.GoodReserver")!);
         foreach (var field in new[] { "_storage", "_reservedStock", "_reservedCapacity" })
             Set(Inventory, field, Activator.CreateInstance(goods.GetType("Timberborn.Goods.GoodRegistry")!));
-        Set(Inventory, "<Capacity>k__BackingField", 1);
+        Set(Inventory, "<Capacity>k__BackingField", units);
         Set(Inventory, "_goodDisallower", Activator.CreateInstance(inventories.GetType("Timberborn.InventorySystem.NullGoodDisallower")!));
         var allowed = Activator.CreateInstance(goods.GetType("Timberborn.Goods.StorableGoodRegistry")!)!;
         var storable = goods.GetType("Timberborn.Goods.StorableGood")!.GetMethod("CreateAsTakeable")!.Invoke(null, new[] { goodId });
         var storableAmount = goods.GetType("Timberborn.Goods.StorableGoodAmount")!;
         var allowedArray = Array.CreateInstance(storableAmount, 1);
-        allowedArray.SetValue(Activator.CreateInstance(storableAmount, storable, 1), 0);
+        allowedArray.SetValue(Activator.CreateInstance(storableAmount, storable, units), 0);
         Call(allowed, "Add", allowedArray);
         Set(Inventory, "_allowedGoods", allowed);
         _baseType.GetField("<Enabled>k__BackingField", Flags)!.SetValue(Inventory, true);
@@ -198,7 +249,7 @@ internal sealed class NativeReservationFixture : IDisposable
         // fake Unity liveness or instantiate an engine object. Live decrement is tested on Inventory.
         var cache = Make(components.GetType("Timberborn.BaseComponentSystem.ComponentCache")!);
         _baseType.GetField("_componentCache", Flags)!.SetValue(Inventory, cache);
-        Amount = Activator.CreateInstance(goods.GetType("Timberborn.Goods.GoodAmount")!, goodId, 1)!;
+        Amount = Activator.CreateInstance(goods.GetType("Timberborn.Goods.GoodAmount")!, goodId, units)!;
         Resources = Activator.CreateInstance(_mod.GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!)!;
     }
 
@@ -235,13 +286,20 @@ internal sealed class NativeReservationFixture : IDisposable
         Set(volunteer, "_reserver", Reserver);
         return volunteer;
     }
-    internal object Warden(bool ownedStation)
+    internal bool ExactRefill() => (bool)_mod.GetType("Wildfire.Timberborn.FireResponse.WardenEquipment")!
+        .GetMethod("ExactRefill", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Inventory, Reserver])!;
+    internal void DeleteWarden(TimberbornFireWalkTests.Fixture walk, bool ownedStation, WardenPhase phase = WardenPhase.Fetching)
     {
         var station = Make(_mod.GetType("Wildfire.Timberborn.FireResponse.WardenStation")!);
         Call(station, "InitializeInventory", ownedStation ? Inventory : Make(Inventory.GetType()));
-        var warden = Make(_mod.GetType("Wildfire.Timberborn.FireResponse.WardenExecutor")!);
-        Set(warden, "_station", station); Set(warden, "_reserver", Reserver); Set(warden, "_delivery", Resources);
-        return warden;
+        var type = _mod.GetType("Wildfire.Timberborn.FireResponse.WardenExecutor")!;
+        var warden = Activator.CreateInstance(type, null, null, Resources, null, null)!;
+        var sortie = type.GetField("_sortie", Flags)!.GetValue(warden)!;
+        Call(sortie, "Restore", (int)phase, .1f);
+        Set(warden, "_station", station);
+        Set(warden, "_reserver", Reserver);
+        Set(warden, "_movement", walk.Helper);
+        Call(warden, "DeleteEntity");
     }
     internal void OnInventoryChanged(Action action)
     {
