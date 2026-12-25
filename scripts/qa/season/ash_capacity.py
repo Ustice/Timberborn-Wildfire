@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys
 
-from ash import field, same_ash
+from ash import clean_changes, field, same_ash
 from ash_team import gatherer_balance
 from check import Reading, check_archive, check_package, digest, require
 from deck import at, world
@@ -29,8 +29,7 @@ def check_outputs(flag, mixed):
 def check_ground(before, after, stage):
     if stage == 4:
         # Only one clean deposit can supply the slot opened at stage 3.
-        changes = [((a >> 9) & 63, (b >> 9) & 63)
-                   for a, b in zip(before.air, after.air, strict=True) if (a ^ b) & (63 << 9)]
+        changes = list(clean_changes(before, after).values())
         require(changes in ([(1, 0)], [(2, 1)], [(3, 2)]), "Expected one clean ash pickup")
     else:
         require(same_ash(before, after), "Ash moved or changed grade while the flag was full")

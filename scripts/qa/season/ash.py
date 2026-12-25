@@ -21,16 +21,50 @@ def same_ash(a, b):
     return len(a.air) == len(b.air) and all(not ((x ^ y) & (63 << 9)) for x, y in zip(a.air, b.air))
 
 
+def clean_changes(before, after):
+    """Only clean piles may change in these trials. Other grades must stay put."""
+    changes = {}
+    for i, (old, new) in enumerate(zip(before.air, after.air, strict=True)):
+        if (old ^ new) & (63 << 9):
+            require((old | new) & (7 << 12) == 0, "Unexpected contaminated ash change")
+            changes[i] = (old >> 9 & 7, new >> 9 & 7)
+    return changes
+
+
+def clean_losses(before, after):
+    return {i: old - new for i, (old, new) in clean_changes(before, after).items()}
+
+
+def clean_trip(components):
+    # These gatherers reserve fertile ash. Haulers can move either grade.
+    job = components["Wildfire.AshHarvestExecutor"]
+    seat = components["GoodReserver"]["CapacityReservation"]
+    require(job.get("AshContamination", 0) == 0 and
+            seat["Inventory"] == job["Workplace"] + ":Wildfire.FertileAshOutput" and
+            seat["GoodAmount"] == {"Good": "FertileAsh", "Amount": 1}, "Lost a gatherer reservation")
+    good = components.get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount", {})
+    expected = seat["GoodAmount"] if job["Phase"] >= 4 else {}
+    require(good == expected, "Cargo does not match the gatherer’s phase and reservation")
+    return job, seat, good
+
+
 def check_deposit(released, flag, seat):
     require("FertileAsh" not in str(released.get("GoodCarrier")), "Unreleased cargo")
-    next_job = released.get("Wildfire.AshHarvestExecutor")
-    if next_job:
+    if "Wildfire.AshHarvestExecutor" in released:
+        next_job, reserved, _ = clean_trip(released)
         # The workplace may assign the newly exposed crop tile on the deposit tick.
         require(next_job["Phase"] == 1 and next_job["Cell"] in (67 + 128*(52 + 128*16), 70 + 128*(53 + 128*16)) and
-                next_job["Workplace"] == flag and released["GoodReserver"]["CapacityReservation"] == seat,
+                next_job["Workplace"] == flag and reserved == seat,
                 "Unexpected second job or reservation")
     else:
         require("FertileAsh" not in str(released.get("GoodReserver")), "Unreleased reservation")
+
+
+def clean_carrier(entities, flag):
+    worker, = [e for e in entities.values() if "Wildfire.AshHarvestExecutor" in e["Components"]]
+    job, seat, _ = clean_trip(worker["Components"])
+    require(job["Phase"] == 4 and job["Workplace"] == flag, "Wrong harvest destination")
+    return worker["Id"], job["Cell"], seat
 
 
 def check_first_delivery(folder, start, before):
@@ -39,23 +73,13 @@ def check_first_delivery(folder, start, before):
     _, in_transit = world(carrying)
     _, after = world(delivered)
     flag = at(before, "GathererFlag.IronTeeth", 59, 65, 16)["Id"]
-    worker, = [e for e in in_transit.values() if "Wildfire.AshHarvestExecutor" in e["Components"]]
-    c = worker["Components"]
-    job = c["Wildfire.AshHarvestExecutor"]
-    unit = {"Good": "FertileAsh", "Amount": 1}
-    require(job["Phase"] == 4 and job["Workplace"] == flag, "Wrong harvest destination")
-    require(c["GoodCarrier"]["CarriedGood"]["GoodAmount"] == unit, "Missing native cargo")
-    seat = c["GoodReserver"]["CapacityReservation"]
-    require(seat["Inventory"] == flag + ":Wildfire.FertileAshOutput" and seat["GoodAmount"] == unit,
-            "Wrong capacity reservation")
+    worker, cell, seat = clean_carrier(in_transit, flag)
     require(stock(in_transit) == 0 and stock(after) == 1, "Expected first deposit")
-    check_deposit(after[worker["Id"]]["Components"], flag, seat)
+    check_deposit(after[worker]["Components"], flag, seat)
     for file in (carrying, delivered):
         read = Reading(file, 128)
-        changes = [(i, ((a >> 9) & 7) - ((b >> 9) & 7))
-                   for i, (a, b) in enumerate(zip(start.air, read.air)) if ((a ^ b) >> 9) & 7]
-        require(changes == [(job["Cell"], 1)], "Ash removal differs from cargo")
-    print("First receipt verified at", job["Cell"])
+        require(clean_losses(start, read) == {cell: 1}, "Ash removal differs from cargo")
+    print("First receipt verified at", cell)
 
 
 def check_return(folder, log, source):
@@ -63,7 +87,8 @@ def check_return(folder, log, source):
     expected, before = world(source)
     restored, opening = world(folder / "opening.timber")
     require(expected == restored and stock(opening) == 0, "Changed field or stock")
-    worker, = [key for key, e in before.items() if "Wildfire.AshHarvestExecutor" in e["Components"]]
+    flag = at(before, "GathererFlag.IronTeeth", 59, 65, 16)["Id"]
+    worker, _, seat = clean_carrier(before, flag)
     for component in ("GoodCarrier", "GoodReserver", "Wildfire.AshHarvestExecutor"):
         require(before[worker]["Components"][component] == opening[worker]["Components"][component],
                 "Changed " + component)
@@ -72,9 +97,7 @@ def check_return(folder, log, source):
     paid = Reading(source, 128)
     require(stock(final) == 1 and field(paid) == 40 and same_ash(Reading(delivered, 128), paid),
             "Deposit changed the field or lost cargo")
-    job = before[worker]["Components"]
-    check_deposit(final[worker]["Components"], job["Wildfire.AshHarvestExecutor"]["Workplace"],
-                  job["GoodReserver"]["CapacityReservation"])
+    check_deposit(final[worker]["Components"], flag, seat)
     print("Returning job, cargo and reservation matched. One delivered after restart.")
 
 
@@ -101,8 +124,7 @@ def check_settling(folder, start):
     path = folder / "settled.timber"
     settled = Reading(path, 128)
     upper = 65 + 128*(54 + 128*17)
-    changes = {i: ((a >> 9) & 7, (b >> 9) & 7) for i, (a, b) in enumerate(zip(start.air, settled.air))
-               if (a ^ b) & (63 << 9)}
+    changes = clean_changes(start, settled)
     require(settled.tick == start.tick+1 and field(settled) == field(start) == 41 and
             changes == {upper: (1, 0), upper - 128*128: (2, 3)},
             "Unexpected ash change before the first trip")
@@ -149,8 +171,7 @@ def check_trips(folder, start, end, log):
     def index(x, y, z):
         return x + 128 * (y + 128 * z)
 
-    changes = {i: ((a >> 9) & 7) - ((b >> 9) & 7)
-               for i, (a, b) in enumerate(zip(start.air, end.air)) if (a ^ b) & (63 << 9)}
+    changes = clean_losses(start, end)
     loose, crop = index(66, 51, 16), index(67, 52, 16)
     expected = {loose: 1}
     if "ASH_RANGE " in log:

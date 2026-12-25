@@ -4,7 +4,7 @@ from pathlib import Path
 import re
 import sys
 
-from ash import check_settling, field
+from ash import check_settling, clean_trip, field
 from ash_balance import ash_goods
 from check import Reading, check_archive, check_package, digest, player_steps, require
 from deck import at, world
@@ -23,18 +23,8 @@ def gatherer_balance(entities):
         c = entity["Components"]
         for _, grade, amount in ash_goods(c):
             totals[grade] += amount
-        job = c.get("Wildfire.AshHarvestExecutor")
-        if not job:
-            continue
-        # These replays gather only fertile ash. Haulers can move either grade.
-        seat = c["GoodReserver"]["CapacityReservation"]
-        require(job.get("AshContamination", 0) == 0 and
-                seat["Inventory"] == job["Workplace"] + ":Wildfire.FertileAshOutput" and
-                seat["GoodAmount"] == {"Good": "FertileAsh", "Amount": 1}, "Lost a gatherer reservation")
-        good = c.get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount", {})
-        expected = seat["GoodAmount"] if job["Phase"] >= 4 else {}
-        require(good == expected, "Cargo does not match the gatherer’s phase and reservation")
-        trips[key] = job, seat, good
+        if "Wildfire.AshHarvestExecutor" in c:
+            trips[key] = clean_trip(c)
     return totals, trips
 
 

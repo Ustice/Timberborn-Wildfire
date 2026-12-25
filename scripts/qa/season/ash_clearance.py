@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys
 
-from ash import field, same_ash
+from ash import clean_changes, field, same_ash
 from district import world
 from check import Reading, check_archive, check_package, digest, require
 
@@ -17,8 +17,7 @@ def audit(folder, source):
     hover, placed, cleared = [Reading(folder/(name+".timber"), 128) for name in ("hover", "placed", "cleared")]
     origin = 66 + 128 * (51 + 128 * 16)
     require(same_ash(hover, placed) and (hover.air[origin] >> 9 & 63) == 1, "Preview consumed the pile")
-    changes = {i: (a >> 9 & 63, b >> 9 & 63) for i, (a, b) in enumerate(zip(placed.air, cleared.air))
-               if (a ^ b) & (63 << 9)}
+    changes = clean_changes(placed, cleared)
     print("changes", changes)
     stacked = (folder/"collect-ash").read_text() == "stacked"
     destination = 70 + 128 * (53 + 128 * 16) if stacked else 63 + 128 * (52 + 128 * 16)

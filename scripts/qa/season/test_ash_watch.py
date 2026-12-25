@@ -1,8 +1,9 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 
-from ash import harvest_day, wait_reasons
+from ash import check_deposit, clean_carrier, clean_losses, harvest_day, wait_reasons
 
 
 def dispatch(tick):
@@ -31,3 +32,35 @@ wildfire_ash_harvest_wait workplace=a reason=unsafe_route"""
         self.assertEqual(wait_reasons(observed, "a"), {"unsafe_route", "no_contaminated_ash_target"})
         self.assertEqual(wait_reasons(observed, "ab"), {"no_ash_capacity"})
         self.assertEqual(wait_reasons(observed, "c"), set())
+
+
+class FertileHarvestTests(unittest.TestCase):
+    def test_a_correct_debit_cannot_hide_a_grade_change(self):
+        before = SimpleNamespace(air=[2 << 9, 1 << 9])
+        after = SimpleNamespace(air=[1 << 9, 1 << 9])
+        self.assertEqual(clean_losses(before, after), {0: 1})
+        for i in (0, 1):
+            changed = SimpleNamespace(air=after.air.copy())
+            changed.air[i] |= 1 << 12
+            with self.subTest(cell=i), self.assertRaisesRegex(ValueError, "contaminated"):
+                clean_losses(before, changed)
+
+    def test_both_the_return_and_the_next_assignment_require_clean_ash(self):
+        unit = {"Good": "FertileAsh", "Amount": 1}
+        seat = {"Inventory": "flag:Wildfire.FertileAshOutput", "GoodAmount": unit}
+        job = {"Phase": 4, "Workplace": "flag", "Cell": 268738}
+        row = {"Wildfire.AshHarvestExecutor": job,
+               "GoodCarrier": {"CarriedGood": {"GoodAmount": unit}},
+               "GoodReserver": {"CapacityReservation": seat}}
+        workers = {"worker": {"Id": "worker", "Components": row}}
+        self.assertEqual(clean_carrier(workers, "flag"), ("worker", 268738, seat))
+        job["AshContamination"] = 2
+        with self.assertRaisesRegex(ValueError, "reservation"):
+            clean_carrier(workers, "flag")
+
+        row.pop("GoodCarrier")
+        job.update(Phase=1, Cell=67 + 128*(52 + 128*16))
+        with self.assertRaisesRegex(ValueError, "reservation"):
+            check_deposit(row, "flag", seat)
+        job["AshContamination"] = 0
+        check_deposit(row, "flag", seat)
