@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using Wildfire.Timberborn.Ash;
@@ -89,6 +90,47 @@ public sealed class AshHarvestRecoveryTests
         f.Call(carrier, "EmptyHands");
         f.Call(cargo, "CompleteLoad", alive);
         Assert.Equal(true, f.Get(cargo, "Empty"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AshSetDownNeverEmptiesAReplacementLoad(bool replace)
+    {
+        using var f = new NativeReservationFixture("FertileAsh", Native);
+        using var other = new NativeReservationFixture("ContaminatedAsh", Native);
+        var cargo = f.CreateAshCargo(out var carrier, out var cycle, 0);
+        f.Call(cycle, "Restore", (int)AshHarvestPhase.HoldingForDeposit, 0f);
+        Load(f, carrier);
+
+        int placements = 0;
+        Action<object> placed = amount =>
+        {
+            Assert.Equal(f.Amount, amount);
+            placements++;
+            if (!replace) return;
+            f.Call(carrier, "EmptyHands");
+            Load(other, carrier);
+        };
+        // Bind Action<GoodAmount> in the native assembly context.
+        var unit = Expression.Parameter(f.Amount.GetType());
+        var place = Expression.Lambda(Expression.Invoke(Expression.Constant(placed),
+            Expression.Convert(unit, typeof(object))), unit).Compile();
+        if (replace)
+        {
+            var error = Record.Exception(() => f.Call(cargo, "SetDown", place));
+            Assert.Equal(other.Amount, f.Get(f.Get(carrier, "CarriedGood")!, "GoodAmount"));
+            Assert.IsType<InvalidOperationException>(Assert.IsType<TargetInvocationException>(error).InnerException);
+            Assert.Equal(true, f.Get(f.Resources, "IsIndeterminate"));
+        }
+        else
+        {
+            f.Call(cargo, "SetDown", place);
+            Assert.Equal(true, f.Get(cargo, "Empty"));
+            Assert.Equal("Idle", f.Get(cycle, "Phase")!.ToString());
+            f.Call(f.Resources, "ThrowIfSaveUnsafe");
+        }
+        Assert.Equal(1, placements);
     }
 
     [Theory]

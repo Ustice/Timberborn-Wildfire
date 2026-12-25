@@ -92,6 +92,45 @@ public sealed class NativeDisabledReservationTests
         Assert.Same(fixture.Inventory, fixture.ReservedInventory(capacity: true));
     }
 
+    [Theory]
+    [InlineData("Water", 1, 0)]
+    [InlineData("FertileAsh", 2, 0)]
+    [InlineData("FertileAsh", 1, 7)]
+    [InlineData("ContaminatedAsh", 1, 0)]
+    public void AshCancellationPreservesAnotherLoad(string good, int units, int contamination)
+    {
+        using var fixture = new NativeReservationFixture(good, units: units);
+        fixture.Reserve(capacity: true);
+        fixture.Disable();
+        var cargo = fixture.CreateAshCargo(contamination);
+        AssertReservationRejected(fixture, cargo);
+
+        fixture.Transfer(() => fixture.Call(cargo, "ReleaseReservation"));
+
+        Assert.Same(fixture.Inventory, fixture.ReservedInventory(capacity: true));
+        fixture.Call(fixture.Resources, "ThrowIfSaveUnsafe");
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void AshCancellationPreservesVariableOrConsumingClaims(bool fixedAmount, bool consume)
+    {
+        using var fixture = new NativeReservationFixture("ContaminatedAsh");
+        fixture.Reserve(capacity: true);
+        // Native ReserveCapacity always books a fixed transfer. The loader reads both flags.
+        var type = fixture.Get(fixture.Reserver, "CapacityReservation")!.GetType();
+        var slot = Activator.CreateInstance(type, fixture.Inventory, fixture.Amount, fixedAmount, consume);
+        NativeInjuryFixture.SetField(fixture.Reserver, "<CapacityReservation>k__BackingField", slot);
+        var cargo = fixture.CreateAshCargo(7);
+        AssertReservationRejected(fixture, cargo);
+
+        fixture.Transfer(() => fixture.Call(cargo, "ReleaseReservation"));
+
+        Assert.Equal(slot, fixture.Get(fixture.Reserver, "CapacityReservation"));
+        fixture.Call(fixture.Resources, "ThrowIfSaveUnsafe");
+    }
+
     private static void AssertReservationRejected(NativeReservationFixture fixture, object cargo)
     {
         var error = Assert.Throws<TargetInvocationException>(() => fixture.Call(cargo, "Validate"));

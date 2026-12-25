@@ -244,6 +244,21 @@ internal static class AshFlagBench
         ash.SyncFromTransportFields(4, board.Air);
         Require(Refresh() == "Stock 0/20" && panel.StorageTip().Contains("Automatic") && !Text().Contains("Protected") &&
             view.Query<Button>().ToList().Single(Visible).text == "Clean up 2", "Protected contaminated ash");
+        // A native reservation callback can commit unrelated stock before
+        // ReserveCapacity records the new slot on the gatherer.
+        stock.GiveExisting(FertilizerSatchelStock.Unit);
+        void ClaimStock(object sender, InventoryChangedEventArgs args)
+        {
+            store.InventoryChanged -= ClaimStock;
+            reserver.ReserveExactStockAmount(stock, FertilizerSatchelStock.Unit);
+        }
+        store.InventoryChanged += ClaimStock;
+        Require(!cargo.TryReserve(store, cycle.Begin) && cycle.Phase == AshHarvestPhase.Idle &&
+            !reserver.HasReservedCapacity && reserver.HasReservedStock && !Refresh().Contains("Reserved"),
+            "Competing stock started an ash trip or was lost on cancellation");
+        reserver.UnreserveStock();
+        stock.TakeExisting(FertilizerSatchelStock.Unit);
+
         cycle.SelectGrade(4);
         Require(cargo.TryReserve(store, cycle.Begin) && Refresh().Contains("Reserved 1"), "Missing cleanup trip");
         cycle.Arrived(true);
@@ -257,6 +272,10 @@ internal static class AshFlagBench
         try { fertile.Receive(0); }
         catch (InvalidOperationException) { rejected = true; }
         Require(rejected && reserver.HasReservedCapacity, "Wrong grade released the cleanup reservation");
+        resources.TransferInventory(fertile.ReleaseReservation);
+        Require(!fertile.TryReserve(store) && reserver.HasReservedCapacity &&
+            reserver.CapacityReservation.GoodAmount.GoodId == "ContaminatedAsh",
+            "Cancellation or rerouting took another trip's slot");
         cargo.Receive(0);
         Require(!Refresh().Contains("Reserved") && store.IsEmpty && !hands.IsCarrying, "Phantom cleanup receipt");
 

@@ -28,6 +28,8 @@ internal sealed class AshWalkBench : IDisposable
     private readonly GameObject flag = new("Flag");
     private readonly Workplace workplace = Empty<Workplace>();
     private readonly Inventory store = Empty<Inventory>();
+    private readonly Worker worker = Empty<Worker>();
+    private readonly Need need = Empty<Need>();
     private readonly GoodCarrier hands = Empty<GoodCarrier>();
     private readonly GoodReserver reserver = Empty<GoodReserver>();
     private readonly ResponseBoard board = new();
@@ -59,7 +61,6 @@ internal sealed class AshWalkBench : IDisposable
         actor = new AshHarvestExecutor(board.Runtime(resources), board.Field(resources, navigation),
             resources, new ReferenceSerializer(registry), navigation, new AshHarvestRecovery(null, WalkRig.EmptyBlocks()));
         var body = Empty<Character>();
-        var worker = Empty<Worker>();
         var mortal = Empty<Mortal>();
         var manager = Empty<BehaviorManager>();
         var needs = Empty<NeedManager>();
@@ -73,7 +74,7 @@ internal sealed class AshWalkBench : IDisposable
         Set(worker, "<Workplace>k__BackingField", workplace);
         worker.EnableComponent();
         Set(manager, "_runningExecutor", actor);
-        Set(list, "_needArray", Array.Empty<Need>());
+        Set(list, "_needArray", new[] { need });
         Set(needs, "_needs", list);
         WalkRig.BindFlatTerrain(navigator);
         walk.Awake();
@@ -89,7 +90,10 @@ internal sealed class AshWalkBench : IDisposable
         washed.Washout();
         using var missed = new AshWalkBench();
         missed.EmptyReceipt();
+        using var interrupted = new AshWalkBench();
+        interrupted.Interrupt();
         Debug.Log("BENCH ash reload, washout and empty receipt each finished with one walk per leg and one deposit");
+        Debug.Log("BENCH ash critical need cancelled before receipt, delivered after losing employment");
     }
 
     // Keep the worker, employer and reserved capacity in place. Reload only
@@ -119,6 +123,25 @@ internal sealed class AshWalkBench : IDisposable
         ReachAsh();
         Collect(Deposit, 1);
         Reload();
+        Deliver();
+    }
+
+    private void Interrupt()
+    {
+        Launch(Deposit);
+        Reload();
+        Set(need, "<IsCritical>k__BackingField", true);
+        Require(actor.Tick(.01f) == ExecutorStatus.Failure && actor.Phase == AshHarvestPhase.Idle &&
+            !reserver.HasReservedCapacity && !hands.IsCarrying && store.IsEmpty && store.HasUnreservedCapacity(Good),
+            "Interrupted approach held the last slot or collected ash");
+
+        Set(need, "<IsCritical>k__BackingField", false);
+        Launch(Deposit);
+        ReachAsh();
+        Collect(Deposit, 1);
+        Reload();
+        Set(need, "<IsCritical>k__BackingField", true);
+        Set(worker, "<Workplace>k__BackingField", null);
         Deliver();
     }
 

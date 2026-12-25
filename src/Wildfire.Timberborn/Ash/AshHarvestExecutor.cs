@@ -259,6 +259,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         if (_cargo.ReservedDestination is { } reserved && TryWalkToInventory(reserved)) return true;
 
         _resources.TransferInventory(_cargo.ReleaseReservation);
+        if (_cargo.HasAnyReservation) return false;
         if (_workplace is not null && _workplace &&
             TryReserveAndWalk(_workplace.GetComponent<FertileAshOutput>().Inventory)) return true;
 
