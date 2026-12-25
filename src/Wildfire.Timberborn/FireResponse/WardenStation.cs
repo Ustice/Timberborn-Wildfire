@@ -155,7 +155,8 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
         if (order.Good == FoamId) return (null, null);
 
         // A successful foam trip does not clear the warning about water.
-        if (order.FoamFallback && _supplies.TryReserve(agent, Inventory, FoamOrder().Request, out _))
+        if (order.FoamFallback && ResponseWorkplace.CanFetchSupplies(agent, Inventory) &&
+            _supplies.TryReserve(agent, Inventory, FoamOrder().Request, out _))
             return (FoamId, blocked);
         return (null, blocked);
     }

@@ -164,6 +164,12 @@ The same test sends the bell to five full district tanks on a supplied graph. Ta
 
 ## Warden launch and refill
 
+The first editor run uses the station and tank as live endpoints for the
+shared post supply check. A stock callback claims the last capacity slot.
+A capacity callback cancels pickup on the next attempt. After both
+interruptions the worker must be able to book a fresh pair and start the
+ordinary Warden walk.
+
 The [Warden walk fixture](WardenWalkBench.cs) puts the worker east of a fire
 and the station west of it. An empty tank requires a reservation and a trip
 to the station before spraying from the west. A worker carrying water can

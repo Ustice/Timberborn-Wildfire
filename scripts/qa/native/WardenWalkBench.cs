@@ -192,6 +192,7 @@ internal sealed class WardenWalkBench : IDisposable
         // worker on the east bank cannot refill at the western station.
         SplitBanks(graph.Connect(floor.Where(p => p.z < 7)));
         using var empty = new WardenWalkBench(graph.Connect(floor), false);
+        empty.CheckSupplyBookings();
         empty.RecordTrip(directory);
         using var loaded = new WardenWalkBench(graph.Connect(floor), true);
         loaded.Spray(new Vector3(6.5f, 1, 4.5f));
@@ -209,6 +210,40 @@ internal sealed class WardenWalkBench : IDisposable
         for (int x = 4; x <= 8; x++) floor.Add(new(x + .5f, 1, 6.5f));
         using var gap = new WardenWalkBench(graph.Connect(floor), true);
         gap.Spray(new Vector3(4.5f, 1, 6.5f));
+    }
+
+    // Use the two live one-unit inventories as endpoints. The native
+    // reserver only decrements physical claims on live entities.
+    private void CheckSupplyBookings()
+    {
+        var water = WardenEquipment.Bucket;
+        var routes = new SupplyRoutes(field, null, resources);
+        bool Book() => routes.TryBook(reserver, supply, tank, water);
+
+        void ClaimSpace(object sender, InventoryChangedEventArgs args)
+        {
+            supply.InventoryChanged -= ClaimSpace;
+            reserver.ReserveCapacity(tank, water);
+        }
+        supply.InventoryChanged += ClaimSpace;
+        Require(!Book() && reserver.HasReservedCapacity && tank.ReservedCapacity("Water") == 1 &&
+            !reserver.HasReservedStock && supply.HasUnreservedStock(water), "Supply replaced a competing capacity claim");
+        reserver.UnreserveCapacity();
+
+        void CancelPickup(object sender, InventoryChangedEventArgs args)
+        {
+            tank.InventoryChanged -= CancelPickup;
+            reserver.UnreserveStock();
+        }
+        tank.InventoryChanged += CancelPickup;
+        Require(!Book() && !WorkerReservations.HasAny(reserver) && tank.HasUnreservedCapacity(water) &&
+            supply.HasUnreservedStock(water), "Cancelled pickup left a supply booking");
+
+        Require(Book() && reserver.HasReservedStock && reserver.HasReservedCapacity &&
+            !supply.HasUnreservedStock(water) && !tank.HasUnreservedCapacity(water), "Could not book a fresh supply pair");
+        resources.ThrowIfSaveUnsafe();
+        reserver.UnreserveCapacity();
+        reserver.UnreserveStock();
     }
 
     private static void SplitBanks(INavigationService navigation)

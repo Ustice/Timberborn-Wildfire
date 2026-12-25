@@ -11,6 +11,7 @@ using Timberborn.ResourceCountingSystem;
 using Timberborn.WorkSystem;
 using Wildfire.Core;
 using Wildfire.Timberborn.FireSafety;
+using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.FireResponse;
 
@@ -20,9 +21,10 @@ public sealed class SupplyRoutes
 {
     private readonly FireSafetyField _field;
     private readonly CarryAmountCalculator _calculator;
+    private readonly NativeResourceCoordinator _resources;
 
-    public SupplyRoutes(FireSafetyField field, CarryAmountCalculator calculator) =>
-        (_field, _calculator) = (field, calculator);
+    public SupplyRoutes(FireSafetyField field, CarryAmountCalculator calculator, NativeResourceCoordinator resources) =>
+        (_field, _calculator, _resources) = (field, calculator, resources);
 
     private static bool OpenSource(Inventory stock, string good) => stock.Enabled && stock.PublicOutput &&
         stock.Gives(good) && stock.GetComponent<BlockableObject>() is { IsUnblocked: true };
@@ -59,10 +61,40 @@ public sealed class SupplyRoutes
         var load = _calculator.AmountToCarry(capacity, request.GoodId, destination, source);
         if (load.Amount <= 0) return false;
         var amount = new GoodAmount(request.GoodId, Math.Min(request.Amount, load.Amount));
-        var reserver = agent.GetComponent<GoodReserver>();
-        reserver.ReserveExactStockAmount(source, amount);
-        reserver.ReserveCapacity(destination, amount);
-        return true;
+        return TryBook(agent.GetComponent<GoodReserver>(), source, destination, amount);
+    }
+
+    internal bool TryBook(GoodReserver reserver, Inventory source, Inventory destination, GoodAmount amount)
+    {
+        if (amount.Amount <= 0 || _resources.IsIndeterminate || WorkerReservations.HasAny(reserver) ||
+            !source.Enabled || !destination.Enabled || !source.HasUnreservedStock(amount) ||
+            !destination.HasUnreservedCapacity(amount)) return false;
+
+        bool OwnsStock() => WorkerReservations.MatchesTransfer(source, reserver.StockReservation, amount);
+        bool OwnsSpace() => WorkerReservations.MatchesTransfer(destination, reserver.CapacityReservation, amount);
+
+        bool booked = false;
+        _resources.TransferInventory(() =>
+        {
+            reserver.ReserveExactStockAmount(source, amount);
+            if (_resources.IsIndeterminate) return;
+
+            // ReserveCapacity replaces the worker's previous claim. Even an
+            // identical claim made by a stock observer belongs to that job.
+            if (reserver.CapacityReservation.Inventory is null && reserver.HasReservedStock &&
+                destination && destination.Enabled && destination.HasUnreservedCapacity(amount))
+            {
+                reserver.ReserveCapacity(destination, amount);
+                if (_resources.IsIndeterminate) return;
+                booked = reserver.HasReservedStock && reserver.HasReservedCapacity && OwnsStock() && OwnsSpace();
+                if (booked) return;
+                if (OwnsSpace()) reserver.UnreserveCapacity();
+            }
+
+            // Releasing capacity can itself replace the stock reservation.
+            if (!_resources.IsIndeterminate && OwnsStock()) reserver.UnreserveStock();
+        });
+        return booked;
     }
 
     private Inventory? FindSource(BehaviorAgent agent, Inventory destination, string good,

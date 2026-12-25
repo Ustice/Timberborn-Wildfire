@@ -18,7 +18,7 @@ public sealed class NativeWardenAccessTests
         var workplaceType = native.LoadNative("Timberborn.WorkSystem").GetType("Timberborn.WorkSystem.Workplace")!;
         var stationType = native.LoadMod().GetType("Wildfire.Timberborn.FireResponse.WardenStation")!;
         var supplyType = native.LoadMod().GetType("Wildfire.Timberborn.FireResponse.SupplyRoutes")!;
-        var routes = Activator.CreateInstance(supplyType, new object?[2])!;
+        var routes = Activator.CreateInstance(supplyType, new object?[3])!;
         var station = Activator.CreateInstance(stationType, routes)!;
         var gateType = native.LoadNative("Timberborn.EnterableSystem").GetType("Timberborn.EnterableSystem.Enterable")!;
         var gate = RuntimeHelpers.GetUninitializedObject(gateType);
