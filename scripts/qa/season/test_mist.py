@@ -128,13 +128,22 @@ class MistTest(TestCase):
                 confirm_delivery(rows[:i] + [dict(rows[i], **bad)] + rows[i+1:], resumed=True)
 
     def test_empty_tower_keeps_the_reservation_until_pickup(self):
-        idle = dict(water="0", state="0", reserve="40", reserved="0", cargo="0")
+        idle = dict(water="0", state="0", reserve="40", reserved="0", cargo="0", staffed="True")
         held = dict(idle, reserved="4")
-        rows = [idle] * 19 + [held, held]
+        rows = [idle] * 19 + [held, dict(held, staffed="False")]
         check_pickup(rows)
         for bad in [dict(water="4"), dict(reserved="0"), dict(cargo="4"), dict(state="10922")]:
             with self.subTest(bad=bad), self.assertRaises(ValueError):
-                check_pickup(rows[:-1] + [held | bad])
+                check_pickup(rows[:-1] + [rows[-1] | bad])
+
+    def test_refill_must_show_a_booking_by_departure_even_if_pickup_succeeds(self):
+        idle = dict(water="0", state="0", reserve="40", reserved="0", cargo="0", staffed="True")
+        away = dict(idle, staffed="False")
+        with self.assertRaises(ValueError):
+            check_pickup([idle] * 20)
+        with self.assertRaises(ValueError):
+            check_pickup([idle] * 19 + [away, dict(away, reserved="4")])
+        check_pickup([idle] * 19 + [dict(away, reserved="4")])
 
     def test_refill_heat_and_wetness_include_both_ends_and_heights(self):
         cells = [0] * (50 * 50 * 5)

@@ -59,6 +59,8 @@ def check_pickup(rows):
             reserved = True
         else:
             require(not reserved and row["reserved"] == "0", "Lost refill reservation before pickup")
+            require(row["staffed"] == "True", "Unstaffed tower without a refill reservation")
+    require(reserved, "Missing reservation before pickup")
 
 
 def check_street(row, cells):
@@ -197,7 +199,7 @@ def audit_refill(trial, source, mode, log):
             held = trial / "held.timber"
             require(len(rows) == HEAT_READINGS, "Unexpected length of protected heat trial")
             require(refill_checkpoint(held, (3, 0, 200)) == worker, "Tower or operator changed during hold")
-            check_pickup(rows)
+            require(all(row["reserved"] == row["cargo"] == "0" for row in rows), "Refill during protected hold")
             checkpoint(held, len(rows) - 1)
             return result
         loaded = trial / "carrying.timber"
@@ -206,7 +208,8 @@ def audit_refill(trial, source, mode, log):
     start = saved.tick - opening
     require(0 <= start < len(rows) and (start == 0) == (mode == "carry"), "Wrong carrying checkpoint tick")
     check_street(rows[start], saved.cells)
-    check_pickup(rows[:start])
+    if mode == "refill":
+        check_pickup(rows[:start])
     filled = confirm_delivery(rows[start:], mode == "carry")
     for name, index in (("full", start + filled), ("spray", len(rows) - 1)):
         path = trial / (name + ".timber")
