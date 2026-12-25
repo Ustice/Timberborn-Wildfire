@@ -10,47 +10,88 @@ namespace Wildfire.Timberborn.Tests;
 /// <summary>Actual installed needs and persistence code. No Unity GameObject or actor lifecycle is fabricated.</summary>
 internal sealed class NativeInjuryFixture : IDisposable
 {
-    private readonly NativeManagedTestContext _native = new();
+    private readonly NativeManagedTestContext _native;
     internal object Manager { get; }
     internal object Need { get; }
     internal object Spec { get; }
     internal JsonElement InstalledSpec { get; }
-    internal NativeInjuryFixture(bool hasInjury = true)
+
+    internal NativeInjuryFixture(bool hasInjury = true) : this(new(), hasInjury, withWetFur: false) { }
+
+    internal static NativeInjuryFixture ForResident() =>
+        new(NativeManagedTestContext.ProxyContracts, hasInjury: true, withWetFur: true);
+
+    private NativeInjuryFixture(NativeManagedTestContext native, bool hasInjury, bool withWetFur)
     {
+        _native = native;
         string archivePath = Path.Combine(Path.GetDirectoryName(_native.ManagedPath)!, "StreamingAssets/Modding/Blueprints.zip");
         using var archive = ZipFile.OpenRead(archivePath);
         using var stream = archive.GetEntry("Needs/Need.Beaver.Injury.blueprint.json")!.Open();
         using var document = JsonDocument.Parse(stream);
         InstalledSpec = document.RootElement.GetProperty("NeedSpec").Clone();
-        Spec = New("Timberborn.NeedSpecs", "NeedSpec");
-        foreach (string key in new[] { "Id", "CharacterType" }) SetProperty(Spec, key, InstalledSpec.GetProperty(key).GetString());
-        foreach (string key in new[] { "StartingValue", "MinimumValue", "MaximumValue", "DailyDelta", "Effectiveness", "ImportanceMultiplier", "HoursWarningThreshold" })
-            SetProperty(Spec, key, InstalledSpec.GetProperty(key).GetSingle());
-        SetProperty(Spec, "Wastable", InstalledSpec.GetProperty("Wastable").GetBoolean());
-        SetProperty(Spec, "BackwardCompatibleIds", ImmutableArray<string>.Empty);
         var critical = New("Timberborn.NeedSpecs", "CriticalNeedSpec");
         SetProperty(critical, "CriticalNeedType", Enum.Parse(critical.GetType().GetProperty("CriticalNeedType")!.PropertyType,
             document.RootElement.GetProperty("CriticalNeedSpec").GetProperty("CriticalNeedType").GetString()!));
         _ = document.RootElement.GetProperty("NeedPreventingWorkSpec");
         var refusal = New("Timberborn.WorkSystem", "NeedPreventingWorkSpec");
-        var blueprintType = Type("Timberborn.BlueprintSystem", "Blueprint");
-        var components = Array.CreateInstance(Type("Timberborn.BlueprintSystem", "ComponentSpec"), 3);
-        components.SetValue(Spec, 0); components.SetValue(critical, 1); components.SetValue(refusal, 2);
-        object children = typeof(ImmutableArray<>).MakeGenericType(blueprintType).GetField("Empty")!.GetValue(null)!;
-        var blueprint = Activator.CreateInstance(blueprintType, "Need.Beaver.Injury", components, children)!;
-        Spec = Call(blueprint, "GetSpec", Spec.GetType())!;
+        Spec = BindSpec("Injury", CreateSpec(InstalledSpec), critical, refusal);
         Need = New("Timberborn.NeedSystem", "Need", Spec, 1f);
-        var needs = Array.CreateInstance(Need.GetType(), hasInjury ? 1 : 0);
-        if (hasInjury) needs.SetValue(Need, 0);
-        Manager = RuntimeHelpers.GetUninitializedObject(Type("Timberborn.NeedSystem", "NeedManager"));
-        SetField(Manager, "_needs", New("Timberborn.NeedSystem", "Needs", needs));
-        SetField(Manager, "_serializedNeedValueSerializer", New("Timberborn.NeedSystem", "SerializedNeedValueSerializer"));
-        var specArray = Array.CreateInstance(Spec.GetType(), hasInjury ? 1 : 0);
-        if (hasInjury) specArray.SetValue(Spec, 0);
+        var specs = new List<object>();
+        if (hasInjury) specs.Add(Spec);
+        if (withWetFur) specs.Add(WetFur(archive));
+        Manager = CreateManager(specs);
+    }
+
+    private object WetFur(ZipArchive archive)
+    {
+        using var stream = archive.GetEntry("Needs/Need.Beaver.WetFur.blueprint.json")!.Open();
+        using var document = JsonDocument.Parse(stream);
+        var values = document.RootElement.GetProperty("NeedSpec");
+        var spec = CreateSpec(values);
+        SetProperty(spec, "FavorableWellbeing", values.GetProperty("FavorableWellbeing").GetInt32());
+        return BindSpec("WetFur", spec);
+    }
+
+    private object CreateManager(List<object> specs)
+    {
+        var needs = Array.CreateInstance(Need.GetType(), specs.Count);
+        var specArray = Array.CreateInstance(Spec.GetType(), specs.Count);
+        for (int i = 0; i < specs.Count; i++)
+        {
+            specArray.SetValue(specs[i], i);
+            needs.SetValue(specs[i] == Spec ? Need : New("Timberborn.NeedSystem", "Need", specs[i], 1f), i);
+        }
+        var manager = RuntimeHelpers.GetUninitializedObject(Type("Timberborn.NeedSystem", "NeedManager"));
+        SetField(manager, "_needs", New("Timberborn.NeedSystem", "Needs", needs));
+        SetField(manager, "_serializedNeedValueSerializer", New("Timberborn.NeedSystem", "SerializedNeedValueSerializer"));
         var createRange = typeof(ImmutableArray).GetMethods().Single(m => m.Name == "CreateRange" && m.GetParameters().Length == 1 &&
             m.GetParameters()[0].ParameterType.GetGenericTypeDefinition() == typeof(IEnumerable<>));
-        SetProperty(Manager, "NeedSpecs", createRange.MakeGenericMethod(Spec.GetType()).Invoke(null, new object[] { specArray }));
+        SetProperty(manager, "NeedSpecs", createRange.MakeGenericMethod(Spec.GetType()).Invoke(null, new object[] { specArray }));
+        return manager;
     }
+
+    private object CreateSpec(JsonElement values)
+    {
+        var spec = New("Timberborn.NeedSpecs", "NeedSpec");
+        foreach (string key in new[] { "Id", "CharacterType" }) SetProperty(spec, key, values.GetProperty(key).GetString());
+        foreach (string key in new[] { "StartingValue", "MinimumValue", "MaximumValue", "DailyDelta", "Effectiveness", "ImportanceMultiplier", "HoursWarningThreshold" })
+            SetProperty(spec, key, values.GetProperty(key).GetSingle());
+        SetProperty(spec, "Wastable", values.GetProperty("Wastable").GetBoolean());
+        SetProperty(spec, "BackwardCompatibleIds", ImmutableArray<string>.Empty);
+        return spec;
+    }
+
+    private object BindSpec(string name, object spec, params object[] extra)
+    {
+        var blueprintType = Type("Timberborn.BlueprintSystem", "Blueprint");
+        var components = Array.CreateInstance(Type("Timberborn.BlueprintSystem", "ComponentSpec"), extra.Length + 1);
+        components.SetValue(spec, 0);
+        extra.CopyTo(components, 1);
+        object children = typeof(ImmutableArray<>).MakeGenericType(blueprintType).GetField("Empty")!.GetValue(null)!;
+        var blueprint = Activator.CreateInstance(blueprintType, "Need.Beaver." + name, components, children)!;
+        return Call(blueprint, "GetSpec", spec.GetType())!;
+    }
+
     internal float Points => (float)Call(Manager, "GetNeedPoints", "Injury")!;
     internal void Apply(float points, string needId = "Injury") => Call(Manager, "ApplyEffect", New("Timberborn.Effects", "InstantEffect", needId, points, 1));
     internal object Save()

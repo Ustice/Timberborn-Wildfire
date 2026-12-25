@@ -1,27 +1,31 @@
 # Native injury and interruption of a Warden
 
-The managed API proof below runs in tests. Opt-in settlement replays cover interruptions on approach and while preparing to spray. No automatic damage, injury dose/cadence policy, dispatch binding, UI, admission switch, or separate health ledger is introduced. Natural ignition and real injury activation remain outside release readiness until avoidance and cargo recovery are validated.
+The managed tests exercise the installed needs and the [direct flame adapter](../../src/Wildfire.Timberborn/Beavers/BeaverFlameInjuries.cs). In normal play, sustained contact with fueled flames can cause Injury. The Warden replays below inject the effect at a chosen moment so the interruption is repeatable. The [paired factory replay](../../scripts/qa/season/README.md#wet-fur-and-direct-contact) exercises the contact rule itself.
 
-Run the bounded proof with the installed Timberborn build:
+Run the managed tests with the installed Timberborn build.
 
 ```sh
 dotnet test tests/Wildfire.Timberborn.Tests/Wildfire.Timberborn.Tests.csproj \
-  --configuration Release --filter 'FullyQualifiedName~NativeInjury'
+  --configuration Release --filter 'FullyQualifiedName~NativeInjury|FullyQualifiedName~NativeFlameDelivery'
 ```
 
-The fixture reads `StreamingAssets/Modding/Blueprints.zip` beside the configured managed assembly directory. It constructs native Blueprint/Need data using the installed Injury limits and critical/work-refusal specs. The native Blueprint constructor copies specs; the fixture uses the copied NeedSpec so `HasSpec<CriticalNeedSpec>()` is real. The installed InjurableNeedSpec marker is not exercised by this NeedManager/WorkRefuser fixture; it makes no claim about native random-injury admission. Only component dependency fields which would normally be wired by the world are supplied manually. No GameObject is created, no native liveness result is forged, and no automatic entity lifecycle is claimed.
+The fixture reads `StreamingAssets/Modding/Blueprints.zip` beside the configured managed assembly directory. It constructs native Blueprint and Need data using the installed Injury limits and critical and work refusal specs. It uses the copy of NeedSpec created by the native Blueprint constructor so `HasSpec<CriticalNeedSpec>()` runs against the actual blueprint. This leaves native random injury selection untested. The delivery tests supply the registry, component cache and alive flags explicitly. No Unity scene or full actor lifecycle runs.
 
 ## What executes
 
-- Native `NeedManager.ApplyEffect(in InstantEffect)`, `Need.Apply`, and native clamping. Negative effects add to existing injury; points stay within the installed [-1,0] limits. Positive effects use native treatment polarity. Fractional test inputs are boundary probes, not adopted wildfire doses.
+- Native `NeedManager.ApplyEffect(in InstantEffect)`, `Need.Apply`, and native clamping. Negative effects add to existing injury. Points stay within the installed [-1,0] limits. Positive effects use native treatment polarity. The direct flame adapter applies −0.25 once the dose reaches six. Other fractional test inputs probe clamping and callback behavior.
 - Actual `NeedManager.Save` and `Load`, using native EntitySaver/EntityLoader, SerializedEntity, ObjectSaver and SerializedNeedValueSerializer. Restoring saved points then adding injury preserves preexisting injury. This tests component serialization in memory, not the whole game save pipeline.
-- Missing Injury silently does nothing; disabled Injury remains registered but changes no points. A future caller must check both existence and enabled capability rather than treat absence/no change as damage applied.
+- Missing Injury silently does nothing. Disabled Injury remains registered but changes no points. The adapter skips missing Injury and leaves disabled needs to native handling. The paired replay checks actual points after delivery.
 - A saturated need emits no second critical-state transition. Therefore event count alone cannot establish whether an effect call completed.
 - A throwing critical-state subscriber leaves the newly mutated points and suppresses later listeners. Repeating the effect adds more injury without replaying the missing state transition. Loading also sets points before emitting callbacks, and emits critical-state callbacks even if already critical; load can fail after restoring points.
 - Actual `WorkRefuser.OnNeedChangedCriticalState` → `UpdateRefuseWork` → `Worker.Unemploy` → `Workplace.UnassignWorker`. Even a fractional negative Injury value triggers work refusal with the current blueprint. The worker's workplace reference is cleared and the workplace assignment list emptied before employer/worker notifications. Successful order is workplace-unassigned, worker-unemployed, refusal-changed, injury-active. Healing clears refusal but does not re-employ the old job.
 - A throwing workplace-unassigned subscriber leaves injury, refusal and unemployment mutated, while worker-unemployed and injury-active listeners are skipped. Repeating injury does not repair that event chain.
 
-The fixtures deliberately do not introduce an `ApplyOnce` token API: an attempted mutation needs real persisted attempt ownership before such a promise can be made. Native points belong to NeedManager; the future exposure module owns its observation interval/cooldown, with a distinct uncertain-operation outcome. A post-mutation exception cannot safely be relabeled unsupported or automatically retried.
+## From contact to native delivery
+
+[NativeFlameDeliveryTests](../../tests/Wildfire.Timberborn.Tests/NativeFlameDeliveryTests.cs) starts with the resident IDs copied from the fire field. After step 3 the tests save and reload two unfinished doses through the native singleton serializer. The dry resident incurs Injury at step 4 and the resident with positive Wet Fur wellbeing at step 5. Disabled Wet Fur grants no protection even with stored points.
+
+A callback on the first resident can injure the second before delivery. The second resident keeps that injury. A throwing callback leaves the first resident’s points changed, stops delivery and reports an incomplete operation to the dispatch guard. Retrying the effect could double the injury. In a stage trace build, failing both the log and its fallback warning still allows both effects to finish.
 
 ## Recovery without treatment
 
@@ -43,7 +47,7 @@ Source expectations to verify rather than count as managed gameplay proof:
 
 ## Controlled interruption in the game
 
-Run `bun scripts/qa/season/iron.ts injury-standard <archived-stock-dawn>` with the same private compute and effects bundles used for the stocked grove. This mode triggers on a healthy Warden approaching the fire with water. Use `front-standard` instead to interrupt the Warden while preparing a spray. It applies one native Injury effect of −0.25 and follows that resident by ID even after reassignment. The value is a test input. The ordinary mod makes no injury call. A failed observation ends the trial without retrying the effect.
+Run `bun scripts/qa/season/iron.ts injury-standard <archived-stock-dawn>` with the same private compute and effects bundles used for the stocked grove. This mode triggers on a healthy Warden approaching the fire with water. Use `front-standard` instead to interrupt the Warden while preparing a spray. It applies one native Injury effect of −0.25 and follows that resident by ID even after reassignment. Only the observer applies Injury on the basis of a work phase. A failed observation ends the trial without retrying the effect.
 
 The audit checks the synchronous need change, station and equipment counts with reservations, the subsequent interruption, the replacement responder’s spray receipts and saved Injury points and equipment. Review the native alert in the screenshot separately.
 
@@ -73,7 +77,7 @@ All 461 shared patient readings matched. The package replay missed the rendered 
 
 A fresh December 23 replay on Mac .239 matched all 461 shared patient readings after reload and captured step 1110 with the tank still full. The same resident returned one unit at 1112. The replacement Warden started fetching sooner during the fire, so the two incidents differed before dawn.
 
-Both approach trials recorded a 2.103-tile gap between consecutive positions when the Warden switched to the native walk to treatment. That exceeds the two-tile continuity limit used for the separate spray-site trial. The approach trials establish treatment and delivery. Safe escape and a burn dose for normal play remain unverified.
+Both approach trials recorded a 2.103-tile gap between consecutive positions when the Warden switched to the native walk to treatment. That exceeds the two-tile continuity limit used for the separate spray-site trial. The approach trials establish treatment and delivery. Those approach trials cannot establish safe escape or the dose a Warden would receive in actual flames.
 
 ## Remaining controller coverage
 

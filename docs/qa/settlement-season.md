@@ -1424,7 +1424,7 @@ Two Iron Teeth replays used the same stocked grove and the ordinary five-oak fir
 | Highest sampled walking risk | 0 | 0 |
 | Last spray, steps after ignition | 110 | 120 |
 
-The saved beaver at step 637 was in the bed receiving treatment in each run. The [route audit](../../scripts/qa/season/front.py) checks direct fire at foot and head height and both versions of the fire field along each straight segment. The two trials had clear routes. Neither tests an escape through a blocked route. Injury remains confined to the explicit QA modes.
+The saved beaver at step 637 was in the bed receiving treatment in each run. The [route audit](../../scripts/qa/season/front.py) checks direct fire at foot and head height and both versions of the fire field along each straight segment. The two trials had clear routes. Neither tests an escape through a blocked route. These trials injected Injury explicitly. The later [direct flame trials](#december-15--direct-flame-and-wet-fur) exercise contact with a live fire.
 
 ### December 14 · Sampling the completed field
 

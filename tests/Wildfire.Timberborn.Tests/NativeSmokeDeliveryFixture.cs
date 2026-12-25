@@ -12,7 +12,7 @@ internal sealed class NativeSmokeDeliveryFixture
     internal const BindingFlags Flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     internal readonly object Registry, Adapter, Actuator, Dispatcher;
     internal readonly object Events = Activator.CreateInstance(T("Timberborn.SingletonSystem", "EventBus"))!;
-    private readonly object _loc;
+    private readonly object _loc, _log;
     internal readonly Dictionary<string, object> Coughs = new();
     internal readonly Dictionary<string, object> Workers = new();
     internal readonly Dictionary<string, object> Characters = new();
@@ -24,18 +24,18 @@ internal sealed class NativeSmokeDeliveryFixture
     {
         Registry = Activator.CreateInstance(T("Timberborn.EntitySystem", "EntityRegistry"))!;
         _loc = NativePersistenceProxy.Create(T("Timberborn.Localization", "ILoc"), (_, args) => args[0]);
-        var log = Proxy("Runtime.ITimberbornFireLogSink", (_, args) => { OnLog?.Invoke((string)args[0]!); return null; });
-        Adapter = New("Beavers.TimberbornEntityRegistryBeaverWorkerSpeedAdapter", Registry, _loc, log);
+        _log = Proxy("Runtime.ITimberbornFireLogSink", (_, args) => { OnLog?.Invoke((string)args[0]!); return null; });
+        Adapter = New("Beavers.TimberbornEntityRegistryBeaverWorkerSpeedAdapter", Registry, _loc, _log);
         Actuator = New("Beavers.TimberbornWorkerSpeedBeaverFieldBehaviorActuator", Adapter);
         var options = Record("Beavers.TimberbornBeaverFieldBehaviorOptions", new() { ["SmokeCoughingThresholdSamples"] = 1 });
-        Dispatcher = New("Beavers.TimberbornBeaverFieldBehaviorDispatcher", Actuator, log, options);
+        Dispatcher = New("Beavers.TimberbornBeaverFieldBehaviorDispatcher", Actuator, _log, options);
     }
 
     internal object CreateResidents()
     {
         object Unused(string name) => Proxy(name, (method, _) => throw new InvalidOperationException(method.Name));
         return CreateResidents(Unused("Beavers.ITimberbornBeaverPositionProvider"),
-            Unused("Visuals.ITimberbornGpuVisualFieldSurface"), Unused("Runtime.ITimberbornFireLogSink"));
+            Unused("Visuals.ITimberbornGpuVisualFieldSurface"), _log);
     }
 
     internal object CreateResidents(object positions, object surface, object log)
@@ -47,7 +47,7 @@ internal sealed class NativeSmokeDeliveryFixture
         return residents;
     }
 
-    internal void Add(string id, bool status = true, bool worker = false)
+    internal void Add(string id, bool status = true, bool worker = false, object? needs = null)
     {
         var entity = Blank(T("Timberborn.EntitySystem", "EntityComponent"));
         Set(entity, "<EntityId>k__BackingField", Guid.Parse(id));
@@ -78,7 +78,11 @@ internal sealed class NativeSmokeDeliveryFixture
             var pair = Activator.CreateInstance(toggles, Flags, null, [cough, choke], null)!;
             ((IDictionary)GetField(Adapter, "_statusTogglesByBeaverId")!).Add(id, pair);
         }
-        Bind(components);
+        if (needs is not null) components.Add(needs);
+        // Cache absent optional types too so a miss stays in the managed lookup.
+        Native.AttachComponents(components, T("Timberborn.WorkSystem", "Worker"),
+            T("Timberborn.StatusSystem", "StatusSubject"), T("Timberborn.NeedSystem", "NeedManager"),
+            T("Timberborn.BonusSystem", "BonusManager"), M("FireResponse.WardenExecutor"));
         ((IDictionary)GetField(Registry, "_entities")!).Add(Guid.Parse(id), entity);
     }
 
@@ -161,16 +165,5 @@ internal sealed class NativeSmokeDeliveryFixture
         var constructor = M(name).GetConstructors().OrderByDescending(c => c.GetParameters().Length).First();
         return constructor.Invoke(constructor.GetParameters().Select(p => values.TryGetValue(p.Name!, out var value) ? value :
             p.HasDefaultValue ? p.DefaultValue : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null).ToArray());
-    }
-    private static void Bind(List<object> components)
-    {
-        var cache = Blank(T("Timberborn.BaseComponentSystem", "ComponentCache")); Set(cache, "_components", components);
-        var index = Activator.CreateInstance(T("Timberborn.BaseComponentSystem", "TypeIndexMap"))!;
-        var list = Activator.CreateInstance(T("Timberborn.Common", "ReadOnlyList`1").MakeGenericType(typeof(object)), Flags, null, [components], null)!;
-        foreach (Type type in new[] { T("Timberborn.Beavers", "Beaver"), T("Timberborn.Characters", "Character"),
-            T("Timberborn.WorkSystem", "Worker"), T("Timberborn.BonusSystem", "BonusManager"), T("Timberborn.StatusSystem", "StatusSubject") })
-            index.GetType().GetMethod("CacheType")!.MakeGenericMethod(type).Invoke(index, [list]);
-        Set(cache, "_typeIndexMap", index);
-        foreach (object component in components) T("Timberborn.BaseComponentSystem", "BaseComponent").GetField("_componentCache", Flags)!.SetValue(component, cache);
     }
 }

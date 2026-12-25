@@ -11,9 +11,9 @@ namespace Wildfire.Timberborn.Beavers;
 // Their saved state has different lifetimes during world preparation.
 public sealed class ResidentExposure : ILoadableSingleton, IUnloadableSingleton
 {
-    private readonly BeaverFlameInjuries _flameContacts = new();
+    private readonly BeaverFlameInjuries _flameContacts;
+    private readonly List<Guid> _touching = new();
     private readonly EventBus _events;
-    private readonly EntityRegistry _registry;
     private readonly ILoc _loc;
     private readonly ITimberbornFireLogSink _log;
     private readonly TimberbornBeaverFieldExposureTelemetry _telemetry;
@@ -24,7 +24,7 @@ public sealed class ResidentExposure : ILoadableSingleton, IUnloadableSingleton
         ITimberbornGpuVisualFieldSurface surface, ILoc loc, ITimberbornFireLogSink log, EventBus events)
     {
         _events = events;
-        _registry = registry;
+        _flameContacts = new(registry, log);
         _loc = loc;
         _log = log;
         _telemetry = new(positions, surface, log);
@@ -86,7 +86,12 @@ public sealed class ResidentExposure : ILoadableSingleton, IUnloadableSingleton
             var exposure = _telemetry.Sample(grid, tick, fire.Simulator as TimberbornComputeFireSimulator, out var residents);
             _behavior.Dispatch(exposure, tick);
             if (fire.Simulator is TimberbornComputeFireSimulator simulator)
-                _flameContacts.Observe(_registry, simulator, tick, residents);
+            {
+                _touching.Clear();
+                if (residents.IsAvailable) simulator.FindFlameContacts(tick, residents.Beavers, _touching);
+                // An empty observation also advances the clock and breaks consecutive contact.
+                _flameContacts.Advance(tick, _touching);
+            }
 
             if (_behavior.NewSmokeReactions is { Count: > 0 } warning)
                 alerts.PublishSmokeWarning(tick, grid, warning, _loc.T(warning.MessageKey));
