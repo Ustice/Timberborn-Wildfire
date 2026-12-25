@@ -66,6 +66,23 @@ public sealed class ClearedPlotTests
     }
 
     [Fact]
+    public void ReplacingOneWorkedPlotWithAnotherInvalidatesThePreviousOverlay()
+    {
+        var field = new TimberbornAshFieldService();
+        field.RecordApplication(0);
+        field.RecordApplication(1);
+        field.SyncFromTransportFields(7, [Ash(1), Ash(2), 0], 5);
+        var previous = field.WorkedSoil;
+
+        field.QueueClearedPlots(new Queue(), 7, cell => cell == 0);
+        field.RecordApplication(2);
+        field.SyncFromTransportFields(8, [Ash(1), Ash(1), Ash(1)], 5);
+        Assert.Equal([0, 1], previous);
+        Assert.Equal([0, 2], field.WorkedSoil);
+        Assert.Equal(1, field.Entries[1].LooseStrength);
+    }
+
+    [Fact]
     public void AlreadyDueDecayConsumesTheDoseOnce()
     {
         var field = new TimberbornAshFieldService();

@@ -12,18 +12,13 @@ public sealed class TimberbornAshFieldService
     public const string FertileAshGoodId = "FertileAsh";
 
     private readonly Dictionary<int, TimberbornAshFieldEntry> _entries = new();
-    private readonly List<FireSimAshWashoutInput> _washout = new();
-    private readonly List<TimberbornTaintedAshSoilPoisoningCandidate> _soil = new();
-    // Publish a new, sorted list only when a dose settles or leaves the soil.
-    // The presenter can reuse its mesh across changes to loose ash and smoke.
-    private readonly List<int> _worked = new();
-    internal int[] WorkedSoil { get; private set; } = Array.Empty<int>();
+    private readonly AshDepositIndex _deposits = new();
+    internal int[] WorkedSoil => _deposits.WorkedSoil;
 
     private readonly List<TimberbornAshFieldEntry> _next = new();
     private FireSimStepCoordinator.StationarySequence? _indexedSequence;
     private readonly Dictionary<int, int> _pendingDecayDays = new();
     private uint _decayQueuedAt;
-    private long _earliestDecayDay = long.MaxValue;
     private readonly ITimberbornFireLogSink _logSink;
     private int _persistenceSaveCount;
     private int _persistenceLoadCount;
@@ -31,8 +26,6 @@ public sealed class TimberbornAshFieldService
     public TimberbornAshFieldService(
         ITimberbornFireLogSink? logSink = null)
     {
-        WashoutCandidates = _washout.AsReadOnly();
-        SoilCandidates = _soil.AsReadOnly();
         _logSink = logSink ?? NullTimberbornFireLogSink.Instance;
         LastSummary = TimberbornAshFieldSummary.Empty;
     }
@@ -44,10 +37,10 @@ public sealed class TimberbornAshFieldService
 
     // This view follows the same lifetime as Entries. Only ash is indexed.
     // The native water level can change independently on every check.
-    internal IReadOnlyList<FireSimAshWashoutInput> WashoutCandidates { get; }
+    internal IReadOnlyList<FireSimAshWashoutInput> WashoutCandidates => _deposits.WashoutCandidates;
 
     // A deposit is stable between fire steps. Its terrain column and barriers are not.
-    internal IReadOnlyList<TimberbornTaintedAshSoilPoisoningCandidate> SoilCandidates { get; }
+    internal IReadOnlyList<TimberbornTaintedAshSoilPoisoningCandidate> SoilCandidates => _deposits.SoilCandidates;
 
     public TimberbornAshFieldSummary LastSummary { get; private set; }
 
@@ -82,9 +75,8 @@ public sealed class TimberbornAshFieldService
     public void Clear()
     {
         _indexedSequence = null;
-        WorkedSoil = Array.Empty<int>();
         _applications.Clear();
-        ResetDepositIndex();
+        _deposits.Clear();
         _entries.Clear();
         _pendingDecayDays.Clear();
         _relocated.Clear();
@@ -151,9 +143,9 @@ public sealed class TimberbornAshFieldService
 
         // The deposit index already knows when the first pile is due.
         // A normal step has just published its summary for this tick.
-        if (dayNumber < _earliestDecayDay)
+        if (dayNumber < _deposits.EarliestDecayDay)
         {
-            if (LastSummary.Tick != tick) UpdateSummary(tick, 0, 0, 0);
+            if (LastSummary.Tick != tick) UpdateSummary(tick);
             return Array.Empty<TimberbornAshFieldCollectionRemoval>();
         }
 
@@ -165,7 +157,7 @@ public sealed class TimberbornAshFieldService
             _pendingDecayDays[entry.CellIndex] = NextDecayDay(entry, dayNumber, removal.StrengthRemoved);
             due.Add(removal);
         }
-        UpdateSummary(tick, sourceEventCount: 0, newAshCells: 0, decayedAshCells: due.Count);
+        UpdateSummary(tick, decayedAshCells: due.Count);
         return due;
     }
 
@@ -209,23 +201,23 @@ public sealed class TimberbornAshFieldService
         }
 
         Clear();
-        snapshot.Entries
-            .Where(static entry => entry.PersistenceVersion > 0 &&
-                entry.PersistenceVersion <= TimberbornAshFieldEntry.CurrentPersistenceVersion)
-            .Where(static entry => entry.CellIndex >= 0 && entry.Quality != WildfireAshQuality.None && entry.Strength > 0)
-            .ToList()
-            .ForEach(entry => _entries[entry.CellIndex] = entry with
+        foreach (var entry in snapshot.Entries)
+        {
+            if (entry.PersistenceVersion is <= 0 or > TimberbornAshFieldEntry.CurrentPersistenceVersion ||
+                entry.CellIndex < 0 || entry.Quality == WildfireAshQuality.None || entry.Strength <= 0) continue;
+            _entries[entry.CellIndex] = entry with
             {
                 Strength = Math.Clamp(entry.Strength, 1, MaxStrength),
                 UpdatedTick = tick,
                 UpdatedDayNumber = entry.UpdatedDayNumber == 0 ? dayNumber : entry.UpdatedDayNumber,
-            });
+            };
+        }
         // Snapshot rows can arrive unordered and the last valid duplicate wins.
         foreach (var entry in _entries.Values.OrderBy(entry => entry.CellIndex))
-            IndexDeposit(entry);
-        PublishWorkedSoil();
+            _deposits.Add(entry);
+        _deposits.FinishRebuild();
         _persistenceLoadCount++;
-        return UpdateSummary(tick, sourceEventCount: 0, newAshCells: 0, decayedAshCells: 0);
+        return UpdateSummary(tick);
     }
 
     public TimberbornAshFieldSummary SyncFromTransportFields(
@@ -264,12 +256,12 @@ public sealed class TimberbornAshFieldService
         _relocated.Clear();
         _applications.Clear();
         _indexedSequence = sequence;
-        return UpdateSummary(tick, sourceEventCount: 0, newAshCells, decayedAshCells: 0);
+        return UpdateSummary(tick, newAshCells);
     }
 
     private int ReadDeposits(uint tick, ReadOnlySpan<uint> transportFields, int dayNumber)
     {
-        ResetDepositIndex();
+        _deposits.BeginRebuild();
         int newAshCells = 0;
         for (int i = WildfireTransportFieldState.FindAsh(transportFields); i >= 0;
              i = WildfireTransportFieldState.FindAsh(transportFields, i + 1))
@@ -299,38 +291,10 @@ public sealed class TimberbornAshFieldService
                 UpdatedDayNumber: existing && !applied ? prior.UpdatedDayNumber : dayNumber,
                 IsActiveSource: state.Source);
             _next.Add(entry);
-            IndexDeposit(entry);
+            _deposits.Add(entry);
         }
-        PublishWorkedSoil();
+        _deposits.FinishRebuild();
         return newAshCells;
-    }
-
-    private void PublishWorkedSoil()
-    {
-        if (_worked.Count == WorkedSoil.Length)
-        {
-            int i = 0;
-            while (i < _worked.Count && _worked[i] == WorkedSoil[i]) i++;
-            if (i == _worked.Count) return;
-        }
-        WorkedSoil = _worked.ToArray();
-    }
-
-    private void ResetDepositIndex()
-    {
-        _worked.Clear();
-        _washout.Clear();
-        _soil.Clear();
-        _earliestDecayDay = long.MaxValue;
-    }
-
-    private void IndexDeposit(TimberbornAshFieldEntry entry)
-    {
-        _earliestDecayDay = Math.Min(_earliestDecayDay, (long)entry.UpdatedDayNumber + entry.DecayInterval);
-        if (entry.BoundStrength > 0) _worked.Add(entry.CellIndex);
-        if (entry.SoilCandidate is { } source) _soil.Add(source);
-        if (!entry.IsActiveSource && entry.Strength > 0)
-            _washout.Add(new(entry.CellIndex, StrengthToAshUnits(entry.Strength)));
     }
 
     internal static byte StrengthToAshUnits(int strength)
@@ -355,53 +319,20 @@ public sealed class TimberbornAshFieldService
         return SyncFromTransportFields(tick, atmosphericFields, dayNumber);
     }
 
-    private TimberbornAshFieldSummary UpdateSummary(
-        uint tick,
-        int sourceEventCount,
-        int newAshCells,
-        int decayedAshCells)
+    private TimberbornAshFieldSummary UpdateSummary(uint tick, int newAshCells = 0, int decayedAshCells = 0)
     {
-        int fertile = 0, tainted = 0, spent = 0, growth = 0;
-        foreach (var entry in _entries.Values)
+        LastSummary = _deposits.Counts with
         {
-            switch (entry.Quality)
-            {
-                case WildfireAshQuality.Fertile: fertile++; break;
-                case WildfireAshQuality.Tainted: tainted++; break;
-                case WildfireAshQuality.Spent: spent++; break;
-            }
-            if (entry.GrantsGrowth) growth++;
-        }
+            Tick = tick,
+            NewAshCellCount = newAshCells,
+            DecayedAshCellCount = decayedAshCells,
+            PersistenceSaveCount = _persistenceSaveCount,
+            PersistenceLoadCount = _persistenceLoadCount
+        };
 
-        LastSummary = new TimberbornAshFieldSummary(
-            Tick: tick,
-            SourceEventCount: sourceEventCount,
-            ContaminatedBurnSourceCellCount: 0,
-            ContaminatedAffectedCellCount: 0,
-            NewAshCellCount: newAshCells,
-            FertileAshCellCount: fertile,
-            SpentAshCellCount: spent,
-            TaintedAshCellCount: tainted,
-            DecayedAshCellCount: decayedAshCells,
-            GrowthCandidateCellCount: growth,
-            GrowthAppliedGrowableCount: 0,
-            GrowthSkippedTaintedCellCount: tainted,
-            GrowthFailedConsequenceCount: 0,
-            GrowthUnsupportedGrowableCount: 0,
-            PersistenceSaveCount: _persistenceSaveCount,
-            PersistenceLoadCount: _persistenceLoadCount);
-
-        if (LastSummary.GrowthFailedConsequenceCount > 0)
-            _logSink.Warning(LastSummary.ToLogToken());
-        else if (LastSummary.SourceEventCount > 0 ||
-            LastSummary.FertileAshCellCount > 0 ||
-            LastSummary.SpentAshCellCount > 0 ||
-            LastSummary.TaintedAshCellCount > 0 ||
-            LastSummary.DecayedAshCellCount > 0 ||
-            LastSummary.GrowthAppliedGrowableCount > 0)
-        {
+        if (LastSummary.FertileAshCellCount > 0 || LastSummary.SpentAshCellCount > 0 ||
+            LastSummary.TaintedAshCellCount > 0 || decayedAshCells > 0)
             _logSink.StepInfo(LastSummary.ToLogToken());
-        }
 
         return LastSummary;
     }
