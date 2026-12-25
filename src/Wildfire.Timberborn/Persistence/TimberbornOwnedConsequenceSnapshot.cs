@@ -116,8 +116,17 @@ public sealed class TimberbornOwnedConsequenceSnapshot
 
     public IReadOnlyList<OwnedConsequenceOwner> Owners { get; }
     internal ReadOnlySpan<OwnedConsequenceOwner> OwnerRows => _owners;
-    internal IEnumerable<KeyValuePair<Guid, OwnedBodyRetention>> Retention =>
-        Owners.Select(static owner => new KeyValuePair<Guid, OwnedBodyRetention>(owner.EntityId, owner.Retention));
+
+    // Handoff planning visits the entire history, including retired owners.
+    // Walk the immutable rows directly without exposing the backing array.
+    internal IEnumerable<KeyValuePair<Guid, OwnedBodyRetention>> Retention
+    {
+        get
+        {
+            foreach (var owner in _owners) yield return new(owner.EntityId, owner.Retention);
+        }
+    }
+
     public IReadOnlyList<OwnedNaturalProgress> Natural { get; }
     public IReadOnlyList<OwnedStorageCredit> StorageCredits { get; }
     public OwnedNativeDefinitionSet? NativeDefinitions { get; }

@@ -60,6 +60,8 @@ public sealed class DesiredMaterialReconciliationTests
         var owners = Owners(A);
         var planner = new Planner();
         Assert.Throws<ArgumentException>(() => planner.PlanCaptured(registry, Owners(B), simulator, snapshot, [], []));
+        Assert.Throws<ArgumentException>(() => planner.PlanCaptured(registry, owners.Concat(owners), simulator, snapshot, [], []));
+        Assert.Throws<ArgumentException>(() => planner.PlanCaptured(registry, Owners(A, B), simulator, snapshot, [], []));
         Assert.Throws<ArgumentException>(() => planner.PlanCaptured(registry, owners, simulator, snapshot, [A, A], []));
         owners[A] = (OwnedBodyRetention)999;
         Assert.Throws<ArgumentException>(() => planner.PlanCaptured(registry, owners, simulator, snapshot, [], []));

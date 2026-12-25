@@ -142,11 +142,14 @@ public sealed class OwnedLifecycleHistoryTests
         var old = f.Guard.CaptureAtRest(f.Consumer.CopyHistoryForLifecycleDuringCapture);
         Assert.Equal(OwnedCharredPresentation.None, before.Natural.Single(n => n.EntityId == tree).DesiredPresentation);
         Assert.NotEqual(OwnedCharredPresentation.None, old.Natural.Single(n => n.EntityId == tree).DesiredPresentation);
+        var planned = old.Retention;
         f.Native.Live.Remove(tree);
         Assert.True(f.Consumer.RetireNativeOwner(tree));
         var current = f.Guard.CaptureAtRest(f.Consumer.CopyHistoryForLifecycleDuringCapture);
         Assert.Equal(OwnedBodyRetention.RetainedBody, old.Owners.Single(o => o.EntityId == tree).Retention);
         Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, current.Owners.Single(o => o.EntityId == tree).Retention);
+        Assert.Equal(OwnedBodyRetention.RetainedBody, planned.Single(row => row.Key == tree).Value);
+        Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, current.Retention.Single(row => row.Key == tree).Value);
         Assert.Equivalent(old.Natural, current.Natural, strict: true);
     }
 

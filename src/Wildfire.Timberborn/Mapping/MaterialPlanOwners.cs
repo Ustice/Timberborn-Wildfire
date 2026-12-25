@@ -32,8 +32,8 @@ internal sealed class MaterialPlanOwners
         {
             // Histories and published bindings share Guid order. Independent
             // callers can supply another order, so verify every identity.
-            uint target = bound < count && bindings[bound].EntityId == id
-                ? bindings[bound].TargetId : registry.TargetIdFor(id);
+            var binding = bound < count ? bindings[bound] : null;
+            uint target = binding?.EntityId == id ? binding.TargetId : registry.TargetIdFor(id);
             if (Get(target) != State.None || retention is not (OwnedBodyRetention.RetainedBody or OwnedBodyRetention.RetiredNativeOwner))
                 throw new ArgumentException("Invalid or duplicate canonical owner retention.");
             bool retained = retention == OwnedBodyRetention.RetainedBody;
