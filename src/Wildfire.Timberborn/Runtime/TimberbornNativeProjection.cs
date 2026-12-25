@@ -162,8 +162,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private sealed record BodyCheck(BlockIdentity Identity, CapturedNativeBody Facts, bool UnownedRemnant, bool MatchedAtCapture, int NativeIndex)
     {
-        internal NativeComponentOwner OwnerCache { get; } = Facts.Plant is null && Facts.Simple?.Template is null ? default :
-            NativeComponentOwner.AtAdmission(Identity.Entity, Identity.Block);
+        // Reordering a checked body can copy its cache. Replacing its facts
+        // after a serial read must instead capture the newly verified owner.
+        public BlockIdentity Identity { get; } = Identity;
+        public CapturedNativeBody Facts { get; } = Facts;
+        internal BodyCheck WithVerifiedFacts(CapturedNativeBody facts) =>
+            new(Identity, facts, UnownedRemnant, MatchedAtCapture, NativeIndex);
+
+        internal NativeComponentOwner OwnerCache { get; } = Identity.Ordinary && Facts.Candidate != BindingMatch.None
+            ? NativeComponentOwner.AtAdmission(Identity.Entity, Identity.Block) : default;
         internal BindingMatch Candidate => Identity.Ordinary ? Facts.Candidate : BindingMatch.None;
         internal EntityComponent Entity => Identity.Entity;
         internal BlockObject Block => Identity.Block;
@@ -292,7 +299,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (check.UnownedRemnant || !check.Facts.Geometry.Matches(block.Blocks, block.Placement, grid)) return null;
         var facts = CaptureBodyFacts(check.Entity, block, grid, out _, specId);
         if (!check.Identity.Matches(_entities) || !MatchesBody(check.Entity, block, facts)) return null;
-        return check with { Facts = facts };
+        return check.WithVerifiedFacts(facts);
     }
 
     private bool SameMembers(NativeProjection projection) => projection.Entities.Matches(_entities.Entities);

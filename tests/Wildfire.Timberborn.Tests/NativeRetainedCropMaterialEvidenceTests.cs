@@ -115,10 +115,7 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
     {
         using var f = new Fixture();
         Assert.Equal("None", f.CaptureCandidate());
-        var template = Activator.CreateInstance(f.Native.Type("Timberborn.TemplateSystem", "Timberborn.TemplateSystem.TemplateSpec"))!;
-        template.GetType().GetProperty("TemplateName")!.SetValue(template, "Canola");
-        f.Indices[template.GetType()] = f.Components.Count;
-        f.Components.Add(template);
+        f.AddTemplate();
         Assert.Equal("Plant", f.CaptureCandidate());
 
         var life = f.Native.Type("Timberborn.NaturalResourcesLifecycle", "Timberborn.NaturalResourcesLifecycle.LivingNaturalResource");
@@ -133,12 +130,51 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
         Assert.Equal("Plant", f.CaptureCandidate());
     }
 
+    [Fact]
+    public void RefreshedCropUsesTheCacheThatPassedItsOwnAdmission()
+    {
+        using var f = new Fixture();
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var provider = f.Native.ModType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider");
+        var block = RuntimeHelpers.GetUninitializedObject(f.Native.Type("Timberborn.BlockSystem", "Timberborn.BlockSystem.BlockObject"));
+        f.Indices[block.GetType()] = f.Components.Count;
+        f.Components.Add(block);
+        var original = f.BindComponents();
+        var identity = Activator.CreateInstance(provider.GetNestedType("BlockIdentity", BindingFlags.NonPublic)!,
+            f.Entity, block, f.Id, null, null)!;
+        var type = provider.GetNestedType("BodyCheck", BindingFlags.NonPublic)!;
+        var unclassified = Activator.CreateInstance(type, identity, f.CaptureFacts(), false, true, 7)!;
+        object Refresh(object check) => type.GetMethod("WithVerifiedFacts", flags)!.Invoke(check, [f.CaptureFacts()])!;
+        var owner = type.GetProperty("OwnerCache", flags)!;
+        var owns = owner.PropertyType.GetMethod("Owns", flags)!;
+        bool Bound(object check) => (bool)owns.Invoke(owner.GetValue(check), [block])!;
+        bool supported = owner.PropertyType.GetField("Cache", flags | BindingFlags.Static)!.GetValue(null) is not null;
+        Assert.False(Bound(unclassified));
+        f.AddTemplate();
+        var first = Refresh(unclassified);
+        Assert.Equal(supported, Bound(first));
+
+        // Same entities and component order, but a new shared cache. Both
+        // native lookups must resolve again before replacing the proof.
+        f.BindComponents();
+        Assert.False(Bound(first));
+        Assert.Equal(true, identity.GetType().GetMethod("SameOwner", flags)!.Invoke(identity, null));
+        var refreshed = Refresh(first);
+        Assert.Equal(supported, Bound(refreshed));
+        Assert.False(Bound(first));
+        f.CacheField.SetValue(block, original);
+        Assert.False(Bound(refreshed));
+    }
+
     private sealed class Fixture : IDisposable
     {
         internal readonly NativePartialYieldFixture Native = new();
         internal readonly object Entity, Crop, Cuttable, CuttableSpec, Yielder;
         internal readonly List<object> Components;
         internal readonly IDictionary Indices;
+        internal readonly Guid Id = Guid.NewGuid();
+        internal readonly FieldInfo CacheField;
+        private readonly object _map;
         private readonly object _body;
         private readonly object _evidence;
 
@@ -169,10 +205,10 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
             NativePartialYieldFixture.Set(Cuttable, "_cuttableSpec", CuttableSpec);
             NativePartialYieldFixture.Set(Cuttable, "<Yielder>k__BackingField", Yielder);
             NativePartialYieldFixture.Set(Crop, "_cuttable", Cuttable);
+            NativePartialYieldFixture.Set(Entity, "<EntityId>k__BackingField", Id);
             Components = [Entity, Crop, Cuttable, Yielder, CuttableSpec];
-            var cache = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.ComponentCache"));
-            var map = Activator.CreateInstance(Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.TypeIndexMap"))!;
-            Indices = (IDictionary)NativePartialYieldFixture.Get(map, "_typeIndex");
+            _map = Activator.CreateInstance(Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.TypeIndexMap"))!;
+            Indices = (IDictionary)NativePartialYieldFixture.Get(_map, "_typeIndex");
             // Model the empty native lookup slots as well as the attached components.
             foreach (var (assembly, componentName) in new[] { ("GoodStackSystem", "GoodStack"), ("Gathering", "Gatherable"),
                 ("Growing", "Growable"), ("NaturalResourcesLifecycle", "LivingNaturalResource"), ("TemplateSystem", "TemplateSpec") })
@@ -182,11 +218,9 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
             }
             Indices[Native.ModType("Wildfire.Timberborn.FireBell.NaturalWaterIntakeSpec")] = null;
             for (int index = 0; index < Components.Count; index++) Indices.Add(Components[index].GetType(), index);
-            NativePartialYieldFixture.Set(cache, "_components", Components);
-            NativePartialYieldFixture.Set(cache, "_typeIndexMap", map);
             var baseType = Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.BaseComponent");
-            foreach (var component in Components.Where(baseType.IsInstanceOfType))
-                baseType.GetField("_componentCache", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(component, cache);
+            CacheField = baseType.GetField("_componentCache", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            BindComponents();
 
             var provider = Native.ModType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider");
             var role = Enum.Parse(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornCapturedYieldRole"), "Cuttable");
@@ -194,20 +228,43 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
             var coordinate = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornCellCoordinates"), 0, 0, 0)!;
             var footprint = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornMaterialFootprintSlot"), coordinate, 0)!;
             var shape = Enum.Parse(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInitialBodyShape"), "Crop");
-            _body = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInitialMaterialBody"), Guid.NewGuid(), "Canola", shape,
+            _body = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInitialMaterialBody"), Id, "Canola", shape,
                 ArrayOf(footprint), ArrayOf(captured), Array.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInventoryMaterial"), 0), null)!;
             _evidence = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Runtime.TimberbornPlantEvidence"))!;
         }
 
+        internal object BindComponents()
+        {
+            var cache = RuntimeHelpers.GetUninitializedObject(CacheField.FieldType);
+            NativePartialYieldFixture.Set(cache, "_components", Components);
+            NativePartialYieldFixture.Set(cache, "_typeIndexMap", _map);
+            foreach (var component in Components.Where(CacheField.DeclaringType!.IsInstanceOfType))
+                CacheField.SetValue(component, cache);
+            return cache;
+        }
+
+        internal void AddTemplate()
+        {
+            var template = Activator.CreateInstance(Native.Type("Timberborn.TemplateSystem", "Timberborn.TemplateSystem.TemplateSpec"))!;
+            template.GetType().GetProperty("TemplateName")!.SetValue(template, "Canola");
+            Indices[template.GetType()] = Components.Count;
+            Components.Add(template);
+        }
+
         internal string CaptureCandidate()
+        {
+            var facts = CaptureFacts();
+            return facts.GetType().GetProperty("Candidate", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(facts)!.ToString()!;
+        }
+
+        internal object CaptureFacts()
         {
             var provider = Native.ModType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider");
             var plant = provider.GetNestedType("PlantBindings", BindingFlags.NonPublic)!;
             var empty = Array.CreateInstance(Native.ModType("Wildfire.Timberborn.Runtime.TimberbornDeclaredInventory"), 0);
             var bindings = plant.GetMethod("Observe", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Entity, _body, empty]);
             var capture = provider.GetNestedType("CapturedNativeBody", BindingFlags.NonPublic)!;
-            var facts = Activator.CreateInstance(capture, null, _body, empty, null, bindings, null);
-            return capture.GetProperty("Candidate", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(facts)!.ToString()!;
+            return Activator.CreateInstance(capture, null, _body, empty, null, bindings, null)!;
         }
 
         private object? _links;
