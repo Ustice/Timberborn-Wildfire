@@ -25,7 +25,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
     }
 
-    private enum BindingMatch : byte { None, Plant, StandingTree, Simple }
+    private enum BindingMatch : byte { None, Plant, StandingTree, Simple, StandingCrop }
+
+    private static bool HasStagedLifecycle(BindingMatch match) =>
+        match is BindingMatch.StandingTree or BindingMatch.StandingCrop;
 
     private sealed record BindingChecks(bool[] Managed, BindingMatch[] Live, NativeRegistryRevision Registry)
     {
@@ -91,18 +94,19 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     continue;
                 }
                 if (StandingPlant(check) is not { } plant) continue;
-                bool tree = CanCheckTree(check, plant);
-                if (!LivePlantMatches(check, plant, tree)) continue;
-                if (tree)
+                var match = ReadingFor(check, plant);
+                if (!LivePlantMatches(check, plant, match == BindingMatch.StandingTree)) continue;
+                if (HasStagedLifecycle(match))
                 {
                     // A growth refresh can retain the old world's equivalent
                     // declarations. A membership rebuild publishes the checked
                     // body's own declarations, even if its sorted slot moves.
                     var declarations = rebuilding ? check.Facts.Declarations : roles[index];
-                    if (!plant.TryStageStandingTree(check.Facts.Body, declarations, Pairing)) continue;
+                    if (match == BindingMatch.StandingCrop) plant.StageCrop(declarations, Pairing);
+                    else if (!plant.TryStageStandingTree(check.Facts.Body, declarations, Pairing)) continue;
                 }
                 else if (!MatchesTreeHeight(check.Entity, check.Facts)) continue;
-                live[index] = tree ? BindingMatch.StandingTree : BindingMatch.Plant;
+                live[index] = match;
             }
             EndLiveChecks();
         }
@@ -132,16 +136,24 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     // Only immutable bindings choose the path. A changed native link or
     // harvest forces the complete serial check after both readers join.
-    private static bool CanCheckTree(BodyCheck check, PlantBindings plant) =>
-        check.Facts.Body.Shape == TimberbornInitialBodyShape.Tree && !plant.HasDeathRemoval && plant.Life is not null &&
-        plant.Links is { Tree: not null, Cut: not null, ExpectedName: not null };
+    private static BindingMatch ReadingFor(BodyCheck check, PlantBindings plant)
+    {
+        if (plant.HasDeathRemoval || plant.Life is null || plant.Links.Cut is null || plant.Links.ExpectedName is null)
+            return BindingMatch.Plant;
+        return check.Facts.Body.Shape switch
+        {
+            TimberbornInitialBodyShape.Tree when plant.Links.Tree is not null => BindingMatch.StandingTree,
+            TimberbornInitialBodyShape.Crop when plant.Links.Crop is not null => BindingMatch.StandingCrop,
+            _ => BindingMatch.Plant
+        };
+    }
 
     // All standing plants have the same yield and harvest-stack checks.
-    // Only the tree path also stages lifecycle state before the workers join.
+    // Staged trees and crops also need ownership and active role links.
     private static bool ManagedLinksMatch(BodyCheck check, PlantBindings plant)
     {
         var owner = check.OwnerCache;
-        if (CanCheckTree(check, plant) &&
+        if (HasStagedLifecycle(ReadingFor(check, plant)) &&
             (!owner.Owns(plant.Life!) || plant.Growth is { } growth && !owner.Owns(growth) ||
              !plant.Links.Supports(owner))) return false;
         if (!SameYieldOwners(owner, plant.Yielders)) return false;

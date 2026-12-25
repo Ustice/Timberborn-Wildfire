@@ -35,6 +35,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal int Rechecked { get; private set; }
         internal int PairedPlants { get; private set; }
         internal int RebuildTreePairs { get; private set; }
+        internal int RebuildCropPairs { get; private set; }
+        internal int CheckedCrops { get; private set; }
         internal int CheckedTrees { get; private set; }
         internal int ConfirmedNames { get; private set; }
 #if WILDFIRE_VERIFY_PROJECTION
@@ -46,13 +48,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             ConfirmedNames++;
             if (match == BindingMatch.StandingTree) CheckedTrees++;
+            if (match == BindingMatch.StandingCrop) CheckedCrops++;
 #if WILDFIRE_VERIFY_PROJECTION
             if (match == BindingMatch.Simple) CheckedSimple++;
 #endif
         }
 
         partial void CountPlantPair() => PairedPlants++;
-        partial void CountRebuildTreePair() => RebuildTreePairs++;
+        partial void CountRebuildPair(BindingMatch match)
+        {
+            if (match == BindingMatch.StandingTree) RebuildTreePairs++;
+            if (match == BindingMatch.StandingCrop) RebuildCropPairs++;
+        }
 
         partial void CountAlignedBody(bool retained)
         {
@@ -129,6 +136,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 $"native_admitted_bodies={admitted} native_bodies_reused={reusedBodies} native_bodies_built={admitted - reusedBodies} native_refreshed_bodies={_refreshed} " +
                 $"native_checked_prefix={prefix?.Retained ?? 0} native_rechecked_bodies={prefix?.Rechecked ?? 0} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} " +
                 (prefix?.Bindings ?? default).Describe(ms) +
+                $"checked_crops={prefix?.CheckedCrops ?? 0} native_rebuild_crop_pairs={prefix?.RebuildCropPairs ?? 0} " +
                 $"checked_trees={prefix?.CheckedTrees ?? 0} native_rebuild_tree_pairs={prefix?.RebuildTreePairs ?? 0} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} " +
                 FormattableString.Invariant($"native_environment_verify_ms={(_terrainVerified - _verificationStarted) * ms:F3} native_bodies_verify_ms={(finished - _terrainVerified) * ms:F3}");
 #if WILDFIRE_VERIFY_PROJECTION

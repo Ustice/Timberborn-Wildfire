@@ -84,6 +84,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return true;
         }
 
+        internal void StageCrop(TimberbornBodyInventoryDeclarations declarations, PlantReadToken token)
+        {
+            _observations.ObserveStandingCrop(declarations, Growth?.GrowthProgress, Life!.IsDead);
+            _paired = token;
+        }
+
         // Includes Unity object validity and lookups that can populate the component cache.
         internal bool MatchesLinks(EntityComponent entity, CapturedNativeBody captured)
         {

@@ -9,6 +9,20 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeRetainedCropMaterialEvidenceTests
 {
     [Fact]
+    public void SameComponentsCannotHideACropPointingAtAnotherYield()
+    {
+        using var f = new Fixture();
+        Assert.True(f.ObserveMatched());
+        var other = RuntimeHelpers.GetUninitializedObject(f.Cuttable.GetType());
+        NativePartialYieldFixture.Set(other, "<Yielder>k__BackingField", f.Native.NewYielder("Cuttable", "CanolaSeeds"));
+        NativePartialYieldFixture.Set(f.Crop, "_cuttable", other);
+        Assert.False(f.ObserveMatched());
+        Assert.False(f.Observe());
+        NativePartialYieldFixture.Set(f.Crop, "_cuttable", f.Cuttable);
+        Assert.True(f.ObserveMatched());
+    }
+
+    [Fact]
     public void ActualCanolaHarvestDisableRetainsExactPhysicalBodyEvidence()
     {
         using var f = new Fixture();

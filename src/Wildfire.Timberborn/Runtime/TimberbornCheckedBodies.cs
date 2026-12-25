@@ -75,11 +75,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (ResolvedSlot(check) is not int slot) return false;
             // Joined checks staged the old world's declarations. A membership
             // rebuild instead stages each body's own declarations.
-            if (_priorBindings?.Accepted(slot) == BindingMatch.StandingTree &&
+            var match = _priorBindings?.Accepted(slot) ?? BindingMatch.None;
+            if (HasStagedLifecycle(match) &&
                 (_joined is null || ReferenceEquals(_declarations.Rows[slot], check.Facts.Declarations)))
             {
                 pairing = Pairing;
-                CountRebuildTreePair();
+                CountRebuildPair(match);
             }
             return true;
         }
@@ -100,7 +101,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // Only diagnostic builds supply these observers.
         partial void CountConfirmedName(BindingMatch match);
         partial void CountPlantPair();
-        partial void CountRebuildTreePair();
+        partial void CountRebuildPair(BindingMatch match);
         partial void CountAlignedBody(bool retained);
 
         internal string? ConfirmName(BlockIdentity identity, string? name)
@@ -162,8 +163,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             if (refreshed is not null) _bodies = refreshed;
             int index = _order[_count++];
-            // Both readers already staged a matched standing tree.
-            if (match != BindingMatch.StandingTree)
+            // Only a joined lifecycle reading can skip the serial plant check.
+            if (!HasStagedLifecycle(match))
             {
                 var check = _bodies[index];
                 var facts = check.Facts;

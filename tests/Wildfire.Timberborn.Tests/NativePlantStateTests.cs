@@ -5,6 +5,34 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativePlantStateTests
 {
     [Fact]
+    public void StagedCropTracksCurrentDeathGrowthAndDeclarationAcrossRebuilds()
+    {
+        var cache = new PlantObservationCache();
+        var roles = new TimberbornBodyInventoryDeclarations(Guid.NewGuid(), []);
+        cache.ObserveStandingCrop(roles, null, false);
+        var first = cache.Current!;
+        Assert.True(first.SupportsRetainedFieldPlantMaterial);
+        Assert.False(first.SupportsRetainedTreeMaterial);
+        Assert.Null(first.InitialGrowthProgress);
+        Assert.False(first.IsDead);
+
+        cache.ObserveStandingCrop(roles, .25f, false);
+        var growing = cache.Current!;
+        Assert.Equal(.25f, growing.InitialGrowthProgress);
+        cache.ObserveStandingCrop(roles, .25f, true);
+        var dead = cache.Current!;
+        Assert.True(dead.IsDead);
+        Assert.False(growing.IsDead);
+        Assert.False(dead.SupportsHarvestedTreeStock);
+        Assert.False(dead.SupportsEmptyTreeRemnant);
+
+        var rebuilt = new TimberbornBodyInventoryDeclarations(roles.EntityId, []);
+        cache.ObserveStandingCrop(rebuilt, .25f, true);
+        Assert.Same(rebuilt.Declarations, cache.Current!.Inventories);
+        Assert.True(dead.SameReadings(cache.Current));
+    }
+
+    [Fact]
     public void OnlyIdenticalReadingsOfTheSameDeclarationShareAnObservation()
     {
         var declarations = new TimberbornBodyInventoryDeclarations(Guid.NewGuid(), []);

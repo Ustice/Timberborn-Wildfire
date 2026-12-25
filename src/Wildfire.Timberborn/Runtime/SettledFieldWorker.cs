@@ -17,8 +17,10 @@ internal static class SettledFieldWorker
     internal static bool CanReadEntities(int count) =>
         count >= MinimumEntities && Environment.ProcessorCount > 1 && ReviewedEntities.Value;
 
+    // Crop.Yielder reads its cuttable reference and Cuttable.Yielder's
+    // backing field. Both assemblies must match before workers follow it.
     private static readonly Lazy<bool> ReviewedEntities = new(() => Reviewed(typeof(EntityRegistry),
-        Common, EntitySystem, BaseComponentSystem, Gathering, Cutting, Goods,
+        Common, EntitySystem, BaseComponentSystem, Gathering, Cutting, Fields, Goods,
         GoodStackSystem, InventorySystem, Yielding, BlockSystem, PlacementValues));
 
     // Checked separately so a different building implementation leaves the

@@ -16,6 +16,9 @@ internal struct PlantObservationCache
         return Current = state.Observe(roles, Current);
     }
 
+    internal void ObserveStandingCrop(TimberbornBodyInventoryDeclarations roles, float? growth, bool dead) =>
+        Observe(new(null, dead, Tree: false, growth, FieldPlant: true, Empty: false, Harvested: false), roles);
+
     internal bool TryObserveStandingTree(TimberbornInitialMaterialBody tree, TimberbornBodyInventoryDeclarations roles,
         float? growth, bool dead)
     {

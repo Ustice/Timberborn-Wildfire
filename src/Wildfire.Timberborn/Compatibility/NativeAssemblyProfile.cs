@@ -76,6 +76,9 @@ internal static class NativeAssemblyProfile
         "c198cf97f6c57a50117c2593a686aa7874cd8eeb567fd25f3409e18d29a0635e",
         "50e4ffac521c2c0ca70b6046ef38b5e84a900a759e45cb0879749505d40b187b");
 
+    internal static readonly Library Fields = new("Fields", null,
+        "3fd07a24604911cd71e9d1ff77e1f7f0b0f6f7d6d2e7203732b9d7aef4224dcb");
+
     internal static readonly Library Gathering = new("Gathering",
         "fa592667f30dd8e206030d954cdf2f68e73bce1ed20bbf995fd5b04971aeadfa",
         "199e594ed1ef27d928f746f3f61bafb2efbfbea59d873d09fbdcb6932f5b8b42");
