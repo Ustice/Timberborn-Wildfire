@@ -44,14 +44,16 @@ def check_hints(log):
             "Lost selection, wrong ash name or wrong hover help")
 
 
-def check_deposits(snapshot, checkpoint):
+def check_deposits(snapshot, checkpoint, tick):
     # Smoke can leave other piles nearby. The selected unit must keep its original age.
     deposits = []
     for line in snapshot.splitlines():
         if not line.startswith("ASH\t"):
             continue
-        cell, quality, units, _, created, *_ = map(int, line.split("\t")[1:])
+        cell, quality, units, source, created, updated, _, first_day, last_day = map(int, line.split("\t")[1:])
         if cell in (BANK, CHANNEL):
+            require((source, updated, first_day, last_day) == (0, tick, 453, 453),
+                    "Wrong loose ash source, observation tick or decay day in ledger")
             deposits.append((cell, quality, units, created))
     expected = {
         "opening": [],
@@ -82,7 +84,7 @@ def check_save(path, step, bank, river):
     require(reading.day == 453 and reading.tick == step, "Unexpected fire clock")
     require((reading.air[BANK], reading.air[CHANNEL]) == (bank, river), "Wrong saved ash or remaining smoke")
     state = singletons(path)
-    check_deposits(state["WildfireRuntime"]["Snapshot"], path.stem)
+    check_deposits(state["WildfireRuntime"]["Snapshot"], path.stem, reading.tick)
     if path.stem == "after":
         require(state["WildfireAshWashout"]["LastCell"] == CHANNEL, "Wrong washout cell")
     check_shore(state, len(reading.cells), path.stem in ("after", "fallout"))

@@ -57,11 +57,23 @@ class AshBankTests(unittest.TestCase):
     def test_smoke_may_add_other_deposits_but_cannot_replace_the_bank_pile(self):
         bank = f"ASH\t{BANK}\t3\t1\t0\t251\t391\t2\t453\t453"
         nearby = bank.replace(str(BANK), str(BANK + 128))
-        check_deposits(nearby + "\n" + bank, "fallout")
+        check_deposits(nearby + "\n" + bank, "fallout", 391)
         for broken in [nearby, bank.replace("251", "387"), bank.replace("\t3\t", "\t1\t"),
                        bank + "\n" + bank, bank + "\n" + bank.replace(str(BANK), str(CHANNEL))]:
             with self.subTest(broken=broken), self.assertRaises(ValueError):
-                check_deposits(broken, "fallout")
+                check_deposits(broken, "fallout", 391)
+
+    def test_dry_piles_keep_their_loose_source_and_day_at_the_current_tick(self):
+        rows = [f"ASH\t{cell}\t1\t1\t0\t251\t254\t2\t453\t453" for cell in (BANK, CHANNEL)]
+        check_deposits("\n".join(rows), "dry", 254)
+        for pile in range(2):
+            for column, value in [(4, 7), (6, 253), (8, 452), (9, 452)]:
+                columns = rows[pile].split("\t")
+                columns[column] = str(value)
+                changed = rows.copy()
+                changed[pile] = "\t".join(columns)
+                with self.subTest(pile=pile, column=column), self.assertRaisesRegex(ValueError, "ledger"):
+                    check_deposits("\n".join(changed), "dry", 254)
 
     def test_held_selection_has_correct_hover_help_before_and_after_smoke(self):
         clean = ("HINT picked=True enabled=True good=Fertile ash "
