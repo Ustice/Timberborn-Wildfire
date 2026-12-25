@@ -23,7 +23,7 @@ internal sealed class BellTanks(EntityRegistry entities)
     private bool closed;
     private readonly List<BorrowedDutyExecutor> carryingAtLoad = new();
 
-    internal BellWaterLedger StartLedger()
+    internal BellWaterLedger StartLedger(Inventory rack)
     {
         var path = Path.Combine(GroveDrill.Directory, "bell-backup");
         if (!File.Exists(path)) return null;
@@ -31,6 +31,7 @@ internal sealed class BellTanks(EntityRegistry entities)
         var tanks = WaterTanks();
         foreach (var tank in tanks) ledger.Tank(tank);
         var mode = File.ReadAllText(path);
+        if (mode == "hill-stores") ledger.Tank(rack);
         closed = mode == "resume-filters";
         if (closed || mode == "wet-filters") filtered = tanks;
         foreach (var worker in entities.Entities.Select(e => e.GetComponent<BorrowedDutyExecutor>()))

@@ -43,6 +43,10 @@ class BucketFlow:
     tank_throws: int = 0
     tank_returns: int = 0
 
+    @property
+    def uncredited_returns(self):
+        return sum(self.deposits.values()) - len(self.credited)
+
     def single_returns(self):
         """A recalled carrier can deliver once. Every delivery needs an immediate credit."""
         require(all(n == 1 for n in self.deposits.values()), "Repeated water return")

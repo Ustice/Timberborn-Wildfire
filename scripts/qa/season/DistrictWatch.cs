@@ -316,7 +316,7 @@ public sealed partial class DistrictWatch(ConstructionFactory construction, Temp
             .Where(d => d && d.Supported).ToArray();
         if (choice is "rejoin" or "recall" or "recalled")
         {
-            waterLedger = waterTrial.StartLedger();
+            waterLedger = waterTrial.StartLedger(bell.Returns);
             if (waterLedger != null)
                 waterLedger.BucketMoved += new BucketLiftWatch(terrain, blocks, water, field).Record;
             bool participating = choice != "recalled";

@@ -38,7 +38,8 @@ def check_bell(trial, source, end, log, tanks_only):
     for entities in (before, after):
         bell, = [e for e in entities if e["Template"] == "Wildfire.FireBell.Folktails"]
         require(bell["Components"]["Wildfire.FireBell"]["AllowTankWater"], "Lost tank backup")
-    flow = audit_water((trial / "bell-water.txt").read_text().splitlines(), tanks(before), tanks(after), allow_tank=True)
+    lines = (trial / "bell-water.txt").read_text().splitlines()
+    flow = brigade_water(lines, before, after, (trial / "bell-backup").read_text())
     rows = duties(log)
     pours = water_trips(rows, after, flow=flow)
     shore = sum(origin == "-" for _, origin in flow.pickups)
@@ -46,8 +47,8 @@ def check_bell(trial, source, end, log, tanks_only):
         require(shore == 0 and flow.tank_throws, "Expected only emergency tank water after the banks closed")
     else:
         require(pours and flow.deposits and shore == len(flow.pickups), "Expected shore suppression and returns")
-    return dict(shore=shore, tank=len(flow.pickups) - shore,
-                thrown=len(pours), returned=sum(flow.deposits.values()), carrying=len(flow.carried))
+    return dict(shore=shore, tank=len(flow.pickups) - shore, thrown=len(pours), carrying=len(flow.carried),
+                returned=len(flow.credited), unverified=flow.uncredited_returns)
 
 
 def tower_transfers(log):
@@ -119,6 +120,27 @@ def return_stores(entities):
     return rack, stores
 
 
+def store_limits(rack, stores):
+    require(len(stores) == 5, "Expected four district tanks and the Fire Bell")
+    return {key: 3 if key == rack else 30 for key in stores}
+
+
+def brigade_water(lines, before, after, mode):
+    # Archived dry-on runs watched only tanks. A bucket debit without
+    # a matching tank credit cannot prove a deposit at the bell.
+    if mode == "dry-on":
+        return audit_water(lines, tanks(before), tanks(after), allow_tank=True)
+    require(mode == "hill-stores", "Unknown hillside water recording")
+    rack, initial = return_stores(before)
+    final_rack, closing = return_stores(after)
+    require(rack == final_rack, "Fire Bell changed during response")
+    flow = audit_water(lines, initial, closing, allow_tank=True, capacities=store_limits(rack, initial))
+    require(all(source != rack for _, source in flow.pickups), "Drew emergency water from the Fire Bell")
+    # Unlike recall, a volunteer can make several trips in one fire.
+    require(flow.uncredited_returns == 0, "Missing immediate storage credit")
+    return flow
+
+
 def recall_buckets(entities, *, allow_delivery):
     carriers = saved_buckets(entities)
     for entity in entities:
@@ -138,8 +160,8 @@ def recall_buckets(entities, *, allow_delivery):
 def recall_opening(before, settle):
     opening = recall_buckets(before, allow_delivery=not settle)
     rack, initial = return_stores(before)
-    limits = {key: 3 if key == rack else 30 for key in initial}
-    require(len(initial) == 5 and all(initial[key] == 30 for key in initial if key != rack),
+    limits = store_limits(rack, initial)
+    require(all(initial[key] == 30 for key in initial if key != rack),
             "Expected four full district tanks")
     require(opening, "Expected unused water")
     if settle:

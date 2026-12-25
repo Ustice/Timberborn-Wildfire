@@ -2016,6 +2016,15 @@ Read heat and smoke as sums over the six path cells and the air directly
 above them across 80 steps. Ash is the peak stock on the path. None of
 these measurements counts individual beavers affected by smoke.
 
+For spray, hold, tank and route runs the launcher requests `hill-stores`.
+The observer records the Fire Bell rack alongside the four tanks. Each
+returned bucket needs an immediate one-unit credit, including repeat
+trips by the same volunteer. The rack can receive water but cannot supply
+an emergency pickup. The report counts only matched credits as `returned`.
+Older `dry-on` archives omit the rack. Their unmatched bucket debits
+appear under `unverified`. A change in saved rack stock alone cannot
+identify which volunteer delivered the water.
+
 For a separate supply interruption, run `bun scripts/qa/season/hill.ts SETUP_ID tank`.
 It starts from a private copy of that same alarm and sets contamination
 to 0.2 in clean, wet columns. It preserves depths, stock and pending trips.

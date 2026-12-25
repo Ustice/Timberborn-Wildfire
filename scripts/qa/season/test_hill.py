@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from hill import (check_return_steps, check_released, check_return_duty, check_waiting, pollute,
+from hill import (brigade_water, check_return_steps, check_released, check_return_duty, check_waiting, pollute,
                   recall_buckets, recall_opening, verify_refill_route, verify_sprays)
 
 
@@ -22,6 +22,10 @@ def observed(rows, events):
     return "\n".join(lines), samples
 
 
+RACK = "a" * 32
+TANKS = [str(i) * 32 for i in range(4)]
+
+
 def district(bell_water, *carriers):
     def inventory(amount):
         return {"Storage": {"Goods": [{"Good": "Water", "Amount": amount}]}}
@@ -29,9 +33,42 @@ def district(bell_water, *carriers):
     bell = {"Inventory:Wildfire.BucketReturns": inventory(bell_water)}
     tank = {"Inventory:Stockpile": inventory(30)}
     worker = {"Wildfire.BorrowedReturn": {"Assigned": True}, "Inventory:Wildfire.WardenEquipment": inventory(1)}
-    return [{"Id": "bell", "Template": "Wildfire.FireBell.Folktails", "Components": bell},
+    return [{"Id": RACK, "Template": "Wildfire.FireBell.Folktails", "Components": bell},
             *({"Id": name, "Template": "BeaverAdult", "Components": worker} for name in carriers),
-            *({"Id": str(i), "Template": "SmallTank.Folktails", "Components": tank} for i in range(4))]
+            *({"Id": tank_id, "Template": "SmallTank.Folktails", "Components": tank} for tank_id in TANKS)]
+
+
+class HillsideWaterTest(TestCase):
+    actor = "b" * 32
+    tanks = [f"tank {tank} Open 30 30 -" for tank in TANKS]
+
+    def openings(self, water):
+        return [*self.tanks, f"tank {RACK} Open {water} {water} -"]
+
+    def test_same_volunteer_can_deposit_twice_but_needs_both_credits(self):
+        trip = [f"bucket {self.actor} Produced 1 1 -", f"bucket {self.actor} None 0 0 -"]
+        first, second = f"tank {RACK} None 1 1 -", f"tank {RACK} None 2 2 -"
+        lines = [*self.openings(0), *trip, first, *trip, second]
+        before, after = district(0), district(2)
+        flow = brigade_water(lines, before, after, "hill-stores")
+        self.assertEqual((flow.deposits[self.actor], flow.uncredited_returns), (2, 0))
+        for credit in (first, second):
+            changed = [line.replace("None", "Produced") if line == credit else line for line in lines]
+            with self.subTest(credit=credit), self.assertRaisesRegex(ValueError, "immediate storage credit"):
+                brigade_water(changed, before, after, "hill-stores")
+
+    def test_only_archives_can_omit_the_bell_and_leave_a_return_unverified(self):
+        lines = [*self.tanks, f"bucket {self.actor} Produced 1 1 -", f"bucket {self.actor} None 0 0 -"]
+        before, after = district(0), district(1)
+        self.assertEqual(brigade_water(lines, before, after, "dry-on").uncredited_returns, 1)
+        for mode in ("hill-stores", "unknown"):
+            with self.subTest(mode=mode), self.assertRaises(ValueError):
+                brigade_water(lines, before, after, mode)
+
+    def test_bell_cannot_supply_an_emergency_tank_pickup_even_above_half_capacity(self):
+        lines = [*self.openings(3), f"tank {RACK} None 2 2 -", f"bucket {self.actor} None 1 1 {RACK}"]
+        with self.assertRaisesRegex(ValueError, "emergency water"):
+            brigade_water(lines, district(3), district(2), "hill-stores")
 
 
 class HillsideTest(TestCase):
