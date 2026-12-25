@@ -2,7 +2,6 @@ using Timberborn.EntitySystem;
 using Timberborn.Growing;
 using Timberborn.NaturalResourcesLifecycle;
 using Wildfire.Core;
-using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.Runtime;
 
@@ -30,23 +29,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         _changes.Sample(_entities);
 #endif
         var read = ReadWorldDuringScope(grid, historicalIds, observeLifecycle: true, preview);
-        var validated = read.CanFinishPurePlan && _guard is NativeResourceCoordinator { DispatchCapture: not null }
-            ? read : null;
-        var observation = ObserveLifecycle(read.World, historicalIds, validated);
+        var observation = ObserveLifecycle(read.World, historicalIds, read.CanFinishPurePlan ? read : null);
 #if WILDFIRE_OBSERVE_CHANGES
         _changes.Compare(read.Projection.Bodies, observation.Current.States);
 #endif
-        Action? finish = null;
-        if (read.CanFinishPurePlan && _guard is NativeResourceCoordinator { DispatchCapture: { } scope } resources)
+        return new(observation, () => FinishRead(read, observation, pure: false))
         {
-            finish = () =>
-            {
-                if (!ReferenceEquals(scope, resources.DispatchCapture))
-                    throw new InvalidOperationException("Native dispatch capture ended.");
-                FinishRead(read, observation, pure: true);
-            };
-        }
-        return new(observation, () => FinishRead(read, observation, pure: false)) { FinishPurePlan = finish };
+            FinishPurePlan = read.CanFinishPurePlan ? () => FinishRead(read, observation, pure: true) : null
+        };
     }
 
     private TimberbornOwnedLifecycleObservation ObserveLifecycle(TimberbornInitialWorldCapture world,

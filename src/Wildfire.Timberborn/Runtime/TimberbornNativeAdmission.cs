@@ -1,0 +1,130 @@
+using Timberborn.BlockSystem;
+using Timberborn.EntitySystem;
+using Wildfire.Core;
+using Wildfire.Timberborn.FireBell;
+
+namespace Wildfire.Timberborn.Runtime;
+
+public sealed partial class TimberbornInitialWorldProjectionProvider
+{
+    // Membership changes take the same settled window as a matched walk.
+    // Read the entities on the game thread while the field reader finishes.
+    // Only after joining it can we assemble a world with this tick's fields.
+    private sealed record CapturedBodies(NativeListSnapshot<EntityComponent> Membership, NativeAdmissionHistory History,
+        List<TimberbornInitialExcludedEntity> Excluded, List<TimberbornInitialWaterSource> WaterSources,
+        List<Func<bool>> Checks, BodyCheck[] Ordered, int[] ReadOrder, int MatchedCount, bool Reusable)
+    {
+        internal NativeProjection Project(TimberbornInitialEnvironmentCapture environment)
+        {
+            var world = TimberbornInitialWorldCapture.FromOrdered(Ordered, static check => check.Facts.Body,
+                static check => check.Facts.Declarations, Excluded, WaterSources, environment);
+#if WILDFIRE_VERIFY_PROJECTION
+            var independent = new TimberbornInitialWorldCapture(environment.Grid, Ordered.Select(check => check.Facts.Body),
+                Excluded, WaterSources, environment, new(Ordered.Select(check => check.Facts.Declarations)));
+            if (!world.SameReadings(independent))
+                throw new InvalidOperationException("Ordered native projection differs from independent capture.");
+#endif
+            return new(world, Membership, History, Checks, Ordered, ReadOrder, Reusable);
+        }
+    }
+
+    private CapturedBodies CaptureBodies(FireGrid grid, IReadOnlyList<Guid> historicalIds, CheckedBodies? prefix = null)
+    {
+        var history = new NativeAdmissionHistory(historicalIds);
+        var membership = new NativeListSnapshot<EntityComponent>(_entities.Entities);
+        var entities = membership.Items;
+        var excluded = new List<TimberbornInitialExcludedEntity>();
+        var waterSources = new List<TimberbornInitialWaterSource>();
+        var validate = new List<Func<bool>>();
+        var checks = new List<BodyCheck>(entities.Length);
+        bool reusable = true;
+        foreach (var entity in entities)
+        {
+            if (prefix?.Check(this, checks.Count, entity) is { } verified)
+            {
+                checks.Add(verified);
+                continue;
+            }
+            if (!entity.TryGetComponent<BlockObject>(out var block))
+            {
+                var nonBlock = entity;
+                validate.Add(() => !nonBlock.TryGetComponent<BlockObject>(out _));
+                continue;
+            }
+            var id = entity.EntityId;
+            if (id == Guid.Empty) throw new InvalidOperationException("Native material has no settled Guid.");
+            if (!ReferenceEquals(block.GetComponent<EntityComponent>(), entity))
+                throw new InvalidOperationException("Native block references another entity.");
+            var reason = Exclusion(entity, block, out var specId);
+
+            // A Fire Bell intake is a native credit ledger at the water cell. Giving
+            // it a passive footprint turns the water into a wall before anyone pours.
+            // Older saves still need their exact previously admitted material owners.
+            var intake = entity.GetComponent<NaturalWaterIntakeSpec>();
+            var identity = new BlockIdentity(entity, block, id, reason, intake);
+            if (intake is not null && !history.WasOwned(id))
+            {
+                var intakeIdentity = identity;
+                validate.Add(() => intakeIdentity.Matches(_entities));
+                continue;
+            }
+
+            if (reason == TimberbornInitialCaptureExclusion.EnvironmentalWaterSource)
+            {
+                var waterPlacement = block.Placement;
+                var waterBlocks = block.Blocks;
+                var source = new TimberbornInitialWaterSource(id, specId!, TimberbornEntityComponentCells.IsBadwaterSourceName(specId!),
+                    TimberbornNativeMaterialFootprint.Project(waterBlocks, waterPlacement, grid));
+                waterSources.Add(source);
+                var water = identity;
+                validate.Add(() => water.Matches(_entities) && water.Block.Name == source.SpecId &&
+                    water.Block.Placement.Equals(waterPlacement) && ReferenceEquals(water.Block.Blocks, waterBlocks));
+                continue;
+            }
+            bool unownedRemnant = reason == TimberbornInitialCaptureExclusion.TreeLeftover && !history.WasOwned(id);
+            if (reason is { } omission && (omission != TimberbornInitialCaptureExclusion.TreeLeftover ||
+                unownedRemnant && !HasUnownedHarvestStock(entity, block, grid)))
+            {
+                var excludedName = specId ?? block.Name;
+                var classified = omission;
+                var omitted = identity;
+                validate.Add(() => omitted.Matches(_entities) && omitted.Block.Name == excludedName);
+                if (unownedRemnant)
+                {
+                    if (CaptureEmptyRemnant(entity, block, grid, validate))
+                        classified = TimberbornInitialCaptureExclusion.EmptyTreeRemnant;
+                    else reusable = false; // Must repeat the full stock admission check next time.
+                }
+                excluded.Add(new(id, excludedName, classified));
+                continue;
+            }
+            var captured = CaptureBodyFacts(entity, block, grid, out bool matched, specId);
+            var body = captured.Body;
+            if (unownedRemnant && (!body.IsHarvestedTree || !body.HasCapturedStock()))
+                throw new InvalidOperationException("Unowned harvested stock changed during native admission.");
+            checks.Add(new(identity, captured, unownedRemnant, matched, checks.Count));
+        }
+        var ordered = NativeFieldOrder.FromNativeOrder(checks, prefix?.PreviousOrder,
+            static check => check.NativeIndex, static (a, b) => a.Identity.Id.CompareTo(b.Identity.Id));
+        var readOrder = new int[ordered.Length];
+        int matchedCount = 0;
+        for (int i = 0; i < ordered.Length; i++)
+        {
+            var check = ordered[i];
+            readOrder[check.NativeIndex] = i;
+            if (check.MatchedAtCapture) matchedCount++;
+        }
+        return new(membership, history, excluded, waterSources, validate, ordered, readOrder, matchedCount, reusable);
+    }
+
+    private bool CaptureEmptyRemnant(EntityComponent entity, BlockObject block, FireGrid grid, List<Func<bool>> validate)
+    {
+        var captured = CaptureBodyFacts(entity, block, grid);
+        var body = captured.Body;
+        if (ReadDeathState(entity, body.Shape) != true || !_plants.ObserveTree(entity, body).Empty)
+            return false;
+        validate.Add(() => MatchesBody(entity, block, captured) &&
+            ReadDeathState(entity, body.Shape) == true && _plants.ObserveTree(entity, body).Empty);
+        return true;
+    }
+}

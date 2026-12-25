@@ -82,9 +82,81 @@ public sealed class NativeLifecycleReadTests
         else Assert.Throws<InvalidOperationException>(Verify);
     }
 
-    private static object ReadLifecycle(object provider, params Guid[] history) =>
-        provider.GetType().GetMethod("ReadLifecycleDuringScope", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(provider, [new FireGrid(1, 1, 6), history, null])!;
+    private sealed record FinalChecks(Action Full, Action? Short);
+
+    // Keep native reflection at the fixture boundary. Each Capture runs in a
+    // distinct exclusion window even when the outer dispatch stays open.
+    private sealed class NativeDispatch
+    {
+        private const BindingFlags Members = BindingFlags.Instance | BindingFlags.NonPublic;
+        private readonly object _guard;
+        private readonly object _provider;
+        public object Registry { get; }
+        public NativeEnvironmentFixture Environment { get; } = new();
+
+        public NativeDispatch()
+        {
+            var native = NativeEnvironmentFixture.Context;
+            var mod = native.LoadMod();
+            Registry = Activator.CreateInstance(native.LoadNative("Timberborn.EntitySystem").GetType("Timberborn.EntitySystem.EntityRegistry")!)!;
+            _guard = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!)!;
+            _provider = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider")!,
+                Registry, Environment.NativeProvider, _guard)!;
+        }
+
+        public void Dispatch(Action run) =>
+            _guard.GetType().GetMethod("ExcludeSavesDuringDispatch", Members)!.Invoke(_guard, [run]);
+
+        public void Capture(Action run) => InvokeCapture("CaptureDuringDispatch", run);
+
+        public void AtRest(Action run)
+        {
+            InvokeCapture("CaptureAtRest", run);
+            _guard.GetType().GetMethod("ThrowIfSaveUnsafe")!.Invoke(_guard, null);
+        }
+
+        private void InvokeCapture(string method, Action run)
+        {
+            Func<bool> capture = () => { run(); return true; };
+            _guard.GetType().GetMethod(method, Members | BindingFlags.Public)!.MakeGenericMethod(typeof(bool))
+                .Invoke(_guard, [capture]);
+        }
+
+        public FinalChecks Observe(params Guid[] history)
+        {
+            var state = _provider.GetType().GetMethod("ReadLifecycleDuringScope", Members)!
+                .Invoke(_provider, [new FireGrid(1, 1, 6), history, null])!;
+            return new((Action)state.GetType().GetProperty("ValidateUnchanged")!.GetValue(state)!,
+                (Action?)state.GetType().GetProperty("FinishPurePlan", Members)!.GetValue(state));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FullReadCannotPublishFromAnExpiredDispatchCapture(bool warm)
+    {
+        var native = new NativeDispatch();
+        native.Dispatch(() =>
+        {
+            if (warm) native.Capture(() => native.Observe().Full());
+
+            Action? delayed = null;
+            native.Capture(() =>
+            {
+                var read = native.Observe();
+                Assert.Equal(warm, read.Short is not null);
+                delayed = read.Full;
+            });
+            native.Capture(() =>
+            {
+                Assert.Throws<InvalidOperationException>(delayed!);
+                var next = native.Observe();
+                Assert.Null(next.Short);
+                next.Full();
+            });
+        });
+    }
 
     [Theory]
     [InlineData("full")]
@@ -92,63 +164,43 @@ public sealed class NativeLifecycleReadTests
     [InlineData("historical-owner")]
     public void RejectedNativeReadRequiresFreshCaptureBeforeReuse(string check)
     {
-        var environment = new NativeEnvironmentFixture();
-        var native = NativeEnvironmentFixture.Context;
-        var registry = Activator.CreateInstance(native.LoadNative("Timberborn.EntitySystem").GetType("Timberborn.EntitySystem.EntityRegistry")!)!;
-        var mod = native.LoadMod();
-        var guard = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!)!;
-        var provider = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider")!,
-            registry, environment.NativeProvider, guard)!;
-        const BindingFlags members = BindingFlags.Instance | BindingFlags.NonPublic;
-        var dispatch = guard.GetType().GetMethod("ExcludeSavesDuringDispatch", members)!;
-        var read = guard.GetType().GetMethod("CaptureDuringDispatch", members)!.MakeGenericMethod(typeof(object));
+        var native = new NativeDispatch();
         var retired = Guid.NewGuid();
-        object Observe() => ReadLifecycle(provider, retired);
-        Action? Short(object state) => (Action?)state.GetType().GetProperty("FinishPurePlan", members)!.GetValue(state);
         Action? escaped = null;
-        Action run = () =>
+        void Fresh()
         {
-            Func<object> first = () =>
-            {
-                var state = Observe();
-                Assert.Null(Short(state));
-                ((Action)state.GetType().GetProperty("ValidateUnchanged")!.GetValue(state)!)();
-                return state;
-            };
-            read.Invoke(guard, [first]);
-            Func<object> repeat = () =>
-            {
-                var state = Observe();
-                escaped = Short(state);
-                Assert.NotNull(escaped);
-                escaped();
-                return state;
-            };
-            read.Invoke(guard, [repeat]);
-            Func<object> later = () => Assert.Throws<InvalidOperationException>(escaped!);
-            read.Invoke(guard, [later]);
+            var read = native.Observe(retired);
+            Assert.Null(read.Short);
+            read.Full();
+        }
+        void Repeat()
+        {
+            escaped = native.Observe(retired).Short;
+            Assert.NotNull(escaped);
+            escaped();
+        }
 
-            // Reject a late change even after two successful reads.
+        native.Dispatch(() =>
+        {
+            native.Capture(Fresh);
+            native.Capture(Repeat);
+            native.Capture(() => Assert.Throws<InvalidOperationException>(escaped!));
+
             // Restoring the exact same list must not revive the rejected capture.
-            Func<object> changed = () =>
+            native.Capture(() =>
             {
-                var state = Observe();
-                var finish = check == "short" ? Short(state)
-                    : (Action?)state.GetType().GetProperty("ValidateUnchanged")!.GetValue(state);
+                var read = native.Observe(retired);
+                var finish = check == "short" ? read.Short : read.Full;
                 Assert.NotNull(finish);
-                var revert = check == "historical-owner" ? RestoreHistoricalOwner(registry, retired) : AppendMember(registry);
+                var revert = check == "historical-owner" ? RestoreHistoricalOwner(native.Registry, retired) : AppendMember(native.Registry);
                 try { Assert.Throws<InvalidOperationException>(finish); }
                 finally { revert(); }
-                return state;
-            };
-            read.Invoke(guard, [changed]);
-            read.Invoke(guard, [first]);
-            read.Invoke(guard, [repeat]);
-        };
-        dispatch.Invoke(guard, [run]);
+            });
+            native.Capture(Fresh);
+            native.Capture(Repeat);
+        });
         Assert.Throws<InvalidOperationException>(escaped!);
-        Assert.Null(Short(guard.GetType().GetMethod("CaptureAtRest")!.MakeGenericMethod(typeof(object))
-            .Invoke(guard, [(Func<object>)Observe])!));
+        native.AtRest(() => Assert.Null(native.Observe(retired).Short));
     }
 
     private static Action AppendMember(object registry)
@@ -180,30 +232,19 @@ public sealed class NativeLifecycleReadTests
     [InlineData("membership")]
     public void NativeFinalReadChecksTheCapturedWorldAfterStaging(string change)
     {
-        var environment = new NativeEnvironmentFixture();
-        var native = NativeEnvironmentFixture.Context;
-        var registry = Activator.CreateInstance(native.LoadNative("Timberborn.EntitySystem").GetType("Timberborn.EntitySystem.EntityRegistry")!)!;
-        var mod = native.LoadMod();
-        var guard = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Resources.NativeResourceCoordinator")!)!;
-        var provider = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider")!,
-            registry, environment.NativeProvider, guard)!;
-        Func<object> scope = () =>
+        var native = new NativeDispatch();
+        native.AtRest(() =>
         {
-            var read = ReadLifecycle(provider);
+            var read = native.Observe();
             switch (change)
             {
-                case "water": environment.SetWaterDepth(13, 2); break;
-                case "soil": environment.Moisture[13] = 9; break;
-                case "parallel-tick": environment.TickFinished = false; break;
-                case "membership": ((IList)registry.GetType().GetField("_entitiesInInstantiationOrder", BindingFlags.Instance | BindingFlags.NonPublic)!
-                    .GetValue(registry)!).Add(null); break;
+                case "water": native.Environment.SetWaterDepth(13, 2); break;
+                case "soil": native.Environment.Moisture[13] = 9; break;
+                case "parallel-tick": native.Environment.TickFinished = false; break;
+                case "membership": AppendMember(native.Registry); break;
             }
-            var validate = (Action)read.GetType().GetProperty("ValidateUnchanged")!.GetValue(read)!;
-            if (change == "unchanged") validate();
-            else Assert.Throws<InvalidOperationException>(validate);
-            return read;
-        };
-        guard.GetType().GetMethod("CaptureAtRest")!.MakeGenericMethod(typeof(object)).Invoke(guard, [scope]);
-        guard.GetType().GetMethod("ThrowIfSaveUnsafe")!.Invoke(guard, null);
+            if (change == "unchanged") read.Full();
+            else Assert.Throws<InvalidOperationException>(read.Full);
+        });
     }
 }

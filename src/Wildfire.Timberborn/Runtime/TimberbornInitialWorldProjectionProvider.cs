@@ -16,8 +16,8 @@ using Wildfire.Timberborn.Resources;
 namespace Wildfire.Timberborn.Runtime;
 
 /// <summary>
-/// Capture-only input for the future owned initializer and saved-owner restore. No fire fields, tokens, body damage or native
-/// effects are published. Call on the native thread at a settled load boundary without an async gap.
+/// Reads native materials and terrain for initialization, restore and live fire steps.
+/// Call on the native thread inside the settled observation window. No gameplay effects are published.
 /// </summary>
 public sealed partial class TimberbornInitialWorldProjectionProvider
 {
