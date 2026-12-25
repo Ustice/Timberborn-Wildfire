@@ -142,6 +142,34 @@ public sealed class FertilizerJobNativeTests
     }
 
     [Theory]
+    [InlineData(2)] // Approaching
+    [InlineData(3)] // Ready
+    [InlineData(4)] // Ending
+    public void InterruptedDeliveryCannotReleaseANewDoseAtTheOriginalStore(int phase)
+    {
+        using var f = new Fixture();
+        // The save still names the original store after pickup. The satchel
+        // already holds that dose, so even an identical booking is separate.
+        f.Stock.Give(f.Stock.Inventory);
+        f.Stock.Give(f.Stock.Source);
+        f.Set(f.Executor, "_source", f.Stock.Source);
+        f.Set(f.Executor, "_restored", true);
+        f.Phase(phase);
+        var destination = f.Orders.GetType().GetNestedType("SavedDestination", BindingFlags.NonPublic)!;
+        f.Set(f.Executor, "_savedDestination", Activator.CreateInstance(destination, Flags, null, [-1], null));
+        f.Stock.Call(f.Stock.Reserver, "ReserveExactStockAmount", f.Stock.Source, f.Stock.Amount());
+        Assert.True(f.Stock.Reservation("Stock", f.Stock.Source));
+
+        Assert.Equal("Success", f.Tick());
+        Assert.Equal(0, f.CurrentPhase);
+        Assert.True(f.Stock.Reservation("Stock", f.Stock.Source));
+        Assert.Equal(1, f.Stock.Quantity(f.Stock.Inventory));
+        Assert.Equal(1, f.Stock.Quantity(f.Stock.Source));
+        Assert.Equal(0, f.Stock.Consumption);
+        Assert.False(f.Stock.Poisoned);
+    }
+
+    [Theory]
     [MemberData(nameof(NativeFertilizerSatchelTests.ForeignDoses), MemberType = typeof(NativeFertilizerSatchelTests))]
     public void CancelledPickupLeavesReplacementBookingAtSameSource(string good, int quantity, bool fixedAmount, bool consume)
     {

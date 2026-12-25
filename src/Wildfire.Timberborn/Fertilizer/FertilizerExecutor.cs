@@ -436,9 +436,12 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     {
         _resources.TransferInventory(() =>
         {
+            // After pickup the save still records the store, but the dose
+            // is in the satchel. Any new stock reservation belongs elsewhere.
+            bool fetching = Phase == FertilizerJobPhase.Fetching;
             Phase = FertilizerJobPhase.Ending;
             _walk.Stop();
-            if (FertilizerSatchel.MatchesDose(_source, _reserver.StockReservation))
+            if (fetching && FertilizerSatchel.MatchesDose(_source, _reserver.StockReservation))
                 _reserver.UnreserveStock();
             Phase = FertilizerJobPhase.Idle;
             if (_target is { } target)
