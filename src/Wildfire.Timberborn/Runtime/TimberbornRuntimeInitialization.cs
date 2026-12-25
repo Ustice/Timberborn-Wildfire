@@ -19,6 +19,7 @@ public enum TimberbornRuntimeInitializationState
 public sealed class TimberbornRuntimeInitialization
 {
     public TimberbornRuntimeInitializationState State { get; private set; }
+    internal bool WaitingForWorld => State == TimberbornRuntimeInitializationState.WaitingForWorld;
     public FireGrid? Grid { get; private set; }
     public Exception? Failure { get; private set; }
     public int ReadinessChecks { get; private set; }
@@ -35,10 +36,7 @@ public sealed class TimberbornRuntimeInitialization
 
     public void Update(Func<FireGrid> readGrid, Func<bool> isWorldReady, Action<FireGrid> initialize)
     {
-        if (State != TimberbornRuntimeInitializationState.WaitingForWorld)
-        {
-            return;
-        }
+        if (!WaitingForWorld) return;
 
         try
         {

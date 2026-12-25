@@ -100,19 +100,24 @@ public static class TimberbornEntityComponentCells
             .Select(static component => component!.Value);
     }
 
-    public static string FormatSampleBlockObjectNames(IEnumerable<BlockObject> blockObjects)
-    {
-        string[] names = blockObjects
-            .Select(static blockObject => blockObject.Name)
-            .Where(static name => !string.IsNullOrWhiteSpace(name))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(static name => name, StringComparer.OrdinalIgnoreCase)
-            .Take(16)
-            .ToArray();
+    public static string FormatSampleBlockObjectNames(IEnumerable<BlockObject> blockObjects) =>
+        SummarizeBlockObjects(blockObjects).Sample;
 
-        return names.Length == 0
-            ? "none"
-            : string.Join("|", names);
+    internal static (int Count, string Sample) SummarizeBlockObjects(IEnumerable<BlockObject> blockObjects) =>
+        SummarizeNames(blockObjects.Select(static block => block.Name));
+
+    // Count every block in the startup log, retaining only distinct names.
+    internal static (int Count, string Sample) SummarizeNames(IEnumerable<string> names)
+    {
+        int count = 0;
+        var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in names)
+        {
+            count++;
+            if (!string.IsNullOrWhiteSpace(name)) unique.Add(name);
+        }
+        var sample = unique.OrderBy(static name => name, StringComparer.OrdinalIgnoreCase).Take(16);
+        return (count, unique.Count == 0 ? "none" : string.Join("|", sample));
     }
 
     public static IEnumerable<Vector3Int> OccupiedCoordinates(BaseComponent component)

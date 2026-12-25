@@ -86,12 +86,11 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
     public void UpdateSingleton()
     {
         TimberbornRuntimeInitialization initialization = _runtime.Initialization;
-        TimberbornRuntimeInitializationState previous = initialization.State;
+        // Timberborn keeps updating this singleton after startup. Only bind
+        // the import callbacks while the world still needs them.
+        if (!initialization.WaitingForWorld) return;
         initialization.Update(ReadGrid, IsWorldReady, InitializeRuntime);
-        if (initialization.State == previous)
-        {
-            return;
-        }
+        if (initialization.WaitingForWorld) return;
 
         if (initialization.State == TimberbornRuntimeInitializationState.Ready)
         {
@@ -145,13 +144,14 @@ public sealed class TimberbornFireRuntimeInitializer : ILoadableSingleton, IUpda
 
     private void InitializeRuntime(FireGrid grid)
     {
-        BlockObject[] blockObjects = TimberbornEntityComponentCells.BlockObjects(_entityRegistry).ToArray();
+        var (count, sample) = TimberbornEntityComponentCells.SummarizeBlockObjects(
+            TimberbornEntityComponentCells.BlockObjects(_entityRegistry));
         _logSink.Info(
             "wildfire_timberborn_world_import_entity_snapshot " +
             $"attempt={_runtime.Initialization.ReadinessChecks} " +
             $"entity_count={TimberbornEntityComponentCells.EntityCount(_entityRegistry)} " +
-            $"block_object_count={blockObjects.Length} " +
-            $"sample_block_objects={TimberbornLog.FormatToken(TimberbornEntityComponentCells.FormatSampleBlockObjectNames(blockObjects))}");
+            $"block_object_count={count} " +
+            $"sample_block_objects={TimberbornLog.FormatToken(sample)}");
         if (!_runtime.UsesOwnedInitialization)
         {
             InitializeLegacy(grid);
