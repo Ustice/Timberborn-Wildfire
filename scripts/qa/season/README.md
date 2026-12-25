@@ -1096,7 +1096,7 @@ Run `python3 scripts/qa/season/factory.py compare-fire BEFORE_DIRECTORY AFTER_DI
 
 ### Wet Fur and direct contact
 
-Set `WILDFIRE_CONTACT_WATCH=1 WildfireStageTrace=true` for the held factory trial and again for `hold-resume` from that trial. The observer selects two healthy adults with different native Wet Fur readings. On steps 3 through 5 it substitutes the same burning cell for both sampled positions. It leaves real positions, needs, assignments and the simulation untouched. The dry resident should incur Injury at step 4 and the wet one at 5. The observer independently reads the actual packed field, so exclude these runs from performance comparisons.
+Set `WILDFIRE_CONTACT_WATCH=1 WildfireStageTrace=true` for the held factory trial and again for `hold-resume` from that trial. The observer selects two healthy adults with different native Wet Fur readings. On each of steps 3 through 5 it substitutes the first fueled flame for both sampled positions. That cell can change between steps. Only the input positions are substituted. Native Injury and its effects on employment are real. The audit expects the probe, the uninsulated residents in either order, then any native Injury for that step. The dry resident should incur Injury at step 4 and the wet one at 5. The restored trial starts at step 4 with both unfinished doses. The observer independently reads the actual packed field, so exclude these runs from performance comparisons.
 
 The audit checks the interrupted doses at step 3, native save contents after injury, and no second injury during continued contact. The step 3 restart must reproduce the same two outcomes. The unmodified factory trial is a separate control for ordinary movement.
 

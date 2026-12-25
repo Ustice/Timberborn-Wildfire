@@ -89,19 +89,34 @@ def verify_fireworks(world, tick, blasts):
         require(not factories and counts["RecoveredGoodStack"] > 0, "Expected recovered Fireworks")
 
 
+def contact_steps(log, dry, wet, resume):
+    require(dry != wet, "The contact pair must be distinct")
+    # Take all records, including unexpected variants such as a geared Warden.
+    # Only the order of the two residents within a step is unconstrained.
+    rows = (line for line in log.splitlines() if line.startswith(
+        ("CONTACT ", "wildfire_flame_contact ", "wildfire_flame_injury ")))
+    probes = {}
+    for tick in range(4 if resume else 3, 6):
+        probe = re.fullmatch(rf"CONTACT tick={tick} cell=(\d+) packed=(\d+)", next(rows, ""))
+        require(probe, f"Missing flame probe at {tick}")
+        cell, word = map(int, probe.groups())
+        require(word <= 0xffff and word >> 13 and word & 15, f"Expected fueled flame at {tick}")
+        probes[tick] = cell, word
+        expected = [f"wildfire_flame_contact tick={tick} id={wet} wet=True"]
+        if tick < 5:
+            expected.append(f"wildfire_flame_contact tick={tick} id={dry} wet=False")
+        require(sorted(next(rows, "") for _ in expected) == sorted(expected), f"Wrong contacts at {tick}")
+        if tick >= 4:
+            actor = dry if tick == 4 else wet
+            require(next(rows, "") == f"wildfire_flame_injury tick={tick} id={actor} points=-0.25",
+                    f"Wrong native Injury at {tick}")
+    require(next(rows, None) is None, "Extra flame contact evidence")
+    return probes
+
+
 def audit_contacts(folder, log, resume):
     dry, wet = (folder / "contacts").read_text().splitlines()
-    require(dry != wet, "The contact pair must be distinct")
-    probes = [(int(t), int(cell), int(word)) for t, cell, word in
-              re.findall(r"^CONTACT tick=(\d+) cell=(\d+) packed=(\d+)$", log, re.M)]
-    require([t for t, _, _ in probes] == ([4, 5] if resume else [3, 4, 5]) and
-            all(word >> 13 and word & 15 for _, _, word in probes), "Missing live flame")
-    observations = re.findall(r"^wildfire_flame_contact tick=(\d+) id=(\S+) wet=(True|False)$", log, re.M)
-    expected = [(str(t), wet, "True") for t, _, _ in probes]
-    expected += [(str(t), dry, "False") for t, _, _ in probes if t < 5]
-    require(sorted(observations) == sorted(expected), "Wrong contact, Wet Fur or repeat injury")
-    injuries = re.findall(r"^wildfire_flame_injury tick=(\d+) id=(\S+) points=(\S+)$", log, re.M)
-    require(injuries == [("4", dry, "-0.25"), ("5", wet, "-0.25")], "Unexpected native Injury")
+    probes = contact_steps(log, dry, wet, resume)
 
     pending = "3" + "".join(f"/{key.replace('-', '')}/{value}" for key, value in sorted([(dry, 3), (wet, 2)]))
     for tick in ([3, 6, 48] if resume else [0, 3, 6, 48]):
@@ -117,7 +132,8 @@ def audit_contacts(folder, log, resume):
         if tick == 3:
             require(points(dry, "WetFur") == 0 < points(wet, "WetFur"), "Wrong pair in save")
             if not resume:
-                require(Reading(path, 128).cells[probes[0][1]] == probes[0][2], "Probe differs from saved flame")
+                cell, word = probes[tick]
+                require(Reading(path, 128).cells[cell] == word, "Probe differs from saved flame")
         for actor in (dry, wet):
             value = points(actor, "Injury")
             require(value == 0 if tick <= 3 else -.25 <= value < 0, "Unexpected saved injury")

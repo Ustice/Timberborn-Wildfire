@@ -1,7 +1,42 @@
 import unittest
 
 from check import audit_fields
-from factory import firework_blasts, uninterrupted_peak, verify_fireworks
+from factory import contact_steps, firework_blasts, uninterrupted_peak, verify_fireworks
+
+
+class ContactTests(unittest.TestCase):
+    steps = [
+        "CONTACT tick=3 cell=17 packed=8193",
+        "wildfire_flame_contact tick=3 id=a wet=False",
+        "wildfire_flame_contact tick=3 id=b wet=True",
+        "CONTACT tick=4 cell=11 packed=37457",
+        "wildfire_flame_contact tick=4 id=b wet=True",
+        "wildfire_flame_contact tick=4 id=a wet=False",
+        "wildfire_flame_injury tick=4 id=a points=-0.25",
+        "CONTACT tick=5 cell=11 packed=45649",
+        "wildfire_flame_contact tick=5 id=b wet=True",
+        "wildfire_flame_injury tick=5 id=b points=-0.25",
+    ]
+
+    def test_restore_continues_at_four_and_resident_order_can_change(self):
+        for resume in (False, True):
+            rows = self.steps[3:] if resume else self.steps
+            probes = contact_steps("\nother event\n".join(rows), "a", "b", resume)
+            self.assertEqual(probes[4], (11, 37457))
+            self.assertEqual(3 in probes, not resume)
+
+    def test_reject_extra_records_and_out_of_order_delivery(self):
+        rows = self.steps
+        for bad in (rows + [rows[1] + " insulated=True"], rows + [rows[-1] + " extra"],
+                    rows[:1] + rows[2:] + [rows[1]], rows[:5] + [rows[6], rows[5]] + rows[7:],
+                    rows[3:], rows[:-1]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                contact_steps("\n".join(bad), "a", "b", False)
+
+    def test_probe_requires_a_packed_fueled_flame(self):
+        for word in (1, 8192, 65537):
+            with self.assertRaises(ValueError):
+                contact_steps("\n".join(self.steps).replace("8193", str(word)), "a", "b", False)
 
 
 class DistrictWeatherTests(unittest.TestCase):
