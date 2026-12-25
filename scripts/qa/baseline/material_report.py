@@ -20,10 +20,49 @@ def duration(value):
     return ms
 
 
+def binding_range(span, total):
+    require(span and span.count(",") == 2, "Incomplete binding range")
+    first, last, thread = span.split(",")
+    begin, end = duration(first), duration(last)
+    require(begin <= end <= total and thread in ("caller", "worker"), "Invalid binding range")
+    return begin, end, thread
+
+
+def binding_tail(plan, total, tail, worker):
+    """Split time after live checks into reads, gaps and the return from the join."""
+    if "native_left" not in plan and "native_right" not in plan:
+        return {}
+    spans = (plan.get("native_left"), plan.get("native_right"))
+    if spans == ("-", "-"):
+        require(total == 0 and int(plan.get("plant_parallel", 0)) == 0, "Missing ranges during binding checks")
+        return dict(bindingTailRead=0, bindingTailInline=0, bindingTailGap=0, bindingTailReturn=0)
+
+    # The range starts, ends and durations are rounded independently.
+    ranges = sorted(binding_range(span, total) for span in spans)
+    longest = max(end - begin for begin, end, _ in ranges)
+    require(abs(longest - worker) <= .002, "Binding range duration mismatch")
+    start = total - tail
+    inline = [(begin, end) for begin, end, role in ranges if role == "caller"]
+    require(all(begin + .002 >= start for begin, _ in inline), "Caller range overlaps live checks")
+    if len(inline) == 2:
+        require(inline[0][1] <= inline[1][0], "Overlapping caller ranges")
+
+    # Clip to the tail. Advance the cursor only over time we haven't already counted.
+    cursor = start
+    read = on_caller = 0
+    for begin, end, role in ranges:
+        read += max(0, end - max(cursor, begin))
+        cursor = max(cursor, end)
+        if role == "caller":
+            on_caller += max(0, end - max(start, begin))
+    return dict(bindingTailRead=read, bindingTailInline=on_caller,
+                bindingTailGap=max(0, cursor - start - read), bindingTailReturn=total - cursor)
+
+
 def binding_costs(plan):
     """The longer managed range can overlap live checks. Count each wall-clock span once."""
     split = ("native_bindings_ms", "native_live_ms", "native_join_tail_ms")
-    if not any(key in plan for key in split):
+    if not any(key in plan for key in (*split, "native_left", "native_right")):
         if "plant_worker_ms" not in plan:
             return {}
         # Older traces may lack the walk or both inner capture clocks.
@@ -35,9 +74,10 @@ def binding_costs(plan):
     walk = duration(plan.get("native_body_walk_ms", "nan"))
     total, live, tail = (duration(plan.get(key, "nan")) for key in split)
     worker = duration(plan.get("plant_worker_ms", "nan"))
-    require(worker <= total <= walk and live + tail <= total + .002, "Binding checks exceed their enclosing stage")
+    require(max(worker, live, tail) <= total <= walk and live + tail <= total + .002,
+            "Binding checks exceed their enclosing stage")
     return dict(bindingWorker=worker, bindings=total, bindingLive=live, bindingTail=tail,
-                walkOutsideBindings=walk - total)
+                walkOutsideBindings=walk - total, **binding_tail(plan, total, tail, worker))
 
 
 def read_costs(plan):

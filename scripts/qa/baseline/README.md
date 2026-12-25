@@ -264,20 +264,30 @@ The report subtracts the walk from the body time on each step before taking
 medians. `bodyVerify` and `environmentVerify` measure the final checks inside
 the reread. All four times come from the existing capture clocks.
 
-The binding timers separate two possible costs inside the walk. `bindingLive`
-covers checks that run on the game thread, including Unity object validity and
-tree growth. `bindingTail` starts when those checks end and stops after both
-managed ranges have joined. It includes scheduling and return overhead, so a
-long tail alone does not prove that a worker blocked the game thread.
-`bindings` spans launch through both joins. `walkOutsideBindings` is the rest
-of that step's walk, including fallback checks. Serial steps have zero binding
-times. A discarded result still counts as work in the new recordings.
+Within `bodyWalk`, `bindings` spans launch through both joins.
+`bindingLive` covers game thread checks, including Unity object validity
+and tree growth. `walkOutsideBindings` covers the rest of the walk,
+including fallback checks. Serial steps have zero binding times.
+Discarded results still count as work in new recordings.
 
-`bindingWorker` is the longer of the two managed range durations, measured
-inside the tasks. It can overlap the above times and includes simple buildings
-as well as plants. Older recordings may have only this timer and may report
-zero if a fallback discarded the result. Never add it to `bindingLive` to
-estimate frame cost.
+`bindingTail` starts when live checks finish and ends when both tasks
+have returned. Detailed logs give the start and end of each managed read
+in milliseconds from launch, followed by `worker` or `caller`. For example,
+`native_left=0.210,3.501,worker` describes the first half of the list.
+Both ranges are `-` on a serial step. The report splits each tail before
+computing medians.
+
+- `bindingTailRead` counts wall time inside either read. Overlap counts once.
+  `bindingTailInline` is the part spent reading on the calling thread.
+- `bindingTailGap` counts gaps before or between reads within the tail.
+- `bindingTailReturn` covers the rest after the last read. If both reads
+  finished before live checks ended, this covers the entire tail.
+
+A task can be descheduled inside a read. These intervals cannot establish
+CPU usage, the reason for a delay or the cost of running serially.
+`bindingWorker` remains the longer of the two range durations, including
+simple buildings and plants. Older logs can have just this timer or omit
+the range stamps. Never add it to live time or the tail.
 
 The membership report counts `rebuildTreePairs` across intervals after
 the opening sample. A pair means the lifecycle reader could use a standing
