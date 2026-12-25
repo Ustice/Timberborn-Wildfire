@@ -301,10 +301,13 @@ The `Supplies` row covers data saved outside the simulation snapshot.
 It counts ash jobs, units in gatherers’ hands and ash stored at flags,
 plus Warden jobs and borrowed duty. The last count includes `recoveries`,
 workers returning unused water. The check restores each job’s progress
-with the packaged code. It compares ash cargo to the job’s saved grade
-and checks that each active recovery still has an assignment and one
-bucket of water. An assigned worker may still be on the way to the
-source, and a return destination may disappear before the next tick.
+with the packaged code. A returning gatherer must carry one uncountable
+unit of the saved grade. Any remaining capacity reservation must match that
+transfer, with no competing stock claim. Include a save after a flag disappears
+and another after the worker finds a warehouse. The check also requires an
+assignment and one bucket of water for each active water recovery. An assigned
+worker may still be on the way to the source, and a return destination may
+disappear before the next tick.
 
 For stock checks, include a full Gatherer Flag with both grades of ash,
 a Misting Tower, a fertilizer satchel, a Fire Bell with returned water

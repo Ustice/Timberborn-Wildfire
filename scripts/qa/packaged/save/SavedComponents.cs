@@ -66,15 +66,32 @@ internal sealed class SavedComponents
         int grade = job.TryGetProperty("AshContamination", out var band) ? band.GetInt32() : 0;
         if (grade is < 0 or > 7) throw new InvalidDataException();
         string expected = grade == 0 ? Fertile : Contaminated;
+        CheckHarvestReservation(state, expected);
         if (state.TryGetProperty("GoodCarrier", out var carrier) &&
             carrier.TryGetProperty("CarriedGood", out var carried))
         {
+            if (carried.GetProperty("Type").GetString() != "Uncountable") throw new InvalidDataException();
             var unit = carried.GetProperty("GoodAmount");
             cycle.ValidateCargo(true, unit.GetProperty("Good").GetString() == expected,
                 unit.GetProperty("Amount").GetInt32());
             CarriedAsh++;
         }
         else cycle.ValidateCargo(false, false, 0);
+    }
+
+    private static void CheckHarvestReservation(JsonElement state, string expected)
+    {
+        // A demolished flag can leave a carrier with no slot or a new warehouse.
+        if (!state.TryGetProperty("GoodReserver", out var claims)) return;
+        if (claims.TryGetProperty("StockReservation", out _)) throw new InvalidDataException();
+        if (!claims.TryGetProperty("CapacityReservation", out var slot)) return;
+
+        var unit = slot.GetProperty("GoodAmount");
+        if (string.IsNullOrWhiteSpace(slot.GetProperty("Inventory").GetString()) ||
+            unit.GetProperty("Good").GetString() != expected || unit.GetProperty("Amount").GetInt32() != 1 ||
+            !slot.GetProperty("FixedAmount").GetBoolean() ||
+            (slot.TryGetProperty("ConsumeGood", out var consume) && consume.GetBoolean()))
+            throw new InvalidDataException();
     }
 
     public void ReadDuty(JsonElement state, int water)
