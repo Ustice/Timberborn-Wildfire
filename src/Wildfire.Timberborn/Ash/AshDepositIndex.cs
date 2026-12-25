@@ -6,6 +6,8 @@ namespace Wildfire.Timberborn.Ash;
 // them even though each entry's observation tick advances.
 internal sealed class AshDepositIndex
 {
+    private FireSimStepCoordinator.StationarySequence? _sequence;
+    private readonly List<TimberbornAshFieldEntry> _ordered = new();
     private readonly List<FireSimAshWashoutInput> _washout = new();
     private readonly List<TimberbornTaintedAshSoilPoisoningCandidate> _soil = new();
     private readonly List<int> _worked = new();
@@ -17,6 +19,9 @@ internal sealed class AshDepositIndex
         SoilCandidates = _soil.AsReadOnly();
     }
 
+    internal Dictionary<int, TimberbornAshFieldEntry> Entries { get; } = new();
+    internal TimberbornAshFieldEntry[] CopyEntries() => _ordered.ToArray();
+
     internal IReadOnlyList<FireSimAshWashoutInput> WashoutCandidates { get; }
     internal IReadOnlyList<TimberbornTaintedAshSoilPoisoningCandidate> SoilCandidates { get; }
     internal int[] WorkedSoil { get; private set; } = Array.Empty<int>();
@@ -26,6 +31,7 @@ internal sealed class AshDepositIndex
 
     internal void Clear()
     {
+        Entries.Clear();
         BeginRebuild();
         WorkedSoil = Array.Empty<int>();
         Counts = TimberbornAshFieldSummary.Empty;
@@ -33,6 +39,8 @@ internal sealed class AshDepositIndex
 
     internal void BeginRebuild()
     {
+        _sequence = null;
+        _ordered.Clear();
         _worked.Clear();
         _washout.Clear();
         _soil.Clear();
@@ -44,6 +52,7 @@ internal sealed class AshDepositIndex
     // soil but cannot wash away until the source goes out.
     internal void Add(TimberbornAshFieldEntry entry)
     {
+        _ordered.Add(entry);
         switch (entry.Quality)
         {
             case WildfireAshQuality.Fertile: _fertile++; break;
@@ -58,7 +67,51 @@ internal sealed class AshDepositIndex
             _washout.Add(new(entry.CellIndex, TimberbornAshFieldService.StrengthToAshUnits(entry.Strength)));
     }
 
-    internal void FinishRebuild()
+    // Keep the live lookup intact while the service reads prior deposit ages.
+    internal void FinishRebuild(FireSimStepCoordinator.StationarySequence? sequence)
+    {
+        Entries.Clear();
+        foreach (var entry in _ordered) Entries.Add(entry.CellIndex, entry);
+        FinishViews();
+        _sequence = sequence;
+    }
+
+    internal void Restore(TimberbornAshFieldSnapshot snapshot, uint tick, int dayNumber)
+    {
+        Clear();
+        foreach (var entry in snapshot.Entries)
+        {
+            if (entry.PersistenceVersion is <= 0 or > TimberbornAshFieldEntry.CurrentPersistenceVersion ||
+                entry.CellIndex < 0 || entry.Quality == WildfireAshQuality.None || entry.Strength <= 0) continue;
+            Entries[entry.CellIndex] = entry with
+            {
+                Strength = Math.Clamp(entry.Strength, 1, TimberbornAshFieldService.MaxStrength),
+                UpdatedTick = tick,
+                UpdatedDayNumber = entry.UpdatedDayNumber == 0 ? dayNumber : entry.UpdatedDayNumber,
+            };
+        }
+        // Snapshot rows can arrive unordered and the last valid duplicate wins.
+        foreach (var entry in Entries.Values.OrderBy(entry => entry.CellIndex))
+            Add(entry);
+        FinishViews();
+    }
+
+    // A stationary step changes only the observation tick. Keep both the
+    // live lookup and the rows used by saves current without reinserting cells.
+    internal bool TryAdvance(uint tick, FireSimStepCoordinator.StationarySequence? sequence)
+    {
+        if (sequence is null || !sequence.SharesTransportWith(_sequence)) return false;
+        for (int i = 0; i < _ordered.Count; i++)
+        {
+            var entry = _ordered[i] with { UpdatedTick = tick };
+            _ordered[i] = entry;
+            Entries[entry.CellIndex] = entry;
+        }
+        _sequence = sequence;
+        return true;
+    }
+
+    private void FinishViews()
     {
         Counts = TimberbornAshFieldSummary.Empty with
         {

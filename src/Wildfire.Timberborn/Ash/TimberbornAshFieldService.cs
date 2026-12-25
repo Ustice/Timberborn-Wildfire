@@ -11,12 +11,9 @@ public sealed class TimberbornAshFieldService
     public const int TaintedAshDecayDays = 30;
     public const string FertileAshGoodId = "FertileAsh";
 
-    private readonly Dictionary<int, TimberbornAshFieldEntry> _entries = new();
     private readonly AshDepositIndex _deposits = new();
     internal int[] WorkedSoil => _deposits.WorkedSoil;
 
-    private readonly List<TimberbornAshFieldEntry> _next = new();
-    private FireSimStepCoordinator.StationarySequence? _indexedSequence;
     private readonly Dictionary<int, int> _pendingDecayDays = new();
     private uint _decayQueuedAt;
     private readonly ITimberbornFireLogSink _logSink;
@@ -30,10 +27,10 @@ public sealed class TimberbornAshFieldService
         LastSummary = TimberbornAshFieldSummary.Empty;
     }
 
-    public IReadOnlyDictionary<int, TimberbornAshFieldEntry> Entries => _entries;
+    public IReadOnlyDictionary<int, TimberbornAshFieldEntry> Entries => _deposits.Entries;
 
     internal AshGatheringArea.Search Search(AshGatheringArea area, ReadOnlyHashSet<Vector3Int> tiles,
-        AshCandidates candidates) => new(area, tiles, _entries, candidates);
+        AshCandidates candidates) => new(area, tiles, _deposits.Entries, candidates);
 
     // This view follows the same lifetime as Entries. Only ash is indexed.
     // The native water level can change independently on every check.
@@ -49,24 +46,22 @@ public sealed class TimberbornAshFieldService
     // A move is queued immediately before dispatch, with no intervening save.
     // Adopt its age only if the destination survived the transport step.
     private readonly Dictionary<int, TimberbornAshFieldEntry> _relocated = new();
-    internal void RecordMove(int from, int to) => _relocated[to] = _entries[from];
+    internal void RecordMove(int from, int to) => _relocated[to] = Entries[from];
 
     internal void RecordApplication(int cell) => _applications.Add(cell);
 
     internal bool CanAcceptFertileAsh(int cellIndex, byte limit) =>
-        !_applications.Contains(cellIndex) && (!_entries.TryGetValue(cellIndex, out var entry) ||
+        !_applications.Contains(cellIndex) && (!TryGetEntry(cellIndex, out var entry) ||
         (entry.Quality == WildfireAshQuality.Fertile && !entry.IsActiveSource && entry.Strength < limit));
 
-    public bool TryGetEntry(int cellIndex, out TimberbornAshFieldEntry entry)
-    {
-        return _entries.TryGetValue(cellIndex, out entry);
-    }
+    public bool TryGetEntry(int cellIndex, out TimberbornAshFieldEntry entry) =>
+        _deposits.Entries.TryGetValue(cellIndex, out entry);
 
     internal bool HasLooseAsh(FireGrid grid, Vector3Int tile) =>
-        AshGatheringArea.IndexOf(grid, tile) is { } index && _entries.TryGetValue(index, out var entry) &&
+        AshGatheringArea.IndexOf(grid, tile) is { } index && TryGetEntry(index, out var entry) &&
         !entry.IsActiveSource && entry.LooseStrength > 0;
 
-    public TimberbornAshGrowthBonusRequest[] CaptureGrowthRequests() => _entries.Values
+    public TimberbornAshGrowthBonusRequest[] CaptureGrowthRequests() => _deposits.Entries.Values
         .Where(static entry => entry.GrantsGrowth)
         .Select(static entry => new TimberbornAshGrowthBonusRequest(
             entry.CellIndex, entry.GrowthMultiplier(), entry.Quality, entry.Strength))
@@ -74,13 +69,16 @@ public sealed class TimberbornAshFieldService
 
     public void Clear()
     {
-        _indexedSequence = null;
-        _applications.Clear();
         _deposits.Clear();
-        _entries.Clear();
+        ClearPending();
+        LastSummary = TimberbornAshFieldSummary.Empty;
+    }
+
+    private void ClearPending()
+    {
+        _applications.Clear();
         _pendingDecayDays.Clear();
         _relocated.Clear();
-        LastSummary = TimberbornAshFieldSummary.Empty;
     }
 
     public TimberbornAshFieldSummary Advance(uint tick, int dayNumber = 0)
@@ -99,7 +97,7 @@ public sealed class TimberbornAshFieldService
         {
             if (_pendingDecayDays.ContainsKey(cell) || inUse(cell)) continue;
             system.RegisterChange(new FireSimChange(cell, RemoveAsh: 1), source, shouldLog: false);
-            _pendingDecayDays[cell] = _entries[cell].UpdatedDayNumber;
+            _pendingDecayDays[cell] = Entries[cell].UpdatedDayNumber;
             _decayQueuedAt = tick;
             count++;
         }
@@ -112,7 +110,7 @@ public sealed class TimberbornAshFieldService
     {
         foreach (var change in pending)
         {
-            if (change.RemoveAsh is not > 0 || !_entries.TryGetValue(change.CellIndex, out var entry)) continue;
+            if (change.RemoveAsh is not > 0 || !TryGetEntry(change.CellIndex, out var entry)) continue;
             if (DecayEntryByDay(entry, dayNumber) is { } due && change == DecayChange(due))
                 _pendingDecayDays[entry.CellIndex] = NextDecayDay(entry, dayNumber, due.StrengthRemoved);
             else if (entry.BoundStrength > 0 && change == new FireSimChange(entry.CellIndex, RemoveAsh: 1))
@@ -151,7 +149,7 @@ public sealed class TimberbornAshFieldService
 
         var due = new List<TimberbornAshFieldCollectionRemoval>();
         _decayQueuedAt = tick;
-        foreach (var entry in _entries.Values)
+        foreach (var entry in _deposits.Entries.Values)
         {
             if (DecayEntryByDay(entry, dayNumber) is not { } removal) continue;
             _pendingDecayDays[entry.CellIndex] = NextDecayDay(entry, dayNumber, removal.StrengthRemoved);
@@ -166,7 +164,7 @@ public sealed class TimberbornAshFieldService
         int strengthToRemove)
     {
         if (strengthToRemove <= 0 ||
-            !_entries.TryGetValue(cellIndex, out TimberbornAshFieldEntry entry) ||
+            !TryGetEntry(cellIndex, out TimberbornAshFieldEntry entry) ||
             entry.Quality != WildfireAshQuality.Fertile ||
             entry.IsActiveSource)
         {
@@ -185,9 +183,7 @@ public sealed class TimberbornAshFieldService
         _persistenceSaveCount++;
         return new TimberbornAshFieldSnapshot(
             TimberbornAshFieldEntry.CurrentPersistenceVersion,
-            _entries.Values
-                .OrderBy(static entry => entry.CellIndex)
-                .ToArray());
+            _deposits.CopyEntries());
     }
 
     public TimberbornAshFieldSummary RestoreSnapshot(
@@ -200,22 +196,8 @@ public sealed class TimberbornAshFieldService
             throw new ArgumentNullException(nameof(snapshot));
         }
 
-        Clear();
-        foreach (var entry in snapshot.Entries)
-        {
-            if (entry.PersistenceVersion is <= 0 or > TimberbornAshFieldEntry.CurrentPersistenceVersion ||
-                entry.CellIndex < 0 || entry.Quality == WildfireAshQuality.None || entry.Strength <= 0) continue;
-            _entries[entry.CellIndex] = entry with
-            {
-                Strength = Math.Clamp(entry.Strength, 1, MaxStrength),
-                UpdatedTick = tick,
-                UpdatedDayNumber = entry.UpdatedDayNumber == 0 ? dayNumber : entry.UpdatedDayNumber,
-            };
-        }
-        // Snapshot rows can arrive unordered and the last valid duplicate wins.
-        foreach (var entry in _entries.Values.OrderBy(entry => entry.CellIndex))
-            _deposits.Add(entry);
-        _deposits.FinishRebuild();
+        ClearPending();
+        _deposits.Restore(snapshot, tick, dayNumber);
         _persistenceLoadCount++;
         return UpdateSummary(tick);
     }
@@ -238,36 +220,27 @@ public sealed class TimberbornAshFieldService
     {
         // Rest and checked cold edits preserve the transport plane, even for
         // contaminated ash. Ticks and pending decay dates still advance.
-        _next.Clear();
-        int newAshCells = 0;
         if (_applications.Count == 0 && _relocated.Count == 0 && _pendingDecayDays.Count == 0 &&
-            sequence?.SharesTransportWith(_indexedSequence) == true)
-        {
-            foreach (var entry in _entries.Values)
-                _next.Add(entry with { UpdatedTick = tick });
-        }
-        else newAshCells = ReadDeposits(tick, transportFields, dayNumber);
+            _deposits.TryAdvance(tick, sequence))
+            return UpdateSummary(tick);
 
-        // Preserve the public dictionary and grid order. Decay dates now live
-        // on the surviving entries. Washed-away cells lose their old dates.
-        _entries.Clear();
-        foreach (var entry in _next) _entries.Add(entry.CellIndex, entry);
+        _deposits.BeginRebuild();
+        int newAshCells = ReadDeposits(tick, transportFields, dayNumber);
+        _deposits.FinishRebuild(sequence);
         if (tick != _decayQueuedAt) _pendingDecayDays.Clear();
         _relocated.Clear();
         _applications.Clear();
-        _indexedSequence = sequence;
         return UpdateSummary(tick, newAshCells);
     }
 
     private int ReadDeposits(uint tick, ReadOnlySpan<uint> transportFields, int dayNumber)
     {
-        _deposits.BeginRebuild();
         int newAshCells = 0;
         for (int i = WildfireTransportFieldState.FindAsh(transportFields); i >= 0;
              i = WildfireTransportFieldState.FindAsh(transportFields, i + 1))
         {
             var state = WildfireTransportFieldState.Unpack(transportFields[i]);
-            bool existing = _entries.TryGetValue(i, out var prior);
+            bool existing = TryGetEntry(i, out var prior);
             if (!existing && _relocated.TryGetValue(i, out var moved))
             {
                 existing = true;
@@ -290,10 +263,8 @@ public sealed class TimberbornAshFieldService
                 CreatedDayNumber: existing ? prior.CreatedDayNumber : dayNumber,
                 UpdatedDayNumber: existing && !applied ? prior.UpdatedDayNumber : dayNumber,
                 IsActiveSource: state.Source);
-            _next.Add(entry);
             _deposits.Add(entry);
         }
-        _deposits.FinishRebuild();
         return newAshCells;
     }
 

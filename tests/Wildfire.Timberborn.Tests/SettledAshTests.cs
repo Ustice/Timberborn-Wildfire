@@ -56,6 +56,52 @@ public sealed class SettledAshTests
     }
 
     [Fact]
+    public void SavesKeepIndependentRowsInCellOrderAcrossRestoreRestAndReplacement()
+    {
+        var field = new TimberbornAshFieldService();
+        var lookup = field.Entries;
+        var entry = new TimberbornAshFieldEntry(2, WildfireAshQuality.Fertile, 1,
+            TimberbornAshSourceKind.WorkedSoil, 1, 1, 2, 3, 3);
+        var other = entry with { CellIndex = 0, Quality = WildfireAshQuality.Tainted };
+        field.RestoreSnapshot(4, new(2, [
+            entry, other, entry with { Strength = 2 }, entry with { PersistenceVersion = 99 }
+        ]));
+        var restored = field.SaveSnapshot();
+        Assert.Equal([other with { UpdatedTick = 4 }, entry with { UpdatedTick = 4, Strength = 2 }],
+            restored.Entries);
+
+        var backend = new LandedAsh([Ash(3), 0, Ash()]);
+        var step = new FireSimStepCoordinator(3, 1);
+        FireSimStepCoordinator.StationarySequence? previous = null;
+        for (int turn = 0; turn < 4; turn++)
+        {
+            step.StageSettledField(backend, 5);
+            var words = step.SettledTransport(backend, step.CurrentTick, out var sequence);
+            Assert.NotNull(sequence);
+            if (turn > 0) Assert.True(sequence.SharesTransportWith(previous));
+            previous = sequence;
+            field.SyncSettledTransport(step.CurrentTick, words, 4, sequence);
+            Assert.Same(lookup, field.Entries);
+            Assert.Equal([0, 2], lookup.Keys);
+            Assert.Equal([2], field.WorkedSoil);
+            Assert.All(lookup.Values, row => Assert.Equal(step.CurrentTick, row.UpdatedTick));
+            Assert.Equal(lookup.Values.ToArray(), field.SaveSnapshot().Entries);
+            step.PlanSettledField(backend, snapshot => snapshot.Tick);
+            step.Tick(backend);
+        }
+
+        var prior = field.SaveSnapshot();
+        field.SyncFromTransportFields(8, [0, Ash(), 0], 5);
+        Assert.Equal(1, Assert.Single(field.SaveSnapshot().Entries).CellIndex);
+        field.Clear();
+        Assert.Empty(field.SaveSnapshot().Entries);
+        Assert.Empty(lookup);
+        Assert.All(restored.Entries, row => Assert.Equal(4u, row.UpdatedTick));
+        Assert.Equal([0, 2], prior.Entries.Select(row => row.CellIndex));
+        Assert.All(prior.Entries, row => Assert.Equal(3u, row.UpdatedTick));
+    }
+
+    [Fact]
     public void CountsFollowTheWinningDepositsAcrossRestoreDecayAndReplacement()
     {
         var field = new TimberbornAshFieldService();
@@ -134,6 +180,7 @@ public sealed class SettledAshTests
             Assert.Equal(soil, model.SoilCandidates);
             Assert.Equal(reference.WashoutCandidates, model.WashoutCandidates);
             Assert.Equal(reference.Entries.ToArray(), published.ToArray());
+            Assert.Equal(reference.SaveSnapshot().Entries, model.SaveSnapshot().Entries);
             step.PlanSettledField(backend, snapshot => snapshot.Tick);
             if (flood) step.RegisterChange(new(0, SetWater: 2));
             step.Tick(backend);
