@@ -274,8 +274,15 @@ Discarded results still count as work in new recordings.
 have returned. Detailed logs give the start and end of each managed read
 in milliseconds from launch, followed by `worker` or `caller`. For example,
 `native_left=0.210,3.501,worker` describes the first half of the list.
-Both ranges are `-` on a serial step. The report splits each tail before
-computing medians.
+Both ranges are `-` on a serial step. The [native timing reader](native_read_costs.py)
+checks all dispatches, including those that share a frame. Only intervals
+with a single dispatch contribute to the layout medians.
+
+Within `bindingLive`, `bindingLiveOverlap` counts time when at least one
+worker was in a managed read. Of that time, `bindingLiveBoth` counts time
+when both were in a read. For example, during live checks from 1 to 5 ms,
+reads from 0 to 4 and 3 to 7 overlap 4 ms of live checks and share 1 ms.
+The reader clips the ranges and splits each tail before computing medians.
 
 - `bindingTailRead` counts wall time inside either read. Overlap counts once.
   `bindingTailInline` is the part spent reading on the calling thread.
