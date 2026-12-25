@@ -56,8 +56,11 @@ export function verifiedKit(head: string, version: string) {
       const candidate = join(scratch, "candidate");
       for (const dir of [source, opened, candidate]) mkdirSync(dir);
       const tar = join(scratch, "commit.tar");
-      // Skip presentation media in both copies. Tests use the Grove CSV fixtures.
+      // Omit design and presentation assets. Keep the menu icon references
+      // and Grove CSV fixtures used by the packaged assembly tests.
       execFileSync("git", ["archive", "--format=tar", "-o", tar, head, "--", ".",
+        ":(exclude)art", ":(exclude)image-templates", ":(exclude)release/workshop",
+        ":(exclude)docs/assets/workshop", ":(exclude)docs/reference/assets/status-icons",
         ":(exclude)docs/reference/screenshots",
         ":(exclude)docs/research/grove/*.png", ":(exclude)docs/research/grove/*.jpg",
         ":(exclude)docs/research/grove/*.webp", ":(exclude)docs/research/grove/*.mp4"
@@ -70,7 +73,14 @@ export function verifiedKit(head: string, version: string) {
         ensureMac();
         execFileSync(process.execPath, ["scripts/" + file + ".ts", ...args], { cwd: source, stdio: "inherit", env });
       }
+      function discardAdapterBuild() {
+        for (const dir of ["bin", "obj"])
+          rmSync(join(source, "src/Wildfire.Timberborn", dir), { recursive: true, force: true });
+      }
       run("package-release", "--version", version);
+      discardAdapterBuild();
+      // Keep the ZIP and its unpacked reference until package-playtest compares them.
+      rmSync(join(source, "release/package/staging-mods"), { recursive: true });
       run("package-playtest");
       const output = join(source, "release/testers");
       const ids = readdirSync(output);
@@ -78,8 +88,10 @@ export function verifiedKit(head: string, version: string) {
       const assets = join(candidate, "assets");
       renameSync(join(output, ids[0]), assets);
       const passed = receipt(candidate, head, version);
+      rmSync(join(source, "release/package"), { recursive: true });
       execFileSync("/usr/bin/unzip", ["-q", join(assets, passed.kit.zip), "-d", opened]);
       run("qa/packaged/assemblies");
+      discardAdapterBuild();
       run("qa/native/check");
       ensureMac();
       writeFileSync(passed.file, passed.data, { flag: "wx" });

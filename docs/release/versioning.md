@@ -42,9 +42,11 @@ resolve to one tested download.
   and Git blob ID. The script selects the latest verified game package
   each time it runs.
 - Run `bun run playtest:prepare` for the same checks without publishing.
-  The publisher exports the commit without reference screenshots or the PNG, JPG,
-  WebP and MP4 files in `docs/research/grove`. It keeps the CSV fixtures
-  and removes the temporary tar file after extraction. It rebuilds the four
+  The publisher omits authoring assets, Workshop artwork, reference screenshots,
+  status icon references and Grove media from its temporary export. It keeps
+  the menu icon references and CSV fixtures. It discards the temporary tar,
+  adapter build outputs and staging copies as each phase finishes using them.
+  All cleanup stays inside the private build directory. It rebuilds the four
   Unity bundles, checks the ZIP against staging and runs the managed tests and native
   Unity bench on the extracted package. The process does not install the
   mod, launch Timberborn, touch saves or require a new live playthrough.
