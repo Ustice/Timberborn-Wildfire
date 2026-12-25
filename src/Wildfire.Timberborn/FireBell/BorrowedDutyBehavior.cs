@@ -42,6 +42,9 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     internal bool WearingTank => ReturningTank && _executor.CarriesTank && _executor.NativeExecutionOwned;
     public string? UnsupportedReason { get; private set; }
     internal bool RecoveryReady => ReturnAssigned && RecoveryPrepared;
+    internal bool RecoveryReadyFor(Inventory destination) =>
+        RecoveryReady && ReferenceEquals(ReturnDestination, destination);
+
     internal bool RecoveryPrepared
     {
         get

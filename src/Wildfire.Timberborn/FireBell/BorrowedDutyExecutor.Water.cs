@@ -47,10 +47,6 @@ public sealed partial class BorrowedDutyExecutor
 
     internal bool RetainedWater => ReturnAssigned && WaterStock > 0;
 
-    internal bool CanReceiveWaterOffer(Workplace donor) =>
-        _entity && _entity.Initialized && !_entity.Deleted && Phase == BorrowedDutyPhase.Idle &&
-        EmployedAt(donor) && _equipment.Inventory.Enabled && _equipment.Inventory.IsEmpty && EligibleForDuty(donor, accepting: false);
-
     internal bool PrepareWaterOffer(Workplace donor)
     {
         if (!CanReceiveWaterOffer(donor)) return false;
@@ -58,7 +54,6 @@ public sealed partial class BorrowedDutyExecutor
         return true;
     }
 
-    // A busy worker can retain an offer; current native work eligibility is checked only on acceptance.
     internal bool WaterOfferUsable(Workplace donor, BorrowedWaterTrip trip)
     {
         if (!CanReceiveWaterOffer(donor) || !trip.Authorized || !CanFetch(trip) || !trip.TargetUsable(_field) ||
@@ -71,13 +66,13 @@ public sealed partial class BorrowedDutyExecutor
 
     internal bool TryLaunchWater(Workplace donor, BorrowedWaterTrip trip)
     {
-        if (!WaterOfferUsable(donor, trip) || !_returnBehavior.RecoveryPrepared || !CanBorrow(donor)) return false;
+        if (!WaterOfferUsable(donor, trip) || !_returnBehavior.RecoveryPrepared || !CanStartDuty(donor)) return false;
         TimberbornOwnedWalker.Verify();
         var origin = _navigator.CurrentAccessOrPosition();
         // The native workplace has not yet transferred executor ownership. Install recovery before any pickup.
         _returnBehavior.BindReturn(trip.ReturnInventory);
-        if (!trip.Authorized || !CanBorrow(donor) || !CanFetch(trip) || !trip.TargetUsable(_field) || !_returnBehavior.RecoveryReady ||
-            !ReferenceEquals(_returnBehavior.ReturnDestination, trip.ReturnInventory))
+        if (!trip.Authorized || !CanStartDuty(donor) || !CanFetch(trip) || !trip.TargetUsable(_field) ||
+            !_returnBehavior.RecoveryReadyFor(trip.ReturnInventory))
         {
             ReleaseEmptyReturn();
             return false;
@@ -96,8 +91,7 @@ public sealed partial class BorrowedDutyExecutor
     // Recheck at pickup and application. Unlike a new recruit, this worker
     // must own the running executor and may already have water.
     private bool CurrentWaterActor(BorrowedWaterTrip trip) =>
-        OwnsWaterTrip(trip) && CanContinueWaterDuty() &&
-        _returnBehavior.RecoveryReady && ReferenceEquals(_returnBehavior.ReturnDestination, trip.ReturnInventory);
+        OwnsWaterTrip(trip) && CanContinueWaterDuty() && _returnBehavior.RecoveryReadyFor(trip.ReturnInventory);
 
     private bool OwnsWaterTrip(BorrowedWaterTrip trip) =>
         _entity && _entity.Initialized && !_entity.Deleted && OnWaterTrip && trip.Authorized &&

@@ -10,7 +10,7 @@ public sealed partial class BorrowedDutyExecutor
 {
     internal bool TryLaunchPoint(Workplace donor, Vector3 point)
     {
-        if (Phase != BorrowedDutyPhase.Idle || !CanBorrow(donor)) return false;
+        if (Phase != BorrowedDutyPhase.Idle || !CanStartDuty(donor)) return false;
         TimberbornOwnedWalker.Verify();
         _origin = _navigator.CurrentAccessOrPosition();
         if ((point - _origin).sqrMagnitude > 16 * 16 || !_field.SafeRoute(_origin, point)) return false;

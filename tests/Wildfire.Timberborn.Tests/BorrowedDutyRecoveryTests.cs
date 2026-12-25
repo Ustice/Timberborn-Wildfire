@@ -205,6 +205,29 @@ public sealed partial class BorrowedDutyRecoveryTests
     }
 
     [Fact]
+    public void VolunteerNeedsBothTheCurrentReturnDestinationAndItsInstalledRecoveryOrder()
+    {
+        using var f = new Fixture();
+        using var water = new NativeShorelineWaterFixture(NativeManagedTestContext.ProxyContracts);
+        var first = water.Bucket();
+        var second = water.Bucket();
+        bool ReadyFor(object store) => (bool)f.Call(f.Behavior, "RecoveryReadyFor", store)!;
+
+        f.Call(f.Behavior, "RestoreReturn", first, false);
+        Assert.False(ReadyFor(first));
+        f.Call(f.Behavior, "PostInitializeEntity");
+        Assert.True(ReadyFor(first));
+        Assert.False(ReadyFor(second));
+
+        f.Call(f.Behavior, "RestoreReturn", second, false);
+        Assert.False(ReadyFor(first));
+        Assert.True(ReadyFor(second));
+        f.Roots.Order.Remove(f.Behavior);
+        Assert.False(ReadyFor(second));
+        Assert.Same(second, f.Call(f.Behavior, "get_ReturnDestination"));
+    }
+
+    [Fact]
     public void ReturnReplacementCannotCreateAssignmentOrOverwriteANewerBinding()
     {
         using var f = new Fixture();

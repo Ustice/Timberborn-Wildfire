@@ -17,7 +17,12 @@ public sealed class BorrowedDutyProgressTests
     [Fact]
     public void AnOfferCanWaitForOrdinaryWorkButCannotBypassNativeOwnershipAtLaunch()
     {
-        var ready = new BorrowedDutyEligibility(true, true, true, false, false, false, false, false, false, false, false);
+        var ready = new BorrowedDutyEligibility
+        {
+            EmployedAtDonor = true,
+            SameDistrict = true,
+            DuringWorkHours = true
+        };
         Assert.True(ready.CanJoin);
         Assert.True(ready.CanReceiveOffer);
         foreach (var busy in new[] { ready with { CarriesGoods = true }, ready with { HasReservation = true },
