@@ -29,7 +29,7 @@ internal sealed class CapturedProjections : IReadOnlyList<Projection>
         for (int i = 0; i < states.Length; i++)
         {
             var state = states[i];
-            bool remnant = state.Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover;
+            bool remnant = state.IsTreeRemnant;
             if (remnant && detached.Contains(state.EntityId)) continue;
             var body = observation.RetainedBodies[i];
             if (remnant && state.SupportsHarvestedTreeStock && body.HasCapturedStock())

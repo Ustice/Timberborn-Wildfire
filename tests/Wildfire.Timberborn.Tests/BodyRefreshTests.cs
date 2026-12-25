@@ -99,6 +99,25 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.True(world.SameReadings(current));
     }
 
+    [Fact]
+    public void ComparingOneChangedTreeDoesNotAllocatePerUnchangedOwner()
+    {
+        const int count = 4146;
+        var original = PineStand(count);
+        var refreshed = original.RefreshBodies([DisableTree(original, count / 2)])!;
+        var previous = new TimberbornOwnedRestoreObservation(original, (_, roles) =>
+            new(roles, null, false, true, .5f, false, false, false));
+        var current = new TimberbornOwnedRestoreObservation(refreshed, (_, roles) =>
+            new(roles, null, false, true, .5f, false, false, false));
+
+        Assert.Equal(MaterialLayoutChange.None, previous.CompareLayout(current, new()));
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        var change = previous.CompareLayout(current, new());
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.Equal(MaterialLayoutChange.None, change);
+        Assert.True(bytes < count * IntPtr.Size, $"One refreshed tree allocated {bytes} bytes during comparison");
+    }
+
     private static TimberbornInitialWorldCapture PineStand(int count)
     {
         var grid = new FireGrid(count, 1, 2);

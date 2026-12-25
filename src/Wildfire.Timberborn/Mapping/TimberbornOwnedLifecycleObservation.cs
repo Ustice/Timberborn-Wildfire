@@ -26,6 +26,15 @@ internal sealed class MaterialLayoutUpdates
         else if (body.Shape == TimberbornInitialBodyShape.RecoveredGoodStack) Piles++;
     }
 
+    // Keep the lookup out of the owner loop's closure. Usually only
+    // one or two bodies changed in this observation.
+    internal bool ChangesMaterial(Guid entityId)
+    {
+        foreach (var body in MaterialChanges)
+            if (body.EntityId == entityId) return true;
+        return false;
+    }
+
     internal bool RefreshBaseline { get; set; }
     internal bool Any => RefreshBaseline || MaterialChanges.Count != 0;
 

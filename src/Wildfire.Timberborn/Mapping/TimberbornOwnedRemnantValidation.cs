@@ -92,10 +92,9 @@ internal static class TimberbornOwnedRemnantValidation
     {
         var detached = new HashSet<Guid>();
         var states = observation.StateSpan;
-        for (int index = 0; index < states.Length; index++)
+        foreach (int index in observation.RemnantSlots)
         {
             var remnant = states[index];
-            if (remnant.Exclusion != TimberbornInitialCaptureExclusion.TreeLeftover) continue;
             var (ownerIndex, profile, progress) = history.RequireRetainedTree(remnant.EntityId);
             bool completedBurn = profile.Capacity > 0 && progress.DeathRequestSatisfied && progress.LeftoverRequestSatisfied &&
                 progress.DesiredPresentation == OwnedCharredPresentation.BurnedLeftover &&

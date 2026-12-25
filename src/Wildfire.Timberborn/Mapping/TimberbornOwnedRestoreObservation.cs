@@ -48,6 +48,7 @@ internal sealed class TimberbornRetainedBodyObservation
     }
     internal Guid EntityId { get; }
     internal TimberbornInitialCaptureExclusion? Exclusion { get; }
+    internal bool IsTreeRemnant => Exclusion == TimberbornInitialCaptureExclusion.TreeLeftover;
     internal bool? IsDead { get; }
     internal float? InitialGrowthProgress { get; }
     internal bool SupportsRetainedTreeMaterial { get; }
@@ -58,14 +59,13 @@ internal sealed class TimberbornRetainedBodyObservation
     internal bool SameReadings(TimberbornRetainedBodyObservation other) => SameMaterialReadings(other) && InitialGrowthProgress == other.InitialGrowthProgress;
     // A newly dead but still standing plant keeps its identity. RequireSupported
     // independently checks the new evidence, and fresh eligibility is recomputed.
-    internal bool SameLayout(TimberbornRetainedBodyObservation other, TimberbornInitialBodyShape shape) =>
-        ReferenceEquals(this, other) || SameMaterialReadings(other) ||
-        (shape is TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation or TimberbornInitialBodyShape.Tree &&
-         EntityId == other.EntityId && IsDead == false && other.IsDead == true &&
-         Exclusion is null && other.Exclusion is null &&
-         !SupportsEmptyTreeRemnant && !other.SupportsEmptyTreeRemnant &&
-         !SupportsHarvestedTreeStock && !other.SupportsHarvestedTreeStock &&
-         SameInventories(other));
+    internal bool DiedStanding(TimberbornRetainedBodyObservation other, TimberbornInitialBodyShape shape) =>
+        shape is TimberbornInitialBodyShape.Crop or TimberbornInitialBodyShape.Vegetation or TimberbornInitialBodyShape.Tree &&
+        EntityId == other.EntityId && IsDead == false && other.IsDead == true &&
+        Exclusion is null && other.Exclusion is null &&
+        !SupportsEmptyTreeRemnant && !other.SupportsEmptyTreeRemnant &&
+        !SupportsHarvestedTreeStock && !other.SupportsHarvestedTreeStock &&
+        SameInventories(other);
 
     private bool SameInventories(TimberbornRetainedBodyObservation other) =>
         ReferenceEquals(Inventories, other.Inventories) || Inventories.SequenceEqual(other.Inventories);
@@ -91,6 +91,7 @@ internal sealed class TimberbornOwnedRestoreObservation
             throw new ArgumentException("Every retained body requires exactly one state observation.");
         RetainedBodies = Array.AsReadOnly(bodies);
         _states = readings;
+        _remnantSlots = Enumerable.Range(0, readings.Length).Where(i => readings[i].IsTreeRemnant).ToArray();
         States = Array.AsReadOnly(_states);
         InventoryDeclarations = new(readings.Select(state => new TimberbornBodyInventoryDeclarations(state.EntityId, state.Inventories)));
     }
@@ -104,6 +105,9 @@ internal sealed class TimberbornOwnedRestoreObservation
         RetainedBodies = world.Bodies;
         InventoryDeclarations = world.InventoryDeclarations ?? throw new ArgumentException("Missing native inventories.");
         var states = new TimberbornRetainedBodyObservation[RetainedBodies.Count];
+        // Record leftovers during the mandatory live read. Both reuse
+        // and damage validation need their original body positions.
+        List<int>? remnants = null;
         var bodies = world.BodyRows;
         var roles = InventoryDeclarations.Rows;
         for (int i = 0; i < states.Length; i++)
@@ -114,8 +118,10 @@ internal sealed class TimberbornOwnedRestoreObservation
             if (state.EntityId != body.EntityId || !ReferenceEquals(state.Inventories, declarations.Declarations))
                 throw new InvalidOperationException("Lifecycle readings must use this body's verified declarations.");
             states[i] = state;
+            if (state.IsTreeRemnant) (remnants ??= new()).Add(i);
         }
         _states = states;
+        _remnantSlots = remnants?.ToArray() ?? Array.Empty<int>();
         States = Array.AsReadOnly(_states);
     }
 
@@ -125,6 +131,8 @@ internal sealed class TimberbornOwnedRestoreObservation
     // Both constructors own the array. Keep the collection view for retained
     // observations and read the same rows directly during settlement-wide checks.
     private readonly TimberbornRetainedBodyObservation[] _states;
+    private readonly int[] _remnantSlots;
+    internal ReadOnlySpan<int> RemnantSlots => _remnantSlots;
     internal ReadOnlySpan<TimberbornRetainedBodyObservation> StateSpan => _states;
     internal IReadOnlyList<TimberbornRetainedBodyObservation> States { get; }
     internal bool SameReadings(TimberbornOwnedRestoreObservation other) => CurrentWorld.SameReadings(other.CurrentWorld) &&
@@ -137,16 +145,10 @@ internal sealed class TimberbornOwnedRestoreObservation
     // leftover. Both captures own immutable rows in the same Guid order.
     internal bool SharesRemnants(TimberbornOwnedRestoreObservation other)
     {
-        if (_states.Length != other._states.Length) return false;
-        for (int i = 0; i < _states.Length; i++)
-        {
-            var prior = _states[i];
-            var current = other._states[i];
-            if (prior.Exclusion != TimberbornInitialCaptureExclusion.TreeLeftover &&
-                current.Exclusion != TimberbornInitialCaptureExclusion.TreeLeftover) continue;
-            if (!ReferenceEquals(prior, current) ||
+        if (_states.Length != other._states.Length || !RemnantSlots.SequenceEqual(other.RemnantSlots)) return false;
+        foreach (int i in _remnantSlots)
+            if (!ReferenceEquals(_states[i], other._states[i]) ||
                 !ReferenceEquals(RetainedBodies[i], other.RetainedBodies[i])) return false;
-        }
         return true;
     }
 
@@ -157,15 +159,7 @@ internal sealed class TimberbornOwnedRestoreObservation
         var change = CurrentWorld.CompareLayout(other.CurrentWorld, updates);
         if (change == MaterialLayoutChange.Environment) updates.RefreshBaseline = true;
         else if (change != MaterialLayoutChange.None) return change;
-        if (change == MaterialLayoutChange.None && CanCarrySupport(other))
-        {
-#if WILDFIRE_VERIFY_PROJECTION
-            other.ValidateWorld();
-            other.ValidateBodies();
-#endif
-            other._supported = true;
-            return MaterialLayoutChange.None;
-        }
+
         // Live lifecycle captures share the world's validated body list. Restore can instead
         // carry independent retained bodies, in which case their observations also have to match.
         if (!ReferenceEquals(RetainedBodies, CurrentWorld.Bodies) ||
@@ -177,13 +171,33 @@ internal sealed class TimberbornOwnedRestoreObservation
                     is not (MaterialLayoutChange.None or MaterialLayoutChange.MaterialContents))
                     return MaterialLayoutChange.Retained;
         }
-        for (int i = 0; i < States.Count; i++)
+
+        // Compare every state even on a stock-only refresh. Growth changes
+        // eligibility separately. A standing death keeps the layout but
+        // needs new evidence before the body can participate in the plan.
+        bool carrySupport = _supported && change == MaterialLayoutChange.None &&
+            CurrentWorld.SharesBodyCapture(other.CurrentWorld) &&
+            ReferenceEquals(RetainedBodies, other.RetainedBodies) &&
+            ReferenceEquals(InventoryDeclarations, other.InventoryDeclarations);
+        for (int i = 0; i < _states.Length; i++)
         {
-            var state = _states[i];
-            if (!ReferenceEquals(state, other._states[i]) && !state.SameLayout(other._states[i], RetainedBodies[i].Shape))
-                return MaterialLayoutChange.Lifecycle;
-            if (updates.Plants != 0 && state.Exclusion is not null && updates.MaterialChanges.Any(body => body.EntityId == state.EntityId))
+            var prior = _states[i];
+            var next = other._states[i];
+            if (!ReferenceEquals(prior, next) && !prior.SameMaterialReadings(next))
+            {
+                if (!prior.DiedStanding(next, RetainedBodies[i].Shape)) return MaterialLayoutChange.Lifecycle;
+                carrySupport = false;
+            }
+            if (updates.Plants != 0 && prior.Exclusion is not null && updates.ChangesMaterial(prior.EntityId))
                 return MaterialLayoutChange.Harvest;
+        }
+        if (carrySupport)
+        {
+#if WILDFIRE_VERIFY_PROJECTION
+            other.ValidateWorld();
+            other.ValidateBodies();
+#endif
+            other._supported = true;
         }
         return MaterialLayoutChange.None;
     }
@@ -203,22 +217,6 @@ internal sealed class TimberbornOwnedRestoreObservation
     // Successful support validation is a property of the immutable body and
     // lifecycle evidence. It never authorizes a new owner or a fresh yield.
     private bool _supported;
-
-    private bool CanCarrySupport(TimberbornOwnedRestoreObservation other)
-    {
-        if (!_supported || !CurrentWorld.SharesBodyCapture(other.CurrentWorld) ||
-            !ReferenceEquals(RetainedBodies, other.RetainedBodies) ||
-            !ReferenceEquals(InventoryDeclarations, other.InventoryDeclarations)) return false;
-        // Growth changes eligibility, which is always recomputed. Death or a
-        // remnant transition must be checked even if the layout can be reused.
-        for (int i = 0; i < _states.Length; i++)
-        {
-            var prior = _states[i];
-            var current = other._states[i];
-            if (!ReferenceEquals(prior, current) && !prior.SameMaterialReadings(current)) return false;
-        }
-        return true;
-    }
 
     internal void RequireSupportedCurrentWorld() => RequireSupportedCurrentWorld(null);
 
