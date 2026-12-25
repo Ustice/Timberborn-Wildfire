@@ -191,19 +191,55 @@ public sealed class FertilizerJobNativeTests
     public void LatePickupOfferAfterDeathDoesNotReadWorkComponentsOrTakeStock()
     {
         using var f = new Fixture();
-        var workplace = RuntimeHelpers.GetUninitializedObject(f.Stock.T("Timberborn.WorkSystem", "Workplace"));
         f.Stock.Give(f.Stock.Source);
-        f.Stock.Call(f.Orders, "Add", Fixture.Cell, true);
-        using var lease = (IDisposable)f.Stock.Call(f.Orders, "TryClaim", Fixture.Cell)!;
         f.Stock.Call(f.Actor, "KillCharacter");
 
         // The worker's hours and recovery components are deliberately absent.
         // Even diagnostic code must stop at the native death check.
-        var site = Activator.CreateInstance(f.Stock.Mod("FertilizerSite"));
-        Assert.Equal(false, f.Stock.Call(f.Executor, "TryLaunch", workplace, site, f.Stock.Source, lease));
+        Assert.False(f.TryAssign(f.Stock.Source));
+        f.ClaimPlot();
         Assert.Equal(1, f.Stock.Call(f.Stock.Source, "UnreservedAmountInStock", "FertileAsh"));
         Assert.Equal(0, f.Stock.Quantity(f.Stock.Inventory));
         Assert.Empty(f.Walk.Trace);
+    }
+
+    [Fact]
+    public void MissingSourceCannotTurnANewOrderIntoARestoredDelivery()
+    {
+        using var f = new Fixture();
+        f.Stock.Give(f.Stock.Inventory);
+        Assert.False(f.TryAssign(source: null));
+        Assert.Equal(1, f.Stock.Quantity(f.Stock.Inventory));
+        Assert.Equal(0, f.CurrentPhase);
+        f.ClaimPlot();
+    }
+
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(3, true)]
+    public void FailedFieldReadDuringResumeFreesPlotAndKeepsCarriedDose(int phase, bool throws)
+    {
+        using var f = new Fixture();
+        var field = new NativeAshGrowthReadinessTests.Fixture();
+        f.Set(f.Executor, "_field", field.New("FireSafety.FireSafetyField", field.Runtime, null, null, null));
+        f.Set(f.Executor, "_restored", true);
+        f.Phase(phase);
+        f.Stock.Give(f.Stock.Inventory);
+        field.OnTransport = () =>
+        {
+            Assert.Null(f.Stock.Call(f.Orders, "TryClaim", Fixture.Cell));
+            if (throws) throw new IOException("Field read interrupted.");
+            field.Revise(); // The observation no longer describes this revision.
+        };
+
+        if (throws)
+            Assert.IsType<IOException>(Assert.Throws<TargetInvocationException>(() => f.TryAssign(source: null)).InnerException);
+        else Assert.False(f.TryAssign(source: null));
+        Assert.Equal(1, field.Reads);
+        Assert.Equal(1, f.Stock.Quantity(f.Stock.Inventory));
+        Assert.Equal(0, f.Stock.Consumption);
+        Assert.Empty(f.Walk.Trace);
+        f.ClaimPlot();
     }
 
     [Fact]
@@ -272,6 +308,17 @@ public sealed class FertilizerJobNativeTests
             var saver = NativePersistenceProxy.Create(Stock.T("Timberborn.WorldPersistence", "IEntitySaver"), (_, _) => record);
             Stock.Call(Executor, "Save", saver);
             return cell ?? throw new InvalidOperationException("Missing order cell.");
+        }
+
+        internal bool TryAssign(object? source)
+        {
+            var workplace = RuntimeHelpers.GetUninitializedObject(Stock.T("Timberborn.WorkSystem", "Workplace"));
+            var plant = RuntimeHelpers.GetUninitializedObject(Stock.T("Timberborn.BlockSystem", "BlockObject"));
+            var site = Activator.CreateInstance(Stock.Mod("FertilizerSite"), Flags, null, [Cell, plant], null);
+            Stock.Call(Orders, "Add", Cell, true);
+            var lease = Stock.Call(Orders, "TryClaim", Cell);
+            Assert.NotNull(lease);
+            return (bool)Stock.Call(Executor, "TryAssign", workplace, site, lease, source)!;
         }
 
         internal object AssignPlot(bool sowing = false, bool maintain = true)

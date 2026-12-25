@@ -143,17 +143,12 @@ public sealed partial class FertilizerDesignationWorkplaceBehavior : WorkplaceBe
 
     private bool Launch(FertilizerExecutor executor, FertilizerSite site)
     {
+        // Each attempt needs its own claim, even on the same plot.
         foreach (var source in _sources)
         {
             var lease = Orders.TryClaim(site.Cell);
             if (lease is null) return false;
-            bool launched = false;
-            try
-            {
-                launched = executor.TryLaunch(_workplace, site, source, lease);
-                if (launched) return true;
-            }
-            finally { if (!launched) lease.Dispose(); }
+            if (executor.TryAssign(_workplace, site, lease, source)) return true;
         }
         return false;
     }
@@ -177,12 +172,8 @@ public sealed partial class FertilizerDesignationWorkplaceBehavior : WorkplaceBe
             Orders.ResumeCell(savedCell) is not int cell || (uint)cell >= grid.CellCount ||
             !_runtime.CanAcceptFertileAsh(cell, Orders.Limit(cell))) return false;
 
-        if (RestoredSite(grid, cell, savedCell) is not { } site) return false;
-        var lease = Orders.TryClaim(site.Cell);
-        if (lease is null) return false;
-        bool accepted = false;
-        try { return accepted = executor.ResumeCarried(_workplace, site, lease); }
-        finally { if (!accepted) lease.Dispose(); }
+        return RestoredSite(grid, cell, savedCell) is { } site && Orders.TryClaim(site.Cell) is { } lease &&
+            executor.TryAssign(_workplace, site, lease, source: null);
     }
 
     private FertilizerSite? RestoredSite(FireGrid grid, int cell, int? savedCell)

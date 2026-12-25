@@ -113,8 +113,30 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
 
     internal bool Planting => _target?.Sowing is not null;
 
-    internal bool TryLaunch(Workplace employer, FertilizerSite site, Inventory source, FertilizerOrders.Lease order)
+    // The executor owns the claim from here. A refusal or exception must
+    // free the plot before the workplace tries another source.
+    internal bool TryAssign(Workplace employer, FertilizerSite site, FertilizerOrders.Lease order, Inventory? source)
     {
+        bool accepted = false;
+        try
+        {
+            if (!TryChoosePickup(employer, site, source, out var pickup) ||
+                !_field.TryObserve(out var observation) ||
+                !FertilizerJobTarget.TryCreate(employer, site, order, observation, _indices, _columns, out var target))
+                return false;
+
+            accepted = pickup is null ? StartCarried(target) : StartPickup(target, pickup);
+            return accepted;
+        }
+        finally { if (!accepted) order.Dispose(); }
+    }
+
+    private bool TryChoosePickup(Workplace employer, FertilizerSite site, Inventory? source, out Inventory? pickup)
+    {
+        pickup = null;
+        // Only ResumeDelivery can arrive without a new source. It already
+        // checked the loaded satchel and the worker still owns this job.
+        if (source is null) return _restored && Phase is (FertilizerJobPhase.Approaching or FertilizerJobPhase.Ready);
         if (Phase != FertilizerJobPhase.Idle || !Eligible || !_field.Ready || _resources.IsIndeterminate) return false;
         bool carried = ReferenceEquals(source, _satchel.Inventory);
         if (!carried && !_satchel.Inventory.IsEmpty) return false;
@@ -122,13 +144,21 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
             !ReferenceEquals(_worker.Workplace, employer)) return false;
 
         // A spare dose can treat an existing plant. Only a restored order can reclaim a seedbed.
-        if (carried)
-            return site.Plant is not null && _satchel.AvailableForOrder && ResumeCarried(employer, site, order);
+        if (carried) return site.Plant is not null && _satchel.AvailableForOrder;
+        pickup = source;
+        return true;
+    }
 
-        if (!_field.TryObserve(out var observation) ||
-            !FertilizerJobTarget.TryCreate(employer, site, order, observation, _indices, _columns, out var target))
-            return false;
-        return StartPickup(target, source);
+    private bool StartCarried(FertilizerJobTarget target)
+    {
+        _target = target;
+        if (!CurrentJob || !NoReservations || !_satchel.AvailableForOrder) return AbandonOffer();
+        target.Sowing?.Reserve();
+        _source = null;
+        _elapsedHours = 0;
+        LastOutcome = null;
+        ScheduleApproach();
+        return true;
     }
 
     private bool StartPickup(FertilizerJobTarget target, Inventory source)
@@ -185,7 +215,6 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
 
     private bool AbandonOffer()
     {
-        _target?.Order.Dispose();
         _target = null;
         _source = null;
         return false;
@@ -205,21 +234,6 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool At(Vector3 point) => _navigation.InStoppingProximity(_navigator.CurrentAccessOrPosition(), point);
     private bool AtTarget(FertilizerJobTarget target) => target.TreeApproach is { } native
         ? _walk.HasArrivedAt(native) : At(target.Standing);
-
-    internal bool ResumeCarried(Workplace employer, FertilizerSite site, FertilizerOrders.Lease order)
-    {
-        if (!_field.TryObserve(out var observation) ||
-            !FertilizerJobTarget.TryCreate(employer, site, order, observation, _indices, _columns, out var target))
-            return false;
-        _target = target;
-        if (!CurrentJob || !NoReservations || !_satchel.AvailableForOrder) return AbandonOffer();
-        target.Sowing?.Reserve();
-        _source = null;
-        _elapsedHours = 0;
-        LastOutcome = null;
-        ScheduleApproach();
-        return true;
-    }
 
     // Native planting reservations expire at save/load. Hold the empty plot
     // before another farmer gets a turn, without moving or spending any ash.
