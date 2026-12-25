@@ -66,6 +66,43 @@ public sealed class FertilizerWorkplaceOrderTests
     }
 
     [Fact]
+    public void OnlyTheOfferedSeedbedCanTakeAshAndOnlyUntilItsFirstDose()
+    {
+        using var f = new NativeFertilizerSatchelFixture();
+        var mod = f.Resources.GetType().Assembly;
+        var routine = Planter(mod, out var marks);
+        var runtime = RuntimeHelpers.GetUninitializedObject(mod.GetType("Wildfire.Timberborn.Runtime.TimberbornFireRuntime")!);
+        var ash = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.TimberbornAshFieldService")!,
+            new object?[1])!;
+        NativeFertilizerSatchelFixture.Set(runtime, "_ashFieldService", ash);
+        NativeFertilizerSatchelFixture.Set(routine, "_runtime", runtime);
+        var finder = RuntimeHelpers.GetUninitializedObject(mod.GetType("Wildfire.Timberborn.Compatibility.NativePlanting")!);
+        var grid = new FireGrid(2, 1, 2);
+        var spotType = f.T("Timberborn.Planting", "PlantingSpot");
+        var tileType = spotType.GetProperty("Coordinates")!.PropertyType;
+        object? Offer(int x, int z)
+        {
+            var tile = Activator.CreateInstance(tileType, x, 0, z);
+            var spot = Activator.CreateInstance(spotType, tile, "Carrot", null);
+            return f.Call(routine, "PairWithPlanting", finder, spot, grid);
+        }
+
+        int terrace = grid.ToIndex(0, 0, 1);
+        f.Call(marks, "AddFertilizeDesignation", terrace);
+        Assert.Null(Offer(0, 0)); // Directly under the same mark.
+        Assert.Null(Offer(1, 1));
+        Assert.Null(Offer(2, 0)); // A linear index alone would alias the terrace.
+        var site = Offer(0, 1);
+        Assert.NotNull(site);
+        Assert.Equal(terrace, f.Get(site, "Cell"));
+        Assert.NotNull(f.Get(site, "Sowing"));
+        Assert.Null(f.Get(site, "Plant"));
+        f.Call(ash, "RecordApplication", terrace);
+        Assert.Null(Offer(0, 1));
+        Assert.Equal(true, f.Call(marks, "HasFertilizeDesignation", terrace));
+    }
+
+    [Fact]
     public void NativeNavigationAndReconstructionInvalidateThePlantersOutline()
     {
         using var f = new NativeFertilizerSatchelFixture();

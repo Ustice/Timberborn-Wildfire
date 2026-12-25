@@ -70,47 +70,45 @@ public sealed partial class FertilizerDesignationWorkplaceBehavior : WorkplaceBe
             ReportWait("no_executor");
             return Decision.ReleaseNow();
         }
-        var satchel = agent.GetComponent<FertilizerSatchel>();
-
-        // If the game picked a seedbed, either accompany that job or yield it.
-        // A visit to a different plant must never displace ordinary sowing.
-        FertilizerSite? sowing = null;
-        if (!satchel.Loaded && _finder?.Next(agent.Transform.position) is { } spot)
-        {
-            sowing = PairWithPlanting(_finder, spot, grid);
-            if (sowing is null) return Decision.ReleaseNow();
-        }
-
-        var plots = sowing is null ? LocalPlots(grid) : Array.Empty<int>();
-        if (sowing is null && plots.Count == 0)
-        {
-            ReportWait("no_eligible_trip");
-            return Decision.ReleaseNow();
-        }
 
         try
         {
-            FertilizerStorage.CollectSources(satchel, district, _sources);
-            if (_sources.Count == 0)
-            {
-                ReportWait(satchel.Loaded ? "satchel_unavailable" : "no_source_stock");
-                return Decision.ReleaseNow();
-            }
-
-            bool launched = sowing is { } seedbed
-                ? Launch(executor, seedbed)
-                : VisitGrowingPlant(executor, grid, plots);
-            if (!launched)
-            {
-                ReportWait("no_eligible_trip");
-                return Decision.ReleaseNow();
-            }
+            if (!TryStartDelivery(agent, executor, grid, district)) return Decision.ReleaseNow();
         }
         finally { _sources.Clear(); }
 
         ReportWait(null);
         _nextSearchDay = 0;
         return agent.GetComponent<FertilizerBehavior>().Own(executor);
+    }
+
+    private bool TryStartDelivery(BehaviorAgent agent, FertilizerExecutor executor, FireGrid grid, DistrictCenter district)
+    {
+        var satchel = agent.GetComponent<FertilizerSatchel>();
+        if (!satchel.Loaded && _finder?.Next(agent.Transform.position) is { } spot)
+        {
+            // Timberborn chose a seedbed. Either accompany that job or yield
+            // to planting, even if a different plant could use the ash.
+            if (PairWithPlanting(_finder, spot, grid) is not { } seedbed) return false;
+            if (!TryCollectSources(satchel, district)) return false;
+            if (Launch(executor, seedbed)) return true;
+        }
+        else if (LocalPlots(grid) is { Count: > 0 } plots)
+        {
+            if (!TryCollectSources(satchel, district)) return false;
+            if (VisitGrowingPlant(executor, grid, plots)) return true;
+        }
+
+        ReportWait("no_eligible_trip");
+        return false;
+    }
+
+    private bool TryCollectSources(FertilizerSatchel satchel, DistrictCenter district)
+    {
+        FertilizerStorage.CollectSources(satchel, district, _sources);
+        if (_sources.Count != 0) return true;
+        ReportWait(satchel.Loaded ? "satchel_unavailable" : "no_source_stock");
+        return false;
     }
 
     private FertilizerSite? PairWithPlanting(NativePlanting finder, PlantingSpot spot, FireGrid grid)
