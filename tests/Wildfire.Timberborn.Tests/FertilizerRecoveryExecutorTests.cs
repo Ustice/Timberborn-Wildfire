@@ -95,8 +95,7 @@ public sealed class FertilizerRecoveryExecutorTests
     [Fact]
     public void IdleTickNeverTouchesNativeMovementOrRequiresActorComponents()
     {
-        using var f = new Fixture();
-        f.Set(f.Executor, "<Active>k__BackingField", false);
+        using var f = new Fixture(active: false);
         Assert.Equal("Success", f.Tick());
         Assert.Empty(f.Walk.Trace);
     }
@@ -106,20 +105,9 @@ public sealed class FertilizerRecoveryExecutorTests
     [InlineData(true)]
     public void LoadReadsOnlyOneActiveReturnPhaseAndDoesNotTouchMovementOrStock(bool active)
     {
-        using var f = new Fixture();
+        using var f = new Fixture(active: false);
         f.Stock.Give(f.Stock.Inventory);
-        object Key(string name) => f.Executor.GetType().GetField(name, StaticFlags)!.GetValue(null)!;
-        object activeKey = Key("ActiveKey"), hoursKey = Key("HoursKey");
-        var loader = NativePersistenceProxy.Create(f.Stock.T("Timberborn.Persistence", "IObjectLoader"), (method, args) =>
-        {
-            if (method.Name == "Has") return false;
-            if (method.Name != "Get") throw new NotSupportedException(method.Name);
-            if (Equals(args[0], activeKey)) return active;
-            if (Equals(args[0], hoursKey)) return .25f;
-            throw new NotSupportedException("Unexpected persisted application state.");
-        });
-        var entity = NativePersistenceProxy.Create(f.Stock.T("Timberborn.WorldPersistence", "IEntityLoader"), (_, _) => loader);
-        f.Stock.Call(f.Executor, "Load", entity);
+        f.Load(active);
         Assert.Equal(active, f.Active);
         Assert.Empty(f.Walk.Trace);
         Assert.Equal(1, f.Stock.Quantity(f.Stock.Inventory));
@@ -129,8 +117,7 @@ public sealed class FertilizerRecoveryExecutorTests
     [Fact]
     public void DeclinedTripBacksOffOnNativeClockAndCannotBusyRetryOrResumeOldApplication()
     {
-        using var f = new Fixture(); f.Critical(); f.Stock.Give(f.Stock.Inventory);
-        f.Set(f.Executor, "<Active>k__BackingField", false);
+        using var f = new Fixture(active: false); f.Critical(); f.Stock.Give(f.Stock.Inventory);
         f.Set(f.Root, "_satchel", f.Stock.Satchel); f.Set(f.Root, "_executor", f.Executor);
         Assert.True(f.Stock.Get(f.Stock.Call(f.Root, "Decide", new object?[] { null })!, "ShouldReleaseNow") is true);
         Assert.Empty(f.Walk.Trace);
@@ -173,17 +160,27 @@ public sealed class FertilizerRecoveryExecutorTests
         Assert.Empty(Candidates());
     }
 
-    [Fact]
-    public void NativeEntitySaverRoundTripsActiveReturnWithoutEmployerOrApplicationTarget()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativeEntitySaverRoundTripsReturnBeforeAndAfterInterruption(bool interrupt)
     {
         using var f = new Fixture();
-        f.Set(f.Executor, "_hours", .25f);
+        f.Stock.Give(f.Stock.Inventory);
+        if (interrupt)
+        {
+            f.Reserve();
+            f.Critical();
+            Assert.Equal("Success", f.Tick());
+            f.Walk.Trace.Clear();
+        }
         var serialized = Activator.CreateInstance(f.Stock.T("Timberborn.WorldSerialization", "SerializedEntity"), Guid.NewGuid(), "Fixture.Adult")!;
         f.Stock.Call(f.Executor, "Save", Activator.CreateInstance(f.Stock.T("Timberborn.WorldPersistence", "EntitySaver"), serialized));
         var restored = Activator.CreateInstance(f.Executor.GetType(), f.Stock.Resources, null, null, null)!;
         f.Set(restored, "_walk", f.Walk.Helper);
         f.Stock.Call(restored, "Load", Activator.CreateInstance(f.Stock.T("Timberborn.WorldPersistence", "EntityLoader"), serialized));
-        Assert.True(f.Stock.Get(restored, "Active") is true);
+        Assert.Equal(!interrupt, f.Stock.Get(restored, "Active"));
+        Assert.Equal(1, f.Stock.Quantity(f.Stock.Inventory));
         Assert.Equal(.25f, restored.GetType().GetField("_hours", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(restored));
         Assert.Empty(f.Walk.Trace); // Missing obsolete destination is settled on first owned Tick, not Load.
     }
@@ -215,18 +212,34 @@ public sealed class FertilizerRecoveryExecutorTests
         internal readonly object Executor, Mortal;
         internal object Root => _roots.Recovery;
         internal object Manager => _roots.Manager;
-        internal Fixture()
+        internal Fixture(bool active = true)
         {
             _roots = new(() => Day);
             _roots.PostInitialize();
             Executor = Activator.CreateInstance(Stock.Mod("FertilizerRecoveryExecutor"), Stock.Resources, null, null, null)!;
             Set(Executor, "_root", _roots.Recovery); Set(Executor, "_walk", Walk.Helper);
             Set(Executor, "_manager", _roots.Manager); Set(Executor, "_satchel", Stock.Satchel);
-            Set(Executor, "_reserver", Stock.Reserver); Set(Executor, "<Active>k__BackingField", true);
+            Set(Executor, "_reserver", Stock.Reserver);
             Set(_roots.Manager, "_runningExecutor", Executor);
             var actor = Stock.ModelActorAwake();
             Mortal = RuntimeHelpers.GetUninitializedObject(Stock.T("Timberborn.MortalSystem", "Mortal"));
             Set(Mortal, "_character", actor); Set(Executor, "_mortal", Mortal);
+            if (active) Load(true);
+        }
+        internal void Load(bool active)
+        {
+            object Key(string name) => Executor.GetType().GetField(name, StaticFlags)!.GetValue(null)!;
+            object activeKey = Key("ActiveKey"), hoursKey = Key("HoursKey");
+            var loader = NativePersistenceProxy.Create(Stock.T("Timberborn.Persistence", "IObjectLoader"), (method, args) =>
+            {
+                if (method.Name == "Has") return false;
+                if (method.Name != "Get") throw new NotSupportedException(method.Name);
+                if (Equals(args[0], activeKey)) return active;
+                if (Equals(args[0], hoursKey)) return .25f;
+                throw new NotSupportedException("Unexpected persisted application state.");
+            });
+            var entity = NativePersistenceProxy.Create(Stock.T("Timberborn.WorldPersistence", "IEntityLoader"), (_, _) => loader);
+            Stock.Call(Executor, "Load", entity);
         }
         internal void Reserve()
         {

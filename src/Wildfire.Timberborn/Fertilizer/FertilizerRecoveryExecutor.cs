@@ -41,8 +41,12 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
     private Inventory? _destination;
     private Vector3 _point;
     private float _hours;
-    private bool _restored;
-    public bool Active { get; private set; }
+
+    // Only a restored booking needs a new route. Closing the warehouse
+    // before the first tick must never force the next walk to replan.
+    private enum Phase { Idle, Restored, Walking }
+    private Phase _phase;
+    public bool Active => _phase != Phase.Idle;
 
     public FertilizerRecoveryExecutor(NativeResourceCoordinator resources, FireSafetyField field,
         INavigationService navigation, ReferenceSerializer references)
@@ -106,18 +110,21 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
 
     private bool TryReserveReturn(DistrictCenter district, DistrictInventoryRegistry registry, Inventory inventory, Vector3 access)
     {
-        _destination = inventory;
-        _point = access;
         _resources.TransferInventory(() =>
         {
             if (!EligibleIn(district) || !Usable(inventory, registry) || !NoReservations ||
                 !inventory.HasUnreservedCapacity(FertilizerSatchelStock.Unit)) return;
 
             _reserver.ReserveCapacity(inventory, FertilizerSatchelStock.Unit);
-            if (Eligible && ValidDestination()) Active = true;
-            else ReleaseOwnedReservation();
+            if (!Eligible || !ValidDestination(inventory))
+            {
+                ReleaseOwnedReservation(inventory);
+                return;
+            }
+            _destination = inventory;
+            _point = access;
+            _phase = Phase.Walking;
         });
-        if (!Active) _destination = null;
         return Active;
     }
 
@@ -142,15 +149,15 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
         registry.ActiveInventoriesWithCapacity(FertilizerSatchelStock.GoodId).Contains(inventory) &&
         FertilizerStorage.ValidAndOpen(inventory);
 
-    private bool ValidDestination()
+    private bool ValidDestination(Inventory destination)
     {
-        if (!_citizen.HasAssignedDistrict || _destination is null || !_destination || !_destination.Enabled ||
-            !FertilizerSatchel.ExactCapacityReservation(_destination, _reserver)) return false;
+        if (!_citizen.HasAssignedDistrict || !destination || !destination.Enabled ||
+            !FertilizerSatchel.ExactCapacityReservation(destination, _reserver)) return false;
         // A fully reserved one-unit destination may leave the active-capacity set. Membership
         // was checked before reservation; now exact district ownership plus native validity wins.
-        var district = _destination.GetComponent<DistrictBuilding>();
+        var district = destination.GetComponent<DistrictBuilding>();
         return district is not null && ReferenceEquals(district.District, _citizen.AssignedDistrict) &&
-            FertilizerStorage.ValidAndOpen(_destination);
+            FertilizerStorage.ValidAndOpen(destination);
     }
 
     public ExecutorStatus Tick(float hours)
@@ -160,51 +167,73 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
             throw new InvalidOperationException("Fertilizer recovery does not own native movement.");
         if (Dying) return Finish(dying: true);
         if (_resources.IsIndeterminate) { _walk.RejectRoute(); return ExecutorStatus.Running; }
-        if (!Eligible || !ValidDestination()) return Finish();
+        var destination = _destination;
+        if (!Eligible || destination is null || !ValidDestination(destination)) return Finish();
         if (float.IsNaN(hours) || float.IsInfinity(hours) || hours < 0) throw new ArgumentOutOfRangeException(nameof(hours));
         _hours += hours;
         if (_hours > 1) return Finish();
-        if (_restored)
+        if (_phase == Phase.Restored)
         {
-            _restored = false; _walk.Stop();
-            _resources.TransferInventory(ReleaseOwnedReservation);
-            Active = false;
+            _walk.Stop();
+            _resources.TransferInventory(ReleaseForReplan);
             return PlanReturn() ? ExecutorStatus.Running : Finish();
         }
+        return TickWalk(destination, hours);
+    }
+
+    private ExecutorStatus TickWalk(Inventory destination, float hours)
+    {
         if (!_walk.RefreshIfNeeded()) return Finish();
         var status = _walk.Tick(hours);
         if (status == ExecutorStatus.Running) return status;
-        if (status == ExecutorStatus.Failure || !At(_point) || !FertilizerStorage.Entrances(_destination!).Any(At) ||
+        if (status == ExecutorStatus.Failure || !At(_point) || !FertilizerStorage.Entrances(destination).Any(At) ||
             !_field.SafePosition(_navigator.CurrentAccessOrPosition())) return Finish();
         _walk.Stop();
-        _satchel.TryReturn(_destination!, _reserver, () => { Active = false; _destination = null; });
+        _satchel.TryReturn(destination, _reserver, ClearBooking);
         return Finish(); // A released reservation with false receipt yields, preserving existing stock.
     }
+
     private bool At(Vector3 point) => _navigation.InStoppingProximity(_navigator.CurrentAccessOrPosition(), point);
-    private void ReleaseOwnedReservation()
+
+    private void ReleaseOwnedReservation(Inventory? destination)
     {
-        if (FertilizerSatchel.MatchesDose(_destination, _reserver.CapacityReservation))
+        if (FertilizerSatchel.MatchesDose(destination, _reserver.CapacityReservation))
             _reserver.UnreserveCapacity();
     }
+
+    private void ReleaseForReplan()
+    {
+        ReleaseOwnedReservation(_destination);
+        ClearBooking();
+    }
+
+    private void ClearBooking()
+    {
+        _phase = Phase.Idle;
+        _destination = null;
+    }
+
     private ExecutorStatus Finish(bool dying = false)
     {
         try
         {
             _walk.Stop();
-            if (!_resources.IsIndeterminate) _resources.TransferInventory(() => { ReleaseOwnedReservation(); ClearReturn(); });
+            if (!_resources.IsIndeterminate)
+                _resources.TransferInventory(() => { ReleaseOwnedReservation(_destination); ClearReturn(); });
             else if (dying) ClearReturn();
         }
-        catch when (dying) { _resources.InvalidateAfterLifecycleFailure(); ClearReturn(); }
+        catch when (dying)
+        {
+            _resources.InvalidateAfterLifecycleFailure();
+            ClearReturn();
+        }
         if (!dying && !_resources.IsIndeterminate) _walk.ReleasePause();
         return dying ? ExecutorStatus.Failure : ExecutorStatus.Success;
     }
 
     private void ClearReturn()
     {
-        Active = false;
-        _destination = null;
-        // The saved destination can close before the first tick gets to replan.
-        _restored = false;
+        ClearBooking();
         _root.Defer();
     }
 
@@ -223,10 +252,10 @@ public sealed class FertilizerRecoveryExecutor : BaseComponent, IExecutor, IAwak
     public void Load(IEntityLoader loader)
     {
         var state = loader.GetComponent(Key);
-        Active = state.Get(ActiveKey); _hours = state.Get(HoursKey);
+        _phase = state.Get(ActiveKey) ? Phase.Restored : Phase.Idle;
+        _hours = state.Get(HoursKey);
         if (float.IsNaN(_hours) || float.IsInfinity(_hours) || _hours < 0) throw new InvalidOperationException("Invalid recovery duration.");
         _destination = null;
         if (state.Has(DestinationKey)) state.GetObsoletable(DestinationKey, _references.Of<Inventory>(), out _destination);
-        _restored = Active; // No movement, inventory writes or application intent during Load.
     }
 }
