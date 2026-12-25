@@ -1,14 +1,13 @@
 """Check planting priority with a mix of bare seedbeds and growing crops."""
-import json
 import re
 import sys
-import zipfile
 from pathlib import Path
 
 from ash_balance import stock, total_ash
 from check import Reading, check_archive, check_player, digest, observed_steps, require
 from crop import SATCHEL, UNIT
-from deck import at, world
+from deck import at
+from rebuild import read_save, world
 
 CONTROL = 270788
 MARKED = {270789, 270917, 271429}
@@ -17,6 +16,7 @@ JOB = "Wildfire.FertilizerJob"
 CANCELLED = -1
 REPAINTED = 271429
 SPARE_BED = 270789
+WORKED_SOIL = 7
 
 
 def check_receipts(log):
@@ -84,7 +84,8 @@ def carrier(entities, *, cancelled=False):
     require(len(workers) == 1, "Expected the first delivery in flight")
     key, worker = workers[0]
     manager = worker["BehaviorManager"]
-    require(manager["RunningExecutorId"] == "FertilizerExecutor" and manager["ReturnToBehavior"] and
+    require(manager.get("RunningBehavior") == key + ":FertilizerBehavior" and
+            manager.get("RunningExecutorId") == "FertilizerExecutor" and manager.get("ReturnToBehavior") is True and
             worker[SATCHEL]["Storage"]["Goods"] == [UNIT],
             "Missing planting job, target or dose")
     cell = worker[JOB]["OrderCell"]
@@ -92,13 +93,51 @@ def carrier(entities, *, cancelled=False):
     return key, worker[JOB]
 
 
-def checkpoint(path, marks, finished=False):
-    with zipfile.ZipFile(path) as archive:
-        orders = json.loads(archive.read("world.json"))["Singletons"]["WildfireFertilizeDesignations"]
-    require(set(map(int, orders["Maintained"].split(","))) == marks, f"Field marks changed at {path.name}")
-    entities = world(path)[1]
+def check_plans(state, marks):
+    orders = state["WildfireFertilizeDesignations"]
+    require(sorted(map(int, orders["Maintained"].split(","))) == sorted(marks) and
+            not orders["CropDesignations"] and not orders["ForestryDesignations"], "Field marks changed")
+    # Maintaining a dose and designating a planting area are independent orders.
+    plots = {(p["X"], p["Y"], p["Z"]) for p in state["PlantingService"]["PlantingMap"].get("Kohlrabi", [])}
+    require(all((cell % 128, cell // 128 % 128, 16) in plots for cell in BEDS), "Missing native seedbed")
+
+
+def dose_windows(start, history):
+    # SowingWatch reads all four plots together and prints only changes.
+    # Any observed frame before a plot's first dose saw it empty.
+    samples = {tick for rows in history.values() for tick, _, _ in rows}
+    windows = {}
+    for cell in MARKED:
+        first = next(tick for tick, _, dose in history[cell] if dose)
+        previous = max(tick for tick in samples if tick < first)
+        windows[cell] = start + previous, start + first
+    return windows
+
+
+def check_soil(snapshot, tick, windows):
+    # Loose ash gives the same growth bonus but is available to a gatherer.
+    pending = windows.copy()
+    for line in snapshot.splitlines():
+        if not line.startswith("ASH\t"):
+            continue
+        cell, quality, units, source, created, updated, _, first_day, last_day = map(int, line.split("\t")[1:])
+        if cell not in BEDS:
+            continue
+        require(cell in pending, f"Unexpected or duplicate dose at {cell}")
+        before, observed = pending.pop(cell)
+        require((quality, units, source) == (1, 1, WORKED_SOIL), f"Expected one clean worked dose at {cell}")
+        require(before < created <= observed, f"Application time disagrees with observations at {cell}")
+        require(updated == tick and first_day == last_day == 221, f"Stale dose or wrong decay day at {cell}")
+    require(not pending, "Missing worked dose in saved soil")
+
+
+def checkpoint(path, marks, *, windows=None):
+    state, entities = read_save(path)
+    check_plans(state, marks)
     reading = Reading(path, 128)
     require(total_ash(reading, stock(entities)) == 41, f"Ash balance changed at {path.name}")
+    finished = windows is not None
+    check_soil(state["WildfireRuntime"]["Snapshot"], reading.tick, windows or {})
     for cell in BEDS:
         require((reading.air[cell] >> 9 & 63) == int(finished and cell in MARKED), f"Wrong dose at {cell}")
         if finished:
@@ -118,11 +157,11 @@ def check_repaint(folder, marks, start, saved, marked):
             "Farmer kept the cancelled job or lost its dose")
     behavior = farmer["BehaviorManager"]["RunningBehavior"]
     if cancelled:
-        require(behavior.endswith(":PlantBehavior") and
+        require(behavior == key + ":PlantBehavior" and
                 farmer["Planter"]["PlantingCoordinates"] == {"X": 69, "Y": 67, "Z": 16},
                 "Farmer did not resume planting another bed with the spare dose")
     else:
-        require(behavior.endswith(":YieldRemoverBehavior"), "Farmer did not resume harvesting with the spare dose")
+        require(behavior == key + ":YieldRemoverBehavior", "Farmer did not resume harvesting with the spare dose")
 
 
 def audit(folder, source):
@@ -153,13 +192,15 @@ def audit(folder, source):
         carried, workers = checkpoint(folder / "sowing.timber", marks)
         require(carried > start, "Expected a new delivery")
         saved = carrier(workers)
-    end, final = checkpoint(folder / "end.timber", marks, finished=True)
+    history = changes(log, saved[1]["OrderCell"], repaint)
+    end, final = checkpoint(folder / "end.timber", marks, windows=dose_windows(start, history))
+    require(all(start + rows[-1][0] <= end for rows in history.values()), "Planting observation after final save")
     if repaint or cancelled:
         require(all(owner != saved[0] for owner, *_ in stock(final)),
                 "Original farmer still has the spare dose")
     ticks = [tick for _, tick in observed_steps(folder, log)]
     require(end >= start + 60 and ticks == list(range(start + 1, end + 1)), "Dispatch gap or short trial")
-    for cell, rows in sorted(changes(log, saved[1]["OrderCell"], repaint).items()):
+    for cell, rows in sorted(history.items()):
         print(mode, cell, [(start + step, planted, dose) for step, planted, dose in rows[1:]])
     print("Four plots planted, three treated, 41 ash conserved.")
 

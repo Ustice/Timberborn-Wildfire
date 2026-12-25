@@ -1,6 +1,43 @@
 import unittest
 
-from sowing import JOB, SATCHEL, UNIT, carrier, changes
+from sowing import (BEDS, CONTROL, JOB, MARKED, SATCHEL, UNIT, carrier, changes,
+                    check_plans, check_soil, dose_windows)
+
+
+class SowingSaveTest(unittest.TestCase):
+    def test_fertilizer_orders_do_not_replace_the_native_planting_area(self):
+        beds = [dict(X=i % 128, Y=i // 128 % 128, Z=16) for i in sorted(BEDS)]
+        orders = dict(Maintained="270789,270917,271429", CropDesignations="", ForestryDesignations="")
+        state = dict(PlantingService=dict(PlantingMap=dict(Kohlrabi=beds)), WildfireFertilizeDesignations=orders)
+        check_plans(state, MARKED)
+        for change in (dict(Maintained=orders["Maintained"] + ",270789"), dict(CropDesignations="270789")):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "marks"):
+                check_plans(dict(state, WildfireFertilizeDesignations=orders | change), MARKED)
+        beds[-1]["Z"] += 1
+        with self.assertRaisesRegex(ValueError, "seedbed"):
+            check_plans(state, MARKED)
+
+    def test_a_dose_can_settle_between_frames_but_must_stay_bound_in_the_save(self):
+        history = {cell: [(0, False, 0), (10, True, 1)] for cell in MARKED}
+        history[CONTROL] = [(0, False, 0), (7, True, 0)]
+        windows = dose_windows(100, history)
+        rows = [f"ASH\t{cell}\t1\t1\t7\t109\t160\t2\t221\t221" for cell in sorted(MARKED)]
+        snapshot = "\n".join(rows)
+        check_soil(snapshot, 160, windows)
+        check_soil("", 100, {})
+        faults = {
+            "missing dose": "\n".join(rows[1:]),
+            "duplicate": snapshot + "\n" + rows[0],
+            "treated control": snapshot + "\n" + rows[0].replace("270789", str(CONTROL)),
+            "loose ash": snapshot.replace("\t7\t", "\t0\t"),
+            "empty on that step": snapshot.replace("109", "107"),
+            "after observation": snapshot.replace("109", "111"),
+            "stale reading": snapshot.replace("160", "159"),
+            "aged too soon": snapshot.replace("221", "220"),
+        }
+        for fault, changed in faults.items():
+            with self.subTest(fault=fault), self.assertRaises(ValueError):
+                check_soil(changed, 160, windows)
 
 
 class SowingHistoryTest(unittest.TestCase):
@@ -9,7 +46,8 @@ class SowingHistoryTest(unittest.TestCase):
         worker = {
             JOB: job,
             SATCHEL: {"Storage": {"Goods": [UNIT]}},
-            "BehaviorManager": {"RunningExecutorId": "FertilizerExecutor", "ReturnToBehavior": True},
+            "BehaviorManager": {"RunningBehavior": "farmer:FertilizerBehavior",
+                                "RunningExecutorId": "FertilizerExecutor", "ReturnToBehavior": True},
         }
         rows = {"farmer": {"Components": worker}}
         carrier(rows)
@@ -19,6 +57,9 @@ class SowingHistoryTest(unittest.TestCase):
         carrier(rows, cancelled=True)
         with self.assertRaises(ValueError):
             carrier(rows)
+        worker["BehaviorManager"]["RunningBehavior"] = "other:FertilizerBehavior"
+        with self.assertRaisesRegex(ValueError, "planting job"):
+            carrier(rows, cancelled=True)
 
     def test_same_final_field_can_hide_a_lost_job(self):
         control, target, other, visit = 270788, 270789, 270917, 271429
