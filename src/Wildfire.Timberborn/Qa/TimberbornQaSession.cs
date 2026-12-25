@@ -66,40 +66,40 @@ public sealed class TimberbornQaSession : ITimberbornQaSession
 
     internal void Update()
     {
-        if (_request is not { State: "queued" } request) return;
-        request.State = "running";
+        if (_request is not { } request || !request.TryStart()) return;
         try
         {
-            RequireCurrent(request);
+            RequireCaptureReady(request);
             request.NativeDayBefore = _clock.PartialDayNumber;
             _ticker.FinishFullTick();
-            RequireCurrent(request);
+            RequireCaptureReady(request);
             request.NativeDayAtSave = _clock.PartialDayNumber;
             request.RuntimeTick = _runtime.SynchronizeCurrentTick();
-            request.Publish(_saver.SaveWithoutFinishingTick);
-            request.State = "completed";
+            request.Publish(_saver.SaveWithoutFinishingTick, RequireCurrent);
         }
         catch (Exception exception)
         {
-            request.Error = exception.ToString();
-            request.State = "failed"; // Published remains explicit if only final measurement failed.
+            request.Fail(exception.ToString());
         }
     }
 
     internal void Unload()
     {
         _unloaded = true;
-        if (_request is not { Pending: true } request) return;
-        request.State = "failed";
-        request.Error = "The game session unloaded before QA save completion.";
+        _request?.Fail("The game session unloaded before QA save completion.");
+    }
+
+    private void RequireCaptureReady(TimberbornQaSaveCopy request)
+    {
+        RequireCurrent(request);
+        TimberbornQaSaveCopy.RequireDestination(request.Path);
     }
 
     private void RequireCurrent(TimberbornQaSaveCopy request)
     {
         RequireReady();
         if (!request.Matches(_loader.LoadedSave) || _loader.IsNewGame)
-            throw new InvalidOperationException("The loaded save changed before QA serialization.");
-        TimberbornQaSaveCopy.RequireDestination(request.Path);
+            throw new InvalidOperationException("The loaded save changed during the QA save request.");
     }
 
     private void RequireReady()

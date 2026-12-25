@@ -26,24 +26,11 @@ public sealed class NativeQaSaveCopyTests
     public void ActualNativeGameSaverPublishesClosedZipWithEveryRegisteredEntryAndHash()
     {
         using var f = new Fixture();
-        var saveSystem = Native.LoadNative("Timberborn.SaveSystem");
-        var entries = Array.CreateInstance(saveSystem.GetType("Timberborn.SaveSystem.ISaveEntryWriter")!, 2);
-        for (int i = 0; i < 2; i++)
-        {
-            int index = i;
-            entries.SetValue(NativePersistenceProxy.Create(entries.GetType().GetElementType()!, (method, args) =>
-            {
-                if (method.Name == "get_EntryName") return "native-" + index;
-                if (method.Name != "WriteToSaveEntryStream") throw new NotSupportedException(method.Name);
-                var bytes = Encoding.UTF8.GetBytes("payload-" + index);
-                ((Stream)args[0]!).Write(bytes);
-                return null;
-            }), i);
-        }
-        var writer = Activator.CreateInstance(saveSystem.GetType("Timberborn.SaveSystem.SaveWriter")!, [entries]);
-        var saverType = Native.LoadNative("Timberborn.GameSaveRuntimeSystem").GetType("Timberborn.GameSaveRuntimeSystem.GameSaver")!;
-        var saver = Activator.CreateInstance(saverType, [null, null, writer]);
-        var serialize = (Action<Stream>)saverType.GetMethod("SaveWithoutFinishingTick")!.CreateDelegate(typeof(Action<Stream>), saver);
+        var saver = NativeQaGameSaver.Create(
+            stream => stream.Write(Encoding.UTF8.GetBytes("payload-0")),
+            stream => stream.Write(Encoding.UTF8.GetBytes("payload-1")));
+        var serialize = (Action<Stream>)saver.GetType().GetMethod("SaveWithoutFinishingTick")!
+            .CreateDelegate(typeof(Action<Stream>), saver);
         f.Publish(serialize);
         Assert.Equal(true, f.Get("Published"));
         Assert.False(File.Exists(f.Temp));
@@ -123,7 +110,12 @@ public sealed class NativeQaSaveCopyTests
         }
         internal object? Get(string name) => CopyType.GetProperty(name, Hidden)!.GetValue(_copy);
         internal bool Matches(object? current) => (bool)CopyType.GetMethod("Matches", Hidden)!.Invoke(_copy, [current])!;
-        internal void Publish(Action<Stream> write) => CopyType.GetMethod("Publish", Hidden)!.Invoke(_copy, [write]);
+        internal void Publish(Action<Stream> write)
+        {
+            Assert.Equal(true, CopyType.GetMethod("TryStart", Hidden)!.Invoke(_copy, null));
+            Action<object> validate = request => Assert.Same(_copy, request);
+            CopyType.GetMethod("Publish", Hidden)!.Invoke(_copy, [write, validate]);
+        }
         public void Dispose() => Directory.Delete(_directory, true);
     }
 }

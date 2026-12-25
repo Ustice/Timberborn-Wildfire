@@ -6,6 +6,9 @@ namespace Wildfire.Timberborn.Qa;
 
 internal sealed class TimberbornQaSaveCopy
 {
+    private enum State { Queued, Running, Completed, Failed }
+
+    private State _state = State.Queued;
     private readonly SaveReference _loaded;
     private readonly string _loadedName;
     private readonly string _settlementName;
@@ -13,12 +16,11 @@ internal sealed class TimberbornQaSaveCopy
     internal Guid Id { get; }
     internal string Path { get; }
     internal string TempPath { get; }
-    internal string State { get; set; } = "queued";
-    internal bool Pending => State is "queued" or "running";
+    internal bool Pending => _state is State.Queued or State.Running;
     internal bool Published { get; private set; }
     internal long? Bytes { get; private set; }
     internal string? Hash { get; private set; }
-    internal string? Error { get; set; }
+    private string? Error { get; set; }
     internal float? NativeDayBefore { get; set; }
     internal float? NativeDayAtSave { get; set; }
     internal uint? RuntimeTick { get; set; }
@@ -47,15 +49,43 @@ internal sealed class TimberbornQaSaveCopy
         if (File.Exists(path) || Directory.Exists(path)) throw new IOException("The QA destination already exists.");
     }
 
-    internal void Publish(Action<Stream> serialize)
+    internal bool TryStart()
     {
+        if (_state != State.Queued) return false;
+        _state = State.Running;
+        return true;
+    }
+
+    internal void Fail(string reason)
+    {
+        // An unload inside a native callback may have cancelled this request already.
+        if (!Pending) return;
+        _state = State.Failed;
+        Error = reason;
+    }
+
+    internal void Publish(Action<Stream> serialize, Action<TimberbornQaSaveCopy> requireCurrent)
+    {
+        if (_state != State.Running) throw new InvalidOperationException("No QA save in progress.");
+        requireCurrent(this);
         RequireDestination(Path);
         // Native SaveWriter closes its archive/output before returning. Our using also
         // guarantees closure if any registered native entry writer throws.
         using (var stream = new FileStream(TempPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
             serialize(stream);
+
+        // A registered writer can unload the session or change the loaded save.
+        // Only publish the closed archive if the same settlement is still safe.
+        if (_state == State.Failed) return;
+        requireCurrent(this);
         File.Move(TempPath, Path); // No-overwrite publication; keep partial on failure.
         Published = true;
+        Measure();
+        _state = State.Completed;
+    }
+
+    private void Measure()
+    {
         using var saved = new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.Read);
         Bytes = saved.Length;
         using var sha = SHA256.Create();
@@ -66,7 +96,7 @@ internal sealed class TimberbornQaSaveCopy
     {
         string Token(object? value) => TimberbornLog.FormatToken(
             Convert.ToString(value, CultureInfo.InvariantCulture) ?? "unavailable");
-        return $"request_id={Id:D} save_state={State} published={Published.ToString().ToLowerInvariant()} " +
+        return $"request_id={Id:D} save_state={_state.ToString().ToLowerInvariant()} published={Published.ToString().ToLowerInvariant()} " +
             $"save_path={Token(Path)} temporary_path={Token(TempPath)} bytes={Token(Bytes)} sha256={Token(Hash)} " +
             $"loaded_save={Token(_loadedName)} settlement={Token(_settlementName)} " +
             $"native_day_before={Token(NativeDayBefore)} native_day_at_save={Token(NativeDayAtSave)} " +
