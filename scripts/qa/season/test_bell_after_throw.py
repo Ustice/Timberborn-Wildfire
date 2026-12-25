@@ -1,6 +1,6 @@
 import unittest
 
-from bell_after_throw import START, check_opening
+from bell_after_throw import START, check_back_at_work, check_calls, check_opening
 from bell_crew import check_runner_limit
 from district import water_trips
 
@@ -10,7 +10,55 @@ def duty(age, actor, phase, loaded=False):
     return (str(START + age), actor, phase, str(loaded), str(owned), str(loaded), "-", "-", "Inactive")
 
 
+def replacement(actor):
+    trip = dict(Phase=4, Bell="bell", WaterSortie=True, Cancel=False, ReturnOnly=False, Donor="mill")
+    return {"Id": actor, "Components": {
+        "Wildfire.BorrowedDutyExecutor": trip, "Wildfire.BorrowedReturn": {"Assigned": True},
+        "Worker": {"Workplace": "mill"},
+        "BehaviorManager": {"RunningBehavior": actor + ":BorrowedDutyBehavior",
+                            "RunningExecutorId": "BorrowedDutyExecutor", "ReturnToBehavior": False}}}
+
+
 class AfterThrowTests(unittest.TestCase):
+    def test_first_call_still_precedes_release_and_only_later_calls_prove_recruitment(self):
+        crew = dict(empty="a", delivery="b", deposit="c")
+        early = duty(2, "d", "FetchingWater")
+        throw = (*duty(3, "b", "Returning")[:6], "1,2,3", "-", "Inactive")
+        home = duty(5, "a", "Idle")
+        self.assertEqual(check_calls([early, throw, home, duty(7, "a", "FetchingWater")], crew), {"a"})
+        self.assertEqual(check_calls([early, throw, home, duty(5, "e", "FetchingWater")], crew), set())
+        for bad in ([throw, home], [early, early, throw, home], [early, home]):
+            with self.assertRaises(ValueError):
+                check_calls(bad, crew)
+
+    def test_rotation_requires_native_production_and_three_other_active_runners_at_that_bell(self):
+        employee = {"Id": "a-b", "Components": {
+            "Worker": {"Workplace": "shop"}, "Enterer": {"CurrentBuilding": "shop"},
+            "BehaviorManager": {"RunningBehavior": "shop:ProduceWorkplaceBehavior",
+                                "RunningExecutorId": "ProduceExecutor"}}}
+        runners = [replacement(actor) for actor in "cde"]
+
+        def verify(entities):
+            check_back_at_work([employee, *entities], "ab", "shop", "bell")
+
+        verify(runners)
+        for invalid in (runners[:2], [*runners, replacement("f")], [runners[0], *runners[:2]]):
+            with self.assertRaisesRegex(ValueError, "replacement crew"):
+                verify(invalid)
+        for field, value in (("Bell", "other"), ("Phase", 3), ("Cancel", True), ("Donor", "other")):
+            runner = replacement("f")
+            runner["Components"]["Wildfire.BorrowedDutyExecutor"][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                verify([*runners[:2], runner])
+        for component, key in (("Worker", "Workplace"), ("Enterer", "CurrentBuilding"),
+                               ("BehaviorManager", "RunningBehavior"), ("BehaviorManager", "RunningExecutorId")):
+            state = employee["Components"][component]
+            original = state[key]
+            state[key] = "other"
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "resume production"):
+                verify(runners)
+            state[key] = original
+
     def test_fresh_call_must_wait_for_room_but_a_deposit_can_resume(self):
         start = [duty(0, "a", "Returning"), duty(0, "b", "ApproachingFire", True),
                  duty(0, "c", "Returning", True), duty(1, "d", "FetchingWater")]

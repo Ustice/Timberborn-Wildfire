@@ -8,7 +8,7 @@ from bell_crew import check_reloaded_crew
 from bell_dry_reload import check_work
 from bell_resume import rejoin, restored_warning
 from check import check_player, require
-from district import duties, saved_duty, workplaces, world
+from district import duties, saved_buckets, saved_duty, workplaces, world
 from incident import PINE
 
 START = PINE.hit + 40
@@ -75,8 +75,32 @@ def check_calls(rows, workers):
     calls = [(int(t), who) for t, who, phase, *_ in rows if phase == "FetchingWater"]
     early = [who for t, who in calls if t < home]
     require(len(early) == 1 and early[0] not in workers.values(), "Expected only one replacement before the empty return ended")
-    require(any(who == empty and t > home for t, who in calls), "The empty walker never volunteered again")
     print("First replacement at", calls[0][0]-PINE.hit, "empty walk ended at", home-PINE.hit)
+    return {who for t, who in calls if t > home}
+
+
+def check_back_at_work(entities, walker, employer, bell):
+    """The next offer can rotate to a different workplace. Prove both work and a full replacement crew."""
+    employee, = [e for e in entities if e["Id"].replace("-", "") == walker]
+    c = employee["Components"]
+    behavior = c["BehaviorManager"]
+    require(not saved_duty(employee) and walker not in saved_buckets(entities) and
+            c["Worker"]["Workplace"] == employer and c.get("Enterer", {}).get("CurrentBuilding") == employer and
+            behavior.get("RunningBehavior") == employer + ":ProduceWorkplaceBehavior" and
+            behavior.get("RunningExecutorId") == "ProduceExecutor",
+            "Empty walker did not resume production at the original workplace")
+    runners = set()
+    for entity in entities:
+        trip = saved_duty(entity)
+        if trip.get("Bell") != bell or trip.get("Phase") not in (4, 5, 6, 7):
+            continue
+        worker = entity["Components"]
+        require(trip["WaterSortie"] and not trip["Cancel"] and not trip["ReturnOnly"] and
+                trip["Donor"] == worker["Worker"]["Workplace"] and worker["Wildfire.BorrowedReturn"]["Assigned"],
+                "Expected active replacement runners")
+        runners.add(entity["Id"])
+    require(len(runners) == 3, "Missing full replacement crew at the saved bell")
+    print("Empty walker producing with three other runners at step 50")
 
 
 def audit(folder, source):
@@ -93,7 +117,11 @@ def audit(folder, source):
     check_opening(log, opening.cells)
     rows = duties(log)
     check_reloaded_crew(rows, START, assignments)
-    check_calls(rows, workers)
+    later_calls = check_calls(rows, workers)
+    walker = workers["empty"]
+    if walker not in later_calls:
+        next_save = world(folder / f"fire-{START + 10}.timber")
+        check_back_at_work(next_save["Entities"], walker, assignments[walker][3], bell)
     saved = {workers["delivery"], workers["deposit"]}
     checkpoints = [f"fire-{START+n}.timber" for n in (0, 10, 40, 100, 200, 350)] + ["end.timber"]
     flow = verify_water(folder, source, "resume-dry", checkpoints, saved_shore=saved)

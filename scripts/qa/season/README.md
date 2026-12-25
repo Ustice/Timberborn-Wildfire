@@ -284,6 +284,12 @@ walking home empty, one delivering and one independently depositing a
 spare bucket. The bell should show one delivery and one return, leaving
 room for one new runner. The deposit costs labor but takes no crew slot.
 
+Check that the empty walker finishes the return and either volunteers
+again or resumes production at the original workplace. In the latter case
+the step 50 save must show the worker inside that building running its
+production behavior and three other active runners serving the same bell.
+An idle worker, an empty bucket or a full roster alone cannot prove recovery.
+
 Check the loaded warning's camera registration against the burning field
 before the next fire step. Inspect the opening capture separately for
 visibility. Follow the two saved buckets through a paid throw and a
