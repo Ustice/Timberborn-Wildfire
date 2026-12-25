@@ -45,10 +45,12 @@ resolve to one tested download.
   The publisher omits authoring assets, Workshop artwork, reference screenshots,
   status icon references and Grove media from its temporary export. It keeps
   the menu icon references and CSV fixtures. It discards the temporary tar,
-  adapter build outputs and staging copies as each phase finishes using them.
-  All cleanup stays inside the private build directory. It rebuilds the four
-  Unity bundles, checks the ZIP against staging and runs the managed tests and native
-  Unity bench on the extracted package. The process does not install the
+  build outputs and staging copies as each phase finishes using them.
+  It rebuilds the four Unity bundles, checks the ZIP against staging and runs
+  the managed tests on the extracted package. Before the native Unity bench,
+  it removes the Core and Timberborn projects from the temporary export so
+  the bench can only use the extracted player assemblies. All cleanup stays
+  inside the private build directory. The process does not install the
   mod, launch Timberborn, touch saves or require a new live playthrough.
 - Only successful kits reach `release/verified/<commit>-<version>/assets`.
   The private receipt records all three hashes. Reusing a kit checks

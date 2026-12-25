@@ -73,12 +73,14 @@ export function verifiedKit(head: string, version: string) {
         ensureMac();
         execFileSync(process.execPath, ["scripts/" + file + ".ts", ...args], { cwd: source, stdio: "inherit", env });
       }
-      function discardAdapterBuild() {
-        for (const dir of ["bin", "obj"])
-          rmSync(join(source, "src/Wildfire.Timberborn", dir), { recursive: true, force: true });
-      }
       run("package-release", "--version", version);
-      discardAdapterBuild();
+      // Deployment builds the whole solution. The package harness rebuilds
+      // separately and replaces its references with the extracted DLLs.
+      for (const project of ["src/Wildfire.Timberborn", "tests/Wildfire.Timberborn.Tests",
+        "tests/Wildfire.Core.Tests", "tests/Wildfire.Shader.Tests"]) {
+        for (const dir of ["bin", "obj"])
+          rmSync(join(source, project, dir), { recursive: true, force: true });
+      }
       // Keep the ZIP and its unpacked reference until package-playtest compares them.
       rmSync(join(source, "release/package/staging-mods"), { recursive: true });
       run("package-playtest");
@@ -91,7 +93,10 @@ export function verifiedKit(head: string, version: string) {
       rmSync(join(source, "release/package"), { recursive: true });
       execFileSync("/usr/bin/unzip", ["-q", join(assets, passed.kit.zip), "-d", opened]);
       run("qa/packaged/assemblies");
-      discardAdapterBuild();
+      // The native bench must work with only the player binaries. Drop the
+      // managed projects from the disposable export before it builds.
+      for (const project of ["src/Wildfire.Core", "src/Wildfire.Timberborn"])
+        rmSync(join(source, project), { recursive: true });
       run("qa/native/check");
       ensureMac();
       writeFileSync(passed.file, passed.data, { flag: "wx" });
