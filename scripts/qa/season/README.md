@@ -918,10 +918,11 @@ Use the archived day 220 Iron Teeth `returning.timber` from cancelling the fourt
 The observer clears the warehouse filter before unpausing and restores it after 12 field updates. Check that the same farmer owns the return walk and its one fixed, non-consuming storage reservation. While the warehouse is closed, the farmer must release that booking and reserve output for a two-kohlrabi harvest. After reopening, the farmer books storage again and delivers one dose. The three treated plots stay treated and the cancelled plot stays bare of ash. A gatherer can pick up ash elsewhere during this interval, so the audit balances the whole field, inventories and carried goods at each checkpoint.
 
 Use `satchel-blocked` with the same parent to close the building as well
-as its filter before the first tick. Once it reopens, the observer counts
-native capacity changes. Expect one reservation and one release on delivery.
+as its filter before the first tick. Both modes watch native capacity changes
+from reopening through delivery. Expect one reservation and one release.
 A cancellation followed by another reservation between saves can otherwise
-leave the same inventory totals.
+leave the same inventory totals. Older filter trials without capacity events
+check saved reservations only. The audit reports this limitation.
 
 ### Smoke on the way to a crop
 

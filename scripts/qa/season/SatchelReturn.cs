@@ -61,9 +61,10 @@ internal sealed class SatchelReturn(EntityRegistry entities, BlockObject warehou
                 var access = warehouse.GetComponent<BlockableObject>();
                 access.Unblock(this);
                 if (!access.IsUnblocked) throw new InvalidDataException("Warehouse did not reopen");
-                storage = warehouse.GetComponent<Stockpile>().Inventory;
-                storage.InventoryCapacityReservationChanged += CapacityChanged;
             }
+            storage = warehouse.GetComponent<Stockpile>().Inventory;
+            storage.InventoryCapacityReservationChanged += CapacityChanged;
+            UnityEngine.Debug.Log("SATCHEL watching");
             filter.Allow(Ash);
             reopened = true;
             speed.ChangeSpeed(2);

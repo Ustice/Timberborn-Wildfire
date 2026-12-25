@@ -12,6 +12,17 @@ class SatchelReturnTest(TestCase):
             with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, "one booking"):
                 check_rebooking(booking + extra + (release if extra else ""))
 
+    def test_filter_only_archives_can_lack_events_but_never_ignore_recorded_changes(self):
+        booking = "SATCHEL held=1 stock=0 active=False frame=10\n"
+        release = "SATCHEL held=0 stock=0 active=True frame=11\n"
+        check_rebooking(booking + release, filter_only=True)
+        check_rebooking("SEASON end\n", filter_only=True)
+        with self.assertRaisesRegex(ValueError, "one booking"):
+            check_rebooking("SEASON end\n")
+        for log in ("SATCHEL watching\n", booking, booking + release + booking + release):
+            with self.subTest(log=log), self.assertRaisesRegex(ValueError, "one booking"):
+                check_rebooking(log, filter_only=True)
+
     def test_return_owns_the_walk_and_only_the_deposit_slot(self):
         slot = dict(Inventory="store:Stockpile", GoodAmount=UNIT, FixedAmount=True, ConsumeGood=False)
         job = dict(Active=True, Destination=slot["Inventory"])

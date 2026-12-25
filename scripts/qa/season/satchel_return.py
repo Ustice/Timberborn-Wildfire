@@ -69,7 +69,12 @@ def check_farmer(farmer, worker, store, step):
             f"{step} missing the exact return reservation")
 
 
-def check_rebooking(log):
+def check_rebooking(log, *, filter_only=False):
+    # Older filter trials sometimes recorded capacity changes before the
+    # blocked mode existed. Validate those events whenever they are present.
+    if filter_only and not re.search(r"^SATCHEL ", log, re.M):
+        print("Legacy filter trial without capacity events. Checking saved reservations only.")
+        return
     # Both a release and a replacement can happen between two saved readings.
     changes = re.findall(r"^SATCHEL held=(\d+) stock=(\d+)\b", log, re.M)
     require(changes == [("1", "0"), ("0", "0")],
@@ -83,8 +88,7 @@ def audit(folder, source):
     log = (folder / "game.log").read_text()
     require("SEASON end" in log and not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M),
             "Incomplete trial or native error")
-    if (folder / "crop").read_text() == "satchel-blocked":
-        check_rebooking(log)
+    check_rebooking(log, filter_only=(folder / "crop").read_text().strip() == "satchel-return")
     rows = world(source)[1]
     cargo = stock(rows)
     (worker, _, kind, good, n), = cargo
