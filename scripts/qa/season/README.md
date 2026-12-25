@@ -490,7 +490,11 @@ instrumented control add `WildfireStageTrace=true`. Remove that flag for the sec
 which retains per-step messages but skips the stage timers and heap probes. For the third
 run add `WildfireQuietTrace=true` with no stage or verification flag. The quiet mode omits
 routine messages and their argument evaluation. It keeps startup, save, event and failure
-logs. It buffers the tick, game update and elapsed dispatch time until the last frame.
+logs. The season observer starts one recording before the first tick and saves
+the tick, game update and elapsed dispatch time together at the last frame.
+Each completed step needs one matching game update. A second recording, a
+missing update or more than 4,096 steps fails the trial. A standalone fire
+system outside a recording has no game updates to pair.
 The frame sampler, collection counter, observer and some internal clocks are still active.
 This measures a group of probes. It cannot separate string formatting from Unity logging.
 

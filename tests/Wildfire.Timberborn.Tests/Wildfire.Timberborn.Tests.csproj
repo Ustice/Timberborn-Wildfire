@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="../../build/Timberborn.Managed.props" />
+  <Import Project="../../build/Timberborn.Trace.props" />
   <PropertyGroup Condition="'$(WildfireReleasePackage)' == 'true'">
     <DefineConstants>$(DefineConstants);WILDFIRE_TEST_PLAYER</DefineConstants>
   </PropertyGroup>

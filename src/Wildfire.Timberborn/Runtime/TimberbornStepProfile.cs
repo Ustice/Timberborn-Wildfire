@@ -34,7 +34,7 @@ internal struct TimberbornStepProfile
     internal void EndDelivery(ITimberbornFireLogSink log, GpuFireStepResult result)
     {
 #if WILDFIRE_QUIET_TRACE
-        QuietDispatchTrace.Measure(result.Tick, _dispatchMs);
+        QuietDispatchTrace.Active?.Measure(result.Tick, _dispatchMs);
 #elif WILDFIRE_STEP_MESSAGES
         double prepareMs = Milliseconds(_prepared - _started);
         double deliveryMs = Milliseconds(Stopwatch.GetTimestamp() - _prepared) - _dispatchMs;

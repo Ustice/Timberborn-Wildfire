@@ -100,6 +100,9 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     private bool done, approachingDawn;
     private float deadline;
     private readonly int finishDay = int.Parse(File.ReadAllText(FileAt("season")));
+#if WILDFIRE_QUIET_TRACE
+    private readonly QuietDispatchTrace dispatch = QuietDispatchTrace.Start();
+#endif
 
     public void UpdateSingleton()
     {
@@ -404,7 +407,13 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
         // trace. Flush it once, even when a trial finishes before dawn.
         try { playerClock.Finish(); }
         catch (Exception e) { Debug.LogError("SEASON failed writing player trace " + e); }
-        try { FrameWatch.Finish(); }
+        try
+        {
+#if WILDFIRE_QUIET_TRACE
+            dispatch.Finish(FileAt("dispatch.tsv"));
+#endif
+            FrameWatch.Finish();
+        }
         catch (IOException e) { Debug.LogError("SEASON failed writing frame trace " + e); }
         finally { Application.Quit(); }
     }
