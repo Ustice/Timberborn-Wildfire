@@ -381,7 +381,7 @@ The [public comparison](../research/grove/deck118.html) uses cropped native pane
 
 ### Harvesting the grove's own ash
 
-Day 218 opened with 41 clean ash units on 36 cells. The original burn used the planned burn tool with delayed wind. These follow-up days used unedited copies of the high-priority platform trial at ordinary cadence. Both ran 461 consecutive fire steps. The only new order selected fertile ash at the already working Gatherer Flag at (59, 65, 16).
+Day 218 opened with 41 clean ash units on 36 cells. The original burn used the planned burn tool with delayed wind. These follow-up days used unedited copies of the high-priority platform trial at ordinary cadence. Both ran 461 consecutive fire steps. The audit counts dispatches through the dawn save and ignores any development tick during shutdown. Only wait messages from the selected flag explain a blocked route or depleted range. The only new order selected fertile ash at the already working Gatherer Flag at (59, 65, 16).
 
 The control spent the day at zero deliveries after an unsafe route refusal. An unsuccessful route check before launching a walk never deferred the target, leaving it first on every subsequent decision. The new retry delay belongs to the individual worker and covers route rejection, failed launch and failed walks. It lasts through 60 field revisions. Checking the next candidate still requires plant protection, safe navigation, physical arrival, a capacity reservation and a simulator receipt.
 

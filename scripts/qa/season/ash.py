@@ -167,6 +167,22 @@ def check_trips(folder, start, end, log):
     print("Gatherer deposits", len(changes), "remaining on ground", field(end))
 
 
+def harvest_day(folder, log, day, first_tick, last_tick):
+    finish = re.search(rf"^SEASON finished day={day}$", log, re.M)
+    require(finish, "Incomplete watch")
+    observed = log[:finish.start()]
+    # Unity can dispatch once more while quitting after the dawn save.
+    # Player clocks stop at the save. Check their entire log for leaked diagnostics.
+    trace = log if (folder / "player-package.json").exists() else observed
+    steps = [tick for _, tick in observed_steps(folder, trace)]
+    require(steps == list(range(first_tick + 1, last_tick + 1)), "Fire step gap")
+    return observed
+
+
+def wait_reasons(observed, flag):
+    return set(re.findall(rf"^wildfire_ash_harvest_wait workplace={re.escape(flag)} reason=(\w+)$", observed, re.M))
+
+
 def audit(folder, source, *, blocked=False):
     check_archive(folder)
     require(digest(folder / "copy" / (folder.name + ".timber")) == digest(source), "Input changed")
@@ -189,9 +205,6 @@ def audit(folder, source, *, blocked=False):
                 "Changed player package across pickup")
     if mode in ("return", "survey-return", "ordinary-return"):
         return check_return(folder, log, source)
-    observed, marker, _ = log.partition("SEASON finished day=219")
-    require(marker, "Incomplete watch")
-    require("ASH selected workers=18 stored=0" in observed, "Unexpected gatherer")
     opening = folder / "opening.timber"
     first, before = world(opening)
     require(first == world(source)[0] and stock(before) == 0, "Wrong reload")
@@ -200,8 +213,8 @@ def audit(folder, source, *, blocked=False):
     require(not any((v >> 9) & 7 and (v >> 12) & 7 for v in start.air), "Unexpected tainted deposit")
     require(start.day == 218 and start.tick == 1443 and field(start) == 41, "Wrong opening field")
     require(end.time - start.time == 768 and end.tick == 1904 and end.phase == 4_000_000, "Incomplete day")
-    steps = [t for _, t in observed_steps(folder, log)]
-    require(steps == list(range(start.tick + 1, end.tick + 1)), "Fire step gap")
+    observed = harvest_day(folder, log, 219, start.tick, end.tick)
+    require("ASH selected workers=18 stored=0" in observed, "Unexpected gatherer")
     for tag in ("opening", "carrying", "delivered", "end"):
         file = folder / (tag + ".timber")
         if file.exists():
@@ -244,7 +257,8 @@ def audit(folder, source, *, blocked=False):
             require(any("No loose fertile ash" in row and "incoming" not in row for row in reports),
                     "Missing depletion warning after delivery")
     if blocked:
-        require("reason=unsafe_route" in observed and "ASH phase=" not in observed and
+        flag = at(before, "GathererFlag.IronTeeth", 59, 65, 16)["Id"]
+        require("unsafe_route" in wait_reasons(observed, flag) and "ASH phase=" not in observed and
                 stock(world(folder / "end.timber")[1]) == 0, "Unexplained idle day")
         require(field(end) == 41, "Blocked day lost ash")
         print("No trip. Route rejected.")

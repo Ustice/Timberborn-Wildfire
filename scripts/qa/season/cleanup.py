@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 import sys
 
+from ash import harvest_day, wait_reasons
 from check import Reading, check_archive, digest, require
 from deck import at, world
 from plume import native_fields
@@ -89,7 +90,8 @@ def balance(file, before, contaminated, log, existing):
 
 
 def check_range(folder, flag, observed, before, existing):
-    require("reason=no_contaminated_ash_target" in observed and "reason=no_ash_capacity" not in observed,
+    waits = wait_reasons(observed, flag)
+    require("no_contaminated_ash_target" in waits and "no_ash_capacity" not in waits,
             "Expected range to limit collection before capacity")
     def outside(index):
         x, y, z = index % 128, index // 128 % 128, index // 16384
@@ -111,15 +113,14 @@ def check_range(folder, flag, observed, before, existing):
 def day(folder, source, before, log, *, existing=0, control=False):
     filling = existing > 0
     start_day, tick = (218, 1443) if filling else (217, 982)
-    observed, marker, _ = log.partition(f"SEASON finished day={start_day + 1}")
-    require(marker and any(grade for _, grade in before.values()) and all(n for n, _ in before.values()),
+    require(any(grade for _, grade in before.values()) and all(n for n, _ in before.values()),
             "Expected a contaminated grove at dawn")
     if not filling:
         require(any(not grade for _, grade in before.values()), "Missing clean comparison deposit")
-    ticks = [int(t) for t in re.findall(r"^wildfire_timberborn_runtime_dispatched .*?tick=(\d+) ", observed, re.M)]
     first, end = Reading(source, 128), Reading(folder/"end.timber", 128)
-    require((first.time, first.tick, end.time, end.tick) == (start_day*768, tick, (start_day+1)*768, tick+461)
-            and ticks == list(range(tick+1, tick+462)), "Unexpected day or missing dispatch")
+    require((first.time, first.tick, end.time, end.tick) == (start_day*768, tick, (start_day+1)*768, tick+461),
+            "Unexpected cleanup day")
+    observed = harvest_day(folder, log, start_day + 1, first.tick, end.tick)
     print("Opening ash", sum(n for n, _ in before.values()), "deposits", len(before))
     balance(folder/"end.timber", before, not control, observed, existing)
     return observed
@@ -151,7 +152,7 @@ def audit(folder, source):
     if not returning:
         observed = day(folder, source, before, log, control=control)
         if control:
-            require("reason=unsafe_route" in observed and "reason=no_clean_ash_target" in observed and
+            require({"unsafe_route", "no_clean_ash_target"} <= wait_reasons(observed, flag) and
                     "wildfire_ash_pickup " not in observed, "Unexpected control trip")
             return
         file = folder/"carrying.timber"

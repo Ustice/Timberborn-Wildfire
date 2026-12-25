@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from ash import harvest_day
 from check import digest, observed_steps
 
 
@@ -27,6 +28,11 @@ class PlayerClockTests(unittest.TestCase):
             self.assertEqual(observed_steps(folder, ""), [(2, 1), (5, 3), (5, 3)])
             with self.assertRaisesRegex(ValueError, "routine"):
                 observed_steps(folder, log)
+            trace.write_text("2\t1\n")
+            finish = "SEASON finished day=219\n"
+            self.assertEqual(harvest_day(folder, finish, 219, 0, 1), "")
+            with self.assertRaisesRegex(ValueError, "routine"):
+                harvest_day(folder, finish + log, 219, 0, 1)
             for invalid in ("", "2\t1\n5\t", "2 1\n"):
                 trace.write_text(invalid)
                 with self.assertRaisesRegex(ValueError, "Invalid player clock"):
