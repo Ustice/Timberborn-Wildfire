@@ -123,7 +123,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             _stream.Accept(current.Bodies);
         else _stream.Dispose();
 #endif
-        if (current.Reusable) _lastProjection = current;
+        if (!current.Reusable) return;
+        // The stream and membership probe have both finished with the old checks.
+        current.CheckBuffer.Publish(current.Bodies, read.Scope);
+        _lastProjection = current;
     }
 
     private void ValidateWorld(NativeWorldRead read, bool pure, bool audit)
@@ -155,6 +158,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private sealed record NativeProjection(TimberbornInitialWorldCapture World, NativeListSnapshot<EntityComponent> Entities,
         NativeAdmissionHistory History, List<Func<bool>> Checks, BodyCheck[] Bodies, int[] ReadOrder, bool Reusable)
     {
+        internal NativeCheckBuffer<BodyCheck> CheckBuffer { get; } = new();
         internal NativeRegistryRevision CheckedRegistry { get; set; }
         private (bool[] Managed, BindingMatch[] Live)? _bindingRows;
 
@@ -317,7 +321,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
             var updated = RefreshBody(check, projection.World.Grid, specId);
             if (updated is null) return RequireRebuild();
-            (checks ??= (BodyCheck[])projection.Bodies.Clone())[i] = updated;
+            (checks ??= projection.CheckBuffer.CopyForRefresh(projection.Bodies))[i] = updated;
             (changes ??= new()).Add(new(i, updated.Facts.Body, updated.Facts.Declarations));
             prefix?.Record(checks);
         }
