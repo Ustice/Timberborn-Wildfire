@@ -15,7 +15,7 @@ cleanup() {
 worker=''
 trap cleanup EXIT
 cd "$HOME"
-app="$HOME/Library/Application Support/Steam/steamapps/appmanifest_1062090.acf"
+export app="$HOME/Library/Application Support/Steam/steamapps/appmanifest_1062090.acf"
 base="$HOME/Documents/Timberborn"
 target="$base/Mods/Wildfire"
 mkdir -p "${app:h}" Wildfire/{ComputeShaders,Scripts}
@@ -36,11 +36,16 @@ osascript() {
   print quit >> calls
   [[ ! -e refuse ]] || return 1
   rm running
+  if [[ -f on-quit ]]; then cp on-quit "$app"; fi
 }
 open() {
   [[ "$*" == steam://rungameid/1062090 && ! -e running ]] || return 1
   print launch >> calls
   touch running
+}
+diff() {
+  if [[ -f on-verify ]]; then cp on-verify "$app"; fi
+  /usr/bin/diff "$@"
 }
 sleep() { :; }
 curl() {
@@ -61,6 +66,7 @@ curl() {
         return 35
       fi
       [[ ! -s "$last" ]] || return 1
+      if [[ -f on-download ]]; then cp on-download "$app"; fi
       cp package.zip "$last" ;;
     *) return 1 ;;
   esac
@@ -73,11 +79,51 @@ reject() {
   grep -Fq "$1" result || { cat result; exit 1; }
 }
 
-print '"UserConfig"\n"BetaKey" "experimental"\n"MountedConfig"' > "$app"
+# Omitting BetaKey in either block is Steam's default branch. Selection
+# and installed files can disagree while Steam is waiting for a game exit.
+config() {
+  print -r -- "\"$1\""
+  print '{'
+  print '"language" "english"'
+  if [[ "$2" != public ]]; then print -r -- "\"BetaKey\" \"$2\""; fi
+  print '}'
+}
+config UserConfig experimental > selected
+config MountedConfig experimental > installed
+config UserConfig public > stable
+config MountedConfig public > pending
+cat selected pending > "$app"
 reject 'Select Timberborn Experimental'
-print '"BetaKey" "experimental"' >> "$app"
+cat stable installed > "$app"
+reject 'Select Timberborn Experimental'
+cat pending selected > "$app"
+reject 'Select Timberborn Experimental'
+cat selected installed | sed '$d' > "$app"
+reject 'Select Timberborn Experimental'
+cat selected installed installed > "$app"
+reject 'Select Timberborn Experimental'
+cat installed selected > "$app"
+cat stable pending > on-download
+touch running
+reject 'Select Timberborn Experimental' <<< y
+[[ -e running && ! -e calls && ! -e "$target" ]]
+mv on-download on-quit
+cat selected installed > "$app"
+reject 'Select Timberborn Experimental' <<< y
+[[ ! -e running && "$(cat calls)" == quit && ! -e "$target" ]]
+rm on-quit calls
+cat installed selected > "$app"
 run_update
 diff -qr Wildfire "$target"
+[[ "$(cat calls)" == launch ]]
+rm running calls
+cat stable installed > on-verify
+reject 'Select Timberborn Experimental'
+[[ ! -e running && ! -e calls ]]
+diff -qr Wildfire "$target"
+rm on-verify
+cat selected installed > "$app"
+run_update
 [[ "$(cat calls)" == launch ]]
 mv "$target" "$target 2"
 rm "$target 2/ComputeShaders/wildfire_compute_mac"
@@ -212,4 +258,4 @@ print damage >>package.zip
 reject 'checksum failed'
 [[ ! -e calls ]]
 diff -qr Wildfire "$target"
-print 'Passed Mac install, restart, no-op, repair, cancellation, verification, concurrency and lock recovery.'
+print 'Passed Mac branch selection, installation, restart, no-op, repair, cancellation, verification, concurrency and lock recovery.'

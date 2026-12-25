@@ -35,26 +35,43 @@ steam_library() {
   done
   print -r -- "$steam"
 }
+confirmed_manifest=''
 check_branch() {
+  [[ "$play" == yes ]] || return 0
   local manifest="$(steam_library)/steamapps/appmanifest_1062090.acf"
   local hint="Select Timberborn Experimental in Steam and let Steam finish updating."
-  if [[ -f "$manifest" && -r "$manifest" ]]; then
-    # Check the installed branch as well as the selection when both are present.
-    awk '
-      tolower($1) == "\"mountedconfig\"" { mounted = 1 }
-      tolower($1) == "\"betakey\"" {
-        if (tolower($2) != "\"experimental\"") exit 1
-        selected = 1
-        if (mounted) installed = 1
-      }
-      END { if (!selected || (mounted && !installed)) exit 1 }
-    ' "$manifest" || fail "$hint"
-  else
+  if [[ ! -f "$manifest" || ! -r "$manifest" ]]; then
+    [[ "$confirmed_manifest" != "$manifest" ]] || return 0
+    [[ "$1" == initial ]] || fail "Steam’s branch information changed. $hint"
     print "Couldn’t read Timberborn’s Steam branch. Check Game Versions & Betas in Steam."
     confirm "Is Experimental selected and the update complete? Type y to continue or press Return to cancel."
+    confirmed_manifest="$manifest"
+    return 0
   fi
+  confirmed_manifest=''
+  # A missing BetaKey means public. Steam can change the selection before
+  # switching the mounted files, or finish a pending switch when the game quits.
+  awk '
+    function experimental(   keys) {
+      if (NF == 1 && (getline) <= 0) return 0
+      if ($NF != "{") return 0
+      while ((getline) > 0) {
+        if ($1 == "}") return keys == 1
+        if ($NF == "{") return 0
+        if (tolower($1) == "\"betakey\"") {
+          if (tolower($2) != "\"experimental\"") return 0
+          keys++
+        }
+      }
+      return 0
+    }
+    tolower($1) == "\"userconfig\"" { selected++; if (!experimental()) exit 1; next }
+    tolower($1) == "\"mountedconfig\"" { installed++; if (!experimental()) exit 1 }
+    END { if (selected != 1 || installed != 1) exit 1 }
+  ' "$manifest" || fail "$hint"
 }
 prepare_game() {
+  check_branch recheck
   available
   if running; then
     [[ "$play" == yes ]] || fail "Quit Timberborn and try again."
@@ -70,6 +87,7 @@ prepare_game() {
       # Let Steam register the exit before asking it to start again.
       if ! running; then sleep 3; fi
     fi
+    check_branch recheck
   fi
   idle
 }
@@ -77,6 +95,7 @@ launch_game() {
   [[ "$play" == yes ]] || return 0
   available
   if running; then return 0; fi
+  check_branch recheck
   print 'Starting Timberborn through Steam. Enable Wildfire in Mods and use a separate save.'
   open 'steam://rungameid/1062090' || fail "Wildfire is installed. Start Timberborn through Steam."
   for attempt in {1..45}; do
@@ -156,7 +175,7 @@ if (( $# )); then
   play=no
 fi
 available
-if [[ "$play" == yes ]]; then check_branch; else idle; fi
+if [[ "$play" == yes ]]; then check_branch initial; else idle; fi
 base="$HOME/Documents/Timberborn"
 mods="$base/Mods"
 target="$mods/Wildfire"
