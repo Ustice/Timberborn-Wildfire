@@ -103,22 +103,13 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         }
     }
 
-    // Public output is the district's available supply. The tower has a
-    // private input so ordinary haulers cannot top it up past the reserve.
-    internal int Surplus(int limit)
+    // Only the operator fills the private tank. Stop counting as soon
+    // as this request can be met without spending the district reserve.
+    private int Surplus(int limit)
     {
-        var registry = GetComponent<DistrictBuilding>()?.District?.GetComponent<DistrictInventoryRegistry>();
-        if (registry is null) return 0;
-        int total = 0;
-        foreach (var stock in registry.ActiveInventoriesWithStock(WardenEquipment.WaterId))
-        {
-            // A fire closure can leave water in the public stock index. Counting
-            // it would let the operator draw down the last open drinking supply.
-            if (!SupplyRoutes.OpenSource(stock, WardenEquipment.WaterId)) continue;
-            total += Math.Max(0, stock.UnreservedAmountInStock(WardenEquipment.WaterId));
-            if (total >= Reserve + limit) return limit;
-        }
-        return Math.Max(0, total - Reserve);
+        var stores = GetComponent<DistrictBuilding>()?.District?.GetComponent<DistrictInventoryRegistry>();
+        int available = SupplyRoutes.OpenWaterUpTo(stores, Reserve + limit);
+        return Math.Max(0, available - Reserve);
     }
 
     internal bool Holding => Reserve > 0 && Surplus(1) == 0;
@@ -169,7 +160,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
         if (missing <= 0 || !Range.CanReachGround) return false;
         int fetch = Surplus(missing);
         if (fetch <= 0) return false;
-        RefillBlocked = !_supplies.TryReserve(agent, Tank, water, fetch, out var blocked);
+        RefillBlocked = !_supplies.TryReserve(agent, Tank, new(water, fetch), out var blocked);
         RefillObstruction = blocked;
         return !RefillBlocked;
     }

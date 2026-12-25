@@ -24,21 +24,57 @@ public sealed class SupplyRoutes
     public SupplyRoutes(FireSafetyField field, CarryAmountCalculator calculator) =>
         (_field, _calculator) = (field, calculator);
 
-    internal static bool OpenSource(Inventory stock, string good) => stock.Enabled && stock.PublicOutput &&
+    private static bool OpenSource(Inventory stock, string good) => stock.Enabled && stock.PublicOutput &&
         stock.Gives(good) && stock.GetComponent<BlockableObject>() is { IsUnblocked: true };
 
     internal PostEntry EntryFor(Workplace workplace) => new(_field, workplace);
 
-    internal bool TryReserve(BehaviorAgent agent, Inventory destination, string good, int limit,
+    // A fire closure can leave stock in the district index. Count only
+    // water we would consider for a trip, without pathfinding every source.
+    internal static int OpenWaterUpTo(DistrictInventoryRegistry? stores, int limit)
+    {
+        if (stores is null) return 0;
+        const string water = WardenEquipment.WaterId;
+        int total = 0;
+        foreach (var stock in stores.ActiveInventoriesWithStock(water))
+        {
+            if (!OpenSource(stock, water)) continue;
+            total += Math.Max(0, stock.UnreservedAmountInStock(water));
+            if (total >= limit) return limit;
+        }
+        return total;
+    }
+
+    internal bool TryReserve(BehaviorAgent agent, Inventory destination, GoodAmount request,
+        out BlockedApproach? obstruction)
+    {
+        obstruction = null;
+        if (request.Amount <= 0) return false;
+        var source = FindSource(agent, destination, request.GoodId, out obstruction);
+        if (source is null) return false;
+
+        // Native carrying limits the load by worker, stock and space.
+        // Both reservations must also respect the post's smaller request.
+        int capacity = agent.GetComponent<GoodCarrier>().LiftingCapacity;
+        var load = _calculator.AmountToCarry(capacity, request.GoodId, destination, source);
+        if (load.Amount <= 0) return false;
+        var amount = new GoodAmount(request.GoodId, Math.Min(request.Amount, load.Amount));
+        var reserver = agent.GetComponent<GoodReserver>();
+        reserver.ReserveExactStockAmount(source, amount);
+        reserver.ReserveCapacity(destination, amount);
+        return true;
+    }
+
+    private Inventory? FindSource(BehaviorAgent agent, Inventory destination, string good,
         out BlockedApproach? obstruction)
     {
         obstruction = null;
         var access = destination.GetEnabledComponent<Accessible>();
         var district = destination.GetComponent<DistrictBuilding>().District;
-        if (!access || !district || limit <= 0) return false;
+        if (!access || !district) return null;
         var picker = district.GetComponent<DistrictInventoryPicker>();
         var start = agent.GetComponent<Navigator>().CurrentAccessOrPosition();
-        if (!_field.SafePosition(start)) return false;
+        if (!_field.SafePosition(start)) return null;
 
         WalkPoint? rejected = null;
         bool Safe(Inventory stock)
@@ -52,25 +88,11 @@ public sealed class SupplyRoutes
         // Keep the usual case to one round trip. Preserve the district's
         // road distance ordering when a blocked trip needs another source.
         var nearest = picker.ClosestInventoryWithStock(access, good, stock => OpenSource(stock, good));
-        if (!nearest) return false;
+        if (!nearest) return null;
         var source = Safe(nearest) ? nearest : picker.ClosestInventoryWithStock(access, good,
             stock => stock != nearest && OpenSource(stock, good) && Safe(stock));
-        if (!source)
-        {
-            if (rejected is { } foot) obstruction = new(null, foot);
-            return false;
-        }
-
-        // The native limited carry helper cannot filter the source. Keep
-        // its exact reservations so a carrier never takes spare water
-        // beyond the station target or into the district reserve.
-        var capacity = agent.GetComponent<GoodCarrier>().LiftingCapacity;
-        var load = _calculator.AmountToCarry(capacity, good, destination, source);
-        if (load.Amount <= 0) return false;
-        var amount = new GoodAmount(good, Math.Min(limit, load.Amount));
-        var reserver = agent.GetComponent<GoodReserver>();
-        reserver.ReserveExactStockAmount(source, amount);
-        reserver.ReserveCapacity(destination, amount);
-        return true;
+        if (source) return source;
+        if (rejected is { } foot) obstruction = new(null, foot);
+        return null;
     }
 }

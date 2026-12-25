@@ -147,10 +147,37 @@ public sealed class NativeWardenPublicInventoryTests
     }
 
     [Fact]
+    public void MistOperatorCanClaimOnlyTheLastUnitAboveTheDistrictReserve()
+    {
+        using var f = new Fixture();
+        var (tower, tank) = f.CreateInventory(Tower);
+        var (first, _) = f.BellWithWater(3);
+        var (second, _) = f.BellWithWater(3);
+        f.Call(tower, "SetReserve", 5);
+        Assert.Equal(1, f.Call(tower, "Surplus", 4));
+        Assert.False((bool)f.Get(tower, "Holding")!);
+
+        var (canFetch, reserver) = f.Operator(tank);
+        Assert.True(canFetch());
+        f.Call(reserver, "ReserveExactStockAmount", second, f.Amount(1));
+        Assert.False(canFetch());
+        Assert.Equal(0, f.Call(tower, "Surplus", 4));
+        Assert.True((bool)f.Get(tower, "Holding")!);
+        Assert.Equal(3, f.Call(second, "AmountInStock", "Water"));
+
+        f.Call(reserver, "ReserveCapacity", tank, f.Amount(1));
+        f.Call(tower, "SetReserve", 2);
+        Assert.Equal(1, f.Call(tank, "ReservedCapacity", "Water"));
+        Assert.Equal(2, f.Call(tower, "Surplus", 2));
+        Assert.Equal(3, f.Call(tower, "Surplus", 4));
+        Assert.Equal(3, f.Call(first, "UnreservedAmountInStock", "Water"));
+    }
+
+    [Fact]
     public void MistReserveExcludesWaterInABellClosedByFire()
     {
         using var f = new Fixture();
-        var tower = f.MistTower();
+        var (tower, _) = f.CreateInventory(Tower);
         var (open, _) = f.BellWithWater(2);
         var (closed, blockable) = f.BellWithWater(3);
         int Surplus() => (int)f.Call(tower, "Surplus", 4)!;
@@ -205,7 +232,8 @@ public sealed class NativeWardenPublicInventoryTests
         internal (string Good, int Missing, bool FoamFallback) Order(object station, bool allowFoam = true)
         {
             var order = Call(station, "NextOrder", allowFoam)!;
-            return ((string)Get(order, "Good")!, (int)Get(order, "Missing")!,
+            var request = Get(order, "Request")!;
+            return ((string)Get(request, "GoodId")!, (int)Get(request, "Amount")!,
                 (bool)Get(order, "FoamFallback")!);
         }
 
@@ -216,12 +244,6 @@ public sealed class NativeWardenPublicInventoryTests
             var building = RuntimeHelpers.GetUninitializedObject(T("Timberborn.GameDistricts", "DistrictBuilding"));
             Set(building, "<District>k__BackingField", center);
             return building;
-        }
-        internal object MistTower()
-        {
-            var tower = Activator.CreateInstance(Mod("Wildfire.Timberborn.Mist.MistTower"), new object?[2])!;
-            Cache([tower, DistrictBuilding()]);
-            return tower;
         }
         internal (object Inventory, object Blockable) BellWithWater(int amount)
         {
@@ -253,7 +275,7 @@ public sealed class NativeWardenPublicInventoryTests
             var inventory = BareInventory();
             var owner = RuntimeHelpers.GetUninitializedObject(Mod("Wildfire.Timberborn." + type));
             var components = new List<object> { inventory, owner, Activator.CreateInstance(T("Timberborn.InventorySystem", "Inventories"))! };
-            if (type == Station) components.Add(DistrictBuilding());
+            if (type is Station or Tower) components.Add(DistrictBuilding());
             if (type != Equipment)
             {
                 Blockable = Activator.CreateInstance(T("Timberborn.BlockingSystem", "BlockableObject"))!;

@@ -150,20 +150,14 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
     {
         // Another carrier may have claimed the last space since the offer.
         var order = NextOrder(allowFoam);
-        if (TryReserve(agent, order, out var blocked)) return (order.Good, null);
+        if (_supplies.TryReserve(agent, Inventory, order.Request, out var blocked))
+            return (order.Good, null);
         if (order.Good == FoamId) return (null, null);
 
         // A successful foam trip does not clear the warning about water.
-        if (order.FoamFallback && TryReserve(agent, FoamOrder(), out _))
+        if (order.FoamFallback && _supplies.TryReserve(agent, Inventory, FoamOrder().Request, out _))
             return (FoamId, blocked);
         return (null, blocked);
-    }
-
-    private bool TryReserve(BehaviorAgent agent, WardenOrder order, out BlockedApproach? blocked)
-    {
-        blocked = null;
-        return order.Missing > 0 &&
-            _supplies.TryReserve(agent, Inventory, order.Good, order.Missing, out blocked);
     }
 
     private WardenOrder NextOrder(bool allowFoam)
@@ -193,6 +187,7 @@ public sealed class WardenStation : WorkplaceBehavior, IAwakableComponent, IFini
 internal readonly record struct WardenOrder(string Good, int Target, int Stored, int Incoming)
 {
     internal int Missing => WardenReserve.Missing(Target, Stored, Incoming);
+    internal GoodAmount Request => new(Good, Missing);
     internal float Weight => (float)Missing / Target;
     internal bool FoamFallback { get; init; } = false;
 }
