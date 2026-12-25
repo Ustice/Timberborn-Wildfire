@@ -830,6 +830,22 @@ Use the clean `STOCK_DAWN` parent with `bun scripts/qa/season/iron.ts two-standa
 
 If the two-unit Warden is fetching two units at the second ignition and the station is empty, run `bun scripts/qa/season/iron.ts refill-standard TWO_ID` with that same bundle and no hash override. Verify with `python3 -B scripts/qa/season/repeat.py reload RELOAD_FOLDER TWO_FOLDER`. The worker must retain both reservations. Review `delivery.png` for the selected station, warning, incoming count and stock. An empty inventory may be omitted by native serialization. Keep the trial directory private.
 
+The [delivery check](station_supplies.py) follows both ends of each trip.
+Before pickup, the worker needs empty hands and a fixed stock claim backed
+by the source inventory. After pickup, the reserved space must match the
+load on that worker. Any remaining claim on the source fails the check.
+
+For the [day 217 smoke crossing](../../../docs/qa/settlement-season.md#december-21--foam-on-the-near-side-of-the-smoke),
+use `python3 -B scripts/qa/season/station_supplies.py haulers TRIAL [RESUME]`
+or replace `haulers` with `warden` for a paused Hauling Post. Use the
+private step-five fallback recordings. The older .155 control booked
+both goods later. The optional continuation must start from the exact
+`moving.timber` with the same package. The check follows the four foam
+cartridges at the depot, then 11 water in transit with a hauler or
+seven with the same Warden, through final delivery. The three saves
+establish carrier, stock and reservation state at the checkpoints.
+Use the observer trace to compare route safety and arrival times.
+
 ### When the bell rings twice
 
 Use the pinned burning district from the bank comparison. Set `WildfireTripTiming=true`, `WILDFIRE_HOLD_WIND=1`, `WILDFIRE_DISTRICT_POND=path` and the same private compute bundle. Run `bun scripts/qa/season/incident.ts volunteers STANDBY_ID` on a fresh copy each time.

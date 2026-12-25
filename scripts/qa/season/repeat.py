@@ -1,14 +1,14 @@
 """Two planned burns during the same drought workday, with one autonomous Warden."""
-import json
 import re
 import sys
-import zipfile
 from pathlib import Path
 
 from check import Reading, check_archive, digest, require
 from delivery import apply_frame
 from grove import SITES, audit_burns, cargo, reserve, timing
 from ironfire import audit_day
+from station_supplies import deliveries
+from waterfalls import entities
 
 BUNDLE = "probe/ComputeShaders/wildfire_compute_mac"
 FIRST, SECOND = 597, 637
@@ -45,19 +45,8 @@ def follow(folder, frames, sprays):
 
 
 def delivery(save):
-    with zipfile.ZipFile(save) as archive:
-        entities = json.loads(archive.read("world.json"))["Entities"]
-    station, = [e["Id"] for e in entities if e["Template"] == "Wildfire.WardenStation.IronTeeth"]
-    incoming = []
-    for e in entities:
-        c = e["Components"]
-        job = c.get("GoodReserver", {})
-        capacity = job.get("CapacityReservation", {})
-        if capacity.get("Inventory") != station + ":Wildfire.WardenStation":
-            continue
-        amount = capacity["GoodAmount"]
-        require(amount["Good"] == "Water" and amount["Amount"] > 0, "Unexpected delivery")
-        incoming.append((e["Id"], c.get("Worker", {}).get("Workplace") == station, job))
+    _, incoming = deliveries(entities(save))
+    require(all(trip.good == "Water" for trip in incoming), "Unexpected delivery")
     return incoming
 
 
@@ -75,7 +64,7 @@ def audit(folder, source):
     states = follow(folder, frames, sprays)
     print("Stock at both ignitions and dawn", [reserve(f, target) for f in (first, second, end)])
     print("Reserved space at second ignition (assigned Warden, water)",
-          [(own, job["CapacityReservation"]["GoodAmount"]["Amount"]) for _, own, job in delivery(second)])
+          [(trip.assigned, trip.units) for trip in delivery(second)])
     require(not delivery(end) and len(cargo(end)) == 1 and reserve(end, target) == target, "Unfinished return or refill")
     finish = Reading(end, 128)
     require(not any(word >> 13 for word in finish.cells), "Still burning at dawn")
@@ -111,9 +100,8 @@ def parent(previous):
     require(current.tick == SECOND and current.time == 216 * 768 + 192 and
             tuple(i for i, word in enumerate(current.cells) if word >> 13) == SITES[:3], "Unexpected second ignition")
     require(reserve(source, 2) == 0 and len(cargo(source)) == 1, "Expected an empty two-charge station")
-    (_, assigned, job), = delivery(source)
-    require(assigned and all(job[k]["GoodAmount"] == {"Good": "Water", "Amount": 2}
-                             for k in ("StockReservation", "CapacityReservation")), "Expected Warden on refill trip")
+    trip, = delivery(source)
+    require(trip.assigned and trip.units == 2 and trip.source is not None, "Expected Warden on refill trip")
     return source
 
 
