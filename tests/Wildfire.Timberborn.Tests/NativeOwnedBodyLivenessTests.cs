@@ -81,5 +81,50 @@ public sealed class NativeOwnedBodyLivenessTests
         Assert.False(Same(Read(registry), Read(registry)));
     }
 
+    [Fact]
+    public void ReusedProjectionClearsBothReadersAcrossAllGuidSlots()
+    {
+        using var native = new NativeManagedTestContext();
+        var provider = native.LoadMod().GetType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider")!;
+        var projection = provider.GetNestedType("NativeProjection", BindingFlags.NonPublic)!;
+        var bodies = Field(projection, "<Bodies>k__BackingField");
+        object Layout()
+        {
+            var layout = RuntimeHelpers.GetUninitializedObject(projection);
+            bodies.SetValue(layout, Array.CreateInstance(bodies.FieldType.GetElementType()!, 5));
+            return layout;
+        }
+
+        var begin = projection.GetMethod("BeginBindings", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.NotNull(begin);
+        (bool[] Managed, Array Live) Read(object layout)
+        {
+            var checks = begin.Invoke(layout, [null])!;
+            var type = checks.GetType();
+            return ((bool[])type.GetProperty("Managed")!.GetValue(checks)!,
+                (Array)type.GetProperty("Live")!.GetValue(checks)!);
+        }
+
+        var original = Layout();
+        var prior = Read(original);
+        Array.Fill(prior.Managed, true);
+        var tree = Enum.Parse(prior.Live.GetType().GetElementType()!, "StandingTree");
+        for (int i = 0; i < prior.Live.Length; i++) prior.Live.SetValue(tree, i);
+
+        var other = Read(Layout());
+        Assert.NotSame(prior.Managed, other.Managed);
+        Assert.NotSame(prior.Live, other.Live);
+        Assert.All(prior.Managed, flag => Assert.True(flag));
+        Assert.All(prior.Live.Cast<object>(), match => Assert.Equal(tree, match));
+
+        var next = Read(original);
+        Assert.Same(prior.Managed, next.Managed);
+        Assert.Same(prior.Live, next.Live);
+        Assert.Equal(5, next.Managed.Length);
+        Assert.Equal(5, next.Live.Length);
+        Assert.All(next.Managed, flag => Assert.False(flag));
+        Assert.All(next.Live.Cast<object>(), match => Assert.Equal("None", match.ToString()));
+    }
+
     private static FieldInfo Field(Type type, string name) => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!;
 }

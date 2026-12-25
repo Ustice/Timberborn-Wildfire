@@ -111,6 +111,19 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         NativeAdmissionHistory History, List<Func<bool>> Checks, BodyCheck[] Bodies, int[] ReadOrder, bool Reusable)
     {
         internal NativeRegistryRevision CheckedRegistry { get; set; }
+        private (bool[] Managed, BindingMatch[] Live)? _bindingRows;
+
+        // The guarded capture takes this projection out of circulation until
+        // both readers have joined and the plan is validated. A facts-only
+        // refresh keeps the same slots. A membership rebuild gets new rows.
+        internal BindingChecks BeginBindings(NativeRegistryRevision registry)
+        {
+            var (managed, live) = _bindingRows ??= (new bool[Bodies.Length], new BindingMatch[Bodies.Length]);
+            // A native prefix can leave holes anywhere in Guid order.
+            Array.Clear(managed, 0, managed.Length);
+            Array.Clear(live, 0, live.Length);
+            return new(managed, live, registry);
+        }
     }
 
     // Keep the identity proof inline on each material owner. Only the exceptional

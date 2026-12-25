@@ -59,7 +59,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             // keep the prior Guid slots, including holes in that ordering.
             var registry = NativeRegistryRevision.Capture(provider._entities);
             bool registered = registry.Matches(projection.CheckedRegistry);
-            var result = new BindingChecks(new bool[size], new BindingMatch[size], registry);
+            var result = projection.BeginBindings(registry);
             int Read(int start, int end)
             {
                 BeginRange(start);
