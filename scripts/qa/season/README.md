@@ -2031,7 +2031,11 @@ Both commands check the opening stocks before launching Timberborn.
 
 For both runs the observer records volunteer state on every committed
 fire step. The audit compares `return-steps.txt` against the player clock
-and checks the reported changes of duty against water receipts.
+and checks the reported changes of duty against water receipts. Every
+opening bucket must appear on its carrier at the first step. A worker
+can report at most one change per step, in clock order. After recall a
+saved carrier can wait for space or run a return-only trip. A Warden’s
+tank and an empty walk back to work cannot account for that bucket.
 Tower samples still follow rendered updates. Older archives without the
 return clock can verify deposits but may miss a brief change of duty.
 

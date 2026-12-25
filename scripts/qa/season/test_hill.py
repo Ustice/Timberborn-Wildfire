@@ -1,7 +1,7 @@
 from unittest import TestCase
 
-from hill import (check_return_steps, check_released, check_return_duty, check_waiting, pollute, recall_opening,
-                  verify_refill_route, verify_sprays)
+from hill import (check_return_steps, check_released, check_return_duty, check_waiting, pollute,
+                  recall_buckets, recall_opening, verify_refill_route, verify_sprays)
 
 
 def cloud(steps, *left):
@@ -37,11 +37,19 @@ def district(bell_water, *carriers):
 class HillsideTest(TestCase):
     def test_return_samples_must_cover_the_committed_clock_in_order(self):
         ticks = [16602, 16603, 16604]
-        check_return_steps(["16602", "16603", "16604"], ticks)
+        rows = [(16602, "a", "Idle", "True"), (16602, "b", "Returning", "True"),
+                (16604, "b", "Idle", "False")]
+        samples = list(map(str, ticks))
+        check_return_steps(samples, ticks, rows, {"a", "b"})
+        for changes in (rows[1:], [*rows, rows[-1]], rows[::-1],
+                        [*rows, (16605, "a", "Idle", "True")],
+                        [(16601, *rows[0][1:]), *rows[1:]], [(16603, *rows[0][1:]), rows[-1]]):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                check_return_steps(samples, ticks, changes, {"a", "b"})
         for defect in ([], ["16602", "16604"], ["16602", "16602", "16604"],
                        ["16602", "16604", "16603"], ["16602", "16603", "16604", "16605"]):
             with self.subTest(defect=defect), self.assertRaisesRegex(ValueError, "return observations"):
-                check_return_steps(defect, ticks)
+                check_return_steps(defect, ticks, rows, {"a", "b"})
 
     def test_only_the_assigned_operator_must_wait_walk_clear_and_deliver(self):
         samples = [dict(tick=str(i), actor="1", present=str(i != 2), water="0", cloud="0", waiting=str(i == 1))
@@ -76,6 +84,28 @@ class HillsideTest(TestCase):
         with self.assertRaisesRegex(ValueError, "unused water"):
             recall_opening(district(3), settle=True)
 
+    def test_saved_bucket_can_be_waiting_or_walking_but_not_an_empty_walk_home(self):
+        entities = district(1, "carrier")
+        actor, = [row for row in entities if row["Id"] == "carrier"]
+        c = actor["Components"]
+        c["BehaviorManager"] = {"RunningExecutorId": "BorrowedDutyExecutor",
+                                "RunningBehavior": "carrier:BorrowedDutyBehavior", "ReturnToBehavior": False}
+        job = {"Phase": 3, "ReturnOnly": True, "WaterSortie": False}
+        c["Wildfire.BorrowedDutyExecutor"] = job
+        self.assertEqual(recall_opening(entities, settle=False)[0], {"carrier"})
+        for invalid in (dict(Phase=4), dict(ReturnOnly=False, WaterSortie=True), dict(WaterSortie=True)):
+            c["Wildfire.BorrowedDutyExecutor"] = dict(job, **invalid)
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "bucket"):
+                recall_opening(entities, settle=False)
+        c["Wildfire.BorrowedDutyExecutor"] = {"Phase": 6, "ReturnOnly": False, "WaterSortie": True}
+        self.assertEqual(recall_opening(entities, settle=False)[0], {"carrier"})
+        with self.assertRaisesRegex(ValueError, "bucket"):
+            recall_buckets(entities, allow_delivery=False)
+        c["Wildfire.BorrowedDutyExecutor"] = job
+        c["Wildfire.BorrowedReturn"]["WardenTank"] = True
+        with self.assertRaisesRegex(ValueError, "Warden"):
+            recall_opening(entities, settle=False)
+
     def test_interrupted_return_keeps_the_assignment_but_releases_the_executor(self):
         waiting = (1, "carrier", "Idle", "True", "False", "True")
         walking = (2, "carrier", "Returning", "True", "True", "True")
@@ -85,6 +115,8 @@ class HillsideTest(TestCase):
                                      ("Idle", "False", "True")]:
             with self.subTest(phase=phase, loaded=loaded), self.assertRaisesRegex(ValueError, "executor"):
                 check_return_duty([(1, "carrier", phase, loaded, owned, loaded)])
+        with self.assertRaisesRegex(ValueError, "loaded"):
+            check_return_duty([(1, "carrier", "FetchingWater", "True", "True", "True")])
         with self.assertRaisesRegex(ValueError, "assignment"):
             check_return_duty([(1, "carrier", "Idle", "True", "False", "False")])
 

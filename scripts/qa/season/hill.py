@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from bell_backup import tanks
+from bell_crew import duty_steps
 from bell_water import audit_water, check_buckets
 from check import Reading, check_archive, check_package, digest, player_steps, require
 from district import duties, saved_buckets, saved_duty, water_trips, world
@@ -118,8 +119,24 @@ def return_stores(entities):
     return rack, stores
 
 
+def recall_buckets(entities, *, allow_delivery):
+    carriers = saved_buckets(entities)
+    for entity in entities:
+        if entity["Id"].replace("-", "") not in carriers:
+            continue
+        binding = entity["Components"]["Wildfire.BorrowedReturn"]
+        require(not binding.get("WardenTank"), "Expected a volunteer bucket, found a Warden tank")
+        trip = saved_duty(entity)
+        if not trip:
+            continue  # The carrier may be waiting for storage during an ordinary job.
+        returning = trip["Phase"] == 3 and trip["ReturnOnly"] and not trip["WaterSortie"]
+        delivering = trip["Phase"] in (6, 7) and trip["WaterSortie"] and not trip["ReturnOnly"]
+        require(returning or (allow_delivery and delivering), "Saved job cannot own this loaded bucket")
+    return carriers
+
+
 def recall_opening(before, settle):
-    opening = saved_buckets(before)
+    opening = recall_buckets(before, allow_delivery=not settle)
     rack, initial = return_stores(before)
     limits = {key: 3 if key == rack else 30 for key in initial}
     require(len(initial) == 5 and all(initial[key] == 30 for key in initial if key != rack),
@@ -140,15 +157,30 @@ def check_waiting(waiting, *, recalled, free_at_bell, stores_full, settle):
                 "Unused water still in transit")
 
 
-def check_return_steps(samples, ticks):
+def check_return_steps(samples, ticks, rows, opening):
     require(samples == [str(tick) for tick in ticks], "Missing or out-of-order return observations")
+    # The observer visits each worker once per commit and emits changes only.
+    # Every bucket already on the worker must appear in the first observation.
+    initial = set()
+    for tick, changes in duty_steps(rows):
+        require(ticks[0] <= tick <= ticks[-1], "Return duty outside the committed window")
+        seen = set()
+        for _, actor, _, loaded, *_ in changes:
+            require(actor not in seen, "Duplicate return duty at one step")
+            seen.add(actor)
+            if tick == ticks[0] and loaded == "True":
+                initial.add(actor)
+    require(initial == opening, "First return observation differs from saved buckets")
 
 
 def check_return_duty(rows):
     # A bucket can remain assigned while its carrier waits for tank space.
     # Only an active trip should own Timberborn's executor.
     for _, _, phase, loaded, owned, bound, *_ in rows:
-        require(loaded == bound, "Return assignment disagrees with cargo")
+        require(loaded in ("True", "False") and loaded == bound, "Return assignment disagrees with cargo")
+        if loaded == "True":
+            require(phase in ("Idle", "Returning", "ApproachingFire", "AwaitingApplication"),
+                    "Unexpected duty for a loaded bucket")
         require(owned == ("False" if phase == "Idle" else "True"),
                 "Brigade executor ownership disagrees with duty phase")
 
@@ -163,7 +195,7 @@ def check_released(credits, after):
     require(not pending, "Missing recalled worker")
 
 
-def recall(trial, source, end, log, settle):
+def recall(trial, source, end, log, settle, ticks):
     before, after = (world(save)["Entities"] for save in (source, end))
     opening, rack, initial, limits = recall_opening(before, settle)
     final_rack, closing = return_stores(after)
@@ -173,10 +205,14 @@ def recall(trial, source, end, log, settle):
     lines = (trial / "bell-water.txt").read_text().splitlines()
     flow = audit_water(lines, initial, closing, allow_tank=False, capacities=limits, loaded_workers=opening)
     rows = duties(log)
+    # Older archives sampled on rendered updates and still prove receipts.
+    samples = trial / "return-steps.txt"
+    if samples.exists():
+        check_return_steps(samples.read_text().splitlines(), ticks, rows, opening)
     check_return_duty(rows)
     check_buckets(flow, rows, [])
     require(not flow.pickups and flow.opening == opening and not flow.throws, "New duty after recall")
-    require(flow.carried.keys() == saved_buckets(after), "Saved water missing or duplicated")
+    require(flow.carried.keys() == recall_buckets(after, allow_delivery=False), "Saved water missing or duplicated")
     credits = flow.single_returns()
     require(credits.keys() == opening - flow.carried.keys(), "Missing storage receipt")
     check_released(credits, after)
@@ -204,12 +240,7 @@ def audit(trial, source):
         return finish.tick
     if mode in ("hill-recall", "hill-settle"):
         require(len(ticks) == (240 if mode == "hill-settle" else 80), "Incomplete return window")
-        # Current runs create this file before launch. Older archives only
-        # observed transitions on rendered updates and still prove receipts.
-        samples = trial / "return-steps.txt"
-        if samples.exists():
-            check_return_steps(samples.read_text().splitlines(), ticks)
-        return recall(trial, source, end, log, mode == "hill-settle")
+        return recall(trial, source, end, log, mode == "hill-settle", ticks)
     route = mode in ("hill-route", "hill-route-tank")
     require((route or mode in ("hill-hold", "hill-spray", "hill-tank")) and tower_state(source) == (4, 0, 0),
             "Wrong starting tower")
