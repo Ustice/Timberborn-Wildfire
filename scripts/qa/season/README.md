@@ -2239,10 +2239,14 @@ power and credit on every remaining step. At samples 8 and 30 the audit
 also reads the saved warehouse fire and plume, recalculates risk at
 each crossing and outlet tile, and checks the heat and smoke counts
 against the observer. The clock, wind, final fields,
-wheel crew, deliveries and production must agree. When the sensor
-switches the fan off, all four workers must still be working inside
-the wheel at the final save. Both branches start
-from the same identities. The final `OWNED` records must match exactly,
+wheel crew, deliveries and production must agree. At the checkpoint
+and both endings, require a loaded log trip reserved for the same dam
+and an active Numbercruncher cycle. In this short interval delivered
+logs, build hours and cycle progress must increase. Compare both
+endings for those values, logs in transit and settlement science
+points. When the sensor switches the fan off, all four workers must
+still be working inside the wheel at the final save. Both branches
+start from the same identities. The final `OWNED` records must match exactly,
 including material bindings, pending inputs and consequence history.
 Compare worker exposure separately. Residents can take different paths.
 

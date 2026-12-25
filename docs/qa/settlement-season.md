@@ -5156,6 +5156,12 @@ The .164, .223 and .247 pairs each matched at step 598. Changing one bit
 of the companion field in memory left fire and air unchanged and failed
 the new check.
 
+Rechecking those three pairs also confirmed work continued after the
+checkpoint. The same dam went from four to ten logs and 0.15 to 0.525
+build hours, with two logs in transit at each save. Numbercruncher
+progress rose from 21.8% to 89.8% after the checkpoint. Both endings
+had 249 science points, a settlement total that includes other jobs.
+
 ### December 21 · Crossing fans on different shafts
 
 We replayed the [crossing tests](../../tests/Wildfire.Core.Tests/FireSimStepCoordinatorAirTests.cs)

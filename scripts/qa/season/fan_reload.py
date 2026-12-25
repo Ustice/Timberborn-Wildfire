@@ -10,8 +10,8 @@ from district_weather import read_wind
 from fan import audit, check_wire, records
 from fan_drive import saved_drive as saved_drive, street_drive  # Archived comparisons also import saved_drive here.
 from mill import stock
-from rebuild import world
-from traffic import audit as audit_traffic
+from rebuild import read_save
+from traffic import audit as audit_traffic, logs_in_transit
 
 PULSE = 8
 END = 30
@@ -115,17 +115,48 @@ def saved_street(field, row):
     require((hot, smoky) == (row["hot"], row["smoky"]), "Wrong saved crossing hazard causes")
 
 
+@dataclass(frozen=True)
+class Work:
+    dam: str
+    delivered: int
+    build_hours: float
+    in_transit: int
+    progress: float
+    science: int
+
+
+def saved_work(singletons, entities, machine):
+    site = at(entities, "Dam.IronTeeth", 69, 57, 16)
+    goods = stock(site)
+    moving = logs_in_transit(entities, site)
+    require(goods.keys() == {"Log"} and goods["Log"] > 0 and moving > 0,
+            "Expected delivered logs and a loaded trip to the dam")
+    hours = site["Components"]["ConstructionSite"]["BuildTimeProgressInHours"]
+    parts = entities[machine]["Components"]
+    cycle = parts["Manufactory"]
+    require(not parts.get("PausableBuilding", {}).get("Paused") and cycle.get("IngredientsConsumed") and
+            0 < cycle.get("ProductionProgress", 0) < 1, "Expected an active Numbercruncher cycle")
+    return Work(site["Id"], goods["Log"], hours, moving, cycle["ProductionProgress"],
+                singletons["ScienceService"]["SciencePoints"])
+
+
+def compare_work(pulse, original, resumed):
+    require(pulse.dam == original.dam and pulse.delivered < original.delivered and
+            0 < pulse.build_hours < original.build_hours, "Expected continued deliveries and work on the same dam")
+    # In this short replay the cycle rolls over before the pulse, then advances until sample 30.
+    require(pulse.progress < original.progress, "Expected Numbercruncher progress after the pulse")
+    require(original == resumed, f"Settlement work changed after reload: {original} vs {resumed}")
+
+
 def closing(path, crew, final):
-    runtime, entities = world(path)
+    singletons, entities = read_save(path)
     drive = street_drive(entities, wired=True)
     require((drive.credit, drive.crew) == (final, crew), "Fan credit or wheel crew changed")
     check_wire(entities, True)
-    machine = entities[drive.machine]
-    progress = machine["Components"]["Manufactory"]["ProductionProgress"]
-    delivered = stock(at(entities, "Dam.IronTeeth", 69, 57, 16)).get("Log", 0)
+    work = saved_work(singletons, entities, drive.machine)
     # Reading has verified the WF2 header and OWNED record. A restart of
     # this short interval keeps the same physical owners and pending inputs.
-    return (delivered, progress), runtime["Snapshot"].splitlines()[1], drive.equipment
+    return work, singletons["WildfireRuntime"]["Snapshot"].splitlines()[1], drive.equipment
 
 
 def compare(base, restart):
@@ -140,8 +171,9 @@ def compare(base, restart):
     original = trace(base, 0)
     resumed = trace(restart, PULSE + 1)
     row = original.rows[PULSE]
-    _, entities = world(pulse)
+    singletons, entities = read_save(pulse)
     drive = street_drive(entities, wired=True)
+    before = saved_work(singletons, entities, drive.machine)
     require(row["burning"] and row["signal"] and 0 < row["power"] < 1000 and drive.credit == row["credit"] > 0,
             "Expected an active fire and fractional fan work at the checkpoint")
     check_wire(entities, True, smoke=row["smoke"])
@@ -159,8 +191,9 @@ def compare(base, restart):
     (work, material, left_shaft), (other, restored, right_shaft) = (closing(path, drive.crew, final) for path in paths)
     require(left_shaft == right_shaft == drive.equipment, "Shared shaft equipment changed on reload")
     require(material == restored, "Saved material state changed after reload")
-    require(work == other and work[0] > 0, "Construction or Numbercruncher progress changed")
-    return dict(steps=len(resumed.steps), startCredit=drive.credit, finalCredit=final, delivered=work[0], progress=work[1])
+    compare_work(before, work, other)
+    return dict(steps=len(resumed.steps), startCredit=drive.credit, finalCredit=final,
+                delivered=work.delivered, progress=work.progress)
 
 
 if __name__ == "__main__":

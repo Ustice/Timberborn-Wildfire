@@ -1,8 +1,9 @@
 from collections import defaultdict
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest import TestCase
 
-from fan_reload import END, PULSE, Trace, compare_steps, saved_street, street
+from fan_reload import END, PULSE, Trace, Work, compare_steps, compare_work, saved_street, saved_work, street
 
 
 class FanReloadTest(TestCase):
@@ -90,3 +91,51 @@ class SavedStreetTest(TestCase):
         for key in ("tick", "fuel", "burning", "water", "heat", "gas"):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 saved_street(self.field, self.row | {key: self.row[key] + 1})
+
+
+class SettlementWorkTest(TestCase):
+    def setUp(self):
+        self.cycle = {"ProductionProgress": 0.22, "IngredientsConsumed": True}
+        self.machine = {"Manufactory": self.cycle}
+        load = {"Good": "Log", "Amount": 2}
+        self.order = {"Inventory": "dam:ConstructionSite", "GoodAmount": load}
+        self.entities = {
+            "dam": {"Id": "dam", "Template": "Dam.IronTeeth", "Components": {
+                "BlockObject": {"Coordinates": dict(X=69, Y=57, Z=16)},
+                "Inventory:ConstructionSite": {"Storage": {"Goods": [{"Good": "Log", "Amount": 4}]}},
+                "ConstructionSite": {"BuildTimeProgressInHours": 0.15}}},
+            "carrier": {"Template": "BeaverAdult", "Components": {
+                "GoodCarrier": {"CarriedGood": {"GoodAmount": load}},
+                "GoodReserver": {"CapacityReservation": self.order}}},
+            "machine": {"Template": "Numbercruncher.IronTeeth", "Components": self.machine},
+        }
+        self.final = Work("dam", 10, 0.525, 2, 0.90, 249)
+
+    def pulse(self):
+        return saved_work({"ScienceService": {"SciencePoints": 248}}, self.entities, "machine")
+
+    def test_partial_work_survives_the_reload(self):
+        self.assertEqual(self.pulse(), Work("dam", 4, 0.15, 2, 0.22, 248))
+        compare_work(self.pulse(), self.final, self.final)
+
+    def test_logs_bound_for_another_site_do_not_count(self):
+        self.order["Inventory"] = "other:ConstructionSite"
+        with self.assertRaisesRegex(ValueError, "loaded trip"):
+            self.pulse()
+
+    def test_paused_machine_can_retain_progress(self):
+        self.machine["PausableBuilding"] = {"Paused": True}
+        with self.assertRaisesRegex(ValueError, "active Numbercruncher"):
+            self.pulse()
+
+    def test_matching_endpoints_can_hide_stalled_work_or_a_replacement_dam(self):
+        for key in ("delivered", "dam", "build_hours", "progress"):
+            value = "replacement" if key == "dam" else getattr(self.pulse(), key)
+            end = replace(self.final, **{key: value})
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                compare_work(self.pulse(), end, end)
+
+    def test_cycle_and_log_count_alone_do_not_prove_equivalent_work(self):
+        for change in (dict(science=248), dict(build_hours=0.15), dict(in_transit=4), dict(dam="other")):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "changed after reload"):
+                compare_work(self.pulse(), self.final, replace(self.final, **change))
