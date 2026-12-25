@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { requireLaunchSpace } from "../scripts/qa/forest/mac-session";
+import { requireLaunchSpace, waitForTimberbornExit } from "../scripts/qa/forest/mac-session";
 
 test("Mac QA defers at low available space even if the volume reports more free blocks", () => {
   const bsize = 4096;
@@ -15,4 +15,27 @@ test("unusable free space readings cannot clear a Mac QA launch", () => {
   for (const bavail of [0, -1, NaN, Infinity, 2 ** 28 + 0.5])
     expect(() => requireLaunchSpace({ bsize: 4096, bavail })).toThrow();
   expect(() => requireLaunchSpace({ bsize: 0, bavail: 2 ** 40 })).toThrow();
+});
+
+test("a failed process query during a trial cannot count as game exit", async () => {
+  let polls = 0;
+  let waits = 0;
+  await waitForTimberbornExit(app => {
+    expect(app).toBe("Timberborn");
+    polls++;
+    if (polls === 2) throw new Error("Transient query failure");
+    return polls < 4;
+  }, async () => { waits++; });
+  expect(polls).toBe(4);
+  expect(waits).toBe(3);
+});
+
+test("persistent process query failure stops the exit wait without approving restoration", async () => {
+  let polls = 0;
+  const result = waitForTimberbornExit(() => {
+    polls++;
+    throw new Error("No process reading " + polls);
+  }, async () => {});
+  await expect(result).rejects.toThrow("No process reading 2");
+  expect(polls).toBe(2);
 });

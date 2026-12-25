@@ -22,8 +22,24 @@ export function hasSteamApp(executables: string) {
 export function running(app: string) {
   const result = Bun.spawnSync(["/usr/bin/pgrep", "-x", app], processQuery);
   if (!result.signalCode && result.exitCode === 1) return false;
-  if (!result.success) throw new Error("Could not check " + app);
+  if (!result.success) throw new Error(`Could not check ${app} (pgrep ${result.signalCode ?? result.exitCode})`);
   return true;
+}
+
+// During a long run one failed process query can otherwise discard the
+// entire trial before its log is copied. Only a fresh negative ends the wait.
+export async function waitForTimberbornExit(probe = running, pause = () => Bun.sleep(1000)) {
+  let retried = false;
+  for (;;) {
+    try {
+      if (!probe("Timberborn")) return;
+    } catch (error) {
+      if (retried) throw error;
+      retried = true;
+      console.warn("Retrying the Timberborn exit check once.", String(error));
+    }
+    await pause();
+  }
 }
 
 // Recovery must still be possible if another game started during a trial.

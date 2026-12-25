@@ -1,4 +1,4 @@
-import { requireGameAndEditorClosed, requireIdle, running } from "./mac-session";
+import { requireGameAndEditorClosed, requireIdle, running, waitForTimberbornExit } from "./mac-session";
 import { installedBuild, checkStartup, checkRecorderStartup, saveDirectory } from "./steam";
 import { managedGame } from "./managed-game";
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -72,11 +72,11 @@ export async function launch(name: string, instructions: string, options: Launch
     for (let i = 0; i < 120 && !running("Timberborn"); i++) await Bun.sleep(500);
     if (!running("Timberborn")) throw new Error("No Timberborn process appeared");
     console.log(instructions);
-    while (running("Timberborn")) await Bun.sleep(1000);
+    await waitForTimberbornExit();
     copyFileSync(log, join(path, "game.log"));
     requireStaged(layout, name);
   } finally {
-    while (running("Timberborn")) await Bun.sleep(1000);
+    await waitForTimberbornExit();
     try { undo?.(); }
     finally { restore(layout, name); }
     console.log("Original mod verified. The disposable save is back in the trial folder.");
