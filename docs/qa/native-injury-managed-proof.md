@@ -51,6 +51,8 @@ Run `bun scripts/qa/season/iron.ts injury-standard <archived-stock-dawn>` with t
 
 The audit checks the synchronous need change, station and equipment counts with reservations, the subsequent interruption, the replacement responder’s spray receipts and saved Injury points and equipment. Review the native alert in the screenshot separately.
 
+At each incident checkpoint after the injury, compare the observed station water and reserved stock with the save. In this single-station trial, a refill requires the replacement worker assigned to that station, an empty tank and a fixed, non-consuming claim on one Water. No other actor can hold that station’s stock. This check covers the replacement’s reservation. The injured worker already held water when the effect was applied.
+
 ### From the spray site to the medical bed
 
 The private observer follows the worker’s transform for 96 native ticks after the effect. A navigation access point can be a tile away from the actual beaver. The audit joins the start to a live burning target and checks both occupied heights, every consecutive straight segment against both surrounding fields, arrival at the bed and continued treatment. The saved behavior, executor, owner and physical tile must agree with that destination. A missing observation, a position jump over two tiles in this fixture or a hazardous segment fails the check.

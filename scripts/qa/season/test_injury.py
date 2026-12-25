@@ -1,6 +1,43 @@
 import unittest
 
-from injury import check_response
+from injury import check_refills, check_response
+
+
+class ReplacementRefillTests(unittest.TestCase):
+    def setUp(self):
+        self.claim = {"Inventory": "post:Wildfire.WardenStation", "GoodAmount": {"Good": "Water", "Amount": 1},
+                      "FixedAmount": True, "ConsumeGood": False}
+        self.worker = {"Worker": {"Workplace": "post"}, "GoodReserver": {"StockReservation": self.claim},
+                       "Wildfire.WardenExecutor": {"Station": "post:WardenStation", "Phase": 1}}
+        stock = {"Storage": {"Goods": [{"Good": "Water", "Amount": 4}]}}
+        self.entities = [
+            {"Template": "Wildfire.WardenStation.IronTeeth", "Id": "post",
+             "Components": {"Inventory:Wildfire.WardenStation": stock}},
+            {"Template": "BeaverAdult", "Id": "replacement", "Components": self.worker},
+        ]
+
+    def test_station_and_reserved_water_must_agree_with_the_replacement(self):
+        check_refills(self.entities, "patient", "4,1,0")
+        for reading in ("3,1,0", "4,0,0"):
+            with self.assertRaises(ValueError):
+                check_refills(self.entities, "patient", reading)
+        with self.assertRaises(ValueError):
+            check_refills(self.entities, "replacement", "4,1,0")
+        self.worker.clear()
+        check_refills(self.entities, "patient", "4,0,0")
+        with self.assertRaises(ValueError):
+            check_refills(self.entities, "patient", "4,1,0")
+
+    def test_reject_other_jobs_and_other_claims_on_the_same_stock(self):
+        for key, value in (("FixedAmount", False), ("ConsumeGood", True),
+                           ("GoodAmount", {"Good": "Water", "Amount": 2})):
+            self.worker["GoodReserver"] = {"StockReservation": {**self.claim, key: value}}
+            with self.assertRaises(ValueError):
+                check_refills(self.entities, "patient", "4,1,0")
+        self.worker["GoodReserver"] = {"StockReservation": self.claim}
+        self.worker.pop("Wildfire.WardenExecutor")
+        with self.assertRaises(ValueError):
+            check_refills(self.entities, "patient", "4,0,0")
 
 
 class WardenInjuryTests(unittest.TestCase):

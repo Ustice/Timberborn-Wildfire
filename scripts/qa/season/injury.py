@@ -6,6 +6,7 @@ import zipfile
 from pathlib import Path
 
 from check import require
+from waterfalls import POST, supply
 
 
 def check_response(log, phase="Approaching"):
@@ -32,9 +33,36 @@ def check_response(log, phase="Approaching"):
     return rows
 
 
-def saved_state(path, subject):
+def check_refills(entities, subject, reading):
+    # This trial has one station, one Warden job and no foam.
+    station, = [e for e in entities if e["Template"] == POST]
+    post = station["Id"]
+    stock, reserved, _ = map(int, reading.split(","))
+    require(supply(station) == stock, "Station water changed at checkpoint")
+    expected = {"Inventory": post + ":Wildfire.WardenStation", "GoodAmount": {"Good": "Water", "Amount": 1},
+                "FixedAmount": True, "ConsumeGood": False}
+    fetching = 0
+    for entity in entities:
+        parts = entity["Components"]
+        job = parts.get("Wildfire.WardenExecutor", {})
+        claims = parts.get("GoodReserver", {})
+        if job.get("Phase") != 1:
+            require(claims.get("StockReservation", {}).get("Inventory") != expected["Inventory"],
+                    "Station stock held without a refill")
+            continue
+        fetching += 1
+        require(entity["Id"] != subject and parts.get("Worker", {}).get("Workplace") == post and
+                job.get("Station") == post + ":WardenStation" and supply(entity) == 0,
+                "Wrong replacement Warden, station or equipment")
+        require(claims == {"StockReservation": expected}, "Wrong Warden refill reservation")
+    require(fetching == reserved and reserved <= min(stock, 1), "Station and saved Warden reservations disagree")
+
+
+def saved_state(path, subject, station=None):
     with zipfile.ZipFile(path) as archive:
         entities = json.loads(archive.read("world.json"))["Entities"]
+    if station is not None:
+        check_refills(entities, subject, station)
     resident, = [e["Components"] for e in entities if e["Id"] == subject]
     points = next((n["Points"] for n in resident["NeedManager"]["Needs"] if n["Name"] == "Injury"), 0)
     stock = resident.get("Inventory:Wildfire.WardenEquipment", {}).get("Storage", {}).get("Goods", [])
@@ -53,7 +81,9 @@ def audit(path):
     require((path / "injury.png").is_file(), "Missing native alert capture")
     step = int(rows[0]["tick"])
     saves = sorted((int(f.stem.split("-")[1]), f) for f in path.glob("fire-*.timber"))
-    points = [(t, saved_state(f, rows[0]["id"])) for t, f in saves if t > step]
+    stations = {int(row["tick"]): row["station"] for row in rows}
+    require(all(t in stations for t, _ in saves if t > step), "Missing station observation at checkpoint")
+    points = [(t, saved_state(f, rows[0]["id"], stations[t])) for t, f in saves if t > step]
     require(points and -.25 <= points[0][1] < 0, "Missing saved Injury")
     dawn = saved_state(path / "end.timber", rows[0]["id"])
     require(-.25 <= dawn <= 0, "Unexpected dawn Injury")
