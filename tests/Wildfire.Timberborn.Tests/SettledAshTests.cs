@@ -56,6 +56,41 @@ public sealed class SettledAshTests
     }
 
     [Fact]
+    public void CountsFollowTheWinningDepositsAcrossRestoreDecayAndReplacement()
+    {
+        var field = new TimberbornAshFieldService();
+        var dose = new TimberbornAshFieldEntry(3, WildfireAshQuality.Fertile, 1,
+            TimberbornAshSourceKind.WorkedSoil, 1, 1, 2, 5, 5);
+        var summary = field.RestoreSnapshot(7, new(2, [
+            dose with { Quality = WildfireAshQuality.Spent },
+            dose with { CellIndex = 1, Quality = WildfireAshQuality.Spent },
+            dose with { CellIndex = 2, Quality = WildfireAshQuality.Tainted, IsActiveSource = true },
+            dose, dose with { PersistenceVersion = 99, Quality = WildfireAshQuality.Tainted }
+        ]));
+        Assert.Equal(TimberbornAshFieldSummary.Empty with
+        {
+            Tick = 7, FertileAshCellCount = 1, SpentAshCellCount = 1, TaintedAshCellCount = 1,
+            GrowthCandidateCellCount = 1, GrowthSkippedTaintedCellCount = 1, PersistenceLoadCount = 1
+        }, summary);
+        Assert.Equal([3], field.WorkedSoil);
+        field.SaveSnapshot();
+        var waiting = summary with { Tick = 8, PersistenceSaveCount = 1 };
+        Assert.Equal(waiting, field.Advance(8, 19));
+        Assert.Equal(waiting with { Tick = 9, DecayedAshCellCount = 2 }, field.Advance(9, 20));
+        Assert.Equal(TimberbornAshFieldSummary.Empty with
+        {
+            Tick = 10, TaintedAshCellCount = 1, GrowthSkippedTaintedCellCount = 1,
+            PersistenceLoadCount = 1, PersistenceSaveCount = 1
+        }, field.SyncFromTransportFields(10, [0, 0, Ash(1), 0], 20));
+        Assert.Empty(field.WorkedSoil);
+        field.Clear();
+        Assert.Equal(TimberbornAshFieldSummary.Empty with
+        {
+            Tick = 11, PersistenceLoadCount = 1, PersistenceSaveCount = 1
+        }, field.Advance(11, 20));
+    }
+
+    [Fact]
     public void BurningAshReachesSoilBeforeItCanWashAway()
     {
         var field = new TimberbornAshFieldService();
