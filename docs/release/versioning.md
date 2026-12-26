@@ -23,14 +23,14 @@ standard library. It reads each member directly, checks its CRC and compares
 its bytes with the staged files. Players do not need Python to install Wildfire.
 
 The [current Mac download](https://ustice.github.io/Timberborn-Wildfire/playtest/)
-points to a numbered prerelease. The Wildfire development automation on
-the Mac mini runs `bun run playtest:publish` after pushing changes and
-retries on its scheduled checks. This uses the existing local checkout,
-licensed Unity, installed Experimental game and GitHub CLI. It never
+points to a numbered prerelease. Group related changes into a playtest
+when there is something useful to try. A player fix can ship on its own.
+After CI passes, the Mac automation runs `bun run playtest:publish` using
+the local checkout, licensed Unity, installed Experimental game and GitHub CLI. It never
 pulls or runs a pull request from GitHub. A sleeping or busy Mac can
 delay an update. Mac package preparation and Unity checks defer while
-a Mac application from a Steam library is running. Several pushes can
-resolve to one tested download.
+a Mac application from a Steam library is running.
+After publication, check the page link and compare the public ZIP with the verified SHA-256 digest.
 
 - The local branch must be clean and match the tip of `main`
   on Ustice/Timberborn-Wildfire. The push CI for that exact commit must

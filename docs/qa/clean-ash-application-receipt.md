@@ -1,7 +1,7 @@
 # Conditional clean ash application prerequisite
 
-This is an inactive simulator/native transaction capability. No worker, designation tool,
-maintenance policy, intake, or legacy application path is enabled by this change.
+This test covered the transaction before workers could use it. For the complete
+trip, see [fertilizer delivery and recovery](fertilizer-native-application-live.md).
 
 ## Contract
 
