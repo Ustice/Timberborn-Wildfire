@@ -11,7 +11,6 @@ using Timberborn.MapIndexSystem;
 using Timberborn.MortalSystem;
 using Timberborn.Navigation;
 using Timberborn.NeedSystem;
-using Timberborn.Persistence;
 using Timberborn.Planting;
 using Timberborn.TerrainSystem;
 using Timberborn.WorkSystem;
@@ -27,12 +26,8 @@ namespace Wildfire.Timberborn.Fertilizer;
 internal enum FertilizerJobPhase { Idle, Fetching, Approaching, Ready, Ending }
 
 /// <summary>Finite native job. Revalidate carried deliveries after load before falling back to stock recovery.</summary>
-public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComponent, IPostLoadableEntity, IDeletableEntity
+public sealed partial class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComponent, IPostLoadableEntity, IDeletableEntity
 {
-    private static readonly ComponentKey Key = new("Wildfire.FertilizerJob");
-    private static readonly PropertyKey<int> PhaseKey = new("Phase");
-    private static readonly PropertyKey<int> OrderCellKey = new("OrderCell");
-    private static readonly PropertyKey<Inventory> SourceKey = new("Source");
     private readonly NativeResourceCoordinator _resources;
     private readonly FireSafetyField _field;
     private readonly INavigationService _navigation;
@@ -58,13 +53,11 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private TimberbornFireWalk _walk = null!;
     private FertilizerJobTarget? _target;
     private Inventory? _source;
-    private FertilizerOrders.SavedDestination? _savedDestination;
-    private PlantingTrip? _savedPlot;
     private Vector3 _pickupPoint;
     // Intermediate native destinations are disposable. On load the satchel
     // and order are rechecked and the new trip sees the current smoke field.
     private DeliveryRoute _route;
-    private bool _launchApproach, _restored, _exited, _disposed;
+    private bool _launchApproach, _exited, _disposed;
     private float _elapsedHours;
     internal FertilizerJobPhase Phase { get; private set; }
     public FireSimAshApplicationOutcome? LastOutcome { get; private set; }
@@ -136,7 +129,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         pickup = null;
         // Only ResumeDelivery can arrive without a new source. It already
         // checked the loaded satchel and the worker still owns this job.
-        if (source is null) return _restored && Phase is (FertilizerJobPhase.Approaching or FertilizerJobPhase.Ready);
+        if (source is null) return _pendingRestore is not null && DeliveringDose;
         if (Phase != FertilizerJobPhase.Idle || !Eligible || !_field.Ready || _resources.IsIndeterminate) return false;
         bool carried = ReferenceEquals(source, _satchel.Inventory);
         if (!carried && !_satchel.Inventory.IsEmpty) return false;
@@ -235,38 +228,6 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool AtTarget(FertilizerJobTarget target) => target.TreeApproach is { } native
         ? _walk.HasArrivedAt(native) : At(target.Standing);
 
-    // Native planting reservations expire at save/load. Hold the empty plot
-    // before another farmer gets a turn, without moving or spending any ash.
-    public void PostLoadEntity()
-    {
-        if (!_restored || Phase is not (FertilizerJobPhase.Approaching or FertilizerJobPhase.Ready) ||
-            _savedDestination is null || !_worker.Employed || !_satchel.Loaded ||
-            _worker.Workplace.GetComponent<FertilizerDesignationWorkplaceBehavior>() is not { } work) return;
-        _savedPlot = work.RestorePlanting(_savedDestination, _indices.TerrainSize);
-        _savedPlot?.Reserve();
-    }
-
-    private void ReleaseSavedPlot()
-    {
-        _savedPlot?.Release();
-        _savedPlot = null;
-    }
-
-    private bool ResumeDelivery()
-    {
-        // Reacquire synchronously under the full live job checks.
-        ReleaseSavedPlot();
-        if (Phase is not (FertilizerJobPhase.Approaching or FertilizerJobPhase.Ready) ||
-            _savedDestination?.Cell is < 0 || !_field.Ready || !Eligible || !NoReservations || !_satchel.AvailableForOrder ||
-            _worker.Workplace.GetComponent<FertilizerDesignationWorkplaceBehavior>() is not { } work)
-            return false;
-        _walk.Stop();
-        if (!work.TryResume(this, _savedDestination?.Cell)) return false;
-        _restored = false;
-        _savedDestination = null;
-        return true;
-    }
-
     private bool BeginApproach()
     {
         _launchApproach = false;
@@ -318,7 +279,7 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         if (Phase == FertilizerJobPhase.Idle) return ExecutorStatus.Success;
         if (!_manager.IsRunningExecutor<FertilizerExecutor>()) throw new InvalidOperationException("Fertilizer does not own native movement.");
         if (_resources.IsIndeterminate) { _walk.RejectRoute(); return ExecutorStatus.Running; }
-        if (_restored && !ResumeDelivery()) return Finish();
+        if (_pendingRestore is { } saved && !ResumeDelivery(saved)) return Finish();
         if (Phase == FertilizerJobPhase.Ending) return FinishApplication();
 
         if (!float.IsFinite(hours) || hours < 0) throw new ArgumentOutOfRangeException(nameof(hours));
@@ -449,13 +410,12 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
                 if (target.Sowing is not null) target.Order.Report(FertilizerProgress.Blocked);
                 target.Order.Dispose();
             }
-            ReleaseSavedPlot();
+            _pendingRestore?.ReleasePlot();
             _target?.Sowing?.Release();
             _target = null;
             _route = default;
             _source = null;
-            _restored = false;
-            _savedDestination = null;
+            _pendingRestore = null;
             _launchApproach = false;
             if (!_exited) _walk.ReleasePause();
         });
@@ -479,31 +439,5 @@ public sealed class FertilizerExecutor : BaseComponent, IExecutor, IAwakableComp
         _disposed = true;
         try { Exit(); }
         finally { _character.Died -= OnDied; _walk.Dispose(); _resources.Unregister(this); }
-    }
-    public void Save(IEntitySaver saver)
-    {
-        _resources.ThrowIfSaveUnsafe();
-        var state = saver.GetComponent(Key);
-        state.Set(PhaseKey, (int)Phase);
-        if (Phase is FertilizerJobPhase.Approaching or FertilizerJobPhase.Ready)
-        {
-            // Preserve a legacy save without a key until the worker gets a turn.
-            // Explicitly cancelled work must never infer an unrelated destination.
-            if (!_restored) state.Set(OrderCellKey, _target is { Order.IsCurrent: true } target ? target.CellIndex : -1);
-            else if (_savedDestination?.Cell is int cell) state.Set(OrderCellKey, cell);
-        }
-        if (_source is not null && _source) state.Set(SourceKey, _source, _references.Of<Inventory>());
-    }
-    public void Load(IEntityLoader loader)
-    {
-        var state = loader.GetComponent(Key);
-        int phase = state.Get(PhaseKey);
-        if (phase is < 0 or > (int)FertilizerJobPhase.Ending) throw new InvalidOperationException("Invalid fertilizer job phase.");
-        Phase = (FertilizerJobPhase)phase;
-        _source = null;
-        if (state.Has(SourceKey)) state.GetObsoletable(SourceKey, _references.Of<Inventory>(), out _source);
-        _target = null;
-        _savedDestination = state.Has(OrderCellKey) ? new(state.Get(OrderCellKey)) : null;
-        _restored = Phase != FertilizerJobPhase.Idle;
     }
 }
