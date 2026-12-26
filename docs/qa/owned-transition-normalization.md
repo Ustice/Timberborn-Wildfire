@@ -39,13 +39,6 @@ matches the same ordered contributions delivered separately, including across OW
 restore; full gameplay timing equivalence is not claimed. Exceptions after native mutation retain the
 same resource guard's indeterminate/save rejection behavior without refund or retry.
 
-Validation: full native adapter suite passed 929 tests, zero failures/skips. New regressions cover
-packed loss/heat/loss, genuine loss/gain/repeated loss, replay suppression, same-target slot replacement,
-relocation, whole-batch malformed/unknown-slot rejection, retained binding rollback, three-slot body
-aggregation/clamping, representative source, fractional credit conservation, completion-cell hazards,
-callback disappearance/failure and real OWNED2 codec/new-session continuation. These managed tests are
-not a game session. A counterfactual run restoring the previous owned max-per-cell body and max-per-owner
-storage aggregation failed all four selected regressions: body losses5/6 became3, and both fractional
-storage completions removed0 instead of1. Restoring the committed implementation returned the full929
-tests to green. Licensed GPU/native factory proof is separately controller-owned. No production
-owned-world activation, generation-aware yield policy, legacy replay ledger, or cargo policy is added.
+Run `OwnedTransitionNormalizationTests` for interleaved origins, exact replays, malformed rows and
+damage accounting. Use `OwnedStorageContributionTests` for completion cells, fractional credit and
+save continuity. `OwnedConsequenceBatchTests` covers preflight and failures during native callbacks.

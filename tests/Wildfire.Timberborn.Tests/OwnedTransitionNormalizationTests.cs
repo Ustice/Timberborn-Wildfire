@@ -42,6 +42,38 @@ public sealed class OwnedTransitionNormalizationTests
     }
 
     [Fact]
+    public void ReplaysOfEarlierAndLatestRowsLeaveInterleavedChainsAtTheirOwnTips()
+    {
+        var f = new F();
+        var tree = f.Registrations[0].EntityId;
+        var crop = f.Registrations[1].EntityId;
+        var first = Row(f, tree, 9, 6);
+        var second = Row(f, tree, 6, 4);
+        var other = Row(f, crop, 8, 7);
+        var result = f.Consumer.Consume(1, [first, other, second, first, second,
+            Row(f, crop, 7, 5), other, Row(f, tree, 4, 3), Row(f, crop, 5, 4)]);
+        Assert.Equal(3, result.Damage.DuplicateCellSuppressedCount);
+        Assert.Equal(6, result.Damage.ResolvedTargetCellCount);
+        Assert.Equal(10, result.Damage.TotalDamageApplied);
+    }
+
+    [Theory]
+    [InlineData(2u, 1u, 0)]
+    [InlineData(1u, 2u, 0)]
+    [InlineData(1u, 1u, 1)]
+    public void EarlierPackedPairCannotExcuseDiscontinuityOnAnotherOrigin(uint target, uint slot, int cell)
+    {
+        var batch = new TimberbornOwnedTransitionNormalizer();
+        var first = new CellDelta(0, Cell(9), Cell(6), 1, 1);
+        Assert.True(batch.Accept(first));
+        Assert.True(batch.Accept(first with { OldCell = Cell(6), NewCell = Cell(4) }));
+        Assert.True(batch.Accept(new(cell, Cell(8), Cell(7), target, slot)));
+        var unrelated = first with { TargetId = target, SlotId = slot, CellIndex = cell };
+        Assert.Throws<InvalidOperationException>(() => batch.Accept(unrelated));
+        Assert.Equal(0, batch.ReplaySuppressedCount);
+    }
+
+    [Fact]
     public void SameOwnerSlotReplacementAndRelocationStartSeparatePhysicalChains()
     {
         var f = new F(); var id = f.Registrations[0].EntityId;
