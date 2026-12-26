@@ -1,3 +1,4 @@
+using Timberborn.Common;
 using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Timberborn.Tests;
@@ -5,6 +6,29 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeBodyAlignmentTests
 {
     private sealed record Owner(int Id);
+
+    [Fact]
+    public void SharedMembersCountOnlyConsecutiveOwnersInNativeOrder()
+    {
+        Owner[] bodies = [new(1), new(2), new(3)];
+        int[] order = [2, 0, 1];
+        Owner[] members = [new(3), bodies[2], new(1), bodies[0], bodies[1], new(4)];
+        int Count(int length) => NativeBodyAlignment.CountLeadingBodies(
+            members.AsSpan(0, length), order, bodies, static body => body);
+
+        Assert.Equal(new[] { 0, 0, 1, 1, 2, 3, 3 }, Enumerable.Range(0, 7).Select(Count));
+        // A replacement in a non-body slot ends the shared registry prefix too.
+        var snapshot = new NativeListSnapshot<Owner>(members.ToList().AsReadOnlyList());
+        var current = members.ToList();
+        current[2] = new Owner(1);
+        Assert.Equal(1, Count(snapshot.CommonPrefixLength(current.AsReadOnlyList())));
+
+        // A different entity with the same ID cannot resume the sequence.
+        members[3] = new Owner(1);
+        Assert.Equal(1, Count(members.Length));
+        Assert.Equal(0, NativeBodyAlignment.CountLeadingBodies(
+            members.AsSpan(), [], Array.Empty<Owner>(), static body => body));
+    }
 
     [Fact]
     public void OnlyConfirmedReferencesSurviveHarvestInsertionAndAnInterleavedNonBlock()

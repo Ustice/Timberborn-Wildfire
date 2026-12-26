@@ -12,6 +12,21 @@ internal sealed class NativeBodyAlignment
 
     internal NativeBodyAlignment(int[] readOrder) => _order = readOrder;
 
+    // The shared registry prefix also contains beavers and excluded blocks.
+    // Only the uninterrupted sequence of material owners in native order
+    // can enter the binding read. Guid order can be entirely different.
+    internal static int CountLeadingBodies<TEntity, TBody>(ReadOnlySpan<TEntity> shared,
+        int[] readOrder, TBody[] bodies, Func<TBody, TEntity> owner) where TEntity : class
+    {
+        int count = 0;
+        foreach (var entity in shared)
+        {
+            if (count == readOrder.Length) break;
+            if (ReferenceEquals(entity, owner(bodies[readOrder[count]]))) count++;
+        }
+        return count;
+    }
+
     internal int Find<T>(int position, T[] previous, object entity, Func<T, object> owner)
     {
         if ((uint)position >= (uint)_order.Length) return -1;
