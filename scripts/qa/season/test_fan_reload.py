@@ -78,7 +78,7 @@ class SavedStreetTest(TestCase):
         air[index(70, 59, 17)] = 3 << 3
         air[index(70, 60)] = (1 << 3) | (5 << 6)
         self.row = dict(tick=576, source=[68, 58, 16], fuel=2, burning=3, water=0, heat=15, gas=5,
-                        reach=5, grade=0, levels=3 << 6, road=[2, 0, 0, 4], outlet=[2, 3], hot=2, smoky=2)
+                        reach=5, grade=0, smoke=3, taint=5, levels=3 << 6, road=[2, 0, 0, 4], outlet=[2, 3], hot=2, smoky=2)
         saved_street(self.field, self.row)
 
     def test_matching_totals_do_not_locate_a_safe_crossing(self):
@@ -86,6 +86,17 @@ class SavedStreetTest(TestCase):
                        dict(grade=5), dict(levels=3 << 9)):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 saved_street(self.field, self.row | change)
+
+    def test_sensor_samples_each_peak_even_away_from_the_street(self):
+        # The denser warehouse plume lies outside the radius. The two
+        # readings inside can come from different heights and cells.
+        for key in ("smoke", "taint"):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "sensor"):
+                saved_street(self.field, self.row | {key: 0})
+        self.field.air[73 + 128 * (61 + 128 * 18)] = 7 << 3
+        with self.assertRaisesRegex(ValueError, "sensor"):
+            saved_street(self.field, self.row)
+        saved_street(self.field, self.row | {"smoke": 7})
 
     def test_warehouse_state_is_bound_to_the_saved_field(self):
         for key in ("tick", "fuel", "burning", "water", "heat", "gas"):

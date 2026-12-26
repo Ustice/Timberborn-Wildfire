@@ -2243,7 +2243,10 @@ Compare each sensor branch with `fixed-wide` using `fan.py compare`.
 Two plumes each deliver four five-band pulses across three cells at
 two-step intervals. Inspect signal, shaft demand, power and route hazards
 separately. The sensor must switch on for both plumes and off between
-them. The paired runs must agree on supply, weather and the saved
+them. The [circuit check](fan_circuit.py) compares the connected fan’s
+50 HP demand with the signal at every sample. The disconnected control
+must draw 50 HP throughout. Both must keep the same sensor across the
+run. The paired runs must agree on supply, weather and the saved
 starting conditions. `offDuringHazard` counts hazardous street readings
 that coincide with zero fan power.
 
@@ -2289,7 +2292,11 @@ cell along the fan, the street and bend hazards, the fire, sensor,
 power and credit on every remaining step. At samples 8 and 30 the audit
 also reads the saved warehouse fire and plume, recalculates risk at
 each crossing and outlet tile, and checks the heat and smoke counts
-against the observer. The clock, wind, final fields,
+against the observer. Reconstruct the sensor’s smoke and contamination
+peaks independently from the 125 cells within two tiles on each axis.
+Compare both readings with the saved instrument and check the signal
+using its selected metric. The same sensor must drive the fan through
+the checkpoint and both endings. The clock, wind, final fields,
 wheel crew, deliveries and production must agree. At the checkpoint
 and both endings, require a loaded log trip reserved for the same dam
 and an active Numbercruncher cycle. In this short interval delivered

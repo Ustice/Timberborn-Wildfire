@@ -7,7 +7,8 @@ from pathlib import Path
 from check import Reading, digest, player_steps, require
 from deck import at
 from district_weather import read_wind
-from fan import audit, check_wire, records
+from fan import audit, records
+from fan_circuit import check_wire, sensor_peaks
 from fan_drive import saved_drive as saved_drive, street_drive  # Archived comparisons also import saved_drive here.
 from rebuild import read_save
 from saved_stock import stock
@@ -101,6 +102,9 @@ def saved_street(field, row):
         require(smoke == ((row["levels"] >> (3 * slot)) & 7) and
                 (not smoke or ((air >> 6) & 7) == row["grade"]), f"Wrong saved plume at fan slot {slot}")
 
+    require(sensor_peaks(field.air) == (row["smoke"], row["taint"]),
+            "Saved field differs from the sensor readings")
+
     def risk(i):
         return cell_risk(field.cells[i], field.air[i])
 
@@ -148,11 +152,11 @@ def compare_work(pulse, original, resumed):
     require(original == resumed, f"Settlement work changed after reload: {original} vs {resumed}")
 
 
-def closing(path, crew, final):
+def closing(path, crew, final, sensor):
     singletons, entities = read_save(path)
     drive = street_drive(entities, wired=True)
     require((drive.credit, drive.crew) == (final, crew), "Fan credit or wheel crew changed")
-    check_wire(entities, True)
+    require(check_wire(entities, True) == sensor, "Air Quality Sensor changed on reload")
     work = saved_work(singletons, entities, drive.machine)
     # Reading has verified the WF2 header and OWNED record. A restart of
     # this short interval keeps the same physical owners and pending inputs.
@@ -176,7 +180,7 @@ def compare(base, restart):
     before = saved_work(singletons, entities, drive.machine)
     require(row["burning"] and row["signal"] and 0 < row["power"] < 1000 and drive.credit == row["credit"] > 0,
             "Expected an active fire and fractional fan work at the checkpoint")
-    check_wire(entities, True, smoke=row["smoke"])
+    sensor = check_wire(entities, True, smoke=row["smoke"], contamination=row["taint"])
     require(f"FAN start credit={drive.credit} " in (restart / "game.log").read_text(), "Credit missing on load")
     checkpoint = Reading(pulse, 128)
     saved_street(checkpoint, row)
@@ -188,7 +192,7 @@ def compare(base, restart):
             "Final clock or fire fields changed")
     saved_street(left, original.rows[-1])
     final = original.rows[-1]["credit"]
-    (work, material, left_shaft), (other, restored, right_shaft) = (closing(path, drive.crew, final) for path in paths)
+    (work, material, left_shaft), (other, restored, right_shaft) = (closing(path, drive.crew, final, sensor) for path in paths)
     require(left_shaft == right_shaft == drive.equipment, "Shared shaft equipment changed on reload")
     require(material == restored, "Saved material state changed after reload")
     compare_work(before, work, other)

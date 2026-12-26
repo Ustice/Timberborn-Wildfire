@@ -8,6 +8,7 @@ import sys
 from check import require
 from deck import at
 from district_weather import match_plume_wind
+from fan_circuit import check_strokes, check_wire, circuit
 from fan_drive import audit_shortage, saved_drive, street_drive
 from rebuild import read_save, world
 from saved_stock import stock
@@ -69,74 +70,6 @@ def records(log, first="sample"):
 
 
 FIRE_CIRCUITS = {"auto-fire", "high-fire", "fixed-fire", "pulse-fire"}
-
-
-def check_wire(entities, connected, taint=False, threshold=3, *, smoke=0):
-    sensor = at(entities, "Wildfire.AirQualitySensor.IronTeeth", 71, 59, 16)
-    data = sensor["Components"]["Wildfire.AirQualitySensor"]
-    expected = ("Contamination", 1) if taint else ("Smoke", threshold)
-    require((data["Metric"], data["Threshold"]) == expected and data["Mode"] == "GreaterOrEqual",
-            "Unexpected Air Quality Sensor settings")
-    fan = at(entities, "Wildfire.SmokeFan.IronTeeth", 70, 56, 16)
-    source = fan["Components"].get("Automatable", {}).get("Input")
-    require(source == (sensor["Id"] if connected else None), "Wrong fan input")
-    state = "On" if smoke >= threshold else "Off"
-    require(data["Smoke"] == smoke and sensor["Components"]["Automator"]["State"] == state,
-            "Unexpected saved smoke or automation signal")
-
-
-def circuit(rows, automatic, final, *, taint=False, fire_threshold=None):
-    require(len(rows) == 31, "Incomplete circuit")
-    shaft = []
-    for i, row in enumerate(rows):
-        if taint:
-            require(row.get("taint") == (5 if row["smoke"] else 0), "Missing or mixed contamination")
-        active = row["taint"] >= 1 if taint else row["smoke"] >= (fire_threshold or 3)
-        require(row["circuit"] == i and 0 <= row["smoke"] <= 7 and row["signal"] == int(active),
-                "Invalid sensor output")
-        supply, demand, load = row["supply"], row["demand"], row["input"]
-        require(0 < supply < 500 and load in (0, 50) and demand == 500 + load, "Wrong circuit load")
-        require(0 <= row["credit"] < 1000, "Invalid circuit credit")
-        shaft.append(round(1000 * supply / demand) if load else 0)
-    require(rows[-1]["credit"] == final, "Circuit credit lost on save")
-    if fire_threshold is not None:
-        # A single warehouse fire can sustain smoke across the whole middle
-        # of the run. The two-pulse timing test below only fits injected smoke.
-        require(all(row["taint"] == 0 for row in rows), "Unexpected contamination")
-        require(any(r["smoke"] for r in rows), "Warehouse smoke missed the sensor")
-        signal = [r["signal"] for r in rows]
-        require(not signal[0] and not signal[-1] and any(signal) == (fire_threshold < 7),
-                "Missing warehouse control or unexpected high-threshold activation")
-        require(all(bool(power) == (not automatic or bool(on)) for power, on in zip(shaft, signal)),
-                "Warehouse supply did not follow the sensor setting")
-        return shaft
-
-    def cycles(values):
-        return not values[0] and any(values[1:12]) and not values[16] and any(values[17:28]) and not values[-1]
-
-    require(cycles([r["signal"] for r in rows]), "Missing smoke transition")
-    if automatic:
-        require(cycles(shaft), "Expected automatic start and stop for each plume")
-    else:
-        require(all(shaft), "Fixed fan stopped")
-    return shaft
-
-
-def check_strokes(samples, circuit_rows, initial):
-    """Reconstruct the shared wheel's fractional work from the street before each step."""
-    require(circuit_rows[0]["credit"] == initial, "Fan credit changed before the first challenge")
-    credit = initial
-    for i in range(1, len(samples)):
-        before = samples[i - 1]
-        power = samples[i]["power"]
-        if power and (before["near"] or before["downstream"]):
-            # These single-grade plumes arrive at the first two cells.
-            # With fewer than seven bands in the whole downstream span,
-            # even its first cell has room. A blocked outlet would need
-            # individual cell readings to establish whether work was due.
-            require(before["near"] and before["downstream"] < 7, f"Cannot confirm an open fan stroke at sample {i}")
-            credit = (credit + 2 * power) % 1000
-        require(circuit_rows[i]["credit"] == credit, f"Wrong fan credit at sample {i}")
 
 
 def audit(trial, source):
@@ -214,8 +147,9 @@ def audit_street(trial, source, mode, log):
            {"X": 69, "Y": 57, "Z": 16} for e in opening.values()):
         site = at(opening, "Dam.IronTeeth", 69, 57, 16)
         if wired:
-            check_wire(opening, True)
-            check_wire(end, automatic, taint=mode == "taint-wide", threshold=threshold)
+            sensor = check_wire(opening, True)
+            require(check_wire(end, automatic, taint=mode == "taint-wide", threshold=threshold) == sensor,
+                    "Air Quality Sensor changed during the crossing")
             if fire:
                 machine = end[finish.machine]
                 result["productionProgress"] = machine["Components"]["Manufactory"].get("ProductionProgress", 0)

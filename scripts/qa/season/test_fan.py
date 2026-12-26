@@ -4,7 +4,8 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from zipfile import ZipFile
 
-from fan import check_strokes, circuit, compare, passages, warehouse_fire, records, score, windows
+from fan import compare, passages, warehouse_fire, records, score, windows
+from fan_circuit import check_strokes, check_wire, circuit
 
 
 class FanTest(TestCase):
@@ -106,14 +107,14 @@ class FanTest(TestCase):
         with self.assertRaisesRegex(ValueError, "Rotor"):
             score(stopped, False, 5)
 
-    def test_shared_automation_checks_the_sensor_and_the_shaft_independently(self):
+    def test_shared_shaft_demand_follows_each_sensor_reading(self):
         def sample(i, hp):
             return dict(circuit=i, smoke=3 if i in (4, 20) else 0, signal=int(i in (4, 20)),
                         input=hp, supply=315, demand=500 + hp, credit=0)
         fixed = [sample(i, 50) for i in range(31)]
-        auto = [sample(i, 50 if i in (5, 21) else 0) for i in range(31)]
+        auto = [sample(i, 50 if i in (4, 20) else 0) for i in range(31)]
         self.assertEqual(circuit(fixed, False, 0), [573] * 31)
-        self.assertEqual(circuit(auto, True, 0), [0] * 5 + [573] + [0] * 15 + [573] + [0] * 9)
+        self.assertEqual(circuit(auto, True, 0), [0] * 4 + [573] + [0] * 15 + [573] + [0] * 10)
         thin = [dict(row, smoke=row["signal"], taint=5 * row["signal"]) for row in auto]
         self.assertEqual(circuit(thin, True, 0, taint=True), circuit(auto, True, 0))
         with self.assertRaisesRegex(ValueError, "output"):
@@ -121,17 +122,45 @@ class FanTest(TestCase):
         with self.assertRaisesRegex(ValueError, "contamination"):
             circuit(auto, True, 0, taint=True)
         with self.assertRaisesRegex(ValueError, "automatic"):
-            circuit(auto[:21] + [sample(21, 0)] + auto[22:], True, 0)
+            circuit(auto[:20] + [sample(20, 0)] + auto[21:], True, 0)
+        # Same number of powered samples in both plumes, one step late.
+        shifted = [sample(i, 50 if i in (5, 21) else 0) for i in range(31)]
+        with self.assertRaisesRegex(ValueError, "sample 4"):
+            circuit(shifted, True, 0)
         with self.assertRaisesRegex(ValueError, "Fixed"):
             circuit(auto, False, 0)
         with self.assertRaisesRegex(ValueError, "automatic"):
             circuit(fixed, True, 0)
         with self.assertRaisesRegex(ValueError, "credit"):
             circuit(auto, True, 146)
-        for key, value, reason in [("demand", 550, "load"), ("supply", 0, "load"),
+        for key, value, reason in [("demand", 500, "load"), ("supply", 0, "load"),
                                    ("signal", 0, "output"), ("smoke", 2, "output")]:
             with self.assertRaisesRegex(ValueError, reason):
                 circuit(auto[:4] + [{**auto[4], key: value}] + auto[5:], True, 0)
+
+    def test_saved_sensor_keeps_both_readings_and_switches_on_the_selected_metric(self):
+        def block(x, y):
+            return dict(Coordinates=dict(X=x, Y=y, Z=16))
+
+        data = dict(Metric="Contamination", Threshold=1, Mode="GreaterOrEqual", Smoke=2, Contamination=5)
+        output = dict(State="On")
+        parts = {"BlockObject": block(71, 59), "Wildfire.AirQualitySensor": data, "Automator": output}
+        entities = {
+            "sensor": dict(Id="sensor", Template="Wildfire.AirQualitySensor.IronTeeth", Components=parts),
+            "fan": dict(Id="fan", Template="Wildfire.SmokeFan.IronTeeth",
+                        Components=dict(BlockObject=block(70, 56), Automatable=dict(Input="sensor"))),
+        }
+        self.assertEqual(check_wire(entities, True, taint=True, smoke=2, contamination=5), "sensor")
+        output["State"] = "Off"
+        with self.assertRaisesRegex(ValueError, "signal"):
+            check_wire(entities, True, taint=True, smoke=2, contamination=5)
+        data.update(Metric="Smoke", Threshold=3)
+        check_wire(entities, True, smoke=2, contamination=5)
+        with self.assertRaisesRegex(ValueError, "reading"):
+            check_wire(entities, True, smoke=2)
+        # Dense clean smoke must leave a contamination-only switch off.
+        data.update(Metric="Contamination", Threshold=1, Smoke=4, Contamination=0)
+        check_wire(entities, True, taint=True, smoke=4)
 
     def test_shared_wheel_uses_previous_smoke_and_current_power_even_at_restart(self):
         # The switch closes on the step after smoke reaches the intake.
@@ -164,8 +193,11 @@ class FanTest(TestCase):
         self.assertEqual(circuit(readings(7), True, 0, fire_threshold=7), [0]*31)
         with self.assertRaisesRegex(ValueError, "sensor output"):
             circuit(automatic, True, 0, fire_threshold=7)
-        with self.assertRaisesRegex(ValueError, "supply did not follow"):
+        with self.assertRaisesRegex(ValueError, "demand did not follow"):
             circuit(readings(3, True), True, 0, fire_threshold=3)
+        # A low reading and a cleared reading both switch the fan off.
+        with self.assertRaisesRegex(ValueError, "did not clear"):
+            circuit(automatic[:-1] + [dict(automatic[-1], smoke=2)], True, 0, fire_threshold=3)
         with self.assertRaisesRegex(ValueError, "missed the sensor"):
             circuit([dict(row, smoke=0) for row in readings(7)], True, 0, fire_threshold=7)
 
