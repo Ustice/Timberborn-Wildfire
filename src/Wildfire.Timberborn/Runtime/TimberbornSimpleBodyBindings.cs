@@ -51,10 +51,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 MatchesSite(owner, Building, Site, facts.Body, facts.Inventories);
         }
 
-        // Unity object validity stays on the game thread.
-        internal bool HasLiveSite(CapturedNativeBody facts) =>
-            Site is null || Site && facts.Inventories[0].Inventory;
-
         private TimberbornRetainedBodyObservation? _lastObservation;
 
         // This branch never covers growing plants, cuttings or harvest stock.

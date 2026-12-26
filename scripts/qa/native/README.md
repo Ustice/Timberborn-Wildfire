@@ -16,6 +16,8 @@ Compare the `before`, `damaged` and `restored` PNGs in the bench directory. The 
 
 ## Selected stock
 
+[ConstructionBench](ConstructionBench.cs) checks that the entity, harvest stack, construction site and inventory share the host’s Unity lifetime. An inventory on the same GameObject with a different component cache must fail the worker ownership check.
+
 [InventoryRoleBench](InventoryRoleBench.cs) binds each supported owner to a real Unity host with a supplied Timberborn component cache. It compares retained roles with full discovery for missing, replaced, renamed and restored inventories. Adding an unclaimed inventory must invalidate a previously good reading. A broken owner must still fail when the inventory is missing from both the component list and the owner property. No stock or recipes are initialized.
 
 The storage fixture starts with a paid construction inventory and two empty goods inventories. It delivers sunflower oil, reserves it, fills a second inventory and removes both units. It also checks that selecting another object releases the subscription. No fire step is needed.

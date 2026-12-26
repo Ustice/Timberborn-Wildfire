@@ -113,16 +113,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             {
                 var check = _previous.Bodies[index];
                 var match = check.Candidate;
-                if (match == BindingMatch.None) continue;
-                if (check.Facts.Simple is { Template: { } template } simple)
+                if (match == BindingMatch.None || !LiveBlockMatches(check)) continue;
+                if (check.Facts.Simple is { Template: { } template })
                 {
-                    if (LiveBlockMatches(check) && template.MatchesName && simple.HasLiveSite(check.Facts))
-                        live[index] = match;
+                    if (template.MatchesName) live[index] = match;
                     continue;
                 }
-                if (check.Facts.Plant is not { } plant ||
-                    (match != BindingMatch.StandingTree && !plant.HasLiveStack(check.Facts)) ||
-                    !LiveBlockMatches(check) || !plant.Template!.Matches(plant)) continue;
+                if (check.Facts.Plant is not { } plant || !plant.Template!.Matches(plant)) continue;
                 if (HasStagedLifecycle(match))
                 {
                     var declarations = checks.DeclarationsAt(index, check.Facts.Declarations);
@@ -169,7 +166,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             check.OwnerCache.Owns(check.Block) && check.Facts.Geometry.Placement.Equals(check.Block.Placement);
     }
 
-    // Reading Blocks can fill a cache. Leave that and Unity validity on the game thread.
+    // BaseComponent tests its cache's GameObject for liveness. The worker
+    // must match that same cache on the entity, block, stack or site and
+    // inventory before this single Unity check can authorize the group.
+    // Blocks can populate a cache, so read it here on the game thread.
     private static bool LiveBlockMatches(BodyCheck check) =>
         check.Identity.Finished && ReferenceEquals(check.Facts.Geometry.Blocks, check.Block.Blocks);
 }

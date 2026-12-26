@@ -3,6 +3,7 @@ using Timberborn.Buildings;
 using Timberborn.ConstructionSites;
 using Timberborn.EntitySystem;
 using Timberborn.Goods;
+using Timberborn.GoodStackSystem;
 using Timberborn.InventorySystem;
 using UnityEngine;
 using Wildfire.Timberborn.Mapping;
@@ -15,6 +16,7 @@ internal static class ConstructionBench
 {
     internal static void Run()
     {
+        CheckSharedLiveness();
         var host = new GameObject("Platform");
         try
         {
@@ -61,5 +63,29 @@ internal static class ConstructionBench
             Debug.Log("BENCH construction delivery, disabled stock, rebinding and changed costs");
         }
         finally { UnityEngine.Object.DestroyImmediate(host); }
+    }
+
+    private static void CheckSharedLiveness()
+    {
+        var host = new GameObject("Shared inventory host");
+        var entity = Empty<EntityComponent>();
+        var site = Empty<ConstructionSite>();
+        var stack = Empty<GoodStack>();
+        var stock = Empty<Inventory>();
+        try
+        {
+            Bind(host, entity, site, stack, stock);
+            var owner = NativeComponentOwner.SharedCacheOnly(entity);
+            Require(owner.Owns(entity) && owner.Owns(site) && owner.Owns(stack) && owner.Owns(stock),
+                "The shared component cache did not match");
+            Require(entity && site && stack && stock, "A component of a live host was invalid");
+
+            // A different cache can still point at the very same GameObject.
+            var other = Empty<Inventory>();
+            Bind(host, other);
+            Require(other && !owner.Owns(other), "A live inventory from another cache matched");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(host); }
+        Require(!entity && !site && !stack && !stock, "Liveness differed after destroying the shared host");
     }
 }

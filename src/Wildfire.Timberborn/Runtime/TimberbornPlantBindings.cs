@@ -103,8 +103,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return SameYieldOwners(owner, Yielders) && MatchesStackOwner(owner, facts);
         }
 
-        // Only the game thread tests Unity validity.
-        internal bool HasLiveStack(CapturedNativeBody facts) =>
+        // Serial reads can resolve the owner through a different cache.
+        private bool HasLiveStack(CapturedNativeBody facts) =>
             Stack is null || Stack && facts.Inventories[0].Inventory;
 
         private bool MatchesStackOwner(NativeComponentOwner owner, CapturedNativeBody facts)
