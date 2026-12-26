@@ -156,7 +156,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     }
 
     private sealed record NativeProjection(TimberbornInitialWorldCapture World, NativeListSnapshot<EntityComponent> Entities,
-        NativeAdmissionHistory History, List<Func<bool>> Checks, BodyCheck[] Bodies, int[] ReadOrder, bool Reusable)
+        NativeAdmissionHistory History, OtherEntityChecks OtherEntities, BodyCheck[] Bodies, int[] ReadOrder, bool Reusable)
     {
         internal NativeCheckBuffer<BodyCheck> CheckBuffer { get; } = new();
         internal NativeRegistryRevision CheckedRegistry { get; set; }
@@ -231,7 +231,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // stock or growth refresh would change the inputs of the staged plan.
     private bool AuditProjection(NativeProjection current)
     {
-        if (!SameMembers(current) || !CheckOtherEntities(current)) return false;
+        if (!SameMembers(current) || !current.OtherEntities.Matches()) return false;
         foreach (int index in current.ReadOrder)
             if (!MatchesLiveBody(current.Bodies[index])) return false;
         return SameMembers(current);
@@ -241,18 +241,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         body.Identity.Matches(_entities, out var specId) &&
         MatchesBody(body.Entity, body.Block, body.Facts, specId);
 
-    // Captured checks for excluded entities, water sources and non-blocks.
-    private static bool CheckOtherEntities(NativeProjection projection)
-    {
-        foreach (var check in projection.Checks)
-            if (!check()) return false;
-        return true;
-    }
-
     private bool VerifyMixedCapture(NativeProjection current, CheckedBodies? walk, out int confirmed)
     {
         confirmed = 0;
-        if (!SameMembers(current) || !CheckOtherEntities(current)) return false;
+        if (!SameMembers(current) || !current.OtherEntities.Matches()) return false;
         // The sealed planner only reads the captured facts. As on a wholly
         // matched walk, an unchanged member list preserves the bindings resolved
         // in this scope. A facts-only cache hit still needs the registry check.
@@ -299,7 +291,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             prefix?.CheckBeforeRebuild(this, projection);
             return null;
         }
-        if (!CheckOtherEntities(projection)) return null;
+        if (!projection.OtherEntities.Matches()) return null;
 
         var bindings = prefix?.CheckCurrent(this, projection);
         BodyCheck[]? checks = null;
