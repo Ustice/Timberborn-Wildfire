@@ -12,47 +12,19 @@ This catalog lists Wildfire calls into Timberborn native APIs that are currently
 
 ## Structure Burn Rollback
 
-### Enter Finished Buildings Into Unfinished State
+The [legacy adapter](../../src/Wildfire.Timberborn/Consequences/TimberbornStructureBurnDamageRollbackTargetApi.cs)
+can replace a damaged building with an unfinished one. The replacement loses its original
+entity identity. A supported transition to a repairable state on the existing entity would
+avoid deletion and the need to restore native settings. The owned-material system does
+not use this replacement to transfer fuel ownership.
 
-- Code: `src/Wildfire.Timberborn/Consequences/TimberbornStructureBurnDamageRollback.cs:773`
-- Current call: reads `BlockObject._blockObjectState`, finds `EnterState(...)`, parses the private state enum value `Unfinished`, and invokes it.
-- Why Wildfire uses it: severe structure fire damage should roll a finished building back into an unfinished/repairable state rather than only applying a cosmetic scorch.
-- Requested support: a public operation on `BlockObject`, construction, or building lifecycle services that can transition an existing finished building into a construction/repair state with native bookkeeping.
-
-### Rebuild District Centers Without Stale District State
-
-- Code: `src/Wildfire.Timberborn/Consequences/TimberbornStructureBurnDamageRollback.cs:976`
-- Current call: finds `Timberborn.GameDistricts.DistrictCenter` by full type name, reads `_districtService`, reads `_districtUpdater`, and invokes `ProcessRegularChanges(null)` and `ProcessInstantChanges(null)`.
-- Why Wildfire uses it: burning or rebuilding a district center needs native district removal/recreation state to flush immediately enough that the save does not keep stale references.
-- Requested support: a public district lifecycle API for rebuilding/removing district centers, or a public "flush pending district topology changes" operation with a documented argument contract.
-
-### Reset Construction Progress After Fire Damage
-
-- Code: `src/Wildfire.Timberborn/Consequences/TimberbornStructureBurnDamageRollback.cs:1101`
-- Current call: reads `ConstructionSite._constructionSiteBuildTimeCalculator`, invokes `GetConstructionTimeInHours(ConstructionSite)`, then invokes `ConstructionSite.SetBuildTimeProgress(float)`.
-- Why Wildfire uses it: a burned structure should retain some construction progress when returned to a repairable unfinished state, instead of becoming fully new or fully complete.
-- Requested support: a public construction-site progress setter that accepts normalized progress or build-time progress, plus a public construction-time query.
-
-### Disable Recoverable Goods On Burned Structures
-
-- Code: `src/Wildfire.Timberborn/Consequences/TimberbornStructureBurnDamageRollback.cs:1397`
-- Current call: finds `Timberborn.RecoverableGoodSystem.RecoverableGoodProvider` by full type name and invokes `DisableGoodRecovery()`.
-- Why Wildfire uses it: when fire consumes structure inventory/materials, native demolition/recovery should not later duplicate those goods.
-- Requested support: a public recoverable-good provider API for disabling or reconciling recoverable resources after external damage.
-
-### Preserve Manufactory Runtime Settings
-
-- Code: `src/Wildfire.Timberborn/Consequences/TimberbornStructureBurnDamageRollback.cs:1407`
-- Current call: finds `Timberborn.Workshops.Manufactory` by full type name, reads `CurrentRecipe`, `FuelRemaining`, and `ProductionProgress`, invokes `SetRecipe(...)`, and writes those runtime properties back after rebuild.
-- Why Wildfire uses it: fire damage should interrupt and damage buildings without silently wiping player-selected production configuration.
-- Requested support: a public snapshot/restore or rebuild-preserve contract for workshop runtime settings.
-
-### Preserve Inventory Policy Across Rebuild
-
-- Code: `src/Wildfire.Timberborn/Consequences/TimberbornStructureBurnDamageRollback.cs:1536`
-- Current call: reads private `Inventory._ignorableCapacity` and `Inventory._goodDisallower`, then invokes `Inventory.Initialize(...)` to restore allowed goods, IO flags, capacity policy, and disallowers.
-- Why Wildfire uses it: when a structure is rebuilt as unfinished, Wildfire needs to preserve native inventory policy while separately applying fire-driven stock loss.
-- Requested support: public inventory policy snapshot/restore APIs, or public setters for capacity/allowed-goods/IO/disallower configuration.
+| Operation | Current dependency | Requested native support |
+| --- | --- | --- |
+| Rebuild the structure and its dependents | [StructureReconstruction](../../src/Wildfire.Timberborn/Consequences/StructureReconstruction.cs) captures placement, resolves the stack and disables recovery by calling `DisableGoodRecovery` on providers found by type name. It deletes blocks and uses [CreateAsUnfinished](../../src/Wildfire.Timberborn/Compatibility/TimberbornConstructionRebuild.cs). | Preserve dependent structures and reconcile recoverable goods with fire losses exactly once. |
+| Flush district changes | Normal eligibility excludes district centers. The fallback in [StructureReconstruction](../../src/Wildfire.Timberborn/Consequences/StructureReconstruction.cs) reads `_districtService` and `_districtUpdater` and invokes both change processors. | Provide a supported way to complete district removal before replacement. |
+| Reset construction progress | [StructureConstructionProgress](../../src/Wildfire.Timberborn/Consequences/StructureConstructionProgress.cs) reflects the build time calculator and progress setter. | Set normalized progress after damage. |
+| Preserve an interrupted batch | [Manufactory snapshot](../../src/Wildfire.Timberborn/Compatibility/TimberbornRebuildManufactorySnapshot.cs) restores the recipe, fuel, progress and private `_ingredientsConsumed` flag. | Restore the batch without paying for inputs twice. |
+| Preserve inventory policy | [Inventory snapshot](../../src/Wildfire.Timberborn/Compatibility/TimberbornRebuildInventorySnapshot.cs) reads `_ignorableCapacity` and uses the replacement inventory’s `_goodDisallower` to initialize it before restoring stock. | Preserve capacity, allowed goods and input/output policy while keeping the new owner. |
 
 ## Explosions, Detonators, And Tunnels
 
