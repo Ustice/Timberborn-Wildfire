@@ -364,7 +364,7 @@ repeat. These figures cover the plant count alone. Overlapping footprints
 can still require distinct cell sets. A separate comparison matched the
 old classifiers across 20,672 registration, suspension and removal states.
 
-In the [full Gatherer Flag replay](settlement-season.md#december-22--full-gatherer-flag-and-diagnostic-ash-counts),
+In the [full Gatherer Flag replay](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-22--full-gatherer-flag-and-diagnostic-ash-counts),
 the first preflight at step 58 left the diagnostic ash survey untouched.
 Two consecutive reports agreed with an independent plant count at each
 checkpoint. Crops increased from 151 to 152 as eligible deposits dropped

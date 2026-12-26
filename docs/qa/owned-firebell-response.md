@@ -1,6 +1,6 @@
 # Fire Bell response on the owned runtime — September 12, 2026
 
-This is an owned-runtime regression of the earlier [normal Fire Bell response](fire-response-timing-live.md). It establishes paid application and recovery, not successful prevention of lodge damage. The first two runs used runtime `02d2d2b9`, with all 45 installed files matching the build and source. A diagnostic follow-up uses `a009574b`; its native suite passed 2,187 tests and all 45 installed files matched. Launches used no game arguments.
+This is an owned-runtime regression of the earlier [normal Fire Bell response](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/fire-response-timing-live.md). It establishes paid application and recovery, not successful prevention of lodge damage. The first two runs used runtime `02d2d2b9`, with all 45 installed files matching the build and source. A diagnostic follow-up uses `a009574b`; its native suite passed 2,187 tests and all 45 installed files matched. Launches used no game arguments.
 
 ## Ordinary preparation
 

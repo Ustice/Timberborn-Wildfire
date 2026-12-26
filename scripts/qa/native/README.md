@@ -120,7 +120,7 @@ WalkBench supplies a four-unit route and calls the real Walker.GoTo. The native 
 
 [WorkBench](WorkBench.cs) runs Timberborn’s worker selection loop with the real Fire Bell job and controlled recruitment and routine work. Change the gathering priority during an alarm. A refusal must reach the chosen job or its fallback in the same decision, ahead of the native idle walk. Acceptance must transfer control to the volunteer and leave the next worker’s routine order intact. Cancel another alarm and check the full list, including a job after the idle walk. Separate checks remove and insert jobs while the bell is first. These checks stop at job selection.
 
-Managed tests cover the actual ash and fertilizer jobs. The [morning brigade replay](../../../docs/qa/settlement-season.md#workplace-priority-during-a-morning-alarm) checks the order in a running settlement.
+Managed tests cover the actual ash and fertilizer jobs. The [morning brigade replay](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#workplace-priority-during-a-morning-alarm) checks the order in a running settlement.
 
 ## Interrupting a loaded delivery
 

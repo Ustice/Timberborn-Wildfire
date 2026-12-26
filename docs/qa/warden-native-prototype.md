@@ -1,6 +1,6 @@
 # Native Ironteeth warden prototype
 
-Status: integrated with the QA command gate and original station/gear meshes. Steam access is restored. The [corrected Iron Teeth startup](warden-corrected-startup-live.md) passed ordinary simulation with 13 beavers and a healthy save. Positioning the station then exposed a missing native pivot; the [placement regression fix](warden-preview-pivot.md) passes with 1,307 native-project tests. Actual placement, worker assignment, trips, visuals, accounting UI and sortie save/reload remain live acceptance work. The station uses its canonical Ironteeth model; gear assets are packaged but are not attached to characters. Earlier test counts below describe their individual checkpoints.
+Status: integrated with the QA command gate and original station/gear meshes. Steam access is restored. The [corrected Iron Teeth startup](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/warden-corrected-startup-live.md) passed ordinary simulation with 13 beavers and a healthy save. Positioning the station then exposed a missing native pivot; the [placement regression fix](warden-preview-pivot.md) passes with 1,307 native-project tests. Actual placement, worker assignment, trips, visuals, accounting UI and sortie save/reload remain live acceptance work. The station uses its canonical Ironteeth model; gear assets are packaged but are not attached to characters. Earlier test counts below describe their individual checkpoints.
 
 ## Ownership and native contracts
 

@@ -7,7 +7,7 @@ On the development Mac, quit Timberborn and Unity and leave Steam running. Run e
 - `bun scripts/qa/bell/play.ts steady` runs the pause case with the next weather roll postponed to day four. The launcher verifies every uncompressed save entry against the original with that one edit.
 - `bun scripts/qa/bell/play.ts resume QA-Wildfire-…` takes the completed pause or steady trial ID printed by the launcher. It restarts from a copy of the loaded return and compares with the uninterrupted finish.
 
-The trials use the private, checksum-pinned [staffed settlement with one burning pine](../../../docs/qa/firebell-mobilization-live.md). They load the ordinary release assemblies with development QA disabled, the current source data, the development installation's Mac shader bundles and a separate observer assembly. Forest Watch and its experimental solver are absent. The observer selects the bell, records local screenshots, controls the clock and takes a native end save after 25 field revisions. The game chooses the volunteer, route and target.
+The trials use the private, checksum-pinned [staffed settlement with one burning pine](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/firebell-mobilization-live.md). They load the ordinary release assemblies with development QA disabled, the current source data, the development installation's Mac shader bundles and a separate observer assembly. Forest Watch and its experimental solver are absent. The observer selects the bell, records local screenshots, controls the clock and takes a native end save after 25 field revisions. The game chooses the volunteer, route and target.
 
 ## Compare an adapter change on the legacy save
 

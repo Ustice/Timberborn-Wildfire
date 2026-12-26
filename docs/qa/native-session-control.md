@@ -1,6 +1,6 @@
 # Native QA session control
 
-The [September 9 generated-scenario run](warden-generated-scenario-live.md) now exercises these commands in the actual game: pause/resume, exclusive native save copies, successful reload, and active Warden approach/return continuation. The older managed-only evidence below remains scoped to its original run.
+The [September 9 generated-scenario run](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/warden-generated-scenario-live.md) now exercises these commands in the actual game: pause/resume, exclusive native save copies, successful reload, and active Warden approach/return continuation. The older managed-only evidence below remains scoped to its original run.
 
 The existing process opt-in `--wildfire-enable-qa-mutations` gates save-copy and speed commands. These commands use the existing inbox/outbox; they do not launch the game or change saved Steam options.
 

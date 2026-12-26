@@ -3,7 +3,7 @@
 This is a historical test record. The unregistered workplace that supplied a
 single offer has been removed. Farms and foresters use
 [FertilizerDesignationWorkplaceBehavior](../../src/Wildfire.Timberborn/Fertilizer/FertilizerDesignationWorkplaceBehavior.cs).
-See [the settlement replay](settlement-season.md#december-22--fertilizer-delivery-across-a-shift-change)
+See [the settlement replay](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-22--fertilizer-delivery-across-a-shift-change)
 for the current save and reload checks.
 
 ## Original experiment

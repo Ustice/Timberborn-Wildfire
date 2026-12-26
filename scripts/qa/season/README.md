@@ -637,7 +637,7 @@ At the lower bank (32,27,2) use `empty` and `filled`, or `stairs-empty` and `sta
 
 ### Compare a break in the Lakes grove
 
-Use the [paired Folktails openings](../../../docs/qa/settlement-season.md#december-15--planning-a-firebreak-on-lakes) immediately before ignition. Supply the intact step 123 save first and the builders’ step 117 save second.
+Use the [paired Folktails openings](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-15--planning-a-firebreak-on-lakes) immediately before ignition. Supply the intact step 123 save first and the builders’ step 117 save second.
 
 ```sh
 python3 -B scripts/qa/season/firebreak.py /path/to/Wildfire STAND.timber GAP.timber
@@ -660,7 +660,7 @@ python3 -B scripts/qa/season/primer.py /path/to/Wildfire PRIMED_TRIAL PLAIN_TRIA
 
 For the pine, use the prepared day 80 pair with a paid throw at step 13 on the filled side and no pours through 60 on the empty side. Both must have the same fire, air, wind and seed at ignition. For the oaks, use the step 637 restart where the Warden sprays a neighbour at 654 and makes five applications through 716. The validation seed must reproduce the two pine hot fields through step 60 or the oak counts, peak heat and three saved hot fields through step 140. Hot fields include the complete packed cells wherever heat or flame is present.
 
-The other 128 seeds repeat each delivery schedule against the same starting snapshot and held wind. A scheduled hit requires a burning cell with fuel. The editor does not run workers or update terrain, plants or weather. Keep the printed temporary directory private because it contains a saved field. The [measured outcomes](../../../docs/qa/settlement-season.md#december-15--timing-a-bucket-and-replaying-five-warden-shots) describe suppression once water reaches a target.
+The other 128 seeds repeat each delivery schedule against the same starting snapshot and held wind. A scheduled hit requires a burning cell with fuel. The editor does not run workers or update terrain, plants or weather. Keep the printed temporary directory private because it contains a saved field. The [measured outcomes](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-15--timing-a-bucket-and-replaying-five-warden-shots) describe suppression once water reaches a target.
 
 With `--follow-up`, verify all three approaches in the step 10 save and keep the step 13 throw. Model extra volunteers already standing on the same path at specific times. Use a bucket only when the footing is safe and there is still a burning cell with fuel in reach. Compare every opportunity against the matching shorter schedule. An unused opportunity must leave all outcome metrics unchanged. The throw times are assumptions. The editor cannot establish when the beavers arrive.
 
@@ -674,7 +674,7 @@ Plain water may require a sixth spray when the first oak catches again. Verify b
 
 Set `WILDFIRE_QA_PACKAGE` for both arms to test the same extracted kit. The season observer compiles against its two assemblies. The archive check compares every player file against the local kit receipt and allows only the extra observer. Omit the variable in both arms for a development comparison. Physical positions just before the opening foam and water impacts are reported separately from the station access. The transient Retargeting label can disappear between frames, so count the committed sprays and verify the loaded worker between them.
 
-For the archived [one-cartridge comparison](../../../docs/qa/settlement-season.md#december-15--what-does-one-foam-cartridge-buy), use the day 216 grove pair that ignites five oaks at 597. Supply the run with one cartridge first, then the plain-water run with the temporary Warden haze. Match the Warden, field, weather, first target and oak identities. Check the water draw and wet impacts before replay. Each hot field must match through step 697 wherever sampled. The only permitted gap is step 638. The plain worker saw extra smoke on the approach, so compare fixed impacts only. Check the complete simulated air and fire fields again at step 607. A third schedule drops the fifth plain trip. A fourth drops only the primed follow-up and holds the other four hits fixed. Each reduced schedule must first diverge on the recorded seed at its omitted shot.
+For the archived [one-cartridge comparison](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-15--what-does-one-foam-cartridge-buy), use the day 216 grove pair that ignites five oaks at 597. Supply the run with one cartridge first, then the plain-water run with the temporary Warden haze. Match the Warden, field, weather, first target and oak identities. Check the water draw and wet impacts before replay. Each hot field must match through step 697 wherever sampled. The only permitted gap is step 638. The plain worker saw extra smoke on the approach, so compare fixed impacts only. Check the complete simulated air and fire fields again at step 607. A third schedule drops the fifth plain trip. A fourth drops only the primed follow-up and holds the other four hits fixed. Each reduced schedule must first diverge on the recorded seed at its omitted shot.
 
 ### The next working day
 
@@ -706,7 +706,7 @@ Run `python3 -B scripts/qa/season/pine.py START_FOLDER/end.timber SLOW_FOLDER NO
 
 Use the same private day 216 parent as the pine study. With `iron.ts`, pair `grove-standard` and `stocked-standard` for the normal fire clock or `grove` and `stocked` for the matched slow experiment. The slow `grove-control` omits the station. The copies postpone the next native wind draw to day 217.25. Normal cadence uses three times the source fire tick to match elapsed time. The observer accepts the five-oak plan through the native mod service at the last fire step before update 125. The mod checks the preview, queues the orders and revalidates them on dispatch. The observer never commands the worker or grants inventory.
 
-Stocked runs select the station and set the live panel slider to five before the first delivery. Check `reserve.png` and the saved target against actual stock. Run `python3 -B scripts/qa/season/grove.py audit FOLDER START_FOLDER/end.timber`. For a second-trip replay pass `reload` and the completed stocked slow trial ID to iron.ts. It requires the step 209 save with one charge carried and three at the station. Verify offline with `python3 -B scripts/qa/season/grove.py reload RELOAD_FOLDER STOCKED_FOLDER`. This restart checks the observed native day fraction explicitly. See the [settlement results](../../../docs/qa/settlement-season.md#five-oaks-and-the-station-reserve).
+Stocked runs select the station and set the live panel slider to five before the first delivery. Check `reserve.png` and the saved target against actual stock. Run `python3 -B scripts/qa/season/grove.py audit FOLDER START_FOLDER/end.timber`. For a second-trip replay pass `reload` and the completed stocked slow trial ID to iron.ts. It requires the step 209 save with one charge carried and three at the station. Verify offline with `python3 -B scripts/qa/season/grove.py reload RELOAD_FOLDER STOCKED_FOLDER`. This restart checks the observed native day fraction explicitly. See the [settlement results](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#five-oaks-and-the-station-reserve).
 
 ### Five oaks with contaminated fuel
 
@@ -714,7 +714,7 @@ Set `WILDFIRE_QA_PACKAGE` to the extracted Wildfire folder to check a standard-c
 
 Pair `stocked-standard` and `tainted-standard` against the same day 216 parent. The second copy sets the three fuel layers of each test oak to `TaintedSource`. Native soil, water, smoke and ash are untouched at the start. Check the contaminated fuel warning and the actual smoke contamination band at all five ignition cells. Dense clean smoke can trigger the same worker response. Older trials with `tainted-oaks` set to `5` keep their original imported soil grade. The live soil sweep may clear that grade before ignition, so the same emission check applies. To compare a rebuilt shader on this pinned start, supply both `WILDFIRE_QA_COMPUTE` and `WILDFIRE_GROVE_SHADER_SHA256` with the expected Mac bundle digest. Only fresh five-charge burn comparisons allow an override. A mid-fire reload still requires the original bundle.
 
-For the [cleanup comparison](../../../docs/qa/settlement-season.md#cleanup-before-the-water-returns), use a completed five-charge tainted oak trial with mixed ash at dawn. Keep the same compute bundle throughout. The last two runs use the first cleanup trial as their parent.
+For the [cleanup comparison](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#cleanup-before-the-water-returns), use a completed five-charge tainted oak trial with mixed ash at dawn. Keep the same compute bundle throughout. The last two runs use the first cleanup trial as their parent.
 
 ```sh
 WildfireStageTrace=true bun scripts/qa/season/ash.ts TAINTED_TRIAL_ID cleanup
@@ -868,7 +868,7 @@ Before pickup, the worker needs empty hands and a fixed stock claim backed
 by the source inventory. After pickup, the reserved space must match the
 load on that worker. Any remaining claim on the source fails the check.
 
-For the [day 217 smoke crossing](../../../docs/qa/settlement-season.md#december-21--foam-on-the-near-side-of-the-smoke),
+For the [day 217 smoke crossing](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-21--foam-on-the-near-side-of-the-smoke),
 use `python3 -B scripts/qa/season/station_supplies.py haulers TRIAL [RESUME]`
 or replace `haulers` with `warden` for a paused Hauling Post. Use the
 private step-five fallback recordings. The older .155 control booked
@@ -1016,7 +1016,7 @@ WildfireStageTrace=true bun scripts/qa/season/soap.ts STANDBY_ID field
 WildfireStageTrace=true bun scripts/qa/season/soap.ts FIELD_TRIAL_ID gathered
 ```
 
-The first run supplies the Herbalist with one oil, sets an existing Gatherer Flag to contaminated ash, and places one band-five deposit on the adjacent path through the simulator. The restart reads the saved flag inventory and uses the same shader. It adds no goods. Both runs track the ingredient transfer, soap production, carrier, exact dish reservation, delivery and use. Delivery can fall during a shower or between visits. Older workshop and transit replays still use their private placeholder ingredient. See the [Folktails result](../../../docs/qa/settlement-season.md#folktails-from-gatherer-flag-to-shower).
+The first run supplies the Herbalist with one oil, sets an existing Gatherer Flag to contaminated ash, and places one band-five deposit on the adjacent path through the simulator. The restart reads the saved flag inventory and uses the same shader. It adds no goods. Both runs track the ingredient transfer, soap production, carrier, exact dish reservation, delivery and use. Delivery can fall during a shower or between visits. Older workshop and transit replays still use their private placeholder ingredient. See the [Folktails result](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#folktails-from-gatherer-flag-to-shower).
 
 ### Measure the pauses between game updates
 
@@ -2402,7 +2402,7 @@ Run `python3 -B scripts/qa/season/vent.py compare STOP_DIR RUN_DIR`
 per layout. This checks the package, save, weather, power during the
 pulses, tank debit, spray target and return to idle. Smoke counts cover
 the seven street tiles and, for the crosswise pair, the outlet beside
-the street. For the [observed return](../../../docs/qa/settlement-season.md#december-20--a-smoke-fan-on-a-warden-route),
+the street. For the [observed return](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-20--a-smoke-fan-on-a-warden-route),
 `python3 -B scripts/qa/season/vent.py contact ACROSS_RUN_DIR` checks
 whether smoke arrived after the Warden reached the outlet and whether
 the next movement tick ended in clear air. This last check requires

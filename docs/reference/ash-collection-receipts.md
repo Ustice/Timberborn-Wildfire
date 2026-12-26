@@ -1,6 +1,6 @@
 # Collecting ash by contamination band
 
-This protocol provides a receipt for actual simulator-owned removal. Gatherers use it for one-unit collection and guarded native deposit. See the [clean harvest and reload](../qa/ash-harvest-native-live.md) and the [contaminated grove](../qa/settlement-season.md#cleanup-before-the-water-returns).
+This protocol provides a receipt for actual simulator-owned removal. Gatherers use it for one-unit collection and guarded native deposit. See the [clean harvest and reload](../qa/ash-harvest-native-live.md) and the [contaminated grove](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#cleanup-before-the-water-returns).
 
 `IFireSimAshCollectionSimulator.TryCollectAsh(FireSimAshCollectionInput, Action<FireSimAshCollectionReceipt>)` admits one exclusive input after the next ordinary queued batch. Full capacity returns null without ticking or enqueuing collection. Invalid cell/request arguments fail before admission. `Requested` is explicitly 0–3; zero is a valid request with a GPU-authored zero receipt. Generic `RegisterChange` and `TryTickWithInput` reject any collection field, including zero. The existing unconditional water callback is unchanged.
 

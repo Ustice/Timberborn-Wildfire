@@ -1,6 +1,6 @@
 # Owned paid reconstruction
 
-The original owned reconstruction slice is explicit development QA for a fully destroyed, cold Hauling Post or Small Warehouse. The normal owned runtime now also exposes **Rebuild from scratch** in the selected damaged building's panel. That player action accepts partial damage and explicitly discards the surviving structure for its full original construction cost. The panel covers both factions’ Hauling Posts, aboveground storage, single wooden Platforms, straight and vertical Power Shafts, dwellings and Smelters. Both factions can also rebuild Gear Workshops and Wood Workshops. Folktails can rebuild Lumber Mills, Paper Mills, Printing Presses, Grills and Bakeries. Iron Teeth can rebuild Industrial Lumber Mills. A powered workshop stops transmitting power during reconstruction. Breeding Pods have separate stock and progress and are excluded. See the [Iron Teeth platform test](settlement-season.md#replacing-a-burned-platform). Proportional repair remains separate work.
+The original owned reconstruction slice is explicit development QA for a fully destroyed, cold Hauling Post or Small Warehouse. The normal owned runtime now also exposes **Rebuild from scratch** in the selected damaged building's panel. That player action accepts partial damage and explicitly discards the surviving structure for its full original construction cost. The panel covers both factions’ Hauling Posts, aboveground storage, single wooden Platforms, straight and vertical Power Shafts, dwellings and Smelters. Both factions can also rebuild Gear Workshops and Wood Workshops. Folktails can rebuild Lumber Mills, Paper Mills, Printing Presses, Grills and Bakeries. Iron Teeth can rebuild Industrial Lumber Mills. A powered workshop stops transmitting power during reconstruction. Breeding Pods have separate stock and progress and are excluded. See the [Iron Teeth platform test](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#replacing-a-burned-platform). Proportional repair remains separate work.
 
 Both routes require empty non-construction inventories and no structural dependents. Unsupported families, surviving usable stock, and dangerous cells reject before native mutation. Original construction backing may be empty for an imported finished body, or exactly its fully paid native cost. Partial, excess or foreign backing rejects. Neither accepted form is salvaged, credited or transferred to the replacement.
 
@@ -45,7 +45,7 @@ before enabling repairs in place.
 
 ## December 19 · Power through a damaged district
 
-We reopened the [day 456 Folktails district](settlement-season.md#december-19--from-a-warehouse-fire-to-a-carrot-field)
+We reopened the [day 456 Folktails district](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-19--from-a-warehouse-fire-to-a-carrot-field)
 from 0.1.0.86 in two private builds on Mac Experimental 1.1.2.9.
 Seven of its 103 damaged sites were wood or paper workshops. The installed
 blueprints and native tests cover eight additional faction templates,

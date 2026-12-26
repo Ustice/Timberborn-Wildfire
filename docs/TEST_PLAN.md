@@ -1,6 +1,6 @@
 # Wildfire Validation Runbook
 
-Choose validation that reaches the changed behavior. Portable contract tests, actual shader execution, and live game integration answer different questions. Record the revision, command, environment, result, and remaining uncertainty; a historical pass is evidence for its recorded build only.
+Choose validation that reaches the changed behavior. Portable contract tests, actual shader execution, and live game integration answer different questions. For a regression, keep the smallest reproducer and the check that detects it. Record build-specific results with the change.
 
 ## Portable checks
 
@@ -83,7 +83,7 @@ Core's checked-in tests exercise the shared GPU encoder, queue, and tick coordin
 
 ## Live Timberborn validation
 
-For ordinary gameplay, the [settlement watch](../scripts/qa/season/README.md) follows a copied colony through a native drought. It checks the default ignition schedule and replays the dry day from its opening save. See [measured outcomes and limits](qa/settlement-season.md).
+For ordinary gameplay, the [settlement watch](../scripts/qa/season/README.md) follows a copied colony through a native drought. It checks the default ignition schedule and replays the dry day from its opening save. Use the [settlement guide](qa/settlement-season.md) to choose a replay for the change.
 
 Use live validation for native consequences, saved-state behavior, rendered output, and integration timing. Coordinate one controller for the shared game, deploy folder, and save state. Use a disposable QA save for stimuli that damage entities, change inventories, or alter terrain. A menu load is not a loaded-world runtime pass.
 
@@ -197,7 +197,7 @@ Run `bun scripts/qa/season/heat-sensor.ts <archived-trial> <mode>` with the matc
 ## Focused regression boundaries
 
 - In **Plan a burn**, hover over a grove, turn the camera and drag across wet and dry trees. Verify the orange targets, violet links, skipped counts and wind in the panel. Cancel, then leave the tool. No highlight or order should remain. Recheck after removing a connection, with the cutaway lowered and over a large forest. Compare the [native panel checks](../scripts/qa/native/BurnMapBench.cs) and the [Lakes replay](../scripts/qa/season/README.md#compare-a-break-in-the-lakes-grove).
-- Check [heat buildup and exhaustion](../tests/Wildfire.Shader.Tests/FuelReactionWindowShaderTests.cs) on licensed Unity. Compare [filled and empty crossings](qa/settlement-season.md#december-14--throwing-from-the-bank) on the same bundle. Track first spread, paid deliveries, reignition and surviving trees through dawn. Record any case where earlier suppression increases losses.
+- Check [heat buildup and exhaustion](../tests/Wildfire.Shader.Tests/FuelReactionWindowShaderTests.cs) on licensed Unity. Compare [filled and empty crossings](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-14--throwing-from-the-bank) on the same bundle. Track first spread, paid deliveries, reignition and surviving trees through dawn. Record any case where earlier suppression increases losses.
 - GPU protocol changes: encoding of every supported override, ordered/capacity-bounded batches, failure-stage queue consumption, delta capacity, and actual shader captures.
 - Runtime initialization: wait/retry, reject oversized worlds before import, fail once, reset on load/unload, and dispose an unpublished candidate if setup fails, and preserve original save encoding until readiness. Corrupt/unsupported saved state must fail initialization without silently replacing the payload.
 - Stimulus scheduling: user-tool and QA input timing, unrelated-change priority, reset, and successful-tick proof accounting. `sustained_ignition_dispatch_ticks` reports duration (default 12, slow preset 96), not fire simulation cadence.
@@ -397,62 +397,10 @@ and the correct fire clock advance for the elapsed game ticks.
 A harvest elsewhere cannot satisfy the local check. New plant growth can
 offset losses, so repeat with a longer burn if the total has not fallen. A final flash in a cell with no fuel cannot pass this check.
 
-On 2026-12-16 the local Mac build from `70a1b198` (ZIP SHA-256 prefix
-`8885b21d04c7`) passed both clean starts and paused reloads on Waterfalls,
-Normal, Experimental build 26732583. All four launches passed ten
-compatibility probes each, with only Wildfire enabled.
+## Settlement regressions
 
-| Faction | Beavers | Fire tick | Burning cells with fuel | Paused Wildfire data |
-| --- | ---: | ---: | ---: | --- |
-| Folktails | 13 | 39 | 1 | Exact match |
-| Iron Teeth | 13 | 31 | 3 | Exact match |
-
-The Iron Teeth continuation advanced 54 fire steps in 90 game ticks and
-finished with 101 fewer fuel units and 15 cells containing smoke. Each
-paused reload lost one tick on the native day clock. Wildfire kept its
-phase. These results apply only to this candidate on Experimental.
-The published 0.1.0.1 archive has different bytes.
-
-On the same map and branch the private `f592ba29` package (ZIP SHA-256
-prefix `8a44f26d8ee1`) passed a clean Folktails start, pause, reload and
-continuation. All 2,116 entity IDs and templates matched at fire step 45.
-The original burning cell went from seven fuel units to four in 15 more
-steps over 25 game ticks. Total fuel fell by nine and 20 cells held smoke.
-The Iron Teeth start and a clean repeat reload also matched all 2,116 IDs
-and templates at step 10. After 80 game ticks the fire had advanced 48
-steps, with 64 fueled cells burning, 185 smoky cells and 314 fewer fuel
-units. Both paused reloads lost one native tick and kept the exact
-Wildfire state. All four accepted sessions passed ten probes apiece.
-Two earlier Iron Teeth reloads with extra empty directories were excluded.
-Stable remains untested on this ZIP.
-
-### Mac playtest 0.1.0.2
-
-The [published ZIP](https://github.com/Ustice/Timberborn-Wildfire/releases/tag/0.1.0.2)
-from `06d11f92` has SHA-256 prefix `fd58717c7dda`. The public ZIP, guide
-and checksum matched the verified kit byte for byte. Push CI, 2,832
-managed adapter tests and the Unity bench passed. The bench covered
-61,813 movement ticks across 114 runs. The following settlement checks
-used the extracted kit with a private observer on macOS Experimental
-1.1.2.9 (Steam build 26732583).
-
-- The [delayed Fire Bell crossing](../scripts/qa/season/README.md#walking-through-a-turn-while-the-fire-changes)
-  matched all 82,500 packed fire cells on every one of 432 observations
-  from the earlier `5a3e907f2e9b` run despite the rebuilt compute bundle.
-  Ten shore fills produced seven throws and three returns. The only
-  differences among 73 crew transitions were four empty retreats that
-  now released their storage assignment immediately.
-- The Iron Teeth Waterfalls spread replay preserved the paused field
-  and matched the earlier manual continuation at step 58, including
-  smoke. The fire peaked at 271 fueled cells and the map cooled by dawn.
-  A second Iron Teeth replay matched the manual continuation at step 85
-  and stayed clear of fire, heat and smoke through dawn after step 102.
-  Both older saves came from development builds labeled 0.1.0.1.
-  Compatibility with every public 0.1.0.1 save remains unproven.
-
-These checks cover this Mac package only. The stable game branch and
-Windows remain unverified. A tester should keep the original save
-before upgrading, especially when a harvest has been interrupted.
+Choose the case that exercises the change. The [earlier package results](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/TEST_PLAN.md#mac-playtest-0102)
+describe the original builds and fixtures.
 
 ### Folktails soap through two reloads
 
@@ -463,367 +411,47 @@ ash on the ground, worker progress, cargo and delivery reservations before
 looking at the final inventory. The observer places the initial ash, seed
 and buildings. Native workers do the gathering, production and delivery.
 
-On 0.1.0.2 (`fd58717c7dda`, macOS Experimental 1.1.2.9), the save at
-fire step 16337 had five units of band-five ash on the ground, one at the
-flag and four on a carrier headed for the Herbalist. Another beaver had
-started gathering. Both jobs, the pressed oil and the full fire and air
-fields matched on paused reload. Both runs delivered all ten ash at 16415,
-made four bars and one badwater at 16451 and stocked the Shower at 16456.
-
-The first paid visitor changed after the supply reload. The wash began at 16481
-in the uninterrupted run and 16495 in the continuation. At the delivery
-checkpoint the resumed colony also had a newly replanted carrot where
-the other plot was empty. Compare conservation and job continuity across
-runs. For each mid-wash reload, check the identity of that run’s visitor.
-Both visits finished with three bars, one badwater and a single Clean Fur
-benefit. Both mid-wash reloads lost one native tick to clock rounding.
-
-Use `python3 -B scripts/qa/season/soap.py TRIAL_DIRECTORY SOURCE_SAVE` to
-audit a private archive again. After pruning screenshots, add `--state-only`
-to check the probe, saves, logs and wash decisions without the captures.
-Fresh runs still require their screenshots. Review the images separately
-to judge how the bubbles look. Keep saves and logs local. The older
-single-bar experiments use a different recipe.
-
 ### Waterfalls cooling after reload
 
-On 2026-12-16 the [private observer](../scripts/qa/season/README.md#follow-a-player-burn-through-dawn)
-followed both burns through dawn on Experimental build 26732583 with the
-same local player package from `de3892be`. These replays used different
-weather and seeds, without crews. They measure unattended fires. They
-cannot establish faction balance.
-
-| Faction | Steps observed after reload | Peak fueled cells on fire | Last fueled flame | Last smoke | Last heat | Cells with ash at dawn |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Folktails | 345 | 1 | 92 | 97 | 100 | 9 |
-| Iron Teeth | 353 | 18 | 97 | 101 | 102 | 50 |
-
-Each fire gave a final flash one step after the last fueled flame. Both
-maps stayed cold through step 384. The openings preserved every packed
-cell, transport value and fire phase. The native clock lost one tick on
-the Folktails reload and none on the Iron Teeth reload. All 698 dispatches
-matched their expected game updates from those openings. At step 85 every
-cell showing flame, heat, smoke or ash on the Iron Teeth map matched the
-earlier manual continuation, including its packed fuel and air values.
-
-On the same Mac build, the private ZIP `2c525fee78c0` from `a8fbd446`
-passed both replays. The active cells and their values matched the earlier
-runs across all 698 steps. At dawn each colony differed at six cold cells
-where the native saves had different saplings. All transport values agreed.
-The ZIP also passed the 2,795 adapter tests. These runs included a private
-observer. The published ZIP is unchanged.
-
-The second Iron Teeth save (`it-spread`) started with a single fueled
-flame at step 10. With the private observer and Mac player package
-`86275b5f7571`, all 374 dispatches through dawn matched the native clock.
-At step 58 the full active field matched the earlier manual continuation.
-The first replay was excluded because extra directories appeared during
-the trial. The repeat passed the archive check.
-
-| Concurrent fueled flames | Game updates since the paused opening |
-| ---: | ---: |
-| 2 | 8 |
-| 10 | 23 |
-| 50 | 72 |
-
-This unattended fire peaked at 271 fueled cells on step 83. The last
-fueled flame was on step 138, the last flash on 139 and the last smoke
-on 144. Heat persisted through 185. At dawn 765 cells held ash.
-These are cells, which can include several heights of a single tree.
-The clock starts mid-fire. In the [station comparison](qa/settlement-season.md#december-16--can-one-warden-save-the-waterfalls-pines)
-the first spray arrived after 17 updates. One Warden could not contain
-the connected stand. Use the paused station for the control because
-adding infrastructure already changed the field before the first spray.
+[Follow the same player burn](../scripts/qa/season/README.md#follow-a-player-burn-through-dawn)
+from a paused save and an uninterrupted continuation. Compare active cells and smoke at the
+same step. Track the last flame, heat and smoke independently through dawn. Compare each
+faction against its own control because weather and seeds can differ.
 
 ### Planned burns near shift end
 
-The [Warden shift trial](../scripts/qa/season/README.md#the-end-of-a-warden-shift)
-uses a dry oak with 15 fuel, a single assigned Warden and five water.
-On Mac Experimental build 26732583, the station and burn review changed
-at the end of the 16-hour shift. The oak stayed in range. Cancelling the
-second review preserved the clock, Wildfire state and every entity.
-
-When lit on duty, the oak received a spray and had 13 fuel left with
-no flame after 60 steps. When lit after the shift, it received no spray
-and was still burning with seven fuel left. These are separate starts
-at different times. Only the dispatch outcome tests the staffing warning.
-
-A repeat on the private Mac ZIP from `0b5d5e59` (SHA-256 prefix
-`c0faa8e2c50d`) showed the same two outcomes. The first ignition alert
-focused the reviewed oak in each case. At step 798 it reported a Warden
-on duty. At step 830 it reported nobody on watch. These are observed
-player-package trials with the private observer. The Unity bench checked
-the Keeper, the shared edge of both ranges and a flame above that edge.
-
-The private `eb18c191701b` Mac ZIP passed the 2,803 adapter tests and the
-native Unity bench. The bench selected a Fire Bell, checked its camera
-button and exercised a vertical stack of flames, a spent flash and a
-second tile on the boundary. In a live daytime repeat on Experimental,
-the selected Warden station showed **Show fire · 1 tile burning** after
-ignition. Submitting the button targeted the oak at (65.5, 16, 56.5).
-One spray put it out. The button disappeared and the oak retained 13 fuel.
+[End the shift](../scripts/qa/season/README.md#the-end-of-a-warden-shift) with a dry oak
+in range. Check the station and burn review before and after the shift changes.
+Cancel the review and compare the clock, field and native entities while paused.
 
 ### A building fire next to housing
 
-Use the [district replay](../scripts/qa/season/README.md#industrial-fire-through-dawn)
-with the private Mac package on Experimental 26732583. The factory case
-[cooled in both runs](qa/settlement-season.md#which-building-caught-fire).
-The paper warehouse is a different test of spread, warning frequency and
-the transition to the next day while fire is active.
-
-Two runs on the same ZIP (`856155b9c376`) gave the same active cells
-through step 25. The first difference at step 26 coincided with the
-scheduled wind change. At dawn there were 390 and 3 horizontal tiles
-with fueled flames respectively. The warehouse still stood in both.
-The second run repeated the earlier ZIP by mistake. It reproduced the
-excess alerts and failed the new reminder check. The comparison
-below postpones the next wind change to isolate that input. Avoid
-comparing total warning counts as if the fires were identical.
-
-The revised package (`7c5d3a60c880`) matched the earlier active fields
-through step 25. The opening building warning still focused the warehouse.
-In both older runs the same site interrupted again at steps 14 and 26.
-In the new run its next reminder came at 31. All nine building alerts
-passed the spacing check across the district. Seven choking alerts were
-separate, including two on the same step as building warnings. At settlement
-zoom, floating warnings covered the housing. See the spacing check below.
-
-This time the last fueled flame was at 240 and the last smoke at 249.
-The map was cold at dawn with ash in 903 cells. The full 60-step cooling
-criterion remains unproven for the warehouse. The test started with a
-forced ignition and no local responders. It says nothing about the
-likelihood of that fire in an ordinary game.
-
-#### Does the wind explain the different outcomes?
-
-Three more warehouse runs used the same extracted Mac player ZIP
-(`7c5d3a60c880`), seed, opening cells and air, spark and 250 dispatch times.
-The [observer](../scripts/qa/season/district_weather.py) sampled native
-wind after each step. Two copies deferred the next wind change until after
-dawn. Their active cell recordings matched byte for byte across all 250
-steps. Resident smoke alerts differed, so the colonies were still moving
-independently.
-
-| Wind during the trial | Peak burning tiles | Tiles that burned | Burning at dawn |
-| --- | ---: | ---: | ---: |
-| Opening 41% wind held, both runs | 90 | 272 | 2 |
-| Native changes at 26 and 227 | 275 | 718 | 249 |
-
-Counts merge floors and require burning fuel. All three matched through
-step 25. At 26 the native wind turned from mostly east to mostly west and
-rose to 88%. Flame, heat, smoke and ash first differed on that very step.
-This supports a weather explanation for this warehouse. It doesn't prove
-that every settlement replays identically under fixed wind or isolate the
-effect of direction from strength. Keep native wind in play and use the
-held copy for repeatable comparisons.
-
-#### Reading the map during a fire
-
-Run `heat-view.ts` on the pinned drought replay. In the extracted Mac
-kit `30db44ca20e4`, the gold arrow on all four layers matched the projected
-wind within half an octant. Turning the camera while paused changed the
-arrow from upper right to upper left at the same 12% strength. Both views
-showed 419 hot columns. The resource counter above the panel stayed visible.
-The field advanced after unpausing.
-
-The [marker check](../scripts/qa/season/DistrictMarkers.cs) inspected
-native priority statuses at 12 checkpoints in another held warehouse
-replay (`2bb09902a841`). At step 72 the colony had 48 hot structures
-sharing nine heat icons. Three cooled structures shared two damage
-icons. All 24 hot paths had a selection warning only. At step 240 there
-were 86 repair warnings with 14 floating icons. The native statuses
-still identified each affected structure. Review both close and distant
-views because these are map counts, not on-screen counts.
-
-Compared with the earlier held ZIP, dispatch times, sampled wind and all
-250 active field recordings matched byte for byte. Resident behavior
-and warning timing varied. This does not measure frame cost.
-
-In the same kit, the Iron Teeth platform check found one floating repair
-icon for three damaged platforms. Replacing the middle platform removed
-its damage warning and scorch. Both neighbors retained their warnings
-and shared one icon at the order and on a separate completed-order load.
-
-#### Does the Fire Bell protect the warehouse?
-
-Use the [three warehouse bell trials](../scripts/qa/season/README.md)
-on separate Day 452 copies. The first matched pair used Mac Experimental
-kit `2bb09902a841` and held the wind through dawn. Both had a keeper by
-step 4. Only the staffed brigade had permission to borrow volunteers.
-
-| Workplace permission | Tank throws | Peak burning tiles | Tiles ever burning | Still burning at dawn | Damaged buildings and stockpiles at dawn |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Off | 0 | 89 | 271 | 2 | 104 |
-| On | 5 | 85 | 270 | 5 | 104 |
-
-The active fields first differed at step 20, when the first bucket hit
-the warehouse. Both trials had a second burning tile inside its footprint
-by step 14. The bucket put out the ignition tile, but the neighboring tile
-kept burning. Spread beyond the warehouse footprint moved from step 21
-to step 27. The ignition tile caught again at step 33, eight steps before
-the next throw. The brigade spent 84 volunteer steps. Its five buckets
-accounted for only part of the net 40-unit tank draw. Both districts
-had 280 saved damage points across structures and stockpiles at dawn.
-A lower peak alone gives little evidence of protection. Repeat with a
-nearby shore and measure time to the first throw and damage after cooling
-before changing the power of a bucket.
-
-At a different, placement-valid entrance the bell had no district.
-With kit `49327b0e157e` the panel and opening alert both called for
-a path, matching the game's unconnected building warning. All 58
-workplaces had permission, yet nobody took a bucket.
-
-In a connected repeat with kit `53866d3bf762`, six tank pickups led
-to four throws and two returns. No water remained with volunteers at
-dawn. Between trips the panel showed a new search and never asked for
-tank space on the basis of a partial shore search. The different trip
-timings illustrate why a single pair cannot settle balance.
-
-#### Can a nearby pond stop the warehouse fire?
-
-Use the [warehouse water supply trials](../scripts/qa/season/README.md#warehouse-water-supply).
-Mac Experimental kit `53866d3bf762` used the same excavated tile, wind,
-permissions and starting tank stock of 1159 in both copies. The only
-basin difference was 0.8 m of clean water. Ordinary hauling continued.
-The first active field difference came on the first shore throw at step 15.
-
-| Basin | Throws | Peak burning tiles | Tiles ever burning | Damaged structures and stockpiles at dawn |
-| --- | --- | ---: | ---: | ---: |
-| Dry | Four from storage | 84 | 267 | 104 |
-| Filled | Two from shore | 2 | 2 | 1 |
-
-Both trials had a second burning tile at step 14. The shore crew put
-out both tiles at steps 15 and 18. Smoke cleared after step 19 and heat
-after 21. With the dry basin, the first tank throw arrived at step 20,
-the fire crossed the warehouse footprint at step 27 and four tiles were
-still burning at dawn. This pair measures one layout and one dispatch
-sequence. It does not establish typical losses or either faction's win rate.
-
-The original colony also exposed a planning problem. A delivery had
-reserved the last slot in a 1199/1200 tank. Even with a usable 0.9 m
-pond, the previous code needed room for a possible return before
-dispatching a shore crew. The first response came from the tank.
-
-With `72741171fec0` and tank backup **off**, the first volunteer left
-at step 7 while storage was at 1200/1200. Two buckets came from shore,
-neither drew from the tank, and the fire ended at step 18. One damaged
-building remained at dawn. Check cancellation separately in the native
-bench. A full destination must never force a deposit or erase a bucket.
+Use [the same district ignition](../scripts/qa/season/README.md#industrial-fire-through-dawn).
+Hold wind fixed for a comparison, then repeat with native wind changes. Inspect the
+[weather trace](../scripts/qa/season/district_weather.py) before attributing a difference
+to the crew. Compare running the bell with and without permission to borrow workers.
+For [water supply](../scripts/qa/season/README.md#warehouse-water-supply), count shore and
+tank pickups, throws, returns and outstanding loads separately.
 
 #### Can a floodgate protect the warehouse?
 
-Use the [warehouse floodgate trials](../scripts/qa/season/README.md#warehouse-floodgate).
-Mac Experimental 1.1.2.9, private kit `df608545c01e`. The same day 452
-settlement started with 92 adults, eight kits, 745 paper and a fixed
-wind through dawn. A single spark started at the warehouse entrance.
-The reservoir was one tile across, with a road between its gate and the
-warehouse. All three sensors first signaled at fire step 5.
-
-| Gate when hot | First water at entrance | Peak burning tiles | Tiles ever burning | Damaged structures and stockpiles at dawn |
-| --- | --- | ---: | ---: | ---: |
-| Disconnected | None | 92 | 274 | 106 |
-| 0 m | Step 7 | 1 | 1 | 0 |
-| 0.85 m | Step 7 | 1 | 1 | 0 |
-
-With the gate disconnected, the fire crossed the warehouse footprint
-at step 21. With the gate connected, the first flame went out at step
-7, the output switched off at step 8 and the last heat was at step 11.
-The two connected runs had the same active fire, heat, smoke and ash
-through dawn. The water behaved differently. The lower gate left about
-0.05 m in the reservoir when the signal cleared. The higher setting
-left 0.29 m, yet the entrance was wet at 150 fire steps compared
-with 12 for the lower gate. These are sampled
-depths in one layout. A gate setting does not specify how much water
-will reach the fire.
-
-The 0.85 m case is a balance check worth keeping. At step 7 only
-0.00068 m had reached the entrance, compared with 0.091 m in the
-fully open case. That version saturated the fuel cell at
-either depth. By step 9 the shallower release had delivered 0.102 m
-at the entrance. This trial cannot establish whether an isolated
-trickle would protect a larger fire.
-
-In a separate run with the gate set to zero, we saved after step 6 with the sensor
-reading 8 and the gate input on. Finishing the current game tick had
-already brought a film of water to the entrance. Reloading paused
-preserved the circuit, water map, fire state, Wildfire components and
-stored goods. All 244 remaining dispatches matched the uninterrupted
-run for active field cells, heat readings, gate signals and water
-contact at the entrance. The largest difference in sampled water
-depth across the four tiles was below 0.000001 m.
-
-#### How much water reaches the fire?
-
-Three disposable copies of the same day 452 district used the extracted
-0.1.0.33 Mac kit (`9bfb7bcc0467`). All held the wind constant and opened
-the same gate fully on the first high signal at step 5. The observer
-charged the one-tile pond directly. The 100 residents went about their
-normal jobs. The warehouse held 745 paper at ignition.
-
-| Starting depth | Furthest observed contact | Peak burning tiles | Damage records at dawn |
-| --- | --- | ---: | ---: |
-| 0.05 m | Pond only | 92 | 106 |
-| 0.20 m | Road at step 7 | 92 | 106 |
-| 0.40 m | Warehouse at step 7 | 1 | 0 |
-
-The first two runs both reached 274 distinct horizontal tiles. Their
-fields differed starting at step 9. In the last run the entrance
-was only 0.0031 m deep at step 7, yet that extinguished the fire
-immediately. The water rose to 0.0447 m at step 8 and peaked at
-0.0558 m at step 9. These observations motivated depth-dependent
-wetting. Repeat the [gate comparison](../scripts/qa/season/README.md#warehouse-floodgate)
-after changes. Check when heat and flame disappear separately from the
-first positive depth. The volumes depend on the road and terrain.
-
-On 0.1.0.34 the same 0.40 m release left the fire burning in 0.0031 m
-of water at step 7. It went out in 0.0447 m at step 8 and no damage
-remained at dawn. The 0.20 m release again stopped at the road and
-left 106 damage records. A separate 0.90 m release reached 0.0912 m
-at step 7 and extinguished the flame then. Reloading the last case
-from step 6 reproduced the sensor, gate signals and active field
-through all 244 remaining steps. The observer supplied the initial
-fire and pond. Native water transport determined the depth at the fire.
-
-### Reopen the warehouse district
-
-Use the [warehouse follow-up](../scripts/qa/season/README.md#following-the-same-warehouse-district-through-recovery)
-on the two day 453 saves above. On Mac Experimental 1.1.2.9 with private
-package `72741171fec0`, both retained the exact Wildfire runtime snapshot,
-entity settings and inventory through a new game process. Each advanced
-461 fire steps in 768 native ticks. The dry case still had six burning
-cells on reload. Its last fueled flame was at step 18, its last smoke
-at 22 and its last heat at 43. The bank case stayed cold. Their respective
-104 and one damaged structures remained damaged at the next dawn. The
-cooling check allows deposited ash to stay. These are two continuations
-of the original incidents, not independent balance samples.
+Compare the [disconnected and connected gates](../scripts/qa/season/README.md#warehouse-floodgate).
+Record water depth at the entrance when the first water arrives and when the flame goes out.
+A thin film can arrive before there is enough water to suppress a fire. Reload with the
+sensor active and compare the circuit, field and remaining stock through dawn.
+[Reopen the district](../scripts/qa/season/README.md#following-the-same-warehouse-district-through-recovery)
+to check that damage survives cooling.
 
 ### Rebuild a damaged power line
 
-Use the dry district at day 454. On Mac Experimental with private package
-`15efbbfd3cb1`, a lower Vertical Power Shaft supporting another shaft
-refused replacement with no entity or fire snapshot changes. The neighboring
-span with nothing resting on it started as an empty construction site. Ordinary builders
-brought one gear, two logs and two planks. Gear stock in the damaged
-warehouse went from 930 to 929. At fire step 47 the finished shaft
-had its original orientation and both direct mechanical links. This
-checks reconnection, not power output under load. The live case covers
-a Folktails vertical shaft. Exercise the horizontal and Iron Teeth
-versions before treating them as playtested.
+Compare a shaft supporting another shaft with an unsupported span. Verify that a
+refused replacement leaves the world untouched. Check the builder access warning
+before placing an order. Save during construction and compare orientation, paid
+materials, both links and power under load after rebuilding.
 
-On a separate copy, ordering the shaft farther down the line produced
-a native district access warning **after** the old shaft was gone. Its
-site received no goods all day. With `1dd066e0fa5e` select that shaft
-before ordering. Confirm the warning appears while it is still intact.
-Select the reachable span and check that the warning is absent. The
-player can still queue work while arranging access.
+### Planting, harvest and clearing
 
-The same package also reopened the repaired district on day 455.
-Through the first fire step the replacement still connected to its
-two neighbors, kept its full material backing and showed no new
-rebuild action. Of those three shafts only the replacement had fuel.
-The other 103 damaged structures kept their recorded damage.
-
-Repeat the [warehouse recovery comparison](qa/settlement-season.md#december-19--from-a-warehouse-fire-to-a-carrot-field)
+Repeat the [warehouse recovery comparison](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-19--from-a-warehouse-fire-to-a-carrot-field)
 with and without a fertilizer order. Reload after pickup. Check that the same
 farmer delivers once, that the mark remains and that the crop matches the
 uninterrupted run at dawn. Account for replacement stock at the flags.
@@ -838,10 +466,13 @@ worker directly after application. Verify uninhibited planting with no ash.
 Follow a harvest with a nearby flag and check the protected dose, replanting,
 15-day depletion, next delivery and Shift-drag cancellation.
 
-Use **Clear planting area** on one of two adjacent fertilized crops. Select
-each crop. Only the cleared one should say “No planting order”. Save and
-reload. Both doses and fertilizer marks should remain, with a planting
-order only on the untouched tile.
+Use **Clear planting area** on one of two fertilized plots. While its crop remains,
+check for “No planting order” and keep the dose. Remove the last plant, advance
+one fire step and check that only the cleared plot loses its applied unit and brown
+overlay. Verify after reload. A normal harvest with the planting area intact keeps
+the dose. Check [loose ash and order cancellation](ash-simulation-model.md) separately.
+
+### Workshops and housing
 
 For [workshop recovery](qa/owned-paid-rebuild.md#december-19--power-through-a-damaged-district)
 check both the old and replacement inventories while paused. Verify
@@ -877,146 +508,35 @@ mode checks the preview and deliberately bypasses it to test that guard.
 
 ### Gatherer Flag and ash deposits
 
-Use the [day 218 Iron Teeth copies](../scripts/qa/season/README.md#find-and-collect-ash-at-the-gatherer-flag)
-with the same player package. Mac Experimental 1.1.2.9, private build
-`25927f5aa94f`, showed two loose fertile ash units and 25 under living
-plants. Three locator presses visited the upper site, the lower site
-and then the upper site. The click-through marker identified the tile
-under the canopy. Check both camera targets and the marker in the images.
-
-The opening field contained 41 units across the map. Before either
-worker set out, one upper unit cleared above an oak already holding two.
-This happened with either priority. Use the settled 40 as the baseline
-for labor. The fertile priority yielded one paid pickup. Native cargo
-and the flag reservation survived a restart at fire step 1462. The flag
-received one unit and 39 remained in the field. The reloaded native
-clock opened one game tick earlier than the save, while the fire field
-and phase matched. The unavailable contaminated priority instead let
-the same flag produce three berries. All three left its output inventory
-before dawn. The flag retained its priority.
-
-With no priority, the public 0.1.0.7 control produced three berries and
-collected no ash. The automatic gathering trial on the same day produced
-three berries and collected two fertile units. The first came from bare
-ground. A farmer harvested the kohlrabi at the second site before the
-first delivery, leaving another unit loose. The other 38 stayed in the
-field. Reloading the first carrier restored the job and capacity reservation,
-delivered one unit and left the field unchanged. Farm timing can change
-the second opportunity. Compare the actual sites and receipts.
+On the [Iron Teeth settlement](../scripts/qa/season/README.md#find-and-collect-ash-at-the-gatherer-flag),
+compare loose ash with doses protected beneath plants. Check the marker on
+stacked tiles and revisit the first site. Count deposits after the initial field
+settles. Compare native cargo and reserved space at pickup and on paused reload.
+Try a full flag and an unavailable ash grade. Follow the next native gathering job.
 
 ### Two flags with overlapping work areas
 
-On the same Iron Teeth save the `pair` observation runs for 96 fire steps.
-With `25927f5aa94f` two workers set out for the same unit on steps 2 and
-3. Both began gathering. Only one obtained a receipt and the other lost
-the trip. Three units reached storage in the observation period.
-
-With `df608545c01e` the second worker skipped that trip. Both later worked
-on different deposits at the same time. The two flags held one and three
-units respectively, with 36 left in the field. The earlier save fails
-the new check on the outbound checkpoint. This comparison demonstrates
-one avoided trip. Harvest totals also depend on planting and travel.
+[Interrupt two gatherers](../scripts/qa/season/README.md#interrupt-two-gatherers-at-one-flag)
+before and after pickup. Check that each worker has a distinct deposit and
+that only one receipt can pay for the last unit. Compare destinations and
+reservations after reload, even when total deliveries happen to match.
 
 ### Losing the flag during an ash delivery
 
-[Reproduction and controls](../scripts/qa/season/README.md#demolish-a-flag-before-the-gatherer-returns)
-use an Iron Teeth day 218 copy on macOS Experimental 1.1.2.9. Removing
-the destination on 0.1.0.2 left one unit of fertile ash in native hands
-without a reservation. Reloading that save emptied the hands before the
-first work tick. The job still expected the unit and saving failed.
-
-The local candidate with adapter hash `b4938372964b` used the 0.1.0.2
-bundles. With the flag standing, one unit reached its inventory. With
-the flag removed, one unit reached a native recovered goods pile. The
-same candidate recovered the stranded 0.1.0.2 save, preserved the unit
-in a paused save and put it down by the fifth fire step. The pile and
-its unit survived another reload. No trial charged the ash field twice.
-These checks cover fertile ash and a valid pile site.
-
-On day 217 the Iron Teeth gatherer carried one contaminated unit from
-an oak burn. In 0.1.0.3, saving immediately after demolition retained
-the obsolete workplace reference. Reload removed that reference and
-preserved the ash. The worker left one unit in a recovered goods pile.
-
-With an empty warehouse accepting contaminated ash, the worker instead
-reserved a space there. At fire revision 3 we switched that warehouse
-back to kohlrabi. The game still reported reserved capacity with an ash
-limit of zero. At revision 10 the worker in 0.1.0.3 was still returning
-to that warehouse. The trial stopped before arrival. This reproduces
-the stale reservation, without establishing a player crash.
-
-The local candidate with adapter hash `f493f11aa181` used the 0.1.0.3
-bundles. The same switch left exactly one contaminated unit in a pile
-by revision 10. Reloading the original save at the switch also preserved
-the unit through a paused save and recovery. With the filter unchanged,
-the empty warehouse received it. With 106 kohlrabis still inside, the
-warehouse could not accept ash and the gatherer left a pile. All four
-trials preserved every field cell’s ash quantity and grade.
+[Remove the destination](../scripts/qa/season/README.md#demolish-a-flag-before-the-gatherer-returns)
+while the worker is carrying ash. Save before the next decision and reload.
+Check that the same unit stays in hand until delivered or dropped. Repeat with
+an accepting warehouse, a changed filter and no free space.
 
 ### Industrial spark at the Bakery
 
-[Reproduction and controls](../scripts/qa/season/README.md#bakery-accident-and-response)
-use a private day 452 Folktails district on Mac Experimental 1.1.2.9.
-We advanced only the saved Wildfire clock to four steps before a known
-winning roll. The normal player package sampled 64 of 2,019 sources at
-step 21,600. The roll was 0 against 1/64 in temperate weather. This
-isolates a successful accident. It cannot establish its frequency.
-
-On 0.1.0.4, making room for five loaves allowed production at the
-staffed Bakery. It caught fire at (48, 40, 5). Losing the first flour
-triggered a blast. The first save with a flame already lacked the Bakery
-and two paths. Pausing that same workshop kept it out of the draw.
-
-The candidate (`55f43c7d37ac`, 0.1.0.4 bundles) kept the original
-Bakery through the first flame. Flour dropped from 38 to 37. The alert
-named the Bakery and focused on that tile. The stock panel explained
-the risk before ignition. Paused and full-output controls reported an
-idle workshop. In both controls the same roll started a fire at a dead
-pine instead. Pausing prevents a local accident, and other sources in
-the settlement remain eligible.
-
-In two restarts from the same first flame on the initial prototype
-(`999c77a8d32b`), the unattended fire exhausted the first tile at age
-22 and the Bakery was gone by age 32. In the other restart the observer
-added one unit of native water at (48, 41, 5) at age 5. The next step
-was still dry. At age 7 water reached the fire and put it out. The same
-Bakery remained at age 32 with 33 flour, two fuel bands on the original
-tile and no further fire. No blast fired in the wet trial. This proves
-that the outcome can change through native water, without establishing
-a fixed response window or a volunteer travel time.
-
-The final candidate repeated the wet restart from its own first-flame
-save. It matched the prototype at water contact, extinction and the
-last checkpoint. Its uninterrupted dry run also reached burnout on the
-original tile at age 22.
+[Compare a working Bakery with paused and full-output controls](../scripts/qa/season/README.md#bakery-accident-and-response).
+A prepared winning roll checks eligibility and targeting. It cannot measure frequency.
+Check flour loss, the alert location and the first burning owner.
 
 ### Can the district reopen the Bakery?
 
-The water trial continued on macOS Experimental with the rescued Bakery
-still holding 33 wheat flour and 184 bread. With both warehouses full,
-0.1.0.5 still had 29 flour and 170 bread in the workshop 380 steps later.
-The old panel offered no reconstruction.
-
-In the first rebuild trial, the observer made room for 400 units in
-each full warehouse on a separate copy. The button stayed disabled
-while the Bakery still had goods. Native hauling cleared its inventory
-in 20 steps. The observer invoked the panel order and compared saves
-while paused. Exactly one building changed identity. Its orientation,
-flip, Bread recipe and staffing settings survived. The furnace lost its
-remaining charge. The replacement received no stock or construction
-credit. No unrelated entity or packed fire field changed.
-
-On reload the empty order survived. By step 222 of this restart ordinary
-builders had finished the workshop for 10 gears, 15 logs and 15 planks.
-It was still short a worker during the next shift. Rebuilding restores a
-workplace, and the district still needs someone to run it.
-
-The first watch timed out after 900 steps without observing bread.
-In the repeat with the final candidate (`f3040c5e9860` and 0.1.0.5
-bundles), the observer set very high workplace priority on the damaged
-Bakery before ordering reconstruction. Native hauling again emptied it
-in 20 steps. The preference survived replacement, saving and reloading.
-Builders finished at step 221 after reload. By step 261 the Bakery held
-five bread and had started the next batch. The observer assigned no
-individual workers. Grill and Smelter coverage is limited to native
-blueprints and shared guard tests.
+Fill both warehouses, then free storage on a copy. Check that stock leaves by
+hauling before rebuilding. Compare the recipe, orientation, staffing, construction
+credit and inventories while paused. Reload during construction and follow the
+first new batch of bread.

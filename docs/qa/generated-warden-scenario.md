@@ -62,7 +62,7 @@ Generated archive: `ExperimentalSaves/QA Generated Warden 2026-09-09/QA-Warden-c
 - Gameplay limitations remain: the target tree died before water arrived; an upper tree cell remained burning after the ground-cell application. A separate single-burning-cell test burned out before application, with safe withdrawals and retained Water. It did not spread to either neighboring tree.
 - Quiet updates cost median27.414ms, including15.403ms readback. A 12-update active incident cost median27.436ms. These are instrumented fire-update timings, not a whole-frame profiler or a large-settlement benchmark.
 
-See the [full native validation report](warden-generated-scenario-live.md) for the experiment boundaries, phase evidence, timing table and remaining gameplay questions.
+See the [full native validation report](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/warden-generated-scenario-live.md) for the experiment boundaries, phase evidence, timing table and remaining gameplay questions.
 
 The game is left paused on the clean supplied setup. `QA-Ready-Warden.timber` is a fresh native copy in the same settlement, with Water20, all original beavers alive, and zero burning cells.
 

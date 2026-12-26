@@ -44,7 +44,7 @@ For Steam, add the argument to Timberborn's Launch Options for the QA session an
 open 'steam://run/1062090//--wildfire-enable-qa-mutations/'
 ```
 
-Respect the shared controller and launch guard before using that route. Confirm `command_access=development` in the new process log before issuing a stimulus; the URI alone does not prove the game received the argument. The one-shot route was verified in the [native Warden run](../qa/warden-native-charge-return-live.md): source `85961c2`, PID31274, fresh `command_access=development`, and a successful copied-save `qa-delta-stimulus`. Saved Steam launch options were unchanged. See [Valve's launch-parameter documentation](https://partner.steamgames.com/doc/api/ISteamApps#GetLaunchCommandLine).
+Respect the shared controller and launch guard before using that route. Confirm `command_access=development` in the new process log before issuing a stimulus; the URI alone does not prove the game received the argument. The one-shot route was verified in the [native Warden run](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/warden-native-charge-return-live.md): source `85961c2`, PID31274, fresh `command_access=development`, and a successful copied-save `qa-delta-stimulus`. Saved Steam launch options were unchanged. See [Valve's launch-parameter documentation](https://partner.steamgames.com/doc/api/ISteamApps#GetLaunchCommandLine).
 
 ## Files and packaging
 

@@ -31,7 +31,7 @@ Native builders paid 20 Logs and 10 Planks for an Ironteeth Hauling Post at `(11
 
 `QA-Ash-HaulerConnected`, tick 1978, has gatherer output 1, warehouse 1 and the original plant's applied ash 1. In `QA-Ash-NativeHauling`, tick 2279, gatherer output is empty and the warehouse holds 2. Native haulers were the newly enabled transport mechanism; this interval verifies the ordinary transfer by endpoint inventory changes, without claiming a captured intermediate hauler cargo frame. All three units remain accounted for.
 
-Normal UI reload to `QA-Ash-HauledReload2279` retained those values, all native stockpile inventories and five hauling employees. `generic-hauling-checks.json` records the checks. The corresponding fertilizer [recovery evidence](fertilizer-native-application-live.md) distinguishes the earlier returned satchel unit from this subsequent generic transfer. Full fire-runtime equality is not claimed because newly constructed building registration still reconciles on reload.
+Normal UI reload to `QA-Ash-HauledReload2279` retained those values, all native stockpile inventories and five hauling employees. `generic-hauling-checks.json` records the checks. The corresponding fertilizer [recovery evidence](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/fertilizer-native-application-live.md) distinguishes the earlier returned satchel unit from this subsequent generic transfer. Full fire-runtime equality is not claimed because newly constructed building registration still reconciles on reload.
 
 ## Returning to a flag that prioritizes berries · December 21
 

@@ -1,6 +1,6 @@
 # Warden construction parent and native doorstep
 
-The [actual placement attempt on fd13bef](warden-pivot-placement-live.md) passed cursor preview, then failed in `BuildingDoorstepSpawner.SpawnDoorstep` at IL0021. The installed method gets `BuildingModel.UnfinishedModel` and immediately dereferences its transform. The station declared an empty `UnfinishedModelName`, so native `BuildingModel.Awake` deliberately left that reference null.
+The [actual placement attempt on fd13bef](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/warden-pivot-placement-live.md) passed cursor preview, then failed in `BuildingDoorstepSpawner.SpawnDoorstep` at IL0021. The installed method gets `BuildingModel.UnfinishedModel` and immediately dereferences its transform. The station declared an empty `UnfinishedModelName`, so native `BuildingModel.Awake` deliberately left that reference null.
 
 Native doorstep admission checks a positioned entrance at BaseZ and the absence of `DoorstepSpawnDisablerSpec`. It does not exempt buildings with `PlaceFinished=true`; native entity initialization occurs before the immediately finished transition. All installed building blueprints with entrances provide an unfinished model parent. The two explicit doorstep-disabling monuments also retain their unfinished models.
 

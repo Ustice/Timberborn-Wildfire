@@ -1,7 +1,7 @@
 # Conditional clean ash application prerequisite
 
 This test covered the transaction before workers could use it. For the complete
-trip, see [fertilizer delivery and recovery](fertilizer-native-application-live.md).
+trip, see [fertilizer delivery and recovery](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/fertilizer-native-application-live.md).
 
 ## Contract
 

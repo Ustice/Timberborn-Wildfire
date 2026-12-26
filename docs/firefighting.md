@@ -41,7 +41,7 @@ Select a path to check for loose ash. Hover over the goods row to see when the n
 
 As Iron Teeth, open **Power → Smoke Fan**. Give it at least two clear tiles and connect it to a power network. At 50 HP it pushes smoke at full speed. With less power it moves less smoke.
 
-**Check the height.** A fan blows one level above its base. On level ground it moves smoke at head height, but [smoke at a Warden’s feet](qa/settlement-season.md#december-21--a-blocked-route-at-dawn) can still block the path. Check both levels in **Smoke** view. The fan leaves heat in place.
+**Check the height.** A fan blows one level above its base. On level ground it moves smoke at head height, but [smoke at a Warden’s feet](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-21--a-blocked-route-at-dawn) can still block the path. Check both levels in **Smoke** view. The fan leaves heat in place.
 
 The arrow marks the end of the air stream, up to seven tiles away. Walls and high water can shorten it. If the arrow disappears, select the fan to check for a blockage. Pause a fan with a blocked outlet to free up power.
 
@@ -53,7 +53,7 @@ Aim across a busy path toward a spot beavers rarely cross. A Warden can take a s
 
 Place the sensor within two tiles of the crossing at path level. On a raised walkway, a sensor two levels below the path can miss smoke at head height.
 
-If the fan shares a wheel with a workshop, connect the sensor to the fan. The default **Smoke density** setting switches the fan on at 3 and frees up power when the reading drops below 3. In a [warehouse fire](qa/settlement-season.md#december-21--sharing-a-wheel-during-a-warehouse-fire), the workshop ran faster with this setup. We measured the same amount of smoke near the fan as when it ran continuously.
+If the fan shares a wheel with a workshop, connect the sensor to the fan. The default **Smoke density** setting switches the fan on at 3 and frees up power when the reading drops below 3. In a [warehouse fire](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-21--sharing-a-wheel-during-a-warehouse-fire), the workshop ran faster with this setup. We measured the same amount of smoke near the fan as when it ran continuously.
 
 The default **Smoke density** threshold can miss thin contaminated smoke. To catch it, try **Smoke contamination** at **1 or higher**. That setting ignores clean smoke.
 
@@ -67,7 +67,7 @@ Press **H** or click the Heat view button beside the other view controls. The ar
 - **Smoke** shows smoke density in blue. Purple outlines mark contaminated smoke. Any contamination or a density of 3 or more can block responders.
 - **Fire risk** shows spark risks, coverage and potential water pickups for Fire Bell volunteers. Check amber posts for missing staff or water.
 
-**The path looks clear but the crew takes a detour.** Raise the cutaway one level above the path. Responders check both foot and head height. In a [warehouse fire](qa/settlement-season.md#december-20--restocking-during-a-warehouse-fire), smoke reached 5 at head height while the path below read 0.
+**The path looks clear but the crew takes a detour.** Raise the cutaway one level above the path. Responders check both foot and head height. In a [warehouse fire](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-20--restocking-during-a-warehouse-fire), smoke reached 5 at head height while the path below read 0.
 
 Press **H** again to close the view. To choose a different key, go to **Key bindings → User interface → Toggle heat view**. Hover over the button to see the current shortcut.
 
@@ -118,17 +118,17 @@ A 30-unit tank needs at least 16 unreserved water at pickup. With 16 in stock an
 
 **Keep the water close.** In a [Mac playtest with the same dry crossing](../scripts/qa/season/README.md#drinking-water-during-a-fire), volunteers used other banks first. Enabling backup gave them three extra pickups from tanks. They threw two of those buckets and returned one. The last flame disappeared sooner, but the same 81 trees died either way. In a separate settlement with a filled pond nearby, one shore bucket stopped the fire before it spread with either setting.
 
-In [one settlement with two copies of the same crossing](qa/settlement-season.md#december-14--clearing-smoke-after-burnout), the nearby basin made the difference between losing 81 trees and losing none. One volunteer put out the pine two fire steps before it would have spread. The others returned their water.
+In [one settlement with two copies of the same crossing](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-14--clearing-smoke-after-burnout), the nearby basin made the difference between losing 81 trees and losing none. One volunteer put out the pine two fire steps before it would have spread. The others returned their water.
 
-The margin was narrow. In [128 replays with different fire seeds](qa/settlement-season.md#december-15--timing-a-bucket-and-replaying-five-warden-shots), one bucket at the recorded time put out 83 fires by step 60. Four steps earlier it put out 115. Four steps later it put out 34. Those replays assumed the bucket arrived on time.
+The margin was narrow. In [128 replays with different fire seeds](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-15--timing-a-bucket-and-replaying-five-warden-shots), one bucket at the recorded time put out 83 fires by step 60. Four steps earlier it put out 115. Four steps later it put out 34. Those replays assumed the bucket arrived on time.
 
 ## Iron Teeth
 
-**Check the station before lighting a late burn.** In the last hour of work, **Plan a burn** warns you if a staffed post covers any of the selected sites. Both factions get this reminder. A Warden can finish a trip after hours, but a delivery that arrives after the shift ends can sit unused until morning. In [two trials at the same oak](qa/settlement-season.md#december-18--water-three-steps-after-closing), the stocked Warden put it out just as the empty station in the other trial received its first water. The second oak was still burning when we stopped watching 51 fire steps later.
+**Check the station before lighting a late burn.** In the last hour of work, **Plan a burn** warns you if a staffed post covers any of the selected sites. Both factions get this reminder. A Warden can finish a trip after hours, but a delivery that arrives after the shift ends can sit unused until morning. In [two trials at the same oak](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-18--water-three-steps-after-closing), the stocked Warden put it out just as the empty station in the other trial received its first water. The second oak was still burning when we stopped watching 51 fire steps later.
 
-If the station is waiting for water, extending the workday can buy time. It costs the whole settlement free time. [At the same oak](qa/settlement-season.md#december-19--reopening-a-warden-station), adding an hour before closing put the fire out at step 16. Adding it after closing brought the Warden back, but the spray came at step 33. With normal hours the oak was still burning at step 60. Leave time for the Warden to return and load the pack.
+If the station is waiting for water, extending the workday can buy time. It costs the whole settlement free time. [At the same oak](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-19--reopening-a-warden-station), adding an hour before closing put the fire out at step 16. Adding it after closing brought the Warden back, but the spray came at step 33. With normal hours the oak was still burning at step 60. Leave time for the Warden to return and load the pack.
 
-A full station still needs time to respond. In [two daytime trials](qa/settlement-season.md#december-19--when-the-warden-starts-away-from-the-station), the Warden had to walk back to load the pack. Starting with water in stock saved just three fire steps because the district delivered water during that walk. Both Wardens put out the oak.
+A full station still needs time to respond. In [two daytime trials](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-19--when-the-warden-starts-away-from-the-station), the Warden had to walk back to load the pack. Starting with water in stock saved just three fire steps because the district delivered water during that walk. Both Wardens put out the oak.
 
 Put a station near the stand you want to protect. A Warden with an empty pack plans the spray route from the station entrance. A Warden who still has water can go straight to a safe stop. **Water target** starts at one unit. Try five for a grove and check how much has actually arrived. Starting with Mac playtest 0.1.0.139, copying settings to a new or existing Warden Station copies this target. The Warden can fetch supplies. Starting with Mac playtest 0.1.0.145, district haulers can help. Check **Prioritized by haulers** at the station to give large orders a boost. Lowering the target leaves existing stock and deliveries in place. If the Warden spends the emergency fetching supplies, shorten the trip from storage or increase the reserve ahead of time.
 
@@ -140,7 +140,7 @@ A Grease Factory can turn contaminated ash and water into **Firefighting foam**.
 
 Keep a few cartridges in storage before a drought. A station with two water and a target of five normally asks for three more water first. If the district runs out of available water or the carrier can’t reach it safely, the station can request foam for the water it already has. Keep the foam warehouse on the station side of a smoke-prone crossing. An empty station still needs water for its first spray.
 
-In [two trials with five burning oaks](qa/settlement-season.md#december-15--what-does-one-foam-cartridge-buy), all five trees survived to dawn both times. One Warden drew five units of water from the station. The other used four and a cartridge. Producing the cartridge costs water too. The plain trial included a smoke detour, so the difference in travel time cannot tell us how much faster foam makes the crew.
+In [two trials with five burning oaks](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-15--what-does-one-foam-cartridge-buy), all five trees survived to dawn both times. One Warden drew five units of water from the station. The other used four and a cartridge. Producing the cartridge costs water too. The plain trial included a smoke detour, so the difference in travel time cannot tell us how much faster foam makes the crew.
 
 ## What to do with ash
 
@@ -170,9 +170,9 @@ Farmers and foresters bring one unit of fertile ash when planting or visit growi
 
 Shift-drag to remove marks or select a plant and choose **Stop fertilizing**. The existing bonus lasts until the ash is gone. Older saves keep their one-time orders. Mark those plots again to maintain them.
 
-Select the plant after delivery to see its growth bonus. One unit gives **+3.3%** and three give **+10%**. In a [Folktails field test](qa/settlement-season.md#december-19--from-a-warehouse-fire-to-a-carrot-field), a farmer took ash straight from a Gatherer Flag and a gatherer refilled it before dawn.
+Select the plant after delivery to see its growth bonus. One unit gives **+3.3%** and three give **+10%**. In a [Folktails field test](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-19--from-a-warehouse-fire-to-a-carrot-field), a farmer took ash straight from a Gatherer Flag and a gatherer refilled it before dawn.
 
-**Contaminated ash** can pollute soil while the pile is still there. Once the last unit decays or is gathered, that source stops. [Polluted soil recovers gradually](qa/settlement-season.md#december-20--the-last-unit-of-ash) if nothing else is polluting it. Collect the ash before a flood washes it into the water. Each faction can process ten units with one water. Leave room for one badwater at the workshop.
+**Contaminated ash** can pollute soil while the pile is still there. Once the last unit decays or is gathered, that source stops. [Polluted soil recovers gradually](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-20--the-last-unit-of-ash) if nothing else is polluting it. Collect the ash before a flood washes it into the water. Each faction can process ten units with one water. Leave room for one badwater at the workshop.
 
 - **Folktails** also need sunflower oil. Press one seed at a powered Gristmill, then select **Soap** at the Herbalist. A batch fills the Shower’s four-bar dish. The Herbalist can store eight batches, including eight units of Badwater. Staff a Hauling Post to deliver soap from a warehouse. If the Herbalist’s output fills up, set a Small Tank to accept Badwater. Look for bubbles and **Clean Fur** (+1 wellbeing). A bar delivered during a wash waits for the next eligible visitor. An empty dish still gives Wet Fur.
 - **Iron Teeth** can select **Firefighting foam** at a powered Grease Factory. One batch makes four cartridges. Check that a Warden station has water too. Foam lets a Warden spray twice on one fill.
@@ -187,11 +187,11 @@ Either faction can try this. Give the water a short, clear route to the floor yo
 
 A [warehouse trial](TEST_PLAN.md#can-a-floodgate-protect-the-warehouse) caught the first flame before it spread. The sensor switched off as the building cooled, but water kept moving down the street. Plan for that extra water and check that the reservoir can refill before the next alarm.
 
-**Check the whole floor.** In our [timed releases](qa/settlement-season.md#december-19--when-water-reaches-the-first-flame), water put out the fire at one corner just as the next tile caught. That tile was outside the Heat Sensor’s range. The sensor switched off while the warehouse was still burning. Select the warehouse and check **Heat view**. If you see **Base partly wet and still burning**, try feeding water from another side. Move the sensor or add a second one if its outline misses part of the building.
+**Check the whole floor.** In our [timed releases](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-19--when-water-reaches-the-first-flame), water put out the fire at one corner just as the next tile caught. That tile was outside the Heat Sensor’s range. The sensor switched off while the warehouse was still burning. Select the warehouse and check **Heat view**. If you see **Base partly wet and still burning**, try feeding water from another side. Move the sensor or add a second one if its outline misses part of the building.
 
 ## When the fire keeps spreading
 
-On the development branch, select a finished Fire Bell or Warden station and click **Show fire** to visit the nearest flame in range. Watch the tile count while the crew works. A burning treetop and trunk on the same tile count once. A fire can spread faster than a Warden can refill. In [one dry forest](qa/settlement-season.md#december-16--can-one-warden-save-the-waterfalls-pines), five sprays put out five flames, but the same 134 pines lost their logs as when the station was paused. The Warden still had 15 water at the station when the approach became unsafe.
+On the development branch, select a finished Fire Bell or Warden station and click **Show fire** to visit the nearest flame in range. Watch the tile count while the crew works. A burning treetop and trunk on the same tile count once. A fire can spread faster than a Warden can refill. In [one dry forest](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-16--can-one-warden-save-the-waterfalls-pines), five sprays put out five flames, but the same 134 pines lost their logs as when the station was paused. The Warden still had 15 water at the station when the approach became unsafe.
 
 Leave a safe place to stand. Both crews look two tiles out from a flame first. A diagonal or adjacent tile can work in a narrow street. They can reach a crown up to two levels above their feet.
 
@@ -213,7 +213,7 @@ Look at the highlighted power network. If the workshop is the only link between 
 
 Both options remove the old workshop immediately. Check the price and path access first. Builders must deliver the full cost again. The new workshop keeps the recipe and workplace settings, including the pause setting. It loses the unfinished batch and fuel already in use. Reconnect any automation afterward.
 
-**Materials sitting in rubble?** Check for storage that accepts them. Builders need somewhere to put recovered goods even when a nearby construction site needs the same materials. In our [Grease Factory trial](qa/settlement-season.md#december-21--rebuilding-the-herbalist-and-grease-factory), setting two empty piles to accept metal blocks and treated planks got construction moving again.
+**Materials sitting in rubble?** Check for storage that accepts them. Builders need somewhere to put recovered goods even when a nearby construction site needs the same materials. In our [Grease Factory trial](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-21--rebuilding-the-herbalist-and-grease-factory), setting two empty piles to accept metal blocks and treated planks got construction moving again.
 
 If the rebuilt workshop has workers and ingredients but stays idle, select it and check **Network power supply / demand**. The shafts can reconnect while the engines are still out of service.
 

@@ -7,7 +7,7 @@ inventory owns the water. On reload a missing store leaves the assignment
 in place. The next eligible worker decision can [choose another
 store](../../src/Wildfire.Timberborn/FireBell/BucketReturnSearch.cs).
 Only a brigade bucket can use a bell rack. See the [four-bucket
-recall](settlement-season.md#december-20--four-unused-buckets-and-three-places-at-the-bell)
+recall](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-20--four-unused-buckets-and-three-places-at-the-bell)
 for a full bell and a deferred deposit after reload.
 
 ## Historical fixed-destination prototype
