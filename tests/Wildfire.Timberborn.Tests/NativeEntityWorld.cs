@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Text;
+using System.Text.Json.Nodes;
 
 namespace Wildfire.Timberborn.Tests;
 
@@ -18,6 +19,17 @@ internal sealed class NativeEntityWorld
         var reader = Create("SerializationSystem", "SerializedObjectReaderWriter", new object?[1]);
         _serializer = Create("WorldSerialization", "WorldSerializer", reader);
     }
+
+    private const string EmptyAdult = """
+        {"GameVersion":"1.1.2.9-2ca4f6e-xsm","Singletons":{},"Entities":[{
+          "Id":"00000000-0000-0000-0000-000000000001","Template":"Fixture.Adult","Components":{}
+        }]}
+        """;
+
+    internal static JsonObject AdultComponents(string json = EmptyAdult) =>
+        JsonNode.Parse(json)!["Entities"]![0]!["Components"]!.AsObject();
+
+    internal JsonObject SaveAdult(Action<object> save) => AdultComponents(Save(EmptyAdult, save));
 
     internal object Loader(string json) => Create("WorldPersistence", "EntityLoader", Entity(Read(json)));
 

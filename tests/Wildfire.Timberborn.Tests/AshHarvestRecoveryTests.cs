@@ -142,17 +142,10 @@ public sealed class AshHarvestRecoveryTests
     [InlineData(AshHarvestPhase.HoldingForDeposit, 7, "Holding")]
     public void PausedLoadDescribesTheSavedJobBeforeTheWorkerMoves(AshHarvestPhase phase, int grade, string status)
     {
-        const string empty = """
-            {"GameVersion":"1.1.2.9-2ca4f6e-xsm","Singletons":{},"Entities":[{
-              "Id":"00000000-0000-0000-0000-000000000001","Template":"Fixture.Adult","Components":{}
-            }]}
-            """;
         const string key = "Wildfire.AshHarvestExecutor";
-        static JsonNode Components(string json) => JsonNode.Parse(json)!["Entities"]![0]!["Components"]!;
-
         // A flag can disappear while the worker is carrying one unit. No
         // workplace, stock reservation or movement is needed to describe it.
-        var state = Components(empty);
+        var state = NativeEntityWorld.AdultComponents();
         var job = new JsonObject
         {
             ["Phase"] = (int)phase, ["Hours"] = .09375f, ["Cell"] = 7,
@@ -176,8 +169,8 @@ public sealed class AshHarvestRecoveryTests
         Assert.Equal(false, f.Call(actor, "TryLaunch", null, f.Inventory, otherTarget));
         Assert.Equal(false, f.Get(cargo, "HasAnyReservation"));
 
-        var saved = world.Save(empty, saver => f.Call(actor, "Save", saver));
-        Assert.True(JsonNode.DeepEquals(job, Components(saved)[key]), saved);
+        var saved = world.SaveAdult(saver => f.Call(actor, "Save", saver));
+        Assert.True(JsonNode.DeepEquals(job, saved[key]), saved.ToJsonString());
         Assert.Equal("Wildfire.Ash." + status, f.Get(actor, "StatusKey"));
     }
 

@@ -1,6 +1,7 @@
 using Wildfire.Core;
 using System.Collections;
 using System.Reflection;
+using System.Text.Json.Nodes;
 using System.Runtime.CompilerServices;
 
 namespace Wildfire.Timberborn.Tests;
@@ -50,10 +51,32 @@ public sealed class FertilizerJobNativeTests
         using var f = new Fixture();
         f.AssignPlot();
         f.Phase(3);
-        Assert.Equal(Fixture.Cell, f.SavedDestination());
+        Assert.Equal(Fixture.Cell, f.SavedJob()["OrderCell"]!.GetValue<int>());
         f.Stock.Call(f.Orders, "Remove", Fixture.Cell);
         f.Stock.Call(f.Orders, "Add", Fixture.Cell, true);
-        Assert.Equal(-1, f.SavedDestination());
+        Assert.Equal(-1, f.SavedJob()["OrderCell"]!.GetValue<int>());
+    }
+
+    [Theory]
+    [InlineData(2, null, null)] // Legacy delivery
+    [InlineData(3, null, null)]
+    [InlineData(2, 0, 0)]
+    [InlineData(3, Fixture.Cell, Fixture.Cell)]
+    [InlineData(2, -1, -1)] // Cancelled mark
+    [InlineData(3, -1, -1)]
+    [InlineData(1, Fixture.Cell, null)] // Pickup owns no delivery yet
+    [InlineData(4, Fixture.Cell, null)] // Finished delivery
+    public void SavingAgainBeforeTheFirstTickPreservesOnlyTheDeliveryDestination(int phase, int? input, int? expected)
+    {
+        using var f = new Fixture();
+        f.Load(phase, input);
+        var job = new JsonObject { ["Phase"] = phase };
+        if (expected.HasValue) job["OrderCell"] = expected.Value;
+        var saved = f.SavedJob();
+        Assert.True(JsonNode.DeepEquals(job, saved), saved.ToJsonString());
+        Assert.Equal(phase, f.CurrentPhase);
+        Assert.Empty(f.Walk.Trace);
+        Assert.Equal(0, f.Stock.Consumption);
     }
 
     [Theory]
@@ -127,9 +150,8 @@ public sealed class FertilizerJobNativeTests
         f.Stock.Give(f.Stock.Inventory);
         f.Stock.Call(f.Stock.Reserver, "ReserveExactStockAmount", f.Stock.Source, f.Stock.Amount());
         f.Stock.Call(f.Stock.Reserver, "ReserveCapacity", f.Stock.Source, f.Stock.Amount());
+        f.Load(1);
         f.Set(f.Executor, "_source", foreignSource ? f.Stock.Inventory : f.Stock.Source);
-        f.Set(f.Executor, "_restored", true);
-        f.Phase(1);
         Assert.Equal("Success", f.Tick());
         Assert.Same(foreignSource ? f.Stock.Source : null, f.Stock.Get(f.Stock.Get(f.Stock.Reserver, "StockReservation")!, "Inventory"));
         Assert.Same(f.Stock.Source, f.Stock.Get(f.Stock.Get(f.Stock.Reserver, "CapacityReservation")!, "Inventory"));
@@ -152,11 +174,8 @@ public sealed class FertilizerJobNativeTests
         // already holds that dose, so even an identical booking is separate.
         f.Stock.Give(f.Stock.Inventory);
         f.Stock.Give(f.Stock.Source);
+        f.Load(phase, -1);
         f.Set(f.Executor, "_source", f.Stock.Source);
-        f.Set(f.Executor, "_restored", true);
-        f.Phase(phase);
-        var destination = f.Orders.GetType().GetNestedType("SavedDestination", BindingFlags.NonPublic)!;
-        f.Set(f.Executor, "_savedDestination", Activator.CreateInstance(destination, Flags, null, [-1], null));
         f.Stock.Call(f.Stock.Reserver, "ReserveExactStockAmount", f.Stock.Source, f.Stock.Amount());
         Assert.True(f.Stock.Reservation("Stock", f.Stock.Source));
 
@@ -175,9 +194,8 @@ public sealed class FertilizerJobNativeTests
     {
         using var f = new Fixture();
         f.Stock.Give(f.Stock.Source);
+        f.Load(1);
         f.Set(f.Executor, "_source", f.Stock.Source);
-        f.Set(f.Executor, "_restored", true);
-        f.Phase(1);
         f.Stock.SetReservation("Stock", f.Stock.Source, good, quantity, fixedAmount, consume);
         var replacement = f.Stock.Get(f.Stock.Reserver, "StockReservation");
 
@@ -250,8 +268,7 @@ public sealed class FertilizerJobNativeTests
         using var f = new Fixture();
         var field = new NativeAshGrowthReadinessTests.Fixture();
         f.Set(f.Executor, "_field", field.New("FireSafety.FireSafetyField", field.Runtime, null, null, null));
-        f.Set(f.Executor, "_restored", true);
-        f.Phase(phase);
+        f.Load(phase, Fixture.Cell);
         f.Stock.Give(f.Stock.Inventory);
         field.OnTransport = () =>
         {
@@ -324,19 +341,19 @@ public sealed class FertilizerJobNativeTests
             Set(Executor, "_walk", Walk.Helper); Set(Executor, "_character", Actor);
         }
 
-        internal int SavedDestination()
+        private const string Component = "Wildfire.FertilizerJob";
+
+        internal void Load(int phase, int? cell = null)
         {
-            var key = Executor.GetType().GetField("OrderCellKey", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null);
-            int? cell = null;
-            var record = NativePersistenceProxy.Create(Stock.T("Timberborn.Persistence", "IObjectSaver"), (method, args) =>
-            {
-                if (method.Name == "Set" && Equals(key, args[0])) cell = (int)args[1]!;
-                return null;
-            });
-            var saver = NativePersistenceProxy.Create(Stock.T("Timberborn.WorldPersistence", "IEntitySaver"), (_, _) => record);
-            Stock.Call(Executor, "Save", saver);
-            return cell ?? throw new InvalidOperationException("Missing order cell.");
+            var job = new JsonObject { ["Phase"] = phase };
+            if (cell.HasValue) job["OrderCell"] = cell.Value;
+            var state = NativeEntityWorld.AdultComponents();
+            state[Component] = job;
+            Stock.Call(Executor, "Load", new NativeEntityWorld(Native).Loader(state.Root.ToJsonString()));
         }
+
+        internal JsonNode SavedJob() =>
+            new NativeEntityWorld(Native).SaveAdult(saver => Stock.Call(Executor, "Save", saver))[Component]!;
 
         internal bool TryAssign(object? source)
         {
