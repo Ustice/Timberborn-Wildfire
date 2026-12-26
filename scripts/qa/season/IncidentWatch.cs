@@ -131,13 +131,13 @@ internal sealed class IncidentWatch(FireSafetyField field, CameraService camera,
             speed.ChangeSpeed(age < normalSpeedSteps ? 1 : 3);
         }
         else if (age == normalSpeedSteps) speed.ChangeSpeed(3);
-        // Saves and simulation traces always have the same sampling policy.
-        // Dense stills are only needed for visual review.
-        bool capture = checkpoint;
 #if WILDFIRE_INCIDENT_FILM
-        capture |= bridge && !repeatDelay.HasValue
+        bool action = bridge && !repeatDelay.HasValue
             ? age <= 23 || age is 40 or 100
             : age < 80 || (age < 200 && age % 3 == 0) || age % 12 == 0;
+        bool capture = checkpoint || action;
+#else
+        bool capture = checkpoint && FrameWatch.SeasonViews;
 #endif
         if (capture)
             FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"fire-{tick}.png"));

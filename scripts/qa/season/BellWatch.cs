@@ -52,7 +52,7 @@ internal sealed class BellWatch
             FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, "unused-water.png"));
             return;
         }
-        if (++captures <= 6)
+        if (FrameWatch.SeasonViews && ++captures <= 6)
             FrameWatch.Screenshot(Path.Combine(GroveDrill.Directory, $"bell-{captures}.png"));
     }
 }

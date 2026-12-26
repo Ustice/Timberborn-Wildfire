@@ -11,6 +11,8 @@ namespace Wildfire.Research;
 // Revision changes describe the interval ending here. Captures belong to the next one.
 internal static class FrameWatch
 {
+    internal static readonly bool SeasonViews = File.Exists(Path.Combine(GroveDrill.Directory, "season-views"));
+
 #if WILDFIRE_FRAME_TRACE
     private static readonly (int Frame, long Timestamp, long Revision, int Collections, int Capture)[] Samples =
         new (int, long, long, int, int)[120000];

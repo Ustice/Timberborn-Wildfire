@@ -328,10 +328,12 @@ seven paid throws and two returns through dawn, with no tank draws.
 
 ## Recording an incident
 
-Incident replays take pictures at save checkpoints by default. Prefix the command with
-`WildfireIncidentFilm=true` to include the denser action sequence for a visual study.
-The field traces, separately requested panel pictures and saves use the same rules in
-either mode. Compare timing runs with matching capture settings. The three compiled
+Set `WILDFIRE_SEASON_VIEWS=1` for checkpoint pictures, the first six Fire Bell
+panel changes and the full district sequence. The default still records the
+step-six district comparison, returns with unused water, saves, field traces
+and panel text. For dense incident footage, `WildfireIncidentFilm=true` captures
+the action and all fire checkpoints even without season views.
+Compare timing runs with matching capture settings. The three compiled
 assemblies live in the archived probe's Scripts directory. The build folder retains
 the corresponding symbols and dependency descriptions.
 

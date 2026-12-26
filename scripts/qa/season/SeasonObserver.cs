@@ -293,7 +293,9 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 if (lastFactoryPhoto is 3 or 6 or 12 or 18 or 24 or 36 or 48 or 72 or 96 or 144 or 192 or 240 or 360 or 450)
                 {
                     district.CheckMarkers(lastFactoryPhoto);
-                    FrameWatch.Screenshot(FileAt($"district-{lastFactoryPhoto:D3}.png"));
+                    // Step six is the bank access comparison used by the warehouse trial.
+                    if (lastFactoryPhoto == 6 || FrameWatch.SeasonViews)
+                        FrameWatch.Screenshot(FileAt($"district-{lastFactoryPhoto:D3}.png"));
                 }
             }
             if (timber && timberSample < 4 && field.Revision >= 70 + timberSample * 40)
@@ -335,7 +337,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 Report("progress");
                 lastRevision = field.Revision;
             }
-            if (!captureQuarterDays) return;
+            if (!FrameWatch.SeasonViews) return;
             int quarter = day * 4 + (int)(clock.DayProgress * 4);
             if (quarter == lastQuarter) return;
             lastQuarter = quarter;
@@ -344,7 +346,6 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
         catch (Exception e) { Debug.LogError("SEASON failed " + e); Quit(); }
     }
 
-    private readonly bool captureQuarterDays = File.Exists(Path.Combine(GroveDrill.Directory, "season-views"));
     private readonly BellWatch bellWatch = File.Exists(Path.Combine(GroveDrill.Directory, "bell-watch")) ? new() : null;
 
     // The matched pair still supplies one cartridge in the primed arm.
