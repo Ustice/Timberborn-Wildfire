@@ -11,7 +11,7 @@ Select **Experimental** under Timberborn’s Game Versions & Betas in Steam. Wai
 Paste this line into **Terminal** and press Return. Use the same line for future updates. If the first connection fails, it tries a second GitHub address for the same installer.
 
 ```sh
-for url in https://raw.githubusercontent.com/Ustice/Timberborn-Wildfire/8ef2bf936fdac83310575da831f9b41ecb1ac56f/scripts/playtest/Update-Wildfire.command https://api.github.com/repos/Ustice/Timberborn-Wildfire/git/blobs/06845362e96f6f66df3f609a0a7047824b95e9f5; do wf=$(curl -qfsSL --connect-timeout 15 --max-time 45 -H 'Accept: application/vnd.github.raw+json' "$url") && break; done && /bin/zsh -f -c "$wf"
+for url in https://raw.githubusercontent.com/Ustice/Timberborn-Wildfire/6f63835f1de798b514fa426342d7f5b03f26aac3/scripts/playtest/Update-Wildfire.command https://api.github.com/repos/Ustice/Timberborn-Wildfire/git/blobs/cee65739870ed859c6adf61effeeeb68597c8a74; do wf=$(curl -qfsSL --connect-timeout 15 --max-time 45 -H 'Accept: application/vnd.github.raw+json' "$url") && break; done && /bin/zsh -f -c "$wf"
 ```
 
 The [Mac installer](scripts/playtest/Update-Wildfire.command) downloads the latest verified playtest, checks its SHA-256 and installs it in `~/Documents/Timberborn/Mods/Wildfire`. If the game is open, it asks before quitting. It keeps the previous folder in `~/Documents/Timberborn/Wildfire Backups` and starts Timberborn through Steam.
