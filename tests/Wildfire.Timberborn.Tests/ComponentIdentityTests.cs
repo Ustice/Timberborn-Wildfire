@@ -8,6 +8,16 @@ public sealed class ComponentIdentityTests
     private sealed record Component(int Number);
 
     [Fact]
+    public void RepeatedLookupsKeepDistinctComponentsEvenWhenTheyCompareEqual()
+    {
+        var first = new Component(1);
+        var second = new Component(1);
+        Component[] hits = [first, second, first, second];
+        var unique = hits.Distinct(NativeReference<Component>.Instance);
+        Assert.Collection(unique, item => Assert.Same(first, item), item => Assert.Same(second, item));
+    }
+
+    [Fact]
     public void ARevisionAloneRejectsAReplacementEvenIfTheSameItemComesBack()
     {
         var item = new object();

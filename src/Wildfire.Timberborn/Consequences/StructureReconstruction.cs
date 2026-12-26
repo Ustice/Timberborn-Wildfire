@@ -123,11 +123,8 @@ internal sealed class StructureReconstruction
             terrainToDestroy,
             blockObjectsToCollapse);
 
-        int compromisedObjectHash = RuntimeHelpers.GetHashCode(compromisedBlockObject);
         Dependent[] dependentSnapshots = blockObjectsToCollapse
-            .Where(candidate => RuntimeHelpers.GetHashCode(candidate) != compromisedObjectHash)
-            .GroupBy(static candidate => RuntimeHelpers.GetHashCode(candidate))
-            .Select(static group => group.First())
+            .Where(candidate => !ReferenceEquals(candidate, compromisedBlockObject))
             .Where(static candidate => candidate.IsFinished)
             .Select(CaptureDependent)
             .ToArray();
@@ -221,9 +218,8 @@ internal sealed class StructureReconstruction
             .Concat(overheadFootprintCoordinates)
             .SelectMany(coordinates => _blockService.GetObjectsWithComponentAt<BlockObject>(coordinates))
             .Where(static candidate => IsPathInfrastructureName(candidate.Name))
-            .Where(candidate => RuntimeHelpers.GetHashCode(candidate) != RuntimeHelpers.GetHashCode(structureBlockObject))
-            .GroupBy(static candidate => RuntimeHelpers.GetHashCode(candidate))
-            .Select(static group => group.First())
+            .Where(candidate => !ReferenceEquals(candidate, structureBlockObject))
+            .Distinct(NativeReference<BlockObject>.Instance)
             .Where(static candidate => candidate.IsFinished);
     }
 
@@ -361,8 +357,7 @@ internal sealed class StructureReconstruction
         return blockObject.AllComponents
             .Cast<object>()
             .Concat(transformComponents)
-            .GroupBy(static component => RuntimeHelpers.GetHashCode(component))
-            .Select(static group => group.First())
+            .Distinct(NativeReference<object>.Instance)
             .Where(static component =>
                 component.GetType().FullName == "Timberborn.RecoverableGoodSystem.RecoverableGoodProvider")
             .Select(static component => TryInvokeNoArgumentMethod(component, "DisableGoodRecovery") ? 1 : 0)

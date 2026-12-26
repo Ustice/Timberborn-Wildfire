@@ -88,7 +88,7 @@ public sealed class TimberbornQaInventoryAdjustmentApi : ITimberbornQaInventoryA
         return stockpiles
             .Concat(outputInventories)
             .Concat(goodStacks)
-            .GroupBy(static target => RuntimeHelpers.GetHashCode(target.Inventory))
+            .GroupBy(static target => target.Inventory, NativeReference<Inventory>.Instance)
             .Select(static group => group.First())
             .OrderBy(static target => TargetPriority(target.BlockObject))
             .ThenBy(static target => target.TargetKey, StringComparer.Ordinal)

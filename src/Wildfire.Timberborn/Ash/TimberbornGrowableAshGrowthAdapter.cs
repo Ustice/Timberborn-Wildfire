@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
 using Timberborn.Growing;
@@ -52,20 +51,13 @@ internal sealed class TimberbornGrowableAshGrowthAdapter
                     throw new InvalidOperationException("Ash growth candidate lacks a native identity.");
                 // Keep the first eligible request in field order, even if the
                 // block lookup returns the same plant more than once.
-                seen ??= new(GrowableIdentity.Instance);
+                seen ??= new(NativeReference<Growable>.Instance);
                 if (!seen.Add(growable)) continue;
                 candidates.Add(new(growable, body, entity, entity.EntityId, coordinates, column,
                     duration, request.GrowthMultiplier));
             }
         }
         return new(this, elapsedDays, candidates.ToArray());
-    }
-
-    private sealed class GrowableIdentity : IEqualityComparer<Growable>
-    {
-        internal static readonly GrowableIdentity Instance = new();
-        public bool Equals(Growable? x, Growable? y) => ReferenceEquals(x, y);
-        public int GetHashCode(Growable plant) => RuntimeHelpers.GetHashCode(plant);
     }
 
     internal sealed record Candidate(Growable Growable, BlockObject Body, EntityComponent Entity, Guid Id,

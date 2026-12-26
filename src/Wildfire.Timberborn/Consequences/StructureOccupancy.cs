@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
 using Timberborn.EnterableSystem;
@@ -13,10 +12,11 @@ internal readonly record struct StructureOccupancy(int AssignedWorkerCount, int 
 
     internal static StructureOccupancy Interrupt(BlockObject blockObject)
     {
-        int assigned = OccupancyComponents<Workplace>(blockObject).Sum(static w => w.NumberOfAssignedWorkers);
+        var workplaces = OccupancyComponents<Workplace>(blockObject);
+        int assigned = workplaces.Sum(static w => w.NumberOfAssignedWorkers);
         int inside = OccupancyComponents<Enterable>(blockObject).Sum(static e => e.NumberOfEnterersInside);
         int interrupted = 0;
-        foreach (var workplace in OccupancyComponents<Workplace>(blockObject))
+        foreach (var workplace in workplaces)
         {
             int count = workplace.NumberOfAssignedWorkers;
             if (count > 0) workplace.UnassignAllWorkers();
@@ -28,8 +28,7 @@ internal readonly record struct StructureOccupancy(int AssignedWorkerCount, int 
     private static T[] OccupancyComponents<T>(BlockObject blockObject) where T : BaseComponent =>
         blockObject.GetComponentsAllocating<T>()
             .Concat(blockObject.Transform.GetComponentsInChildren<T>(includeInactive: true))
-            .GroupBy(static component => RuntimeHelpers.GetHashCode(component))
-            .Select(static group => group.First())
+            .Distinct(NativeReference<T>.Instance)
             .ToArray();
 
     internal static bool HasInterruptibleUse(BlockObject blockObject)
