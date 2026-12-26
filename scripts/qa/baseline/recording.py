@@ -66,15 +66,26 @@ def recording_log(folder, mode, local_source, *, sweep, budget):
     require(not (folder / "local-verify").exists(), "Projection audit cannot provide frame timings")
     require(not (folder / "audit-fields").exists(), "Field audit cannot provide frame timings")
     if sweep:
+        require(not (folder / "local-trace").exists(), "Speed comparisons exclude detailed profiling")
         require((folder / "speed-sweep").read_text() == "96", "Expected 96 ticks per speed")
     check_probe(folder, mode, local_source, sweep)
     log = (folder / "game.log").read_text()
-    # The original field audits predate the marker. Even if no local plan
-    # qualified, each publication forced an independent GPU readback.
-    require(not re.search(r"^wildfire_field_updates_verified ", log, re.M),
-            "Field audit cannot provide frame timings")
+    check_timing_events(log, sweep=sweep)
     check_session(folder, mode, log)
     return log
+
+
+def check_timing_events(log, *, sweep):
+    # Archived runs can predate their marker files. Independent reads
+    # and extra simulation passes make even a quiet map unsuitable.
+    require(not re.search(r"^wildfire_(?:field_updates|burn_material)_verified ", log, re.M),
+            "Field audit cannot provide frame timings")
+    require(not re.search(r"^wildfire_(?:settled_observation|settled_plan|population|field_rest|"
+                          r"field_material|field_wetness)_verified ", log, re.M),
+            "Projection audit cannot provide frame timings")
+    if sweep:
+        require(not re.search(r"^wildfire_(?:stage_cost|owned_runtime_profile|timberborn_step_profile) ", log, re.M),
+                "Speed comparisons exclude detailed profiling")
 
 
 def recording_settings(log, ticks, frames):

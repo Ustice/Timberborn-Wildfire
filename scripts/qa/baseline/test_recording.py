@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from compare import audit
-from recording import check_session, check_steam_pair, verify_control
+from recording import check_session, check_steam_pair, check_timing_events, verify_control
 
 
 class RecordingTests(unittest.TestCase):
@@ -77,6 +77,22 @@ class RecordingTests(unittest.TestCase):
                     self.log + "BASELINE start 1920x1080 vsync=1\n"):
             with self.subTest(log=log), self.assertRaises(ValueError):
                 self.read(log)
+
+    def test_audit_events_invalidate_timings_even_if_marker_files_were_lost(self):
+        for event in ("settled_observation", "settled_plan", "population", "field_rest", "field_material",
+                      "field_wetness", "field_updates", "burn_material"):
+            with self.subTest(event=event), self.assertRaisesRegex(ValueError, "audit"):
+                check_timing_events(self.log + f"wildfire_{event}_verified tick=1\n", sweep=False)
+
+    def test_speed_sweep_excludes_detailed_step_timing(self):
+        for event in ("owned_runtime_profile", "timberborn_step_profile", "stage_cost"):
+            log = self.log + f"wildfire_{event} tick=1\n"
+            check_timing_events(log, sweep=False)
+            with self.subTest(event=event), self.assertRaisesRegex(ValueError, "profiling"):
+                check_timing_events(log, sweep=True)
+        (self.folder / "local-trace").touch()
+        with self.assertRaisesRegex(ValueError, "profiling"):
+            self.read()
 
     def test_speed_marker_must_match_the_segment_length(self):
         (self.folder / "speed-sweep").write_text("32")

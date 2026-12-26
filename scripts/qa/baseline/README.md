@@ -92,7 +92,7 @@ Leave the camera and controls alone. The recorder runs the first 96 native ticks
 
 Both `speeds` and `phases` record adult, child and bot counts while paused and at each late tick. The comparison checks all 289 samples, even when the opening and closing totals match. The report shows the opening, changes and final counts in `population`. Pairs recorded before these counts were available report `null`. Mixing the two protocols fails, including when using `--previous`. Matching counts alone cannot establish that the same individuals did the same work.
 
-The treatment copies the player package and adds the same recorder used in the control. The audit verifies all player file hashes against the local package receipt and checks the active Wildfire version in the game log against that manifest. Release builds omit detailed dispatch logging, so this comparison uses the runtime and GPU summaries.
+The treatment copies the player package and adds the same recorder used in the control. The audit verifies all player file hashes against the local package receipt and checks the active Wildfire version in the game log against that manifest. Release builds omit detailed dispatch logging, so this comparison uses the runtime and GPU summaries. The reader also checks the log for projection or field audits when marker files are missing. Use a separate single-speed trace for detailed step timings.
 
 ### Opening comparison on macOS Experimental 1.1.2.9
 
