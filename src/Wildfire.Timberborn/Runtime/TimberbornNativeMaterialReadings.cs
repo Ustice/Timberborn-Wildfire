@@ -40,6 +40,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private static bool SameYieldOwners(NativeComponentOwner owner, IReadOnlyList<Yielder> named)
     {
+        // Retained plants and simple bodies use arrays. Keep Mono off the
+        // interface indexer for every yielder in the settled walk.
+        if (named is Yielder[] captured)
+        {
+            foreach (var yielder in captured)
+                if (!owner.Owns(yielder)) return false;
+            return true;
+        }
         for (int i = 0; i < named.Count; i++)
             if (!owner.Owns(named[i])) return false;
         return true;

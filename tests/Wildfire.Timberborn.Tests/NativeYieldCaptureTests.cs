@@ -52,6 +52,38 @@ public sealed class NativeYieldCaptureTests
         Assert.False(Matches(owner));
     }
 
+    [Fact]
+    public void RetainedAndFreshReadsRejectAReboundSecondYielder()
+    {
+        using var native = new NativePartialYieldFixture("Cuttable");
+        var entityType = native.Type("Timberborn.EntitySystem", "Timberborn.EntitySystem.EntityComponent");
+        var entity = RuntimeHelpers.GetUninitializedObject(entityType);
+        var cache = Cache(native, entity).Cache;
+        var second = native.NewYielder("Gatherable");
+        Bind(native, entity, cache);
+        Bind(native, native.Yielder, cache);
+        Bind(native, second, cache);
+
+        var retained = Array.CreateInstance(native.YielderType, 2);
+        retained.SetValue(native.Yielder, 0);
+        retained.SetValue(second, 1);
+        var fresh = Activator.CreateInstance(typeof(List<>).MakeGenericType(native.YielderType), [retained])!;
+        var provider = native.ModType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider");
+        var compare = provider.GetMethod("SameYieldOwners", BindingFlags.Static | BindingFlags.NonPublic)!;
+        void Check(bool expected)
+        {
+            var owner = native.GroupOwner(entity);
+            Assert.Equal(expected, (bool)compare.Invoke(null, [owner, retained])!);
+            Assert.Equal(expected, (bool)compare.Invoke(null, [owner, fresh])!);
+        }
+
+        Check(true);
+        Bind(native, second, Cache(native, RuntimeHelpers.GetUninitializedObject(entityType)).Cache);
+        Check(false);
+        Bind(native, second, cache);
+        Check(true);
+    }
+
     [Theory]
     [InlineData("Cuttable", "_cuttable")]
     [InlineData("Gatherable", "_gatherable")]

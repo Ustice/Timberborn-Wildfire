@@ -121,7 +121,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     continue;
                 }
                 if (check.Facts.Plant is not { } plant ||
-                    !LivePlantMatches(check, plant, match == BindingMatch.StandingTree)) continue;
+                    (match != BindingMatch.StandingTree && !plant.HasLiveStack(check.Facts)) ||
+                    !LiveBlockMatches(check) || !plant.Template!.Matches(plant)) continue;
                 if (HasStagedLifecycle(match))
                 {
                     var declarations = checks.DeclarationsAt(index, check.Facts.Declarations);
@@ -151,26 +152,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             }
             if (check.Facts.Plant is not { } plant) continue;
             managed[index] = ManagedBindingMatches(check, plant.Components, registered) &&
-                plant.MatchesAmounts(check.Facts) && plant.Links.Cut?.CanShowLeftoverModel != true &&
-                ManagedLinksMatch(check, plant);
+                plant.MatchesManaged(check);
             inspected++;
         }
         return inspected;
-    }
-
-    // All standing plants have the same yield and harvest-stack checks.
-    // Staged trees and crops also need ownership and active role links.
-    private static bool ManagedLinksMatch(BodyCheck check, PlantBindings plant)
-    {
-        var owner = check.OwnerCache;
-        if (HasStagedLifecycle(check.Facts.Candidate) &&
-            (!owner.Owns(plant.Life!) || plant.Growth is { } growth && !owner.Owns(growth) ||
-             !plant.Links.Supports(owner))) return false;
-        if (!SameYieldOwners(owner, plant.Yielders)) return false;
-        if (plant.Stack is not { } stack) return true;
-        var binding = check.Facts.Inventories[0];
-        return owner.Owns(stack) && ReferenceEquals(stack.Inventory, binding.Inventory) &&
-            owner.Owns(binding.Inventory) && binding.Declaration.ComponentName == binding.Inventory.ComponentName;
     }
 
     // Workers read managed dictionaries, cache references, component lists,
@@ -188,11 +173,4 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // Reading Blocks can fill a cache. Leave that and Unity validity on the game thread.
     private static bool LiveBlockMatches(BodyCheck check) =>
         check.Identity.Finished && ReferenceEquals(check.Facts.Geometry.Blocks, check.Block.Blocks);
-
-    private static bool LivePlantMatches(BodyCheck check, PlantBindings plant, bool tree)
-    {
-        var facts = check.Facts;
-        if (!tree && plant.Stack is { } stack && (!stack || !facts.Inventories[0].Inventory)) return false;
-        return LiveBlockMatches(check) && plant.Template!.Matches(plant);
-    }
 }

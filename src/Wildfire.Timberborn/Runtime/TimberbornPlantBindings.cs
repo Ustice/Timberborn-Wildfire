@@ -90,27 +90,43 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             _paired = token;
         }
 
-        // Includes Unity object validity and lookups that can populate the component cache.
-        internal bool MatchesLinks(EntityComponent entity, CapturedNativeBody captured)
+        // The worker can compare existing cache references. It cannot resolve
+        // components, test Unity liveness or read the growth clock.
+        internal bool MatchesManaged(BodyCheck check)
         {
-            if (!Components.Matches(entity.AllComponents)) return false;
-            var owner = NativeComponentOwner.Group(entity);
-            if (!SameYieldOwners(owner, Yielders)) return false;
+            var facts = check.Facts;
+            if (!MatchesAmounts(facts) || Links.Cut?.CanShowLeftoverModel == true) return false;
+            var owner = check.OwnerCache;
+            if (HasStagedLifecycle(facts.Candidate) &&
+                (!owner.Owns(Life!) || Growth is { } growth && !owner.Owns(growth) || !Links.Supports(owner)))
+                return false;
+            return SameYieldOwners(owner, Yielders) && MatchesStackOwner(owner, facts);
+        }
+
+        // Only the game thread tests Unity validity.
+        internal bool HasLiveStack(CapturedNativeBody facts) =>
+            Stack is null || Stack && facts.Inventories[0].Inventory;
+
+        private bool MatchesStackOwner(NativeComponentOwner owner, CapturedNativeBody facts)
+        {
             if (Stack is null) return true;
-            var binding = captured.Inventories[0];
+            var binding = facts.Inventories[0];
             var inventory = binding.Inventory;
-            return Stack && inventory && owner.Owns(Stack) && ReferenceEquals(Stack.Inventory, inventory) &&
+            return owner.Owns(Stack) && ReferenceEquals(Stack.Inventory, inventory) &&
                 owner.Owns(inventory) && binding.Declaration.ComponentName == inventory.ComponentName;
         }
 
-        internal bool MatchesAmounts(CapturedNativeBody captured) =>
+        private bool MatchesAmounts(CapturedNativeBody captured) =>
             SameYieldValues(captured.Body.Yields, Yielders, Links.Cut, Gather) &&
             SameInventoryMaterialReadings(captured.Body.Inventories, captured.Inventories);
 
         internal bool Matches(EntityComponent entity, CapturedNativeBody captured,
             TimberbornInitialWorldProjectionProvider provider)
         {
-            if (!MatchesLinks(entity, captured) || !MatchesAmounts(captured)) return false;
+            if (!Components.Matches(entity.AllComponents)) return false;
+            var owner = NativeComponentOwner.Group(entity);
+            if (!SameYieldOwners(owner, Yielders) || !HasLiveStack(captured) ||
+                !MatchesStackOwner(owner, captured) || !MatchesAmounts(captured)) return false;
             var body = captured.Body;
             bool harvested = body.Shape == TimberbornInitialBodyShape.Tree && TimberbornPlantEvidence.HasRemovedWood(Links.Cut) &&
                 provider._plants.ObserveHarvest(entity, body) && ReadDeathState(entity, body.Shape) == true;
