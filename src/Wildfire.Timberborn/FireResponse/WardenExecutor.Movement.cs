@@ -8,7 +8,7 @@ namespace Wildfire.Timberborn.FireResponse;
 
 public sealed partial class WardenExecutor
 {
-    private bool RestoreWalk()
+    private bool RestartWalk()
     {
         // Even a stationary Warden can inherit a paused native path.
         _movement.Stop();
@@ -16,6 +16,7 @@ public sealed partial class WardenExecutor
         {
             WardenPhase.Fetching => WalkToRefill(_route.End),
             WardenPhase.Approaching => PlanApproach(),
+            // Retreat already planned this route. A saved return must replan first.
             WardenPhase.Returning => LaunchRoute(escaping: true),
             _ => true
         };

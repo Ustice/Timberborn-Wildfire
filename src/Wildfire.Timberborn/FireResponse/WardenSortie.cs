@@ -4,7 +4,7 @@ namespace Wildfire.Timberborn.FireResponse;
 
 public enum WardenPhase { Idle, Fetching, Approaching, Applying, AwaitingApplication, Returning, Retargeting }
 
-internal enum WardenWalk { None, PlanReturn, Restore }
+internal enum WardenWalk { None, PlanReturn, Restart }
 
 /// <summary>Explicit arrival and delivery states prevent a stopped native walk from becoming a spray.</summary>
 public sealed class WardenSortie
@@ -47,7 +47,7 @@ public sealed class WardenSortie
     {
         // A changed route is still the same return trip.
         float elapsed = Phase == WardenPhase.Returning ? HoursInPhase : 0;
-        Set(WardenPhase.Returning, WardenWalk.Restore, elapsed);
+        Set(WardenPhase.Returning, WardenWalk.Restart, elapsed);
     }
 
     public void Applied(bool foam = false)
@@ -73,7 +73,7 @@ public sealed class WardenSortie
         {
             WardenPhase.Idle => WardenWalk.None,
             WardenPhase.Returning => WardenWalk.PlanReturn,
-            _ => WardenWalk.Restore
+            _ => WardenWalk.Restart
         };
         Set(phase, walk, hours);
     }

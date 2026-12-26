@@ -56,7 +56,7 @@ public sealed class WardenSortieTests
         resumed.Restore((int)sortie.Phase, sortie.HoursInPhase);
         Assert.Equal(WardenWalk.PlanReturn, resumed.TakePendingWalk());
         resumed.Cancel();
-        Assert.Equal(WardenWalk.Restore, resumed.TakePendingWalk());
+        Assert.Equal(WardenWalk.Restart, resumed.TakePendingWalk());
         Assert.Equal(WardenWalk.None, resumed.TakePendingWalk());
         resumed.Advance(.5f);
         Assert.False(resumed.TimedOut);
@@ -71,7 +71,7 @@ public sealed class WardenSortieTests
         sortie.Restore((int)WardenPhase.Applying, .04f);
         sortie.Advance(.02f);
         Assert.True(sortie.AwaitingApplication);
-        Assert.Equal(WardenWalk.Restore, sortie.TakePendingWalk());
+        Assert.Equal(WardenWalk.Restart, sortie.TakePendingWalk());
         Assert.Equal(WardenWalk.None, sortie.TakePendingWalk());
     }
 
@@ -103,6 +103,7 @@ public sealed class WardenSortieTests
         Assert.True(restored.AwaitingApplication);
         restored.Applied();
         Assert.Equal(WardenPhase.Returning, restored.Phase);
+        Assert.Equal(WardenWalk.PlanReturn, restored.TakePendingWalk());
         Assert.Throws<InvalidOperationException>(() => restored.Applied());
     }
 
@@ -117,6 +118,7 @@ public sealed class WardenSortieTests
         var restored = new WardenSortie();
         restored.Restore((int)sortie.Phase, sortie.HoursInPhase);
         Assert.Equal(WardenPhase.Retargeting, restored.Phase);
+        Assert.Equal(WardenWalk.Restart, restored.TakePendingWalk());
         Assert.Throws<InvalidOperationException>(() => restored.Applied(foam: true));
         restored.Begin(alreadyLoaded: true);
         restored.Advance(.1f);

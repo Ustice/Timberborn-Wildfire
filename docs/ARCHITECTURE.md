@@ -21,7 +21,7 @@ flowchart TD
 ```
 
 1. **The game assigns a Warden.** Timberborn handles employment and walking. Wildfire offers work, finds a safe approach and tracks the water in the worker’s pack. A player can build a closer station or change the stock target.
-2. **The Warden gets in range.** The [executor](../src/Wildfire.Timberborn/FireResponse/WardenExecutor.cs) checks the worker, station, target and pack again. It prepares a change at one cell and a callback to discharge the pack. A full input queue can defer the spray without spending the water.
+2. **The Warden gets in range.** [Spray preparation](../src/Wildfire.Timberborn/FireResponse/WardenExecutor.Spray.cs) checks the worker, station, target and pack again. It prepares a change at one cell and a callback to discharge the pack. A full input queue can defer the spray without spending the water.
 3. **The field advances.** The [coordinator](../src/Wildfire.Core/FireSimStepCoordinator.cs) orders inputs and runs the [compute shader](../src/Wildfire.Unity/FireSim.compute). The shader knows about water at a cell. It has no concept of a Warden. Each cell reads its neighbors from the same previous field, so a flame cannot spread twice just because one GPU thread ran first.
 4. **The game accounts for the spray.** Once the buffers swap, the callback checks the original assignment and spends the charge. Rechecking for flames here would make a successful extinguishment free. Saving is blocked during this transition. The next worker update can plan a return or a foam follow-up.
 
@@ -686,7 +686,7 @@ The Warden checks the original station assignment while responding and again bef
 
 The [sortie](../src/Wildfire.Timberborn/FireResponse/WardenSortie.cs) determines which phases need a live target and how to check the walk. Fetching and approaching use outbound safety rules. A return uses escape rules. On the first owned tick after loading, critical needs take priority over the two-hour phase timeout. Both checks precede return planning.
 
-The [movement code](../src/Wildfire.Timberborn/FireResponse/WardenExecutor.Movement.cs) restores a refill walk to the saved entrance and replans a fire approach from the worker’s current position. A stationary Warden discards any leftover native walk without disturbing the spray timer.
+The [saved trip](../src/Wildfire.Timberborn/FireResponse/WardenExecutor.Persistence.cs) keeps the final destination. On reload, [movement](../src/Wildfire.Timberborn/FireResponse/WardenExecutor.Movement.cs) resumes a refill at the saved entrance and replans both approaches and returns from the worker’s current position. A stationary Warden discards any leftover native walk without disturbing the spray timer.
 
 A building can report its entrance when the Warden stands on a different tile inside its footprint. Arrival at a fire checks the actual Transform against the safe approach. Preparation and dispatch both check the same physical endpoint, target reach, live fire and equipment. See the [entrance replay](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#the-entrance-and-the-spray-position).
 
