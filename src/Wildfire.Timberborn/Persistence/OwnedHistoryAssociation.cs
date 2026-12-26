@@ -1,5 +1,5 @@
-using System.Collections.ObjectModel;
 using Wildfire.Core;
+using OrderedIds = Wildfire.Timberborn.Persistence.TimberbornOwnedConsequenceSnapshot.OrderedIds;
 
 namespace Wildfire.Timberborn.Persistence;
 
@@ -21,15 +21,6 @@ internal sealed class OwnedHistoryAssociation
     private uint _validatedTick;
     internal IReadOnlyList<Guid> Ids { get; }
 
-    // Only the association publishes this array, in the immutable history’s
-    // Guid order. A restore callback may instead supply IDs in any order.
-    private sealed class OrderedIds : ReadOnlyCollection<Guid>
-    {
-        private readonly Guid[] _ids;
-        internal OrderedIds(Guid[] ids) : base(ids) => _ids = ids;
-        internal bool Has(Guid id) => Array.BinarySearch(_ids, id) >= 0;
-    }
-
     internal static bool IsPublishedOrder(IReadOnlyList<Guid> ids) => ids is OrderedIds;
 
     internal static Predicate<Guid> OwnerLookup(IReadOnlyList<Guid> ids) =>
@@ -49,8 +40,8 @@ internal sealed class OwnedHistoryAssociation
         _bindings = bindings;
         var definitions = history.NativeDefinitions;
         var entities = OrderedBindings(bindings.Entities);
-        var ids = new Guid[history.Owners.Count];
-        _damage = new int[ids.Length];
+        var owners = history.OwnerRows;
+        _damage = new int[owners.Length];
         _unownedTargets = new();
 
         // Published bindings, history and witnesses have the same Guid order.
@@ -58,7 +49,7 @@ internal sealed class OwnedHistoryAssociation
         int index = 0, witnessIndex = 0;
         foreach (var binding in entities)
         {
-            var owner = index < ids.Length ? history.Owners[index] : null;
+            var owner = index < owners.Length ? owners[index] : null;
             if (owner is null || binding.EntityId != owner.EntityId)
             {
                 if (HasNewGeneration(binding.Slots))
@@ -66,7 +57,6 @@ internal sealed class OwnedHistoryAssociation
                 _unownedTargets.Add(binding.TargetId);
                 continue;
             }
-            ids[index] = owner.EntityId;
             if (owner.Retention == OwnedBodyRetention.RetainedBody)
                 _retainedCount++;
             index++;
@@ -90,9 +80,9 @@ internal sealed class OwnedHistoryAssociation
                 throw new ArgumentException("Noninitial material generation requires exact harvested-tree ground-stock history.");
             (_harvestedTrees ??= new()).Add(binding.EntityId);
         }
-        if (index != ids.Length || witnessIndex != (definitions?.Definitions.Count ?? 0))
+        if (index != owners.Length || witnessIndex != (definitions?.Definitions.Count ?? 0))
             throw new ArgumentException("History has no retained native binding.");
-        Ids = new OrderedIds(ids);
+        Ids = new OrderedIds(history);
         foreach (var credit in history.StorageCredits)
         {
             var owner = NativeFieldOrder.Find(history.Owners, credit.EntityId, static o => o.EntityId);
@@ -142,14 +132,18 @@ internal sealed class OwnedHistoryAssociation
     internal static bool SameFootprint(IReadOnlyList<TimberbornMaterialSlotBinding> slots,
         IReadOnlyList<TimberbornCellCoordinates> footprint)
     {
-        int i = 0;
-        if (slots.Count == footprint.Count)
+        // Harvest can append the stock at the original tree base. It
+        // contributes no new coordinate. Generations are checked separately.
+        int count = slots.Count;
+        if (count > 1 && count == footprint.Count + 1 && slots[0].LocalCoordinates == slots[count - 1].LocalCoordinates)
+            count--;
+        if (count == footprint.Count)
         {
-            while (i < slots.Count && slots[i].LocalCoordinates == footprint[i]) i++;
-            if (i == slots.Count) return true;
+            int i = 0;
+            while (i < count && slots[i].LocalCoordinates == footprint[i]) i++;
+            if (i == count) return true;
         }
-        // The harvested stock generation shares its ground slot with the tree.
-        // Bindings also need not be in canonical coordinate order.
+        // Restored slots can have another order.
         return slots.Select(slot => slot.LocalCoordinates).ToHashSet().SetEquals(footprint);
     }
 

@@ -199,6 +199,22 @@ public sealed class TimberbornOwnedConsequenceSnapshot
         public int CompareTo(OwnedNaturalProgress progress) => Id.CompareTo(progress.EntityId);
     }
 
+    // Each association publishes a distinct identity for the admission cache.
+    // Keep only the immutable rows, without retaining the rest of the snapshot.
+    internal sealed class OrderedIds : IReadOnlyList<Guid>
+    {
+        private readonly OwnedConsequenceOwner[] _rows;
+        internal OrderedIds(TimberbornOwnedConsequenceSnapshot source) => _rows = source._owners;
+        public int Count => _rows.Length;
+        public Guid this[int index] => _rows[index].EntityId;
+        internal bool Has(Guid id) => _rows.AsSpan().BinarySearch(new HistoryKey(id)) >= 0;
+        public IEnumerator<Guid> GetEnumerator()
+        {
+            for (int i = 0; i < Count; i++) yield return this[i];
+        }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
     internal (int OwnerIndex, OwnedBodyAccountingProfile Profile, OwnedNaturalProgress Progress) RequireRetainedTree(Guid id)
     {
         var key = new HistoryKey(id);

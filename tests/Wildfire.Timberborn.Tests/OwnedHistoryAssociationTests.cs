@@ -7,6 +7,52 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Fact]
+    public void AssociationPublishesImmutableOwnerOrderWithoutCopyingEveryGuid()
+    {
+        const int count = 4096;
+        var owners = Enumerable.Range(1, count).Select(i => new OwnedConsequenceOwner(
+            new Guid(i, 0, 0, new byte[8]), NativeBurnTargetFamily.Structure,
+            OwnedBodyRetention.RetiredNativeOwner, null)).ToArray();
+        var history = new TimberbornOwnedConsequenceSnapshot(owners.Reverse(), [], []);
+        TimberbornMaterialSlotBinding[] slots = [new(new(0, 0, 0), 1)];
+        var entities = owners.Select((owner, i) =>
+            new TimberbornMaterialEntityBinding(owner.EntityId, (uint)i + 1, 2, slots)).ToArray();
+        var bindings = new TimberbornMaterialBindingSnapshot(1, count + 1, entities);
+        var first = new OwnedHistoryAssociation(history, bindings);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var second = new OwnedHistoryAssociation(history, bindings);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Allow room for damage counters and fixed overhead, but no extra Guid per owner.
+        Assert.InRange(allocated, 0, count * 8);
+        Assert.NotSame(first.Ids, second.Ids);
+        Assert.Equal(owners.Select(o => o.EntityId), second.Ids);
+        var has = OwnedHistoryAssociation.OwnerLookup(second.Ids);
+        for (int i = 0; i < count; i++)
+        {
+            Assert.Equal(owners[i].EntityId, second.Ids[i]);
+            Assert.True(has(owners[i].EntityId));
+        }
+        Assert.False(has(Guid.Empty));
+        Assert.False(has(new Guid(count + 1, 0, 0, new byte[8])));
+    }
+
+    [Fact]
+    public void StockSharingTheBaseCannotHideAMissingOrExtraTreeCoordinate()
+    {
+        TimberbornMaterialSlotBinding ground = new(new(0, 0, 0), 1);
+        TimberbornMaterialSlotBinding top = new(new(0, 0, 1), 2);
+        var stock = ground with { SlotId = 3, MaterialGeneration = 1 };
+        TimberbornCellCoordinates[] tree = [ground.LocalCoordinates, top.LocalCoordinates];
+        Assert.True(OwnedHistoryAssociation.SameFootprint([ground, top, stock], tree));
+        Assert.True(OwnedHistoryAssociation.SameFootprint([top, ground, stock], tree));
+        Assert.False(OwnedHistoryAssociation.SameFootprint([ground, stock], tree));
+        Assert.False(OwnedHistoryAssociation.SameFootprint([ground, top, stock], [ground.LocalCoordinates]));
+        Assert.False(OwnedHistoryAssociation.SameFootprint(
+            [ground, top, stock with { LocalCoordinates = new(0, 1, 0) }], tree));
+    }
+
+    [Fact]
     public void AdmissionCanReuseOnlyThePublishedOwnerSetThatSuppliedItsAnswers()
     {
         using var f = new Fixture();
