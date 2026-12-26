@@ -41,7 +41,7 @@ Native `Worker.Employed` uses BaseComponent liveness for its workplace. That pat
 
 Source expectations to verify rather than count as managed gameplay proof:
 
-- A critical need can end the Warden executor before the worker reaches safety. The live interruption below confirms water retention. We still need an arrival observation for retreat and an interruption while the station has an outstanding stock reservation.
+- A critical need can end the Warden executor before the worker reaches safety. The live interruption below confirms water retention. The [refill interruption](#injury-during-a-reserved-refill) also checks release of the station reservation. Retreat still needs a separate arrival observation.
 - Ash cancels before collection on lost employment. Once it has a receipt and carried ash, it still returns/deposits without minting or losing units, even while no longer employed.
 - CarryEmergency rejects new critical-need admissions. An already owned escape preserves cargo; its critical-needs Holding limitation is unresolved. If injury arrives before a new emergency claim, admission ordering can prevent rescue. Do not clear Injury or grant immunity based on job type to hide that gap.
 
@@ -85,13 +85,23 @@ After reload, the gear flag stayed off through treatment and recovery at 1108. O
 
 The oldest injury save predates the return job for former Wardens. The worker gained that assignment on reload. For trials that recorded the recovery phase, the audit requires the assignment at every post-injury checkpoint and at dawn. Older logs without gear readings still establish treatment and water delivery. They cannot establish when gear protected the worker.
 
-All three approach trials recorded a 2.103-tile gap between consecutive positions when the Warden switched to the native walk to treatment. That exceeds the two-tile continuity limit used for the separate spray-site trial. The approach trials establish treatment and delivery. Those approach trials cannot establish safe escape or the dose a Warden would receive in actual flames.
+The three Mac builds produced identical traces of 97 positions on approach. The first native walk to treatment covered 2.103 tiles in one tick. A second .239 run recorded the path start and movement callbacks at those same endpoints. The first corner’s speed multiplier was 1.402, falling to 1 by the second callback. At the initial rate the resident could cover 2.385 tiles in 0.6 seconds. This explains how the gap could exceed the separate spray-site trial’s two-tile limit. The endpoints establish neither the exact path between them nor a safe escape from flames.
+
+### Injury during a reserved refill
+
+On December 26 a private observer reloaded the Mac .271 step 607 save from the approach trial. The first patient still had one Water. Their replacement was fetching with an empty pack, holding a fixed claim on one of the four Water at the station. The observer applied a single native Injury of −0.25 to the replacement before the first walk update.
+
+Employment ended during the call. The station still had three available Water and the worker still owned the refill. At the release callback all four Water were available again. The executor had switched to Returning, but the worker’s reservation still referenced the station inside that callback. The next observation showed a clear reservation. The executor went idle one native tick later. The [Unity refill checks](../../scripts/qa/native/WardenWalkBench.Refill.cs) exercise save exclusion in that interval.
+
+The interrupted worker never loaded water. Later stock claims appeared while the worker was off duty, including during a native indoor walk. The station had no reserved stock at those observations. A check that forbids all subsequent reservations would reject ordinary activity.
+
+A third worker made six sprays. Inventory events showed four single-unit pickups, a delivery of five, two more pickups and a delivery of two. The station finished with five Water. The first patient retained the original unit through dawn. All 376 fire steps ran, with rendered samples missing at 808 and 958. This trial used a controlled Injury and cannot establish how much heat the replacement encountered.
 
 ## Remaining controller coverage
 
 Extend the development-only observer on a fresh disposable copy for each case. It should select one stable native EntityId and execute exactly one public NeedManager InstantEffect, with no tick-driven damage. Record pre/post points, need enabled/critical flags, current behavior/executor, worker/workplace IDs, carried good/count, raw stock/capacity reservations and source/destination inventory totals.
 
-The approach and spray-site trials start with water already in the tank. Next, interrupt a Warden who still holds a station refill reservation and one who is already walking back. Separately, test an Ash worker before collection and after a positive receipt, then a carrier before emergency admission, during escape and in Holding. Inspect immediately after the synchronous call and after the next ordinary behavior tick. Require actual safe-route/arrival receipts, not canceled-walk completion. Save/reload healthy cases in each owned phase and verify points are restored once with native reservation/cargo ownership intact. Test partial failures only in a disposable run whose save is explicitly blocked after the injected failure; inject one temporary throwing subscriber, capture the changed points/job state, and do not retry the dose or overwrite the baseline save.
+The approach and spray-site trials start with water already in the tank. The refill trial starts with an empty tank. Next, interrupt a Warden who is already walking back. Separately, test an Ash worker before collection and after a positive receipt, then a carrier before emergency admission, during escape and in Holding. Inspect immediately after the synchronous call and after the next ordinary behavior tick. Require actual safe-route/arrival receipts, not canceled-walk completion. Save/reload healthy cases in each owned phase and verify points are restored once with native reservation/cargo ownership intact. Test partial failures only in a disposable run whose save is explicitly blocked after the injected failure; inject one temporary throwing subscriber, capture the changed points/job state, and do not retry the dose or overwrite the baseline save.
 
 An empty-handed idle/wander evacuation is separate movement coverage. General injury integration alone does not demonstrate avoidance. Native injury visuals, medical-bed behavior, player control, death and deletion must be observed in the game before release claims.
 
