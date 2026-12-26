@@ -59,25 +59,40 @@ internal static class InventoryRoleBench
                 void Assign(Inventory value) => Set(owner, $"<{property}>k__BackingField", value);
                 Assign(inventory);
 
+                var components = NativeListSnapshot<object>.Revision(entity.AllComponents);
                 var captured = TimberbornNativeInventoryRoles.Capture(entity);
                 var binding = captured.Single();
                 Require(binding.Declaration.Role == role && ReferenceEquals(binding.Inventory, inventory),
                     $"Wrong native role for {type.Name}");
                 var scratch = new List<Inventory>();
-                bool Matches() => TimberbornNativeInventoryRoles.Matches(entity, captured, scratch);
-                Require(Matches() && scratch.Count == 0, $"Rejected live {role}");
-                Assign(null);
-                Require(!Matches(), $"Accepted missing {role} inventory");
-                Assign(Empty<Inventory>());
-                Require(!Matches() && scratch.Count == 0, $"Accepted rebound {role}");
-                Assign(inventory);
-                Require(Matches(), $"Rejected restored {role}");
+                void Check(bool expected, string state)
+                {
+                    bool retained = TimberbornNativeInventoryRoles.Matches(entity, captured, components, scratch);
+                    Require(retained == expected && scratch.Count == 0, $"Wrong retained {role} result for {state}");
+                    bool full = TimberbornNativeInventoryRoles.Matches(entity, captured, default, scratch);
+                    Require(full == expected && scratch.Count == 0, $"Wrong full {role} result for {state}");
+                }
 
-                // A broken owner with no store would pass as an empty body
-                // if the role reader treated a null property as an absent role.
+                Check(true, "live inventory");
+                Assign(null);
+                Check(false, "missing inventory");
+                Assign(Empty<Inventory>());
+                Check(false, "rebound inventory");
+                Assign(inventory);
+                Set(inventory, "<ComponentName>k__BackingField", "Changed");
+                Check(false, "renamed inventory");
+                Set(inventory, "<ComponentName>k__BackingField", "Store");
+                Check(true, "restored inventory");
+                BindWithLookups(host, Lookups, entity, inventory, owner, Empty<Inventory>());
+                Check(false, "new unclaimed inventory");
+
+                // A broken owner joining an empty body still claims a role.
+                BindWithLookups(host, Lookups, entity);
+                var emptyComponents = NativeListSnapshot<object>.Revision(entity.AllComponents);
+                var empty = TimberbornNativeInventoryRoles.Capture(entity);
                 Assign(null);
                 BindWithLookups(host, Lookups, entity, owner);
-                Require(!TimberbornNativeInventoryRoles.Matches(entity, Array.Empty<TimberbornDeclaredInventory>(), scratch),
+                Require(!TimberbornNativeInventoryRoles.Matches(entity, empty, emptyComponents, scratch),
                     $"Lost {role} when both the inventory and its property were missing");
             }
             finally { UnityEngine.Object.DestroyImmediate(host); }

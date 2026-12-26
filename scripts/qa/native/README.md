@@ -16,7 +16,7 @@ Compare the `before`, `damaged` and `restored` PNGs in the bench directory. The 
 
 ## Selected stock
 
-[InventoryRoleBench](InventoryRoleBench.cs) binds each supported owner to a real Unity host with a supplied Timberborn component cache. It checks that discovery and revalidation agree on the exact inventory and reject a changed reference. A broken owner must still fail when the inventory is missing from both the component list and the owner property. No stock or recipes are initialized.
+[InventoryRoleBench](InventoryRoleBench.cs) binds each supported owner to a real Unity host with a supplied Timberborn component cache. It compares retained roles with full discovery for missing, replaced, renamed and restored inventories. Adding an unclaimed inventory must invalidate a previously good reading. A broken owner must still fail when the inventory is missing from both the component list and the owner property. No stock or recipes are initialized.
 
 The storage fixture starts with a paid construction inventory and two empty goods inventories. It delivers sunflower oil, reserves it, fills a second inventory and removes both units. It also checks that selecting another object releases the subscription. No fire step is needed.
 
