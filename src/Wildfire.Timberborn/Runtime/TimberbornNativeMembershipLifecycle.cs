@@ -1,9 +1,9 @@
-using Timberborn.TemplateSystem;
 using Bindito.Core;
 using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
 using Timberborn.EntitySystem;
 using Timberborn.TemplateInstantiation;
+using Timberborn.TemplateSystem;
 
 namespace Wildfire.Timberborn.Runtime;
 

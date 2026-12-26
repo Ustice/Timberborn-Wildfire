@@ -20,7 +20,9 @@ internal sealed class GroundScorch
     private ScorchMark[]? _cells = Array.Empty<ScorchMark>();
 
     private PathScorch? _paths;
-    internal PathPatch[] PathPatches { get; private set; } = Array.Empty<PathPatch>();
+    private PathPatch[]? _patches;
+    internal PathPatch[] PathPatches => _paths is null ? Array.Empty<PathPatch>()
+        : _patches ??= _paths.Patches(Cells, _dose);
     internal string? EncodePaths() => _paths?.Encode();
 
     internal void BindPaths(FireGrid grid, Func<int, bool> onGround,
@@ -29,13 +31,19 @@ internal sealed class GroundScorch
         _paths = new(grid, onGround);
         foreach (var (index, id) in paths) _paths.Set(index, id, true, false);
         _paths.Restore(saved);
-        _cells = null;
+        Invalidate();
     }
 
     internal void SetPath(int index, Guid id, bool present)
     {
         if (_paths?.Set(index, id, present, _dose.ContainsKey(index)) == true &&
-            (_dose.Count != 0 || _roots.Count != 0)) _cells = null;
+            (_dose.Count != 0 || _roots.Count != 0)) Invalidate();
+    }
+
+    private void Invalidate()
+    {
+        _cells = null;
+        _patches = null;
     }
 
     internal bool Dirty => _cells is null;
@@ -50,7 +58,6 @@ internal sealed class GroundScorch
         var result = new ScorchMark[visible.Count];
         int i = 0;
         foreach (var entry in visible) result[i++] = new(entry.Key, entry.Value);
-        PathPatches = _paths?.Patches(result, _dose) ?? Array.Empty<PathPatch>();
         return result;
     }
 
@@ -58,12 +65,12 @@ internal sealed class GroundScorch
     {
         if (_roots.TryGetValue(owner, out int before) && before == cell) return;
         _roots[owner] = cell;
-        _cells = null;
+        Invalidate();
     }
 
     internal void Remove(Guid owner)
     {
-        if (_roots.Remove(owner)) _cells = null;
+        if (_roots.Remove(owner)) Invalidate();
     }
 
     // Deltas identify candidates. Check the final field once per active tile
@@ -90,7 +97,7 @@ internal sealed class GroundScorch
                 _scratch.Add(index);
                 continue;
             }
-            if (_paths?.Heat(index) == true) _cells = null;
+            if (_paths?.ForgetPaving(index) == true) Invalidate();
             int before = _dose.GetValueOrDefault(index);
             // Weak heat beside the fire can leave a light stain, but even
             // prolonged warmth must never blacken it or bleach an older burn.
@@ -98,7 +105,7 @@ internal sealed class GroundScorch
             if (before >= ceiling) continue;
             int after = Math.Min(ceiling, before + Math.Max(1, heat - 4));
             _dose[index] = after;
-            if (Level(before) != Level(after)) _cells = null;
+            if (Level(before) != Level(after)) Invalidate();
         }
         foreach (int index in _scratch) _hot.Remove(index);
     }
@@ -121,8 +128,8 @@ internal sealed class GroundScorch
             else if (_hot.Contains(index)) continue;
             else if (_dose[index] <= loss) _dose.Remove(index);
             else _dose[index] -= loss;
-            if (!_dose.ContainsKey(index)) _paths?.Heat(index);
-            _cells = null;
+            if (!_dose.ContainsKey(index)) _paths?.ForgetPaving(index);
+            Invalidate();
         }
     }
 
@@ -167,14 +174,14 @@ internal sealed class GroundScorch
             _dose.Add(index, data[i + 4] & 127);
             if ((data[i + 4] & 128) != 0) _hot.Add(index);
         }
-        _cells = null;
+        Invalidate();
         return true;
     }
 
     internal void Clear()
     {
         _paths = null;
-        PathPatches = Array.Empty<PathPatch>();
+        _patches = null;
         _roots.Clear();
         _dose.Clear();
         _hot.Clear();

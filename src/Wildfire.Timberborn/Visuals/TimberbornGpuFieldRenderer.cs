@@ -666,7 +666,6 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
         _renderer.sharedMaterials = new[] { _material, _pathMaterial };
         _renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         _renderer.receiveShadows = false;
-        _renderer.sortingOrder = 0;
     }
 
     private static Texture2D CreateTextureFromResource(
