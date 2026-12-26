@@ -16,11 +16,15 @@ namespace Wildfire.UnityBatchmode
             try
             {
                 target.Create();
-                Check(new Color(.4f, .2f, .1f, .8f), .5f, new Color(.25f, .125f, .5625f, 1));
-                Check(new Color(.08f, .04f, .02f, .1f), .5f, new Color(.08f, .04f, .92f, 1));
+                Check(new Color(.5f, .25f, .125f, 1) * Mathf.Log(5, 2), .5f, new Color(.25f, .125f, .5625f, 1));
+                Check(new Color(.8f, .4f, .2f, 1) * -Mathf.Log(.9f, 2), .5f, new Color(.08f, .04f, .92f, 1));
                 Check(Color.clear, .5f, Color.blue);
-                Check(new Color(.1f, .2f, .3f, 1), .195f, new Color(.0195f, .039f, .8635f, 1));
-                Debug.Log("wildfire_cloud_composite_validation passed_cases=4 preserves_background=true");
+                Check(new Color(.1f, .2f, .3f, 1) * 16, .195f, new Color(.0195f, .039f, .8635f, 1));
+                // Half-transparent red and quarter-transparent green transmit 1/8 of the scene.
+                Color overlap = Color.red + 2 * Color.green;
+                Check(overlap, 1, new Color(7f / 24, 7f / 12, .125f, 1));
+                Check(overlap, .6f, new Color(.2f, .4f, .4f, 1));
+                Debug.Log("wildfire_cloud_composite_validation passed_cases=6 preserves_background=true");
             }
             finally
             {
@@ -44,7 +48,7 @@ namespace Wildfire.UnityBatchmode
                 readback.ReadPixels(new Rect(0, 0, 8, 8), 0, 0);
                 Color actual = readback.GetPixel(4, 4);
                 for (int channel = 0; channel < 4; channel++)
-                    if (Mathf.Abs(actual[channel] - expected[channel]) > .003f)
+                    if (!(Mathf.Abs(actual[channel] - expected[channel]) <= .003f))
                         throw new InvalidOperationException("Cloud composite mismatch: " + actual + " expected " + expected);
             }
         }

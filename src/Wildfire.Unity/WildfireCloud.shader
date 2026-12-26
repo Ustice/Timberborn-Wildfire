@@ -4,7 +4,7 @@
 //        Each instance selects one GPU-compacted cell; vertexID encodes its puffs.
 // Intensity is read from _SmoothedFields (temporally smoothed, no popping).
 // Toxic smoke uses burgundy (not green): contamination lerps base color toward (0.35, 0.05, 0.10).
-// Blend: SrcAlpha OneMinusSrcAlpha (standard alpha).
+// Add optical depth and depth-weighted color, then composite once over the scene.
 // Requires #pragma target 4.5 for StructuredBuffer in vertex stage.
 Shader "Wildfire/Cloud"
 {
@@ -30,13 +30,13 @@ Shader "Wildfire/Cloud"
             "RenderType"      = "Transparent"
             "IgnoreProjector" = "True"
         }
-        Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
         ZWrite Off
         Cull Off
         Lighting Off
 
         Pass
         {
+            Blend One One
             CGPROGRAM
             #pragma target 4.5
             #pragma vertex vert
@@ -259,7 +259,7 @@ Shader "Wildfire/Cloud"
                 return o;
             }
 
-            fixed4 frag(v2f i) : SV_Target
+            float4 frag(v2f i) : SV_Target
             {
                 // The smaller cloud target has no scene depth attachment. Reject
                 // occluded fragments using the camera's depth before sampling noise.
@@ -293,7 +293,10 @@ Shader "Wildfire/Cloud"
                 dirtyBase = lerp(dirtyBase, _ContamColor.rgb * 0.74, contaminationStrength * (1.0 - noise) * 0.20);
                 float3 steamBase = lerp(_BaseColor.rgb * 0.86, float3(1.0, 1.0, 1.0), saturate(i.uv.y + noise * 0.34));
                 float3 col = lerp(dirtyBase, steamBase, isSteam);
-                return fixed4(col, alpha);
+                // GPU compaction can reorder the same puffs every frame. Adding
+                // optical depths multiplies transmittances without favoring the last color.
+                float opticalDepth = -log2(max(1.0 - saturate(alpha), 1.0 / 65536.0));
+                return float4(col * opticalDepth, opticalDepth);
             }
             ENDCG
         }
@@ -313,8 +316,8 @@ Shader "Wildfire/Cloud"
             float4 composite(v2f_img i) : SV_Target
             {
                 float4 cloud = tex2D(_MainTex, i.uv);
-                float alpha = min(cloud.a, _OpacityLimit);
-                // The offscreen RGB has already accumulated premultiplied alpha.
+                float alpha = min(1.0 - exp2(-cloud.a), _OpacityLimit);
+                // Premultiply the mean color by the capped opacity of the whole plume.
                 return float4(cloud.rgb * (alpha / max(cloud.a, 0.00001)), alpha);
             }
             ENDCG
