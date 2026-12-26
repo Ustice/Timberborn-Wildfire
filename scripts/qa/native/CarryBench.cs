@@ -75,6 +75,7 @@ internal sealed class CarryBench : IDisposable
         Bind(actor, beaver, new TemplateSpec { TemplateName = "Carrier" }, hands, reserver, carry, walk, manager, emergency,
             Empty<Character>(), Empty<ControllableCharacter>(), Empty<Enterer>(), Empty<NeedManager>(),
             Empty<Walker>(), Empty<WalkerMover>(), Empty<WalkToPositionExecutor>());
+        Set(beaver.GetComponent<Character>(), "<Alive>k__BackingField", true);
         emergency.Awake();
         registry.AddEntity(beaver);
     }
@@ -123,6 +124,14 @@ internal sealed class CarryBench : IDisposable
         reserver.Load(loader);
         manager.Load(loader);
         reserver.PostLoadEntity();
+        // Supply the no-room result of GoodCarrierCapacityReserver.PostLoadEntity.
+        // The settlement replay exercises native district selection itself.
+        if (storage == null)
+        {
+            Require(hands.IsCarrying && !reserver.HasReservedCapacity, "Expected an unreserved load");
+            hands.EmptyHands();
+        }
+        session.UpdateSingleton();
     }
 
     private void Deliver()

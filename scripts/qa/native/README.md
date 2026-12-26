@@ -124,9 +124,15 @@ Managed tests cover the actual ash and fertilizer jobs. The [morning brigade rep
 
 ## Interrupting a loaded delivery
 
-CarryBench starts with an existing Water good in native hands and reserves one space in a depot. Only the initial fixture enables admissions on its private emergency session to bind the native walker in Awake. Every reload leaves admissions disabled so a saved owner must restore its own guard. The bench supplies the initial delivery owner and pauses that walk through Wildfire's checked executor swap. The installed BehaviorManager ticks the emergency with synthetic clock values, then saves its own behavior, executor and elapsed time. Native GoodCarrier and GoodReserver save the cargo and named depot reservation separately.
+CarryBench starts with an existing Water good in native hands and reserves one space in a depot. The initial and demolition fixtures enable admissions on their private emergency sessions to bind the native walker in Awake. Every reload leaves admissions disabled so a saved owner must restore its own guard. The bench supplies the initial delivery owner and pauses that walk through Wildfire's checked executor swap. The installed BehaviorManager ticks the emergency with synthetic clock values, then saves its own behavior, executor and elapsed time. Native GoodCarrier and GoodReserver save the cargo and named depot reservation separately.
 
-A second Unity process reloads the pair, including the native post-load capacity check. The experiment returns movement ownership and supplies completed travel, then invokes CarryRootBehavior.CompleteDelivery. A third process checks for empty hands, zero reservations and exactly one Water at the same depot. A missing-depot control verifies that reload leaves cargo in the original hands without claiming an unrelated inventory. The same worker then receives a replacement reservation from the production recovery helper with a supplied candidate. A third editor reloads the saved alternative and completes that branch too. Declined and stale candidates leave hands and both inventory counters unchanged. An injected eligibility failure after mutation poisons the transaction and blocks saves. The check bypasses the actual district picker, hazard map, decision to escape and travel.
+A second Unity process reloads the pair and runs the native post-load capacity check. It supplies completed travel and invokes `CarryRootBehavior.CompleteDelivery`. A third process checks for empty hands, zero outstanding reservations and exactly one Water at the depot.
+
+- Disable the depot and verify the original claim survives. Destroy its host and verify the worker can reserve one space elsewhere.
+- Omit the depot on reload and supply the native no-room outcome with `EmptyHands`. The worker recovers its observed load, reserves an eligible replacement and delivers after another reload.
+- Declined and stale candidates leave hands and both inventory counters unchanged. An injected eligibility failure after mutation blocks saves.
+
+The [settlement replay](../../../docs/reference/carry-emergency-prototype.md#reload-after-demolition) exercises the actual district picker, post-load cleanup, hazard map and walk.
 
 ## Can a bucket change hands?
 

@@ -82,17 +82,32 @@ a saved emergency. Ordinary play still cannot initiate one.
 
 ### Loss of a delivery reservation
 
-Start from the waiting checkpoint above. On Mac .161, clearing just
-the tower reservation let the operator deliver four water to the nearest
-tank. The tower still existed. Demolition remains untested.
+Start from the waiting checkpoint with four water. Heat the approach to
+the nearest tank and leave another open. Remove the tower reservation
+at step 1, then repeat by deleting the tower. Timberborn retains the
+inventory reference after demolition. A worker can replace that claim
+only after the host disappears and the fixed transfer matches the load.
+A disabled store still owns its claim.
 
-To test a blocked first choice, remove the tower reservation at step 1,
-heat the approach to the nearest tank and leave a second tank open.
-In the same settlement, Mac .276 waited for the first approach to cool
-and delivered four water at step 25. With the shared search the carrier
-reserved four spaces at the second tank by step 4 and delivered once at
-step 9. With both routes unsafe, the carrier still held all four water
-without a reservation in the step 32 save.
+In both cases the carrier booked the second tank by step 4, delivered
+four water once at step 9 and emptied its hands. With both routes blocked
+and the claim cleared, the step 32 save still held all four water.
+
+### Reload after demolition
+
+Save at step 3 before replacement. When the game can reserve a tank on
+load, the carrier respects that reservation and waits for a safe route.
+In the replay the native loader booked the nearer tank and the worker
+delivered once at step 21.
+
+Repeat with all tanks full. Timberborn's `GoodCarrierCapacityReserver`
+empties hands on load if no store can take the goods. The [load observer](../../src/Wildfire.Timberborn/Beavers/Emergency/CarryEmergencyLoad.cs)
+can restore a single observed delivery to the same living owner before
+play resumes. An emergency phase alone cannot supply cargo. Check the
+paused save for the original four water of type `Unavailable` and no
+reservation. Free four spaces at step 4. The worker booked them by step 6,
+delivered at step 11 and started gathering ash. Check the worker as well
+as the tank. Another worker filled the tank in the failing control.
 
 ### Thirst while waiting for the road to reopen
 
@@ -139,9 +154,9 @@ received no further heat pulses. Both branches returned to native delivery
 on safe ground and credited the tower exactly once. This covered heat and
 smoke in air cells. Direct flame contact remains untested.
 
-Keep new admissions disabled. Check persistent blockage, hunger, demolition,
+Keep new admissions disabled. Check persistent blockage, hunger,
 loss of the last refuge, death and player control before general use.
 
 ## Steam 1.1.2.9 component evidence
 
-The [three-process Unity check](../../scripts/qa/native/README.md) verifies native behavior serialization, executor identity, outstanding delivery capacity, hands and one eventual depot credit across reloads. The separate walk test exercises route rejection inside the native callback and the late mover after a clean stop. Both use supplied components. A second branch omits the depot on load and confirms that hands retain the cargo. An eligible substitute supplied by the test gets one reservation, survives another reload and receives exactly one Water. No eligible candidate and stale eligibility both leave the stock alone. A fault injected after reservation blocks saving. The missing-reservation trial above extends this check to district selection and delivery in a settlement.
+The [three-process Unity check](../../scripts/qa/native/README.md) verifies native behavior serialization, executor identity, outstanding delivery capacity, hands and one eventual depot credit across reloads. The separate walk test exercises route rejection inside the native callback and the late mover after a clean stop. Both use supplied components. A second branch omits the depot on load and confirms that hands retain the cargo. An eligible substitute supplied by the test gets one reservation, survives another reload and receives exactly one Water. No eligible candidate and stale eligibility both leave the stock alone. A fault injected after reservation blocks saving. The settlement tests above cover district selection, demolition and native cleanup when storage is full.
