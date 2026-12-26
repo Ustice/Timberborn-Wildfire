@@ -662,6 +662,10 @@ native ticks, grouped by speed and whether a fire step was due. Compare
 overlap. The observer does not time Wildfire exclusively. Its position
 relative to other late singletons can vary with registration order.
 
+For Unity recordings, compare [whole fire periods](frame-windows.md#did-a-skip-move-to-the-next-native-tick)
+before crediting a drop in slow scheduled windows. A skip can move into
+the intervening native tick.
+
 With 0.1.0.43 on the same Plains opening, all 172 scheduled intervals
 reached 25 ms with Wildfire and none did in the recorder-only control.
 The table shows median paired differences in milliseconds.

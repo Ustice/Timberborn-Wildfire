@@ -3,6 +3,7 @@ import argparse
 import json
 from collections import defaultdict
 from dataclasses import dataclass
+from itertools import pairwise
 from math import floor, isfinite
 from pathlib import Path
 from statistics import median
@@ -173,6 +174,43 @@ def complete_pairs(previous, current, deltas):
         yield WindowPair(1 + tick // 96, due, cost, a, b)
 
 
+def speed_report(pairs, stats):
+    by_speed = [dict(speed=s, **stats([p for p in pairs if p.speed == s])) for s in (1, 2, 3)]
+    return dict(all=stats(pairs), bySpeed=by_speed)
+
+
+def fire_periods(pairs):
+    """Compare first long frames from each scheduled tick up to the next one."""
+    def first_hit(windows):
+        for window in windows:
+            if window.peak >= 25:
+                return "scheduled" if window.due else "between"
+        return None
+
+    def stats(rows):
+        # A speed change breaks the sequence. The last scheduled tick
+        # closes the previous period but has no same-speed end of its own.
+        starts = (i for i, row in enumerate(rows) if row.due)
+        hits = []
+        two_ticks = 0
+        for start, stop in pairwise(starts):
+            if rows[start].speed != rows[stop].speed:
+                continue
+            period = rows[start:stop]
+            two_ticks += len(period) == 2
+            hits.append((first_hit(p.previous for p in period), first_hit(p.current for p in period)))
+
+        return dict(count=len(hits), twoTickPeriods=two_ticks,
+                    previousOver25=sum(a is not None for a, b in hits),
+                    currentOver25=sum(b is not None for a, b in hits),
+                    previousOnlyOver25=sum(a is not None and b is None for a, b in hits),
+                    currentOnlyOver25=sum(a is None and b is not None for a, b in hits),
+                    scheduledToBetweenOver25=hits.count(("scheduled", "between")),
+                    betweenToScheduledOver25=hits.count(("between", "scheduled")))
+
+    return speed_report(pairs, stats)
+
+
 def build_comparison(previous, current, deltas):
     pairs = list(complete_pairs(previous, current, deltas))
 
@@ -188,16 +226,14 @@ def build_comparison(previous, current, deltas):
                     tickToLaterOver25=sum(p.previous.tick_slow and p.current.later_only for p in rows),
                     laterToTickOver25=sum(p.previous.later_only and p.current.tick_slow for p in rows))
 
-    def report(rows):
-        by_speed = [dict(speed=s, **stats([row for row in rows if row.speed == s])) for s in (1, 2, 3)]
-        return dict(all=stats(rows), bySpeed=by_speed)
-
-    return dict(scheduled=report([p for p in pairs if p.due]), between=report([p for p in pairs if not p.due]))
+    return dict(scheduled=speed_report([p for p in pairs if p.due], stats),
+                between=speed_report([p for p in pairs if not p.due], stats),
+                firePeriods=fire_periods(pairs))
 
 
-def stalls_by_cost(control, wildfire, deltas):
+def stalls_by_cost(pairs):
     bands = defaultdict(list)
-    for pair in complete_pairs(control, wildfire, deltas):
+    for pair in pairs:
         if pair.due:
             bands[floor(pair.phase_change)].append((pair.previous.peak, pair.current.peak))
 
@@ -215,8 +251,9 @@ def paired_sweep(control, wildfire, deltas):
     if not available[0]:
         return None  # Earlier recorders only measured callback intervals.
     a, b = read(control, 288), read(wildfire, 288)
+    pairs = list(complete_pairs(a, b, deltas))
     return dict(control=by_speed(a), wildfire=by_speed(b),
-                scheduledByAddedMs=stalls_by_cost(a, b, deltas))
+                scheduledByAddedMs=stalls_by_cost(pairs), firePeriods=fire_periods(pairs))
 
 
 if __name__ == "__main__":

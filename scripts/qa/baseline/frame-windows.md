@@ -73,6 +73,41 @@ comparisons stayed within 5 ms, yet 61 tick frames still ran long.
 The shift helps distinguish runs with similar simulation costs.
 It cannot establish the cause of a stall or a version regression.
 
+## Did a skip move to the next native tick?
+
+Use `frameWindows.firePeriods` to compare the recorder alone with Wildfire.
+With `--previous`, `changeFromPrevious.firePeriods` compares the two Wildfire
+builds. Each period starts at a scheduled tick and ends just before the
+next scheduled tick at the same speed. That leaves 56 complete periods
+per speed. Across the sweep, 111 of 168 include an intervening native tick.
+
+A period counts once if any Unity interval reaches 25 ms. The first such
+interval determines whether the skip fell in the scheduled window or the
+intervening one. When both recordings had a skip, `scheduledToBetweenOver25`
+and `betweenToScheduledOver25` count changes in that placement.
+`previousOnlyOver25` and `currentOnlyOver25` count periods affected on just
+one side. For the recorder comparison, the recorder is the previous side.
+
+The day 452 replays show why the distinction matters. These counts use
+the same 168 starting ticks in both columns.
+
+| Mac run | Scheduled windows ≥25 ms | Whole periods ≥25 ms |
+| --- | ---: | ---: |
+| Recorder alone | 0 | 0 |
+| .269 | 93 | 125 |
+| .270 first | 162 | 162 |
+| .270 repeat | 105 | 118 |
+
+The three slow frames in the recorder run were all in the first native
+tick window, before the first scheduled tick.
+
+In the repeat, 12 periods had their first skip in the scheduled window
+where .269 had it in the intervening window. Five moved the other way.
+The two runs of .270 differed by 44 affected periods. This variability
+precludes attributing the seven-period difference between .269 and the
+repeat to a code change. Use the individual frame counts to check for
+multiple skips within a period.
+
 ## When a slow frame follows a tick
 
 The day 452 replay on 0.1.0.261 matched all 289 population readings

@@ -2,7 +2,16 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from frame_windows import Window, build_comparison, by_speed, measure, pacing, paired_sweep, scheduled_shifts, stalls_by_cost, summary
+from frame_windows import (Window, build_comparison, by_speed, complete_pairs, measure, pacing,
+                           paired_sweep, scheduled_shifts, stalls_by_cost, summary)
+
+
+def sweep(durations):
+    return [Window(t, t % 5 in (0, 2, 4), (16,), durations.get(t, (16,))) for t in range(1, 288)]
+
+
+def no_phase_change():
+    return [dict(due=t % 5 in (0, 2, 4), regularToScheduling=0) for t in range(1, 289)]
 
 
 class FrameWindowsTests(unittest.TestCase):
@@ -140,16 +149,16 @@ class FrameWindowsTests(unittest.TestCase):
         deltas = [dict(due=active(t), regularToScheduling=7.999) for t in range(1, 289)]
         deltas[1]["regularToScheduling"] = -0.01
         deltas[4]["regularToScheduling"] = 8
-        self.assertEqual(stalls_by_cost(a, b, deltas), [
+        self.assertEqual(stalls_by_cost(complete_pairs(a, b, deltas)), [
             dict(fromMs=-1, count=1, controlOnly=1, wildfireOnly=0, both=0, neither=0),
             dict(fromMs=7, count=169, controlOnly=0, wildfireOnly=0, both=1, neither=168),
             dict(fromMs=8, count=1, controlOnly=0, wildfireOnly=1, both=0, neither=0),
         ])
         with self.assertRaisesRegex(ValueError, "Incomplete"):
-            stalls_by_cost(a, b, deltas[:-1])
+            stalls_by_cost(complete_pairs(a, b, deltas[:-1]))
         deltas[1]["due"] = False
         with self.assertRaisesRegex(ValueError, "Misaligned"):
-            stalls_by_cost(a, b, deltas)
+            stalls_by_cost(complete_pairs(a, b, deltas))
 
     def test_compares_builds_before_pooling_and_keeps_new_skips_distinct(self):
         def recording(slow):
@@ -170,20 +179,58 @@ class FrameWindowsTests(unittest.TestCase):
         self.assertEqual([row["medianChangeMs"] for row in result["bySpeed"]], [-1, -1, 3])
 
     def test_same_tick_can_stay_slow_while_the_first_slow_frame_moves(self):
-        def recording(changes):
-            return [Window(t, t * 3 // 5 != (t - 1) * 3 // 5, (16,), changes.get(t, (16,)))
-                    for t in range(1, 288)]
-
-        old = recording({2: (25, 33), 4: (16, 25), 5: (25,), 96: (16, 25)})
-        new = recording({2: (16, 16, 40), 4: (27, 29), 5: (25, 50), 96: (26,)})
-        changes = [dict(due=w.due, regularToScheduling=0) for w in old]
-        changes.append(dict(due=False, regularToScheduling=0))
-        report = build_comparison(old, new, changes)["scheduled"]
+        old = sweep({2: (25, 33), 4: (16, 25), 5: (25,), 96: (16, 25)})
+        new = sweep({2: (16, 16, 40), 4: (27, 29), 5: (25, 50), 96: (26,)})
+        report = build_comparison(old, new, no_phase_change())["scheduled"]
         for row in (report["all"], report["bySpeed"][0]):
             self.assertEqual(row["tickToLaterOver25"], 1)
             self.assertEqual(row["laterToTickOver25"], 1)
             self.assertEqual(row["previousOnlyOver25"] + row["currentOnlyOver25"], 0)
             self.assertEqual(row["previousOver25"], 3)
+
+    def test_tracks_the_first_slow_window_until_the_next_scheduled_tick(self):
+        # Tick 2 moves into tick 3. Tick 6 moves into tick 5. Tick 7
+        # stays slow in both, even with repeated skips on tick 8.
+        old = sweep({2: (16, 25), 6: (33,), 7: (25,), 8: (35, 33), 9: (26,)})
+        new = sweep({3: (16, 16, 25), 5: (25, 30), 6: (33,), 7: (16, 27), 10: (33,)})
+        report = build_comparison(old, new, no_phase_change())["firePeriods"]
+        self.assertEqual(report["all"], dict(count=168, twoTickPeriods=111,
+                         previousOver25=4, currentOver25=4, previousOnlyOver25=1, currentOnlyOver25=1,
+                         scheduledToBetweenOver25=1, betweenToScheduledOver25=1))
+        self.assertEqual([r["count"] for r in report["bySpeed"]], [56, 56, 56])
+        self.assertEqual([r["previousOver25"] for r in report["bySpeed"]], [4, 0, 0])
+
+    def test_periods_never_cross_speeds_or_use_an_unclosed_final_step(self):
+        # The first speed starts off cadence. The last scheduled tick at
+        # each speed cannot start a period. It closes the previous one.
+        omitted = {1, 95, 96, 190, 191, 192, 193, 287}
+        report = build_comparison(sweep({}), sweep({t: (50,) for t in omitted}), no_phase_change())
+        self.assertEqual(report["firePeriods"]["all"]["currentOver25"], 0)
+        self.assertGreater(report["scheduled"]["all"]["currentOver25"], 0)
+
+    def test_control_and_player_match_the_same_period_despite_different_frame_counts(self):
+        def record(root, name, frames, slow_tick):
+            folder = root / name
+            folder.mkdir()
+            trace, unity = ["frequency\t1000"], []
+            for i in range(288 * frames + 1):
+                tick = i // frames
+                trace.append(f"{i}\t{i * 16}\t{tick}\t{tick}\t1\t0")
+                # The next frame reports the duration of the tick frame.
+                duration = 25000 if i == frames * slow_tick + 1 else 16000
+                unity.append(f"{i} {tick * frames} {duration}")
+            (folder / "native.tsv").write_text("\n".join(trace))
+            (folder / "unity.tsv").write_text("\n".join(unity))
+            return folder
+
+        with TemporaryDirectory() as root:
+            control = record(Path(root), "control", 3, 2)
+            player = record(Path(root), "player", 2, 3)
+            report = paired_sweep(control, player, no_phase_change())
+            self.assertEqual(report["scheduledByAddedMs"][0]["controlOnly"], 1)
+            periods = report["firePeriods"]["all"]
+            self.assertEqual(periods["scheduledToBetweenOver25"], 1)
+            self.assertEqual(periods["previousOnlyOver25"] + periods["currentOnlyOver25"], 0)
 
     def test_only_pairs_recorders_using_the_same_clocks(self):
         with TemporaryDirectory() as root:
