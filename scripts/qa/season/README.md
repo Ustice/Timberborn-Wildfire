@@ -448,6 +448,25 @@ This fixture expects one ordinary roll with no ignition. The opening fields, ela
 
 A reused layout may still require a local change. Count the steps with changes separately from the number of refreshed buildings, standing plant inventories and terrain baselines. One step can change multiple buildings and the waterline together. A new owner or an unsupported change discards the local plan and forces a full rebuild.
 
+### Check new saplings in a farm replay
+
+For the private 256×256 farm at fire step 44068, use two completed 64-tick
+`local-verify` recordings with identical opening saves. Run the ordinary
+projection and session checks first. Choose a reference run with no new trees.
+
+```sh
+python3 -B scripts/qa/season/farm_growth.py REFERENCE CANDIDATE
+```
+
+The comparison matches the number of tree arrivals in the dispatch trace to
+new native trees. Each new Birch, Oak or Pine must claim one previously empty
+cell at its own coordinates. The check compares the full material, transport,
+companion, target and slot planes. New crops can receive different target
+numbers if their species and coordinates match. Original bindings must stay
+intact. The two possible closing times at fire step 44107 require different
+saved phases. Native wind can change independently in each run, so the report
+calls out whether the final winds match. Use a held wind for plume comparisons.
+
 ### Check whether native events cover the settlement read
 
 On an isolated copy of the ordinary midgame replay, enable `WildfireObserveChanges=true WildfireStageTrace=true`. Leave the worker and projection verification off. Use `python3 -B scripts/qa/season/changes.py TRIAL 711`. An isolated `wildfire local-trace` baseline can also enable `WildfireObserveChanges=true`. Supply the actual number of observations to the checker. Keep this extra instrumentation out of player timing comparisons.

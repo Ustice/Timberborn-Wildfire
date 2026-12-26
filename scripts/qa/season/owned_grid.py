@@ -36,9 +36,9 @@ def end_of_change(raw, pos, ignition):
     return pos
 
 
-def read_grid(raw):
+def read_grid(raw, *, side=128):
     envelope, version, w, h, d = struct.unpack_from("<5I", raw)
-    require(envelope in (4, 260) and (version, w, h, d) == (1, 128, 128, 33), "Unexpected grid")
+    require(envelope in (4, 260) and (version, w, h, d) == (1, side, side, 33), "Unexpected grid")
     count = w * h * d
     pos = 100
 
@@ -86,11 +86,15 @@ def read_grid(raw):
 def checkpoint(path):
     with zipfile.ZipFile(path) as archive:
         world = json.loads(archive.read("world.json"))
+    return world_grid(world, side=128)
+
+
+def world_grid(world, *, side):
     state = world["Singletons"]
     runtime = state["WildfireRuntime"]
     raw = base64.b64decode(runtime["Snapshot"].splitlines()[1].split("\t")[1], validate=True)
     key = (raw[:100], runtime["FirePhaseTicks"], state["WindService"])
-    return key, read_grid(raw), {uuid.UUID(e["Id"]): e for e in world["Entities"]}
+    return key, read_grid(raw, side=side), {uuid.UUID(e["Id"]): e for e in world["Entities"]}
 
 
 def new_owner(entity):
