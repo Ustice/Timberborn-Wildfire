@@ -52,3 +52,12 @@ test("only completed steps count independently verified native list hits", () =>
     expect(() => verifyProjections(input.replaceAll("entity_lists=3", "entity_lists=" + bad))).toThrow("Invalid list");
   expect(verifyProjections(input.replaceAll("lists=15", "lists=0"))).toMatchObject({ componentLists: 0 });
 });
+
+test("layout reuse cannot mask failed independent resident checks", () => {
+  // A mismatch can fall back to surface reads and still complete dispatch.
+  for (const failure of ["Resident projection mismatch a vs b",
+                         "Resident population differs from the living native registry."]) {
+    expect(() => verifyProjections([profile, failure, dispatch].join("\r\n"))).toThrow("Resident");
+  }
+  expect(verifyProjections("wildfire_population_verified residents=100\n" + trial).dispatches).toBe(1);
+});

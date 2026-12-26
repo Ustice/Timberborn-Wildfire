@@ -9,6 +9,9 @@ export function verifyProjections(log: string) {
   let layouts = 0, observations = 0, patches = 0;
   let sampled = 0, componentLists = 0, entityLists = 0;
   for (const line of log.split(/\r?\n/)) {
+    // Resident comparisons report errors without aborting the fire step.
+    if (line.startsWith("Resident projection mismatch") || line.startsWith("Resident population differs"))
+      throw new Error("Resident verification failed during the projection audit");
     if (line.startsWith("wildfire_timberborn_runtime_dispatched ")) {
       const { tick } = diagnosticFields(line);
       if (!tick || !/^\d+$/.test(tick)) throw new Error("Missing dispatch tick");
