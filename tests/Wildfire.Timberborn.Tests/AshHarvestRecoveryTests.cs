@@ -136,6 +136,8 @@ public sealed class AshHarvestRecoveryTests
     [Theory]
     [InlineData(AshHarvestPhase.Approaching, 0, "Approaching")]
     [InlineData(AshHarvestPhase.Harvesting, 0, "Harvesting")]
+    [InlineData(AshHarvestPhase.ReadyToCollect, 0, "WaitingReceipt")]
+    [InlineData(AshHarvestPhase.ReadyToCollect, 4, "WaitingReceipt")]
     [InlineData(AshHarvestPhase.ReadyToCollect, 7, "WaitingReceipt")]
     [InlineData(AshHarvestPhase.Returning, 7, "Returning")]
     [InlineData(AshHarvestPhase.HoldingForDeposit, 0, "Holding")]
@@ -168,6 +170,15 @@ public sealed class AshHarvestRecoveryTests
         var otherTarget = Activator.CreateInstance(Mod("Runtime.AshHarvestTarget"));
         Assert.Equal(false, f.Call(actor, "TryLaunch", null, f.Inventory, otherTarget));
         Assert.Equal(false, f.Get(cargo, "HasAnyReservation"));
+
+        // Only an outbound worker competes for another gatherer's deposit.
+        // Different contamination bands can share the same output good.
+        var survey = Activator.CreateInstance(Mod("Ash.AshTripSurvey"))!;
+        f.Call(actor, "ReportTrip", survey);
+        bool outbound = phase is AshHarvestPhase.Approaching or AshHarvestPhase.Harvesting or AshHarvestPhase.ReadyToCollect;
+        Assert.Equal(outbound, f.Call(survey, "Reserved", 7, (byte)grade));
+        Assert.Equal(false, f.Call(survey, "Reserved", 8, (byte)grade));
+        Assert.Equal(false, f.Call(survey, "Reserved", 7, (byte)(grade == 7 ? 4 : 7)));
 
         var saved = world.SaveAdult(saver => f.Call(actor, "Save", saver));
         Assert.True(JsonNode.DeepEquals(job, saved[key]), saved.ToJsonString());
