@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Idle gatherers wait for a safe route back to their flag. Once there, they can retry ash deposits that were cut off by fire on the way back.
+
 - Fires now scorch dirt paths right to the edges. A path laid over an old burn starts clean, with the scorched ground still visible along its sides.
 
 - Wardens who stop to meet a critical need after spraying keep their next refill reservation when they return to work.
