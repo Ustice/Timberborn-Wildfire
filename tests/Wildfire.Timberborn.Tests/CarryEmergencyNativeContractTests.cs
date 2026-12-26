@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using Wildfire.Core;
 using Wildfire.Timberborn.Beavers.Emergency;
 using static Wildfire.Timberborn.Tests.NativeCarryActor;
 
@@ -8,6 +9,45 @@ namespace Wildfire.Timberborn.Tests;
 /// <summary>Exercises installed behavior ownership and movement contracts without a Unity scene.</summary>
 public sealed class CarryEmergencyNativeContractTests
 {
+    [Fact]
+    public void LoadedEscapeChecksOnlyUnfinishedCornersAndRequiresARemainingRoute()
+    {
+        using var native = new NativeManagedTestContext();
+        var mod = native.LoadMod();
+        var follower = RuntimeHelpers.GetUninitializedObject(native.LoadNative("Timberborn.CharacterMovementSystem")
+            .GetType("Timberborn.CharacterMovementSystem.PathFollower", true)!);
+        var corner = native.LoadNative("Timberborn.Navigation").GetType("Timberborn.Navigation.PathCorner", true)!;
+        var constructor = corner.GetConstructors().Single();
+        var vector = constructor.GetParameters()[0].ParameterType;
+        object Position(float x) => Activator.CreateInstance(vector, x, 0f, .5f)!;
+
+        var path = Array.CreateInstance(corner, 3);
+        for (int i = 0; i < 3; i++)
+            path.SetValue(constructor.Invoke([Position(i == 2 ? 3.5f : i + .5f), 1f, 0]), i);
+        var air = new uint[8];
+        var field = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireSafety.FireFieldObservation", true)!,
+            4, 1, 2, new ushort[8], air)!;
+        var check = mod.GetType("Wildfire.Timberborn.FireSafety.FireSafetyField", true)!
+            .GetMethod("CheckRemainingPath", BindingFlags.Static | BindingFlags.NonPublic)!;
+        bool Safe() => (bool)check.Invoke(null, [field, Position(2.1f), follower, true])!;
+
+        // The worker has turned past the middle tile. A new plume behind
+        // them must not send them back to the start of the turn.
+        uint smoke = new WildfireTransportFieldState(0, 7, 0, 0, 0, false).Pack();
+        air[1] = smoke;
+        Assert.False(Safe());
+        Set(follower, "_pathCorners", path);
+        Set(follower, "_nextCornerIndex", 1);
+        Assert.False(Safe());
+        Set(follower, "_nextCornerIndex", 2);
+        Assert.True(Safe());
+        air[7] = smoke; // At head height on the final tile.
+        Assert.False(Safe());
+        air[7] = 0;
+        Set(follower, "_nextCornerIndex", path.Length);
+        Assert.False(Safe());
+    }
+
     [Fact]
     public void FailedHandoffPausesForeignNativeWalkWithoutCreatingArrival()
     {

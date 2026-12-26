@@ -1,8 +1,10 @@
 using Timberborn.Navigation;
+using Timberborn.CharacterMovementSystem;
 using Timberborn.BlockSystem;
 using Timberborn.TerrainSystem;
 using UnityEngine;
 using Wildfire.Core;
+using Wildfire.Timberborn.Compatibility;
 using Wildfire.Timberborn.Runtime;
 
 namespace Wildfire.Timberborn.FireSafety;
@@ -138,12 +140,16 @@ public sealed partial class FireSafetyField
 
     // Begin at the worker's actual position. A new hazard behind the
     // worker should not force a fresh route through an already passed turn.
-    internal bool SafeRemainingPath(Vector3 start, IReadOnlyList<PathCorner> path, int next, bool escaping)
+    internal bool SafeRemainingPath(Vector3 start, PathFollower follower, bool escaping) =>
+        TryObserve(out var field) && CheckRemainingPath(field, start, follower, escaping);
+
+    internal static bool CheckRemainingPath(FireFieldObservation field, Vector3 start, PathFollower follower, bool escaping)
     {
-        if (!TryObserve(out var field)) return false;
+        if (NativeWalkProgress.Instance.Read(follower) is not { } route || route.Next == route.Path.Count)
+            return false;
         var walk = new FireWalk(Hazards(field), Point(start), escaping);
-        for (int i = next; i < path.Count; ++i)
-            if (!walk.Advance(Point(path[i].Position))) return false;
+        for (int i = route.Next; i < route.Path.Count; ++i)
+            if (!walk.Advance(Point(route.Path[i].Position))) return false;
         return walk.CanStop;
     }
 

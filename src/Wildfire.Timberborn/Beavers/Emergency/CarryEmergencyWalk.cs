@@ -272,7 +272,15 @@ internal sealed class CarryEmergencyWalk : IDisposable
     }
     private void CheckEscapeRoute()
     {
-        if (_routeRevision != _field.Revision && !_walker.Stopped()) _walker.RefreshPath();
+        // Replanning from a partly traversed turn can send a loaded worker
+        // around the same corner indefinitely. Keep a safe native route.
+        long revision = _field.Revision;
+        if (!_routeRejected && _routeRevision != revision && !_walker.Stopped())
+        {
+            if (_field.SafeRemainingPath(_transform.position, _walker.PathFollower, escaping: true))
+                _routeRevision = revision;
+            else _walker.RefreshPath();
+        }
         if (_routeRejected || _walker.Stopped() && !At(_refuge))
         { StopMovement(); State.Hold(CarryEmergencyReason.NoEscape); }
     }
