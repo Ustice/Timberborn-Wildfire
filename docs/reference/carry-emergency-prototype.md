@@ -16,7 +16,7 @@ A native NavMeshObserver can refresh a path after our ordinary interceptor. Star
 
 Owned movement uses [the shared native stop boundary](native-owned-walker-stop.md). New or refreshed escape/delivery paths are checked from the real transform against installed path corners. Rejection pauses the late mover while retaining the path until FindPath returns. Actual position and safe refuge are checked separately from native Stopped. The prototype reuses FireSafetyField's cached observations and safety policy; it adds no third GPU readback and does not claim civilian balance is established by the warden thresholds.
 
-At a safe outdoor refuge, an emergency keeps its existing reservation. When the native loader clears an unresolved capacity reference, it can now try the district's normal delivery picker at most once per 0.1 game hour. The candidate must have a safe route and still belong to the same district. Under the shared inventory guard, GoodReserver reserves exactly the carried amount. A changed owner or quantity during the reservation invalidates saves. No good is created or moved by the reservation. Native hands and the replacement capacity are saved independently.
+At a safe outdoor refuge, an emergency keeps its existing reservation. If the reservation is gone, the carrier can search at most once per 0.1 game hour. It shares the [district storage search](../../src/Wildfire.Timberborn/Resources/DistrictDeliverySites.cs) with ash gatherers. The carrier checks Timberborn's preferred store first, then other stores in distance order until one has a safe approach. If every route is unsafe, the carrier keeps the goods in hand. Under the shared inventory guard, GoodReserver reserves exactly the carried amount. A changed owner or quantity during the reservation invalidates saves. No good is created or moved by the reservation. Native hands and the replacement capacity are saved independently.
 
 Delivery can resume only after the current native capacity reservation matches and a fresh native WalkToAccessibleExecutor.Launch installs an accepted route, or reports Success with physical arrival at a real target access. Only then is manager ownership returned to native carrying. Native Carry.Decide is never invoked directly, and the old walk is never ticked against an escape destination. A rejected path is not accepted merely because native Launch reports Success.
 
@@ -80,16 +80,23 @@ The [paired street check](../../scripts/qa/season/README.md#folktails-misting-to
 runs with the ordinary player package. The following trials start from
 a saved emergency. Ordinary play still cannot initiate one.
 
+### Loss of a delivery reservation
+
+Start from the waiting checkpoint above. On Mac .161, clearing just
+the tower reservation let the operator deliver four water to the nearest
+tank. The tower still existed. Demolition remains untested.
+
+To test a blocked first choice, remove the tower reservation at step 1,
+heat the approach to the nearest tank and leave a second tank open.
+In the same settlement, Mac .276 waited for the first approach to cool
+and delivered four water at step 25. With the shared search the carrier
+reserved four spaces at the second tank by step 4 and delivered once at
+step 9. With both routes unsafe, the carrier still held all four water
+without a reservation in the step 32 save.
+
 ### Thirst while waiting for the road to reopen
 
-We used the waiting checkpoint above on Mac .161. Removing just the
-operator's capacity reservation from a disposable copy let us test the
-district picker in a settlement. It reserved four spaces in a nearby
-water tank. On step 3 the tank went from 20 to 24, the operator's hands
-were empty and the tower was still empty. The original tower still
-existed, so this covers a missing reservation but leaves demolition open.
-
-We then kept the original reservation and set the operator's starting
+We kept the original reservation and set the operator's starting
 thirst points to 0.008. We heated the crossing and added contaminated
 smoke for 42 steps. Each run used the same save and 58 wind readings.
 

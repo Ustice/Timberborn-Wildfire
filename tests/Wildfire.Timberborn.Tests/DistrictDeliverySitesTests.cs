@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 
 namespace Wildfire.Timberborn.Tests;
 
-public sealed class AshHarvestDestinationTests
+public sealed class DistrictDeliverySitesTests
 {
     [Theory]
     [InlineData("InDistrict")]
