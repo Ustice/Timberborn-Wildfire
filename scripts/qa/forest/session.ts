@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { processExists } from "./mac-session";
 import { withProbeFiles } from "./archived-adapter";
 import { type Branch, saveDirectory } from "./steam";
 
@@ -202,14 +203,8 @@ export function restore(layout: Layout, name: string) {
   const journal = readJournal(locations(layout, name).record, name);
   const p = locations(layout, name, journal.branch);
   if (!existsSync(p.dir)) throw new Error("Recover from the worktree that started the drill");
-  if (journal.pid !== process.pid) {
-    try {
-      process.kill(journal.pid, 0);
-      throw new Error("The drill launcher is still running");
-    } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) throw error;
-    }
-  }
+  if (journal.pid !== process.pid && processExists(journal.pid))
+    throw new Error("The drill launcher is still running");
   if (existsSync(p.backup)) {
     if (inventory(p.backup) !== journal.original) throw new Error("Original mod backup differs");
     const staged = existsSync(layout.mod);

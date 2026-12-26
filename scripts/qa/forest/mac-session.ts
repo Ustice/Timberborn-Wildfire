@@ -19,21 +19,48 @@ export function hasSteamApp(executables: string) {
   return /^[ \t]*\/[^\r\n]*\/steamapps\/common\/[^\r\n]+\.app\/Contents\/MacOS\//im.test(executables);
 }
 
-export function running(app: string) {
+function findProcess(app: string) {
   const result = Bun.spawnSync(["/usr/bin/pgrep", "-x", app], processQuery);
-  if (!result.signalCode && result.exitCode === 1) return false;
+  if (!result.signalCode && result.exitCode === 1) return undefined;
   if (!result.success) throw new Error(`Could not check ${app} (pgrep ${result.signalCode ?? result.exitCode})`);
-  return true;
+  const pid = Number(result.stdout.toString().split("\n", 1)[0]);
+  if (!Number.isSafeInteger(pid) || pid <= 0) throw new Error("Invalid process ID for " + app);
+  return pid;
+}
+
+export function running(app: string) {
+  return findProcess(app) !== undefined;
+}
+
+export function processExists(pid: number) {
+  try {
+    process.kill(pid, 0); // Signal zero checks existence without sending a signal.
+    return true;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ESRCH") return false;
+    throw error;
+  }
+}
+
+// Once Steam starts the game, avoid spawning pgrep on every poll. A cached
+// PID can only prolong the wait. Always rescan for a replacement before exit.
+export function trackTimberborn(find = findProcess, alive = processExists) {
+  let pid: number | undefined;
+  return () => {
+    if (pid !== undefined && alive(pid)) return true;
+    pid = find("Timberborn");
+    return pid !== undefined;
+  };
 }
 
 // Startup can stall several process queries. Only a fresh negative ends
 // the wait. A confirmed running process starts a new retry budget.
-export async function waitForTimberbornExit(probe = running, pause = () => Bun.sleep(1000)) {
+export async function waitForTimberbornExit(probe: () => boolean, pause = () => Bun.sleep(1000)) {
   const retries = 2;
   let failures = 0;
   for (;;) {
     try {
-      if (!probe("Timberborn")) return;
+      if (!probe()) return;
       failures = 0;
     } catch (error) {
       failures++;

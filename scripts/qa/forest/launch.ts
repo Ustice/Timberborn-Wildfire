@@ -1,4 +1,4 @@
-import { requireGameAndEditorClosed, requireIdle, running, waitForTimberbornExit } from "./mac-session";
+import { requireGameAndEditorClosed, requireIdle, running, trackTimberborn, waitForTimberbornExit } from "./mac-session";
 import { installedBuild, checkStartup, checkRecorderStartup, saveDirectory } from "./steam";
 import { managedGame } from "./managed-game";
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -46,6 +46,7 @@ export async function launch(name: string, instructions: string, options: Launch
   });
   const before = requested === undefined ? undefined : build(requested);
   const saves = saveDirectory(layout.saves, before?.branch);
+  const gameRunning = trackTimberborn();
   const waitForExit = () => console.warn("Quit Timberborn to finish restoring the original mod.");
   process.on("SIGINT", waitForExit);
   process.on("SIGTERM", waitForExit);
@@ -69,14 +70,14 @@ export async function launch(name: string, instructions: string, options: Launch
     undo = setup?.();
     const launch = Bun.spawnSync(["/usr/bin/open", "steam://rungameid/1062090"]);
     if (!launch.success) throw new Error("Steam launch failed");
-    for (let i = 0; i < 120 && !running("Timberborn"); i++) await Bun.sleep(500);
-    if (!running("Timberborn")) throw new Error("No Timberborn process appeared");
+    for (let i = 0; i < 120 && !gameRunning(); i++) await Bun.sleep(500);
+    if (!gameRunning()) throw new Error("No Timberborn process appeared");
     console.log(instructions);
-    await waitForTimberbornExit();
+    await waitForTimberbornExit(gameRunning);
     copyFileSync(log, join(path, "game.log"));
     requireStaged(layout, name);
   } finally {
-    await waitForTimberbornExit();
+    await waitForTimberbornExit(gameRunning);
     try { undo?.(); }
     finally { restore(layout, name); }
     console.log("Original mod verified. The disposable save is back in the trial folder.");
