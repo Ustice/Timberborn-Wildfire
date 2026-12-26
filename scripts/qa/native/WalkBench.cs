@@ -91,6 +91,20 @@ internal static class WalkBench
             "A recalled operator missed the same smoke without a water order");
         Require(field.EntryObstruction(new Vector3(7.5f, 1, 4.5f), tower) == null,
             "A worker already in smoke was asked to wait there");
+        // The operator has finished eating inside a different building.
+        // The entrance is safe, but standing still in the building is not.
+        var diner = new Vector3(5.5f, 1, 1.5f);
+        int hot = ResponseBoard.Grid.ToIndex(5, 1, 1);
+        Require(field.PostWait(diner, recall) == null, "A safe indoor wait was interrupted");
+        board.Cells[hot] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+        Require(field.PostWait(diner, recall) == recall, "The operator waited in fire behind a safe exit");
+        board.Cells[hot] = 0;
+        int plume = ResponseBoard.Grid.ToIndex(6, 2, 1);
+        board.Air[plume] = new WildfireTransportFieldState(0, 7, 0, 0, 0, false).Pack();
+        Require(field.PostWait(recall, null) == new Vector3(8.5f, 1, 1.5f),
+            "A passable entrance left the operator breathing smoke");
+        board.Air[plume] = 0;
+        Require(field.PostWait(recall, null) == null, "The operator kept moving in clean air");
         var report = new BlockedApproach(null, blocked.Value);
         Require(report.Inspect(field) == new RouteHazardSite(7, 4, 2, RouteHazard.TaintedSmoke),
             "Refill reported smoke at the wrong height");

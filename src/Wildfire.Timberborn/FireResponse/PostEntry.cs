@@ -3,8 +3,11 @@ using Timberborn.Buildings;
 using Timberborn.CharacterNavigation;
 using Timberborn.EnterableSystem;
 using Timberborn.Navigation;
+using Timberborn.NeedSystem;
+using Timberborn.WalkingSystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
+using Wildfire.Timberborn.Compatibility;
 using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.FireResponse;
@@ -44,27 +47,48 @@ internal sealed class PostEntry
         return Decision.ReleaseNow();
     }
 
-    // Timberborn offers its walk inside after the post runs out of work.
-    // Deferring that walk never interrupts a worker already inside.
+    // Only after the post runs out of work, before a native walk inside.
+    // Never interrupt a walk or displace someone already at their post.
     internal Decision GuardIdleEntry(BehaviorAgent agent)
     {
         var worker = agent.GetComponent<Worker>();
-        if (_field.ResponseEnabled && OnShift(worker) &&
-            !ReferenceEquals(agent.GetComponent<Enterer>().CurrentBuilding, _gate) &&
-            Blocked(worker, agent.GetComponent<Navigator>().CurrentAccessOrPosition()))
-            return Decision.ReleaseNextTick();
+        if (!_field.ResponseEnabled || !OnShift(worker)) return ReleaseToNativeWork();
+        var enterer = agent.GetComponent<Enterer>();
+        if (ReferenceEquals(enterer.CurrentBuilding, _gate)) return ReleaseToNativeWork();
 
-        return ReleaseToNativeWork();
-    }
-
-    private bool Blocked(Worker worker, Vector3 start)
-    {
-        // The same idle walk can be offered several times per field update.
+        // Only plan once if the same idle walk is offered again this step.
+        var start = agent.GetComponent<Navigator>().CurrentAccessOrPosition();
         var revision = _field.Revision;
         if (_waiting is { } wait && wait.Revision == revision &&
-            ReferenceEquals(wait.Worker, worker) && wait.Start == start) return true;
-        if (!_entrance || _field.EntryObstruction(start, _entrance) is not { } foot) return false;
+            ReferenceEquals(wait.Worker, worker) && wait.Start == start) return Decision.ReleaseNextTick();
+        if (!_entrance || _field.EntryObstruction(start, _entrance) is not { } foot)
+            return ReleaseToNativeWork();
+
         _waiting = new(worker, start, revision, new(null, foot));
-        return true;
+        if (agent.GetComponent<NeedManager>().AnyNeedIsInCriticalState()) return Decision.ReleaseNextTick();
+
+        // Navigator can report the door even for an outdoor worker. Sample
+        // the physical position and use the door only to leave a building.
+        var position = agent.Transform.position;
+        if (_field.PostWait(position, enterer.IsInside ? start : null) is not { } target ||
+            revision != _field.Revision || _field.AtSafeEndpoint(position, target))
+            return Decision.ReleaseNextTick();
+        return MoveToWait(agent, target);
+    }
+
+    private Decision MoveToWait(BehaviorAgent agent, Vector3 target)
+    {
+        // Check the actual exit corners, which may differ from the route
+        // preview. The native executor owns movement and saves after launch.
+        TimberbornOwnedWalker.Verify();
+        using var movement = TimberbornFireWalk.Create(agent, _field, static () => FireWalkMode.Escape);
+        if (!movement.Launch(target))
+        {
+            movement.ReleasePause();
+            return Decision.ReleaseNextTick();
+        }
+        return agent.GetComponent<Walker>().Stopped()
+            ? Decision.ReleaseNextTick()
+            : Decision.ReleaseWhenFinished(agent.GetComponent<WalkToPositionExecutor>());
     }
 }

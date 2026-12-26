@@ -1,0 +1,51 @@
+using UnityEngine;
+using Wildfire.Core;
+using Wildfire.Timberborn.FireSafety;
+
+namespace Wildfire.Timberborn.Tests;
+
+public sealed class PostWaitTests
+{
+    private readonly FireGrid _grid = new(7, 7, 2);
+    private readonly uint[] _air = new uint[98];
+    private FireFieldObservation Field => new(7, 7, 2, new ushort[98], _air);
+    private static readonly Vector3 Start = new(3.5f, 0, 3.5f);
+    private static readonly uint Smoke = new WildfireTransportFieldState(0, 7, 0, 0, 0, false).Pack();
+    private static bool NoSearch(Vector3 _) => throw new InvalidOperationException("Unexpected route search");
+
+    [Fact]
+    public void OnlyExitAnUnsafeBuildingThroughAClearDoor()
+    {
+        var door = new Vector3(1.5f, 0, 3.5f);
+        Assert.Null(FireSafetyField.FindPostWait(Field, Start, door, NoSearch));
+        _air[_grid.ToIndex(3, 3, 1)] = Smoke;
+        Assert.Equal(door, FireSafetyField.FindPostWait(Field, Start, door, NoSearch));
+        _air[_grid.ToIndex(1, 3, 0)] = Smoke;
+        Assert.Null(FireSafetyField.FindPostWait(Field, Start, door, NoSearch));
+    }
+
+    [Fact]
+    public void NoOutdoorSearchFromClearUnsafeOrUnknownFooting()
+    {
+        Assert.Null(FireSafetyField.FindPostWait(Field, Start, null, NoSearch));
+        _air[_grid.ToIndex(3, 3, 0)] = Smoke;
+        Assert.Null(FireSafetyField.FindPostWait(Field, Start, null, NoSearch));
+        var missing = Field with { TransportFields = Array.Empty<uint>() };
+        Assert.Null(FireSafetyField.FindPostWait(missing, Start, null, NoSearch));
+    }
+
+    [Fact]
+    public void FilterHeadHazardsAndRejectUnreachableAir()
+    {
+        _air[_grid.ToIndex(2, 4, 0)] = Smoke;
+        var east = new Vector3(4.5f, 0, 3.5f);
+        Assert.Equal(east, FireSafetyField.FindPostWait(Field, Start, null, _ => true));
+        _air[_grid.ToIndex(4, 3, 1)] = Smoke;
+        var south = new Vector3(3.5f, 0, 2.5f);
+        Assert.Equal(south, FireSafetyField.FindPostWait(Field, Start, null, _ => true));
+        Assert.Null(FireSafetyField.FindPostWait(Field, south, null, NoSearch));
+        int attempts = 0;
+        Assert.Null(FireSafetyField.FindPostWait(Field, Start, null, _ => { attempts++; return false; }));
+        Assert.InRange(attempts, 1, 8);
+    }
+}
