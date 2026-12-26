@@ -131,11 +131,37 @@ Reloading the paused Injury checkpoint preserved the worker's position, elapsed 
 
 This is a native control with emergency admissions disabled. It shows why the destination claim must be tracked separately from employment. It does not establish that a critically injured carrier can escape a fire. The [prototype](../reference/carry-emergency-prototype.md) rejects new admissions during a critical need.
 
+### Injury while holding a tower delivery
+
+On Mac Experimental 1.1.2.9 with Wildfire .273, we restored an existing
+[emergency delivery](../reference/carry-emergency-prototype.md) with new
+admissions disabled. The carrier started employed at a Misting Tower.
+By step 14 the same beaver worked at a Gatherer Flag, still holding four
+Water and the original reservation for four spaces in the tower.
+
+One native Injury effect (−0.25) immediately ended employment. Saves
+before and after the call showed the same executor, cargo, reservation and
+elapsed time in `Holding`. At step 17 the reason had changed from
+`AwaitingDelivery` to `CriticalNeeds`. We reloaded that checkpoint in a
+second process without applying another effect. The saved Injury points,
+elapsed time and ownership matched on load.
+
+In both runs we stopped adding heat and contaminated smoke to the road
+at step 42. Native delivery resumed at 49. At 56 the tower received
+exactly one deposit of four Water, the hands emptied and the reservation
+cleared. All sampled positions passed the safety check through step 72.
+The beaver was still critical. The two runs diverged during later
+wandering, after delivery.
+
+This tests a temporary obstruction. A permanently blocked route could
+still keep the carrier from seeking treatment. Track the destination
+reservation independently of both the current employer and the injury.
+
 ## Remaining controller coverage
 
 Extend the development-only observer on a fresh disposable copy for each case. It should select one stable native EntityId and execute exactly one public NeedManager InstantEffect, with no tick-driven damage. Record pre/post points, need enabled/critical flags, current behavior/executor, worker/workplace IDs, carried good/count, raw stock/capacity reservations and source/destination inventory totals.
 
-The approach and spray-site trials start with water already in the tank. The refill trial starts with an empty tank. Next, interrupt a Warden who is already walking back. Use the native delivery above as a control for an already owned escape and for Holding. Keep new admissions disabled in player runs. Inspect immediately after the synchronous call and after the next ordinary behavior tick. Require actual safe-route/arrival receipts, not canceled-walk completion. Save/reload healthy cases in each owned phase and verify points are restored once with native reservation/cargo ownership intact. Test partial failures only in a disposable run whose save is explicitly blocked after the injected failure; inject one temporary throwing subscriber, capture the changed points/job state, and do not retry the dose or overwrite the baseline save.
+The approach and spray-site trials start with water already in the tank. The refill trial starts with an empty tank. Next, interrupt a Warden who is already walking back. Use the native delivery and Holding trials above as controls for injury during an active escape. Keep new admissions disabled in player runs. Inspect immediately after the synchronous call and after the next ordinary behavior tick. Require actual safe-route/arrival receipts, not canceled-walk completion. Save/reload healthy cases in each owned phase and verify points are restored once with native reservation/cargo ownership intact. Test partial failures only in a disposable run whose save is explicitly blocked after the injected failure; inject one temporary throwing subscriber, capture the changed points/job state, and do not retry the dose or overwrite the baseline save.
 
 An empty-handed idle/wander evacuation is separate movement coverage. General injury integration alone does not demonstrate avoidance. Native injury visuals, medical-bed behavior, player control, death and deletion must be observed in the game before release claims.
 

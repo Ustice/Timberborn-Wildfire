@@ -106,6 +106,11 @@ runs the beaver occupied unsafe tiles at steps 22 and 23. The repeat identified
 next workplace trip separately from the delivery. A test ending with
 empty hands would have missed the crossing.
 
+In a separate [Injury and reload trial](../qa/native-injury-managed-proof.md#injury-while-holding-a-tower-delivery),
+the tower reservation survived a change of employer and then unemployment
+during `Holding`. The original tower received the water once the road
+cleared. That trial never required a substitute destination.
+
 Keep new admissions disabled. Still test a save during escape, fire on
 the carrier's own tile, hunger, demolition, blocked storage, loss of the
 last refuge, death and player control before considering general use.
