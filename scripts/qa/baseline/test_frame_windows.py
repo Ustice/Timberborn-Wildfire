@@ -46,6 +46,7 @@ class FrameWindowsTests(unittest.TestCase):
         self.assertEqual(engine["tickFrameOver25"], 1)
         self.assertEqual(engine["laterOnlyOver25"], 2)
         self.assertEqual(engine["nextFrameFirstOver25"], 1)
+        self.assertEqual(engine["nextFrameOver25"], 2)
         self.assertEqual(engine["intervalsOver25"], 5)
 
     def test_rejects_shifted_ticks_invalid_deltas_and_incomplete_recordings(self):
@@ -75,10 +76,24 @@ class FrameWindowsTests(unittest.TestCase):
 
         rows = [row(1, 0, 16), row(2, 100, 16, False), row(3, 9, 25), row(4, -1, 16),
                 row(5, 4, 16), row(6, None, 26), row(7, 12, 32)]
-        self.assertCountEqual(scheduled_shifts(rows), [
-            dict(shift="earlier", count=1, medianChangeMs=-10, tickFrameOver25=0),
-            dict(shift="within5ms", count=1, medianChangeMs=5, tickFrameOver25=0),
-            dict(shift="later", count=1, medianChangeMs=9, tickFrameOver25=1)])
+        groups = scheduled_shifts(rows)
+        self.assertCountEqual([(g["shift"], g["count"], g["medianChangeMs"], g["tickFrameOver25"]) for g in groups],
+                              [("earlier", 1, -10, 0), ("within5ms", 1, 5, 0), ("later", 1, 9, 1)])
+        for group in groups:
+            self.assertEqual(group["over25"], 1)
+            self.assertEqual(group["nextFrameOver25"], 1)
+            self.assertEqual(group["nextFrameFirstOver25"], 1 - group["tickFrameOver25"])
+
+    def test_prior_shift_counts_a_late_skip_without_borrowing_the_next_tick(self):
+        frames = [(30,), (16,), (16, 16, 25), (25, 33), (16, 25)]
+        rows = [Window(i, True, (50,), times, 0) for i, times in enumerate(frames)]
+        group, = scheduled_shifts(rows)
+        self.assertEqual(group["count"], 4)
+        self.assertEqual(group["over25"], 3)
+        self.assertEqual(group["tickFrameOver25"], 1)
+        self.assertEqual(group["laterOnlyOver25"], 2)
+        self.assertEqual(group["nextFrameOver25"], 2)
+        self.assertEqual(group["nextFrameFirstOver25"], 1)
 
     def test_pacing_keeps_all_frames_in_order_across_scheduled_and_other_ticks(self):
         windows = [
@@ -149,9 +164,26 @@ class FrameWindowsTests(unittest.TestCase):
         result = report["scheduled"]
         self.assertEqual(result["all"], dict(count=171, medianChangeMs=-1, faster=114,
                          medianPeakChangeMs=0, previousOver25=3, currentOver25=2,
-                         previousOnlyOver25=2, currentOnlyOver25=1))
+                         previousOnlyOver25=2, currentOnlyOver25=1,
+                         tickToLaterOver25=0, laterToTickOver25=0))
         self.assertEqual([row["count"] for row in result["bySpeed"]], [57] * 3)
         self.assertEqual([row["medianChangeMs"] for row in result["bySpeed"]], [-1, -1, 3])
+
+    def test_same_tick_can_stay_slow_while_the_first_slow_frame_moves(self):
+        def recording(changes):
+            return [Window(t, t * 3 // 5 != (t - 1) * 3 // 5, (16,), changes.get(t, (16,)))
+                    for t in range(1, 288)]
+
+        old = recording({2: (25, 33), 4: (16, 25), 5: (25,), 96: (16, 25)})
+        new = recording({2: (16, 16, 40), 4: (27, 29), 5: (25, 50), 96: (26,)})
+        changes = [dict(due=w.due, regularToScheduling=0) for w in old]
+        changes.append(dict(due=False, regularToScheduling=0))
+        report = build_comparison(old, new, changes)["scheduled"]
+        for row in (report["all"], report["bySpeed"][0]):
+            self.assertEqual(row["tickToLaterOver25"], 1)
+            self.assertEqual(row["laterToTickOver25"], 1)
+            self.assertEqual(row["previousOnlyOver25"] + row["currentOnlyOver25"], 0)
+            self.assertEqual(row["previousOver25"], 3)
 
     def test_only_pairs_recorders_using_the_same_clocks(self):
         with TemporaryDirectory() as root:

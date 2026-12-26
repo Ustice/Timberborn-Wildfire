@@ -20,12 +20,19 @@ sequence. Omit the final tick because it lacks a following boundary.
 The speed report also omits ticks 96 and 192, where speed changes partway
 through the window. That leaves 95 complete windows at each speed.
 
-Within `unity`, `tickFrameOver25` counts windows where the tick frame
-itself took at least 25 ms. `laterOnlyOver25` counts windows where only
-subsequent frames crossed that threshold. These add up to `over25`.
-Within `laterOnlyOver25`, `nextFrameFirstOver25` counts windows where the next
-frame reached 25 ms. If both the tick and the next frame ran long, the
-window counts under `tickFrameOver25` alone.
+Within `unity`, `over25` counts each window with at least one frame
+lasting 25 ms or more. The first long frame determines its group.
+
+| Field | Which windows count |
+| --- | --- |
+| `tickFrameOver25` | The tick frame ran long. |
+| `laterOnlyOver25` | The tick frame finished under 25 ms and a later frame ran long. |
+| `nextFrameFirstOver25` | The first long frame came immediately after the tick frame. |
+| `nextFrameOver25` | The next frame ran long, even if the tick frame also ran long. |
+
+Only the first two counts add up to `over25`. A one-frame window has
+no next frame. The next tick starts its own window.
+
 `intervalsOver25` counts every long frame, including repeat occurrences
 within a window. `excess25Ms` sums the time above 25 ms across those
 frames. It measures severity at that threshold. A long frame later in
@@ -42,9 +49,22 @@ Skip the comparison if either sample would include a native tick.
 This keeps the current tick’s own duration out of the grouping.
 
 Each speed has at most 56 comparisons. Group shifts larger than 5 ms
-in either direction separately from smaller changes. Count only
-the current tick’s first Unity interval in `tickFrameOver25`. The
-whole-window counts above still include later skips.
+in either direction separately from smaller changes. Each group includes
+the same Unity measurements as a complete speed segment. Check `over25`
+before interpreting a low `tickFrameOver25` count.
+
+In one Mac .270 replay at 3×, all 56 comparisons stayed within 5 ms.
+Only five tick frames ran long. In the other 51 windows the next frame
+ran long. A second run of the same package had 31 affected windows
+among the 56 comparisons, all on the tick frame. Both matched the same
+recorder-only control on the clock, display and 289 population readings.
+
+When comparing builds with `phases.py --previous`, the
+`changeFromPrevious` report pairs windows by tick. If both windows
+ran long, `tickToLaterOver25` counts a change from a slow tick frame
+to a slow frame later in the window. `laterToTickOver25` counts the
+reverse. Neither counts as a gained or lost slow window. These counts
+describe timing and cannot identify which work caused the delay.
 
 On the same day 452 colony, Mac .264 had a long tick frame after
 61 of 62 later shifts and 14 of 62 earlier shifts. The matched

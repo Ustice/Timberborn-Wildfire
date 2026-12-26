@@ -19,6 +19,22 @@ class Window:
     frames: tuple[float, ...]
     prior_phase: float | None = None
 
+    @property
+    def peak(self):
+        return max(self.frames)
+
+    @property
+    def tick_slow(self):
+        return self.frames[0] >= 25
+
+    @property
+    def next_slow(self):
+        return len(self.frames) > 1 and self.frames[1] >= 25
+
+    @property
+    def later_only(self):
+        return not self.tick_slow and self.peak >= 25
+
 
 def measure(trace, unity, end, fire=FireClock()):
     gaps = intervals(trace, end=end, local=True, fire=fire)
@@ -60,24 +76,27 @@ def read(folder, end, fire=FireClock()):
     return measure((folder / "native.tsv").read_text(), (folder / "unity.tsv").read_text(), end, fire)
 
 
+def peak_stats(peaks):
+    return dict(medianPeakMs=round(median(peaks), 3), over25=sum(t >= 25 for t in peaks),
+                over50=sum(t >= 50 for t in peaks), maxMs=round(max(peaks), 3))
+
+
+def unity_stats(windows):
+    # The tick and the next interval can both run long. Only the first
+    # slow interval determines which group the window belongs to.
+    peaks = peak_stats([w.peak for w in windows])
+    slow = [ms for w in windows for ms in w.frames if ms >= 25]
+    return dict(**peaks, tickFrameOver25=sum(w.tick_slow for w in windows),
+                nextFrameOver25=sum(w.next_slow for w in windows),
+                nextFrameFirstOver25=sum(w.next_slow and not w.tick_slow for w in windows),
+                laterOnlyOver25=sum(w.later_only for w in windows),
+                intervalsOver25=len(slow), excess25Ms=round(sum(ms - 25 for ms in slow), 3))
+
+
 def summary(windows):
     require(windows, "No complete windows")
-
-    def stats(values):
-        peaks = [max(row) for row in values]
-        return dict(medianPeakMs=round(median(peaks), 3), over25=sum(t >= 25 for t in peaks),
-                    over50=sum(t >= 50 for t in peaks), maxMs=round(max(peaks), 3))
-
-    # Only Unity samples identify the frame that started with the tick.
-    # Count each affected window once, even if later frames also ran long.
-    unity = stats([w.frames for w in windows])
-    immediate = sum(w.frames[0] >= 25 for w in windows)
-    following = sum(len(w.frames) > 1 and w.frames[0] < 25 <= w.frames[1] for w in windows)
-    slow = [ms for w in windows for ms in w.frames if ms >= 25]
-    unity.update(tickFrameOver25=immediate, laterOnlyOver25=unity["over25"] - immediate,
-                 nextFrameFirstOver25=following, intervalsOver25=len(slow),
-                 excess25Ms=round(sum(ms - 25 for ms in slow), 3))
-    return dict(count=len(windows), callbacks=stats([w.callbacks for w in windows]), unity=unity)
+    callbacks = peak_stats([max(w.callbacks) for w in windows])
+    return dict(count=len(windows), callbacks=callbacks, unity=unity_stats(windows))
 
 
 def pacing(windows):
@@ -103,7 +122,7 @@ def pacing(windows):
 
 
 def scheduled_shifts(windows):
-    """Group tick frames by callback movement already visible before the tick."""
+    """Group complete windows by callback movement already visible before the tick."""
     scheduled = [w for w in windows if w.due]
     groups = {"earlier": [], "within5ms": [], "later": []}
     for previous, current in zip(scheduled, scheduled[1:]):
@@ -111,9 +130,9 @@ def scheduled_shifts(windows):
             continue
         shift = round(current.prior_phase - previous.prior_phase, 3)
         band = "earlier" if shift < -5 else "later" if shift > 5 else "within5ms"
-        groups[band].append((shift, current.frames[0]))
+        groups[band].append((shift, current))
     return [dict(shift=band, count=len(rows), medianChangeMs=round(median(s for s, _ in rows), 3),
-                 tickFrameOver25=sum(ms >= 25 for _, ms in rows))
+                 **unity_stats([w for _, w in rows]))
             for band, rows in groups.items() if rows]
 
 
@@ -135,8 +154,8 @@ class WindowPair:
     speed: int
     due: bool
     phase_change: float
-    previous_peak: float
-    current_peak: float
+    previous: Window
+    current: Window
 
 
 def complete_pairs(previous, current, deltas):
@@ -151,7 +170,7 @@ def complete_pairs(previous, current, deltas):
         require(isfinite(cost), "Invalid phase difference")
         # Preserve negative deltas. A later slow frame still counts against
         # this tick even if the singleton callback itself finished on time.
-        yield WindowPair(1 + tick // 96, due, cost, max(a.frames), max(b.frames))
+        yield WindowPair(1 + tick // 96, due, cost, a, b)
 
 
 def build_comparison(previous, current, deltas):
@@ -161,11 +180,13 @@ def build_comparison(previous, current, deltas):
         return dict(count=len(rows),
                     medianChangeMs=round(median(p.phase_change for p in rows), 3),
                     faster=sum(p.phase_change < 0 for p in rows),
-                    medianPeakChangeMs=round(median(p.current_peak - p.previous_peak for p in rows), 3),
-                    previousOver25=sum(p.previous_peak >= 25 for p in rows),
-                    currentOver25=sum(p.current_peak >= 25 for p in rows),
-                    previousOnlyOver25=sum(p.previous_peak >= 25 > p.current_peak for p in rows),
-                    currentOnlyOver25=sum(p.current_peak >= 25 > p.previous_peak for p in rows))
+                    medianPeakChangeMs=round(median(p.current.peak - p.previous.peak for p in rows), 3),
+                    previousOver25=sum(p.previous.peak >= 25 for p in rows),
+                    currentOver25=sum(p.current.peak >= 25 for p in rows),
+                    previousOnlyOver25=sum(p.previous.peak >= 25 > p.current.peak for p in rows),
+                    currentOnlyOver25=sum(p.current.peak >= 25 > p.previous.peak for p in rows),
+                    tickToLaterOver25=sum(p.previous.tick_slow and p.current.later_only for p in rows),
+                    laterToTickOver25=sum(p.previous.later_only and p.current.tick_slow for p in rows))
 
     def report(rows):
         by_speed = [dict(speed=s, **stats([row for row in rows if row.speed == s])) for s in (1, 2, 3)]
@@ -178,7 +199,7 @@ def stalls_by_cost(control, wildfire, deltas):
     bands = defaultdict(list)
     for pair in complete_pairs(control, wildfire, deltas):
         if pair.due:
-            bands[floor(pair.phase_change)].append((pair.previous_peak, pair.current_peak))
+            bands[floor(pair.phase_change)].append((pair.previous.peak, pair.current.peak))
 
     return [dict(fromMs=lower, count=len(peaks),
                  controlOnly=sum(a >= 25 > b for a, b in peaks),
