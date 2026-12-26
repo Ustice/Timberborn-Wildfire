@@ -22,7 +22,13 @@ Delivery can resume only after the current native capacity reservation matches a
 
 ## Lifecycle and limits
 
-The registered executor owns only Escaping/Holding state, reason and elapsed hours. BehaviorManager saves its existing CarryRootBehavior reference plus this executor name and invokes its Save/Load. Native GoodCarrier/GoodReserver save their own state. Load deserializes and marks replan without touching animation/movement; after native entity loading settles, the first ordinary owned tick verifies exact manager behavior and executor identity, stops and plans from the current world. Native saved path coordinates are not replayed as authority. Unknown schema/build/name or incompatible active state rejects, rather than silently handing a half-owned job back.
+The [emergency state](../../src/Wildfire.Timberborn/Beavers/Emergency/CarryEmergencyState.cs)
+derives its phase from the reason. Version 1 saves still contain both numbers
+and elapsed hours. Loading rejects an unknown reason, a phase mismatch or an
+inactive executor. BehaviorManager saves the CarryRootBehavior reference and
+executor name. GoodCarrier and GoodReserver save the cargo and reservation.
+After entity loading, the first owned tick verifies ownership, stops and
+replans from the current world. A saved destination cannot authorize movement.
 
 The process switch affects new admissions only. Current jobs continue recovery using available observations even when ordinary Wildfire dispatch is disabled. Death releases to native root priority, leaving death goods/reservation semantics native. Explicit player control wins over this development emergency; it gets a coherently stopped walker, with native goods untouched. Save guards reject in-flight or indeterminate transitions even if the affected entity was deleted. Unexpected post-launch failure always pauses late movement irrespective of logical phase; it clears native destination/path only while exact emergency behavior/executor ownership remains. If ownership already changed, retaining the foreign path avoids turning cancellation into apparent native arrival. A nested path exception unwinding through the enclosing transition gets one cleanup attempt, including when cleanup fails. The guard records the original cause and any stop failure, blocks saves and prevents automatic retry. Because the poison guard is session-wide, every other active emergency also pauses its late mover at the next ordinary interceptor tick; it retains native ownership and reservations without retrying the failed transition.
 
@@ -36,7 +42,9 @@ The next proof must retain the exact created stack identity, establish valid saf
 
 ## Evidence and validation
 
-Actual Claude Sonnet 5 reviewed the design and supported the narrow version-checked component seam without Harmony. Accepted review points include name uniqueness and critical-needs starvation. Its stale-Stopped concern was resolved directly in native IL: GoTo resets the stop flag and synchronously installs destination; elapsed time or nonzero path length would not prove arrival. A later Claude stop review independently flagged Idle Load; coordinator fixes made Idle no-op and deferred active physical restoration until an owned tick. The corrected carrying snapshot then received an actual tools-disabled Claude Sonnet 5 review (one successful turn, no permission denials). Its concrete duplicate-cleanup and foreign-owner-stop findings produced the guarded-unwind and ownership-aware freeze fixes above. Signature-symmetry and unused status suggestions did not establish correctness defects; exact binary fingerprints already cover native WalkToPosition, and the installed IExecutor contract explicitly declares Save/Load. No missing-persistence-interface defect exists.
+Native `GoTo` resets the stop flag and installs the destination synchronously.
+Neither elapsed time nor path length proves arrival. An interrupted transfer
+must pause late movement even when the manager has changed owners.
 
 Focused tests cover invalid/successful route receipts, lost reservation/refuge rejection, corrupt save state, in-flight save, partial transition failure after a logical release, failed cleanup preserving the original cause, and rejection of an unknown native binary. The native field test uses isolated uninitialized managed fixtures to prove actual approved field swaps, foreign owner/behavior rejection, no callback admission at a new behavior decision, duplicate executor name rejection and correct remaining-path suffix. An additional installed-native fixture proves failure after handing ownership back pauses the mover while preserving foreign destination/path and native Stopped=false; an owned failure still invokes coherent native stop. The nested-callback regression proves one cleanup attempt even when animation cleanup throws, without preventing another actor from pausing after the shared fault. It does not construct a game entity or execute navigation.
 
@@ -111,9 +119,21 @@ the tower reservation survived a change of employer and then unemployment
 during `Holding`. The original tower received the water once the road
 cleared. That trial never required a substitute destination.
 
-Keep new admissions disabled. Still test a save during escape, fire on
-the carrier's own tile, hunger, demolition, blocked storage, loss of the
-last refuge, death and player control before considering general use.
+### Save during escape
+
+On Mac .276 we heated the path under an already waiting operator. We saved
+between fire updates while the operator was moving away from the hazard.
+Check the saved phase and reason are both `Escaping`. Sampling only on fire
+updates can miss the start of the walk.
+
+In a new process, before resuming, the position, destination, executor,
+elapsed time, four water and four reserved spaces matched. The restart
+received no further heat pulses. Both branches returned to native delivery
+on safe ground and credited the tower exactly once. This covered heat and
+smoke in air cells. Direct flame contact remains untested.
+
+Keep new admissions disabled. Check persistent blockage, hunger, demolition,
+loss of the last refuge, death and player control before general use.
 
 ## Steam 1.1.2.9 component evidence
 

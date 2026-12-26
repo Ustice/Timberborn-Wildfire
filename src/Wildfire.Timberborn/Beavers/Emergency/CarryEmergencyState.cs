@@ -1,12 +1,17 @@
 namespace Wildfire.Timberborn.Beavers.Emergency;
 
-public enum CarryEmergencyPhase { Inactive, Escaping, Holding }
-public enum CarryEmergencyReason { None, Escaping, NoEscape, AwaitingField, AwaitingDelivery, CriticalNeeds, ControlRequested }
+// Persisted by Wildfire.CarryEmergency version 1.
+public enum CarryEmergencyPhase { Inactive = 0, Escaping = 1, Holding = 2 }
+public enum CarryEmergencyReason
+{
+    None = 0, Escaping = 1, NoEscape = 2, AwaitingField = 3,
+    AwaitingDelivery = 4, CriticalNeeds = 5, ControlRequested = 6
+}
 
 /// <summary>Only movement ownership is modeled here. Goods and reservations remain native.</summary>
 public sealed class CarryEmergencyState
 {
-    public CarryEmergencyPhase Phase { get; private set; }
+    public CarryEmergencyPhase Phase => PhaseOf(Reason);
     public CarryEmergencyReason Reason { get; private set; }
     public float Hours { get; private set; }
     public bool Active => Phase != CarryEmergencyPhase.Inactive;
@@ -15,37 +20,65 @@ public sealed class CarryEmergencyState
     {
         if (Active) throw new InvalidOperationException("Emergency already owns this carrying walk.");
         Hours = 0;
-        Phase = CarryEmergencyPhase.Holding;
-        Hold(CarryEmergencyReason.NoEscape);
+        Reason = CarryEmergencyReason.NoEscape;
     }
-    public void Escape() { RequireActive(); Phase = CarryEmergencyPhase.Escaping; Reason = CarryEmergencyReason.Escaping; }
-    public void Hold(CarryEmergencyReason reason) { RequireActive(); Phase = CarryEmergencyPhase.Holding; Reason = reason; }
+
+    public void Escape()
+    {
+        RequireActive();
+        Reason = CarryEmergencyReason.Escaping;
+    }
+
+    public void Hold(CarryEmergencyReason reason)
+    {
+        RequireActive();
+        if (PhaseOf(reason) != CarryEmergencyPhase.Holding)
+            throw new ArgumentOutOfRangeException(nameof(reason));
+        Reason = reason;
+    }
+
     public void Advance(float hours)
     {
         if (float.IsNaN(hours) || float.IsInfinity(hours) || hours < 0) throw new ArgumentOutOfRangeException(nameof(hours));
         if (Active) Hours = Math.Min(Hours + hours, 100000);
     }
+
     public bool CanRelease(bool atSafeRefuge, bool reservationMatches, CarryDeliveryReceipt receipt)
     {
         RequireActive();
-        if (!atSafeRefuge || !reservationMatches || !receipt.CanResume) return false;
-        return true;
+        return atSafeRefuge && reservationMatches && receipt.CanResume;
     }
-    public void Release() { Phase = CarryEmergencyPhase.Inactive; Reason = CarryEmergencyReason.None; Hours = 0; }
+
+    public void Release()
+    {
+        Reason = CarryEmergencyReason.None;
+        Hours = 0;
+    }
+
     public void Restore(int version, int phase, int reason, float hours)
     {
-        if (version != 1 || phase is < 1 or > 2 || !Enum.IsDefined(typeof(CarryEmergencyReason), reason) ||
+        var savedReason = (CarryEmergencyReason)reason;
+        if (version != 1 || phase == (int)CarryEmergencyPhase.Inactive || phase != (int)PhaseOf(savedReason) ||
             float.IsNaN(hours) || float.IsInfinity(hours) || hours < 0 || hours > 100000)
             throw new InvalidOperationException("Invalid saved carrying emergency; refusing to resume movement.");
-        if (reason == (int)CarryEmergencyReason.None ||
-            (phase == (int)CarryEmergencyPhase.Escaping) != (reason == (int)CarryEmergencyReason.Escaping))
-            throw new InvalidOperationException("Saved carrying emergency phase and reason disagree.");
-        Phase = (CarryEmergencyPhase)phase;
-        Reason = (CarryEmergencyReason)reason;
+        Reason = savedReason;
         Hours = hours;
     }
+
+    // Version 1 stores both values. Only a recognized reason can own a walk.
+    private static CarryEmergencyPhase PhaseOf(CarryEmergencyReason reason) => reason switch
+    {
+        CarryEmergencyReason.Escaping => CarryEmergencyPhase.Escaping,
+        CarryEmergencyReason.NoEscape or CarryEmergencyReason.AwaitingField or
+            CarryEmergencyReason.AwaitingDelivery or CarryEmergencyReason.CriticalNeeds or
+            CarryEmergencyReason.ControlRequested => CarryEmergencyPhase.Holding,
+        _ => CarryEmergencyPhase.Inactive
+    };
+
     private void RequireActive()
-    { if (!Active) throw new InvalidOperationException("Emergency does not own a carrying walk."); }
+    {
+        if (!Active) throw new InvalidOperationException("Emergency does not own a carrying walk.");
+    }
 }
 
 /// <summary>A fresh native launch plus actual path/arrival checks; stopped alone is never a receipt.</summary>

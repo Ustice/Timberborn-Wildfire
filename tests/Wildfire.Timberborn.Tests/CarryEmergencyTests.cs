@@ -111,6 +111,51 @@ public sealed class CarryEmergencyTests
         Assert.Equal(1, otherActorPauses); // Session-wide poison must not skip another actor's freeze.
     }
     [Fact]
+    public void LoadedEscapeKeepsElapsedTimeThroughReplanning()
+    {
+        var state = new CarryEmergencyState();
+        // Version 1 checkpoint taken mid-stride with four water still reserved.
+        state.Restore(1, 1, 1, .15625f);
+        Assert.Equal(CarryEmergencyPhase.Escaping, state.Phase);
+        state.Hold(CarryEmergencyReason.AwaitingDelivery);
+        Assert.Equal(CarryEmergencyPhase.Holding, state.Phase);
+        state.Escape();
+        Assert.Equal(CarryEmergencyPhase.Escaping, state.Phase);
+        Assert.Equal(.15625f, state.Hours);
+        state.Release();
+        Assert.Equal(CarryEmergencyReason.None, state.Reason);
+        Assert.Equal(0f, state.Hours);
+    }
+
+    [Theory]
+    [InlineData(CarryEmergencyReason.None)]
+    [InlineData(CarryEmergencyReason.Escaping)]
+    [InlineData((CarryEmergencyReason)99)]
+    public void InvalidHoldCannotCreateAnUnreadableCheckpoint(CarryEmergencyReason reason)
+    {
+        var state = new CarryEmergencyState();
+        state.Begin();
+        state.Escape();
+        Assert.Throws<ArgumentOutOfRangeException>(() => state.Hold(reason));
+        Assert.Equal(CarryEmergencyPhase.Escaping, state.Phase);
+        Assert.Equal(CarryEmergencyReason.Escaping, state.Reason);
+    }
+
+    [Theory]
+    [InlineData(2, CarryEmergencyReason.NoEscape)]
+    [InlineData(3, CarryEmergencyReason.AwaitingField)]
+    [InlineData(4, CarryEmergencyReason.AwaitingDelivery)]
+    [InlineData(5, CarryEmergencyReason.CriticalNeeds)]
+    [InlineData(6, CarryEmergencyReason.ControlRequested)]
+    public void VersionOneHoldingReasonsKeepTheirSavedMeaning(int value, CarryEmergencyReason expected)
+    {
+        var state = new CarryEmergencyState();
+        state.Restore(1, 2, value, 1);
+        Assert.Equal(CarryEmergencyPhase.Holding, state.Phase);
+        Assert.Equal(expected, state.Reason);
+    }
+
+    [Fact]
     public void RestoredHoldingNeverTimesOutIntoTheOldDelivery()
     {
         var state = new CarryEmergencyState();
@@ -125,6 +170,8 @@ public sealed class CarryEmergencyTests
     [InlineData(1, 0, 0, 0)]
     [InlineData(1, 1, 4, 0)]
     [InlineData(1, 2, 1, 0)]
+    [InlineData(1, 2, 0, 0)]
+    [InlineData(1, 2, 99, 0)]
     [InlineData(1, 2, 4, -1)]
     [InlineData(1, 2, 4, float.NaN)]
     public void CorruptActiveSaveIsRejected(int version, int phase, int reason, float hours) =>
