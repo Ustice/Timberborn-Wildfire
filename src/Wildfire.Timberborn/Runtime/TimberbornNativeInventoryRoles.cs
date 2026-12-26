@@ -17,7 +17,11 @@ using Wildfire.Timberborn.Ash;
 namespace Wildfire.Timberborn.Runtime;
 
 // References are transient, only for this settled native observation. Persist immutable declarations, never these bindings.
-internal sealed record TimberbornDeclaredInventory(TimberbornInventoryDeclaration Declaration, Inventory Inventory);
+internal sealed record TimberbornDeclaredInventory(TimberbornInventoryDeclaration Declaration, Inventory Inventory)
+{
+    internal bool Matches(Inventory inventory) =>
+        ReferenceEquals(Inventory, inventory) && Declaration.ComponentName == inventory.ComponentName;
+}
 
 internal static class TimberbornNativeInventoryRoles
 {
@@ -40,9 +44,38 @@ internal static class TimberbornNativeInventoryRoles
     // Recheck actual bindings without rebuilding the list of declarations and claims. The expected
     // topology was validated at capture; stock and availability are checked separately.
     internal static bool Matches(EntityComponent entity, IReadOnlyList<TimberbornDeclaredInventory> expected,
-        List<Inventory> inventories)
+        NativeListSnapshot<object>.Stamp components, List<Inventory> inventories)
     {
         if (entity is null || !entity) throw new InvalidOperationException("Native inventory discovery requires a live entity reference.");
+        // The same component list rules out new roles and inventories, but an
+        // existing role can still rebind and its inventory can change name or owner.
+        if (components.Matches(NativeListSnapshot<object>.Revision(entity.AllComponents)))
+        {
+            bool matches = MatchesDeclared(entity, expected);
+#if WILDFIRE_VERIFY_PROJECTION
+            if (matches != DiscoverBindings(entity, expected, inventories))
+                throw new InvalidOperationException("Retained inventory roles differ from native discovery.");
+#endif
+            return matches;
+        }
+        return DiscoverBindings(entity, expected, inventories);
+    }
+
+    private static bool MatchesDeclared(EntityComponent entity, IReadOnlyList<TimberbornDeclaredInventory> expected)
+    {
+        for (int i = 0; i < expected.Count; i++)
+        {
+            var binding = expected[i];
+            RequireOwner(entity, binding.Inventory);
+            var role = ByRole[binding.Declaration.Role];
+            if (role.Read(entity) is not { } current || !binding.Matches(current.Inventory)) return false;
+        }
+        return true;
+    }
+
+    private static bool DiscoverBindings(EntityComponent entity, IReadOnlyList<TimberbornDeclaredInventory> expected,
+        List<Inventory> inventories)
+    {
         try
         {
             entity.GetComponents(inventories);
@@ -69,11 +102,13 @@ internal static class TimberbornNativeInventoryRoles
     private static void RequireOwners(EntityComponent entity, IReadOnlyList<Inventory> inventories)
     {
         for (int i = 0; i < inventories.Count; i++)
-        {
-            var inventory = inventories[i];
-            if (!inventory || !ReferenceEquals(inventory.GetComponent<EntityComponent>(), entity))
-                throw new InvalidOperationException("Native inventory does not belong to the exact live body.");
-        }
+            RequireOwner(entity, inventories[i]);
+    }
+
+    private static void RequireOwner(EntityComponent entity, Inventory inventory)
+    {
+        if (!inventory || !ReferenceEquals(inventory.GetComponent<EntityComponent>(), entity))
+            throw new InvalidOperationException("Native inventory does not belong to the exact live body.");
     }
 
     // An absent component has no claim. A component with a missing inventory
@@ -96,6 +131,8 @@ internal static class TimberbornNativeInventoryRoles
         From<SoapDish>(TimberbornNativeInventoryRole.SoapDish, role => role.Inventory),
         From<ConstructionSite>(TimberbornNativeInventoryRole.ConstructionSite, role => role.Inventory),
     };
+
+    private static readonly Dictionary<TimberbornNativeInventoryRole, RoleLookup> ByRole = Roles.ToDictionary(link => link.Role);
 
     private static RoleLookup From<T>(TimberbornNativeInventoryRole role, Func<T, Inventory> inventory) where T : BaseComponent =>
         new(role, entity =>
@@ -165,9 +202,9 @@ internal static class TimberbornNativeInventoryRoles
             bool found = false;
             for (int i = 0; i < expected.Count; i++)
             {
-                var binding = expected[i];
-                if (ReferenceEquals(binding.Inventory, inventory) && binding.Declaration.ComponentName == inventory.ComponentName)
-                { found = true; break; }
+                if (!expected[i].Matches(inventory)) continue;
+                found = true;
+                break;
             }
             if (!found) return false;
         }

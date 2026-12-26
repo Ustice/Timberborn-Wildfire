@@ -278,7 +278,7 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
             var bindings = plant.GetMethod("Observe", BindingFlags.Static | BindingFlags.NonPublic)!
                 .Invoke(null, [Entity, _body, inventories])!;
             var capture = provider.GetNestedType("CapturedNativeBody", BindingFlags.NonPublic)!;
-            var facts = Activator.CreateInstance(capture, null, _body, inventories, _declarations, bindings, null)!;
+            var facts = Activator.CreateInstance(capture, null, _body, null, inventories, _declarations, bindings, null)!;
             var compare = plant.GetMethod("MatchesStackOwner", BindingFlags.Instance | BindingFlags.NonPublic)!;
             return () => (bool)compare.Invoke(bindings, [Native.GroupOwner(Entity), facts])!;
         }

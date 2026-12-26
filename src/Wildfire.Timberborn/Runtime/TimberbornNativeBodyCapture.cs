@@ -27,10 +27,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         var geometry = new NativeFootprintKey(block.Blocks, block.Placement, grid);
         var footprint = previous is not null && previous.Geometry.Matches(geometry.Blocks, geometry.Placement, grid)
             ? previous.Body.Footprint : geometry.Project();
+        var components = NativeListSnapshot<object>.Revision(entity.AllComponents);
         var inventories = TimberbornNativeInventoryRoles.Capture(entity);
         var body = BuildBodyFacts(entity, observedName ?? block.Name, footprint, inventories);
         if (previous is not null) body.ReuseStockMaterial(previous.Body);
-        var captured = new CapturedNativeBody(geometry, body, inventories,
+        var captured = new CapturedNativeBody(geometry, body, components, inventories,
             new(body.EntityId, inventories.Select(inventory => inventory.Declaration)),
             PlantBindings.Observe(entity, body, inventories),
             SimpleBodyBindings.Observe(entity, body, inventories));
@@ -58,9 +59,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         bool matches;
         if (captured.Plant is { } plant) matches = plant.Matches(entity, captured, this);
         else if (captured.Simple is { } simple) matches = simple.Matches(entity, captured);
-        else return SameBodyInventoryReadings(entity, captured.Body, captured.Inventories) && MatchesTreeHeight(entity, captured);
+        else return SameBodyInventoryReadings(entity, captured) && MatchesTreeHeight(entity, captured);
 #if WILDFIRE_VERIFY_PROJECTION
-        if (matches && !SameBodyInventoryReadings(entity, captured.Body, captured.Inventories))
+        if (matches && !SameBodyInventoryReadings(entity, captured))
             throw new InvalidOperationException("Body binding differs from full native inventory discovery.");
 #endif
         return matches && MatchesTreeHeight(entity, captured);
@@ -75,7 +76,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     }
 
     private sealed record CapturedNativeBody(NativeFootprintKey Geometry,
-        TimberbornInitialMaterialBody Body,
+        TimberbornInitialMaterialBody Body, NativeListSnapshot<object>.Stamp Components,
         IReadOnlyList<TimberbornDeclaredInventory> Inventories, TimberbornBodyInventoryDeclarations Declarations,
         PlantBindings? Plant, SimpleBodyBindings? Simple)
     {

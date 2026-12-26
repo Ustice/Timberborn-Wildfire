@@ -212,12 +212,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         declared.Select(binding => CaptureInventoryMaterial(binding.Declaration, binding.Inventory))
             .Where(material => material is not null).Cast<TimberbornInventoryMaterial>().ToArray();
 
-    private bool SameBodyInventoryReadings(EntityComponent entity,
-        TimberbornInitialMaterialBody before, IReadOnlyList<TimberbornDeclaredInventory> declared)
+    private bool SameBodyInventoryReadings(EntityComponent entity, CapturedNativeBody captured)
     {
+        var before = captured.Body;
+        var declared = captured.Inventories;
+        bool SameBindings() => TimberbornNativeInventoryRoles.Matches(entity, declared, captured.Components, _inventories);
+
         // Check references before reading stock. With no declared bindings there is
         // nothing to dereference. The final check still discovers new or invalid roles.
-        if (declared.Count != 0 && !TimberbornNativeInventoryRoles.Matches(entity, declared, _inventories)) return false;
+        if (declared.Count != 0 && !SameBindings()) return false;
         // Compare the actual facts to the already validated immutable body. Rebuilding a
         // second body also recompiles profiles, gaps and canonical collections needlessly.
         if (Shape(entity, before.SpecId) != before.Shape ||
@@ -231,7 +234,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 #endif
         if (!SameInventoryMaterialReadings(before.Inventories, declared)) return false;
         bool harvested = _plants.ObserveHarvest(entity, before) && ReadDeathState(entity, before.Shape) == true;
-        return before.IsHarvestedTree == harvested && TimberbornNativeInventoryRoles.Matches(entity, declared, _inventories);
+        return before.IsHarvestedTree == harvested && SameBindings();
     }
 
     // A harvestable's dormant empty GoodStack remains a declaration without a physical material part.

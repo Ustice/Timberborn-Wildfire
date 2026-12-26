@@ -200,6 +200,24 @@ public sealed class NativeInventoryDiscoveryTests
     }
 
     [Fact]
+    public void UnchangedComponentsCannotHideAReboundOrRenamedInventory()
+    {
+        using var f = new Fixture();
+        var site = f.InventoryNamed("site");
+        var bindings = f.Validate([site, f.Inventory], [("ConstructionSite", site), ("Stockpile", f.Inventory)]);
+        var stockpile = ((IEnumerable)bindings).Cast<object>().First();
+        var matches = stockpile.GetType().GetMethod("Matches", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        bool Accepts(object? current) => (bool)matches.Invoke(stockpile, [current])!;
+
+        Assert.True(Accepts(f.Inventory));
+        Assert.False(Accepts(null));
+        Assert.False(Accepts(site));
+        Assert.False(Accepts(f.InventoryNamed("first")));
+        NativeInventoryRoleFixture.Set(f.Inventory, "<ComponentName>k__BackingField", "changed");
+        Assert.False(Accepts(f.Inventory));
+    }
+
+    [Fact]
     public void DirectBindingReadAcceptsOrderingButRejectsChangedNativeIdentityNameAndRole()
     {
         using var f = new Fixture();

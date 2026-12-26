@@ -264,7 +264,7 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
             var empty = Array.CreateInstance(Native.ModType("Wildfire.Timberborn.Runtime.TimberbornDeclaredInventory"), 0);
             var bindings = plant.GetMethod("Observe", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Entity, _body, empty]);
             var capture = provider.GetNestedType("CapturedNativeBody", BindingFlags.NonPublic)!;
-            return Activator.CreateInstance(capture, null, _body, empty, null, bindings, null)!;
+            return Activator.CreateInstance(capture, null, _body, null, empty, null, bindings, null)!;
         }
 
         private object? _links;
