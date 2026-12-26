@@ -519,7 +519,10 @@ Shader "Wildfire/AshOverlay"
                     int2 tile = (int2)floor(i.worldPos.xz);
                     int layer = (int)floor(i.uv2.y + 0.5);
                     uint kind = CompanionMaterialClass(tile.x, tile.y, layer);
-                    if (kind > 4u || !IsAshLandingSurface(tile.x, tile.y, layer))
+                    // Layer 3 is clipped to a confirmed ground path on the CPU.
+                    // Use exactly one pass even while the material grid catches up.
+                    bool ordinary = kind <= 4u && IsAshLandingSurface(tile.x, tile.y, layer);
+                    if (ordinary != (i.uv2.x < 2.5))
                         return fixed4(0, 0, 0, 0);
                     float grain = tex2D(_AshTex, i.uv * 1.8).r;
                     float breakup = tex2D(_MaskTex, i.uv * 2.3).r;

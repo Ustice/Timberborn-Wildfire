@@ -19,6 +19,25 @@ internal sealed class GroundScorch
     private int _day;
     private ScorchMark[]? _cells = Array.Empty<ScorchMark>();
 
+    private PathScorch? _paths;
+    internal PathPatch[] PathPatches { get; private set; } = Array.Empty<PathPatch>();
+    internal string? EncodePaths() => _paths?.Encode();
+
+    internal void BindPaths(FireGrid grid, Func<int, bool> onGround,
+        IEnumerable<(int Index, Guid Id)> paths, string? saved)
+    {
+        _paths = new(grid, onGround);
+        foreach (var (index, id) in paths) _paths.Set(index, id, true, false);
+        _paths.Restore(saved);
+        _cells = null;
+    }
+
+    internal void SetPath(int index, Guid id, bool present)
+    {
+        if (_paths?.Set(index, id, present, _dose.ContainsKey(index)) == true &&
+            (_dose.Count != 0 || _roots.Count != 0)) _cells = null;
+    }
+
     internal bool Dirty => _cells is null;
     internal ScorchMark[] Cells => _cells ??= Marks();
 
@@ -31,6 +50,7 @@ internal sealed class GroundScorch
         var result = new ScorchMark[visible.Count];
         int i = 0;
         foreach (var entry in visible) result[i++] = new(entry.Key, entry.Value);
+        PathPatches = _paths?.Patches(result, _dose) ?? Array.Empty<PathPatch>();
         return result;
     }
 
@@ -70,6 +90,7 @@ internal sealed class GroundScorch
                 _scratch.Add(index);
                 continue;
             }
+            if (_paths?.Heat(index) == true) _cells = null;
             int before = _dose.GetValueOrDefault(index);
             // Weak heat beside the fire can leave a light stain, but even
             // prolonged warmth must never blacken it or bleach an older burn.
@@ -100,6 +121,7 @@ internal sealed class GroundScorch
             else if (_hot.Contains(index)) continue;
             else if (_dose[index] <= loss) _dose.Remove(index);
             else _dose[index] -= loss;
+            if (!_dose.ContainsKey(index)) _paths?.Heat(index);
             _cells = null;
         }
     }
@@ -151,6 +173,8 @@ internal sealed class GroundScorch
 
     internal void Clear()
     {
+        _paths = null;
+        PathPatches = Array.Empty<PathPatch>();
         _roots.Clear();
         _dose.Clear();
         _hot.Clear();

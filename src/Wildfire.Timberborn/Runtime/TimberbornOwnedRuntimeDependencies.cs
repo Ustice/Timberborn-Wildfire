@@ -1,3 +1,5 @@
+using Timberborn.TemplateSystem;
+using Timberborn.BlockSystem;
 using Timberborn.Characters;
 using Timberborn.EntitySystem;
 using Timberborn.MapIndexSystem;
@@ -35,6 +37,19 @@ public sealed class TimberbornOwnedRuntimeDependencies
         Water = water;
         Capture = new(entities, TimberbornInitialEnvironmentCaptureProvider.ForOwnedWorld(
             map, voxels, terrain, indices, columns, moisture, contamination, water, ticks), resources);
+    }
+
+    internal IEnumerable<(int, Guid)> GroundPaths(FireGrid grid)
+    {
+        foreach (var entity in _entities.Entities)
+        {
+            if (entity.GetComponent<TemplateSpec>()?.TemplateName != "Path") continue;
+            var block = entity.GetComponent<BlockObject>();
+            if (!block.Positioned || block.IsPreview || !block.IsFinished) continue;
+            var p = block.Coordinates;
+            if (TimberbornEntityComponentCells.IsInsideGrid(p, grid))
+                yield return (grid.ToIndex(p.x, p.y, p.z), entity.EntityId);
+        }
     }
 
     internal bool SettleLoadedWorld()

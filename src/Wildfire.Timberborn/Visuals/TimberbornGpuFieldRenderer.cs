@@ -130,6 +130,7 @@ public readonly record struct TimberbornGpuFieldRendererPresentation(
     int GridDepth = 0)
 {
     internal ScorchMark[] ScorchedSoil { get; init; } = Array.Empty<ScorchMark>();
+    internal PathPatch[] PathPatches { get; init; } = Array.Empty<PathPatch>();
     internal int[] WorkedSoil { get; init; } = Array.Empty<int>();
     public object? CompanionFieldsBuffer => MaterialFieldsBuffer;
 
@@ -282,6 +283,7 @@ public sealed class TimberbornGpuFieldRendererSink :
         {
             WorkedSoil = _workedSoil,
             ScorchedSoil = Scorch.Cells,
+            PathPatches = Scorch.PathPatches,
         };
         TimberbornGpuFieldRendererPresentationResult presentationResult = _presenter.RenderPresentation(presentation);
         if (presentationResult.Status == TimberbornGpuFieldRendererPresentationStatus.Failed)
@@ -369,11 +371,13 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
         {
             _maxVisibleLevel = maxVisibleLevel;
             if (_material != null) _material.SetFloat(MaxVisibleLevelPropertyId, maxVisibleLevel);
+            if (_pathMaterial != null) _pathMaterial.SetFloat(MaxVisibleLevelPropertyId, maxVisibleLevel);
         }
         if (scale == _visualIntensityScale) return;
         _visualIntensityScale = scale;
-        if (_material != null)
-            _material.SetFloat(MaxOpacityPropertyId, Math.Clamp(AshOverlayMaxOpacity * scale, 0f, 1f));
+        float opacity = Math.Clamp(AshOverlayMaxOpacity * scale, 0f, 1f);
+        if (_material != null) _material.SetFloat(MaxOpacityPropertyId, opacity);
+        if (_pathMaterial != null) _pathMaterial.SetFloat(MaxOpacityPropertyId, opacity);
     }
     private readonly float _heightOffset;
     private readonly bool _debugOverlayEnabled;
@@ -383,6 +387,7 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
     private (int Width, int Height, int Depth, int[]? Soil, ScorchMark[] Scorch)? _geometry;
     private MeshRenderer? _renderer;
     private Material? _material;
+    private Material? _pathMaterial;
     private Texture2D? _ashOverlayTexture;
     private Texture2D? _ashOverlayMaskTexture;
     private int _materialFailureCount;
@@ -425,7 +430,8 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
                 return TimberbornGpuFieldRendererPresentationResult.Disabled("mesh_unavailable");
             }
 
-            BindAshPresentation(presentation);
+            BindAshPresentation(_material, presentation);
+            BindAshPresentation(_pathMaterial, presentation);
             var geometry = (presentation.GridWidth, presentation.GridHeight, presentation.GridDepth,
                 presentation.MaterialFieldsBuffer is null || presentation.TransportFieldsBuffer is null
                     ? null : presentation.WorkedSoil, presentation.ScorchedSoil);
@@ -468,9 +474,9 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
         return hasDebugOverlayPresentation;
     }
 
-    private void BindAshPresentation(TimberbornGpuFieldRendererPresentation presentation)
+    private void BindAshPresentation(Material? material, TimberbornGpuFieldRendererPresentation presentation)
     {
-        if (_material is null)
+        if (material is null)
         {
             return;
         }
@@ -485,11 +491,11 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
             presentation.GridWidth > 0 &&
             presentation.GridHeight > 0 &&
             presentation.GridDepth > 0;
-        _material.SetFloat(UseCompanionAshPropertyId, useCompanionAsh ? 1f : 0f);
-        _material.SetFloat(UseAtmosphericAshPropertyId, useAtmosphericAsh ? 1f : 0f);
-        _material.SetInt(GridWidthPropertyId, Math.Max(0, presentation.GridWidth));
-        _material.SetInt(GridHeightPropertyId, Math.Max(0, presentation.GridHeight));
-        _material.SetInt(GridDepthPropertyId, Math.Max(0, presentation.GridDepth));
+        material.SetFloat(UseCompanionAshPropertyId, useCompanionAsh ? 1f : 0f);
+        material.SetFloat(UseAtmosphericAshPropertyId, useAtmosphericAsh ? 1f : 0f);
+        material.SetInt(GridWidthPropertyId, Math.Max(0, presentation.GridWidth));
+        material.SetInt(GridHeightPropertyId, Math.Max(0, presentation.GridHeight));
+        material.SetInt(GridDepthPropertyId, Math.Max(0, presentation.GridDepth));
 
         if (!useCompanionAsh)
         {
@@ -499,20 +505,20 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
         switch (presentation.MaterialFieldsBuffer)
         {
             case ComputeBuffer computeBuffer:
-                _material.SetBuffer(CompanionFieldsPropertyId, computeBuffer);
+                material.SetBuffer(CompanionFieldsPropertyId, computeBuffer);
                 break;
             default:
-                _material.SetFloat(UseCompanionAshPropertyId, 0f);
+                material.SetFloat(UseCompanionAshPropertyId, 0f);
                 break;
         }
 
         switch (presentation.TransportFieldsBuffer)
         {
             case ComputeBuffer computeBuffer:
-                _material.SetBuffer(AtmosphericFieldsPropertyId, computeBuffer);
+                material.SetBuffer(AtmosphericFieldsPropertyId, computeBuffer);
                 break;
             default:
-                _material.SetFloat(UseAtmosphericAshPropertyId, 0f);
+                material.SetFloat(UseAtmosphericAshPropertyId, 0f);
                 break;
         }
     }
@@ -523,6 +529,7 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
         _geometry = null;
         DestroyUnityObject(ref _mesh);
         DestroyUnityObject(ref _material);
+        DestroyUnityObject(ref _pathMaterial);
         if (!ReferenceEquals(_ashOverlayTexture, _ashOverlayMaskTexture))
         {
             DestroyUnityObject(ref _ashOverlayTexture);
@@ -653,10 +660,13 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
         _material.renderQueue = _debugOverlayEnabled
             ? (int)UnityEngine.Rendering.RenderQueue.Transparent + 500
             : (int)UnityEngine.Rendering.RenderQueue.Transparent + AshOverlayRenderQueueOffset;
-        _renderer.sharedMaterial = _material;
+        // DirtURP renders at 2998. The native path texture supplies its own
+        // edge, corner and junction coverage over the earlier ground pass.
+        _pathMaterial = new Material(_material) { renderQueue = 2999 };
+        _renderer.sharedMaterials = new[] { _material, _pathMaterial };
         _renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         _renderer.receiveShadows = false;
-        _renderer.sortingOrder = -100;
+        _renderer.sortingOrder = 0;
     }
 
     private static Texture2D CreateTextureFromResource(
@@ -706,7 +716,9 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
         mesh.colors = geometry.Colors;
         mesh.uv = geometry.Pattern;
         mesh.uv2 = geometry.Layers;
-        mesh.triangles = geometry.Triangles;
+        mesh.subMeshCount = 2;
+        mesh.SetTriangles(geometry.Triangles, 0, geometry.PathStart, 0, false);
+        mesh.SetTriangles(geometry.Triangles, geometry.PathStart, geometry.Triangles.Length - geometry.PathStart, 1, false);
         mesh.RecalculateBounds();
     }
 

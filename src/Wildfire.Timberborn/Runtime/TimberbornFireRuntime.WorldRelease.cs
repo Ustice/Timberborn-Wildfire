@@ -63,6 +63,7 @@ public sealed partial class TimberbornFireRuntime
         _legacySession = null;
         _persistence.Reset();
         _savedScorch = null;
+        _savedPaths = null;
         _savedFirePhase = null;
         _compatibilityReport = TimberbornCompatibilityReport.Placeholder;
         _compatibilityProbesRan = false;

@@ -61,6 +61,7 @@ public sealed partial class TimberbornFireRuntime :
     private readonly ITerrainService _scorchTerrain;
     private Func<int, bool>? _onGround;
     private string? _savedScorch;
+    private string? _savedPaths;
     private readonly ILevelVisibilityService _levels;
 
     private readonly ModRepository _mods;
@@ -171,6 +172,8 @@ public sealed partial class TimberbornFireRuntime :
         state.Set(TimberbornWildfirePersistenceKeys.Snapshot, encoded);
         if ((_ownedSession is null ? _savedScorch : _gpuFieldRenderer.Scorch.Encode()) is { } scorch)
             state.Set(TimberbornWildfirePersistenceKeys.GroundScorch, scorch);
+        if ((_ownedSession is null ? _savedPaths : _gpuFieldRenderer.Scorch.EncodePaths()) is { } paths)
+            state.Set(TimberbornWildfirePersistenceKeys.FreshPaths, paths);
         _residents.SaveEffects(state, InitializationState == TimberbornRuntimeInitializationState.Ready);
         int? phase = _ownedSession is null ? _savedFirePhase : checked((int)_dispatcher!.Remainder.Ticks);
         if (phase.HasValue) state.Set(TimberbornWildfirePersistenceKeys.FirePhaseTicks, phase.Value);
@@ -194,6 +197,8 @@ public sealed partial class TimberbornFireRuntime :
         float visualIntensity = _releaseSettings.VisualIntensityScale;
         _gpuIndirectRenderer?.SetVisualIntensityScale(visualIntensity, FadeFireEffects);
         _gpuFieldRenderer.SetView(visualIntensity, _levels.MaxVisibleLevel);
+        if (_ownedSession is not null && _gpuFieldRenderer.Scorch.Dirty)
+            _gpuFieldRenderer.RefreshSoil(_fireSystem?.LastTick ?? 0, _ashFieldService.WorkedSoil);
 
         if (_dispatcher is null || _ownedSession is not null)
         {
@@ -352,6 +357,8 @@ public sealed partial class TimberbornFireRuntime :
         {
             if (!_singletonLoader.TryGetSingleton(TimberbornWildfirePersistenceKeys.Singleton, out var loader) ||
                 !loader.Has(TimberbornWildfirePersistenceKeys.Snapshot)) return null;
+            _savedPaths = loader.Has(TimberbornWildfirePersistenceKeys.FreshPaths)
+                ? loader.Get(TimberbornWildfirePersistenceKeys.FreshPaths) : null;
             _savedScorch = loader.Has(TimberbornWildfirePersistenceKeys.GroundScorch)
                 ? loader.Get(TimberbornWildfirePersistenceKeys.GroundScorch) : null;
             _residents.LoadEffects(loader);

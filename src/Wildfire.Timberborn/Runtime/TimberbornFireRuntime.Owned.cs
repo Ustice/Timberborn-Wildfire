@@ -106,6 +106,7 @@ public sealed partial class TimberbornFireRuntime
             };
             if (_savedScorch is not null && !_gpuFieldRenderer.Scorch.Restore(_savedScorch, grid.CellCount))
                 _logSink.Warning("wildfire_ignored_invalid_ground_scorch");
+            _gpuFieldRenderer.Scorch.BindPaths(grid, _onGround, dependencies.GroundPaths(grid), _savedPaths);
             _gpuFieldRenderer.RefreshSoil(system.LastTick ?? 0, _ashFieldService.WorkedSoil, initial: true);
             _logSink.Info($"wildfire_owned_runtime_initialized origin={(saved is null ? "new_world" : "saved_world")} tick={system.LastTick} width={grid.Width} height={grid.Height} depth={grid.Depth} owners={session.Damage.States.Count}");
 
@@ -123,6 +124,14 @@ public sealed partial class TimberbornFireRuntime
             throw;
         }
         finally { _initializingGrid = null; }
+    }
+
+    internal void NotifyPath(Guid id, UnityEngine.Vector3Int p, bool present)
+    {
+        if (_ownedSession is not { } session) return;
+        var grid = session.Simulator.Grid;
+        if (TimberbornEntityComponentCells.IsInsideGrid(p, grid))
+            _gpuFieldRenderer.Scorch.SetPath(grid.ToIndex(p.x, p.y, p.z), id, present);
     }
 
     private void PrepareAir()

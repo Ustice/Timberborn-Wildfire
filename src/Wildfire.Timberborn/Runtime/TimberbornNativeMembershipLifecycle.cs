@@ -1,3 +1,4 @@
+using Timberborn.TemplateSystem;
 using Bindito.Core;
 using Timberborn.BaseComponentSystem;
 using Timberborn.BlockSystem;
@@ -15,11 +16,16 @@ public sealed class TimberbornNativeMembershipLifecycle : BaseComponent,
     public void PostInitializeEntity() => Notify();
     public void DeleteEntity() => Notify(deleted: true);
     public void OnEnterFinishedState() => Notify();
-    public void OnExitFinishedState() => Notify();
-    private void Notify(bool deleted = false)
+    public void OnExitFinishedState() => Notify(exiting: true);
+    private void Notify(bool deleted = false, bool exiting = false)
     {
         if (TryGetComponent(out BlockObject block) && !block.IsPreview)
-            _runtime.NotifyNativeMembershipChanged(GetComponent<EntityComponent>().EntityId, deleted);
+        {
+            var id = GetComponent<EntityComponent>().EntityId;
+            _runtime.NotifyNativeMembershipChanged(id, deleted);
+            if (GetComponent<TemplateSpec>()?.TemplateName == "Path")
+                _runtime.NotifyPath(id, block.Coordinates, !deleted && !exiting && block.Positioned && block.IsFinished);
+        }
     }
 }
 
