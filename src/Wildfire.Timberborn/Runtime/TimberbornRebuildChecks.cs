@@ -12,7 +12,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private NativeBodyAlignment? _alignment;
         private BindingChecks? _rebuildBindings;
 
-        internal BodyCheck[] PreviousOrder => _bodies;
+        internal (BodyCheck[], NativeBodyOrder) OrderBodies(List<BodyCheck> checks) =>
+            _order.Rebuild(checks, _bodies, _alignment, BodyCheck.CompareId);
 
         partial void CountRebuildPair(BindingMatch match);
         partial void CountAlignedBody(bool retained);
@@ -33,7 +34,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var members = projection.Entities;
             int shared = members.CommonPrefixLength(provider._entities.Entities);
             int count = NativeBodyAlignment.CountLeadingBodies(members.Items.AsSpan(0, shared),
-                _order, _bodies, static body => body.Entity);
+                _order.ReadOrder, _bodies, static body => body.Entity);
             _rebuildBindings = CheckBindings(provider, projection, count, retainedDeclarations: null);
         }
 
@@ -45,20 +46,19 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         internal BodyCheck? CheckForRebuild(TimberbornInitialWorldProjectionProvider provider, int index, EntityComponent entity)
         {
-            _alignment ??= new(_order);
+            _alignment ??= new(_order.ReadOrder);
             int slot = _alignment.Find(index, _bodies, entity, static body => body.Entity);
             if (slot < 0) return null;
             var prior = _bodies[slot];
             if (!prior.Identity.Ordinary) return null;
-            bool retained = prior.NativeIndex < _count;
+            bool retained = _order.NativePositions[slot] < _count;
             // Outside the prefix already read in this dispatch, position
             // is only a hint. Even a watched plant must still match.
             bool matched = retained ? StillBound(provider, prior, slot, entity) : Recheck(provider, prior, slot);
             if (!matched) return null;
             _alignment.Confirm(index, slot);
             CountAlignedBody(retained);
-            return prior.MatchedAtCapture && prior.NativeIndex == index
-                ? prior : prior with { MatchedAtCapture = true, NativeIndex = index };
+            return prior.MatchedAtCapture ? prior : prior with { MatchedAtCapture = true };
         }
 
         private bool Recheck(TimberbornInitialWorldProjectionProvider provider, BodyCheck prior, int index)
@@ -87,11 +87,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         // A shifted owner can still be registered even when we need a new
         // plant reading. Resolve the old slot once for both decisions.
-        internal bool TryResolveLifecycle(BodyCheck check, out PlantReadToken? pairing)
+        internal bool TryResolveLifecycle(NativeProjection current, int index, out PlantReadToken? pairing)
         {
             pairing = null;
-            if (ResolvedSlot(check) is not int slot) return false;
-            var match = _rebuildBindings?.RebuiltLifecycle(slot, check.Facts.Declarations) ?? BindingMatch.None;
+            if (ResolvedSlot(current, index) is not int slot) return false;
+            var match = _rebuildBindings?.RebuiltLifecycle(slot, current.Bodies[index].Facts.Declarations) ?? BindingMatch.None;
             if (match != BindingMatch.None)
             {
                 pairing = Pairing;
@@ -100,13 +100,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return true;
         }
 
-        internal bool Resolved(BodyCheck check) => ResolvedSlot(check).HasValue;
+        internal bool Resolved(NativeProjection current, int index) => ResolvedSlot(current, index).HasValue;
 
-        private int? ResolvedSlot(BodyCheck check)
+        private int? ResolvedSlot(NativeProjection current, int index)
         {
-            int slot = _alignment?.ConfirmedSlot(check.NativeIndex) ?? -1;
+            int slot = _alignment?.ConfirmedSlot(current.Order.NativePositions[index]) ?? -1;
             if (slot < 0) return null;
             var prior = _bodies[slot];
+            var check = current.Bodies[index];
             return ReferenceEquals(prior.Entity, check.Entity) && ReferenceEquals(prior.Facts, check.Facts)
                 ? slot : null;
         }

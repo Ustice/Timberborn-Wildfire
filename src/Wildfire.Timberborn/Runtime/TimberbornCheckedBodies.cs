@@ -9,7 +9,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // A new scope, full audit or independent capture always starts empty.
     private sealed partial class CheckedBodies
     {
-        private readonly int[] _order;
+        private readonly NativeBodyOrder _order;
         private readonly TimberbornInventoryDeclarationCapture _declarations;
         private BodyCheck[] _bodies;
         private int _count;
@@ -82,7 +82,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         internal CheckedBodies(NativeProjection projection)
         {
-            _order = projection.ReadOrder;
+            _order = projection.Order;
             // RefreshBodies retains the original, checked role objects even
             // when a new capture contains equal declarations.
             _declarations = projection.World.InventoryDeclarations!;
@@ -92,7 +92,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal void Record(BodyCheck[]? refreshed, BindingMatch match = BindingMatch.None)
         {
             if (refreshed is not null) _bodies = refreshed;
-            int index = _order[_count++];
+            int index = _order.ReadOrder[_count++];
             // Only a joined lifecycle reading can skip the serial plant check.
             if (!HasStagedLifecycle(match))
             {

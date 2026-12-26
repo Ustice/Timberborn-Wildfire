@@ -59,7 +59,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             // A shifted or newly admitted body can match cached facts without
             // a registry lookup. Resolve it before recording live presence.
             var pairing = validated.Pairing;
-            if (validated.Mixed && validated.Walk?.TryResolveLifecycle(check, out pairing) != true &&
+            if (validated.Mixed && validated.Walk?.TryResolveLifecycle(validated.Projection, slot, out pairing) != true &&
                 !ReferenceEquals(RequireRetainedEntity(body.EntityId), check.Entity))
                 throw new InvalidOperationException("Body identity differs from the native registry.");
             if (check.Facts.Plant is { } plant && (!validated.Mixed || check.MatchedAtCapture))

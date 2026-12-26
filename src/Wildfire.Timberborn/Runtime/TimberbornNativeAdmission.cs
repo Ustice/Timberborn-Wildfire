@@ -35,7 +35,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // Only after joining it can we assemble a world with this tick's fields.
     private sealed record CapturedBodies(NativeListSnapshot<EntityComponent> Membership, NativeAdmissionHistory History,
         List<TimberbornInitialExcludedEntity> Excluded, List<TimberbornInitialWaterSource> WaterSources,
-        OtherEntityChecks OtherEntities, BodyCheck[] Ordered, int[] ReadOrder, int MatchedCount, bool Reusable)
+        OtherEntityChecks OtherEntities, BodyCheck[] Ordered, NativeBodyOrder Order, int MatchedCount, bool Reusable)
     {
         internal NativeProjection Project(TimberbornInitialEnvironmentCapture environment)
         {
@@ -47,7 +47,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (!world.SameReadings(independent))
                 throw new InvalidOperationException("Ordered native projection differs from independent capture.");
 #endif
-            return new(world, Membership, History, OtherEntities, Ordered, ReadOrder, Reusable);
+            return new(world, Membership, History, OtherEntities, Ordered, Order, Reusable);
         }
     }
 
@@ -124,19 +124,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var body = captured.Body;
             if (unownedRemnant && (!body.IsHarvestedTree || !body.HasCapturedStock()))
                 throw new InvalidOperationException("Unowned harvested stock changed during native admission.");
-            checks.Add(new(identity, captured, unownedRemnant, matched, checks.Count));
+            checks.Add(new(identity, captured, unownedRemnant, matched));
         }
-        var ordered = NativeFieldOrder.FromNativeOrder(checks, prefix?.PreviousOrder,
-            static check => check.NativeIndex, static (a, b) => a.Identity.Id.CompareTo(b.Identity.Id));
-        var readOrder = new int[ordered.Length];
+        var (ordered, order) = prefix is null
+            ? NativeBodyOrder.Sort(checks, BodyCheck.CompareId)
+            : prefix.OrderBodies(checks);
         int matchedCount = 0;
-        for (int i = 0; i < ordered.Length; i++)
-        {
-            var check = ordered[i];
-            readOrder[check.NativeIndex] = i;
+        foreach (var check in ordered)
             if (check.MatchedAtCapture) matchedCount++;
-        }
-        return new(membership, history, excluded, waterSources, validate, ordered, readOrder, matchedCount, reusable);
+        return new(membership, history, excluded, waterSources, validate, ordered, order, matchedCount, reusable);
     }
 
     private bool CaptureEmptyRemnant(EntityComponent entity, BlockObject block, FireGrid grid, OtherEntityChecks validate)

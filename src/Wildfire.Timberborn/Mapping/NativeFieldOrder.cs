@@ -77,38 +77,6 @@ internal static class NativeFieldOrder
         return copy;
     }
 
-    // A harvest can change native list positions even for surviving owners.
-    // The previous snapshot is in Guid order, with a permutation of its native
-    // indices. Visit each surviving position once, always taking the new row.
-    internal static T[] FromNativeOrder<T>(List<T> rows, T[]? previous, Func<T, int> nativeIndex, Comparison<T> compare)
-    {
-        var result = new T[rows.Count];
-        int retained = 0, moved = rows.Count;
-        if (previous is null) rows.CopyTo(result);
-        else
-        {
-            // Pack unchanged keys at the front and displaced rows at the back.
-            foreach (var old in previous)
-            {
-                int index = nativeIndex(old);
-                if (index >= rows.Count) continue;
-                var current = rows[index];
-                if (compare(current, old) == 0) result[retained++] = current;
-                else result[--moved] = current;
-            }
-            for (int i = previous.Length; i < rows.Count; i++) result[--moved] = rows[i];
-            if (moved != retained) throw new InvalidOperationException("Invalid native owner permutation.");
-        }
-        if (retained == result.Length) return result;
-        if (retained == 0) Array.Sort(result, compare);
-        else
-        {
-            Array.Sort(result, retained, result.Length - retained, Comparer<T>.Create(compare));
-            Merge(result, retained, compare);
-        }
-        return result;
-    }
-
     private static void Merge<T>(T[] copy, int split, Comparison<T> compare)
     {
         var tail = copy.AsSpan(split).ToArray();

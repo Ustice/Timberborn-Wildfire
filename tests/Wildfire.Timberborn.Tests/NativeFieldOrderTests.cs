@@ -6,27 +6,6 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeFieldOrderTests
 {
     [Fact]
-    public void ChangingNativePositionsKeepCurrentFactsInOwnerOrder()
-    {
-        var random = new Random(455);
-        (Guid Id, int Index, int Tick)[]? prior = null;
-        List<Guid> owners = [];
-        for (int tick = 0; tick < 100; tick++)
-        {
-            if (tick % 19 == 0) owners.Clear();
-            if (owners.Count > 0) owners.RemoveAt(random.Next(owners.Count));
-            for (int n = random.Next(6); n > 0; n--)
-                owners.Insert(random.Next(owners.Count + 1), new Guid(random.Next(64), 0, 0, new byte[8]));
-            // Duplicates must survive for the world constructor to reject.
-            var current = owners.Select((id, i) => (Id: id, Index: i, Tick: tick)).ToList();
-            var ordered = NativeFieldOrder.FromNativeOrder(current, prior, row => row.Index, (a, b) => a.Id.CompareTo(b.Id));
-            Assert.Equal(owners.Order(), ordered.Select(row => row.Id));
-            Assert.Equal(owners.Select((id, i) => (id, i, tick)), ordered.OrderBy(row => row.Index));
-            prior = ordered;
-        }
-    }
-
-    [Fact]
     public void DeclarationLookupChecksIdentityEvenForEmptyRoles()
     {
         var a = new TimberbornBodyInventoryDeclarations(Guid.NewGuid(), []);

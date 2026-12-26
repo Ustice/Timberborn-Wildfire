@@ -156,8 +156,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     }
 
     private sealed record NativeProjection(TimberbornInitialWorldCapture World, NativeListSnapshot<EntityComponent> Entities,
-        NativeAdmissionHistory History, OtherEntityChecks OtherEntities, BodyCheck[] Bodies, int[] ReadOrder, bool Reusable)
+        NativeAdmissionHistory History, OtherEntityChecks OtherEntities, BodyCheck[] Bodies, NativeBodyOrder Order, bool Reusable)
     {
+        internal int[] ReadOrder => Order.ReadOrder;
         internal NativeCheckBuffer<BodyCheck> CheckBuffer { get; } = new();
         internal NativeRegistryRevision CheckedRegistry { get; set; }
         private (bool[] Managed, BindingMatch[] Live)? _bindingRows;
@@ -210,14 +211,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
     }
 
-    private sealed record BodyCheck(BlockIdentity Identity, CapturedNativeBody Facts, bool UnownedRemnant, bool MatchedAtCapture, int NativeIndex)
+    private sealed record BodyCheck(BlockIdentity Identity, CapturedNativeBody Facts, bool UnownedRemnant, bool MatchedAtCapture)
     {
-        // Reordering a checked body can copy its cache. Replacing its facts
-        // after a serial read must instead capture the newly verified owner.
+        internal static int CompareId(BodyCheck a, BodyCheck b) => a.Identity.Id.CompareTo(b.Identity.Id);
+
+        // Replacing facts after a serial read must also capture the newly verified owner.
         public BlockIdentity Identity { get; } = Identity;
         public CapturedNativeBody Facts { get; } = Facts;
         internal BodyCheck WithVerifiedFacts(CapturedNativeBody facts) =>
-            new(Identity, facts, UnownedRemnant, MatchedAtCapture, NativeIndex);
+            new(Identity, facts, UnownedRemnant, MatchedAtCapture);
 
         internal NativeComponentOwner OwnerCache { get; } = Identity.Ordinary && Facts.Candidate != BindingMatch.None
             ? NativeComponentOwner.AtAdmission(Identity.Entity, Identity.Block) : default;
@@ -254,7 +256,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var identity = body.Identity;
             if (body.MatchedAtCapture && identity.Ordinary)
             {
-                if (walk?.Resolved(body) != true && !identity.StillBound(_entities.GetEntity(identity.Id))) return false;
+                if (walk?.Resolved(current, index) != true && !identity.StillBound(_entities.GetEntity(identity.Id))) return false;
                 confirmed++;
                 continue;
             }

@@ -143,7 +143,7 @@ public sealed class NativeRetainedCropMaterialEvidenceTests
         var identity = Activator.CreateInstance(provider.GetNestedType("BlockIdentity", BindingFlags.NonPublic)!,
             f.Entity, block, f.Id, null, null)!;
         var type = provider.GetNestedType("BodyCheck", BindingFlags.NonPublic)!;
-        var unclassified = Activator.CreateInstance(type, identity, f.CaptureFacts(), false, true, 7)!;
+        var unclassified = Activator.CreateInstance(type, identity, f.CaptureFacts(), false, true)!;
         object Refresh(object check) => type.GetMethod("WithVerifiedFacts", flags)!.Invoke(check, [f.CaptureFacts()])!;
         var owner = type.GetProperty("OwnerCache", flags)!;
         var owns = owner.PropertyType.GetMethod("Owns", flags)!;
