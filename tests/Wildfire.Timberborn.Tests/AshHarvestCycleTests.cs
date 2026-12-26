@@ -1,3 +1,4 @@
+using Wildfire.Core;
 using Wildfire.Timberborn.Ash;
 
 namespace Wildfire.Timberborn.Tests;
@@ -73,6 +74,39 @@ public sealed class AshHarvestCycleTests
     {
         Assert.Throws<InvalidOperationException>(() => new AshHarvestCycle().Restore(phase, hours));
     }
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(4, 1)]
+    [InlineData(7, 0)]
+    public void OnlyTheChosenDepositCanSettleThePickup(byte band, byte collected)
+    {
+        var cycle = new AshHarvestCycle();
+        cycle.SelectDeposit(12, band);
+        cycle.Restore((int)AshHarvestPhase.ReadyToCollect, 0);
+        Assert.Equal(new FireSimAshCollectionInput(12, 1, band), cycle.Pickup);
+
+        var receipt = new FireSimAshCollectionReceipt(12, 1, collected, band);
+        byte otherBand = band == 7 ? (byte)4 : (byte)7;
+        Assert.Throws<InvalidOperationException>(() => cycle.RequireReceipt(receipt with { RequiredContamination = otherBand }));
+        Assert.Throws<InvalidOperationException>(() => cycle.RequireReceipt(receipt with { CellIndex = 13 }));
+        Assert.Throws<InvalidOperationException>(() => cycle.RequireReceipt(receipt with { Requested = 2 }));
+        Assert.Throws<InvalidOperationException>(() => cycle.RequireReceipt(receipt with { Collected = 2 }));
+        cycle.RequireReceipt(receipt);
+        cycle.Received(collected);
+        Assert.Throws<InvalidOperationException>(() => cycle.RequireReceipt(receipt));
+    }
+
+    [Fact]
+    public void AnUnselectedDepositCannotAcceptAZeroReceipt() =>
+        Assert.Throws<InvalidOperationException>(() => Ready().RequireReceipt(default));
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(8)]
+    [InlineData(256)]
+    public void ValidateSavedContaminationBeforeNarrowingToAByte(int band) =>
+        Assert.Throws<InvalidOperationException>(() => new AshHarvestCycle().SelectDeposit(0, band));
+
     private static AshHarvestCycle Ready()
     {
         var cycle = new AshHarvestCycle(); cycle.Begin(); cycle.Arrived(true); cycle.Advance(.1f); return cycle;

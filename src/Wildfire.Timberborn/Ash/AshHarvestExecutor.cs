@@ -10,7 +10,6 @@ using Timberborn.GameDistricts;
 using Timberborn.MortalSystem;
 using Timberborn.Navigation;
 using Timberborn.NeedSystem;
-using Timberborn.Persistence;
 using Timberborn.WorkSystem;
 using Timberborn.WorldPersistence;
 using UnityEngine;
@@ -27,15 +26,8 @@ internal enum AshLaunch
 }
 
 /// <summary>One receipted ash unit, from actual arrival through guarded native deposit.</summary>
-public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComponent, IPostInitializableEntity, IDeletableEntity
+public sealed partial class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComponent, IPostInitializableEntity, IDeletableEntity
 {
-    private static readonly ComponentKey Key = new("Wildfire.AshHarvestExecutor");
-    private static readonly PropertyKey<int> PhaseKey = new("Phase");
-    private static readonly PropertyKey<float> HoursKey = new("Hours");
-    private static readonly PropertyKey<Workplace> WorkplaceKey = new("Workplace");
-    private static readonly PropertyKey<int> GradeKey = new("AshContamination");
-    private static readonly PropertyKey<int> CellKey = new("Cell");
-    private static readonly PropertyKey<Vector3> TargetKey = new("Target");
     private readonly TimberbornFireRuntime _runtime;
     private readonly FireSafetyField _field;
     private readonly NativeResourceCoordinator _resources;
@@ -52,15 +44,13 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private NeedManager _needs = null!;
     private Mortal _mortal = null!;
     private Workplace? _workplace;
-    private int _cell;
-    private Vector3 _target;
+    private Vector3 _pickupPosition;
     private DeliveryRoute _route;
     private bool _needsReturnRoute;
-    private bool _restored;
     private bool _picking;
     private bool _waitingForObservation;
     public AshHarvestPhase Phase => _cycle.Phase;
-    internal void ReportTrip(AshTripSurvey survey) => survey.Include(_cell, _cycle);
+    internal void ReportTrip(AshTripSurvey survey) => survey.Include(_cycle);
     private AshRouteFailures? _failedRoutes;
     internal AshRouteFailures FailedRoutes => _failedRoutes ??= new();
     private void DeferRoute(int cell) => FailedRoutes.Record(cell, _field.Revision);
@@ -128,13 +118,12 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
             return AshLaunch.UnsafeRoute;
         }
         _workplace = workplace;
-        _cycle.SelectGrade(target.Contamination);
-        _cell = target.CellIndex;
-        _target = target.WalkPosition;
+        _cycle.SelectDeposit(target.CellIndex, target.Contamination);
+        _pickupPosition = target.WalkPosition;
         if (!_cargo.TryReserve(inventory, _cycle.Begin)) return AshLaunch.CapacityReservationFailed;
-        if (LaunchWalk(_target)) return AshLaunch.Started;
+        if (LaunchWalk(_pickupPosition)) return AshLaunch.Started;
 
-        DeferRoute(_cell);
+        DeferRoute(_cycle.Pickup.CellIndex);
         CancelBeforeReceipt();
         return AshLaunch.UnreachableTarget;
     }
@@ -160,19 +149,9 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
             _ownedWalk.RejectRoute();
             return ExecutorStatus.Running;
         }
-        // Only this tick may resume a saved approach. A failed pickup can
-        // release the worker before we reach the walk below.
-        bool resume = _restored;
-        if (resume)
-        {
-            CompleteCargoLoad();
-            _restored = false;
-            _cargo.Validate();
-            _ownedWalk.Stop();
-            _needsReturnRoute = _cycle.HasCargo;
-        }
+        bool resume = ResumeAfterLoad();
         if (!_cycle.HasCargo && (!JobActive || !_field.Ready || _cargo.ReservedDestination is null ||
-            !_runtime.IsAshAvailable(_cell, _cycle.Contamination)))
+            !DepositAvailable))
             return CancelBeforeReceipt();
         if (!_field.ObservationAvailable)
             return _cycle.HasCargo ? Hold(waitingForObservation: true) : CancelBeforeReceipt();
@@ -198,9 +177,9 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
 
     private ExecutorStatus PickUp(float hours, bool resume)
     {
-        if (resume && Phase == AshHarvestPhase.Approaching && !LaunchWalk(_target))
+        if (resume && Phase == AshHarvestPhase.Approaching && !LaunchWalk(_pickupPosition))
         {
-            DeferRoute(_cell);
+            DeferRoute(_cycle.Pickup.CellIndex);
             return CancelBeforeReceipt();
         }
         if (Phase is AshHarvestPhase.Harvesting or AshHarvestPhase.ReadyToCollect)
@@ -213,7 +192,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         if (status == ExecutorStatus.Running) return status;
         _ownedWalk.Stop();
         bool arrived = status != ExecutorStatus.Failure && AtAsh();
-        if (!arrived) { DeferRoute(_cell); return CancelBeforeReceipt(); }
+        if (!arrived) { DeferRoute(_cycle.Pickup.CellIndex); return CancelBeforeReceipt(); }
         _cycle.Arrived(arrived);
         SetPicking(true);
         _failedRoutes?.Arrived(_field.Revision);
@@ -225,13 +204,11 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         input = default; commit = null!;
         if (Phase != AshHarvestPhase.ReadyToCollect || !_behavior.IsRunningExecutor<AshHarvestExecutor>() ||
             !JobActive || !_field.Ready || !_cargo.Empty || _cargo.ReservedDestination is null ||
-            !AtAsh() || !_runtime.IsAshAvailable(_cell, _cycle.Contamination)) return false;
-        input = new FireSimAshCollectionInput(_cell, 1, _cycle.Contamination);
+            !AtAsh() || !DepositAvailable) return false;
+        input = _cycle.Pickup;
         commit = receipt =>
         {
-            if (receipt.CellIndex != _cell || receipt.Requested != 1 || receipt.Collected > 1 ||
-                receipt.RequiredContamination != _cycle.Contamination)
-                throw new InvalidOperationException("Unexpected ash receipt identity.");
+            _cycle.RequireReceipt(receipt);
             SetPicking(false);
             _cargo.Receive(receipt.Collected);
             _needsReturnRoute = _cycle.HasCargo;
@@ -248,6 +225,8 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         };
         return true;
     }
+
+    private bool DepositAvailable => _runtime.IsAshAvailable(_cycle.Pickup.CellIndex, _cycle.Pickup.Contamination);
 
     private bool JobActive => _workplace is not null && _workplace && _workplace.Enabled &&
         _worker.Employed && _worker.Workplace == _workplace && !_needs.AnyNeedIsInCriticalState() && !_mortal.Dead && !_mortal.ShouldDie;
@@ -336,7 +315,7 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
     private bool AtAsh()
     {
         var actual = Transform.position;
-        return _navigation.InStoppingProximity(actual, _target) && _field.SafePosition(actual) && _field.SafePosition(_target);
+        return _navigation.InStoppingProximity(actual, _pickupPosition) && _field.SafePosition(actual) && _field.SafePosition(_pickupPosition);
     }
     private ExecutorStatus CancelBeforeReceipt()
     {
@@ -381,31 +360,5 @@ public sealed class AshHarvestExecutor : BaseComponent, IExecutor, IAwakableComp
         }
         _ownedWalk.Dispose();
         _resources.Unregister(this);
-    }
-    public void Save(IEntitySaver saver)
-    {
-        _resources.ThrowIfSaveUnsafe();
-        _cargo.Validate();
-        var state = saver.GetComponent(Key);
-        state.Set(PhaseKey, (int)Phase); state.Set(HoursKey, _cycle.Hours);
-        if (_workplace is not null && _workplace) state.Set(WorkplaceKey, _workplace, _references.Of<Workplace>());
-        if (_cycle.Contamination != 0) state.Set(GradeKey, (int)_cycle.Contamination);
-        state.Set(CellKey, _cell); state.Set(TargetKey, _target);
-    }
-    public void Load(IEntityLoader loader)
-    {
-        var state = loader.GetComponent(Key);
-        _cycle.Restore(state.Get(PhaseKey), state.Get(HoursKey));
-        if (state.Has(WorkplaceKey)) state.GetObsoletable(WorkplaceKey, _references.Of<Workplace>(), out _workplace);
-        _cycle.SelectGrade(state.Has(GradeKey) ? state.Get(GradeKey) : 0);
-        _cell = state.Get(CellKey); _target = state.Get(TargetKey);
-        _waitingForObservation = false;
-        _restored = Phase != AshHarvestPhase.Idle;
-        if (_cycle.HasCargo)
-        {
-            _cargo.BeginLoad();
-            _recovery.ObserveLoad(this);
-        }
-        // Movement waits for the first owned tick.
     }
 }

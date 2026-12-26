@@ -11,7 +11,7 @@ internal sealed class AshHarvestCargo
 {
     private readonly AshHarvestCycle _cycle;
     internal GoodAmount Unit => AshHarvestGoods.Unit(
-        _cycle.Contamination == 0 ? WildfireAshQuality.Fertile : WildfireAshQuality.Tainted);
+        _cycle.Pickup.Contamination == 0 ? WildfireAshQuality.Fertile : WildfireAshQuality.Tainted);
     private readonly GoodCarrier _carrier;
     private readonly GoodReserver _reserver;
     private readonly NativeResourceCoordinator _resources;

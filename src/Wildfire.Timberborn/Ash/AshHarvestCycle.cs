@@ -1,19 +1,33 @@
+using Wildfire.Core;
+
 namespace Wildfire.Timberborn.Ash;
 
 public enum AshHarvestPhase { Idle, Approaching, Harvesting, ReadyToCollect, Returning, HoldingForDeposit }
 
-/// <summary>Work progress only. Native GoodCarrier and GoodReserver remain the sole cargo/capacity owners.</summary>
+/// <summary>Pickup and work progress. Native GoodCarrier and GoodReserver remain the sole cargo/capacity owners.</summary>
 public sealed class AshHarvestCycle
 {
     public AshHarvestPhase Phase { get; private set; }
     public float Hours { get; private set; }
-    // The saved job owns the grade. A later flag priority cannot change its cargo.
-    internal byte Contamination { get; private set; }
-    internal void SelectGrade(int band)
+
+    // The survey, native cargo and simulator must agree even if the flag
+    // changes priority or the deposit changes grade during the walk.
+    internal FireSimAshCollectionInput Pickup { get; private set; }
+
+    internal void SelectDeposit(int cell, int band)
     {
         if ((uint)band > 7) throw new InvalidOperationException("Invalid ash contamination band.");
-        Contamination = (byte)band;
+        Pickup = new(cell, 1, (byte)band);
     }
+
+    internal void RequireReceipt(FireSimAshCollectionReceipt receipt)
+    {
+        if (Phase != AshHarvestPhase.ReadyToCollect || Pickup.Requested != 1 ||
+            receipt.CellIndex != Pickup.CellIndex || receipt.RequiredContamination != Pickup.Contamination ||
+            receipt.Requested != Pickup.Requested || receipt.Collected > Pickup.Requested)
+            throw new InvalidOperationException("Unexpected ash receipt identity.");
+    }
+
     public bool HasCargo => Phase is AshHarvestPhase.Returning or AshHarvestPhase.HoldingForDeposit;
     public void Begin() => Set(AshHarvestPhase.Approaching);
     public void Arrived(bool physicallyPresent)

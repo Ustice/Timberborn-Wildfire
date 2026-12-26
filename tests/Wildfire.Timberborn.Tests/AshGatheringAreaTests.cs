@@ -254,22 +254,24 @@ public sealed class AshGatheringAreaTests
         var trips = new AshTripSurvey();
         var unit = new NearbyAsh(9, 2, 1, 0);
         var walking = new AshHarvestCycle();
+        walking.SelectDeposit(unit.Index, unit.Contamination);
         walking.Begin();
-        trips.Include(unit.Index, walking);
+        trips.Include(walking);
         Assert.True(trips.Covered(unit));
         Assert.False(trips.Covered(unit with { Index = 10 }));
         Assert.False(trips.Covered(unit with { Contamination = 2 }));
         Assert.False(trips.Covered(unit with { Strength = 2 }));
         var waiting = new AshHarvestCycle();
+        waiting.SelectDeposit(unit.Index, unit.Contamination);
         waiting.Restore((int)AshHarvestPhase.ReadyToCollect, 0);
-        trips.Include(unit.Index, waiting);
+        trips.Include(waiting);
         Assert.True(trips.Covered(unit with { Strength = 2 }));
 
         waiting.Received(1);
         walking.Finish();
         trips.Clear();
-        trips.Include(unit.Index, waiting);
-        trips.Include(unit.Index, walking);
+        trips.Include(waiting);
+        trips.Include(walking);
         Assert.False(trips.Covered(unit));
     }
 }

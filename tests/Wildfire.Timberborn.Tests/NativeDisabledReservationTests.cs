@@ -306,7 +306,7 @@ internal sealed class NativeReservationFixture : IDisposable
         var carrying = _native.LoadNative("Timberborn.Carrying");
         carrier = Make(carrying.GetType("Timberborn.Carrying.GoodCarrier")!);
         cycle = Activator.CreateInstance(_mod.GetType("Wildfire.Timberborn.Ash.AshHarvestCycle")!)!;
-        Call(cycle, "SelectGrade", contamination);
+        Call(cycle, "SelectDeposit", 0, contamination);
         return Activator.CreateInstance(_mod.GetType("Wildfire.Timberborn.Ash.AshHarvestCargo")!, Flags, null,
             new[] { carrier, Reserver, Resources, cycle }, null)!;
     }

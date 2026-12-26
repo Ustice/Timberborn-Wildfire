@@ -259,7 +259,7 @@ internal static class AshFlagBench
         reserver.UnreserveStock();
         stock.TakeExisting(FertilizerSatchelStock.Unit);
 
-        cycle.SelectGrade(4);
+        cycle.SelectDeposit(bed, 4);
         Require(cargo.TryReserve(store, cycle.Begin) && Refresh().Contains("Reserved 1"), "Missing cleanup trip");
         cycle.Arrived(true);
         cycle.Advance(.1f);
@@ -279,7 +279,7 @@ internal static class AshFlagBench
         cargo.Receive(0);
         Require(!Refresh().Contains("Reserved") && store.IsEmpty && !hands.IsCarrying, "Phantom cleanup receipt");
 
-        cycle.SelectGrade(0);
+        cycle.SelectDeposit(loose, 0);
         board.Air[bed] = 0;
         board.Air[loose] = (clean with { Ash = 1 }).Pack();
         ash.SyncFromTransportFields(5, board.Air);

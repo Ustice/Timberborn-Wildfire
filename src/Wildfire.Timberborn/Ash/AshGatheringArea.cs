@@ -181,11 +181,11 @@ internal sealed class AshTripSurvey
 
     internal void Clear() => _incoming.Clear();
 
-    internal void Include(int cell, AshHarvestCycle trip)
+    internal void Include(AshHarvestCycle trip)
     {
         if (trip.Phase is not (AshHarvestPhase.Approaching or AshHarvestPhase.Harvesting or AshHarvestPhase.ReadyToCollect))
             return;
-        var key = (cell, trip.Contamination);
+        var key = (trip.Pickup.CellIndex, trip.Pickup.Contamination);
         _incoming.TryGetValue(key, out int count);
         _incoming[key] = count + 1;
     }
