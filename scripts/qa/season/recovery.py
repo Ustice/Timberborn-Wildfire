@@ -72,6 +72,13 @@ def check_return(log, subject, frames):
     return destination, after
 
 
+def at_block(resident, block):
+    # World Y is elevation. Native block coordinates use Z for elevation.
+    position = resident["Character"]["Position"]
+    tile = block["BlockObject"]["Coordinates"]
+    return tuple(math.floor(position[k]) for k in "XZY") == tuple(tile[k] for k in "XYZ")
+
+
 def treatment_bed(entities, subject):
     resident = entities[subject]["Components"]
     manager = resident["BehaviorManager"]
@@ -79,11 +86,7 @@ def treatment_bed(entities, subject):
     bed = entities.get(owner, {})
     require(bed.get("Template") == "MedicalBed.IronTeeth" and behavior == "AttractionNeedBehavior"
             and manager.get("RunningExecutorId") == "ApplyEffectExecutor", "Expected native bed treatment")
-    tile = bed["Components"]["BlockObject"]["Coordinates"]
-    position = resident["Character"]["Position"]
-    # World Y is elevation. Native block coordinates use Z for elevation.
-    require(tuple(math.floor(position[axis]) for axis in "XZY") == tuple(tile[axis] for axis in "XYZ"),
-            "Resident is away from the bed")
+    require(at_block(resident, bed["Components"]), "Resident is away from the bed")
     return owner
 
 

@@ -1669,6 +1669,29 @@ Run `python3 -B scripts/qa/season/ash_loss.py TRIAL_FOLDER CARRYING_SAVE`
 to recheck the six checkpoints, both workers, field ash and fire clock
 offline. See the [Mac .271 result](../../../docs/qa/native-injury-managed-proof.md#two-injured-gatherers-at-one-flag).
 
+### Remove the injured gatherer's flag
+
+Reuse the same cleanup archive and packaged observer setup. Substitute
+the trial ID printed at each launch into the next command.
+
+```sh
+bun scripts/qa/season/ash-loss.ts CLEANUP_ID injury-remove
+bun scripts/qa/season/ash-loss.ts REMOVAL_ID injury-reload
+bun scripts/qa/season/ash-loss.ts RELOAD_ID injury-delivery
+```
+
+The first run applies one Injury, removes the flag while paused and
+follows the unit to the carrier's tile. The second opens the paused
+`deleted` save. It checks the pile at `after`, then the district worker's
+pickup and the original patient's medical bed at `treatment`. Only the
+first run applies an effect. The third loads `treatment` and waits for
+the district worker to empty their hands. The [haul audit](ash_haul.py)
+checks the pile, both reservations and the booked district output.
+
+Recheck a run with `python3 -B scripts/qa/season/ash_loss.py TRIAL_FOLDER INPUT_SAVE`.
+Use the parent trial's `carrying.timber`, `deleted.timber` or
+`treatment.timber`, respectively.
+
 ### Demolish a flag before the gatherer returns
 
 Use the extracted Mac package and pin its compute bundle as for the

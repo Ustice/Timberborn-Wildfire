@@ -6,9 +6,12 @@ import { watchRecovery } from "./recovery";
 
 const [parent, mode, ...extra] = Bun.argv.slice(2);
 const warehouse = ["redirect", "blocked", "withdraw", "smoke"];
-const initial = ["remove", "keep", "injury", ...warehouse];
+const cleanupTrials = ["injury", "injury-remove", ...warehouse];
+const initial = ["remove", "keep", ...cleanupTrials];
 const continuations = new Map([
   ["immediate", { from: ["remove"], file: "deleted" }],
+  ["injury-reload", { from: ["injury-remove"], file: "deleted" }],
+  ["injury-delivery", { from: ["injury-reload"], file: "treatment" }],
   ["reload", { from: ["remove"], file: "after" }],
   ["resume", { from: ["withdraw"], file: "withdrawn" }],
   ["pile", { from: ["remove", "reload", "immediate", "blocked", "withdraw", "resume"], file: "after" }],
@@ -26,6 +29,6 @@ const seal = checksum(source);
 const fertile = "a6383e95a0f8d9a1bb5e3de1b873b8a7d5726548fbd0dedf03a1db99ac665f9b";
 const cleanup = "def773d90512fb8cf9bdd903e67da427cb49d28e83b552c3ada633b12199a6d8";
 if (!restart && seal !== fertile && seal !== cleanup) throw new Error("Unknown carrying save");
-if ((warehouse.includes(mode) || mode === "injury") && seal !== cleanup)
+if (cleanupTrials.includes(mode) && seal !== cleanup)
   throw new Error("Use the cleanup save with the contaminated load and 106 kohlrabis");
 await watchRecovery(previous, source, seal, "ash-loss", mode, 219, "ash_loss.py");

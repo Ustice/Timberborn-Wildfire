@@ -1,7 +1,7 @@
 import unittest
 from copy import deepcopy
 
-from ash_injury import check_interruption, check_released
+from ash_injury import check_interruption, check_released, check_set_down, check_stranded
 from ash_loss import AshTrip
 
 
@@ -83,6 +83,26 @@ class AshInjuryTests(unittest.TestCase):
                        {"GoodCarrier": {"CarriedGood": {"Type": "Uncountable"}}}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 check_interruption(self.before, {**self.after, **change})
+
+    def test_demolition_and_reload_keep_the_injured_carrier_in_place(self):
+        patient = {**self.after, "Character": {"Position": {"X": 64.5, "Y": 16, "Z": 56.35}}}
+        stranded = deepcopy(patient)
+        del stranded["GoodReserver"]
+        check_stranded(patient, stranded)
+        for change in ({"Worker": self.before["Worker"]},
+                       {"NeedManager": {"Needs": [{"Name": "Injury", "Points": -.125}]}},
+                       {"Character": {"Position": {"X": 64.5, "Y": 16, "Z": 56.5}}}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check_stranded(patient, {**stranded, **change})
+
+    def test_recovered_ash_belongs_on_the_carrier_tile_including_elevation(self):
+        patient = {"Character": {"Position": {"X": 64.5, "Y": 16, "Z": 56.35}}}
+        tile = {"X": 64, "Y": 56, "Z": 16}
+        check_set_down(patient, {"BlockObject": {"Coordinates": tile}})
+        for axis in tile:
+            wrong = {**tile, axis: tile[axis] + 1}
+            with self.subTest(axis=axis), self.assertRaisesRegex(ValueError, "set down"):
+                check_set_down(patient, {"BlockObject": {"Coordinates": wrong}})
 
     def test_later_drinking_claim_does_not_hide_an_unreleased_ash_slot(self):
         del self.after["Wildfire.AshHarvestExecutor"]

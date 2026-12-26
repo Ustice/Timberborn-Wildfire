@@ -4,9 +4,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+import ash_injury
 from ash import same_ash
 from ash_balance import has_ash_claim, stock
-from ash_injury import check_injuries
 from check import Reading, check_archive, check_player, digest, require
 from deck import at, world
 
@@ -57,7 +57,7 @@ def check_opening(before, restored, mode):
     # A same-frame demolition save can still name the vanished flag.
     # Native reference loading drops just that obsolete identity.
     loaded_job = job.copy()
-    if mode == "immediate" and "Workplace" in job:
+    if mode in ("immediate", "injury-reload") and "Workplace" in job:
         require(job["Workplace"] not in before, "Destination still exists")
         del loaded_job["Workplace"]
     require(loaded_job == restored[worker]["Components"]["Wildfire.AshHarvestExecutor"], "Changed harvest state")
@@ -68,7 +68,7 @@ def check_opening(before, restored, mode):
         trip.check_warehouse(before, store["Id"], "Kohlrabi")
         trip.check(restored, None)
     else:
-        inventory = None if mode in ("immediate", "reload") else job["Workplace"] + ":Wildfire.FertileAshOutput"
+        inventory = None if mode in ("immediate", "injury-reload", "reload") else job["Workplace"] + ":Wildfire.FertileAshOutput"
         trip.check(before, inventory)
         trip.check(restored, inventory)
     return trip
@@ -94,7 +94,14 @@ def audit(folder, source):
     opening = folder/"opening.timber"
     restored = world(opening)[1]
     start = Reading(source, 128)
-    require(same_ash(start, Reading(opening, 128)) and stock(before) == stock(restored), "Reload changed ash")
+    loaded = Reading(opening, 128)
+    require(same_ash(start, loaded) and stock(before) == stock(restored), "Reload changed ash")
+    if mode.startswith("injury"):
+        require((loaded.tick, loaded.time) == (start.tick, start.time), "Injury replay advanced on load")
+    if mode == "injury-delivery":
+        ash_injury.check_delivery(folder, before, restored, start)
+        print("Injured gatherer in treatment, one ContaminatedAsh delivered by the district worker")
+        return
     if mode == "pile":
         (_, template, component, good, units), = stock(restored)
         require((template, component, units) == ("RecoveredGoodStack", "Inventory:GoodStack", 1),
@@ -112,7 +119,7 @@ def audit(folder, source):
             not has_ash_claim(settled), "Unfinished work or changed field")
     (target, template, kind, good, amount), = stock(final)
     require((good, amount) == (expected, 1), "Wrong ash deposit")
-    if mode in ("remove", "redirect", "blocked", "withdraw", "smoke"):
+    if mode in ("remove", "injury-remove", "redirect", "blocked", "withdraw", "smoke"):
         flag = at(before, "GathererFlag.IronTeeth", 59, 65, 16)
         deleted = folder/"deleted.timber"
         rows = world(deleted)[1]
@@ -121,6 +128,9 @@ def audit(folder, source):
         require(flag["Id"] not in rows and flag["Id"] not in final, "Flag still present")
         require((snap.tick, snap.time) == (start.tick, start.time) and same_ash(start, snap) and
                 stock(rows) == stock(before), "Destruction changed time or ash")
+        if mode == "injury-remove":
+            patient = ash_injury.check_before_demolition(folder, trip, restored, start)
+            ash_injury.check_stranded(patient, rows[worker]["Components"])
     if mode in ("blocked", "redirect", "withdraw", "smoke"):
         store = at(before, "MediumWarehouse.IronTeeth", 61, 69, 16)
         previous = store["Components"]
@@ -133,7 +143,7 @@ def audit(folder, source):
         if mode == "withdraw":
             check_withdrawal(folder, start, before, store["Id"], trip, log)
     if mode == "injury":
-        check_injuries(folder, trip, restored, final, start, end.tick)
+        ash_injury.check_injuries(folder, trip, restored, final, start, end.tick)
     if mode in ("keep", "injury"):
         flag = at(before, "GathererFlag.IronTeeth", 59, 65, 16)
         require(target == flag["Id"] and kind == "Inventory:Wildfire.FertileAshOutput", "Missed ordinary delivery")
@@ -152,8 +162,17 @@ def audit(folder, source):
         require(target == store["Id"] and kind == "Inventory:Stockpile", "Missed alternative storage")
     else:
         require(template == "RecoveredGoodStack" and kind == "Inventory:GoodStack", "Missing pile")
-        if mode in ("reload", "immediate"):
+        if mode in ("reload", "immediate", "injury-reload"):
             require("Emptying hands due to failed reservation." in log, "Expected a stranded native carrier")
+    if mode in ("injury-remove", "injury-reload"):
+        opened = restored[worker]["Components"]
+        ash_injury.check_released(settled)
+        ash_injury.check_set_down(opened, final[target]["Components"])
+        last = end.tick
+        if mode == "injury-reload":
+            ash_injury.check_stranded(before[worker]["Components"], opened)
+            last = ash_injury.check_treatment(folder, worker, final, start, end.tick)
+        ash_injury.check_fire_steps(folder, start.tick, last)
     print(mode, "verified. One", good, "at", template, "and no change to field ash.")
 
 

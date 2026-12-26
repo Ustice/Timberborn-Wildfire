@@ -20,6 +20,8 @@ public sealed partial class AshWatch
     private string test;
     private Inventory alternative;
     private bool withdrawn;
+    private bool awaitingTreatment;
+    private GoodCarrier districtHauler;
     private AshInjuryWatch injury;
 
     public void ObserveDestination(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
@@ -33,23 +35,27 @@ public sealed partial class AshWatch
                 quit();
                 return;
             }
-            returning = entities.Entities.Select(e => e.GetComponent<AshHarvestExecutor>())
-                .Single(w => w && w.Phase != AshHarvestPhase.Idle);
-            ReportCargo();
-            if (!returning.GetComponent<GoodCarrier>().IsCarrying)
-                throw new InvalidDataException("Missing ash before first work tick");
-            checkpoint("opening");
-            if (test == "injury") injury = AshInjuryWatch.Start(returning, checkpoint);
-            if (test is "remove" or "redirect" or "blocked" or "withdraw" or "smoke")
-            {
-                RemoveFlag();
-                checkpoint("deleted");
-            }
+            OpenDestination(checkpoint);
             until = Time.unscaledTime + 45;
             speed.ChangeSpeed(1);
             return;
         }
         if (Time.unscaledTime > until) throw new InvalidDataException("Destination test stalled");
+        // Recovery uses ordinary district hauling. Its duration varies with the route.
+        if (test == "injury-delivery")
+        {
+            if (districtHauler.IsCarrying) return;
+            checkpoint("after");
+            quit();
+            return;
+        }
+        if (awaitingTreatment)
+        {
+            if (revision < 14) return;
+            checkpoint("treatment");
+            quit();
+            return;
+        }
         if (injury != null)
         {
             if (injury.WaitForRelease(speed)) return;
@@ -67,7 +73,40 @@ public sealed partial class AshWatch
             return;
         ReportCargo();
         checkpoint("after");
+        if (test == "injury-reload")
+        {
+            awaitingTreatment = true;
+            speed.ChangeSpeed(1);
+            return;
+        }
         quit();
+    }
+
+    private void OpenDestination(Action<string> checkpoint)
+    {
+        if (test == "injury-delivery")
+        {
+            districtHauler = entities.Entities.Select(e => e.GetComponent<GoodCarrier>())
+                .Single(c => c && c.IsCarrying && c.CarriedGood.GoodAmount.GoodId == "ContaminatedAsh");
+            checkpoint("opening");
+            return;
+        }
+        returning = entities.Entities.Select(e => e.GetComponent<AshHarvestExecutor>())
+            .Single(w => w && w.Phase != AshHarvestPhase.Idle);
+        ReportCargo();
+        if (!returning.GetComponent<GoodCarrier>().IsCarrying)
+            throw new InvalidDataException("Missing ash before first work tick");
+        checkpoint("opening");
+        if (test is "injury" or "injury-remove")
+        {
+            var watch = AshInjuryWatch.Start(returning, checkpoint);
+            if (test == "injury") injury = watch;
+        }
+        if (test is "remove" or "injury-remove" or "redirect" or "blocked" or "withdraw" or "smoke")
+        {
+            RemoveFlag();
+            checkpoint("deleted");
+        }
     }
 
     private void RemoveFlag()
@@ -78,7 +117,7 @@ public sealed partial class AshWatch
             || inventory.GetComponent<FertileAshOutput>().Inventory != inventory
             || reservation.GoodAmount.GoodId is not ("FertileAsh" or "ContaminatedAsh") || reservation.GoodAmount.Amount != 1)
             throw new InvalidDataException("Wrong reserved flag");
-        if (test != "remove") OpenWarehouse(reservation.GoodAmount.GoodId);
+        if (test is not ("remove" or "injury-remove")) OpenWarehouse(reservation.GoodAmount.GoodId);
         service.Delete(inventory.GetComponent<BlockObject>());
     }
 

@@ -109,11 +109,23 @@ A private observer also reloaded the step 1000 save immediately after the second
 
 This establishes one interrupted delivery and one cancellation with usable storage. The trial did not measure a fire dose, prove recovery of the first patient or test a blocked return while injured.
 
+### Injury followed by demolition
+
+On Mac .272 the [destination replay](../../scripts/qa/season/README.md#remove-the-injured-gatherers-flag) used that same loaded gatherer. At step 998, while paused, the observer applied a single −0.25 Injury and then removed the flag without opening another warehouse. Employment ended on Injury. Capacity was released only when the flag disappeared. The worker kept one contaminated ash, the return job and the original position through both callbacks.
+
+At 1003 the worker had put the unit down as a native recovered pile at the original tile, (64, 56, 16). The same thing happened on reload from the paused demolition save. Both runs had the same pile location, worker position and walk toward the same medical bed. The worker's Injury points differed slightly (−0.249089 and −0.248958 respectively). Ownership matched despite the small timing difference.
+
+A district worker had already booked the pile and one slot at the district center. At 1012 the patient was physically at the bed with its effect running. The district worker carried one available unit. The loose pile and its stock claim had gone, and the original output slot remained booked.
+
+Reloading the step 1012 save preserved the patient's Injury points and bed, the hauler's position, the available unit and the fixed destination claim. Five more fire steps left the hauler on the return path in the first trial. A repeat waited for empty hands. At 1020 the center's booked output held exactly one contaminated ash. The hauler had no ash claim. The patient was still receiving treatment in the same bed, with Injury points improving from −0.246198 to −0.239974. Ground ash strength and grade stayed unchanged at the checkpoints.
+
+The gatherer had no direct delivery destination. The district could still collect a recovered pile. The trial covers that handoff, including two reloads. A blocked pile site, injury to the district hauler and the patient's eventual discharge remain separate cases.
+
 ## Remaining controller coverage
 
 Extend the development-only observer on a fresh disposable copy for each case. It should select one stable native EntityId and execute exactly one public NeedManager InstantEffect, with no tick-driven damage. Record pre/post points, need enabled/critical flags, current behavior/executor, worker/workplace IDs, carried good/count, raw stock/capacity reservations and source/destination inventory totals.
 
-The approach and spray-site trials start with water already in the tank. The refill trial starts with an empty tank. Next, interrupt a Warden who is already walking back. For ash, test an injured carrier without a viable destination. Separately, test a native hauler before emergency admission, during escape and in Holding. Inspect immediately after the synchronous call and after the next ordinary behavior tick. Require actual safe-route/arrival receipts, not canceled-walk completion. Save/reload healthy cases in each owned phase and verify points are restored once with native reservation/cargo ownership intact. Test partial failures only in a disposable run whose save is explicitly blocked after the injected failure; inject one temporary throwing subscriber, capture the changed points/job state, and do not retry the dose or overwrite the baseline save.
+The approach and spray-site trials start with water already in the tank. The refill trial starts with an empty tank. Next, interrupt a Warden who is already walking back. For ash, reuse the district worker’s loaded trip from the treatment save. Test a native hauler before emergency admission, during escape and in Holding. Inspect immediately after the synchronous call and after the next ordinary behavior tick. Require actual safe-route/arrival receipts, not canceled-walk completion. Save/reload healthy cases in each owned phase and verify points are restored once with native reservation/cargo ownership intact. Test partial failures only in a disposable run whose save is explicitly blocked after the injected failure; inject one temporary throwing subscriber, capture the changed points/job state, and do not retry the dose or overwrite the baseline save.
 
 An empty-handed idle/wander evacuation is separate movement coverage. General injury integration alone does not demonstrate avoidance. Native injury visuals, medical-bed behavior, player control, death and deletion must be observed in the game before release claims.
 

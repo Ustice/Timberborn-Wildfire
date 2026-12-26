@@ -1,9 +1,11 @@
-"""Follow overlapping reservations when a gatherer loses the flag job with ash in hand."""
+"""Follow ash, flag slots and treatment when Injury ends a gathering job."""
 from ash import same_ash
 from ash_balance import has_ash_claim, stock
+from ash_haul import check_pickup, check_return
 from check import Reading, player_steps, require
 from deck import world
 from idle_fire import injury
+from recovery import at_block, treatment_bed
 
 
 def check_patient(person):
@@ -69,5 +71,64 @@ def check_injuries(folder, trip, opening, final, start, end_tick):
         check_released(final[worker]["Components"])
 
     require(start.tick == first <= overlap == second <= release <= end_tick, "Unexpected interruption timing")
-    require([t for _, t in player_steps(folder) if t <= end_tick] == list(range(first + 1, end_tick + 1)),
-            "Missing fire steps during delivery")
+    check_fire_steps(folder, first, end_tick)
+
+
+def check_before_demolition(folder, trip, opening, start):
+    original = opening[trip.worker]["Components"]
+    path = folder / "injured.timber"
+    injured = world(path)[1]
+    reading = Reading(path, 128)
+    trip.check(injured, original["GoodReserver"]["CapacityReservation"]["Inventory"])
+    check_interruption(original, injured[trip.worker]["Components"])
+    require((reading.tick, reading.time) == (start.tick, start.time) and
+            stock(injured) == stock(opening) and same_ash(start, reading),
+            "Injury advanced the fire or changed ash before demolition")
+    patient = injured[trip.worker]["Components"]
+    require(patient["Character"]["Position"] == original["Character"]["Position"], "Injury moved the gatherer")
+    return patient
+
+
+def check_stranded(before, after):
+    for patient in (before, after):
+        check_patient(patient)
+        require(injury(patient) == -.25, "Lost the injury before the first tick")
+    require(before["Character"]["Position"] == after["Character"]["Position"],
+            "Stranded gatherer moved while paused")
+
+
+def check_set_down(patient, pile):
+    require(at_block(patient, pile), "Ash was not set down at the stranded gatherer")
+
+
+def check_treatment(folder, worker, final, start, end_tick):
+    path = folder / "treatment.timber"
+    treated = world(path)[1]
+    reading = Reading(path, 128)
+    require(reading.tick > end_tick and same_ash(start, reading), "Field ash changed on the way to treatment")
+    check_released(treated[worker]["Components"])
+    treatment_bed(treated, worker)
+    check_pickup(final, treated)
+    return reading.tick
+
+
+def check_fire_steps(folder, first, last):
+    require(last > first and [t for _, t in player_steps(folder) if t <= last] == list(range(first + 1, last + 1)),
+            "Missing fire steps during recovery")
+
+
+def check_delivery(folder, before, opening, start):
+    file = folder / "after.timber"
+    final = world(file)[1]
+    end = Reading(file, 128)
+    require(same_ash(start, end), "Delivery changed field ash")
+    check_fire_steps(folder, start.tick, end.tick)
+    patient, = [k for k, row in before.items() if row["Template"] == "BeaverAdult" and injury(row["Components"]) < 0]
+    bed = treatment_bed(before, patient)
+    for rows in (opening, final):
+        check_released(rows[patient]["Components"])
+        require(treatment_bed(rows, patient) == bed, "Lost the original bed")
+    points = injury(before[patient]["Components"])
+    require(injury(opening[patient]["Components"]) == points < injury(final[patient]["Components"]),
+            "Expected continuous recovery through delivery")
+    check_return(before, opening, final)
