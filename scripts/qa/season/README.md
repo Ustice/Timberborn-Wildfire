@@ -1660,7 +1660,11 @@ cleanup archive with carrying save hash `def773d90512`.
 The [observer](AshInjuryWatch.cs) applies one native Injury to the loaded
 worker and saves `injured`. Once a replacement books the same output,
 `overlap` captures both claims. The observer injures the replacement
-once before pickup and saves `interrupted` before resuming. At `released`
+once before pickup and saves `interrupted` before resuming. In both
+saves the replacement must own the approach to the original deposit.
+The audit checks the cell, walk target and exact contamination grade.
+Two different deposits can produce identical output reservations.
+At `released`
 the original carrier must still own the slot and the unit. At `after`
 the flag must have exactly one unit and neither patient may own ash.
 Other workers may already have started new trips.

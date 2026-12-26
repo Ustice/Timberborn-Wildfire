@@ -25,6 +25,26 @@ class AshTripTests(unittest.TestCase):
             "store": {"Components": {"SingleGoodAllower": {"AllowedGood": "Kohlrabi"}}},
         }
 
+    def test_replacement_approaches_the_same_deposit_with_its_own_walk(self):
+        replacement = deepcopy(self.worker)
+        del replacement["GoodCarrier"]
+        replacement["Wildfire.AshHarvestExecutor"].update(Phase=1, Hours=.25)
+        replacement["BehaviorManager"]["RunningBehavior"] = "other:AshHarvestBehavior"
+        self.trip.check_assignment("other", replacement, phase=1)
+
+        for component, change in (
+            ("Wildfire.AshHarvestExecutor", {"Cell": 16}),
+            ("Wildfire.AshHarvestExecutor", {"Target": {"X": 2.5, "Y": 2, "Z": 3.5}}),
+            ("Wildfire.AshHarvestExecutor", {"AshContamination": 4}),
+            ("Wildfire.AshHarvestExecutor", {"Phase": 4}),
+            ("BehaviorManager", {"RunningBehavior": "worker:AshHarvestBehavior"}),
+            ("BehaviorManager", {"ReturnToBehavior": True}),
+        ):
+            other = deepcopy(replacement)
+            other[component].update(change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.trip.check_assignment("other", other, phase=1)
+
     def test_filter_withdrawal_keeps_slot_until_reload(self):
         job = self.worker["Wildfire.AshHarvestExecutor"]
         del job["Workplace"]

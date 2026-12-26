@@ -20,17 +20,21 @@ class AshTrip:
     def good(self):
         return "ContaminatedAsh" if self.source_job.get("AshContamination", 0) else "FertileAsh"
 
-    def check(self, rows, inventory):
-        components = rows[self.worker]["Components"]
+    def check_assignment(self, worker, components, phase):
         manager = components.get("BehaviorManager", {})
-        require(manager.get("RunningBehavior") == self.worker + ":AshHarvestBehavior" and
+        require(manager.get("RunningBehavior") == worker + ":AshHarvestBehavior" and
                 manager.get("RunningExecutorId") == "AshHarvestExecutor" and
-                manager.get("ReturnToBehavior") is False, "Gatherer lost control of the return walk")
+                manager.get("ReturnToBehavior") is False, "Gatherer lost control of the ash trip")
         # The walk timer advances and a demolished workplace reference can disappear.
         job = components.get("Wildfire.AshHarvestExecutor", {})
-        require(all(job.get(key) == self.source_job[key] for key in ("Phase", "Cell", "Target")) and
+        require(job.get("Phase") == phase and job.get("Cell") == self.source_job["Cell"] and
+                job.get("Target") == self.source_job["Target"] and
                 job.get("AshContamination", 0) == self.source_job.get("AshContamination", 0),
                 "Changed harvest trip")
+
+    def check(self, rows, inventory):
+        components = rows[self.worker]["Components"]
+        self.check_assignment(self.worker, components, self.source_job["Phase"])
         unit = {"Good": self.good, "Amount": 1}
         cargo = components.get("GoodCarrier", {}).get("CarriedGood")
         require(cargo == {"GoodAmount": unit, "Type": "Uncountable"}, "Wrong native ash cargo")

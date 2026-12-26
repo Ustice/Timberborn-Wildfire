@@ -58,13 +58,14 @@ def check_injuries(folder, trip, opening, final, start, end_tick):
     other, = [key for key, row in both.items()
               if key != carrier and "Wildfire.AshHarvestExecutor" in row["Components"]]
     outbound = both[other]["Components"]
-    job = outbound["Wildfire.AshHarvestExecutor"]
-    require(job["Phase"] == 1 and job["Workplace"] == trip.source_job["Workplace"] and
-            job["AshContamination"] == trip.source_job["AshContamination"] and
+    trip.check_assignment(other, outbound, phase=1)
+    require(outbound["Wildfire.AshHarvestExecutor"]["Workplace"] == trip.source_job["Workplace"] and
             outbound["GoodReserver"] == slot and not outbound.get("GoodCarrier", {}).get("CarriedGood"),
             "Expected a second booking before pickup")
     interrupted, second = carrying("interrupted")
-    check_interruption(outbound, interrupted[other]["Components"])
+    replacement = interrupted[other]["Components"]
+    trip.check_assignment(other, replacement, phase=1)
+    check_interruption(outbound, replacement)
     released, release = carrying("released")
     check_released(released[other]["Components"])
     for worker in (carrier, other):
