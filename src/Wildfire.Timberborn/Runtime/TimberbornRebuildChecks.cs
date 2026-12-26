@@ -17,6 +17,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         partial void CountRebuildPair(BindingMatch match);
         partial void CountAlignedBody(bool retained);
+        partial void VerifyFallbackOwner(BodyCheck prior, EntityComponent entity);
 
         // After a late mismatch, accept the workers' checks only if the
         // complete native list and the Guid registry still match this walk.
@@ -71,12 +72,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             if (_rebuildBindings is null || _rebuildBindings.Accepted(slot) == BindingMatch.None)
                 return prior.Identity.StillBound(entity);
-#if WILDFIRE_VERIFY_PROJECTION
-            if (!prior.Identity.StillBound(entity) ||
-                !ReferenceEquals(_provider._entities.GetEntity(prior.Identity.Id), entity))
-                throw new InvalidOperationException("Checked owner changed before native fallback.");
-            VerifiedFallbacks++;
-#endif
+            VerifyFallbackOwner(prior, entity);
             return true;
         }
 

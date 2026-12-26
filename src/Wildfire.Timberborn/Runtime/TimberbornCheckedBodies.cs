@@ -37,6 +37,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // Only diagnostic builds supply these observers.
         partial void CountConfirmedName(BindingMatch match);
         partial void CountPlantPair();
+        partial void VerifyParallelBinding(BodyCheck check, BindingMatch match);
+        partial void VerifyPlantName(BodyCheck check);
 
         internal string? ConfirmName(BlockIdentity identity, string? name)
         {
@@ -55,15 +57,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             // Both refresh and rebuild must visit every subscription in this trial.
             return false;
 #else
-#if WILDFIRE_VERIFY_PROJECTION
-            if (match == BindingMatch.Simple)
-            {
-                if (!_provider.MatchesLiveBody(check))
-                    throw new InvalidOperationException("Parallel simple body differs from the complete native reading.");
-            }
-            else if (match != BindingMatch.None && !MatchesSerially(check))
-                throw new InvalidOperationException("Parallel plant comparison differs from the complete native reading.");
-#endif
+            VerifyParallelBinding(check, match);
             if (match == BindingMatch.None && !MatchesSerially(check)) return false;
             CountConfirmedName(match);
             return true;
@@ -78,10 +72,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (!_provider.MatchesBody(check.Entity, check.Block, check.Facts, check.Facts.Body.SpecId) ||
                 !template.Matches(plant))
                 return false;
-#if WILDFIRE_VERIFY_PROJECTION
-            if (!identity.Matches(_provider._entities, out var name) || name != check.Facts.Body.SpecId)
-                throw new InvalidOperationException("Matched plant differs from independent native admission.");
-#endif
+            VerifyPlantName(check);
             return true;
         }
 

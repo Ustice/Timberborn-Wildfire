@@ -42,6 +42,35 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 #if WILDFIRE_VERIFY_PROJECTION
         internal int CheckedSimple { get; private set; }
         internal int VerifiedFallbacks { get; private set; }
+
+        // Repeat shortcuts through independent native reads. A missing worker
+        // result already requires a serial check in the production walk.
+        partial void VerifyParallelBinding(BodyCheck check, BindingMatch match)
+        {
+            if (match == BindingMatch.None) return;
+            if (match == BindingMatch.Simple)
+            {
+                if (!_provider.MatchesLiveBody(check))
+                    throw new InvalidOperationException("Parallel simple body differs from the complete native reading.");
+                return;
+            }
+            if (!MatchesSerially(check))
+                throw new InvalidOperationException("Parallel plant comparison differs from the complete native reading.");
+        }
+
+        partial void VerifyPlantName(BodyCheck check)
+        {
+            if (!check.Identity.Matches(_provider._entities, out var name) || name != check.Facts.Body.SpecId)
+                throw new InvalidOperationException("Matched plant differs from independent native admission.");
+        }
+
+        partial void VerifyFallbackOwner(BodyCheck prior, EntityComponent entity)
+        {
+            if (!prior.Identity.StillBound(entity) ||
+                !ReferenceEquals(_provider._entities.GetEntity(prior.Identity.Id), entity))
+                throw new InvalidOperationException("Checked owner changed before native fallback.");
+            VerifiedFallbacks++;
+        }
 #endif
 
         partial void CountConfirmedName(BindingMatch match)
