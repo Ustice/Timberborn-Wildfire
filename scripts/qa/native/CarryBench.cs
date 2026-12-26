@@ -165,6 +165,22 @@ internal sealed class CarryBench : IDisposable
         CheckHeld();
     }
 
+    private void CheckDemolition(Inventory alternative)
+    {
+        Pause();
+        tank.Disable();
+        Require(!reserver.HasReservedCapacity && tank, "Expected a disabled, live destination");
+        Require(!TryReplacement(_ => throw new InvalidOperationException("Stole a disabled claim"), _ => true),
+            "Replaced a disabled destination");
+
+        UnityEngine.Object.DestroyImmediate(depot);
+        Require(!tank && ReferenceEquals(reserver.CapacityReservation.Inventory, tank), "Missing destroyed reference");
+        Require(TryReplacement(_ => alternative, _ => true), "Destroyed destination blocked recovery");
+        Require(ReferenceEquals(reserver.CapacityReservation.Inventory, alternative) &&
+            alternative.ReservedCapacity("Water") == 1 && alternative.IsEmpty && hands.IsCarrying,
+            "Replacement changed cargo or reserved the wrong amount");
+    }
+
     private void CheckFault()
     {
         try
@@ -206,6 +222,9 @@ internal sealed class CarryBench : IDisposable
                 missing.tank.IsEmpty && missing.tank.ReservedCapacity("Water") == 0, "Missing depot rebound to an unrelated inventory");
             missing.ReserveReplacement();
             missing.Save(alternative);
+            using var removed = new CarryBench(Guid.NewGuid(), Guid.NewGuid(), admissions: true);
+            using var spare = new CarryBench(Guid.NewGuid(), Guid.NewGuid());
+            removed.CheckDemolition(spare.tank);
             using var fault = new CarryBench(carrier.Id, Guid.NewGuid());
             fault.Restore(carrier, null);
             fault.CheckFault();

@@ -182,8 +182,8 @@ internal sealed class CarryEmergencyWalk : IDisposable
     // native delivery selection, with a route check before reserving space.
     private void RecoverMissingCapacity()
     {
-        if (_reserver.CapacityReservation.Inventory is not null || State.Hours < _retryCapacityAt ||
-            _resources.IsIndeterminate || _enterer.IsInside) return;
+        if (State.Hours < _retryCapacityAt || _resources.IsIndeterminate || _enterer.IsInside ||
+            !CarryDeliveryReservation.CanRecover(_carrier, _reserver)) return;
         _retryCapacityAt = State.Hours + .1f;
         var citizen = _owner.GetComponent<Citizen>();
         if (!citizen.HasAssignedDistrict) return;
