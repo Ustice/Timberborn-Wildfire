@@ -12,7 +12,6 @@ public sealed class NativeWardenAccessTests
     public void AwakeUsesBuildingRoleWhenNativeCacheContainsMultipleAccessibleComponents(bool reverseAccessOrder)
     {
         using var native = new NativeManagedTestContext();
-        var baseAssembly = native.LoadNative("Timberborn.BaseComponentSystem");
         var accessibleType = native.LoadNative("Timberborn.Navigation").GetType("Timberborn.Navigation.Accessible")!;
         var buildingType = native.LoadNative("Timberborn.Buildings").GetType("Timberborn.Buildings.BuildingAccessible")!;
         var workplaceType = native.LoadNative("Timberborn.WorkSystem").GetType("Timberborn.WorkSystem.Workplace")!;
@@ -34,20 +33,8 @@ public sealed class NativeWardenAccessTests
         var initializer = Activator.CreateInstance(initializerType, true)!;
         var components = new List<object> { station, workplace, building, construction, gate };
         components.AddRange(reverseAccessOrder ? [intended, other] : [other, intended]);
-        var cacheType = baseAssembly.GetType("Timberborn.BaseComponentSystem.ComponentCache")!;
-        var cache = RuntimeHelpers.GetUninitializedObject(cacheType);
-        var mapType = baseAssembly.GetType("Timberborn.BaseComponentSystem.TypeIndexMap")!;
-        var map = Activator.CreateInstance(mapType)!;
-        var readOnlyType = native.LoadNative("Timberborn.Common").GetType("Timberborn.Common.ReadOnlyList`1")!.MakeGenericType(typeof(object));
-        var readOnly = Activator.CreateInstance(readOnlyType, Private, null, [components], null)!;
-        foreach (var type in new[] { accessibleType, buildingType, workplaceType, gateType, native.LoadNative("Timberborn.Navigation").GetType("Timberborn.Navigation.IBlockedAccessible")! })
-            mapType.GetMethod("CacheType")!.MakeGenericMethod(type).Invoke(map, [readOnly]);
-        cacheType.GetField("_components", Private)!.SetValue(cache, components);
-        cacheType.GetField("_typeIndexMap", Private)!.SetValue(cache, map);
-        cacheType.GetField("_name", Private)!.SetValue(cache, "WardenStation.IronTeeth(Clone)");
-        var baseType = baseAssembly.GetType("Timberborn.BaseComponentSystem.BaseComponent")!;
-        foreach (var component in components)
-            baseType.GetField("_componentCache", Private)!.SetValue(component, cache);
+        var blocked = native.LoadNative("Timberborn.Navigation").GetType("Timberborn.Navigation.IBlockedAccessible")!;
+        native.AttachComponents(components, blocked);
 
         initializerType.GetMethod("Initialize")!.Invoke(initializer, [building, intended]);
         initializerType.GetMethod("Initialize")!.Invoke(initializer, [construction, other]);

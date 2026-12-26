@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
 
 namespace Wildfire.Timberborn.Tests;
 
@@ -66,32 +67,57 @@ public sealed class WardenBehaviorOwnershipTests
         var sourceManager = Blank("Timberborn.BehaviorSystem", "BehaviorManager");
         Set(sourceManager, "_runningExecutor", source);
         Set(sourceManager, "_runningExecutorElapsedTime", .25f);
-        var values = new Dictionary<object, object?>();
-        object Proxy(string contract) => NativePersistenceProxy.Create(T("Timberborn.Persistence", contract), (method, args) =>
-        {
-            if (method.Name == "Set") { values[args[0]!] = args[1]; return null; }
-            if (method.Name == "Has") return values.ContainsKey(args[0]!);
-            if (method.Name == "Get") return values[args[0]!];
-            throw new NotSupportedException(method.Name);
-        });
-        var saver = NativePersistenceProxy.Create(T("Timberborn.WorldPersistence", "IEntitySaver"), (_, _) => Proxy("IObjectSaver"));
-        sourceManager.GetType().GetMethod("SaveRunningExecutor", Flags)!.Invoke(sourceManager, [saver, Proxy("IObjectSaver")]);
-        Assert.NotEmpty(values); // Actual native manager called actual WardenExecutor.Save even without a behavior.
+        var world = new NativeEntityWorld(Native);
+        var key = Activator.CreateInstance(T("Timberborn.WorldPersistence", "ComponentKey"), "BehaviorManager")!;
+        object Component(object entity) =>
+            entity.GetType().GetMethod("GetComponent", [key.GetType()])!.Invoke(entity, [key])!;
+        var saved = world.SaveAdult(saver =>
+            sourceManager.GetType().GetMethod("SaveRunningExecutor", Flags)!.Invoke(sourceManager, [saver, Component(saver)]));
+        Assert.Equal("WardenExecutor", saved["BehaviorManager"]!["RunningExecutorId"]!.GetValue<string>());
+        Assert.Equal(5, saved["Wildfire.WardenExecutor"]!["Phase"]!.GetValue<int>());
+
         var restored = Executor();
         var manager = Blank("Timberborn.BehaviorSystem", "BehaviorManager");
-        BindComponents([manager, restored], T("Timberborn.BehaviorSystem", "IExecutor"));
+        Native.AttachComponents([manager, restored], T("Timberborn.BehaviorSystem", "IExecutor"));
         if (behaviorSurvives) Set(manager, "_runningBehavior", RuntimeHelpers.GetUninitializedObject(Mod("FireResponse." + behaviorName)));
-        int executorLoads = 0;
-        var loader = NativePersistenceProxy.Create(T("Timberborn.WorldPersistence", "IEntityLoader"), (_, _) =>
-        { executorLoads++; return Proxy("IObjectLoader"); });
-        manager.GetType().GetMethod("LoadRunningExecutor", Flags)!.Invoke(manager, [loader, Proxy("IObjectLoader")]);
-        Assert.Equal(behaviorSurvives ? 1 : 0, executorLoads);
+        var loader = world.Loader(saved.Root.ToJsonString());
+        manager.GetType().GetMethod("LoadRunningExecutor", Flags)!.Invoke(manager, [loader, Component(loader)]);
         Assert.Equal(behaviorSurvives ? 5 : 0, Convert.ToInt32(restored.GetType().GetProperty("Phase")!.GetValue(restored)));
+        if (behaviorSurvives) Assert.Equal(.25f, Get(manager, "_runningExecutorElapsedTime"));
         var loaded = Get(restored, "_sortie")!;
         Assert.Equal(behaviorSurvives ? .75f : 0f, loaded.GetType().GetProperty("HoursInPhase")!.GetValue(loaded));
         Assert.Same(behaviorSurvives ? restored : null, Get(manager, "_runningExecutor"));
         // No Unity GameObject liveness, native deletion or movement is simulated here.
         // The null behavior is the native ReferenceSerializer missing-entity result established separately below.
+    }
+
+    [Theory]
+    [InlineData(1, "Fetching")]
+    [InlineData(2, "Approaching")]
+    [InlineData(3, "Applying")]
+    [InlineData(4, "AwaitingApplication")]
+    [InlineData(5, "Returning")]
+    [InlineData(6, "Retargeting")]
+    public void PausedResaveKeepsTheTripWhenTheStationDisappears(int phase, string name)
+    {
+        const string key = "Wildfire.WardenExecutor";
+        var components = NativeEntityWorld.AdultComponents();
+        var trip = new JsonObject
+        {
+            ["Phase"] = phase, ["Hours"] = .03125f, ["Cell"] = 23,
+            ["Station"] = Guid.NewGuid() + ":WardenStation",
+            ["Approach"] = new JsonObject { ["X"] = 3.5f, ["Y"] = 1f, ["Z"] = 2.5f },
+            ["Destination"] = new JsonObject { ["X"] = 6.5f, ["Y"] = 2f, ["Z"] = 7.5f }
+        };
+        components[key] = trip;
+        var world = new NativeEntityWorld(Native);
+        var actor = Executor();
+        actor.GetType().GetMethod("Load")!.Invoke(actor, [world.Loader(components.Root.ToJsonString())]);
+        Assert.Equal(name, actor.GetType().GetProperty("Phase")!.GetValue(actor)!.ToString());
+        Assert.Null(Get(actor, "_station"));
+        var saved = world.SaveAdult(saver => actor.GetType().GetMethod("Save")!.Invoke(actor, [saver]));
+        trip.Remove("Station");
+        Assert.True(JsonNode.DeepEquals(trip, saved[key]), saved.ToJsonString());
     }
 
     [Fact]
@@ -110,8 +136,8 @@ public sealed class WardenBehaviorOwnershipTests
         var workerId = Guid.NewGuid();
         Set(stationEntity, "<EntityId>k__BackingField", stationId);
         Set(workerEntity, "<EntityId>k__BackingField", workerId);
-        BindComponents([stationEntity, station], entityType, behaviorType);
-        BindComponents([workerEntity, behavior], entityType, behaviorType);
+        Native.AttachComponents([stationEntity, station], behaviorType);
+        Native.AttachComponents([workerEntity, behavior], behaviorType);
         // Supply surviving registry membership, rather than pretending to destroy Unity GameObjects.
         ((IDictionary)Get(registry, "_entities")!).Add(workerId, workerEntity);
         string Serialize(object value)
@@ -144,19 +170,9 @@ public sealed class WardenBehaviorOwnershipTests
     private static object Executor()
     {
         var resources = Activator.CreateInstance(Mod("Resources.NativeResourceCoordinator"))!;
-        return Activator.CreateInstance(Mod("FireResponse.WardenExecutor"), null, null, resources, null, null)!;
-    }
-    private static void BindComponents(List<object> components, params Type[] indexedTypes)
-    {
-        var cache = Blank("Timberborn.BaseComponentSystem", "ComponentCache");
-        Set(cache, "_components", components);
-        var index = Activator.CreateInstance(T("Timberborn.BaseComponentSystem", "TypeIndexMap"))!;
-        var list = Activator.CreateInstance(T("Timberborn.Common", "ReadOnlyList`1").MakeGenericType(typeof(object)), Flags, null, [components], null)!;
-        foreach (var indexedType in indexedTypes)
-            index.GetType().GetMethod("CacheType")!.MakeGenericMethod(indexedType).Invoke(index, [list]);
-        Set(cache, "_typeIndexMap", index);
-        foreach (var component in components)
-            T("Timberborn.BaseComponentSystem", "BaseComponent").GetField("_componentCache", Flags)!.SetValue(component, cache);
+        var registry = Activator.CreateInstance(T("Timberborn.EntitySystem", "EntityRegistry"))!;
+        var references = Activator.CreateInstance(T("Timberborn.WorldPersistence", "ReferenceSerializer"), registry)!;
+        return Activator.CreateInstance(Mod("FireResponse.WardenExecutor"), null, null, resources, references, null)!;
     }
     private static Type T(string assembly, string name) => Native.LoadNative(assembly).GetType(assembly + "." + name)!;
     private static Type Mod(string name) => Native.LoadMod().GetType("Wildfire.Timberborn." + name)!;
