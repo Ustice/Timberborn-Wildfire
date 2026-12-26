@@ -63,7 +63,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         bool reusable = true;
         foreach (var entity in entities)
         {
-            if (prefix?.CheckForRebuild(this, checks.Count, entity) is { } verified)
+            if (prefix?.CheckForRebuild(checks.Count, entity) is { } verified)
             {
                 checks.Add(verified);
                 continue;

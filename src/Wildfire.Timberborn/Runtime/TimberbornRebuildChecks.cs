@@ -13,28 +13,27 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private BindingChecks? _rebuildBindings;
 
         internal (BodyCheck[], NativeBodyOrder) OrderBodies(List<BodyCheck> checks) =>
-            _order.Rebuild(checks, _bodies, _alignment, BodyCheck.CompareId);
+            _previous.Order.Rebuild(checks, _bodies, _alignment, BodyCheck.CompareId);
 
         partial void CountRebuildPair(BindingMatch match);
         partial void CountAlignedBody(bool retained);
 
         // After a late mismatch, accept the workers' checks only if the
         // complete native list and the Guid registry still match this walk.
-        internal void RetainForRebuild(TimberbornInitialWorldProjectionProvider provider,
-            NativeProjection projection, BindingChecks checks)
+        internal void RetainForRebuild(BindingChecks checks)
         {
-            if (provider.SameMembers(projection) &&
-                checks.Registry.Matches(NativeRegistryRevision.Capture(provider._entities)))
+            if (_provider.SameMembers(_previous) &&
+                checks.Registry.Matches(NativeRegistryRevision.Capture(_provider._entities)))
                 _rebuildBindings = checks;
             else Discard();
         }
 
-        internal void CheckBeforeRebuild(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection)
+        internal void CheckBeforeRebuild()
         {
             if (!SettledFieldWorker.CanReadEntities(_bodies.Length)) return;
-            var slots = NativeBodyAlignment.SharedSlots(provider._entities.Entities,
-                _order.ReadOrder, _bodies, static body => body.Entity);
-            _rebuildBindings = CheckBindings(provider, projection, slots, retainedDeclarations: null);
+            var slots = NativeBodyAlignment.SharedSlots(_provider._entities.Entities,
+                _previous.ReadOrder, _bodies, static body => body.Entity);
+            _rebuildBindings = CheckBindings(slots, retainedDeclarations: null);
         }
 
         internal void Discard()
@@ -43,41 +42,38 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             _rebuildBindings = null;
         }
 
-        internal BodyCheck? CheckForRebuild(TimberbornInitialWorldProjectionProvider provider, int index, EntityComponent entity)
+        internal BodyCheck? CheckForRebuild(int index, EntityComponent entity)
         {
-            _alignment ??= new(_order.ReadOrder);
+            _alignment ??= new(_previous.ReadOrder);
             int slot = _alignment.Find(index, _bodies, entity, static body => body.Entity);
             if (slot < 0) return null;
             var prior = _bodies[slot];
             if (!prior.Identity.Ordinary) return null;
-            bool retained = _order.NativePositions[slot] < _count;
+            bool retained = _previous.Order.NativePositions[slot] < _count;
             // Outside the prefix already read in this dispatch, position
             // is only a hint. Even a watched plant must still match.
-            bool matched = retained ? StillBound(provider, prior, slot, entity) : Recheck(provider, prior, slot);
+            bool matched = retained ? StillBound(prior, slot, entity) : Recheck(prior, slot);
             if (!matched) return null;
             _alignment.Confirm(index, slot);
             CountAlignedBody(retained);
             return prior.MatchedAtCapture ? prior : prior with { MatchedAtCapture = true };
         }
 
-        private bool Recheck(TimberbornInitialWorldProjectionProvider provider, BodyCheck prior, int index)
+        private bool Recheck(BodyCheck prior, int index)
         {
-#if !WILDFIRE_STREAM_PLANTS
             var match = _rebuildBindings?.Accepted(index) ?? BindingMatch.None;
-            if (MatchesBinding(provider, prior, match)) return true;
-#endif
-            return prior.Identity.Matches(provider._entities, out var specId, this, prior.Facts.Body.SpecId) &&
-                provider.MatchesRetainedBody(prior, index, specId, rechecking: true);
+            if (MatchesBinding(prior, match)) return true;
+            return prior.Identity.Matches(_provider._entities, out var specId, this, prior.Facts.Body.SpecId) &&
+                _provider.MatchesRetainedBody(prior, index, specId, rechecking: true);
         }
 
-        private bool StillBound(TimberbornInitialWorldProjectionProvider provider, BodyCheck prior,
-            int slot, EntityComponent entity)
+        private bool StillBound(BodyCheck prior, int slot, EntityComponent entity)
         {
             if (_rebuildBindings is null || _rebuildBindings.Accepted(slot) == BindingMatch.None)
                 return prior.Identity.StillBound(entity);
 #if WILDFIRE_VERIFY_PROJECTION
             if (!prior.Identity.StillBound(entity) ||
-                !ReferenceEquals(provider._entities.GetEntity(prior.Identity.Id), entity))
+                !ReferenceEquals(_provider._entities.GetEntity(prior.Identity.Id), entity))
                 throw new InvalidOperationException("Checked owner changed before native fallback.");
             VerifiedFallbacks++;
 #endif

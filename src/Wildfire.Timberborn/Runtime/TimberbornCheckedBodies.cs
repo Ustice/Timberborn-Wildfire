@@ -9,25 +9,29 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // A new scope, full audit or independent capture always starts empty.
     private sealed partial class CheckedBodies
     {
-        private readonly NativeBodyOrder _order;
-        private readonly TimberbornInventoryDeclarationCapture _declarations;
+        private readonly TimberbornInitialWorldProjectionProvider _provider;
+        private readonly NativeProjection _previous;
         private BodyCheck[] _bodies;
         private int _count;
 
-        internal BindingChecks? CheckCurrent(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection) =>
-            CheckBindings(provider, projection, projection.ReadOrder, _declarations);
-
-        internal bool TryRecordBinding(TimberbornInitialWorldProjectionProvider provider, int index, BindingChecks? bindings)
+        internal CheckedBodies(TimberbornInitialWorldProjectionProvider provider, NativeProjection previous)
         {
-#if WILDFIRE_STREAM_PLANTS
-            // The notification experiment must visit every subscription.
-            return false;
-#else
+            _provider = provider;
+            _previous = previous;
+            _bodies = previous.Bodies;
+        }
+
+        // Even refreshed bodies use the original world's checked declarations.
+        private TimberbornInventoryDeclarationCapture Declarations => _previous.World.InventoryDeclarations!;
+
+        internal BindingChecks? CheckCurrent() => CheckBindings(_previous.ReadOrder, Declarations);
+
+        internal bool TryRecordBinding(int index, BindingChecks? bindings)
+        {
             var match = bindings?.Accepted(index) ?? BindingMatch.None;
-            if (!MatchesBinding(provider, _bodies[index], match)) return false;
+            if (!MatchesBinding(_bodies[index], match)) return false;
             Record(null, match);
             return true;
-#endif
         }
 
         // Only diagnostic builds supply these observers.
@@ -45,32 +49,37 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         // A missed simple binding must go through ordinary admission. Serial
         // plant checks can still use the standing plant's saved template.
-        private bool MatchesBinding(TimberbornInitialWorldProjectionProvider provider, BodyCheck check, BindingMatch match)
+        private bool MatchesBinding(BodyCheck check, BindingMatch match)
         {
+#if WILDFIRE_STREAM_PLANTS
+            // Both refresh and rebuild must visit every subscription in this trial.
+            return false;
+#else
 #if WILDFIRE_VERIFY_PROJECTION
             if (match == BindingMatch.Simple)
             {
-                if (!provider.MatchesLiveBody(check))
+                if (!_provider.MatchesLiveBody(check))
                     throw new InvalidOperationException("Parallel simple body differs from the complete native reading.");
             }
-            else if (match != BindingMatch.None && !MatchesSerially(provider, check))
+            else if (match != BindingMatch.None && !MatchesSerially(check))
                 throw new InvalidOperationException("Parallel plant comparison differs from the complete native reading.");
 #endif
-            if (match == BindingMatch.None && !MatchesSerially(provider, check)) return false;
+            if (match == BindingMatch.None && !MatchesSerially(check)) return false;
             CountConfirmedName(match);
             return true;
+#endif
         }
 
-        private static bool MatchesSerially(TimberbornInitialWorldProjectionProvider provider, BodyCheck check)
+        private bool MatchesSerially(BodyCheck check)
         {
             var identity = check.Identity;
             if (!identity.Ordinary || check.Facts.Plant is not { Template: { } template } plant ||
-                !identity.Registered(provider._entities) || !identity.Finished) return false;
-            if (!provider.MatchesBody(check.Entity, check.Block, check.Facts, check.Facts.Body.SpecId) ||
+                !identity.Registered(_provider._entities) || !identity.Finished) return false;
+            if (!_provider.MatchesBody(check.Entity, check.Block, check.Facts, check.Facts.Body.SpecId) ||
                 !template.Matches(plant))
                 return false;
 #if WILDFIRE_VERIFY_PROJECTION
-            if (!identity.Matches(provider._entities, out var name) || name != check.Facts.Body.SpecId)
+            if (!identity.Matches(_provider._entities, out var name) || name != check.Facts.Body.SpecId)
                 throw new InvalidOperationException("Matched plant differs from independent native admission.");
 #endif
             return true;
@@ -80,26 +89,17 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // owner, facts and declaration. The token never leaves this walk.
         internal PlantReadToken Pairing { get; } = new();
 
-        internal CheckedBodies(NativeProjection projection)
-        {
-            _order = projection.Order;
-            // RefreshBodies retains the original, checked role objects even
-            // when a new capture contains equal declarations.
-            _declarations = projection.World.InventoryDeclarations!;
-            _bodies = projection.Bodies;
-        }
-
         internal void Record(BodyCheck[]? refreshed, BindingMatch match = BindingMatch.None)
         {
             if (refreshed is not null) _bodies = refreshed;
-            int index = _order.ReadOrder[_count++];
+            int index = _previous.ReadOrder[_count++];
             // Only a joined lifecycle reading can skip the serial plant check.
             if (!HasStagedLifecycle(match))
             {
                 var check = _bodies[index];
                 var facts = check.Facts;
                 if (facts.Plant is not { } plant) return;
-                plant.ReadState(check.Entity, facts.Body, _declarations.Rows[index], check.Reason, Pairing);
+                plant.ReadState(check.Entity, facts.Body, Declarations.Rows[index], check.Reason, Pairing);
             }
             CountPlantPair();
         }

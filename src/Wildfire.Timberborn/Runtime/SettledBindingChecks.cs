@@ -74,24 +74,24 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         partial void EndRange(int start);
         partial void EndBindingRead(int inspected);
 
-        private BindingChecks? CheckBindings(TimberbornInitialWorldProjectionProvider provider,
-            NativeProjection projection, ReadOnlyMemory<int> slots, TimberbornInventoryDeclarationCapture? retainedDeclarations)
+        private BindingChecks? CheckBindings(ReadOnlyMemory<int> slots,
+            TimberbornInventoryDeclarationCapture? retainedDeclarations)
         {
 #if WILDFIRE_STREAM_PLANTS
             return null;
 #else
-            int size = projection.Bodies.Length;
+            int size = _previous.Bodies.Length;
             if (slots.Length < size / 2 || !SettledFieldWorker.CanReadEntities(size)) return null;
 
             // Both readers visit exactly the same owners. Their results
             // stay indexed by the original Guid slots, including holes.
-            var registry = NativeRegistryRevision.Capture(provider._entities);
-            bool registered = registry.Matches(projection.CheckedRegistry);
-            var result = projection.BeginBindings(registry, retainedDeclarations);
+            var registry = NativeRegistryRevision.Capture(_provider._entities);
+            bool registered = registry.Matches(_previous.CheckedRegistry);
+            var result = _previous.BeginBindings(registry, retainedDeclarations);
             int Read(int start, int end)
             {
                 BeginRange(start);
-                int plants = provider.ReadManagedBindings(projection, result.Managed, registered,
+                int plants = _provider.ReadManagedBindings(_previous, result.Managed, registered,
                     slots.Span[start..end]);
                 EndRange(start);
                 return plants;
@@ -99,19 +99,19 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
             BeginBindingRead();
             int inspected = SettledFieldWorker.ReadHalves(slots.Length, Read,
-                () => ReadLiveBindings(projection, result, slots.Span));
+                () => ReadLiveBindings(result, slots.Span));
             EndBindingRead(inspected);
             return result;
 #endif
         }
 
-        private void ReadLiveBindings(NativeProjection projection, BindingChecks checks, ReadOnlySpan<int> slots)
+        private void ReadLiveBindings(BindingChecks checks, ReadOnlySpan<int> slots)
         {
             BeginLiveChecks();
             var live = checks.Live;
             foreach (int index in slots)
             {
-                var check = projection.Bodies[index];
+                var check = _previous.Bodies[index];
                 var match = check.Candidate;
                 if (match == BindingMatch.None) continue;
                 if (check.Facts.Simple is { Template: { } template } simple)

@@ -44,7 +44,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 #endif
         var previous = TakeProjection(grid);
         var scope = observeLifecycle ? DispatchCapture : null;
-        var prefix = scope is not null && previous is not null ? new CheckedBodies(previous) : null;
+        var prefix = scope is not null && previous is not null ? new CheckedBodies(this, previous) : null;
 #if WILDFIRE_STREAM_PLANTS
         _stream.Begin();
 #endif
@@ -290,19 +290,19 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (!SameMembers(projection))
         {
             // Still rebuild membership and admit every changed slot independently.
-            prefix?.CheckBeforeRebuild(this, projection);
+            prefix?.CheckBeforeRebuild();
             return null;
         }
         if (!projection.OtherEntities.Matches()) return null;
 
-        var bindings = prefix?.CheckCurrent(this, projection);
+        var bindings = prefix?.CheckCurrent();
         BodyCheck[]? checks = null;
         List<TimberbornInitialWorldCapture.BodyRefresh>? changes = null;
         // Walk related native objects together. Refreshes still address the
         // canonical Guid ordering used by the world and its declarations.
         foreach (int i in projection.ReadOrder)
         {
-            if (prefix?.TryRecordBinding(this, i, bindings) == true) continue;
+            if (prefix?.TryRecordBinding(i, bindings) == true) continue;
 
             var check = projection.Bodies[i];
             if (!check.Identity.Matches(_entities, out var specId, prefix, check.Facts.Body.SpecId)) return RequireRebuild();
@@ -336,7 +336,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         NativeProjection? RequireRebuild()
         {
-            if (bindings is not null) prefix?.RetainForRebuild(this, projection, bindings);
+            if (bindings is not null) prefix?.RetainForRebuild(bindings);
             return null;
         }
     }
