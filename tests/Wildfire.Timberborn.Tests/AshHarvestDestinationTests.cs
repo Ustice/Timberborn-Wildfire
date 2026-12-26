@@ -17,7 +17,7 @@ public sealed class AshHarvestDestinationTests
         // A reservation callback may clear assignment before fallback. Execute the real native
         // null-assignment getter and production decline path; no live GameObject or route is claimed.
         Assert.False((bool)citizenType.GetProperty("HasAssignedDistrict")!.GetValue(citizen)!);
-        var sites = native.LoadMod().GetType("Wildfire.Timberborn.Ash.AshDeliverySites")!;
+        var sites = native.LoadMod().GetType("Wildfire.Timberborn.Resources.DistrictDeliverySites")!;
         var search = sites.GetMethod(stage, BindingFlags.Static | BindingFlags.NonPublic)!;
         var inputs = new object?[search.GetParameters().Length];
         inputs[0] = citizen;

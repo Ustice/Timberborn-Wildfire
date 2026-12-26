@@ -6,11 +6,11 @@ using Timberborn.InventorySystem;
 using Timberborn.Navigation;
 using UnityEngine;
 
-namespace Wildfire.Timberborn.Ash;
+namespace Wildfire.Timberborn.Resources;
 
 // Timberborn can find a reachable store without knowing about smoke.
-// Ask for another only if the worker couldn't reserve and start the walk.
-internal static class AshDeliverySites
+// Read alternatives only when the caller rejects the preferred store.
+internal static class DistrictDeliverySites
 {
     internal static IEnumerable<Inventory> InDistrict(Citizen citizen, Navigator navigator, GoodAmount unit)
     {

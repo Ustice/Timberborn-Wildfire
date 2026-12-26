@@ -242,7 +242,7 @@ public sealed partial class AshHarvestExecutor : BaseComponent, IExecutor, IAwak
         if (_workplace is not null && _workplace &&
             TryReserveAndWalk(_workplace.GetComponent<FertileAshOutput>().Inventory)) return true;
 
-        foreach (var store in AshDeliverySites.InDistrict(_citizen, _navigator, _cargo.Unit))
+        foreach (var store in DistrictDeliverySites.InDistrict(_citizen, _navigator, _cargo.Unit))
             if (TryReserveAndWalk(store)) return true;
         return false;
     }

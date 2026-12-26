@@ -190,12 +190,15 @@ internal sealed class CarryEmergencyWalk : IDisposable
         var district = citizen.AssignedDistrict;
         Inventory? Select(GoodAmount amount)
         {
-            var origin = _owner.GetComponent<Navigator>().CurrentAccessOrPosition();
-            var candidate = district.GetComponent<DistrictInventoryPicker>().ClosestInventoryWithCapacity(origin, amount, out _);
-            if (!candidate || !district.GetComponent<DistrictInventoryRegistry>().ActiveInventoriesWithCapacity(amount.GoodId).Contains(candidate))
-                return null;
-            var access = candidate.GetEnabledComponent<Accessible>();
-            return access && access.ValidAccessible && HasSafeDeliveryCandidate(access) ? candidate : null;
+            var registry = district.GetComponent<DistrictInventoryRegistry>();
+            var navigator = _owner.GetComponent<Navigator>();
+            foreach (var store in DistrictDeliverySites.InDistrict(citizen, navigator, amount))
+            {
+                if (!registry.ActiveInventoriesWithCapacity(amount.GoodId).Contains(store)) continue;
+                var access = store.GetEnabledComponent<Accessible>();
+                if (access && access.ValidAccessible && HasSafeDeliveryCandidate(access)) return store;
+            }
+            return null;
         }
         bool StillEligible(Inventory target) =>
             _character.Alive && !_control.UnderControl && !_enterer.IsInside &&
