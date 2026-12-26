@@ -1,6 +1,6 @@
 import unittest
 
-from injury import check_refills, check_response
+from injury import check_refills, check_response, check_tank_return
 
 
 class ReplacementRefillTests(unittest.TestCase):
@@ -52,6 +52,26 @@ class WardenInjuryTests(unittest.TestCase):
 
     def test_accepts_interruption_and_retained_water(self):
         self.assertEqual(len(check_response(self.log())), 4)
+
+    def test_injury_ends_employment_before_the_native_executor_releases_gear(self):
+        # The injury callback can leave the approach running until the next tick.
+        lines = self.log().splitlines()
+        log = "\n".join(line + " recovery=Idle " + ("owner=Station gear=True" if i < 2 else "owner=Other gear=False")
+                        for i, line in enumerate(lines))
+        check_response(log)
+        for old, new in (("gear=True", "gear=False"), ("owner=Other", "owner=Station"),
+                         ("owner=Station", "owner=Other"), ("gear=False", "gear=True"),
+                         ("gear=True", ""), ("owner=Other", "")):
+            with self.subTest(change=new), self.assertRaises(ValueError):
+                check_response(log.replace(old, new, 1))
+
+    def test_saved_water_must_keep_its_tank_assignment_until_delivered(self):
+        for assigned in (True, False):
+            binding = {"Assigned": assigned, "WardenTank": assigned}
+            check_tank_return({"Wildfire.BorrowedReturn": binding}, assigned)
+            for key in binding:
+                with self.subTest(assigned=assigned, key=key), self.assertRaises(ValueError):
+                    check_tank_return({"Wildfire.BorrowedReturn": binding | {key: not assigned}}, assigned)
 
     def test_injury_must_end_the_job_and_release_the_station(self):
         log = self.log()

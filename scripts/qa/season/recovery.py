@@ -67,6 +67,7 @@ def check_return(log, subject, frames):
             all(r["equipment"] == "0,0,0" for r in rows[empty:]), "Unexpected equipment change")
     require(all(r["assigned"] == "False" for r in rows[:empty]), "Loaded resident assigned to the station")
     require(credited == empty, "Storage credit did not coincide with the equipment emptying")
+    injury.check_gear(rows)
     print("Healed", rows[healed]["tick"], "returned", rows[empty]["tick"], "to", destination)
     return destination, after
 
@@ -93,9 +94,7 @@ def saved_bed(file, subject):
 def check_binding(file, subject, assigned):
     entities = world(file)["Entities"]
     resident, = [e["Components"] for e in entities if e["Id"] == subject]
-    binding = resident["Wildfire.BorrowedReturn"]
-    require(binding["Assigned"] == assigned and binding.get("WardenTank", False) == assigned,
-            "Wrong return binding or gear")
+    injury.check_tank_return(resident, assigned)
     if not assigned:
         inventory = resident.get("Inventory:Wildfire.WardenEquipment", {})
         require(not inventory.get("Storage", {}).get("Goods"), "Saved equipment still loaded")

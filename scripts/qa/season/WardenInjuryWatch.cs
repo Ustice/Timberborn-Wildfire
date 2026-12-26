@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using Timberborn.BehaviorSystem;
 using Timberborn.TemplateSystem;
 using Wildfire.Timberborn.FireBell;
 using Timberborn.Effects;
@@ -18,6 +20,8 @@ namespace Wildfire.Research;
 // Follow the same resident even if employment transfers to another worker.
 internal sealed class WardenInjuryWatch(CameraService camera, WardenRouteWatch route)
 {
+    private static readonly PropertyInfo WearingGear = typeof(WardenExecutor)
+        .GetProperty("WearingGear", BindingFlags.Instance | BindingFlags.NonPublic);
     private static readonly string ModeFile = Path.Combine(GroveDrill.Directory, "injure-warden");
     private readonly WardenPhase? atPhase = !File.Exists(ModeFile) ? null : File.ReadAllText(ModeFile) switch
     {
@@ -99,11 +103,15 @@ internal sealed class WardenInjuryWatch(CameraService camera, WardenRouteWatch r
         var needs = subject.GetComponent<NeedManager>();
         var equipment = subject.GetComponent<WardenEquipment>().Inventory;
         var executor = subject.GetComponent<WardenExecutor>();
+        var manager = subject.GetComponent<BehaviorManager>();
+        var owner = manager.IsRunningExecutor<WardenExecutor>() ? "Station" :
+            manager.IsRunningExecutor<BorrowedDutyExecutor>() ? "Borrowed" : "Other";
         Debug.Log($"WARDEN_INJURY tick={tick} stage={stage} id={subject.GetComponent<EntityComponent>().EntityId} " +
             $"points={needs.GetNeedPoints("Injury"):R} critical={needs.AnyNeedIsInCriticalState()} " +
             $"employed={subject.Employed} assigned={subject.Employed && subject.Workplace == station.Workplace} " +
             $"phase={executor.Phase} reason={executor.ResponseReason} " +
             $"recovery={subject.GetComponent<BorrowedDutyExecutor>().Phase} " +
+            $"owner={owner} gear={WearingGear.GetValue(executor)} " +
             $"equipment={Water(equipment)} station={Water(station.Inventory)}");
     }
 

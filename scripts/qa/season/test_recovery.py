@@ -37,6 +37,18 @@ class WardenRecoveryTests(unittest.TestCase):
     def test_retains_charge_through_injury_and_returns_afterward(self):
         check_return(self.log(self.credit), "worker", range(4))
 
+    def test_only_the_native_tank_walk_protects_the_former_warden(self):
+        rows = [row | dict(owner="Borrowed" if i == 2 else "Other", gear=i == 2)
+                for i, row in enumerate(self.rows)]
+        check_return(self.log(self.credit, rows=rows), "worker", range(4))
+        for i, change in [(0, dict(gear=True)), (1, dict(gear=True)), (2, dict(gear=False)),
+                          (2, dict(owner="Other", gear=False)), (2, dict(owner="Station")),
+                          (3, dict(gear=True)), (3, dict(recovery="Returning", owner="Borrowed", gear=True))]:
+            changed = rows.copy()
+            changed[i] = rows[i] | change
+            with self.subTest(index=i, change=change), self.assertRaises(ValueError):
+                check_return(self.log(self.credit, rows=changed), "worker", range(4))
+
     def test_rejects_unverified_duplicate_or_foreign_delivery(self):
         credit = self.credit
         for receipts in ((), (credit, credit), (credit, "wildfire_water_return incomplete"),
