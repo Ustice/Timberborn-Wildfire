@@ -8,26 +8,70 @@ public sealed class NativeBodyAlignmentTests
     private sealed record Owner(int Id);
 
     [Fact]
-    public void SharedMembersCountOnlyConsecutiveOwnersInNativeOrder()
+    public void OnlyTheSameReferencesJoinBothReadersAfterMembershipChanges()
     {
-        Owner[] bodies = [new(1), new(2), new(3)];
-        int[] order = [2, 0, 1];
-        Owner[] members = [new(3), bodies[2], new(1), bodies[0], bodies[1], new(4)];
-        int Count(int length) => NativeBodyAlignment.CountLeadingBodies(
-            members.AsSpan(0, length), order, bodies, static body => body);
+        Owner[] bodies = [new(1), new(2), new(3), new(4), new(5)];
+        int[] order = [2, 0, 1, 4, 3];
+        int[] Slots(params Owner[] entities) => NativeBodyAlignment.SharedSlots(
+            entities.ToList().AsReadOnlyList(), order, bodies, static body => body).ToArray();
 
-        Assert.Equal(new[] { 0, 0, 1, 1, 2, 3, 3 }, Enumerable.Range(0, 7).Select(Count));
-        // A replacement in a non-body slot ends the shared registry prefix too.
-        var snapshot = new NativeListSnapshot<Owner>(members.ToList().AsReadOnlyList());
-        var current = members.ToList();
-        current[2] = new Owner(1);
-        Assert.Equal(1, Count(snapshot.CommonPrefixLength(current.AsReadOnlyList())));
+        Assert.Empty(Slots());
+        Assert.Equal(order, Slots(new(7), bodies[2], new(2), bodies[0], bodies[1], bodies[4], bodies[3]));
+        // A missing first owner, new non-block and equal-ID replacement
+        // must not exclude later owners or accidentally select the old one.
+        Assert.Equal(new[] { 0, 4, 3 }, Slots(bodies[0], new(7), new(2), bodies[4], bodies[3]));
+        Assert.Equal(new[] { 2, 1, 3 }, Slots(bodies[2], bodies[2], bodies[1], bodies[0], bodies[3]));
+        Assert.Empty(Slots(new(3), new(1), new(2), new(5), new(4)));
+        Assert.Equal(new[] { 2, 0, 1, 4, 3 }, order);
+    }
 
-        // A different entity with the same ID cannot resume the sequence.
-        members[3] = new Owner(1);
-        Assert.Equal(1, Count(members.Length));
-        Assert.Equal(0, NativeBodyAlignment.CountLeadingBodies(
-            members.AsSpan(), [], Array.Empty<Owner>(), static body => body));
+    [Fact]
+    public void ReorderedListsNeverPutASlotInBothWorkerRanges()
+    {
+        var random = new Random(97);
+        var rows = Enumerable.Range(0, 64).Select(i => new Owner(i)).ToArray();
+        for (int attempt = 0; attempt < 100; attempt++)
+        {
+            var order = Enumerable.Range(0, rows.Length).OrderBy(_ => random.Next()).ToArray();
+            var original = order.ToArray();
+            var current = order.Select(i => rows[i]).ToList();
+            for (int n = 0; n < 24; n++)
+            {
+                int i = random.Next(current.Count);
+                var entity = current[i];
+                current.RemoveAt(i);
+                if (n % 3 == 0) continue;
+                current.Insert(random.Next(current.Count), n % 3 == 1 ? entity : entity with { });
+            }
+            var shared = NativeBodyAlignment.SharedSlots(current.AsReadOnlyList(), order, rows, static row => row);
+            int prior = -1, live = -1;
+            foreach (int slot in shared.Span)
+            {
+                int nextPrior = Array.IndexOf(original, slot);
+                int nextLive = current.FindIndex(row => ReferenceEquals(row, rows[slot]));
+                Assert.True(nextPrior > prior && nextLive > live);
+                (prior, live) = (nextPrior, nextLive);
+            }
+            Assert.Equal(original, order);
+        }
+    }
+
+    [Fact]
+    public void EarlyHarvestLeavesTheRestOfALargeColonyAvailableForChecks()
+    {
+        var bodies = Enumerable.Range(0, 4100).Select(i => new Owner(i)).ToArray();
+        var order = Enumerable.Range(0, bodies.Length).Reverse().ToArray();
+        var members = order.Select(i => bodies[i]).ToList();
+        members.RemoveAt(1);
+        members.Insert(37, new Owner(10000));
+        members[1800] = members[1800] with { };
+        var slots = NativeBodyAlignment.SharedSlots(members.AsReadOnlyList(), order, bodies, static row => row);
+        Assert.Equal(order.Where((_, i) => i != 1 && i != 1800), slots.ToArray());
+
+        // The bounded lookahead can miss a long run of departures.
+        // Those owners must stay on the serial admission path.
+        Assert.Empty(NativeBodyAlignment.SharedSlots(members.Skip(10).ToList().AsReadOnlyList(),
+            order, bodies, static row => row).ToArray());
     }
 
     [Fact]

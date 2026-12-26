@@ -31,11 +31,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         internal void CheckBeforeRebuild(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection)
         {
-            var members = projection.Entities;
-            int shared = members.CommonPrefixLength(provider._entities.Entities);
-            int count = NativeBodyAlignment.CountLeadingBodies(members.Items.AsSpan(0, shared),
+            if (!SettledFieldWorker.CanReadEntities(_bodies.Length)) return;
+            var slots = NativeBodyAlignment.SharedSlots(provider._entities.Entities,
                 _order.ReadOrder, _bodies, static body => body.Entity);
-            _rebuildBindings = CheckBindings(provider, projection, count, retainedDeclarations: null);
+            _rebuildBindings = CheckBindings(provider, projection, slots, retainedDeclarations: null);
         }
 
         internal void Discard()

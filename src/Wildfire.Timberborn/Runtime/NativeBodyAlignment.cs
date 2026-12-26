@@ -1,3 +1,5 @@
+using Timberborn.Common;
+
 namespace Wildfire.Timberborn.Runtime;
 
 // The native list often shifts by a few places after a harvest. Position
@@ -12,24 +14,31 @@ internal sealed class NativeBodyAlignment
 
     internal NativeBodyAlignment(int[] readOrder) => _order = readOrder;
 
-    // The shared registry prefix also contains beavers and excluded blocks.
-    // Only the uninterrupted sequence of material owners in native order
-    // can enter the binding read. Guid order can be entirely different.
-    internal static int CountLeadingBodies<TEntity, TBody>(ReadOnlySpan<TEntity> shared,
-        int[] readOrder, TBody[] bodies, Func<TBody, TEntity> owner) where TEntity : class
+    // Select old slots in strictly increasing native order. A departure
+    // can leave a hole, but a replacement never inherits its binding.
+    // Do not use Find's positional fallback here. Both workers need a
+    // disjoint set and the current list includes non-material entities.
+    internal static ReadOnlyMemory<int> SharedSlots<TEntity, TBody>(ReadOnlyList<TEntity> current,
+        int[] readOrder, TBody[] previous, Func<TBody, object> owner) where TEntity : class
     {
+        int[]? survivors = null;
+        var cursor = new NativeBodyAlignment(readOrder);
         int count = 0;
-        foreach (var entity in shared)
+        for (int i = 0; i < current.Count && cursor._next < readOrder.Length; i++)
         {
-            if (count == readOrder.Length) break;
-            if (ReferenceEquals(entity, owner(bodies[readOrder[count]]))) count++;
+            int slot = cursor.FindNext(previous, current[i], owner);
+            if (slot < 0) continue;
+            // Arrivals and non-block changes often leave every owner in
+            // order. Copy the permutation only after skipping an owner.
+            if (slot != readOrder[count]) survivors ??= (int[])readOrder.Clone();
+            if (survivors is not null) survivors[count] = slot;
+            count++;
         }
-        return count;
+        return (survivors ?? readOrder).AsMemory(0, count);
     }
 
-    internal int Find<T>(int position, T[] previous, object entity, Func<T, object> owner)
+    private int FindNext<T>(T[] previous, object entity, Func<T, object> owner)
     {
-        if ((uint)position >= (uint)_order.Length) return -1;
         int limit = Math.Min(_next + Lookahead, _order.Length);
         for (int i = _next; i < limit; i++)
         {
@@ -38,6 +47,14 @@ internal sealed class NativeBodyAlignment
             _next = i + 1;
             return slot;
         }
+        return -1;
+    }
+
+    internal int Find<T>(int position, T[] previous, object entity, Func<T, object> owner)
+    {
+        if ((uint)position >= (uint)_order.Length) return -1;
+        int slot = FindNext(previous, entity, owner);
+        if (slot >= 0) return slot;
         // If the list was rearranged, try the original position. A miss
         // can be a non-block entity. It must not advance the cursor.
         int original = _order[position];

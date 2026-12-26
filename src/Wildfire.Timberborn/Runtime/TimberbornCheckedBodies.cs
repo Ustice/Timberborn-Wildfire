@@ -15,7 +15,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private int _count;
 
         internal BindingChecks? CheckCurrent(TimberbornInitialWorldProjectionProvider provider, NativeProjection projection) =>
-            CheckBindings(provider, projection, projection.Bodies.Length, _declarations);
+            CheckBindings(provider, projection, projection.ReadOrder, _declarations);
 
         internal bool TryRecordBinding(TimberbornInitialWorldProjectionProvider provider, int index, BindingChecks? bindings)
         {

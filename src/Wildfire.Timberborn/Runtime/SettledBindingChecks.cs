@@ -75,42 +75,42 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         partial void EndBindingRead(int inspected);
 
         private BindingChecks? CheckBindings(TimberbornInitialWorldProjectionProvider provider,
-            NativeProjection projection, int count, TimberbornInventoryDeclarationCapture? retainedDeclarations)
+            NativeProjection projection, ReadOnlyMemory<int> slots, TimberbornInventoryDeclarationCapture? retainedDeclarations)
         {
 #if WILDFIRE_STREAM_PLANTS
             return null;
 #else
             int size = projection.Bodies.Length;
-            if (count < size / 2 || !SettledFieldWorker.CanReadEntities(size)) return null;
+            if (slots.Length < size / 2 || !SettledFieldWorker.CanReadEntities(size)) return null;
 
-            // Both readers stop before the first changed entity. Results
-            // keep the prior Guid slots, including holes in that ordering.
+            // Both readers visit exactly the same owners. Their results
+            // stay indexed by the original Guid slots, including holes.
             var registry = NativeRegistryRevision.Capture(provider._entities);
             bool registered = registry.Matches(projection.CheckedRegistry);
             var result = projection.BeginBindings(registry, retainedDeclarations);
             int Read(int start, int end)
             {
                 BeginRange(start);
-                int plants = provider.ReadManagedBindings(projection, result.Managed, registered, start, end);
+                int plants = provider.ReadManagedBindings(projection, result.Managed, registered,
+                    slots.Span[start..end]);
                 EndRange(start);
                 return plants;
             }
 
             BeginBindingRead();
-            int inspected = SettledFieldWorker.ReadHalves(count, Read,
-                () => ReadLiveBindings(projection, result, count));
+            int inspected = SettledFieldWorker.ReadHalves(slots.Length, Read,
+                () => ReadLiveBindings(projection, result, slots.Span));
             EndBindingRead(inspected);
             return result;
 #endif
         }
 
-        private void ReadLiveBindings(NativeProjection projection, BindingChecks checks, int count)
+        private void ReadLiveBindings(NativeProjection projection, BindingChecks checks, ReadOnlySpan<int> slots)
         {
             BeginLiveChecks();
             var live = checks.Live;
-            for (int i = 0; i < count; i++)
+            foreach (int index in slots)
             {
-                int index = projection.ReadOrder[i];
                 var check = projection.Bodies[index];
                 var match = check.Candidate;
                 if (match == BindingMatch.None) continue;
@@ -136,12 +136,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
     }
 
-    private int ReadManagedBindings(NativeProjection projection, bool[] managed, bool registered, int start, int end)
+    private int ReadManagedBindings(NativeProjection projection, bool[] managed, bool registered, ReadOnlySpan<int> slots)
     {
         int inspected = 0;
-        for (int i = start; i < end; i++)
+        foreach (int index in slots)
         {
-            int index = projection.ReadOrder[i];
             var check = projection.Bodies[index];
             if (check.Candidate == BindingMatch.None) continue;
             if (check.Facts.Simple is { Template: not null } simple)
