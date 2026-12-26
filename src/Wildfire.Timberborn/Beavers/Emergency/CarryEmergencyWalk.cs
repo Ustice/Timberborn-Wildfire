@@ -45,6 +45,7 @@ internal sealed class CarryEmergencyWalk : IDisposable
 
     private float _retryCapacityAt;
     private Vector3 _refuge;
+    private CarryEmergencyLoad? _loading;
     private bool _restore;
     private bool _routeRejected;
     private bool _launchingDelivery;
@@ -78,8 +79,42 @@ internal sealed class CarryEmergencyWalk : IDisposable
 
     private CarryEmergencyState State => _owner.State;
     internal bool OwnsExecution => _session.Access.Owns(_manager, _carryBehavior, _owner);
-    internal void RequireReplan() => _restore = true;
-    public void Dispose() => _walker.StartedNewPath -= OnStartedNewPath;
+    internal void BeginLoad()
+    {
+        _restore = true;
+        _loading?.Dispose();
+        _loading = new CarryEmergencyLoad(_carrier);
+        _session.ObserveLoad(this);
+    }
+
+    public void Dispose()
+    {
+        _loading?.Dispose();
+        _loading = null;
+        _walker.StartedNewPath -= OnStartedNewPath;
+    }
+
+    internal void CompleteLoad()
+    {
+        if (_loading is not { } load) return;
+        _loading = null;
+        load.Dispose();
+        if (load.Removed is not { } goods || !CarryDeliveryReservation.IsDelivery(goods) ||
+            _carrier.IsCarrying || !OwnsUnreservedDelivery()) return;
+
+        _session.Safety.Transition(() => RestoreCargo(goods), FreezeFailedMovement);
+    }
+
+    private bool OwnsUnreservedDelivery() =>
+        _character.Alive && !_control.UnderControl && State.Active && OwnsExecution && !WorkerReservations.HasAny(_reserver);
+
+    private void RestoreCargo(CarriedGood goods) => _resources.TransferInventory(() =>
+    {
+        _carrier.PutGoodsInHands(goods);
+        var actual = _carrier.CarriedGood;
+        if (!actual.GoodAmount.Equals(goods.GoodAmount) || actual.Type != goods.Type || !OwnsUnreservedDelivery())
+            throw new InvalidOperationException("Restored delivery changed during native load.");
+    });
 
     // Ordinary pre-manager transitions and exact existing-carry path-refresh callbacks may claim ownership.
     // Never replace from IExecutor.Tick then return Success/Failure: native code clears the replacement.
@@ -93,7 +128,11 @@ internal sealed class CarryEmergencyWalk : IDisposable
             if (State.Active) _movement.RejectRoute();
             return;
         }
-        if (State.Active) _session.Safety.Transition(AdvanceOwnership, FreezeFailedMovement);
+        if (State.Active)
+        {
+            CompleteLoad();
+            _session.Safety.Transition(AdvanceOwnership, FreezeFailedMovement);
+        }
         else TryAdmit();
         string status = _owner.Status;
         if (_lastStatus == status) return;

@@ -14,6 +14,9 @@ internal sealed class NativeCarryActor : IDisposable
     internal object Delivery { get; }
     internal object Session { get; }
     internal object Walker { get; }
+    internal object Hands { get; }
+    internal object Character { get; }
+    internal object Reserver { get; }
     internal Delegate? Paths => (Delegate?)Field(Walker, "StartedNewPath");
     internal bool MoverEnabled => (bool)T("BaseComponentSystem.BaseComponent").GetProperty("Enabled")!.GetValue(_mover)!;
     internal string Phase => Emergency.GetType().GetProperty("Phase")!.GetValue(Emergency)!.ToString()!;
@@ -35,9 +38,13 @@ internal sealed class NativeCarryActor : IDisposable
         Manager = Blank("BehaviorSystem.BehaviorManager");
         var carry = Blank("Carrying.CarryRootBehavior");
         Delivery = Blank("WalkingSystem.WalkToAccessibleExecutor");
+        Hands = Blank("Carrying.GoodCarrier");
+        Character = Blank("Characters.Character");
+        Reserver = Blank("InventorySystem.GoodReserver");
+        Set(Character, "<Alive>k__BackingField", true);
         _native.AttachComponents([Emergency, Manager, carry, Walker, _mover, Blank("EntitySystem.EntityComponent"),
             Blank("WalkingSystem.WalkToPositionExecutor"), Delivery,
-            Blank("Carrying.GoodCarrier"), Blank("InventorySystem.GoodReserver"), Blank("Characters.Character"),
+            Hands, Reserver, Character,
             Blank("CharacterControlSystem.ControllableCharacter"), Blank("EnterableSystem.Enterer"), Blank("NeedSystem.NeedManager")],
             T("BehaviorSystem.IExecutor"));
         T("BaseComponentSystem.BaseComponent").GetField("<Enabled>k__BackingField", Flags)!.SetValue(_mover, true);

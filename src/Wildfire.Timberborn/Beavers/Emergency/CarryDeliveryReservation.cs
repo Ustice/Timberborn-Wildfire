@@ -7,9 +7,11 @@ namespace Wildfire.Timberborn.Beavers.Emergency;
 
 internal static class CarryDeliveryReservation
 {
+    internal static bool IsDelivery(CarriedGood goods) =>
+        goods.Type is CarriedGoodType.Available or CarriedGoodType.Unavailable && goods.GoodAmount.Amount > 0;
+
     private static bool CanDeliver(GoodCarrier carrier, GoodReserver reserver) =>
-        carrier.IsCarrying && carrier.CarriedGood.Type is CarriedGoodType.Available or CarriedGoodType.Unavailable &&
-        carrier.CarriedGood.GoodAmount.Amount > 0 && reserver.StockReservation.Inventory is null;
+        IsDelivery(carrier.CarriedGood) && reserver.StockReservation.Inventory is null;
 
     internal static bool Matches(GoodCarrier carrier, GoodReserver reserver) =>
         CanDeliver(carrier, reserver) && reserver.HasReservedCapacity &&

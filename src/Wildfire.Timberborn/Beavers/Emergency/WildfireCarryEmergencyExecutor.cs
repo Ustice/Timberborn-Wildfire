@@ -87,7 +87,7 @@ public sealed class WildfireCarryEmergencyExecutor : BaseComponent, IExecutor, I
         var walk = WatchPaths(); // An existing owner needs the guard even with admissions off.
         var state = loader.GetComponent(Key);
         _state.Restore(state.Get(VersionKey), state.Get(PhaseKey), state.Get(ReasonKey), state.Get(HoursKey));
-        walk.RequireReplan(); // First owned tick stops/replans after native entity loading settles.
+        walk.BeginLoad(); // First owned tick stops/replans after native entity loading settles.
         // Native GoodReserver.PostLoadEntity restores or invalidates its own reservations.
         // No movement is allowed until ordinary ticks begin after all entity post-load work.
     }
