@@ -76,7 +76,7 @@ export function verifiedKit(head: string, version: string) {
       run("package-release", "--version", version);
       // Deployment builds the whole solution. The package harness rebuilds
       // separately and replaces its references with the extracted DLLs.
-      for (const project of ["src/Wildfire.Timberborn", "tests/Wildfire.Timberborn.Tests",
+      for (const project of ["src/Wildfire.Core", "src/Wildfire.Timberborn", "tests/Wildfire.Timberborn.Tests",
         "tests/Wildfire.Core.Tests", "tests/Wildfire.Shader.Tests"]) {
         for (const dir of ["bin", "obj"])
           rmSync(join(source, project, dir), { recursive: true, force: true });
@@ -93,10 +93,10 @@ export function verifiedKit(head: string, version: string) {
       rmSync(join(source, "release/package"), { recursive: true });
       execFileSync("/usr/bin/unzip", ["-q", join(assets, passed.kit.zip), "-d", opened]);
       run("qa/packaged/assemblies");
-      // The native bench must work with only the player binaries. Drop the
-      // managed projects from the disposable export before it builds.
-      for (const project of ["src/Wildfire.Core", "src/Wildfire.Timberborn"])
-        rmSync(join(source, project), { recursive: true });
+      // Exclude both .NET projects. Unity still imports the local package
+      // in Wildfire.Core/Combustion when it opens the bench project.
+      rmSync(join(source, "src/Wildfire.Core/Wildfire.Core.csproj"));
+      rmSync(join(source, "src/Wildfire.Timberborn"), { recursive: true });
       run("qa/native/check");
       ensureMac();
       writeFileSync(passed.file, passed.data, { flag: "wx" });

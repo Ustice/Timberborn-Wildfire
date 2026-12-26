@@ -48,8 +48,10 @@ resolve to one tested download.
   build outputs and staging copies as each phase finishes using them.
   It rebuilds the four Unity bundles, checks the ZIP against staging and runs
   the managed tests on the extracted package. Before the native Unity bench,
-  it removes the Core and Timberborn projects from the temporary export so
-  the bench can only use the extracted player assemblies. All cleanup stays
+  it removes the Timberborn adapter and the Core project file from the
+  temporary export. Unity still imports the local package in
+  `Wildfire.Core/Combustion`. The bench checks both managed DLLs against
+  the extracted player assemblies byte for byte. All cleanup stays
   inside the private build directory. The process does not install the
   mod, launch Timberborn, touch saves or require a new live playthrough.
 - Only successful kits reach `release/verified/<commit>-<version>/assets`.
