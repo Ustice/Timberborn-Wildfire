@@ -58,6 +58,33 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
         Assert.Equal(harvested, f.ObserveHarvest());
     }
 
+    [Theory]
+    [InlineData("name")]
+    [InlineData("reference")]
+    [InlineData("inventory-owner")]
+    [InlineData("stack-owner")]
+    public void RetainedHarvestStackRequiresTheDeclaredInventoryAndBothOwners(string change)
+    {
+        using var f = new Fixture();
+        var (stack, inventory) = f.AttachStack();
+        NativePartialYieldFixture.Set(inventory, "<ComponentName>k__BackingField", "GoodStack");
+        var matches = f.CaptureStackCheck(inventory);
+        Assert.True(matches());
+
+        if (change == "name") NativePartialYieldFixture.Set(inventory, "<ComponentName>k__BackingField", "Changed");
+        if (change == "inventory-owner") f.GiveForeignOwner(inventory);
+        if (change == "stack-owner") f.GiveForeignOwner(stack);
+        if (change == "reference")
+        {
+            // The replacement has the same name and owner as the original.
+            var replacement = RuntimeHelpers.GetUninitializedObject(inventory.GetType());
+            NativePartialYieldFixture.Set(replacement, "<ComponentName>k__BackingField", "GoodStack");
+            f.ShareOwner(replacement);
+            NativePartialYieldFixture.Set(stack, "<Inventory>k__BackingField", replacement);
+        }
+        Assert.False(matches());
+    }
+
     [Fact]
     public void MatchingTheYieldDoesNotAuthorizeAChangedDecoratorBinding()
     {
@@ -139,7 +166,7 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
         internal readonly IDictionary Indices;
         private readonly object _body;
         private readonly object _evidence;
-        private readonly object _declarations;
+        private readonly object _declarations, _stackDeclaration;
 
         internal Fixture(bool capturedStock = false)
         {
@@ -178,9 +205,9 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
             for (int index = 0; index < Components.Count; index++) Indices.Add(Components[index].GetType(), index);
             NativePartialYieldFixture.Set(cache, "_components", Components);
             NativePartialYieldFixture.Set(cache, "_typeIndexMap", map);
-            var baseType = Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.BaseComponent");
-            foreach (var component in Components.Where(baseType.IsInstanceOfType))
-                baseType.GetField("_componentCache", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(component, cache);
+            var field = CacheField;
+            foreach (var component in Components.Where(field.DeclaringType!.IsInstanceOfType))
+                field.SetValue(component, cache);
 
             var provider = Native.ModType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider");
             var role = Enum.Parse(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornCapturedYieldRole"), "Cuttable");
@@ -190,14 +217,14 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
             var shape = Enum.Parse(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInitialBodyShape"), "Tree");
             var id = Guid.NewGuid();
             var stackRole = Enum.Parse(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornNativeInventoryRole"), "GoodStack");
-            var declaration = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInventoryDeclaration"),
+            _stackDeclaration = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInventoryDeclaration"),
                 stackRole, "GoodStack")!;
             _declarations = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornBodyInventoryDeclarations"),
-                id, ArrayOf(declaration))!;
+                id, ArrayOf(_stackDeclaration))!;
             var goods = Native.ModType("Wildfire.Timberborn.Consequences.TimberbornStoredGoodStack");
             var stock = capturedStock ? ArrayOf(Activator.CreateInstance(goods, "Log", 1)!) : Array.CreateInstance(goods, 0);
             var inventory = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInventoryMaterial"),
-                declaration, true, stock)!;
+                _stackDeclaration, true, stock)!;
             _body = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Mapping.TimberbornInitialMaterialBody"), id, "Pine", shape,
                 ArrayOf(footprint), ArrayOf(captured), ArrayOf(inventory), null)!;
             _evidence = Activator.CreateInstance(Native.ModType("Wildfire.Timberborn.Runtime.TimberbornPlantEvidence"))!;
@@ -233,26 +260,42 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
             var inventory = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.InventorySystem", "Timberborn.InventorySystem.Inventory"));
             NativePartialYieldFixture.Set(inventory, "_storage", Activator.CreateInstance(Native.Type("Timberborn.Goods", "Timberborn.Goods.GoodRegistry"))!);
             NativePartialYieldFixture.Set(stack, "<Inventory>k__BackingField", inventory);
-            var baseType = Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.BaseComponent");
-            var field = baseType.GetField("_componentCache", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            var cache = field.GetValue(Cuttable);
             foreach (var component in new[] { stack, inventory })
             {
                 Indices.Add(component.GetType(), Components.Count); Components.Add(component);
-                field.SetValue(component, cache);
+                ShareOwner(component);
             }
             return (stack, inventory);
         }
+        internal Func<bool> CaptureStackCheck(object inventory)
+        {
+            Indices.Add(Native.Type("Timberborn.Gathering", "Timberborn.Gathering.Gatherable"), null);
+            Indices.Add(Native.Type("Timberborn.TemplateSystem", "Timberborn.TemplateSystem.TemplateSpec"), null);
+            var provider = Native.ModType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider");
+            var plant = provider.GetNestedType("PlantBindings", BindingFlags.NonPublic)!;
+            var declared = Native.ModType("Wildfire.Timberborn.Runtime.TimberbornDeclaredInventory");
+            var inventories = ArrayOf(Activator.CreateInstance(declared, _stackDeclaration, inventory)!);
+            var bindings = plant.GetMethod("Observe", BindingFlags.Static | BindingFlags.NonPublic)!
+                .Invoke(null, [Entity, _body, inventories])!;
+            var capture = provider.GetNestedType("CapturedNativeBody", BindingFlags.NonPublic)!;
+            var facts = Activator.CreateInstance(capture, null, _body, inventories, _declarations, bindings, null)!;
+            var compare = plant.GetMethod("MatchesStackOwner", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            return () => (bool)compare.Invoke(bindings, [Native.GroupOwner(Entity), facts])!;
+        }
+
+        private FieldInfo CacheField => Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.BaseComponent")
+            .GetField("_componentCache", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        internal void ShareOwner(object component) => CacheField.SetValue(component, CacheField.GetValue(Cuttable));
+
         internal void GiveForeignOwner(object component)
         {
-            var baseType = Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.BaseComponent");
-            var field = baseType.GetField("_componentCache", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            var original = field.GetValue(component)!;
+            var original = CacheField.GetValue(component)!;
             var foreign = RuntimeHelpers.GetUninitializedObject(original.GetType());
             var components = new List<object>(Components) { [0] = RuntimeHelpers.GetUninitializedObject(Entity.GetType()) };
             NativePartialYieldFixture.Set(foreign, "_components", components);
             NativePartialYieldFixture.Set(foreign, "_typeIndexMap", NativePartialYieldFixture.Get(original, "_typeIndexMap"));
-            field.SetValue(component, foreign);
+            CacheField.SetValue(component, foreign);
         }
         private static Array ArrayOf(object value) { var array = Array.CreateInstance(value.GetType(), 1); array.SetValue(value, 0); return array; }
         public void Dispose() => Native.Dispose();
