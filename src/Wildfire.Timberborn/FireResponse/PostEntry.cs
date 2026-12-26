@@ -20,7 +20,7 @@ internal sealed class PostEntry
     private readonly Workplace _post;
     private readonly Enterable _gate;
     private readonly Accessible _entrance;
-    private readonly record struct Wait(Worker Worker, Vector3 Start, long Revision, BlockedApproach Site);
+    private readonly record struct Wait(Worker Worker, Vector3 Start, Vector3 Position, long Revision, BlockedApproach Site);
     private Wait? _waiting;
 
     internal PostEntry(FireSafetyField field, Workplace post)
@@ -58,20 +58,21 @@ internal sealed class PostEntry
 
         // Only plan once if the same idle walk is offered again this step.
         var start = agent.GetComponent<Navigator>().CurrentAccessOrPosition();
+        var position = agent.Transform.position;
         var revision = _field.Revision;
         if (_waiting is { } wait && wait.Revision == revision &&
-            ReferenceEquals(wait.Worker, worker) && wait.Start == start) return Decision.ReleaseNextTick();
-        if (!_entrance || _field.EntryObstruction(start, _entrance) is not { } foot)
+            ReferenceEquals(wait.Worker, worker) && wait.Start == start && wait.Position == position)
+            return Decision.ReleaseNextTick();
+        if (!_entrance || _field.EntryObstruction(start, position, _entrance) is not { } foot)
             return ReleaseToNativeWork();
 
-        _waiting = new(worker, start, revision, new(null, foot));
-        if (agent.GetComponent<NeedManager>().AnyNeedIsInCriticalState()) return Decision.ReleaseNextTick();
+        _waiting = new(worker, start, position, revision, new(null, foot));
 
-        // Navigator can report the door even for an outdoor worker. Sample
-        // the physical position and use the door only to leave a building.
-        var position = agent.Transform.position;
-        if (_field.PostWait(position, enterer.IsInside ? start : null) is not { } target ||
-            revision != _field.Revision || _field.AtSafeEndpoint(position, target))
+        // When a short escape is unavailable, defer only on safe ground.
+        if (agent.GetComponent<NeedManager>().AnyNeedIsInCriticalState() ||
+            _field.PostWait(position, enterer.IsInside ? start : null) is not { } target)
+            return _field.SafePosition(position) ? Decision.ReleaseNextTick() : ReleaseToNativeWork();
+        if (revision != _field.Revision || _field.AtSafeEndpoint(position, target))
             return Decision.ReleaseNextTick();
         return MoveToWait(agent, target);
     }

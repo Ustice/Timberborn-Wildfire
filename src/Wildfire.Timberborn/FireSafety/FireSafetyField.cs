@@ -76,23 +76,33 @@ public sealed partial class FireSafetyField
         return ClearLeg(field, pickup, destination, out obstruction);
     }
 
-    // Only defer an ordinary workplace walk for a measured hazard ahead.
-    // Leave missing paths and workers already in danger to native movement.
-    internal WalkPoint? EntryObstruction(Vector3 start, Accessible entrance)
+    // An outdoor worker can be beside the door Navigator uses as the start.
+    // Only allow an escape through danger if the worker is already in it.
+    internal WalkPoint? EntryObstruction(Vector3 start, Vector3 position, Accessible entrance)
     {
-        if (!ResponseEnabled || !entrance.ValidAccessible || !TryObserve(out var field) ||
-            Hazards(field).Risk(Point(start)) is < 0 or >= 2) return null;
-        ClearLeg(field, start, entrance, out var blocked);
+        if (!ResponseEnabled || !entrance.ValidAccessible || !TryObserve(out var field)) return null;
+        var hazards = Hazards(field);
+        int risk = hazards.Risk(Point(start));
+        if (risk < 0 || !FindLeg(start, entrance)) return null;
+        if (risk >= 2 && hazards.Risk(Point(position)) is >= 0 and < 2) return Point(start);
+
+        // A clear way out needs no intervention. A second hazard farther
+        // along the same road can still block the idle walk.
+        CheckInstalledPath(field, start, _path, escaping: true, out var blocked);
         return blocked;
     }
 
     private bool ClearLeg(FireFieldObservation field, Vector3 from, Accessible to, out WalkPoint? blocked)
     {
         blocked = null;
+        return FindLeg(from, to) && CheckInstalledPath(field, from, _path, false, out blocked);
+    }
+
+    private bool FindLeg(Vector3 from, Accessible to)
+    {
         _path.Clear();
         CountPathQuery();
-        return to.FindPathUnlimitedRange(from, _path, out _) &&
-            CheckInstalledPath(field, from, _path, false, out blocked);
+        return to.FindPathUnlimitedRange(from, _path, out _);
     }
 
     // Candidate throwing stops are exact tile centers. Skip missing floors

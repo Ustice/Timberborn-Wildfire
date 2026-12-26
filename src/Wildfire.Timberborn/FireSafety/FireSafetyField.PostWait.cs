@@ -11,7 +11,7 @@ public sealed partial class FireSafetyField
     {
         if (!TryObserve(out var field)) return null;
         bool Reachable(Vector3 to) => OnMesh(to) &&
-            Distance(Hazards(field), position, to, escaping: false, out _) is <= 2.5;
+            Distance(Hazards(field), position, to, escaping: true, out _) is <= 2.5;
         return FindPostWait(field, position, exit, Reachable);
     }
 
@@ -29,7 +29,7 @@ public sealed partial class FireSafetyField
         var grid = new FireGrid(field.Width, field.Height, field.Depth);
         bool ClearAir(Vector3 p) =>
             BeaverNeighborhood.Breathable(grid, field.TransportFields, (int)p.x, (int)p.z, (int)p.y);
-        if (risk is < 0 or >= 2 || ClearAir(position)) return null;
+        if (risk < 0 || (risk < 2 && ClearAir(position))) return null;
         var center = new Vector3((int)position.x + .5f, (int)position.y, (int)position.z + .5f);
         foreach (var offset in RetreatOffsets)
         {

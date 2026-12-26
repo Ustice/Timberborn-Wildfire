@@ -14,6 +14,15 @@ public sealed class PostWaitTests
     private static bool NoSearch(Vector3 _) => throw new InvalidOperationException("Unexpected route search");
 
     [Fact]
+    public void SmokeOvertakingTheWorkerRequiresAReachableExitBeyondThePlume()
+    {
+        _air[_grid.ToIndex(3, 3, 0)] = Smoke;
+        var clear = new Vector3(1.5f, 0, 3.5f);
+        Assert.Equal(clear, FireSafetyField.FindPostWait(Field, Start, null, p => p == clear));
+        Assert.Null(FireSafetyField.FindPostWait(Field, Start, null, _ => false));
+    }
+
+    [Fact]
     public void OnlyExitAnUnsafeBuildingThroughAClearDoor()
     {
         var door = new Vector3(1.5f, 0, 3.5f);
@@ -25,10 +34,8 @@ public sealed class PostWaitTests
     }
 
     [Fact]
-    public void NoOutdoorSearchFromClearUnsafeOrUnknownFooting()
+    public void NoOutdoorSearchFromClearOrUnknownFooting()
     {
-        Assert.Null(FireSafetyField.FindPostWait(Field, Start, null, NoSearch));
-        _air[_grid.ToIndex(3, 3, 0)] = Smoke;
         Assert.Null(FireSafetyField.FindPostWait(Field, Start, null, NoSearch));
         var missing = Field with { TransportFields = Array.Empty<uint>() };
         Assert.Null(FireSafetyField.FindPostWait(missing, Start, null, NoSearch));

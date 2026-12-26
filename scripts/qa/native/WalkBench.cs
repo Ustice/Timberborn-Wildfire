@@ -87,10 +87,23 @@ internal static class WalkBench
         Require(!field.SafeSupplyTrip(start, water, tower, out blocked) &&
             blocked == new WalkPoint(7.5, 4.5, 1), "Refill missed toxic smoke on the return leg");
         var recall = new Vector3(7.5f, 1, 1.5f);
-        Require(field.EntryObstruction(recall, tower) == blocked,
+        Require(field.EntryObstruction(recall, recall, tower) == blocked,
             "A recalled operator missed the same smoke without a water order");
-        Require(field.EntryObstruction(new Vector3(7.5f, 1, 4.5f), tower) == null,
+        var access = new Vector3(7.5f, 1, 4.5f);
+        Require(field.EntryObstruction(access, new Vector3(8.4f, 1, 4.5f), tower) == blocked,
+            "A safe worker stepped back through a hazardous access");
+        Require(field.EntryObstruction(access, access, tower) == null,
             "A worker already in smoke was asked to wait there");
+        var disconnected = Door(10.5f, 7.5f);
+        Require(field.EntryObstruction(access, recall, disconnected) == null,
+            "A hazardous access turned a missing route into a blocked trip");
+        int ahead = ResponseBoard.Grid.ToIndex(7, 6, 1);
+        board.Cells[ahead] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+        Require(field.EntryObstruction(access, access, tower) == new WalkPoint(7.5, 6.5, 1),
+            "Escaping the first smoke missed the fire ahead");
+        Require(field.PostWait(access, null) == new Vector3(8.5f, 1, 4.5f),
+            "Smoke stranded the operator despite a clear side exit");
+        board.Cells[ahead] = 0;
         // The operator has finished eating inside a different building.
         // The entrance is safe, but standing still in the building is not.
         var diner = new Vector3(5.5f, 1, 1.5f);
@@ -111,9 +124,8 @@ internal static class WalkBench
         board.Air[smoke] = 0;
         Require(field.SafeSupplyTrip(start, water, tower, out blocked) && blocked == null && report.Inspect(field) == null,
             "Clear refill route did not reopen");
-        Require(field.EntryObstruction(recall, tower) == null, "Operator kept waiting after the crossing cleared");
-        var disconnected = Door(10.5f, 7.5f);
-        Require(field.EntryObstruction(recall, disconnected) == null,
+        Require(field.EntryObstruction(recall, recall, tower) == null, "Operator kept waiting after the crossing cleared");
+        Require(field.EntryObstruction(recall, recall, disconnected) == null,
             "A missing road held the operator for a nonexistent fire hazard");
         Require(!field.SafeSupplyTrip(start, water, disconnected, out blocked) && blocked == null,
             "Disconnected entrance identified as a fire hazard");
