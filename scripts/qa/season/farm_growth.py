@@ -10,8 +10,14 @@ from check import digest, require, tick_samples
 from owned_grid import world_grid
 
 SIDE = 256
-# Packed material on the one occupied layer of a new sapling in this fixture.
-SAPLINGS = {"Birch": 0x1102, "Oak": 0x110F, "Pine": 0x1308}
+# Dispatch family, packed material and companion for one new plant.
+# The membership trace groups blueberry bushes with field crops.
+GROWTH = {
+    "Birch": ("+Tree", 0x1102, 0x500C04),
+    "Oak": ("+Tree", 0x110F, 0x500C04),
+    "Pine": ("+Tree", 0x1308, 0x500C04),
+    "BlueberryBush": ("+Crop", 0x1101, 0x500A02),
+}
 
 
 def position(entity):
@@ -20,7 +26,7 @@ def position(entity):
 
 
 def owners(opening, closing):
-    """Only newly planted crops and saplings can acquire run-local IDs."""
+    """Only new crops, trees and bushes can acquire run-local IDs."""
     _, initial, source = opening
     _, grid, world = closing
     identities = {0: None}
@@ -31,20 +37,20 @@ def owners(opening, closing):
         owner = grid.entities[target]
         require(owner not in source and owner in world, "Reused an old identity for a new binding")
         site = position(world[owner])
-        require(site[0] in SAPLINGS or site[0] in ("Carrot", "Sunflower"), "Unexpected new owner")
+        require(site[0] in GROWTH or site[0] in ("Carrot", "Sunflower"), "Unexpected new owner")
         identities[target] = site
     require(len(set(identities.values())) == len(identities), "Duplicate owner")
     return identities
 
 
-def tree_sites(state):
+def standing_plants(state):
     return {key: position(entity) for key, entity in state[2].items()
-            if entity["Template"] in SAPLINGS}
+            if entity["Template"] in GROWTH}
 
 
 def births_since(initial, closing):
-    current = tree_sites(closing)
-    require(all(current.get(key) == site for key, site in initial.items()), "Original trees changed")
+    current = standing_plants(closing)
+    require(all(current.get(key) == site for key, site in initial.items()), "Original plants changed")
     return Counter(current[key] for key in current.keys() - initial.keys())
 
 
@@ -53,36 +59,38 @@ def compare(opening, reference, candidate, births):
     current, b, _ = candidate
     require(key[0] == current[0], "Fire header changed")
     require(not a.pending and not b.pending and a.air == b.air, "Pending changes or transport differ")
-    standing = tree_sites(opening)
-    require(not births_since(standing, reference), "Use a reference without new trees")
-    trees = births_since(standing, candidate)
-    require(trees.total() == births and all(n == 1 for n in trees.values()), "Tree births disagree")
+    standing = standing_plants(opening)
+    require(not births_since(standing, reference), "Use a reference without new trees or bushes")
+    growth = births_since(standing, candidate)
+    expected = Counter(GROWTH[kind][0] for kind, *_ in growth)
+    require(expected == births and all(n == 1 for n in growth.values()), "Plant arrivals disagree")
     left, right = owners(opening, reference), owners(opening, candidate)
-    require(set(right.values()) == set(left.values()) | trees.keys(), "Missing or extra owner")
+    require(set(right.values()) == set(left.values()) | growth.keys(), "Missing or extra owner")
 
     pairs = Counter(zip(a.targets, b.targets, strict=True))
-    for target in check_layers(a, b, trees, right):
-        require(pairs.pop((0, target), 0) == 1, "Sapling must occupy one cell")
+    for target in check_layers(a, b, growth, right):
+        require(pairs.pop((0, target), 0) == 1, "Plant must occupy one cell")
     for i, j in pairs:
         require(i in left and j in right and left[i] == right[j], "Target changed")
-    return sorted(trees), sum(n for (i, j), n in pairs.items() if i != j)
+    return sorted(growth), sum(n for (i, j), n in pairs.items() if i != j)
 
 
-def check_layers(a, b, trees, identities):
-    """Apply only the material changes expected at the base of each new tree."""
+def check_layers(a, b, growth, identities):
+    """Apply only the material changes expected at the base of each new plant."""
     cells, companion, slots = map(bytearray, (a.cells, a.companion, a.slots))
     targets = []
-    for tree in trees:
-        kind, x, y, z = tree
-        require(0 <= x < SIDE and 0 <= y < SIDE and 0 <= z < 33, "Sapling outside the map")
+    for plant in growth:
+        kind, x, y, z = plant
+        require(0 <= x < SIDE and 0 <= y < SIDE and 0 <= z < 33, "Plant outside the map")
         i = x + SIDE * (y + SIDE * z)
-        require(a.targets[i] == 0 and identities.get(b.targets[i]) == tree, "Wrong sapling target")
+        require(a.targets[i] == 0 and identities.get(b.targets[i]) == plant, "Wrong plant target")
         targets.append(b.targets[i])
         old, = struct.unpack_from("<H", cells, 2 * i)
         require(not old & 0x130F and struct.unpack_from("<I", companion, 4 * i) == (1,)
-                and struct.unpack_from("<I", slots, 4 * i) == (0,), "Sapling displaced existing material")
-        struct.pack_into("<H", cells, 2 * i, old | SAPLINGS[kind])
-        struct.pack_into("<I", companion, 4 * i, 0x500C04)
+                and struct.unpack_from("<I", slots, 4 * i) == (0,), "Plant displaced existing material")
+        _, material, properties = GROWTH[kind]
+        struct.pack_into("<H", cells, 2 * i, old | material)
+        struct.pack_into("<I", companion, 4 * i, properties)
         struct.pack_into("<I", slots, 4 * i, 1)
     require((cells, companion, slots) == (b.cells, b.companion, b.slots), "Material planes changed")
     return targets
@@ -112,7 +120,8 @@ def closing(folder):
     require((folder / "local-verify").is_file(), "Expected an audited replay")
     final, = (folder / "copy").glob("*.autosave.timber")
     rows = tick_samples((folder / "game.log").read_text(), "wildfire_owned_runtime_profile", 44068, 44107)
-    return read(final), sum(row["member_changes"].split(",").count("+Tree") for row in rows)
+    events = Counter(change for row in rows for change in row["member_changes"].split(",") if change != "none")
+    return read(final), events
 
 
 def replay(base, other):
@@ -121,18 +130,20 @@ def replay(base, other):
 
     require(digest(source(base)) == digest(source(other)), "Different opening saves")
     opening = read(source(base), opening=True)
-    reference, count = closing(base)
-    require(count == 0, "Reference reported births")
-    candidate, births = closing(other)
-    trees, changed = compare(opening, reference, candidate, births)
+    reference, baseline = closing(base)
+    require(not baseline["+Tree"], "Reference reported tree births")
+    candidate, events = closing(other)
+    # Keep negative counts so a missing field crop cannot disappear in subtraction.
+    events.subtract(baseline)
+    growth, changed = compare(opening, reference, candidate, events)
     # Timberborn draws a new wind during this interval. Report it, never
     # infer identical weather or routes from matching material planes.
-    print("Saplings", trees, "renumbered cells", changed, "same closing wind", reference[0][2] == candidate[0][2])
+    print("New plants", growth, "renumbered cells", changed, "same closing wind", reference[0][2] == candidate[0][2])
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("reference", type=Path, help="Recording without new trees")
+    parser.add_argument("reference", type=Path, help="Recording without new trees or bushes")
     parser.add_argument("candidate", type=Path)
     args = parser.parse_args()
     replay(args.reference, args.candidate)

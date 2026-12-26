@@ -1,4 +1,5 @@
 import struct
+from collections import Counter
 from dataclasses import replace
 from unittest import TestCase
 
@@ -26,11 +27,34 @@ class GrowthTest(TestCase):
 
     def check(self, *, births=1, **changes):
         state = (self.key, replace(self.closing, **changes), self.world)
-        return compare(self.opening, self.reference, state, births)
+        return compare(self.opening, self.reference, state, Counter({"+Tree": births}))
 
     def test_only_the_new_carrot_is_renumbered_when_the_birch_takes_its_number(self):
         self.assertEqual(self.check(), ([("Birch", 0, 0, 0)], 1))
-        self.assertEqual(compare(self.opening, self.reference, self.reference, 0), ([], 0))
+        self.assertEqual(compare(self.opening, self.reference, self.reference, Counter()), ([], 0))
+
+    def test_bush_and_crop_can_arrive_together_without_losing_wetness(self):
+        self.world["new"] = plant("BlueberryBush", 0)
+        header, grid, world = self.reference
+        reference = header, replace(grid, cells=struct.pack("<3H", 0x0C00, 0, 0)), world
+        bush = replace(self.closing, cells=struct.pack("<3H", 0x1D01, 0, 0),
+                       companion=struct.pack("<3I", 0x500A02, 1, 1))
+
+        def check(births, **changes):
+            closing = self.key, replace(bush, **changes), self.world
+            return compare(self.opening, reference, closing, births)
+
+        arrivals = Counter({"+Crop": 2})
+        arrivals.subtract({"+Crop": 1})  # The reference already planted the carrot.
+        self.assertEqual(check(arrivals), ([("BlueberryBush", 0, 0, 0)], 1))
+        for counts in (Counter(), Counter({"+Tree": 1}), Counter({"+Crop": 2}), Counter({"+Crop": 1, "-Crop": -1})):
+            with self.subTest(counts=counts), self.assertRaises(ValueError):
+                check(counts)
+        for changes in (dict(cells=struct.pack("<3H", 0x1101, 0, 0)),
+                        dict(cells=struct.pack("<3H", 0x1D02, 0, 0)),
+                        dict(companion=self.closing.companion), dict(targets=(3, 2, 1))):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                check(arrivals, **changes)
 
     def test_saplings_cannot_hide_other_changes(self):
         for changes in (

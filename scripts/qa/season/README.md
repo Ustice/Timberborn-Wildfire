@@ -450,19 +450,20 @@ This fixture expects one ordinary roll with no ignition. The opening fields, ela
 
 A reused layout may still require a local change. Count the steps with changes separately from the number of refreshed buildings, standing plant inventories and terrain baselines. One step can change multiple buildings and the waterline together. A new owner or an unsupported change discards the local plan and forces a full rebuild.
 
-### Check new saplings in a farm replay
+### Check new trees and bushes in a farm replay
 
 For the private 256×256 farm at fire step 44068, use two completed 64-tick
 `local-verify` recordings with identical opening saves. Run the ordinary
-projection and session checks first. Choose a reference run with no new trees.
+projection and session checks first. Choose a reference run with no new trees or bushes.
 
 ```sh
 python3 -B scripts/qa/season/farm_growth.py REFERENCE CANDIDATE
 ```
 
-The comparison matches the number of tree arrivals in the dispatch trace to
-new native trees. Each new Birch, Oak or Pine must claim one previously empty
-cell at its own coordinates. The check compares the full material, transport,
+The comparison matches extra dispatch arrivals to new plants. Birch, Oak and
+Pine count as trees. A Blueberry Bush counts as a crop in addition to the
+reference run’s planting jobs. Each new plant must claim one empty material
+cell at its own coordinates and preserve wetness. The check compares the full material, transport,
 companion, target and slot planes. New crops can receive different target
 numbers if their species and coordinates match. Original bindings must stay
 intact. The two possible closing times at fire step 44107 require different
