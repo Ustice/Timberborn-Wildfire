@@ -20,6 +20,7 @@ public sealed partial class AshWatch
     private string test;
     private Inventory alternative;
     private bool withdrawn;
+    private AshInjuryWatch injury;
 
     public void ObserveDestination(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
     {
@@ -38,6 +39,7 @@ public sealed partial class AshWatch
             if (!returning.GetComponent<GoodCarrier>().IsCarrying)
                 throw new InvalidDataException("Missing ash before first work tick");
             checkpoint("opening");
+            if (test == "injury") injury = AshInjuryWatch.Start(returning, checkpoint);
             if (test is "remove" or "redirect" or "blocked" or "withdraw" or "smoke")
             {
                 RemoveFlag();
@@ -48,6 +50,11 @@ public sealed partial class AshWatch
             return;
         }
         if (Time.unscaledTime > until) throw new InvalidDataException("Destination test stalled");
+        if (injury != null)
+        {
+            if (injury.WaitForRelease(speed)) return;
+            injury = null;
+        }
         if (test == "smoke") warehouseSmoke.Observe(returning, checkpoint, speed, revision);
         if (test == "withdraw" && !withdrawn)
         {
@@ -56,7 +63,7 @@ public sealed partial class AshWatch
             speed.ChangeSpeed(1);
             return;
         }
-        if (test is "keep" or "redirect" or "smoke" ? returning.Phase != AshHarvestPhase.Idle : revision < (withdrawn ? 10 : 5))
+        if (test is "keep" or "injury" or "redirect" or "smoke" ? returning.Phase != AshHarvestPhase.Idle : revision < (withdrawn ? 10 : 5))
             return;
         ReportCargo();
         checkpoint("after");

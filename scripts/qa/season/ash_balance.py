@@ -16,6 +16,12 @@ def ash_goods(components):
                 yield component, good["Good"], good["Amount"]
 
 
+def has_ash_claim(components):
+    return any(claim["GoodAmount"]["Good"] in ("FertileAsh", "ContaminatedAsh") or
+               claim["Inventory"].endswith(":Wildfire.FertileAshOutput")
+               for claim in components.get("GoodReserver", {}).values())
+
+
 def stock(rows):
     return [(key, row["Template"], component, grade, amount)
             for key, row in rows.items()

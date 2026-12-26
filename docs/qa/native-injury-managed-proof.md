@@ -97,11 +97,23 @@ The interrupted worker never loaded water. Later stock claims appeared while the
 
 A third worker made six sprays. Inventory events showed four single-unit pickups, a delivery of five, two more pickups and a delivery of two. The station finished with five Water. The first patient retained the original unit through dawn. All 376 fire steps ran, with rendered samples missing at 808 and 958. This trial used a controlled Injury and cannot establish how much heat the replacement encountered.
 
+### Two injured gatherers at one flag
+
+On December 26 the [ash interruption replay](../../scripts/qa/season/README.md#interrupt-two-gatherers-at-one-flag) started from the day 217 Iron Teeth cleanup save on Mac .271. The flag had one job. At step 998 its worker carried one grade-seven contaminated ash with one output slot reserved. One controlled native Injury of −0.25 ended employment immediately. The worker kept the delivery job, load and slot.
+
+At step 1000 a replacement approached the same deposit. Both workers now held identical reservations. The observer applied the same Injury once to the replacement. The callback left both slots booked. By step 1002 the replacement had abandoned the empty trip and released one slot. The first worker still held the other.
+
+At 1009 the original worker had delivered exactly one unit. All eleven fire steps ran. Field ash and contamination matched the opening save at every checkpoint. A third worker had booked a new trip to the same deposit. The first worker had a Water stock claim at a Small Tank under a native needs behavior. The replacement was in a Medical Bed running its effect executor. Counting reservations at the flag alone cannot tell whether the old job ended.
+
+A private observer also reloaded the step 1000 save immediately after the second Injury. Both patients kept their need points, jobs, slots and cargo state on opening. No further Injury was applied. The first observed cancellation was at 1001 on reload and 1002 in the uninterrupted run. The same third worker had the new booking at 1009 in both runs. The replacement was receiving treatment at the same bed, with slightly different Injury points (−0.24466 on reload and −0.24479 uninterrupted). Both deliveries conserved the ash. Exact recovery timing remains unverified.
+
+This establishes one interrupted delivery and one cancellation with usable storage. The trial did not measure a fire dose, prove recovery of the first patient or test a blocked return while injured.
+
 ## Remaining controller coverage
 
 Extend the development-only observer on a fresh disposable copy for each case. It should select one stable native EntityId and execute exactly one public NeedManager InstantEffect, with no tick-driven damage. Record pre/post points, need enabled/critical flags, current behavior/executor, worker/workplace IDs, carried good/count, raw stock/capacity reservations and source/destination inventory totals.
 
-The approach and spray-site trials start with water already in the tank. The refill trial starts with an empty tank. Next, interrupt a Warden who is already walking back. Separately, test an Ash worker before collection and after a positive receipt, then a carrier before emergency admission, during escape and in Holding. Inspect immediately after the synchronous call and after the next ordinary behavior tick. Require actual safe-route/arrival receipts, not canceled-walk completion. Save/reload healthy cases in each owned phase and verify points are restored once with native reservation/cargo ownership intact. Test partial failures only in a disposable run whose save is explicitly blocked after the injected failure; inject one temporary throwing subscriber, capture the changed points/job state, and do not retry the dose or overwrite the baseline save.
+The approach and spray-site trials start with water already in the tank. The refill trial starts with an empty tank. Next, interrupt a Warden who is already walking back. For ash, test an injured carrier without a viable destination. Separately, test a native hauler before emergency admission, during escape and in Holding. Inspect immediately after the synchronous call and after the next ordinary behavior tick. Require actual safe-route/arrival receipts, not canceled-walk completion. Save/reload healthy cases in each owned phase and verify points are restored once with native reservation/cargo ownership intact. Test partial failures only in a disposable run whose save is explicitly blocked after the injected failure; inject one temporary throwing subscriber, capture the changed points/job state, and do not retry the dose or overwrite the baseline save.
 
 An empty-handed idle/wander evacuation is separate movement coverage. General injury integration alone does not demonstrate avoidance. Native injury visuals, medical-bed behavior, player control, death and deletion must be observed in the game before release claims.
 

@@ -1651,6 +1651,24 @@ uses the saved fire interval remainder to check every completion against
 the expected game update. The original .137 pair retains only the saves
 and logs for this comparison, so it cannot verify individual callbacks.
 
+### Interrupt two gatherers at one flag
+
+With the extracted player package and its compute bundle pinned, run
+`bun scripts/qa/season/ash-loss.ts CLEANUP_ID injury` on the day 217
+cleanup archive with carrying save hash `def773d90512`.
+
+The [observer](AshInjuryWatch.cs) applies one native Injury to the loaded
+worker and saves `injured`. Once a replacement books the same output,
+`overlap` captures both claims. The observer injures the replacement
+once before pickup and saves `interrupted` before resuming. At `released`
+the original carrier must still own the slot and the unit. At `after`
+the flag must have exactly one unit and neither patient may own ash.
+Other workers may already have started new trips.
+
+Run `python3 -B scripts/qa/season/ash_loss.py TRIAL_FOLDER CARRYING_SAVE`
+to recheck the six checkpoints, both workers, field ash and fire clock
+offline. See the [Mac .271 result](../../../docs/qa/native-injury-managed-proof.md#two-injured-gatherers-at-one-flag).
+
 ### Demolish a flag before the gatherer returns
 
 Use the extracted Mac package and pin its compute bundle as for the

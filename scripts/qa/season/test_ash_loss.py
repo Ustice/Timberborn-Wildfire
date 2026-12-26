@@ -1,6 +1,7 @@
 import unittest
 from copy import deepcopy
 
+from ash_injury import check_interruption, check_released
 from ash_loss import AshTrip
 
 
@@ -60,3 +61,39 @@ class AshTripTests(unittest.TestCase):
         self.worker["GoodCarrier"]["CarriedGood"]["Type"] = "Countable"
         with self.assertRaisesRegex(ValueError, "cargo"):
             self.trip.check_warehouse(self.rows, "store", "Kohlrabi")
+
+
+class AshInjuryTests(unittest.TestCase):
+    def setUp(self):
+        self.before = {
+            "NeedManager": {"Needs": []},
+            "Worker": {"Workplace": "flag"},
+            "Wildfire.AshHarvestExecutor": {"Phase": 1, "Workplace": "flag"},
+            "GoodReserver": {"CapacityReservation": {"GoodAmount": {"Good": "ContaminatedAsh", "Amount": 1}}},
+            "BehaviorManager": {"RunningExecutorId": "AshHarvestExecutor"},
+        }
+        self.after = deepcopy(self.before)
+        del self.after["Worker"]
+        self.after["NeedManager"]["Needs"].append({"Name": "Injury", "Points": -.25})
+
+    def test_job_and_slot_survive_synchronous_loss_of_employment(self):
+        check_interruption(self.before, self.after)
+        for change in ({"GoodReserver": {}}, {"Worker": self.before["Worker"]},
+                       {"BehaviorManager": {"RunningExecutorId": "Idle"}},
+                       {"GoodCarrier": {"CarriedGood": {"Type": "Uncountable"}}}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check_interruption(self.before, {**self.after, **change})
+
+    def test_later_drinking_claim_does_not_hide_an_unreleased_ash_slot(self):
+        del self.after["Wildfire.AshHarvestExecutor"]
+        self.after["BehaviorManager"] = {"RunningExecutorId": "WalkInsideExecutor",
+                                         "RunningBehavior": "tank:InventoryNeedBehavior"}
+        drink = {"Inventory": "tank:Stockpile", "GoodAmount": {"Good": "Water", "Amount": 1}}
+        self.after["GoodReserver"]["StockReservation"] = drink
+        with self.assertRaises(ValueError):
+            check_released(self.after)
+        del self.after["GoodReserver"]["CapacityReservation"]
+        check_released(self.after)
+        drink["GoodAmount"]["Good"] = "ContaminatedAsh"
+        with self.assertRaises(ValueError):
+            check_released(self.after)

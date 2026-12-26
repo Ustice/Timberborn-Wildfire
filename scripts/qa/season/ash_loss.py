@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ash import same_ash
-from ash_balance import stock
+from ash_balance import has_ash_claim, stock
+from ash_injury import check_injuries
 from check import Reading, check_archive, check_player, digest, require
 from deck import at, world
 
@@ -105,9 +106,10 @@ def audit(folder, source):
     worker, expected = trip.worker, trip.good
     file = folder/"after.timber"
     final = world(file)[1]
+    end = Reading(file, 128)
     settled = final[worker]["Components"]
-    require(same_ash(start, Reading(file, 128)) and "Wildfire.AshHarvestExecutor" not in settled and
-            "Ash" not in str(settled.get("GoodReserver")), "Unfinished work or changed field")
+    require(same_ash(start, end) and "Wildfire.AshHarvestExecutor" not in settled and
+            not has_ash_claim(settled), "Unfinished work or changed field")
     (target, template, kind, good, amount), = stock(final)
     require((good, amount) == (expected, 1), "Wrong ash deposit")
     if mode in ("remove", "redirect", "blocked", "withdraw", "smoke"):
@@ -130,7 +132,9 @@ def audit(folder, source):
         require(goods == (food if mode == "blocked" else []), "Unexpected warehouse contents")
         if mode == "withdraw":
             check_withdrawal(folder, start, before, store["Id"], trip, log)
-    if mode == "keep":
+    if mode == "injury":
+        check_injuries(folder, trip, restored, final, start, end.tick)
+    if mode in ("keep", "injury"):
         flag = at(before, "GathererFlag.IronTeeth", 59, 65, 16)
         require(target == flag["Id"] and kind == "Inventory:Wildfire.FertileAshOutput", "Missed ordinary delivery")
     elif mode == "smoke":
