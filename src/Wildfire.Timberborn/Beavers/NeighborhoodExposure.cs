@@ -1,9 +1,21 @@
+using Wildfire.Core;
 using static Wildfire.Timberborn.Beavers.TimberbornBeaverFieldExposureTelemetry;
 
 namespace Wildfire.Timberborn.Beavers;
 
-// One resident, one step. Classify each cell before combining peaks so that
-// smoke in one cell and contamination in another cannot become a tainted plume.
+internal readonly record struct ResidentAir(float Smoke, float Steam, float Contamination)
+{
+    internal static ResidentAir From(WildfireTransportFieldState air) =>
+        new(air.Smoke / 7f, air.Steam / 7f, air.SmokeContamination / 7f);
+
+    internal bool Smoky => Smoke >= RespiratorySmokeThreshold;
+    internal bool Toxic => Smoke >= ToxicSmokeThreshold || Contamination >= ToxicSmokeThreshold;
+    internal bool Steamy => Steam >= RespiratorySmokeThreshold;
+    internal bool HasExposure => Smoky || Toxic || Steamy;
+}
+
+// Classify each cell before combining peaks. Smoke in one cell and
+// contamination in another must not become a tainted plume.
 internal struct NeighborhoodExposure
 {
     private int _sampled, _respiratoryCells, _burnCells, _contaminatedSmokeCells;
@@ -13,15 +25,15 @@ internal struct NeighborhoodExposure
     internal void Include(in VisualFieldReading sample)
     {
         _sampled++;
-        if (sample.Smoke >= RespiratorySmokeThreshold)
+        var air = new ResidentAir(sample.Smoke, sample.Steam, sample.SmokeContamination);
+        if (air.Smoky)
         {
             _respiratoryCells++;
             if (sample.SmokeContamination > 0f) _contaminatedSmokeCells++;
         }
         if (sample.Fire >= BurnFireThreshold) _burnCells++;
-        if (sample.Smoke >= ToxicSmokeThreshold || sample.SmokeContamination >= ToxicSmokeThreshold)
-            _toxicCells++;
-        if (sample.Steam >= RespiratorySmokeThreshold) _steamCells++;
+        if (air.Toxic) _toxicCells++;
+        if (air.Steamy) _steamCells++;
         if (sample.Ash >= TaintedAftermathAshThreshold && sample.AshContamination > 0f &&
             sample.Fire < BurnFireThreshold)
             _taintedAftermathCells++;

@@ -56,23 +56,44 @@ internal readonly record struct BeaverNeighborhood(
         }
     }
 
+    private const int Radius = 1;
+    private const int Width = 2 * Radius + 1;
+
     internal static IReadOnlyList<int> CellsAround(FireGrid grid, int x, int y, int z)
     {
         if ((uint)z >= grid.Depth) return Array.Empty<int>();
-        const int radius = 1;
-        const int width = 2 * radius + 1;
-        var cells = new int[width * width];
+        var cells = new int[Width * Width];
+        int count = WriteCells(grid, x, y, z, cells);
+        if (count != cells.Length) Array.Resize(ref cells, count);
+        return cells;
+    }
+
+    // Waiting places use the same footprint as resident exposure. No
+    // snapshot escapes the search, so reuse stack space for the indices.
+    internal static bool Breathable(FireGrid grid, IReadOnlyList<uint> transport, int x, int y, int z)
+    {
+        if (transport.Count != grid.CellCount || (uint)x >= grid.Width ||
+            (uint)y >= grid.Height || (uint)z >= grid.Depth) return false;
+        Span<int> cells = stackalloc int[Width * Width];
+        int count = WriteCells(grid, x, y, z, cells);
+        for (int i = 0; i < count; i++)
+            if (ResidentAir.From(WildfireTransportFieldState.Unpack(transport[cells[i]])).HasExposure)
+                return false;
+        return true;
+    }
+
+    private static int WriteCells(FireGrid grid, int x, int y, int z, Span<int> cells)
+    {
         int count = 0;
-        for (int dx = -radius; dx <= radius; dx++)
+        for (int dx = -Radius; dx <= Radius; dx++)
         {
             if ((uint)(x + dx) >= grid.Width) continue;
-            for (int dy = -radius; dy <= radius; dy++)
+            for (int dy = -Radius; dy <= Radius; dy++)
             {
                 if ((uint)(y + dy) < grid.Height)
                     cells[count++] = grid.ToIndex(x + dx, y + dy, z);
             }
         }
-        if (count != cells.Length) Array.Resize(ref cells, count);
-        return cells;
+        return count;
     }
 }
