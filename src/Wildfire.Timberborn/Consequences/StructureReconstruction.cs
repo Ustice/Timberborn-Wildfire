@@ -5,6 +5,7 @@ using Timberborn.Buildings;
 using Timberborn.ConstructionSites;
 using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
+using Timberborn.RecoverableGoodSystem;
 using Timberborn.TerrainPhysics;
 using Timberborn.Workshops;
 using UnityEngine;
@@ -349,19 +350,16 @@ internal sealed class StructureReconstruction
 
     private static int DisableRecoverableGoodProviders(BlockObject blockObject)
     {
-        object[] transformComponents = blockObject.Transform
-            .GetComponentsInChildren<Component>(includeInactive: true)
-            .Where(static component => component is not null)
-            .Cast<object>()
-            .ToArray();
-        return blockObject.AllComponents
-            .Cast<object>()
-            .Concat(transformComponents)
-            .Distinct(NativeReference<object>.Instance)
-            .Where(static component =>
-                component.GetType().FullName == "Timberborn.RecoverableGoodSystem.RecoverableGoodProvider")
-            .Select(static component => TryInvokeNoArgumentMethod(component, "DisableGoodRecovery") ? 1 : 0)
-            .Sum();
+        var providers = StructureComponents.Find<RecoverableGoodProvider>(blockObject);
+        int disabled = 0;
+        foreach (var provider in providers)
+        {
+            // Legacy reconstruction only disabled the base game's exact provider type.
+            if (provider.GetType() != typeof(RecoverableGoodProvider)) continue;
+            provider.DisableGoodRecovery();
+            disabled++;
+        }
+        return disabled;
     }
 
     private static RuntimeSettings CaptureRuntimeSettings(BlockObject blockObject)
@@ -371,30 +369,6 @@ internal sealed class StructureReconstruction
         TimberbornRebuildInventorySnapshot[] inventorySnapshots =
             TimberbornRebuildInventorySnapshot.CaptureAll(blockObject.AllComponents.OfType<Inventory>());
         return new RuntimeSettings(manufactorySnapshot, inventorySnapshots);
-    }
-
-    private static bool TryInvokeNoArgumentMethod(object target, string methodName)
-    {
-        try
-        {
-            MethodInfo? method = target.GetType().GetMethod(
-                methodName,
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-                binder: null,
-                Type.EmptyTypes,
-                modifiers: null);
-            if (method is null)
-            {
-                return false;
-            }
-
-            method.Invoke(target, null);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
     }
 
     private readonly record struct RuntimeSettings(
