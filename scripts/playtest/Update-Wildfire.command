@@ -5,7 +5,13 @@ set -eu -o pipefail
 umask 077
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 fail() { print -u2 -r -- "Wildfire update stopped. $*"; exit 1; }
-running() { pgrep -x -u "$UID" Timberborn >/dev/null; }
+running() {
+  # Only exit 1 confirms that no game process matched.
+  pgrep -x -u "$UID" Timberborn >/dev/null || {
+    (( $? == 1 )) && return 1
+    fail "Could not check whether Timberborn is running. Check the game and try again."
+  }
+}
 available() {
   [[ ! -e "$HOME/Library/Application Support/Timberborn/WildfireQA/locks/build-deploy.lock" ]] || fail "A playtest is running."
 }

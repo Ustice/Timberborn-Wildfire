@@ -31,7 +31,11 @@ print "<a class=\"download\" href=\"https://github.com/Ustice/Timberborn-Wildfir
 
 # Substitute the network, terminal and Steam only in this private copy.
 cat > test.command <<'STUB'
-pgrep() { [[ -e running ]]; }
+pgrep() {
+  if [[ -f query-error ]]; then return "$(<query-error)"; fi
+  if [[ -f after-backup && ! -e "$HOME/Documents/Timberborn/Mods/Wildfire" ]]; then return 3; fi
+  [[ -e running ]]
+}
 osascript() {
   print quit >> calls
   [[ ! -e refuse ]] || return 1
@@ -75,7 +79,7 @@ STUB
 sed 's|</dev/tty||' "$updater" >> test.command
 run_update() { /bin/zsh -f test.command "$@" >result 2>&1 || { cat result; return 1; }; }
 reject() {
-  if /bin/zsh -f test.command >result 2>&1; then print "Unexpected success"; exit 1; fi
+  if /bin/zsh -f test.command "${@:2}" >result 2>&1; then print "Unexpected success"; exit 1; fi
   grep -Fq "$1" result || { cat result; exit 1; }
 }
 
@@ -141,6 +145,22 @@ grep -q 'already installed' result
 rm running calls
 run_update --install-only
 [[ ! -e calls ]]
+# A failed process query does not mean the game has closed. Even a
+# repairable installation must remain untouched while its owner is unknown.
+touch running "$target/keep"
+for code in 3 137; do
+  print "$code" > query-error
+  reject 'Could not check whether Timberborn is running' <<< y
+  [[ -e running && ! -e calls && -f "$target/keep" && ! -e "$base/.wildfire-installing" ]]
+done
+rm query-error running
+# If the final check fails after moving the old mod, restore that exact copy.
+touch after-backup
+reject 'Could not check whether Timberborn is running' --install-only
+grep -q "Previous copy saved" result
+[[ -f "$target/keep" && ! -e calls && ! -e "$base/.wildfire-installing" ]]
+rm after-backup "$target/keep"
+diff -qr Wildfire "$target"
 # Steam lists Timberborn under another library. A leftover manifest at
 # the default location must neither block Experimental nor approve stable.
 external="$HOME/External Drive/SteamLibrary"
