@@ -26,17 +26,19 @@ export function running(app: string) {
   return true;
 }
 
-// During a long run one failed process query can otherwise discard the
-// entire trial before its log is copied. Only a fresh negative ends the wait.
+// Startup can stall several process queries. Only a fresh negative ends
+// the wait. A confirmed running process starts a new retry budget.
 export async function waitForTimberbornExit(probe = running, pause = () => Bun.sleep(1000)) {
-  let retried = false;
+  const retries = 2;
+  let failures = 0;
   for (;;) {
     try {
       if (!probe("Timberborn")) return;
+      failures = 0;
     } catch (error) {
-      if (retried) throw error;
-      retried = true;
-      console.warn("Retrying the Timberborn exit check once.", String(error));
+      failures++;
+      if (failures > retries) throw error;
+      console.warn(`Retrying the Timberborn exit check (${failures}/${retries}).`, String(error));
     }
     await pause();
   }

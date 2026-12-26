@@ -11,7 +11,10 @@ works while another Steam game is open once Timberborn and Unity close.
 The [Mac session check](mac-session.ts) requires at least 16 GiB available
 on both the worktree and home volumes for a new trial or Unity bench.
 This leaves room for temporary builds, recordings and system activity.
-A process query that takes longer than five seconds stops the check.
+Each process query times out after five seconds. While waiting for the game
+to exit, the launcher retries up to twice after a failed query. A positive
+reading resets the retry count. Only a fresh negative reading confirms exit.
+Preflight and restoration still require their own successful checks.
 If the game state is unknown, preserve the lock and backup until both
 Timberborn and Unity are confirmed closed. [Recovery](#recovery-and-evidence)
 can return the original mod even when free space is below the launch threshold.

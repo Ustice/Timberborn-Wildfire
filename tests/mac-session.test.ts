@@ -30,12 +30,25 @@ test("a failed process query during a trial cannot count as game exit", async ()
   expect(waits).toBe(3);
 });
 
+test("the exit wait survives two timeouts and resets its retry budget on a live reading", async () => {
+  const readings = [true, null, null, true, null, false];
+  let waits = 0;
+  await waitForTimberbornExit(() => {
+    const value = readings.shift();
+    if (value === null) throw new Error("pgrep SIGKILL");
+    if (value === undefined) throw new Error("Polled past exit");
+    return value;
+  }, async () => { waits++; });
+  expect(readings).toEqual([]);
+  expect(waits).toBe(5);
+});
+
 test("persistent process query failure stops the exit wait without approving restoration", async () => {
   let polls = 0;
   const result = waitForTimberbornExit(() => {
     polls++;
     throw new Error("No process reading " + polls);
   }, async () => {});
-  await expect(result).rejects.toThrow("No process reading 2");
-  expect(polls).toBe(2);
+  await expect(result).rejects.toThrow("No process reading 3");
+  expect(polls).toBe(3);
 });
