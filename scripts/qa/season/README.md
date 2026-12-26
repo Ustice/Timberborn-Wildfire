@@ -1083,6 +1083,8 @@ routine work and leaves out some of the longest pauses. Always check the full in
 
 Run a complete colony trial with `WildfireVerifyProjection=true`. After the normal scenario
 audit, run `python3 -B scripts/qa/season/settled.py TRIAL OPENING_TICK CLOSING_TICK`.
+Add `--residents` to compare resident cells every step. With step logging enabled,
+the audit also checks that every living resident received a settled reading without skips.
 For a farm control the ticks are 1904 and 2365. Each plan has the previous tick number.
 This build compares every plan with a fresh complete read at the end of planning.
 It checks shared ash transport and both safety planes against their independent GPU

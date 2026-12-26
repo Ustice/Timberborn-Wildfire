@@ -5,6 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 from check import Reading, check_archive, require, tick_samples
+from exposure_counts import EXPOSURE_EVENT, complete_exposure
 
 
 def classify(cells, size, position):
@@ -50,13 +51,12 @@ def audit(folder, size):
         state = Reading(file, size)
         tick = state.tick
         require(file.stem == f"fire-{tick}", "Checkpoint tick mismatch")
-        row, = tick_samples(log, "wildfire_timberborn_beaver_field_exposure_sampled", tick - 1, tick)
-        require(row["available"] == "true" and row["skipped_bounded_sampling"] ==
-                row["skipped_no_position_api"] == "0", "Incomplete native reading")
+        row, = tick_samples(log, EXPOSURE_EVENT, tick - 1, tick)
+        exposure = complete_exposure(row)
         counts = Counter()
         for point in positions(state.residents, row):
             counts.update(classify(state.cells, size, point))
-        require(counts["residents"] > 0 and counts["residents"] == int(row["sampled_beavers"]),
+        require(counts["residents"] > 0 and counts["residents"] == exposure.sampled,
                 "Population mismatch")
         require(counts["pairs"] == int(row["burn_cells"]), f"Neighborhood mismatch at step {tick}")
         if counts["pairs"] or counts["direct"]:

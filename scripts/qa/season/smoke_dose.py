@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from check import owned_field, require, tick_samples
+from exposure_counts import EXPOSURE_EVENT, complete_exposure
 from proximity import positions
 from windshift import world
 
@@ -60,9 +61,8 @@ def doses(samples, dispatches, opening):
     balance = opening
     for sample, row in zip(samples, dispatches, strict=True):
         tick = int(row["tick"])
-        require(sample["tick"] == row["tick"] and sample["available"] == "true"
-                and sample["skipped_bounded_sampling"] == sample["skipped_no_position_api"] == "0",
-                f"Missed resident observation at {tick}")
+        require(sample["tick"] == row["tick"], f"Missed resident observation at {tick}")
+        counts = complete_exposure(sample)
         current = {k: int(row[k]) for k in COUNTERS}
         delta = {k: n - previous[k] for k, n in current.items()}
         require(min(delta.values()) >= 0, f"Resident counter regressed at {tick}")
@@ -70,10 +70,8 @@ def doses(samples, dispatches, opening):
         ordinary, toxic = delta["smoke_decisions_applied"], delta["toxic_smoke_decisions_applied"]
         observed = delta["decisions_evaluated"]
         # Aftermath alone can count as exposure without needing a decision.
-        population = int(sample["sampled_beavers"])
-        exposed = int(sample["exposed_beavers"])
-        require(population > 0 and ordinary + toxic <= delta["smoke_exposed_samples"] <= observed <= exposed <= population
-                and exposed - observed <= int(sample["tainted_aftermath_cells"]),
+        require(counts.sampled > 0 and ordinary + toxic <= delta["smoke_exposed_samples"] <= observed <= counts.exposed
+                and counts.exposed - observed <= int(sample["tainted_aftermath_cells"]),
                 f"Invalid resident count at {tick}")
         require(not (delta["failed_decisions"] or delta["decisions_skipped_batch"] or delta["fire_heat_decisions_applied"]),
                 f"Unexpected failure, budget skip or heat action at {tick}")
@@ -103,14 +101,14 @@ def check_saved_dose(previous, saved, sample, dispatch, expected):
 def readings(log, start, end, player):
     prefix = "wildfire_timberborn_beaver_field_"
     if player:
-        require(prefix + "behavior_dispatched " not in log and prefix + "exposure_sampled " not in log,
+        require(prefix + "behavior_dispatched " not in log and EXPOSURE_EVENT + " " not in log,
                 "Unexpected diagnostic trace in player trial")
         steps = tick_samples(log, "SMOKE_STEP", start, end)
         require(all(row["dispatcher_enabled"] == row["living_only"] == "true" for row in steps), "Expected active living-resident dispatcher")
         return steps, steps
 
     require("SMOKE_STEP " not in log, "Unexpected player trace in diagnostic trial")
-    samples = tick_samples(log, prefix + "exposure_sampled", start, end)
+    samples = tick_samples(log, EXPOSURE_EVENT, start, end)
     dispatches = tick_samples(log, prefix + "behavior_dispatched", start, end)
     require(all(row["status"] == "dispatched" for row in dispatches), "Missed resident dispatch")
     return samples, dispatches

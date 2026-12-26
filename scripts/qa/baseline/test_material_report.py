@@ -21,6 +21,13 @@ class MaterialReportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rebuild_counts(rows, log.replace("sampled tick=2", "sampled tick=3"))
 
+        for field, invalid in (("exposed_beavers=2", "exposed_beavers=42"),
+                               ("exposed_beavers=2", "exposed_beavers=-1"),
+                               ("skipped_bounded_sampling=59", "skipped_bounded_sampling=-1"),
+                               ("skipped_no_position_api=0", "skipped_no_position_api=-1")):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                rebuild_counts(rows, log.replace(field, invalid, 1))
+
         paired = log.replace("available=true", "available=true settled=True") + "".join(
             f"\nwildfire_timberborn_followup_profile tick={t} beavers_ms={ms}"
             for t, ms in [(1, 1), (2, 51), (3, 70)])

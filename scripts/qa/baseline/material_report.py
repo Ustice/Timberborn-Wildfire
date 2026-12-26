@@ -13,6 +13,7 @@ from recording import require
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "field"))
 from body_counts import check_body_counts, projection_kind
+from exposure_counts import EXPOSURE_EVENT, exposure_counts
 
 
 def layout_costs(group):
@@ -221,6 +222,19 @@ def rebuild_counts(rows, log):
     return fuel_report(rows, before, durations)
 
 
+def exposure_report(samples):
+    counts = [exposure_counts(row) for row in samples]
+    skipped = [c.bounded_skips for c in counts]
+    result = dict(steps=len(counts), sampled=sum(c.sampled for c in counts),
+                  exposed=sum(c.exposed for c in counts), positionSkips=sum(c.position_skips for c in counts),
+                  boundedSkips=sum(skipped), partialSteps=sum(n > 0 for n in skipped), worstSkip=max(skipped, default=0))
+    if any("settled" in row for row in samples):
+        require(all(row.get("settled") in ("True", "False") for row in samples),
+                "Incomplete resident sample source")
+        result["settledSteps"] = sum(row["settled"] == "True" for row in samples)
+    return result
+
+
 def fuel_report(rows, log, durations):
     """Join accepted plans only when a single step can explain the interval."""
     first = rows[-1].fire.saved_step + 1
@@ -240,20 +254,8 @@ def fuel_report(rows, log, durations):
         result["collectionWindows"] = collection_windows(rows, plans, durations)
     if any("frame_scan_cells" in p or "frame_scan_ms" in p for p in plans):
         result["frameScan"] = frame_scan(plans)
-    exposure = "wildfire_timberborn_beaver_field_exposure_sampled"
-    if exposure + " " in log:
-        samples = events(exposure)
-        require(all(s["available"] == "true" for s in samples), "Unavailable exposure reading")
-        skipped = [int(s["skipped_bounded_sampling"]) for s in samples]
-        result["exposure"] = dict(
-            steps=len(samples), sampled=sum(int(s["sampled_beavers"]) for s in samples),
-            exposed=sum(int(s["exposed_beavers"]) for s in samples),
-            positionSkips=sum(int(s["skipped_no_position_api"]) for s in samples),
-            boundedSkips=sum(skipped), partialSteps=sum(n > 0 for n in skipped), worstSkip=max(skipped, default=0))
-        if any("settled" in row for row in samples):
-            require(all(row.get("settled") in ("True", "False") for row in samples),
-                    "Incomplete resident sample source")
-            result["exposure"]["settledSteps"] = sum(row["settled"] == "True" for row in samples)
+    if EXPOSURE_EVENT + " " in log:
+        result["exposure"] = exposure_report(events(EXPOSURE_EVENT))
     followup = "wildfire_timberborn_followup_profile"
     if followup + " " in log:
         times = sorted(float(s["beavers_ms"]) for s in events(followup))
