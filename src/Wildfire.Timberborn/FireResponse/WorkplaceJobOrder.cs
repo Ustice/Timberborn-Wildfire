@@ -8,20 +8,32 @@ namespace Wildfire.Timberborn.FireResponse;
 // offer gets first refusal over either routine position.
 internal static class WorkplaceJobOrder
 {
-    private enum RoutinePosition { First, BeforeIdle }
+    private enum RoutinePosition { First, LastWork, IdleGuard }
 
     internal static void PlaceFertilizer(Workplace workplace, WorkplaceBehavior job) =>
         PlaceRoutine(workplace, job, RoutinePosition.First);
 
     internal static void PlaceAsh(Workplace workplace, WorkplaceBehavior job, GatheringPriority priority) =>
         PlaceRoutine(workplace, job,
-            priority == GatheringPriority.PlantsFirst ? RoutinePosition.BeforeIdle : RoutinePosition.First);
+            priority == GatheringPriority.PlantsFirst ? RoutinePosition.LastWork : RoutinePosition.First);
+
+    internal static void PlaceEntry(Workplace workplace, GathererEntry guard) =>
+        PlaceRoutine(workplace, guard, RoutinePosition.IdleGuard);
+
+    internal static bool BeforeIdle(Workplace workplace, GathererEntry guard)
+    {
+        var jobs = workplace.WorkplaceBehaviors;
+        int index = IdleIndex(jobs);
+        return index > 0 && index < jobs.Count && ReferenceEquals(jobs[index - 1], guard);
+    }
 
     private static void PlaceRoutine(Workplace workplace, WorkplaceBehavior job, RoutinePosition position)
     {
         var jobs = workplace.WorkplaceBehaviors;
         if (jobs.Count == 0) return;
-        int slot = position == RoutinePosition.First ? 0 : IdleIndex(jobs) - 1;
+        int insert = InsertionIndex(jobs, position);
+        if (position == RoutinePosition.IdleGuard && insert == jobs.Count) return;
+        int slot = position == RoutinePosition.First ? 0 : insert - 1;
         if (slot >= 0 && ReferenceEquals(jobs[slot], job)) return;
 
         // Read the offer once before mutating the list. A job immediately
@@ -41,10 +53,20 @@ internal static class WorkplaceJobOrder
     {
         var jobs = TimberbornWorkplaceList.Mutable(workplace);
         if (!jobs.RemoveInstance(job)) throw new InvalidOperationException("Routine job is absent from its workplace.");
-        jobs.Insert(position == RoutinePosition.First ? 0 : IdleIndex(workplace.WorkplaceBehaviors), job);
+        jobs.Insert(InsertionIndex(workplace.WorkplaceBehaviors, position), job);
     }
 
-    // The first idle walk always accepts. Without one, ash is the last fallback.
+    private static int InsertionIndex(ReadOnlyList<WorkplaceBehavior> jobs, RoutinePosition position)
+    {
+        if (position == RoutinePosition.First) return 0;
+        int idle = IdleIndex(jobs);
+        // Keep the guard next to the native walk. Without that walk,
+        // plant-first ash goes after every other job.
+        if (position == RoutinePosition.LastWork && idle > 0 && idle < jobs.Count && jobs[idle - 1] is GathererEntry)
+            return idle - 1;
+        return idle;
+    }
+
     private static int IdleIndex(ReadOnlyList<WorkplaceBehavior> jobs)
     {
         for (int i = 0; i < jobs.Count; i++)

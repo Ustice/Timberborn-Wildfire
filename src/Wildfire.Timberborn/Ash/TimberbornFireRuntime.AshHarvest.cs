@@ -48,7 +48,6 @@ public sealed partial class TimberbornFireRuntime
     {
         target = default;
         if (GatheringArea(center) is not { } area) return false;
-        failedRoutes.SearchFrom(center.x, center.y, center.z, candidates.Priority);
         NearbyAsh? best = null;
         AshTripSurvey? trips = null;
         long revision = FireObservationRevision;

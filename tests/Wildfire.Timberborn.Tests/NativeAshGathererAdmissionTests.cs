@@ -119,7 +119,8 @@ public sealed class NativeAshGathererAdmissionTests
         using var flag = new FlagWorkplace(faction);
         var (offer, gather, routine, idle) = (flag.Bell.Job, flag.Gather, flag.Ash, flag.Idle);
         var list = flag.Jobs;
-        list.Add(offer); list.Add(gather); list.Add(idle); list.Add(routine);
+        list.Add(offer); list.Add(gather); list.Add(idle); list.Add(routine); list.Add(flag.Entry);
+        flag.PlaceEntry();
 
         foreach (var priority in new[] { "Berries", "Fertile ash", "Berries", "Contaminated ash" })
         {
@@ -127,7 +128,7 @@ public sealed class NativeAshGathererAdmissionTests
             Assert.Equal(priority, flag.Selected);
             flag.UpdateAsh();
             flag.UpdateAsh();
-            var expected = priority == "Berries" ? new[] { offer, gather, routine, idle } : new[] { routine, offer, gather, idle };
+            var expected = priority == "Berries" ? new[] { offer, gather, routine, flag.Entry, idle } : new[] { routine, offer, gather, flag.Entry, idle };
             Assert.Equal(expected, list.Cast<object>());
         }
 
@@ -145,7 +146,7 @@ public sealed class NativeAshGathererAdmissionTests
         {
             flag.Select(priority);
             UpdateJobs();
-            var expected = priority == "Berries" ? new[] { offer, gather, routine, idle } : new[] { offer, routine, gather, idle };
+            var expected = priority == "Berries" ? new[] { offer, gather, routine, flag.Entry, idle } : new[] { offer, routine, gather, flag.Entry, idle };
             Assert.Equal(expected, list.Cast<object>());
 
             // Repeated updates must leave a native iterator valid.
@@ -155,7 +156,7 @@ public sealed class NativeAshGathererAdmissionTests
         }
         flag.Bell.Ringing = false;
         flag.UpdateBell();
-        Assert.Equal(new[] { offer, gather, routine, idle }, list.Cast<object>());
+        Assert.Equal(new[] { offer, gather, routine, flag.Entry, idle }, list.Cast<object>());
 
         // The flag can also register its bell between native gathering and
         // ash. Moving ash across the offer must preserve the other jobs.
@@ -164,10 +165,10 @@ public sealed class NativeAshGathererAdmissionTests
         flag.Bell.Ringing = true;
         flag.Select("Contaminated ash");
         UpdateJobs();
-        Assert.Equal(new[] { offer, routine, gather, idle }, list.Cast<object>());
+        Assert.Equal(new[] { offer, routine, gather, flag.Entry, idle }, list.Cast<object>());
         flag.Bell.Ringing = false;
         flag.UpdateBell();
-        Assert.Equal(new[] { routine, gather, offer, idle }, list.Cast<object>());
+        Assert.Equal(new[] { routine, gather, offer, flag.Entry, idle }, list.Cast<object>());
     }
 
     [Theory]
@@ -303,6 +304,7 @@ public sealed class NativeAshGathererAdmissionTests
         internal NativeBrigadeOffer Bell { get; }
         internal object Gather { get; }
         internal object Ash { get; }
+        internal object Entry { get; }
         internal object Idle { get; }
         internal IList Jobs { get; }
 
@@ -319,6 +321,8 @@ public sealed class NativeAshGathererAdmissionTests
             Ash = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.TimberbornFertileAshFieldWorkplaceBehavior")!,
                 new object?[1])!;
             Gather = RuntimeHelpers.GetUninitializedObject(_flag.T("Timberborn.Gathering", "GatherWorkplaceBehavior"));
+            Entry = RuntimeHelpers.GetUninitializedObject(mod.GetType("Wildfire.Timberborn.FireResponse.GathererEntry")!);
+            NativeFertilizerSatchelFixture.Set(Entry, "_flag", workplace);
             Idle = RuntimeHelpers.GetUninitializedObject(_flag.T("Timberborn.WorkSystem", "WaitInsideIdlyWorkplaceBehavior"));
             var listType = typeof(List<>).MakeGenericType(_flag.T("Timberborn.WorkSystem", "WorkplaceBehavior"));
             Jobs = (IList)Activator.CreateInstance(listType)!;
@@ -335,6 +339,7 @@ public sealed class NativeAshGathererAdmissionTests
         internal void Select(string priority) => _flag.Call(_dropdown, "SetValue", priority);
         internal object? Selected => _flag.Call(_dropdown, "GetValue");
         internal void UpdateBell() => _flag.Call(Bell.Job, "Update");
+        internal void PlaceEntry() => _flag.Call(Entry, "PostLoadEntity");
         internal void UpdateAsh() => _flag.Call(Ash, "Update");
         public void Dispose() => _native.Dispose();
     }

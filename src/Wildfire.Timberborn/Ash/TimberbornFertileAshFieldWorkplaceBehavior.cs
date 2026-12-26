@@ -3,6 +3,7 @@ using Timberborn.Yielding;
 using Timberborn.BaseComponentSystem;
 using Timberborn.BehaviorSystem;
 using Timberborn.BlockSystem;
+using Timberborn.EnterableSystem;
 using Timberborn.Gathering;
 using Timberborn.InventorySystem;
 using Timberborn.NaturalResourcesLifecycle;
@@ -81,6 +82,8 @@ public sealed partial class TimberbornFertileAshFieldWorkplaceBehavior : Workpla
             return Decision.ReleaseNow();
         }
         var executor = agent.GetComponent<AshHarvestExecutor>();
+        bool atFlag = ReferenceEquals(agent.GetComponent<Enterer>().CurrentBuilding, GetComponent<Enterable>());
+        executor.FailedRoutes.SearchFrom(center, grade, atFlag);
         var tiles = GetComponent<BuildingTerrainRange>().GetRange();
         if (!_runtime.TryFindAshHarvestTarget(center, tiles, candidates, executor.FailedRoutes, out var target))
         {

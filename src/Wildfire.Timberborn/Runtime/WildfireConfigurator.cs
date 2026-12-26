@@ -63,6 +63,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<TimberbornFertilizeForestryToolButton>().AsSingleton();
         Bind<TimberbornDeferredToolButtonInstaller>().AsSingleton();
         Bind<TimberbornFertileAshFieldWorkplaceBehavior>().AsTransient();
+        Bind<GathererEntry>().AsTransient();
         Bind<ShowerVisit>().AsTransient();
         Bind<SoapDish>().AsTransient();
         Bind<SoapDishInitializer>().AsSingleton();
@@ -206,6 +207,7 @@ public sealed class WildfireConfigurator : Configurator
             builder.AddDecorator<GathererFlag, FertileAshOutput>();
             builder.AddDedicatedDecorator<FertileAshOutput, Inventory>(_output);
             builder.AddDecorator<GathererFlag, TimberbornFertileAshFieldWorkplaceBehavior>();
+            builder.AddDecorator<GathererFlag, GathererEntry>();
             builder.AddDecorator<AdultSpec, AshHarvestExecutor>();
             builder.AddDecorator<AdultSpec, AshHarvestBehavior>();
             return builder.Build();

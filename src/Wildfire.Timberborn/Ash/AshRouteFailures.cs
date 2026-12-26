@@ -1,3 +1,4 @@
+using UnityEngine;
 using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Ash;
@@ -7,16 +8,18 @@ internal sealed class AshRouteFailures
 {
     private const long RetryDelay = 60;
     private readonly Dictionary<int, long> _failures = new();
-    private (int X, int Y, int Z, WildfireAshQuality Grade)? _search;
+    private (Vector3Int Flag, WildfireAshQuality Grade, bool AtFlag)? _search;
     private long _forgetBefore;
     private bool _secondAttempt;
 
-    public void SearchFrom(int x, int y, int z, WildfireAshQuality grade)
+    // A route refused across a fire on the way back from a meal says
+    // nothing about reachability once the worker reaches the flag.
+    public void SearchFrom(Vector3Int flag, WildfireAshQuality grade, bool atFlag)
     {
         // A restored outbound walk can fail before the first search.
-        _search ??= (x, y, z, grade);
-        if (_search == (x, y, z, grade)) return;
-        _search = (x, y, z, grade);
+        var previous = _search;
+        _search = (flag, grade, atFlag);
+        if (previous == null || previous == _search) return;
         _failures.Clear();
         _forgetBefore = 0;
         _secondAttempt = false;

@@ -122,6 +122,7 @@ internal static class WorkBench
             plants.Accept = true;
             WorkplaceJobOrder.PlaceAsh(workplace, field, GatheringPriority.FertileAsh);
             Check("field");
+            CheckGathererEntry(workplace, field, idle);
             CheckReordering(workplace, bell, field, idle);
             Debug.Log("BENCH native worker accepted bell, fell through on refusal and restored normal order");
         }
@@ -151,6 +152,20 @@ internal static class WorkBench
         Set(root, "_metricsService", FormatterServices.GetUninitializedObject(typeof(IMetricsService).Assembly.GetType("Timberborn.Metrics.MetricsService", true)));
         var select = typeof(WorkerRootBehavior).GetMethod("WorkAtWorkplace", flags);
         return () => (Decision)select.Invoke(root, null);
+    }
+
+    private static void CheckGathererEntry(Workplace workplace, WorkplaceBehavior field, WorkplaceBehavior idle)
+    {
+        var jobs = TimberbornWorkplaceList.Mutable(workplace);
+        var entry = Empty<GathererEntry>();
+        jobs.Add(entry);
+        WorkplaceJobOrder.PlaceEntry(workplace, entry);
+        WorkplaceJobOrder.PlaceAsh(workplace, field, GatheringPriority.PlantsFirst);
+        Require(WorkplaceJobOrder.BeforeIdle(workplace, entry), "Ash displaced the idle guard");
+        jobs.Insert(jobs.IndexOf(idle), new Offer("other", new()));
+        Require(!WorkplaceJobOrder.BeforeIdle(workplace, entry), "Guard would block another job");
+        jobs.Remove(idle);
+        Require(!WorkplaceJobOrder.BeforeIdle(workplace, entry), "Guard claimed a missing idle walk");
     }
 
     private static void CheckReordering(Workplace workplace, WorkplaceBehavior bell, WorkplaceBehavior field, WorkplaceBehavior idle)
