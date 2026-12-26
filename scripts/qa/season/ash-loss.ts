@@ -11,6 +11,8 @@ const initial = ["remove", "keep", ...cleanupTrials];
 const continuations = new Map([
   ["immediate", { from: ["remove"], file: "deleted" }],
   ["injury-reload", { from: ["injury-remove"], file: "deleted" }],
+  ["injury-hauler-reload", { from: ["injury-hauler"], file: "injured" }],
+  ["injury-hauler", { from: ["injury-reload"], file: "treatment" }],
   ["injury-delivery", { from: ["injury-reload"], file: "treatment" }],
   ["reload", { from: ["remove"], file: "after" }],
   ["resume", { from: ["withdraw"], file: "withdrawn" }],

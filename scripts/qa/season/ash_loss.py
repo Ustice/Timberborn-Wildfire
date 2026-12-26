@@ -98,8 +98,8 @@ def audit(folder, source):
     require(same_ash(start, loaded) and stock(before) == stock(restored), "Reload changed ash")
     if mode.startswith("injury"):
         require((loaded.tick, loaded.time) == (start.tick, start.time), "Injury replay advanced on load")
-    if mode == "injury-delivery":
-        ash_injury.check_delivery(folder, before, restored, start)
+    if mode in ("injury-delivery", "injury-hauler", "injury-hauler-reload"):
+        ash_injury.check_delivery(folder, before, restored, start, mode)
         print("Injured gatherer in treatment, one ContaminatedAsh delivered by the district worker")
         return
     if mode == "pile":

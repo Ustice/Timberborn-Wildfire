@@ -1692,6 +1692,26 @@ Recheck a run with `python3 -B scripts/qa/season/ash_loss.py TRIAL_FOLDER INPUT_
 Use the parent trial's `carrying.timber`, `deleted.timber` or
 `treatment.timber`, respectively.
 
+### Interrupt the district hauler
+
+Use the same `RELOAD_ID` as the ordinary district delivery. The gatherer
+is in treatment and a different resident is carrying the recovered unit.
+Run the first command on that archive and the second on its new trial ID.
+
+```sh
+bun scripts/qa/season/ash-loss.ts RELOAD_ID injury-hauler
+bun scripts/qa/season/ash-loss.ts HAULER_ID injury-hauler-reload
+```
+
+The [observer](AshHaulerWatch.cs) verifies the live native walk, saves
+`walking`, applies one Injury and immediately saves `injured`. The second
+trial starts at `injured` and applies no effect. Both save `resumed` on the
+next observed fire step and `after` when the worker empties their hands.
+Use `ash_loss.py` as above with `treatment.timber` and `injured.timber`
+respectively. The [audit](ash_haul.py) follows the booked district output
+even when the worker no longer has a workplace. Keep emergency admissions
+disabled for this native control.
+
 ### Demolish a flag before the gatherer returns
 
 Use the extracted Mac package and pin its compute bundle as for the

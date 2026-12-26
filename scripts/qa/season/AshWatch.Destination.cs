@@ -21,7 +21,7 @@ public sealed partial class AshWatch
     private Inventory alternative;
     private bool withdrawn;
     private bool awaitingTreatment;
-    private GoodCarrier districtHauler;
+    private AshHaulerWatch haul;
     private AshInjuryWatch injury;
 
     public void ObserveDestination(Action<string> checkpoint, SpeedManager speed, Action quit, long revision)
@@ -42,9 +42,9 @@ public sealed partial class AshWatch
         }
         if (Time.unscaledTime > until) throw new InvalidDataException("Destination test stalled");
         // Recovery uses ordinary district hauling. Its duration varies with the route.
-        if (test == "injury-delivery")
+        if (haul != null)
         {
-            if (districtHauler.IsCarrying) return;
+            if (haul.WaitForDelivery(speed, revision)) return;
             checkpoint("after");
             quit();
             return;
@@ -84,10 +84,11 @@ public sealed partial class AshWatch
 
     private void OpenDestination(Action<string> checkpoint)
     {
-        if (test == "injury-delivery")
+        if (test is "injury-delivery" or "injury-hauler" or "injury-hauler-reload")
         {
-            districtHauler = entities.Entities.Select(e => e.GetComponent<GoodCarrier>())
+            var carrier = entities.Entities.Select(e => e.GetComponent<GoodCarrier>())
                 .Single(c => c && c.IsCarrying && c.CarriedGood.GoodAmount.GoodId == "ContaminatedAsh");
+            haul = new AshHaulerWatch(carrier, checkpoint, test);
             checkpoint("opening");
             return;
         }

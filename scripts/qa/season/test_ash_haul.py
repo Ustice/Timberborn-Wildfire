@@ -12,8 +12,8 @@ class RecoveredAshTests(unittest.TestCase):
         self.actor = {
             "Worker": {"Workplace": "center"},
             "Character": {"Position": {"X": 64.5, "Y": 16, "Z": 65.1}},
-            "BehaviorManager": {"RunningBehavior": "hauler:CarryRootBehavior",
-                                "RunningExecutorId": "WalkToAccessibleExecutor"},
+            "BehaviorManager": {"RunningBehavior": "hauler:CarryRootBehavior", "ReturnToBehavior": True,
+                                "RunningExecutorId": "WalkToAccessibleExecutor", "RunningExecutorElapsedTime": 5.4},
             "GoodReserver": {"CapacityReservation": output},
             "GoodCarrier": {"CarriedGood": {"GoodAmount": unit, "Type": "Available"}},
         }
@@ -49,3 +49,27 @@ class RecoveredAshTests(unittest.TestCase):
         self.actor["GoodReserver"]["CapacityReservation"]["FixedAmount"] = False
         with self.assertRaisesRegex(ValueError, "reservation"):
             check_return(saved, self.loaded, self.delivered)
+
+    def test_unemployed_hauler_keeps_the_original_slot_and_native_return(self):
+        del self.actor["Worker"]
+        saved = deepcopy(self.loaded)
+        check_return(saved, self.loaded, self.delivered, off_duty=True)
+        with self.assertRaisesRegex(ValueError, "employment"):
+            check_return(saved, self.loaded, self.delivered)
+        self.actor["BehaviorManager"]["ReturnToBehavior"] = False
+        with self.assertRaisesRegex(ValueError, "native carry"):
+            check_return(saved, self.loaded, self.delivered, off_duty=True)
+
+    def test_a_restored_slot_does_not_prove_continuity_of_the_walk(self):
+        saved = deepcopy(self.loaded)
+        self.actor["BehaviorManager"]["RunningExecutorElapsedTime"] = 0
+        with self.assertRaisesRegex(ValueError, "restarted"):
+            check_return(saved, self.loaded, self.delivered)
+
+    def test_reload_cannot_redirect_a_former_worker_to_a_different_center(self):
+        del self.actor["Worker"]
+        saved = deepcopy(self.loaded)
+        self.loaded["second"] = deepcopy(self.loaded["center"])
+        self.actor["GoodReserver"]["CapacityReservation"]["Inventory"] = "second:SimpleOutputInventory"
+        with self.assertRaisesRegex(ValueError, "district job"):
+            check_return(saved, self.loaded, self.delivered, off_duty=True)

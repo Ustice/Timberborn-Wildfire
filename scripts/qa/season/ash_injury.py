@@ -1,7 +1,7 @@
 """Follow ash, flag slots and treatment when Injury ends a gathering job."""
 from ash import same_ash
 from ash_balance import has_ash_claim, stock
-from ash_haul import check_pickup, check_return
+from ash_haul import check_hauler, check_pickup, check_return, elapsed
 from check import Reading, player_steps, require
 from deck import world
 from idle_fire import injury
@@ -117,13 +117,23 @@ def check_fire_steps(folder, first, last):
             "Missing fire steps during recovery")
 
 
-def check_delivery(folder, before, opening, start):
+def check_delivery(folder, before, opening, start, mode):
     file = folder / "after.timber"
     final = world(file)[1]
     end = Reading(file, 128)
     require(same_ash(start, end), "Delivery changed field ash")
     check_fire_steps(folder, start.tick, end.tick)
-    patient, = [k for k, row in before.items() if row["Template"] == "BeaverAdult" and injury(row["Components"]) < 0]
+    reload = mode == "injury-hauler-reload"
+    job = check_return(before, opening, final, off_duty=reload)
+    worker, _ = job
+    if reload:
+        check_stranded(before[worker]["Components"], opening[worker]["Components"])
+    if mode != "injury-delivery":
+        check_hauler_injury(folder, opening, start, job, reload)
+        check_released(final[worker]["Components"])
+
+    patient, = [k for k, row in before.items() if k != worker and row["Template"] == "BeaverAdult"
+                and injury(row["Components"]) < 0]
     bed = treatment_bed(before, patient)
     for rows in (opening, final):
         check_released(rows[patient]["Components"])
@@ -131,4 +141,33 @@ def check_delivery(folder, before, opening, start):
     points = injury(before[patient]["Components"])
     require(injury(opening[patient]["Components"]) == points < injury(final[patient]["Components"]),
             "Expected continuous recovery through delivery")
-    check_return(before, opening, final)
+
+
+def check_hauler_injury(folder, opening, start, job, reload):
+    worker, _ = job
+
+    def checkpoint(stage, *, off_duty):
+        path = folder / (stage + ".timber")
+        rows = world(path)[1]
+        reading = Reading(path, 128)
+        require(check_hauler(rows, off_duty=off_duty) == job and same_ash(start, reading),
+                "Lost the district job or changed ground ash")
+        return rows[worker]["Components"], reading
+
+    if reload:
+        injured, paused = opening[worker]["Components"], start
+    else:
+        walking, live = checkpoint("walking", off_duty=False)
+        injured, paused = checkpoint("injured", off_duty=True)
+        require(start.tick < live.tick and injury(walking) == 0 and elapsed(walking) > elapsed(opening[worker]["Components"]),
+                "Expected a healthy district worker walking to the center")
+        require((live.tick, live.time) == (paused.tick, paused.time) and
+                walking["Character"]["Position"] == injured["Character"]["Position"] and
+                walking["BehaviorManager"] == injured["BehaviorManager"], "Walk changed inside Injury callback")
+    check_patient(injured)
+    require(injury(injured) == -.25, "Expected one native Injury")
+    resumed, step = checkpoint("resumed", off_duty=True)
+    check_patient(resumed)
+    require(step.tick > paused.tick and elapsed(resumed) > elapsed(injured) and
+            injured["Character"]["Position"] != resumed["Character"]["Position"],
+            "Hauler did not advance along the native walk")
