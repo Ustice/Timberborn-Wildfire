@@ -153,15 +153,17 @@ Shader "Wildfire/AshOverlay"
                 return float2(ashLevel, contamination != 0u ? 1.0 : 0.0);
             }
 
-            float2 AshBoundaryWarp(float2 tileUv, float2 dx, float2 dy)
+            // Stretch the world-space mask along a diagonal. The grain is
+            // fixed to the terrain, including when the wind or camera turns.
+            float2 DriftUV(float2 uv)
             {
-                float2 broad = float2(
-                    tex2Dgrad(_MaskTex, tileUv + float2(0.173, 0.619), dx, dy).r,
-                    tex2Dgrad(_MaskTex, tileUv + float2(0.731, 0.281), dx, dy).r) - 0.5;
-                float2 detail = float2(
-                    tex2Dgrad(_MaskTex, tileUv * 2.0 + float2(0.417, 0.137), dx * 2.0, dy * 2.0).r,
-                    tex2Dgrad(_MaskTex, tileUv * 2.0 + float2(0.269, 0.853), dx * 2.0, dy * 2.0).r) - 0.5;
-                return ((broad * 0.68) + (detail * 0.32)) * (AshBoundaryWarpCells * 2.0);
+                return float2(.8 * uv.x + .6 * uv.y, .8 * uv.y - .6 * uv.x);
+            }
+
+            float DriftGrain(float2 uv, float2 dx, float2 dy, float2 scale, float2 offset)
+            {
+                return sqrt(saturate(tex2Dgrad(_MaskTex, DriftUV(uv) * scale + offset,
+                    DriftUV(dx) * scale, DriftUV(dy) * scale).r));
             }
 
             // The picker and the gatherer classify the exact tile. Feather the
@@ -211,7 +213,10 @@ Shader "Wildfire/AshOverlay"
                     // Vary the width, keeping both sides of a seam at exactly
                     // half weight. Two diagonally isolated tiles never blend.
                     float2 distanceToSide = .5 - abs(offset);
-                    float2 warp = AshBoundaryWarp(i.uv, dx, dy);
+                    float2 broad = float2(
+                        tex2Dgrad(_MaskTex, i.uv + float2(.173, .619), dx, dy).r,
+                        tex2Dgrad(_MaskTex, i.uv + float2(.731, .281), dx, dy).r);
+                    float2 warp = (broad - .5) * (AshBoundaryWarpCells * 2.0);
                     float2 blend = .5 * (1.0 - smoothstep(0.0, .32 + warp, distanceToSide));
                     float amount = lerp(lerp(source.x, across, blend.x), lerp(along, corner, blend.x), blend.y);
                     deposit = float3(amount, source.y, AshEdgeDistance(distanceToSide, across, along, corner));
@@ -569,24 +574,19 @@ Shader "Wildfire/AshOverlay"
                 if (deposit.x <= 0.0 || deposit.z <= 0.0) return 0.0;
 
                 float ash = tex2Dgrad(_AshTex, i.uv, dx, dy).r;
-                float mask = tex2Dgrad(_MaskTex, i.uv, dx, dy).r;
-                // Keep sparse deposits visible. Leave gaps in deeper drifts
-                // to show the heat scar and underlying terrain.
-                float2 scale = float2(3.8, 2.4);
-                float gaps = tex2Dgrad(_MaskTex, i.uv * scale + float2(.29, .43), dx * scale, dy * scale).r;
-                float depth = smoothstep(.33, 1.0, deposit.x);
-                float threshold = 1.0 - CoverageForAsh(deposit.x) * lerp(1.0, .87, depth) + (.5 - gaps) * .30;
-                float coverage = smoothstep(threshold - _CoverageSoftness, threshold + _CoverageSoftness, mask);
-                // Leave a broken core even where the mask removes a thin drift.
-                float2 local = frac(i.worldPos.xz) - .5;
-                float2 shift = (float2(ash, mask) - .5) * .19;
-                float edge = length((local + shift) * float2(1.1, .87)) + (.5 - gaps) * .21;
-                float core = 1.0 - smoothstep(.095, .26, edge);
-                // Vary the setback with the same grain as the drift. Keep
-                // the fade inside the tile even at the brightest fleck.
-                float inset = saturate(.5 + (.5 - gaps) * 1.45 + (.5 - ash) * .70) * .14;
-                coverage = max(coverage, core) * smoothstep(inset, inset + .09, deposit.z);
-                float opacity = lerp(.65, 1.0, max(core, smoothstep(.17, .69, gaps)));
+                // Thin deposits leave scattered flecks. Denser drifts join
+                // across cells without planting a bright spot in each center.
+                float bed = sqrt(saturate(tex2Dgrad(_MaskTex, i.uv, dx, dy).r));
+                float streak = DriftGrain(i.uv, dx, dy, float2(3.5, 10.0), float2(.29, .43));
+                float fleck = DriftGrain(i.uv, dx, dy, float2(14.0, 24.0), float2(.63, .17));
+                float grain = .22 * bed + .44 * streak + .34 * fleck;
+                float depth = CoverageForAsh(deposit.x);
+                float fringe = 1.0 - smoothstep(.02, .31, deposit.z);
+                float threshold = .74 - .42 * depth + .18 * fringe;
+                float coverage = smoothstep(threshold - _CoverageSoftness, threshold + _CoverageSoftness, grain);
+                float dust = .48 * smoothstep(.48, .85, fleck);
+                coverage = max(coverage, dust) * smoothstep(0.0, .12, deposit.z);
+                float opacity = lerp(.42, 1.0, smoothstep(.25, .86, grain));
                 float3 mineral = lerp(float3(.49, .45, .42), float3(.92, .90, .83), ash);
                 float3 tainted = lerp(float3(.32, .22, .38), float3(.78, .60, .86), ash);
                 mineral = lerp(mineral, tainted, deposit.y);
