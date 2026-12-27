@@ -71,7 +71,7 @@ public sealed class BorrowedDutyQaNativeTests
         }
 
         // Warm the shared snapshot with a different kind of responder.
-        var warden = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireResponse.WardenExecutor")!, new object?[5])!;
+        var warden = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.FireResponse.WardenExecutor")!, new object?[4])!;
         Registration("Register", warden);
         Assert.Contains("active_count=0", Detail());
         Registration("Register", executor);

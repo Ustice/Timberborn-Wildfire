@@ -20,7 +20,7 @@ public sealed class NativeExecutorTransformTests
         var type = mod.GetType("Wildfire.Timberborn." + name)!;
         object executor = name switch
         {
-            "FireResponse.WardenExecutor" => Activator.CreateInstance(type, null, null, resources, null, null)!,
+            "FireResponse.WardenExecutor" => Activator.CreateInstance(type, null, null, resources, null)!,
             "Ash.AshHarvestExecutor" => Activator.CreateInstance(type, null, null, resources, null, null, null)!,
             "FireBell.BorrowedDutyExecutor" => Activator.CreateInstance(type, null, resources, null, null, null)!,
             _ => Activator.CreateInstance(type,

@@ -332,7 +332,7 @@ internal sealed class NativeReservationFixture : IDisposable
         var station = Make(_mod.GetType("Wildfire.Timberborn.FireResponse.WardenStation")!);
         Call(station, "InitializeInventory", ownedStation ? Inventory : Make(Inventory.GetType()));
         var type = _mod.GetType("Wildfire.Timberborn.FireResponse.WardenExecutor")!;
-        var warden = Activator.CreateInstance(type, null, null, Resources, null, null)!;
+        var warden = Activator.CreateInstance(type, null, null, Resources, null)!;
         var sortie = type.GetField("_sortie", Flags)!.GetValue(warden)!;
         Call(sortie, "Restore", (int)phase, .1f);
         Set(warden, "_station", station);

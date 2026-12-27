@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.289", "Wardens now check the station entrance again before picking up or returning water. If thick smoke reaches the door, watch where the Warden retreats. On a large map, check for stutters as smoke spreads from a working Smelter."],
   ["0.1.0.288", "Pausing a full station after a Warden returns no longer strands unused water in the pack. Try a planned burn on dry thorns away from the settlement and check which way the smoke travels. Select a nearby tree to see which crew manages it."],
   ["0.1.0.284", "Fuel-burning workshops now release warm smoke while they work. Press H and choose Smoke to check raised paths downwind of a Smelter. As Iron Teeth, select Blow smoke upward on a powered Smoke Fan and check where the plume goes."],
   ["0.1.0.145", "Iron Teeth haulers can now bring water and foam to Warden Stations. Try raising the water target with a Hauling Post nearby. Watch the incoming delivery while the Warden stays on watch."],

@@ -81,7 +81,7 @@ public sealed class WardenReturningNeedsTests
             _mod = _native.LoadMod();
             Resources = New("Resources.NativeResourceCoordinator");
             var field = ObservableField(unsafePosition);
-            Executor = New("FireResponse.WardenExecutor", field, null, Resources, null, null);
+            Executor = New("FireResponse.WardenExecutor", field, null, Resources, null);
             var sortie = Get(Executor, "_sortie")!;
             Call(sortie, "Cancel");
             Call(sortie, "TakePendingWalk"); // Walk driver below supplies an already installed return.

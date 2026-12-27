@@ -62,7 +62,7 @@ internal sealed partial class WardenWalkBench : IDisposable
         owner = Entity(beaver);
         post = Entity(buildingState);
         field = board.Field(resources, navigation);
-        actor = new WardenExecutor(field, new WardenTargetSelector(field), resources, references, navigation);
+        actor = new WardenExecutor(field, new WardenTargetSelector(field), resources, references);
         var workplace = Empty<Workplace>();
         var access = Empty<Accessible>();
         Bind(building, post, new TemplateSpec { TemplateName = "Post" }, workplace, new global::Timberborn.BlockingSystem.BlockableObject(), Empty<PausableBuilding>(), station, access, supply, new Inventories());
@@ -190,6 +190,8 @@ internal sealed partial class WardenWalkBench : IDisposable
         using var empty = new WardenWalkBench(graph.Connect(floor), false);
         empty.CheckSupplyBookings();
         empty.RecordTrip(directory);
+        using (var back = new WardenWalkBench(graph.Connect(floor), true)) back.SmokeAtDoor();
+        using (var fetch = new WardenWalkBench(graph.Connect(floor), false)) fetch.SmokeAtDoor();
         using (var idle = new WardenWalkBench(graph.Connect(floor), true)) idle.DismissWithWater();
         using var loaded = new WardenWalkBench(graph.Connect(floor), true);
         loaded.Spray(new Vector3(6.5f, 1, 4.5f));
@@ -428,6 +430,45 @@ internal sealed partial class WardenWalkBench : IDisposable
             !reserver.HasReservedStock, "Did not release Warden duty");
         ReturnToStation(1);
         Debug.Log($"BENCH Warden recalled {phase} without spending water");
+    }
+
+    // The walker can stop before the executor handles arrival. A fresh
+    // observation in that interval cannot rely on a remaining path check.
+    private void SmokeAtDoor()
+    {
+        int carried = tank.AmountInStock("Water");
+        var phase = carried == 0 ? WardenPhase.Fetching : WardenPhase.Returning;
+        Require(actor.TryLaunch(station), "Missing station trip");
+        if (phase == WardenPhase.Returning)
+        {
+            station.DisableComponent();
+            Require(actor.Tick(.01f) == ExecutorStatus.Running, "Missing station recall");
+        }
+
+        bool blocked = false;
+        for (int tick = 0; tick < 100 && actor.Phase != WardenPhase.Idle; tick++)
+        {
+            speed.Tick();
+            rig.Walker.Tick();
+            if (!blocked && rig.Walker.Stopped() && field.AtSafeEndpoint(host.transform.position, Door))
+            {
+                Require(actor.Phase == phase, $"Missed station arrival during {phase}");
+                board.Air[ResponseBoard.Grid.ToIndex(0, 4, 2)] =
+                    new WildfireTransportFieldState(0, 3, 0, 0, 0, false).Pack();
+                Set(resources, "<FieldRevision>k__BackingField", 1L);
+                Require(!field.SafePosition(Door), "Smoke did not block the station");
+                blocked = true;
+            }
+            actor.Tick(.01f);
+            rig.Mover.Tick();
+            if (blocked)
+                Require(!reserver.HasReservedStock && supply.UnreservedAmountInStock("Water") == 1 - carried &&
+                    tank.AmountInStock("Water") == carried && actor.SprayNumber == 0,
+                    $"Warden exchanged water or kept a reservation at a smoke-blocked station during {phase}");
+        }
+        Require(blocked && actor.Phase == WardenPhase.Idle && field.SafePosition(host.transform.position),
+            $"Warden failed to withdraw from smoke during {phase}");
+        Debug.Log($"BENCH Warden refused smoke-blocked station during {phase}");
     }
 
     private void ReturnToStation(int expectedWater)

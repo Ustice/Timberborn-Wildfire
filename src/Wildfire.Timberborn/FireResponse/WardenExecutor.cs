@@ -9,7 +9,6 @@ using Timberborn.CharacterNavigation;
 using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
 using Timberborn.MortalSystem;
-using Timberborn.Navigation;
 using Timberborn.NeedSystem;
 using Timberborn.WorkSystem;
 using Timberborn.WorldPersistence;
@@ -25,7 +24,6 @@ public sealed partial class WardenExecutor : BaseComponent, IExecutor, IAwakable
     private readonly WardenTargetSelector _targets;
     private readonly NativeResourceCoordinator _delivery;
     private readonly ReferenceSerializer _references;
-    private readonly INavigationService _navigation;
     private readonly WardenSortie _sortie = new();
     private WardenApproaches? _approaches;
     private BehaviorManager _behaviorManager = null!;
@@ -68,8 +66,8 @@ public sealed partial class WardenExecutor : BaseComponent, IExecutor, IAwakable
     }
 
     public WardenExecutor(FireSafetyField field, WardenTargetSelector targets, NativeResourceCoordinator delivery,
-        ReferenceSerializer references, INavigationService navigation)
-    { _field = field; _targets = targets; _delivery = delivery; _references = references; _navigation = navigation; }
+        ReferenceSerializer references)
+    { _field = field; _targets = targets; _delivery = delivery; _references = references; }
 
     public void Awake()
     {

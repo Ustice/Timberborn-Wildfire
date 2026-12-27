@@ -172,7 +172,7 @@ public sealed class WardenBehaviorOwnershipTests
         var resources = Activator.CreateInstance(Mod("Resources.NativeResourceCoordinator"))!;
         var registry = Activator.CreateInstance(T("Timberborn.EntitySystem", "EntityRegistry"))!;
         var references = Activator.CreateInstance(T("Timberborn.WorldPersistence", "ReferenceSerializer"), registry)!;
-        return Activator.CreateInstance(Mod("FireResponse.WardenExecutor"), null, null, resources, references, null)!;
+        return Activator.CreateInstance(Mod("FireResponse.WardenExecutor"), null, null, resources, references)!;
     }
     private static Type T(string assembly, string name) => Native.LoadNative(assembly).GetType(assembly + "." + name)!;
     private static Type Mod(string name) => Native.LoadMod().GetType("Wildfire.Timberborn." + name)!;

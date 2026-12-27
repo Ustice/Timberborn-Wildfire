@@ -37,7 +37,7 @@ internal sealed class SprayBench : IDisposable
     {
         var resources = new NativeResourceCoordinator();
         var field = board.Field(resources);
-        actor = new WardenExecutor(field, new WardenTargetSelector(field), resources, null, null);
+        actor = new WardenExecutor(field, new WardenTargetSelector(field), resources, null);
         var workplace = Empty<Workplace>();
         var access = Empty<Accessible>();
         var supply = Empty<Inventory>();

@@ -187,6 +187,10 @@ spray from the east. With the bridge removed, both banks still have a clear
 shot. The worker must leave existing reservations alone, release any new
 reservation if the station is unreachable and still use a retained tank.
 
+Block the station door with dense smoke after the walker stops and before
+the executor handles arrival. An empty Warden must release the reservation.
+A recalled Warden must keep the water. Both must reach safe ground.
+
 A separate gap between the worker and the nearest ledge makes a different
 ledge quicker to reach. Every successful trip requires gear on the walk,
 physical arrival, a single water input and an empty tank after its receipt.

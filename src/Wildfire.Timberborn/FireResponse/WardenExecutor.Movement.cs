@@ -1,6 +1,5 @@
 using Timberborn.BehaviorSystem;
 using Timberborn.CharacterNavigation;
-using Timberborn.Navigation;
 using UnityEngine;
 using Wildfire.Timberborn.FireSafety;
 
@@ -67,10 +66,12 @@ public sealed partial class WardenExecutor
         if (walkStatus == ExecutorStatus.Running) return walkStatus;
         if (_route.Via.HasValue) return ContinueAtWaypoint(walkStatus);
 
-        // The nozzle must reach the firing position. A station visit can
-        // use the worker's navigation access at the building entrance.
+        // Smoke can reach a stopped worker after the last path check.
+        // At a station use the entrance even when the worker is inside.
         bool approaching = Phase == WardenPhase.Approaching;
-        bool arrived = approaching ? _field.AtSafeEndpoint(Transform.position, _target.Approach) : At(_route.End);
+        var position = approaching ? Transform.position : _navigator.CurrentAccessOrPosition();
+        var destination = approaching ? _target.Approach : _route.End;
+        bool arrived = _field.AtSafeEndpoint(position, destination);
         if (walkStatus == ExecutorStatus.Failure || !arrived)
         {
             if (approaching)
@@ -102,7 +103,4 @@ public sealed partial class WardenExecutor
         return _movement.Launch(_route.Current) ? ExecutorStatus.Running :
             Retreat(WardenResponseReason.UnsafeRoute, "Approach interrupted");
     }
-
-    private bool At(Vector3 destination) =>
-        _navigation.InStoppingProximity(_navigator.CurrentAccessOrPosition(), destination);
 }

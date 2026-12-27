@@ -176,7 +176,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         Set(f.Behavior, "_equipment", Get(courier, "_equipment"));
         var worker = RuntimeHelpers.GetUninitializedObject(f.Type("Timberborn.WorkSystem", "Worker"));
         var type = f.Native.LoadMod().GetType("Wildfire.Timberborn.FireResponse.WardenExecutor")!;
-        var warden = Activator.CreateInstance(type, new object?[5])!;
+        var warden = Activator.CreateInstance(type, new object?[4])!;
         Set(warden, "_worker", worker);
         if (initialized) f.Call(f.Behavior, "PostInitializeEntity");
         f.Call(f.Behavior, "RetainWardenTank", warden);
