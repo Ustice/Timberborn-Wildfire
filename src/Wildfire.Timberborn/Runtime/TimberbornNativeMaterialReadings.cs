@@ -35,32 +35,16 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private static bool MatchYielders(NativeComponentOwner owner, IReadOnlyList<TimberbornNamedYieldMaterial> saved,
         IReadOnlyList<Yielder> named, Cuttable? cuttable, Gatherable? gatherable)
     {
-        return SameYieldOwners(owner, named) && SameYieldValues(saved, named, cuttable, gatherable);
-    }
-
-    private static bool SameYieldOwners(NativeComponentOwner owner, IReadOnlyList<Yielder> named)
-    {
-        // Retained plants and simple bodies use arrays. Keep Mono off the
-        // interface indexer for every yielder in the settled walk.
-        if (named is Yielder[] captured)
-        {
-            foreach (var yielder in captured)
-                if (!owner.Owns(yielder)) return false;
-            return true;
-        }
-        for (int i = 0; i < named.Count; i++)
-            if (!owner.Owns(named[i])) return false;
-        return true;
-    }
-
-    private static bool SameYieldValues(IReadOnlyList<TimberbornNamedYieldMaterial> saved,
-        IReadOnlyList<Yielder> named, Cuttable? cuttable, Gatherable? gatherable)
-    {
-        if (named.Count != saved.Count) return false;
+        // Retained bodies use arrays. A fresh read uses the provider's scratch list.
+        // Check each component's owner before reading its current role and amount.
+        var retained = named as Yielder[];
+        int count = retained?.Length ?? named.Count;
+        if (count != saved.Count) return false;
         bool foundCuttable = cuttable is null, foundGatherable = gatherable is null;
-        for (int index = 0; index < named.Count; index++)
+        for (int index = 0; index < count; index++)
         {
-            var yielder = named[index];
+            var yielder = retained is null ? named[index] : retained[index];
+            if (!owner.Owns(yielder)) return false;
             bool cut = ReferenceEquals(cuttable?.Yielder, yielder);
             bool gather = ReferenceEquals(gatherable?.Yielder, yielder);
             foundCuttable |= cut;

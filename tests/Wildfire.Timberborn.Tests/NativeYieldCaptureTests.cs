@@ -5,28 +5,39 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class NativeYieldCaptureTests
 {
+    private const BindingFlags Methods = BindingFlags.Static | BindingFlags.NonPublic;
+
+    private static (MethodInfo Compare, Array Saved, Array Named) CaptureYielders(
+        NativePartialYieldFixture native, params (object Yielder, string Role)[] readings)
+    {
+        var provider = native.ModType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider");
+        var capture = provider.GetMethod("CaptureNamedYield", Methods)!;
+        var roleType = capture.GetParameters()[1].ParameterType;
+        var saved = Array.CreateInstance(capture.ReturnType, readings.Length);
+        var named = Array.CreateInstance(native.YielderType, readings.Length);
+        for (int i = 0; i < readings.Length; i++)
+        {
+            var (yielder, role) = readings[i];
+            named.SetValue(yielder, i);
+            saved.SetValue(capture.Invoke(null, [yielder, Enum.Parse(roleType, role), false]), i);
+        }
+        return (provider.GetMethod("MatchYielders", Methods)!, saved, named);
+    }
+
     [Fact]
     public void ScavengingAndRebindingInvalidateTheRetainedRuinYield()
     {
         using var native = new NativePartialYieldFixture("Ruin");
-        var provider = native.ModType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider");
         var entityType = native.Type("Timberborn.EntitySystem", "Timberborn.EntitySystem.EntityComponent");
         var entity = RuntimeHelpers.GetUninitializedObject(entityType);
         var (cache, components) = Cache(native, entity);
         Bind(native, entity, cache);
         Bind(native, native.Yielder, cache);
-        const BindingFlags methods = BindingFlags.Static | BindingFlags.NonPublic;
-        var capture = provider.GetMethod("CaptureNamedYield", methods)!;
-        var role = Enum.Parse(capture.GetParameters()[1].ParameterType, "Unclassified");
-        var saved = Array.CreateInstance(capture.ReturnType, 1);
-        saved.SetValue(capture.Invoke(null, [native.Yielder, role, false]), 0);
-        var yielders = Array.CreateInstance(native.YielderType, 1);
-        yielders.SetValue(native.Yielder, 0);
-        var compare = provider.GetMethod("MatchYielders", methods)!;
+        var (compare, saved, yielders) = CaptureYielders(native, (native.Yielder, "Unclassified"));
         var owner = Activator.CreateInstance(compare.GetParameters()[0].ParameterType,
             BindingFlags.NonPublic | BindingFlags.Instance, null, [entity], null)!;
-        var worker = owner.GetType().GetMethod("SharedCacheOnly", methods)!.Invoke(null, [entity])!;
-        bool supported = owner.GetType().GetField("Cache", methods)!.GetValue(null) is not null;
+        var worker = owner.GetType().GetMethod("SharedCacheOnly", Methods)!.Invoke(null, [entity])!;
+        bool supported = owner.GetType().GetField("Cache", Methods)!.GetValue(null) is not null;
         bool Matches(object reader) => (bool)compare.Invoke(null, [reader, saved, yielders, null, null])!;
         void Check(bool expected)
         {
@@ -53,7 +64,7 @@ public sealed class NativeYieldCaptureTests
     }
 
     [Fact]
-    public void RetainedAndFreshReadsRejectAReboundSecondYielder()
+    public void RetainedAndFreshReadsValidateEveryYielderAndItsOwner()
     {
         using var native = new NativePartialYieldFixture("Cuttable");
         var entityType = native.Type("Timberborn.EntitySystem", "Timberborn.EntitySystem.EntityComponent");
@@ -64,47 +75,57 @@ public sealed class NativeYieldCaptureTests
         Bind(native, native.Yielder, cache);
         Bind(native, second, cache);
 
-        var retained = Array.CreateInstance(native.YielderType, 2);
-        retained.SetValue(native.Yielder, 0);
-        retained.SetValue(second, 1);
+        var (compare, saved, retained) = CaptureYielders(native,
+            (native.Yielder, "Cuttable"), (second, "Gatherable"));
         var fresh = Activator.CreateInstance(typeof(List<>).MakeGenericType(native.YielderType), [retained])!;
-        var provider = native.ModType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider");
-        var compare = provider.GetMethod("SameYieldOwners", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var cut = NativePartialYieldFixture.Get(native.Correction(native.Yielder), "_cuttable");
+        var gather = NativePartialYieldFixture.Get(native.Correction(second), "_gatherable");
         void Check(bool expected)
         {
             var owner = native.GroupOwner(entity);
-            Assert.Equal(expected, (bool)compare.Invoke(null, [owner, retained])!);
-            Assert.Equal(expected, (bool)compare.Invoke(null, [owner, fresh])!);
+            bool Matches(object named) => (bool)compare.Invoke(null, [owner, saved, named, cut, gather])!;
+            Assert.Equal(expected, Matches(retained));
+            Assert.Equal(expected, Matches(fresh));
         }
 
+        Check(true);
+        native.EnabledField.SetValue(second, false);
+        Check(false);
+        native.EnabledField.SetValue(second, true);
         Check(true);
         Bind(native, second, Cache(native, RuntimeHelpers.GetUninitializedObject(entityType)).Cache);
         Check(false);
         Bind(native, second, cache);
         Check(true);
+        gather.GetType().GetProperty("Yielder")!.SetValue(gather, native.Yielder);
+        Check(false);
     }
 
     [Theory]
     [InlineData("Cuttable", "_cuttable")]
     [InlineData("Gatherable", "_gatherable")]
-    public void ManagedPlantReadChecksLiveAmountAndRoleWithoutAUnityOwner(string family, string field)
+    public void ManagedPlantReadChecksLiveAmountAndRoleWithoutResolvingComponents(string family, string field)
     {
         using var native = new NativePartialYieldFixture(family);
-        var provider = native.ModType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider");
-        const BindingFlags methods = BindingFlags.Static | BindingFlags.NonPublic;
-        var capture = provider.GetMethod("CaptureNamedYield", methods)!;
-        var role = Enum.Parse(capture.GetParameters()[1].ParameterType, family);
-        var saved = Array.CreateInstance(capture.ReturnType, 1);
-        saved.SetValue(capture.Invoke(null, [native.Yielder, role, false]), 0);
-        var named = Array.CreateInstance(native.YielderType, 1);
-        named.SetValue(native.Yielder, 0);
-        var correction = native.Correction(native.Yielder);
-        var plant = correction.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(correction)!;
-        var compare = provider.GetMethod("SameYieldValues", methods)!;
-        // No component cache is installed. Component lookup here would fail.
-        bool Matches() => (bool)compare.Invoke(null, [saved, named,
+        var entityType = native.Type("Timberborn.EntitySystem", "Timberborn.EntitySystem.EntityComponent");
+        var entity = RuntimeHelpers.GetUninitializedObject(entityType);
+        var cache = Cache(native, entity).Cache;
+        Bind(native, entity, cache);
+        Bind(native, native.Yielder, cache);
+        var (compare, saved, named) = CaptureYielders(native, (native.Yielder, family));
+        var plant = NativePartialYieldFixture.Get(native.Correction(native.Yielder), field);
+        var ownerType = compare.GetParameters()[0].ParameterType;
+        var worker = ownerType.GetMethod("SharedCacheOnly", Methods)!.Invoke(null, [entity])!;
+        bool Matches() => (bool)compare.Invoke(null, [worker, saved, named,
             family == "Cuttable" ? plant : null, family == "Gatherable" ? plant : null])!;
 
+        // Cache identity is available, but any attempt to resolve a component would fail.
+        NativePartialYieldFixture.Set(cache, "_typeIndexMap", null!);
+        if (ownerType.GetField("Cache", Methods)!.GetValue(null) is null)
+        {
+            Assert.False(Matches());
+            return;
+        }
         Assert.True(Matches());
         native.Decrease(1);
         Assert.False(Matches());

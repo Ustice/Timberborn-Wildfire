@@ -95,12 +95,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal bool MatchesManaged(BodyCheck check)
         {
             var facts = check.Facts;
-            if (!MatchesAmounts(facts) || Links.Cut?.CanShowLeftoverModel == true) return false;
             var owner = check.OwnerCache;
-            if (HasStagedLifecycle(facts.Candidate) &&
-                (!owner.Owns(Life!) || Growth is { } growth && !owner.Owns(growth) || !Links.Supports(owner)))
-                return false;
-            return SameYieldOwners(owner, Yielders) && MatchesStackOwner(owner, facts);
+            if (!MatchesMaterials(owner, facts) || Links.Cut?.CanShowLeftoverModel == true) return false;
+            if (!HasStagedLifecycle(facts.Candidate)) return true;
+            return owner.Owns(Life!) && (Growth is null || owner.Owns(Growth)) && Links.Supports(owner);
         }
 
         // Serial reads can resolve the owner through a different cache.
@@ -116,8 +114,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 owner.Owns(inventory) && binding.Declaration.ComponentName == inventory.ComponentName;
         }
 
-        private bool MatchesAmounts(CapturedNativeBody captured) =>
-            SameYieldValues(captured.Body.Yields, Yielders, Links.Cut, Gather) &&
+        private bool MatchesMaterials(NativeComponentOwner owner, CapturedNativeBody captured) =>
+            MatchYielders(owner, captured.Body.Yields, Yielders, Links.Cut, Gather) &&
+            MatchesStackOwner(owner, captured) &&
             SameInventoryMaterialReadings(captured.Body.Inventories, captured.Inventories);
 
         internal bool Matches(EntityComponent entity, CapturedNativeBody captured,
@@ -125,8 +124,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             if (!Components.Matches(entity.AllComponents)) return false;
             var owner = NativeComponentOwner.Group(entity);
-            if (!SameYieldOwners(owner, Yielders) || !HasLiveStack(captured) ||
-                !MatchesStackOwner(owner, captured) || !MatchesAmounts(captured)) return false;
+            if (!HasLiveStack(captured) || !MatchesMaterials(owner, captured)) return false;
             var body = captured.Body;
             bool harvested = body.Shape == TimberbornInitialBodyShape.Tree && TimberbornPlantEvidence.HasRemovedWood(Links.Cut) &&
                 provider._plants.ObserveHarvest(entity, body) && ReadDeathState(entity, body.Shape) == true;
