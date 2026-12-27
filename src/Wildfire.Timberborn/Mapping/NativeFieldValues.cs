@@ -2,26 +2,27 @@ using System.Runtime.CompilerServices;
 
 namespace Wildfire.Timberborn.Mapping;
 
-// Soil moisture and water depth usually cover much more of the map than
-// contamination or overflow. Size the extra readings independently. A full
-// capture can revisit a slot when the site order changes, so it must also
-// clear previously written values. Live captures write each slot at most once.
-internal sealed class NativeFieldValues<T> where T : unmanaged
+// Moisture or depth determines the occupied sites. Contamination and overflow
+// have independent coverage. Even a badwater river may have no overflow.
+internal sealed class NativeFieldValues
 {
     private readonly FieldReadings<float> _levels;
-    private readonly FieldReadings<T>.Layout _extraLayout;
-    private FieldReadings<T>? _extras;
+    private readonly FieldReadings<float>.Layout _contaminationLayout;
+    private readonly FieldReadings<float>.Layout _overflowLayout;
+    private FieldReadings<float>? _contamination;
+    private FieldReadings<float>? _overflow;
 
     internal NativeFieldValues(int length)
     {
         _levels = new(length);
-        _extraLayout = new(length);
+        _contaminationLayout = _overflowLayout = new(length);
     }
 
-    internal NativeFieldValues(NativeFieldValues<T> previous)
+    internal NativeFieldValues(NativeFieldValues previous)
     {
         _levels = previous._levels.NextLayout.Allocate();
-        _extraLayout = previous._extras?.NextLayout ?? new(Length);
+        _contaminationLayout = previous._contamination?.NextLayout ?? new(Length);
+        _overflowLayout = previous._overflow?.NextLayout ?? new(Length);
     }
 
     internal int Length => _levels.Length;
@@ -30,19 +31,26 @@ internal sealed class NativeFieldValues<T> where T : unmanaged
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal float Level(int index) => _levels[index];
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal T Extra(int index) => _extras is null ? default : _extras[index];
+    internal float Contamination(int index) => _contamination is null ? 0 : _contamination[index];
+    internal float Overflow(int index) => _overflow is null ? 0 : _overflow[index];
 
-    internal void Replace(int index, float level, T extra, bool hasExtra)
+    // Full captures can revisit a slot when the site order changes.
+    internal void Replace(int index, float level, float contamination, float overflow = 0)
     {
         _levels[index] = level;
-        if (hasExtra || _extras != null) (_extras ??= new(Length))[index] = extra;
+        if (_contamination is not null || BitConverter.SingleToInt32Bits(contamination) != 0)
+            (_contamination ??= new(Length))[index] = contamination;
+        if (_overflow is not null || BitConverter.SingleToInt32Bits(overflow) != 0)
+            (_overflow ??= new(Length))[index] = overflow;
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal void Record(int index, float level, T extra, bool hasExtra)
+    // Live captures visit each slot once. Preserve even negative zero.
+    internal void Record(int index, float level, float contamination, float overflow = 0)
     {
         if (BitConverter.SingleToInt32Bits(level) != 0) _levels[index] = level;
-        if (hasExtra) (_extras ??= _extraLayout.Allocate())[index] = extra;
+        if (BitConverter.SingleToInt32Bits(contamination) != 0)
+            (_contamination ??= _contaminationLayout.Allocate())[index] = contamination;
+        if (BitConverter.SingleToInt32Bits(overflow) != 0)
+            (_overflow ??= _overflowLayout.Allocate())[index] = overflow;
     }
 }

@@ -7,102 +7,151 @@ public sealed class NativeFieldValuesTests
     [Fact]
     public void ReorderingClearsOldReadingsIncludingContamination()
     {
-        var values = new NativeFieldValues<float>(9);
-        values.Replace(1, 1, 0.25f, true);
-        values.Replace(1, 0, 0, false);
+        var values = new NativeFieldValues(9);
+        values.Replace(1, 1, 0.25f, 0.1f);
+        values.Replace(1, 0, 0);
         Assert.Equal(0f, values.Level(1));
-        Assert.Equal(0f, values.Extra(1));
+        Assert.Equal(0f, values.Contamination(1));
+        Assert.Equal(0f, values.Overflow(1));
     }
 
     [Fact]
     public void IndependentRefreshesKeepSignedZerosTraceAmountsAndDryContamination()
     {
-        var first = new NativeFieldValues<float>(257);
-        var next = new NativeFieldValues<float>(first);
-        next.Record(256, 0, float.Epsilon, true);
-        next.Record(120, -0f, -0f, true);
-        next.Record(97, float.Epsilon, 0, false);
-        var clean = new NativeFieldValues<float>(next);
-        clean.Record(256, 1, 0, false);
-        var dry = new NativeFieldValues<float>(clean);
-        var returned = new NativeFieldValues<float>(dry);
-        returned.Record(64, 0, 1, true);
+        var first = new NativeFieldValues(257);
+        var next = new NativeFieldValues(first);
+        next.Record(256, 0, float.Epsilon);
+        next.Record(120, -0f, -0f);
+        next.Record(97, float.Epsilon, 0);
+        var clean = new NativeFieldValues(next);
+        clean.Record(256, 1, 0);
+        var dry = new NativeFieldValues(clean);
+        var returned = new NativeFieldValues(dry);
+        returned.Record(64, 0, 1);
 
-        Assert.Equal(0f, first.Extra(256));
-        Assert.Equal(float.Epsilon, next.Extra(256));
+        Assert.Equal(0f, first.Contamination(256));
+        Assert.Equal(float.Epsilon, next.Contamination(256));
         Assert.Equal(0f, next.Level(256));
         Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(next.Level(120)));
-        Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(next.Extra(120)));
+        Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(next.Contamination(120)));
         Assert.Equal(float.Epsilon, next.Level(97));
         Assert.Equal(1f, clean.Level(256));
-        Assert.Equal(0f, clean.Extra(256));
+        Assert.Equal(0f, clean.Contamination(256));
         Assert.Equal(dry.Length, dry.NextStored(0));
-        Assert.Equal(0f, dry.Extra(64));
-        Assert.Equal(1f, returned.Extra(64));
+        Assert.Equal(0f, dry.Contamination(64));
+        Assert.Equal(1f, returned.Contamination(64));
         Assert.Equal(returned.Length, returned.NextStored(0));
+    }
+
+    [Fact]
+    public void OverflowCanMoveIndependentlyOfContaminationAndDepth()
+    {
+        var first = new NativeFieldValues(1024);
+        first.Replace(0, 2, .1f, .5f);
+        var second = new NativeFieldValues(first);
+        second.Record(0, 2, .1f);
+        second.Record(511, 0, 0, -0f);
+        second.Record(1023, 0, 0, float.Epsilon);
+        var third = new NativeFieldValues(second);
+        third.Record(511, 0, .7f);
+
+        Assert.Equal(.5f, first.Overflow(0));
+        Assert.Equal(0f, second.Overflow(0));
+        Assert.Equal(.1f, second.Contamination(0));
+        Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(second.Overflow(511)));
+        Assert.Equal(float.Epsilon, second.Overflow(1023));
+        Assert.Equal(0f, second.Contamination(1023));
+        Assert.Equal(0, BitConverter.SingleToInt32Bits(third.Overflow(511)));
+        Assert.Equal(.7f, third.Contamination(511));
+        Assert.Equal(0f, third.Overflow(1023));
     }
 
     [Fact]
     public void IsolatedOverflowDoesNotReserveTheWholeWaterMap()
     {
         const int count = 256 * 256;
-        var parent = new NativeFieldValues<(float, float)>(count);
+        var parent = new NativeFieldValues(count);
         // Warm both slots before measuring, including the first optional reading.
-        var current = new NativeFieldValues<(float, float)>(parent);
-        current.Record(0, 0, (0, .1f), true);
+        var current = new NativeFieldValues(parent);
+        current.Record(0, 0, 0, .1f);
         long start = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 12; i++)
         {
             current = new(current);
-            if (i % 2 == 0) current.Record(count - i - 1, 0, (float.Epsilon, .1f), true);
+            if (i % 2 == 0) current.Record(count - i - 1, 0, float.Epsilon, .1f);
         }
         long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
         Assert.True(allocated < count * 8, $"Allocated {allocated} bytes for six short overflow pulses");
-        Assert.Equal(default, current.Extra(count - 11));
+        Assert.Equal(0f, current.Contamination(count - 11));
+        Assert.Equal(0f, current.Overflow(count - 11));
         Assert.Equal(count, current.NextStored(0));
     }
 
     [Fact]
-    public void DelayedExtraAllocationSurvivesParentAndSiblingExpansion()
+    public void DelayedContaminationAllocationSurvivesParentAndSiblingExpansion()
     {
-        var source = new NativeFieldValues<float>(1024);
-        var parent = new NativeFieldValues<float>(source);
-        for (int i = 0; i < 8; i++) parent.Record(i, 0, .1f, true);
-        var first = new NativeFieldValues<float>(parent);
-        var second = new NativeFieldValues<float>(parent);
-        parent.Record(800, 0, .2f, true);
-        first.Record(801, 0, .3f, true);
-        second.Record(1023, 0, .4f, true);
-        Assert.Equal(.1f, parent.Extra(0));
-        Assert.Equal(.2f, parent.Extra(800));
-        Assert.Equal(.3f, first.Extra(801));
-        Assert.Equal(.4f, second.Extra(1023));
-        Assert.Equal(0, first.Extra(0));
-        Assert.Equal(0, first.Extra(800));
-        Assert.Equal(0, second.Extra(801));
-        Assert.Equal(0, parent.Extra(1023));
+        var source = new NativeFieldValues(1024);
+        var parent = new NativeFieldValues(source);
+        for (int i = 0; i < 8; i++) parent.Record(i, 0, .1f);
+        var first = new NativeFieldValues(parent);
+        var second = new NativeFieldValues(parent);
+        parent.Record(800, 0, .2f);
+        first.Record(801, 0, .3f);
+        second.Record(1023, 0, .4f);
+        Assert.Equal(.1f, parent.Contamination(0));
+        Assert.Equal(.2f, parent.Contamination(800));
+        Assert.Equal(.3f, first.Contamination(801));
+        Assert.Equal(.4f, second.Contamination(1023));
+        Assert.Equal(0, first.Contamination(0));
+        Assert.Equal(0, first.Contamination(800));
+        Assert.Equal(0, second.Contamination(801));
+        Assert.Equal(0, parent.Contamination(1023));
     }
 
     [Fact]
     public void ASharedDryMapCanRefillEverySiteWithoutChangingItsSiblings()
     {
         const int count = 65537;
-        var original = new NativeFieldValues<float>(count);
-        var dry = new NativeFieldValues<float>(new NativeFieldValues<float>(original));
-        var flood = new NativeFieldValues<float>(dry);
-        var spring = new NativeFieldValues<float>(dry);
-        for (int i = count - 1; i >= 0; i--) flood.Record(i, i + 1, -0f, true);
-        spring.Record(0, 1, .5f, true);
-        dry.Record(count - 1, .25f, 0, false);
+        var original = new NativeFieldValues(count);
+        var dry = new NativeFieldValues(new NativeFieldValues(original));
+        var flood = new NativeFieldValues(dry);
+        var spring = new NativeFieldValues(dry);
+        for (int i = count - 1; i >= 0; i--) flood.Record(i, i + 1, -0f);
+        spring.Record(0, 1, .5f);
+        dry.Record(count - 1, .25f, 0);
         Assert.Equal(count - 1, dry.NextStored(0));
         Assert.Equal(0, dry.Level(0));
         Assert.Equal(0, spring.Level(count - 1));
-        Assert.Equal(.5f, spring.Extra(0));
+        Assert.Equal(.5f, spring.Contamination(0));
         Assert.Equal(0, original.Level(count - 1));
         for (int i = 0; i < count; i++)
         {
             Assert.Equal(i + 1, flood.Level(i));
-            Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(flood.Extra(i)));
+            Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(flood.Contamination(i)));
+        }
+    }
+
+    [Fact]
+    public void AContaminatedPoolDoesNotReserveAnOverflowReadingAtEverySite()
+    {
+        const int count = 16384;
+        var field = new NativeFieldValues(count);
+        for (int i = 0; i < 3; i++) field = Sample(field);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 12; i++) field = Sample(field);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Depth and contamination occupy a quarter of the map. Allow
+        // layout slack, but not a third full channel of untouched zeros.
+        Assert.True(bytes < 12L * (count / 4) * 10, $"Allocated {bytes} bytes");
+        Assert.Equal(0.25f, field.Contamination(count / 4 - 1));
+
+        static NativeFieldValues Sample(NativeFieldValues previous)
+        {
+            var next = new NativeFieldValues(previous);
+            for (int i = 0; i < count / 4; i++) next.Record(i, 1, .25f);
+            return next;
         }
     }
 }

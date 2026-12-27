@@ -941,6 +941,12 @@ cannot establish a frame rate change or explain the periodic stutter.
 
 ## Memory used by intermittent contamination
 
+Current captures allocate contamination and overflow independently.
+The [water tests](../../../tests/Wildfire.Timberborn.Tests/NativeFieldValuesTests.cs)
+check a contaminated pool with no overflow and isolated pulses of both.
+When both appear at once, each can need its own directory. The figures
+below describe the earlier paired storage.
+
 A separate .NET 10 test measured managed bytes allocated per water
 refresh with 65,536 sites. Each trial warmed up eight refreshes, then
 averaged 80 using `GC.GetAllocatedBytesForCurrentThread`. Depth was
