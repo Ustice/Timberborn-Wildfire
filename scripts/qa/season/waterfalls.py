@@ -4,7 +4,7 @@ import json
 import re
 import zipfile
 
-from check import Reading, digest, require
+from check import Reading, digest, read_wind, require
 
 
 TILES = 128 * 128
@@ -14,10 +14,10 @@ PATH = {(x, 69, 5) for x in range(71, 74)} | {(71, y, 5) for y in range(70, 78)}
 
 def preparation(scenario):
     mode, _, layout = scenario.partition("-")
-    require(mode in ("active", "paused") and scenario in (mode, mode+"-gap", mode+"-ring"),
+    require(mode in ("active", "paused") and scenario in (mode, mode+"-gap", mode+"-ring", mode+"-watch"),
             "Unknown Waterfalls preparation")
     removed = set()
-    if layout:
+    if layout in ("gap", "ring"):
         removed.update([(71, 79, 5), (71, 81, 5)])
     if layout == "ring":
         removed.update([(69, 80, 5), (70, 81, 5)])
@@ -119,7 +119,35 @@ def panel_readings(folder, log, opened, steps):
     print("Panel changes", len(visits), "largest displayed tile count", peak)
 
 
-def audit_post(folder, log, opened, end, steps, observed):
+def check_watch(state, post_id, mode, shots):
+    post = state[post_id]
+    require(supply(post) == 20 and sum(map(supply, state.values())) == 20,
+            "Expected a full station and empty packs before the alarm")
+    workers = [e for e in state.values() if e["Components"].get("Worker", {}).get("Workplace") == post_id]
+    if mode == "paused":
+        require(not workers and not shots, "Paused control had a Warden")
+        return
+    require(len(workers) == 1, "Expected one Warden on duty")
+    worker = workers[0]
+    duty = worker["Components"]["BehaviorManager"]
+    require(duty["RunningBehavior"] == post_id + ":WaitInsideIdlyWorkplaceBehavior" and
+            duty["RunningExecutorId"] == "WaitExecutor", "Warden was not waiting inside")
+    require(shots and shots[min(shots)][0] == worker["Id"], "First spray did not come from the waiting Warden")
+
+
+def check_alarm(opened, alarm, steps, shots):
+    root = 70 + 128 * 80 + TILES * 5
+    require((alarm.tick, alarm.time, alarm.phase, alarm.seed) ==
+            (40, opened.time + 50, opened.phase, opened.seed), "Wrong watch clock or seed")
+    require(all(not any(cell >> 13 for cell, _ in steps[t].values()) for t in range(opened.tick + 1, 41))
+            and not any(cell & 0xe0f0 or air & 0x38 for cell, air in steps[40].values()),
+            "Fire or smoke carried over into the watch")
+    require([i for i, (cell, _) in steps[41].items() if burning(cell)] == [root],
+            "Expected a single new ignition on the original pine")
+    require(not shots or min(shots) > 41, "Water applied before the watch fire")
+
+
+def audit_post(folder, log, opened, end, steps, observed, alarm):
     scenario = (folder/"waterfalls-post").read_text()
     mode, expected = preparation(scenario)
     require((folder/"cooling").read_text() == "it-spread", "Wrong station trial")
@@ -145,6 +173,11 @@ def audit_post(folder, log, opened, end, steps, observed):
     before, end_marker, after = log.partition("SEASON finished day=2")
     require(end_marker and "Water applied" not in after, "Missing dawn or unaccounted spray during shutdown")
     shots = receipts(before, steps)
+    watch = scenario.endswith("-watch")
+    require(watch == (alarm is not None) == ("SEASON before-alarm " in before), "Missing or unexpected watch alarm")
+    if watch:
+        check_alarm(opened, alarm, steps, shots)
+        check_watch(entities(alarm.path), post["Id"], mode, shots)
     panel_readings(folder, before, opened, steps)
     remaining = sum(map(supply, final.values()))
     require(remaining + len(shots) == 20, "Station and pack water do not reconcile with sprays")
@@ -161,7 +194,11 @@ def audit_post(folder, log, opened, end, steps, observed):
         print("Water", tick, cell, "flame", before >> 13, "to", after >> 13,
               "another layer burning", other_layer, "fire steps until target relights", relit)
     times = {tick: update for update, tick in observed}
-    print("First fire on a new tile at game update", first_new_tile(opened.cells, steps, observed))
+    spread = first_new_tile(opened.cells, steps, observed)
+    print("First fire on a new tile at game update", spread)
+    if watch:
+        print("Game updates since new ignition, spread", spread - times[41] if spread is not None else None,
+              "first water", times[min(shots)] - times[41] if shots else None)
     print(scenario, "sprays", len(shots), "remaining", remaining, "first water at game update",
           times[min(shots)] if shots else None)
     return shots
@@ -183,15 +220,35 @@ def lost_pines(folder):
     return lost
 
 
+def match_watch(paused, active, baseline, steps):
+    # New trees can appear elsewhere during the lead-in. Compare every layer
+    # of the affected columns and their immediate neighbours in both runs.
+    a, b = [Reading(p/"before-alarm.timber", 128) for p in (paused, active)]
+    affected = {i % TILES for trace in (baseline, steps) for rows in trace.values() for i in rows}
+    differences = {i % TILES for i, (x, y) in enumerate(zip(a.cells, b.cells)) if x != y}
+    for tile in differences:
+        x, y = tile % 128, tile // 128
+        nearby = {i + 128*j for i in range(max(x-1, 0), min(x+2, 128))
+                  for j in range(max(y-1, 0), min(y+2, 128))}
+        require(affected.isdisjoint(nearby), "Different materials near the fire before the alarm")
+    require(a.air == b.air, "Different air before the alarm")
+    last = max(t for trace in (baseline, steps) for t, rows in trace.items()
+               if any(c & 0xe0f0 or air & 0x38 for c, air in rows.values()))
+    winds = [read_wind((p/"wind.tsv").read_text(), steps, held=False) for p in (paused, active)]
+    require(all(winds[0][t] == winds[1][t] for t in steps if t <= last), "Wind differed during the fire")
+    print("Watch fields matched near fire, differing columns elsewhere", len(differences), "wind matched through", last)
+
+
 def compare_posts(paused, active, control, treated):
-    (first_mode, trees), (second_mode, other) = (preparation((p/"waterfalls-post").read_text())
-                                                 for p in (paused, active))
-    require((first_mode, second_mode) == ("paused", "active") and trees == other,
-            "Compare paused first and active second with matching trees")
+    left, right = [(p/"waterfalls-post").read_text() for p in (paused, active)]
+    require(preparation(left)[0] == "paused" and right == left.replace("paused", "active"),
+            "Compare paused first and active second with matching trees and alarm")
     require(digest(paused/"player-package.json") == digest(active/"player-package.json"), "Different player files")
     shots, steps = treated
     paused_shots, baseline = control
     require(not paused_shots and shots and list(baseline) == list(steps), "Incompatible observation windows")
+    if left.endswith("-watch"):
+        match_watch(paused, active, baseline, steps)
     first = min(shots)
     target = shots[first][1]
     changed = next((t for t, rows in steps.items() if rows != baseline[t]), None)

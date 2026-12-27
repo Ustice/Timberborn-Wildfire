@@ -1,8 +1,11 @@
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from waterfalls import burning_tiles, first_new_tile, preparation, receipts, spray_aftermath, supply
+from waterfalls import (burning_tiles, check_alarm, check_watch, compare_posts, first_new_tile, match_watch,
+                        preparation, receipts, spray_aftermath, supply)
 from waterfalls_timing import check_wind, schedules, verify_controls
 
 
@@ -19,6 +22,63 @@ class WaterfallsTests(unittest.TestCase):
         for value in ("paused-", "other-ring", "active-gap-ring"):
             with self.assertRaises(ValueError):
                 preparation(value)
+
+    def test_watch_leaves_the_stand_intact_and_must_be_paired_with_another_watch(self):
+        self.assertEqual(preparation("active-watch"), ("active", set()))
+        with TemporaryDirectory() as tmp:
+            left, right = Path(tmp), Path(tmp)/"active"
+            right.mkdir()
+            (left/"waterfalls-post").write_text("paused-watch")
+            (right/"waterfalls-post").write_text("active")
+            with self.assertRaisesRegex(ValueError, "matching trees and alarm"):
+                compare_posts(left, right, None, None)
+
+    def test_watch_needs_the_waiting_worker_to_make_the_first_delivery(self):
+        stock = {"Storage": {"Goods": [{"Good": "Water", "Amount": 20}]}}
+        state = {"post": {"Components": {"Inventory:Wildfire.WardenStation": stock}}}
+        check_watch(state, "post", "paused", {})
+        duty = {"RunningBehavior": "post:WaitInsideIdlyWorkplaceBehavior", "RunningExecutorId": "WaitExecutor"}
+        state["a"] = {"Id": "a", "Components": {"Worker": {"Workplace": "post"}, "BehaviorManager": duty}}
+        shot = {45: ("a", 92230)}
+        check_watch(state, "post", "active", shot)
+        with self.assertRaises(ValueError):
+            check_watch(state, "post", "active", {45: ("b", 92230)})
+        duty["RunningExecutorId"] = "WalkInsideExecutor"
+        with self.assertRaises(ValueError):
+            check_watch(state, "post", "active", shot)
+
+    def test_watch_has_a_quiet_lead_in_and_one_new_spark_at_a_fixed_clock(self):
+        opening = SimpleNamespace(tick=10, time=912, phase=2, seed=3)
+        alarm = SimpleNamespace(tick=40, time=962, phase=2, seed=3)
+        steps = {t: {} for t in range(11, 41)}
+        steps[41] = {92230: (0x2005, 0)}
+        check_alarm(opening, alarm, steps, {})
+        for tick, row in [(19, (0x2005, 0)), (40, (0, 8)), (41, (0x2002, 0))]:
+            with self.subTest(tick=tick), self.assertRaises(ValueError):
+                check_alarm(opening, alarm, {**steps, tick: {4: row}}, {})
+        alarm.time += 1
+        with self.assertRaises(ValueError):
+            check_alarm(opening, alarm, steps, {})
+
+    def test_remote_growth_and_later_weather_are_outside_the_fire_comparison(self):
+        quiet = SimpleNamespace(air=[0]*8, cells=[0]*8)
+        other = SimpleNamespace(air=[0]*8, cells=[0]*8)
+        steps = {41: {1: (0x2005, 0)}, 42: {2: (0x10, 0)}, 43: {1: (0, 512)}}
+        wind = "41\t1\t0\t0.4\n42\t1\t0\t0.4\n43\t1\t0\t0.4\n"
+        with TemporaryDirectory() as tmp, patch("waterfalls.Reading", side_effect=[quiet, other]*3):
+            left, right = Path(tmp), Path(tmp)/"active"
+            right.mkdir()
+            (left/"wind.tsv").write_text(wind)
+            (right/"wind.tsv").write_text(wind.replace("43\t1", "43\t-1"))
+            other.cells[7] = 8
+            match_watch(left, right, steps, steps)
+            other.cells[3] = 8
+            with self.assertRaisesRegex(ValueError, "materials"):
+                match_watch(left, right, steps, steps)
+            other.cells[3] = 0
+            (right/"wind.tsv").write_text(wind.replace("42\t1", "42\t-1"))
+            with self.assertRaisesRegex(ValueError, "Wind"):
+                match_watch(left, right, steps, steps)
 
     def test_only_confirmed_sprays_belong_to_the_next_settled_grid(self):
         aim = 'wildfire_warden beaver=abcd phase=AwaitingApplication cell=76 status="Applying water"'

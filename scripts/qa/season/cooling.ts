@@ -20,8 +20,8 @@ export function coolingArgs([parent, mode, ...options]: string[]) {
   }
   const post = options[0];
   if (options.length > 1 || (post !== undefined &&
-      (mode !== "it-spread" || !/^(active|paused)(-gap|-ring)?$/.test(post))))
-    throw new Error("Only it-spread accepts active or paused with an optional -gap or -ring");
+      (mode !== "it-spread" || !/^(active|paused)(-gap|-ring|-watch)?$/.test(post))))
+    throw new Error("Only it-spread accepts active or paused with an optional -gap, -ring or -watch");
   return { parent, mode, input, reference, post };
 }
 

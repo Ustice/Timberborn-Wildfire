@@ -54,12 +54,15 @@ test("Waterfalls can pin a newer kit independently of the matched station setup"
   const save = "QA-Wildfire-" + "a".repeat(32);
   const kit = "QA-Wildfire-" + "b".repeat(32);
   expect(coolingArgs([save, "it-spread", "active-gap"]).post).toBe("active-gap");
+  expect(coolingArgs([save, "it-spread", "active-watch"]).post).toBe("active-watch");
+  expect(coolingArgs([save, "it-spread", "--upgrade", kit, "paused-watch"]).post).toBe("paused-watch");
   expect(coolingArgs([save, "it", "--upgrade", kit]).post).toBeUndefined();
   expect(coolingArgs([save, "it-spread", "--upgrade", kit, "paused"]))
     .toMatchObject({ reference: kit, post: "paused" });
   for (const args of [
     ["it-spread", "--upgrade"], ["it-spread", "--upgrade", "other", "active"],
     ["it", "--upgrade", kit, "paused"], ["ft", "--upgrade", kit],
+    ["it-spread", "active-watch-gap"], ["it", "paused-watch"],
     ["it-spread", "active", "paused"], ["it-spread", "--upgrade", kit, "unknown"],
   ]) expect(() => coolingArgs([save, ...args])).toThrow();
 });

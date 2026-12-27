@@ -92,7 +92,13 @@ def audit(folder, source):
             "Wrong cooling fixture")
     post = folder/"waterfalls-post"
     require(post.exists() == (folder/"equipped.timber").exists(), "Missing station marker or prepared checkpoint")
-    shots = audit_post(folder, log, opened, end, steps, observed) if post.exists() else {}
+    shots = {}
+    if post.exists():
+        alarm = None
+        if (folder/"before-alarm.timber").exists():
+            alarm = Reading(folder/"before-alarm.timber", 128)
+            require(steps.get(alarm.tick) == projection(alarm), "Alarm field disagrees with save")
+        shots = audit_post(folder, log, opened, end, steps, observed, alarm)
     # Adding a building changes the settled field even while paused.
     # Compare those fields to the matching station trial, not a bare map.
     if "manual" in fixture and not post.exists():

@@ -85,6 +85,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     private readonly bool warehouse = File.Exists(FileAt("warehouse"));
     private bool watchWarehousePanel;
     private bool awaitingPostField;
+    private bool awaitingWatchAlarm;
     private int factoryOffset;
 #if WILDFIRE_INCIDENT_FILM
     private float nextFactoryFrame;
@@ -166,13 +167,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 }
                 if (continuous) day = clock.DayNumber;
                 else Checkpoint("opening");
-                if (File.Exists(FileAt("waterfalls-post")))
-                {
-                    start = 10;
-                    district.PrepareWaterfalls(File.ReadAllText(FileAt("waterfalls-post")));
-                    Checkpoint("equipped");
-                    awaitingPostField = true;
-                }
+                if (File.Exists(FileAt("waterfalls-post"))) PrepareWaterfalls();
                 if (factory)
                 {
                     factoryOffset = File.ReadAllText(FileAt("factory")) switch
@@ -322,13 +317,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             if (incident != null) burn.Observe(start + field.Revision, incident.NextPine);
             gate.AfterDispatch();
             district.Observe(start + field.Revision);
-            if (awaitingPostField && playerClock.CompletedSteps > 0)
-            {
-                // The prepared save has the new buildings, but the simulator imports
-                // the station and road on its first dispatch after unpausing.
-                SaveAndResume("post-field");
-                awaitingPostField = false;
-            }
+            if (awaitingPostField || awaitingWatchAlarm) ObserveWaterfalls();
             if (watchWarehousePanel) WarehouseBell.ObservePanel(bellPanel, field.Revision, camera);
             if (brigade.WatchDelivery) brigade.FollowDelivery(bellPanel, speed, field.Revision);
             if (watchFoam) district.ObserveFoam(SaveAndResume);
@@ -360,6 +349,46 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     // The matched pair still supplies one cartridge in the primed arm.
     // Skip the foam-only saves, tick flushes and screenshot on that trip.
     private readonly bool watchFoam = File.Exists(FileAt("warden-foam")) && !File.Exists(FileAt("warden-pair"));
+
+    private static readonly int WaterfallsPine = new Wildfire.Core.FireGrid(128, 128, 33).ToIndex(70, 80, 5);
+
+    private void PrepareWaterfalls()
+    {
+        start = 10;
+        var mode = File.ReadAllText(FileAt("waterfalls-post"));
+        awaitingWatchAlarm = mode is "active-watch" or "paused-watch";
+        district.PrepareWaterfalls(awaitingWatchAlarm ? mode.Split('-')[0] : mode);
+        Checkpoint("equipped");
+        awaitingPostField = true;
+
+        // Both watches begin in the same mid-fire save. Leave the partly
+        // consumed pine in place while the native scheduler staffs the post.
+        if (awaitingWatchAlarm)
+            runtime.RegisterChange(new Wildfire.Core.FireSimChange(WaterfallsPine, SetHeat: 0, SetBurningLevel: 0));
+    }
+
+    private void ObserveWaterfalls()
+    {
+        if (playerClock.CompletedSteps == 0) return;
+        if (awaitingPostField)
+        {
+            // Only the first dispatch imports the new buildings into the field.
+            SaveAndResume("post-field");
+            awaitingPostField = false;
+        }
+        if (!awaitingWatchAlarm || playerClock.LastTick < 34) return;
+        if (playerClock.LastTick < 40)
+        {
+            // Slow down near the checkpoint so one frame cannot skip the alarm.
+            if (speed.CurrentSpeed != 1) speed.ChangeSpeed(1);
+            return;
+        }
+        Checkpoint("before-alarm");
+        if (playerClock.LastTick != 40) throw new InvalidDataException("Missed Waterfalls alarm");
+        awaitingWatchAlarm = false;
+        runtime.RegisterChange(new Wildfire.Core.FireSimChange(WaterfallsPine, Ignite: true));
+        speed.ChangeSpeed(3);
+    }
 
     private void SaveAndResume(string file)
     {

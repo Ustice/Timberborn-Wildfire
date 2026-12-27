@@ -1,12 +1,11 @@
 """Compare the same district and ignition with native weather or a deferred wind change."""
 import hashlib
 import json
-import math
 from pathlib import Path
 import sys
 import zipfile
 
-from check import player_steps, require
+from check import player_steps, read_wind, require
 from factory_day import audit, BELL_MODES, GATE_MODES, PAPER
 
 # Original world.json inside the private Day 452 save. The held copy may differ
@@ -22,21 +21,6 @@ def verify_source(source, held):
         require(world.count(later) == 1, "Wind change was not deferred until after dawn")
         world = world.replace(later, b'"NextWindChangeTime":452.5132')
     require(hashlib.sha256(world).hexdigest() == WORLD, "Unexpected change to the warehouse district")
-
-
-def read_wind(trace, ticks, held):
-    samples = {}
-    for line in trace.splitlines():
-        tick, x, y, strength = line.split("\t")
-        sample = dx, dy, speed = float(x), float(y), float(strength)
-        require(sample == (0, 0, 0) or (0 < speed <= 1 and abs(math.hypot(dx, dy) - 1) < 1e-5),
-                "Invalid wind")
-        require(int(tick) not in samples, "Repeated wind sample")
-        samples[int(tick)] = sample
-    require(samples and list(samples) == list(ticks), "Wind samples missing or out of order")
-    if held:
-        require(len(set(samples.values())) == 1, "Wind changed in held trial")
-    return samples
 
 
 def match_plume_wind(left, right, minimum_ticks):

@@ -59,6 +59,14 @@ These are prepared scenarios. They do not measure construction time.
 For an upgraded kit, put the station choice last, as in
 `it-spread --upgrade NEW_TRIAL active`. Use the same kit for both runs.
 
+To test a Warden already at work, pair `paused-watch` with `active-watch`.
+Both copies clear only the source pine’s heat and flame after setup. The
+game runs for 50 updates, then the observer saves at fire step 40 and
+relights that same partly burned pine at 41. The active worker must be
+waiting inside with all 20 water still in the station and make the first
+delivery personally. Compare times from the new spark. The original
+mid-fire opening gives the worker less time and uses different fire rolls.
+
 Use `python3 -B scripts/qa/season/cooling.py --posts PAUSED_FOLDER ACTIVE_FOLDER SOURCE`
 for each pair. Supply the original paused `package.timber` as SOURCE.
 The new buildings affect the field, so only the unmodified replay uses
@@ -72,7 +80,7 @@ burns again. `None` means the event was absent through dawn.
 Compare the original pines that showed a burned remnant and finished
 with no logs. Natural drought deaths alone do not count.
 
-To isolate delivery timing in the intact stand, run
+To isolate delivery timing in the original `paused` and `active` pair, run
 `python3 -B scripts/qa/season/waterfalls_timing.py /path/to/Wildfire PAUSED_FOLDER ACTIVE_FOLDER`
 on an idle Mac with licensed Unity. Both recordings need `wind.tsv`. Use
 the active run’s `post-field.timber` after the road enters the fire field

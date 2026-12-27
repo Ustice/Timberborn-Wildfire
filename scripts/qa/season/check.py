@@ -292,6 +292,21 @@ def observed_steps(folder, log):
     return player_steps(folder)
 
 
+def read_wind(trace, ticks, held):
+    samples = {}
+    for line in trace.splitlines():
+        tick, x, y, strength = line.split("\t")
+        sample = dx, dy, speed = float(x), float(y), float(strength)
+        require(sample == (0, 0, 0) or (0 < speed <= 1 and abs(math.hypot(dx, dy) - 1) < 1e-5),
+                "Invalid wind")
+        require(int(tick) not in samples, "Repeated wind sample")
+        samples[int(tick)] = sample
+    require(samples and list(samples) == list(ticks), "Wind samples missing or out of order")
+    if held:
+        require(len(set(samples.values())) == 1, "Wind changed in held trial")
+    return samples
+
+
 def player_steps(folder):
     rows = (folder / "player-dispatch.tsv").read_text().splitlines()
     require(rows and all(re.fullmatch(r"\d+\t\d+", row) for row in rows), "Invalid player clock")
