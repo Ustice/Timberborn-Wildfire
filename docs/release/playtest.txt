@@ -72,6 +72,11 @@ Pause it and check again. Does it drop out of the workshop search?
 Try lowering the cutaway to check the floors below. Can you tell how
 to prevent a spark from the selected plant or workshop?
 
+Watch a working Smelter in Smoke view. Check above the chimney and
+downwind at the height of any raised paths. Pause production and
+watch the smoke clear. Does movement stutter while the Smelter works,
+after the air clears or both?
+
 Try a small fire
 
 Try rotating a Smoke Fan toward a wall or placing a Misting Tower
@@ -94,6 +99,8 @@ As Iron Teeth, try Power → Smoke Fan. Connect it to a wheel and aim the
 arrow across a path toward open ground. Watch Smoke view with the fan
 running, then pause the fan. Can beavers cross in both directions?
 Follow contaminated smoke downwind and check the next junction.
+Select “Blow smoke upward” with open space above the intake. Check
+the arrow and the next walkway up. Does the direction survive a reload?
 Try sharing the wheel with another machine. Does the fan slow down?
 Keep a save from before placing the fan if you return to an older build.
 

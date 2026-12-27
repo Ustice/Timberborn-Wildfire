@@ -41,9 +41,11 @@ Select a path to check for loose ash. Hover over the goods row to see when the n
 
 As Iron Teeth, open **Power → Smoke Fan**. Give it at least two clear tiles and connect it to a power network. At 50 HP it pushes smoke at full speed. With less power it moves less smoke.
 
-**Check the height.** A fan blows one level above its base. On level ground it moves smoke at head height, but [smoke at a Warden’s feet](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-21--a-blocked-route-at-dawn) can still block the path. Check both levels in **Smoke** view. The fan leaves heat in place.
+**Check the height.** A fan takes in smoke from the tile in front, one level above its base. On level ground it moves smoke at head height, but [smoke at a Warden’s feet](https://github.com/Ustice/Timberborn-Wildfire/blob/0aa83594169746975fa3d6d858bdb9e1adab1236/docs/qa/settlement-season.md#december-21--a-blocked-route-at-dawn) can still block the path. Check both levels in **Smoke** view. The fan leaves heat in place.
 
-The arrow marks the end of the air stream, up to seven tiles away. Walls and high water can shorten it. If the arrow disappears, select the fan to check for a blockage. Pause a fan with a blocked outlet to free up power.
+On Mac .284 and later, select **Blow smoke upward** to lift smoke above the intake. Leave room above it and check any higher walkways downwind. Clear the checkbox to blow forward again.
+
+The arrow marks the end of the air stream, up to seven tiles away. Walls, ceilings and high water can shorten it. If the arrow disappears, select the fan to check for a blockage. Pause a fan with a blocked outlet to free up power.
 
 A fan can also stop when the machinery gets too hot. If you see **Closed: unsafe fire heat**, the fan stops drawing power until it cools. Leave it switched on to restart automatically. The arrow still shows where smoke will go when the fan restarts.
 
@@ -72,6 +74,8 @@ Press **H** or click the Heat view button beside the other view controls. The ar
 Press **H** again to close the view. To choose a different key, go to **Key bindings → User interface → Toggle heat view**. Hover over the button to see the current shortcut.
 
 ## Preventing workshop fires
+
+On Mac .284 and later, a working Smelter can send smoke across an elevated path even when nothing is on fire. Other workshops with a chimney and a fuel-burning recipe can do the same. Press **H**, choose **Smoke** and check the route at foot and head height. Timberborn’s chimney puff shows the workshop is running. The blue tiles show where the smoke can affect beavers.
 
 Use **Fire risk → Workshops** to find Smelters at risk in either faction. As Folktails, check Grills and Bakeries too. These workshops can throw sparks when they're dry, staffed and ready to produce. Fire can spread to other buildings even when they're idle.
 
