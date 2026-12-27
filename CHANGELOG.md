@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Warden Stations now show when an on-duty Warden is away from the post. Check before lighting a planned burn.
+
 - If smoke reaches a waiting gatherer or responder, they can step aside when the road home is still dangerous.
 
 - Idle gatherers wait for a safe route back to their flag. Once there, they can retry ash deposits that were cut off by fire on the way back.
