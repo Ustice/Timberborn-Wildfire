@@ -62,16 +62,21 @@ public sealed class TimberbornFireDeltaConsumer
         // every debug state is visible before the first effect starts.
         var decisions = deltas.IsEmpty ? Array.Empty<TimberbornFireCellDeltaDecision>()
             : new TimberbornFireCellDeltaDecision[deltas.Length];
+        FireDeltaCounts counts = default;
         for (int i = 0; i < deltas.Length; i++)
+        {
             decisions[i] = TimberbornFireCellDeltaDecision.FromDelta(deltas[i]);
+            counts.Observe(in decisions[i]);
+        }
 
         int debugCount = UpdateDebugCells(tick, decisions);
         var effects = ConsumeVisualEffects(tick, decisions);
         var consequences = FireStepConsequences.Apply(tick, decisions, _sinks, in owned);
-        var feedback = consequences.Feedback(tick, FirstAlertCell(decisions));
+        var feedback = consequences.Feedback(tick, counts.FirstAlertCell);
         int alertCount = ConsumeAlerts(tick, decisions, feedback);
 
-        var summary = consequences.Summarize(tick, decisions, (debugCount, DebugVisualCells.Count), effects, alertCount);
+        var summary = TimberbornFireDeltaConsumerSummary.FromStep(
+            tick, in counts, (debugCount, DebugVisualCells.Count), effects, in consequences, alertCount);
         LastSummary = summary;
         _history.Observe(in summary);
         _logSink.StepInfo(LastSummary.ToLogToken());
@@ -159,13 +164,6 @@ public sealed class TimberbornFireDeltaConsumer
             }
         }
         return count;
-    }
-
-    private static int? FirstAlertCell(ReadOnlySpan<TimberbornFireCellDeltaDecision> decisions)
-    {
-        foreach (var decision in decisions)
-            if (decision.ShouldEmitAlert) return decision.CellIndex;
-        return null;
     }
 
     private (int Events, int Failures) ConsumeVisualEffects(uint tick, ReadOnlySpan<TimberbornFireCellDeltaDecision> decisions)

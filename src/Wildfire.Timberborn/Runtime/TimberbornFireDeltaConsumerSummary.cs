@@ -2,7 +2,7 @@ namespace Wildfire.Timberborn.Runtime;
 
 // Keep the public counters and log keys stable for existing probes. Name the
 // arguments below so that moving a counter cannot silently swap two readings.
-public readonly record struct TimberbornFireDeltaConsumerSummary(
+public readonly partial record struct TimberbornFireDeltaConsumerSummary(
     uint Tick,
     int ChangedCellCount,
     int DebugVisualUpdatedCellCount,
@@ -142,6 +142,8 @@ public readonly record struct TimberbornFireDeltaConsumerSummary(
 {
     public static readonly TimberbornFireDeltaConsumerSummary Empty = default;
 
+    // Compatibility entry point for callers with separate sink results.
+    // Dispatch already has both aggregates and goes straight to FromStep.
     public static TimberbornFireDeltaConsumerSummary FromDecisions(
         uint tick,
         IReadOnlyList<TimberbornFireCellDeltaDecision> decisions,
@@ -165,324 +167,183 @@ public readonly record struct TimberbornFireDeltaConsumerSummary(
         TimberbornAshFieldSummary ashFieldSummary,
         int alertCount)
     {
-        int started = 0, stopped = 0, depleted = 0, heatChanged = 0, waterChanged = 0;
-        int maxHeat = decisions.Count == 0 ? 0 : int.MinValue;
+        FireDeltaCounts counts = default;
         for (int i = 0; i < decisions.Count; i++)
+            counts.Observe(decisions[i]);
+
+        var results = new FireStepConsequences
         {
-            var decision = decisions[i];
-            if (decision.StartedBurning) started++;
-            if (decision.StoppedBurning) stopped++;
-            if (decision.FuelDepleted) depleted++;
-            if (decision.HeatChanged) heatChanged++;
-            if (decision.WaterChanged) waterChanged++;
-            maxHeat = Math.Max(maxHeat, decision.NewHeat);
-        }
+            GameplayCount = gameplayConsequenceCount,
+            Burnout = buildingBurnoutSummary,
+            Rollback = structureBurnDamageRollbackSummary,
+            Damage = burnDamageSummary,
+            Crops = cropBurnSummary,
+            Trees = treeBurnSummary,
+            Storage = storedGoodBurnSummary,
+            Explosives = explosiveInfrastructureSummary,
+            Detonators = detonatorFireSafetySummary,
+            Tunnels = tunnelFireSummary,
+            Paths = pathInfrastructureSummary,
+            Power = powerInfrastructureSummary,
+            Water = waterInfrastructureSummary,
+            Ash = ashFieldSummary,
+        };
+        return FromStep(tick, in counts, (debugVisualUpdatedCellCount, debugVisualCellCount),
+            (visualEffectEventCount, visualEffectFailureCount), in results, alertCount);
+    }
 
-        return new TimberbornFireDeltaConsumerSummary(
+    internal static TimberbornFireDeltaConsumerSummary FromStep(
+        uint tick, in FireDeltaCounts counts, (int Updates, int Total) cells,
+        (int Events, int Failures) effects, in FireStepConsequences results, int alertCount)
+        => new(
             Tick: tick,
-            ChangedCellCount: decisions.Count,
-            DebugVisualUpdatedCellCount: debugVisualUpdatedCellCount,
-            DebugVisualCellCount: debugVisualCellCount,
-            StartedBurningCount: started,
-            StoppedBurningCount: stopped,
-            FuelDepletedCount: depleted,
-            HeatChangedCount: heatChanged,
-            WaterChangedCount: waterChanged,
-            VisualEffectEventCount: visualEffectEventCount,
-            VisualEffectFailureCount: visualEffectFailureCount,
-            GameplayConsequenceCount: gameplayConsequenceCount,
+            ChangedCellCount: counts.Changed,
+            DebugVisualUpdatedCellCount: cells.Updates,
+            DebugVisualCellCount: cells.Total,
+            StartedBurningCount: counts.Started,
+            StoppedBurningCount: counts.Stopped,
+            FuelDepletedCount: counts.Depleted,
+            HeatChangedCount: counts.HeatChanged,
+            WaterChangedCount: counts.WaterChanged,
+            VisualEffectEventCount: effects.Events,
+            VisualEffectFailureCount: effects.Failures,
+            GameplayConsequenceCount: results.GameplayCount,
 
-            BuildingBurnoutConsideredDeltaCount: buildingBurnoutSummary.ConsideredDeltaCount,
-            BuildingBurnoutMatchedCellCount: buildingBurnoutSummary.MatchedBuildingCellCount,
-            BuildingBurnoutAppliedConsequenceCount: buildingBurnoutSummary.AppliedConsequenceCount,
+            BuildingBurnoutConsideredDeltaCount: results.Burnout.ConsideredDeltaCount,
+            BuildingBurnoutMatchedCellCount: results.Burnout.MatchedBuildingCellCount,
+            BuildingBurnoutAppliedConsequenceCount: results.Burnout.AppliedConsequenceCount,
 
-            StructureBurnDamageRollbackConsideredDeltaCount: structureBurnDamageRollbackSummary.ConsideredDeltaCount,
-            StructureBurnDamageRollbackMatchedStructureCellCount:
-                structureBurnDamageRollbackSummary.MatchedStructureCellCount,
-            StructureBurnDamageRollbackDuplicateStructureTargetSuppressedCount:
-                structureBurnDamageRollbackSummary.DuplicateStructureTargetSuppressedCount,
-            StructureBurnDamageRollbackZeroBurnableCapacityTargetCount:
-                structureBurnDamageRollbackSummary.ZeroBurnableCapacityTargetCount,
-            StructureBurnDamageRollbackMaterialValueLost: structureBurnDamageRollbackSummary.MaterialValueLost,
-            StructureBurnDamageRollbackClosedStructureCount: structureBurnDamageRollbackSummary.ClosedStructureCount,
-            StructureBurnDamageRollbackRepairBlockedCount: structureBurnDamageRollbackSummary.RepairBlockedCount,
-            StructureBurnDamageRollbackRepairEligibleCount: structureBurnDamageRollbackSummary.RepairEligibleCount,
-            StructureBurnDamageRollbackScorchedStageCount: structureBurnDamageRollbackSummary.ScorchedStageCount,
-            StructureBurnDamageRollbackPartialConstructionStageCount:
-                structureBurnDamageRollbackSummary.PartialConstructionStageCount,
-            StructureBurnDamageRollbackUnfinishedStageCount: structureBurnDamageRollbackSummary.UnfinishedStageCount,
-            StructureBurnDamageRollbackVisualRollbackAppliedCount:
-                structureBurnDamageRollbackSummary.VisualRollbackAppliedCount,
-            StructureBurnDamageRollbackConstructionPhaseEnteredCount:
-                structureBurnDamageRollbackSummary.ConstructionPhaseEnteredCount,
-            StructureBurnDamageRollbackTotalDamageApplied: structureBurnDamageRollbackSummary.TotalDamageApplied,
+            StructureBurnDamageRollbackConsideredDeltaCount: results.Rollback.ConsideredDeltaCount,
+            StructureBurnDamageRollbackMatchedStructureCellCount: results.Rollback.MatchedStructureCellCount,
+            StructureBurnDamageRollbackDuplicateStructureTargetSuppressedCount: results.Rollback.DuplicateStructureTargetSuppressedCount,
+            StructureBurnDamageRollbackZeroBurnableCapacityTargetCount: results.Rollback.ZeroBurnableCapacityTargetCount,
+            StructureBurnDamageRollbackMaterialValueLost: results.Rollback.MaterialValueLost,
+            StructureBurnDamageRollbackClosedStructureCount: results.Rollback.ClosedStructureCount,
+            StructureBurnDamageRollbackRepairBlockedCount: results.Rollback.RepairBlockedCount,
+            StructureBurnDamageRollbackRepairEligibleCount: results.Rollback.RepairEligibleCount,
+            StructureBurnDamageRollbackScorchedStageCount: results.Rollback.ScorchedStageCount,
+            StructureBurnDamageRollbackPartialConstructionStageCount: results.Rollback.PartialConstructionStageCount,
+            StructureBurnDamageRollbackUnfinishedStageCount: results.Rollback.UnfinishedStageCount,
+            StructureBurnDamageRollbackVisualRollbackAppliedCount: results.Rollback.VisualRollbackAppliedCount,
+            StructureBurnDamageRollbackConstructionPhaseEnteredCount: results.Rollback.ConstructionPhaseEnteredCount,
+            StructureBurnDamageRollbackTotalDamageApplied: results.Rollback.TotalDamageApplied,
 
-            BurnDamageConsideredCellCount: burnDamageSummary.ConsideredCellCount,
-            BurnDamageDamageCandidateCellCount: burnDamageSummary.DamageCandidateCellCount,
-            BurnDamageResolvedTargetCellCount: burnDamageSummary.ResolvedTargetCellCount,
-            BurnDamageUnresolvedCellCount: burnDamageSummary.UnresolvedCellCount,
-            BurnDamageDuplicateCellSuppressedCount: burnDamageSummary.DuplicateCellSuppressedCount,
-            BurnDamageAppliedTargetCount: burnDamageSummary.DamageAppliedTargetCount,
-            BurnDamageTotalDamageApplied: burnDamageSummary.TotalDamageApplied,
-            BurnDamagePersistenceWriteCount: burnDamageSummary.PersistenceWriteCount,
+            BurnDamageConsideredCellCount: results.Damage.ConsideredCellCount,
+            BurnDamageDamageCandidateCellCount: results.Damage.DamageCandidateCellCount,
+            BurnDamageResolvedTargetCellCount: results.Damage.ResolvedTargetCellCount,
+            BurnDamageUnresolvedCellCount: results.Damage.UnresolvedCellCount,
+            BurnDamageDuplicateCellSuppressedCount: results.Damage.DuplicateCellSuppressedCount,
+            BurnDamageAppliedTargetCount: results.Damage.DamageAppliedTargetCount,
+            BurnDamageTotalDamageApplied: results.Damage.TotalDamageApplied,
+            BurnDamagePersistenceWriteCount: results.Damage.PersistenceWriteCount,
 
-            CropBurnConsideredTargetCount: cropBurnSummary.ConsideredCropTargetCount,
-            CropBurnBurnableTargetCount: cropBurnSummary.BurnableCropTargetCount,
-            CropBurnYieldLost: cropBurnSummary.YieldLost,
-            CropBurnKilledCropCount: cropBurnSummary.KilledCropCount,
-            CropBurnVisualStateUpdateCount: cropBurnSummary.VisualStateUpdateCount,
-            CropBurnCoalescedCellCount: cropBurnSummary.CoalescedCellCount,
-            CropBurnUnmappedTargetCount: cropBurnSummary.UnmappedTargetCount,
-            CropBurnUnknownHarvestResourceCount: cropBurnSummary.UnknownHarvestResourceCount,
-            CropBurnNonBurnableTargetCount: cropBurnSummary.NonBurnableCropTargetCount,
-            CropBurnFailedConsequenceCount: cropBurnSummary.FailedConsequenceCount,
+            CropBurnConsideredTargetCount: results.Crops.ConsideredCropTargetCount,
+            CropBurnBurnableTargetCount: results.Crops.BurnableCropTargetCount,
+            CropBurnYieldLost: results.Crops.YieldLost,
+            CropBurnKilledCropCount: results.Crops.KilledCropCount,
+            CropBurnVisualStateUpdateCount: results.Crops.VisualStateUpdateCount,
+            CropBurnCoalescedCellCount: results.Crops.CoalescedCellCount,
+            CropBurnUnmappedTargetCount: results.Crops.UnmappedTargetCount,
+            CropBurnUnknownHarvestResourceCount: results.Crops.UnknownHarvestResourceCount,
+            CropBurnNonBurnableTargetCount: results.Crops.NonBurnableCropTargetCount,
+            CropBurnFailedConsequenceCount: results.Crops.FailedConsequenceCount,
 
-            TreeBurnConsideredTargetCount: treeBurnSummary.ConsideredTreeTargetCount,
-            TreeBurnBurnableTargetCount: treeBurnSummary.BurnableTreeTargetCount,
-            TreeBurnYieldLost: treeBurnSummary.YieldLost,
-            TreeBurnKilledTreeCount: treeBurnSummary.KilledTreeCount,
-            TreeBurnVisualStateUpdateCount: treeBurnSummary.VisualStateUpdateCount,
-            TreeBurnCoalescedCellCount: treeBurnSummary.CoalescedCellCount,
-            TreeBurnUnmappedTargetCount: treeBurnSummary.UnmappedTargetCount,
-            TreeBurnUnknownCuttableResourceCount: treeBurnSummary.UnknownCuttableResourceCount,
-            TreeBurnNonBurnableTargetCount: treeBurnSummary.NonBurnableTreeTargetCount,
-            TreeBurnFailedConsequenceCount: treeBurnSummary.FailedConsequenceCount,
+            TreeBurnConsideredTargetCount: results.Trees.ConsideredTreeTargetCount,
+            TreeBurnBurnableTargetCount: results.Trees.BurnableTreeTargetCount,
+            TreeBurnYieldLost: results.Trees.YieldLost,
+            TreeBurnKilledTreeCount: results.Trees.KilledTreeCount,
+            TreeBurnVisualStateUpdateCount: results.Trees.VisualStateUpdateCount,
+            TreeBurnCoalescedCellCount: results.Trees.CoalescedCellCount,
+            TreeBurnUnmappedTargetCount: results.Trees.UnmappedTargetCount,
+            TreeBurnUnknownCuttableResourceCount: results.Trees.UnknownCuttableResourceCount,
+            TreeBurnNonBurnableTargetCount: results.Trees.NonBurnableTreeTargetCount,
+            TreeBurnFailedConsequenceCount: results.Trees.FailedConsequenceCount,
 
-            StoredGoodBurnConsideredDeltaCount: storedGoodBurnSummary.ConsideredDeltaCount,
-            StoredGoodBurnMatchedStorageCellCount: storedGoodBurnSummary.MatchedStorageCellCount,
-            StoredGoodBurnDuplicateStorageTargetSuppressedCount:
-                storedGoodBurnSummary.DuplicateStorageTargetSuppressedCount,
-            StoredGoodBurnableStackCount: storedGoodBurnSummary.BurnableStackCount,
-            StoredGoodBurnDestroyedItemCount: storedGoodBurnSummary.DestroyedItemCount,
-            StoredGoodBurnHazardousGoodCount: storedGoodBurnSummary.HazardousGoodCount,
-            StoredGoodBurnUnknownResourceCount: storedGoodBurnSummary.UnknownResourceCount,
-            StoredGoodBurnSkippedNonBurnableItemCount: storedGoodBurnSummary.SkippedNonBurnableItemCount,
+            StoredGoodBurnConsideredDeltaCount: results.Storage.ConsideredDeltaCount,
+            StoredGoodBurnMatchedStorageCellCount: results.Storage.MatchedStorageCellCount,
+            StoredGoodBurnDuplicateStorageTargetSuppressedCount: results.Storage.DuplicateStorageTargetSuppressedCount,
+            StoredGoodBurnableStackCount: results.Storage.BurnableStackCount,
+            StoredGoodBurnDestroyedItemCount: results.Storage.DestroyedItemCount,
+            StoredGoodBurnHazardousGoodCount: results.Storage.HazardousGoodCount,
+            StoredGoodBurnUnknownResourceCount: results.Storage.UnknownResourceCount,
+            StoredGoodBurnSkippedNonBurnableItemCount: results.Storage.SkippedNonBurnableItemCount,
 
-            ExplosiveInfrastructureConsideredDeltaCount: explosiveInfrastructureSummary.ConsideredDeltaCount,
-            ExplosiveInfrastructureMatchedTargetCellCount: explosiveInfrastructureSummary.MatchedTargetCellCount,
-            ExplosiveInfrastructureDuplicateTargetSuppressedCount:
-                explosiveInfrastructureSummary.DuplicateTargetSuppressedCount,
-            ExplosiveInfrastructureArmedTargetCount: explosiveInfrastructureSummary.ArmedTargetCount,
-            ExplosiveInfrastructureTriggeredTargetCount: explosiveInfrastructureSummary.TriggeredTargetCount,
-            ExplosiveInfrastructureNativeTriggeredTargetCount:
-                explosiveInfrastructureSummary.NativeTriggeredTargetCount,
-            ExplosiveInfrastructureHeatPulseCellCount: explosiveInfrastructureSummary.HeatPulseCellCount,
-            ExplosiveInfrastructureSkippedSettingDisabledCount:
-                explosiveInfrastructureSummary.SkippedSettingDisabledCount,
-            ExplosiveInfrastructureSkippedAlreadyTriggeredCount:
-                explosiveInfrastructureSummary.SkippedAlreadyTriggeredCount,
-            ExplosiveInfrastructureLastTriggeredDepth: explosiveInfrastructureSummary.LastTriggeredDepth,
+            ExplosiveInfrastructureConsideredDeltaCount: results.Explosives.ConsideredDeltaCount,
+            ExplosiveInfrastructureMatchedTargetCellCount: results.Explosives.MatchedTargetCellCount,
+            ExplosiveInfrastructureDuplicateTargetSuppressedCount: results.Explosives.DuplicateTargetSuppressedCount,
+            ExplosiveInfrastructureArmedTargetCount: results.Explosives.ArmedTargetCount,
+            ExplosiveInfrastructureTriggeredTargetCount: results.Explosives.TriggeredTargetCount,
+            ExplosiveInfrastructureNativeTriggeredTargetCount: results.Explosives.NativeTriggeredTargetCount,
+            ExplosiveInfrastructureHeatPulseCellCount: results.Explosives.HeatPulseCellCount,
+            ExplosiveInfrastructureSkippedSettingDisabledCount: results.Explosives.SkippedSettingDisabledCount,
+            ExplosiveInfrastructureSkippedAlreadyTriggeredCount: results.Explosives.SkippedAlreadyTriggeredCount,
+            ExplosiveInfrastructureLastTriggeredDepth: results.Explosives.LastTriggeredDepth,
 
-            DetonatorFireSafetyConsideredDeltaCount: detonatorFireSafetySummary.ConsideredDeltaCount,
-            DetonatorFireSafetyMatchedTargetCellCount: detonatorFireSafetySummary.MatchedTargetCellCount,
-            DetonatorFireSafetyDuplicateTargetSuppressedCount:
-                detonatorFireSafetySummary.DuplicateTargetSuppressedCount,
-            DetonatorFireSafetyDisabledTargetCount: detonatorFireSafetySummary.DisabledTargetCount,
-            DetonatorFireSafetyArmedTargetCount: detonatorFireSafetySummary.ArmedTargetCount,
-            DetonatorFireSafetySkippedSettingDisabledCount: detonatorFireSafetySummary.SkippedSettingDisabledCount,
-            DetonatorFireSafetyRecoverabilityPreservedCount: detonatorFireSafetySummary.RecoverabilityPreservedCount,
-            DetonatorFireSafetyRecoverabilityUnknownCount: detonatorFireSafetySummary.RecoverabilityUnknownCount,
+            DetonatorFireSafetyConsideredDeltaCount: results.Detonators.ConsideredDeltaCount,
+            DetonatorFireSafetyMatchedTargetCellCount: results.Detonators.MatchedTargetCellCount,
+            DetonatorFireSafetyDuplicateTargetSuppressedCount: results.Detonators.DuplicateTargetSuppressedCount,
+            DetonatorFireSafetyDisabledTargetCount: results.Detonators.DisabledTargetCount,
+            DetonatorFireSafetyArmedTargetCount: results.Detonators.ArmedTargetCount,
+            DetonatorFireSafetySkippedSettingDisabledCount: results.Detonators.SkippedSettingDisabledCount,
+            DetonatorFireSafetyRecoverabilityPreservedCount: results.Detonators.RecoverabilityPreservedCount,
+            DetonatorFireSafetyRecoverabilityUnknownCount: results.Detonators.RecoverabilityUnknownCount,
 
-            TunnelFireConsideredDeltaCount: tunnelFireSummary.ConsideredDeltaCount,
-            TunnelFireMatchedTargetCellCount: tunnelFireSummary.MatchedTargetCellCount,
-            TunnelFireDuplicateTargetSuppressedCount: tunnelFireSummary.DuplicateTargetSuppressedCount,
-            TunnelFireUnstableTargetCount: tunnelFireSummary.UnstableTargetCount,
-            TunnelFireNativeExplodeAttemptedCount: tunnelFireSummary.NativeExplodeAttemptedCount,
-            TunnelFireNativeExplodeAppliedCount: tunnelFireSummary.NativeExplodeAppliedCount,
-            TunnelFireDestructionDeferredCount: tunnelFireSummary.DestructionDeferredCount,
-            TunnelFireSkippedSettingDisabledCount: tunnelFireSummary.SkippedSettingDisabledCount,
-            TunnelFireRecoverabilityPreservedCount: tunnelFireSummary.RecoverabilityPreservedCount,
-            TunnelFireRecoverabilityUnknownCount: tunnelFireSummary.RecoverabilityUnknownCount,
+            TunnelFireConsideredDeltaCount: results.Tunnels.ConsideredDeltaCount,
+            TunnelFireMatchedTargetCellCount: results.Tunnels.MatchedTargetCellCount,
+            TunnelFireDuplicateTargetSuppressedCount: results.Tunnels.DuplicateTargetSuppressedCount,
+            TunnelFireUnstableTargetCount: results.Tunnels.UnstableTargetCount,
+            TunnelFireNativeExplodeAttemptedCount: results.Tunnels.NativeExplodeAttemptedCount,
+            TunnelFireNativeExplodeAppliedCount: results.Tunnels.NativeExplodeAppliedCount,
+            TunnelFireDestructionDeferredCount: results.Tunnels.DestructionDeferredCount,
+            TunnelFireSkippedSettingDisabledCount: results.Tunnels.SkippedSettingDisabledCount,
+            TunnelFireRecoverabilityPreservedCount: results.Tunnels.RecoverabilityPreservedCount,
+            TunnelFireRecoverabilityUnknownCount: results.Tunnels.RecoverabilityUnknownCount,
 
-            PathInfrastructureConsideredDeltaCount: pathInfrastructureSummary.ConsideredDeltaCount,
-            PathInfrastructureMatchedTargetCellCount: pathInfrastructureSummary.MatchedTargetCellCount,
-            PathInfrastructureDuplicateTargetSuppressedCount: pathInfrastructureSummary.DuplicateTargetSuppressedCount,
-            PathInfrastructureZeroCostTargetCount: pathInfrastructureSummary.ZeroCostPathTargetCount,
-            PathInfrastructureDamagedTargetCount: pathInfrastructureSummary.DamagedTargetCount,
-            PathInfrastructureBlockedTargetCount: pathInfrastructureSummary.BlockedTargetCount,
-            PathInfrastructureRepairEligibleTargetCount: pathInfrastructureSummary.RepairEligibleTargetCount,
-            PathInfrastructureTotalDamageApplied: pathInfrastructureSummary.TotalDamageApplied,
+            PathInfrastructureConsideredDeltaCount: results.Paths.ConsideredDeltaCount,
+            PathInfrastructureMatchedTargetCellCount: results.Paths.MatchedTargetCellCount,
+            PathInfrastructureDuplicateTargetSuppressedCount: results.Paths.DuplicateTargetSuppressedCount,
+            PathInfrastructureZeroCostTargetCount: results.Paths.ZeroCostPathTargetCount,
+            PathInfrastructureDamagedTargetCount: results.Paths.DamagedTargetCount,
+            PathInfrastructureBlockedTargetCount: results.Paths.BlockedTargetCount,
+            PathInfrastructureRepairEligibleTargetCount: results.Paths.RepairEligibleTargetCount,
+            PathInfrastructureTotalDamageApplied: results.Paths.TotalDamageApplied,
 
-            PowerInfrastructureConsideredDeltaCount: powerInfrastructureSummary.ConsideredDeltaCount,
-            PowerInfrastructureMatchedTargetCellCount: powerInfrastructureSummary.MatchedTargetCellCount,
-            PowerInfrastructureDuplicateTargetSuppressedCount:
-                powerInfrastructureSummary.DuplicateTargetSuppressedCount,
-            PowerInfrastructureMetalOnlyNoOpTargetCount: powerInfrastructureSummary.MetalOnlyNoOpTargetCount,
-            PowerInfrastructureDamagedTargetCount: powerInfrastructureSummary.DamagedTargetCount,
-            PowerInfrastructureDisabledOrDisconnectedTargetCount:
-                powerInfrastructureSummary.DisabledOrDisconnectedTargetCount,
-            PowerInfrastructureRepairEligibleTargetCount: powerInfrastructureSummary.RepairEligibleTargetCount,
-            PowerInfrastructureTotalDamageApplied: powerInfrastructureSummary.TotalDamageApplied,
+            PowerInfrastructureConsideredDeltaCount: results.Power.ConsideredDeltaCount,
+            PowerInfrastructureMatchedTargetCellCount: results.Power.MatchedTargetCellCount,
+            PowerInfrastructureDuplicateTargetSuppressedCount: results.Power.DuplicateTargetSuppressedCount,
+            PowerInfrastructureMetalOnlyNoOpTargetCount: results.Power.MetalOnlyNoOpTargetCount,
+            PowerInfrastructureDamagedTargetCount: results.Power.DamagedTargetCount,
+            PowerInfrastructureDisabledOrDisconnectedTargetCount: results.Power.DisabledOrDisconnectedTargetCount,
+            PowerInfrastructureRepairEligibleTargetCount: results.Power.RepairEligibleTargetCount,
+            PowerInfrastructureTotalDamageApplied: results.Power.TotalDamageApplied,
 
-            WaterInfrastructureConsideredDeltaCount: waterInfrastructureSummary.ConsideredDeltaCount,
-            WaterInfrastructureMatchedTargetCellCount: waterInfrastructureSummary.MatchedTargetCellCount,
-            WaterInfrastructureDuplicateTargetSuppressedCount:
-                waterInfrastructureSummary.DuplicateTargetSuppressedCount,
-            WaterInfrastructureInertMaterialNoOpTargetCount: waterInfrastructureSummary.InertMaterialNoOpTargetCount,
-            WaterInfrastructureDifficultToBurnNoOpTargetCount:
-                waterInfrastructureSummary.DifficultToBurnNoOpTargetCount,
-            WaterInfrastructureBurnableMaterialValue: waterInfrastructureSummary.BurnableMaterialValue,
-            WaterInfrastructureDamagedTargetCount: waterInfrastructureSummary.DamagedTargetCount,
-            WaterInfrastructureWaterStateMutationAttemptCount:
-                waterInfrastructureSummary.WaterStateMutationAttemptCount,
-            WaterInfrastructureRepairEligibleTargetCount: waterInfrastructureSummary.RepairEligibleTargetCount,
-            WaterInfrastructureTotalDamageApplied: waterInfrastructureSummary.TotalDamageApplied,
+            WaterInfrastructureConsideredDeltaCount: results.Water.ConsideredDeltaCount,
+            WaterInfrastructureMatchedTargetCellCount: results.Water.MatchedTargetCellCount,
+            WaterInfrastructureDuplicateTargetSuppressedCount: results.Water.DuplicateTargetSuppressedCount,
+            WaterInfrastructureInertMaterialNoOpTargetCount: results.Water.InertMaterialNoOpTargetCount,
+            WaterInfrastructureDifficultToBurnNoOpTargetCount: results.Water.DifficultToBurnNoOpTargetCount,
+            WaterInfrastructureBurnableMaterialValue: results.Water.BurnableMaterialValue,
+            WaterInfrastructureDamagedTargetCount: results.Water.DamagedTargetCount,
+            WaterInfrastructureWaterStateMutationAttemptCount: results.Water.WaterStateMutationAttemptCount,
+            WaterInfrastructureRepairEligibleTargetCount: results.Water.RepairEligibleTargetCount,
+            WaterInfrastructureTotalDamageApplied: results.Water.TotalDamageApplied,
 
-            AshFieldSourceEventCount: ashFieldSummary.SourceEventCount,
-            AshFieldContaminatedBurnSourceCellCount: ashFieldSummary.ContaminatedBurnSourceCellCount,
-            AshFieldContaminatedAffectedCellCount: ashFieldSummary.ContaminatedAffectedCellCount,
-            AshFieldNewAshCellCount: ashFieldSummary.NewAshCellCount,
-            AshFieldFertileAshCellCount: ashFieldSummary.FertileAshCellCount,
-            AshFieldSpentAshCellCount: ashFieldSummary.SpentAshCellCount,
-            AshFieldTaintedAshCellCount: ashFieldSummary.TaintedAshCellCount,
-            AshFieldDecayedAshCellCount: ashFieldSummary.DecayedAshCellCount,
-            AshFieldGrowthCandidateCellCount: ashFieldSummary.GrowthCandidateCellCount,
-            AshFieldGrowthAppliedGrowableCount: ashFieldSummary.GrowthAppliedGrowableCount,
-            AshFieldGrowthSkippedTaintedCellCount: ashFieldSummary.GrowthSkippedTaintedCellCount,
-            AshFieldGrowthFailedConsequenceCount: ashFieldSummary.GrowthFailedConsequenceCount,
-            AshFieldGrowthUnsupportedGrowableCount: ashFieldSummary.GrowthUnsupportedGrowableCount,
-            AshFieldPersistenceSaveCount: ashFieldSummary.PersistenceSaveCount,
-            AshFieldPersistenceLoadCount: ashFieldSummary.PersistenceLoadCount,
+            AshFieldSourceEventCount: results.Ash.SourceEventCount,
+            AshFieldContaminatedBurnSourceCellCount: results.Ash.ContaminatedBurnSourceCellCount,
+            AshFieldContaminatedAffectedCellCount: results.Ash.ContaminatedAffectedCellCount,
+            AshFieldNewAshCellCount: results.Ash.NewAshCellCount,
+            AshFieldFertileAshCellCount: results.Ash.FertileAshCellCount,
+            AshFieldSpentAshCellCount: results.Ash.SpentAshCellCount,
+            AshFieldTaintedAshCellCount: results.Ash.TaintedAshCellCount,
+            AshFieldDecayedAshCellCount: results.Ash.DecayedAshCellCount,
+            AshFieldGrowthCandidateCellCount: results.Ash.GrowthCandidateCellCount,
+            AshFieldGrowthAppliedGrowableCount: results.Ash.GrowthAppliedGrowableCount,
+            AshFieldGrowthSkippedTaintedCellCount: results.Ash.GrowthSkippedTaintedCellCount,
+            AshFieldGrowthFailedConsequenceCount: results.Ash.GrowthFailedConsequenceCount,
+            AshFieldGrowthUnsupportedGrowableCount: results.Ash.GrowthUnsupportedGrowableCount,
+            AshFieldPersistenceSaveCount: results.Ash.PersistenceSaveCount,
+            AshFieldPersistenceLoadCount: results.Ash.PersistenceLoadCount,
 
             AlertCount: alertCount,
-            MaxHeat: maxHeat);
-    }
-
-    public string ToLogToken()
-    {
-        return "wildfire_timberborn_delta_consumer_completed " +
-            $"tick={Tick} " +
-            $"changed_cells={ChangedCellCount} " +
-            $"debug_visual_updated_cells={DebugVisualUpdatedCellCount} " +
-            $"debug_visual_cells={DebugVisualCellCount} " +
-            $"started_burning={StartedBurningCount} " +
-            $"stopped_burning={StoppedBurningCount} " +
-            $"fuel_depleted={FuelDepletedCount} " +
-            $"heat_changed={HeatChangedCount} " +
-            $"water_changed={WaterChangedCount} " +
-            $"visual_effect_events={VisualEffectEventCount} " +
-            $"visual_effect_failures={VisualEffectFailureCount} " +
-            $"gameplay_consequences={GameplayConsequenceCount} " +
-            $"building_burnout_considered_deltas={BuildingBurnoutConsideredDeltaCount} " +
-            $"building_burnout_matched_cells={BuildingBurnoutMatchedCellCount} " +
-            $"building_burnout_applied_consequences={BuildingBurnoutAppliedConsequenceCount} " +
-            $"structure_burn_damage_rollback_considered_deltas={StructureBurnDamageRollbackConsideredDeltaCount} " +
-            $"structure_burn_damage_rollback_matched_structure_cells={StructureBurnDamageRollbackMatchedStructureCellCount} " +
-            $"structure_burn_damage_rollback_duplicate_structure_targets_suppressed={StructureBurnDamageRollbackDuplicateStructureTargetSuppressedCount} " +
-            $"structure_burn_damage_rollback_zero_burnable_capacity_targets={StructureBurnDamageRollbackZeroBurnableCapacityTargetCount} " +
-            $"structure_burn_damage_rollback_material_value_lost={StructureBurnDamageRollbackMaterialValueLost} " +
-            $"structure_burn_damage_rollback_closed_structures={StructureBurnDamageRollbackClosedStructureCount} " +
-            $"structure_burn_damage_rollback_repair_blocked={StructureBurnDamageRollbackRepairBlockedCount} " +
-            $"structure_burn_damage_rollback_repair_eligible={StructureBurnDamageRollbackRepairEligibleCount} " +
-            $"structure_burn_damage_rollback_stage_scorched={StructureBurnDamageRollbackScorchedStageCount} " +
-            $"structure_burn_damage_rollback_stage_partial_construction={StructureBurnDamageRollbackPartialConstructionStageCount} " +
-            $"structure_burn_damage_rollback_stage_unfinished={StructureBurnDamageRollbackUnfinishedStageCount} " +
-            $"structure_burn_damage_rollback_visual_applied={StructureBurnDamageRollbackVisualRollbackAppliedCount} " +
-            $"structure_burn_damage_rollback_construction_phase_entered={StructureBurnDamageRollbackConstructionPhaseEnteredCount} " +
-            $"structure_burn_damage_rollback_total_damage_applied={StructureBurnDamageRollbackTotalDamageApplied} " +
-            $"burn_damage_considered_cells={BurnDamageConsideredCellCount} " +
-            $"burn_damage_candidate_cells={BurnDamageDamageCandidateCellCount} " +
-            $"burn_damage_resolved_target_cells={BurnDamageResolvedTargetCellCount} " +
-            $"burn_damage_unresolved_cells={BurnDamageUnresolvedCellCount} " +
-            $"burn_damage_duplicate_cells_suppressed={BurnDamageDuplicateCellSuppressedCount} " +
-            $"burn_damage_applied_targets={BurnDamageAppliedTargetCount} " +
-            $"burn_damage_total_damage_applied={BurnDamageTotalDamageApplied} " +
-            $"burn_damage_persistence_writes={BurnDamagePersistenceWriteCount} " +
-            $"crop_burn_considered_targets={CropBurnConsideredTargetCount} " +
-            $"crop_burn_burnable_targets={CropBurnBurnableTargetCount} " +
-            $"crop_burn_yield_lost={CropBurnYieldLost} " +
-            $"crop_burn_killed_crops={CropBurnKilledCropCount} " +
-            $"crop_burn_visual_state_updates={CropBurnVisualStateUpdateCount} " +
-            $"crop_burn_coalesced_cells={CropBurnCoalescedCellCount} " +
-            $"crop_burn_unmapped_targets={CropBurnUnmappedTargetCount} " +
-            $"crop_burn_unknown_harvest_resources={CropBurnUnknownHarvestResourceCount} " +
-            $"crop_burn_non_burnable_targets={CropBurnNonBurnableTargetCount} " +
-            $"tree_burn_considered_targets={TreeBurnConsideredTargetCount} " +
-            $"tree_burn_burnable_targets={TreeBurnBurnableTargetCount} " +
-            $"tree_burn_yield_lost={TreeBurnYieldLost} " +
-            $"tree_burn_killed_trees={TreeBurnKilledTreeCount} " +
-            $"tree_burn_visual_state_updates={TreeBurnVisualStateUpdateCount} " +
-            $"tree_burn_coalesced_cells={TreeBurnCoalescedCellCount} " +
-            $"tree_burn_unmapped_targets={TreeBurnUnmappedTargetCount} " +
-            $"tree_burn_unknown_cuttable_resources={TreeBurnUnknownCuttableResourceCount} " +
-            $"tree_burn_non_burnable_targets={TreeBurnNonBurnableTargetCount} " +
-            $"stored_good_burn_considered_deltas={StoredGoodBurnConsideredDeltaCount} " +
-            $"stored_good_burn_matched_storage_cells={StoredGoodBurnMatchedStorageCellCount} " +
-            $"stored_good_burn_duplicate_storage_targets_suppressed={StoredGoodBurnDuplicateStorageTargetSuppressedCount} " +
-            $"stored_good_burnable_stacks={StoredGoodBurnableStackCount} " +
-            $"stored_good_burn_destroyed_items={StoredGoodBurnDestroyedItemCount} " +
-            $"stored_good_burn_hazardous_goods={StoredGoodBurnHazardousGoodCount} " +
-            $"stored_good_burn_unknown_resources={StoredGoodBurnUnknownResourceCount} " +
-            $"stored_good_burn_skipped_non_burnable_items={StoredGoodBurnSkippedNonBurnableItemCount} " +
-            $"explosive_infrastructure_considered_deltas={ExplosiveInfrastructureConsideredDeltaCount} " +
-            $"explosive_infrastructure_matched_target_cells={ExplosiveInfrastructureMatchedTargetCellCount} " +
-            $"explosive_infrastructure_duplicate_targets_suppressed={ExplosiveInfrastructureDuplicateTargetSuppressedCount} " +
-            $"explosive_infrastructure_armed_targets={ExplosiveInfrastructureArmedTargetCount} " +
-            $"explosive_infrastructure_triggered_targets={ExplosiveInfrastructureTriggeredTargetCount} " +
-            $"explosive_infrastructure_native_triggered_targets={ExplosiveInfrastructureNativeTriggeredTargetCount} " +
-            $"explosive_infrastructure_heat_pulse_cells={ExplosiveInfrastructureHeatPulseCellCount} " +
-            $"explosive_infrastructure_skipped_setting_disabled={ExplosiveInfrastructureSkippedSettingDisabledCount} " +
-            $"explosive_infrastructure_skipped_already_triggered={ExplosiveInfrastructureSkippedAlreadyTriggeredCount} " +
-            $"explosive_infrastructure_last_triggered_depth={ExplosiveInfrastructureLastTriggeredDepth} " +
-            $"detonator_fire_safety_considered_deltas={DetonatorFireSafetyConsideredDeltaCount} " +
-            $"detonator_fire_safety_matched_target_cells={DetonatorFireSafetyMatchedTargetCellCount} " +
-            $"detonator_fire_safety_duplicate_targets_suppressed={DetonatorFireSafetyDuplicateTargetSuppressedCount} " +
-            $"detonator_fire_safety_disabled_targets={DetonatorFireSafetyDisabledTargetCount} " +
-            $"detonator_fire_safety_armed_targets={DetonatorFireSafetyArmedTargetCount} " +
-            $"detonator_fire_safety_skipped_setting_disabled={DetonatorFireSafetySkippedSettingDisabledCount} " +
-            $"detonator_fire_safety_recoverability_preserved={DetonatorFireSafetyRecoverabilityPreservedCount} " +
-            $"detonator_fire_safety_recoverability_unknown={DetonatorFireSafetyRecoverabilityUnknownCount} " +
-            $"tunnel_fire_considered_deltas={TunnelFireConsideredDeltaCount} " +
-            $"tunnel_fire_matched_target_cells={TunnelFireMatchedTargetCellCount} " +
-            $"tunnel_fire_duplicate_targets_suppressed={TunnelFireDuplicateTargetSuppressedCount} " +
-            $"tunnel_fire_unstable_targets={TunnelFireUnstableTargetCount} " +
-            $"tunnel_fire_native_explode_attempted={TunnelFireNativeExplodeAttemptedCount} " +
-            $"tunnel_fire_native_explode_applied={TunnelFireNativeExplodeAppliedCount} " +
-            $"tunnel_fire_destruction_deferred={TunnelFireDestructionDeferredCount} " +
-            $"tunnel_fire_skipped_setting_disabled={TunnelFireSkippedSettingDisabledCount} " +
-            $"tunnel_fire_recoverability_preserved={TunnelFireRecoverabilityPreservedCount} " +
-            $"tunnel_fire_recoverability_unknown={TunnelFireRecoverabilityUnknownCount} " +
-            $"path_infrastructure_considered_deltas={PathInfrastructureConsideredDeltaCount} " +
-            $"path_infrastructure_matched_target_cells={PathInfrastructureMatchedTargetCellCount} " +
-            $"path_infrastructure_duplicate_targets_suppressed={PathInfrastructureDuplicateTargetSuppressedCount} " +
-            $"path_infrastructure_zero_cost_targets={PathInfrastructureZeroCostTargetCount} " +
-            $"path_infrastructure_damaged_targets={PathInfrastructureDamagedTargetCount} " +
-            $"path_infrastructure_blocked_targets={PathInfrastructureBlockedTargetCount} " +
-            $"path_infrastructure_repair_eligible_targets={PathInfrastructureRepairEligibleTargetCount} " +
-            $"path_infrastructure_total_damage_applied={PathInfrastructureTotalDamageApplied} " +
-            $"power_infrastructure_considered_deltas={PowerInfrastructureConsideredDeltaCount} " +
-            $"power_infrastructure_matched_target_cells={PowerInfrastructureMatchedTargetCellCount} " +
-            $"power_infrastructure_duplicate_targets_suppressed={PowerInfrastructureDuplicateTargetSuppressedCount} " +
-            $"power_infrastructure_metal_only_noop_targets={PowerInfrastructureMetalOnlyNoOpTargetCount} " +
-            $"power_infrastructure_damaged_targets={PowerInfrastructureDamagedTargetCount} " +
-            $"power_infrastructure_disabled_or_disconnected_targets={PowerInfrastructureDisabledOrDisconnectedTargetCount} " +
-            $"power_infrastructure_repair_eligible_targets={PowerInfrastructureRepairEligibleTargetCount} " +
-            $"power_infrastructure_total_damage_applied={PowerInfrastructureTotalDamageApplied} " +
-            $"water_infrastructure_considered_deltas={WaterInfrastructureConsideredDeltaCount} " +
-            $"water_infrastructure_matched_target_cells={WaterInfrastructureMatchedTargetCellCount} " +
-            $"water_infrastructure_duplicate_targets_suppressed={WaterInfrastructureDuplicateTargetSuppressedCount} " +
-            $"water_infrastructure_inert_material_noop_targets={WaterInfrastructureInertMaterialNoOpTargetCount} " +
-            $"water_infrastructure_difficult_to_burn_noop_targets={WaterInfrastructureDifficultToBurnNoOpTargetCount} " +
-            $"water_infrastructure_burnable_material_value={WaterInfrastructureBurnableMaterialValue} " +
-            $"water_infrastructure_damaged_targets={WaterInfrastructureDamagedTargetCount} " +
-            $"water_infrastructure_water_state_mutation_attempts={WaterInfrastructureWaterStateMutationAttemptCount} " +
-            $"water_infrastructure_repair_eligible_targets={WaterInfrastructureRepairEligibleTargetCount} " +
-            $"water_infrastructure_total_damage_applied={WaterInfrastructureTotalDamageApplied} " +
-            $"ash_field_source_events={AshFieldSourceEventCount} " +
-            $"ash_field_contaminated_burn_sources={AshFieldContaminatedBurnSourceCellCount} " +
-            $"ash_field_contaminated_affected_cells={AshFieldContaminatedAffectedCellCount} " +
-            $"ash_field_new_cells={AshFieldNewAshCellCount} " +
-            $"ash_field_fertile_cells={AshFieldFertileAshCellCount} " +
-            $"ash_field_spent_cells={AshFieldSpentAshCellCount} " +
-            $"ash_field_tainted_cells={AshFieldTaintedAshCellCount} " +
-            $"ash_field_decayed_cells={AshFieldDecayedAshCellCount} " +
-            $"ash_field_growth_candidate_cells={AshFieldGrowthCandidateCellCount} " +
-            $"ash_field_growth_applied_growables={AshFieldGrowthAppliedGrowableCount} " +
-            $"ash_field_growth_skipped_tainted_cells={AshFieldGrowthSkippedTaintedCellCount} " +
-            $"ash_field_growth_unsupported_growables={AshFieldGrowthUnsupportedGrowableCount} " +
-            $"ash_field_persistence_saves={AshFieldPersistenceSaveCount} " +
-            $"ash_field_persistence_loads={AshFieldPersistenceLoadCount} " +
-            $"alerts={AlertCount} " +
-            $"max_heat={MaxHeat}";
-    }
+            MaxHeat: counts.MaxHeat);
 }

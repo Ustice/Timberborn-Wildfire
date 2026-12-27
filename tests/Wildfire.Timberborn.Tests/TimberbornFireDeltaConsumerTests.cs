@@ -5,6 +5,48 @@ namespace Wildfire.Core.Tests;
 public sealed class TimberbornFireDeltaConsumerTests
 {
     [Fact]
+    public void StepCountsKeepFirstAlertInDeliveryOrderEvenWhenLaterCellsAreHotter()
+    {
+        FireDeltaCounts counts = default;
+        Assert.Null(counts.FirstAlertCell);
+        Assert.Equal(0, counts.MaxHeat);
+
+        var water = TimberbornFireCellDeltaDecision.FromDelta(
+            new CellDelta(8, Cell(fuel: 1, heat: 3), Cell(fuel: 1, heat: 3, water: 2)));
+        counts.Observe(water);
+        Assert.Null(counts.FirstAlertCell);
+
+        counts.Observe(TimberbornFireCellDeltaDecision.FromDelta(
+            new CellDelta(7, Cell(fuel: 2, heat: 5), Cell(fuel: 0, heat: 6))));
+        counts.Observe(TimberbornFireCellDeltaDecision.FromDelta(
+            new CellDelta(1, Cell(fuel: 1, heat: 8), Cell(fuel: 1, heat: 12, burningLevel: 1))));
+        Assert.Equal(7, counts.FirstAlertCell);
+        Assert.Equal(12, counts.MaxHeat);
+        Assert.Equal(3, counts.Changed);
+        Assert.Equal(1, counts.Depleted);
+        Assert.Equal(1, counts.Started);
+    }
+
+    [Fact]
+    public void StepLogReportsEveryPublishedCounterOnceInOrder()
+    {
+        // Distinct values catch swapped fields even when a whole group is usually zero.
+        var ctor = Assert.Single(typeof(TimberbornFireDeltaConsumerSummary).GetConstructors());
+        var parameters = ctor.GetParameters();
+        var values = parameters.Select((p, index) => p.ParameterType == typeof(uint)
+            ? (object)(uint)index : index).ToArray();
+        var step = (TimberbornFireDeltaConsumerSummary)ctor.Invoke(values);
+        var tokens = step.ToLogToken().Split(' ');
+        Assert.Equal("wildfire_timberborn_delta_consumer_completed", tokens[0]);
+        var pairs = tokens.Skip(1).Select(token => token.Split('=')).ToArray();
+        Assert.Equal(133, pairs.Select(pair => pair[0]).Distinct().Count());
+        var published = parameters.Where(p => p.Name is not (
+            nameof(step.CropBurnFailedConsequenceCount) or nameof(step.TreeBurnFailedConsequenceCount) or
+            nameof(step.AshFieldGrowthFailedConsequenceCount)));
+        Assert.Equal(published.Select(p => p.Position.ToString()), pairs.Select(pair => pair[1]));
+    }
+
+    [Fact]
     public void FromDeltaClassifiesBurningTransitionsAndFuelDepletion()
     {
         TimberbornFireCellDeltaDecision started = TimberbornFireCellDeltaDecision.FromDelta(
