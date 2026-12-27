@@ -68,4 +68,60 @@ public sealed class FieldReadingsTests
             Assert.Equal(0, drained[i]);
         }
     }
+
+    [Fact]
+    public void AStableScatteredShoreDoesNotRebuildTheMapDirectoryOnEveryRead()
+    {
+        const int length = 256 * 256;
+        var field = new FieldReadings<float>(length);
+        for (int pass = 0; pass < 4; pass++) field = Shore(field, pass);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int pass = 4; pass < 16; pass++) field = Shore(field, pass);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Twelve sets of 128 scattered eight-float blocks fit comfortably
+        // inside four full slot directories, even with layout slack.
+        Assert.True(bytes < 4 * (length / 8) * sizeof(int), $"Allocated {bytes} bytes");
+        Assert.Equal(15f, field[0]);
+        Assert.Equal(0f, field[1]);
+        Assert.Equal(15f, field[length - 512]);
+
+        static FieldReadings<float> Shore(FieldReadings<float> previous, int depth)
+        {
+            var next = previous.NextLayout.Allocate();
+            for (int i = 0; i < next.Length; i += 512) next[i] = depth;
+            return next;
+        }
+    }
+
+    [Fact]
+    public void AMovingReadingCannotLeaveAnEntireTrailOfReservedBlocks()
+    {
+        var field = new FieldReadings<int>(4096).NextLayout.Allocate();
+        for (int i = 0; i < field.Length; i += 32)
+        {
+            field = field.NextLayout.Allocate();
+            field[i] = 1;
+        }
+        Assert.True(field.NextStored(0) > 2048);
+        Assert.Equal(0, field[0]);
+        Assert.Equal(1, field[4064]);
+    }
+
+    [Fact]
+    public void ADrainedFieldDropsUnusedBlocksWithoutChangingOlderViews()
+    {
+        var wet = new FieldReadings<int>(4096).NextLayout.Allocate();
+        for (int i = 0; i < wet.Length; i += 32) wet[i] = 1;
+        var shallow = wet.NextLayout.Allocate();
+        shallow[4064] = 3;
+        var packed = shallow.NextLayout.Allocate();
+        packed[4064] = 4;
+        Assert.Equal(4064, packed.NextStored(0));
+        Assert.Equal(0, packed[0]);
+        Assert.Equal(1, wet[0]);
+        Assert.Equal(3, shallow[4064]);
+        Assert.Equal(4, packed[4064]);
+    }
 }

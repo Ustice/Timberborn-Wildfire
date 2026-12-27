@@ -14,6 +14,20 @@ internal sealed class FieldReadings<T> where T : unmanaged
     private T[] _values;
     private int _used;
     private int _writes;
+    private readonly Packing? _packed;
+
+    // Compare with the last fresh directory. One reading per block is normal
+    // along a narrow shore. Falling activity or growing coverage, even when
+    // spread over many steps, can leave a directory full of unused blocks.
+    private readonly record struct Packing(int Writes, int Slots)
+    {
+        internal bool Fits(FieldReadings<T> field)
+        {
+            int reserved = field._used - Width;
+            return reserved == 0 || (field._writes > Writes / 2 && reserved / 2 <= Slots);
+        }
+    }
+
     internal Layout NextLayout => new(this);
     internal int Length { get; }
 
@@ -32,16 +46,17 @@ internal sealed class FieldReadings<T> where T : unmanaged
         private readonly int _used;
         private readonly int _length;
         private readonly int _capacity;
+        private readonly Packing? _packed;
 
         internal Layout(FieldReadings<T> previous) : this()
         {
             _length = previous.Length;
             if (previous._writes > _length / 2) return; // Dense, including a full capture.
-            // Share even an empty directory through a drought. Repack a
-            // thinning field once fewer than half its reserved slots are wet.
             _used = Width;
-            if (previous._offsets is not null && previous._writes >= (previous._used - Width) / 2)
+            var packed = previous._packed ?? new Packing(previous._writes, previous._used - Width);
+            if (previous._offsets is not null && packed.Fits(previous))
             {
+                _packed = packed;
                 _offsets = previous._offsets;
                 previous._shared = true;
                 _used = previous._used;
@@ -64,16 +79,17 @@ internal sealed class FieldReadings<T> where T : unmanaged
         }
 
         internal FieldReadings<T> Allocate() => _used == 0 ? new(_length)
-            : new(_length, _offsets, _used, _capacity);
+            : new(_length, _offsets, _used, _capacity, _packed);
     }
 
     // Offset zero always refers to an untouched block of default readings.
-    private FieldReadings(int length, int[]? offsets, int used, int capacity)
+    private FieldReadings(int length, int[]? offsets, int used, int capacity, Packing? packed)
     {
         Length = length;
         _offsets = offsets ?? new int[(length + Mask) >> Shift];
         _shared = offsets is not null;
         _used = used;
+        _packed = packed;
         _values = new T[capacity];
     }
 
