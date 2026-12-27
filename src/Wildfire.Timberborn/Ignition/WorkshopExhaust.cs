@@ -34,10 +34,8 @@ public sealed class WorkshopExhaust : BaseComponent, IPostInitializableEntity, I
         var attachments = GetComponent<TemplateAttachments>();
         if (!attachments || !attachments.HasAttachment("Smoke")) return;
 
-        // The model's chimney lip can be inside its own roof. Only try the
-        // next layer above the lip. Never search up through another floor.
-        var lip = Vector3Int.FloorToInt(attachments.GetOrCreateAttachment("Smoke").Transform.position);
-        _vent = new(lip.x, lip.z, lip.y + 1);
+        var lip = attachments.GetOrCreateAttachment("Smoke").Transform.position;
+        _vent = ChimneyOutlet.Above(lip, _block.Blocks.GetOccupiedCoordinates().Select(p => _block.TransformCoordinates(p)));
         _id = GetComponent<EntityComponent>().EntityId;
         _factory = factory;
         factory.ProductionProgressed += OnProgress;
@@ -77,5 +75,19 @@ public sealed class WorkshopExhaust : BaseComponent, IPostInitializableEntity, I
     public void Load(IEntityLoader loader)
     {
         if (loader.TryGetComponent(Key, out var data)) _work = data.Get(Work);
+    }
+}
+
+internal static class ChimneyOutlet
+{
+    // A Bakery's smoke attachment sits a layer deeper in its roof than a
+    // Smelter's. Skip only contiguous cells of this workshop, once at setup.
+    // Exhaust.Emit still rejects a blocked outlet, including another building.
+    internal static Vector3Int Above(Vector3 lip, IEnumerable<Vector3Int> workshop)
+    {
+        var point = Vector3Int.FloorToInt(lip);
+        var vent = new Vector3Int(point.x, point.z, point.y + 1);
+        while (workshop.Contains(vent)) vent.z++;
+        return vent;
     }
 }
