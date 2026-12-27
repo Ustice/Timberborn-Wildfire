@@ -154,7 +154,9 @@ public sealed partial class BorrowedDutyExecutor
     private bool ResumeWaterDuty()
     {
         _restored = false;
-        if (Phase != BorrowedDutyPhase.Returning) return ResumeDelivery();
+        // A recalled pickup has no delivery to resume. Let the owned worker
+        // handle the cancellation through AbortWater just as it would live.
+        if (Phase != BorrowedDutyPhase.Returning) return ResumeDelivery() || RecalledPickup;
 
         // An empty return only needs a safe walk home. Older saves may still
         // name the recovery tank after a refused pickup. Never release paid water.

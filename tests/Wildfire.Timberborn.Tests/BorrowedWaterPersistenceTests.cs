@@ -311,8 +311,11 @@ public sealed partial class BorrowedDutyRecoveryTests
         Assert.Empty(walk.Trace);
         Assert.True((bool)f.Call(f.Behavior, "get_ReturnAssigned")!);
 
-        Assert.Equal("Success", f.Call(executor, "Tick", .01f)!.ToString());
-        Assert.Equal(new[] { "stop", "release" }, walk.Trace);
+        SetLivingWorker(f, executor);
+        Assert.Equal(loaded ? "Success" : "Running", f.Call(executor, "Tick", .01f)!.ToString());
+        Assert.Equal(loaded ? "Idle" : "Returning", f.Call(executor, "get_Phase")!.ToString());
+        if (loaded) Assert.Equal(new[] { "stop", "release" }, walk.Trace);
+        else Assert.Empty(walk.Trace);
         Assert.Equal(loaded ? 1 : 0, water.Stock(inventory));
         Assert.Equal(loaded, f.Call(f.Behavior, "get_ReturnAssigned"));
         f.Call(Get(f.Behavior, "_resources")!, "ThrowIfSaveUnsafe");

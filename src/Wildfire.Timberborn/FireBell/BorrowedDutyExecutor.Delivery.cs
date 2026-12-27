@@ -13,7 +13,10 @@ public sealed partial class BorrowedDutyExecutor
     private SavedWaterTrip? _deliveryOnLoad;
     private FireBellStation? _returningBell;
 
-    private bool WalkingHome => OnWaterTrip && Phase == BorrowedDutyPhase.Returning;
+    // A recall can be saved before the next worker tick starts the empty walk.
+    private bool RecalledPickup => OnWaterTrip && CancellationRequested && _progress.BeforePickup;
+    private bool ReturningEmpty => RecalledPickup || OnWaterTrip && Phase == BorrowedDutyPhase.Returning;
+    private FireBellStation? TripBell => _waterTrip?.Bell ?? _deliveryOnLoad?.Bell ?? _returningBell;
 
     // The bell can survey a restored runner before its first worker tick.
     // Once the bucket is full, its source no longer counts against supply.
@@ -24,14 +27,11 @@ public sealed partial class BorrowedDutyExecutor
     // The bell can offer vacant slots before all three native executors
     // receive their first tick. Count the saved trip without moving the worker
     // or touching its inventory. ResumeDelivery still validates every binding.
-    internal bool Rejoining => _restored && WalkingHome && _returningBell is not null ||
-        _deliveryOnLoad is not null && ActiveDelivery;
+    internal bool Rejoining => _restored && (ActiveDelivery || ReturningEmpty) && TripBell is not null;
 
     public void PostInitializeEntity()
     {
-        if (_returningBell is { } station && station && WalkingHome)
-            station.Mobilization.HoldPlace(this, station);
-        if (_deliveryOnLoad is { Bell: var bell } && bell && ActiveDelivery)
+        if (Rejoining && TripBell is { } bell && bell)
             bell.Mobilization.HoldPlace(this, bell);
     }
 
@@ -40,6 +40,8 @@ public sealed partial class BorrowedDutyExecutor
     {
         var plan = _deliveryOnLoad;
         _deliveryOnLoad = null;
+        // The workplace can withdraw consent between loading and water credit.
+        if (RecalledPickup) _returningBell ??= plan?.Bell;
         if (plan is null || !NativeExecutionOwned || !ActiveDelivery || !plan.Bell || _donor is null || !_donor ||
             !_returnBehavior.ReturningBucket || !_returnBehavior.RecoveryPrepared) return false;
         var storage = _returnBehavior.ReturnDestination;

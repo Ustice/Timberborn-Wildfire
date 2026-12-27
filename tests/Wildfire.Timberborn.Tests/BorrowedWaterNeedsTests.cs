@@ -19,10 +19,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         Set(executor, "_movement", walk.Helper);
         Set(executor, "_field", ObservableField(f));
         Set(executor, "_needs", ActualNeeds(f, critical));
-        var character = RuntimeHelpers.GetUninitializedObject(f.Type("Timberborn.Characters", "Character"));
-        Set(character, "<Alive>k__BackingField", true); // Explicit managed life input; no positive Unity object claim.
-        var mortal = RuntimeHelpers.GetUninitializedObject(f.Type("Timberborn.MortalSystem", "Mortal"));
-        Set(mortal, "_character", character); Set(executor, "_mortal", mortal);
+        SetLivingWorker(f, executor);
         Set(f.Roots.Manager, "_tickService", NativePersistenceProxy.Create(f.Type("Timberborn.TickSystem", "ITickService"), (_, _) => .01f));
         Set(f.Roots.Manager, "_runningExecutor", executor);
         // Actual installed manager calls this executor and clears it only after Success/Failure.
@@ -41,6 +38,14 @@ public sealed partial class BorrowedDutyRecoveryTests
             Assert.Empty(walk.Trace);
         }
         f.Call(Get(f.Behavior, "_resources")!, "ThrowIfSaveUnsafe");
+    }
+
+    private static void SetLivingWorker(Fixture f, object executor)
+    {
+        var character = RuntimeHelpers.GetUninitializedObject(f.Type("Timberborn.Characters", "Character"));
+        Set(character, "<Alive>k__BackingField", true); // Explicit managed life input; no positive Unity object claim.
+        var mortal = RuntimeHelpers.GetUninitializedObject(f.Type("Timberborn.MortalSystem", "Mortal"));
+        Set(mortal, "_character", character); Set(executor, "_mortal", mortal);
     }
 
     private static object ActualNeeds(Fixture f, bool critical)

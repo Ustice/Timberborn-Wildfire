@@ -13,6 +13,9 @@ internal sealed partial class BucketWalkBench
     {
         ResumeBeforeWorkerTick(.5f);
         ResumeBeforeWorkerTick(.2f); // The pending withdrawal drains the pond.
+        RecallAtBank(RecallTiming.Live);
+        RecallAtBank(RecallTiming.BeforeSave);
+        RecallAtBank(RecallTiming.AfterLoad);
         DrainedPond(BankReload.None);
         DrainedPond(BankReload.WorkerFirst);
         DrainedPond(BankReload.CreditFirst);
@@ -110,6 +113,36 @@ internal sealed partial class BucketWalkBench
             $"Expected {reason} retreat, got {actor.Phase} {actor.WaterAbortReason}");
         Require(FinishReturnWalk() == ExecutorStatus.Success && actor.Phase == BorrowedDutyPhase.Idle &&
             field.AtSafeEndpoint(host.transform.position, origin), "Released duty away from the workplace");
+    }
+
+    private enum RecallTiming { Live, BeforeSave, AfterLoad }
+
+    private static void RecallAtBank(RecallTiming timing)
+    {
+        using var pond = new WaterBench(.5f, 0);
+        using var worker = new BucketWalkBench(backup: true, pond: pond);
+        var origin = worker.host.transform.position;
+        worker.ReachSupply();
+        if (timing == RecallTiming.AfterLoad) worker.ReloadExecutor();
+        worker.site.GetComponent<FireBrigadeWorkplace>().SetVolunteers(false);
+        var runner = worker.actor;
+        Require(runner.CancellationRequested && runner.Phase == BorrowedDutyPhase.AwaitingCredit,
+            "Workplace did not recall an empty bucket at the bank");
+        if (timing == RecallTiming.BeforeSave) worker.ReloadExecutor();
+        pond.CompleteDemand();
+        if (timing != RecallTiming.Live)
+        {
+            Require(runner.Rejoining && runner.PendingPickup is null, "Recall lost the bell or kept a pickup");
+            worker.ReloadExecutor(); // Save again before the worker has moved.
+            Require(runner.Rejoining && runner.PendingPickup is null, "Second load changed the recall");
+        }
+        Require(runner.Tick(.01f) == ExecutorStatus.Running,
+            $"Released a recalled volunteer at the bank, timing={timing}");
+        worker.CheckAssignment(BucketDuty.Return);
+        worker.ExpectEmptyReturn(origin, "actor_ineligible");
+        worker.CheckAssignment(BucketDuty.None);
+        Require(Mathf.Approximately(pond.RemainingWater, .5f) && worker.tank.AmountInStock("Water") == 16,
+            "Recalled worker took water");
     }
 
     private static void DrainedPond(BankReload reload)

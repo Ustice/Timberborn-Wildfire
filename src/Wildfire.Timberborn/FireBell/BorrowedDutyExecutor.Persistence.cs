@@ -99,7 +99,7 @@ public sealed partial class BorrowedDutyExecutor
     {
         // An empty walk home still occupies a crew slot. Store just its
         // bell, never a spent target, pickup or recovery destination.
-        if (WalkingHome && (_waterTrip?.Bell ?? _returningBell) is { } station && station)
+        if (ReturningEmpty && TripBell is { } station && station)
             state.Set(ReturningBellKey, station, _references.Of<FireBellStation>());
         if (!ActiveDelivery) return;
         var plan = _deliveryOnLoad; // A second save can happen before the first owned tick.
@@ -133,7 +133,7 @@ public sealed partial class BorrowedDutyExecutor
     {
         _deliveryOnLoad = null;
         _returningBell = null;
-        if (WalkingHome && state.Has(ReturningBellKey))
+        if (ReturningEmpty && state.Has(ReturningBellKey))
             state.GetObsoletable(ReturningBellKey, _references.Of<FireBellStation>(), out _returningBell);
         if (!ActiveDelivery || !state.Has(BellKey)) return;
         state.GetObsoletable(BellKey, _references.Of<FireBellStation>(), out var bell);
