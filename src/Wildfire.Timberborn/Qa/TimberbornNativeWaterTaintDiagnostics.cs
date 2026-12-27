@@ -1,5 +1,4 @@
 #if WILDFIRE_DEVELOPMENT_QA
-using Bindito.Core;
 using Timberborn.MapIndexSystem;
 using Timberborn.MapStateSystem;
 using Timberborn.TickSystem;
@@ -81,11 +80,5 @@ public sealed class TimberbornNativeWaterTaintDiagnostics
         }
         return TimberbornQaCommandResult.CreateSuccess(args[0], TimberbornQaCommandState.Placeholder, Commands, result);
     }
-}
-
-[Context("Game")]
-public sealed class TimberbornNativeWaterTaintDiagnosticsConfigurator : Configurator
-{
-    protected override void Configure() => Bind<TimberbornNativeWaterTaintDiagnostics>().AsSingleton();
 }
 #endif

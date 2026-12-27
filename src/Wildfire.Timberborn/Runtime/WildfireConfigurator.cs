@@ -83,12 +83,7 @@ public sealed class WildfireConfigurator : Configurator
         Bind<NativeFireClock>().AsSingleton();
         Bind<TimberbornNativeAshWashout>().AsSingleton();
         MultiBind<TemplateModule>().ToProvider<FertileAshFieldGatheringTemplateModuleProvider>().AsSingleton();
-        Bind<TimberbornQaSession>().AsSingleton();
-        Bind<TimberbornQaRuntimeCommands>().AsSingleton();
-        Bind<ITimberbornQaSoilMoistureMapProbe>().To<TimberbornQaSoilMoistureMapProbe>().AsSingleton();
-        Bind<ITimberbornQaCommandLogSink>().To<UnityTimberbornQaCommandLogSink>().AsSingleton();
-        Bind<TimberbornQaCommandHost>().AsSingleton();
-        Bind<TimberbornQaCommandFileBridge>().AsSingleton();
+        Install(new QaCommandBindings());
         Bind<WardenStationFragment>().AsSingleton();
         Bind<NativeResourceRecoveryNotification>().AsSingleton();
         MultiBind<EntityPanelModule>().ToProvider<SupplyPanelModuleProvider>().AsSingleton();

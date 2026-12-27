@@ -1,6 +1,5 @@
 #if WILDFIRE_DEVELOPMENT_QA
 using Wildfire.Timberborn.FireSafety;
-using Bindito.Core;
 using Timberborn.EntitySystem;
 using Timberborn.MapIndexSystem;
 using Timberborn.MapStateSystem;
@@ -143,11 +142,5 @@ public sealed partial class TimberbornOwnedImportDiagnostics : IUpdatableSinglet
                 $"reason={TimberbornLog.FormatToken(error.ToString())}");
         }
     }
-}
-
-[Context("Game")]
-public sealed class TimberbornOwnedImportDiagnosticsConfigurator : Configurator
-{
-    protected override void Configure() => Bind<TimberbornOwnedImportDiagnostics>().AsSingleton();
 }
 #endif
