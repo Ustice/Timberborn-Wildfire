@@ -6,16 +6,16 @@ namespace Wildfire.Timberborn.FireSafety;
 
 public sealed partial class FireSafetyField
 {
-    // The post road is blocked. Only consider a short move on this side of it.
-    internal Vector3? PostWait(Vector3 position, Vector3? exit)
+    // When work is blocked, look for a short move on this side of the hazard.
+    internal Vector3? WaitingSpot(Vector3 position, Vector3? exit)
     {
         if (!TryObserve(out var field)) return null;
         bool Reachable(Vector3 to) => OnMesh(to) &&
             Distance(Hazards(field), position, to, escaping: true, out _) is <= 2.5;
-        return FindPostWait(field, position, exit, Reachable);
+        return FindWaitingSpot(field, position, exit, Reachable);
     }
 
-    internal static Vector3? FindPostWait(FireFieldObservation field, Vector3 position, Vector3? exit,
+    internal static Vector3? FindWaitingSpot(FireFieldObservation field, Vector3 position, Vector3? exit,
         Func<Vector3, bool> reachable)
     {
         var hazards = Hazards(field);

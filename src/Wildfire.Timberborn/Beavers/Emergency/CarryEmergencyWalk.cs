@@ -44,6 +44,7 @@ internal sealed class CarryEmergencyWalk : IDisposable
     private readonly Guid _id;
 
     private float _retryCapacityAt;
+    private long _lastAirSearch = long.MinValue;
     private Vector3 _refuge;
     private CarryEmergencyLoad? _loading;
     private bool _restore;
@@ -172,8 +173,22 @@ internal sealed class CarryEmergencyWalk : IDisposable
             StopMovement();
             State.Hold(CarryEmergencyReason.AwaitingDelivery);
         }
-        if (!TryResumeDelivery())
-            State.Hold(_needs.AnyNeedIsInCriticalState() ? CarryEmergencyReason.CriticalNeeds : CarryEmergencyReason.AwaitingDelivery);
+        if (TryResumeDelivery()) return;
+        State.Hold(_needs.AnyNeedIsInCriticalState()
+            ? CarryEmergencyReason.CriticalNeeds : CarryEmergencyReason.AwaitingDelivery);
+        // Smoke next to a walkable tile can still reach a waiting carrier.
+        TryWaitInClearAir();
+    }
+
+    private void TryWaitInClearAir()
+    {
+        long revision = _field.Revision;
+        if (_enterer.IsInside || _lastAirSearch == revision) return;
+        _lastAirSearch = revision;
+        if (_field.WaitingSpot(_transform.position, exit: null) is not { } point || revision != _field.Revision) return;
+        StopMovement();
+        _refuge = point;
+        LaunchEscape();
     }
 
     private bool CanAdmit() =>
@@ -263,6 +278,11 @@ internal sealed class CarryEmergencyWalk : IDisposable
         StopMovement();
         if (!_field.TryRetreat(_transform.position, Array.Empty<Vector3>(), out _refuge))
         { State.Hold(CarryEmergencyReason.NoEscape); return; }
+        LaunchEscape();
+    }
+
+    private void LaunchEscape()
+    {
         State.Escape();
         _routeRejected = false;
         var result = _escapeWalk.Launch(_refuge);

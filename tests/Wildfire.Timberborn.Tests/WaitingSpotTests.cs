@@ -4,7 +4,7 @@ using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.Tests;
 
-public sealed class PostWaitTests
+public sealed class WaitingSpotTests
 {
     private readonly FireGrid _grid = new(7, 7, 2);
     private readonly uint[] _air = new uint[98];
@@ -18,27 +18,27 @@ public sealed class PostWaitTests
     {
         _air[_grid.ToIndex(3, 3, 0)] = Smoke;
         var clear = new Vector3(1.5f, 0, 3.5f);
-        Assert.Equal(clear, FireSafetyField.FindPostWait(Field, Start, null, p => p == clear));
-        Assert.Null(FireSafetyField.FindPostWait(Field, Start, null, _ => false));
+        Assert.Equal(clear, FireSafetyField.FindWaitingSpot(Field, Start, null, p => p == clear));
+        Assert.Null(FireSafetyField.FindWaitingSpot(Field, Start, null, _ => false));
     }
 
     [Fact]
     public void OnlyExitAnUnsafeBuildingThroughAClearDoor()
     {
         var door = new Vector3(1.5f, 0, 3.5f);
-        Assert.Null(FireSafetyField.FindPostWait(Field, Start, door, NoSearch));
+        Assert.Null(FireSafetyField.FindWaitingSpot(Field, Start, door, NoSearch));
         _air[_grid.ToIndex(3, 3, 1)] = Smoke;
-        Assert.Equal(door, FireSafetyField.FindPostWait(Field, Start, door, NoSearch));
+        Assert.Equal(door, FireSafetyField.FindWaitingSpot(Field, Start, door, NoSearch));
         _air[_grid.ToIndex(1, 3, 0)] = Smoke;
-        Assert.Null(FireSafetyField.FindPostWait(Field, Start, door, NoSearch));
+        Assert.Null(FireSafetyField.FindWaitingSpot(Field, Start, door, NoSearch));
     }
 
     [Fact]
     public void NoOutdoorSearchFromClearOrUnknownFooting()
     {
-        Assert.Null(FireSafetyField.FindPostWait(Field, Start, null, NoSearch));
+        Assert.Null(FireSafetyField.FindWaitingSpot(Field, Start, null, NoSearch));
         var missing = Field with { TransportFields = Array.Empty<uint>() };
-        Assert.Null(FireSafetyField.FindPostWait(missing, Start, null, NoSearch));
+        Assert.Null(FireSafetyField.FindWaitingSpot(missing, Start, null, NoSearch));
     }
 
     [Fact]
@@ -46,13 +46,13 @@ public sealed class PostWaitTests
     {
         _air[_grid.ToIndex(2, 4, 0)] = Smoke;
         var east = new Vector3(4.5f, 0, 3.5f);
-        Assert.Equal(east, FireSafetyField.FindPostWait(Field, Start, null, _ => true));
+        Assert.Equal(east, FireSafetyField.FindWaitingSpot(Field, Start, null, _ => true));
         _air[_grid.ToIndex(4, 3, 1)] = Smoke;
         var south = new Vector3(3.5f, 0, 2.5f);
-        Assert.Equal(south, FireSafetyField.FindPostWait(Field, Start, null, _ => true));
-        Assert.Null(FireSafetyField.FindPostWait(Field, south, null, NoSearch));
+        Assert.Equal(south, FireSafetyField.FindWaitingSpot(Field, Start, null, _ => true));
+        Assert.Null(FireSafetyField.FindWaitingSpot(Field, south, null, NoSearch));
         int attempts = 0;
-        Assert.Null(FireSafetyField.FindPostWait(Field, Start, null, _ => { attempts++; return false; }));
+        Assert.Null(FireSafetyField.FindWaitingSpot(Field, Start, null, _ => { attempts++; return false; }));
         Assert.InRange(attempts, 1, 8);
     }
 }

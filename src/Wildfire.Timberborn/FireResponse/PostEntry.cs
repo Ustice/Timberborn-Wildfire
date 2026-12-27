@@ -70,7 +70,7 @@ internal sealed class PostEntry
 
         // When a short escape is unavailable, defer only on safe ground.
         if (agent.GetComponent<NeedManager>().AnyNeedIsInCriticalState() ||
-            _field.PostWait(position, enterer.IsInside ? start : null) is not { } target)
+            _field.WaitingSpot(position, enterer.IsInside ? start : null) is not { } target)
             return _field.SafePosition(position) ? Decision.ReleaseNextTick() : ReleaseToNativeWork();
         if (revision != _field.Revision || _field.AtSafeEndpoint(position, target))
             return Decision.ReleaseNextTick();
