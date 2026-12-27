@@ -925,14 +925,17 @@ uint WindWeightedNeighborHeat(uint neighborHeat, float directionX, float directi
     }
 
     float alignment = (directionX * WindDirectionX) + (directionY * WindDirectionY);
+    // Round the transfer once. Rounding the remaining heat separately can
+    // discard both halves of a one-band contribution at half wind.
+    uint bias = (uint)round((float)neighborHeat * strength);
     if (alignment > 0.35f)
     {
-        return min(15u, neighborHeat + (uint)round((float)neighborHeat * strength));
+        return min(15u, neighborHeat + bias);
     }
 
     if (alignment < -0.35f)
     {
-        return (uint)round((float)neighborHeat * (1.0f - strength));
+        return neighborHeat - bias;
     }
 
     return neighborHeat;

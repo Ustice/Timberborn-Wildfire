@@ -40,6 +40,17 @@ public sealed class UnityShaderExecutionHarnessTests
     }
 
     [UnityShaderFact]
+    public void HalfWindKeepsHeatFromOppositeNeighborsInBalance()
+    {
+        // The two neighbors should contribute two bands before dividing by three.
+        // Rounding the upwind remainder separately used to leave just one.
+        ushort warm = PackedCell.Pack(fuel: 0, heat: 1, flammability: 0, water: 0, terrain: 0, burningLevel: 0);
+        var fixture = CreateFixture("half-wind-heat", 3, 1, [warm, 0, warm], wind: new FireSimWind(1, 0, 0.5f));
+
+        Assert.Equal(1, HeatAt(Capture(fixture), 1, 0));
+    }
+
+    [UnityShaderFact]
     public void UnityHarnessWindBiasesHeatDownwindWhenEnabled()
     {
         ShaderSnapshotCapture capture = Capture(CreateSingleHotSourceFixture(

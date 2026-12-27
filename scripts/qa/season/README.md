@@ -680,7 +680,7 @@ Run `python3 -B scripts/qa/season/ridge.py /path/to/Wildfire` on the idle QA Mac
 
 Count a crossing at the first flame beyond the strip (x ≥ 7 for the intact control). The median includes only fires that crossed. `CrownFirst` counts trials in which the first flame in column 6 appeared above the base before any base caught there. A simultaneous ignition counts as a tie. Measure fuel loss on the same 28 pines at x ≥ 8. The smoke column counts trials with smoke at any height at x = 8 before a crossing, including trials without one. Check how many fires were still active at the cutoff.
 
-On Mac .284 at 50% wind, all 16 fires crossed with one pine left in the strip. None crossed with the strip clear or the stand intact. At full wind all 16 crossed the intact stand, the lone pine and a one-level rise. None crossed the flat clearing. Smoke reached beyond a three-level rise in all 16 trials without flame crossing. These results depend on geometry and observation time. Use the Lakes comparison for an isolated spark in a settlement.
+Check half wind carefully. On Mac .284 a fire in the intact stand stayed on the first tree at 50% wind even though it spread at both 49% and 51%. Rounding the wind adjustment once restored spread in all eight paired seeds at 50%, including on the day 216 Iron Teeth field. At full wind compare the flat clearing with the lone pine and a one-level rise. Watch for smoke crossing a three-level rise without flame. Use the Lakes comparison for an isolated spark in a settlement.
 
 ### Compare water timing across random seeds
 
