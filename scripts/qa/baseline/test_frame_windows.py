@@ -58,6 +58,19 @@ class FrameWindowsTests(unittest.TestCase):
         self.assertEqual(engine["nextFrameOver25"], 2)
         self.assertEqual(engine["intervalsOver25"], 5)
 
+    def test_next_frame_skip_checks_only_the_callback_gap_enclosing_the_tick(self):
+        # Both clocks have a long interval in every window. Only the
+        # first has a delayed Unity skip and a long gap around the tick.
+        rows = [
+            Window(1, True, (25, 16), (16, 25)),
+            Window(2, True, (16, 33), (16, 33)),
+            Window(3, True, (32, 16), (25, 33)),
+            Window(4, True, (26, 16, 16), (16, 16, 33)),
+        ]
+        stats = summary(rows)["unity"]
+        self.assertEqual(stats["nextFrameFirstOver25"], 2)
+        self.assertEqual(stats["nextFrameFirstWithSlowTickGap"], 1)
+
     def test_rejects_shifted_ticks_invalid_deltas_and_incomplete_recordings(self):
         for bad in ("19 20 16000", "21 22 16000", "21 20 0", "21 18 16000", ""):
             with self.subTest(bad=bad), self.assertRaises(ValueError):

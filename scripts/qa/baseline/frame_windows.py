@@ -86,10 +86,12 @@ def unity_stats(windows):
     # The tick and the next interval can both run long. Only the first
     # slow interval determines which group the window belongs to.
     peaks = peak_stats([w.peak for w in windows])
+    next_first = [w for w in windows if w.next_slow and not w.tick_slow]
     slow = [ms for w in windows for ms in w.frames if ms >= 25]
     return dict(**peaks, tickFrameOver25=sum(w.tick_slow for w in windows),
                 nextFrameOver25=sum(w.next_slow for w in windows),
-                nextFrameFirstOver25=sum(w.next_slow and not w.tick_slow for w in windows),
+                nextFrameFirstOver25=len(next_first),
+                nextFrameFirstWithSlowTickGap=sum(w.callbacks[0] >= 25 for w in next_first),
                 laterOnlyOver25=sum(w.later_only for w in windows),
                 intervalsOver25=len(slow), excess25Ms=round(sum(ms - 25 for ms in slow), 3))
 

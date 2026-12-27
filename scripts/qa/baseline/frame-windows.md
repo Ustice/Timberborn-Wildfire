@@ -33,6 +33,12 @@ lasting 25 ms or more. The first long frame determines its group.
 Only the first two counts add up to `over25`. A one-frame window has
 no next frame. The next tick starts its own window.
 
+Of the `nextFrameFirstOver25` windows, `nextFrameFirstWithSlowTickGap`
+counts those where the callback gap containing the tick also lasted at
+least 25 ms. Use the first gap, even if a later one is longer. A skip
+reported on the following frame can overlap a long tick callback gap.
+Neither clock identifies which operation caused it.
+
 `intervalsOver25` counts every long frame, including repeat occurrences
 within a window. `excess25Ms` sums the time above 25 ms across those
 frames. It measures severity at that threshold. A long frame later in
