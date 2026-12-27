@@ -36,6 +36,29 @@ class BellCrewTests(unittest.TestCase):
             check_reloaded_crew([event(0, "c", "Returning", full=True), event(0, "b", "Returning"),
                                  fetch, *end], PINE.hit, saved)
 
+    def test_later_transitions_keep_the_expected_cargo_and_return_assignment(self):
+        fetch = event(0, "a", "FetchingWater")
+        end = event(4, "a", "Idle")
+        for phase in ("FetchingWater", "AwaitingCredit", "ApproachingFire", "AwaitingApplication"):
+            full = phase in ("ApproachingFire", "AwaitingApplication")
+            valid = event(1, "a", phase, full=full)
+            check_runner_limit([fetch, valid, end])
+            wrong_load = (*valid[:3], str(not full), *valid[4:])
+            unbound = (*valid[:5], "False", *valid[6:])
+            for bad in (wrong_load, unbound):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    check_runner_limit([fetch, bad, end])
+
+        with self.assertRaisesRegex(ValueError, "Unknown volunteer duty"):
+            check_runner_limit([fetch, event(1, "a", "Unknown"), end])
+
+    def test_waiting_for_storage_preserves_water_without_taking_a_crew_slot(self):
+        waiting = event(1, "a", "Idle", full=True)
+        retry = event(2, "a", "Returning", full=True)
+        replacements = [event(1, actor, "FetchingWater") for actor in "bcd"]
+        end = [event(3, actor, "Idle") for actor in "abcd"]
+        check_runner_limit([event(0, "a", "Returning", full=True), waiting, *replacements, retry, *end])
+
     def test_bucket_pass_changes_hands_without_an_extra_outbound_worker(self):
         rows = [event(0, "a", "ApproachingFire", full=True), event(0, "b", "ApproachingFire", full=True)]
         # The receiver appears first in the observer and reaches the throwing

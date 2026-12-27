@@ -32,16 +32,26 @@ def duty_steps(rows):
         yield tick, changes
 
 
+def check_duty(phase, loaded, owned, bound):
+    require(owned == str(phase != "Idle"), "Duty phase and executor ownership disagree")
+    require(loaded in ("True", "False") and bound in ("True", "False") and
+            (loaded == "False" or bound == "True"), "Invalid or unassigned bucket")
+    if phase in ("FetchingWater", "AwaitingCredit"):
+        require(loaded == "False" and bound == "True", "Expected an assigned empty bucket before pickup")
+    elif phase in ("ApproachingFire", "AwaitingApplication"):
+        require(loaded == "True", "Expected water during delivery")
+    else:
+        # A volunteer can stand down with water and retry when storage opens.
+        require(phase in ("Idle", "Returning", "Outbound", "AtPoint"), "Unknown volunteer duty")
+
+
 def check_runner_limit(rows, *, unassigned=()):
     """A loaded deposit is independent. An empty walk home still takes a place."""
     crew = set()
     legacy = set(unassigned)
     for tick, changes in duty_steps(rows):
         for _, actor, phase, loaded, owned, bound, *_ in changes:
-            require(owned == str(phase != "Idle"), "Duty phase and executor ownership disagree")
-            require(loaded in ("True", "False") and bound in ("True", "False") and
-                    (loaded == "False" or bound == "True"),
-                    "Invalid or unassigned bucket")
+            check_duty(phase, loaded, owned, bound)
             if phase != "Returning":
                 legacy.discard(actor)
             if phase == "Idle" or phase == "Returning" and loaded == "True":

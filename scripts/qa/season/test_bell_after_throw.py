@@ -7,7 +7,8 @@ from district import water_trips
 
 def duty(age, actor, phase, loaded=False):
     owned = phase != "Idle"
-    return (str(START + age), actor, phase, str(loaded), str(owned), str(loaded), "-", "-", "Inactive")
+    bound = loaded or phase in ("FetchingWater", "AwaitingCredit")
+    return (str(START + age), actor, phase, str(loaded), str(owned), str(bound), "-", "-", "Inactive")
 
 
 def replacement(actor):

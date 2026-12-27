@@ -293,7 +293,10 @@ Use the same player package for both runs. The second run loads step 10
 with two full buckets and one volunteer still fetching. The audit checks
 the Fire Bell's explanation when smoke stops the throws, every unit of
 water through dawn and a saved carrier producing at the original workplace
-after returning the bucket. Tank backup stays off.
+after returning the bucket. Tank backup stays off. At each observed step,
+a runner must have a return assignment, an empty bucket until pickup and
+water throughout delivery. A worker awaiting storage can retain water
+while idle without occupying a runner slot.
 
 From 0.1.0.92 the audit requires a single restored warning and a camera
 target on an opening flame before the first fire update. Inspect the first
