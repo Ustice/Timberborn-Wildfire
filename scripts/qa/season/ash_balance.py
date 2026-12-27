@@ -1,5 +1,8 @@
 """Account for ash on the ground, in inventories and in transit."""
-from ash import field
+
+
+def field(reading):
+    return sum((word >> 9) & 7 for word in reading.air)
 
 
 def ash_goods(components):

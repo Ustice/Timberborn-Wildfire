@@ -2,6 +2,8 @@
 import re
 from pathlib import Path
 
+from ash_balance import ash_goods, field, has_ash_claim
+from ash_trip import clean_trip
 from check import Reading, check_archive, check_package, digest, observed_steps, require
 from deck import at, world
 
@@ -10,10 +12,6 @@ def stock(entities):
     flag = at(entities, "GathererFlag.IronTeeth", 59, 65, 16)
     inventory = flag["Components"].get("Inventory:Wildfire.FertileAshOutput", {})
     return sum(g["Amount"] for g in inventory.get("Storage", {}).get("Goods", []) if g["Good"] == "FertileAsh")
-
-
-def field(reading):
-    return sum((word >> 9) & 7 for word in reading.air)
 
 
 def same_ash(a, b):
@@ -35,36 +33,25 @@ def clean_losses(before, after):
     return {i: old - new for i, (old, new) in clean_changes(before, after).items()}
 
 
-def clean_trip(components):
-    # These gatherers reserve fertile ash. Haulers can move either grade.
-    job = components["Wildfire.AshHarvestExecutor"]
-    seat = components["GoodReserver"]["CapacityReservation"]
-    require(job.get("AshContamination", 0) == 0 and
-            seat["Inventory"] == job["Workplace"] + ":Wildfire.FertileAshOutput" and
-            seat["GoodAmount"] == {"Good": "FertileAsh", "Amount": 1}, "Lost a gatherer reservation")
-    good = components.get("GoodCarrier", {}).get("CarriedGood", {}).get("GoodAmount", {})
-    expected = seat["GoodAmount"] if job["Phase"] >= 4 else {}
-    require(good == expected, "Cargo does not match the gatherer’s phase and reservation")
-    return job, seat, good
-
-
-def check_deposit(released, flag, seat):
-    require("FertileAsh" not in str(released.get("GoodCarrier")), "Unreleased cargo")
-    if "Wildfire.AshHarvestExecutor" in released:
-        next_job, reserved, _ = clean_trip(released)
+def check_deposit(worker, released, flag):
+    require(not any(ash_goods(released)), "Unreleased cargo")
+    next_job = clean_trip(worker, released)
+    if next_job is not None:
         # The workplace may assign the newly exposed crop tile on the deposit tick.
         require(next_job["Phase"] == 1 and next_job["Cell"] in (67 + 128*(52 + 128*16), 70 + 128*(53 + 128*16)) and
-                next_job["Workplace"] == flag and reserved == seat,
+                next_job["Workplace"] == flag,
                 "Unexpected second job or reservation")
     else:
-        require("FertileAsh" not in str(released.get("GoodReserver")), "Unreleased reservation")
+        require(not has_ash_claim(released), "Unreleased reservation")
 
 
 def clean_carrier(entities, flag):
-    worker, = [e for e in entities.values() if "Wildfire.AshHarvestExecutor" in e["Components"]]
-    job, seat, _ = clean_trip(worker["Components"])
+    active = [(key, job) for key, e in entities.items()
+              if (job := clean_trip(key, e["Components"])) is not None]
+    require(len(active) == 1, "Expected one returning ash gatherer")
+    worker, job = active[0]
     require(job["Phase"] == 4 and job["Workplace"] == flag, "Wrong harvest destination")
-    return worker["Id"], job["Cell"], seat
+    return worker, job["Cell"]
 
 
 def check_first_delivery(folder, start, before):
@@ -73,9 +60,9 @@ def check_first_delivery(folder, start, before):
     _, in_transit = world(carrying)
     _, after = world(delivered)
     flag = at(before, "GathererFlag.IronTeeth", 59, 65, 16)["Id"]
-    worker, cell, seat = clean_carrier(in_transit, flag)
+    worker, cell = clean_carrier(in_transit, flag)
     require(stock(in_transit) == 0 and stock(after) == 1, "Expected first deposit")
-    check_deposit(after[worker]["Components"], flag, seat)
+    check_deposit(worker, after[worker]["Components"], flag)
     for file in (carrying, delivered):
         read = Reading(file, 128)
         require(clean_losses(start, read) == {cell: 1}, "Ash removal differs from cargo")
@@ -88,7 +75,8 @@ def check_return(folder, log, source):
     restored, opening = world(folder / "opening.timber")
     require(expected == restored and stock(opening) == 0, "Changed field or stock")
     flag = at(before, "GathererFlag.IronTeeth", 59, 65, 16)["Id"]
-    worker, _, seat = clean_carrier(before, flag)
+    worker, cell = clean_carrier(before, flag)
+    require(clean_carrier(opening, flag) == (worker, cell), "Changed returning gatherer")
     for component in ("GoodCarrier", "GoodReserver", "Wildfire.AshHarvestExecutor"):
         require(before[worker]["Components"][component] == opening[worker]["Components"][component],
                 "Changed " + component)
@@ -97,7 +85,7 @@ def check_return(folder, log, source):
     paid = Reading(source, 128)
     require(stock(final) == 1 and field(paid) == 40 and same_ash(Reading(delivered, 128), paid),
             "Deposit changed the field or lost cargo")
-    check_deposit(final[worker]["Components"], flag, seat)
+    check_deposit(worker, final[worker]["Components"], flag)
     print("Returning job, cargo and reservation matched. One delivered after restart.")
 
 

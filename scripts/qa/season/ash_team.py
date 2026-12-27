@@ -4,8 +4,9 @@ from pathlib import Path
 import re
 import sys
 
-from ash import check_settling, clean_trip, field
+from ash import check_settling, field
 from ash_balance import ash_goods
+from ash_trip import clean_trip
 from check import Reading, check_archive, check_package, digest, player_steps, require
 from deck import at, world
 
@@ -23,8 +24,9 @@ def gatherer_balance(entities):
         c = entity["Components"]
         for _, grade, amount in ash_goods(c):
             totals[grade] += amount
-        if "Wildfire.AshHarvestExecutor" in c:
-            trips[key] = clean_trip(c)
+        job = clean_trip(key, c)
+        if job is not None:
+            trips[key] = job
     return totals, trips
 
 
@@ -50,8 +52,8 @@ def audit(folder, source):
     if mode in ("pair-outbound", "pair-pending"):
         expected_phase = 1 if mode == "pair-outbound" else 3
         require(initial["FertileAsh"] == 0 and 1 <= len(returning) <= 2, "Wrong unpaid roster at restart")
-        require(any(job["Phase"] == expected_phase for job, _, _ in returning.values()), "Wrong restart phase")
-        for owner, (job, _, _) in returning.items():
+        require(any(job["Phase"] == expected_phase for job in returning.values()), "Wrong restart phase")
+        for owner, job in returning.items():
             require(log.count(f"worker={owner} phase=Returning cell={job['Cell']}\n") == 1,
                     "Expected one receipt per restored worker and deposit")
     if mode == "pair":
@@ -67,18 +69,18 @@ def audit(folder, source):
         units = totals["FertileAsh"]
         reading = Reading(path, 128)
         ground = field(reading)
-        incoming = Counter(job["Cell"] for job, _, _ in trips.values() if job["Phase"] < 4)
+        incoming = Counter(job["Cell"] for job in trips.values() if job["Phase"] < 4)
         require(all(count <= (reading.air[cell] >> 9 & 7) for cell, count in incoming.items()),
                 "More gatherers than available units")
         if name in ("outbound", "pending", "carrying"):
-            paid = sum(job["Phase"] >= 4 for job, _, _ in trips.values())
+            paid = sum(job["Phase"] >= 4 for job in trips.values())
             require(1 <= len(trips) <= 2 and paid == units and bool(paid) == (name == "carrying"),
                     "Wrong first pickup or cargo")
         if name == "outbound":
-            require(any(job["Phase"] == 1 for job, _, _ in trips.values()), "Expected an approaching worker")
+            require(any(job["Phase"] == 1 for job in trips.values()), "Expected an approaching worker")
         if name == "pending":
-            require(any(job["Phase"] == 3 for job, _, _ in trips.values()), "Expected pending collection")
-        print(name, "ground", ground, "goods", units, "trips", [(t["Phase"], t["Cell"]) for t, _, _ in trips.values()])
+            require(any(job["Phase"] == 3 for job in trips.values()), "Expected pending collection")
+        print(name, "ground", ground, "goods", units, "trips", [(t["Phase"], t["Cell"]) for t in trips.values()])
         require(ground + units == total, "Missing or extra ash")
         if name == "observed":
             require(units > 0, "No completed harvest")
@@ -136,7 +138,7 @@ def compare(pair, restart, source):
     audit(restart, pair / (mode.removeprefix("pair-") + ".timber"))
     _, trips = accounts(world(pair / "observed.timber")[1])
     phases = ("Idle", "Approaching", "Harvesting", "ReadyToCollect", "Returning", "HoldingForDeposit")
-    jobs = {worker: (phases[job["Phase"]], job["Cell"]) for worker, (job, _, _) in trips.items()}
+    jobs = {worker: (phases[job["Phase"]], job["Cell"]) for worker, job in trips.items()}
     changes, steps = compare_trips(timeline(pair), timeline(restart), jobs)
     print(f"Matched {changes} gatherer transitions over {steps} interior steps. Active jobs at the boundary: {len(jobs)}")
 

@@ -1623,7 +1623,10 @@ The workers choose their own destinations. Inspect the outbound and
 pending checkpoints for trips to a single remaining unit. The observer
 checks the adult picking animation during harvest and while waiting for
 the last unit. It must stop before the return trip. Count actual
-loss from the field against native hands and inventory. Reload each
+loss from the field against native hands and inventory. Check that each
+gatherer owns the saved behavior and executor and has exactly one fixed,
+non-consuming slot at its flag. Hands must be empty until pickup and hold
+one uncountable unit on return. Reload each
 checkpoint with the pair archive ID and `pair-outbound` or `pair-pending`
 on the same package.
 

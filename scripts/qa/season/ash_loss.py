@@ -7,6 +7,7 @@ from pathlib import Path
 import ash_injury
 from ash import same_ash
 from ash_balance import has_ash_claim, stock
+from ash_trip import check_load, check_owner
 from check import Reading, check_archive, check_player, digest, require
 from deck import at, world
 
@@ -21,10 +22,7 @@ class AshTrip:
         return "ContaminatedAsh" if self.source_job.get("AshContamination", 0) else "FertileAsh"
 
     def check_assignment(self, worker, components, phase):
-        manager = components.get("BehaviorManager", {})
-        require(manager.get("RunningBehavior") == worker + ":AshHarvestBehavior" and
-                manager.get("RunningExecutorId") == "AshHarvestExecutor" and
-                manager.get("ReturnToBehavior") is False, "Gatherer lost control of the ash trip")
+        check_owner(worker, components)
         # The walk timer advances and a demolished workplace reference can disappear.
         job = components.get("Wildfire.AshHarvestExecutor", {})
         require(job.get("Phase") == phase and job.get("Cell") == self.source_job["Cell"] and
@@ -35,16 +33,7 @@ class AshTrip:
     def check(self, rows, inventory):
         components = rows[self.worker]["Components"]
         self.check_assignment(self.worker, components, self.source_job["Phase"])
-        unit = {"Good": self.good, "Amount": 1}
-        cargo = components.get("GoodCarrier", {}).get("CarriedGood")
-        require(cargo == {"GoodAmount": unit, "Type": "Uncountable"}, "Wrong native ash cargo")
-        if inventory is None:
-            require("GoodReserver" not in components, "Kept invalid reservation")
-            return
-        reservation = {"CapacityReservation": {
-            "Inventory": inventory, "GoodAmount": unit, "FixedAmount": True, "ConsumeGood": False,
-        }}
-        require(components.get("GoodReserver") == reservation, "Wrong ash reservation")
+        check_load(components, self.good, inventory, carrying=True)
 
     def check_warehouse(self, rows, store_id, allowed):
         store = rows[store_id]["Components"]

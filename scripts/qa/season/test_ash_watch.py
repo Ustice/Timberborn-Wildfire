@@ -47,13 +47,16 @@ class FertileHarvestTests(unittest.TestCase):
 
     def test_both_the_return_and_the_next_assignment_require_clean_ash(self):
         unit = {"Good": "FertileAsh", "Amount": 1}
-        seat = {"Inventory": "flag:Wildfire.FertileAshOutput", "GoodAmount": unit}
+        seat = {"Inventory": "flag:Wildfire.FertileAshOutput", "GoodAmount": unit,
+                "FixedAmount": True, "ConsumeGood": False}
         job = {"Phase": 4, "Workplace": "flag", "Cell": 268738}
         row = {"Wildfire.AshHarvestExecutor": job,
-               "GoodCarrier": {"CarriedGood": {"GoodAmount": unit}},
+               "BehaviorManager": {"RunningBehavior": "worker:AshHarvestBehavior",
+                                   "RunningExecutorId": "AshHarvestExecutor", "ReturnToBehavior": False},
+               "GoodCarrier": {"CarriedGood": {"GoodAmount": unit, "Type": "Uncountable"}},
                "GoodReserver": {"CapacityReservation": seat}}
         workers = {"worker": {"Id": "worker", "Components": row}}
-        self.assertEqual(clean_carrier(workers, "flag"), ("worker", 268738, seat))
+        self.assertEqual(clean_carrier(workers, "flag"), ("worker", 268738))
         job["AshContamination"] = 2
         with self.assertRaisesRegex(ValueError, "reservation"):
             clean_carrier(workers, "flag")
@@ -61,6 +64,19 @@ class FertileHarvestTests(unittest.TestCase):
         row.pop("GoodCarrier")
         job.update(Phase=1, Cell=67 + 128*(52 + 128*16))
         with self.assertRaisesRegex(ValueError, "reservation"):
-            check_deposit(row, "flag", seat)
+            check_deposit("worker", row, "flag")
         job["AshContamination"] = 0
-        check_deposit(row, "flag", seat)
+        check_deposit("worker", row, "flag")
+
+    def test_finished_delivery_must_release_the_executor(self):
+        row = {"BehaviorManager": {"RunningExecutorId": "AshHarvestExecutor"}}
+        with self.assertRaisesRegex(ValueError, "executor"):
+            check_deposit("worker", row, "flag")
+        row["BehaviorManager"]["RunningExecutorId"] = "WalkToAccessibleExecutor"
+        check_deposit("worker", row, "flag")
+        row["GoodReserver"] = {"CapacityReservation": {
+            "Inventory": "store:Stockpile", "GoodAmount": {"Good": "Water", "Amount": 1}}}
+        check_deposit("worker", row, "flag")
+        row["GoodReserver"]["CapacityReservation"]["GoodAmount"]["Good"] = "ContaminatedAsh"
+        with self.assertRaisesRegex(ValueError, "reservation"):
+            check_deposit("worker", row, "flag")

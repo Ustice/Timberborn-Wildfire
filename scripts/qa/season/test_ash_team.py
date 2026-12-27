@@ -1,36 +1,65 @@
 import unittest
+from copy import deepcopy
 
 from ash_team import compare_trips, gatherer_balance
 
 
 class GathererBalanceTests(unittest.TestCase):
+    def setUp(self):
+        self.clean = {"Good": "FertileAsh", "Amount": 1}
+        self.slot = {"Inventory": "flag:Wildfire.FertileAshOutput", "GoodAmount": self.clean,
+                     "FixedAmount": True, "ConsumeGood": False}
+        self.job = {"Phase": 4, "Workplace": "flag"}
+        self.worker = {
+            "BehaviorManager": {"RunningBehavior": "worker:AshHarvestBehavior",
+                                "RunningExecutorId": "AshHarvestExecutor", "ReturnToBehavior": False},
+            "Wildfire.AshHarvestExecutor": self.job,
+            "GoodReserver": {"CapacityReservation": self.slot},
+            "GoodCarrier": {"CarriedGood": {"GoodAmount": self.clean, "Type": "Uncountable"}},
+        }
+        self.rows = {"worker": {"Components": self.worker}}
+
     def test_both_grades_in_hands_and_storage_count_once(self):
-        clean = {"Good": "FertileAsh", "Amount": 1}
         dirty = {"Good": "ContaminatedAsh", "Amount": 1}
-        slot = {"Inventory": "flag:Wildfire.FertileAshOutput", "GoodAmount": clean}
-        worker = {"Wildfire.AshHarvestExecutor": {"Phase": 4, "Workplace": "flag"},
-                  "GoodReserver": {"CapacityReservation": slot},
-                  "GoodCarrier": {"CarriedGood": {"GoodAmount": clean}}}
-        rows = {"worker": {"Components": worker},
-                "hauler": {"Components": {"GoodCarrier": {"CarriedGood": {"GoodAmount": dirty}}}},
-                "flag": {"Components": {"Inventory:Wildfire.FertileAshOutput": {"Storage": {"Goods": [clean, dirty]}}}}}
-        totals, trips = gatherer_balance(rows)
+        self.rows["hauler"] = {"Components": {"GoodCarrier": {"CarriedGood": {"GoodAmount": dirty}}}}
+        output = {"Storage": {"Goods": [self.clean, dirty]}}
+        self.rows["flag"] = {"Components": {"Inventory:Wildfire.FertileAshOutput": output}}
+        totals, trips = gatherer_balance(self.rows)
         self.assertEqual(totals, {"FertileAsh": 2, "ContaminatedAsh": 2})
         self.assertEqual(set(trips), {"worker"})
 
+    def test_matching_totals_cannot_hide_a_lost_executor_or_a_different_claim(self):
+        for part, change in (
+            ("BehaviorManager", {"RunningBehavior": "other:AshHarvestBehavior"}),
+            ("BehaviorManager", {"RunningExecutorId": "WalkToAccessibleExecutor"}),
+            ("BehaviorManager", {"ReturnToBehavior": True}),
+            ("GoodReserver", {"StockReservation": self.slot}),
+            ("GoodReserver", {"CapacityReservation": {**self.slot, "FixedAmount": False}}),
+            ("GoodReserver", {"CapacityReservation": {**self.slot, "ConsumeGood": True}}),
+            ("GoodCarrier", {"CarriedGood": {"GoodAmount": self.clean, "Type": "Countable"}}),
+            ("Wildfire.AshHarvestExecutor", {"Phase": 6}),
+        ):
+            worker = deepcopy(self.worker)
+            worker[part].update(change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                gatherer_balance({"worker": {"Components": worker}})
+
+    def test_a_missing_job_cannot_disguise_an_active_executor_as_a_hauler(self):
+        del self.worker["Wildfire.AshHarvestExecutor"]
+        with self.assertRaisesRegex(ValueError, "executor"):
+            gatherer_balance(self.rows)
+
     def test_fertile_reservation_cannot_cover_a_different_grade(self):
-        seat = {"Inventory": "flag:Wildfire.FertileAshOutput", "GoodAmount": {"Good": "FertileAsh", "Amount": 1}}
-        job = {"Phase": 3, "Workplace": "flag"}
-        worker = {"Wildfire.AshHarvestExecutor": job, "GoodReserver": {"CapacityReservation": seat}}
-        rows = {"worker": {"Components": worker}}
-        self.assertEqual(gatherer_balance(rows)[0], {})
-        job["AshContamination"] = 5
+        self.job["Phase"] = 3
+        del self.worker["GoodCarrier"]
+        self.assertEqual(gatherer_balance(self.rows)[0], {})
+        self.job["AshContamination"] = 5
         with self.assertRaisesRegex(ValueError, "reservation"):
-            gatherer_balance(rows)
-        job.pop("AshContamination")
-        worker["GoodCarrier"] = {"CarriedGood": {"GoodAmount": {"Good": "ContaminatedAsh", "Amount": 1}}}
-        with self.assertRaisesRegex(ValueError, "Cargo"):
-            gatherer_balance(rows)
+            gatherer_balance(self.rows)
+        self.job.pop("AshContamination")
+        self.worker["GoodCarrier"] = {"CarriedGood": {"GoodAmount": {"Good": "ContaminatedAsh", "Amount": 1}}}
+        with self.assertRaisesRegex(ValueError, "cargo"):
+            gatherer_balance(self.rows)
 
 
 class GathererReplayTests(unittest.TestCase):
