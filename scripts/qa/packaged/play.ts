@@ -1,5 +1,5 @@
 import { copyFileSync, cpSync, mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { validateTimberbornModArtifact } from "../../release-package-validation";
 import { isolateRecorder } from "../baseline/isolate";
 import { launch, layout, newTrial } from "../forest/launch";
@@ -45,7 +45,15 @@ requireArchivedProbe(path);
 if (input && (checksum(copy) !== input.seal || checksum(input.source) !== input.seal))
   throw new Error("The original or disposable checkpoint changed");
 if (inventory(probe) !== packageSeal) throw new Error("Packaged mod changed");
-checkPackageSave(join(path, "copy", "package.timber"), artifact.manifest);
+const manual = join(path, "copy", "package.timber");
+checkPackageSave(manual, artifact.manifest);
 const log = readFileSync(join(path, "game.log"), "utf8");
 console.log(checkPackageSession(log, artifact, input ? join(saves, name, name + ".timber") : name));
+// The native log and mod list can both look healthy with a damaged snapshot.
+// Decode the manual save using the same trusted player DLLs we just staged.
+if (inventory(dir) !== packageSeal) throw new Error("Extracted package changed during play");
+const saved = Bun.spawnSync(["dotnet", "run", "--project", join(import.meta.dir, "save"), "-c", "Release", "--", manual], {
+  env: { ...Bun.env, WILDFIRE_QA_PACKAGE: resolve(dir) }, stdout: "inherit", stderr: "inherit",
+});
+if (!saved.success) throw new Error("Packaged save verification failed");
 console.log("Checked", artifact.fileCount, "files from package", packageSeal);

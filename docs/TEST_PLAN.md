@@ -298,6 +298,9 @@ dotnet run --project scripts/qa/packaged/save -c Release -- "/private/fire.timbe
 The check prints both assembly hashes and numbers the saves in argument
 order. Use saves made with Wildfire active. The check requires an exact
 round trip of the version 2 snapshot and any separate `FlameContacts` field.
+It checks that the save records a partial fire interval, including zero.
+A missing phase cannot establish timing continuity even when a legacy
+save can still load.
 Include a checkpoint with unfinished doses and the next one after injury.
 The check restores ash from transport twice and checks for changes to the ash history.
 It also reads saved Misting Tower droplets and Smoke Fan power fractions
@@ -331,6 +334,8 @@ water. Thirteen older version 1 fixtures fall outside this check.
 `checkedBodies` counts retained objects whose saved fuel profiles match
 the package. The check extracts the DLL’s building and plant blueprints
 into a temporary directory so a local checkout cannot mask a change.
+Thorns use the package’s brush rules after migration. Older saves can
+still describe the same obstacle as inert.
 Retired objects are skipped. A missing definition history or a changed
 profile fails the check, even when the snapshot still round-trips.
 Investigate any planned migration in Timberborn before treating a
@@ -374,7 +379,7 @@ The launcher uses the shared lock, stages the extracted files unchanged, and tem
 
 For a clean start use `bun scripts/qa/packaged/play.ts --new` instead. Choose **New game** and enter the complete printed trial ID as the settlement name. The launcher leaves that path absent for the game to create. Verify the district center and starting population, save as **package** and exit as above.
 
-The audit checks the active mod, copied path, runtime, asset bundles, tools and manual save including its mod list. It does not assert gameplay outcomes. To check persistence, use the new trial ID and `copy/package.timber` as the next input. Save again before advancing time and compare the two private saves. Keep both trials local.
+The audit checks the active mod, copied path, runtime, asset bundles, tools and manual save including its mod list. After restoring the original installation, it runs the [offline save check](#check-a-package-against-saved-fires-offline) on the manual save with the same extracted DLLs. To check in-game persistence, use the new trial ID and `copy/package.timber` as the next input. Save again before advancing time and compare the two private saves. Keep both trials local.
 
 For the fresh settlement fire check, start with the Steam branch variable set
 and only the extracted Wildfire package enabled. Use **Plan a burn** on a
@@ -402,6 +407,14 @@ in both total fuel and fuel in at least one initially burning cell, smoke
 and the correct fire clock advance for the elapsed game ticks.
 A harvest elsewhere cannot satisfy the local check. New plant growth can
 offset losses, so repeat with a longer burn if the total has not fallen. A final flash in a cell with no fuel cannot pass this check.
+
+For migration coverage, use the Iron Teeth `it-spread` checkpoint from
+[the cooling fixtures](../scripts/qa/season/cooling-inputs.json). Mac .292
+on Experimental loaded the .1 fire with only Wildfire enabled. Saving and
+reloading while paused preserved all Wildfire state at step 10, including
+0.2 seconds toward the next step. Measure fuel loss after the first material
+update. This map gained 96 fuel from 48 newly combustible Thorns on resume.
+Keep the fresh settlement check separate.
 
 ## Settlement regressions
 

@@ -54,6 +54,9 @@ for (int i = 0; i < args.Length; i++)
         stage = "round-trip snapshot";
         if (TimberbornWildfirePersistenceCodec.Encode(saved) != raw) throw new InvalidDataException();
 
+        stage = "check fire phase";
+        SavedRuntime.CheckFirePhase(runtime);
+
         stage = "round-trip flame contacts";
         if (runtime.TryGetProperty("FlameContacts", out var contacts))
         {
@@ -64,7 +67,7 @@ for (int i = 0; i < args.Length; i++)
         }
 
         stage = "compare retained fuel profiles";
-        int checkedBodies = CheckProfiles(saved.OwnedMaterial.History, catalog);
+        int checkedBodies = SavedRuntime.CheckProfiles(saved.OwnedMaterial.History, catalog);
 
         // Restore rebuilds transient source flags from transport. Compare the persisted
         // bytes first, then check that a second restore also keeps those flags stable.
@@ -130,21 +133,6 @@ static TimberbornBurnableCatalog PackageCatalog()
         return TimberbornBurnableCatalog.FromBlueprintRoot(root.FullName);
     }
     finally { root.Delete(recursive: true); }
-}
-
-static int CheckProfiles(TimberbornOwnedConsequenceSnapshot? history, TimberbornBurnableCatalog catalog)
-{
-    if (history?.NativeDefinitions is not { } definitions) throw new InvalidDataException();
-    int checkedBodies = 0;
-    for (int i = 0; i < history.Owners.Count; i++)
-    {
-        if (history.Owners[i].Retention != OwnedBodyRetention.RetainedBody) continue;
-        // Legacy definitions omit retired owners, just as in native restore.
-        var body = definitions.Definitions[definitions.HasInventoryDeclarations ? i : checkedBodies];
-        if (catalog.Lookup(body.SpecId) != body.BodyProfile) throw new InvalidDataException();
-        checkedBodies++;
-    }
-    return checkedBodies;
 }
 
 static bool Matches(string package, Type type)
