@@ -57,27 +57,17 @@ public sealed class ComponentIdentityTests
     }
 
     [Fact]
-    public void PartialWalkStopsBeforeAReplacementReorderingOrRemoval()
+    public void EmptyMembershipMatchesAgainOnlyAfterTheLastOwnerLeaves()
     {
-        var first = new Component(1);
-        var second = new Component(1);
-        var items = new List<Component> { first, second };
+        var items = new List<Component>();
         var view = items.AsReadOnlyList();
-        var snapshot = new NativeListSnapshot<Component>(view);
-        Assert.Equal(2, snapshot.CommonPrefixLength(view));
-        items.Add(new Component(2));
-        Assert.Equal(2, snapshot.CommonPrefixLength(view));
-        Assert.False(snapshot.Matches(view));
-        items[1] = new Component(1);
-        Assert.Equal(1, snapshot.CommonPrefixLength(view));
-        items[1] = second;
-        items.RemoveRange(1, 2);
-        Assert.Equal(1, snapshot.CommonPrefixLength(view));
-        items.Add(second);
-        items.Reverse(0, 2);
-        Assert.Equal(0, snapshot.CommonPrefixLength(view));
-        items.RemoveRange(0, 2);
-        Assert.Equal(0, snapshot.CommonPrefixLength(view));
+        var empty = new NativeListSnapshot<Component>(view);
+        items.Add(new(1));
+        var occupied = new NativeListSnapshot<Component>(view);
+        Assert.False(empty.Matches(view));
+        items.Clear();
+        Assert.False(occupied.Matches(view));
+        Assert.True(empty.Matches(view));
     }
 
     [Fact]
