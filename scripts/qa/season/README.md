@@ -63,8 +63,12 @@ The new buildings affect the field, so only the unmodified replay uses
 the manual continuation for field equality. Each station pair must agree
 through the step before the first confirmed spray and then diverge on
 that step. Check both the station and carried water against successful
-sprays. Compare the original pines that showed a burned remnant and
-finished with no logs. Natural drought deaths alone do not count.
+sprays. Compare the game update when a new tile first burns with the
+first delivery. For each spray, check whether another layer on that tile
+is still burning and how many fire steps pass before the exact target
+burns again. `None` means the event was absent through dawn.
+Compare the original pines that showed a burned remnant and finished
+with no logs. Natural drought deaths alone do not count.
 
 ## Drinking water during a fire
 

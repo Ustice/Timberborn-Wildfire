@@ -1,6 +1,6 @@
 import unittest
 
-from waterfalls import burning_tiles, preparation, receipts, supply
+from waterfalls import burning_tiles, first_new_tile, preparation, receipts, spray_aftermath, supply
 
 
 class WaterfallsTests(unittest.TestCase):
@@ -37,6 +37,21 @@ class WaterfallsTests(unittest.TestCase):
         self.assertEqual(supply(post)+supply(worker), 16)
         with self.assertRaises(ValueError):
             supply({"Components": {"Inventory:Wildfire.WardenEquipment": store("WildfireFoam", 1)}})
+
+    def test_fire_on_a_new_tile_excludes_vertical_spread_and_spent_flames(self):
+        flame = (0x2005, 0)
+        steps = {15: {16384: flame, 1: (0x2000, 0)}, 16: {16385: flame}}
+        opening = [0x2005, 0]
+        self.assertIsNone(first_new_tile(opening, steps, [(8, 15)]))
+        self.assertEqual(first_new_tile(opening, steps, [(8, 15), (10, 16)]), 10)
+
+    def test_a_higher_flame_at_impact_is_distinct_from_the_target_relighting(self):
+        flame = (0x2005, 0)
+        steps = {19: {1: flame}, 20: {16385: flame}, 21: {1: (0x2000, 0)}, 22: {1: flame}}
+        self.assertEqual(spray_aftermath(steps, 20, 1), (True, 2))
+        steps[20] = {2: flame, 16385: (0x2000, 0)}
+        steps[22] = {}
+        self.assertEqual(spray_aftermath(steps, 20, 1), (False, None))
 
     def test_panel_counts_a_stack_once_and_respects_the_spherical_boundary(self):
         def cell(dx, z):

@@ -7,6 +7,7 @@ import zipfile
 from check import Reading, digest, require
 
 
+TILES = 128 * 128
 POST = "Wildfire.WardenStation.IronTeeth"
 PATH = {(x, 69, 5) for x in range(71, 74)} | {(71, y, 5) for y in range(70, 78)} | {(69, 77, 5), (70, 77, 5)}
 
@@ -66,11 +67,32 @@ def receipts(log, steps):
     return shots
 
 
+def burning(cell):
+    return bool(cell >> 13 and cell & 15)
+
+
+def first_new_tile(opening, steps, observed):
+    initial = {i % TILES for i, cell in enumerate(opening) if burning(cell)}
+    for update, tick in observed:
+        if any(burning(cell) and i % TILES not in initial for i, (cell, _) in steps[tick].items()):
+            return update
+    return None
+
+
+def spray_aftermath(steps, tick, target):
+    # A higher or lower layer can keep burning after the target goes out.
+    other_layer = any(i != target and i % TILES == target % TILES and burning(cell)
+                      for i, (cell, _) in steps[tick].items())
+    relit = next((t - tick for t, rows in steps.items()
+                  if t > tick and target in rows and burning(rows[target][0])), None)
+    return other_layer, relit
+
+
 def burning_tiles(cells):
     # World coordinates at the station door are (69.5, 5, 77.5).
-    return len({i % 16384 for i, cell in cells
-                if cell >> 13 and cell & 15 and
-                (i % 128 - 69)**2 + (i // 128 % 128 - 77)**2 + (i // 16384 - 5)**2 <= 20**2})
+    return len({i % TILES for i, cell in cells
+                if burning(cell) and
+                (i % 128 - 69)**2 + (i // 128 % 128 - 77)**2 + (i // TILES - 5)**2 <= 20**2})
 
 
 def panel_readings(folder, log, opened, steps):
@@ -134,9 +156,12 @@ def audit_post(folder, log, opened, end, steps, observed):
     for tick, (_, cell) in shots.items():
         before = steps[tick-1].get(cell, (0, 0))[0] if tick-1 in steps else opened.cells[cell]
         after = steps[tick].get(cell, (0, 0))[0]
-        require(before >> 13 and before & 15 and not after >> 13, "Spray did not extinguish burning fuel")
-        print("Water", tick, cell, "flame", before >> 13, "to", after >> 13)
+        require(burning(before) and not after >> 13, "Spray did not extinguish burning fuel")
+        other_layer, relit = spray_aftermath(steps, tick, cell)
+        print("Water", tick, cell, "flame", before >> 13, "to", after >> 13,
+              "another layer burning", other_layer, "fire steps until target relights", relit)
     times = {tick: update for update, tick in observed}
+    print("First fire on a new tile at game update", first_new_tile(opened.cells, steps, observed))
     print(scenario, "sprays", len(shots), "remaining", remaining, "first water at game update",
           times[min(shots)] if shots else None)
     return shots
