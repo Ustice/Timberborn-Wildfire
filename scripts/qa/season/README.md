@@ -476,6 +476,15 @@ This fixture expects one ordinary roll with no ignition. The opening fields, ela
 
 A reused layout may still require a local change. Count the steps with changes separately from the number of refreshed buildings, standing plant inventories and terrain baselines. One step can change multiple buildings and the waterline together. A new owner or an unsupported change discards the local plan and forces a full rebuild.
 
+### Lose a marked obstacle during demolition
+
+With a pinned player package, run `bun scripts/qa/season/thorns.ts MIDGAME_TRIAL`
+on the day 452 copy, then `bun scripts/qa/season/thorns.ts FIRST_TRIAL resume`.
+The first run substitutes three Thorns beside a road. The observer removes one
+during approach and another during work. Both runs check the interrupted job,
+the worker reservation and soil barriers against the untouched third plant.
+This isolates native deletion. It does not ignite the obstacles.
+
 ### Check new trees and bushes in a farm replay
 
 For the private 256×256 farm at fire step 44068, use two completed 64-tick

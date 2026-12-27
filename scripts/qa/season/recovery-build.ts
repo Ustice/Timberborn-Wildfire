@@ -38,6 +38,8 @@ export function recoveryBuild(previous: string, marker: string, mode: string, en
     case "bell-review":
     case "bell-backup":
       return playerComparison;
+    case "thorns":
+      return mode === "clear" ? playerComparison : playerRestart;
     case "cooling":
     case "warehouse":
     case "shaft":

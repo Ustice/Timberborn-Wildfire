@@ -13,6 +13,7 @@ test("player observers can compare a new bundle without changing a continuation'
     ["collect-ash", "ordinary-before", "ordinary-return"],
     ["collect-ash", "survey", "survey-return"],
     ["tank", "start", "resume"],
+    ["thorns", "clear", "resume"],
     ["heat-sensor", "fresh", "resume"],
     ["warden-shift", "closure-before", "resume"],
   ]) {

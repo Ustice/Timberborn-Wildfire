@@ -20,6 +20,7 @@ public sealed class SeasonConfiguration : Configurator
 {
     protected override void Configure()
     {
+        Bind<ThornRemovalWatch>().AsSingleton();
         Bind<DemolitionWatch>().AsSingleton();
         Bind<BadtideSoap>().AsSingleton();
         Bind<IdleFireWatch>().AsSingleton();
@@ -66,7 +67,8 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     Ticker ticker, GameSaver saver, IDayNightCycle clock, WeatherService weather, CameraService camera, DistrictWatch district, WarehouseGate gate, OrchardWatch orchard, GroveBurn burn,
     IdleFireWatch idle, BadtideSoap soapTrial, BrigadePanelWatch brigade, SparkWatch sparks, PlatformWatch platform, ShaftWatch shaft, MillWatch mill,
     AshWatch ash, AshDawnWatch ashDawn, RunoffWatch runoff, CropWatch crop, SoapWatch soap, ShowerTrial shower, HeatViewWatch heat, HeatSensorWatch hillside,
-    ITimberbornWindProvider wind, DemolitionWatch demolition, TimberbornFireRuntime runtime, EntityRegistry entities, PlayerClock playerClock, PlantSurfaceWatch surfaces, BellReviewWatch consent, WardenShiftWatch shift, HarvestCollision harvest
+    ITimberbornWindProvider wind, DemolitionWatch demolition, ThornRemovalWatch thorns,
+    TimberbornFireRuntime runtime, EntityRegistry entities, PlayerClock playerClock, PlantSurfaceWatch surfaces, BellReviewWatch consent, WardenShiftWatch shift, HarvestCollision harvest
 #if MIST_TRIAL
     , MistWatch mist
 #endif
@@ -117,6 +119,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                 if (frame < 600 && day == 0) return;
                 throw new InvalidDataException("Fire field unavailable");
             }
+            if (thorns.Active) { thorns.Observe(Checkpoint, Quit); return; }
 #if MIST_TRIAL
             if (mist.Active) { mist.Observe(Checkpoint, Quit); return; }
 #endif
