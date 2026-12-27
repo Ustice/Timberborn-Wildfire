@@ -8,6 +8,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 - Loose ash now breaks into irregular streaks and flecks across neighboring tiles. Bare ground and different ash grades stay separate.
 
+- **Plan a burn** warns when all on-duty volunteers are beyond the Fire Bell’s 16-tile call range.
+
 - Warden Stations show when an on-duty Warden is away. **Plan a burn** warns when the crew still needs to reach stored water before the first spray.
 
 - If smoke reaches a waiting gatherer or responder, they can step aside when the road home is still dangerous.

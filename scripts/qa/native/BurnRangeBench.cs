@@ -2,6 +2,7 @@ using Timberborn.BlockSystem;
 using Timberborn.BlockingSystem;
 using Timberborn.Buildings;
 using Timberborn.Common;
+using Timberborn.CharacterNavigation;
 using Timberborn.Goods;
 using Timberborn.EntitySystem;
 using Timberborn.Emptying;
@@ -340,7 +341,13 @@ internal static class BurnRangeBench
             bell.BeginSurvey();
             Require(FireResponseCoverage.OnWatch(bell) && bell.Staffing == new BrigadeStaffing(2, 2),
                 "Coverage lost a workplace from the full count");
-            Require(review(target) == target, "Review stopped at the targeted donor");
+            workerHost.transform.position = new Vector3(16.5f, 2, 4.5f);
+            Require(review(target) == target, "A volunteer at the range limit missed the call");
+            workerHost.transform.position = new Vector3(17.5f, 2, 4.5f);
+            Require(review(target) == target with { SitesWithDistantCrew = 1 },
+                "Only the targeted workplace had a nearby volunteer");
+            Require(review(target with { Sites = [new BurnSite(Guid.NewGuid(), target.Sites[0].Cell)] }).SitesWithDistantCrew == 0,
+                "A distant volunteer hid a second workplace in range");
             BucketWalkBench.EndKeeperShift(worker.GetComponent<WorkerWorkingHours>());
             Require(review(target) == target with { SitesWithoutBrigadeStaff = 1 } && FireResponseCoverage.OnWatch(bell),
                 "A fresh burn review must exclude both the target and the off-duty crew");
@@ -361,7 +368,12 @@ internal static class BurnRangeBench
     {
         var runner = Empty<Worker>();
         var shift = Empty<WorkerWorkingHours>();
-        Bind(host, runner, shift, new BorrowedDutyExecutor(null, null, null, null, roster));
+        var navigator = Empty<Navigator>();
+        var actor = new BorrowedDutyExecutor(null, null, null, null, roster);
+        Bind(host, runner, shift, actor, navigator, Empty<Enterer>());
+        Set(navigator, "_blockService", WalkRig.EmptyBlocks(new Vector3Int(40, 12, 5)));
+        Set(actor, "_navigator", navigator);
+        host.transform.position = new Vector3(0.5f, 2, 4.5f);
         Set(shift, "_ignoreWorkingHours", true);
         Set(runner, "<Workplace>k__BackingField", jobs);
         runner.EnableComponent();

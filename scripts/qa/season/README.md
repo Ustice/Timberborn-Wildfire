@@ -800,11 +800,13 @@ at the bell throughout.
 ### Can the brigade fill a bucket?
 
 Run `bun scripts/qa/season/bell-review.ts STANDBY_ID water` on the same
-paused settlement. The bell has space for returns and a staffed pump
-permits brigade duty. The only nearby pickups are tanks. The observer
-switches tank backup off during the first review and back on during the
-second. Only the middle review should warn about water. Neither stale
-confirmation should queue a spark. Accept the third review without
+paused settlement. First allow only the lumberjack outside the bell’s
+16-tile range. Switch permission to the nearer pump before confirming.
+The distance warning should clear and the stale order must leave the queue
+empty. The bell has space for returns. The only nearby pickups are tanks. The observer
+switches tank backup off during the first pump review and back on during
+the second. Only the middle pump review should warn about water. Neither
+stale confirmation should queue a spark. Accept the last review without
 changing permission and check that the birch catches on the next step.
 
 ### Where can an unused bucket go?

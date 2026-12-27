@@ -297,6 +297,7 @@ Wildfire.FireAlert.NoBucketStorage,Fire in range. Make room at a Fire Bell or co
 Wildfire.FireAlert.NoWater,Fire in range. The Warden is out of water.,
 Wildfire.FireAlert.Warden,Fire spotted in range of an on-duty Warden. Check the station for updates.,
 Wildfire.Burn.NoBrigade,Ignition points with a keeper but no brigade: {0}. Allow fire brigade duty at a district workplace.,
+Wildfire.Burn.DistantCrew,Ignition points without a volunteer in the bell’s {1}-tile range: {0},
 Wildfire.Burn.NoCrew,Ignition points without a staffed brigade workplace: {0}. Assign workers outside the planned burn.,
 Wildfire.Burn.NoBucketStorage,Ignition points with no storage for unused buckets: {0}. Leave a usable Fire Bell or water tank out of the burn.,
 Wildfire.Burn.NoPickup,Ignition points with no water pickup near a Fire Bell: {0},

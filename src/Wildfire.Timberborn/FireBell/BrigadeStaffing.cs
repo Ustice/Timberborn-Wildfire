@@ -12,44 +12,55 @@ internal readonly record struct BrigadeStaffing(int Participants, int Staffed)
     internal BellStandby? Shortage => Participants == 0 ? BellStandby.NoParticipation :
         Staffed == 0 ? BellStandby.NoCrew : null;
 
-    // The panel and call rotation need exact workplace counts.
-    internal static BrigadeStaffing Count(FireBellStation bell) =>
-        Survey(bell, null, stopAtFirstCrew: false);
-
-    // A warning or burn confirmation needs one crew outside the proposed
-    // fire. Recheck live consent and shifts even while the game is paused.
-    internal static BellStandby? CoverageShortage(FireBellStation bell, HashSet<Guid>? ignitionSites) =>
-        Survey(bell, ignitionSites, stopAtFirstCrew: true).Shortage;
-
-    private static BrigadeStaffing Survey(FireBellStation bell, HashSet<Guid>? ignitionSites, bool stopAtFirstCrew)
+    internal static BrigadeStaffing Count(FireBellStation bell)
     {
-        var district = bell.GetComponent<DistrictBuilding>()?.District;
-        if (district is null) return default;
-
         int participants = 0, staffed = 0;
-        foreach (var donor in bell.Mobilization.Roster.Workplaces.Snapshot)
+        foreach (var donor in Participating(bell))
         {
-            if (!donor || !donor.Volunteers ||
-                !ReferenceEquals(donor.GetComponent<DistrictBuilding>()?.District, district)) continue;
-
             participants++;
-            if (ignitionSites?.Contains(donor.GetComponent<EntityComponent>().EntityId) == true) continue;
-            if (!HasCrew(donor.Workplace)) continue;
-            staffed++;
-            if (stopAtFirstCrew) break;
+            if (CrewShortage(donor.Workplace, null) is null) staffed++;
         }
         return new(participants, staffed);
     }
 
-    private static bool HasCrew(Workplace workplace)
+    // Alerts describe staffing. Before a burn, also check whether any volunteer
+    // starts within call range, excluding workplaces the player intends to light.
+    internal static BellStandby? CoverageShortage(FireBellStation bell, HashSet<Guid>? ignitionSites)
     {
-        if (!ResponseWorkplace.Available(workplace)) return false;
+        var shortage = BellStandby.NoParticipation;
+        foreach (var donor in Participating(bell))
+        {
+            if (shortage == BellStandby.NoParticipation) shortage = BellStandby.NoCrew;
+            if (ignitionSites?.Contains(donor.GetComponent<EntityComponent>().EntityId) == true) continue;
+            var issue = CrewShortage(donor.Workplace, ignitionSites is null ? null : bell);
+            if (issue is null) return null;
+            if (issue == BellStandby.OutOfRange) shortage = BellStandby.OutOfRange;
+        }
+        return shortage;
+    }
+
+    private static IEnumerable<FireBrigadeWorkplace> Participating(FireBellStation bell)
+    {
+        var district = bell.GetComponent<DistrictBuilding>()?.District;
+        if (district is null) yield break;
+        foreach (var donor in bell.Mobilization.Roster.Workplaces.Snapshot)
+            if (donor && donor.Volunteers &&
+                ReferenceEquals(donor.GetComponent<DistrictBuilding>()?.District, district))
+                yield return donor;
+    }
+
+    private static BellStandby? CrewShortage(Workplace workplace, FireBellStation? checkRange)
+    {
+        if (!ResponseWorkplace.Available(workplace)) return BellStandby.NoCrew;
+        var shortage = BellStandby.NoCrew;
         foreach (var worker in workplace.AssignedWorkers)
         {
-            if (worker && worker.Employed && ReferenceEquals(worker.Workplace, workplace) &&
-                worker.GetComponent<BorrowedDutyExecutor>() && worker.GetComponent<WorkerWorkingHours>().AreWorkingHours)
-                return true;
+            if (!worker) continue;
+            var actor = worker.GetComponent<BorrowedDutyExecutor>();
+            if (!actor || !ResponseWorkplace.OnShiftAt(worker, workplace)) continue;
+            if (checkRange is null || checkRange.Covers(actor.ResponseOrigin)) return null;
+            shortage = BellStandby.OutOfRange;
         }
-        return false;
+        return shortage;
     }
 }

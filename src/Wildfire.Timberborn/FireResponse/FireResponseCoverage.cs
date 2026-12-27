@@ -24,7 +24,8 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
     private enum Watch
     {
         Outside, BellClosed, BellDamaged, BellHot, StationClosed, StationDamaged, StationHot, Disconnected,
-        NoWarden, NoKeeper, WardenOffDuty, KeeperOffDuty, AwaitingKeeper, NoBrigade, NoCrew, NoBucketStorage, NoPickup, NoWater, WardenAway, Keeper, Warden
+        NoWarden, NoKeeper, WardenOffDuty, KeeperOffDuty, AwaitingKeeper, NoBrigade, NoCrew, DistantCrew,
+        NoBucketStorage, NoPickup, NoWater, WardenAway, Keeper, Warden
     }
 
     // Read entrances once per review or visible warning. A station in
@@ -83,6 +84,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
         var shortage = BrigadeStaffing.CoverageShortage(bell, targets);
         if (shortage == BellStandby.NoParticipation) return Watch.NoBrigade;
         if (shortage == BellStandby.NoCrew) return Watch.NoCrew;
+        if (shortage == BellStandby.OutOfRange) return Watch.DistantCrew;
         // Tank settings can change while the game and the bell roster are paused.
         return BrigadeStorage.HasStorageForTrip(bell, targets) ? Watch.Keeper : Watch.NoBucketStorage;
     }
@@ -159,7 +161,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
             return true;
         }
         var ranges = ResponseRanges(targets, CheckWater);
-        int noPickup = 0, offDuty = 0, awaitingKeeper = 0, wardenAway = 0;
+        int distant = 0, noPickup = 0, offDuty = 0, awaitingKeeper = 0, wardenAway = 0;
         int outside = 0, unstaffed = 0, noWater = 0, noBrigade = 0, noCrew = 0, disconnected = 0, noStorage = 0;
         foreach (var site in plan.Sites)
         {
@@ -175,6 +177,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
                 case Watch.WardenAway: wardenAway++; break;
                 case Watch.NoBrigade: noBrigade++; break;
                 case Watch.NoCrew: noCrew++; break;
+                case Watch.DistantCrew: distant++; break;
                 case Watch.NoBucketStorage: noStorage++; break;
             }
         }
@@ -187,6 +190,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
             SitesAwaitingKeeper = awaitingKeeper,
             SitesWithoutBrigade = noBrigade,
             SitesWithoutBrigadeStaff = noCrew,
+            SitesWithDistantCrew = distant,
             SitesWithoutBucketStorage = noStorage,
             SitesWithoutNearbyPickup = noPickup,
             SitesWithWardenAway = wardenAway,

@@ -8,6 +8,7 @@ using Wildfire.Timberborn.Runtime;
 using Timberborn.BlockSystem;
 using Timberborn.CoreUI;
 using Timberborn.CameraSystem;
+using Timberborn.CharacterNavigation;
 using Timberborn.Buildings;
 using Timberborn.EntitySystem;
 using Timberborn.InventorySystem;
@@ -225,14 +226,28 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
         entities.Entities.Single(e => e.GetComponent<TemplateSpec>()?.TemplateName == "WaterPump.Folktails")
             .GetComponent<FireBrigadeWorkplace>();
 
-    // Only tank permission changes during either confirmation. Keep
-    // the keeper, volunteer, shore, water stocks and return capacity fixed.
+    // Move consent across the call boundary, then vary only tank permission.
+    // Keep the keeper, shore, water stocks and return capacity fixed.
     private void WaterReview(Action<string> checkpoint)
     {
         switch (frame)
         {
-            case 10: donor = Pump(); donor.SetVolunteers(true); SetBackup(true); break;
-            case 20: checkpoint("supplied"); Review(); break;
+            case 10:
+                donor = entities.Entities.Where(e => e.GetComponent<TemplateSpec>()?.TemplateName == "LumberjackFlag.Folktails")
+                    .Select(e => e.GetComponent<FireBrigadeWorkplace>())
+                    .Single(job => job.Workplace.AssignedWorkers.Any());
+                donor.SetVolunteers(true);
+                SetBackup(true);
+                break;
+            case 11: CheckRangeAndReview("distant", false); break;
+            case 16: Capture("distant"); break;
+            case 17:
+                donor.SetVolunteers(false);
+                donor = Pump();
+                donor.SetVolunteers(true);
+                dialog.OnUIConfirmed();
+                break;
+            case 20: CheckRangeAndReview("supplied", true); break;
             case 30: SetBackup(false); dialog.OnUIConfirmed(); break;
             case 40: checkpoint("dry"); Review(); break;
             case 50: Capture("dry"); break;
@@ -240,6 +255,18 @@ public sealed class BellReviewWatch(EntityRegistry entities, EntitySelectionServ
             case 65: checkpoint("restored"); Review(); break;
             case 75: dialog.OnUIConfirmed(); break;
             case 90: checkpoint("queued"); speed.ChangeSpeed(1); break;
+        }
+
+        void CheckRangeAndReview(string name, bool expected)
+        {
+            var worker = donor.Workplace.AssignedWorkers.Single();
+            var start = worker.GetComponent<Navigator>().CurrentAccessOrPosition();
+            float distance = Vector3.Distance(start, bell.Access.Accesses[0]);
+            if ((distance <= FireBellStation.ResponseRange) != expected)
+                throw new InvalidDataException($"Wrong departure for {name} at {distance} tiles");
+            Debug.Log($"BELL_DEPARTURE {name} distance={distance}");
+            checkpoint(name);
+            Review();
         }
     }
 

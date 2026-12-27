@@ -43,10 +43,11 @@ def inspect(save, donor, pending, storage=None, *, paused=False, backup=False):
                e["Components"].get("Wildfire.FireBrigadeWorkplace", {}).get("Volunteers")]
     require(allowed == ([donor] if donor else []), "Incorrect district permissions")
     if donor:
-        job, = [e for e in entities if e["Template"] == donor]
+        job, = [e for e in entities if e["Template"] == donor and
+                e["Components"].get("Wildfire.FireBrigadeWorkplace", {}).get("Volunteers")]
         assigned = [e["Template"] for e in entities if e["Components"].get("Worker", {}).get("Workplace") == job["Id"]]
         require(job["Components"].get("PausableBuilding", {}).get("Paused", False) == paused, "Wrong pause state")
-        staffed = donor == "WaterPump.Folktails" and not paused
+        staffed = donor in ("WaterPump.Folktails", "LumberjackFlag.Folktails") and not paused
         require(assigned == (["BeaverAdult"] if staffed else []), "Unexpected brigade staffing")
     if storage:
         check_tanks(entities, station, storage, backup=backup)
@@ -73,6 +74,16 @@ def audit(folder, source):
     rows = re.findall(r"^BELL_REVIEW volunteers=(\w+) review=(.*)$", log, re.M)
     mode = (folder/"bell-review").read_text()
     require(mode in ("consent", "storage", "staff", "water"), "Unknown review mode")
+    distance = mode == "water" and "Wildfire.Burn.DistantCrew" in loc
+    if distance:
+        require(re.findall(r"^BELL_DEPARTURE (\w+) ", log, re.M) == ["distant", "supplied"],
+                "Missing volunteer departure checks")
+        for index, (_, review) in enumerate(rows):
+            require((loc["Wildfire.Burn.DistantCrew"].format(1, 16) in review) == (index == 0),
+                    "Wrong volunteer range warning")
+        require(len(rows) == 4, "Missing distance or water review")
+        flag, far = rows.pop(0)
+        require(flag == "True" and loc["Wildfire.Burn.NoCrew"].format(1) not in far, "Distant worker counted as missing")
     storage = mode == "storage"
     staff = mode == "staff"
     water = mode == "water"
@@ -103,12 +114,16 @@ def audit(folder, source):
               "storage": ("closed", "backup", "full", "queued"),
               "staff": ("empty", "staffed", "paused", "queued"),
               "consent": ("allowed", "withdrawn", "queued")}[mode]
+    if distance:
+        phases = ("distant", *phases)
     final_donor = None
     if storage or staff or water:
         final_donor = "WaterPump.Folktails" if staffing else "Forester.Folktails"
     for name in phases:
         saved = Reading(folder/(name+".timber"))
         donor = "Forester.Folktails" if name in ("empty", "allowed") else final_donor
+        if name == "distant":
+            donor = "LumberjackFlag.Folktails"
         stock = "opening" if water else name if storage else None
         require(inspect(saved, donor, name == "queued", stock, backup=water and name != "dry",
                         paused=staff and name in ("paused", "queued")) == crew, "Keeper changed")

@@ -2,6 +2,7 @@ using Timberborn.Localization;
 using Timberborn.TimeSystem;
 using Timberborn.WorkSystem;
 using Wildfire.Core;
+using Wildfire.Timberborn.FireBell;
 
 namespace Wildfire.Timberborn.Tools;
 
@@ -22,6 +23,8 @@ internal static class BurnWatch
             lines.Add(loc.T("Wildfire.Burn.NoBrigade", plan.SitesWithoutBrigade));
         if (plan.SitesWithoutBrigadeStaff > 0)
             lines.Add(loc.T("Wildfire.Burn.NoCrew", plan.SitesWithoutBrigadeStaff));
+        if (plan.SitesWithDistantCrew > 0)
+            lines.Add(loc.T("Wildfire.Burn.DistantCrew", plan.SitesWithDistantCrew, FireBellStation.ResponseRange));
         if (plan.SitesWithoutBucketStorage > 0)
             lines.Add(loc.T("Wildfire.Burn.NoBucketStorage", plan.SitesWithoutBucketStorage));
         if (plan.SitesWithoutNearbyPickup > 0)
