@@ -33,7 +33,7 @@ internal readonly record struct FanLine(Vector3Int First, Vector3Int Direction, 
     }
 }
 
-// The fan blows horizontally at head height, including over trenches.
+// Both directions start in front of the fan at head height, even over a trench.
 // Use the same obstruction test for the range outline and the simulation.
 public sealed class FanRange : AirflowRange
 {
@@ -67,7 +67,9 @@ public sealed class FanRange : AirflowRange
         var block = GetComponent<BlockObject>();
         if (!block.Positioned) return default;
         var first = block.TransformCoordinates(new Vector3Int(0, 1, 1));
-        var direction = block.TransformCoordinates(new Vector3Int(0, 2, 1)) - first;
+        var direction = GetComponent<SmokeFan>().Updraft
+            ? new Vector3Int(0, 0, 1)
+            : block.TransformCoordinates(new Vector3Int(0, 2, 1)) - first;
         return OpenLine(first, direction);
     }
 
@@ -97,6 +99,7 @@ public sealed class FanRange : AirflowRange
         {
             var p = line.At(i);
             yield return new(p.x, p.y);
+            if (line.Direction.z != 0) yield break;
         }
     }
 

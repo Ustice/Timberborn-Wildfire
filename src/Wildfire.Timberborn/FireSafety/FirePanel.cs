@@ -1,4 +1,5 @@
 using Timberborn.CoreUI;
+using Timberborn.Localization;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -12,6 +13,17 @@ internal static class FirePanel
         panel.AddToClassList("entity-sub-panel");
         panel.AddToClassList("bg-sub-box--green");
         return panel;
+    }
+
+    internal static Toggle AddToggle(VisualElement root, ILoc loc, string key)
+    {
+        var toggle = new Toggle { text = loc.T(key), name = key };
+        toggle.AddToClassList("game-toggle");
+        toggle.AddToClassList("entity-panel__text");
+        toggle.AddToClassList("entity-panel__toggle");
+        if (toggle.Q<Label>() is { } caption) caption.style.whiteSpace = WhiteSpace.Normal;
+        root.Add(toggle);
+        return toggle;
     }
 
     public static Label Text(string? name = null)

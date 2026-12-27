@@ -2,6 +2,8 @@ using Bindito.Core;
 using Timberborn.BaseComponentSystem;
 using Timberborn.BlueprintSystem;
 using Timberborn.BlockSystem;
+using Timberborn.DuplicationSystem;
+using Timberborn.EntityPanelSystem;
 using Timberborn.EntitySystem;
 using Timberborn.MechanicalSystem;
 using Timberborn.Persistence;
@@ -23,7 +25,22 @@ public sealed class FanConfigurator : Configurator
         Bind<FanRange>().AsTransient();
         Bind<FanOutletMarker>().AsTransient();
         Bind<FanRotor>().AsTransient();
+        Bind<FanFragment>().AsSingleton();
+        MultiBind<EntityPanelModule>().ToProvider<Panel>().AsSingleton();
         MultiBind<TemplateModule>().ToProvider<Module>().AsSingleton();
+    }
+
+    private sealed class Panel : IProvider<EntityPanelModule>
+    {
+        private readonly FanFragment _fragment;
+        public Panel(FanFragment fragment) => _fragment = fragment;
+
+        public EntityPanelModule Get()
+        {
+            EntityPanelModule.Builder builder = new();
+            builder.AddMiddleFragment(_fragment, 0);
+            return builder.Build();
+        }
     }
 
     private sealed class Module : IProvider<TemplateModule>
@@ -40,16 +57,18 @@ public sealed class FanConfigurator : Configurator
     }
 }
 
-public sealed class SmokeFan : BaseComponent, IAwakableComponent, IFinishedStateListener, IPersistentEntity
+public sealed class SmokeFan : BaseComponent, IAwakableComponent, IFinishedStateListener, IPersistentEntity, IDuplicable<SmokeFan>
 {
     private static readonly ComponentKey Key = new("Wildfire.SmokeFan");
     private static readonly PropertyKey<int> Credit = new("Fraction");
+    private static readonly PropertyKey<bool> UpdraftKey = new("Updraft");
     private readonly TimberbornFireRuntime _runtime;
     private MechanicalNode _node = null!;
     private bool _finished;
 
     public SmokeFan(TimberbornFireRuntime runtime) => _runtime = runtime;
 
+    public bool Updraft { get; internal set; }
     public FanDraft Draft { get; private set; }
     internal FanRange Range { get; private set; } = null!;
 
@@ -77,10 +96,20 @@ public sealed class SmokeFan : BaseComponent, IAwakableComponent, IFinishedState
 
     internal void Commit(FanDraft draft) => Draft = draft;
 
-    public void Save(IEntitySaver saver) => saver.GetComponent(Key).Set(Credit, Draft.Remainder);
+    // Copy the player's choice. Motor credit stays with the physical machine.
+    public void DuplicateFrom(SmokeFan source) => Updraft = source.Updraft;
+
+    public void Save(IEntitySaver saver)
+    {
+        var data = saver.GetComponent(Key);
+        data.Set(Credit, Draft.Remainder);
+        data.Set(UpdraftKey, Updraft);
+    }
 
     public void Load(IEntityLoader loader)
     {
-        if (loader.TryGetComponent(Key, out var data) && data.Has(Credit)) Draft = new(data.Get(Credit));
+        if (!loader.TryGetComponent(Key, out var data)) return;
+        if (data.Has(Credit)) Draft = new(data.Get(Credit));
+        Updraft = data.Has(UpdraftKey) && data.Get(UpdraftKey);
     }
 }

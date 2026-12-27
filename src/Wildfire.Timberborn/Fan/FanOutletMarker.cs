@@ -59,12 +59,18 @@ public sealed class FanOutletMarker : BaseComponent, IAwakableComponent, IUpdata
         if (Time.unscaledTime >= _refreshAt)
         {
             _refreshAt = Time.unscaledTime + .25f;
-            Outlet = _range.CurrentLine().Outlet;
+            var line = _range.CurrentLine();
+            Outlet = line.Outlet;
             if (!_block.IsPreview) _range.UpdateSelection(_block.IsFinished && !Outlet.HasValue);
             if (Outlet is { } p)
             {
                 var center = CoordinateSystem.GridToWorld(new Vector3(p.x + .5f, p.y + .5f, p.z + .05f));
                 var rotation = Quaternion.AngleAxis(90f + _block.Orientation.ToAngle(), Vector3.up);
+                if (line.Direction.z != 0)
+                {
+                    center.y += .45f;
+                    rotation *= Quaternion.AngleAxis(-90f, Vector3.forward);
+                }
                 _pose = Matrix4x4.TRS(center, rotation, Vector3.one);
             }
         }

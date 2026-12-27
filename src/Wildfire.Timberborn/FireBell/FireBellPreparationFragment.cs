@@ -70,10 +70,10 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         _root.Add(_showVolunteer);
         _locator = new(_loc, _field, _camera);
         _root.Add(_locator.Button);
-        _volunteers = AddToggle("Wildfire.FireBell.Volunteers");
+        _volunteers = FirePanel.AddToggle(_root, _loc, "Wildfire.FireBell.Volunteers");
         _volunteers.RegisterValueChangedCallback(change => _donor?.SetVolunteers(change.newValue));
         _bank.Attach(_root, _tips);
-        _tankBackup = AddToggle("Wildfire.FireBell.AllowTank");
+        _tankBackup = FirePanel.AddToggle(_root, _loc, "Wildfire.FireBell.AllowTank");
         _tips.Register(_tankBackup, () => _loc.T("Wildfire.FireBell.TankHelp"));
         _tankBackup.RegisterValueChangedCallback(change =>
         {
@@ -99,17 +99,6 @@ public sealed class FireBellPreparationFragment : IEntityPanelFragment, ILateUpd
         var position = model && model.Model ? model.CameraTargetPosition : entity.GameObject.transform.position;
         _selection.Select(entity);
         _camera.Focus(position);
-    }
-
-    private Toggle AddToggle(string key)
-    {
-        var toggle = new Toggle { text = _loc.T(key), name = key };
-        toggle.AddToClassList("game-toggle");
-        toggle.AddToClassList("entity-panel__text");
-        toggle.AddToClassList("entity-panel__toggle");
-        if (toggle.Q<Label>() is { } caption) caption.style.whiteSpace = WhiteSpace.Normal;
-        _root.Add(toggle);
-        return toggle;
     }
 
     public void ShowFragment(BaseComponent entity)
