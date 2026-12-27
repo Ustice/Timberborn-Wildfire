@@ -7,7 +7,7 @@ public sealed partial class FireSimStepCoordinator
     private ColdEdit? PlanColdEdit(IFireSimStepBackend backend, FireSimChangeQueue.Batch queued,
         FireSimMaterialHandoffBatch? handoff)
     {
-        if (backend is not IFireSimColdEditBackend writer || _restPlan is not { } prior ||
+        if (HasExhaust || backend is not IFireSimColdEditBackend writer || _restPlan is not { } prior ||
             !ReferenceEquals(prior.Backend, writer) || queued.Changes.Length != _changes.Count) return null;
         if (handoff is not null && !FireSimRest.PreservesAsh(prior.Snapshot, handoff)) return null;
         var expected = queued.Changes.Length == 0 ? Array.Empty<CellDelta>() :

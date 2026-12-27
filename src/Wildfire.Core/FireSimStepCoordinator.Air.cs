@@ -8,10 +8,21 @@ public sealed partial class FireSimStepCoordinator
     private MistOffers? _mist;
     private FanOffers? _fans;
 
+    private List<FireSimChange>? _exhaust;
+    public bool HasExhaust => _exhaust is { Count: > 0 };
+
+    public void OfferExhaust(int index, ushort cell, WildfireTransportFieldState air)
+    {
+        if (_isTicking || _stateUncertain) throw new InvalidOperationException("Exhaust requires a settled field.");
+        if ((uint)index >= _cellCount) throw new ArgumentOutOfRangeException(nameof(index));
+        if (Exhaust.Emit(index, cell, air) is { } pulse) (_exhaust ??= new()).Add(pulse);
+    }
+
     public void ClearAirOffers()
     {
         _mist?.Clear();
         _fans?.Clear();
+        _exhaust?.Clear();
     }
 
     public void OfferFan(FanDraft current, int power, ReadOnlySpan<FanCell> line, Action<FanDraft> commit)
@@ -44,7 +55,7 @@ public sealed partial class FireSimStepCoordinator
 
     private AirReceipts? PrepareAir(ref FireSimChange[] changes, bool editable)
     {
-        if (_mist is not { Pending: true } && _fans is not { Pending: true }) return null;
+        if (_mist is not { Pending: true } && _fans is not { Pending: true } && !HasExhaust) return null;
         var step = _airStep ??= new();
         try
         {
@@ -54,6 +65,17 @@ public sealed partial class FireSimStepCoordinator
             // edits just as they would at a pending material handoff.
             if (_mist is { Pending: true }) _mist.Stage(step, receipts, CurrentTick, editable);
             if (editable && _fans is { Pending: true }) _fans.Stage(step, receipts, CurrentTick);
+            if (editable && _exhaust is { Count: > 0 })
+            {
+                // A fan may have emptied the outlet. Never overwrite a transfer
+                // using the pressure observed before this step.
+                foreach (var edit in step.Edits) step.Used.Add(edit.CellIndex);
+                foreach (var pulse in _exhaust)
+                {
+                    if (step.Edits.Count >= step.Space) break;
+                    if (step.Used.Add(pulse.CellIndex)) step.Edits.Add(pulse);
+                }
+            }
             changes = step.PrependTo(changes, _cellCount);
             return receipts;
         }

@@ -140,7 +140,10 @@ public sealed partial class TimberbornFireRuntime
         var simulator = session.Simulator;
         var steps = simulator.AirSteps;
         steps.ClearAirOffers();
-        if (!SmokeControls.HasDevices || !FireResponseEnabled) return;
+        if (!FireResponseEnabled) return;
+        if (SmokeControls.Chimneys.Count > 0 && CurrentGrid() is { } area)
+            SmokeControls.PrepareExhaust(simulator, area);
+        if (!SmokeControls.HasDevices) return;
 
         // A stationary publication proves both zero heat and zero smoke.
         // Skip the district stock survey and all range queries, but let
@@ -160,6 +163,7 @@ public sealed partial class TimberbornFireRuntime
         session.StartStageTrace();
         var result = session.AdvanceRuntimeNativeWorld(_resources, dependencies.Capture.ReadLifecycleDuringScope,
             workedSoil: _ashFieldService.WorkedSoil);
+        SmokeControls.FinishExhaust(result is not null);
         session.MarkStage("dispatch");
         long advanced = StepClock.Now;
         try

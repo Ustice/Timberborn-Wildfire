@@ -3,6 +3,7 @@ using Wildfire.Timberborn.Ash;
 using Wildfire.Timberborn.Fan;
 using Wildfire.Timberborn.FireSafety;
 using Wildfire.Timberborn.Mist;
+using Wildfire.Timberborn.Ignition;
 using Wildfire.Timberborn.Resources;
 
 namespace Wildfire.Timberborn.Runtime;
@@ -25,7 +26,31 @@ internal sealed class SmokeControls
 
     internal AirResponseOrder<MistTower> Towers { get; } = new();
     internal AirResponseOrder<SmokeFan> Fans { get; } = new();
+    internal AirResponseOrder<WorkshopExhaust> Chimneys { get; } = new();
     internal bool HasDevices => Towers.Count != 0 || Fans.Count != 0;
+
+    private readonly List<WorkshopExhaust> _venting = new();
+
+    internal void PrepareExhaust(TimberbornComputeFireSimulator simulator, FireGrid grid)
+    {
+        var steps = simulator.AirSteps;
+        for (int i = 0; i < Chimneys.Count; i++)
+        {
+            var chimney = Chimneys.At(i);
+            if (!chimney.Ready) continue;
+            _venting.Add(chimney);
+            if (chimney.Outlet(grid) is not int index) continue;
+            if (steps.TryBorrowSettledField(simulator, steps.CurrentTick, out var cells, out var transport))
+                steps.OfferExhaust(index, cells[index], WildfireTransportFieldState.Unpack(transport[index]));
+        }
+    }
+
+    internal void FinishExhaust(bool advanced)
+    {
+        if (advanced)
+            foreach (var chimney in _venting) chimney.Complete();
+        _venting.Clear();
+    }
 
     internal void Prepare(FireSimStepCoordinator steps, FireGrid grid)
     {

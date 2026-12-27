@@ -42,7 +42,7 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
 
     private RestPrediction? PredictRestForComparison()
     {
-        if (_step.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory ||
+        if (_step.HasExhaust || _step.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory ||
             _step.PendingChangeCount > _externalChanges.count) return null;
         var captured = _step.CaptureForPlanning(this, _restProof);
         var before = captured with { PendingChanges = Array.Empty<FireSimChange>() };
