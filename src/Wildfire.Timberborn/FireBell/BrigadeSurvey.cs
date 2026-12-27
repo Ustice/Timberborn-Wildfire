@@ -7,16 +7,14 @@ internal enum ShoreOffer { Offered, NoStorage, NoShore, Blocked }
 internal struct BrigadeSurvey<TVolunteer> where TVolunteer : struct
 {
     private readonly bool _considerTanks;
-    private bool _distant, _nearby;
+    private bool _distant, _nearby, _missedApproach;
+    private BellStandby? _tripFailure;
     private int _blocked, _chosen;
 
-    internal BrigadeSurvey(bool considerTanks) : this()
-    {
-        _considerTanks = considerTanks;
-        Standby = BellStandby.NoVolunteer;
-    }
+    internal BrigadeSurvey(bool considerTanks) : this() => _considerTanks = considerTanks;
 
-    internal BellStandby Standby { get; private set; }
+    internal BellStandby Standby => _tripFailure ??
+        (_missedApproach ? BellStandby.NoApproach : BellStandby.NoVolunteer);
     internal bool OnlyDistant => _distant && !_nearby;
     internal TVolunteer? Detour { get; private set; }
     internal int NextTurn => _chosen + 1 < _blocked ? _chosen + 1 : 0;
@@ -27,7 +25,7 @@ internal struct BrigadeSurvey<TVolunteer> where TVolunteer : struct
     internal void MissedApproach()
     {
         _nearby = true;
-        if (Standby == BellStandby.NoVolunteer) Standby = BellStandby.NoApproach;
+        _missedApproach = true;
     }
 
     internal void ConsiderDetour(TVolunteer worker, int turn)
@@ -45,16 +43,17 @@ internal struct BrigadeSurvey<TVolunteer> where TVolunteer : struct
         _nearby = true;
         if (result == ShoreOffer.Offered) return true;
 
-        // A worker without return space learned nothing about the shore.
-        Standby = result switch
+        if (_considerTanks) (BackupCandidates ??= new()).Add(worker);
+
+        // A blocked trip has a hazard the player can locate. Keep that
+        // warning through other workers' storage and water shortages.
+        _tripFailure = (_tripFailure, result) switch
         {
-            ShoreOffer.NoStorage when Standby == BellStandby.NoShore => Standby,
-            ShoreOffer.NoStorage => BellStandby.NoStorage,
-            ShoreOffer.NoShore => BellStandby.NoShore,
-            ShoreOffer.Blocked => BellStandby.NoApproach,
+            (BellStandby.NoApproach, _) or (_, ShoreOffer.Blocked) => BellStandby.NoApproach,
+            (BellStandby.NoShore, _) or (_, ShoreOffer.NoShore) => BellStandby.NoShore,
+            (_, ShoreOffer.NoStorage) => BellStandby.NoStorage,
             _ => throw new ArgumentOutOfRangeException(nameof(result))
         };
-        if (_considerTanks) (BackupCandidates ??= new()).Add(worker);
         return false;
     }
 }

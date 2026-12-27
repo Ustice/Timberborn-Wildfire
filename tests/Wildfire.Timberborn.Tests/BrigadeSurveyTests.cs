@@ -56,6 +56,21 @@ public sealed class BrigadeSurveyTests
     }
 
     [Fact]
+    public void ABlockedRouteStaysVisibleRegardlessOfWorkplaceOrder()
+    {
+        var failures = new[] { ShoreOffer.NoStorage, ShoreOffer.NoShore, ShoreOffer.Blocked };
+        for (int start = 0; start < failures.Length; start++)
+        {
+            var survey = new BrigadeSurvey<int>(considerTanks: true);
+            for (int i = 0; i < failures.Length; i++)
+                Assert.False(survey.RecordShore(i, failures[(start + i) % failures.Length]));
+            Assert.Equal(BellStandby.NoApproach, survey.Standby);
+            Assert.Equal([0, 1, 2], survey.BackupCandidates);
+            Assert.True(survey.RecordShore(3, ShoreOffer.Offered));
+        }
+    }
+
+    [Fact]
     public void AShorterShiftRestartsTheDetourAtTheFirstBlockedWorker()
     {
         int turn = 0;

@@ -4,7 +4,7 @@ public sealed partial class FireBellMobilization
 {
     // Only after this bell's entire volunteer search found no shore trip.
     // Permit one backup runner, never a second wave while that crew is out.
-    private BellStandby TryOfferBackup(FireBellStation bell, List<Volunteer> waiting)
+    private bool TryOfferBackup(FireBellStation bell, List<Volunteer> waiting)
     {
         var pending = _pending.TankDraws();
         foreach (var volunteer in waiting)
@@ -16,10 +16,10 @@ public sealed partial class FireBellMobilization
             {
                 var pickup = new TankPickup(candidate.Input, candidate.Pickup);
                 OfferTrip(bell, volunteer, pickup, candidate.Approach, candidate.Input);
-                return BellStandby.NoVolunteer;
+                return true;
             }
             bell.Obstruction ??= routes.Obstruction;
         }
-        return bell.Obstruction is null ? BellStandby.NoBackup : BellStandby.NoApproach;
+        return false;
     }
 }

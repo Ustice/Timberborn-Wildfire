@@ -159,6 +159,11 @@ internal sealed partial class BucketWalkBench
             Require(BackupTanks.Survey(bell)?.Available == 0, "Heat-closed tank counted as available");
             Require(actor.FindReturnInventory(actor.ResponseOrigin, bell) == null &&
                 !BrigadeStorage.HasStorageForTrip(bell), "Closed tank still counted for bucket storage");
+            Set(crews, "_nextRefresh", 0f);
+            crews.UpdateSingleton();
+            var blocked = crews.Observe(bell);
+            Require(blocked is { Pending: 0, Standby: BellStandby.NoStorage } && !actor.HasReservations,
+                $"Tank backup hid the missing return route: {blocked}");
             closure.SetBlocked(false);
             tank.ReserveStock(WardenEquipment.Bucket);
             Require(BackupTanks.Survey(bell)?.Available == 0, "Reserved drinking water counted twice");

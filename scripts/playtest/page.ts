@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.291", "Select a Fire Bell during a fire. If volunteers have nowhere to return unused water, the bell now explains that even with tank backup enabled. You can still locate a blocked route when another volunteer can’t find water."],
   ["0.1.0.290", "When a hauler takes the last space in a tank, a volunteer or former Warden can stop the trip early and look for another store. Select a former Warden to see whether the water is waiting for storage or on its way back."],
   ["0.1.0.289", "Wardens now check the station entrance again before picking up or returning water. If thick smoke reaches the door, watch where the Warden retreats. On a large map, check for stutters as smoke spreads from a working Smelter."],
   ["0.1.0.288", "Pausing a full station after a Warden returns no longer strands unused water in the pack. Try a planned burn on dry thorns away from the settlement and check which way the smoke travels. Select a nearby tree to see which crew manages it."],

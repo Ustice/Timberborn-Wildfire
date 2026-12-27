@@ -33,7 +33,13 @@ public sealed partial class FireBellMobilization
         }
 
         // Even one fresh shore call at another workplace rules out a tank.
-        if (survey.BackupCandidates is { } waiting && Idle()) return TryOfferBackup(bell, waiting);
+        if (survey.BackupCandidates is { } waiting && Idle())
+        {
+            if (TryOfferBackup(bell, waiting)) return BellStandby.NoVolunteer;
+            if (bell.Obstruction is not null) return BellStandby.NoApproach;
+            // Without a place to return a bucket, nobody even checked the shore.
+            return survey.Standby == BellStandby.NoStorage ? BellStandby.NoStorage : BellStandby.NoBackup;
+        }
 
         // While a runner is out the shore survey says nothing about tank availability.
         return active > 0 && bell.AllowTankWater ? BellStandby.Rechecking : survey.Standby;
