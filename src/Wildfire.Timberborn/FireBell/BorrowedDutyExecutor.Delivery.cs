@@ -1,6 +1,3 @@
-using Timberborn.Persistence;
-using Timberborn.InventorySystem;
-using Timberborn.WorldPersistence;
 using UnityEngine;
 using Wildfire.Timberborn.FireSafety;
 
@@ -13,17 +10,6 @@ internal sealed record SavedWaterTrip(FireBellStation Bell, int Cell, Vector3 Ap
 
 public sealed partial class BorrowedDutyExecutor
 {
-    private static readonly PropertyKey<FireBellStation> BellKey = new("Bell");
-    private static readonly PropertyKey<int> FireKey = new("FireCell");
-    private static readonly PropertyKey<Vector3> ApproachKey = new("Approach");
-    private static readonly PropertyKey<bool> ReroutedKey = new("Rerouted");
-    private static readonly PropertyKey<Vector3> FirstBendKey = new("FirstBend");
-    private static readonly PropertyKey<Vector3> SecondBendKey = new("SecondBend");
-    private static readonly PropertyKey<TimberbornNaturalWaterSource> IntakeKey = new("Intake");
-    private static readonly PropertyKey<Vector3> ShoreKey = new("Shore");
-    private static readonly PropertyKey<Inventory> TankKey = new("BackupTank");
-    private static readonly PropertyKey<Vector3> TankAccessKey = new("TankAccess");
-    private static readonly PropertyKey<FireBellStation> ReturningBellKey = new("ReturningBell");
     private SavedWaterTrip? _deliveryOnLoad;
     private FireBellStation? _returningBell;
 
@@ -34,75 +20,6 @@ public sealed partial class BorrowedDutyExecutor
     internal BucketPickup? PendingPickup => _progress.BeforePickup ? _waterTrip?.Pickup ?? _deliveryOnLoad?.Pickup : null;
 
     private bool ActiveDelivery => OnWaterTrip && !CancellationRequested && BorrowedDutyProgress.IsDeliveryPhase(Phase);
-
-    private void SaveDelivery(IObjectSaver state)
-    {
-        // An empty walk home still occupies a crew slot. Store just its
-        // bell, never a spent target, pickup or recovery destination.
-        if (WalkingHome && (_waterTrip?.Bell ?? _returningBell) is { } station && station)
-            state.Set(ReturningBellKey, station, _references.Of<FireBellStation>());
-        if (!ActiveDelivery) return;
-        var plan = _deliveryOnLoad; // A second save can happen before the first owned tick.
-        if (_waterTrip is { Bell: { } bell } trip)
-            plan = new(bell, trip.FireCell, trip.Approach, trip.Rerouted, PendingPickup) { Bypass = trip.Bypass };
-        if (plan is null || !plan.Bell) return;
-        if (_progress.BeforePickup)
-        {
-            if (plan.Pickup is TankPickup tank && tank.Tank)
-            {
-                state.Set(TankKey, tank.Tank, _references.Of<Inventory>());
-                state.Set(TankAccessKey, tank.Point);
-            }
-            else if (plan.Pickup is ShorePickup intake && intake.Source)
-            {
-                state.Set(IntakeKey, intake.Source, _references.Of<TimberbornNaturalWaterSource>());
-                state.Set(ShoreKey, intake.Point);
-            }
-            else return;
-        }
-        state.Set(BellKey, plan.Bell, _references.Of<FireBellStation>());
-        state.Set(FireKey, plan.Cell);
-        state.Set(ApproachKey, plan.Approach);
-        state.Set(ReroutedKey, plan.Rerouted);
-        if (plan.Bypass is not { } bend) return;
-        state.Set(FirstBendKey, bend.First);
-        if (bend.Second is { } second) state.Set(SecondBendKey, second);
-    }
-
-    private void LoadDelivery(IObjectLoader state)
-    {
-        _deliveryOnLoad = null;
-        _returningBell = null;
-        if (WalkingHome && state.Has(ReturningBellKey))
-            state.GetObsoletable(ReturningBellKey, _references.Of<FireBellStation>(), out _returningBell);
-        if (!ActiveDelivery || !state.Has(BellKey)) return;
-        state.GetObsoletable(BellKey, _references.Of<FireBellStation>(), out var bell);
-        if (bell is null) return;
-        BucketPickup? pickup = null;
-        if (_progress.BeforePickup)
-        {
-            if (state.Has(TankKey) == state.Has(IntakeKey)) return;
-            if (state.Has(TankKey))
-            {
-                state.GetObsoletable(TankKey, _references.Of<Inventory>(), out var tank);
-                if (tank is null || !state.Has(TankAccessKey)) return;
-                pickup = new TankPickup(tank, state.Get(TankAccessKey));
-            }
-            else
-            {
-                state.GetObsoletable(IntakeKey, _references.Of<TimberbornNaturalWaterSource>(), out var source);
-                if (source is null) return;
-                pickup = new ShorePickup(source, state.Get(ShoreKey));
-            }
-        }
-        var plan = new SavedWaterTrip(bell, state.Get(FireKey), state.Get(ApproachKey), state.Get(ReroutedKey), pickup);
-        if (Phase == BorrowedDutyPhase.ApproachingFire && plan.Rerouted && state.Has(FirstBendKey))
-        {
-            Vector3? second = state.Has(SecondBendKey) ? state.Get(SecondBendKey) : null;
-            plan = plan with { Bypass = new DeliveryDetour(state.Get(FirstBendKey), second) };
-        }
-        _deliveryOnLoad = plan;
-    }
 
     // The bell can offer vacant slots before all three native executors
     // receive their first tick. Count the saved trip without moving the worker
