@@ -8,8 +8,7 @@ from cooling import check_elapsed, decode, projection
 from district_weather import first_differences, read_wind
 from factory import read_world
 from warehouse import check_restart
-from warehouse_bell import building_damage
-from warehouse_gate import samples
+from warehouse_gate import check_recovery, samples
 
 
 def circuit(world):
@@ -70,7 +69,8 @@ def audit(folder, source):
     check_signal(rows, samples((parent/"game.log").read_text()), opening.tick)
     differences = first_differences({t: cells for t, cells in uninterrupted.items() if t > opening.tick}, fields)
     print("Restart at", opening.tick, "first difference after restart", differences)
-    require(not differences and not fields[end.tick] and not building_damage(final), "Different suppression after restart")
+    require(not differences, "Different suppression after restart")
+    check_recovery(fields, opening.cells, final)
 
 
 if __name__ == "__main__":

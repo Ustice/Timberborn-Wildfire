@@ -1446,6 +1446,11 @@ stock or capacity reservations against the paused save. A reservation
 doesn’t add another unit to the inventory. Compare the remaining fire
 steps against the uninterrupted run.
 
+On day 452 the Bakery at (50, 44, 5) can leave one clean ash unit on
+its roof even without the warehouse fire. Check the roof against the
+opening fuel, the falling ash and the Bakery’s saved work. A successful
+release must leave the warehouse clear and the district undamaged at dawn.
+
 ### Following the same warehouse district through recovery
 
 With a pinned player package, run `bun scripts/qa/season/warehouse.ts PARENT`

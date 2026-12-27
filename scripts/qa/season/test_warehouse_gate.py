@@ -1,7 +1,55 @@
 from unittest import TestCase
 
 from gate_restart import check_signal
-from warehouse_gate import check_command, check_flow
+from warehouse_gate import BAKERY_ROOF, check_command, check_flow, check_recovery, sensor_settings
+
+
+class SensorTest(TestCase):
+    def test_old_and_current_exposed_sensors(self):
+        legacy = dict(Threshold=6, Mode="GreaterOrEqual", Scope="Exposed", Reading=0, Exposed=0)
+        self.assertEqual(sensor_settings({}, [0], [0], False), legacy)
+        self.assertEqual(sensor_settings({}, [0], [0], True), dict(legacy, OtherThreshold=1, Flame=0))
+
+    def test_active_fuel_and_buried_heat_use_different_samples(self):
+        field = {0: (0x8082, 0), 1: (0xe0f0, 0)}
+        self.assertEqual(sensor_settings(field, [0, 1], [0], True),
+                         dict(Threshold=6, Mode="GreaterOrEqual", Scope="Exposed",
+                              Reading=15, Exposed=8, Flame=4, OtherThreshold=1))
+
+
+class WarehouseRecoveryTests(TestCase):
+    def setUp(self):
+        self.components = {"BlockObject": {"Coordinates": dict(X=50, Y=44, Z=5)},
+                           "Wildfire.WorkshopExhaust": {"Work": .6}}
+        self.final = {"Singletons": {"WildfireRuntime": {"Snapshot": ""}},
+                      "Entities": [{"Template": "Bakery.Folktails", "Components": self.components}]}
+        self.opening = {BAKERY_ROOF: 0x1307}
+        self.fields = {40: {BAKERY_ROOF: (0x1307, 0x8200)}, 250: {BAKERY_ROOF: (0x1307, 0x200)}}
+
+    def test_quiet_legacy_dawn_and_working_bakery(self):
+        check_recovery({250: {}}, self.opening, self.final)
+        check_recovery(self.fields, self.opening, self.final)
+
+    def test_other_ash_or_activity_is_not_bakery_fallout(self):
+        for cell, air in [(0x1307, 0x1200), (0x1307, 0x400), (0x1307, 0x208), (0x1317, 0x200)]:
+            self.fields[250][BAKERY_ROOF] = (cell, air)
+            with self.subTest(cell=cell, air=air), self.assertRaisesRegex(ValueError, "dawn"):
+                check_recovery(self.fields, self.opening, self.final)
+
+    def test_ash_elsewhere_fails_even_with_the_expected_roof(self):
+        self.fields[250][123] = (0, 0x200)
+        with self.assertRaisesRegex(ValueError, "dawn"):
+            check_recovery(self.fields, self.opening, self.final)
+
+    def test_cannot_explain_roof_ash_without_a_source(self):
+        del self.fields[40]
+        with self.assertRaisesRegex(ValueError, "bakery"):
+            check_recovery(self.fields, self.opening, self.final)
+
+    def test_roof_deposit_needs_a_working_bakery(self):
+        del self.components["Wildfire.WorkshopExhaust"]
+        with self.assertRaisesRegex(ValueError, "bakery"):
+            check_recovery(self.fields, self.opening, self.final)
 
 
 class GateTest(TestCase):

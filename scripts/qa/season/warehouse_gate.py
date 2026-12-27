@@ -9,12 +9,49 @@ from warehouse_bell import building_damage
 MANUAL = {f"paper-open-{step}": step for step in (9, 12, 15)}
 GATE_MODES = ("paper-closed", "paper-gate", "paper-sill", "paper-flow", "paper-trickle", "paper-unit", "paper-double", *MANUAL)
 
+# A replay without the warehouse spark still deposits one clean unit on
+# the bakery roof. Its chimney is on the opposite side of this settlement.
+BAKERY_ROOF = 51 + 128 * (46 + 128 * 8)
+CLEAN_ASH = 1 << 9
+ASH_SOURCE = 1 << 15
+
+
+def check_recovery(fields, opening_cells, final):
+    require(not building_damage(final), "Connected warehouse district still damaged at dawn")
+    last = fields[max(fields)]
+    if not last:
+        return
+
+    roof = opening_cells[BAKERY_ROOF]
+    require(last == {BAKERY_ROOF: (roof, CLEAN_ASH)}, "Unexpected heat, smoke, fire or ash at dawn")
+    worked = any(e["Template"] == "Bakery.Folktails"
+                 and e["Components"]["BlockObject"]["Coordinates"] == dict(X=50, Y=44, Z=5)
+                 and e["Components"].get("Wildfire.WorkshopExhaust", {}).get("Work", 0) > 0
+                 for e in final["Entities"])
+    deposits = [row[BAKERY_ROOF] for row in fields.values() if BAKERY_ROOF in row]
+    falling = (roof, ASH_SOURCE | CLEAN_ASH)
+    settled = (roof, CLEAN_ASH)
+    require(worked and not roof & 0xe0f0 and deposits[0] == falling
+            and all(row in (falling, settled) for row in deposits), "Unexplained bakery roof ash")
+
 
 def layout(entities):
     return {e["Id"]: (e["Template"], e["Components"].get("BlockObject")) for e in entities}
 
 
-def check_setup(opening, setup, mode):
+def sensor_settings(cells, box, exposed, flame_enabled):
+    # Heat includes buried cells only in the all-ground cache. Flame samples
+    # the entire box but requires remaining fuel in the burning cell.
+    packed = [cells.get(i, (0,))[0] for i in box]
+    settings = dict(Threshold=6, Mode="GreaterOrEqual", Scope="Exposed",
+                    Reading=max(c >> 4 & 15 for c in packed),
+                    Exposed=max(cells.get(i, (0,))[0] >> 4 & 15 for i in exposed))
+    if flame_enabled:
+        settings.update(OtherThreshold=1, Flame=max((c >> 13 for c in packed if c & 15), default=0))
+    return settings
+
+
+def check_setup(opening, setup, mode, flame_enabled):
     before, after = layout(opening["Entities"]), layout(setup["Entities"])
     require(before.items() <= after.items(), "Existing path or building moved")
     require(any(t == "Path" and b["Coordinates"] == dict(X=92, Y=74, Z=5) for t, b in before.values()),
@@ -30,9 +67,6 @@ def check_setup(opening, setup, mode):
     }, "Wrong reservoir or sensor position")
     sensor = sites[90, 75, 5]
     config = sensor["Components"]
-    require(config["Wildfire.HeatSensor"] == dict(Threshold=6, Mode="GreaterOrEqual", Scope="Exposed",
-                                                 Reading=0, Exposed=0) and config["Automator"]["State"] == "Off",
-            "Unexpected initial heat sensor")
     gate = sites[92, 75, 5]["Components"]
     source = None if mode == "paper-closed" or mode in MANUAL else sensor["Id"]
     require(gate.get("Automatable", {}).get("Input") == source and gate["Floodgate"]["Height"] == 1
@@ -41,7 +75,10 @@ def check_setup(opening, setup, mode):
     require(opening["Singletons"]["TerrainMap"] == setup["Singletons"]["TerrainMap"], "Terrain changed")
     terrain = setup["Singletons"]["TerrainMap"]["Voxels"]["Array"].split()
     box = [x + 128*(y + 128*z) for z in range(3, 8) for y in range(73, 78) for x in range(88, 93)]
-    return [i for i in box if terrain[i] == "0"]
+    exposed = [i for i in box if terrain[i] == "0"]
+    require(config["Wildfire.HeatSensor"] == sensor_settings({}, box, exposed, flame_enabled)
+            and config["Automator"]["State"] == "Off", "Unexpected initial heat sensor")
+    return box, exposed
 
 
 def check_command(log, mode):
@@ -104,7 +141,11 @@ def audit_gate(folder, log, mode, start, opening, fields, final):
     setup = Reading(folder / "equipped.timber", 128)
     require((setup.time, setup.tick, setup.phase, setup.seed) == (start.time, start.tick, start.phase, start.seed)
             and not projection(setup), "Reservoir setup advanced time or started a fire")
-    exposed = check_setup(opening, read_world(setup.path), mode)
+    # Use the pinned package, not the save under test, to distinguish old
+    # heat-only replays from a new sensor losing its flame settings.
+    locale = (folder / "probe/Localizations/enUS.csv").read_text()
+    flame_enabled = any(line.startswith("Wildfire.HeatSensor.Flame,") for line in locale.splitlines())
+    box, exposed = check_setup(opening, read_world(setup.path), mode, flame_enabled)
     peaks = [0] + [max(cells.get(i, (0,))[0] >> 4 & 15 for i in exposed) for cells in fields.values()]
     rows = samples(log)
     check_command(log, mode)
@@ -112,11 +153,17 @@ def audit_gate(folder, log, mode, start, opening, fields, final):
     print("First alarm", alarm, "first water", arrival, "peak warehouse depth", max(float(r["paper"]) for r in rows))
     print("Warehouse wet observations", sum(r["wet"] == "True" for r in rows),
           "reservoir after first pulse", next((r["pond"] for r in rows[alarm:] if r["signal"] == "Off"), None))
-    damage = building_damage(final)
-    print("Damaged structures and stockpiles at dawn", len(damage))
+    print("Damaged structures and stockpiles at dawn", len(building_damage(final)))
     if mode not in MANUAL and mode not in ("paper-closed", "paper-trickle", "paper-unit"):
-        require(not fields[max(fields)] and not damage, "Connected warehouse did not recover by dawn")
+        check_recovery(fields, start.cells, final)
     if mode == "paper-flow":
         flowing = Reading(folder / "flowing.timber", 128)
         require(arrival["outlet"] <= flowing.tick < arrival["paper"] and projection(flowing) == fields[flowing.tick],
                 "Expected a checkpoint between the release and the first wet fire step")
+        sensor, = [e["Components"]["Wildfire.HeatSensor"] for e in read_world(flowing.path)["Entities"]
+                   if e["Template"] == "Wildfire.HeatSensor.Folktails"]
+        # Automation may still show the previous commit. All three readings
+        # must come from the same field, even when only heat drives the gate.
+        require(any(sensor == sensor_settings(fields[t], box, exposed, flame_enabled)
+                    for t in (flowing.tick - 1, flowing.tick)),
+                "Saved heat sensor disagrees with the field during release")
