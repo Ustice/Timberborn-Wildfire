@@ -79,7 +79,7 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
     private bool           _faded;
     private float          _appliedVisualIntensity = -1f;
     private TimberbornCloudComposite? _cloudComposite;
-    private readonly FireVisualActivity _activity = new(FireEffectTuning.SlowestDecay);
+    private readonly FireVisualActivity _activity = new();
     private bool _suspended;
     private StumpFlameAnchors? _stumps;
     private TimberbornRuntimeBurnedTextureDeriver? _burnedTextures;
@@ -196,9 +196,9 @@ public sealed class TimberbornGpuIndirectFireRenderer : IDisposable
         }
 
         Scorch?.Advance();
-        float elapsed = Time.deltaTime;
-        if (!_activity.ShouldRender(_simulator.VisualFieldSurfaceState.LastUpdatedTick,
-                _simulator.HasStationaryField(), _flashes.Count > 0, elapsed))
+        var smoothing = _activity.SmoothingDelta(_simulator.VisualFieldSurfaceState.LastUpdatedTick,
+            _simulator.HasStationaryField(), _flashes.Count > 0, Time.deltaTime);
+        if (smoothing is not float elapsed)
         {
             if (!_suspended)
             {

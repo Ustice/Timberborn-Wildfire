@@ -21,7 +21,7 @@ internal static class FireEffectTuning
     private const float SteamMaxOpacity = 0.72f;
 
     private const float FireUpSpeed = 4f;
-    private const float FireDownSpeed = 2f;
+    internal const float FireDownSpeed = 2f;
     private const float SmokeUpSpeed = 2.8f;
     private const float SmokeDownSpeed = 0.72f;
     private const float SteamUpSpeed = 3.10f;

@@ -5,39 +5,40 @@ namespace Wildfire.Timberborn.Visuals;
 /// smoothed buffer, including any restored effects or core flashes.</summary>
 internal sealed class FireVisualActivity
 {
-    // WildfireSmoothing.compute bounds each residual by exp(-rate * dt).
-    // After 18 time constants the upper bound is below 2e-8, well under
-    // all append cutoffs even with the smoke gain. No GPU readback needed.
-    private const double FadeBudget = 18;
-    private readonly float _slowestDecay;
+    // At five time constants even smoke's 1.35 gain leaves less than
+    // 0.01, below the 0.015 draw threshold. The last smoothing pass can
+    // then clear invisible cloud history. Flame time is capped by the
+    // shader, so allow its full 18 time constants (residual below 2e-8).
+    private static readonly double FadeSeconds = Math.Max(
+        5d / FireEffectTuning.SlowestDecay, 18d / FireEffectTuning.FireDownSpeed);
     private double _remaining;
     private uint? _emptyRestoreTick;
 
-    internal FireVisualActivity(float slowestDecay) => _slowestDecay = slowestDecay;
-
     internal void Restore(uint tick, bool hasEffects)
     {
-        _remaining = hasEffects ? FadeBudget : 0;
+        _remaining = hasEffects ? FadeSeconds : 0;
         _emptyRestoreTick = hasEffects ? null : tick;
     }
 
-    internal bool ShouldRender(uint? publishedTick, bool stationary, bool flash, float deltaTime)
+    internal float? SmoothingDelta(uint? publishedTick, bool stationary, bool flash, float deltaTime)
     {
         // Before the first step there is no stationary verdict. The restored
         // buffers prove emptiness only while that exact tick is still published.
-        if (_emptyRestoreTick is uint tick && publishedTick == tick && !flash) return false;
+        if (_emptyRestoreTick is uint tick && publishedTick == tick && !flash) return null;
         _emptyRestoreTick = null;
+        if (!float.IsFinite(deltaTime) || deltaTime < 0) deltaTime = 0;
         if (!stationary || flash)
         {
-            _remaining = FadeBudget;
-            return true;
+            _remaining = FadeSeconds;
+            return deltaTime;
         }
-        if (_remaining <= 0) return false;
+        if (_remaining <= 0) return null;
 
-        // Flames cap their elapsed time. A pause earns no fade progress.
-        // Always render the last interval before suspending on the next frame.
-        if (deltaTime > 0 && float.IsFinite(deltaTime))
-            _remaining -= _slowestDecay * Math.Min(deltaTime, 1f / 30f);
-        return true;
+        _remaining -= Math.Min(deltaTime, 1f / 30f);
+        if (_remaining > 0) return deltaTime;
+
+        // Only the visual kernel receives this interval. Saturate the
+        // zero-target lerp for smoke, contamination and steam together.
+        return 2f / FireEffectTuning.SlowestDecay;
     }
 }
