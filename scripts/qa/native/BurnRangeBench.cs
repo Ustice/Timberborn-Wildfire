@@ -83,7 +83,8 @@ internal static class BurnRangeBench
             var stationFire = Empty<OwnedStructureFireStatus>();
             Set(stationFire, "_danger", StatusToggle.CreatePriorityStatus("Hot", "Hot"));
             Set(stationFire, "_damage", StatusToggle.CreatePriorityStatus("Damage", "Damage"));
-            Bind(stationHost, stationBlock, stationFire, station, stationRange, stationDistrict, Empty<PausableBuilding>(), jobs, Empty<EntityComponent>(),
+            var stationGate = Empty<Enterable>();
+            Bind(stationHost, stationGate, stationBlock, stationFire, station, stationRange, stationDistrict, Empty<PausableBuilding>(), jobs, Empty<EntityComponent>(),
                 supply, new Inventories(), Empty<BlockObject>(), Empty<BuildingAccessible>());
             Set(station, "<Access>k__BackingField", entry);
             Set(station, "<Workplace>k__BackingField", jobs);
@@ -130,6 +131,11 @@ internal static class BurnRangeBench
             Require(Review() == covered with { InRangeWithoutStaff = 1, SitesWithoutWardenWater = 2 } && Alert(1) == "Wildfire.FireAlert.NoWater",
                 "An empty station looked supplied or lost its on-duty worker");
             supply.GiveExisting(WardenEquipment.Bucket);
+            var entryWarden = wardens[0].GetComponent<Enterer>();
+            Require(Review() == covered with { InRangeWithoutStaff = 1, SitesWithWardenAway = 2 } &&
+                FireResponseCoverage.OnWatch(station) && Alert(1) == "Wildfire.FireAlert.Warden",
+                "The burn review should warn about travel without taking the Warden off duty");
+            Set(entryWarden, "<CurrentBuilding>k__BackingField", stationGate);
             Require(Review() == covered with { InRangeWithoutStaff = 1 }, "On-shift Warden missed shared edge");
             Require(Alert(1) == "Wildfire.FireAlert.Warden" && Alert(0) == "Wildfire.FireAlert.NoKeeper",
                 "An unstaffed bell hid the overlapping Warden");
@@ -141,10 +147,12 @@ internal static class BurnRangeBench
                 "A stocked station after hours looked vacant or ready");
             Set(wardenHours, "_ignoreWorkingHours", true);
             supply.TakeExisting(WardenEquipment.Bucket);
+            Set(entryWarden, "<CurrentBuilding>k__BackingField", null);
             pack.GiveExisting(WardenEquipment.Bucket);
             Require(Review() == covered with { InRangeWithoutStaff = 1 } && Alert(3) == "Wildfire.FireAlert.Warden",
                 "A loaded Warden needed a second water at the station");
             pack.TakeExisting(WardenEquipment.Bucket);
+            Set(entryWarden, "<CurrentBuilding>k__BackingField", stationGate);
             keepers.Add(Assign(keeperHost, bellJobs, gate));
             var entryKeeper = keepers[0].GetComponent<Enterer>();
             Set(entryKeeper, "<CurrentBuilding>k__BackingField", null);
@@ -233,6 +241,10 @@ internal static class BurnRangeBench
             Require(Review() == covered with { SitesWithoutWardenWater = 1 } && Alert(1) == "Wildfire.FireAlert.Keeper",
                 "A dry Warden hid the staffed bell");
             supply.GiveExisting(WardenEquipment.Bucket);
+            Set(entryWarden, "<CurrentBuilding>k__BackingField", gate);
+            Require(Review() == covered with { SitesWithWardenAway = 1 },
+                "A ready bell covers the shared point, and its entrance is not the Warden station");
+            Set(entryWarden, "<CurrentBuilding>k__BackingField", stationGate);
             Require(Review() == covered, "Keeper at the bell overlooked");
             bank = false;
             surveys = 0;

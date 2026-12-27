@@ -23,6 +23,7 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
     public int SitesWithoutBrigadeStaff { get; init; }
     public int SitesWithoutBucketStorage { get; init; }
     public int SitesWithoutNearbyPickup { get; init; }
+    public int SitesWithWardenAway { get; init; }
     public int SitesWithoutWardenWater { get; init; }
     public int ConnectedTiles { get; init; }
     public int? AcrossGapTiles { get; init; }

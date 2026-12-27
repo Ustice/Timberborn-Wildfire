@@ -206,6 +206,10 @@ def audit(folder, source):
         if "Wildfire.Burn.NoWater" in loc:
             require((loc["Wildfire.Burn.NoWater"].format(1) in review) == shortage,
                     "Wrong water warning at the reviewed oak")
+        if "Wildfire.Burn.WardenAway" in loc:
+            away = not night and on_duty == "Wildfire.Warden.Away"
+            require((loc["Wildfire.Burn.WardenAway"].format(1, 1) in review) == away,
+                    "Burn review disagrees with the Warden's access to stored water")
         # Archived builds used the same message for a vacant post and the end of a shift.
         off_duty = loc.get("Wildfire.Burn.OffDuty", loc["Wildfire.Burn.Unstaffed"])
         require(loc["Wildfire.Burn.Sites"].format(1, 0) in review and

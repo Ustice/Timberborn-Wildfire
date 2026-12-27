@@ -24,7 +24,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
     private enum Watch
     {
         Outside, BellClosed, BellDamaged, BellHot, StationClosed, StationDamaged, StationHot, Disconnected,
-        NoWarden, NoKeeper, WardenOffDuty, KeeperOffDuty, AwaitingKeeper, NoBrigade, NoCrew, NoBucketStorage, NoPickup, NoWater, Keeper, Warden
+        NoWarden, NoKeeper, WardenOffDuty, KeeperOffDuty, AwaitingKeeper, NoBrigade, NoCrew, NoBucketStorage, NoPickup, NoWater, WardenAway, Keeper, Warden
     }
 
     // Read entrances once per review or visible warning. A station in
@@ -45,7 +45,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
             if (!station || !station.Finished || station.Access.Accesses.Count == 0 ||
                 targets?.Contains(station.GetComponent<EntityComponent>().EntityId) == true) continue;
             Watch duty;
-            if (station.Operational) duty = WardenWatch(station);
+            if (station.Operational) duty = WardenWatch(station, planningBurn: targets is not null);
             else
             {
                 // A closed post explains a fire alert but offers no burn coverage.
@@ -61,7 +61,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
     }
 
     internal static bool OnWatch(FireBellStation bell) => BellWatch(bell, null) == Watch.Keeper;
-    internal static bool OnWatch(WardenStation station) => station.Operational && WardenWatch(station) == Watch.Warden;
+    internal static bool OnWatch(WardenStation station) => station.Operational && WardenWatch(station, planningBurn: false) == Watch.Warden;
 
     private static Watch BellWatch(FireBellStation bell, HashSet<Guid>? targets)
     {
@@ -87,15 +87,19 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
         return BrigadeStorage.HasStorageForTrip(bell, targets) ? Watch.Keeper : Watch.NoBucketStorage;
     }
 
-    private static Watch WardenWatch(WardenStation station)
+    private static Watch WardenWatch(WardenStation station, bool planningBurn)
     {
         if (!ResponseWorkplace.HasDistrict(station.Workplace)) return Watch.Disconnected;
         if (station.WardenOnShift is not { } worker)
             return station.Workplace.NumberOfAssignedWorkers == 0 ? Watch.NoWarden : Watch.WardenOffDuty;
         // A reserved unit can already belong to the outgoing Warden. Count
         // physical water here. Only the actual trip checks reservations.
-        return station.Inventory.AmountInStock(WardenEquipment.WaterId) > 0 ||
-            worker.GetComponent<WardenEquipment>()?.Loaded == true ? Watch.Warden : Watch.NoWater;
+        if (worker.GetComponent<WardenEquipment>()?.Loaded == true) return Watch.Warden;
+        if (station.Inventory.AmountInStock(WardenEquipment.WaterId) == 0) return Watch.NoWater;
+        // A Warden can answer from outside. Only the burn review can help
+        // the player wait for a shorter trip to the water before lighting.
+        return planningBurn && !ResponseWorkplace.InsidePost(worker, station.Workplace)
+            ? Watch.WardenAway : Watch.Warden;
     }
 
     private static Watch WatchAt(FireGrid grid, int index, List<Range> ranges)
@@ -155,7 +159,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
             return true;
         }
         var ranges = ResponseRanges(targets, CheckWater);
-        int noPickup = 0, offDuty = 0, awaitingKeeper = 0;
+        int noPickup = 0, offDuty = 0, awaitingKeeper = 0, wardenAway = 0;
         int outside = 0, unstaffed = 0, noWater = 0, noBrigade = 0, noCrew = 0, disconnected = 0, noStorage = 0;
         foreach (var site in plan.Sites)
         {
@@ -168,6 +172,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
                 case Watch.AwaitingKeeper: awaitingKeeper++; break;
                 case Watch.NoPickup: noPickup++; break;
                 case Watch.NoWater: noWater++; break;
+                case Watch.WardenAway: wardenAway++; break;
                 case Watch.NoBrigade: noBrigade++; break;
                 case Watch.NoCrew: noCrew++; break;
                 case Watch.NoBucketStorage: noStorage++; break;
@@ -184,6 +189,7 @@ public sealed class FireResponseCoverage : IUnloadableSingleton
             SitesWithoutBrigadeStaff = noCrew,
             SitesWithoutBucketStorage = noStorage,
             SitesWithoutNearbyPickup = noPickup,
+            SitesWithWardenAway = wardenAway,
             SitesWithoutWardenWater = noWater
         };
     }
