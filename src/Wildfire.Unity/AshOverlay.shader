@@ -180,15 +180,15 @@ Shader "Wildfire/AshOverlay"
                 return IsAshLandingSurface(tile.x, tile.y, z) ? nearby.x : 0.0;
             }
 
-            // Distance to the exposed sides of this deposit. Round outward
-            // corners and leave a curved inlet around a missing diagonal.
-            float AshEdgeOpacity(float2 distanceToSide, float across, float along, float corner, float width)
+            // Round the two exposed sides of a corner together. If both
+            // sides connect but the diagonal is empty, fade towards that inlet.
+            float AshEdgeDistance(float2 distanceToSide, float across, float along, float corner)
             {
-                float2 exposed = 1.0 - step(.001, float2(across, along));
-                float2 fade = exposed * (1.0 - smoothstep(0.0, width, distanceToSide));
-                if (across > 0.0 && along > 0.0 && corner == 0.0)
-                    return smoothstep(0.0, width, length(distanceToSide));
-                return saturate(1.0 - length(fade));
+                if (across > 0.0 && along > 0.0)
+                    return corner > 0.0 ? 1.0 : length(distanceToSide);
+                const float radius = .40;
+                float2 exposed = float2(across == 0.0, along == 0.0);
+                return radius - length(max(radius - distanceToSide, 0.0) * exposed);
             }
 
             // Amount, contamination grade and a separate silhouette. The
@@ -198,23 +198,25 @@ Shader "Wildfire/AshOverlay"
                 int z = (int)floor(i.uv2.y + .5);
                 int2 tile = (int2)floor(i.worldPos.xz);
                 float2 source = DepositAt(tile, z);
+                float3 deposit = 0.0;
                 UNITY_BRANCH
-                if (source.x <= 0.0 || !IsAshLandingSurface(tile.x, tile.y, z)) return 0.0;
+                if (source.x > 0.0 && IsAshLandingSurface(tile.x, tile.y, z))
+                {
+                    float2 offset = frac(i.worldPos.xz) - .5;
+                    int2 side = (int2)step(0.0, offset) * 2 - 1;
+                    float across = LikeAsh(tile + int2(side.x, 0), z, source.y);
+                    float along = LikeAsh(tile + int2(0, side.y), z, source.y);
+                    float corner = across > 0.0 || along > 0.0 ? LikeAsh(tile + side, z, source.y) : 0.0;
 
-                float2 offset = frac(i.worldPos.xz) - .5;
-                int2 side = (int2)step(0.0, offset) * 2 - 1;
-                float across = LikeAsh(tile + int2(side.x, 0), z, source.y);
-                float along = LikeAsh(tile + int2(0, side.y), z, source.y);
-                float corner = across > 0.0 || along > 0.0 ? LikeAsh(tile + side, z, source.y) : 0.0;
-
-                // Vary the width, keeping both sides of a seam at exactly
-                // half weight. Two diagonally isolated tiles never blend.
-                float2 distanceToSide = .5 - abs(offset);
-                float2 warp = AshBoundaryWarp(i.uv, dx, dy);
-                float2 blend = .5 * (1.0 - smoothstep(0.0, .32 + warp, distanceToSide));
-                float amount = lerp(lerp(source.x, across, blend.x), lerp(along, corner, blend.x), blend.y);
-                float width = clamp(.21 + .65 * (warp.x + warp.y), .09, .34);
-                return float3(amount, source.y, AshEdgeOpacity(distanceToSide, across, along, corner, width));
+                    // Vary the width, keeping both sides of a seam at exactly
+                    // half weight. Two diagonally isolated tiles never blend.
+                    float2 distanceToSide = .5 - abs(offset);
+                    float2 warp = AshBoundaryWarp(i.uv, dx, dy);
+                    float2 blend = .5 * (1.0 - smoothstep(0.0, .32 + warp, distanceToSide));
+                    float amount = lerp(lerp(source.x, across, blend.x), lerp(along, corner, blend.x), blend.y);
+                    deposit = float3(amount, source.y, AshEdgeDistance(distanceToSide, across, along, corner));
+                }
+                return deposit;
             }
 
             float CoverageForAsh(float ash)
@@ -580,12 +582,15 @@ Shader "Wildfire/AshOverlay"
                 float2 shift = (float2(ash, mask) - .5) * .19;
                 float edge = length((local + shift) * float2(1.1, .87)) + (.5 - gaps) * .21;
                 float core = 1.0 - smoothstep(.095, .26, edge);
-                coverage = max(coverage, core);
+                // Vary the setback with the same grain as the drift. Keep
+                // the fade inside the tile even at the brightest fleck.
+                float inset = saturate(.5 + (.5 - gaps) * 1.45 + (.5 - ash) * .70) * .14;
+                coverage = max(coverage, core) * smoothstep(inset, inset + .09, deposit.z);
                 float opacity = lerp(.65, 1.0, max(core, smoothstep(.17, .69, gaps)));
                 float3 mineral = lerp(float3(.49, .45, .42), float3(.92, .90, .83), ash);
                 float3 tainted = lerp(float3(.32, .22, .38), float3(.78, .60, .86), ash);
                 mineral = lerp(mineral, tainted, deposit.y);
-                return fixed4(mineral * i.effectData.rgb, saturate(coverage * _MaxOpacity * opacity * deposit.z));
+                return fixed4(mineral * i.effectData.rgb, saturate(coverage * _MaxOpacity * opacity));
             }
             ENDCG
         }
