@@ -13,7 +13,7 @@ internal sealed record TimberbornOwnedBurnBatch(int UnownedCount, int ReplaySupp
 internal sealed class TimberbornOwnedBurnOrigins
 {
     private TimberbornNativeMaterialRegistry _origins;
-    private readonly Dictionary<Guid, Binding> _bindings = new();
+    private Dictionary<Guid, Binding>? _bindings;
     private IReadOnlyList<OwnedConsequenceOwner>? _restoredOwners;
     private RetainedStructures? _structures;
     internal TimberbornOwnedBurnOrigins(TimberbornNativeMaterialRegistry origins) =>
@@ -29,20 +29,31 @@ internal sealed class TimberbornOwnedBurnOrigins
         _origins = next;
     }
 
-    // The sealed snapshot owns canonical, unique keys derived from each Guid and
-    // family. Only live registrations with a caller-supplied key need to rebuild it.
+    // The snapshot already guarantees canonical, unique owners. Keep checking
+    // retirement immediately, even if no owned delta ever needs a lookup.
     internal void Restore(TimberbornOwnedConsequenceSnapshot history, ITimberbornOwnedBodyLiveness bodies)
     {
-        if (_bindings.Count != 0) throw new InvalidOperationException("Origin restore requires an empty registry.");
-        _bindings.EnsureCapacity(history.Owners.Count);
-        foreach (var owner in history.Owners)
-        {
+        if (_bindings is { Count: > 0 } || _restoredOwners is { Count: > 0 })
+            throw new InvalidOperationException("Origin restore requires an empty registry.");
+        foreach (var owner in history.OwnerRows)
             if (owner.Retention == OwnedBodyRetention.RetiredNativeOwner &&
                 bodies.ObservePresence(owner.EntityId) != TimberbornOwnedBodyPresence.Absent)
                 throw new ArgumentException("A retired saved owner cannot authorize a remaining native registry entry.");
-            _bindings.Add(owner.EntityId, new(owner.TargetKey, owner.Family, owner.Retention));
-        }
+        _bindings = null;
         _restoredOwners = history.Owners;
+    }
+
+    // Quiet native steps use the ordered rows for accounting and closure.
+    // Build the mutable index only for lookups, edits or independent checks.
+    private Dictionary<Guid, Binding> Bindings => _bindings ??= IndexOwners(_restoredOwners);
+
+    private static Dictionary<Guid, Binding> IndexOwners(IReadOnlyList<OwnedConsequenceOwner>? owners)
+    {
+        if (owners is null) return new();
+        var result = new Dictionary<Guid, Binding>(owners.Count);
+        foreach (var owner in owners)
+            result.Add(owner.EntityId, new(owner.TargetKey, owner.Family, owner.Retention));
+        return result;
     }
 
     internal void Register(Guid entityId, NativeBurnTargetFamily family, TimberbornBurnDamageTargetKey key)
@@ -50,14 +61,15 @@ internal sealed class TimberbornOwnedBurnOrigins
         if (!string.Equals(TimberbornBurnDamageIdentity.ForEntity(entityId, family), key.StableId, StringComparison.Ordinal))
             throw new ArgumentException("Owned consequence registration requires its exact native Guid/family key.", nameof(key));
         var next = new Binding(key, family, OwnedBodyRetention.RetainedBody);
-        if (_bindings.TryGetValue(entityId, out var previous) && previous != next)
+        var bindings = Bindings;
+        if (bindings.TryGetValue(entityId, out var previous) && previous != next)
             throw new ArgumentException("One native owner cannot change its canonical family or resurrect a retired body.", nameof(entityId));
         _restoredOwners = null;
         _structures = null;
-        _bindings[entityId] = next; // Kept when an entity dies: old origins must never select replacement owners.
+        bindings[entityId] = next; // Kept when an entity dies: old origins must never select replacement owners.
     }
 
-    internal OwnedConsequenceOwner[] Capture(TimberbornBurnDamageService damage) => _bindings.Select(pair =>
+    internal OwnedConsequenceOwner[] Capture(TimberbornBurnDamageService damage) => Bindings.Select(pair =>
     {
         ValidateBodyState(pair.Value, damage);
         return new OwnedConsequenceOwner(pair.Key, pair.Value.Family, pair.Value.Retention,
@@ -81,10 +93,11 @@ internal sealed class TimberbornOwnedBurnOrigins
 
     private bool CheckAccounting(IReadOnlyList<OwnedConsequenceOwner> owners, TimberbornBurnDamageService damage)
     {
-        if (owners.Count != _bindings.Count) return false;
+        var bindings = Bindings;
+        if (owners.Count != bindings.Count) return false;
         foreach (var owner in owners)
         {
-            if (!_bindings.TryGetValue(owner.EntityId, out var binding) ||
+            if (!bindings.TryGetValue(owner.EntityId, out var binding) ||
                 owner.Family != binding.Family || owner.Retention != binding.Retention) return false;
             ValidateBodyState(binding, damage);
             if (owner.Retention == OwnedBodyRetention.RetainedBody &&
@@ -115,7 +128,7 @@ internal sealed class TimberbornOwnedBurnOrigins
         }
 
         bool ordered = true;
-        foreach (var pair in _bindings)
+        foreach (var pair in Bindings)
         {
             var id = pair.Key;
             var binding = pair.Value;
@@ -146,11 +159,11 @@ internal sealed class TimberbornOwnedBurnOrigins
         if (!ordered) result.Sort(static (a, b) => a.EntityId.CompareTo(b.EntityId));
     }
 
-    internal bool IsRetired(Guid entityId) => _bindings[entityId].Retention == OwnedBodyRetention.RetiredNativeOwner;
+    internal bool IsRetired(Guid entityId) => Bindings[entityId].Retention == OwnedBodyRetention.RetiredNativeOwner;
 
     internal bool PreflightRetirement(Guid entityId, TimberbornBurnDamageService damage)
     {
-        if (!_bindings.TryGetValue(entityId, out var binding)) throw new ArgumentException("Cannot retire an unknown native owner.", nameof(entityId));
+        if (!Bindings.TryGetValue(entityId, out var binding)) throw new ArgumentException("Cannot retire an unknown native owner.", nameof(entityId));
         ValidateBodyState(binding, damage);
         return binding.Retention == OwnedBodyRetention.RetainedBody;
     }
@@ -158,13 +171,14 @@ internal sealed class TimberbornOwnedBurnOrigins
     // Caller owns the same resource guard as native consequences/save and has proven exact registry absence.
     internal void CommitRetirement(Guid entityId, TimberbornBurnDamageService damage)
     {
-        var binding = _bindings[entityId];
+        var bindings = Bindings;
+        var binding = bindings[entityId];
         _origins.Reconcile(Array.Empty<TimberbornMaterialProjection>(), new[] { entityId });
         if (!damage.RemoveTarget(binding.Key)) throw new InvalidOperationException("Retiring body state disappeared after preflight.");
         _restoredOwners = null;
         _structures = null;
-        _bindings[entityId] = binding with { Retention = OwnedBodyRetention.RetiredNativeOwner };
-        ValidateBodyState(_bindings[entityId], damage); // RemoveTarget observers may have reinserted a body.
+        bindings[entityId] = binding with { Retention = OwnedBodyRetention.RetiredNativeOwner };
+        ValidateBodyState(bindings[entityId], damage); // RemoveTarget observers may have reinserted a body.
     }
 
     private static TimberbornBurnDamageTargetState? ValidateBodyState(Binding binding, TimberbornBurnDamageService damage)
@@ -195,7 +209,7 @@ internal sealed class TimberbornOwnedBurnOrigins
                 throw new InvalidOperationException($"Unknown material origin {decision.TargetId}; native consequences require reconciliation.");
             if (!_origins.IsSlotBound(decision.TargetId, decision.SlotId))
                 throw new InvalidOperationException("Material origin slot has no retained native footprint binding.");
-            if (!_bindings.TryGetValue(id, out var binding))
+            if (!Bindings.TryGetValue(id, out var binding))
                 throw new NotSupportedException($"Native material origin {id:D} is not registered for owned consequences.");
             if (!transitions.Accept(delta)) continue;
             uint generation = _origins.GetMaterialGeneration(decision.TargetId, decision.SlotId);
