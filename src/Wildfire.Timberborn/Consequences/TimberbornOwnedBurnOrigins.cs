@@ -44,7 +44,7 @@ internal sealed class TimberbornOwnedBurnOrigins
     }
 
     // Quiet native steps use the ordered rows for accounting and closure.
-    // Build the mutable index only for lookups, edits or independent checks.
+    // Build the mutable index only for dense batches, edits or independent checks.
     private Dictionary<Guid, Binding> Bindings => _bindings ??= IndexOwners(_restoredOwners);
 
     private static Dictionary<Guid, Binding> IndexOwners(IReadOnlyList<OwnedConsequenceOwner>? owners)
@@ -52,7 +52,7 @@ internal sealed class TimberbornOwnedBurnOrigins
         if (owners is null) return new();
         var result = new Dictionary<Guid, Binding>(owners.Count);
         foreach (var owner in owners)
-            result.Add(owner.EntityId, new(owner.TargetKey, owner.Family, owner.Retention));
+            result.Add(owner.EntityId, new(owner));
         return result;
     }
 
@@ -159,7 +159,21 @@ internal sealed class TimberbornOwnedBurnOrigins
         if (!ordered) result.Sort(static (a, b) => a.EntityId.CompareTo(b.EntityId));
     }
 
-    internal bool IsRetired(Guid entityId) => Bindings[entityId].Retention == OwnedBodyRetention.RetiredNativeOwner;
+    // Sparse heat and water changes often touch only a few of thousands of owners.
+    // Budget two binary searches per delta (resolution and live preflight), about
+    // 16 comparisons each. Dense deliveries and subsequent reads share an index.
+    private Binding? Find(Guid id, int batchSize)
+    {
+        if (_bindings is null && _restoredOwners is { } owners && batchSize <= owners.Count / 32)
+        {
+            var owner = NativeFieldOrder.Find(owners, id, static row => row.EntityId);
+            return owner is null ? null : new Binding(owner);
+        }
+        return Bindings.TryGetValue(id, out var binding) ? binding : null;
+    }
+
+    internal bool IsRetired(Guid entityId) =>
+        (Find(entityId, 1) ?? throw new KeyNotFoundException()).Retention == OwnedBodyRetention.RetiredNativeOwner;
 
     internal bool PreflightRetirement(Guid entityId, TimberbornBurnDamageService damage)
     {
@@ -209,7 +223,7 @@ internal sealed class TimberbornOwnedBurnOrigins
                 throw new InvalidOperationException($"Unknown material origin {decision.TargetId}; native consequences require reconciliation.");
             if (!_origins.IsSlotBound(decision.TargetId, decision.SlotId))
                 throw new InvalidOperationException("Material origin slot has no retained native footprint binding.");
-            if (!Bindings.TryGetValue(id, out var binding))
+            if (Find(id, deltas.Length) is not { } binding)
                 throw new NotSupportedException($"Native material origin {id:D} is not registered for owned consequences.");
             if (!transitions.Accept(delta)) continue;
             uint generation = _origins.GetMaterialGeneration(decision.TargetId, decision.SlotId);
@@ -227,5 +241,8 @@ internal sealed class TimberbornOwnedBurnOrigins
         }
         return new TimberbornOwnedBurnBatch(unowned, transitions.ReplaySuppressedCount, resolved.ToArray());
     }
-    private readonly record struct Binding(TimberbornBurnDamageTargetKey Key, NativeBurnTargetFamily Family, OwnedBodyRetention Retention);
+    private readonly record struct Binding(TimberbornBurnDamageTargetKey Key, NativeBurnTargetFamily Family, OwnedBodyRetention Retention)
+    {
+        internal Binding(OwnedConsequenceOwner owner) : this(owner.TargetKey, owner.Family, owner.Retention) { }
+    }
 }
