@@ -1,6 +1,12 @@
 export const playtestSeries = "0.1.0";
 export const firstBuild = 2;
 
+// Keep the notices inside the mod folder so they travel with an installation.
+export const releaseNotices = [
+  { source: "LICENSE", file: "LICENSE.txt" },
+  { source: "NOTICE.md", file: "NOTICE.md" },
+] as const;
+
 // A numbered Mac playtest can advance independently of the next stable release.
 export function playtestVersion(build = String(firstBuild)) {
   if (!/^[1-9]\d*$/.test(build) || Number(build) < firstBuild || Number(build) > 65535)

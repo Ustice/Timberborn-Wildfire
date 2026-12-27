@@ -20,6 +20,8 @@ function stagePackage() {
   temporaryDirectories.push(root);
   const artifact = join(root, "Wildfire");
   cpSync(resolve(import.meta.dir, "../src/Wildfire.Timberborn/Data"), artifact, { recursive: true });
+  cpSync(resolve(import.meta.dir, "../LICENSE"), join(artifact, "LICENSE.txt"));
+  cpSync(resolve(import.meta.dir, "../NOTICE.md"), join(artifact, "NOTICE.md"));
   writeFileSync(join(artifact, "manifest.json"), JSON.stringify(releaseManifestIdentity));
   mkdirSync(join(artifact, "Scripts"));
   for (const assembly of ["Wildfire.Timberborn.dll", "Wildfire.Core.dll"]) {
@@ -43,6 +45,21 @@ test("the staged payload contains fire response buildings for both factions", ()
   expect(files).toContain("Buildings/FireResponse/SmokeFan.IronTeeth.timbermesh");
   expect(files).toContain("Buildings/FireResponse/SmokeRotor.IronTeeth.timbermesh");
   expect(files).toContain("Buildings/FireResponse/SmokeFan.IronTeeth.blueprint.json");
+});
+
+test("player packages keep the original license and credits beside the manifest", () => {
+  const { artifact } = stagePackage();
+  const { files } = validateTimberbornModArtifact(artifact, "Wildfire");
+  for (const name of ["LICENSE.txt", "NOTICE.md"]) {
+    expect(files).toContain(name);
+    const file = join(artifact, name);
+    const original = readFileSync(file);
+    rmSync(file);
+    expect(() => validateTimberbornModArtifact(artifact, "Wildfire")).toThrow(name);
+    writeFileSync(file, "stale notice");
+    expect(() => validateTimberbornModArtifact(artifact, "Wildfire")).toThrow("differs from source");
+    writeFileSync(file, original);
+  }
 });
 
 function stagePlaytest() {
@@ -366,7 +383,7 @@ test("Workshop preflight uses private draft copy and keeps login details out of 
   const repo = resolve(import.meta.dir, "..");
   for (const path of ["scripts/publish-steam-workshop.ts", "scripts/workshop-draft.ts",
     "scripts/release-package-validation.ts", "scripts/release-manifest.ts",
-    "docs/release/workshop-listing.md", "src/Wildfire.Timberborn/Data"]) {
+    "LICENSE", "NOTICE.md", "docs/release/workshop-listing.md", "src/Wildfire.Timberborn/Data"]) {
     cpSync(join(repo, path), join(root, path), { recursive: true });
   }
   for (const suffix of ["jpg", "png"]) writeFileSync(join(workshop, "wildfire-workshop-thumbnail." + suffix), "fixture");

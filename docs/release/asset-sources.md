@@ -7,7 +7,7 @@ This inventory traces the Mac tester package to the original models, sounds and 
 - The two assemblies are Wildfire.Core and Wildfire.Timberborn. The game supplies its own assemblies. The ZIP contains no Unity editor, Timberborn DLLs, Blender exporter or development dependencies.
 - [FireSounds.cs](../../src/Wildfire.Timberborn/Audio/FireSounds.cs) synthesizes the crackle, roar, wind gusts, spray and cough from original code when the world loads. No recorded samples or additional sound files ship.
 - Four Mac bundles and their manifests contain the fire simulation, diagnostic text, ash overlay and fire effects. The manifests list only Wildfire-generated inputs and no additional bundle dependencies. See the [shader sources](../../src/Wildfire.Unity).
-- The Mac .138 package has nine building meshes and six equipment meshes. The [fire response art project](../../art/fire-response/README.md) covers the original structures and gear. The [Misting Tower exporter](../../scripts/art/export_mist_tower.py) builds one mesh. The [Smoke Fan exporter](../../scripts/art/export_smoke_fan.py) builds the stationary housing and separate rotor. The [export notes](../../art/fire-response/GAME-ASSETS.md) identify Mechanistry’s Timbermesh exporter and explain how the models use materials provided by Timberborn. The [Warden attachment notes](../../art/fire-response/attachments/README.md) trace the split sprayer parts.
+- The Mac .290 package has nine building meshes and six equipment meshes. The [fire response art project](../../art/fire-response/README.md) covers the original structures and gear. The [Misting Tower exporter](../../scripts/art/export_mist_tower.py) builds one mesh. The [Smoke Fan exporter](../../scripts/art/export_smoke_fan.py) builds the stationary housing and separate rotor. The [export notes](../../art/fire-response/GAME-ASSETS.md) identify Mechanistry’s Timbermesh exporter and explain how the models use materials provided by Timberborn. The [Warden attachment notes](../../art/fire-response/attachments/README.md) trace the split sprayer parts.
 - Six building sprites, five goods sprites and five status sprites ship with metadata. Their [source check](#sprite-sources) covers every PNG in the mod.
 - The rest includes Timberborn blueprint data, localization and the mod manifest. Keep exported game references, development fixtures and the art preview mod out of the distribution. Keep game reference assets outside the code license.
 
@@ -15,7 +15,7 @@ The full sprayer and prototype coat are preserved with the [art studies](../../a
 
 ## Sprite sources
 
-All sixteen PNGs in the downloaded .138 playtest matched their sources byte for byte on December 20. Eleven were reproduced with `rsvg-convert` 2.61.3 at the SVGs’ intrinsic dimensions. The other five matched the original exports in Git.
+All sixteen PNGs in the verified .290 ZIP matched their sources byte for byte on December 27. Eleven were reproduced with `rsvg-convert` 2.61.3 at the SVGs’ intrinsic dimensions. The other five matched the original exports in Git.
 
 | Sprites | Checked source |
 | --- | --- |

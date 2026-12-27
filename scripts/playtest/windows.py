@@ -126,8 +126,6 @@ def build(version, archive, bundles, output):
         stage = Path(tmp)
         summary = reference(version, archive, stage)
         files = player_files(stage / "Wildfire", summary, bundles)
-        files["LICENSE.txt"] = (ROOT / "LICENSE").read_bytes()
-        files["NOTICE.md"] = (ROOT / "NOTICE.md").read_bytes()
         files["windows-test.txt"] = (ROOT / "docs/release/windows-test.txt").read_bytes()
         package = stage / f"Wildfire-{version}-Windows-x64-Experimental.zip"
         with ZipFile(package, "x") as target:

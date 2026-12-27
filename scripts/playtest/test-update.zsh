@@ -20,6 +20,8 @@ base="$HOME/Documents/Timberborn"
 target="$base/Mods/Wildfire"
 mkdir -p "${app:h}" Wildfire/{ComputeShaders,Scripts}
 print '{"Id":"JasonKleinberg.Wildfire","Version":"0.1.0.7"}' > Wildfire/manifest.json
+print license > Wildfire/LICENSE.txt
+print credits > Wildfire/NOTICE.md
 print bundle > Wildfire/ComputeShaders/wildfire_compute_mac
 for part in Core Timberborn; do print code > "Wildfire/Scripts/Wildfire.$part.dll"; done
 zip -qr package.zip Wildfire

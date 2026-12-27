@@ -48,6 +48,9 @@ Manual install
 5. Start the game normally. Select Wildfire in the Mods list, confirm and
    restart if prompted. Check for Heat view in a test settlement.
 
+The Wildfire folder includes LICENSE.txt for the original code and tools
+and NOTICE.md for credits and artwork sources.
+
 Before a fire starts
 
 On a fresh Folktails settlement on Plains, try Easy difficulty at

@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "fs";
 import { dirname, join, resolve } from "path";
-import { releaseManifestIdentity } from "./release-manifest.ts";
+import { releaseManifestIdentity, releaseNotices } from "./release-manifest.ts";
 
 type DeployOptions = {
   allowOpenGame: boolean;
@@ -375,6 +375,11 @@ const createCopyPlan = (options: DeployOptions): CopyPlan[] => {
       from: join(outputDir, name),
       to: join(scriptsDir, name),
       required: false,
+    })),
+    ...(options.releaseQaPolicy ? releaseNotices : []).map(({ source, file }) => ({
+      from: join(repoRoot, source),
+      to: join(targetDir, file),
+      required: true,
     })),
     ...assetBundlePlan,
   ];

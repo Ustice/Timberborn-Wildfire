@@ -1,15 +1,15 @@
 # Wildfire credits
 
-[Ustice](https://github.com/Ustice) created Wildfire, a community mod for Mechanistry’s Timberborn. The game provides the engine integration, base models, materials and interface seen alongside the mod in the gameplay screenshots.
+Jason Kleinberg ([Ustice](https://github.com/Ustice)) developed Wildfire with OpenAI’s Codex. Wildfire is a community mod for Mechanistry’s Timberborn. The game provides the engine integration, base models, materials and interface seen alongside the mod in the gameplay screenshots.
 
-Wildfire adds a fire simulation, smoke effects, procedural sounds and [fire response models](art/fire-response/README.md). The models use Mechanistry’s Timbermesh exporter for Blender. The game supplies its own assemblies. The Mac and Windows playtests include the two Wildfire assemblies, compiled Unity bundles and mod data. The exporter and development tools stay outside the download.
+Wildfire adds a fire simulation, smoke effects, procedural sounds and [fire response models](https://github.com/Ustice/Timberborn-Wildfire/blob/main/art/fire-response/README.md). The models use Mechanistry’s Timbermesh exporter for Blender. The game supplies its own assemblies. The Mac and Windows playtests include the two Wildfire assemblies, compiled Unity bundles and mod data. The exporter and development tools stay outside the download.
 
-The [Workshop cover](release/workshop/thumbnail-provenance.md) is an AI-generated illustration created for this project. The gallery consists of actual gameplay in staged settlements. See [asset sources](docs/release/asset-sources.md) for model exports, icon artwork and screenshot credits.
+The [Workshop cover](https://github.com/Ustice/Timberborn-Wildfire/blob/main/release/workshop/thumbnail-provenance.md) is an AI-generated illustration created for this project. The gallery consists of actual gameplay in staged settlements.
 
 ## License scope
 
-The [MIT License](LICENSE) applies only to Jason Kleinberg’s original Wildfire code and tools, including the simulation, shader programs, game integration, tests and development scripts.
+The [MIT License](https://github.com/Ustice/Timberborn-Wildfire/blob/main/LICENSE) applies only to Jason Kleinberg’s original Wildfire code and tools, including the simulation, shader programs, game integration, tests and development scripts.
 
 The grant excludes game data and assets, artwork, models, icons, screenshots, recordings, promotional material and third-party content. This includes those materials in source projects, reference folders, generated files and compiled bundles. The license on a tool does not grant rights to its inputs or to artwork it exports.
 
-Retain the copyright and permission notice when redistributing the covered software. See the [release inventory](docs/release/asset-sources.md) for the provenance of non-code assets.
+Retain the copyright and permission notice when redistributing the covered software. See the [release inventory](https://github.com/Ustice/Timberborn-Wildfire/blob/main/docs/release/asset-sources.md) for the provenance of non-code assets.

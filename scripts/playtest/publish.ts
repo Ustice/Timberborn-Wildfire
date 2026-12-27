@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { branch, channel, github, missingAssets, owner, pages, requireGreen, type Check, type Release } from "./channel";
 import { ensureMac, root, store, verifiedKit } from "./build";
 import { notes, page } from "./page";
+import { releaseNotices } from "../release-manifest";
 
 const [mode, ...extra] = Bun.argv.slice(2);
 if (extra.length || !["--prepare", "--publish"].includes(mode)) throw new Error("Use --prepare or --publish");
@@ -75,6 +76,7 @@ function run() {
   git("merge-base", "--is-ancestor", previous.target_commitish, head);
   // Documentation, tests and the publisher itself need no new game download.
   const changes = git("diff", "--name-only", previous.target_commitish, head, "--", "src", "build",
+    ...releaseNotices.map(({ source }) => source),
     "scripts/deploy-timberborn-mod.ts", "scripts/release-manifest.ts", "scripts/package-release.ts",
     "scripts/release-package-validation.ts", "scripts/package-playtest.ts", "docs/release/playtest.txt", "bun.lock");
   if (!changes) {
