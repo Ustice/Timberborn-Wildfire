@@ -296,53 +296,60 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (!projection.OtherEntities.Matches()) return null;
 
         var bindings = prefix?.CheckCurrent();
-        BodyCheck[]? checks = null;
+        var bodies = projection.Bodies;
         List<TimberbornInitialWorldCapture.BodyRefresh>? changes = null;
-        // Walk related native objects together. Refreshes still address the
-        // canonical Guid ordering used by the world and its declarations.
-        foreach (int i in projection.ReadOrder)
+        // The walk counts native positions. Facts and declarations use Guid slots.
+        int position = 0;
+        for (; position < projection.ReadOrder.Length; position++)
         {
-            if (prefix?.TryRecordBinding(i, bindings) == true) continue;
-
-            var check = projection.Bodies[i];
-            if (!check.Identity.Matches(_entities, out var specId, prefix, check.Facts.Body.SpecId)) return RequireRebuild();
-            if (prefix is null ? MatchesBody(check.Entity, check.Block, check.Facts, specId)
-                : MatchesRetainedBody(check, i, specId, rechecking: false))
+            int slot = projection.ReadOrder[position];
+            var prior = bodies[slot];
+            var match = bindings?.Accepted(slot) ?? BindingMatch.None;
+            var current = prefix?.MatchesBinding(prior, match) == true
+                ? prior : ReadCurrentBody(prior, slot, projection.World.Grid, prefix);
+            if (current is null) break;
+            if (!ReferenceEquals(current, prior))
             {
-                prefix?.Record(null);
-                continue;
+                if (changes is null)
+                {
+                    bodies = projection.CheckBuffer.CopyForRefresh(bodies);
+                    changes = new();
+                }
+                bodies[slot] = current;
+                changes.Add(new(slot, current.Facts.Body, current.Facts.Declarations));
             }
-
-            var updated = RefreshBody(check, projection.World.Grid, specId);
-            if (updated is null) return RequireRebuild();
-            (checks ??= projection.CheckBuffer.CopyForRefresh(projection.Bodies))[i] = updated;
-            (changes ??= new()).Add(new(i, updated.Facts.Body, updated.Facts.Declarations));
-            prefix?.Record(checks);
+            prefix?.PairPlant(slot, current, match);
         }
         if (!SameMembers(projection))
         {
-            prefix?.Discard();
+            // Fresh facts remain candidates, but recheck every owner.
+            prefix?.RetainForRebuild(bodies, 0, null);
             return null;
         }
-        // Every slot passed either a registered binding check or a live
-        // identity check. A refresh replaces facts only, never identities.
-        if (bindings is not null) projection.CheckedRegistry = bindings.Registry;
-        if (changes is null) return projection;
-        if (changes.Count > 1) changes.Sort(static (a, b) => a.Index.CompareTo(b.Index));
-        var world = projection.World.RefreshBodies(changes);
-        if (world is null) return RequireRebuild();
-        refreshed = changes.Count;
-        return projection with { World = world, Bodies = checks! };
-
-        NativeProjection? RequireRebuild()
+        if (position == bodies.Length)
         {
-            if (bindings is not null) prefix?.RetainForRebuild(bindings);
-            return null;
+            // A refresh replaces facts only, never identities.
+            if (bindings is not null) projection.CheckedRegistry = bindings.Registry;
+            if (changes is null) return projection;
+            if (changes.Count > 1) changes.Sort(static (a, b) => a.Index.CompareTo(b.Index));
+            if (projection.World.RefreshBodies(changes) is { } world)
+            {
+                refreshed = changes.Count;
+                return projection with { World = world, Bodies = bodies };
+            }
         }
+
+        // Either a body failed mid-walk or the complete set changed layout.
+        prefix?.RetainForRebuild(bodies, position, bindings);
+        return null;
     }
 
-    private BodyCheck? RefreshBody(BodyCheck check, FireGrid grid, string? specId)
+    private BodyCheck? ReadCurrentBody(BodyCheck check, int slot, FireGrid grid, CheckedBodies? prefix)
     {
+        if (!check.Identity.Matches(_entities, out var specId, prefix, check.Facts.Body.SpecId)) return null;
+        if (prefix is null ? MatchesBody(check.Entity, check.Block, check.Facts, specId)
+            : MatchesRetainedBody(check, slot, specId, rechecking: false)) return check;
+
         // An unowned remnant needs the stock admission test again. For an
         // owned one RefreshBodies distinguishes partial and final pickups.
         var block = check.Block;

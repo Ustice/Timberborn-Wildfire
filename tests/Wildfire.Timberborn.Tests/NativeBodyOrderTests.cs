@@ -20,6 +20,31 @@ public sealed class NativeBodyOrderTests
     }
 
     [Fact]
+    public void LateRebuildKeepsRefreshedOwnersInNativeOrderWithoutChangingPublishedFacts()
+    {
+        List<Row> original = [new(7, 1), new(3, 1), new(6, 1), new(4, 1)];
+        var (published, order) = NativeBodyOrder.Sort(original, Compare);
+        var working = new NativeCheckBuffer<Row>().CopyForRefresh(published);
+        // The first native read refreshes the last Guid slot. The third
+        // owner disappears before the capture can use that refresh.
+        var refreshed = new Row(7, 2);
+        working[order.ReadOrder[0]] = refreshed;
+        List<Row> current = [refreshed, original[1], original[3], new(2, 2)];
+        var alignment = new NativeBodyAlignment(order.ReadOrder);
+        for (int i = 0; i < 3; i++)
+        {
+            int slot = alignment.Find(i, working, current[i], static row => row);
+            Assert.Equal(i < 2 ? i : 3, order.NativePositions[slot]);
+            alignment.Confirm(i, slot);
+        }
+
+        var (result, next) = order.Rebuild(current, working, alignment, Compare);
+        Verify(current, result, next);
+        Assert.Same(refreshed, result[^1]);
+        Verify(original, published, order);
+    }
+
+    [Fact]
     public void HarvestBeforeManySurvivorsDoesNotResortThem()
     {
         var original = Enumerable.Range(0, 4100).Select(i => new Row((i * 17) % 4100, 1)).ToList();

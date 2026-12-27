@@ -12,7 +12,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private readonly TimberbornInitialWorldProjectionProvider _provider;
         private readonly NativeProjection _previous;
         private BodyCheck[] _bodies;
-        private int _count;
 
         internal CheckedBodies(TimberbornInitialWorldProjectionProvider provider, NativeProjection previous)
         {
@@ -25,14 +24,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private TimberbornInventoryDeclarationCapture Declarations => _previous.World.InventoryDeclarations!;
 
         internal BindingChecks? CheckCurrent() => CheckBindings(_previous.ReadOrder, Declarations);
-
-        internal bool TryRecordBinding(int index, BindingChecks? bindings)
-        {
-            var match = bindings?.Accepted(index) ?? BindingMatch.None;
-            if (!MatchesBinding(_bodies[index], match)) return false;
-            Record(null, match);
-            return true;
-        }
 
         // Only diagnostic builds supply these observers.
         partial void CountConfirmedName(BindingMatch match);
@@ -51,7 +42,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         // A missed simple binding must go through ordinary admission. Serial
         // plant checks can still use the standing plant's saved template.
-        private bool MatchesBinding(BodyCheck check, BindingMatch match)
+        internal bool MatchesBinding(BodyCheck check, BindingMatch match)
         {
 #if WILDFIRE_STREAM_PLANTS
             // Both refresh and rebuild must visit every subscription in this trial.
@@ -80,14 +71,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // owner, facts and declaration. The token never leaves this walk.
         internal PlantReadToken Pairing { get; } = new();
 
-        internal void Record(BodyCheck[]? refreshed, BindingMatch match = BindingMatch.None)
+        internal void PairPlant(int index, BodyCheck check, BindingMatch match)
         {
-            if (refreshed is not null) _bodies = refreshed;
-            int index = _previous.ReadOrder[_count++];
             // Only a joined lifecycle reading can skip the serial plant check.
             if (!HasStagedLifecycle(match))
             {
-                var check = _bodies[index];
                 var facts = check.Facts;
                 if (facts.Plant is not { } plant) return;
                 plant.ReadState(check.Entity, facts.Body, Declarations.Rows[index], check.Reason, Pairing);

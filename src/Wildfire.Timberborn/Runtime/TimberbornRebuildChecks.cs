@@ -11,6 +11,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     {
         private NativeBodyAlignment? _alignment;
         private BindingChecks? _rebuildBindings;
+        private int _checkedCount;
 
         internal (BodyCheck[], NativeBodyOrder) OrderBodies(List<BodyCheck> checks) =>
             _previous.Order.Rebuild(checks, _bodies, _alignment, BodyCheck.CompareId);
@@ -19,14 +20,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         partial void CountAlignedBody(bool retained);
         partial void VerifyFallbackOwner(BodyCheck prior, EntityComponent entity);
 
-        // After a late mismatch, accept the workers' checks only if the
-        // complete native list and the Guid registry still match this walk.
-        internal void RetainForRebuild(BindingChecks checks)
+        // Keep fresh facts as candidates even if the membership changed.
+        // Only a stable walk can skip rereading the completed native prefix.
+        internal void RetainForRebuild(BodyCheck[] bodies, int checkedCount, BindingChecks? checks)
         {
-            if (_provider.SameMembers(_previous) &&
-                checks.Registry.Matches(NativeRegistryRevision.Capture(_provider._entities)))
-                _rebuildBindings = checks;
-            else Discard();
+            _bodies = bodies;
+            if (checks is not null && !checks.Registry.Matches(NativeRegistryRevision.Capture(_provider._entities))) return;
+            _checkedCount = checkedCount;
+            _rebuildBindings = checks;
         }
 
         internal void CheckBeforeRebuild()
@@ -37,12 +38,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             _rebuildBindings = CheckBindings(slots, retainedDeclarations: null);
         }
 
-        internal void Discard()
-        {
-            _count = 0;
-            _rebuildBindings = null;
-        }
-
         internal BodyCheck? CheckForRebuild(int index, EntityComponent entity)
         {
             _alignment ??= new(_previous.ReadOrder);
@@ -50,7 +45,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             if (slot < 0) return null;
             var prior = _bodies[slot];
             if (!prior.Identity.Ordinary) return null;
-            bool retained = _previous.Order.NativePositions[slot] < _count;
+            bool retained = _previous.Order.NativePositions[slot] < _checkedCount;
             // Outside the prefix already read in this dispatch, position
             // is only a hint. Even a watched plant must still match.
             bool matched = retained ? StillBound(prior, slot, entity) : Recheck(prior, slot);
