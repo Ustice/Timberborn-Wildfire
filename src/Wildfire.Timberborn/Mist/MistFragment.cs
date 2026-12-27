@@ -4,6 +4,7 @@ using Timberborn.EntityPanelSystem;
 using Timberborn.InventorySystemUI;
 using Timberborn.Localization;
 using Timberborn.TooltipSystem;
+using Timberborn.WorkSystem;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Wildfire.Core;
@@ -118,13 +119,19 @@ public sealed class MistFragment : IEntityPanelFragment
         bool waiting = entry.HasValue;
         bool refill = !blocked && !holding && tower.RefillBlocked && tower.Staffed;
         _obstruction = waiting ? entry : refill ? tower.RefillObstruction : null;
-        bool show = waiting || holding || refill || now < _ashWarningUntil;
-        _status.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
-        if (!show) return;
-        var (message, help) = waiting ? ("Wildfire.MistTower.NoEntry", "Wildfire.MistTower.EntryHelp")
-            : holding ? ("Wildfire.MistTower.Holding", "Wildfire.MistTower.ReserveHelp")
-            : refill ? ("Wildfire.MistTower.NoRoute", "Wildfire.MistTower.RouteHelp")
-            : ("Wildfire.MistTower.AshBlocked", "Wildfire.MistTower.AshHelp");
+        if (waiting) ShowStatus("Wildfire.MistTower.NoEntry", "Wildfire.MistTower.EntryHelp");
+        else if (holding) ShowStatus("Wildfire.MistTower.Holding", "Wildfire.MistTower.ReserveHelp");
+        else if (refill) ShowStatus("Wildfire.MistTower.NoRoute", "Wildfire.MistTower.RouteHelp");
+        else if (now < _ashWarningUntil) ShowStatus("Wildfire.MistTower.AshBlocked", "Wildfire.MistTower.AshHelp");
+        else if (!blocked && tower.Finished && _field.ResponseEnabled && tower.AbsentOperator is { } worker)
+            ShowStatus(worker.GetComponent<WorkerWorkingHours>().AreWorkingHours
+                ? "Wildfire.MistTower.Away" : "Wildfire.MistTower.OffDuty", "Wildfire.MistTower.OperatorHelp");
+        else _status.style.display = DisplayStyle.None;
+    }
+
+    private void ShowStatus(string message, string help)
+    {
+        _status.style.display = DisplayStyle.Flex;
         _status.text = _loc.T(message);
         _statusHelp = help;
     }

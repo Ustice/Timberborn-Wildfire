@@ -436,10 +436,27 @@ public sealed partial class MistWatch(DistrictWatch district, EntityRegistry ent
     private float savedHours;
     private int returnedAt;
 
+    // Allow the selected panel to refresh after the shift or a change in location.
+    private void CheckShiftPanel()
+    {
+        if (pulses < 7) return;
+        var row = TowerStatus;
+        if (row?.panel == null) throw new InvalidDataException("Tower panel missing");
+        bool visible = row.resolvedStyle.display == DisplayStyle.Flex && row.worldBound.height > 0;
+        if (pulses == 7 && (!visible || row.text != loc.T("Wildfire.MistTower.OffDuty")))
+            throw new InvalidDataException("Tower did not explain the shift break");
+        if (pulses >= 15 && !tower.Staffed && (!visible || row.text != loc.T("Wildfire.MistTower.Away")))
+            throw new InvalidDataException("Tower did not explain the operator's return trip");
+        if (returnedAt > 0 && pulses == returnedAt + 4 && visible &&
+            (row.text == loc.T("Wildfire.MistTower.Away") || row.text == loc.T("Wildfire.MistTower.OffDuty")))
+            throw new InvalidDataException("Tower still reports an absent operator");
+    }
+
     // Replay the same pulse with paid droplets, with the operator away
     // after they expire, and on the operator's first step back inside.
     private int ShiftDose()
     {
+        CheckShiftPanel();
         if (pulses == 12) hours.WorkedPartOfDay = savedHours;
         if (pulses >= 12 && tower.Staffed && returnedAt == 0) returnedAt = pulses;
         Debug.Log($"MIST shift={pulses} working={hours.AreWorkingHours}");

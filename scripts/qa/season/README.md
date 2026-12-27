@@ -2024,7 +2024,9 @@ recover droplets until the next paid spray.
 Use `mist.ts <reserve-trial> shift-light` and `shift` on the same
 `paid.timber` checkpoint. These modes shorten working hours on a copy,
 restore them at sample 12 and wait for the operator to get back inside.
-They add grade-five smoke at samples 0 and 6 and again on the operator’s
+The selected tower should show the off-duty operator, then explain the
+return trip until the operator is back inside. Both notices should clear
+after arrival. The trials add grade-five smoke at samples 0 and 6 and again on the operator’s
 return. Each addition covers the same cells. The lighter pulse adds three
 bands and the heavier one adds four. The audit checks the saved droplets,
 shift, arrival, fresh spray and water balance. Compare the first two smoke

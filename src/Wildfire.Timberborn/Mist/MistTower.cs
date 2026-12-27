@@ -91,15 +91,26 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
 
     private bool Online => Tank.Enabled && ResponseWorkplace.PostAvailable(_post);
 
-    public bool Staffed
+    public bool Staffed => Online && OperatorInside();
+
+    private bool OperatorInside()
+    {
+        foreach (var worker in _post.AssignedWorkers)
+            if (ResponseWorkplace.OnShiftAt(worker, _post) &&
+                ReferenceEquals(worker.GetComponent<Enterer>().CurrentBuilding, _gate)) return true;
+        return false;
+    }
+
+    // Only the selected panel distinguishes off-duty workers from a return trip.
+    // A paused post or an empty job slot already has a native indicator.
+    internal Worker? AbsentOperator
     {
         get
         {
-            if (!Online) return false;
+            if (!Online || !HasSprayWater || OperatorInside()) return null;
             foreach (var worker in _post.AssignedWorkers)
-                if (ResponseWorkplace.OnShiftAt(worker, _post) &&
-                    ReferenceEquals(worker.GetComponent<Enterer>().CurrentBuilding, _gate)) return true;
-            return false;
+                if (worker.Employed && ReferenceEquals(worker.Workplace, _post)) return worker;
+            return null;
         }
     }
 
@@ -115,7 +126,8 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     internal bool Holding => Reserve > 0 && Surplus(1) == 0;
     internal bool RefillBlocked { get; private set; }
     internal BlockedApproach? RefillObstruction { get; private set; }
-    internal bool Supplied => Staffed && Tank.HasUnreservedStock(WardenEquipment.Bucket);
+    private bool HasSprayWater => Tank.HasUnreservedStock(WardenEquipment.Bucket);
+    internal bool Supplied => Staffed && HasSprayWater;
 
     // Only the latest strip survey informs the panel. A save restores real
     // stock and paid droplets, never a stale reason for idling.
@@ -130,7 +142,7 @@ public sealed class MistTower : WorkplaceBehavior, IAwakableComponent, IFinished
     {
         if (!Cloud.Active)
         {
-            if (!Tank.HasUnreservedStock(WardenEquipment.Bucket)) throw new InvalidOperationException("Mist supply changed during a fire step.");
+            if (!HasSprayWater) throw new InvalidOperationException("Mist supply changed during a fire step.");
             Tank.TakeExisting(WardenEquipment.Bucket);
         }
         Cloud = next;
