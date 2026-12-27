@@ -13,10 +13,10 @@ public sealed class AshGatheringPolicyTests
         Assert.True(both.Accepts(WildfireAshQuality.Tainted));
         Assert.False(both.Accepts(WildfireAshQuality.Spent));
         Assert.False(both.Accepts(WildfireAshQuality.None));
-        var one = both with { RoomForTainted = false };
+        var one = both with { Tainted = false };
         Assert.False(one.Accepts(WildfireAshQuality.Tainted));
         Assert.True(one.Any);
-        Assert.False((one with { RoomForFertile = false }).Any);
+        Assert.False((one with { Fertile = false }).Any);
     }
 
     [Fact]
@@ -26,8 +26,8 @@ public sealed class AshGatheringPolicyTests
         var tainted = new AshCandidates(WildfireAshQuality.Tainted, true, false);
         Assert.False(clean.Any);
         Assert.False(tainted.Any);
-        Assert.True((clean with { RoomForFertile = true }).Any);
-        Assert.True((tainted with { RoomForTainted = true }).Any);
+        Assert.True((clean with { Fertile = true }).Any);
+        Assert.True((tainted with { Tainted = true }).Any);
     }
 
     [Fact]

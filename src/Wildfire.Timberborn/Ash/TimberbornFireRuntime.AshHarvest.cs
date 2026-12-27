@@ -29,11 +29,12 @@ public sealed partial class TimberbornFireRuntime
         return new(loose.Strength, loose.Contamination > 0, entry.UpdatedDayNumber, entry.DecayInterval);
     }
 
-    internal AshSurvey? SurveyAsh(Vector3Int center, ReadOnlyHashSet<Vector3Int> tiles, NearbyAsh? previous)
+    internal AshSurvey? SurveyAsh(Vector3Int center, ReadOnlyHashSet<Vector3Int> tiles,
+        AshCandidates allowed, NearbyAsh? previous)
     {
         if (!IsWildfireEnabled() || GatheringArea(center) is not { } area) return null;
         var survey = new AshSurvey(previous);
-        var search = _ashFieldService.Search(area, tiles, new(WildfireAshQuality.None, true, true));
+        var search = _ashFieldService.Search(area, tiles, allowed);
         while (search.TryNext(out var entry, out var deposit, out var tile))
         {
             survey.Include(deposit, ProtectedFertilizer(tile, deposit.Contamination), entry);

@@ -155,11 +155,15 @@ public sealed class FertilizerWorkplaceOrderTests
         var list = (IList)Activator.CreateInstance(listType)!;
         list.Add(offer); list.Add(idle); list.Add(routine);
         NativeFertilizerSatchelFixture.Set(workplace, "_workplaceBehaviors", list);
-        f.AttachCache(workplace, offer, routine, output, TerrainRange(f),
+        var flag = Activator.CreateInstance(f.T("Timberborn.Gathering", "GathererFlag"))!;
+        var allowed = (HashSet<string>)flag.GetType().GetField("_allowedGatherables", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(flag)!;
+        allowed.Add("FertileAshField");
+        f.AttachCache(workplace, offer, routine, output, flag, TerrainRange(f),
             RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.WorkSystem", "NothingToDoInRangeStatus")),
             RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.Gathering", "GatherablePrioritizer")),
             RuntimeHelpers.GetUninitializedObject(f.T("Timberborn.BlockSystem", "BlockObject")));
         f.Call(offer, "Awake"); f.Call(routine, "Awake");
+        f.Call(output, "PostInitializeEntity");
         Assert.Equal(false, f.Get(offer, "IsArmed"));
         f.Call(routine, "Update");
         Assert.Equal(new[] { routine, offer, idle }, list.Cast<object>());

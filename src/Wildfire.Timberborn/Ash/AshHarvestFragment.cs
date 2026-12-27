@@ -141,13 +141,21 @@ public sealed class AshHarvestFragment : IEntityPanelFragment
             return;
         }
 
+        // Older saves may contain ash at a Tapper’s Shack. Keep the goods
+        // rows until haulers empty it, without advertising new pickups.
+        if (!_output.Allowed.Any)
+        {
+            _stock.Refresh();
+            return;
+        }
+
         var priority = _priority ? AshHarvestGoods.Order(_priority!) : default;
         var reading = new FlagReading(inventory.AmountInStock(TimberbornAshFieldService.FertileAshGoodId),
             inventory.AmountInStock(AshHarvestGoods.Contaminated),
             inventory.ReservedCapacity(TimberbornAshFieldService.FertileAshGoodId),
             inventory.ReservedCapacity(AshHarvestGoods.Contaminated), priority,
             _center is { } center && _output.GetComponent<BuildingTerrainRange>() is { } range
-                ? _runtime.SurveyAsh(center, range.GetRange(), _previous) : null);
+                ? _runtime.SurveyAsh(center, range.GetRange(), _output.Allowed, _previous) : null);
         if (reading.Ground is not { Located: true }) _marker.Clear();
         if (_shown == reading) return;
         _shown = reading;

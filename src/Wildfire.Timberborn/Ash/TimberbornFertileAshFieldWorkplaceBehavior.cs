@@ -5,7 +5,6 @@ using Timberborn.BehaviorSystem;
 using Timberborn.BlockSystem;
 using Timberborn.EnterableSystem;
 using Timberborn.Gathering;
-using Timberborn.InventorySystem;
 using Timberborn.NaturalResourcesLifecycle;
 using Timberborn.WorkSystem;
 using Wildfire.Core;
@@ -17,7 +16,7 @@ public sealed partial class TimberbornFertileAshFieldWorkplaceBehavior : Workpla
 {
     private readonly TimberbornFireRuntime _runtime;
     private GatherablePrioritizer _prioritizer = null!;
-    private Inventory _inventory = null!;
+    private FertileAshOutput _output = null!;
     private Workplace _workplace = null!;
     private NothingToDoInRangeStatus? _noWork;
     private BlockObject _block = null!;
@@ -28,7 +27,7 @@ public sealed partial class TimberbornFertileAshFieldWorkplaceBehavior : Workpla
     public void Awake()
     {
         _prioritizer = GetComponent<GatherablePrioritizer>();
-        _inventory = GetComponent<FertileAshOutput>().Inventory;
+        _output = GetComponent<FertileAshOutput>();
         _workplace = GetComponent<Workplace>();
         _noWork = GetComponent<NothingToDoInRangeStatus>();
         _block = GetComponent<BlockObject>();
@@ -36,18 +35,20 @@ public sealed partial class TimberbornFertileAshFieldWorkplaceBehavior : Workpla
 
     public void Update()
     {
+        if (!_output.Allowed.Any) return;
         WorkplaceJobOrder.PlaceAsh(_workplace, this, AshHarvestGoods.Order(_prioritizer));
 
         // A full ash bin yields to the plant search, which may raise its
         // own warning even when ash is in range. Keep plant jobs available.
-        if (_inventory is { Enabled: true, IsFull: true }) _noWork?.DeactivateStatus();
+        if (_output.Inventory is { Enabled: true, IsFull: true }) _noWork?.DeactivateStatus();
     }
 
     public override Decision Decide(BehaviorAgent agent)
     {
-        if (!_runtime.IsWildfireEnabled()) return Decision.ReleaseNow();
+        if (!_runtime.IsWildfireEnabled() || !_output.Allowed.Any) return Decision.ReleaseNow();
+        var inventory = _output.Inventory;
         bool enabled = _workplace.Enabled;
-        if (!enabled || !_inventory.Enabled)
+        if (!enabled || !inventory.Enabled)
         {
             ReportWait(enabled ? "inventory_disabled" : "workplace_disabled");
             return Decision.ReleaseNow();
@@ -58,8 +59,8 @@ public sealed partial class TimberbornFertileAshFieldWorkplaceBehavior : Workpla
         bool automatic = grade == WildfireAshQuality.None;
         if (automatic && !_runtime.HasAshDeposits) return Decision.ReleaseNow();
         var candidates = new AshCandidates(grade,
-            _inventory.HasUnreservedCapacity(AshHarvestGoods.Unit(WildfireAshQuality.Fertile)),
-            _inventory.HasUnreservedCapacity(AshHarvestGoods.Unit(WildfireAshQuality.Tainted)));
+            _output.Allowed.Fertile && inventory.HasUnreservedCapacity(AshHarvestGoods.Unit(WildfireAshQuality.Fertile)),
+            _output.Allowed.Tainted && inventory.HasUnreservedCapacity(AshHarvestGoods.Unit(WildfireAshQuality.Tainted)));
         if (!candidates.Any)
         {
             ReportWait("no_ash_capacity");
@@ -96,7 +97,7 @@ public sealed partial class TimberbornFertileAshFieldWorkplaceBehavior : Workpla
             return Decision.ReleaseNow();
         }
 
-        var launch = executor.Launch(_workplace, _inventory, target);
+        var launch = executor.Launch(_workplace, inventory, target);
         if (launch != AshLaunch.Started)
         {
             bool retry = executor.FailedRoutes.TryAlternative(target.CellIndex, revision);

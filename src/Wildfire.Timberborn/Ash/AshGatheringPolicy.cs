@@ -18,14 +18,14 @@ internal static class GatheringPriorities
 
 // A specific ash order remains exclusive between grades. Otherwise both
 // deposits compete by distance, subject to room for the actual good.
-internal readonly record struct AshCandidates(WildfireAshQuality Priority, bool RoomForFertile, bool RoomForTainted)
+internal readonly record struct AshCandidates(WildfireAshQuality Priority, bool Fertile, bool Tainted)
 {
     internal bool Any => Accepts(WildfireAshQuality.Fertile) || Accepts(WildfireAshQuality.Tainted);
     internal bool Accepts(WildfireAshQuality grade) =>
         (Priority == WildfireAshQuality.None || Priority == grade) && grade switch
         {
-            WildfireAshQuality.Fertile => RoomForFertile,
-            WildfireAshQuality.Tainted => RoomForTainted,
+            WildfireAshQuality.Fertile => Fertile,
+            WildfireAshQuality.Tainted => Tainted,
             _ => false
         };
 }

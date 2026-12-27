@@ -12,6 +12,20 @@ public sealed class NativeAshGathererAdmissionTests
     [Theory]
     [InlineData("Folktails")]
     [InlineData("IronTeeth")]
+    public void TappersLeaveAshForGatherers(string faction)
+    {
+        using var post = new FlagWorkplace(faction, tapper: true);
+        post.Jobs.Add(post.Gather);
+        post.Jobs.Add(post.Ash);
+        post.Jobs.Add(post.Idle);
+        post.UpdateAsh();
+        Assert.Same(post.Gather, post.Jobs[0]);
+        Assert.True(post.DeclinesAsh());
+    }
+
+    [Theory]
+    [InlineData("Folktails")]
+    [InlineData("IronTeeth")]
     public void NativeGathererCanSwitchBetweenBothAshGrades(string faction)
     {
         var f = new Fixture(faction);
@@ -102,7 +116,12 @@ public sealed class NativeAshGathererAdmissionTests
         f.T("Timberborn.BaseComponentSystem", "BaseComponent").GetField("<Enabled>k__BackingField", flags)!
             .SetValue(workplace, true);
         Set("_workplace", workplace);
-        Set("_inventory", stock.Inventory);
+        var output = Activator.CreateInstance(type.Assembly.GetType("Wildfire.Timberborn.Ash.FertileAshOutput")!)!;
+        using var components = new NativeFertilizerSatchelFixture(NativeManagedTestContext.ProxyContracts);
+        components.AttachCache(output, f.Flag);
+        f.Call(output, "InitializeInventory", stock.Inventory);
+        f.Call(output, "PostInitializeEntity");
+        Set("_output", output);
         // Only builds with routine step messages have a Unity diagnostic to suppress.
         type.GetField("_lastWait", flags)?.SetValue(behavior, "no_ash_capacity");
         CheckFallback();
@@ -308,9 +327,9 @@ public sealed class NativeAshGathererAdmissionTests
         internal object Idle { get; }
         internal IList Jobs { get; }
 
-        internal FlagWorkplace(string faction)
+        internal FlagWorkplace(string faction, bool tapper = false)
         {
-            _flag = new Fixture(faction);
+            _flag = new Fixture(faction, tapper);
             _flag.Call(_flag.Remover, "GetAllowedGoods");
             _flag.Call(_flag.Flag, "InitializeEntity");
             _dropdown = _flag.Dropdown();
@@ -319,7 +338,7 @@ public sealed class NativeAshGathererAdmissionTests
             var mod = _native.Resources.GetType().Assembly;
             var workplace = RuntimeHelpers.GetUninitializedObject(_flag.T("Timberborn.WorkSystem", "Workplace"));
             Ash = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.TimberbornFertileAshFieldWorkplaceBehavior")!,
-                new object?[1])!;
+                new object?[] { NativeRuntimeSettingsTests.CreateRuntime(_ => 1) })!;
             Gather = RuntimeHelpers.GetUninitializedObject(_flag.T("Timberborn.Gathering", "GatherWorkplaceBehavior"));
             Entry = RuntimeHelpers.GetUninitializedObject(mod.GetType("Wildfire.Timberborn.FireResponse.GathererEntry")!);
             NativeFertilizerSatchelFixture.Set(Entry, "_flag", workplace);
@@ -328,18 +347,21 @@ public sealed class NativeAshGathererAdmissionTests
             Jobs = (IList)Activator.CreateInstance(listType)!;
             Bell = new NativeBrigadeOffer(mod, workplace);
             NativeFertilizerSatchelFixture.Set(workplace, "_workplaceBehaviors", Jobs);
-            _native.AttachCache(workplace, Bell.Job, Ash, _flag.Prioritizer,
-                Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.FertileAshOutput")!)!,
+            var output = Activator.CreateInstance(mod.GetType("Wildfire.Timberborn.Ash.FertileAshOutput")!)!;
+            _native.AttachCache(workplace, Bell.Job, Ash, _flag.Prioritizer, _flag.Flag, output,
                 RuntimeHelpers.GetUninitializedObject(_flag.T("Timberborn.WorkSystem", "NothingToDoInRangeStatus")),
                 RuntimeHelpers.GetUninitializedObject(_flag.T("Timberborn.BlockSystem", "BlockObject")));
             _flag.Call(Bell.Job, "Awake");
             _flag.Call(Ash, "Awake");
+            _flag.Call(output, "PostInitializeEntity");
         }
 
         internal void Select(string priority) => _flag.Call(_dropdown, "SetValue", priority);
         internal object? Selected => _flag.Call(_dropdown, "GetValue");
         internal void UpdateBell() => _flag.Call(Bell.Job, "Update");
         internal void PlaceEntry() => _flag.Call(Entry, "PostLoadEntity");
+        internal bool DeclinesAsh() =>
+            (bool)_flag.Property(_flag.Call(Ash, "Decide", (object?)null)!, "ShouldReleaseNow")!;
         internal void UpdateAsh() => _flag.Call(Ash, "Update");
         public void Dispose() => _native.Dispose();
     }
@@ -356,10 +378,11 @@ public sealed class NativeAshGathererAdmissionTests
         internal object Goods { get; }
         internal IDictionary GoodMap { get; }
         internal int Capacity { get; }
-        internal Fixture(string faction)
+        internal Fixture(string faction, bool tapper = false)
         {
             using var zip = ZipFile.OpenRead(Path.Combine(_native.ManagedPath, "../StreamingAssets/Modding/Blueprints.zip"));
-            using var gatherer = Read(zip, $"Buildings/Food/GathererFlag/GathererFlag.{faction}.blueprint.json");
+            string post = tapper ? "Wood/TappersShack/TappersShack" : "Food/GathererFlag/GathererFlag";
+            using var gatherer = Read(zip, $"Buildings/{post}.{faction}.blueprint.json");
             string group = gatherer.RootElement.GetProperty("YieldRemovingBuildingSpec").GetProperty("ResourceGroup").GetString()!;
             Capacity = gatherer.RootElement.GetProperty("SimpleOutputInventorySpec").GetProperty("Capacity").GetInt32();
             using var collection = JsonDocument.Parse(File.ReadAllText(Source($"GoodCollections/GoodCollection.{faction}.blueprint.json")));

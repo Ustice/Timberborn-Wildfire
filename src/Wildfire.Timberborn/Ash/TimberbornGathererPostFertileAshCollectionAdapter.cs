@@ -56,6 +56,7 @@ public sealed class TimberbornGathererPostFertileAshCollectionAdapter : ITimberb
         var inventories = new List<Inventory>();
         foreach (var flag in TimberbornEntityComponentCells.ComponentBlockObjects<GathererFlag>(_entityRegistry))
         {
+            if (!flag.Component.CanGather(TimberbornFireRuntime.FertileAshFieldGatherableTemplateName)) continue;
             inventories.Clear();
             flag.Component.GetComponents<Inventory>(inventories);
             if (inventories.Count == 0 || inventories[0] is null) continue;
