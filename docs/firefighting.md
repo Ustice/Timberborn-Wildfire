@@ -73,6 +73,14 @@ Press **H** or click the Heat view button beside the other view controls. The ar
 
 Press **H** again to close the view. To choose a different key, go to **Key bindings → User interface → Toggle heat view**. Hover over the button to see the current shortcut.
 
+## Protecting a grove
+
+Select a tree beside a workshop and look for **Tended by**. A staffed Forester can cover wild and planted trees and bushes. A Lumberjack Flag covers marked trees in reach. A Gatherer Flag covers bushes its crew can gather.
+
+After one working hour, **Managed by** means the base of the plant is less likely to catch from a little heat. A hotter fire can still ignite it, especially in the canopy. Spread crews out to cover more ground. Overlap helps when one crew leaves, but the benefit only applies once.
+
+**Dry thorns** burn fast. Fire can run along a patch and send smoke across the escape route before the first tile clears. Check the wind and leave a gap between the patch and the grove. Partly burned thorns still hurt beavers and block irrigation. Bots can clear them without lighting a fire.
+
 ## Preventing workshop fires
 
 On Mac .284 and later, a working Smelter can send smoke across an elevated path even when nothing is on fire. Other workshops with a chimney and a fuel-burning recipe can do the same. Press **H**, choose **Smoke** and check the route at foot and head height. Timberborn’s chimney puff shows the workshop is running. The blue tiles show where the smoke can affect beavers.
@@ -139,6 +147,8 @@ In a [Waterfalls playtest](../scripts/qa/season/README.md#how-much-forest-did-th
 **Water target** starts at one unit. Try five for a grove and check how much has arrived. Copying station settings copies the target on Mac builds 0.1.0.139 and later. Lowering it leaves existing stock and deliveries in place. The Warden can fetch supplies. District haulers can help on Mac builds 0.1.0.145 and later. Check **Prioritized by haulers** to give large orders a boost. If the Warden spends the emergency fetching water, shorten the trip from storage or raise the reserve ahead of time.
 
 The Warden and haulers sent by the station check both legs of a water or foam trip before reserving supplies. If the nearest source is unsafe, they look for another. An empty station can show **No safe route to water**. Click the hazard button to see the blocked tile. Keep an alternate supply on a different road. Smoke can still move onto a route after a carrier sets out.
+
+**Where did the unused water go?** If a Warden gets back to a full station, the water stays in the pack for the next alarm. If you pause the station and the Warden loses the job, the former Warden looks for district storage. Keep a tank with room for water on a safe route.
 
 Warden gear buys one extra fire step before a burn injury, the same protection Wet Fur gives a volunteer. The two benefits do not stack. A Warden still needs a safe route through the smoke.
 
