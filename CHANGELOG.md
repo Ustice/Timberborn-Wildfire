@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Warden Stations show how much water and firefighting foam is on the way. Misting Towers show incoming water too. Stock counts change when the delivery arrives.
+
 - Loose ash now breaks into irregular streaks and flecks across neighboring tiles. Bare ground and different ash grades stay separate.
 
 - **Plan a burn** warns when all on-duty volunteers are beyond the Fire Bell’s 16-tile call range.

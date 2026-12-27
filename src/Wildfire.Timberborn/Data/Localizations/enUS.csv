@@ -98,6 +98,8 @@ Wildfire.Warden.TimedOut,The response took too long. Any unused water is retaine
 Wildfire.Warden.WaterRetained,Unused water retained for the next response.,
 Wildfire.Warden.NoSafeReturn,No safe return route found. Any unused water is retained.,
 Wildfire.Warden.Incoming,Water on the way · {0},
+Wildfire.Warden.IncomingFoam,Foam on the way · {0},
+Wildfire.Warden.IncomingBoth,On the way · {0} water and {1} foam,
 Wildfire.Warden.Target,Water target {0},
 Wildfire.Warden.TargetHelp,Supply clean water from connected storage. Lowering the target keeps water already stored or on the way.,
 Wildfire.Warden.GearHelp,Protective gear delays burns.,

@@ -106,7 +106,7 @@ public sealed class MistFragment : IEntityPanelFragment
         float now = Time.unscaledTime;
         _nextRefresh = now + .25f;
         _root.style.display = DisplayStyle.Flex;
-        _supplies.ShowWithIncomingWater(tower.Finished ? tower.Tank : null, _incoming, _loc);
+        _supplies.ShowWithDeliveries(tower.Finished ? tower.Tank : null, _incoming, _loc, includeFoam: false);
         bool blocked = tower.Finished && !tower.Range.CanReachGround;
         tower.Range.UpdateSelection(blocked);
         bool holding = !blocked && tower.Finished && tower.Holding;

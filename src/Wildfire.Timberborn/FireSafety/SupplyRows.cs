@@ -31,13 +31,20 @@ internal sealed class SupplyRows
 
     // Native goods rows count stock. Reserved space tracks a separate delivery
     // from booking through pickup until the worker unloads or cancels.
-    internal void ShowWithIncomingWater(Inventory? inventory, Label delivery, ILoc loc)
+    internal void ShowWithDeliveries(Inventory? inventory, Label delivery, ILoc loc, bool includeFoam)
     {
         if (inventory is null) Clear();
         else Show(inventory);
-        int incoming = inventory?.ReservedCapacity(WardenEquipment.WaterId) ?? 0;
-        delivery.style.display = incoming > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-        delivery.text = incoming > 0 ? loc.T("Wildfire.Warden.Incoming", incoming) : string.Empty;
+        int water = inventory?.ReservedCapacity(WardenEquipment.WaterId) ?? 0;
+        int foam = includeFoam ? inventory?.ReservedCapacity(WardenStation.FoamId) ?? 0 : 0;
+        delivery.text = (water, foam) switch
+        {
+            (> 0, > 0) => loc.T("Wildfire.Warden.IncomingBoth", water, foam),
+            (> 0, _) => loc.T("Wildfire.Warden.Incoming", water),
+            (_, > 0) => loc.T("Wildfire.Warden.IncomingFoam", foam),
+            _ => string.Empty
+        };
+        delivery.style.display = delivery.text.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
     }
 
     internal void Clear()

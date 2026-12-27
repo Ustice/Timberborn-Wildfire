@@ -19,6 +19,9 @@ Keep the package, starting save, speed and capture settings matched except for t
 
 ## Work, supplies and recovery
 
+- **Warden supplies.** Reload with foam booked while smoke blocks the water route.
+  Check that both deliveries appear when the route clears. Each stock row should change
+  only on unloading. The remaining delivery should stay visible through a shift change.
 - **Volunteer water.** Compare [shore trips](../../scripts/qa/season/README.md#reload-while-two-shore-buckets-are-in-transit)
   with [tank refusal](../../scripts/qa/season/README.md#reload-while-all-four-tanks-refuse-water).
   Follow one unit from its source through pickup, throw or return. Count water still in transit.
