@@ -163,7 +163,7 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
 
     // Rejoin the original bell and, for an empty bucket, the same physical intake.
     internal BorrowedWaterTrip? ResumeDelivery(BorrowedDutyExecutor actor, FireBrigadeWorkplace donor,
-        SavedWaterTrip saved, Inventory storage)
+        SavedWaterTrip saved, Inventory? storage)
     {
         var bell = saved.Bell;
         if (!_active.CanRejoin(actor, bell)) return null;

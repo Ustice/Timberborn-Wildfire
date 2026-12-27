@@ -228,6 +228,22 @@ public sealed partial class BorrowedDutyRecoveryTests
     }
 
     [Fact]
+    public void MissingStoreStillRequiresTheVolunteersOwnBucketAssignment()
+    {
+        using var f = new Fixture();
+        bool Ready() => (bool)f.Call(f.Behavior, "RecoveryReadyFor", (object?)null)!;
+
+        f.AssignMissingDestination();
+        Assert.False(Ready());
+        f.Call(f.Behavior, "PostInitializeEntity");
+        Assert.True(Ready());
+        f.Call(f.Behavior, "RestoreReturn", null, true);
+        Assert.False(Ready());
+        f.Call(f.Behavior, "Returned");
+        Assert.False(Ready());
+    }
+
+    [Fact]
     public void ReturnReplacementCannotCreateAssignmentOrOverwriteANewerBinding()
     {
         using var f = new Fixture();

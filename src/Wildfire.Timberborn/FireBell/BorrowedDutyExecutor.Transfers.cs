@@ -66,10 +66,10 @@ public sealed partial class BorrowedDutyExecutor : INativeWaterApplicationProduc
     private ExecutorStatus CollectTankWater(BorrowedWaterTrip trip)
     {
         bool CanDraw() => IsWaitingForPickup(trip) && TankReady(trip) && AtTank(trip) && trip.TargetUsable(_field);
-        if (!CanDraw() || !_field.SafeRoute(trip.PickupPoint, trip.Approach))
+        if (trip.Pickup is not TankPickup pickup || !CanDraw() || !_field.SafeRoute(trip.PickupPoint, trip.Approach))
             return AbortWater("tank_route_closed");
         var delivery = AimAtPickup(trip);
-        return _equipment.TryFillFromTank(trip.ReturnInventory, CanDraw, () => PublishLoad(delivery))
+        return _equipment.TryFillFromTank(pickup.Tank, CanDraw, () => PublishLoad(delivery))
             ? ExecutorStatus.Running : AbortWater("tank_reserve");
     }
 

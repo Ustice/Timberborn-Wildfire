@@ -387,6 +387,40 @@ internal sealed partial class BucketWalkBench
             Mathf.Approximately(pond.RemainingWater, .3f), "Displaced thrower lost the paid bucket or its return");
     }
 
+    private static void LostReturnTank(bool filled)
+    {
+        using var pond = new WaterBench(.5f, 0);
+        using var worker = new BucketWalkBench(backup: true, pond: pond);
+        worker.ReachSupply();
+        pond.CompleteDemand();
+        if (filled)
+        {
+            pond.CompleteDemand();
+            worker.ReachFire(1);
+        }
+        var runner = worker.actor;
+        Require(worker.recovery.ReturnDestination == worker.tank, "Wrong return tank");
+        UnityEngine.Object.DestroyImmediate(worker.tankHost);
+        Require(!worker.tank && runner.TryPrepareWaterApplication(out _, out _) == filled,
+            "Unexpected throw eligibility before saving");
+
+        var record = new SerializedEntity(worker.owner.EntityId, "Bucket");
+        worker.recovery.Save(new EntitySaver(record));
+        worker.recovery.Load(new EntityLoader(record));
+        worker.ReloadExecutor();
+        Require(worker.recovery.ReturningBucket && worker.recovery.ReturnDestination is null,
+            "Lost bucket assignment after demolition");
+        if (filled) worker.Walk(1);
+        else
+        {
+            pond.CompleteDemand();
+            Require(runner.Tick(.01f) == ExecutorStatus.Success && !runner.ReturnAssigned && worker.bucket.IsEmpty,
+                "Restored shore worker took water without a return store");
+        }
+        Require(Mathf.Approximately(pond.RemainingWater, filled ? .3f : .5f), "Wrong pond and intake balance");
+        Debug.Log($"BENCH demolished return tank before reload, delivered={filled}");
+    }
+
     private enum BankReload { None, WorkerFirst, CreditFirst }
 
     private static void CancelAtBank(bool requested, BankReload reload = BankReload.None)
@@ -492,6 +526,8 @@ internal sealed partial class BucketWalkBench
         if (phase == "save")
         {
             ResumeBeforeWorkerTick();
+            LostReturnTank(filled: false);
+            LostReturnTank(filled: true);
             LeaveBankBeforeCredit();
             LeaveFireBeforeThrow();
             Debug.Log("BENCH displacement before intake or throw preserved the pond or a full bucket for return");

@@ -66,11 +66,12 @@ public sealed partial class BorrowedDutyExecutor
 
     internal bool TryLaunchWater(Workplace donor, BorrowedWaterTrip trip)
     {
-        if (!WaterOfferUsable(donor, trip) || !_returnBehavior.RecoveryPrepared || !CanStartDuty(donor)) return false;
+        if (trip.ReturnInventory is not { } storage || !WaterOfferUsable(donor, trip) ||
+            !_returnBehavior.RecoveryPrepared || !CanStartDuty(donor)) return false;
         TimberbornOwnedWalker.Verify();
         var origin = _navigator.CurrentAccessOrPosition();
         // The native workplace has not yet transferred executor ownership. Install recovery before any pickup.
-        _returnBehavior.BindReturn(trip.ReturnInventory);
+        _returnBehavior.BindReturn(storage);
         if (!trip.Authorized || !CanStartDuty(donor) || !CanFetch(trip) || !trip.TargetUsable(_field) ||
             !_returnBehavior.RecoveryReadyFor(trip.ReturnInventory))
         {

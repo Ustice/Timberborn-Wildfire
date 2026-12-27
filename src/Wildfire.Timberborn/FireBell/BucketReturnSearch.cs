@@ -57,7 +57,7 @@ internal readonly struct BucketReturnSearch
         _citizen.AssignedDistrict.GetComponent<DistrictInventoryRegistry>()
             .ActiveInventoriesWithStock(WardenEquipment.WaterId);
 
-    internal bool CanPlanReturn(Inventory store) => _citizen.HasAssignedDistrict &&
+    internal bool CanPlanReturn(Inventory? store) => store is not null && _citizen.HasAssignedDistrict &&
         (CanReceiveNow(store) || CanAcceptLater(store) && DistrictWaterStock().Contains(store));
 
     private bool CanAcceptLater(Inventory tank) => BrigadeStorage.AcceptsReturns(tank) && IsOpen(tank);

@@ -7,14 +7,15 @@ using Wildfire.Timberborn.FireResponse;
 namespace Wildfire.Timberborn.FireBell;
 
 // The same pickup follows a bucket from the workplace offer through a save.
-// A full bucket can resume without a pickup, even if the source is gone.
+// A full bucket can resume without a pickup or a surviving return store.
+// The volunteer still owns the recovery assignment until the water is spent.
 internal abstract record BucketPickup(Vector3 Point);
 internal sealed record ShorePickup(TimberbornNaturalWaterSource Source, Vector3 Point) : BucketPickup(Point);
 internal sealed record TankPickup(Inventory Tank, Vector3 Point) : BucketPickup(Point);
 
 /// <summary>One finite intent; native source and equipment own all quantities.</summary>
 internal sealed record BorrowedWaterTrip(NaturalWaterSourceFactory Sources, BucketPickup? Pickup,
-    int FireCell, Vector3 Approach, Inventory ReturnInventory, Func<bool>? Authorization = null)
+    int FireCell, Vector3 Approach, Inventory? ReturnInventory, Func<bool>? Authorization = null)
 {
     internal FireBellStation? Bell { get; init; }
     // A tank pickup always returns to that same inventory first. Once

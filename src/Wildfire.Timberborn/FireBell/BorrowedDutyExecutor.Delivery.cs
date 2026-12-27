@@ -41,10 +41,12 @@ public sealed partial class BorrowedDutyExecutor
         var plan = _deliveryOnLoad;
         _deliveryOnLoad = null;
         if (plan is null || !NativeExecutionOwned || !ActiveDelivery || !plan.Bell || _donor is null || !_donor ||
-            !_returnBehavior.RecoveryReady || _returnBehavior.ReturnDestination is not { } storage || !storage) return false;
+            !_returnBehavior.ReturningBucket || !_returnBehavior.RecoveryPrepared) return false;
+        var storage = _returnBehavior.ReturnDestination;
         if (_progress.BeforePickup)
         {
-            if (plan.Pickup is not { } pickup || !_equipment.Inventory.IsEmpty || !_equipment.Inventory.Enabled ||
+            if (storage is null || !storage || plan.Pickup is not { } pickup ||
+                !_equipment.Inventory.IsEmpty || !_equipment.Inventory.Enabled ||
                 (pickup.Point - _origin).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange) return false;
             // A closed return store does not invalidate a walk to shore. As in
             // uninterrupted play, TryCollectPendingWater checks it before any
