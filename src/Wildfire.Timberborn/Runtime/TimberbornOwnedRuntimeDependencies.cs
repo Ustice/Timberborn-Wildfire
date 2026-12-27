@@ -25,6 +25,7 @@ public sealed class TimberbornOwnedRuntimeDependencies
     private readonly CharacterPopulation _population;
     internal TimberbornInitialWorldProjectionProvider Capture { get; }
     internal IThreadSafeWaterMap Water { get; }
+    internal BrushRemoval Brush { get; }
     internal FireGrid Grid => TimberbornNativeWorldDomain.Read(_map).WorldGrid;
 
     public TimberbornOwnedRuntimeDependencies(MapSize map, EntityRegistry entities, EntityService entityService,
@@ -35,6 +36,7 @@ public sealed class TimberbornOwnedRuntimeDependencies
         _map = map; _ticks = ticks; _entities = entities; _entityService = entityService;
         _population = population;
         Water = water;
+        Brush = BrushRemoval.ForSettlement(entities, entityService);
         Capture = new(entities, TimberbornInitialEnvironmentCaptureProvider.ForOwnedWorld(
             map, voxels, terrain, indices, columns, moisture, contamination, water, ticks), resources);
     }

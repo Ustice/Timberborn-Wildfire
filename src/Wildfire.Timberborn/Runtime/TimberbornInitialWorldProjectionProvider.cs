@@ -177,6 +177,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (facts.NaturalShape != TimberbornInitialBodyShape.Unknown) return facts.NaturalShape;
         if (entity.TryGetComponent<RecoveredGoodStack>(out _)) return TimberbornInitialBodyShape.RecoveredGoodStack;
         if (entity.TryGetComponent<GoodStack>(out _)) return TimberbornInitialBodyShape.GoodStack;
+        if (TimberbornMaterialName.MatchesTemplate(name, TimberbornBrush.Profile.SpecId) && BrushRemoval.IsObstacle(entity))
+            return TimberbornInitialBodyShape.Brush;
         return TimberbornInitialBodyShape.Unknown;
     }
 

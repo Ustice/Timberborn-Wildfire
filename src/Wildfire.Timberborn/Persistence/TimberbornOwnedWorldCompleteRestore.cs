@@ -74,15 +74,19 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             if (!history.NativeDefinitions!.HasInventoryDeclarations)
                 throw new NotSupportedException("Complete restore requires OWNED4 original inventory declaration evidence.");
             var simulation = material.CaptureSimulation();
+            TimberbornBrush.RequireSavedDamage(simulation, material.Bindings, snapshot.Consequences);
             var restore = plan(simulation.Grid, history);
             var observation = restore.Observation;
             if (observation.CurrentWorld.Grid != simulation.Grid)
                 throw new ArgumentException("Native observation belongs to a different restored grid.");
             history = FireBellSaveUpgrade.Apply(restore.History, observation.RetainedBodies);
+            var savedDamage = restore.Damage;
+            if (!restore.RequireExistingBindings)
+                (history, savedDamage) = BrushSaveUpgrade.Apply(history, savedDamage, observation, material.Bindings, simulation);
             TimberbornOwnedRemnantValidation.RequireRetainedHarvestState(material.Bindings, observation);
-            var projection = TimberbornOwnedRemnantValidation.CreatePlan(observation, history, restore.Damage);
+            var projection = TimberbornOwnedRemnantValidation.CreatePlan(observation, history, savedDamage);
             var damage = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(simulation.Grid, history,
-                restore.Damage, observation.RetainedBodies, observation.InventoryDeclarations);
+                savedDamage, observation.RetainedBodies, observation.InventoryDeclarations);
             // Only current baseline material and definition parts are reconstructed. Saved ambient
             // fields, body accounting and GPU active/archive history are not initial inputs again.
             // A cut can leave logs on the same tree ID. Native admission proves

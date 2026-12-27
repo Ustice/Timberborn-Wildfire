@@ -3,7 +3,7 @@ using Wildfire.Core;
 namespace Wildfire.Timberborn.Mapping;
 
 public enum TimberbornCapturedYieldRole { Cuttable, Gatherable, Unclassified }
-public enum TimberbornInitialBodyShape { Structure, Stockpile, Tree, Crop, Vegetation, Infrastructure, GoodStack, Unknown, RecoveredGoodStack }
+public enum TimberbornInitialBodyShape { Structure, Stockpile, Tree, Crop, Vegetation, Infrastructure, GoodStack, Unknown, RecoveredGoodStack, Brush }
 public enum TimberbornInitialCompositionGap
 {
     UnknownBodyProfile, UnknownGoodProfile, UnsupportedBodyFamily, MultipleInventoryRoles,
@@ -138,10 +138,12 @@ public sealed class TimberbornInitialMaterialBody
         IsHarvestedTree = isHarvestedTree;
         Yields = Array.AsReadOnly(yieldParts); Inventories = Array.AsReadOnly(inventoryParts);
         YieldFacts = CapturedYieldFacts.Read(yieldParts, shape);
-        BodyProfile = TimberbornBurnableCatalog.Default.Lookup(specId);
+        BodyProfile = shape == TimberbornInitialBodyShape.Brush
+            ? TimberbornBrush.ReadProfile(this) : TimberbornBurnableCatalog.Default.Lookup(specId);
         FuelHeight = HeightAt(treeGrowth);
         Family = TimberbornPassiveMaterialPolicy.Family(shape);
         PhysicalBodyKind = shape switch { TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile => TimberbornBurnDamageTargetKind.Structure,
+            TimberbornInitialBodyShape.Brush => TimberbornBurnDamageTargetKind.Brush,
             TimberbornInitialBodyShape.Tree => TimberbornBurnDamageTargetKind.Tree, TimberbornInitialBodyShape.Crop => TimberbornBurnDamageTargetKind.Crop,
             TimberbornInitialBodyShape.Vegetation => TimberbornBurnDamageTargetKind.Resource, TimberbornInitialBodyShape.Infrastructure => TimberbornBurnDamageTargetKind.Infrastructure,
             TimberbornInitialBodyShape.GoodStack or TimberbornInitialBodyShape.RecoveredGoodStack => TimberbornBurnDamageTargetKind.Storage, _ => TimberbornBurnDamageTargetKind.Unknown };

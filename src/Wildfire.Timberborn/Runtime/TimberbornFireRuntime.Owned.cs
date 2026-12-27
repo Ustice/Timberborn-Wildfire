@@ -47,6 +47,7 @@ public sealed partial class TimberbornFireRuntime
                 : TimberbornOwnedWorldSession<TimberbornComputeFireSimulator>.PrepareNativeRestore(saved,
                     factory.PrepareOwned, dependencies.Capture.CaptureForLifecycleDuringScope, native.Effects, _resources);
             var session = owned;
+            if (saved is not null) dependencies.Brush.Restore(session.Damage);
             system = TimberbornFireSystem.CreateOwned(session.Simulator,
                 () => AdvanceOwnedRuntime(session, dependencies, native.Structures, blasts), _logSink,
                 CreateDeltaConsumerSinks(bindings, session));
@@ -171,7 +172,12 @@ public sealed partial class TimberbornFireRuntime
             _changedNativeEntities.Clear();
             if (result is not null && session.SynchronizeRuntimeStructureClosure(structures, _resources).Unavailable > 0)
                 throw new InvalidOperationException("Owned structure closure is unavailable after a completed step.");
-            if (result is not null) blasts.Deliver();
+            if (result is not null)
+            {
+                _resources.RequireDispatchInProgress();
+                dependencies.Brush.AfterStep(session.Damage);
+                blasts.Deliver();
+            }
             session.FinishStageTrace(result?.Step.Tick, _logSink);
             long completed = StepClock.Now;
             _logSink.StepInfo(

@@ -199,7 +199,15 @@ internal sealed class TimberbornOwnedBurnOrigins
                 throw new NotSupportedException($"Native material origin {id:D} is not registered for owned consequences.");
             if (!transitions.Accept(delta)) continue;
             uint generation = _origins.GetMaterialGeneration(decision.TargetId, decision.SlotId);
-            if (generation != 0 && (binding.Family != NativeBurnTargetFamily.Tree || generation != TimberbornOwnedRemnantValidation.HarvestedStockGeneration))
+            bool supported = binding.Family switch
+            {
+                // A water or heat edit can precede the first brush handoff.
+                NativeBurnTargetFamily.Brush => generation == TimberbornBrush.Generation ||
+                    generation == 0 && decision is { OldFuel: 0, NewFuel: 0, WasBurning: false, IsBurning: false },
+                NativeBurnTargetFamily.Tree => generation is 0 or TimberbornOwnedRemnantValidation.HarvestedStockGeneration,
+                _ => generation == 0,
+            };
+            if (!supported)
                 throw new NotSupportedException("Material generation has no native consequence route.");
             resolved.Add(new TimberbornOwnedBurnDecision(decision, id, binding.Key, binding.Family, generation));
         }

@@ -150,7 +150,7 @@ public sealed class TimberbornAshFieldSink : ITimberbornAshFieldSink
         {
             TimberbornBurnDamageTargetKind.Crop => TimberbornAshSourceKind.Crop,
             TimberbornBurnDamageTargetKind.Tree => TimberbornAshSourceKind.Tree,
-            TimberbornBurnDamageTargetKind.Resource => TimberbornAshSourceKind.Resource,
+            TimberbornBurnDamageTargetKind.Resource or TimberbornBurnDamageTargetKind.Brush => TimberbornAshSourceKind.Resource,
             TimberbornBurnDamageTargetKind.Structure => TimberbornAshSourceKind.Structure,
             TimberbornBurnDamageTargetKind.Storage => TimberbornAshSourceKind.Storage,
             TimberbornBurnDamageTargetKind.Infrastructure => TimberbornAshSourceKind.Infrastructure,

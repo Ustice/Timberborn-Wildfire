@@ -63,7 +63,8 @@ public sealed class OwnedConsequenceOwner
     public OwnedConsequenceOwner(Guid entityId, NativeBurnTargetFamily family, OwnedBodyRetention retention, OwnedBodyAccountingProfile? profile)
     {
         if (entityId == Guid.Empty || family is not (NativeBurnTargetFamily.Tree or NativeBurnTargetFamily.Crop or
-            NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Passive or NativeBurnTargetFamily.RecoveredStock) ||
+            NativeBurnTargetFamily.Stockpile or NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Passive or
+            NativeBurnTargetFamily.RecoveredStock or NativeBurnTargetFamily.Brush) ||
             !Enum.IsDefined(typeof(OwnedBodyRetention), retention) || (retention == OwnedBodyRetention.RetainedBody) != (profile is not null))
             throw new ArgumentException("Owned retention requires exactly its supported family and retained body profile.");
         if (family is (NativeBurnTargetFamily.Passive or NativeBurnTargetFamily.RecoveredStock) && profile is not null &&

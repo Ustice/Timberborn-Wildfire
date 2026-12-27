@@ -31,6 +31,17 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
             added[i] = body;
             roles[i] = world.InventoryDeclarations!.Bodies[index];
         }
+        var (owners, witnesses, newDamage) = CompileArrivals(world, added, roles);
+        var history = new TimberbornOwnedConsequenceSnapshot(previous, owners, witnesses,
+            changes.Retirements.Select(r => r.OwnerIndex).ToArray());
+        var damage = UpdateDamage(previousDamage, newDamage, changes);
+        return new(history, damage, eligible);
+    }
+
+    internal static (OwnedConsequenceOwner[] Owners, OwnedNativeDefinitionWitness[] Witnesses, TimberbornBurnDamageService Damage)
+        CompileArrivals(TimberbornInitialWorldCapture world, TimberbornInitialMaterialBody[] added,
+            TimberbornBodyInventoryDeclarations[] roles)
+    {
         var inventories = new TimberbornInventoryDeclarationCapture(roles);
         var initial = new TimberbornInitialWorldCapture(world.Grid, added, Array.Empty<TimberbornInitialExcludedEntity>(),
             Array.Empty<TimberbornInitialWaterSource>(), world.Environment, inventories);
@@ -38,10 +49,7 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
         var newDamage = compiled.CreateDamage(world.Grid);
         var owners = Array.ConvertAll(added, NewOwner);
         var witnesses = Array.ConvertAll(added, Witness);
-        var history = new TimberbornOwnedConsequenceSnapshot(previous, owners, witnesses,
-            changes.Retirements.Select(r => r.OwnerIndex).ToArray());
-        var damage = UpdateDamage(previousDamage, newDamage, changes);
-        return new(history, damage, eligible);
+        return (owners, witnesses, newDamage);
 
         OwnedConsequenceOwner NewOwner(TimberbornInitialMaterialBody body)
         {

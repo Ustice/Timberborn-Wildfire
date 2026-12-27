@@ -77,6 +77,7 @@ public static class TimberbornContaminationFireConsequenceTelemetry
             PackedCell.Flammability(target.InitialCell) > 0 &&
             target.MaterialClass is WildfireMaterialClass.Tree or
                 WildfireMaterialClass.Vegetation or
+                WildfireMaterialClass.Brush or
                 WildfireMaterialClass.Crop or
                 WildfireMaterialClass.Building or
                 WildfireMaterialClass.Storage;

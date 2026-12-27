@@ -50,6 +50,9 @@ public sealed record TimberbornMaterialPart
             body.BodyProfile.Known ? WildfireMaterialClass.Infrastructure : WildfireMaterialClass.Unknown);
     }
 
+    internal static TimberbornMaterialPart Brush() => new("brush", 2, TimberbornBrush.Profile.FuelValue,
+        TimberbornBrush.Profile.Flammability, WildfireMaterialClass.Brush);
+
     internal static TimberbornMaterialPart RecoveredStock() => new("recovered-stock", 2, 0, 0, WildfireMaterialClass.Unknown);
 
     public static TimberbornMaterialPart Vegetation(string specId)

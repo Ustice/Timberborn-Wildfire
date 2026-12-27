@@ -11,6 +11,7 @@ public enum TimberbornBurnDamageTargetKind
     Structure,
     Storage,
     Infrastructure,
+    Brush,
 }
 
 public enum TimberbornBurnMaterialKind

@@ -12,6 +12,8 @@ Irrigation, forestry, spacing, paths, water access and vertical construction all
 
 **Plan for a growing canopy.** Newly planted pines carry fuel at ground level. A three-layer tree gains its middle layer after one third of its growth and its crown after two thirds. A sapling can carry fire along the ground without immediately bridging a vertical gap. The game still controls growth and harvesting.
 
+**Clear thorns with care.** Dry thorns catch quickly and give off a burst of heat and smoke. Fire can jump along a patch before the first obstacle disappears. A partly burned plant still injures beavers and blocks irrigation. Leave a gap around the patch or send bots to clear it.
+
 **Irrigate before a fire.** When water returns after a drought, trees, bushes and crops gradually take up moisture where they touch damp soil. Water beneath a raised farm only helps if it moistens the soil at the roots. Crowns can still catch. Irrigation takes time and stops helping a hot cell until it cools. For an active fire, getting water directly onto the fuel works faster.
 
 Keep the same spark rule across difficulties for now. A [drought comparison](TEST_PLAN.md#drought-exposure) shows how longer dry seasons already increase the chance of a spark. Measure how long real settlements keep fuel wet before adjusting accident frequency. Give an ordinary prepared settlement enough time to respond. Tune against real travel and work times, keeping development acceleration separate.

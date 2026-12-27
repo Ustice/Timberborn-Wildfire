@@ -142,6 +142,9 @@ public sealed partial class TimberbornOwnedDeltaConsumer
 
     private static bool MatchesFamily(NativeBurnTargetFamily family, TimberbornBurnDamageTargetState state) => family switch
     {
+        NativeBurnTargetFamily.Brush => state.TargetKind == TimberbornBurnDamageTargetKind.Brush &&
+            state.MaterialKind == TimberbornBurnMaterialKind.Organic && state.DamageCapacity == TimberbornBrush.Profile.DamageCapacity &&
+            state.FuelValue == TimberbornBrush.Profile.FuelValue && state.Flammability == TimberbornBrush.Profile.Flammability,
         NativeBurnTargetFamily.Tree => TimberbornTreeBurnTargetClassifier.IsTreeOrCuttable(state),
         NativeBurnTargetFamily.Crop => TimberbornCropBurnTargetClassifier.IsCropOrHarvestable(state),
         NativeBurnTargetFamily.Stockpile => state.TargetKind == TimberbornBurnDamageTargetKind.Structure,

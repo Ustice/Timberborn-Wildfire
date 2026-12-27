@@ -20,6 +20,7 @@ internal static class TimberbornMaterialProjectionCompiler
         var bodyPart = body.Shape switch
         {
             TimberbornInitialBodyShape.RecoveredGoodStack => TimberbornMaterialPart.RecoveredStock(),
+            TimberbornInitialBodyShape.Brush => TimberbornMaterialPart.Brush(),
             TimberbornInitialBodyShape.Tree => TimberbornMaterialPart.Tree(body.SpecId),
             TimberbornInitialBodyShape.Crop => TimberbornMaterialPart.Crop(body.SpecId),
             TimberbornInitialBodyShape.Vegetation => TimberbornMaterialPart.Vegetation(body.SpecId),
@@ -38,7 +39,8 @@ internal static class TimberbornMaterialProjectionCompiler
             RequireGood(goodId);
             parts.Add(TimberbornMaterialPart.StoredGood(goodId));
         }
-        return new(body.EntityId, body.Footprint, parts, 0, body.FuelHeight);
+        uint generation = body.Shape == TimberbornInitialBodyShape.Brush ? TimberbornBrush.Generation : 0;
+        return new(body.EntityId, body.Footprint, parts, generation, body.FuelHeight);
     }
 
     internal static void RequireGood(string good)

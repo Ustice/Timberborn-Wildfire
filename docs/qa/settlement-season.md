@@ -8,6 +8,7 @@ Keep the package, starting save, speed and capture settings matched except for t
 
 | Question | Replay | What to check |
 | --- | --- | --- |
+| Can fire clear Thorns? | [Reserved demolition](../../scripts/qa/season/README.md#lose-a-marked-obstacle-during-demolition) and a planned burn on dry brush | Keep the obstacle and job through one lost band and a reload. Check job release and both soil barriers after the final band. Leave a separate patch as a control. |
 | Did the ignition rule change? | [Dry day and restart](../../scripts/qa/season/README.md#follow-one-drought-ignition) | Compare the eligible sources, roll and first burning cell. Reloading a burning tree must not roll again. |
 | Does a Warden prevent spread? | [Waterfalls](../../scripts/qa/season/README.md#how-much-forest-did-the-warden-save) | Pair the same alarm with a waiting Warden and a paused station. Compare first water, first spread and original pines that lost their log yield by dawn. |
 | What can a firebreak stop? | [Lakes](../../scripts/qa/season/README.md#compare-a-break-in-the-lakes-grove) and [raised terrain](../../scripts/qa/season/README.md#compare-clearing-and-raised-terrain) | Check linked fuel in the review, then measure spread. Compare smoke and fire separately. |

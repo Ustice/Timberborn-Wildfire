@@ -3,7 +3,7 @@ namespace Wildfire.Timberborn.Consequences;
 public enum NativeBurnTargetFamily
 {
     Stockpile, Structure, Tree, Crop, SelectedCrop, PowerInfrastructure, WaterInfrastructure, PathInfrastructure,
-    Passive, RecoveredStock,
+    Passive, RecoveredStock, Brush,
 }
 
 /// <summary>Native entity identity survives reloading; the family distinguishes independently registered targets.</summary>
@@ -48,6 +48,7 @@ public static class TimberbornBurnDamageIdentity
             NativeBurnTargetFamily.PathInfrastructure => "path_infrastructure",
             NativeBurnTargetFamily.Passive => "passive",
             NativeBurnTargetFamily.RecoveredStock => "recovered_stock",
+            NativeBurnTargetFamily.Brush => "brush",
             _ => throw new ArgumentOutOfRangeException(nameof(family)),
         };
 }

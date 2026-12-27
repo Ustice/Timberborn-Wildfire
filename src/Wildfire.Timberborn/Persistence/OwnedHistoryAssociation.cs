@@ -69,6 +69,11 @@ internal sealed class OwnedHistoryAssociation
                 if (!SameFootprint(binding.Slots, witness.LocalFootprint))
                     throw new ArgumentException("Native definition footprint differs from its durable local slot bindings.");
             }
+            if (owner.Family == NativeBurnTargetFamily.Brush)
+            {
+                TimberbornBrush.RequireBinding(witness, binding.Slots);
+                continue;
+            }
             if (!HasNewGeneration(binding.Slots)) continue;
             if (owner.Family != NativeBurnTargetFamily.Tree ||
                 definitions?.HasInventoryDeclarations != true ||

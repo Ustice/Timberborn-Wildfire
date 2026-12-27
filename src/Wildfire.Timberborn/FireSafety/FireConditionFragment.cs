@@ -39,7 +39,7 @@ public sealed class FireConditionFragment : IEntityPanelFragment
     private readonly ILoc _loc;
     private EntityComponent? _entity;
     private BlockObject? _block;
-    private bool _plant;
+    private bool _plant, _brush;
     private long _revision;
 
     public FireConditionFragment(TimberbornFireRuntime runtime, ILoc loc, TimberbornNaturalIgnition ignition,
@@ -84,10 +84,12 @@ public sealed class FireConditionFragment : IEntityPanelFragment
     {
         ClearFragment();
         _plant = entity.GetComponent<LivingNaturalResource>();
-        if (!_plant && !entity.GetComponent<Building>() && !entity.GetComponent<RecoveredGoodStack>()) return;
-        _entity = entity.GetComponent<EntityComponent>();
+        var owner = entity.GetComponent<EntityComponent>();
+        _brush = owner && BrushRemoval.IsObstacle(owner);
+        if (!_plant && !_brush && !entity.GetComponent<Building>() && !entity.GetComponent<RecoveredGoodStack>()) return;
+        _entity = owner;
         _block = entity.GetComponent<BlockObject>();
-        if (!_plant && _entity)
+        if (!_plant && !_brush && _entity)
         {
             _stock.Watch(_entity);
             _onStockBar = entity.GetComponent<Stockpile>() && BindStockBar();
@@ -170,7 +172,8 @@ public sealed class FireConditionFragment : IEntityPanelFragment
         _paused = paused;
         _revision = _runtime.FireObservationRevision;
         var reading = _runtime.ReadSelectedFireCondition(entity.EntityId, block);
-        string? status = reading.StatusKey(_plant);
+        string? status = reading.StatusKey(_plant || _brush);
+        if (_brush && status == "Wildfire.Condition.Dry") status = "Wildfire.Condition.DryBrush";
         string? spark = reading.SparkKey(_source is null ? null : _ignition.ReadSelectedSource(_source));
         _hasCondition = status is not null || spark is not null;
         bool showFuel = status is not null && !reading.IncludesStock;
