@@ -36,6 +36,12 @@ Select a building to check the result. **Partly wet base** means some of the rem
 
 **See through a fire.** Click the smoke and flames toggle or press **J** to thin the plume and dim the flames together. Click again to restore them. The switch works while paused and with the maps closed. Steam keeps its usual strength. Fade resets when leaving the settlement. Fire spread, exposure and path safety stay the same.
 
+### Managed woodland proposal
+
+In [the proposed forestry rules](https://github.com/Ustice/Timberborn-Wildfire/issues/52), a Forester could tend wild and planted trees and bushes without requiring a cutting order. A Lumberjack Flag would cover trees marked for cutting. A Gatherer Flag would cover bushes its workers can gather. Count living plants within reach of staffed workplaces. A plant gets the **Managed** benefit only once, even if several crews cover it. Show the reason on the selected plant.
+
+Test whether tending slows fire at the base enough to buy time for a first bucket. Keep crowns, deadwood, crops, loose logs and irrigation independent. A planned burn follows the same spread rules. Use existing vegetation and goods. Keep coverage through the night. Test how long it should take to gain or lose the benefit so that painting a cutting area during a fire cannot protect a forest instantly.
+
 ## Automate the waterworks
 
 Build instruments in the Automation group. Select a Heat Sensor or Air Quality Sensor to see its footprint in gold. On level ground it covers a five-by-five square centered on the instrument. Nearby instruments have their own circuits, so selecting one shows only its range. The markers sit on ground and platforms inside the sampling volume. Air in a gap between platforms still counts.

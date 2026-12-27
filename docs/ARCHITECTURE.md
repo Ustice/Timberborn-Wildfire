@@ -107,6 +107,12 @@ On first adoption, [the native adapter](../src/Wildfire.Timberborn/Mapping/Initi
 
 The [selected entity panel](../src/Wildfire.Timberborn/FireSafety/FireConditionFragment.cs) and the accident roll both use the lowest remaining fuel cell in z, y, x order. Both use the soil column at that cell and elevation. On a rotated building or a partly burned floor, the placement anchor may be several tiles away. Neither a damp anchor nor water in a lower soil layer can protect a dry spark location. Selection never calls the registry sampler or advances the hazard clock. A pause invalidates the selection immediately because a native workplace may still report itself enabled. Fuel totals still require unambiguous ownership. A workshop sharing a cell with goods can show prevention advice even without a fuel gauge.
 
+### Proposed [woodland management](DESIGN.md#managed-woodland-proposal)
+
+Combine eligible workplace ranges at each plant’s root elevation in the adapter. Use native terrain reach, staffing, cutting marks and species eligibility. A Tapper’s Shack also has `GathererFlag`, so check `BushSpec` and `CanGather` together. Refresh affected areas on changes and keep coverage separate from tree origin, visual offsets and harvestable stock.
+
+Only a change in effective management should reach the simulator at a committed step. Test a local ignition threshold before changing the material profile. Packed flammability also affects sustained heat, burn pressure and fuel loss. A staffing change must never replace a material owner, refill a burned slot or extinguish a burning tree.
+
 ## Material ownership and native consequences
 
 [FireSimMaterialHandoffSession](../src/Wildfire.Core/FireSimMaterialHandoffSession.cs) owns accepted active slots, known identities, inactive GPU archives and attempted transaction tokens. After validating every destination and decoding the whole GPU receipt, the coordinator edits just the affected slots before callbacks run. Each incoming identity is unique. A move relinquishes its source in the same batch, so only displaced slots that leave the active footprint enter the archive. Hidden material retains its actual fuel and companion fields. Administrative handoffs do not create burn-damage deltas. See [the handoff protocol and executed proof](qa/material-handoff-prototype.md).
