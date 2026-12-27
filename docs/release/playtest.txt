@@ -72,6 +72,12 @@ Pause it and check again. Does it drop out of the workshop search?
 Try lowering the cutaway to check the floors below. Can you tell how
 to prevent a spark from the selected plant or workshop?
 
+Select a living tree near a staffed Forester or a tree marked for
+cutting near a staffed Lumberjack Flag. Try a berry bush near a
+Gatherer Flag. Look for “Tended” under Fire fuel. After one working
+hour it should say “Managed”. Hover over the line for details.
+Pause one of two overlapping crews. Does the plant stay managed?
+
 Watch a working Smelter in Smoke view. Check above the chimney and
 downwind at the height of any raised paths. Pause production and
 watch the smoke clear. Does movement stutter while the Smelter works,

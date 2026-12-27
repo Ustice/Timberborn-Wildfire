@@ -92,6 +92,7 @@ StructuredBuffer<MaterialRequestGpu> MaterialRequests;
 RWStructuredBuffer<MaterialReceiptGpu> MaterialReceipts;
 uint MaterialRequestCapacity;
 
+StructuredBuffer<uint> IgnitionResistance;
 RWStructuredBuffer<uint> CurrentCells;
 RWStructuredBuffer<uint> NextCells;
 RWStructuredBuffer<uint> CurrentAtmosphericFields;
@@ -1191,6 +1192,15 @@ uint StepCell(uint index, uint3 coordinate, uint cell, uint oldAtmospheric)
     uint effectiveFuel = fuel - lockedFuel;
     bool canBurn = terrain == 1u && effectiveFuel > 0u;
     uint ignitionThreshold = sustainingHeat + (water * FireWaterIgnitionPenalty);
+
+    // Only a marginal first ignition can be delayed. Preserve deliberate sparks,
+    // hotter incoming fire, sustained combustion and the original fuel roll.
+    if (canBurn && !wasIgnitedBeforeNeighborExchange && heat == ignitionThreshold &&
+        (CurrentCells[index] & IGNITION_REQUEST) == 0u &&
+        (IgnitionResistance[index >> 5u] & (1u << (index & 31u))) != 0u)
+    {
+        canBurn = (Hash(index + 0x2165u, Tick, Seed) & 3u) == 0u;
+    }
 
     if (canBurn && heat >= ignitionThreshold)
     {

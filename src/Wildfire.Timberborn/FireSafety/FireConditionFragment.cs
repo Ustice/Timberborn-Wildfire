@@ -10,6 +10,7 @@ using Timberborn.Stockpiles;
 using Timberborn.TooltipSystem;
 using Timberborn.Workshops;
 using Wildfire.Timberborn.Ignition;
+using Wildfire.Timberborn.Woodland;
 using UnityEngine;
 using UnityEngine.UIElements;
 using StockBar = Timberborn.CoreUI.ProgressBar;
@@ -22,6 +23,8 @@ public sealed class FireConditionFragment : IEntityPanelFragment
     private readonly TimberbornFireRuntime _runtime;
     private readonly TimberbornNaturalIgnition _ignition;
     private NaturalIgnitionSource? _source;
+    private WoodlandPlant? _woodland;
+    private Label _care = null!;
     private bool _paused;
     private readonly SelectedStockWarnings _stock = new();
     private readonly ITooltipRegistrar _tips;
@@ -48,6 +51,9 @@ public sealed class FireConditionFragment : IEntityPanelFragment
         _panel = FirePanel.Section("WildfireFireCondition");
         _label = FirePanel.Text();
         _spark = FirePanel.Text();
+        _care = FirePanel.Text("WildfireWoodland");
+        _care.pickingMode = PickingMode.Position;
+        _tips.Register(_care, () => _loc.T("Wildfire.Woodland.Help"));
         _warning = FirePanel.Text();
         _warning.pickingMode = PickingMode.Position;
         _tips.RegisterUpdatable(_warning, () => _stockHint);
@@ -68,6 +74,7 @@ public sealed class FireConditionFragment : IEntityPanelFragment
         _panel.Add(_gauge);
         _panel.Add(_label);
         _panel.Add(_spark);
+        _panel.Add(_care);
         _panel.Add(_warning);
         ClearFragment();
         return _panel;
@@ -86,6 +93,7 @@ public sealed class FireConditionFragment : IEntityPanelFragment
             _onStockBar = entity.GetComponent<Stockpile>() && BindStockBar();
         }
         _source = entity.GetComponent<NaturalIgnitionSource>();
+        _woodland = _plant ? entity.GetComponent<WoodlandPlant>() : null;
         UpdateFragment();
         // Later fragments may still be building their rows during ShowFragment.
         if (!_onStockBar) _workshop.Watch(entity.GetComponent<Manufactory>());
@@ -119,6 +127,7 @@ public sealed class FireConditionFragment : IEntityPanelFragment
         _warning.text = string.Empty;
         _warning.style.display = DisplayStyle.None;
         _source = null;
+        _woodland = null;
         _block = null;
         _entity = null;
         _revision = -1;
@@ -175,6 +184,13 @@ public sealed class FireConditionFragment : IEntityPanelFragment
             status == "Wildfire.Condition.Wet" && spark == "Wildfire.Spark.Wet";
         ShowLine(_label, redundant ? null : status);
         ShowLine(_spark, spark);
+        bool tended = _woodland is { Alive: true, Provider: not TendedBy.None };
+        _care.style.display = tended ? DisplayStyle.Flex : DisplayStyle.None;
+        if (tended)
+        {
+            string crew = _loc.T("Wildfire.Woodland." + _woodland!.Provider);
+            _care.text = _loc.T(_woodland.Managed ? "Wildfire.Woodland.Managed" : "Wildfire.Woodland.Tending", crew);
+        }
     }
 
     private string Describe(StockWarning warning)

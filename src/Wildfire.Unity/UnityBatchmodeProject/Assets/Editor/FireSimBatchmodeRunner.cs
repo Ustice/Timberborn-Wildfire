@@ -118,6 +118,7 @@ namespace Wildfire.UnityBatchmode
                     throw new InvalidOperationException("Changed-field replay requires both filtered compute kernels.");
                 var replay = audit ? new ChangedFieldReplay(currentCells, currentAtmosphericFields, companionFields, material) : null;
                 fixture.ValidateExternalChanges(cellCount, tickCount);
+                using var resistance = BindUnmanagedField(shader, kernel, cellCount);
                 TickSnapshot[] ticks = new TickSnapshot[tickCount];
                 for (int tick = 1; tick <= tickCount; tick += 1)
                 {
@@ -209,6 +210,23 @@ namespace Wildfire.UnityBatchmode
                 Release(companionFields);
                 Release(deltaCounter);
                 material?.Dispose();
+            }
+        }
+
+        internal static ComputeBuffer BindUnmanagedField(ComputeShader shader, int kernel, int cellCount)
+        {
+            var words = new uint[(cellCount + 31) / 32];
+            var buffer = new ComputeBuffer(words.Length, sizeof(uint), ComputeBufferType.Structured);
+            try
+            {
+                buffer.SetData(words);
+                shader.SetBuffer(kernel, "IgnitionResistance", buffer);
+                return buffer;
+            }
+            catch
+            {
+                buffer.Release();
+                throw;
             }
         }
 

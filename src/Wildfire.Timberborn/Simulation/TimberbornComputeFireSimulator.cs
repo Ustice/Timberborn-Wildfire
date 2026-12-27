@@ -47,6 +47,8 @@ public sealed partial class TimberbornComputeFireSimulator :
     private readonly ComputeBuffer _nextTransportFields;
     private readonly ComputeBuffer _materialTargetIds;
     private readonly ComputeBuffer _materialFields;
+    private readonly ComputeBuffer _ignitionResistance;
+    private readonly uint[] _resistance;
     private readonly TimberbornMaterialHandoffBuffers? _materialHandoff;
     private readonly ComputeBuffer _deltaCounter;
     private FireSimParameters _parameters;
@@ -162,6 +164,9 @@ public sealed partial class TimberbornComputeFireSimulator :
             _nextTransportFields.SetData(upload.Transport);
             _materialTargetIds.SetData(upload.Targets);
             _materialFields.SetData(upload.Companions);
+            _resistance = new uint[(grid.CellCount + 31) / 32];
+            _ignitionResistance = CreateBuffer(_resistance.Length, sizeof(uint), ComputeBufferType.Structured);
+            _ignitionResistance.SetData(_resistance);
             if (upload.Restored)
                 _visualFields.SetData(TimberbornVisualFieldProjection.Restore(upload.Cells, upload.Transport, parameters));
             _readCells = _currentCells;
@@ -197,6 +202,18 @@ public sealed partial class TimberbornComputeFireSimulator :
             Dispose();
             throw;
         }
+    }
+
+    // Derived from current native eligibility. No ownership or fuel changes.
+    internal void SetIgnitionResistance(HashSet<Vector3Int> roots)
+    {
+        Array.Clear(_resistance, 0, _resistance.Length);
+        foreach (var at in roots)
+        {
+            int cell = Grid.ToIndex(at.x, at.y, at.z);
+            _resistance[cell >> 5] |= 1u << (cell & 31);
+        }
+        _ignitionResistance.SetData(_resistance);
     }
 
     public FireGrid Grid { get; }
@@ -445,6 +462,7 @@ public sealed partial class TimberbornComputeFireSimulator :
             _nextTransportFields,
             _materialTargetIds,
             _materialFields,
+            _ignitionResistance,
             _deltaCounter,
         }
             .Where(static buffer => buffer != null)
@@ -513,6 +531,7 @@ public sealed partial class TimberbornComputeFireSimulator :
         _shader.SetBuffer(kernel, "CurrentAtmosphericFields", _readTransportFields);
         _shader.SetBuffer(kernel, "NextAtmosphericFields", _writeTransportFields);
         _shader.SetBuffer(kernel, "CompanionFields", _materialFields);
+        if (kernel == _fullGridKernel) _shader.SetBuffer(kernel, "IgnitionResistance", _ignitionResistance);
         _shader.SetBuffer(kernel, "MaterialTargetIds", _materialTargetIds);
         _materialHandoff!.Bind(_shader, kernel);
     }

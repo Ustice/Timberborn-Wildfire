@@ -25,6 +25,7 @@ namespace Wildfire.UnityBatchmode
             int n = checked(x*y*z);
             int kernel = shader.FindKernel("SimulateFullGrid");
             fixture.grid = new FixtureGrid { width = x, height = y, depth = z };
+            using var resistance = FireSimBatchmodeRunner.BindUnmanagedField(shader, kernel, n);
             using var material = new MaterialHandoffFixtureBuffers(fixture, n, 1);
             using var cells = new ComputeBuffer(n, 4, ComputeBufferType.Structured);
             using var result = new ComputeBuffer(n, 4, ComputeBufferType.Structured);

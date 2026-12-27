@@ -21,6 +21,7 @@ internal static class Ridge
 
     internal static void Compare(string folder, ComputeShader shader, TextWriter output)
     {
+        IgnitionResistance.Check(shader);
         var seeds = File.ReadAllLines(Path.Combine(folder, "ridge-seeds")).Select(uint.Parse).ToArray();
         output.WriteLine("width,height,keepPine,wind,seed,crossing,smoke,spent,still,firstBase,firstCrown");
         foreach (var (width, height, keepPine) in Layouts)

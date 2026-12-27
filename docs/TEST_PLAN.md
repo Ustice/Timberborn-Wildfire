@@ -141,13 +141,11 @@ Each entry below is the percentage of trials that **selected at least one spark*
 
 The first two cases assume the sampled group always contains a potential source. Irrigating it throughout gave zero selections in all six cases. The last case holds the day 452 registry size fixed at eight idle workshops and 2,011 plants. Only one plant can ignite. Average over every position in the rotation of 56 plants per check. The tool verifies the windows never overlap over these durations. In a real settlement, harvest, growth, worker schedules and water levels change the eligible group. Measure actual dry days and skipped checks before using this to set difficulty.
 
-### Managed woodland experiment ([#52](https://github.com/Ustice/Timberborn-Wildfire/issues/52))
+### Managed woodland ([#52](https://github.com/Ustice/Timberborn-Wildfire/issues/52))
 
-Use the [dry pine comparison](../scripts/qa/season/README.md#compare-clearing-and-raised-terrain) and a sapling strip. Match seed, wind and terrain. Check base and crown ignition, first crossing and fuel loss. A fixed one-band threshold increase stopped all 48 full-wind crossings in a private .284 shader experiment. Allowing one in four marginal ignitions kept all 160 original crossings across four winds and delayed 113 of them. Test that candidate against ordinary spread and hotter fires.
+Run the [dry pine comparison](../scripts/qa/season/README.md#compare-clearing-and-raised-terrain). Its first step checks marginal ignition across mask word boundaries, greater heat, sustained flame, direct sparks, water and loss of protection. Compare the untreated clearings on the same seeds.
 
-Replay the day 216 Iron Teeth pine at (71, 50, 16) with and without water at steps 17 and 21. Compare neighboring columns and remaining flame at step 60. A fixed spray isolates timing. Repeat with a real responder to check targeting, travel and water use. Reload before marginal ignition and compare the next step and time under care.
-
-Before enabling this, replay both factions with wild and planted trees, bushes and overlapping crews. Removing one of two providers must preserve the benefit and its age. Test the last provider pausing, losing access and returning across a shift and reload. Compare dead plants, harvested logs, crops, water use and remaining wood. Include a Tapper’s Shack and a tree yielding fruit. Check the selected plant against committed coverage and measure range updates in a populated colony.
+In the day 216 Iron Teeth grove, pause the Forester while cutters and gatherers overlap. Retain time on covered plants. Remove and repaint six cutting marks, save before an hour, reload and check that only those six are still earning care among the covered plants. Pause both trades, then restore them. Check the GPU mask on the following step. In the day 452 Folktails settlement, watch the selected pine through the change from **Tended** to **Managed**, the night shift and a planting. Check bush eligibility, cut trees and deadwood separately. Replaying fixed water at steps 17 and 21 on the pine at (71, 50, 16) isolates timing from responder travel.
 
 ### Heat view
 

@@ -107,11 +107,11 @@ On first adoption, [the native adapter](../src/Wildfire.Timberborn/Mapping/Initi
 
 The [selected entity panel](../src/Wildfire.Timberborn/FireSafety/FireConditionFragment.cs) and the accident roll both use the lowest remaining fuel cell in z, y, x order. Both use the soil column at that cell and elevation. On a rotated building or a partly burned floor, the placement anchor may be several tiles away. Neither a damp anchor nor water in a lower soil layer can protect a dry spark location. Selection never calls the registry sampler or advances the hazard clock. A pause invalidates the selection immediately because a native workplace may still report itself enabled. Fuel totals still require unambiguous ownership. A workshop sharing a cell with goods can show prevention advice even without a fuel gauge.
 
-### Proposed [woodland management](DESIGN.md#managed-woodland-proposal)
+### [Woodland management](DESIGN.md#managed-woodland)
 
-Combine eligible workplace ranges at each plant’s root elevation in the adapter. Check completion, pause state, staffing, native terrain reach, cutting marks and species eligibility. A paused workplace can still report `Workplace.Enabled`. A Tapper’s Shack also has `GathererFlag`, so check `BushSpec` and `CanGather` together. Refresh affected areas on changes and keep coverage separate from tree origin, visual offsets and harvestable stock.
+[WoodlandCare](../src/Wildfire.Timberborn/Woodland/WoodlandCare.cs) resolves changes to staffing, terrain reach, cutting areas and living plants together before dispatch. A post keeps its previous reach because the native range changes in place. Check pause separately from workplace enablement. A Tapper’s Shack also uses `GathererFlag`, so only a matching bush qualifies.
 
-Only a change in effective management should reach the simulator at a committed step. Test a deterministic ignition check only at the ordinary threshold after water effects, on an unlit base without a spark request. Use cell, tick and seed so a reload repeats the decision. Keep packed flammability intact because it also affects sustained heat, burn pressure and fuel loss. A staffing change must never replace a material owner, refill a burned slot or extinguish a burning tree.
+Only plants earning care advance after a committed step during working hours. They save progress on the native entity. On load, recompute coverage before the first fire step. A changed set of managed roots supplies one bit per cell to the GPU, independent of fuel and material ownership. At the normal ignition threshold after water effects, one of four hash outcomes allows a new flame at a managed base. Cell, tick and seed determine the result. Existing flames, spark requests and hotter cells follow the ordinary rules.
 
 ## Material ownership and native consequences
 
