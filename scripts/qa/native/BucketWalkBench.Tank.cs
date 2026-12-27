@@ -154,7 +154,7 @@ internal sealed partial class BucketWalkBench
             CheckReturnOrder();
             Require(actor.FindReturnInventory(actor.ResponseOrigin, bell) == tank, "Return space missing");
             Require(BackupTanks.Survey(bell)?.Available == 1, "Open 16/30 tank missed");
-            var closure = new global::Wildfire.Timberborn.FireSafety.ConstructionFireBlock(tank.GetComponent<BlockableObject>());
+            var closure = new ConstructionFireBlock(tank.GetComponent<BlockableObject>());
             closure.SetBlocked(true);
             Require(BackupTanks.Survey(bell)?.Available == 0, "Heat-closed tank counted as available");
             Require(actor.FindReturnInventory(actor.ResponseOrigin, bell) == null &&
@@ -247,20 +247,34 @@ internal sealed partial class BucketWalkBench
         return status;
     }
 
-    private void CancelBeforePickup(bool reserved)
+    private enum TankInterruption { Permission, Reservation, Closure }
+
+    private void CancelBeforePickup(TankInterruption cause, bool reload)
     {
         Fetch();
-        if (reserved) tank.ReserveStock(new GoodAmount("Water", 15));
-        else bell.AllowTankWater = false;
+        switch (cause)
+        {
+            case TankInterruption.Permission:
+                bell.AllowTankWater = false;
+                break;
+            case TankInterruption.Reservation:
+                tank.ReserveStock(new GoodAmount("Water", 15));
+                break;
+            case TankInterruption.Closure:
+                new ConstructionFireBlock(tank.GetComponent<BlockableObject>()).SetBlocked(true);
+                break;
+        }
+        if (reload) ReloadExecutor();
         var status = actor.Tick(.01f);
         Require(status == ExecutorStatus.Running && actor.Phase == BorrowedDutyPhase.Returning &&
-            actor.PendingTank == null && bucket.IsEmpty, "Failed to start retreat");
+            actor.PendingTank == null && bucket.IsEmpty,
+            $"Failed to start retreat, cause={cause} reload={reload} phase={actor.Phase}");
         CheckAssignment(BucketDuty.Return);
         status = FinishReturnWalk();
         Require(status == ExecutorStatus.Success && actor.Phase == BorrowedDutyPhase.Idle &&
             actor.WaterAbortReason == "tank_unavailable" && actor.PendingTank == null && !actor.HasReservations &&
             !recovery.ReturnAssigned && bucket.IsEmpty && tank.AmountInStock("Water") == 30 &&
-            tank.UnreservedAmountInStock("Water") == (reserved ? 15 : 30),
+            tank.UnreservedAmountInStock("Water") == (cause == TankInterruption.Reservation ? 15 : 30),
             $"Failed to stand down before pickup, {actor.Phase} {actor.WaterAbortReason}");
         CheckAssignment(BucketDuty.None);
     }
@@ -309,138 +323,6 @@ internal sealed partial class BucketWalkBench
         actor.Save(new EntitySaver(record));
         actor.Load(new EntityLoader(record));
         actor.PostInitializeEntity();
-    }
-
-    private void RestoreAtBank(bool workerFirst)
-    {
-        ReloadExecutor();
-        Require(actor.Rejoining && actor.PendingIntake != null && actor.ReturnAssigned,
-            "Lost pending shore pickup on load");
-        if (workerFirst) Fetch();
-    }
-
-    private static void ResumeBeforeWorkerTick()
-    {
-        using var pond = new WaterBench(.5f, 0);
-        using var worker = new BucketWalkBench(backup: true, pond: pond);
-        var runner = worker.actor;
-        worker.ReachSupply();
-        pond.CompleteDemand();
-        Require(runner.Phase == BorrowedDutyPhase.AwaitingCredit && worker.bucket.IsEmpty, "No pending demand");
-
-        float hours = runner.ElapsedHours;
-        worker.RestoreAtBank(workerFirst: false);
-        Require(!runner.TryPrepareWaterApplication(out _, out _) && runner.Rejoining, "Fire took the bank plan");
-        pond.CompleteDemand();
-        Require(!runner.Rejoining && runner.Phase == BorrowedDutyPhase.ApproachingFire &&
-            runner.ElapsedHours == hours && worker.bucket.AmountInStock("Water") == 1 &&
-            Mathf.Approximately(pond.RemainingWater, .3f), "Credit failed to resume the saved pickup");
-
-        worker.ReachFire(1);
-        hours = runner.ElapsedHours;
-        worker.ReloadExecutor();
-        pond.CompleteDemand();
-        Require(runner.Rejoining && runner.PendingIntake == null && runner.ReturnAssigned, "Water took the fire plan");
-        Require(runner.TryPrepareWaterApplication(out var input, out var commit) &&
-            input.CellIndex == worker.fire && input.AddWater == 3 && !runner.Rejoining &&
-            runner.ElapsedHours == hours && worker.bucket.AmountInStock("Water") == 1, "Lost the saved throw");
-        commit();
-        Require(runner.Phase == BorrowedDutyPhase.Returning && worker.bucket.IsEmpty && !runner.ReturnAssigned &&
-            !runner.TryPrepareWaterApplication(out _, out _) && Mathf.Approximately(pond.RemainingWater, .3f) &&
-            worker.tank.AmountInStock("Water") == 16, "Repeated or misdirected payment");
-        Debug.Log("BENCH resumed shore credit and throw before worker ticks, one bucket spent");
-    }
-
-    // Arrival and payment happen on different clocks. Displace a volunteer
-    // during that gap at each end of a shore trip.
-    private static void LeaveBankBeforeCredit()
-    {
-        using var pond = new WaterBench(.5f, 0);
-        using var worker = new BucketWalkBench(backup: true, pond: pond);
-        var start = worker.host.transform.position;
-        worker.ReachSupply();
-        Require(worker.actor.Phase == BorrowedDutyPhase.AwaitingCredit, "Not waiting on the bank");
-        worker.host.transform.position = start;
-        pond.CompleteDemand();
-        Require(worker.actor.Tick(.01f) == ExecutorStatus.Running &&
-            worker.actor.Phase == BorrowedDutyPhase.Returning && worker.actor.WaterAbortReason == "source_arrival_lost",
-            "Displaced volunteer did not turn back at the bank");
-        pond.CompleteDemand();
-        Require(worker.bucket.IsEmpty && !worker.actor.ReturnAssigned && !worker.actor.HasReservations &&
-            Mathf.Approximately(pond.RemainingWater, .5f), "Lost water or held a reservation after leaving the bank");
-    }
-
-    private static void LeaveFireBeforeThrow()
-    {
-        using var pond = new WaterBench(.5f, 0);
-        using var worker = new BucketWalkBench(backup: true, pond: pond);
-        var start = worker.host.transform.position;
-        worker.ReachSupply();
-        pond.CompleteDemand();
-        pond.CompleteDemand();
-        worker.ReachFire(1);
-        worker.host.transform.position = start;
-        Require(!worker.actor.TryPrepareWaterApplication(out _, out _), "Allowed a throw away from the fire");
-        Require(worker.actor.Tick(.01f) == ExecutorStatus.Success && worker.actor.Phase == BorrowedDutyPhase.Idle &&
-            worker.actor.WaterAbortReason == "fire_arrival_lost" && worker.actor.RetainedWater &&
-            worker.bucket.AmountInStock("Water") == 1 && worker.recovery.RecoveryReady &&
-            Mathf.Approximately(pond.RemainingWater, .3f), "Displaced thrower lost the paid bucket or its return");
-    }
-
-    private static void LostReturnTank(bool filled)
-    {
-        using var pond = new WaterBench(.5f, 0);
-        using var worker = new BucketWalkBench(backup: true, pond: pond);
-        worker.ReachSupply();
-        pond.CompleteDemand();
-        if (filled)
-        {
-            pond.CompleteDemand();
-            worker.ReachFire(1);
-        }
-        var runner = worker.actor;
-        Require(worker.recovery.ReturnDestination == worker.tank, "Wrong return tank");
-        UnityEngine.Object.DestroyImmediate(worker.tankHost);
-        Require(!worker.tank && runner.TryPrepareWaterApplication(out _, out _) == filled,
-            "Unexpected throw eligibility before saving");
-
-        var record = new SerializedEntity(worker.owner.EntityId, "Bucket");
-        worker.recovery.Save(new EntitySaver(record));
-        worker.recovery.Load(new EntityLoader(record));
-        worker.ReloadExecutor();
-        Require(worker.recovery.ReturningBucket && worker.recovery.ReturnDestination is null,
-            "Lost bucket assignment after demolition");
-        if (filled) worker.Walk(1);
-        else
-        {
-            pond.CompleteDemand();
-            Require(runner.Tick(.01f) == ExecutorStatus.Success && !runner.ReturnAssigned && worker.bucket.IsEmpty,
-                "Restored shore worker took water without a return store");
-        }
-        Require(Mathf.Approximately(pond.RemainingWater, filled ? .3f : .5f), "Wrong pond and intake balance");
-        Debug.Log($"BENCH demolished return tank before reload, delivered={filled}");
-    }
-
-    private enum BankReload { None, WorkerFirst, CreditFirst }
-
-    private static void CancelAtBank(bool requested, BankReload reload = BankReload.None)
-    {
-        using var pond = new WaterBench(.5f, 0);
-        using var worker = new BucketWalkBench(backup: true, pond: pond);
-        worker.bell.AllowTankWater = false;
-        worker.ReachSupply();
-        Require(worker.actor.Phase == BorrowedDutyPhase.AwaitingCredit, "No worker at bank");
-        if (requested) pond.CompleteDemand();
-        worker.filter.Disallow();
-        if (reload != BankReload.None) worker.RestoreAtBank(reload == BankReload.WorkerFirst);
-        pond.CompleteDemand();
-        pond.CompleteDemand();
-        Require(worker.bucket.IsEmpty && worker.actor.Phase == BorrowedDutyPhase.Returning &&
-            !worker.actor.ReturnAssigned && worker.actor.WaterAbortReason == "return_unavailable" &&
-            !worker.actor.HasReservations && worker.tank.AmountInStock("Water") == 16 &&
-            Mathf.Approximately(pond.RemainingWater, .5f),
-            $"Closed tank during shore pickup reload={reload} requested={requested} phase={worker.actor.Phase} water={pond.RemainingWater}");
-        Debug.Log($"BENCH withdrew water filter at the bank reload={reload} requested={requested}, retained pond and intake water");
     }
 
     private static void CancelAtFullTank()
@@ -525,16 +407,7 @@ internal sealed partial class BucketWalkBench
         string loaded = Path.Combine(directory, "tank-bucket.json");
         if (phase == "save")
         {
-            ResumeBeforeWorkerTick();
-            LostReturnTank(filled: false);
-            LostReturnTank(filled: true);
-            LeaveBankBeforeCredit();
-            LeaveFireBeforeThrow();
-            Debug.Log("BENCH displacement before intake or throw preserved the pond or a full bucket for return");
-            CancelAtBank(false);
-            CancelAtBank(true);
-            CancelAtBank(false, BankReload.WorkerFirst);
-            CancelAtBank(true, BankReload.CreditFirst);
+            ShoreInterruptions();
             CancelAtFullTank();
             CompareSupplies(directory, .125f, useTank: true);
             CompareSupplies(directory, .5f, useTank: true, contamination: .01f);
@@ -551,10 +424,11 @@ internal sealed partial class BucketWalkBench
         }
         if (phase == "load")
         {
-            foreach (bool reserved in new[] { false, true })
+            foreach (TankInterruption cause in Enum.GetValues(typeof(TankInterruption)))
+            foreach (bool reload in new[] { false, true })
             {
                 using var stopped = new BucketWalkBench(ReadWorld(outbound), backup: true);
-                stopped.CancelBeforePickup(reserved);
+                stopped.CancelBeforePickup(cause, reload);
             }
             using var worker = new BucketWalkBench(ReadWorld(outbound), backup: true);
             worker.CheckAssignment(BucketDuty.Fetch);

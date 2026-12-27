@@ -175,7 +175,9 @@ public sealed partial class FireBellMobilization : IUpdatableSingleton, IUnloada
             !WardenTargetSelector.InReach(center, saved.Approach) || !_field.ClearDrop(center, saved.Approach) ||
             (center - bell.Access.Accesses[0]).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange)
             return null;
-        if (saved.Pickup is ShorePickup intake && !_sources.IsUsable(intake.Source, intake.Point)) return null;
+        // As on a live walk, validate the bank here and let the water callback
+        // settle any pending credit before deciding that a dry pond is empty.
+        if (saved.Pickup is ShorePickup intake && !_sources.IsAccessible(intake.Source, intake.Point)) return null;
         if (!_active.TryRejoin(actor, bell)) return null;
         return new BorrowedWaterTrip(_sources, saved.Pickup, saved.Cell, saved.Approach, storage,
             () => Authorized(bell, donor)) { Bell = bell, Rerouted = saved.Rerouted };

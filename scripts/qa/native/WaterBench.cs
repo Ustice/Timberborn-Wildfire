@@ -197,6 +197,13 @@ internal sealed class WaterBench : ISingletonRepository, IDisposable
 
     public IEnumerable<T> GetSingletons<T>() => new[] { loadStage }.OfType<T>();
 
+    internal void DrainPond()
+    {
+        changes.GetType().GetMethod("EnqueueWaterChange").Invoke(changes, new object[] { coordinate, -column.Depth, 0f });
+        column.Complete();
+        Require(RemainingWater == 0, "Water remained after the pond drained");
+    }
+
     internal void CompleteDemand()
     {
         column.Complete();

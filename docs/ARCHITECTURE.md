@@ -540,7 +540,7 @@ A [bucket pickup](../src/Wildfire.Timberborn/FireBell/BorrowedWaterTrip.cs) pair
 
 [Water transfers](../src/Wildfire.Timberborn/FireBell/BorrowedDutyExecutor.Transfers.cs) check ownership again when goods change hands. A shore pickup checks return space before spending settled credit. A tank draw checks its own stock and entrance. Both advance the worker to delivery inside the inventory transaction. The throw spends that bucket only when the simulator accepts the water.
 
-After loading, water or fire can update before the first worker tick. A callback can resume the saved plan only for its own waiting phase, while the worker owns the executor and the fire field is ready. The [native bench](../scripts/qa/native/BucketWalkBench.Tank.cs) reloads the same executor at the bank and at the fire, trying the other callback first each time. It checks elapsed duty time, one pond debit, one throw and unchanged tank stock.
+After loading, water or fire can update before the first worker tick. A callback can resume the saved plan only for its own waiting phase, while the worker owns the executor and the fire field is ready. Restore the assigned pickup and verify the worker and route. Leave current tank permission, return space and settled supply to the live pickup checks. A refusal starts the empty walk home. The [shore bench](../scripts/qa/native/BucketWalkBench.Shore.cs) exercises both callback orders and verifies the water balance.
 
 A quiet bell skips the district workplace count unless its panel is open. Recruitment and the panel share the first count for that survey. Alerts, planned burn reviews and the workers accepting offers check current permissions independently.
 
