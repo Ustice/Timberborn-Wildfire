@@ -142,64 +142,70 @@ public sealed partial class TimberbornInitialEnvironmentCaptureProvider
         TimberbornFloodContact? preview)
     {
         ResetFieldTiming();
-        var capture = ReadEnvironment(grid, ref checkBodies, preview);
-        checkBodies?.Invoke();
-        return capture;
-    }
-
-    private TimberbornInitialEnvironmentCapture? RefreshFields(TimberbornInitialEnvironmentCapture previous,
-        NativeSoilLayout layout, ref Action? checkBodies, TimberbornFloodContact? preview)
-    {
-        TimberbornInitialEnvironmentCapture? Read() =>
-            previous.RefreshLiveFields(layout.Surfaces, _moisture, _contamination, _indices, _water, _reviewedFields);
-        if (checkBodies is null || !_reviewedFields) return Read();
-
-        // Stock moisture and contamination read settled arrays by index.
-        // The water map exposes read-only columns. Nothing can advance the
-        // next native tick or mutate the surface list before this join.
-        TimberbornInitialEnvironmentCapture? ReadAndPlan()
-        {
-            BeginFieldRead();
-            var environment = Read();
-            if (environment is not null) preview?.Prepare(environment);
-            EndFieldRead();
-            return environment;
-        }
-        var result = SettledFieldWorker.ReadAlongside(ReadAndPlan, checkBodies);
-        checkBodies = null;
-        return result;
-    }
-
-    private TimberbornInitialEnvironmentCapture ReadEnvironment(FireGrid grid, ref Action? checkBodies,
-        TimberbornFloodContact? preview)
-    {
         var domain = ReadSettledDomain(grid);
         int area = grid.Width * grid.Height;
         var refreshed = TryRefreshTerrain(grid, domain);
         var solid = refreshed ?? new List<uint>(area);
         if (refreshed is null) TerrainColumnsRead = area;
         ReusedSurfaceIndices = _soilLayout?.MatchOrBegin(solid, _indices, _columns) == true;
+
+        TimberbornInitialEnvironmentCapture? direct = null;
         if (ReusedSurfaceIndices && _soilLayout is { } layout &&
-            _lastTerrain is { } prior && ReferenceEquals(prior.Solid, solid) &&
-            RefreshFields(prior.Capture, layout, ref checkBodies, preview) is { } direct)
+            _lastTerrain is { } prior && ReferenceEquals(prior.Solid, solid))
         {
-            if (ReadSettledDomain(grid) != domain) throw Changed();
-            ReusedSoilGeometry = ReusedWaterGeometry = true;
-#if WILDFIRE_VERIFY_PROJECTION
-            var rawSoil = new List<TimberbornSurfaceSoilSample>();
-            var rawWater = new List<TimberbornWaterColumnSample>();
-            Read(grid, domain, solid, null, rawSoil.Add, rawWater.Add);
-            VerifyEnvironment(direct, rawSoil, rawWater);
-#endif
-            _lastTerrain = (direct, solid);
-            _reads.Add(direct, new(domain, solid, direct.NativeSoilOrder, direct.WaterColumns));
-            return direct;
+            TimberbornInitialEnvironmentCapture? ReadFields() =>
+                prior.Capture.RefreshLiveFields(layout.Surfaces, _moisture, _contamination, _indices, _water, _reviewedFields);
+
+            TimberbornInitialEnvironmentCapture? ReadAndPlan()
+            {
+                BeginFieldRead();
+                var fields = ReadFields();
+                if (fields is not null) preview?.Prepare(fields);
+                EndFieldRead();
+                return fields;
+            }
+
+            // Only reviewed indexed getters may run off the owner thread.
+            if (checkBodies is null || !_reviewedFields) direct = ReadFields();
+            else
+            {
+                direct = SettledFieldWorker.ReadAlongside(ReadAndPlan, checkBodies);
+                checkBodies = null;
+            }
         }
+
+        var capture = direct is null
+            ? ReadColumns(grid, domain, solid, refreshed is null)
+            : AcceptRefreshedFields(direct, domain, solid);
+        checkBodies?.Invoke();
+        return capture;
+    }
+
+    private TimberbornInitialEnvironmentCapture AcceptRefreshedFields(TimberbornInitialEnvironmentCapture direct,
+        TimberbornWorldDomain? domain, List<uint> solid)
+    {
+        if (ReadSettledDomain(direct.Grid) != domain) throw Changed();
+        ReusedSoilGeometry = ReusedWaterGeometry = true;
+#if WILDFIRE_VERIFY_PROJECTION
+        var rawSoil = new List<TimberbornSurfaceSoilSample>();
+        var rawWater = new List<TimberbornWaterColumnSample>();
+        Read(direct.Grid, domain, solid, null, rawSoil.Add, rawWater.Add);
+        VerifyEnvironment(direct, rawSoil, rawWater);
+#endif
+        _lastTerrain = (direct, solid);
+        _reads.Add(direct, new(domain, solid, direct.NativeSoilOrder, direct.WaterColumns));
+        return direct;
+    }
+
+    private TimberbornInitialEnvironmentCapture ReadColumns(FireGrid grid, TimberbornWorldDomain? domain,
+        List<uint> solid, bool readTerrain)
+    {
+        int area = grid.Width * grid.Height;
         var soil = _availableSoil ?? new List<TimberbornSurfaceSoilSample>(area);
         var water = _availableWater ?? new List<TimberbornWaterColumnSample>(area);
         _availableSoil = null;
         _availableWater = null;
-        Read(grid, domain, solid, refreshed is null ? solid.Add : null, soil.Add, water.Add, _soilLayout);
+        Read(grid, domain, solid, readTerrain ? solid.Add : null, soil.Add, water.Add, _soilLayout);
         TimberbornInitialEnvironmentCapture capture;
         if (_lastTerrain is { } previous && previous.Capture.Grid == grid &&
             previous.Capture.OwnedDomain == domain && (ReferenceEquals(previous.Solid, solid) || previous.Solid.SequenceEqual(solid)))
@@ -223,7 +229,7 @@ public sealed partial class TimberbornInitialEnvironmentCaptureProvider
             if (next != soil.Count) throw new InvalidOperationException("Cached surface count changed.");
         }
         VerifyEnvironment(capture, soil, water);
-        if (domain is not null && refreshed is not null && TerrainColumnsRead > 0)
+        if (domain is not null && !readTerrain && TerrainColumnsRead > 0)
             Debug.Log($"wildfire_terrain_refresh_verified columns={TerrainColumnsRead} area={area}");
 #endif
         ReusedSoilGeometry = _lastTerrain is { } priorSoil && capture.SharesSoilGeometry(priorSoil.Capture);

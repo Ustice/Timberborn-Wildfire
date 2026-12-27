@@ -100,6 +100,41 @@ public sealed class NativeOwnedWorldDomainTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void AWaterLayerChangeReadsBodiesOnceOnTheOwnerThread(bool useWorker)
+    {
+        var f = new NativeOwnedWorldDomainFixture();
+        if (useWorker) f.UseReviewedFields();
+        f.TrackTerrain(true);
+        var grid = f.Grid("WorldGrid");
+        int owner = Environment.CurrentManagedThreadId;
+        object Capture()
+        {
+            int checks = 0;
+            var result = f.CaptureAlongside(grid, () =>
+            {
+                Assert.Equal(owner, Environment.CurrentManagedThreadId);
+                checks++;
+            });
+            Assert.Equal(1, checks);
+            f.RequireUnchanged(result);
+            return result;
+        }
+
+        var initial = Capture();
+        f.Terrain.SetWaterDepth(13, .625f);
+        var refreshed = Capture();
+        Assert.True(f.ReusedSurfaceIndices);
+        f.Terrain.ClearWaterSlot(4);
+        var rebuilt = Capture();
+        Assert.True(f.ReusedSurfaceIndices);
+        Assert.Equal([.25f, 1.5f], f.WaterDepths(initial));
+        Assert.Equal([.25f, .625f], f.WaterDepths(refreshed));
+        Assert.Equal([.625f], f.WaterDepths(rebuilt));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void LiveRefreshKeepsBothWaterLayersIndependentAndAuditsTheNativeRead(bool rows)
     {
         var f = new NativeOwnedWorldDomainFixture();

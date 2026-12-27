@@ -35,9 +35,11 @@ internal sealed class NativeOwnedWorldDomainFixture
     }
     internal object CaptureFullTerrain(FireGrid grid) => Call(_owned, "CaptureFullTerrain", grid);
     internal object CaptureRaw(FireGrid grid) => Call(_owned, "Capture", grid)!;
+    internal object CaptureAlongside(FireGrid grid, Action checkBodies) =>
+        Call(_owned, "CaptureAlongside", grid, checkBodies, null);
     internal void TrackTerrain(bool enabled) => Call(_owned, "TrackTerrain", enabled);
     // The proxy tick service normally selects the fallback. Use the same real
-    // field arrays for both readers without scheduling work in this fixture.
+    // field arrays for both readers, including the worker when requested.
     internal void UseReviewedFields() => Set(_owned, "_reviewedFields", true);
     internal bool ReusedSurfaceIndices => (bool)Get(_owned, "ReusedSurfaceIndices");
     internal float[] MoistureReadings(object capture) =>
@@ -85,7 +87,7 @@ internal sealed class NativeOwnedWorldDomainFixture
         return Native.LoadNative(assembly).GetType(name)!;
     }
     private static IEnumerable<object> Values(object value, string name) => ((IEnumerable)Get(value, name)).Cast<object>();
-    private static object Call(object value, string name, params object[] args) => value.GetType().GetMethods(Flags)
+    private static object Call(object value, string name, params object?[] args) => value.GetType().GetMethods(Flags)
         .Single(m => m.Name == name && m.GetParameters().Length == args.Length).Invoke(value, args)!;
     private static object Get(object value, string name) => value.GetType().GetProperty(name, Flags)!.GetValue(value)!;
     private static object Field(object value, string name) => value.GetType().GetField(name, Flags)!.GetValue(value)!;
