@@ -37,10 +37,35 @@ public sealed class NativeFieldValuesTests
         Assert.Equal(float.Epsilon, next.Level(97));
         Assert.Equal(1f, clean.Level(256));
         Assert.Equal(0f, clean.Contamination(256));
-        Assert.Equal(dry.Length, dry.NextStored(0));
+        Assert.Equal(dry.Length, dry.NextWet(0));
         Assert.Equal(0f, dry.Contamination(64));
         Assert.Equal(1f, returned.Contamination(64));
-        Assert.Equal(returned.Length, returned.NextStored(0));
+        Assert.Equal(returned.Length, returned.NextWet(0));
+    }
+
+    [Fact]
+    public void WetSearchSkipsDryReadingsInSharedBlocksAndIncludesTheLastPartialBlock()
+    {
+        const int count = 35;
+        var full = new NativeFieldValues(count);
+        full.Replace(9, 1, 0);
+        full.Replace(23, 1, 0);
+        var previous = new NativeFieldValues(full);
+        previous.Record(9, 1, 0);
+        previous.Record(23, 1, 0);
+        var current = new NativeFieldValues(previous);
+        current.Record(34, float.Epsilon, 0);
+        current.Record(15, 0, 1, 1);
+        current.Record(12, .25f, 0);
+        current.Record(10, -0f, 0);
+
+        Assert.Equal(9, full.NextWet(0));
+        Assert.Equal(23, previous.NextWet(10));
+        Assert.Equal(12, current.NextWet(0));
+        Assert.Equal(12, current.NextWet(12));
+        Assert.Equal(34, current.NextWet(13));
+        Assert.Equal(count, current.NextWet(count));
+        Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(current.Level(10)));
     }
 
     [Fact]
@@ -84,7 +109,7 @@ public sealed class NativeFieldValuesTests
         Assert.True(allocated < count * 8, $"Allocated {allocated} bytes for six short overflow pulses");
         Assert.Equal(0f, current.Contamination(count - 11));
         Assert.Equal(0f, current.Overflow(count - 11));
-        Assert.Equal(count, current.NextStored(0));
+        Assert.Equal(count, current.NextWet(0));
     }
 
     [Fact]
@@ -119,7 +144,7 @@ public sealed class NativeFieldValuesTests
         for (int i = count - 1; i >= 0; i--) flood.Record(i, i + 1, -0f);
         spring.Record(0, 1, .5f);
         dry.Record(count - 1, .25f, 0);
-        Assert.Equal(count - 1, dry.NextStored(0));
+        Assert.Equal(count - 1, dry.NextWet(0));
         Assert.Equal(0, dry.Level(0));
         Assert.Equal(0, spring.Level(count - 1));
         Assert.Equal(.5f, spring.Contamination(0));

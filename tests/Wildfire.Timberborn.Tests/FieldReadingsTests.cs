@@ -7,16 +7,17 @@ public sealed class FieldReadingsTests
     [Fact]
     public void SiblingCapturesCanExtendTheSameLayoutWithoutLeakingReadings()
     {
-        var parent = new FieldReadings<int>(1024).NextLayout.Allocate();
+        var parent = new FieldReadings(1024).NextLayout.Allocate();
         for (int i = 8; i < 16; i++) parent[i] = 1;
         var left = parent.NextLayout.Allocate();
         var right = parent.NextLayout.Allocate();
         left[0] = 2;
         right[1023] = 3;
         parent[99] = 4;
-        Assert.Equal(8, parent.NextStored(0));
-        Assert.Equal(8, right.NextStored(0));
-        Assert.Equal(0, left.NextStored(0));
+        Assert.Equal(8, parent.NextNonzero(0));
+        Assert.Equal(1023, right.NextNonzero(0));
+        Assert.Equal(16, right.ReservedSlots);
+        Assert.Equal(0, left.NextNonzero(0));
         Assert.Equal(1, parent[9]);
         Assert.Equal(0, left[9]);
         Assert.Equal(0, right[9]);
@@ -39,7 +40,7 @@ public sealed class FieldReadingsTests
     [InlineData(65537)]
     public void AlternatingDryAndFloodedCapturesRetainIndependentUnorderedReadings(int count)
     {
-        var original = new FieldReadings<int>(count);
+        var original = new FieldReadings(count);
         for (int i = 0; i < count; i++) original[i] = -i;
         var dry = original.NextLayout.Allocate();
         var partial = dry.NextLayout.Allocate();
@@ -53,11 +54,12 @@ public sealed class FieldReadingsTests
         Assert.Equal(count, drained.Length);
         // The first dry snapshot after a flood is still dense. Only the
         // next one can skip every block using the observed occupancy.
-        Assert.Equal(0, drained.NextStored(0));
-        Assert.Equal(count, drained.NextLayout.Allocate().NextStored(0));
+        Assert.Equal(count, drained.ReservedSlots);
+        Assert.Equal(count, drained.NextNonzero(0));
+        Assert.Equal(0, drained.NextLayout.Allocate().ReservedSlots);
         var stored = new List<int>();
-        for (int i = partial.NextStored(0); i < count; i = partial.NextStored(i + 1))
-            if (partial[i] != 0) stored.Add(i);
+        for (int i = partial.NextNonzero(0); i < count; i = partial.NextNonzero(i + 1))
+            stored.Add(i);
         Assert.Equal(Enumerable.Range(0, count).Where(i => i % 41 == 0), stored);
         for (int i = 0; i < count; i++)
         {
@@ -73,7 +75,7 @@ public sealed class FieldReadingsTests
     public void AStableScatteredShoreDoesNotRebuildTheMapDirectoryOnEveryRead()
     {
         const int length = 256 * 256;
-        var field = new FieldReadings<float>(length);
+        var field = new FieldReadings(length);
         for (int pass = 0; pass < 4; pass++) field = Shore(field, pass);
 
         long before = GC.GetAllocatedBytesForCurrentThread();
@@ -87,7 +89,7 @@ public sealed class FieldReadingsTests
         Assert.Equal(0f, field[1]);
         Assert.Equal(15f, field[length - 512]);
 
-        static FieldReadings<float> Shore(FieldReadings<float> previous, int depth)
+        static FieldReadings Shore(FieldReadings previous, int depth)
         {
             var next = previous.NextLayout.Allocate();
             for (int i = 0; i < next.Length; i += 512) next[i] = depth;
@@ -98,13 +100,14 @@ public sealed class FieldReadingsTests
     [Fact]
     public void AMovingReadingCannotLeaveAnEntireTrailOfReservedBlocks()
     {
-        var field = new FieldReadings<int>(4096).NextLayout.Allocate();
+        var field = new FieldReadings(4096).NextLayout.Allocate();
         for (int i = 0; i < field.Length; i += 32)
         {
             field = field.NextLayout.Allocate();
             field[i] = 1;
         }
-        Assert.True(field.NextStored(0) > 2048);
+        Assert.True(field.ReservedSlots < 64 * 8);
+        Assert.Equal(4064, field.NextNonzero(0));
         Assert.Equal(0, field[0]);
         Assert.Equal(1, field[4064]);
     }
@@ -112,13 +115,14 @@ public sealed class FieldReadingsTests
     [Fact]
     public void ADrainedFieldDropsUnusedBlocksWithoutChangingOlderViews()
     {
-        var wet = new FieldReadings<int>(4096).NextLayout.Allocate();
+        var wet = new FieldReadings(4096).NextLayout.Allocate();
         for (int i = 0; i < wet.Length; i += 32) wet[i] = 1;
         var shallow = wet.NextLayout.Allocate();
         shallow[4064] = 3;
         var packed = shallow.NextLayout.Allocate();
         packed[4064] = 4;
-        Assert.Equal(4064, packed.NextStored(0));
+        Assert.Equal(8, packed.ReservedSlots);
+        Assert.Equal(4064, packed.NextNonzero(0));
         Assert.Equal(0, packed[0]);
         Assert.Equal(1, wet[0]);
         Assert.Equal(3, shallow[4064]);

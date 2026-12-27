@@ -4,14 +4,14 @@ namespace Wildfire.Timberborn.Mapping;
 
 // Native fields are mostly dry. Each snapshot owns its values. An offset table
 // can be shared until a new block needs a slot. Never retain past snapshots.
-internal sealed class FieldReadings<T> where T : unmanaged
+internal sealed class FieldReadings
 {
     private const int Shift = 3;
     private const int Width = 1 << Shift;
     private const int Mask = Width - 1;
     private int[]? _offsets;
     private bool _shared;
-    private T[] _values;
+    private float[] _values;
     private int _used;
     private int _writes;
     private readonly Packing? _packed;
@@ -21,21 +21,22 @@ internal sealed class FieldReadings<T> where T : unmanaged
     // spread over many steps, can leave a directory full of unused blocks.
     private readonly record struct Packing(int Writes, int Slots)
     {
-        internal bool Fits(FieldReadings<T> field)
+        internal bool Fits(FieldReadings field)
         {
-            int reserved = field._used - Width;
+            int reserved = field.ReservedSlots;
             return reserved == 0 || (field._writes > Writes / 2 && reserved / 2 <= Slots);
         }
     }
 
     internal Layout NextLayout => new(this);
     internal int Length { get; }
+    internal int ReservedSlots => _offsets is null ? Length : _used - Width;
 
     // Full captures can reorder or overwrite entries during validation.
     internal FieldReadings(int length)
     {
         Length = length;
-        _values = new T[length];
+        _values = new float[length];
     }
 
     // A refresh can defer allocating an optional field until the first
@@ -48,12 +49,12 @@ internal sealed class FieldReadings<T> where T : unmanaged
         private readonly int _capacity;
         private readonly Packing? _packed;
 
-        internal Layout(FieldReadings<T> previous) : this()
+        internal Layout(FieldReadings previous) : this()
         {
             _length = previous.Length;
             if (previous._writes > _length / 2) return; // Dense, including a full capture.
             _used = Width;
-            var packed = previous._packed ?? new Packing(previous._writes, previous._used - Width);
+            var packed = previous._packed ?? new Packing(previous._writes, previous.ReservedSlots);
             if (previous._offsets is not null && packed.Fits(previous))
             {
                 _packed = packed;
@@ -78,7 +79,7 @@ internal sealed class FieldReadings<T> where T : unmanaged
             _capacity = (1 + Math.Min(64, (length + Mask) >> Shift)) * Width;
         }
 
-        internal FieldReadings<T> Allocate() => _used == 0 ? new(_length)
+        internal FieldReadings Allocate() => _used == 0 ? new(_length)
             : new(_length, _offsets, _used, _capacity, _packed);
     }
 
@@ -90,10 +91,10 @@ internal sealed class FieldReadings<T> where T : unmanaged
         _shared = offsets is not null;
         _used = used;
         _packed = packed;
-        _values = new T[capacity];
+        _values = new float[capacity];
     }
 
-    internal T this[int index]
+    internal float this[int index]
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => _offsets is null ? _values[index] : _values[_offsets[index >> Shift] + (index & Mask)];
@@ -123,14 +124,27 @@ internal sealed class FieldReadings<T> where T : unmanaged
         }
     }
 
-    // Skip only blocks without storage. Populated blocks can still have
-    // dry or contaminated entries, which the caller must check individually.
-    internal int NextStored(int index)
+    // Look up each sparse block once per search, even along a mostly dry
+    // shore. Both signs of zero are dry. Every positive film counts.
+    internal int NextNonzero(int index)
     {
-        if (_offsets is null) return index;
+        if (_offsets is null)
+        {
+            while (index < Length && _values[index] == 0) index++;
+            return index;
+        }
         if (_used == Width) return Length;
-        while (index < Length && _offsets[index >> Shift] == 0)
-            index = (index | Mask) + 1;
-        return Math.Min(index, Length);
+        while (index < Length)
+        {
+            int start = _offsets[index >> Shift];
+            int end = Math.Min((index | Mask) + 1, Length);
+            if (start != 0)
+            {
+                for (int i = index; i < end; i++)
+                    if (_values[start + (i & Mask)] != 0) return i;
+            }
+            index = end;
+        }
+        return Length;
     }
 }

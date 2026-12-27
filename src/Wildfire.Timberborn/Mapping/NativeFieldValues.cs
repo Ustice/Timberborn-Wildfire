@@ -6,11 +6,11 @@ namespace Wildfire.Timberborn.Mapping;
 // have independent coverage. Even a badwater river may have no overflow.
 internal sealed class NativeFieldValues
 {
-    private readonly FieldReadings<float> _levels;
-    private readonly FieldReadings<float>.Layout _contaminationLayout;
-    private readonly FieldReadings<float>.Layout _overflowLayout;
-    private FieldReadings<float>? _contamination;
-    private FieldReadings<float>? _overflow;
+    private readonly FieldReadings _levels;
+    private readonly FieldReadings.Layout _contaminationLayout;
+    private readonly FieldReadings.Layout _overflowLayout;
+    private FieldReadings? _contamination;
+    private FieldReadings? _overflow;
 
     internal NativeFieldValues(int length)
     {
@@ -26,7 +26,7 @@ internal sealed class NativeFieldValues
     }
 
     internal int Length => _levels.Length;
-    internal int NextStored(int index) => _levels.NextStored(index);
+    internal int NextWet(int index) => _levels.NextNonzero(index);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal float Level(int index) => _levels[index];

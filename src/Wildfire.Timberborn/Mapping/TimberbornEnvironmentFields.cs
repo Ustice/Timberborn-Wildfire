@@ -189,8 +189,8 @@ public sealed partial class TimberbornInitialEnvironmentCapture
             int next = 0;
             while (true)
             {
-                int index = NextWet(next);
-                if (index != other.NextWet(next)) return false;
+                int index = _values.NextWet(next);
+                if (index != other._values.NextWet(next)) return false;
                 if (index == Count) return true;
                 if (Math.Ceiling(_values.Level(index)) != Math.Ceiling(other._values.Level(index)) ||
                     (_values.Contamination(index) > 0) != (other._values.Contamination(index) > 0)) return false;
@@ -198,17 +198,9 @@ public sealed partial class TimberbornInitialEnvironmentCapture
             }
         }
 
-        private int NextWet(int index)
-        {
-            index = _values.NextStored(index);
-            while (index < Count && _values.Level(index) == 0)
-                index = _values.NextStored(index + 1);
-            return index;
-        }
-
         internal bool TryReadWet(ref int index, out TimberbornWaterColumnSample column)
         {
-            index = NextWet(index);
+            index = _values.NextWet(index);
             if (index < Count)
             {
                 column = this[index++];
