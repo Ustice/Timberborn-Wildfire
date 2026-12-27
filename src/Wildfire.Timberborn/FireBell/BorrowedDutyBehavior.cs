@@ -40,6 +40,8 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     // A past obstruction explains this bucket only. After a reload the
     // inventory and destination remain authoritative, but the cause is unknown.
     internal BlockedThrow? Turnback { get; set; }
+    // The panel can refresh after dismissal while the game is still paused.
+    internal bool DismissedWithTank => _standbyWarden is { HasStation: false };
     internal bool WearingTank => ReturningTank && _executor.CarriesTank && _executor.NativeExecutionOwned;
     public string? UnsupportedReason { get; private set; }
     internal bool RecoveryReady => ReturnAssigned && RecoveryPrepared;
@@ -120,7 +122,7 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
 
     public override Decision Decide(BehaviorAgent agent)
     {
-        if (_standbyWarden is { HasStation: false })
+        if (DismissedWithTank)
         {
             _standbyWarden = null;
             TryAssignTank();

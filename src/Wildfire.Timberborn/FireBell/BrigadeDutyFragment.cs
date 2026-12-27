@@ -144,8 +144,13 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
             if (bucket.Message() is { } message) return message;
         }
         else _markers.Clear();
-        if (_warden is { } warden && warden && warden.WornTank is { } tank && tank)
-            return WardenStationPresentation.TankKey(tank.Loaded, tank.Primed);
+        if (_warden is { } warden && warden)
+        {
+            if (warden.HasTankReturn)
+                return warden.WearingGear ? "Wildfire.Warden.TankReturn" : "Wildfire.Warden.TankHeld";
+            if (warden.WornTank is { } tank && tank)
+                return WardenStationPresentation.TankKey(tank.Loaded, tank.Primed);
+        }
         if (_worker is not { } worker || !worker || !worker.Employed || !worker.Workplace) return null;
         var bell = worker.Workplace.GetComponent<FireBellStation>();
         if (!bell) return null;

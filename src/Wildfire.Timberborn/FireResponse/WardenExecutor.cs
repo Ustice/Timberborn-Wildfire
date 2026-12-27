@@ -44,11 +44,15 @@ public sealed partial class WardenExecutor : BaseComponent, IExecutor, IAwakable
 
     // The native executor owns the gear. An interrupted trip can leave
     // both an old phase and a full tank on an off-duty worker.
-    internal bool WearingGear => _mortal && !_mortal.Dead && !_mortal.ShouldDie &&
+    private bool Alive => _mortal && !_mortal.Dead && !_mortal.ShouldDie;
+    internal bool WearingGear => Alive &&
         ((Phase != WardenPhase.Idle && _behaviorManager && _behaviorManager.IsRunningExecutor<WardenExecutor>()) ||
          (_returnBehavior && _returnBehavior.WearingTank));
 
     internal WardenEquipment? WornTank => WearingGear ? _equipment : null;
+
+    internal bool HasTankReturn => _returnBehavior &&
+        (_returnBehavior.ReturningTank || _returnBehavior.DismissedWithTank) && Alive && _equipment.Loaded;
 
     internal bool Detouring => _route.Via.HasValue;
 

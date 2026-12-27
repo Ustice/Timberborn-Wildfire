@@ -1,4 +1,6 @@
 using Timberborn.Goods;
+using Timberborn.Localization;
+using UnityEngine.UIElements;
 using Timberborn.Persistence;
 using Timberborn.TemplateSystem;
 using Timberborn.WorldPersistence;
@@ -398,11 +400,50 @@ internal sealed partial class WardenWalkBench : IDisposable
         recovery.Defer(); // Observe the assignment before any district search.
         recovery.Decide(null);
         Require(worker.Employed && !recovery.ReturnAssigned, "Claimed an employed Warden's tank");
+        CheckTankReturnPanel(worker, manager, recovery);
+        Debug.Log("BENCH idle Warden retained water until dismissal, then showed the hold and return");
+    }
+
+    private void CheckTankReturnPanel(Worker worker, BehaviorManager manager, BorrowedDutyBehavior recovery)
+    {
+        var duty = actor.GetComponent<BorrowedDutyExecutor>();
+        Set(duty, "_manager", manager);
+        Set(duty, "_returnBehavior", recovery);
+        Set(duty, "_equipment", actor.GetComponent<WardenEquipment>());
+        var loc = (ILoc)Activator.CreateInstance(typeof(ILoc).Assembly.GetType("Timberborn.Localization.Loc", true), true);
+        loc.Initialize(new Dictionary<string, string>
+        {
+            ["Wildfire.Warden.TankWater"] = "One spray",
+            ["Wildfire.Warden.TankHeld"] = "Held",
+            ["Wildfire.Warden.TankReturn"] = "Returning"
+        });
+        var panel = new BrigadeDutyFragment(loc, new BrigadeMarkers(null), NativeBench.Tips(loc));
+        var root = panel.InitializeFragment();
+        var label = root.Q<Label>("WildfireBrigadeDuty");
+        panel.ShowFragment(actor);
+        Require(root.style.display == DisplayStyle.None, "Employed Warden showed a district return");
         worker.Unemploy();
+        panel.UpdateFragment();
+        Require(!recovery.ReturnAssigned && label.text == "Held", "Dismissal needed a tick to reveal the water");
         recovery.Decide(null);
         Require(!worker.Employed && recovery.RecoveryReady && recovery.ReturningTank &&
             tank.AmountInStock("Water") == 1, "Dismissed Warden stranded a full tank");
-        Debug.Log("BENCH idle Warden retained water until dismissal");
+        panel.UpdateFragment();
+        Require(!actor.WearingGear && label.text == "Held", "Dismissed Warden hid the waiting water");
+
+        duty.RestoreDuty((int)BorrowedDutyPhase.Returning, 0, false, waterSortie: false, returnOnly: true);
+        Set(manager, "_runningExecutor", duty);
+        panel.UpdateFragment();
+        Require(actor.WearingGear && label.text == "Returning", "District return advertised a spray");
+        Set(manager, "_runningExecutor", null);
+        panel.UpdateFragment();
+        Require(!actor.WearingGear && label.text == "Held", "Interrupted return lost its water label");
+
+        tank.TakeExisting(WardenEquipment.Bucket);
+        recovery.Returned();
+        panel.UpdateFragment();
+        Require(root.style.display == DisplayStyle.None, "Stale tank label after deposit");
+        panel.ClearFragment();
     }
 
     // Change only the employer after loading. Both posts remain open
