@@ -49,7 +49,18 @@ public static class PackedCell
     public static int FindBurningFuel(IReadOnlyList<ushort> cells, int start = 0)
     {
         if (start < 0) throw new ArgumentOutOfRangeException(nameof(start));
-        if (cells is PublishedPages<ushort> { FromStationarySnapshot: true }) return -1;
+        if (cells is PublishedPages<ushort> pages)
+        {
+            if (pages.FromStationarySnapshot) return -1;
+            while (start < pages.Count)
+            {
+                var page = pages.ReadPage(start);
+                int match = FindInPlane(page, 0);
+                if (match >= 0) return start + match;
+                start += page.Length;
+            }
+            return -1;
+        }
         if (cells is PublishedPlane<ushort> view)
             return view.FromStationarySnapshot ? -1 : FindInPlane(view.Span, start);
         if (cells is ushort[] array) return FindInPlane(array, start);

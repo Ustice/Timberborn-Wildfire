@@ -7,6 +7,7 @@ namespace Wildfire.Core;
 /// view never aliases the simulator's reusable workspace.</summary>
 public sealed class PublishedPages<T> : IReadOnlyList<T> where T : unmanaged
 {
+    // Heat and air use the same cell ranges so one patch covers both views.
     private const int PageSize = 4096;
     private readonly T[][] _pages;
     public int Count { get; }
@@ -58,14 +59,6 @@ public sealed class PublishedPages<T> : IReadOnlyList<T> where T : unmanaged
             next ??= (T[][])_pages.Clone();
             next[i] = current.ToArray();
         }
-    }
-
-    internal bool Matches(T[] source)
-    {
-        if (source.Length != Count) return false;
-        for (int i = 0; i < _pages.Length; i++)
-            if (!Equal(Page(source, i), _pages[i])) return false;
-        return true;
     }
 
     private static ReadOnlySpan<T> Page(T[] source, int page)

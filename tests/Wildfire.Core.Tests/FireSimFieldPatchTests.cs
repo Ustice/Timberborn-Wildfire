@@ -34,6 +34,7 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         private readonly uint _incoming = FireSimBaselineDefinition.Water.PackedMaterial;
         public bool ReportsTransport => true;
         public bool StaleOwner;
+        public bool TransferOnly;
         public int Receipts;
         void IFireSimMaterialHandoffBackend.PrepareMaterialHandoff(FireSimMaterialHandoffBatch batch, int count) { }
         uint[] IFireSimMaterialHandoffBackend.ReadMaterialHandoffHeader() => [2, 1, 1, uint.MaxValue];
@@ -47,6 +48,7 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         public CellDelta[] ReadDeltas(uint tick, ref FireSimFieldPatch patch)
         {
             Assert.Equal(1, Receipts);
+            if (TransferOnly) return [];
             patch.Apply(0, _incoming, _incoming | (2u << 16), StaleOwner ? 2u : 0u, StaleOwner ? 21u : 0u);
             return [];
         }

@@ -34,22 +34,27 @@ public sealed class FieldColumns
         int end = Begin(grid, cells.Count, top);
         if (cells is PublishedPages<ushort> { FromStationarySnapshot: true } or
             PublishedPlane<ushort> { FromStationarySnapshot: true }) return;
-        var plane = Contiguous(cells);
-        int i = 0;
-        if (!plane.IsEmpty)
+        int start = 0;
+        while (start < end && Chunk(cells, start, end) is { IsEmpty: false } chunk)
+        {
+            Scan(chunk, start);
+            start += chunk.Length;
+        }
+        for (; start < end; start++) Check(start, cells[start]);
+
+        void Scan(ReadOnlySpan<ushort> plane, int offset)
         {
             // Resolve coordinates and ask about terrain only for hot cells.
             const ulong heat = PackedCell.HeatMask * PackedFieldScan.FourCells;
-            var groups = MemoryMarshal.Cast<ushort, ulong>(plane[..end]);
+            var groups = MemoryMarshal.Cast<ushort, ulong>(plane);
             for (int group = PackedFieldScan.Find(groups, 0, heat); group < groups.Length;
                  group = PackedFieldScan.Find(groups, group + 1, heat))
             {
                 int first = 4 * group;
-                for (int j = first; j < first + 4; j++) Check(j, plane[j]);
+                for (int j = first; j < first + 4; j++) Check(offset + j, plane[j]);
             }
-            i = groups.Length * 4;
+            for (int i = groups.Length * 4; i < plane.Length; i++) Check(offset + i, plane[i]);
         }
-        for (; i < end; i++) Check(i, cells[i]);
 
         void Check(int index, ushort word)
         {
@@ -97,17 +102,13 @@ public sealed class FieldColumns
     {
         if (layer is not (FieldLayer.Smoke or FieldLayer.Contamination)) throw new ArgumentOutOfRangeException(nameof(layer));
         int end = Begin(grid, transport.Count, top);
-        if (transport is PublishedPages<uint> pages)
+        int start = 0;
+        while (start < end && Chunk(transport, start, end) is { IsEmpty: false } chunk)
         {
-            for (int offset = 0; offset < end;)
-            {
-                var page = pages.ReadPage(offset);
-                Scan(page[..Math.Min(page.Length, end - offset)], offset);
-                offset += page.Length;
-            }
+            Scan(chunk, start);
+            start += chunk.Length;
         }
-        else if (Contiguous(transport) is { IsEmpty: false } plane) Scan(plane[..end], 0);
-        else for (int i = 0; i < end; i++) Check(i, transport[i]);
+        for (; start < end; start++) Check(start, transport[start]);
 
         void Scan(ReadOnlySpan<uint> words, int offset)
         {
@@ -134,12 +135,17 @@ public sealed class FieldColumns
         }
     }
 
-    private static ReadOnlySpan<T> Contiguous<T>(IReadOnlyList<T> values) => values switch
+    private static ReadOnlySpan<T> Chunk<T>(IReadOnlyList<T> values, int offset, int end) where T : unmanaged
     {
-        PublishedPlane<T> view => view.Span,
-        T[] array => array,
-        _ => default
-    };
+        if (values is PublishedPages<T> pages)
+        {
+            var page = pages.ReadPage(offset);
+            return page[..Math.Min(page.Length, end - offset)];
+        }
+        if (values is PublishedPlane<T> view) return view.Span[offset..end];
+        if (values is T[] array) return array.AsSpan(offset, end - offset);
+        return default;
+    }
 
     private int Begin(FireGrid grid, int length, int top)
     {

@@ -43,11 +43,11 @@ public sealed partial class FireSimStepCoordinator
 
     private sealed record RestingField(IFireSimRestBackend Backend, FireSimSnapshot Snapshot, StationarySequence Sequence);
     private sealed record ActiveField(IFireSimFieldDeltaBackend Backend, FireSimSnapshot Snapshot,
-        HashSet<int>? AirPages)
+        HashSet<int>? Pages)
     {
         internal CellDelta[] ReadChanges(uint tick, FireSimMaterialHandoffReceipt? receipt)
         {
-            var patch = new FireSimFieldPatch(Snapshot, receipt, AirPages);
+            var patch = new FireSimFieldPatch(Snapshot, receipt, Pages);
             // The previous shader only supports isolated transfers. They
             // always precede its first simulation record.
             if (!Backend.ReportsInputs && receipt is not null) patch.Transfer(receipt.Token);
@@ -63,8 +63,7 @@ public sealed partial class FireSimStepCoordinator
     private RestingField? _restResult;
     private StationarySequence? _stationary;
     private readonly HashSet<int> _editedPages = new();
-    private readonly HashSet<int> _airPages = new();
-    private HashSet<int>? _settledAirPages;
+    private HashSet<int>? _settledPages;
     private StationarySequence? _observedSequence;
     private IReadOnlyList<ushort>? _observedCells;
     private IReadOnlyList<uint>? _observedTransport;
@@ -76,7 +75,7 @@ public sealed partial class FireSimStepCoordinator
     {
         ThrowIfSnapshotInProgress();
         _observationCurrent = false;
-        _settledAirPages = null;
+        _settledPages = null;
         _materialRead = null;
         _restPlan = _restResult = null;
         _activePlan = _activeResult = null;
@@ -103,7 +102,7 @@ public sealed partial class FireSimStepCoordinator
             if (updated is not null && ReferenceEquals(backend, updated.Backend) && updated.Snapshot.Tick == CurrentTick)
             {
                 snapshot = CompleteReplay(updated.Snapshot);
-                _settledAirPages = updated.AirPages;
+                _settledPages = updated.Pages;
             }
             else snapshot = CaptureForPlanning(backend, _settledWorkspace);
             if (backend is IFireSimRestBackend && FireSimRest.IsStationary(snapshot))
@@ -218,11 +217,11 @@ public sealed partial class FireSimStepCoordinator
         bool sameTransport = _stationary?.SharesTransportWith(_observedSequence) == true;
         var nextCells = sameTransport && ReferenceEquals(_stationary, _observedSequence)
             ? _observedCells!
-            : ObserveCells(field.Cells, stationary, sameTransport);
-        var nextTransport = sameTransport ? _observedTransport! : ObserveAir(field.TransportFields, stationary);
+            : Observe(field.Cells, _observedCells, stationary, sameTransport ? _editedPages : _settledPages);
+        var nextTransport = sameTransport ? _observedTransport!
+            : Observe(field.TransportFields, _observedTransport, stationary, _settledPages);
 
         _editedPages.Clear();
-        _airPages.Clear();
         _observedSequence = _stationary;
         cells = _observedCells = nextCells;
         transport = _observedTransport = nextTransport;
@@ -230,33 +229,16 @@ public sealed partial class FireSimStepCoordinator
         return true;
     }
 
-    private IReadOnlyList<uint> ObserveAir(uint[] source, bool stationary)
+    private static IReadOnlyList<T> Observe<T>(T[] source, IReadOnlyList<T>? previous, bool stationary,
+        HashSet<int>? editedPages) where T : unmanaged
     {
-        if (_observedTransport is PublishedPages<uint> pages)
-            return pages.Update(source, stationary, _settledAirPages);
-        if (_observedTransport is PublishedPlane<uint> plane && Matches(source, plane)) return plane;
+        if (previous is PublishedPages<T> pages) return pages.Update(source, stationary, editedPages);
+        if (previous is PublishedPlane<T> plane &&
+            MemoryMarshal.AsBytes(plane.Span).SequenceEqual(MemoryMarshal.AsBytes(source.AsSpan()))) return plane;
         return source.Length >= PageThreshold
-            ? new PublishedPages<uint>(source, stationary)
-            : new PublishedPlane<uint>((uint[])source.Clone(), stationary);
+            ? new PublishedPages<T>(source, stationary)
+            : new PublishedPlane<T>((T[])source.Clone(), stationary);
     }
-
-    private IReadOnlyList<ushort> ObserveCells(ushort[] source, bool stationary, bool sameTransport)
-    {
-        if (_observedCells is PublishedPages<ushort> pages)
-        {
-            if (sameTransport) return pages.Update(source, stationary, _editedPages);
-            if (pages.Matches(source)) return pages;
-        }
-        if (_observedCells is PublishedPlane<ushort> plane && Matches(source, plane)) return plane;
-        // Keep active scans contiguous. On large, still maps a single tree
-        // can change one layer without forcing a fresh copy of every cell.
-        return stationary && source.Length >= PageThreshold
-            ? new PublishedPages<ushort>(source, stationary)
-            : new PublishedPlane<ushort>((ushort[])source.Clone(), stationary);
-    }
-
-    private static bool Matches<T>(T[] source, PublishedPlane<T> previous) where T : unmanaged =>
-        MemoryMarshal.AsBytes(previous.Span).SequenceEqual(MemoryMarshal.AsBytes(source.AsSpan()));
 
     private bool Ready(IFireSimSnapshotBackend backend) =>
         _settled is not null && ReferenceEquals(backend, _settledBackend) && CurrentTick == _settled.Tick &&
@@ -275,8 +257,8 @@ public sealed partial class FireSimStepCoordinator
         var stationary = snapshot is null ? null : _stationary;
         // A patch covers exactly one step. After a skipped observation or a
         // fresh capture we must compare against the entire previous view.
-        var airPages = snapshot is not null && _observationCurrent && _observedTransport is PublishedPages<uint>
-            ? _airPages : null;
+        var pages = snapshot is not null && _observationCurrent && _cellCount >= PageThreshold
+            ? _editedPages : null;
         InvalidateSettledField();
         snapshot ??= CaptureForPlanning(backend, _settledWorkspace);
         _snapshotPhase = SnapshotPhase.Planning;
@@ -288,7 +270,7 @@ public sealed partial class FireSimStepCoordinator
                 _restPlan = new(resting, snapshot, stationary);
             if (backend is IFireSimFieldDeltaBackend { ReportsTransport: true } active &&
                 (active.ReportsInputs || stationary is null && snapshot.PendingChanges.Length == 0))
-                _activePlan = new(active, snapshot, airPages);
+                _activePlan = new(active, snapshot, pages);
             return result;
         }
         finally

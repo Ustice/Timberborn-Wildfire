@@ -16,14 +16,14 @@ public interface IFireSimFieldDeltaBackend : IFireSimSnapshotBackend
 public ref struct FireSimFieldPatch
 {
     private readonly FireSimSnapshot? _before;
-    private readonly HashSet<int>? _airPages;
+    private readonly HashSet<int>? _editedPages;
     private FireSimMaterialHandoffReceipt? _pending;
 
     internal FireSimFieldPatch(FireSimSnapshot before, FireSimMaterialHandoffReceipt? pending,
-        HashSet<int>? airPages)
+        HashSet<int>? editedPages)
     {
         _before = before;
-        _airPages = airPages;
+        _editedPages = editedPages;
         _pending = pending;
     }
 
@@ -32,6 +32,9 @@ public ref struct FireSimFieldPatch
         if (_pending is null || _pending.Token != token)
             throw new InvalidOperationException("Unexpected material transfer in changed fields.");
         FireSimStepCoordinator.ApplyMaterial(_before!, _pending, stationary: false);
+        // Ownership can change the packed fuel without any simulation delta.
+        if (_editedPages is not null)
+            foreach (var cell in _pending.Cells) _editedPages.Add(PublishedPages<ushort>.PageIndex(cell.CellIndex));
         _pending = null;
     }
 
@@ -51,8 +54,7 @@ public ref struct FireSimFieldPatch
             (field.Cells[index] | (field.TransportFields[index] << 16)) != oldWord)
             throw new InvalidOperationException("Changed field does not match the previous simulation step.");
         field.Cells[index] = (ushort)(newWord & 0xffffu);
-        if ((oldWord >> 16) == (newWord >> 16)) return;
-        field.TransportFields[index] = newWord >> 16;
-        _airPages?.Add(PublishedPages<uint>.PageIndex(index));
+        _editedPages?.Add(PublishedPages<ushort>.PageIndex(index));
+        if ((oldWord >> 16) != (newWord >> 16)) field.TransportFields[index] = newWord >> 16;
     }
 }
