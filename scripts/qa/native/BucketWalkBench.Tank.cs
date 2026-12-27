@@ -229,6 +229,19 @@ internal sealed partial class BucketWalkBench
         for (int i = 0; i < 90 && actor.Phase == BorrowedDutyPhase.FetchingWater; i++) Fetch();
     }
 
+    private ExecutorStatus FinishReturnWalk()
+    {
+        var status = ExecutorStatus.Running;
+        for (int i = 0; i < 90 && status == ExecutorStatus.Running; i++)
+        {
+            speed.Tick();
+            rig.Walker.Tick();
+            status = actor.Tick(.01f);
+            rig.Mover.Tick();
+        }
+        return status;
+    }
+
     private void CancelBeforePickup(bool reserved)
     {
         Fetch();
@@ -238,13 +251,7 @@ internal sealed partial class BucketWalkBench
         Require(status == ExecutorStatus.Running && actor.Phase == BorrowedDutyPhase.Returning &&
             actor.PendingTank == null && bucket.IsEmpty, "Failed to start retreat");
         CheckAssignment(BucketDuty.Return);
-        for (int i = 0; i < 90 && status == ExecutorStatus.Running; i++)
-        {
-            speed.Tick();
-            rig.Walker.Tick();
-            status = actor.Tick(.01f);
-            rig.Mover.Tick();
-        }
+        status = FinishReturnWalk();
         Require(status == ExecutorStatus.Success && actor.Phase == BorrowedDutyPhase.Idle &&
             actor.WaterAbortReason == "tank_unavailable" && actor.PendingTank == null && !actor.HasReservations &&
             !recovery.ReturnAssigned && bucket.IsEmpty && tank.AmountInStock("Water") == 30 &&
@@ -417,6 +424,32 @@ internal sealed partial class BucketWalkBench
             "Cancellation at a full tank lost a bucket, occupied a worker or forced a deposit");
         Debug.Log("BENCH cancelled shore trip retained one bucket without overfilling a full tank");
         worker.CheckReturnSpace(pond.Resources.WaterReturns);
+        worker.RerouteFromReservedTank();
+        Require(Mathf.Approximately(pond.RemainingWater, .3f), "Replanning debited the bank twice");
+    }
+
+    private void RerouteFromReservedTank()
+    {
+        tank.TakeExisting(WardenEquipment.Bucket);
+        Require(tank.UnreservedCapacity("Water") == 1 && TryResumeReturn() &&
+            recovery.ReturnDestination == tank, "Volunteer missed the last tank slot");
+        Step();
+        bell.Returns.TakeExisting(WardenEquipment.Bucket);
+        tank.ReserveCapacity(WardenEquipment.Bucket);
+        Require(actor.Tick(.01f) == ExecutorStatus.Success && rig.Walker.Stopped() &&
+            actor.SelectedBucketDuty == BucketDuty.Holding && !actor.HasReservations &&
+            actor.WaterStock == 1, "Volunteer kept walking to a tank booked by a hauler");
+        Require(TryResumeReturn() && recovery.ReturnDestination == bell.Returns,
+            "Volunteer did not switch to the available bell");
+
+        var status = FinishReturnWalk();
+        Require(status == ExecutorStatus.Success && bucket.IsEmpty && !actor.ReturnAssigned &&
+            !actor.HasReservations && bell.Returns.AmountInStock("Water") == FireBellStation.BrigadeLimit &&
+            tank.AmountInStock("Water") == 29 && tank.UnreservedCapacity("Water") == 0,
+            "Rerouted bucket disturbed the hauler or missed the last bell slot");
+        tank.UnreserveCapacity(WardenEquipment.Bucket);
+        Require(resources.WaterReturns.HasRoom(tank), "Abandoned return still counted against the reopened tank");
+        Debug.Log("BENCH volunteer yielded a tank slot to a hauler and returned shore water to the bell");
     }
 
     private void CheckReturnSpace(PendingWaterReturns arrivals)
@@ -434,6 +467,7 @@ internal sealed partial class BucketWalkBench
         Require(!arrivals.HasRoom(tank), "Ignored a native delivery reservation");
         tank.UnreserveCapacity(WardenEquipment.Bucket);
         arrivals.Finish(second);
+        tank.GiveExisting(new GoodAmount("Water", 2));
         Debug.Log("BENCH counted returning volunteers and native reservations against free space");
     }
 

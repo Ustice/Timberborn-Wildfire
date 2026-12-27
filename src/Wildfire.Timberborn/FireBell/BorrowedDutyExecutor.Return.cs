@@ -92,7 +92,7 @@ public sealed partial class BorrowedDutyExecutor
         }
         _progress.Advance(hours);
         if (_progress.TimedOut || HasReservations ||
-            !ReturnSearch.IsOpen(_returnInventory) || !_movement.RefreshIfNeeded()) return FinishReturn();
+            !ReturnSearch.CanReceiveNow(_returnInventory) || !_movement.RefreshIfNeeded()) return FinishReturn();
         var status = _movement.Tick(hours);
         if (status == ExecutorStatus.Running) return status;
         if (status == ExecutorStatus.Failure) return FinishReturn();

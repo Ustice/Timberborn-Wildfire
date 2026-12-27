@@ -35,8 +35,9 @@ outside behavior selection so the native list stays stable during a decision.
   next decision check current access and capacity.
 - [Plan the return](../../src/Wildfire.Timberborn/FireBell/BucketReturnSearch.cs)
   against district storage. Other incoming workers count toward available
-  room. No worker reserves space while walking. Keep the unit and retry
-  when storage is unreachable or full.
+  room. No worker reserves space while walking. If a hauler claims the
+  last slot on the way, end the walk, keep the water and let the next
+  decision choose another store.
 - [At the entrance](../../src/Wildfire.Timberborn/FireBell/BorrowedDutyExecutor.Return.cs),
   check the endpoint and reserve one space. Check ownership again during
   the transfer. Release only the reservation acquired at arrival. A matching
