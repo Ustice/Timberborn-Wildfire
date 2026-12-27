@@ -257,6 +257,33 @@ describe("generate-wildfire-scenario-save placement validity", () => {
     });
   });
 
+  test("blocks the crop counter when a farm only has non-burning or dead crops", () => {
+    const wheat = prototypeEntity("Wheat", 6, 5, 2);
+    const world = {
+      Entities: [
+        ...Array.from({ length: 5 }, (_, x) => prototypeEntity("Carrot", x, 5, 2)),
+        prototypeEntity("Potato", 5, 5, 2),
+        { ...wheat, Components: { ...wheat.Components, LivingNaturalResource: { IsDead: true } } },
+      ],
+      Singletons: { MapSize: { Size: { X: 50, Y: 50 } } },
+    };
+    const { blockers, generated } = mutateWorldEntities(world, "persistence-matrix");
+    expect(blockers.find(pad => pad.category === "crop-counter-pad")?.blockedReason).toContain("burnable");
+    expect(generated.some(pad => pad.category === "crop-counter-pad")).toBe(false);
+    const carrot = buildFieldCheckpoints(generated).find(pad => pad.category === "crop-pad");
+    expect(carrot?.expectedPackedCellBand).toMatchObject({ fuel: 0, flammability: 0 });
+  });
+
+  test("reserves the only burnable crop before filling generic crop pads", () => {
+    const world = {
+      Entities: [prototypeEntity("Sunflower", 6, 5, 2)],
+      Singletons: { MapSize: { Size: { X: 50, Y: 50 } } },
+    };
+    const { generated } = mutateWorldEntities(world, "persistence-matrix");
+    expect(generated).toEqual([{ category: "crop-counter-pad", coordinate: { x: 6, y: 5, z: 2 }, template: "Sunflower" }]);
+    expect(buildFieldCheckpoints(generated).at(-1)?.expectedPackedCellBand).toMatchObject({ fuel: 1, flammability: 3 });
+  });
+
   test("persistence-matrix profile adds target classes for the remaining persistence blockers", () => {
     const world = {
       Entities: [
@@ -266,6 +293,7 @@ describe("generate-wildfire-scenario-save placement validity", () => {
           Array.from({ length: 5 }, (_, index) => prototypeEntity(template, 80 + index, 81 + templateIndex, 2)),
         ),
         ...Array.from({ length: 5 }, (_, index) => prototypeEntity("Carrot", 80 + index, 85, 2)),
+        prototypeEntity("Wheat", 85, 85, 2),
         prototypeEntity("MediumWarehouse.Folktails", 80, 86, 2),
         ...Array.from({ length: 3 }, (_, index) => prototypeEntity("LargePile.Folktails", 81 + index, 86, 2)),
         ...Array.from({ length: 2 }, (_, index) => prototypeEntity("SmallTank.Folktails", 84 + index, 86, 2)),
@@ -286,6 +314,8 @@ describe("generate-wildfire-scenario-save placement validity", () => {
     const mutation = mutateWorldEntities(world, "persistence-matrix");
 
     expect(mutation.blockers).toEqual([]);
+    const crop = buildFieldCheckpoints(mutation.generated).find(pad => pad.category === "crop-counter-pad");
+    expect(crop).toMatchObject({ template: "Wheat", expectedPackedCellBand: { fuel: 2, flammability: 3 } });
     expect(mutation.generated.map((request) => request.category)).toEqual(
       expect.arrayContaining(["fertile-ash-gatherer-pad", "tainted-washout-pad", "crop-counter-pad", "clean-burn-duration-pad"]),
     );

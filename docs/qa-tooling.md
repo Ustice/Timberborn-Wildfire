@@ -125,7 +125,7 @@ Available profiles:
 
 - `world-consequence`: general trees, crops, storage-like structures, water, badwater, and camera lanes.
 - `stored-materials`: adds explicit explosive-storage, contaminated-storage, blast-witness, and contamination-witness pads for #60.
-- `persistence-matrix`: adds stored-material pads plus fertile-ash, tainted-washout, crop-counter, and clean burn-duration targets for #17.
+- `persistence-matrix`: adds stored-material pads plus fertile-ash, tainted-washout, crop-counter, and clean burn-duration targets for #17. The crop counter gets first pick of living crops with positive fuel and flammability in the catalog. A checkpoint identifies a candidate. Check actual remaining fuel and moisture in the game, then confirm a kill or yield loss on that same plant.
 
 The generator writes under `~/Library/Application Support/Mechanistry/Timberborn/WildfireQA/generated-scenarios/` and refuses direct writes into user save roots. Inspect `wildfire-scenario-manifest.json` before using the archive as accepted evidence. The current generator selects existing template-supported entities at their original coordinates and describes required pads; it does not move/create entities, stock inventories, or carve terrain/water channels. Its `generated` records are checkpoints, not newly created objects. Use the live inventory command below for storage/fertile-ash setup; if the manifest reports terrain blockers, QA needs a better template or a dedicated terrain mutator before the scenario can close fixture-heavy gates.
 

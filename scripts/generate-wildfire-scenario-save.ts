@@ -3,6 +3,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "fs";
 import { dirname, join, relative, resolve } from "path";
 import { deflateRawSync, inflateRawSync } from "node:zlib";
+import { readCatalog, type CatalogRow } from "./fuel-catalog";
 import { lookupMaterialProfile, type MaterialClass, type MaterialFieldProfile } from "./material-field-schema";
 
 type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
@@ -464,10 +465,11 @@ const storedMaterialRequests = (): EntityRequest[] => [
 ];
 
 const persistenceMatrixRequests = (): EntityRequest[] => [
+  // Reserve a burnable plant before general crop checkpoints can take it.
+  { category: "crop-counter-pad", coordinate: { x: 11, y: 5, z: 2 }, template: "Wheat" },
   ...storedMaterialRequests(),
   { category: "fertile-ash-gatherer-pad", coordinate: { x: 6, y: 37, z: 2 }, template: "Path" },
   { category: "tainted-washout-pad", coordinate: { x: 13, y: 44, z: 2 }, template: "BadwaterSource" },
-  { category: "crop-counter-pad", coordinate: { x: 11, y: 5, z: 2 }, template: "Carrot" },
   { category: "clean-burn-duration-pad", coordinate: { x: 11, y: 41, z: 2 }, template: "Oak" },
 ];
 
@@ -492,6 +494,7 @@ const scenarioProfile = (profile: ScenarioProfileName): ScenarioProfile => {
       requests: persistenceMatrixRequests(),
       validationTargets: [
         "Load this archive in Timberborn and confirm all persistence matrix target classes exist before running save/quit/reload.",
+        "Crop fuel and flammability describe the catalog entry. Check live moisture and remaining fuel before testing crop loss.",
         "Run before/after status around stored-goods loss, fertile ash collection/depletion, crop burn counters, tainted washout/no-resurrection, and burn-duration proof.",
         "If the manifest still reports inventory or terrain/channel blockers, add live setup or a dedicated save mutator before using it as accepted persistence evidence.",
       ],
@@ -513,12 +516,21 @@ const scenarioProfile = (profile: ScenarioProfileName): ScenarioProfile => {
 
 const createLayoutRequests = (profile: ScenarioProfileName = "world-consequence"): EntityRequest[] => scenarioProfile(profile).requests;
 
-const templateCandidatesByRequestTemplate: Record<string, string[]> = {
-  Carrot: ["Carrot", "Potato", "Wheat", "Sunflower"],
-  Path: ["Path", "Path.Folktails"],
-};
+// Archive inspection also imports this module and doesn't need the fuel catalog.
+let crops: Map<string, CatalogRow> | undefined;
+const cropProfiles = () => crops ??= new Map(readCatalog().filter(row => row.type === "crop").map(row => [row.id, row]));
 
-const templateCandidatesFor = (template: string): string[] => templateCandidatesByRequestTemplate[template] ?? [template];
+const templateCandidatesFor = ({ category, template }: EntityRequest) => {
+  if (category === "crop-counter-pad") {
+    return [...cropProfiles().values()]
+      .filter(row => row.fuel > 0 && row.flammability > 0)
+      .sort((a, b) => b.fuel - a.fuel)
+      .map(row => row.id);
+  }
+  if (template === "Carrot") return ["Carrot", "Potato", "Wheat", "Sunflower"];
+  if (template === "Path") return ["Path", "Path.Folktails"];
+  return [template];
+};
 
 const countByCategory = (requests: EntityRequest[]): Record<string, number> =>
   requests.reduce<Record<string, number>>(
@@ -547,52 +559,44 @@ const plannedCoordinateBlocker = (world: JsonValue): string => {
     : "planned coordinate requires terrain/channel/support validation, but Singletons.TerrainMap.Voxels.Array is missing or not a string";
 };
 
-const existingSupportedPlacements = (entities: JsonValue[]): Record<string, EntityRequest[]> =>
-  entities.reduce<Record<string, EntityRequest[]>>((placements, entity) => {
+const indexPlacements = (entities: JsonValue[]) => {
+  const profiles = cropProfiles();
+  const placements = new Map<string, { coordinates: Coordinate[]; used: number }>();
+  for (const entity of entities) {
     const template = entityTemplate(entity);
     const coordinate = entityCoordinate(entity);
-    if (!template || !coordinate) {
-      return placements;
+    if (!template || !coordinate) continue;
+    if (profiles.has(template) && getPath(entity, ["Components", "LivingNaturalResource", "IsDead"]) === true) continue;
+
+    const group = placements.get(template) ?? { coordinates: [], used: 0 };
+    group.coordinates.push(coordinate);
+    placements.set(template, group);
+  }
+
+  return (request: EntityRequest, coordinateBlocker: string): EntityPlacement => {
+    const candidates = templateCandidatesFor(request);
+    let count = 0;
+    for (const template of candidates) {
+      const group = placements.get(template);
+      if (!group) continue;
+      const coordinate = group.coordinates[group.used];
+      if (coordinate) {
+        group.used++;
+        return { category: request.category, coordinate, template, blockedReason: null };
+      }
+      count += group.coordinates.length;
     }
 
-    return {
-      ...placements,
-      [template]: [...(placements[template] ?? []), { category: "template-supported-checkpoint", coordinate, template }],
-    };
-  }, {});
-
-const takeSupportedPlacement = (
-  supportedPlacements: Record<string, EntityRequest[]>,
-  nextSupportedIndexByTemplate: Record<string, number>,
-  template: string,
-): { nextSupportedIndexByTemplate: Record<string, number>; supportedPlacement: EntityRequest | null } =>
-  templateCandidatesFor(template).reduce<{ nextSupportedIndexByTemplate: Record<string, number>; supportedPlacement: EntityRequest | null }>(
-    (state, candidate) => {
-      if (state.supportedPlacement) {
-        return state;
-      }
-
-      const supportedForTemplate = supportedPlacements[candidate] ?? [];
-      const nextSupportedIndex = state.nextSupportedIndexByTemplate[candidate] ?? 0;
-      const supportedPlacement = supportedForTemplate[nextSupportedIndex] ?? null;
-
-      return supportedPlacement
-        ? {
-            nextSupportedIndexByTemplate: {
-              ...state.nextSupportedIndexByTemplate,
-              [candidate]: nextSupportedIndex + 1,
-            },
-            supportedPlacement,
-          }
-        : state;
-    },
-    { nextSupportedIndexByTemplate, supportedPlacement: null },
-  );
-
-const supportedCandidateCount = (supportedPlacements: Record<string, EntityRequest[]>, template: string): number =>
-  templateCandidatesFor(template).reduce((count, candidate) => count + (supportedPlacements[candidate]?.length ?? 0), 0);
-
-const requestTemplateLabel = (template: string): string => templateCandidatesFor(template).join(" or ");
+    const label = candidates.join(" or ");
+    if (request.category === "crop-counter-pad") {
+      return { ...request, blockedReason: `no living burnable crop (${label}) with valid BlockObject coordinates was found` };
+    }
+    const blockedReason = count === 0
+      ? `template entity ${label} was not found in world.json Entities with valid BlockObject coordinates`
+      : `only ${count} existing template-supported ${label} checkpoint(s) were found; planned coordinate ${coordinateKey(request.coordinate)} is blocked because ${coordinateBlocker}`;
+    return { ...request, blockedReason };
+  };
+};
 
 const sourceMaterialClassByCategory: Record<string, MaterialClass> = {
   "badwater-channel-source": "badwater",
@@ -630,6 +634,8 @@ const checkpointForGeneratedEntity = (request: EntityRequest, categoryOrdinal: n
   const expectedSourceMaterialClass = sourceMaterialClassByCategory[request.category] ?? "unknown";
   const expectedCellMaterialClass = cellMaterialClassFor(request);
   const cellProfile = lookupMaterialProfile(expectedCellMaterialClass);
+  const crop = expectedCellMaterialClass === "crop" ? cropProfiles().get(request.template) : undefined;
+  const band = expectedBandFor(cellProfile);
 
   return {
     category: request.category,
@@ -642,7 +648,7 @@ const checkpointForGeneratedEntity = (request: EntityRequest, categoryOrdinal: n
     },
     coordinate: request.coordinate,
     expectedCellMaterialClass,
-    expectedPackedCellBand: expectedBandFor(cellProfile),
+    expectedPackedCellBand: crop ? { ...band, fuel: crop.fuel, flammability: crop.flammability } : band,
     expectedSourceMaterialClass,
     id: `${request.category}-${categoryOrdinal}`,
     template: request.template,
@@ -731,44 +737,16 @@ export const mutateWorldEntities = (
     };
   }
 
-  const supportedPlacements = existingSupportedPlacements(entities);
+  const takePlacement = indexPlacements(entities);
   const coordinateBlocker = plannedCoordinateBlocker(nextWorld);
-  const placements = planned.reduce<{ blockers: EntityPlacement[]; generated: EntityRequest[]; nextEntities: JsonValue[]; nextSupportedIndexByTemplate: Record<string, number> }>(
-    (state, request) => {
-      const placement = takeSupportedPlacement(supportedPlacements, state.nextSupportedIndexByTemplate, request.template);
-      const supportedPlacement = placement.supportedPlacement;
-      const key = coordinateKey(request.coordinate);
-      if (!supportedPlacement) {
-        const supportedCount = supportedCandidateCount(supportedPlacements, request.template);
-        const templateLabel = requestTemplateLabel(request.template);
-
-        return {
-          ...state,
-          blockers: [
-            ...state.blockers,
-            {
-              ...request,
-              blockedReason:
-                supportedCount === 0
-                  ? `template entity ${templateLabel} was not found in world.json Entities with valid BlockObject coordinates`
-                  : `only ${supportedCount} existing template-supported ${templateLabel} checkpoint(s) were found; planned coordinate ${key} is blocked because ${coordinateBlocker}`,
-            },
-          ],
-        };
-      }
-
-      return {
-        ...state,
-        generated: [...state.generated, { ...request, coordinate: supportedPlacement.coordinate, template: supportedPlacement.template }],
-        nextSupportedIndexByTemplate: placement.nextSupportedIndexByTemplate,
-      };
-    },
-    { blockers: [], generated: [], nextEntities: entities, nextSupportedIndexByTemplate: {} },
-  );
-
-  asObject(nextWorld)!.Entities = placements.nextEntities;
-
-  return { blockers: placements.blockers, generated: placements.generated, nextWorld };
+  const generated: EntityRequest[] = [];
+  const blockers: EntityPlacement[] = [];
+  for (const request of planned) {
+    const { blockedReason, ...placement } = takePlacement(request, coordinateBlocker);
+    if (blockedReason) blockers.push({ ...placement, blockedReason });
+    else generated.push(placement);
+  }
+  return { blockers, generated, nextWorld };
 };
 
 export const buildSaveMetadataShapeBlockers = (metadata: JsonValue | undefined): string[] => {
