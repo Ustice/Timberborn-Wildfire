@@ -1,17 +1,19 @@
 """A single paid foam nozzle followed by the same worker's real water tank."""
-import json
 import re
 import sys
-import zipfile
+from dataclasses import dataclass
 from pathlib import Path
 
 from check import Reading, check_archive, digest, observed_steps, require
+from district import world
 from ironfire import audit_day
 
 
 def charges(path):
-    with zipfile.ZipFile(path) as archive:
-        entities = json.loads(archive.read("world.json"))["Entities"]
+    return cartridge_balance(world(path)["Entities"])
+
+
+def cartridge_balance(entities):
     primed = []
     stations = []
     for entity in entities:
@@ -26,15 +28,47 @@ def charges(path):
     return foam, primed
 
 
-def active(path, primed):
-    from grove import cargo, SITES
-    state = cargo(path)
+@dataclass(frozen=True)
+class WardenCheckpoint:
+    actor: str
+    cargo: dict
+    position: dict
+    walk: dict | None
+    elapsed: float
+
+    @property
+    def trip(self):
+        return self.cargo[self.actor][0]
+
+    @property
+    def target(self):
+        return self.trip["Cell"]
+
+
+def loaded_warden(entities, primed):
+    from grove import SITES, warden_cargo
+    state = warden_cargo(entities)
     actor, = [key for key, (_, stock) in state.items() if stock == [{"Good": "Water", "Amount": 1}]]
     trip = state[actor][0]
-    require(len(state) == 2 and trip["Phase"] in ((2, 3, 4) if primed else (2, 3, 4, 6))
+    require(len(state) == 2 and trip and trip["Phase"] in ((2, 3, 4) if primed else (2, 3, 4, 6))
             and trip["Cell"] in SITES, "Unexpected Warden trip")
-    require(charges(path) == (0, [actor] if primed else []), "Wrong cartridge balance")
-    return actor, trip["Cell"]
+    require(cartridge_balance(entities) == (0, [actor] if primed else []), "Wrong cartridge balance")
+
+    # A full tank and a saved target can outlive native ownership of the job.
+    station, = state.keys() - {actor}
+    worker, = [e["Components"] for e in entities if e["Id"] == actor]
+    manager = worker.get("BehaviorManager", {})
+    require(worker.get("Worker", {}).get("Workplace") == station and trip.get("Station") == station + ":WardenStation",
+            "Warden and tank trip belong to different stations")
+    require(manager.get("RunningExecutorId") == "WardenExecutor" and
+            manager.get("RunningBehavior") == actor + ":WardenBehavior" and manager.get("ReturnToBehavior") is False,
+            "Warden does not own the running job")
+    return WardenCheckpoint(actor, state, worker["Character"]["Position"],
+                            worker.get("Walker"), manager["RunningExecutorElapsedTime"])
+
+
+def checkpoint(path, primed):
+    return loaded_warden(world(path)["Entities"], primed)
 
 
 def receipts(log):
@@ -76,9 +110,9 @@ def audit_fresh(folder, log):
     require(charges(folder / "fire-597.timber") == (1, []) and log.count("FOAM supplied=1") == 1,
             "Expected a single cartridge")
     first, second = folder / "primed.timber", folder / "second.timber"
-    actor, target = active(first, True)
-    next_actor, next_target = active(second, False)
-    require(actor == next_actor and reserve(first, 5) == reserve(second, 5) == 4, "Equipment changed")
+    loaded, follow_up = checkpoint(first, True), checkpoint(second, False)
+    actor, target = loaded.actor, loaded.target
+    require(actor == follow_up.actor and reserve(first, 5) == reserve(second, 5) == 4, "Equipment changed")
     if (folder / "foam-panel").exists():
         panels = re.findall(r"^FOAM_PANEL worker=(\S+) shots=(\d+) duty=(.+)$", log, re.M)
         require(panels == [(actor, "2", "Warden tank · 2 sprays with foam"),
@@ -92,7 +126,7 @@ def audit_fresh(folder, log):
     ticks = trip_ticks(folder, log)
     sites = check_trip(log, actor, target, SITES, primed=True, ticks=ticks)
     verify_impacts(folder, log, ticks, sites)
-    require(sites[1] == next_target, "Follow-up target changed")
+    require(sites[1] == follow_up.target, "Follow-up target changed")
     before, after = Reading(first, 128), Reading(second, 128)
     require(before.cells[target] >> 13 and not after.cells[target] >> 13 and
             (after.cells[target] >> 10 & 3) > 0, "Foam did not wet and quench the first oak")
@@ -104,8 +138,7 @@ def audit_fresh(folder, log):
 
 def batch_stock(path):
     from collections import Counter
-    with zipfile.ZipFile(path) as archive:
-        entities = json.loads(archive.read("world.json"))["Entities"]
+    entities = world(path)["Entities"]
     machine, = [e["Components"] for e in entities if e["Template"] == "GreaseFactory.IronTeeth"]
     require(machine["Manufactory"]["CurrentRecipe"] == "WildfireFoam", "Wrong recipe")
     workshop = Counter({g["Good"]: g["Amount"] for g in
@@ -204,6 +237,7 @@ def verify_impacts(folder, log, ticks, sites):
             if t in steps:
                 cell = cells[steps.pop(t)]
                 require(not cell >> 13 and (cell >> 10 & 3), "No wet impact")
+        require(not trace.read(1), "Unreported cell trace data")
     require(not steps, "Missing spray frame")
 
 
@@ -250,7 +284,7 @@ def parent(previous):
 
 
 def reload(folder, previous):
-    from grove import cargo, SITES
+    from grove import SITES
     check_archive(folder)
     stage = (folder / "foam-reload").read_text()
     require(stage in ("primed", "second"), "Wrong checkpoint")
@@ -261,15 +295,16 @@ def reload(folder, previous):
     require(before.time - after.time in (0, 1) and (before.tick, before.phase, before.cells, before.air,
             before.water, before.beavers) == (after.tick, after.phase, after.cells, after.air,
             after.water, after.beavers), "State changed on reload")
-    actor, target = active(source, stage == "primed")
-    require(cargo(source) == cargo(opening) and charges(source) == charges(opening), "Load changed gear or station")
+    primed = stage == "primed"
+    saved = checkpoint(source, primed)
+    require(saved == checkpoint(opening, primed), "Load changed Warden job, movement or stock")
     log, frames = audit_day(folder, opening, 216, 3, after.tick, after.tick)
     require("FOAM supplied" not in log and "GROVE tick=" not in log and not frames[max(frames)][0],
             "Repeated preparation or unfinished burn")
     remaining = [i for i in SITES if before.cells[i] >> 13]
     require(len(remaining) == (5 if stage == "primed" else 4), "Unexpected fires at load")
     ticks = trip_ticks(folder, log)
-    sites = check_trip(log, actor, target, remaining, primed=stage == "primed", ticks=ticks)
+    sites = check_trip(log, saved.actor, saved.target, remaining, primed=primed, ticks=ticks)
     verify_impacts(folder, log, ticks, sites)
     print("Reloaded", stage, "native tick offset", after.time-before.time, "verified wet impacts", sites)
     complete(folder)

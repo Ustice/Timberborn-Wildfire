@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from foam import committed_ticks, receipts, verify_impacts, verify_tanks
+from foam import committed_ticks, loaded_warden, receipts, verify_impacts, verify_tanks
 
 
 def trial(cancel=False):
@@ -34,6 +34,46 @@ def trial(cancel=False):
                 continue
         spray(tick+5, "Water")
     return "\n".join(log)
+
+
+class WardenCheckpointTest(unittest.TestCase):
+    def read(self, change=None):
+        worker = {
+            "Inventory:Wildfire.WardenEquipment": {"Storage": {"Goods": [{"Good": "Water", "Amount": 1}]}},
+            "Wildfire.WardenExecutor": {"Phase": 2, "Cell": 269249, "Station": "post:WardenStation"},
+            "Wildfire.WardenSprayer": {"Primed": True},
+            "Worker": {"Workplace": "post"},
+            "BehaviorManager": {"RunningExecutorId": "WardenExecutor", "RunningBehavior": "one:WardenBehavior",
+                                "ReturnToBehavior": False, "RunningExecutorElapsedTime": 0.6},
+            "Character": {"Position": {"X": 64, "Y": 16, "Z": 65}},
+            "Walker": {"CurrentDestination": {"Position": {"X": 65, "Y": 16, "Z": 57}}},
+        }
+        if change:
+            component, key, value = change
+            worker[component][key] = value
+        return loaded_warden([
+            {"Id": "post", "Template": "Wildfire.WardenStation.IronTeeth", "Components": {"Wildfire.WardenStation": {}}},
+            {"Id": "one", "Template": "BeaverAdult", "Components": worker},
+        ], primed=True)
+
+    def test_tank_cannot_stand_in_for_an_owned_job(self):
+        self.assertEqual(self.read().actor, "one")
+        for change in (
+            ("Worker", "Workplace", "elsewhere"),
+            ("Wildfire.WardenExecutor", "Station", "other:WardenStation"),
+            ("BehaviorManager", "RunningBehavior", "other:WardenBehavior"),
+            ("BehaviorManager", "RunningExecutorId", "WaitExecutor"),
+            ("BehaviorManager", "ReturnToBehavior", True),
+        ):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "stations|running job"):
+                self.read(change)
+
+    def test_same_tank_and_target_do_not_hide_movement_or_a_reset_clock(self):
+        before = self.read()
+        for change in (("Character", "Position", {}), ("Walker", "CurrentDestination", {}),
+                       ("BehaviorManager", "RunningExecutorElapsedTime", 0)):
+            with self.subTest(change=change):
+                self.assertNotEqual(before, self.read(change))
 
 
 class PlayerReceipts(unittest.TestCase):
@@ -69,13 +109,17 @@ class TankTest(unittest.TestCase):
 
 
 class ImpactTest(unittest.TestCase):
-    def check(self, previous=8, before=(1 << 13) | 1, after=1 << 10, tick=9):
+    def check(self, previous=8, before=(1 << 13) | 1, after=1 << 10, tick=9, tail=b""):
         with TemporaryDirectory() as name:
             folder = Path(name)
             log = f"INCIDENT tick={previous} flames=1\nINCIDENT tick=9 flames=0"
             (folder / "fire-cells.bin").write_bytes(
-                struct.pack("<qiHi", previous, 7, before, -1) + struct.pack("<qiHi", 9, 7, after, -1))
+                struct.pack("<qiHi", previous, 7, before, -1) + struct.pack("<qiHi", 9, 7, after, -1) + tail)
             verify_impacts(folder, log, [tick], [7])
+
+    def test_trace_cannot_silently_drop_the_final_sample(self):
+        with self.assertRaisesRegex(ValueError, "Unreported"):
+            self.check(tail=struct.pack("<qi", 10, -1))
 
     def test_spray_quenches_and_wets_its_target(self):
         self.check()

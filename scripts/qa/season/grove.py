@@ -4,10 +4,10 @@ import json
 import re
 import struct
 import sys
-import zipfile
 from pathlib import Path
 
 from check import Reading, check_archive, digest, require
+from district import world
 from incident import advance_tick, verify_advanced, wind, write_advanced
 from ironfire import applied_ticks, LATE, SEED, audit_day
 
@@ -79,9 +79,7 @@ def prepare(source, dest):
 
 
 def reserve(save, target):
-    with zipfile.ZipFile(save) as archive:
-        world = json.loads(archive.read("world.json"))
-    building, = [e for e in world["Entities"] if e["Template"] == "Wildfire.WardenStation.IronTeeth"]
+    building, = [e for e in world(save)["Entities"] if e["Template"] == "Wildfire.WardenStation.IronTeeth"]
     c = building["Components"]
     require(c.get("Wildfire.WardenStation", {}).get("ReserveTarget", 1) == target, "Wrong reserve target")
     # Empty dedicated inventories can be absent even with an inbound reservation.
@@ -206,8 +204,10 @@ def audit_warden_haze(log):
 
 def cargo(file):
     """Only compare station and active Warden state. Other haulers continue working."""
-    with zipfile.ZipFile(file) as archive:
-        entities = json.loads(archive.read("world.json"))["Entities"]
+    return warden_cargo(world(file)["Entities"])
+
+
+def warden_cargo(entities):
     state = {}
     for e in entities:
         c = e["Components"]

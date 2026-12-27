@@ -8,7 +8,7 @@ from check import Reading, check_archive, check_player, require
 from containment import hot, hot_frames, prepare, run, same_build, summarize
 from delivery import apply_frame
 from district import world
-from foam import active, charges, check_trip, complete, trip_ticks, verify_impacts
+from foam import charges, check_trip, checkpoint, complete, trip_ticks, verify_impacts
 from grove import SITES, reserve
 from incident import wind
 
@@ -103,7 +103,8 @@ def recorded_plan(parent, primed, log, *, matched):
     step = 600 if early else 607
     require(ticks and step < ticks[0] and Reading(before, 128).tick == step, "Missing pre-spray checkpoint")
     require(ticks == sorted(ticks), "Discharges out of order")
-    actor, target = active(before, primed)
+    saved = checkpoint(before, primed)
+    actor, target = saved.actor, saved.target
     require(reserve(before, 5) == 4, "Expected one loaded tank")
     # The historical plain trial added smoke to a private safety reader for eight steps.
     # This affects routing, not the simulator. Never treat it as a clean travel control.
@@ -126,7 +127,7 @@ def recorded_plan(parent, primed, log, *, matched):
     station_draws(log, ticks[1:] if primed else ticks)
     if early:
         complete(parent)
-    return actor, [(t - START, cell) for t, cell in zip(ticks, sites)]
+    return saved, [(t - START, cell) for t, cell in zip(ticks, sites)]
 
 
 def schedules(foam, water):
@@ -141,12 +142,12 @@ def schedules(foam, water):
     return {"foam": foam, "water": water, "four": water[:4], "omit": foam[:1] + foam[2:]}
 
 
-def approach(path, actor):
-    components, = [e["Components"] for e in world(path)["Entities"] if e["Id"] == actor]
-    trip = components["Wildfire.WardenExecutor"]
+def approach(saved):
+    require(saved.walk is not None, "Missing loaded Warden walk")
+    trip = saved.trip
     # Each copy creates a station with a new ID. Match the actual walk and
     # the time spent on it, including any intermediate detour destination.
-    return (components["Character"]["Position"], components["Walker"],
+    return (saved.position, saved.walk, saved.elapsed,
             trip["Hours"], trip["Phase"], trip["Approach"], trip["Destination"])
 
 
@@ -166,9 +167,9 @@ def trial(primed, plain):
                 "Different starting settlements")
         require(package(primed) == package(plain), "Different player packages")
         same_build(primed / "probe", plain / "probe")
-    actor, foam = read(primed, True)
-    other_actor, water = read(plain, False)
-    require(actor == other_actor, "Changed Warden")
+    fitted, foam = read(primed, True)
+    regular, water = read(plain, False)
+    require(fitted.actor == regular.actor, "Changed Warden")
     source = plain / "fire-597.timber"
     start = Reading(source, 128)
     trees = living_oaks(source)
@@ -191,7 +192,7 @@ def trial(primed, plain):
         a, b = before
         require((a.tick, a.phase, a.time, a.seed) == (b.tick, b.phase, b.time, b.seed)
                 and all(wind(path) == weather for path in paths), "Different approach clocks or weather")
-        require(approach(paths[0], actor) == approach(paths[1], actor), "Changed loaded approach")
+        require(approach(fitted) == approach(regular), "Changed loaded approach")
         for name in ("foam", "water"):
             print(name, "observed shot ages", [age for age, _ in plans[name]])
     else:

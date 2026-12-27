@@ -92,7 +92,15 @@ def audit_day(folder, source, day, rate, start, hit):
     if (folder / "audit-fields").exists():
         print("Verified filtered simulation steps", audit_fields(observed, start, end))
     require(dispatches == [(((t - start)*5 - phase + rate - 1)//rate, t) for t in range(start + 1, end + 1)], "Dispatch gap")
-    expected = range(start, start + ((updates - 1) * rate + phase) // 5 + 1)
+    # Ordinary observations stop before dawn. FinishTrace can flush one
+    # more revision after the end checkpoint. Older recordings lack that flush.
+    last = start + ((updates - 1) * rate + phase) // 5
+    traced = (folder / "fire-cells.bin").is_file()
+    if traced and end > last and end in frames:
+        require(f"INCIDENT tick={end} " in observed.partition(f"SEASON end day={day + 1} ")[2],
+                "Final sample before dawn")
+        last = end
+    expected = range(start, last + 1)
     missing = [t for t in expected if t not in frames]
     require(list(frames) == sorted(frames) and set(frames).issubset(expected), "Out-of-order frame")
     # Normal speed can dispatch multiple steps in one render frame. Require
@@ -110,6 +118,8 @@ def audit_day(folder, source, day, rate, start, hit):
                     "Dawn changed on reload")
         elif name == "end":
             require(state.time == (day+1)*768 and state.tick == end, "Wrong final dawn")
+            if traced and end in frames:
+                require(frames[end] == totals(state), "Final trace disagrees with dawn save")
         else:
             expected = totals(state)
             if (folder / "warden-haze").exists():
