@@ -22,6 +22,7 @@ public sealed class WildfireMaterialFieldSchemaTests
                 WildfireMaterialClass.Water,
                 WildfireMaterialClass.Badwater,
                 WildfireMaterialClass.Unknown,
+                WildfireMaterialClass.Brush,
             },
             WildfireMaterialFieldSchema.Default.Profiles.Select(static profile => profile.MaterialClass));
     }
@@ -98,6 +99,7 @@ public sealed class WildfireMaterialFieldSchemaTests
         WildfireMaterialClass.Water => "water",
         WildfireMaterialClass.Badwater => "badwater",
         WildfireMaterialClass.Unknown => "unknown",
+        WildfireMaterialClass.Brush => "brush",
         _ => "unknown",
     };
 
@@ -110,6 +112,7 @@ public sealed class WildfireMaterialFieldSchemaTests
         WildfireConsequenceTargetKind.Storage => "storage",
         WildfireConsequenceTargetKind.Infrastructure => "infrastructure",
         WildfireConsequenceTargetKind.Water => "water",
+        WildfireConsequenceTargetKind.Brush => "brush",
         _ => "none",
     };
 

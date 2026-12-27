@@ -20,6 +20,7 @@ describe("material field schema", () => {
       "water",
       "badwater",
       "unknown",
+      "brush",
     ]));
     expect(materialClasses.length).toBe(new Set(materialClasses).size);
   });

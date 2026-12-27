@@ -133,6 +133,18 @@
       "resourcePolicy": "fail-closed",
       "terrain": 0,
       "water": 0
+    },
+    {
+      "ashQuality": "fertile",
+      "burnCapacity": 2,
+      "consequenceTargetKind": "brush",
+      "contaminationBehavior": "taint-if-source-contaminated",
+      "flammability": 3,
+      "fuel": 2,
+      "materialClass": "brush",
+      "resourcePolicy": "fixed",
+      "terrain": 1,
+      "water": 0
     }
   ]
 }

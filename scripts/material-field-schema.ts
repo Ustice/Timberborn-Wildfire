@@ -12,7 +12,8 @@ export type MaterialClass =
   | "infrastructure"
   | "water"
   | "badwater"
-  | "unknown";
+  | "unknown"
+  | "brush";
 
 export type ConsequenceTargetKind =
   | "none"
@@ -21,7 +22,8 @@ export type ConsequenceTargetKind =
   | "structure"
   | "storage"
   | "infrastructure"
-  | "water";
+  | "water"
+  | "brush";
 
 export type AshQuality = "none" | "fertile" | "spent" | "tainted";
 

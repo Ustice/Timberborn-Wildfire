@@ -7,6 +7,34 @@ namespace Wildfire.Shader.Tests;
 public sealed class FuelReactionWindowShaderTests
 {
     [UnityShaderFact]
+    public void OnlyFreshDryBrushSpendsItsFirstBandInAFlash()
+    {
+        // Equal heat across the row isolates local heat release. Turn off
+        // random consumption so a spent band can only come from the flash.
+        var brush = WildfireMaterialFieldSchema.Default.Lookup(WildfireMaterialClass.Brush);
+        var state = WildfireMaterialFieldState.FromMaterialProfile(brush);
+        ushort dry = PackedCell.Pack(brush.Fuel, 4, brush.Flammability, 0, brush.Terrain, 0);
+        ushort[] row = [dry, PackedCell.SetFuel(dry, 1), dry, PackedCell.SetWater(dry, 1), PackedCell.SetWater(dry, 3)];
+        uint vegetation = (state with { MaterialClass = WildfireMaterialClass.Vegetation }).Pack();
+        var fixture = new ShaderSnapshotFixture(1, "brush-first-band", 89,
+            new ComputeGridDimensions(row.Length, 1, 1), new ShaderSnapshotLayer(0, 0, row.Length), row,
+            CompanionFields: [state.Pack(), state.Pack(), vegetation, state.Pack(), state.Pack()],
+            Parameters: FireSimParameters.Default.WithFuelBurnDown(0, 1));
+
+        var cells = Capture(fixture).FinalPackedCells;
+        Assert.Equal(1, PackedCell.Fuel(cells[0]));
+        Assert.InRange(PackedCell.Heat(cells[0]), 12, 14);
+        for (int i = 1; i < cells.Length; i++)
+        {
+            Assert.Equal(PackedCell.Fuel(row[i]), PackedCell.Fuel(cells[i]));
+            Assert.True(PackedCell.Heat(cells[i]) <= 6);
+        }
+        Assert.Equal(0, PackedCell.Water(cells[3]));
+        Assert.True(PackedCell.BurningLevel(cells[3]) > 0);
+        Assert.Equal(0, PackedCell.BurningLevel(cells[4]));
+    }
+
+    [UnityShaderFact]
     public void IsolatedSparkBuildsHeatOverSeveralRollsUntilWaterQuenchesIt()
     {
         // Isolate heat release from exhaustion and heat arriving from neighbors.

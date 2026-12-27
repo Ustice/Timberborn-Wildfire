@@ -125,7 +125,8 @@ public static class FireSimRest
         if (PackedCell.Terrain(cell) != 0) return true;
         var material = WildfireMaterialFieldState.Unpack(companion).MaterialClass;
         if (material == WildfireMaterialClass.Terrain) return true;
-        if (material is < WildfireMaterialClass.Vegetation or > WildfireMaterialClass.Infrastructure) return false;
+        if (material is not (>= WildfireMaterialClass.Vegetation and <= WildfireMaterialClass.Infrastructure
+            or WildfireMaterialClass.Brush)) return false;
         int below = i - state.Grid.Width * state.Grid.Height;
         return below < 0 || WildfireMaterialFieldState.Unpack(state.CompanionFields[below]).MaterialClass != material;
     }

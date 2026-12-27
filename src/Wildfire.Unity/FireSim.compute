@@ -313,6 +313,8 @@ uint CompanionMaterialClass(uint companion)
     return companion & 0xFFu;
 }
 
+static const uint MATERIAL_BRUSH = 11u;
+
 bool IsEntityMaterial(uint companion)
 {
     uint materialClass = CompanionMaterialClass(companion);
@@ -321,7 +323,8 @@ bool IsEntityMaterial(uint companion)
         materialClass == 4u ||
         materialClass == 5u ||
         materialClass == 6u ||
-        materialClass == 7u;
+        materialClass == 7u ||
+        materialClass == MATERIAL_BRUSH;
 }
 
 bool IsAshLandingSurface(uint companion, uint3 coordinate)
@@ -1219,7 +1222,11 @@ uint StepCell(uint index, uint3 coordinate, uint cell, uint oldAtmospheric)
         }
 
         uint burnHash = Hash(index, Tick, Seed);
-        if ((burnHash & 15u) < burnChance)
+        // Dry brush spends its first band immediately. Remaining fuel is
+        // the latch across cooling, re-ignition, material handoffs and saves.
+        bool flash = fuel == 2u && Water(cell) == 0u && water == 0u &&
+            CompanionMaterialClass(CompanionFields[index]) == MATERIAL_BRUSH;
+        if (flash || (burnHash & 15u) < burnChance)
         {
             uint fuelBurnDownChance = min(
                 15u,
@@ -1228,12 +1235,13 @@ uint StepCell(uint index, uint3 coordinate, uint cell, uint oldAtmospheric)
                     max(1u, FireFuelBurnDownPressureDenominator));
             uint fuelRoll = Hash(index, Tick, Seed ^ FireFuelBurnDownRollSeed) & 15u;
 
-            if (fuelRoll < fuelBurnDownChance)
+            if (flash || fuelRoll < fuelBurnDownChance)
             {
                 // Heat and flammability already increase the probability of fuel loss.
                 // Consume one band per accepted event so intensity cannot erase a
                 // normal fuel load in two rolls before a physical response can arrive.
                 fuel -= 1u;
+                if (flash) heat = min(15u, heat + 8u);
             }
 
             lockedFuel = min(fuel, water * FireWaterFuelLock);
@@ -1299,7 +1307,7 @@ uint ValidateMaterialRequest(uint index, uint count)
         (request.IncomingTarget == 0u) != (request.IncomingSlot == 0u)) return 2u;
     if (request.Reserved != 0u || (request.Material & ~MATERIAL_CELL_MASK) != 0u ||
         (request.Companion & ~MATERIAL_COMPANION_MASK) != 0u ||
-        (request.Companion & 255u) > 10u || ((request.Companion >> 22u) & 7u) > 4u) return 4u;
+        CompanionMaterialClass(request.Companion) > MATERIAL_BRUSH || ((request.Companion >> 22u) & 7u) > 4u) return 4u;
     if (request.Mode > 5u) return 8u;
     if ((request.Mode == 5u) != (MaterialRequests[0].Mode == 5u) ||
         (request.Mode == 5u && request.ExpectedTarget != MaterialRequests[0].ExpectedTarget)) return 3u;

@@ -30,7 +30,7 @@ public static class PassiveDrying
             return null;
         if (water > soil) return new FireSimChange(index, SetWater: (byte)(water - 1));
         if (water == FloodContact.Saturated || material is not
-            (WildfireMaterialClass.Vegetation or WildfireMaterialClass.Crop or WildfireMaterialClass.Tree))
+            (WildfireMaterialClass.Vegetation or WildfireMaterialClass.Crop or WildfireMaterialClass.Tree or WildfireMaterialClass.Brush))
             return null;
         return new FireSimChange(index, SetWater: (byte)(water + 1));
     }

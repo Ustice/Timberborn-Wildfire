@@ -89,6 +89,8 @@ With the changed-field kernel, world initialization submits one group with no co
 
 [StepCell](../src/Wildfire.Unity/FireSim.compute) tests ignition and burn pressure after neighbor exchange and evaporation. Fuel that entered the step burning and dry and still qualifies for combustion keeps at least its previous heat. Even the last incoming water band breaks that retention. A successful burn roll adds the base, flammability and fuel contributions in eighths of a heat band. Bits 4–6 of the existing hash round the fraction stochastically. Bits 0–3 still decide combustion and the separate fuel roll still decides consumption.
 
+Dry brush is the exception to both rolls. Once ignition succeeds, two bands of brush drop to one and release eight extra heat bands. The remaining band burns normally, including after reloading. Incoming water blocks the flash even if it evaporates that step. Smoke and contamination follow the existing heat and material rules.
+
 This uses existing packed heat. A saved fire continues from its stored temperature without an extra timer. The same snapshot can evolve differently across shader versions. Compare restarts on the same bundle and rebuild the bundle when upgrading the simulation.
 
 A low heat plateau can survive rounding after a fire. The same neighbor pass takes the maximum of the packed flame and heat bits across the current cell and all heat donors. When this shows no flame and no temperature above two bands, a cell that failed to ignite and held the same nonzero heat sheds one band. A spark or a nearby active fire still gets its normal ignition check. The [cooling tests](../tests/Wildfire.Shader.Tests/TerrainCoolingShaderTests.cs) cover both buried rock and unlit fuel surrounded by warm air.

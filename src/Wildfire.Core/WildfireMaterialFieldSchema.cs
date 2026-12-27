@@ -13,6 +13,7 @@ public enum WildfireMaterialClass : byte
     Water = 8,
     Badwater = 9,
     Unknown = 10,
+    Brush = 11,
 }
 
 public enum WildfireConsequenceTargetKind : byte
@@ -24,6 +25,7 @@ public enum WildfireConsequenceTargetKind : byte
     Storage = 4,
     Infrastructure = 5,
     Water = 6,
+    Brush = 7,
 }
 
 public enum WildfireAshQuality : byte
@@ -220,6 +222,17 @@ public sealed class WildfireMaterialFieldSchema
                 WildfireAshQuality.None,
                 WildfireContaminationBehavior.FailClosed,
                 WildfireResourcePolicy.FailClosed),
+            Profile(
+                WildfireMaterialClass.Brush,
+                fuel: 2,
+                flammability: 3,
+                terrain: 1,
+                water: 0,
+                burnCapacity: 2,
+                WildfireConsequenceTargetKind.Brush,
+                WildfireAshQuality.Fertile,
+                WildfireContaminationBehavior.TaintIfSourceContaminated,
+                WildfireResourcePolicy.Fixed),
         };
     }
 

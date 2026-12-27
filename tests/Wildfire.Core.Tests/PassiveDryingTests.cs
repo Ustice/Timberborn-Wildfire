@@ -30,7 +30,8 @@ public sealed class PassiveDryingTests
         foreach (var kind in Enum.GetValues<WildfireMaterialClass>())
         {
             var change = PassiveDrying.Exchange(3, dry, 3, kind);
-            if (kind is WildfireMaterialClass.Tree or WildfireMaterialClass.Crop or WildfireMaterialClass.Vegetation)
+            if (kind is WildfireMaterialClass.Tree or WildfireMaterialClass.Crop or
+                WildfireMaterialClass.Vegetation or WildfireMaterialClass.Brush)
                 Assert.Equal(new FireSimChange(3, SetWater: 1), change);
             else Assert.Null(change);
         }

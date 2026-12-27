@@ -74,6 +74,37 @@ public sealed class MaterialHandoffShaderTests
     }
 
     [UnityShaderFact]
+    public void ReplacingInertSlotsWithBrushRetainsWetnessAndArchivesOnlyTheOldMaterial()
+    {
+        var brush = WildfireMaterialFieldSchema.Default.Lookup(WildfireMaterialClass.Brush);
+        var definition = new FireSimMaterialDefinition(brush.MaterialClass, brush.BurnCapacity, brush.AshQuality,
+            brush.ContaminationBehavior, brush.Fuel, brush.Flammability, brush.Terrain);
+        var batch = new FireSimMaterialHandoffBatch(1,
+            [FireSimMaterialHandoffRequest.Fresh(0, A0, new(1, 13), definition),
+             FireSimMaterialHandoffRequest.Fresh(1, A1, new(1, 14), definition)]);
+        uint unknown = WildfireMaterialFieldState.Unknown.Pack();
+        ushort ground = PackedCell.SetTerrain(0, 1);
+        var fixture = Fixture("inert-to-brush", batch) with
+        {
+            InitialCells = [ground, PackedCell.SetWater(ground, 2)],
+            CompanionFields = [unknown, unknown],
+        };
+
+        var capture = Capture(fixture);
+        var receipt = Receipt(capture, batch);
+        Assert.True(receipt.Accepted);
+        Assert.Equal(new uint[] { 13, 14 }, capture.FinalSlotIds);
+        Assert.All(capture.FinalCompanionFields!, companion => Assert.Equal(definition.CompanionMaterial, companion));
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.Equal(0u, receipt.ArchiveOutgoing(i).PackedCell & 15u);
+            Assert.Equal(unknown, receipt.ArchiveOutgoing(i).Companion);
+            Assert.Equal(brush.Fuel, PackedCell.Fuel(capture.FinalPackedCells[i]));
+            Assert.Equal(PackedCell.Water(fixture.InitialCells[i]), PackedCell.Water(capture.FinalPackedCells[i]));
+        }
+    }
+
+    [UnityShaderFact]
     public void FreshDifferentSlotsOfSameTargetAreAcceptedWithoutResettingOutgoingHistory()
     {
         var batch = new FireSimMaterialHandoffBatch(1,
