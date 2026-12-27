@@ -143,9 +143,11 @@ The first two cases assume the sampled group always contains a potential source.
 
 ### Managed woodland experiment ([#52](https://github.com/Ustice/Timberborn-Wildfire/issues/52))
 
-Use the [dry pine comparison](../scripts/qa/season/README.md#compare-clearing-and-raised-terrain). Keep terrain flat and fill column 6 with saplings, mature pines or one mature pine in line with the spark. Compare identical seeds with and without management at the base. Track first crossing at column 7, crown ignition and fuel lost. Compare the delay with measured responder arrival times in a settlement. Check several wind strengths. In a Mac .282 shader experiment, lowering base flammability from 3 to 2 reduced full-wind crossings from 48 to 0 across the three layouts in 120 steps. In calm air, all 48 fires crossed under both settings. Check other geometries before choosing a rule.
+Use the [dry pine comparison](../scripts/qa/season/README.md#compare-clearing-and-raised-terrain) and a sapling strip. Match seed, wind and terrain. Check base and crown ignition, first crossing and fuel loss. A fixed one-band threshold increase stopped all 48 full-wind crossings in a private .284 shader experiment. Allowing one in four marginal ignitions kept all 160 original crossings across four winds and delayed 113 of them. Test that candidate against ordinary spread and hotter fires.
 
-Before enabling this, replay both factions with wild and planted trees, bushes and overlapping crews. Removing one of two providers must preserve the benefit. Test the last provider pausing, losing access and returning across a shift and reload. Compare dead plants, harvested logs, crops, water use and remaining wood. Include a Tapper’s Shack and a tree yielding fruit. Check the selected plant against committed coverage and measure range updates in a populated colony.
+Replay the day 216 Iron Teeth pine at (71, 50, 16) with and without water at steps 17 and 21. Compare neighboring columns and remaining flame at step 60. A fixed spray isolates timing. Repeat with a real responder to check targeting, travel and water use. Reload before marginal ignition and compare the next step and time under care.
+
+Before enabling this, replay both factions with wild and planted trees, bushes and overlapping crews. Removing one of two providers must preserve the benefit and its age. Test the last provider pausing, losing access and returning across a shift and reload. Compare dead plants, harvested logs, crops, water use and remaining wood. Include a Tapper’s Shack and a tree yielding fruit. Check the selected plant against committed coverage and measure range updates in a populated colony.
 
 ### Heat view
 

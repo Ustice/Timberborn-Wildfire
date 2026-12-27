@@ -109,9 +109,9 @@ The [selected entity panel](../src/Wildfire.Timberborn/FireSafety/FireConditionF
 
 ### Proposed [woodland management](DESIGN.md#managed-woodland-proposal)
 
-Combine eligible workplace ranges at each plant’s root elevation in the adapter. Use native terrain reach, staffing, cutting marks and species eligibility. A Tapper’s Shack also has `GathererFlag`, so check `BushSpec` and `CanGather` together. Refresh affected areas on changes and keep coverage separate from tree origin, visual offsets and harvestable stock.
+Combine eligible workplace ranges at each plant’s root elevation in the adapter. Check completion, pause state, staffing, native terrain reach, cutting marks and species eligibility. A paused workplace can still report `Workplace.Enabled`. A Tapper’s Shack also has `GathererFlag`, so check `BushSpec` and `CanGather` together. Refresh affected areas on changes and keep coverage separate from tree origin, visual offsets and harvestable stock.
 
-Only a change in effective management should reach the simulator at a committed step. Test a local ignition threshold before changing the material profile. Packed flammability also affects sustained heat, burn pressure and fuel loss. A staffing change must never replace a material owner, refill a burned slot or extinguish a burning tree.
+Only a change in effective management should reach the simulator at a committed step. Test a deterministic ignition check only at the ordinary threshold after water effects, on an unlit base without a spark request. Use cell, tick and seed so a reload repeats the decision. Keep packed flammability intact because it also affects sustained heat, burn pressure and fuel loss. A staffing change must never replace a material owner, refill a burned slot or extinguish a burning tree.
 
 ## Material ownership and native consequences
 

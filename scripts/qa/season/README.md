@@ -676,11 +676,11 @@ Each branch gets the same 32 extra seeds and the original seed separately. Run 6
 
 ### Compare clearing and raised terrain
 
-Run `python3 -B scripts/qa/season/ridge.py /path/to/Wildfire` on the idle QA Mac with the extracted package. This uses the editor and needs no private save. It projects a dry stand of three-cell pines, checks the burn review and lights the same base cell in each layout. The strip spans the grid. Width counts cleared columns and height counts added terrain layers. Each layout gets the same 16 seeds and four steady winds for 120 steps.
+Run `python3 -B scripts/qa/season/ridge.py /path/to/Wildfire` on the idle QA Mac with the extracted package. This uses the editor and needs no private save. It projects a dry stand of three-cell pines, checks the burn review and lights the same base cell in each layout. The strip spans the grid. Width counts strip columns and height counts added terrain layers. The `KeepPine` case leaves a single mature pine in the flat one-column clearing, directly in line with the spark. Each layout gets the same 16 seeds and four steady winds for 120 steps.
 
-Count a crossing at the first flame beyond the strip (x ≥ 7 for the intact control). Measure fuel loss on the same 28 pines at x ≥ 8. The smoke column counts trials with smoke at any height at x = 8 before a crossing, including trials without one. Check how many fires were still active at the cutoff.
+Count a crossing at the first flame beyond the strip (x ≥ 7 for the intact control). The median includes only fires that crossed. `CrownFirst` counts trials in which the first flame in column 6 appeared above the base before any base caught there. A simultaneous ignition counts as a tie. Measure fuel loss on the same 28 pines at x ≥ 8. The smoke column counts trials with smoke at any height at x = 8 before a crossing, including trials without one. Check how many fires were still active at the cutoff.
 
-On Mac .280 at 100% wind, all 16 fires crossed in the intact stand. None crossed a one-tile clearing. Raising that strip one level allowed all 16 fires across. With three levels of raised ground, smoke reached the far side in all 16 runs and flame never crossed during the observation window. Two of those fires were still burning at the cutoff. In calm air, even two cleared columns let fire across. These results describe this geometry and time window. Use the Lakes comparison for a real settlement with an isolated spark.
+On Mac .284 at 50% wind, all 16 fires crossed with one pine left in the strip. None crossed with the strip clear or the stand intact. At full wind all 16 crossed the intact stand, the lone pine and a one-level rise. None crossed the flat clearing. Smoke reached beyond a three-level rise in all 16 trials without flame crossing. These results depend on geometry and observation time. Use the Lakes comparison for an isolated spark in a settlement.
 
 ### Compare water timing across random seeds
 

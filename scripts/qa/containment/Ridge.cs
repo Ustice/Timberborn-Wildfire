@@ -13,13 +13,19 @@ internal static class Ridge
     private static readonly FireGrid Grid = new(16, 13, 9);
     private static readonly int Root = Grid.ToIndex(5, 6, 1);
 
+    private static readonly (int Width, int Height, bool KeepPine)[] Layouts =
+    [
+        (0, 0, false), (1, 0, false), (1, 0, true), (1, 1, false),
+        (1, 3, false), (1, 5, false), (2, 0, false), (2, 3, false)
+    ];
+
     internal static void Compare(string folder, ComputeShader shader, TextWriter output)
     {
         var seeds = File.ReadAllLines(Path.Combine(folder, "ridge-seeds")).Select(uint.Parse).ToArray();
-        output.WriteLine("width,height,wind,seed,crossing,smoke,spent,still");
-        foreach (var (width, height) in new[] { (0, 0), (1, 0), (1, 1), (1, 3), (1, 5), (2, 0), (2, 3) })
+        output.WriteLine("width,height,keepPine,wind,seed,crossing,smoke,spent,still,firstBase,firstCrown");
+        foreach (var (width, height, keepPine) in Layouts)
         {
-            var source = Stand(width, height);
+            var source = Stand(width, height, keepPine);
             foreach (int strength in new[] { 0, 28, 50, 100 })
             foreach (uint seed in seeds)
             {
@@ -29,14 +35,14 @@ internal static class Ridge
                 {
                     int farEdge = Math.Max(7, 6 + width);
                     var result = Burn(source with { Seed = seed }, copy, wind, farEdge);
-                    output.WriteLine($"{width},{height},{strength},{seed},{result}");
+                    output.WriteLine($"{width},{height},{(keepPine ? 1 : 0)},{strength},{seed},{result}");
                 }
                 finally { UnityEngine.Object.DestroyImmediate(copy); }
             }
         }
     }
 
-    private static FireSimSnapshot Stand(int width, int height)
+    private static FireSimSnapshot Stand(int width, int height, bool keepPine)
     {
         bool InStrip(int x) => x >= 6 && x < 6 + width;
         var land = new List<int>();
@@ -57,7 +63,7 @@ internal static class Ridge
         for (int x = 2; x <= 11; x++)
         for (int y = 3; y <= 9; y++)
         {
-            if (InStrip(x)) continue;
+            if (InStrip(x) && (!keepPine || y != 6)) continue;
             var id = new Guid(Grid.ToIndex(x, y, 1), 0, 0, new byte[8]);
             pines.Add(new(id, new[] { Slot(x, y, 1), Slot(x, y, 2), Slot(x, y, 3) }, parts));
         }
@@ -66,8 +72,10 @@ internal static class Ridge
         var source = TimberbornInitialSimulationAssembly.Build(registry, environment, plan);
         var spark = new IgnitionFootprint(Guid.Empty, BaseLevel: 1, [Root, Grid.ToIndex(5, 6, 2), Grid.ToIndex(5, 6, 3)]);
         var review = PlannedBurn.Inspect(Grid, source.Cells, default, [spark]);
-        if (review.Sites.Single().Cell != Root || review.ConnectedTiles != (width == 0 ? 69 : 27) ||
-            review.AcrossGapTiles != (width == 1 ? 7 : 0))
+        int linked = keepPine ? 63 : width == 0 ? 69 : 27;
+        int acrossGap = width == 1 && !keepPine ? 7 : 0;
+        if (review.Sites.Single().Cell != Root || review.ConnectedTiles != linked ||
+            review.AcrossGapTiles != acrossGap)
             throw new InvalidDataException("Burn review disagrees with the test stand.");
         return source with { Tick = 123 };
 
@@ -79,17 +87,24 @@ internal static class Ridge
     {
         using var sim = TimberbornComputeFireSimulator.CreateFromSnapshot(source, shader, NullTimberbornFireLogSink.Instance, wind);
         sim.RegisterChange(new FireSimChange(Root, Ignite: true));
-        int crossing = 0, smoke = 0;
+        int crossing = 0, smoke = 0, firstBase = 0, firstCrown = 0;
         for (int age = 1; age <= 120; age++)
         {
             var step = sim.Tick();
             if (step.Tick != source.Tick + age) throw new InvalidDataException("Missing fire step.");
             if (age == 1 && !step.Deltas.Any(d => d.CellIndex == Root && PackedCell.BurningLevel(d.NewCell) > 0))
                 throw new InvalidDataException("Missing spark.");
-            if (crossing != 0) continue;
-            if (step.Deltas.Any(d => d.CellIndex % Grid.Width >= farEdge && PackedCell.BurningLevel(d.NewCell) > 0))
-                crossing = age;
-            else if (smoke == 0 && SmokeReachedStand(sim.ReadTransportFields()))
+            foreach (var delta in step.Deltas)
+            {
+                if (PackedCell.BurningLevel(delta.NewCell) == 0) continue;
+                var (x, _, z) = Grid.FromIndex(delta.CellIndex);
+                if (x >= farEdge && crossing == 0) crossing = age;
+                // Igniting a retained pine in column 6 is distinct from crossing the strip.
+                if (x != 6) continue;
+                if (z == 1 && firstBase == 0) firstBase = age;
+                if (z > 1 && firstCrown == 0) firstCrown = age;
+            }
+            if (crossing == 0 && smoke == 0 && SmokeReachedStand(sim.ReadTransportFields()))
                 smoke = age;
         }
 
@@ -100,7 +115,7 @@ internal static class Ridge
             if (i % Grid.Width >= 8) spent += PackedCell.Fuel(source.Cells[i]) - PackedCell.Fuel(cells[i]);
             if (PackedCell.BurningLevel(cells[i]) > 0) still++;
         }
-        return $"{crossing},{smoke},{spent},{still}";
+        return $"{crossing},{smoke},{spent},{still},{firstBase},{firstCrown}";
     }
 
     private static bool SmokeReachedStand(IReadOnlyList<uint> air)

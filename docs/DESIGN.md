@@ -42,7 +42,7 @@ Select a building to check the result. **Partly wet base** means some of the rem
 
 In [the proposed forestry rules](https://github.com/Ustice/Timberborn-Wildfire/issues/52), a Forester could tend wild and planted trees and bushes without requiring a cutting order. A Lumberjack Flag would cover trees marked for cutting. A Gatherer Flag would cover bushes its workers can gather. Count living plants within reach of staffed workplaces. A plant gets the **Managed** benefit only once, even if several crews cover it. Show the reason on the selected plant.
 
-Test whether tending slows fire at the base enough to buy time for a first bucket. Keep crowns, deadwood, crops, loose logs and irrigation independent. A planned burn follows the same spread rules. Use existing vegetation and goods. Keep coverage through the night. Test how long it should take to gain or lose the benefit so that painting a cutting area during a fire cannot protect a forest instantly.
+Tending should buy a crew time for a first bucket. Test a delay when a plant’s base is just hot enough to catch. Hotter fires can still spread through it. Leave direct sparks, burning plants, crowns, deadwood, crops, loose logs and irrigation alone. Planned burns use the same spread rules. Keep coverage through the night and require time under care so that painting a cutting area or reopening a flag cannot protect a forest instantly.
 
 ## Automate the waterworks
 
