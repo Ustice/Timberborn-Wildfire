@@ -177,6 +177,66 @@ public sealed class BaselineScanTests
     }
 
     [Theory]
+    [InlineData("rest", true)]
+    [InlineData("partial", false)]
+    [InlineData("different-read", false)]
+    [InlineData("fresh-capture", false)]
+    [InlineData("mutated-layout", false)]
+    [InlineData("sibling", false)]
+    [InlineData("baseline", false)]
+    public void RestockOnlyCarriesACompleteScanAcrossTheSameField(string scenario, bool retained)
+    {
+        const int last = 65536; // Beyond the first slice.
+        var grid = new FireGrid(last + 1, 1, 1);
+        var id = Guid.NewGuid();
+        TimberbornInitialMaterialBody Warehouse(string good) =>
+            new(id, "SmallWarehouse.IronTeeth", TimberbornInitialBodyShape.Stockpile,
+                [new(new(0, 0, 0), last)], [], [new(new(TimberbornNativeInventoryRole.Stockpile, "Stockpile"),
+                    true, [new(good, 1)])], [new("Log", 3)]);
+        var prior = new TimberbornNativeMaterialRegistry(grid, []);
+        prior.Reconcile([Warehouse("Log").Material], []);
+        var changes = new MaterialLayoutUpdates { RefreshBaseline = scenario == "baseline" };
+        changes.RefreshMaterial(Warehouse("Plank"));
+        var next = prior.WithUpdates(changes, new(grid, [], [], []));
+        var owners = new FireSimMaterialIdentity[grid.CellCount];
+        owners[last] = new(1, 1);
+        var backend = new Backend(grid, owners);
+        var coordinator = new FireSimStepCoordinator(grid.CellCount, 1, owners);
+        var scan = new TimberbornBaselineScan();
+        void Advance(TimberbornNativeMaterialRegistry registry)
+        {
+            var read = coordinator.PeekSettledMaterial(backend, out var cells, out var companion, out var targets, out var slots);
+            scan.Advance(read!, registry, cells, companion, targets, slots);
+        }
+
+        coordinator.StageSettledField(backend, 5);
+        Advance(prior);
+        if (scenario != "partial") Advance(prior);
+        coordinator.PlanSettledField(backend, snapshot =>
+        {
+            Assert.Equal(scenario != "partial", scan.FullyMatched(snapshot, prior));
+            var field = scenario == "different-read" ? snapshot with { } : snapshot;
+            Assert.Equal(scenario != "baseline", scan.TryKeepBuildingSlots(changes, prior, next, field));
+            return true;
+        });
+        coordinator.Tick(backend);
+        coordinator.StageSettledField(backend, 5);
+        if (scenario == "fresh-capture") coordinator.StageSettledField(backend, 5);
+        if (scenario == "mutated-layout") next.Reconcile([], [id]);
+        if (scenario == "sibling") next = prior.WithUpdates(changes, new(grid, [], [], []));
+        Advance(next);
+        coordinator.PlanSettledField(backend, snapshot =>
+        {
+            Assert.Equal(retained, scan.FullyMatched(snapshot, next));
+            Assert.Equal(retained ? grid.CellCount : last, scan.CheckedPrefix(snapshot, next));
+            var full = TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, next, null);
+            Assert.Equal(full, TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, next, scan));
+            Assert.Equal(scenario == "mutated-layout", full.Contains(last));
+            return true;
+        });
+    }
+
+    [Theory]
     [InlineData("accepted", true)]
     [InlineData("rejected", false)]
     [InlineData("other-batch", false)]

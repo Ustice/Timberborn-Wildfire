@@ -139,6 +139,22 @@ internal sealed class TimberbornBaselineScan
         return null; // Resume on the next rendered frame.
     }
 
+    internal bool TryKeepBuildingSlots(MaterialLayoutUpdates updates, TimberbornNativeMaterialRegistry prior,
+        TimberbornNativeMaterialRegistry next, FireSimSnapshot snapshot)
+    {
+        if (!updates.KeepsBuildingSlots(prior, next, snapshot)) return false;
+
+        // Stock can change a building's desired fuel without changing the
+        // baseline or any owner. Carry only a completed scan. Advance still
+        // starts over if the field changes or this plan is never published.
+        if (FullyMatched(snapshot, prior))
+        {
+            _registry = next;
+            _desired = next.DesiredCells;
+        }
+        return true;
+    }
+
     internal bool FullyMatched(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry) =>
         _ownersMatch && CheckedPrefix(snapshot, registry) == snapshot.Cells.Length;
 

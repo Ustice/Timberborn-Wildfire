@@ -200,7 +200,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         if (previousMatched && updates.Any && Simulator is TimberbornComputeFireSimulator compute &&
             compute.IsPlanningSnapshot(simulation))
         {
-            if (updates.KeepsBuildingSlots(Registry, registry, simulation))
+            if (compute.BaselineScan.TryKeepBuildingSlots(updates, Registry, registry, simulation))
             {
                 local = LocalMaterialPlan.Stock;
                 return previous with { Registry = registry, Handoff = null, Association = association };
