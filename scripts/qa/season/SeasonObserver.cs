@@ -84,6 +84,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
     private readonly bool factoryDay = File.Exists(FileAt("factory-day"));
     private readonly bool warehouse = File.Exists(FileAt("warehouse"));
     private bool watchWarehousePanel;
+    private bool awaitingPostField;
     private int factoryOffset;
 #if WILDFIRE_INCIDENT_FILM
     private float nextFactoryFrame;
@@ -170,6 +171,7 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
                     start = 10;
                     district.PrepareWaterfalls(File.ReadAllText(FileAt("waterfalls-post")));
                     Checkpoint("equipped");
+                    awaitingPostField = true;
                 }
                 if (factory)
                 {
@@ -320,6 +322,13 @@ public sealed class SeasonObserver(Wildfire.Timberborn.FireBell.FireBellPreparat
             if (incident != null) burn.Observe(start + field.Revision, incident.NextPine);
             gate.AfterDispatch();
             district.Observe(start + field.Revision);
+            if (awaitingPostField && playerClock.CompletedSteps > 0)
+            {
+                // The prepared save has the new buildings, but the simulator imports
+                // the station and road on its first dispatch after unpausing.
+                SaveAndResume("post-field");
+                awaitingPostField = false;
+            }
             if (watchWarehousePanel) WarehouseBell.ObservePanel(bellPanel, field.Revision, camera);
             if (brigade.WatchDelivery) brigade.FollowDelivery(bellPanel, speed, field.Revision);
             if (watchFoam) district.ObserveFoam(SaveAndResume);
