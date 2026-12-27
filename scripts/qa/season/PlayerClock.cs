@@ -31,9 +31,10 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
     public void Load()
     {
         if (!File.Exists(Path.Combine(GroveDrill.Directory, "player-package.json"))) return;
+        observingPost = File.Exists(Path.Combine(GroveDrill.Directory, "waterfalls-post"));
         bool district = File.Exists(Path.Combine(GroveDrill.Directory, "factory-day")) ||
             File.Exists(Path.Combine(GroveDrill.Directory, "warehouse"));
-        if (district || File.Exists(Path.Combine(GroveDrill.Directory, "fan")) ||
+        if (observingPost || district || File.Exists(Path.Combine(GroveDrill.Directory, "fan")) ||
             File.Exists(Path.Combine(GroveDrill.Directory, "mist"))) windSamples = new(512);
         if (district || File.Exists(Path.Combine(GroveDrill.Directory, "bakery")) ||
             File.Exists(Path.Combine(GroveDrill.Directory, "cooling")) ||
@@ -43,7 +44,6 @@ public sealed class PlayerClock(TimberbornFireRuntime runtime, FireSafetyField f
             traffic = new TrafficWatch(entities, field,
                 File.ReadAllText(trafficMode) == "bypass" ? new TrafficBypass(navigation) : null);
         if (SmokeSpeedWatch.IsRestart) smoke = new SmokeStepWatch(runtime);
-        observingPost = File.Exists(Path.Combine(GroveDrill.Directory, "waterfalls-post"));
         update = typeof(TimberbornFireRuntime).GetField("_gameUpdateId", Private)
             ?? throw new MissingFieldException("Fire update counter unavailable");
         completed = typeof(TimberbornFireRuntime).GetEvent("CompletedFireTick", Private)
