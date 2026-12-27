@@ -31,7 +31,7 @@ public abstract class FieldSensor : BaseComponent, IAwakableComponent, ISampling
     }
 
     public abstract int? Measurement { get; }
-    public int Maximum { get; }
+    public virtual int Maximum { get; }
     public int Threshold { get; private set; }
     public NumericComparisonMode Mode { get; private set; } = NumericComparisonMode.GreaterOrEqual;
 
@@ -90,16 +90,16 @@ public abstract class FieldSensor : BaseComponent, IAwakableComponent, ISampling
     public void Load(IEntityLoader loader)
     {
         if (!loader.TryGetComponent(_key, out var state)) return;
+        LoadInstrument(state); // The selected measurement determines the threshold range.
         Threshold = Math.Clamp(state.Get(ThresholdKey), 0, Maximum);
         Mode = state.Get(ModeKey);
-        LoadInstrument(state);
     }
 
-    protected int? SavedReading(IObjectLoader state, PropertyKey<int> key)
+    protected static int? SavedReading(IObjectLoader state, PropertyKey<int> key, int maximum)
     {
         if (!state.Has(key)) return null;
         int value = state.Get(key);
-        return value >= 0 && value <= Maximum ? value : null;
+        return value >= 0 && value <= maximum ? value : null;
     }
 
     protected abstract void ClearReading();

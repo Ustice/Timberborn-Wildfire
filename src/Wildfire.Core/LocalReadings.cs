@@ -5,30 +5,39 @@ public static class LocalReadings
 {
     public const int Radius = 2;
     public const int MaximumHeat = 15;
+    public const int MaximumFlame = 7;
     public const int MaximumSmoke = 7;
 
     public static int PeakHeat(FireGrid grid, IReadOnlyList<ushort> cells, int x, int y, int z) =>
         HeatPeaks(grid, cells, x, y, z, static (_, _, _) => false).IncludingGround;
 
-    // In a cutaway the player can hide layers. The sensor always samples the
-    // whole box. A hot buried cell must not end the exposed search early.
     public static (int Exposed, int IncludingGround) HeatPeaks(FireGrid grid, IReadOnlyList<ushort> cells,
         int x, int y, int z, Func<int, int, int, bool> buried)
     {
+        var peaks = ThermalPeaks(grid, cells, x, y, z, buried);
+        return (peaks.Exposed, peaks.IncludingGround);
+    }
+
+    // In a cutaway the player can hide layers. The sensor always samples the
+    // whole box. Heat and active fire can peak in different cells.
+    public static (int Exposed, int IncludingGround, int Flame) ThermalPeaks(FireGrid grid, IReadOnlyList<ushort> cells,
+        int x, int y, int z, Func<int, int, int, bool> buried)
+    {
         if (cells.Count != grid.CellCount) throw new ArgumentException("Incomplete heat field.", nameof(cells));
-        int peak = 0, exposed = 0;
+        int peak = 0, exposed = 0, flame = 0;
         var box = Bounds(grid, x, y, z);
         for (int k = box.LowZ; k <= box.HighZ; k++)
         for (int j = box.LowY; j <= box.HighY; j++)
         for (int i = box.LowX; i <= box.HighX; i++)
         {
-            int heat = PackedCell.Heat(cells[grid.ToIndex(i, j, k)]);
+            ushort cell = cells[grid.ToIndex(i, j, k)];
+            if (PackedCell.HasBurningFuel(cell)) flame = Math.Max(flame, PackedCell.BurningLevel(cell));
+            int heat = PackedCell.Heat(cell);
             peak = Math.Max(peak, heat);
-            if (heat <= exposed || buried(i, j, k)) continue;
-            exposed = heat;
-            if (exposed == MaximumHeat) return (exposed, peak);
+            if (heat > exposed && !buried(i, j, k)) exposed = heat;
+            if (exposed == MaximumHeat && flame == MaximumFlame) return (exposed, peak, flame);
         }
-        return (exposed, peak);
+        return (exposed, peak, flame);
     }
 
     // The thickest smoke and the most contaminated smoke can be in different cells.

@@ -3,6 +3,21 @@ namespace Wildfire.Core.Tests;
 public sealed class LocalHeatTests
 {
     [Fact]
+    public void MaximumHeatDoesNotHideFireElsewhereAndSpentFlamesDoNotTrigger()
+    {
+        FireGrid grid = new(6, 5, 5);
+        var cells = new ushort[grid.CellCount];
+        cells[0] = PackedCell.SetHeat(0, 15);
+        cells[1] = PackedCell.Pack(0, 12, 2, 0, 0, 7);
+        cells[grid.ToIndex(5, 4, 4)] = PackedCell.Pack(12, 9, 2, 0, 0, 7);
+        int Peak() => LocalReadings.ThermalPeaks(grid, cells, 2, 2, 2, (_, _, _) => false).Flame;
+        Assert.Equal(0, Peak());
+        cells[2] = PackedCell.Pack(1, 10, 1, 0, 0, 1);
+        cells[grid.ToIndex(4, 4, 4)] = PackedCell.Pack(9, 8, 3, 0, 0, 5);
+        Assert.Equal(5, Peak());
+    }
+
+    [Fact]
     public void BuriedMaximumDoesNotMaskAnExposedReadingOrEndTheSearchEarly()
     {
         FireGrid grid = new(6, 4, 5);

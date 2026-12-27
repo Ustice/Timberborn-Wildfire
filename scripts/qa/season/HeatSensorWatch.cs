@@ -28,7 +28,7 @@ public sealed class HeatSensorWatch(ConstructionFactory construction, TemplateNa
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("heat-sensor"));
     private int frame;
-    private HeatSensor first, second;
+    private HeatSensor first, second, nearFire;
     private bool fresh, resume;
     private float deadline;
 
@@ -106,11 +106,44 @@ public sealed class HeatSensorWatch(ConstructionFactory construction, TemplateNa
                 Debug.Log($"HILLSIDE legend={legend.worldBound} selector={selector.worldBound}");
                 FrameWatch.Screenshot(FileAt("combined.png"));
                 break;
+            case 120 when fresh:
+                // Both hillside sensors read 14 including ground. Neither has a fire.
+                ChangeScope();
+                CheckFlame(first, 0);
+                nearFire = Build(42, 12, 5);
+                break;
+            case 135 when fresh:
+                nearFire.DuplicateFrom(first);
+                CheckFlame(nearFire, 7);
+                Check(second, false);
+                checkpoint("flame");
+                FrameWatch.Screenshot(FileAt("flame.png"));
+                break;
+            case 150 when fresh:
+                first.SelectScope(HeatScope.IncludingGround);
+                nearFire.SelectScope(HeatScope.Exposed);
+                Check(first, false);
+                if (nearFire.Threshold != 10) throw new InvalidDataException("Lost heat threshold when copying");
+                Finish(quit);
+                break;
             case 120:
-                Debug.Log("HILLSIDE complete");
-                quit();
+                Finish(quit);
                 break;
         }
+    }
+
+    private static void Finish(Action quit)
+    {
+        Debug.Log("HILLSIDE complete");
+        quit();
+    }
+
+    private static void CheckFlame(HeatSensor sensor, int expected)
+    {
+        var signal = sensor.GetComponent<Automator>().State;
+        if (sensor.Scope != HeatScope.Flame || sensor.Maximum != 7 || sensor.Threshold != 1 ||
+            sensor.Measurement != expected || signal != (expected > 0 ? AutomatorState.On : AutomatorState.Off))
+            throw new InvalidDataException($"Unexpected flame reading {sensor.Measurement} or signal {signal}");
     }
 
     private static void Capture(bool exposed) =>
@@ -143,10 +176,10 @@ public sealed class HeatSensorWatch(ConstructionFactory construction, TemplateNa
             throw new InvalidDataException("Unexpected hillside reading or signal");
     }
 
-    private HeatSensor Build(int x)
+    private HeatSensor Build(int x, int y = 38, int z = 11)
     {
         var blueprint = templates.GetTemplate("Wildfire.HeatSensor.Folktails").Blueprint;
-        var site = new Placement(new Vector3Int(x, 38, 11));
+        var site = new Placement(new Vector3Int(x, y, z));
         if (!validator.BlocksValid(blueprint.Specs.OfType<BlockObjectSpec>().Single(), site))
             throw new InvalidDataException($"Cannot place heat sensor at {x}");
         return construction.CreateAsFinished(new EntitySetup.Builder(blueprint), site).GetComponent<HeatSensor>();

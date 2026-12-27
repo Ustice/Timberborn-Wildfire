@@ -198,7 +198,7 @@ Add `--crossings` alongside `--repeated` to run the volunteer bench on the same 
 
 ### Heat sensor terrain and migration
 
-Run `bun scripts/qa/season/heat-sensor.ts <archived-trial> <mode>` with the matching private save and compute bundle. Use `fresh` for the drought fire at tick 16420, `legacy` for the same cliff with two older sensors, and `resume` for the upgraded pair with different settings. Check exposed heat (7) and heat including solid ground (14) against the saved terrain and fire field. At a threshold of 10, verify opposite signals, switching via the native panel, copying settings, cutaway independence, and restoration before the fire advances. Inspect `combined.png` for a clear instrument header and an untinted toolbar with the heat view active.
+Run `bun scripts/qa/season/heat-sensor.ts <archived-trial> <mode>` with the matching private save and compute bundle. Use `fresh` for the drought fire at tick 16420, `legacy` for the same cliff with two older sensors, and `resume` for the upgraded pair with different settings. Check exposed heat (7) and heat including solid ground (14) against the saved terrain and fire field. At a threshold of 10, verify opposite signals, switching via the native panel, copying settings, cutaway independence, and restoration before the fire advances. In `fresh`, switch the hillside sensor to Flame intensity and copy it beside the active fire. Check 0 and 7 with opposite signals at threshold 1, then restore the original heat threshold of 10. Inspect `combined.png` for a clear instrument header and an untinted toolbar with the heat view active.
 
 ## Focused regression boundaries
 

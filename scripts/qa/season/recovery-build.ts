@@ -47,6 +47,9 @@ export function recoveryBuild(previous: string, marker: string, mode: string, en
       return mode === "scar" || mode === "pine" ? playerComparison : playerRestart;
     case "ash-dawn":
       return mode === "queue" || mode === "last" ? playerComparison : playerRestart;
+    case "heat-sensor":
+      if (!kit) return localRestart;
+      return mode === "fresh" ? playerComparison : playerRestart;
     case "heat-view":
       return mode === "air" || mode === "plume" ? playerComparison : playerRestart;
     case "bell-spread":

@@ -53,7 +53,7 @@ public sealed class AirQualitySensor : FieldSensor, IDuplicable<AirQualitySensor
     protected override void LoadInstrument(IObjectLoader state)
     {
         Metric = state.Get(MetricKey);
-        if (SavedReading(state, SmokeKey) is int smoke && SavedReading(state, ContaminationKey) is int taint)
+        if (SavedReading(state, SmokeKey, Maximum) is int smoke && SavedReading(state, ContaminationKey, Maximum) is int taint)
             Readings = (smoke, taint);
     }
 }

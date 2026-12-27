@@ -35,6 +35,20 @@ def audit(folder, source):
         require(0 < width and left + width < selector, "Heat legend intrudes into the sensor panel")
     for x in [47, 48]:
         require(peaks(source, x) == (7, 14), "Unexpected site")
+    if fresh:
+        path = folder/"flame.timber"
+        _, entities = world(path)
+        cells = Reading(path).cells
+        for x, y, z, level in [(47, 38, 11, 0), (42, 12, 5, 7)]:
+            sensor, = [e["Components"] for e in entities.values() if e["Template"] == "Wildfire.HeatSensor.Folktails"
+                       and e["Components"]["BlockObject"]["Coordinates"] == {"X": x, "Y": y, "Z": z}]
+            data = sensor["Wildfire.HeatSensor"]
+            box = [cells[i + 50*j + 2500*k] for i in range(x-2, x+3)
+                   for j in range(y-2, y+3) for k in range(z-2, z+3)]
+            require(max((c >> 13 for c in box if c & 15), default=0) == level, "Unexpected local fire")
+            require(data["Scope"] == "Flame" and data["Flame"] == level, "Wrong flame reading")
+            require(data["Threshold"] == 1 and data["OtherThreshold"] == 10, "Lost threshold")
+            require(sensor["Automator"]["State"] == ("On" if level else "Off"), "Wrong fire signal")
     before = Reading(source)
     stages = [("sensors", (fresh, fresh)), ("mixed", (not fresh, fresh)),
               ("copied", (not fresh, not fresh))]
