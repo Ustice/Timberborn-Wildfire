@@ -14,7 +14,7 @@ public sealed class NativeWardenPublicInventoryTests
     public void ShowerOffersHaulersAJobForStoredSoapWithoutAnOperatingHerbalist()
     {
         using var f = new Fixture();
-        var (dish, weight) = f.Shower();
+        var (dish, weight, incoming) = f.Shower();
         Assert.Equal("Wildfire.SoapDish", f.Get(dish, "ComponentName"));
         f.Call(f.District, "Add", dish);
         Assert.Same(dish, Assert.Single(f.Capacity("WildfireSoap")));
@@ -28,9 +28,19 @@ public sealed class NativeWardenPublicInventoryTests
         f.Call(f.Blockable!, "Unblock", blocker);
         f.Call(dish, "GiveExisting", f.Amount(2, "WildfireSoap"));
         Assert.Equal(.5f, weight());
-        f.Call(dish, "ReserveCapacity", f.Amount(2, "WildfireSoap"));
+        Assert.Equal(0, incoming());
+        var delivery = f.Amount(2, "WildfireSoap");
+        f.Call(dish, "ReserveCapacity", delivery);
+        Assert.Equal(2, incoming());
         Assert.False(f.IsTaking(dish, "WildfireSoap"));
         Assert.Empty(f.Capacity("WildfireSoap"));
+
+        f.Call(dish, "UnreserveCapacity", delivery);
+        Assert.Equal(0, incoming());
+        Assert.Equal(.5f, weight());
+        f.Call(dish, "GiveExisting", delivery);
+        Assert.Equal(0, incoming());
+        Assert.False(f.IsTaking(dish, "WildfireSoap"));
     }
 
     [Fact]
@@ -297,7 +307,7 @@ public sealed class NativeWardenPublicInventoryTests
             if (Emptiable is not null) SetBase(Emptiable, "<Enabled>k__BackingField", true);
             return (owner, inventory);
         }
-        internal (object Dish, Func<float?> Weight) Shower()
+        internal (object Dish, Func<float?> Weight, Func<int> Incoming) Shower()
         {
             var initializer = Activator.CreateInstance(Mod("Wildfire.Timberborn.Ash.SoapDishInitializer"), _factory)!;
             var module = Activator.CreateInstance(Mod("Wildfire.Timberborn.Soap.SoapDishModule"), initializer)!;
@@ -335,7 +345,7 @@ public sealed class NativeWardenPublicInventoryTests
                 Assert.Same(fetch, Get(job, "WorkplaceBehavior"));
                 return (float)Get(job, "Weight")!;
             }
-            return (inventory, Weight);
+            return (inventory, Weight, () => (int)Get(owner, "IncomingBars")!);
         }
 
         internal Type[] StationTemplateTypes()

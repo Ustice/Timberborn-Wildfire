@@ -31,6 +31,10 @@ public sealed class SoapDish : BaseComponent, IFinishedStateListener, IEntityDes
     public const int Capacity = 4;
     public Inventory Inventory { get; internal set; } = null!;
 
+    // The native hauler reserves room before pickup and releases it on
+    // cancellation or delivery. Only stock in the dish can pay for a wash.
+    internal int IncomingBars => Inventory.ReservedCapacity(Id);
+
     private readonly ILoc _loc;
     public SoapDish(ILoc loc) => _loc = loc;
 

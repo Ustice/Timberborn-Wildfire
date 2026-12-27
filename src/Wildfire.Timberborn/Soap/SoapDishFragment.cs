@@ -15,6 +15,7 @@ public sealed class SoapDishFragment : IEntityPanelFragment
     private readonly ITooltipRegistrar _tips;
     private readonly ILoc _loc;
     private VisualElement _root = null!;
+    private Label _incoming = null!;
     private Label _washing = null!;
     private SoapDish? _dish;
     private ShowerVisit? _visit;
@@ -31,6 +32,10 @@ public sealed class SoapDishFragment : IEntityPanelFragment
         _root = FirePanel.Section("WildfireSoapDish");
         _root.Add(_supplies.Root);
         _tips.Register(_supplies.Root, () => _loc.T("Wildfire.Soap.Help"));
+        _incoming = FirePanel.Text("WildfireSoapIncoming");
+        _incoming.pickingMode = PickingMode.Position;
+        _tips.Register(_incoming, () => _loc.T("Wildfire.Soap.DeliveryHelp"));
+        _root.Add(_incoming);
         _washing = FirePanel.Text();
         _washing.text = _loc.T("Wildfire.Soap.Washing");
         _root.Add(_washing);
@@ -62,6 +67,9 @@ public sealed class SoapDishFragment : IEntityPanelFragment
         }
         _root.style.display = DisplayStyle.Flex;
         _supplies.Show(inventory);
+        int bars = _dish.IncomingBars;
+        _incoming.text = bars > 0 ? _loc.T("Wildfire.Soap.Incoming", bars) : string.Empty;
+        _incoming.style.display = bars > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         _washing.style.display = _visit!.Soapy ? DisplayStyle.Flex : DisplayStyle.None;
     }
 }
