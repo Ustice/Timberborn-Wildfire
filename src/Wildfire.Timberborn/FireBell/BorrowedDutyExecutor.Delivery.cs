@@ -28,14 +28,12 @@ public sealed partial class BorrowedDutyExecutor
     private FireBellStation? _returningBell;
 
     private bool WalkingHome => OnWaterTrip && Phase == BorrowedDutyPhase.Returning;
-    private bool BeforePickup => Phase is BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit;
 
     // The bell can survey a restored runner before its first worker tick.
     // Once the bucket is full, its source no longer counts against supply.
-    internal BucketPickup? PendingPickup => BeforePickup ? _waterTrip?.Pickup ?? _deliveryOnLoad?.Pickup : null;
+    internal BucketPickup? PendingPickup => _progress.BeforePickup ? _waterTrip?.Pickup ?? _deliveryOnLoad?.Pickup : null;
 
-    private bool ActiveDelivery => OnWaterTrip && !CancellationRequested &&
-        (BeforePickup || Phase is BorrowedDutyPhase.ApproachingFire or BorrowedDutyPhase.AwaitingApplication);
+    private bool ActiveDelivery => OnWaterTrip && !CancellationRequested && BorrowedDutyProgress.IsDeliveryPhase(Phase);
 
     private void SaveDelivery(IObjectSaver state)
     {
@@ -48,7 +46,7 @@ public sealed partial class BorrowedDutyExecutor
         if (_waterTrip is { Bell: { } bell } trip)
             plan = new(bell, trip.FireCell, trip.Approach, trip.Rerouted, PendingPickup) { Bypass = trip.Bypass };
         if (plan is null || !plan.Bell) return;
-        if (BeforePickup)
+        if (_progress.BeforePickup)
         {
             if (plan.Pickup is TankPickup tank && tank.Tank)
             {
@@ -81,7 +79,7 @@ public sealed partial class BorrowedDutyExecutor
         state.GetObsoletable(BellKey, _references.Of<FireBellStation>(), out var bell);
         if (bell is null) return;
         BucketPickup? pickup = null;
-        if (BeforePickup)
+        if (_progress.BeforePickup)
         {
             if (state.Has(TankKey) == state.Has(IntakeKey)) return;
             if (state.Has(TankKey))
@@ -127,7 +125,7 @@ public sealed partial class BorrowedDutyExecutor
         _deliveryOnLoad = null;
         if (plan is null || !NativeExecutionOwned || !ActiveDelivery || !plan.Bell || _donor is null || !_donor ||
             !_returnBehavior.RecoveryReady || _returnBehavior.ReturnDestination is not { } storage || !storage) return false;
-        if (BeforePickup)
+        if (_progress.BeforePickup)
         {
             if (plan.Pickup is not { } pickup || !_equipment.Inventory.IsEmpty || !_equipment.Inventory.Enabled ||
                 (pickup.Point - _origin).sqrMagnitude > FireBellStation.ResponseRange * FireBellStation.ResponseRange) return false;
@@ -142,7 +140,7 @@ public sealed partial class BorrowedDutyExecutor
         if (!donor) return false;
         _waterTrip = plan.Bell.Mobilization.ResumeDelivery(this, donor, plan, storage);
         if (_waterTrip is null) return false;
-        _waterRoutePending = Phase is BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.ApproachingFire;
+        _waterRoutePending = _progress.WalkMode() == FireWalkMode.Outbound;
         if (_waterRoutePending) _movement.Stop();
         return true;
     }

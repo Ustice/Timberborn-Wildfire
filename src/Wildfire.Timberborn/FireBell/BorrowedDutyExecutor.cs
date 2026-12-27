@@ -87,12 +87,7 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
         _carrier = GetComponent<GoodCarrier>(); _reserver = GetComponent<GoodReserver>();
         _equipment = GetComponent<WardenEquipment>(); _mortal = GetComponent<Mortal>();
         _needs = GetComponent<NeedManager>(); _manager = GetComponent<BehaviorManager>();
-        _movement = TimberbornFireWalk.Create(this, _field, () => Phase switch
-        {
-            BorrowedDutyPhase.Outbound or BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.ApproachingFire => FireWalkMode.Outbound,
-            BorrowedDutyPhase.Returning => FireWalkMode.Escape,
-            _ => FireWalkMode.Ignore
-        });
+        _movement = TimberbornFireWalk.Create(this, _field, _progress.WalkMode);
         _navigator = GetComponent<Navigator>();
         _resources.Register((INativeWaterApplicationProducer)this);
     }
@@ -169,7 +164,7 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
 
     private bool Launch(Vector3 destination)
     {
-        if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), destination, Phase == BorrowedDutyPhase.Returning)) return false;
+        if (!_field.SafeRoute(_navigator.CurrentAccessOrPosition(), destination, _progress.WalkMode() == FireWalkMode.Escape)) return false;
         _destination = destination;
         return _movement.Launch(destination);
     }
@@ -230,9 +225,8 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
         {
             (false, false) when savedPhase is BorrowedDutyPhase.Idle or BorrowedDutyPhase.Outbound or
                 BorrowedDutyPhase.AtPoint or BorrowedDutyPhase.Returning => WaterDuty.None,
-            (true, false) when savedPhase is BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit or
-                BorrowedDutyPhase.ApproachingFire or BorrowedDutyPhase.AwaitingApplication or
-                BorrowedDutyPhase.Returning => WaterDuty.Brigade,
+            (true, false) when savedPhase == BorrowedDutyPhase.Returning ||
+                BorrowedDutyProgress.IsDeliveryPhase(savedPhase) => WaterDuty.Brigade,
             (false, true) when savedPhase == BorrowedDutyPhase.Returning => WaterDuty.Recovery,
             _ => throw new InvalidOperationException("Saved borrowed duty does not match its phase.")
         };

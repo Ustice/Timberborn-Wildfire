@@ -1,9 +1,34 @@
 using Wildfire.Timberborn.FireBell;
+using Wildfire.Timberborn.FireSafety;
 
 namespace Wildfire.Timberborn.Tests;
 
 public sealed class BorrowedWaterProgressTests
 {
+    [Fact]
+    public void EmptyReturnKeepsTheDeadlineAndIndependentRecoveryStartsANewOne()
+    {
+        var trip = new BorrowedDutyProgress();
+        trip.BeginWater();
+        Assert.Equal(FireWalkMode.Outbound, trip.WalkMode());
+        trip.ArriveSource(true);
+        Assert.Equal(FireWalkMode.Ignore, trip.WalkMode());
+        trip.Advance(1.75f);
+        trip.RequestCancel();
+        trip.Return();
+        Assert.Equal(FireWalkMode.Escape, trip.WalkMode());
+        Assert.False(trip.TimedOut);
+        trip.Advance(.25f);
+        Assert.True(trip.TimedOut);
+        trip.Finish();
+        Assert.Equal(FireWalkMode.Ignore, trip.WalkMode());
+
+        trip.BeginRecovery();
+        Assert.Equal(FireWalkMode.Escape, trip.WalkMode());
+        Assert.Equal(0, trip.Hours);
+        Assert.False(trip.CancellationRequested);
+    }
+
     [Fact]
     public void OneWaterTripCannotSkipPhysicalArrivalsOrApplyTwice()
     {

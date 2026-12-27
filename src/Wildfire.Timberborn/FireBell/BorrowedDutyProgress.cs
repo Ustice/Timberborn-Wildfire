@@ -1,3 +1,5 @@
+using Wildfire.Timberborn.FireSafety;
+
 namespace Wildfire.Timberborn.FireBell;
 
 public enum BorrowedDutyPhase { Idle, Outbound, AtPoint, Returning, FetchingWater, AwaitingCredit, ApproachingFire, AwaitingApplication }
@@ -8,13 +10,37 @@ public sealed class BorrowedDutyProgress
     public BorrowedDutyPhase Phase { get; private set; }
     public float Hours { get; private set; }
     public bool CancellationRequested { get; private set; }
-    public void Begin() { Phase = BorrowedDutyPhase.Outbound; Hours = 0; CancellationRequested = false; }
+
+    // All legs share one deadline, including a volunteer's empty walk home.
+    internal bool TimedOut => Hours >= 2;
+    internal bool BeforePickup => Phase is BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit;
+    internal static bool IsDeliveryPhase(BorrowedDutyPhase phase) => phase is
+        BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit or
+        BorrowedDutyPhase.ApproachingFire or BorrowedDutyPhase.AwaitingApplication;
+
+    internal FireWalkMode WalkMode() => Phase switch
+    {
+        BorrowedDutyPhase.Outbound or BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.ApproachingFire => FireWalkMode.Outbound,
+        BorrowedDutyPhase.Returning => FireWalkMode.Escape,
+        _ => FireWalkMode.Ignore
+    };
+
+    public void Begin() => Start(BorrowedDutyPhase.Outbound);
+    public void BeginWater() => Start(BorrowedDutyPhase.FetchingWater);
+    internal void BeginRecovery() => Start(BorrowedDutyPhase.Returning);
+
+    private void Start(BorrowedDutyPhase phase)
+    {
+        Phase = phase;
+        Hours = 0;
+        CancellationRequested = false;
+    }
+
     public void Arrive(bool physicallyPresent)
     {
         if (Phase != BorrowedDutyPhase.Outbound || !physicallyPresent) throw new InvalidOperationException("Borrowed duty requires physical arrival.");
         Phase = BorrowedDutyPhase.AtPoint;
     }
-    public void BeginWater() { Begin(); Phase = BorrowedDutyPhase.FetchingWater; }
     public void ArriveSource(bool physicallyPresent) => Transition(BorrowedDutyPhase.FetchingWater, BorrowedDutyPhase.AwaitingCredit, physicallyPresent);
     public void Loaded() => Transition(BorrowedDutyPhase.AwaitingCredit, BorrowedDutyPhase.ApproachingFire);
     public void ArriveFire(bool physicallyPresent) => Transition(BorrowedDutyPhase.ApproachingFire, BorrowedDutyPhase.AwaitingApplication, physicallyPresent);

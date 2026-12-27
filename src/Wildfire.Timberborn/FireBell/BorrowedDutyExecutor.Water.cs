@@ -99,7 +99,7 @@ public sealed partial class BorrowedDutyExecutor
 
     private bool CanContinueWaterDuty() =>
         !_resources.IsIndeterminate && !_mortal.Dead && !_mortal.ShouldDie && !HasDutyConflict &&
-        !_progress.CancellationRequested && _progress.Hours < 2 && _donor is not null && OnDutyAt(_donor) &&
+        !_progress.CancellationRequested && !_progress.TimedOut && _donor is not null && OnDutyAt(_donor) &&
         InDonorDistrict(_donor);
 
     private bool AtWaterPoint(Vector3 point) => _field.AtSafeEndpoint(Transform.position, point);
@@ -111,7 +111,7 @@ public sealed partial class BorrowedDutyExecutor
 
     private BorrowedWaterTrip? ReplaceLostTarget(BorrowedWaterTrip trip)
     {
-        if (BeforePickup) return trip.Redirect(_origin, trip.PickupPoint);
+        if (_progress.BeforePickup) return trip.Redirect(_origin, trip.PickupPoint);
         if (Phase == BorrowedDutyPhase.AwaitingApplication)
             return AimFrom(trip, trip.Approach);
         // The field can advance between filling a bucket and starting the
@@ -147,7 +147,7 @@ public sealed partial class BorrowedDutyExecutor
             trip = next;
             _waterTrip = trip;
         }
-        return BeforePickup ? TickPickup(trip, hours) : TickDelivery(trip, savedBypass, hours);
+        return _progress.BeforePickup ? TickPickup(trip, hours) : TickDelivery(trip, savedBypass, hours);
     }
 
     private bool ResumeWaterDuty()
@@ -217,7 +217,7 @@ public sealed partial class BorrowedDutyExecutor
 
     private ExecutorStatus ArriveAtStop(BorrowedWaterTrip trip, Vector3 expected)
     {
-        bool arrived = BeforePickup && trip.FromTank ? AtTank(trip) : AtWaterPoint(expected);
+        bool arrived = _progress.BeforePickup && trip.FromTank ? AtTank(trip) : AtWaterPoint(expected);
         if (!arrived) return AbortWater("arrival_failed");
         _movement.Stop();
         if (trip.Bypass.HasValue)
@@ -275,7 +275,7 @@ public sealed partial class BorrowedDutyExecutor
     private ExecutorStatus TickWaterReturn(float hours)
     {
         // Native arbitration resumes only after this running executor finishes.
-        if (_needs.AnyNeedIsInCriticalState() || _progress.Hours >= 2 || !_field.ObservationAvailable) return FinishWater();
+        if (_needs.AnyNeedIsInCriticalState() || _progress.TimedOut || !_field.ObservationAvailable) return FinishWater();
         if (_waterRoutePending)
         {
             _waterRoutePending = false;

@@ -39,7 +39,7 @@ public sealed partial class BorrowedDutyExecutor
         bool restoreWalk = _restored;
         _restored = false;
         _progress.Advance(hours);
-        if (_progress.Hours >= 2 || !_field.ObservationAvailable) return FinishPointWalk();
+        if (_progress.TimedOut || !_field.ObservationAvailable) return FinishPointWalk();
         if (Phase != BorrowedDutyPhase.Returning && ShouldReturnFromPoint()) return BeginPointReturn();
 
         if (restoreWalk)

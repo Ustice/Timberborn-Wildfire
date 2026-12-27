@@ -6,12 +6,15 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class BorrowedDutyRecoveryTests
 {
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void NativeCurrentExecutorYieldsEmptyReturnOnlyForCriticalNeed(bool critical)
+    [InlineData(true, .25f, true)]
+    [InlineData(false, .25f, false)]
+    [InlineData(false, 1.99f, false)]
+    [InlineData(false, 2f, true)]
+    public void EmptyReturnYieldsToCriticalNeedsOrTheOriginalDeadline(bool critical, float elapsed, bool finished)
     {
         using var f = new Fixture();
         var executor = WaterExecutor(f, 3);
+        f.Call(executor, "RestoreDuty", 3, elapsed, false, true, false);
         var walk = new TimberbornFireWalkTests.Fixture { Stopped = true, TickStatus = "Running" };
         Set(executor, "_movement", walk.Helper);
         Set(executor, "_field", ObservableField(f));
@@ -24,7 +27,7 @@ public sealed partial class BorrowedDutyRecoveryTests
         Set(f.Roots.Manager, "_runningExecutor", executor);
         // Actual installed manager calls this executor and clears it only after Success/Failure.
         f.Call(f.Roots.Manager, "TickRunningExecutor");
-        if (critical)
+        if (finished)
         {
             Assert.Null(Get(f.Roots.Manager, "_runningExecutor"));
             Assert.Equal("Idle", f.Call(executor, "get_Phase")!.ToString());

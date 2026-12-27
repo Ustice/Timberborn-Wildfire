@@ -51,8 +51,7 @@ public sealed partial class BorrowedDutyExecutor
         _returnInventory = inventory;
         _returnRoute = route;
         _destination = route.End;
-        _progress.Begin();
-        _progress.Return();
+        _progress.BeginRecovery();
         _waterDuty = WaterDuty.Recovery;
         _restored = false;
         _donor = null;
@@ -92,7 +91,7 @@ public sealed partial class BorrowedDutyExecutor
             return FinishReturn();
         }
         _progress.Advance(hours);
-        if (_progress.Hours >= 2 || HasReservations ||
+        if (_progress.TimedOut || HasReservations ||
             !ReturnSearch.IsOpen(_returnInventory) || !_movement.RefreshIfNeeded()) return FinishReturn();
         var status = _movement.Tick(hours);
         if (status == ExecutorStatus.Running) return status;
