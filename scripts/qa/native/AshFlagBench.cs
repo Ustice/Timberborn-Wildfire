@@ -131,6 +131,8 @@ internal static class AshFlagBench
         var map = (Array3D<WorldBlock>)blocks.GetType().GetField("_blocks", Private).GetValue(blocks);
         map.GetRefAt(soil).SetBlockObject(plant, Block.FullFrom(soil));
 
+        var gatherer = new GathererFlag();
+        Set(gatherer, "_allowedGatherables", new HashSet<string> { "FertileAshField", "ContaminatedAshField" });
         var output = new FertileAshOutput();
         var priority = new GatherablePrioritizer();
         var store = Empty<Inventory>();
@@ -141,10 +143,11 @@ internal static class AshFlagBench
         tiles.Add(soil);
         tiles.Add(new Vector3Int(3, 3, 1));
         BindWithLookups(flag, new[] { typeof(AshHarvestExecutor) }, building, At(new(1, 3, 1)), range,
-            priority, store, output, new Inventories());
+            priority, gatherer, store, output, new Inventories());
         var goods = Goods("FertileAsh", "ContaminatedAsh");
         PrepareStorage(store, goods);
         new FertileAshOutputInitializer(new InventoryInitializerFactory(goods)).Initialize(output, store);
+        output.PostInitializeEntity();
         output.OnEnterFinishedState();
 
         int bed = ResponseBoard.Grid.ToIndex(soil.x, soil.y, soil.z);
@@ -152,7 +155,7 @@ internal static class AshFlagBench
         board.Air[bed] = clean.Pack();
         ash.SyncFromTransportFields(1, board.Air);
         var center = new Vector3Int(1, 3, 1);
-        Require(runtime.SurveyAsh(center, range.GetRange(), null) is { Protected: 2, Fertile: 0, Tainted: 0 }, "Expected fertilizer under a living plant");
+        Require(runtime.SurveyAsh(center, range.GetRange(), output.Allowed, null) is { Protected: 2, Fertile: 0, Tainted: 0 }, "Expected fertilizer under a living plant");
         var panel = new AshHarvestFragment(words, resources, runtime, new ResourceMarker(null, null), Tips(words), null);
         var view = panel.InitializeFragment();
         root.Add(view);
@@ -175,7 +178,7 @@ internal static class AshFlagBench
         Require(Refresh() == "Stock 0/20" && panel.StorageTip().Contains("Automatic") && view.Query<Button>().ToList().Single(Visible).text == "Find 1",
             "Loose and protected ash must be separate");
         var otherCenter = new Vector3Int(3, 2, 1);
-        Require(runtime.SurveyAsh(otherCenter, range.GetRange(), null) is { Fertile: 1, Protected: 2 },
+        Require(runtime.SurveyAsh(otherCenter, range.GetRange(), output.Allowed, null) is { Fertile: 1, Protected: 2 },
             "Moving the flag within an identical terrain range changed the count");
         tiles.Remove(new Vector3Int(3, 3, 1));
         Require(Refresh() == "", "A deposit outside the current terrain range remained visible");
@@ -313,15 +316,15 @@ internal static class AshFlagBench
         ash.RecordApplication(loose);
         board.Air[loose] = (clean with { Ash = 1 }).Pack();
         ash.SyncFromTransportFields(7, board.Air);
-        Require(!runtime.IsAshAvailable(loose, 0) && runtime.SurveyAsh(center, range.GetRange(), null) is { Protected: 1, Fertile: 0 },
+        Require(!runtime.IsAshAvailable(loose, 0) && runtime.SurveyAsh(center, range.GetRange(), output.Allowed, null) is { Protected: 1, Fertile: 0 },
             "Worked ash became collectible between plantings");
         board.Air[loose] = clean.Pack();
         ash.SyncFromTransportFields(8, board.Air);
-        Require(runtime.IsAshAvailable(loose, 0) && runtime.SurveyAsh(center, range.GetRange(), null) is { Protected: 1, Fertile: 1 },
+        Require(runtime.IsAshAvailable(loose, 0) && runtime.SurveyAsh(center, range.GetRange(), output.Allowed, null) is { Protected: 1, Fertile: 1 },
             "Fresh fallout on fertilized soil was hidden");
         board.Air[loose] = (clean with { Ash = 1, AshContamination = 4 }).Pack();
         ash.SyncFromTransportFields(9, board.Air);
-        Require(runtime.IsAshAvailable(loose, 4) && runtime.SurveyAsh(center, range.GetRange(), null) is { Protected: 0, Tainted: 1 },
+        Require(runtime.IsAshAvailable(loose, 4) && runtime.SurveyAsh(center, range.GetRange(), output.Allowed, null) is { Protected: 0, Tainted: 1 },
             "Tainted soil could not be cleaned");
         panel.ClearFragment();
         view.RemoveFromHierarchy();
