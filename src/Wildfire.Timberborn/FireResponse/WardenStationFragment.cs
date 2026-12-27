@@ -128,10 +128,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
         _reason.style.display = state.Phase == WardenPhase.Returning && state.Reason != WardenResponseReason.None && !state.UnsafeResourceState
             ? DisplayStyle.Flex : DisplayStyle.None;
         _reason.text = _loc.T(WardenStationPresentation.ReasonKey(state.Reason, "Ready"));
-        _supplies.Show(_station.Inventory);
-        int incoming = _station.Inventory.ReservedCapacity(WardenEquipment.WaterId);
-        _incoming.style.display = incoming > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-        _incoming.text = incoming > 0 ? _loc.T("Wildfire.Warden.Incoming", incoming) : string.Empty;
+        _supplies.ShowWithIncomingWater(_station.Inventory, _incoming, _loc);
         _tank.style.display = equipment?.Loaded == true ? DisplayStyle.Flex : DisplayStyle.None;
         _tank.text = _loc.T(equipment?.Primed == true ? "Wildfire.Warden.TankFoam" : "Wildfire.Warden.TankWater");
         RefreshTarget();

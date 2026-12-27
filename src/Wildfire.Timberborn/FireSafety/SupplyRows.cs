@@ -1,6 +1,8 @@
 using Timberborn.InventorySystem;
 using Timberborn.InventorySystemUI;
+using Timberborn.Localization;
 using UnityEngine.UIElements;
+using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.FireSafety;
 
@@ -25,6 +27,17 @@ internal sealed class SupplyRows
             _inventory = inventory;
         }
         foreach (var row in _rows) row.ShowUpdated();
+    }
+
+    // Native goods rows count stock. Reserved space tracks a separate delivery
+    // from booking through pickup until the worker unloads or cancels.
+    internal void ShowWithIncomingWater(Inventory? inventory, Label delivery, ILoc loc)
+    {
+        if (inventory is null) Clear();
+        else Show(inventory);
+        int incoming = inventory?.ReservedCapacity(WardenEquipment.WaterId) ?? 0;
+        delivery.style.display = incoming > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        delivery.text = incoming > 0 ? loc.T("Wildfire.Warden.Incoming", incoming) : string.Empty;
     }
 
     internal void Clear()

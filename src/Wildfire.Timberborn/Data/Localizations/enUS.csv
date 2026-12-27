@@ -452,6 +452,7 @@ Wildfire.MistTower.Description,Cools the marked ground with water and settles sm
 Wildfire.MistTower.Reserve,District water reserve: {0},
 Wildfire.MistTower.ReserveHelp,Refilling and spraying pause at this level. Only unclaimed water at open public sources counts.,
 Wildfire.MistTower.TankHelp,The operator fetches water when the tank is empty. Each spray uses one water.,
+Wildfire.MistTower.DeliveryHelp,The operator finishes a refill even if you raise the reserve. The tank level changes on delivery.,
 Wildfire.MistTower.Holding,Protecting water reserve,
 Wildfire.MistTower.OffDuty,Operator off duty,
 Wildfire.MistTower.Away,Operator away from tower,

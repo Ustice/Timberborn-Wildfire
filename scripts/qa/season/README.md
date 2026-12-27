@@ -2046,7 +2046,9 @@ and `mist.ts <reload-trial> refill` from that same `reserve` → `reload` chain.
 The protected tower must stay staffed through all 19 readings and keep
 all three water. The other lets the operator spend them. The empty tank
 must show space reserved for four water by the time the operator leaves.
-That reservation must last through pickup and the return trip. Run
+That reservation must last through pickup and the return trip. Check that
+the tower shows the incoming amount alongside the reserve warning during
+the return. After delivery only the reserve warning should remain. Run
 `mist.py compare` with the two trial directories. The comparison checks
 source, package, weather and the first 18 updates on the six tiles.
 It reports peak heat, updates at or above the spray threshold, and the

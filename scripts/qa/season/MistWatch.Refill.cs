@@ -6,6 +6,7 @@ using Timberborn.Carrying;
 using Timberborn.InventorySystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
+using UnityEngine.UIElements;
 using Wildfire.Core;
 using Wildfire.Timberborn.Mist;
 
@@ -15,6 +16,24 @@ public sealed partial class MistWatch
 {
     private bool refill, carrying, hold;
     private int refilled;
+    private bool sawIncoming;
+
+    // The panel refreshes independently of the simulation. Look for the two
+    // notices together during the walk and let the delivery settle before checking again.
+    private void CheckRefillPanel(int stock, int incoming)
+    {
+        var status = TowerStatus;
+        var delivery = status?.parent?.Q<Label>("WildfireMistIncoming");
+        static bool Visible(Label line) => line?.panel != null && line.worldBound.height > 0 &&
+            line.resolvedStyle.display == DisplayStyle.Flex;
+        bool holding = Visible(status) && status.text == loc.T("Wildfire.MistTower.Holding");
+        if (stock == 0 && incoming > 0 && holding && Visible(delivery) &&
+            delivery.text == loc.T("Wildfire.Warden.Incoming", incoming))
+            sawIncoming = true;
+
+        if (refilled > 0 && step == refilled + 4 && (!sawIncoming || !holding || Visible(delivery)))
+            throw new InvalidDataException("Tower must show the booked refill alongside the reserve until delivery");
+    }
 
     private int WaterInTransit()
     {
@@ -104,6 +123,7 @@ public sealed partial class MistWatch
             peak = Math.Max(peak, (int)PackedCell.Heat(cell));
         }
         Debug.Log($"MIST refill={step} water={stock} reserved={incoming} cargo={cargo} staffed={tower.Staffed} state={tower.Cloud.Packed} reserve={tower.Reserve} heat={heat} peak={peak} wet={wet}");
+        if (carrying) CheckRefillPanel(stock, incoming);
         if (hold)
         {
             if (stock != 3 || !tower.Staffed || tower.Cloud.Active)

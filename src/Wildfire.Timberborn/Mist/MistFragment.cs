@@ -24,7 +24,7 @@ public sealed class MistFragment : IEntityPanelFragment
     private BlockedApproach? _obstruction;
     private MistTower? _tower;
     private VisualElement _root = null!;
-    private Label _reserve = null!, _status = null!;
+    private Label _reserve = null!, _incoming = null!, _status = null!;
     private PreciseSlider _slider = null!;
     private float _nextRefresh;
     private float _ashWarningUntil;
@@ -56,15 +56,19 @@ public sealed class MistFragment : IEntityPanelFragment
             _tower.SetReserve((int)Math.Round(value));
             UpdateFragment();
         });
+        _incoming = FirePanel.Text("WildfireMistIncoming");
+        _incoming.pickingMode = PickingMode.Position;
         _status = FirePanel.Text("WildfireMistStatus");
         _status.pickingMode = PickingMode.Position;
         _root.Add(_reserve);
         _root.Add(_slider);
         _root.Add(_supplies.Root);
+        _root.Add(_incoming);
         _root.Add(_status);
         _locator = new(_loc, _field, _camera);
         _root.Add(_locator.Button);
         _tips.Register(_reserve, () => _loc.T("Wildfire.MistTower.ReserveHelp"));
+        _tips.Register(_incoming, () => _loc.T("Wildfire.MistTower.DeliveryHelp"));
         _tips.Register(_status, () => _loc.T(_statusHelp));
         _tips.Register(_supplies.Root, () => _loc.T("Wildfire.MistTower.TankHelp"));
         ClearFragment();
@@ -102,8 +106,7 @@ public sealed class MistFragment : IEntityPanelFragment
         float now = Time.unscaledTime;
         _nextRefresh = now + .25f;
         _root.style.display = DisplayStyle.Flex;
-        if (tower.Finished) _supplies.Show(tower.Tank);
-        else _supplies.Clear();
+        _supplies.ShowWithIncomingWater(tower.Finished ? tower.Tank : null, _incoming, _loc);
         bool blocked = tower.Finished && !tower.Range.CanReachGround;
         tower.Range.UpdateSelection(blocked);
         bool holding = !blocked && tower.Finished && tower.Holding;
