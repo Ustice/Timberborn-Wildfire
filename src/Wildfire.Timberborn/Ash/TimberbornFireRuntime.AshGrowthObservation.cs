@@ -14,7 +14,8 @@ public sealed partial class TimberbornFireRuntime
     private void RefreshAshGrowthField(TimberbornFireSystem system, FireFieldObservation current)
     {
         if (_ashGrowthField is { } previous && ReferenceEquals(system, _fireObservedSystem) &&
-            current.TransportFields is PublishedPlane<uint> && ReferenceEquals(previous.TransportFields, current.TransportFields) &&
+            current.TransportFields is PublishedPlane<uint> or PublishedPages<uint> &&
+            ReferenceEquals(previous.TransportFields, current.TransportFields) &&
             current.Width == previous.Width && current.Height == previous.Height && current.Depth == previous.Depth &&
             current.Cells.Count == previous.Cells.Count)
         {

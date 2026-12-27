@@ -33,10 +33,10 @@ public sealed partial class FireSimStepCoordinator
         if (_changes.Count != 0) return;
         // These receipts name every possible write since the prior rest.
         // Observers can skip ticks, so accumulate pages until the next read.
-        if (_observedCells is StationaryCells && edit.Previous.SharesTransportWith(_observedSequence))
+        if (_observedCells is PublishedPages<ushort> && edit.Previous.SharesTransportWith(_observedSequence))
         {
-            foreach (var delta in edit.Expected) _editedPages.Add(StationaryCells.PageIndex(delta.CellIndex));
-            foreach (var cell in materials) _editedPages.Add(StationaryCells.PageIndex(cell.CellIndex));
+            foreach (var delta in edit.Expected) _editedPages.Add(PublishedPages<ushort>.PageIndex(delta.CellIndex));
+            foreach (var cell in materials) _editedPages.Add(PublishedPages<ushort>.PageIndex(cell.CellIndex));
         }
         var snapshot = edit.Field with { Tick = CurrentTick, MaterialAuthority = _material.BorrowAuthority() };
         _restResult = new(edit.Backend, snapshot, edit.Previous.AfterColdEdit(accepted));

@@ -64,12 +64,15 @@ public sealed partial class FireSimStepCoordinator
     private readonly HashSet<int> _editedPages = new();
     private StationarySequence? _observedSequence;
     private IReadOnlyList<ushort>? _observedCells;
-    private PublishedPlane<uint>? _observedTransport;
+    private IReadOnlyList<uint>? _observedTransport;
+    private bool _observationCurrent;
+    private const int PageThreshold = 65536;
 
     /// <summary>Invalidate before any out-of-band change to buffers or parameters.</summary>
     public void InvalidateSettledField()
     {
         ThrowIfSnapshotInProgress();
+        _observationCurrent = false;
         _materialRead = null;
         _restPlan = _restResult = null;
         _activePlan = _activeResult = null;
@@ -195,40 +198,58 @@ public sealed partial class FireSimStepCoordinator
             transport = Array.Empty<uint>();
             return false;
         }
+        // Scorch, construction and safety may ask separately in one dispatch.
+        // Invalidation ends the publication even if the tick number stays put.
+        if (_observationCurrent)
+        {
+            cells = _observedCells!;
+            transport = _observedTransport!;
+            return true;
+        }
         var field = _settled!;
         bool stationary = _stationary is not null;
         bool sameTransport = _stationary?.SharesTransportWith(_observedSequence) == true;
         var nextCells = sameTransport && ReferenceEquals(_stationary, _observedSequence)
             ? _observedCells!
             : ObserveCells(field.Cells, stationary, sameTransport);
-        var nextTransport = sameTransport || Matches(field.TransportFields, _observedTransport)
-            ? _observedTransport!
-            : new PublishedPlane<uint>((uint[])field.TransportFields.Clone(), stationary);
+        var nextTransport = sameTransport ? _observedTransport! : ObserveAir(field.TransportFields, stationary);
 
         _editedPages.Clear();
         _observedSequence = _stationary;
         cells = _observedCells = nextCells;
         transport = _observedTransport = nextTransport;
+        _observationCurrent = true;
         return true;
+    }
+
+    private IReadOnlyList<uint> ObserveAir(uint[] source, bool stationary)
+    {
+        // A moving plume can change just a few words in a multi-megabyte map.
+        // Compare every page unless the stationary sequence proved equality.
+        if (_observedTransport is PublishedPages<uint> pages) return pages.Update(source, stationary);
+        if (_observedTransport is PublishedPlane<uint> plane && Matches(source, plane)) return plane;
+        return source.Length >= PageThreshold
+            ? new PublishedPages<uint>(source, stationary)
+            : new PublishedPlane<uint>((uint[])source.Clone(), stationary);
     }
 
     private IReadOnlyList<ushort> ObserveCells(ushort[] source, bool stationary, bool sameTransport)
     {
-        if (_observedCells is StationaryCells pages)
+        if (_observedCells is PublishedPages<ushort> pages)
         {
-            if (sameTransport) return pages.Update(source, _editedPages);
+            if (sameTransport) return pages.Update(source, stationary, _editedPages);
             if (pages.Matches(source)) return pages;
         }
         if (_observedCells is PublishedPlane<ushort> plane && Matches(source, plane)) return plane;
         // Keep active scans contiguous. On large, still maps a single tree
         // can change one layer without forcing a fresh copy of every cell.
-        return stationary && source.Length >= 65536
-            ? new StationaryCells(source)
+        return stationary && source.Length >= PageThreshold
+            ? new PublishedPages<ushort>(source, stationary)
             : new PublishedPlane<ushort>((ushort[])source.Clone(), stationary);
     }
 
-    private static bool Matches<T>(T[] source, PublishedPlane<T>? previous) where T : unmanaged =>
-        previous is not null && MemoryMarshal.AsBytes(previous.Span).SequenceEqual(MemoryMarshal.AsBytes(source.AsSpan()));
+    private static bool Matches<T>(T[] source, PublishedPlane<T> previous) where T : unmanaged =>
+        MemoryMarshal.AsBytes(previous.Span).SequenceEqual(MemoryMarshal.AsBytes(source.AsSpan()));
 
     private bool Ready(IFireSimSnapshotBackend backend) =>
         _settled is not null && ReferenceEquals(backend, _settledBackend) && CurrentTick == _settled.Tick &&

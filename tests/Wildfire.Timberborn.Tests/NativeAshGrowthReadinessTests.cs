@@ -68,6 +68,21 @@ public sealed class NativeAshGrowthReadinessTests
         Assert.All(captured.Requests, r => Assert.Equal(WildfireAshQuality.Fertile, r.Quality));
     }
 
+    [Fact]
+    public void GrowthReadsCleanAshAtBothSidesOfAPageBreakAndTheLastCell()
+    {
+        var words = new uint[65537];
+        var ash = WildfireTransportFieldState.Empty with { Ash = 2 };
+        words[4095] = words[4096] = words[^1] = ash.Pack();
+        words[8192] = (ash with { AshContamination = 7 }).Pack();
+        var pages = (PublishedPages<uint>)Activator.CreateInstance(
+            typeof(PublishedPages<uint>), Fixture.Flags, null, [words, false], null)!;
+        Array.Clear(words);
+        var captured = TimberbornAshGrowthObservation.Capture(new(words.Length, 1, 1,
+            new ushort[words.Length], pages));
+        Assert.Equal(new[] { 4095, 4096, words.Length - 1 }, captured.Requests.Select(r => r.CellIndex));
+    }
+
     private static PublishedPlane<uint> Publish(uint[] words) => (PublishedPlane<uint>)Activator.CreateInstance(
         typeof(PublishedPlane<uint>), Fixture.Flags, null, [words.ToArray(), false], null)!;
 

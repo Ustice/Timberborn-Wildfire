@@ -22,18 +22,28 @@ internal sealed class TimberbornAshGrowthObservation
         var requests = new List<TimberbornAshGrowthBonusRequest>();
         // Use the same ash mask as the deposit index, but read the current
         // transport plane directly. A restored index can describe older soil.
-        if (field.TransportFields is PublishedPlane<uint> plane)
+        if (field.TransportFields is PublishedPages<uint> pages)
         {
-            var words = plane.Span;
-            for (int i = WildfireTransportFieldState.FindAsh(words); i >= 0;
-                 i = WildfireTransportFieldState.FindAsh(words, i + 1))
-                Include(i, words[i]);
+            for (int offset = 0; offset < count;)
+            {
+                var page = pages.ReadPage(offset);
+                Scan(page, offset);
+                offset += page.Length;
+            }
         }
+        else if (field.TransportFields is PublishedPlane<uint> plane) Scan(plane.Span, 0);
         else
         {
             for (int i = 0; i < count; i++) Include(i, field.TransportFields[i]);
         }
         return new(grid, requests);
+
+        void Scan(ReadOnlySpan<uint> words, int offset)
+        {
+            for (int i = WildfireTransportFieldState.FindAsh(words); i >= 0;
+                 i = WildfireTransportFieldState.FindAsh(words, i + 1))
+                Include(offset + i, words[i]);
+        }
 
         void Include(int cell, uint packed)
         {

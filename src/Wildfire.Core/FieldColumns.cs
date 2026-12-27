@@ -32,7 +32,8 @@ public sealed class FieldColumns
     public void SampleHeat(FireGrid grid, IReadOnlyList<ushort> cells, int top, Func<int, int, int, bool> buried)
     {
         int end = Begin(grid, cells.Count, top);
-        if (cells is StationaryCells or PublishedPlane<ushort> { FromStationarySnapshot: true }) return;
+        if (cells is PublishedPages<ushort> { FromStationarySnapshot: true } or
+            PublishedPlane<ushort> { FromStationarySnapshot: true }) return;
         var plane = Contiguous(cells);
         int i = 0;
         if (!plane.IsEmpty)
@@ -96,22 +97,31 @@ public sealed class FieldColumns
     {
         if (layer is not (FieldLayer.Smoke or FieldLayer.Contamination)) throw new ArgumentOutOfRangeException(nameof(layer));
         int end = Begin(grid, transport.Count, top);
-        var plane = Contiguous(transport);
-        int i = 0;
-        if (!plane.IsEmpty)
+        if (transport is PublishedPages<uint> pages)
+        {
+            for (int offset = 0; offset < end;)
+            {
+                var page = pages.ReadPage(offset);
+                Scan(page[..Math.Min(page.Length, end - offset)], offset);
+                offset += page.Length;
+            }
+        }
+        else if (Contiguous(transport) is { IsEmpty: false } plane) Scan(plane[..end], 0);
+        else for (int i = 0; i < end; i++) Check(i, transport[i]);
+
+        void Scan(ReadOnlySpan<uint> words, int offset)
         {
             const ulong smoke = WildfireTransportFieldState.SmokeMask * PackedFieldScan.TwoTransportCells;
-            var groups = MemoryMarshal.Cast<uint, ulong>(plane[..end]);
+            var groups = MemoryMarshal.Cast<uint, ulong>(words);
             for (int group = PackedFieldScan.Find(groups, 0, smoke); group < groups.Length;
                  group = PackedFieldScan.Find(groups, group + 1, smoke))
             {
                 int first = 2 * group;
-                Check(first, plane[first]);
-                Check(first + 1, plane[first + 1]);
+                Check(offset + first, words[first]);
+                Check(offset + first + 1, words[first + 1]);
             }
-            i = groups.Length * 2;
+            if (words.Length % 2 != 0) Check(offset + words.Length - 1, words[^1]);
         }
-        for (; i < end; i++) Check(i, transport[i]);
 
         void Check(int index, uint word)
         {
