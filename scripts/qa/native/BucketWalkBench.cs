@@ -380,7 +380,7 @@ internal sealed partial class BucketWalkBench : IDisposable
         return entity;
     }
 
-    private static List<RootBehavior> AdultRoots()
+    internal static List<RootBehavior> AdultRoots()
     {
         var anchors = (string[])typeof(global::Wildfire.Timberborn.Compatibility.TimberbornAdultRecoveryRoots)
             .GetField("Anchors", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);

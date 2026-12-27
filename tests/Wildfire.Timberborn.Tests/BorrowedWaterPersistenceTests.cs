@@ -164,6 +164,38 @@ public sealed partial class BorrowedDutyRecoveryTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RetainedTankBecomesReturnableWhenTheIdleWardenLosesTheJob(bool initialized)
+    {
+        using var f = new Fixture();
+        using var water = new NativeShorelineWaterFixture(NativeManagedTestContext.ProxyContracts);
+        var (courier, inventory, _) = CancelledWaterTrip(f, water, 0, true);
+        f.Call(f.Behavior, "Returned");
+        Set(f.Behavior, "_executor", courier);
+        Set(f.Behavior, "_equipment", Get(courier, "_equipment"));
+        var worker = RuntimeHelpers.GetUninitializedObject(f.Type("Timberborn.WorkSystem", "Worker"));
+        var type = f.Native.LoadMod().GetType("Wildfire.Timberborn.FireResponse.WardenExecutor")!;
+        var warden = Activator.CreateInstance(type, new object?[5])!;
+        Set(warden, "_worker", worker);
+        if (initialized) f.Call(f.Behavior, "PostInitializeEntity");
+        f.Call(f.Behavior, "RetainWardenTank", warden);
+        if (!initialized) f.Call(f.Behavior, "PostInitializeEntity");
+
+        // No Unity scene here. Start after retention, with the job already gone.
+        Assert.False(f.Ready);
+        Assert.Contains(f.Behavior, f.Roots.Order.Cast<object>());
+        int version = f.Roots.Version;
+        // Defer the walk to isolate the change in ownership from pathfinding.
+        f.Call(f.Behavior, "Defer");
+        Assert.True(f.Release(f.Call(f.Behavior, "Decide", new object?[] { null })!));
+        Assert.True(f.Ready);
+        Assert.True((bool)f.Call(f.Behavior, "get_ReturningTank")!);
+        Assert.Equal(version, f.Roots.Version);
+        Assert.Equal(1, water.Stock(inventory));
+    }
+
+    [Theory]
     [InlineData(true, 0, true, true)]
     [InlineData(false, 0, true, true)]
     [InlineData(true, 0, false, false)]

@@ -89,11 +89,13 @@ public sealed partial class WardenExecutor : BaseComponent, IExecutor, IAwakable
 
     public void PostInitializeEntity() => OfferUnusedWater();
 
+    internal bool HasStation => _worker.Employed && _worker.Workplace.GetComponent<WardenStation>();
+
     private void OfferUnusedWater()
     {
-        if (Phase != WardenPhase.Idle || !_equipment.Loaded ||
-            (_worker.Employed && _worker.Workplace.GetComponent<WardenStation>())) return;
-        _returnBehavior.AdoptWardenWater();
+        if (Phase != WardenPhase.Idle || !_equipment.Loaded) return;
+        if (HasStation) _returnBehavior.RetainWardenTank(this);
+        else _returnBehavior.AdoptWardenWater();
     }
 
     public void DeleteEntity()
@@ -138,7 +140,7 @@ public sealed partial class WardenExecutor : BaseComponent, IExecutor, IAwakable
         else if (!BeginRefill(station)) return false;
 
         // If rehired before a return could start, the new trip now owns the unit.
-        if (_equipment.Loaded && _returnBehavior.ReturnAssigned) _returnBehavior.Returned();
+        if (_equipment.Loaded) _returnBehavior.Returned();
         ResponseReason = WardenResponseReason.None;
         Status = "Responding";
         return true;

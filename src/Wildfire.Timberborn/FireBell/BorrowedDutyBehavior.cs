@@ -31,6 +31,7 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     // destination still leaves a bucket or a Warden tank to return.
     private readonly record struct ReturnAssignment(Inventory? Destination, bool WardenTank);
     private ReturnAssignment? _assignment;
+    private WardenExecutor? _standbyWarden;
     internal bool ReturnAssigned => _assignment.HasValue;
     internal bool ReturningTank => _assignment is { WardenTank: true };
     internal bool ReturningBucket => _assignment is { WardenTank: false };
@@ -67,18 +68,29 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     public void PostInitializeEntity()
     {
         _initialized = true;
-        if (ReturnAssigned) InstallReturn();
+        if (ReturnAssigned || _standbyWarden is not null) InstallReturn();
     }
 
-    // A Warden who lost the job can still own one native water unit. The
-    // existing return executor finds storage only after critical needs clear.
-    // Called during post-initialization or an owned Tick, never in Decide.
+    // A full station can leave a tank on an idle employee. Install the root
+    // now, outside Decide. A later dismissal has no further Warden tick.
+    internal void RetainWardenTank(WardenExecutor warden)
+    {
+        if (ReturnAssigned) return;
+        _standbyWarden = warden;
+        if (_initialized) InstallReturn();
+    }
+
     internal void AdoptWardenWater()
     {
+        if (TryAssignTank() && _initialized) InstallReturn();
+    }
+
+    private bool TryAssignTank()
+    {
         if (ReturnAssigned || _executor.Phase != BorrowedDutyPhase.Idle ||
-            !HasReturnWater(_equipment.Inventory)) return;
+            !HasReturnWater(_equipment.Inventory)) return false;
         _assignment = new ReturnAssignment(null, WardenTank: true);
-        if (_initialized) InstallReturn();
+        return true;
     }
 
     private void InstallReturn()
@@ -108,6 +120,11 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
 
     public override Decision Decide(BehaviorAgent agent)
     {
+        if (_standbyWarden is { HasStation: false })
+        {
+            _standbyWarden = null;
+            TryAssignTank();
+        }
         if (!RecoveryReady || !HasReturnWater(_equipment.Inventory) || _clock.PartialDayNumber < _retryAfterDay ||
             _manager.IsRunningExecutor<IExecutor>()) return Decision.ReleaseNow();
         Defer();
@@ -136,6 +153,7 @@ public sealed class BorrowedDutyBehavior : RootBehavior, IPersistentEntity, IAwa
     internal void Defer() => _retryAfterDay = _clock.PartialDayNumber + .1f / 24f;
     internal void Returned()
     {
+        _standbyWarden = null;
         Turnback = null;
         _assignment = null;
     }

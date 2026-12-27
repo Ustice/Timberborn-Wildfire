@@ -86,7 +86,8 @@ internal sealed partial class WardenWalkBench : IDisposable
         var walk = new WalkToPositionExecutor(new PositionDestinationFactory(navigation, null));
         host.transform.position = crossing ? (loaded ? Door : Door + Vector3.back) : Start;
         rig = WalkRig.Dry(host, out speed, owner, new TemplateSpec { TemplateName = "Worker" }, actor, worker, body, mortal, manager, tank, gear, new Inventories(),
-            needs, navigator, walk, new BorrowedDutyBehavior(resources, null, null), Empty<GoodCarrier>(), reserver);
+            needs, navigator, walk, new BorrowedDutyBehavior(resources, references, BucketWalkBench.Clock()),
+            new BorrowedDutyExecutor(field, resources, references, navigation, new FireBellRoster()), Empty<GoodCarrier>(), reserver);
         Set(worker, "<Workplace>k__BackingField", workplace);
         worker.EnableComponent();
         Set(body, "<Alive>k__BackingField", true);
@@ -189,6 +190,7 @@ internal sealed partial class WardenWalkBench : IDisposable
         using var empty = new WardenWalkBench(graph.Connect(floor), false);
         empty.CheckSupplyBookings();
         empty.RecordTrip(directory);
+        using (var idle = new WardenWalkBench(graph.Connect(floor), true)) idle.DismissWithWater();
         using var loaded = new WardenWalkBench(graph.Connect(floor), true);
         loaded.Spray(new Vector3(6.5f, 1, 4.5f));
 
@@ -376,6 +378,29 @@ internal sealed partial class WardenWalkBench : IDisposable
             Commit();
         }
         Debug.Log($"BENCH Warden restored {phase} sprays={actor.SprayNumber}");
+    }
+
+    // A full station can leave a loaded Warden between jobs. No executor
+    // will tick when the player pauses that station after the walk ends.
+    private void DismissWithWater()
+    {
+        var worker = actor.GetComponent<Worker>();
+        Set(station.Workplace, "_assignedWorkers", new List<Worker> { worker });
+        var manager = actor.GetComponent<BehaviorManager>();
+        Set(manager, "_runningExecutor", null);
+        Set(manager, "_rootBehaviors", BucketWalkBench.AdultRoots());
+        var recovery = actor.GetComponent<BorrowedDutyBehavior>();
+        recovery.Awake();
+        recovery.PostInitializeEntity();
+        actor.PostInitializeEntity();
+        recovery.Defer(); // Observe the assignment before any district search.
+        recovery.Decide(null);
+        Require(worker.Employed && !recovery.ReturnAssigned, "Claimed an employed Warden's tank");
+        worker.Unemploy();
+        recovery.Decide(null);
+        Require(!worker.Employed && recovery.RecoveryReady && recovery.ReturningTank &&
+            tank.AmountInStock("Water") == 1, "Dismissed Warden stranded a full tank");
+        Debug.Log("BENCH idle Warden retained water until dismissal");
     }
 
     // Change only the employer after loading. Both posts remain open
