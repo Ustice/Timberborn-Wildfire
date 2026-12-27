@@ -160,12 +160,6 @@ Shader "Wildfire/AshOverlay"
                 return float2(.8 * uv.x + .6 * uv.y, .8 * uv.y - .6 * uv.x);
             }
 
-            float DriftGrain(float2 uv, float2 dx, float2 dy, float2 scale, float2 offset)
-            {
-                return sqrt(saturate(tex2Dgrad(_MaskTex, DriftUV(uv) * scale + offset,
-                    DriftUV(dx) * scale, DriftUV(dy) * scale).r));
-            }
-
             // The picker and the gatherer classify the exact tile. Feather the
             // amount across like deposits without mixing their resource grades.
             float2 DepositAt(int2 tile, int z)
@@ -576,17 +570,19 @@ Shader "Wildfire/AshOverlay"
                 float ash = tex2Dgrad(_AshTex, i.uv, dx, dy).r;
                 // Thin deposits leave scattered flecks. Denser drifts join
                 // across cells without planting a bright spot in each center.
-                float bed = sqrt(saturate(tex2Dgrad(_MaskTex, i.uv, dx, dy).r));
-                float streak = DriftGrain(i.uv, dx, dy, float2(3.5, 10.0), float2(.29, .43));
-                float fleck = DriftGrain(i.uv, dx, dy, float2(14.0, 24.0), float2(.63, .17));
-                float grain = .22 * bed + .44 * streak + .34 * fleck;
+                float bed = tex2Dgrad(_MaskTex, i.uv, dx, dy).r;
+                float2 stretch = float2(3.5, 7.5);
+                float streak = tex2Dgrad(_MaskTex, DriftUV(i.uv) * stretch + float2(.29, .43),
+                    DriftUV(dx) * stretch, DriftUV(dy) * stretch).r;
+                float fleck = tex2Dgrad(_MaskTex, i.uv * 15.0 + float2(.63, .17), dx * 15.0, dy * 15.0).r;
+                float grain = .28 * bed + .42 * streak + .30 * fleck;
                 float depth = CoverageForAsh(deposit.x);
                 float fringe = 1.0 - smoothstep(.02, .31, deposit.z);
-                float threshold = .74 - .42 * depth + .18 * fringe;
+                float threshold = .735 - .42 * depth + .20 * fringe;
                 float coverage = smoothstep(threshold - _CoverageSoftness, threshold + _CoverageSoftness, grain);
-                float dust = .48 * smoothstep(.48, .85, fleck);
+                float dust = .55 * smoothstep(.38, .78, fleck);
                 coverage = max(coverage, dust) * smoothstep(0.0, .12, deposit.z);
-                float opacity = lerp(.42, 1.0, smoothstep(.25, .86, grain));
+                float opacity = lerp(.54, 1.0, smoothstep(.23, .77, grain));
                 float3 mineral = lerp(float3(.49, .45, .42), float3(.92, .90, .83), ash);
                 float3 tainted = lerp(float3(.32, .22, .38), float3(.78, .60, .86), ash);
                 mineral = lerp(mineral, tainted, deposit.y);

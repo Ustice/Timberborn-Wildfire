@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Loose ash now breaks into irregular streaks and flecks across neighboring tiles. Bare ground and different ash grades stay separate.
+
 - Warden Stations now show when an on-duty Warden is away from the post. Check before lighting a planned burn.
 
 - If smoke reaches a waiting gatherer or responder, they can step aside when the road home is still dangerous.
