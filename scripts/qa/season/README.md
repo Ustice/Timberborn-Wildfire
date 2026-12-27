@@ -1441,8 +1441,10 @@ step with the same package and wind.
 For a save during the first release use `paper-flow`, then pass that
 trial ID to `bun scripts/qa/season/warehouse.ts ID flow`. The checkpoint
 is taken outside the dispatch callback. Check the saved wire, gate,
-active signal and water before unpausing, then compare the remaining
-fire steps against the uninterrupted run.
+active signal and water before unpausing. Check each hauler’s cargo and
+stock or capacity reservations against the paused save. A reservation
+doesn’t add another unit to the inventory. Compare the remaining fire
+steps against the uninterrupted run.
 
 ### Following the same warehouse district through recovery
 

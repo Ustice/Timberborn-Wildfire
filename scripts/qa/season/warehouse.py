@@ -12,12 +12,19 @@ from warehouse_bell import building_damage
 
 def persistent_components(world):
     components = {}
+    owners = set()
     for entity in world["Entities"]:
+        require(entity["Id"] not in owners, "Duplicate entity in paused warehouse save")
+        owners.add(entity["Id"])
         for name, value in entity["Components"].items():
             key = (entity["Id"], entity["Template"], name)
             if name.startswith("Wildfire"):
                 components[key] = value
-            if name.startswith("Inventory:"):
+            # The hauler owns the goods. Its reservations describe promises,
+            # so compare them separately even before a pickup.
+            elif name in ("GoodCarrier", "GoodReserver") and value:
+                components[key] = value
+            elif name.startswith("Inventory:"):
                 goods = value.get("Storage", {}).get("Goods", [])
                 if goods:
                     components[key] = sorted((item["Good"], item["Amount"]) for item in goods)
@@ -28,8 +35,11 @@ def check_restart(original, reopened):
     # Include the original packed field, phase, damage, ash and individual health records.
     require(original["Singletons"]["WildfireRuntime"] == reopened["Singletons"]["WildfireRuntime"],
             "Wildfire runtime changed during paused reload")
-    require(persistent_components(original) == persistent_components(reopened),
-            "Wildfire components or native inventory changed during paused reload")
+    before, after = persistent_components(original), persistent_components(reopened)
+    if before == after:
+        return
+    changed = sorted({key[2] for key in before.keys() | after.keys() if before.get(key) != after.get(key)})
+    raise ValueError(f"Changed components during paused reload: {', '.join(changed)}")
 
 
 def check_day(folder, source, day):
