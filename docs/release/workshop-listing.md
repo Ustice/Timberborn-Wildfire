@@ -1,71 +1,71 @@
 # Wildfire Workshop draft
 
-Draft for the Experimental playtest. The ten gallery captions and the video notes are separate from the listing text.
+For the macOS Experimental playtest. The [Workshop helper](../../scripts/workshop-draft.ts) reads the title, Workshop description and change note. Keep the short description, captions and production notes separate.
 
 ## Title
 
-Wildfire
+Wildfire (macOS Experimental)
 
 ## Short description
 
-Plan for fire as you plan for drought. Rally a bucket brigade, equip a Warden or wire a floodgate to a Heat Sensor and let the river fight the fire.
+A pine catches fire above your lumber district. Can a bucket brigade get there in time? Or did you already wire a floodgate to open at the first flame?
 
 ## Workshop description
 
 ```text
-A pine catches fire above the lumber district. The river is full. Can a beaver get there and back before the next tree catches?
+A pine catches fire above your lumber district. The river is full. The bridge is downwind. Can the bucket brigade get across before the smoke does?
 
-Wildfire adds spreading fires, drifting smoke and a whole new reason to care where you put a path. You plan the settlement. Your beavers handle the emergency.
+[b]macOS • Timberborn 1.1.2.9 • Experimental Mode only[/b]
+Check the branch in Steam before subscribing. The stable branch can crash on startup even if its version number matches. This item contains the Mac build. Windows testing is separate.
 
 [b]Before the first spark[/b]
-Dry, dead plants can catch fire on their own. A busy Grill, Bakery or Smelter can throw sparks. Press H and open Fire risk to spot trouble, check coverage and see where volunteers can fill their buckets. Watch the wind. A street can be clear of flames and still be too smoky to cross.
+Press H and open Fire risk. Look for dry, dead plants and busy Grills, Bakeries or Smelters. Check which posts are on watch and where volunteers can fill a bucket. A short path to clean water can buy you a second trip.
 
-[b]How will you fight it?[/b]
+[b]Two ways to fight a fire[/b]
 [list]
-[*][b]Folktails[/b] — Staff a Fire Bell and choose which workplaces can spare volunteers. Give the brigade a short route to clean water or allow tank water as backup. A Misting Tower cools a busy path and brings smoke down as ash. Set a water reserve to keep enough for drinking.
-[*][b]Iron Teeth[/b] — Supply a Warden Station with water. Add foam from the Grease Factory for two sprays per trip. Power a Smoke Fan to clear a crossing and check where the smoke goes. That empty field might be your Warden’s shortcut home.
+[*][b]Folktails[/b] — Staff a Fire Bell and choose which workplaces can spare volunteers. Aim a Misting Tower across a busy path to cool it and settle smoke as ash. Set a reserve to protect your drinking water.
+[*][b]Iron Teeth[/b] — Stock a Warden Station with water. Pack foam to spray it first and save the water for a second shot. Power a Smoke Fan to clear the road. Check the outlet so you don’t blow smoke across the way home.
 [/list]
 
-[b]Put the river to work[/b]
-Connect a Heat Sensor to a floodgate above a grove. When the trees get hot, the river rushes in. How much water can you afford to let go? Add a water depth sensor to protect your reservoir. An Air Quality Sensor can switch on a fan when it detects smoke or airborne contamination.
+[b]Would you open the floodgate?[/b]
+Connect a Heat Sensor to a floodgate above the grove. Choose Exposed heat for an early warning, or set Flame intensity to ≥ 1 to release water when something is actually burning. An Air Quality Sensor can switch on a fan when it detects smoke or airborne contamination.
 
-[b]What grows back?[/b]
-Plan a controlled burn to clear dead fuel. Check the wind and leave a break in the trees. The fire can escape, and beavers caught in the flames can get hurt.
+[b]After the fire[/b]
+Salvage wood, recover surviving goods and check what it will cost to rebuild. Send a Gatherer Flag crew after the pale ash. Mark a field or grove with Fertilize with ash and your farmers and foresters will tend it between harvests.
 
-Salvage wood and send gatherers after the ash. Mark a field or grove once and your farmers and foresters will keep it fertilized with clean ash.
+Violet ash can pollute soil and water. Collect it before the next flood. Iron Teeth can turn it into foam at the Grease Factory. Folktails can combine it with sunflower oil at the Herbalist to make soap for the Shower.
 
-Once the site cools, select a damaged building to check your rebuilding options. You can set surviving goods aside for haulers. Leave room for the pile and keep it away from sparks.
+Want to clear dead trees on your own terms? Choose Plan a burn. Check the wind, leave a gap and get your crew ready. The fire can escape.
 
-Contaminated ash can pollute soil and water. Iron Teeth can make firefighting foam from it. Folktails can combine it with sunflower oil at the Herbalist. Stock the Shower with soap and watch the bubbles rise as a beaver earns Clean fur.
+[b]Playing the test build[/b]
+Move any manual copy of Wildfire out of Mods before enabling the Workshop copy. Start a new settlement or play on a copy of an Experimental save. Keep the original. Fires can destroy buildings and goods, and saves may need the same Wildfire build to reopen.
 
-[b]Experimental playtest[/b]
-Use Timberborn 1.1.2.9 in Experimental Mode. Check the branch in Steam even if the version matches. The stable branch can crash on startup. Both factions have been tested on macOS. The separate Windows x64 test build still needs in-game verification.
+Both factions have been played on macOS. English text. No other mods required. Large settlements can hitch. If something goes wrong, tell me your faction, game and mod versions, and what happened just before it. Keep saves and logs out of public comments.
 
-English text. No other mods required. Start a new settlement or use a copy of an Experimental save. Keep the original. Wildfire saves may need the same mod build to reopen. Dense settlements can pause during updates. We’re still tuning how often fires start and how quickly crews respond.
+[b]How I made Wildfire[/b]
+I developed Wildfire with OpenAI’s Codex. We worked together on the design, and Codex wrote code, ran tests, tracked down bugs and helped write this page. The cover is an AI-generated illustration. The gallery shows actual gameplay in staged settlements.
 ```
 
 ## Change note
 
-Folktails can staff Misting Towers and set aside drinking water. Iron Teeth can power Smoke Fans and use Air Quality Sensors to switch them on. The Fire risk tab shows coverage and potential water pickups. Select a fan or tower to see its own coverage change as walls go up or water rises.
+Mac playtest 0.1.0.283 adds Flame intensity to the Heat Sensor. Switch between heat and flames without losing either threshold. A stocked Misting Tower now tells you when it is waiting for its operator. Tapper’s Shacks leave new ash pickups to Gatherer Flags and keep any ash already in storage.
 
 ## Listing notes
 
-- Suggested search terms include gameplay, water management, automation, fire, Folktails and Iron Teeth. Select only matching tags offered by the Workshop editor.
-- Use the [existing cover illustration](../../release/workshop/wildfire-workshop-thumbnail.jpg) for the thumbnail. Its [provenance](../../release/workshop/thumbnail-provenance.md) describes the generated artwork. Keep it separate from the gameplay gallery.
-- The [gallery](asset-sources.md#workshop-gallery) shows staged gameplay from several Mac builds. It illustrates how to respond to a fire. It does not establish how often fires start.
-- The private 30-second intro cuts between staged gameplay and gallery stills. The final wash uses the same .143 visit as the tenth screenshot. It uses an original score and Wildfire sound effects. No video has been uploaded.
-- The private install test used the tags Mod, New content, Buildings and Goods. Confirm compatible game versions before adding compatibility tags. Update the playtest paragraph and change note before a public release.
-- Repeat the [Mac .141 housing check](../qa/owned-paid-rebuild.md#december-20--rehousing-a-family-after-a-grove-fire) on the release candidate. Confirm the full cost and bed count before ordering replacement.
+- The [Timberborn Workshop](https://steamcommunity.com/workshop/browse/?appid=1062090) offers **Mod**, **New content**, **Buildings** and **Goods**. Use those four tags. Check the intended game branch before adding a compatibility tag. Keep this item separate from the contest entry.
+- Use the [approved cover](../../release/workshop/wildfire-workshop-thumbnail.jpg) and [gallery order](asset-sources.md#workshop-gallery). Recheck the smoke and ash shots against the candidate build. The current selections show earlier stages of development.
+- The 44-second *New Leaves* review cut combines Blender animation and staged gameplay. Confirm the demo instruments can be used publicly or replace them. Recheck the video credit and description against the final edit. Steam accepts a [YouTube preview ID](https://partner.steamgames.com/doc/api/ISteamUGC#AddItemPreviewVideo) separately from the cover. No video has been uploaded.
+- Confirm [artwork attribution](asset-sources.md#sprite-sources), repeat the [housing check](../qa/owned-paid-rebuild.md#december-20--rehousing-a-family-after-a-grove-fire) on the candidate and follow the [Workshop release steps](workshop.md#review-and-publication). Refresh platform, build and change notes whenever the package changes.
 
 ## Gallery order and captions
 
-1. **Warden at work** An Iron Teeth Warden cools a pine with water carried from the station.
-2. **Across the treetops** Smoke rolls over the workshop district as the grove burns. A path can be clear of flames and still be too smoky for a responder.
-3. **Who can leave work?** The Fire Bell calls volunteers from participating workplaces. Decide which workshops can spare a pair of paws when the bell rings.
-4. **Every trip counts** A Folktails volunteer throws a bucket of water. A short path to a clean shoreline can buy time for a second trip.
-5. **Cool the crossing** A Folktails Misting Tower sprays over a farm path. Smoke settles as ash, so watch where contaminated smoke lands.
-6. **Make your own wind** A Large Power Wheel drives an Iron Teeth Smoke Fan. Aim it away from the routes beavers use to get home.
-7. **Where’s the fire?** The flames show where the grove is burning. The red shading shows how far the heat has spread.
-8. **Can the crew get through?** Switch to Smoke to see the same grove. Even a path clear of flames can be too smoky to cross.
-9. **After the fire** Gatherers can collect the pale ash. The dark scorch marks stay behind.
-10. **From ash to soap** Contaminated ash and sunflower oil go into the Herbalist’s soap. The bubbles mean this beaver is getting Clean fur.
+1. **Warden at work** A Warden carries water from the station to a burning pine.
+2. **Across the treetops** Smoke from the grove rolls toward the workshops. Which way can the crew get through?
+3. **Who can leave work?** Choose which workplaces can spare a pair of paws when the Fire Bell rings.
+4. **Every trip counts** A Folktails volunteer throws a bucket of water. The closer the shoreline, the sooner the next bucket can arrive.
+5. **Cool the crossing** A Misting Tower sprays over a farm path. Watch where the ash lands if the smoke is contaminated.
+6. **Make your own wind** A Large Power Wheel drives an Iron Teeth Smoke Fan. Check the path beyond the outlet.
+7. **Where’s the fire?** Flames mark burning trees. The heat view shows which nearby tiles are hot too.
+8. **Can the crew get through?** The same grove in Smoke view. A clear stretch of road can still be too smoky to cross.
+9. **After the fire** Gatherers can collect the pale ash. Once the ground cools, the dark stains fade over the next few days.
+10. **From ash to soap** The Herbalist turns contaminated ash and sunflower oil into soap. The bubbles mean this beaver is getting Clean fur.
