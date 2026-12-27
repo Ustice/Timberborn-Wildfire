@@ -1,6 +1,6 @@
 from unittest import TestCase
 
-from runoff import AREA, POOLS, Clock, check_clock, water
+from runoff import AREA, CELLS, POOLS, Clock, check_ash, check_clock, water
 
 
 class RunoffTest(TestCase):
@@ -22,6 +22,24 @@ class RunoffTest(TestCase):
             self.measure(separate=.24)
         with self.assertRaisesRegex(ValueError, "underground"):
             self.measure(below=.02)
+
+    def test_last_deposit_must_be_unique_and_loose(self):
+        last = CELLS[2]
+        air = [0] * (last + 1)
+        air[last] = (3 << 9) | (7 << 12)
+        row = f"ASH\t{last}\t3\t3\t0\t552\t554\t2\t216\t216"
+        self.assertEqual(check_ash(row, air, 3), [(last, 3, 3, 0, 552, 554, 2, 216, 216)])
+        with self.assertRaisesRegex(ValueError, "ledger"):
+            check_ash(row + "\n" + row, air, 3)
+        with self.assertRaisesRegex(ValueError, "ledger"):
+            check_ash(row.replace("\t0\t", "\t7\t"), air, 3)
+
+    def test_no_residual_ash_outside_the_pools(self):
+        # Other transport fields can remain after the final debit.
+        check_ash("", [1, 1 << 15], 6)
+        for extra in (1 << 9, 7 << 12):
+            with self.subTest(word=extra), self.assertRaisesRegex(ValueError, "packed ash"):
+                check_ash("", [extra], 6)
 
     def test_saved_remainder_places_first_completion_on_second_update(self):
         start = Clock(553, 2_000_000, 165939)

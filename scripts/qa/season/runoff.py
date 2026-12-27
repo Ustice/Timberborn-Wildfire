@@ -11,8 +11,9 @@ from player_receipt import check_build
 AREA = 128 * 128
 POOLS = (67 + 59 * 128, 67 + 60 * 128, 68 + 61 * 128)
 CELLS = tuple(i + AREA * 14 for i in POOLS)
-DOSES = (2, 1, 3)
-GRADES = (5, 0, 7)
+# Cell, units and contamination in washout order.
+DEPOSITS = ((CELLS[0], 2, 5), (CELLS[1], 1, 0), (CELLS[2], 3, 7))
+REMOVED = (2, 3, 6)
 
 
 class Clock(NamedTuple):
@@ -59,6 +60,26 @@ def water(state, count):
     return upper
 
 
+def check_ash(snapshot, air, count):
+    # These are the only deposits in this settlement. A debit must remove
+    # both the ledger entry and the packed ash, including its contamination.
+    remaining = DEPOSITS[REMOVED.index(count) + 1:] if count else ()
+    ledger = sorted(tuple(map(int, line.split("\t")[1:]))
+                    for line in snapshot.splitlines() if line.startswith("ASH\t"))
+    expected = [(cell, 3 if grade else 1, units, 0) for cell, units, grade in remaining]
+    require([row[:4] for row in ledger] == expected, "Wrong loose ash ledger")
+    packed = {i: word >> 9 & 63 for i, word in enumerate(air) if word & (63 << 9)}
+    require(packed == {cell: units + 8 * grade for cell, units, grade in remaining}, "Wrong packed ash")
+    return ledger
+
+
+class Stage(NamedTuple):
+    clock: Clock
+    cursor: dict | None
+    levels: list[float]
+    ash: list[tuple[int, ...]]
+
+
 def inspect(path, count):
     state = singletons(path)
     reading = Reading(path, 128)
@@ -67,17 +88,11 @@ def inspect(path, count):
     if not count:
         require(not cursor, "Expected clean start")
     else:
-        require(cursor["LastCell"] == CELLS[(2, 3, 6).index(count)], "Wrong washout cursor")
-    remaining = {i: (n, g) for i, n, g, cutoff in zip(CELLS, DOSES, GRADES, (2, 3, 6)) if count and cutoff > count}
-    entries = {int(r[1]): (int(r[2]), int(r[3])) for r in (s.split("\t") for s in
-               state["WildfireRuntime"]["Snapshot"].splitlines()) if r[0] == "ASH"}
-    require(entries == {i: (3 if g else 1, n) for i, (n, g) in remaining.items()}, "Wrong ash ledger")
-    for i in CELLS:
-        n, g = remaining.get(i, (0, 0))
-        require(reading.air[i] >> 9 & 63 == n + 8 * g, "Wrong packed ash")
+        require(cursor["LastCell"] == CELLS[REMOVED.index(count)], "Wrong washout cursor")
+    ash = check_ash(state["WildfireRuntime"]["Snapshot"], reading.air, count)
     levels = water(state, count)
     print(path.name, reading.tick, cursor, levels)
-    return Clock(reading.tick, reading.phase, reading.time), cursor, levels
+    return Stage(Clock(reading.tick, reading.phase, reading.time), cursor, levels, ash)
 
 
 def audit(folder, source, *, recorded=True):
@@ -104,11 +119,11 @@ def audit(folder, source, *, recorded=True):
     if resume:
         stages.insert(0, first)
     stages.append(inspect(folder / "settled.timber", 6))
-    clocks = [clock for clock, _, _ in stages]
-    check_clock(first[0], clocks, player_steps(folder) if recorded else None)
+    clocks = [stage.clock for stage in stages]
+    check_clock(first.clock, clocks, player_steps(folder) if recorded else None)
     ticks = [clock.tick for clock in clocks]
     require([t - ticks[0] for t in ticks] == [0, 1, 2, 7], "Interrupted washout sequence")
-    require([cursor["LastDoseTick"] for _, cursor, _ in stages] == [ticks[0], ticks[0], ticks[2], ticks[2]],
+    require([stage.cursor["LastDoseTick"] for stage in stages] == [ticks[0], ticks[0], ticks[2], ticks[2]],
             "Warning clock must only advance on contaminated doses")
     warnings = re.findall(r"^wildfire_timberborn_ash_runoff_warning cell_index=(\d+)", log, re.M)
     require(warnings == ([] if resume else [str(CELLS[0])]), "Missing or repeated runoff warning")
@@ -131,8 +146,9 @@ if __name__ == "__main__":
         require(package == other, "Player packages differ")
         require((first / "steam-build.json").read_bytes() == (second / "steam-build.json").read_bytes(),
                 "Game builds differ")
-        for (clock, cursor, water_a), (other_clock, other_cursor, water_b) in zip(stages, resumed):
-            require((clock, cursor) == (other_clock, other_cursor), "Changed washout timing or order")
-            require(all(abs(a - b) < 1e-5 for a, b in zip(water_a, water_b)), "Changed pollution after reload")
+        for before, after in zip(stages, resumed):
+            require(before.clock == after.clock and before.cursor == after.cursor, "Changed washout timing or order")
+            require(before.ash == after.ash, "Changed ash history after reload")
+            require(all(abs(a - b) < 1e-5 for a, b in zip(before.levels, after.levels)), "Changed pollution after reload")
     else:
         audit(*map(Path, sys.argv[1:]))
