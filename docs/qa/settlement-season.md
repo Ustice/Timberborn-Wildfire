@@ -10,6 +10,7 @@ Keep the package, starting save, speed and capture settings matched except for t
 | --- | --- | --- |
 | Did the ignition rule change? | [Dry day and restart](../../scripts/qa/season/README.md#follow-one-drought-ignition) | Compare the eligible sources, roll and first burning cell. Reloading a burning tree must not roll again. |
 | Does a Warden prevent spread? | [Waterfalls](../../scripts/qa/season/README.md#how-much-forest-did-the-warden-save) | Compare the same ignition with and without a staffed station. Count living trees and remaining fuel at dawn. |
+| What can a firebreak stop? | [Lakes](../../scripts/qa/season/README.md#compare-a-break-in-the-lakes-grove) and [raised terrain](../../scripts/qa/season/README.md#compare-clearing-and-raised-terrain) | Check linked fuel in the review, then measure spread. Compare smoke and fire separately. |
 | Can a second fire interrupt a return? | [Two fires](../../scripts/qa/season/README.md#two-fires-in-one-workday) | Follow the worker, remaining charge and new target. Distinguish a reused charge from a refill. |
 | Can Folktails clear a working street? | [Misting Tower](../../scripts/qa/season/README.md#folktails-misting-tower) | Compare smoke at worker height across repeated sprays, water exhaustion, interrupted staffing and reload. Account for the water used. |
 | Where does Iron Teeth smoke go? | [Smoke Fan](../../scripts/qa/season/README.md#iron-teeth-smoke-fan) | Compare inlet, outlet and neighboring paths under crosswind. Interrupt shaft power and reload. Check for hazards downstream. |

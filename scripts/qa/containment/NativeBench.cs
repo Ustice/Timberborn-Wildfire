@@ -11,7 +11,7 @@ namespace Wildfire.Research;
 // Each study supplies the recorded wind and its own explicit interventions.
 public static class NativeBench
 {
-    private sealed class Wind(FireSimWind value) : ITimberbornWindProvider
+    internal sealed class Wind(FireSimWind value) : ITimberbornWindProvider
     {
         public FireSimWind CurrentWind => value;
     }
@@ -28,6 +28,8 @@ public static class NativeBench
             using var output = new StreamWriter(new FileStream(FileAt("results.csv"), FileMode.CreateNew));
             if (File.Exists(FileAt("airflow-seeds")))
                 Airflow.Compare(path, shader, output);
+            else if (File.Exists(FileAt("ridge-seeds")))
+                Ridge.Compare(path, shader, output);
             else if (File.Exists(FileAt("firebreak-seeds")))
                 Firebreak.Compare(path, shader, output);
             else

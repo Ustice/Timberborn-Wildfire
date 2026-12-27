@@ -648,6 +648,14 @@ On the idle QA Mac this uses the extracted player assemblies and compute bundle.
 
 Each branch gets the same 32 extra seeds and the original seed separately. Run 60 steps with the wind and starting tick of each opening in turn. Count spread on the first flame in another map column. No workers, regrowth or weather changes run in the editor. Never distribute the sources, working directory or logs.
 
+### Compare clearing and raised terrain
+
+Run `python3 -B scripts/qa/season/ridge.py /path/to/Wildfire` on the idle QA Mac with the extracted package. This uses the editor and needs no private save. It projects a dry stand of three-cell pines, checks the burn review and lights the same base cell in each layout. The strip spans the grid. Width counts cleared columns and height counts added terrain layers. Each layout gets the same 16 seeds and four steady winds for 120 steps.
+
+Count a crossing at the first flame beyond the strip (x ≥ 7 for the intact control). Measure fuel loss on the same 28 pines at x ≥ 8. The smoke column counts trials with smoke at any height at x = 8 before a crossing, including trials without one. Check how many fires were still active at the cutoff.
+
+On Mac .280 at 100% wind, all 16 fires crossed in the intact stand. None crossed a one-tile clearing. Raising that strip one level allowed all 16 fires across. With three levels of raised ground, smoke reached the far side in all 16 runs and flame never crossed during the observation window. Two of those fires were still burning at the cutoff. In calm air, even two cleared columns let fire across. These results describe this geometry and time window. Use the Lakes comparison for a real settlement with an isolated spark.
+
 ### Compare water timing across random seeds
 
 On an idle Mac with licensed Unity, use an extracted player package and completed private trials. The script runs the package DLLs and compute bundle in the editor without installing the mod or starting Timberborn.
