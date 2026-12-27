@@ -69,4 +69,59 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.Equal(5, toxic.Peak);
         Assert.Equal(3, toxic.Readings.Single().Smoke);
     }
+
+    private sealed class MovingSmoke(FireSimSnapshot source) : Backend(source), IFireSimFieldDeltaBackend
+    {
+        private readonly uint[] _air = source.TransportFields;
+        public bool ReportsTransport => true;
+        public bool ReportsInputs => false;
+        public int Index;
+
+        public CellDelta[] ReadDeltas(uint tick, ref FireSimFieldPatch patch)
+        {
+            uint next = (WildfireTransportFieldState.Empty with { Smoke = 3 }).Pack();
+            patch.Apply(Index, 0, next << 16, 0, 0);
+            _air[Index] = next;
+            return [];
+        }
+    }
+
+    [Fact]
+    public void AOneStepPatchCannotHideSkippedSmokeOrAnIndependentReadAtTheSameTick()
+    {
+        var source = LargeQuietField();
+        source.TransportFields[0] = (WildfireTransportFieldState.Empty with { Smoke = 1 }).Pack();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new MovingSmoke(source);
+        void Move(int index)
+        {
+            backend.Index = index;
+            step.PlanSettledField(backend, s => s.Tick);
+            step.Tick(backend);
+            step.StageSettledField(backend, 5);
+        }
+        IReadOnlyList<uint> Observe()
+        {
+            Assert.True(step.TryObserveSettledField(backend, out _, out var air));
+            Assert.Equal(source.TransportFields, air);
+            return air;
+        }
+
+        step.StageSettledField(backend, 5);
+        var clear = Observe();
+        Move(4095);
+        var first = Observe();
+        Assert.Same(first, Observe());
+        Move(4096);
+        Move(source.Grid.CellCount - 1);
+        var third = Observe();
+        Assert.Equal(1, backend.Captures);
+        Move(8192);
+        source.TransportFields[4095] = 0;
+        step.StageSettledField(backend, 5);
+        var fresh = Observe();
+        Assert.Equal(2, backend.Captures);
+        Assert.Equal(0u, clear[4095] | first[4096] | third[8192] | fresh[4095]);
+        Assert.NotEqual(0u, third[4095]);
+    }
 }

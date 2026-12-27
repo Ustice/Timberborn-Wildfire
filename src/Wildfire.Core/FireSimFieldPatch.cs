@@ -16,11 +16,14 @@ public interface IFireSimFieldDeltaBackend : IFireSimSnapshotBackend
 public ref struct FireSimFieldPatch
 {
     private readonly FireSimSnapshot? _before;
+    private readonly HashSet<int>? _airPages;
     private FireSimMaterialHandoffReceipt? _pending;
 
-    internal FireSimFieldPatch(FireSimSnapshot before, FireSimMaterialHandoffReceipt? pending)
+    internal FireSimFieldPatch(FireSimSnapshot before, FireSimMaterialHandoffReceipt? pending,
+        HashSet<int>? airPages)
     {
         _before = before;
+        _airPages = airPages;
         _pending = pending;
     }
 
@@ -48,6 +51,8 @@ public ref struct FireSimFieldPatch
             (field.Cells[index] | (field.TransportFields[index] << 16)) != oldWord)
             throw new InvalidOperationException("Changed field does not match the previous simulation step.");
         field.Cells[index] = (ushort)(newWord & 0xffffu);
+        if ((oldWord >> 16) == (newWord >> 16)) return;
         field.TransportFields[index] = newWord >> 16;
+        _airPages?.Add(PublishedPages<uint>.PageIndex(index));
     }
 }
