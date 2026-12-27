@@ -7,7 +7,7 @@ from pathlib import Path
 from statistics import median
 
 from recording import check_steam_pair
-from compare import audit, local_schedule, require, speed_groups
+from compare import audit_trial, local_schedule, require, speed_groups
 from frame_windows import read as read_frames, summary
 from population import paired_population
 
@@ -22,7 +22,7 @@ def plan(tick, spread):
 
 
 def windows(trace, delays, spread):
-    # audit() checks the clock and frame sequence independently. Keep all
+    # audit_trial() checks the clock and frame sequence independently. Keep all
     # frames until the next tick so a postponed stall still counts.
     header, *frames = trace.splitlines()
     frequency = int(header.split()[1])
@@ -86,12 +86,12 @@ def report(folder, spread):
     require(re.fullmatch("[0-9a-f]{64}", source) and (folder / "speed-sweep").read_text() == "96",
             "Expected local speed sweep")
     require((folder / "tick-budget").read_text() == ("spread" if spread else "1"), "Wrong budget mode")
-    (display, version), rows = audit(folder, "control", 288, local_source=source, sweep=True, budget=True)
-    groups = speed_groups(rows)
+    trial = audit_trial(folder, "control", 288, local_source=source, sweep=True, budget=True)
+    groups = speed_groups(trial.rows)
     results = measure((folder / "native.tsv").read_text(), (folder / "budget.tsv").read_text(), spread)
     if (folder / "unity.tsv").exists():
         add_frame_timing(results, read_frames(folder, 288), spread)
-    return dict(display=display, version=version, collections=sum(g["gc"] for g in groups), results=results)
+    return dict(**trial.conditions, collections=sum(g["gc"] for g in groups), results=results)
 
 
 if __name__ == "__main__":
@@ -103,7 +103,7 @@ if __name__ == "__main__":
             "Mixed Unity frame recordings")
     check_steam_pair(args.single, args.spread, roles=("control", "control"))
     single, spread = report(args.single, False), report(args.spread, True)
-    require(all(single[key] == spread[key] for key in ("display", "version")) and
+    require(all(single[key] == spread[key] for key in ("display", "version", "graphics")) and
             (args.single / "local-source").read_text() == (args.spread / "local-source").read_text() and
             local_schedule(args.single) == local_schedule(args.spread), "Different calibration conditions")
     population = paired_population(args.single, args.spread)

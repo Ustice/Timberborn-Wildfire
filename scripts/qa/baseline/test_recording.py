@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from compare import audit
+from compare import audit_trial, paired_conditions
 from recording import check_session, check_steam_pair, check_timing_events, verify_control
 
 
@@ -30,19 +30,49 @@ class RecordingTests(unittest.TestCase):
                     "Opening file: /test/ExperimentalSaves/trial/trial.timber\n"
                     "BASELINE start 1920x1080 vsync=1\nBASELINE complete ticks=1 frames=2\n")
 
-    def read(self, log=None, **changes):
+    def trial(self, log=None, **changes):
         (self.folder / "steam-build.json").write_text(json.dumps({**self.receipt, **changes}))
         (self.folder / "game.log").write_text(log or self.log)
         with patch("recording.check_archive"):  # No native installation in this fixture.
-            return audit(self.folder, "control", 1, local_source=(self.folder / "local-source").read_text(), sweep=True)
+            return audit_trial(self.folder, "control", 1, local_source=(self.folder / "local-source").read_text(), sweep=True)
+
+    graphics = ("Initializing Metal device caps: Apple M2 Pro\n"
+                "Display resolution: 1920 x 1080\nFull screen: True\n"
+                "Resolution scale: 1\nVSync count: 1\nFrame rate limit: \n")
+
+    def test_same_screen_and_vsync_can_hide_different_rendering_loads(self):
+        control = self.trial(self.graphics + self.log)
+        same = self.trial(self.graphics + self.log + "Resolution scale: 0.75\n")
+        result = paired_conditions(control, same, 1)
+        self.assertEqual(result["display"], "1920x1080 vsync=1")
+        self.assertEqual(result["graphics"]["scale"], "1")
+        self.assertEqual(result["graphics"]["frameLimit"], "")
+        for old, new in (("scale: 1", "scale: 0.75"), ("True", "False"), ("limit: ", "limit: 30"),
+                         ("M2 Pro", "M1"), ("1920 x 1080", "2880 x 1800"), ("count: 1", "count: 0")):
+            changed = self.trial(self.graphics.replace(old, new) + self.log)
+            with self.subTest(setting=old), self.assertRaisesRegex(ValueError, "Different graphics"):
+                paired_conditions(control, changed, 1)
+        with self.assertRaisesRegex(ValueError, "Different graphics"):
+            paired_conditions(control, self.trial(), 1)
+
+    def test_native_settings_must_be_complete_and_stable_during_capture(self):
+        with self.assertRaisesRegex(ValueError, "Incomplete graphics"):
+            self.trial(self.graphics.replace("Resolution scale: 1\n", "") + self.log)
+        with self.assertRaisesRegex(ValueError, "Missing Resolution scale"):
+            self.trial(self.graphics.replace("scale: 1", "scale: ") + self.log)
+        log = self.graphics + self.log
+        self.trial("Resolution scale: 0.5\n" + log)
+        self.trial(log.replace("BASELINE complete", self.graphics + "BASELINE complete"))
+        with self.assertRaisesRegex(ValueError, "changed during"):
+            self.trial(log.replace("BASELINE complete", "Resolution scale: 0.5\nBASELINE complete"))
 
     def test_pinned_recorder_must_match_the_launch_and_actual_save(self):
-        self.assertEqual(self.read()[1][-1].last, 1)
+        self.assertEqual(self.trial().rows[-1].last, 1)
         for change in (dict(branch="public"), dict(recorder="0.1.0.1"), dict(version="1.1.2.8"),
                        dict(managedSha256="incomplete"), dict(managedCount=True),
                        dict(log=self.log.replace("trial.timber", "other.timber"))):
             with self.subTest(change=change), self.assertRaises(ValueError):
-                self.read(**change)
+                self.trial(**change)
 
     def test_wildfire_must_match_its_mod_and_compatibility_results(self):
         log = self.log.replace("Frame Recorder", "Wildfire") + "wildfire_timberborn_compatibility_probe_result probe=test\n"
@@ -76,7 +106,7 @@ class RecordingTests(unittest.TestCase):
         for log in (self.log.replace("frames=2", "frames=20"), self.log + "BASELINE complete ticks=1 frames=2\n",
                     self.log + "BASELINE start 1920x1080 vsync=1\n"):
             with self.subTest(log=log), self.assertRaises(ValueError):
-                self.read(log)
+                self.trial(log)
 
     def test_audit_events_invalidate_timings_even_if_marker_files_were_lost(self):
         for event in ("settled_observation", "settled_plan", "population", "field_rest", "field_material",
@@ -92,12 +122,12 @@ class RecordingTests(unittest.TestCase):
                 check_timing_events(log, sweep=True)
         (self.folder / "local-trace").touch()
         with self.assertRaisesRegex(ValueError, "profiling"):
-            self.read()
+            self.trial()
 
     def test_speed_marker_must_match_the_segment_length(self):
         (self.folder / "speed-sweep").write_text("32")
         with self.assertRaises(ValueError):
-            self.read()
+            self.trial()
 
 
 class ArchiveTests(unittest.TestCase):

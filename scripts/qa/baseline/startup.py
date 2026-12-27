@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from recording import check_steam_pair
-from compare import audit, require, summarize
+from compare import audit_trial, require, summarize
 
 
 def opening(rows, log, prime):
@@ -27,8 +27,8 @@ def opening(rows, log, prime):
     plan = first("wildfire_owned_runtime_profile")
     require(plan["layout_change"] == ("None" if prime else "FirstRead") and
             plan["layout_reused"] == str(prime), "Wrong initial layout path")
-    require(plan["stationary_reconciled"] == plan["scanned_reconciled"] == "False",
-            "Skipped opening material reconciliation")
+    require(plan.get("stationary_reconciled") == plan.get("scanned_reconciled") == "False",
+            "Opening material reconciliation missing or skipped")
     step = first("wildfire_timberborn_step_profile")
     follow = first("wildfire_timberborn_followup_profile")
     return dict(loadMs=int(load[0]),
@@ -43,12 +43,12 @@ def compare(cold, prime):
     trials = {}
     for folder, name in ((cold, "cold"), (prime, "prime")):
         require((folder / "startup").read_text() == name, "Unexpected trial mode")
-        settings, rows = audit(folder, "wildfire", end=30)
+        trial = audit_trial(folder, "wildfire", end=30)
         if name == "cold":
-            original = settings
+            original = trial.conditions
         else:
-            require(original == settings, "Mismatched build or display")
-        trials[name] = opening(rows, (folder / "game.log").read_text(), name == "prime")
+            require(original == trial.conditions, "Mismatched build, display or graphics settings")
+        trials[name] = opening(trial.rows, trial.log, name == "prime")
     return trials
 
 

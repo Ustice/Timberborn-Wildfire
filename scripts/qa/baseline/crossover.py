@@ -99,9 +99,8 @@ def report(folder, ticks, warmup, resume=False):
     require(re.fullmatch("[0-9a-f]{64}", source), "Invalid opening checksum")
     fire = saved_clock(folder / "copy" / (folder.name + ".timber")) if resume else FireClock()
     trial = audit_trial(folder, "wildfire", ticks, local_source=source, fire=fire)
-    display, version = trial.settings
     result = compare(read(folder, ticks, fire), trial.dispatch_ms, warmup, fire)
-    return dict(display=display, version=version, collectionsInRecording=sum(gap.collections for gap in trial.rows), **result)
+    return dict(**trial.conditions, collectionsInRecording=sum(gap.collections for gap in trial.rows), **result)
 
 
 if __name__ == "__main__":

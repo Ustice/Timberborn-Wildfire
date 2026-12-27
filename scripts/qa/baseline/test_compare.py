@@ -163,6 +163,7 @@ class FrameTests(unittest.TestCase):
         cold = log.replace("None", "FirstRead").replace("layout_reused=True", "layout_reused=False")
         self.assertEqual(opening(rows, cold, False)["layout"], "FirstRead")
         for invalid in [cold, log.replace("None", "Membership"), log.replace("True", "False"),
+                        log.replace("scanned_reconciled=False", ""),
                         log.replace("scanned_reconciled=False", "scanned_reconciled=True"),
                         log.replace("stationary_reconciled=False", "stationary_reconciled=True")]:
             with self.assertRaises(ValueError):

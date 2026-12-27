@@ -88,6 +88,41 @@ def check_timing_events(log, *, sweep):
                 "Speed comparisons exclude detailed profiling")
 
 
+# Screen.width and height are unchanged when Timberborn scales the scene.
+# Keep the game's own labels and values separate from the recorder display.
+GRAPHICS = {
+    "Initializing Metal device caps": "device",
+    "Display resolution": "resolution",
+    "Full screen": "fullScreen",
+    "Resolution scale": "scale",
+    "VSync count": "vSync",
+    "Frame rate limit": "frameLimit",
+}
+
+
+def graphics_settings(before):
+    settings = {}
+    started = False
+    for line in before.splitlines():
+        if line.startswith("BASELINE start "):
+            started = True
+            continue
+        label, separator, value = line.partition(":")
+        if not separator or label not in GRAPHICS:
+            continue
+        key = GRAPHICS[label]
+        value = value.strip()
+        require(value or key == "frameLimit", f"Missing {label}")
+        if started:
+            require(settings.get(key) == value, f"{label} changed during recording")
+        settings[key] = value
+    if not settings:
+        return None  # A log with only the recorder header cannot match one with native settings.
+    missing = set(GRAPHICS.values()) - settings.keys()
+    require(not missing, f"Incomplete graphics settings, missing {sorted(missing)}")
+    return settings
+
+
 def recording_settings(log, ticks, frames):
     events = list(re.finditer(r"^BASELINE (start|complete) (.*)$", log, re.M))
     require([event[1] for event in events] == ["start", "complete"] and

@@ -11,7 +11,7 @@ from dispatch import verify_dispatches
 from frame_clock import DAWN, SHIFT, END, FireClock, Interval, full_window, intervals, summarize
 from material_report import fuel_report, rebuild_counts as rebuild_counts
 from population import paired_population
-from recording import check_steam_pair, recording_log, recording_settings, require
+from recording import check_steam_pair, graphics_settings, recording_log, recording_settings, require
 
 
 def groups(rows):
@@ -56,6 +56,12 @@ class AuditedTrial:
     rows: list[Interval]
     log: str
     dispatch_ms: list[float]
+    graphics: dict[str, str] | None
+
+    @property
+    def conditions(self):
+        display, version = self.settings
+        return dict(display=display, version=version, graphics=self.graphics)
 
     def fuel(self):
         return fuel_report(self.rows, self.log, self.dispatch_ms)
@@ -89,7 +95,7 @@ def audit_trial(folder, mode, end=END, period=5, *, local_source=None, sweep=Fal
         if local_source:
             require(before.count("BASELINE local origin=") == 1, "Missing or duplicate local clock")
         durations = verify_dispatches(rows, before)
-    return AuditedTrial(settings, rows, before, durations)
+    return AuditedTrial(settings, rows, before, durations, graphics_settings(before))
 
 
 def paired_ticks(a, b):
@@ -162,6 +168,14 @@ def speed_groups(rows):
             for speed, group in enumerate(groups, 1)]
 
 
+def paired_conditions(control, wildfire, end):
+    require(control.settings == wildfire.settings, "Unmatched game build or display")
+    require(control.graphics == wildfire.graphics,
+            f"Different graphics settings {control.graphics} vs {wildfire.graphics}")
+    require(control.rows[-1].last == wildfire.rows[-1].last == end, "Unmatched clock")
+    return control.conditions
+
+
 def compare_local(control, wildfire):
     check_steam_pair(control, wildfire)
     seal = (control / "local-source").read_text()
@@ -173,17 +187,17 @@ def compare_local(control, wildfire):
     require(phases == (wildfire / "tick-phases").exists() == (control / "phases.tsv").exists()
             == (wildfire / "phases.tsv").exists() and (sweep or not phases), "Mixed or incomplete phase recordings")
     end = 288 if sweep else 240
-    settings, a = audit(control, "control", end, local_source=seal, sweep=sweep)
+    reference = audit_trial(control, "control", end, local_source=seal, sweep=sweep)
     trial = audit_trial(wildfire, "wildfire", end, local_source=seal, sweep=sweep)
-    other, b = trial.settings, trial.rows
-    require(settings == other and a[-1].last == b[-1].last == end, "Unmatched clock, build or display")
+    conditions = paired_conditions(reference, trial, end)
+    a, b = reference.rows, trial.rows
     start, work = local_schedule(control)
     other_start, other_work = local_schedule(wildfire)
     require(start == other_start and all(work[t] == other_work[t] for t in work.keys() & other_work.keys()),
             "Different local clock or work schedule")
 
     if sweep:
-        return dict(display=settings[0], version=settings[1], population=paired_population(control, wildfire),
+        return dict(**conditions, population=paired_population(control, wildfire),
                     control=speed_groups(a), wildfire=speed_groups(b),
                     paired=paired_ticks(a, b))
 
@@ -199,7 +213,7 @@ def compare_local(control, wildfire):
     fuel["costs"].pop("morning")
     if "projectionCosts" in fuel:
         fuel["projectionCosts"].pop("morning")
-    return dict(display=settings[0], version=settings[1], control=overview(a), wildfire=overview(b),
+    return dict(**conditions, control=overview(a), wildfire=overview(b),
                 paired=paired_ticks(a, b), fuel=fuel)
 
 
@@ -208,13 +222,13 @@ def compare(control, wildfire):
         return compare_local(control, wildfire)
     check_steam_pair(control, wildfire)
     period = 6 if (wildfire / "paired-ticks").exists() else 5
-    settings, a = audit(control, "control", period=period)
+    reference = audit_trial(control, "control", period=period)
     trial = audit_trial(wildfire, "wildfire", period=period)
-    other, b = trial.settings, trial.rows
-    require(settings == other and a[-1].last == b[-1].last == END, "Unmatched clock, build or display")
+    conditions = paired_conditions(reference, trial, END)
+    a, b = reference.rows, trial.rows
     fuel = trial.fuel()
     require(("membership" in fuel) == (wildfire / "watch-members").exists(), "Wrong membership build")
-    return dict(display=settings[0], version=settings[1], period=period, control=groups(a), wildfire=groups(b),
+    return dict(**conditions, period=period, control=groups(a), wildfire=groups(b),
                 fuel=fuel,
                 hours=[day_profile(a), day_profile(b)], paired=paired_ticks(a, b))
 
