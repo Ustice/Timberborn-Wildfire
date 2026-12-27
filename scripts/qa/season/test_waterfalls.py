@@ -1,6 +1,9 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from waterfalls import burning_tiles, first_new_tile, preparation, receipts, spray_aftermath, supply
+from waterfalls_timing import check_wind, schedules, verify_controls
 
 
 class WaterfallsTests(unittest.TestCase):
@@ -60,3 +63,38 @@ class WaterfallsTests(unittest.TestCase):
         rows = {cell(0, 5): flame, cell(0, 7): flame, cell(20, 5): flame,
                 cell(-20, 6): flame, cell(1, 5): 0x2000, cell(2, 5): 0x00ff}
         self.assertEqual(burning_tiles(rows.items()), 2)
+
+    def test_timing_plan_keeps_one_target_and_a_separate_recorded_sequence(self):
+        shots = {20: ("worker", 7), 25: ("worker", 9), 61: ("worker", 4)}
+        plans = schedules(12, 7, 15, shots)
+        self.assertEqual(plans, {"0": [], "1": [(1, 7)], "2": [(2, 7)], "3": [(3, 7)],
+                                 "8": [(8, 7)], "recorded": [(8, 7), (13, 9)]})
+        for args in [(13, 7, 15), (12, 8, 15), (12, 7, 20)]:
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                schedules(*args, shots)
+
+    def test_control_checks_every_hot_word_even_with_the_same_flame_count(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / "hot-recorded.txt"
+            controls = {"recorded": {59: {1: (0x2005, 0), 2: (0x10, 0)}, 60: {9: (0, 8)}}}
+            path.write_text("1 1:8197 2:16\n2\n")
+            verify_controls(folder, 2, controls)
+            for row in ("1:8196 2:16", "1:8197", "1:8197 2:32", "3:8197 2:16"):
+                path.write_text(f"1 {row}\n2\n")
+                with self.subTest(row=row), self.assertRaises(ValueError):
+                    verify_controls(folder, 2, controls)
+
+    def test_wind_must_match_through_the_last_replayed_step(self):
+        with TemporaryDirectory() as tmp:
+            left, right = Path(tmp), Path(tmp) / "other"
+            right.mkdir()
+            pair = [(folder, [59, 60, 61]) for folder in (left, right)]
+            held = "59\t1\t0\t0.4\n60\t1\t0\t0.4\n61\t1\t0\t0.4\n"
+            (left / "wind.tsv").write_text(held)
+            (right / "wind.tsv").write_text(held.replace("61\t1", "61\t-1"))
+            check_wind(59, pair)
+            for changed in (held.replace("60\t1", "60\t-1"), held.replace("0.4", "0.2")):
+                (right / "wind.tsv").write_text(changed)
+                with self.assertRaises(ValueError):
+                    check_wind(59, pair)

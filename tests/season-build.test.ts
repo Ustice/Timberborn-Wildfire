@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { coolingArgs } from "../scripts/qa/season/cooling";
 import { needsWardenBundle, recoveryBuild } from "../scripts/qa/season/recovery-build";
 
 const kit = { WILDFIRE_QA_PACKAGE: "player", WILDFIRE_GROVE_SHADER_SHA256: "new" };
@@ -47,4 +48,18 @@ test("opening the spark panel with a player kit requires an explicit compute pin
   expect(() => recoveryBuild("", "factory", "hold", panel)).toThrow("Pin the player compute bundle");
   expect(recoveryBuild("", "factory", "hold", { ...panel, ...kit }).build).toBe("player");
   expect(recoveryBuild("", "factory", "hold", kit).build).toBe("local");
+});
+
+test("Waterfalls can pin a newer kit independently of the matched station setup", () => {
+  const save = "QA-Wildfire-" + "a".repeat(32);
+  const kit = "QA-Wildfire-" + "b".repeat(32);
+  expect(coolingArgs([save, "it-spread", "active-gap"]).post).toBe("active-gap");
+  expect(coolingArgs([save, "it", "--upgrade", kit]).post).toBeUndefined();
+  expect(coolingArgs([save, "it-spread", "--upgrade", kit, "paused"]))
+    .toMatchObject({ reference: kit, post: "paused" });
+  for (const args of [
+    ["it-spread", "--upgrade"], ["it-spread", "--upgrade", "other", "active"],
+    ["it", "--upgrade", kit, "paused"], ["ft", "--upgrade", kit],
+    ["it-spread", "active", "paused"], ["it-spread", "--upgrade", kit, "unknown"],
+  ]) expect(() => coolingArgs([save, ...args])).toThrow();
 });

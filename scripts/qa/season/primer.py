@@ -4,8 +4,8 @@ import re
 import tempfile
 from pathlib import Path
 
-from check import Reading, check_archive, check_player, digest, require
-from containment import hot, hot_frames, prepare, run, summarize
+from check import Reading, check_archive, check_player, require
+from containment import hot, hot_frames, prepare, run, same_build, summarize
 from delivery import apply_frame
 from district import world
 from foam import active, charges, check_trip, complete, trip_ticks, verify_impacts
@@ -45,11 +45,6 @@ def paired_arm(parent, log):
 
 def package(folder):
     return check_player(folder) if (folder / "player-package.json").exists() else None
-
-
-def same_build(left, right):
-    for file in ("Scripts/Wildfire.Core.dll", "Scripts/Wildfire.Timberborn.dll", "ComputeShaders/wildfire_compute_mac"):
-        require(digest(left / file) == digest(right / file), f"Different gameplay builds at {file}")
 
 
 def matched_plan(parent, log):

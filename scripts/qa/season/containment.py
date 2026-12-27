@@ -119,6 +119,11 @@ def idle():
         require(subprocess.run(["pgrep", "-x", app]).returncode == 1, f"Cannot establish idle {app}")
 
 
+def same_build(left, right):
+    for file in ("Scripts/Wildfire.Core.dll", "Scripts/Wildfire.Timberborn.dll", "ComputeShaders/wildfire_compute_mac"):
+        require(digest(left / file) == digest(right / file), f"Different gameplay builds at {file}")
+
+
 def run(folder, package):
     run_editor(folder, package, "containment", "CONTAINMENT complete")
 
@@ -240,7 +245,8 @@ def summarize(folder, case, trial):
         r = {key: int(value) for key, value in row.items()}
         require(0 <= r["applied"] <= len(plans[name]) and 0 <= r["lastFlame"] <= horizon and
                 (r["remaining"] > 0) == (r["lastFlame"] == horizon), "Invalid delivery or final flame count")
-        if case == "pine" and r["applied"] < sum(isinstance(cell, int) for _, cell in plans[name]):
+        fixed = case == "pine" or (case == "waterfalls" and name != "recorded")
+        if fixed and r["applied"] < sum(isinstance(cell, int) for _, cell in plans[name]):
             raise ValueError("Cannot score a missed bucket as a delivered dose")
         if r["seed"] == original:
             if case != "pine" or name in ("0", "13"):
@@ -253,9 +259,12 @@ def summarize(folder, case, trial):
               "out", sum(not r["remaining"] for r in rows), "median doses", median(r["applied"] for r in rows),
               "median burning cell-steps", median(r["flameSteps"] for r in rows),
               "median fuel bands spent", median(r["spent"] for r in rows))
-    if case == "pine":
+    if case in ("pine", "waterfalls"):
         for name, rows in groups.items():
-            if "+" in name:
+            if name == "recorded":
+                print("All recorded opportunities used", sum(r["applied"] == len(plans[name]) for r in rows))
+                compare_outcomes(rows, groups["0"])
+            elif "+" in name:
                 prior, age = name.rsplit("+", 1)
                 stats = compare_follow_up(groups[prior], rows, int(age))
                 print(name, "compared with", prior, "additional throws, extra fires out, extra fires still burning", stats)

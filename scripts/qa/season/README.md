@@ -56,6 +56,8 @@ two dead pines at (71,79) and (71,81) from each copy before the first step.
 Use `paused-ring` and `active-ring` to also clear (69,80) and (70,81).
 That leaves no pine immediately beside the burning tree at (70,80).
 These are prepared scenarios. They do not measure construction time.
+For an upgraded kit, put the station choice last, as in
+`it-spread --upgrade NEW_TRIAL active`. Use the same kit for both runs.
 
 Use `python3 -B scripts/qa/season/cooling.py --posts PAUSED_FOLDER ACTIVE_FOLDER SOURCE`
 for each pair. Supply the original paused `package.timber` as SOURCE.
@@ -69,6 +71,18 @@ is still burning and how many fire steps pass before the exact target
 burns again. `None` means the event was absent through dawn.
 Compare the original pines that showed a burned remnant and finished
 with no logs. Natural drought deaths alone do not count.
+
+To isolate delivery timing in the intact stand, run
+`python3 -B scripts/qa/season/waterfalls_timing.py /path/to/Wildfire PAUSED_FOLDER ACTIVE_FOLDER`
+on an idle Mac with licensed Unity. Both recordings need `wind.tsv`. Use
+the active run’s `post-field.timber` after the road enters the fire field
+on the first dispatch. The earlier `equipped.timber` gives a different heat
+field. The two recorded schedules must reproduce every hot cell through
+fire step 60. The 128 other seeds exclude the recorded seed. Case zero uses
+no water. Other numbered cases deliver once at that many steps after the
+checkpoint. The recorded schedule skips targets that have gone cold.
+Spread here counts a flame in any new cell, including above the ignition.
+The editor cannot establish whether a worker could reach the target in time.
 
 ## Drinking water during a fire
 
