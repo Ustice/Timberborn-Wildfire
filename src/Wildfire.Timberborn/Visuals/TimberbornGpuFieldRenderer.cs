@@ -1,7 +1,3 @@
-using System.IO;
-using System.Reflection;
-using UnityEngine;
-
 namespace Wildfire.Timberborn.Visuals;
 
 public sealed class TimberbornGpuFieldRendererOptions
@@ -129,6 +125,15 @@ public readonly record struct TimberbornGpuFieldRendererPresentation(
     int GridHeight = 0,
     int GridDepth = 0)
 {
+    internal bool HasFields => MaterialFieldsBuffer is not null && TransportFieldsBuffer is not null &&
+        GridWidth > 0 && GridHeight > 0 && GridDepth > 0;
+
+    // Buffer identities rotate every step. Only changes to the grid or the
+    // immutable ground snapshots require new vertices and path triangles.
+    internal AshOverlayLayout Layout => HasFields
+        ? new(GridWidth, GridHeight, GridDepth, WorkedSoil, ScorchedSoil, PathPatches)
+        : default;
+
     internal ScorchMark[] ScorchedSoil { get; init; } = Array.Empty<ScorchMark>();
     internal PathPatch[] PathPatches { get; init; } = Array.Empty<PathPatch>();
     internal int[] WorkedSoil { get; init; } = Array.Empty<int>();
@@ -245,11 +250,9 @@ public sealed class TimberbornGpuFieldRendererSink :
         ITimberbornFireLogSink logSink,
         TimberbornGpuFieldRendererOptions options)
     {
-        return options.DebugOverlayEnabled
+        return options.DebugOverlayEnabled || options.AshOverlayEnabled
             ? new TimberbornUnityGpuFieldRendererPresenter(logSink, options)
-            : options.AshOverlayEnabled
-                ? new TimberbornUnityGpuFieldRendererPresenter(logSink, options)
-                : NullTimberbornGpuFieldRendererPresenter.Instance;
+            : NullTimberbornGpuFieldRendererPresenter.Instance;
     }
 
     public void BeginVisualEffectDispatch(uint tick)
@@ -329,67 +332,13 @@ public sealed class TimberbornGpuFieldRendererSink :
 
 public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFieldRendererPresenter
 {
-    private const int AshOverlayTextureSize = 2048;
-    private const string AshOverlayTextureResourceName = "Wildfire.Timberborn.Assets.WildfireAshGround2048.png";
-    internal const string AshOverlayMaskTextureResourceName = "Wildfire.Timberborn.Assets.WildfireAshMask2048Levels.png";
-    internal const string AshOverlayShaderBundleMac = "wildfire_visual_mac";
-    private const string AshOverlayShaderBundleWindows = "wildfire_visual_win";
-    private const string AshOverlayShaderAssetSuffix = "ashoverlay.shader";
-    private const float AshOverlayMaxOpacity = 0.9f;
-    private const float AshOverlayLevel1Coverage = 0.30f;
-    private const float AshOverlayLevel2Coverage = 0.65f;
-    private const float AshOverlayLevel3Coverage = 0.92f;
-    private const float AshOverlayCoverageSoftness = 0.065f;
-    private const int AshOverlayRenderQueueOffset = -10;
-    private static readonly int MainTexturePropertyId = Shader.PropertyToID("_MainTex");
-    private static readonly int BaseMapPropertyId = Shader.PropertyToID("_BaseMap");
-    private static readonly int AshTexturePropertyId = Shader.PropertyToID("_AshTex");
-    private static readonly int MaskTexturePropertyId = Shader.PropertyToID("_MaskTex");
-    private static readonly int CompanionFieldsPropertyId = Shader.PropertyToID("_CompanionFields");
-    private static readonly int AtmosphericFieldsPropertyId = Shader.PropertyToID("_AtmosphericFields");
-    private static readonly int UseCompanionAshPropertyId = Shader.PropertyToID("_UseCompanionAsh");
-    private static readonly int UseAtmosphericAshPropertyId = Shader.PropertyToID("_UseAtmosphericAsh");
-    private static readonly int GridWidthPropertyId = Shader.PropertyToID("_GridWidth");
-    private static readonly int GridHeightPropertyId = Shader.PropertyToID("_GridHeight");
-    private static readonly int GridDepthPropertyId = Shader.PropertyToID("_GridDepth");
-    private static readonly int MaxOpacityPropertyId = Shader.PropertyToID("_MaxOpacity");
-    private static readonly int Level1CoveragePropertyId = Shader.PropertyToID("_Level1Coverage");
-    private static readonly int Level2CoveragePropertyId = Shader.PropertyToID("_Level2Coverage");
-    private static readonly int Level3CoveragePropertyId = Shader.PropertyToID("_Level3Coverage");
-    private static readonly int CoverageSoftnessPropertyId = Shader.PropertyToID("_CoverageSoftness");
-    private static readonly int ColorPropertyId = Shader.PropertyToID("_Color");
-    private static readonly int BaseColorPropertyId = Shader.PropertyToID("_BaseColor");
-
     private readonly ITimberbornFireLogSink _logSink;
-    private float _visualIntensityScale;
-    private static readonly int MaxVisibleLevelPropertyId = Shader.PropertyToID("_MaxVisibleLevel");
-    private int _maxVisibleLevel = int.MaxValue;
-
-    public void SetView(float scale, int maxVisibleLevel)
-    {
-        if (_maxVisibleLevel != maxVisibleLevel)
-        {
-            _maxVisibleLevel = maxVisibleLevel;
-            if (_material != null) _material.SetFloat(MaxVisibleLevelPropertyId, maxVisibleLevel);
-            if (_pathMaterial != null) _pathMaterial.SetFloat(MaxVisibleLevelPropertyId, maxVisibleLevel);
-        }
-        if (scale == _visualIntensityScale) return;
-        _visualIntensityScale = scale;
-        float opacity = Math.Clamp(AshOverlayMaxOpacity * scale, 0f, 1f);
-        if (_material != null) _material.SetFloat(MaxOpacityPropertyId, opacity);
-        if (_pathMaterial != null) _pathMaterial.SetFloat(MaxOpacityPropertyId, opacity);
-    }
     private readonly float _heightOffset;
     private readonly bool _debugOverlayEnabled;
-    private AssetBundle? _shaderBundle;
-    private GameObject? _root;
-    private Mesh? _mesh;
-    private (int Width, int Height, int Depth, int[]? Soil, ScorchMark[] Scorch)? _geometry;
-    private MeshRenderer? _renderer;
-    private Material? _material;
-    private Material? _pathMaterial;
-    private Texture2D? _ashOverlayTexture;
-    private Texture2D? _ashOverlayMaskTexture;
+    private float _visualIntensityScale;
+    private int _maxVisibleLevel = int.MaxValue;
+    private AshOverlayResources? _resources;
+    private AshOverlayLayout? _geometry;
     private int _materialFailureCount;
 
     public TimberbornUnityGpuFieldRendererPresenter(ITimberbornFireLogSink logSink)
@@ -411,7 +360,7 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
 
     public TimberbornGpuFieldRendererPresenterState State => new(
         RendererEnabled: true,
-        MaterialReady: _material is not null && _materialFailureCount == 0);
+        MaterialReady: _resources is not null && _materialFailureCount == 0);
 
     public TimberbornGpuFieldRendererPresentationResult RenderRegions(
         IReadOnlyList<TimberbornGpuFieldRendererRegionState> regions)
@@ -424,26 +373,16 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
     {
         try
         {
-            EnsureObjects();
-            if (_mesh is null)
+            _resources ??= new AshOverlayResources(_logSink, _debugOverlayEnabled, _visualIntensityScale, _maxVisibleLevel);
+            _resources.BindFields(presentation);
+            var layout = presentation.Layout;
+            if (_geometry != layout)
             {
-                return TimberbornGpuFieldRendererPresentationResult.Disabled("mesh_unavailable");
+                _geometry = null;
+                _resources.Upload(AshOverlayGeometry.Build(presentation, _heightOffset, _debugOverlayEnabled));
+                _geometry = layout;
             }
-
-            BindAshPresentation(_material, presentation);
-            BindAshPresentation(_pathMaterial, presentation);
-            var geometry = (presentation.GridWidth, presentation.GridHeight, presentation.GridDepth,
-                presentation.MaterialFieldsBuffer is null || presentation.TransportFieldsBuffer is null
-                    ? null : presentation.WorkedSoil, presentation.ScorchedSoil);
-            if (_geometry != geometry)
-            {
-                BuildMesh(_mesh, presentation, _heightOffset, _debugOverlayEnabled);
-                _geometry = geometry;
-            }
-            if (_root is not null)
-            {
-                _root.SetActive(ShouldActivateRootForPresentation(presentation, _debugOverlayEnabled));
-            }
+            _resources.SetActive(ShouldActivateRootForPresentation(presentation, _debugOverlayEnabled));
 
             return TimberbornGpuFieldRendererPresentationResult.Applied;
         }
@@ -457,342 +396,23 @@ public sealed class TimberbornUnityGpuFieldRendererPresenter : ITimberbornGpuFie
     public static bool ShouldActivateRootForPresentation(
         TimberbornGpuFieldRendererPresentation presentation,
         bool debugOverlayEnabled)
+        => presentation.HasFields;
+
+    public void SetView(float scale, int maxVisibleLevel)
     {
-        bool hasAshPresentation =
-            presentation.MaterialFieldsBuffer is not null &&
-            presentation.TransportFieldsBuffer is not null &&
-            presentation.GridWidth > 0 &&
-            presentation.GridHeight > 0 &&
-            presentation.GridDepth > 0;
-
-        if (!debugOverlayEnabled)
-        {
-            return hasAshPresentation;
-        }
-
-        bool hasDebugOverlayPresentation = hasAshPresentation;
-        return hasDebugOverlayPresentation;
-    }
-
-    private void BindAshPresentation(Material? material, TimberbornGpuFieldRendererPresentation presentation)
-    {
-        if (material is null)
-        {
-            return;
-        }
-
-        bool useCompanionAsh = !_debugOverlayEnabled &&
-            presentation.MaterialFieldsBuffer is not null &&
-            presentation.GridWidth > 0 &&
-            presentation.GridHeight > 0 &&
-            presentation.GridDepth > 0;
-        bool useAtmosphericAsh = !_debugOverlayEnabled &&
-            presentation.TransportFieldsBuffer is not null &&
-            presentation.GridWidth > 0 &&
-            presentation.GridHeight > 0 &&
-            presentation.GridDepth > 0;
-        material.SetFloat(UseCompanionAshPropertyId, useCompanionAsh ? 1f : 0f);
-        material.SetFloat(UseAtmosphericAshPropertyId, useAtmosphericAsh ? 1f : 0f);
-        material.SetInt(GridWidthPropertyId, Math.Max(0, presentation.GridWidth));
-        material.SetInt(GridHeightPropertyId, Math.Max(0, presentation.GridHeight));
-        material.SetInt(GridDepthPropertyId, Math.Max(0, presentation.GridDepth));
-
-        if (!useCompanionAsh)
-        {
-            return;
-        }
-
-        switch (presentation.MaterialFieldsBuffer)
-        {
-            case ComputeBuffer computeBuffer:
-                material.SetBuffer(CompanionFieldsPropertyId, computeBuffer);
-                break;
-            default:
-                material.SetFloat(UseCompanionAshPropertyId, 0f);
-                break;
-        }
-
-        switch (presentation.TransportFieldsBuffer)
-        {
-            case ComputeBuffer computeBuffer:
-                material.SetBuffer(AtmosphericFieldsPropertyId, computeBuffer);
-                break;
-            default:
-                material.SetFloat(UseAtmosphericAshPropertyId, 0f);
-                break;
-        }
+        if (scale == _visualIntensityScale && maxVisibleLevel == _maxVisibleLevel) return;
+        _visualIntensityScale = scale;
+        _maxVisibleLevel = maxVisibleLevel;
+        _resources?.SetView(scale, maxVisibleLevel);
     }
 
     public void Clear()
     {
-        DestroyUnityObject(ref _root);
+        var resources = _resources;
+        _resources = null;
         _geometry = null;
-        DestroyUnityObject(ref _mesh);
-        DestroyUnityObject(ref _material);
-        DestroyUnityObject(ref _pathMaterial);
-        if (!ReferenceEquals(_ashOverlayTexture, _ashOverlayMaskTexture))
-        {
-            DestroyUnityObject(ref _ashOverlayTexture);
-            DestroyUnityObject(ref _ashOverlayMaskTexture);
-        }
-        else
-        {
-            DestroyUnityObject(ref _ashOverlayTexture);
-            _ashOverlayMaskTexture = null;
-        }
-
-        UnloadShaderBundle();
-        _renderer = null;
         _materialFailureCount = 0;
-    }
-
-    private void DestroyUnityObject<T>(ref T? unityObject)
-        where T : UnityEngine.Object
-    {
-        T? target = unityObject;
-        unityObject = null;
-        if (target is null)
-        {
-            return;
-        }
-
-        try
-        {
-            UnityEngine.Object.Destroy(target);
-        }
-        catch (NullReferenceException)
-        {
-            LogClearSkipped();
-        }
-        catch (MissingReferenceException)
-        {
-            LogClearSkipped();
-        }
-    }
-
-    private void UnloadShaderBundle()
-    {
-        AssetBundle? bundle = _shaderBundle;
-        _shaderBundle = null;
-        if (bundle is null)
-        {
-            return;
-        }
-
-        try
-        {
-            bundle.Unload(unloadAllLoadedObjects: true);
-        }
-        catch (NullReferenceException)
-        {
-            LogClearSkipped();
-        }
-        catch (MissingReferenceException)
-        {
-            LogClearSkipped();
-        }
-    }
-
-    private void LogClearSkipped()
-    {
-        _logSink.Warning(
-            "wildfire_timberborn_gpu_field_renderer_clear_skipped " +
-            "reason=unity_teardown");
-    }
-
-    private void EnsureObjects()
-    {
-        if (_root is not null && _mesh is not null && _renderer is not null && _material is not null)
-        {
-            return;
-        }
-
-        _root = new GameObject("Wildfire GPU Field Renderer")
-        {
-            hideFlags = HideFlags.DontSave,
-        };
-        MeshFilter meshFilter = _root.AddComponent<MeshFilter>();
-        _renderer = _root.AddComponent<MeshRenderer>();
-        _geometry = null;
-        _mesh = new Mesh
-        {
-            name = "Wildfire GPU Field Renderer Mesh",
-            hideFlags = HideFlags.DontSave,
-        };
-        meshFilter.sharedMesh = _mesh;
-        Shader? shader = _debugOverlayEnabled
-            ? Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Transparent")
-            : LoadAshOverlayShader();
-        if (shader is null)
-        {
-            _logSink.Warning("wildfire_timberborn_gpu_field_renderer_material_unavailable shader=Wildfire/AshOverlay");
-            throw new InvalidOperationException("The ash overlay shader was not available for the GPU field renderer.");
-        }
-
-        _material = new Material(shader)
-        {
-            name = "Wildfire GPU Field Renderer Material",
-            hideFlags = HideFlags.DontSave,
-        };
-        ConfigureTransparentMaterial(_material);
-        _ashOverlayTexture = CreateTextureFromResource(
-            AshOverlayTextureResourceName,
-            "Wildfire_AshGround2048",
-            TextureWrapMode.Repeat);
-        _ashOverlayMaskTexture = _debugOverlayEnabled
-            ? _ashOverlayTexture
-            : CreateTextureFromResource(
-                AshOverlayMaskTextureResourceName,
-                "Wildfire_AshMask2048Levels",
-                TextureWrapMode.Repeat);
-        _material.SetTexture(MainTexturePropertyId, _ashOverlayTexture);
-        _material.SetTexture(BaseMapPropertyId, _ashOverlayTexture);
-        _material.SetTexture(AshTexturePropertyId, _ashOverlayTexture);
-        _material.SetTexture(MaskTexturePropertyId, _ashOverlayMaskTexture);
-        _material.SetFloat(MaxOpacityPropertyId, Math.Clamp(AshOverlayMaxOpacity * _visualIntensityScale, 0f, 1f));
-        _material.SetFloat(MaxVisibleLevelPropertyId, _maxVisibleLevel);
-        _material.SetFloat(Level1CoveragePropertyId, AshOverlayLevel1Coverage);
-        _material.SetFloat(Level2CoveragePropertyId, AshOverlayLevel2Coverage);
-        _material.SetFloat(Level3CoveragePropertyId, AshOverlayLevel3Coverage);
-        _material.SetFloat(CoverageSoftnessPropertyId, AshOverlayCoverageSoftness);
-        _material.SetColor(ColorPropertyId, Color.white);
-        _material.SetColor(BaseColorPropertyId, Color.white);
-        _material.renderQueue = _debugOverlayEnabled
-            ? (int)UnityEngine.Rendering.RenderQueue.Transparent + 500
-            : (int)UnityEngine.Rendering.RenderQueue.Transparent + AshOverlayRenderQueueOffset;
-        // DirtURP renders at 2998. The native path texture supplies its own
-        // edge, corner and junction coverage over the earlier ground pass.
-        _pathMaterial = new Material(_material) { renderQueue = 2999 };
-        _renderer.sharedMaterials = new[] { _material, _pathMaterial };
-        _renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        _renderer.receiveShadows = false;
-    }
-
-    private static Texture2D CreateTextureFromResource(
-        string resourceName,
-        string textureName,
-        TextureWrapMode wrapMode)
-    {
-        using Stream stream = Assembly.GetExecutingAssembly()
-            .GetManifestResourceStream(resourceName) ??
-            throw new InvalidOperationException(
-                $"Embedded ash overlay texture resource was not found: {resourceName}");
-        using MemoryStream memoryStream = new();
-        stream.CopyTo(memoryStream);
-        Texture2D texture = new(
-            AshOverlayTextureSize,
-            AshOverlayTextureSize,
-            TextureFormat.RGBA32,
-            mipChain: true)
-        {
-            name = textureName,
-            filterMode = FilterMode.Trilinear,
-            wrapMode = wrapMode,
-            hideFlags = HideFlags.DontSave,
-        };
-        if (!texture.LoadImage(memoryStream.ToArray(), markNonReadable: false))
-        {
-            UnityEngine.Object.Destroy(texture);
-            throw new InvalidOperationException("Unity could not decode the embedded Wildfire ash overlay texture.");
-        }
-
-        texture.filterMode = FilterMode.Trilinear;
-        texture.wrapMode = wrapMode;
-        return texture;
-    }
-
-    private static void BuildMesh(
-        Mesh mesh,
-        TimberbornGpuFieldRendererPresentation presentation,
-        float heightOffset,
-        bool debugOverlayEnabled)
-    {
-        var geometry = AshOverlayGeometry.Build(presentation, heightOffset, debugOverlayEnabled);
-        mesh.Clear();
-        mesh.indexFormat = geometry.Vertices.Length > ushort.MaxValue
-            ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
-        mesh.vertices = geometry.Vertices;
-        mesh.colors = geometry.Colors;
-        mesh.uv = geometry.Pattern;
-        mesh.uv2 = geometry.Layers;
-        mesh.subMeshCount = 2;
-        mesh.SetTriangles(geometry.Triangles, 0, geometry.PathStart, 0, false);
-        mesh.SetTriangles(geometry.Triangles, geometry.PathStart, geometry.Triangles.Length - geometry.PathStart, 1, false);
-        mesh.RecalculateBounds();
-    }
-
-    private static void ConfigureTransparentMaterial(Material material)
-    {
-        material.SetOverrideTag("RenderType", "Transparent");
-        material.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-        material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-        material.SetInt("_ZWrite", 0);
-        material.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
-        material.EnableKeyword("_ALPHABLEND_ON");
-        material.DisableKeyword("_ALPHATEST_ON");
-        material.DisableKeyword("_ALPHAPREMULTIPLY_ON");
-        if (material.HasProperty("_Surface"))
-        {
-            material.SetFloat("_Surface", 1f);
-        }
-    }
-
-    private Shader? LoadAshOverlayShader()
-    {
-        Shader? loaded = Shader.Find("Wildfire/AshOverlay");
-        if (loaded is not null)
-        {
-            return loaded;
-        }
-
-        string bundleName = Application.platform switch
-        {
-            RuntimePlatform.OSXEditor or RuntimePlatform.OSXPlayer => AshOverlayShaderBundleMac,
-            RuntimePlatform.WindowsEditor or RuntimePlatform.WindowsPlayer => AshOverlayShaderBundleWindows,
-            _ => throw new PlatformNotSupportedException(
-                $"Wildfire ash overlay AssetBundle is not packaged for Unity platform {Application.platform}."),
-        };
-        string bundlePath = WildfireBundles.Resolve(bundleName);
-        if (!File.Exists(bundlePath))
-        {
-            _logSink.Warning(
-                $"wildfire_timberborn_ash_overlay_shader_missing bundle={bundleName} path=\"{EscapeLogValue(bundlePath)}\"");
-            return null;
-        }
-
-        _shaderBundle = WildfireAssetBundles.Load(bundlePath);
-        if (_shaderBundle is null)
-        {
-            _logSink.Warning(
-                $"wildfire_timberborn_ash_overlay_shader_load_failed bundle={bundleName} reason=null_bundle");
-            return null;
-        }
-
-        string[] assetNames = _shaderBundle.GetAllAssetNames();
-        string? shaderAssetName = assetNames.FirstOrDefault(name =>
-            name.EndsWith(AshOverlayShaderAssetSuffix, StringComparison.OrdinalIgnoreCase));
-        if (shaderAssetName is null)
-        {
-            _logSink.Warning(
-                $"wildfire_timberborn_ash_overlay_shader_missing_asset bundle={bundleName} assets={string.Join(",", assetNames)}");
-            return null;
-        }
-
-        Shader? shader = _shaderBundle.LoadAsset<Shader>(shaderAssetName);
-        if (shader is null)
-        {
-            _logSink.Warning(
-                $"wildfire_timberborn_ash_overlay_shader_load_failed bundle={bundleName} asset={shaderAssetName} reason=null_shader");
-            return null;
-        }
-
-        _logSink.Info(
-            $"wildfire_timberborn_ash_overlay_shader_loaded bundle={bundleName} asset={shaderAssetName}");
-        return shader;
-    }
-    private static string EscapeLogValue(string value)
-    {
-        return value.Replace("\\", "\\\\").Replace("\"", "\\\"");
+        resources?.Dispose();
     }
 }
 

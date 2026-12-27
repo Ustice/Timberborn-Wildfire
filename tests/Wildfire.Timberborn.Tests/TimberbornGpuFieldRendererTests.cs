@@ -84,6 +84,21 @@ public sealed class TimberbornGpuFieldRendererTests
     }
 
     [Fact]
+    public void AshOverlayLayoutTracksGroundChangesIndependentlyOfRotatingBuffers()
+    {
+        var field = new TimberbornGpuFieldRendererPresentation(new object(), new object(), 32, 12, 3);
+        var next = field with { MaterialFieldsBuffer = new object(), TransportFieldsBuffer = new object() };
+        Assert.Equal(field.Layout, next.Layout);
+        Assert.NotEqual(field.Layout, (field with { GridDepth = 4 }).Layout);
+        Assert.NotEqual(field.Layout, (field with { WorkedSoil = [1] }).Layout);
+        Assert.NotEqual(field.Layout, (field with { ScorchedSoil = [new(1, 2)] }).Layout);
+        var path = field with { PathPatches = [new(1, new(0, 2), true)] };
+        Assert.NotEqual(field.Layout, path.Layout);
+        Assert.NotEqual(path.Layout, (path with { TransportFieldsBuffer = null }).Layout);
+        Assert.Equal(default(AshOverlayLayout), (field with { GridWidth = 0 }).Layout);
+    }
+
+    [Fact]
     public void UnityAshOverlayMeshUsesTopFacingTriangleWinding()
     {
         var field = new TimberbornGpuFieldRendererPresentation(new object(), new object(), 32, 12, 3);
@@ -115,8 +130,8 @@ public sealed class TimberbornGpuFieldRendererTests
         var debugMesh = AshOverlayGeometry.Build(field, .125f, debug: true);
         Assert.All(debugMesh.Colors, color => Assert.Equal(.42f, color.a));
         Assert.Empty(AshOverlayGeometry.Build(field with { TransportFieldsBuffer = null }, 0, true).Vertices);
-        Assert.Equal("wildfire_visual_mac", TimberbornUnityGpuFieldRendererPresenter.AshOverlayShaderBundleMac);
-        Assert.Contains(TimberbornUnityGpuFieldRendererPresenter.AshOverlayMaskTextureResourceName,
+        Assert.Equal("wildfire_visual_mac", AshOverlayResources.AshOverlayShaderBundleMac);
+        Assert.Contains(AshOverlayResources.AshOverlayMaskTextureResourceName,
             typeof(AshOverlayGeometry).Assembly.GetManifestResourceNames());
     }
 
@@ -124,12 +139,13 @@ public sealed class TimberbornGpuFieldRendererTests
     public void AshOverlayPresentationBindsAtmosphericAshWithoutProjection()
     {
         string rendererSource = ReadTimberbornGpuFieldRendererSource();
+        string resources = ReadTimberbornSource("AshOverlayResources.cs");
         string shaderSource = ReadUnitySource("AshOverlay.shader");
 
         Assert.Contains("object? TransportFieldsBuffer = null", rendererSource, StringComparison.Ordinal);
         Assert.Contains("renderBinding.TransportFieldsBuffer", rendererSource, StringComparison.Ordinal);
-        Assert.Contains("Shader.PropertyToID(\"_AtmosphericFields\")", rendererSource, StringComparison.Ordinal);
-        Assert.Contains("Shader.PropertyToID(\"_UseAtmosphericAsh\")", rendererSource, StringComparison.Ordinal);
+        Assert.Contains("Shader.PropertyToID(\"_AtmosphericFields\")", resources, StringComparison.Ordinal);
+        Assert.Contains("Shader.PropertyToID(\"_UseAtmosphericAsh\")", resources, StringComparison.Ordinal);
         Assert.Contains("StructuredBuffer<uint> _AtmosphericFields;", shaderSource, StringComparison.Ordinal);
         Assert.Contains("AtmosphericFalloutAshAndContamination", shaderSource, StringComparison.Ordinal);
         Assert.DoesNotContain("for (int scanZ = z + 1; scanZ < _GridDepth; scanZ += 1)", shaderSource, StringComparison.Ordinal);
@@ -318,13 +334,15 @@ public sealed class TimberbornGpuFieldRendererTests
     [Fact]
     public void GpuFieldRendererClearIsDefensiveDuringUnityTeardown()
     {
-        string fieldRenderer = ReadTimberbornGpuFieldRendererSource();
+        string fieldRenderer = ReadTimberbornSource("AshOverlayResources.cs");
 
-        Assert.Contains("DestroyUnityObject(ref _root);", fieldRenderer, StringComparison.Ordinal);
-        Assert.Contains("DestroyUnityObject(ref _mesh);", fieldRenderer, StringComparison.Ordinal);
-        Assert.Contains("DestroyUnityObject(ref _material);", fieldRenderer, StringComparison.Ordinal);
+        Assert.Contains("DestroyUnityObject(_root);", fieldRenderer, StringComparison.Ordinal);
+        Assert.Contains("DestroyUnityObject(_mesh);", fieldRenderer, StringComparison.Ordinal);
+        Assert.Contains("DestroyUnityObject(_material);", fieldRenderer, StringComparison.Ordinal);
         Assert.Contains("UnloadShaderBundle();", fieldRenderer, StringComparison.Ordinal);
-        Assert.Contains("T? target = unityObject;\n        unityObject = null;", fieldRenderer, StringComparison.Ordinal);
+        Assert.Contains("DestroyUnityObject(_pathMaterial);", fieldRenderer, StringComparison.Ordinal);
+        Assert.Contains("DestroyUnityObject(_ashOverlayMaskTexture);", fieldRenderer, StringComparison.Ordinal);
+        Assert.Contains("if (_disposed) return;", fieldRenderer, StringComparison.Ordinal);
         Assert.Contains("UnityEngine.Object.Destroy(target);", fieldRenderer, StringComparison.Ordinal);
         Assert.Contains("bundle.Unload(unloadAllLoadedObjects: true);", fieldRenderer, StringComparison.Ordinal);
         Assert.Contains("catch (NullReferenceException)", fieldRenderer, StringComparison.Ordinal);

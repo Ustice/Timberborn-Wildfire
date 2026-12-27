@@ -2,6 +2,9 @@ using UnityEngine;
 
 namespace Wildfire.Timberborn.Visuals;
 
+internal readonly record struct AshOverlayLayout(
+    int Width, int Height, int Depth, int[] WorkedSoil, ScorchMark[] Scorch, PathPatch[] Paths);
+
 // Draw ground damage, loose ash and worked soil before native dirt paths.
 // One optional submesh draws only the parts charred over existing paths.
 internal readonly record struct AshOverlayGeometry(
@@ -14,8 +17,7 @@ internal readonly record struct AshOverlayGeometry(
     internal static AshOverlayGeometry Build(TimberbornGpuFieldRendererPresentation field,
         float heightOffset, bool debug)
     {
-        if (field.MaterialFieldsBuffer is null || field.TransportFieldsBuffer is null ||
-            field.GridWidth <= 0 || field.GridHeight <= 0 || field.GridDepth <= 0)
+        if (!field.HasFields)
             return new(Array.Empty<Vector3>(), Array.Empty<Color>(), Array.Empty<Vector2>(),
                 Array.Empty<Vector2>(), Array.Empty<int>());
 
