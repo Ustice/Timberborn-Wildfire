@@ -132,8 +132,10 @@ The [crew check](bell_crew.py) uses the same step boundary. An empty walk
 home takes one of the three places. An independent return of unused water
 costs labor and leaves the place free for a replacement. On reload, match
 each opening worker's phase, cargo, executor ownership and return assignment
-to the checkpoint before checking later calls. A pre-.94 save can omit
-the bell for an empty walk. The filter replay exempts that walk alone.
+to the checkpoint. Check every subsequent pickup and delivery for a return
+assignment. The bucket must be empty while fetching and full while delivering.
+A pre-.94 save can omit the bell for an empty walk. The filter replay
+exempts that walk alone from the crew count.
 
 In the Mac 0.1.0.1 playtest on Experimental 1.1.2.9, each run covered 431
 steps from the same pine ignition to dawn. The dry pair lost the same 71
@@ -293,10 +295,7 @@ Use the same player package for both runs. The second run loads step 10
 with two full buckets and one volunteer still fetching. The audit checks
 the Fire Bell's explanation when smoke stops the throws, every unit of
 water through dawn and a saved carrier producing at the original workplace
-after returning the bucket. Tank backup stays off. At each observed step,
-a runner must have a return assignment, an empty bucket until pickup and
-water throughout delivery. A worker awaiting storage can retain water
-while idle without occupying a runner slot.
+after returning the bucket. Tank backup stays off.
 
 From 0.1.0.92 the audit requires a single restored warning and a camera
 target on an opening flame before the first fire update. Inspect the first
