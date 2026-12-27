@@ -37,13 +37,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     public TimberbornInitialWorldCapture Capture(FireGrid grid) => _guard.CaptureAtRest(() => CaptureDuringScope(grid));
 
     // Initial session composition owns the same guard through capture, backend staging and final reread.
-    internal TimberbornInitialWorldCapture CaptureDuringScope(FireGrid grid) => CaptureWorldDuringScope(grid, Array.Empty<Guid>());
+    internal TimberbornInitialWorldCapture CaptureDuringScope(FireGrid grid) => ReadIndependentWorld(grid, Array.Empty<Guid>()).World;
 
-    private TimberbornInitialWorldCapture CaptureWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
+    private NativeWorldRead ReadIndependentWorld(FireGrid grid, IReadOnlyList<Guid> historicalIds)
     {
-        var read = ReadWorldDuringScope(grid, historicalIds, observeLifecycle: false);
+        var read = ReadWorldDuringScope(grid, historicalIds, liveStep: false);
         FinishRead(read, lifecycle: null, pure: false);
-        return read.World;
+        return read;
     }
 
     /// <summary>

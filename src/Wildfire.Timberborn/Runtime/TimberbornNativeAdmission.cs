@@ -35,9 +35,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     // Only after joining it can we assemble a world with this tick's fields.
     private sealed record CapturedBodies(NativeListSnapshot<EntityComponent> Membership, NativeAdmissionHistory History,
         List<TimberbornInitialExcludedEntity> Excluded, List<TimberbornInitialWaterSource> WaterSources,
-        OtherEntityChecks OtherEntities, BodyCheck[] Ordered, NativeBodyOrder Order, int MatchedCount, bool Reusable)
+        OtherEntityChecks OtherEntities, BodyCheck[] Ordered, NativeBodyOrder Order, int MatchedCount, bool Reusable) : BodyRead
     {
-        internal NativeProjection Project(TimberbornInitialEnvironmentCapture environment)
+        internal override NativeProjection Project(TimberbornInitialEnvironmentCapture environment)
         {
             var world = TimberbornInitialWorldCapture.FromOrdered(Ordered, static check => check.Facts.Body,
                 static check => check.Facts.Declarations, Excluded, WaterSources, environment);

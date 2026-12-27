@@ -103,7 +103,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     private sealed class NativeCaptureTrace
     {
         private readonly TimberbornInitialWorldProjectionProvider _provider;
-        private readonly bool _observeLifecycle;
+        private readonly bool _liveStep;
         private readonly long _started = Stopwatch.GetTimestamp();
 #if WILDFIRE_VERIFY_PROJECTION
         private readonly long _componentChecks = NativeListSnapshot<object>.VerifiedHits;
@@ -117,10 +117,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private BodyCheck[] _bodies = Array.Empty<BodyCheck>();
         private CheckedBodies? _prefix;
 
-        internal NativeCaptureTrace(TimberbornInitialWorldProjectionProvider provider, bool observeLifecycle)
+        internal NativeCaptureTrace(TimberbornInitialWorldProjectionProvider provider, bool liveStep)
         {
             _provider = provider;
-            _observeLifecycle = observeLifecycle;
+            _liveStep = liveStep;
         }
 
         internal void BeginBodyCheck() => _bodyStart = Stopwatch.GetTimestamp();
@@ -130,12 +130,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // checks belongs to the environment in the wall-clock breakdown.
         internal void EndEnvironment() => _environmentAt = Stopwatch.GetTimestamp() - _bodyTicks;
 
-        internal void EndCapture(NativeProjection current, CheckedBodies? prefix, CapturedBodies? rebuilt, int refreshed)
+        internal void EndCapture(NativeProjection current, CheckedBodies? prefix, BodyRead bodies, int refreshed)
         {
             _bodiesAt = Stopwatch.GetTimestamp();
             _bodies = current.Bodies;
             _prefix = prefix;
-            _matched = rebuilt?.MatchedCount;
+            _matched = (bodies as CapturedBodies)?.MatchedCount;
             _refreshed = refreshed;
         }
 
@@ -172,7 +172,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             message += $" checked_simple={prefix?.CheckedSimple ?? 0} checked_fallbacks={prefix?.VerifiedFallbacks ?? 0} checked_component_lists={NativeListSnapshot<object>.VerifiedHits - _componentChecks} checked_entity_lists={NativeListSnapshot<EntityComponent>.VerifiedHits - _memberChecks}";
 #endif
 #if WILDFIRE_MEMBERSHIP_PROBE
-            if (_observeLifecycle && _provider._guard is NativeResourceCoordinator { DispatchCapture: not null })
+            if (_liveStep && _provider._guard is NativeResourceCoordinator { DispatchCapture: not null })
                 message += _provider.Membership.Compare(_bodies);
 #endif
 #if WILDFIRE_STREAM_PLANTS

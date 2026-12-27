@@ -82,7 +82,7 @@ public sealed class NativeLifecycleReadTests
         else Assert.Throws<InvalidOperationException>(Verify);
     }
 
-    private sealed record FinalChecks(Action Full, Action? Short);
+    private sealed record FinalChecks(Action Full, Action? Short, object Observation);
 
     // Keep native reflection at the fixture boundary. Each Capture runs in a
     // distinct exclusion window even when the outer dispatch stays open.
@@ -127,7 +127,15 @@ public sealed class NativeLifecycleReadTests
             var state = _provider.GetType().GetMethod("ReadLifecycleDuringScope", Members)!
                 .Invoke(_provider, [new FireGrid(1, 1, 6), history, null])!;
             return new((Action)state.GetType().GetProperty("ValidateUnchanged")!.GetValue(state)!,
-                (Action?)state.GetType().GetProperty("FinishPurePlan", Members)!.GetValue(state));
+                (Action?)state.GetType().GetProperty("FinishPurePlan", Members)!.GetValue(state),
+                state.GetType().GetProperty("Observation")!.GetValue(state)!);
+        }
+
+        public bool MatchesIndependentRead(FinalChecks read)
+        {
+            var fresh = _provider.GetType().GetMethod("CaptureForLifecycleDuringScope", Members)!
+                .Invoke(_provider, [new FireGrid(1, 1, 6), Array.Empty<Guid>()])!;
+            return (bool)fresh.GetType().GetMethod("SameReadings", Members)!.Invoke(fresh, [read.Observation])!;
         }
     }
 
@@ -154,6 +162,63 @@ public sealed class NativeLifecycleReadTests
                 var next = native.Observe();
                 Assert.Null(next.Short);
                 next.Full();
+            });
+        });
+    }
+
+    [Fact]
+    public void IndependentReadAfterLiveReuseSeesNewFieldsWithoutChangingTheEarlierObservation()
+    {
+        var native = new NativeDispatch();
+        FinalChecks? live = null;
+        native.Dispatch(() =>
+        {
+            native.Capture(() => native.Observe().Full());
+            native.Capture(() =>
+            {
+                live = native.Observe();
+                Assert.NotNull(live.Short);
+                live.Short();
+            });
+        });
+
+        Assert.NotNull(live);
+        native.AtRest(() =>
+        {
+            Assert.True(native.MatchesIndependentRead(live));
+            native.Environment.Moisture[13] = 2;
+            Assert.False(native.MatchesIndependentRead(live));
+            native.Environment.Moisture[13] = 12;
+            Assert.True(native.MatchesIndependentRead(live));
+        });
+    }
+
+    [Fact]
+    public void ReusingOwnersStillValidatesCurrentWaterAndDiscardsFailedPlans()
+    {
+        var native = new NativeDispatch();
+        native.Dispatch(() =>
+        {
+            native.Capture(() => native.Observe().Full());
+            native.Environment.SetWaterDepth(13, 2);
+            native.Capture(() =>
+            {
+                var next = native.Observe();
+                Assert.NotNull(next.Short);
+                next.Full();
+            });
+            native.Capture(() =>
+            {
+                var staged = native.Observe();
+                Assert.NotNull(staged.Short);
+                native.Environment.SetWaterDepth(13, 1.5f);
+                Assert.Throws<InvalidOperationException>(staged.Full);
+            });
+            native.Capture(() =>
+            {
+                var retry = native.Observe();
+                Assert.Null(retry.Short);
+                retry.Full();
             });
         });
     }

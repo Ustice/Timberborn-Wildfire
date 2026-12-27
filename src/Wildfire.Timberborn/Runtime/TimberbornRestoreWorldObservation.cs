@@ -12,14 +12,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     /// <summary>Caller holds the session's same CaptureAtRest guard through staging and the final full reread.</summary>
     internal TimberbornOwnedRestoreObservation CaptureForRestoreDuringScope(FireGrid grid, IReadOnlyList<Guid> requiredRetainedIds)
     {
-        var world = CaptureWorldDuringScope(grid, requiredRetainedIds);
-        return ObserveRetained(world, requiredRetainedIds);
+        var read = ReadIndependentWorld(grid, requiredRetainedIds);
+        return ObserveRetained(read.World, requiredRetainedIds);
     }
 
     internal TimberbornOwnedLifecycleObservation CaptureForLifecycleDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds)
     {
-        var world = CaptureWorldDuringScope(grid, historicalIds);
-        return ObserveLifecycle(world, historicalIds);
+        var read = ReadIndependentWorld(grid, historicalIds);
+        return ObserveLifecycle(read, historicalIds);
     }
 
     internal TimberbornOwnedLifecycleRead ReadLifecycleDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds,
@@ -28,8 +28,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 #if WILDFIRE_OBSERVE_CHANGES
         _changes.Sample(_entities);
 #endif
-        var read = ReadWorldDuringScope(grid, historicalIds, observeLifecycle: true, preview);
-        var observation = ObserveLifecycle(read.World, historicalIds, read.CanFinishPurePlan ? read : null);
+        var read = ReadWorldDuringScope(grid, historicalIds, liveStep: true, preview);
+        var observation = ObserveLifecycle(read, historicalIds);
 #if WILDFIRE_OBSERVE_CHANGES
         _changes.Compare(read.Projection.Bodies, observation.Current.States);
 #endif
@@ -39,43 +39,45 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         };
     }
 
-    private TimberbornOwnedLifecycleObservation ObserveLifecycle(TimberbornInitialWorldCapture world,
-        IReadOnlyList<Guid> historicalIds, NativeWorldRead? validated = null)
+    private TimberbornOwnedLifecycleObservation ObserveLifecycle(NativeWorldRead read, IReadOnlyList<Guid> historicalIds)
     {
-        _environment.RequireSettled(world.Grid);
-        // Lifecycle captures already contain every current body. Restore alone needs
-        // the separate path which resolves retained identities missing from admission.
+        _environment.RequireSettled(read.World.Grid);
+        var liveness = new TimberbornOwnedBodyLiveness(_entities);
+        if (!read.CanFinishPurePlan)
+        {
+            var observed = new TimberbornOwnedRestoreObservation(read.World, ReadRetainedState);
+            return TimberbornOwnedLifecycleObservation.Capture(observed, historicalIds, liveness.ObservePresence);
+        }
+
         int index = 0;
-        var current = new TimberbornOwnedRestoreObservation(world, validated is null ? ReadRetainedState : ReadValidated);
+        var current = new TimberbornOwnedRestoreObservation(read.World, ReadValidated);
+        return _livePresence.Capture(current, historicalIds, liveness.ObservePresence);
 
         TimberbornRetainedBodyObservation ReadValidated(TimberbornInitialMaterialBody body, TimberbornBodyInventoryDeclarations declarations)
         {
             // Both sets are sorted by the native identity. A changed member
             // list can still contain plants verified against all prior facts.
             int slot = index++;
-            var check = validated!.Projection.Bodies[slot];
+            var check = read.Projection.Bodies[slot];
             if (!ReferenceEquals(check.Facts.Body, body))
                 throw new InvalidOperationException("Native body checks are out of order.");
-            // A shifted or newly admitted body can match cached facts without
-            // a registry lookup. Resolve it before recording live presence.
-            var pairing = validated.Pairing;
-            if (validated.Mixed && validated.Walk?.TryResolveLifecycle(validated.Projection, slot, out pairing) != true &&
-                !ReferenceEquals(RequireRetainedEntity(body.EntityId), check.Entity))
-                throw new InvalidOperationException("Body identity differs from the native registry.");
-            if (check.Facts.Plant is { } plant && (!validated.Mixed || check.MatchedAtCapture))
+
+            var pairing = read.Pairing;
+            if (read.Mixed)
             {
-                if (pairing is not null) return plant.PairedState(pairing);
-                return plant.ReadState(check.Entity, body, declarations, check.Reason);
+                // A shifted or newly admitted body can match cached facts without
+                // a registry lookup. Resolve it before recording live presence.
+                if (read.Walk?.TryResolveLifecycle(read.Projection, slot, out pairing) != true &&
+                    !ReferenceEquals(RequireRetainedEntity(body.EntityId), check.Entity))
+                    throw new InvalidOperationException("Body identity differs from the native registry.");
+                if (!check.MatchedAtCapture) return ReadState(check.Entity, body, declarations, check.Reason);
             }
-            if (check.Facts.Simple is { } simple && (!validated.Mixed || check.MatchedAtCapture))
-                return simple.ReadState(check, declarations);
+
+            if (check.Facts.Plant is { } plant)
+                return pairing is not null ? plant.PairedState(pairing) : plant.ReadState(check.Entity, body, declarations, check.Reason);
+            if (check.Facts.Simple is { } simple) return simple.ReadState(check, declarations);
             return ReadState(check.Entity, body, declarations, check.Reason);
         }
-
-        var liveness = new TimberbornOwnedBodyLiveness(_entities);
-        return validated is null
-            ? TimberbornOwnedLifecycleObservation.Capture(current, historicalIds, liveness.ObservePresence)
-            : _livePresence.Capture(current, historicalIds, liveness.ObservePresence);
     }
 
     private TimberbornOwnedRestoreObservation ObserveRetained(TimberbornInitialWorldCapture world, IReadOnlyList<Guid> requiredRetainedIds)
