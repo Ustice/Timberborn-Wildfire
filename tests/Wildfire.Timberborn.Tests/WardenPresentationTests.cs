@@ -55,6 +55,36 @@ public sealed class WardenPresentationTests
         Assert.Equal("Wildfire.Warden.Approaching", Status(previous with { Phase = WardenPhase.Approaching }));
     }
 
+    [Theory]
+    [InlineData(WardenResponseReason.None, "Ready")]
+    [InlineData(WardenResponseReason.NoFire, "NoFire")]
+    public void AssignmentDoesNotPutTheWardenInsideTheStation(WardenResponseReason reason, string atPost)
+    {
+        var away = Ready with { Reason = reason, AwayFromStation = true };
+        var arrived = away with { AwayFromStation = false };
+        Assert.Equal("Wildfire.Warden.Away", WardenStationPresentation.StatusKey(away));
+        Assert.Equal("Wildfire.Warden.AwayDuringFire", WardenStationPresentation.StatusKey(away, true));
+        Assert.Equal("Wildfire.Warden." + atPost, WardenStationPresentation.StatusKey(arrived));
+        Assert.Equal("Wildfire.Warden.FireInRange", WardenStationPresentation.StatusKey(arrived, true));
+    }
+
+    [Fact]
+    public void PresenceDoesNotHideAWorkingTripOrExplainAwayABlockedResponse()
+    {
+        var away = Ready with { AwayFromStation = true };
+        string Status(WardenStationViewState state) => WardenStationPresentation.StatusKey(state, true);
+        Assert.Equal("Wildfire.Warden.OffDuty", Status(away with { OffDuty = true }));
+        Assert.Equal("Wildfire.Warden.NoEntry", Status(away with { EntryBlocked = true }));
+        Assert.Equal("Wildfire.Warden.NoWater", Status(away with { WaterAvailable = false }));
+        Assert.Equal("Wildfire.Warden.UnsafeRoute", Status(away with { Reason = WardenResponseReason.UnsafeRoute }));
+        Assert.Equal("Wildfire.Warden.RestockingDuringFire", Status(away with { Restocking = true }));
+        Assert.Equal("Wildfire.Warden.Fetching", Status(away with { Phase = WardenPhase.Fetching }));
+        Assert.Equal("Wildfire.Warden.Returning", Status(away with { Phase = WardenPhase.Returning }));
+        var distant = away with { Reason = WardenResponseReason.OutOfRange };
+        Assert.Equal("Wildfire.Warden.OutOfRange", WardenStationPresentation.StatusKey(distant));
+        Assert.Equal("Wildfire.Warden.AwayDuringFire", Status(distant));
+    }
+
     [Fact]
     public void ADisconnectedStationExplainsThePathBeforeHiringWithoutHidingAReturnTrip()
     {

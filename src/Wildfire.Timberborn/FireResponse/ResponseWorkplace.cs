@@ -2,6 +2,7 @@ using Timberborn.BehaviorSystem;
 using Timberborn.BlockingSystem;
 using Timberborn.Carrying;
 using Timberborn.Buildings;
+using Timberborn.EnterableSystem;
 using Timberborn.GameDistricts;
 using Timberborn.InventorySystem;
 using Timberborn.WorkSystem;
@@ -26,6 +27,9 @@ internal static class ResponseWorkplace
     internal static bool OnShiftAt(Worker worker, Workplace post) =>
         worker.Employed && ReferenceEquals(worker.Workplace, post) &&
         worker.GetComponent<WorkerWorkingHours>().AreWorkingHours;
+
+    internal static bool InsidePost(Worker worker, Workplace post) =>
+        ReferenceEquals(worker.GetComponent<Enterer>().CurrentBuilding, post.GetComponent<Enterable>());
 
     internal static bool CanFetchSupplies(BehaviorAgent agent, Inventory destination)
     {

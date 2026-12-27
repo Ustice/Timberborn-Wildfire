@@ -109,6 +109,7 @@ public sealed class WardenStationFragment : IEntityPanelFragment
                 Damaged = fire?.Damaged == true,
                 Disconnected = !ResponseWorkplace.HasDistrict(workplace),
                 OffDuty = _station.WardenOnShift is null,
+                AwayFromStation = worker is not null && !ResponseWorkplace.InsidePost(worker, workplace),
                 Detouring = executor?.Detouring == true,
                 FetchingFoam = supply == WardenStation.FoamId,
                 EntryBlocked = entry is not null,

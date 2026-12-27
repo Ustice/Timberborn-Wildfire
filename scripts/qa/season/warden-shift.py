@@ -29,6 +29,15 @@ def crew(data, water=5):
     return station["Id"], worker["Id"]
 
 
+def opening_label(loc, saved, assignment):
+    # Before unpausing, the worker can be assigned and still across town.
+    station, worker = assignment
+    actor, = [e["Components"] for e in saved["Entities"] if e["Id"] == worker]
+    if actor.get("Enterer", {}).get("CurrentBuilding") != station and "Wildfire.Warden.Away" in loc:
+        return "Wildfire.Warden.Away"
+    return "Wildfire.Warden.Ready"
+
+
 def check_break(save, review, loc):
     # Flood from this oak's base in the saved field, independent of the
     # native tool picker. Its occupied canopy connects to its own trunk.
@@ -113,7 +122,9 @@ def check_closure(folder, log, loc, before):
     opening = Reading(folder/"opening.timber", 128)
     end = Reading(folder/"after-closure.timber", 128)
     check_elapsed(opening, end, observed_steps(folder, log))
-    require(crew(world(opening.path)) == crew(world(end.path)), "Changed Warden, station or water")
+    saved = world(opening.path)
+    assignment = crew(saved)
+    require(assignment == crew(world(end.path)), "Changed Warden, station or water")
     steps = decode((folder/"cooling.bin").read_bytes())
     require(end.tick - opening.tick >= 20 and list(steps) == list(range(opening.tick+1, end.tick+1))
             and steps[end.tick] == projection(end), "Missing field steps or final save mismatch")
@@ -124,7 +135,7 @@ def check_closure(folder, log, loc, before):
     rows = re.findall(r"^SHIFT_STABLE age=(\d+) open=(\w+) paused=False hot=(\w+) damaged=False "
                       r"operational=(\w+) staff=(\d+) status=(.+)$", log, re.M)
     require(len(rows) == log.count("SHIFT_STABLE ") and rows and rows[0][0] == "0" and
-            rows[0][-1] == loc["Wildfire.Warden.Ready"], "Station did not start ready or unexpected state")
+            rows[0][-1] == loc[opening_label(loc, saved, assignment)], "Unexpected initial station status")
     seen = returned = False
     for age, unblocked, danger, operational, staff, label in rows:
         closed = int(age) in hot
@@ -179,11 +190,16 @@ def audit(folder, source):
     delayed = mode in ("standby", "resume")
     daytime = mode in ("day", "empty") or delayed
     require(daytime or mode in ("watch", "night"), "Unknown trial")
+    opening = Reading(folder/"opening.timber", 128)
+    clock = (479, 809) if mode == "resume" else (459, 797)
+    require(opening.day == 216 and (opening.time % 768, opening.tick) == clock, "Unexpected opening")
+    saved = world(opening.path)
+    assignment = crew(saved)
     rows = re.findall(r"^SHIFT hours=(\w+) status=(.+?) review=(.*)$", log, re.M)
     require([r[0] for r in rows] == (["True"] if daytime else ["True", "False"]), "Missing shift evidence")
     for hours, status, review in rows:
         night = hours == "False"
-        on_duty = "Wildfire.Warden.NoFire" if mode == "standby" else "Wildfire.Warden.Ready"
+        on_duty = "Wildfire.Warden.NoFire" if mode == "standby" else opening_label(loc, saved, assignment)
         if shortage:
             on_duty = "Wildfire.Warden.NoWater"
         require(status == loc["Wildfire.Warden.OffDuty" if night else on_duty], "Wrong duty")
@@ -197,11 +213,6 @@ def audit(folder, source):
         if "Wildfire.Burn.OffDuty" in loc:
             require(loc["Wildfire.Burn.Unstaffed"].format(1) not in review, "Assigned Warden reported vacant")
 
-    opening = Reading(folder/"opening.timber", 128)
-    clock = (479, 809) if mode == "resume" else (459, 797)
-    require(opening.day == 216 and (opening.time % 768, opening.tick) == clock, "Unexpected opening")
-    saved = world(opening.path)
-    assignment = crew(saved)
     before = opening
     if late:
         before = Reading(folder/"late-watch.timber", 128)

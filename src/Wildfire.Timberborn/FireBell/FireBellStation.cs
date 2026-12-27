@@ -10,7 +10,6 @@ using Timberborn.Buildings;
 using Timberborn.Navigation;
 using Timberborn.InventorySystem;
 using Timberborn.WorkSystem;
-using Timberborn.EnterableSystem;
 using Wildfire.Timberborn.FireResponse;
 
 namespace Wildfire.Timberborn.FireBell;
@@ -70,7 +69,7 @@ public sealed class FireBellStation : BaseComponent, IAwakableComponent, IFinish
     internal BellStandby? KeeperIssueFor(Worker worker)
     {
         if (!worker.GetComponent<WorkerWorkingHours>().AreWorkingHours) return BellStandby.OffDuty;
-        return ReferenceEquals(worker.GetComponent<Enterer>().CurrentBuilding, GetComponent<Enterable>())
+        return ResponseWorkplace.InsidePost(worker, Workplace)
             ? null : BellStandby.AwaitingKeeper;
     }
 
