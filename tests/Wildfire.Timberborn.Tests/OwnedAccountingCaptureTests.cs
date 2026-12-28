@@ -36,8 +36,12 @@ public sealed class OwnedAccountingCaptureTests
         else Assert.Throws<ArgumentException>(() => definitions.Get(retired.EntityId));
     }
 
-    [Fact]
-    public void RepeatedCropNamesKeepIndependentDamageLocationsAndDifferentAccountingYields()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0, 1, 2, 3)]
+    [InlineData(0, 3, 1)]
+    [InlineData(3, 2, 1, 0)]
+    public void RepeatedCropNamesKeepIndependentDamageLocationsAndDifferentAccountingYields(params int[] ledgerOrder)
     {
         var grid = new FireGrid(4, 1, 1);
         int[] amounts = [5, 5, 2, 5];
@@ -57,14 +61,16 @@ public sealed class OwnedAccountingCaptureTests
         var history = new TimberbornOwnedConsequenceSnapshot(owners,
             owners.Select(o => new OwnedNaturalProgress(o.EntityId, 0, false, false, false, OwnedCharredPresentation.None)),
             [], new OwnedNativeDefinitionSet(facts.Select(OwnedNativeDefinitionWitness.Capture)));
-        var damage = new TimberbornConsequencePersistenceSnapshot([new(owners[0].TargetKey.StableId, 1, 7)]);
+        var damage = new TimberbornConsequencePersistenceSnapshot(ledgerOrder.Select(i =>
+            new TimberbornBurnDamagePersistenceEntry(owners[i].TargetKey.StableId, i + 1, (uint)i + 7)).ToArray());
         var restored = TimberbornBurnDamageService.CreateFromSavedOwnedDefinitions(grid, history, damage, facts.Reverse().ToArray());
         for (int i = 0; i < owners.Length; i++)
         {
             var state = restored.States[owners[i].TargetKey];
             Assert.Equal(amounts[i] * 3, state.DamageCapacity);
             Assert.Equal(3 - i, Assert.Single(state.OwnedCellIndices));
-            Assert.Equal(i == 0 ? 1 : 0, state.DamageTaken);
+            Assert.Equal(ledgerOrder.Contains(i) ? i + 1 : 0, state.DamageTaken);
+            Assert.Equal(ledgerOrder.Contains(i) ? (uint)i + 7 : 0u, state.LastDamagedTick);
             Assert.Equal(owners[i].TargetKey, restored.TargetKeyByCellIndex[3 - i]);
         }
         Assert.NotSame(restored.States[owners[0].TargetKey].AccountedResourceIds,

@@ -62,6 +62,8 @@ public sealed partial class TimberbornBurnDamageService
         var definitions = history.NativeDefinitions ?? throw new NotSupportedException("Saved native definition evidence is unavailable.");
         bool aligned = inventories?.RequireOwners(facts) == true;
         Dictionary<Guid, TimberbornInitialMaterialBody>? byId = null;
+        var rows = damage.BurnDamageStates;
+        int orderedCount = Math.Min(facts.Count, rows.Count);
         int index = 0;
         var restored = new TimberbornBurnDamageService(new TimberbornBurnDamageDescriptorCatalog(Array.Empty<TimberbornBurnDamageDescriptor>()));
         // A harvest can change fuel generations without moving a damage target.
@@ -87,7 +89,6 @@ public sealed partial class TimberbornBurnDamageService
             // The immutable snapshot checked both sequences at construction.
             // Legacy witnesses omit retired owners, just like the live facts.
             var witness = definitions.Definitions[definitions.HasInventoryDeclarations ? ownerIndex : index];
-            index++;
             var profile = owner.Profile!;
             var key = owner.TargetKey;
             RegisteredTarget? prior = null;
@@ -104,14 +105,12 @@ public sealed partial class TimberbornBurnDamageService
 #endif
             int? mortality = body.Shape == TimberbornInitialBodyShape.Tree && body.BodyProfile.IsBurnable
                 ? body.BodyProfile.DamageCapacity : null;
+            TimberbornBurnDamageTargetState pristine;
             if (prior is { IsActive: true, DuplicateCellCount: 0, OwnershipPriority: 0, Verified: { } verified } &&
                 prior.TreeMortalityThreshold == mortality && ReferenceEquals(verified.Profile, profile) &&
                 (matched || SamePlacement(verified.Body, body)))
             {
-                // Only the private, immutable zero-damage state is shared. Apply the
-                // new ledger below even when the previous service is already damaged.
-                exactProfiles &= MatchesVerifiedState(profile, verified.Undamaged);
-                states.Add(key, verified.Undamaged);
+                pristine = verified.Undamaged;
                 targets?.Add(key, prior);
             }
             else
@@ -119,27 +118,37 @@ public sealed partial class TimberbornBurnDamageService
                 // The same species can have different yields. Never reuse on name alone.
                 if (!templates.TryGetValue(profile.SpecId, out var template) || !template.Profile.Matches(profile))
                     templates[profile.SpecId] = template = restored.CompileDamageTemplate(profile);
-                var state = template.CreateState(grid, body, owner);
+                pristine = template.CreateState(grid, body, owner);
                 if (targets is null)
                 {
                     targets = new(facts.Count);
                     foreach (var existing in states.Keys) targets.Add(existing, previous!._registrations[existing]);
                 }
-                exactProfiles &= MatchesVerifiedState(profile, state);
-                states.Add(key, state);
                 targets.Add(key, new(0, true, false, 0, template.Descriptor, mortality,
-                    new(profile, state, body, witness, declarations)));
+                    new(profile, pristine, body, witness, declarations)));
             }
 #if WILDFIRE_VERIFY_PROJECTION
-            restored.VerifyOwnedDamage(grid, body, owner, states[key], (targets ?? previous!._registrations)[key]);
+            restored.VerifyOwnedDamage(grid, body, owner, pristine, (targets ?? previous!._registrations)[key]);
 #endif
+            exactProfiles &= MatchesVerifiedState(profile, pristine);
+            // Live ledgers follow retained owner order. After the first mismatch
+            // look up the remaining rows by key, including any sparse save data.
+            var state = pristine;
+            if (index < orderedCount)
+            {
+                var row = rows[index];
+                if (row.TargetKey == key.StableId) state = WithDamage(pristine, row);
+                else orderedCount = index;
+            }
+            states.Add(key, state);
+            index++;
         }
         if (index != facts.Count) throw MissingFact();
         if (targets is null)
             restored.UseUnchangedRegistration(previous!, states);
         else
             restored.PublishRegistration(grid, targets, states, Array.Empty<TimberbornBurnDamageTargetKey>(), reset: true);
-        restored.RestoreOwnedBodyHistory(damage);
+        restored.RestoreRemainingDamage(rows, orderedCount);
         if (exactProfiles) restored._restoredOwners = history.Owners;
         return restored;
 
@@ -189,19 +198,22 @@ public sealed partial class TimberbornBurnDamageService
         return true;
     }
 
-    private void RestoreOwnedBodyHistory(TimberbornConsequencePersistenceSnapshot damage)
+    // Independent saves can supply sparse or unordered rows. Apply the
+    // remaining suffix in its original order, resolving each target by key.
+    private void RestoreRemainingDamage(IReadOnlyList<TimberbornBurnDamagePersistenceEntry> rows, int start)
     {
-        // Whole-envelope validation has already checked exact membership/ranges; no legacy clamping.
-        foreach (var entry in damage.BurnDamageStates)
+        for (int i = start; i < rows.Count; i++)
         {
-            var key = new TimberbornBurnDamageTargetKey(entry.TargetKey);
-            var current = _states[key];
-            if (current.DamageTaken == entry.DamageTaken && current.LastDamagedTick == entry.LastDamagedTick) continue;
-            UpdateState(current with
-            {
-                DamageTaken = entry.DamageTaken,
-                LastDamagedTick = entry.LastDamagedTick
-            });
+            var entry = rows[i];
+            var current = _states[new TimberbornBurnDamageTargetKey(entry.TargetKey)];
+            var updated = WithDamage(current, entry);
+            if (!ReferenceEquals(current, updated)) UpdateState(updated);
         }
     }
+
+    private static TimberbornBurnDamageTargetState WithDamage(TimberbornBurnDamageTargetState current,
+        TimberbornBurnDamagePersistenceEntry entry) =>
+        current.DamageTaken == entry.DamageTaken && current.LastDamagedTick == entry.LastDamagedTick
+            ? current
+            : current with { DamageTaken = entry.DamageTaken, LastDamagedTick = entry.LastDamagedTick };
 }
