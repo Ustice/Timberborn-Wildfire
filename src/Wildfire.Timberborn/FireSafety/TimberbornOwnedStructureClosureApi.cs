@@ -15,6 +15,9 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
     private readonly List<Guid> _deleted = new();
     private readonly List<(TimberbornOwnedStructureClosure Request, Target? Target)> _resolved = new();
     private readonly StructureIconSpacing _icons = new();
+    // The session normally supplies the same owners in Guid order. A slot
+    // suggests a component to check, never the identity of the native owner.
+    private OwnedStructureFireStatus?[] _statuses = Array.Empty<OwnedStructureFireStatus?>();
     private bool _synchronizing;
     internal StructureScorch? Scorch { private get; set; }
 
@@ -46,6 +49,7 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
             HashSet<Guid>? seen = null;
             Guid previous = Guid.Empty;
             if (_resolved.Capacity < count) _resolved.Capacity = count;
+            if (_statuses.Length != count) Array.Resize(ref _statuses, count);
             for (int i = 0; i < count; i++)
             {
                 var request = structures[i];
@@ -58,12 +62,18 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
                 if (id == Guid.Empty || id == previous || seen?.Add(id) == false)
                     throw new ArgumentException("Structure closure requires unique native owners.", nameof(structures));
                 previous = id;
-                var target = ResolveTarget(request.EntityId, preflight: true);
+                var target = ResolveTarget(id, i);
+                _statuses[i] = target?.Status;
                 if (request.Closed && target is { } current && current.Status.HasMarker(request.Dangerous))
                     target = current with { Grouped = ShareMarker(current, request.Dangerous) };
                 _resolved.Add((request, target));
             }
             return ApplyResolved();
+        }
+        catch
+        {
+            _statuses = Array.Empty<OwnedStructureFireStatus?>();
+            throw;
         }
         finally
         {
@@ -142,6 +152,7 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
     /// <summary>Explicit development-session discard only, under the shared mutation guard.</summary>
     public void Release()
     {
+        _statuses = Array.Empty<OwnedStructureFireStatus?>();
         foreach (var pair in _bindings)
             if (ReferenceEquals(Resolve(pair.Key), pair.Value.Entity))
             {
@@ -164,14 +175,23 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
 
     private EntityComponent? Resolve(Guid id) => ResolveTarget(id)?.Entity;
 
+    // When a build or demolition shifts the order, surviving buildings
+    // can still use their own links after looking up the status again.
+    private OwnedStructureFireStatus? PreviousStatus(EntityComponent entity, int slot)
+    {
+        var hint = _statuses[slot];
+        return ReferenceEquals(hint?.ClosureComponents?.Entity, entity)
+            ? hint : entity.GetComponent<OwnedStructureFireStatus>();
+    }
+
     // Only the initial read can reuse component links. Once a write could
     // have called back into the game, resolve all three components again.
-    private Target? ResolveTarget(Guid id, bool preflight = false)
+    private Target? ResolveTarget(Guid id, int slot = -1)
     {
         var entity = _entities.GetEntity(id);
         if (entity is null || !entity || entity.Deleted || !entity.Initialized) return null;
         if (entity.EntityId != id) throw new InvalidOperationException("Native registry returned the wrong structure identity.");
-        if (preflight && entity.TryGetComponent<OwnedStructureFireStatus>(out var current) &&
+        if (slot >= 0 && PreviousStatus(entity, slot) is { } current &&
             current.ClosureComponents is { } links && links.Matches(entity, current))
         {
 #if WILDFIRE_VERIFY_PROJECTION
@@ -188,7 +208,7 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
             !ReferenceEquals(blockable.GetComponent<EntityComponent>(), entity) ||
             !ReferenceEquals(status.GetComponent<EntityComponent>(), entity))
             throw new InvalidOperationException("Structure closure components belong to another native body.");
-        if (preflight)
+        if (slot >= 0)
             status.ClosureComponents = StructureClosureComponents.Capture(entity, building, blockable, status);
         return new Target(entity, blockable, status);
     }

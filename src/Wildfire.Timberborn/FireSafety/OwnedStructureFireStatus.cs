@@ -10,7 +10,7 @@ namespace Wildfire.Timberborn.FireSafety;
 /// <summary>Native-body lifetime presentation; durable damage and heat remain owned-session authority.</summary>
 public sealed class OwnedStructureFireStatus : BaseComponent
 {
-    // References live on the structure so removing it also drops the lookup.
+    // The closure pass can find these links again when the request order changes.
     internal StructureClosureComponents? ClosureComponents { get; set; }
 
     private readonly ILoc _loc;
