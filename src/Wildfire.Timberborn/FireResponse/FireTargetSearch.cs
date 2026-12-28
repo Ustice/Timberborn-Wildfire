@@ -28,8 +28,8 @@ internal sealed class FireTargetSearch
         {
             // The far edge burned out. Use this survey for the nearest flames.
             _after = null;
-            // This retry does not advance the cursor a second time.
-            count = Math.Min(Limit, Collect(fires, start, station, range, nearest));
+            // Keep the full count so exhausting this group advances the next survey.
+            count = Collect(fires, start, station, range, nearest);
         }
 
         for (int i = 0; i < Math.Min(count, Limit); i++)

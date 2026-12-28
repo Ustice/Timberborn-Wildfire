@@ -26,6 +26,29 @@ public sealed class FireTargetSearchTests
         Assert.Equal(expected.Take(32), search.Survey(fires, start, station, revision, range));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ExhaustingTheNearestGroupAfterBurnoutAdvancesOnTheNextRevision(bool repeat)
+    {
+        var fires = Enumerable.Range(0, 64)
+            .Select(i => (Index: i, Position: new Vector3(i % 8, 0, i / 8))).ToList();
+        var ordered = fires.OrderBy(f => f.Position.sqrMagnitude).Select(f => f.Index).ToArray();
+        var search = new FireTargetSearch();
+        IEnumerable<int> Survey(long revision) =>
+            search.Survey(fires, default, default, revision, 16).Select(f => f.Index);
+
+        fires.Add((64, new Vector3(12, 0, 0)));
+        Assert.Equal(ordered[..32], Survey(1));
+        Assert.Equal(ordered[32..], Survey(2));
+
+        // The only remaining target goes out before the responder can check it.
+        fires.RemoveAt(64);
+        Assert.Equal(ordered[..32], Survey(3));
+        if (repeat) Assert.Equal(ordered[..32], Survey(3));
+        Assert.Equal(ordered[32..], Survey(4));
+    }
+
     [Fact]
     public void AcceptingTheLastCandidateDoesNotExhaustASearch()
     {
