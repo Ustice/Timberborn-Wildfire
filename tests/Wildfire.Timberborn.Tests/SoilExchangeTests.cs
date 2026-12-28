@@ -57,6 +57,37 @@ public sealed class SoilExchangeTests
     }
 
     [Fact]
+    public void AThinUpperFilmDefersTaintWithoutProtectingTheBankBelow()
+    {
+        var grid = new FireGrid(2, 1, 6);
+        List<TimberbornSurfaceSoilSample> soil = [
+            new(8, 0, .44f, false, true),
+            new(3, 8, 0, true, false),
+            new(2, 12, float.Epsilon, true, true)];
+        List<TimberbornWaterColumnSample> water = [
+            new(0, 0, 1, 3, 0, .5f, 3),
+            new(0, 0, 4, 6, float.Epsilon, 0, 0)];
+        var before = new TimberbornInitialEnvironmentCapture(grid, [0, 1, 6], soil, water);
+        var field = Empty(grid);
+        var pile = (WildfireTransportFieldState.Empty with { Ash = 1 }).Pack();
+        field.TransportFields[2] = field.TransportFields[8] = pile;
+        var lower = new EnvironmentInputs([]);
+        Sweep(before, field, lower);
+        Assert.Equal(new FireSimChange(2, SetAshContamination: 1), Assert.Single(lower.Changes));
+
+        water[0] = water[0] with { Depth = 5 };
+        water[1] = water[1] with { Depth = -0f, Overflow = 1 };
+        var after = before.RefreshFields(soil, water);
+        Assert.True(after.SharesWaterGeometry(before));
+        Assert.True(after.SharesSoilGeometry(before));
+        var upper = new EnvironmentInputs([]);
+        Sweep(after, field, upper);
+        Assert.Equal(new FireSimChange(8, SetAshContamination: 4), Assert.Single(upper.Changes));
+        Assert.False(before.HasLiquidAt(2));
+        Assert.True(before.HasLiquidAt(8));
+    }
+
+    [Fact]
     public void LargeTerraceMakesProgressWithoutRegradingOrDuplicatingPiles()
     {
         var grid = new FireGrid(128, 128, 2);

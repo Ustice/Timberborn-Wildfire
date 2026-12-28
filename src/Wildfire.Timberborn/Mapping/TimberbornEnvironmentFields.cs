@@ -21,23 +21,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
     // different moisture from both the ground below and the crown above.
     internal float SoilMoistureAt(int cell) => _soil.MoistureAt(cell);
 
-    // Water sites are ordered by row, then column, then non-overlapping height.
-    // Use the current field, including the ceiling over a pressurized column.
-    internal bool HasLiquidAt(int cell)
-    {
-        var (x, y, z) = Grid.FromIndex(cell);
-        int low = 0, high = WaterColumns.Count - 1;
-        while (low <= high)
-        {
-            int mid = low + (high - low) / 2;
-            var site = WaterColumns[mid];
-            int tile = (site.Y, site.X).CompareTo((y, x));
-            if (tile < 0 || tile == 0 && site.Ceiling <= z) low = mid + 1;
-            else if (tile > 0 || site.Floor > z) high = mid - 1;
-            else return site.Depth > z - site.Floor;
-        }
-        return false;
-    }
+    internal bool HasLiquidAt(int cell) => _water.HasLiquidAt(Grid.FromIndex(cell));
 
     private sealed partial class SoilField : Field<TimberbornSurfaceSoilSample>
     {
@@ -166,6 +150,23 @@ public sealed partial class TimberbornInitialEnvironmentCapture
             if (!NonnegativeFinite(row.Depth) || !NonnegativeFinite(row.Contamination) || !NonnegativeFinite(row.Overflow))
                 throw new ArgumentException($"Invalid water reading {row}.");
             _values.Replace(slot, row.Depth, row.Contamination, row.Overflow);
+        }
+
+        // Locate the containing column from geometry alone. Only its current
+        // depth matters, even when pressure fills it up to the ceiling.
+        internal bool HasLiquidAt((int X, int Y, int Z) cell)
+        {
+            int low = 0, high = _sites.Length - 1;
+            while (low <= high)
+            {
+                int mid = low + (high - low) / 2;
+                ref readonly var site = ref _sites[mid];
+                int tile = site.Y != cell.Y ? site.Y.CompareTo(cell.Y) : site.X.CompareTo(cell.X);
+                if (tile < 0 || tile == 0 && site.Ceiling <= cell.Z) low = mid + 1;
+                else if (tile > 0 || site.Floor > cell.Z) high = mid - 1;
+                else return _values.Level(mid) > cell.Z - site.Floor;
+            }
+            return false;
         }
 
         internal bool SharesGeometry(WaterField other) => ReferenceEquals(_sites, other._sites);

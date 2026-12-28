@@ -25,13 +25,14 @@ public sealed partial class TimberbornInitialEnvironmentCapture
         // drop out on the next sweep, leaving the budget for the next group.
         int remaining = 256;
         int surface = _soil.FirstSurfaceAtOrAbove(start);
+        int nextSurface = _soil.CellAtOrEnd(surface, end);
         for (int i = start; i < end; i++)
         {
             byte grade = 0;
-            if (surface < _soil.Count && _soil.CellAt(surface) == i)
+            if (i == nextSurface)
             {
-                var sample = _soil[surface++];
-                grade = TimberbornTerrainAdapter.QuantizeSoilContamination(sample.Contamination, sample.IsContaminated);
+                grade = _soil.ContaminationGrade(surface++);
+                nextSurface = _soil.CellAtOrEnd(surface, end);
             }
             if (((field.CompanionFields[i] >> 25) & 7u) != grade)
                 (changes ??= new()).Add(new(i, grade));
@@ -57,7 +58,14 @@ public sealed partial class TimberbornInitialEnvironmentCapture
 
     private sealed partial class SoilField
     {
-        internal int CellAt(int index) => _cells[index];
+        internal int CellAtOrEnd(int slot, int end) => slot < _cells.Length ? _cells[slot] : end;
+
+        internal byte ContaminationGrade(int slot)
+        {
+            float level = _values.Contamination(slot);
+            return TimberbornTerrainAdapter.QuantizeSoilContamination(level, level > 0);
+        }
+
         internal int FirstSurfaceAtOrAbove(int cell)
         {
             int slot = Array.BinarySearch(_cells, cell);
