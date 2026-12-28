@@ -123,6 +123,42 @@ run_update
 diff -qr Wildfire "$target"
 [[ "$(cat calls)" == launch ]]
 rm running calls
+# Finder writes view preferences even inside an otherwise untouched kit.
+touch "$target/.DS_Store" "$target/Scripts/.DS_Store"
+run_update --install-only
+grep -q 'already installed' result
+[[ ! -d "$base/Wildfire Backups" && -f "$target/Scripts/.DS_Store" ]]
+rm "$target/.DS_Store" "$target/Scripts/.DS_Store"
+
+# On case-insensitive volumes a manually named folder can be the target.
+lower="$base/Mods/wildfire"
+if [[ "$lower" -ef "$target" ]]; then
+  mv "$target" "$lower"
+  run_update --install-only
+  grep -q 'already installed' result
+  [[ ! -d "$base/Wildfire Backups" ]]
+  print changed > "$lower/Scripts/Wildfire.Core.dll"
+  run_update --install-only
+  copies=("$base/Wildfire Backups"/*/wildfire/Scripts/Wildfire.Core.dll(N))
+  [[ ${#copies} == 1 && "$(cat "$copies[1]")" == changed ]]
+  diff -qr Wildfire "$target"
+fi
+
+# A different folder at the destination must survive discovery of a renamed mod.
+mv "$target" "$target 2"
+mkdir "$target"
+print keep > "$target/keep"
+reject 'Cannot identify' --install-only
+[[ "$(cat "$target/keep")" == keep ]]
+rm "$target/keep"
+rmdir "$target"
+ln -s "$target 2" "$target"
+reject 'linked' --install-only
+rm "$target"
+mv "$target 2" "$target"
+diff -qr Wildfire "$target"
+[[ ! -e calls ]]
+
 cat stable installed > on-verify
 reject 'Select Timberborn Experimental'
 [[ ! -e running && ! -e calls ]]

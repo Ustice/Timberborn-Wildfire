@@ -234,10 +234,14 @@ for manifest in "$mods"/*/manifest.json(N); do
   previous=${manifest:h}
   [[ ! -L "$previous" && ! -L "$manifest" ]] || fail "Move the linked copy outside Mods manually."
 done
-[[ ! -e "$target" || "$previous" == "$target" ]] || fail "Cannot identify the existing Wildfire folder."
+# Finder can preserve different capitalization for the same folder.
+[[ ! -L "$target" && ( ! -e "$target" || "$previous" -ef "$target" ) ]] ||
+  fail "Cannot identify the existing Wildfire folder."
 prepare_game
 if [[ -n "$previous" ]]; then
-  if [[ "$previous" == "$target" ]] && diff -qr "$target" "$kit" >/dev/null; then
+  # Ignore Finder preferences only when deciding whether to reinstall.
+  # A new installation still has to match the extracted kit exactly.
+  if [[ "$previous" -ef "$target" ]] && diff -qr -x .DS_Store "$target" "$kit" >/dev/null; then
     print "Wildfire $version is already installed."
     launch_game
     exit 0
