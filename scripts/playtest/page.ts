@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.297", "When part of a large fire burns out, Wardens and Fire Bell volunteers can now move on to farther flames without repeating the nearest group. Try lowering the cutaway beneath a burning canopy. If all flames are hidden, the Heat legend should tell you which level will reveal the first one."],
   ["0.1.0.291", "Select a Fire Bell during a fire. If volunteers have nowhere to return unused water, the bell now explains that even with tank backup enabled. You can still locate a blocked route when another volunteer can’t find water."],
   ["0.1.0.290", "When a hauler takes the last space in a tank, a volunteer or former Warden can stop the trip early and look for another store. Select a former Warden to see whether the water is waiting for storage or on its way back."],
   ["0.1.0.289", "Wardens now check the station entrance again before picking up or returning water. If thick smoke reaches the door, watch where the Warden retreats. On a large map, check for stutters as smoke spreads from a working Smelter."],
