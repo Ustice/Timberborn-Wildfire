@@ -45,6 +45,7 @@ public sealed class IdleWander : RootBehavior, IPostInitializableEntity
         // The final root can release without finding a destination. Do not ask twice.
         if (decision.ShouldReleaseNow) return Decision.TransferNow(_wander, Decision.ReleaseNextTick());
         if (decision.Executor is WalkToPositionExecutor) _safety.CheckNewWalk();
+        if (decision.Executor is WaitExecutor) _safety.BeginWait();
         return Decision.TransferNow(_wander, decision);
     }
 }
@@ -98,7 +99,7 @@ public sealed class IdleFireSafety : TickableComponent, IAwakableComponent
         if (_manager.IsRunningExecutor<WaitExecutor>())
         {
             // Resetting the timestamp every tick would keep the beaver waiting forever.
-            if (!_endingWait && !_field.SafePosition(here))
+            if (!_endingWait && !_field.CanWait(here))
             {
                 GetComponent<WaitExecutor>().LaunchForSpecifiedTime(0);
                 _endingWait = true;
@@ -124,6 +125,9 @@ public sealed class IdleFireSafety : TickableComponent, IAwakableComponent
 
         RedirectOrStop();
     }
+
+    // A failed walk can lead straight to a new wait between safety ticks.
+    internal void BeginWait() => _endingWait = false;
 
     internal void CheckNewWalk()
     {

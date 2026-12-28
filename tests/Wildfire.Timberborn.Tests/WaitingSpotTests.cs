@@ -13,6 +13,29 @@ public sealed class WaitingSpotTests
     private static readonly uint Smoke = new WildfireTransportFieldState(0, 7, 0, 0, 0, false).Pack();
     private static bool NoSearch(Vector3 _) => throw new InvalidOperationException("Unexpected route search");
 
+    [Theory]
+    [InlineData(0, 1, 0, true)]
+    [InlineData(0, 7, 0, false)]
+    [InlineData(0, 1, 4, false)]
+    [InlineData(2, 0, 0, false)]
+    public void WalkableEdgeOfPlumeUsesResidentExposureForIdleWaits(byte steam, byte smoke, byte grade, bool canWait)
+    {
+        _air[_grid.ToIndex(2, 4, 0)] = new WildfireTransportFieldState(steam, smoke, grade, 0, 0, false).Pack();
+        Assert.InRange(FireSafetyField.Hazards(Field).Risk(FireSafetyField.Point(Start)), 0, 1);
+        Assert.Equal(canWait, FireSafetyField.CanWait(Field, Start));
+        Assert.Equal(canWait, FireSafetyField.FindWaitingSpot(Field, Start, null, _ => true) == null);
+    }
+
+    [Fact]
+    public void WaitingChecksBreathingLayerAndDirectHeadHazards()
+    {
+        _air[_grid.ToIndex(2, 4, 1)] = Smoke;
+        Assert.True(FireSafetyField.CanWait(Field, Start));
+        Assert.False(FireSafetyField.CanWait(Field, new Vector3(-.5f, 0, 3.5f)));
+        _air[_grid.ToIndex(3, 3, 1)] = Smoke;
+        Assert.False(FireSafetyField.CanWait(Field, Start));
+    }
+
     [Fact]
     public void SmokeOvertakingTheWorkerRequiresAReachableExitBeyondThePlume()
     {
