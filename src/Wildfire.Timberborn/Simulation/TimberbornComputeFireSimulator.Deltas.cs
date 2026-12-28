@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
+using Unity.Collections;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Simulation;
@@ -58,24 +60,47 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimFieldDeltaB
 
     private GpuCellDelta[] ReadDeltaWords()
     {
-        uint[] counter = new uint[1];
         ComputeBuffer.CopyCount(_deltas, _deltaCounter, 0);
-        _deltaCounter.GetData(counter);
-        uint rawDeltaCount = counter[0];
-
-        if (rawDeltaCount > _deltas.count)
-        {
-            throw new InvalidOperationException(
-                $"GPU delta counter returned {rawDeltaCount}, but buffer capacity is {_deltas.count}.");
-        }
-
-        int deltaCount = checked((int)rawDeltaCount);
-        _logSink.StepInfo($"wildfire_timberborn_gpu_readback_counter tick={_step.CurrentTick} delta_count={deltaCount}");
-        if (deltaCount == 0) return Array.Empty<GpuCellDelta>();
-        var words = new GpuCellDelta[deltaCount];
-        _deltas.GetData(words, 0, 0, deltaCount);
+        int capacity = _deltas.count;
+        var (reported, prefix) = ReadDeltaBatch(capacity);
+        int count = CheckedDeltaCount(reported, capacity);
+        var words = count == 0 ? Array.Empty<GpuCellDelta>() : new GpuCellDelta[count];
+        if (count > prefix.Length) _deltas.GetData(words, 0, 0, count);
+        else if (count > 0) NativeArray<GpuCellDelta>.Copy(prefix, words, count);
+        _logSink.StepInfo($"wildfire_timberborn_gpu_readback_counter tick={_step.CurrentTick} delta_count={count}");
         return words;
     }
+
+    // Most settlement steps emit just a few records. Queue those alongside
+    // the count so both reads share one wait. Finish before decoding anything
+    // or allowing a swap, even when the second request fails.
+    private (uint Count, NativeArray<GpuCellDelta> Prefix) ReadDeltaBatch(int capacity)
+    {
+        if (Application.platform == RuntimePlatform.OSXPlayer && SystemInfo.supportsAsyncGPUReadback)
+        {
+            int bytes = Math.Min(16, capacity) * DeltaStrideBytes;
+            var counter = AsyncGPUReadback.Request(_deltaCounter);
+            AsyncGPUReadbackRequest rows;
+            try
+            {
+                rows = AsyncGPUReadback.Request(_deltas, bytes, 0);
+                rows.WaitForCompletion();
+            }
+            finally { counter.WaitForCompletion(); }
+            if (!counter.hasError && !rows.hasError)
+                return (counter.GetData<uint>()[0], rows.GetData<GpuCellDelta>());
+        }
+
+        // Unsupported devices and failed requests read the same buffers
+        // synchronously while this step still owns them.
+        var value = new uint[1];
+        _deltaCounter.GetData(value);
+        return (value[0], default);
+    }
+
+    internal static int CheckedDeltaCount(uint count, int capacity) =>
+        count <= capacity ? (int)count : throw new InvalidOperationException(
+            $"GPU delta counter returned {count}, but buffer capacity is {capacity}.");
 
     [StructLayout(LayoutKind.Sequential)]
     private struct GpuCellDelta

@@ -1,11 +1,22 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Wildfire.Core;
+using Wildfire.Timberborn.Simulation;
 
 namespace Wildfire.Timberborn.Tests;
 
 public sealed class NativeDeltaSlotLayoutTests
 {
+    [Fact]
+    public void CountIsBoundedByTheAppendBufferEvenWhenOnlyTheFirstRowsWereRequested()
+    {
+        const int capacity = 1024;
+        foreach (uint n in new uint[] { 0, 1, 16, 17, capacity })
+            Assert.Equal((int)n, TimberbornComputeFireSimulator.CheckedDeltaCount(n, capacity));
+        Assert.Throws<InvalidOperationException>(() => TimberbornComputeFireSimulator.CheckedDeltaCount(capacity + 1, capacity));
+        Assert.Throws<InvalidOperationException>(() => TimberbornComputeFireSimulator.CheckedDeltaCount(uint.MaxValue, capacity));
+    }
+
     [Fact]
     public void NativeReadbackStructUsesFiveExplicitWordsWithSlotAtByteSixteen()
     {
