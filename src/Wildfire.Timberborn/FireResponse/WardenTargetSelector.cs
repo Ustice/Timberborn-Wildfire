@@ -171,7 +171,7 @@ public sealed class WardenTargetSelector
         RefreshFireTargets(field);
         _approachDistances.Clear();
         double shortest = double.PositiveInfinity;
-        var redirect = new FireTargetSearch { HorizontalLimit = (origin, range + ThrowRadius) };
+        var redirect = new FireTargetSearch { Eligible = fire => HasStopInRange(fire, origin, range) };
         foreach (var fire in Nearby(from, station, range, redirect))
         foreach (var approach in VolunteerStops(_field, fire.Position, origin, range))
         {
@@ -287,6 +287,19 @@ public sealed class WardenTargetSelector
         return float.IsFinite(difference.y) && difference.y <= VerticalReach + StoppingTolerance &&
             (difference.y >= -StoppingTolerance || (int)position.x != (int)target.x || (int)position.z != (int)target.z) &&
             difference.x * difference.x + difference.z * difference.z <= (ThrowRadius + StoppingTolerance) * (ThrowRadius + StoppingTolerance);
+    }
+
+    // A loaded runner gets one group of targets. Reserve it for fires with
+    // at least one possible throwing stop inside the original duty sphere.
+    // Test the level nearest work. A throw can go down any distance,
+    // but only two levels up. Routes still need a real floor and clear drop.
+    private static bool HasStopInRange(Vector3 fire, Vector3 origin, int range)
+    {
+        var level = new Vector3(fire.x, MathF.Max(fire.y - VerticalReach, MathF.Round(origin.y)), fire.z);
+        foreach (var ring in ApproachRings)
+        foreach (var offset in ring)
+            if (InRange(level + offset, origin, range)) return true;
+        return false;
     }
 
     // Volunteers take the outer ring first at every height. Defer the native

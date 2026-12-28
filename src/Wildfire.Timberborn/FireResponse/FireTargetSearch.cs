@@ -8,7 +8,7 @@ namespace Wildfire.Timberborn.FireResponse;
 internal sealed class FireTargetSearch
 {
     internal const int Limit = 32;
-    internal (Vector3 Origin, int Reach)? HorizontalLimit { get; init; }
+    internal Predicate<Vector3>? Eligible { get; init; }
 
     private (Vector3 Start, Vector3 Station) _route;
     private long _revision;
@@ -54,14 +54,7 @@ internal sealed class FireTargetSearch
         {
             float radiusSquared = (fire.Position - station).sqrMagnitude;
             if (!float.IsFinite(radiusSquared) || radiusSquared > range * range) continue;
-            // A redirect has only one group. A fire near the bank can be too
-            // far from work for any stop, even throwing from the boundary.
-            // Do not limit the drop from a high path to a lower flame.
-            if (HorizontalLimit is { } duty)
-            {
-                var delta = fire.Position - duty.Origin;
-                if (delta.x * delta.x + delta.z * delta.z > duty.Reach * duty.Reach) continue;
-            }
+            if (Eligible is not null && !Eligible(fire.Position)) continue;
             var key = ((fire.Position - start).sqrMagnitude, fire.Index);
             if (_after is { } boundary && key.CompareTo(boundary) <= 0) continue;
             Insert(nearest, count, new(key, fire.Position));

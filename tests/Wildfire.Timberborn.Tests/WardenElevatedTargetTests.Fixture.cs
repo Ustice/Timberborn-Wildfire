@@ -21,10 +21,10 @@ public sealed partial class WardenElevatedTargetTests
         private readonly uint[] _air;
         internal Fixture(int? height, bool blockPaths = false, bool unsafeGround = false, bool partialPath = false,
             bool cornerFire = false, ushort? fireCell = null, (int X, int Y, int Z)? secondFire = null, bool spentFirst = false,
-            (int X, int Z)? onlyStop = null, int deck = 1, int? roof = null, int rows = 9)
+            (int X, int Z)? onlyStop = null, int deck = 1, int? roof = null, int rows = 9, int depth = 5)
         {
             _mod = _native.LoadMod();
-            _grid = new FireGrid(9, rows, 5);
+            _grid = new FireGrid(9, rows, depth);
             _cells = new ushort[_grid.CellCount];
             _air = new uint[_grid.CellCount];
             FireIndex = _grid.ToIndex(4, 4, height ?? 1);
@@ -99,9 +99,10 @@ public sealed partial class WardenElevatedTargetTests
             return index;
         }
 
-        internal bool Redirect(out object? target, float shoreZ = .5f, float bellZ = .5f, float workplaceZ = .5f)
+        internal bool Redirect(out object? target, float shoreZ = .5f, float bellZ = .5f,
+            float workplaceZ = .5f, int floor = 1)
         {
-            object Point(float z) => Vector(4.5f, 1, z);
+            object Point(float z) => Vector(4.5f, floor, z);
             var method = _selector.GetType().GetMethod("TryRedirect", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.NotNull(method);
             object?[] args = [Point(shoreZ), Point(bellZ), Point(workplaceZ), 16, null];

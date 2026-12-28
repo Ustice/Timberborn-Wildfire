@@ -1,6 +1,7 @@
 import { github, playerZip, type Release } from "./channel";
 
 const highlights = new Map([
+  ["0.1.0.298", "When a Fire Bell volunteer needs a new target, they now skip flames too high or too far from work before checking routes. Try a large fire on a hillside. If another beaver puts out the first target, watch whether the volunteer can use the same bucket farther along the slope."],
   ["0.1.0.297", "When part of a large fire burns out, Wardens and Fire Bell volunteers can now move on to farther flames without repeating the nearest group. Try lowering the cutaway beneath a burning canopy. If all flames are hidden, the Heat legend should tell you which level will reveal the first one."],
   ["0.1.0.291", "Select a Fire Bell during a fire. If volunteers have nowhere to return unused water, the bell now explains that even with tank backup enabled. You can still locate a blocked route when another volunteer can’t find water."],
   ["0.1.0.290", "When a hauler takes the last space in a tank, a volunteer or former Warden can stop the trip early and look for another store. Select a former Warden to see whether the water is waiting for storage or on its way back."],

@@ -411,6 +411,30 @@ public sealed partial class WardenElevatedTargetTests
     }
 
     [Fact]
+    public void AVolunteerOnACliffCanRedirectToTheValleyAtTheEdgeOfDuty()
+    {
+        var fixture = new Fixture(1, onlyStop: (4, 6), deck: 16, rows: 24, depth: 17);
+        Assert.True(fixture.Redirect(out var target, shoreZ: 8.5f, bellZ: 9.5f, workplaceZ: 22.5f, floor: 16));
+        Assert.Equal(fixture.FireIndex, target!.GetType().GetProperty("CellIndex")!.GetValue(target));
+        Assert.False(fixture.Redirect(out _, shoreZ: 8.5f, bellZ: 9.5f, workplaceZ: 22.6f, floor: 16));
+    }
+
+    [Theory]
+    [InlineData(31)]
+    [InlineData(32)]
+    public void FlamesAboveTheDutySphereDoNotHideAGroundFireOnRedirect(int nearer)
+    {
+        // Even the nearest possible deck is 12 across and 11 up from
+        // work. All these flames are in bell range and closer to the bank.
+        var fixture = new Fixture(null, rows: 24, depth: 15);
+        for (int i = 0; i < nearer; i++) fixture.Ignite(i % 8, 5 + i / 8, 14);
+        int ground = fixture.Ignite(4, 21, 1);
+
+        Assert.True(fixture.Redirect(out var target, shoreZ: 6.5f, bellZ: 12.5f, workplaceZ: 22.5f));
+        Assert.Equal(ground, target!.GetType().GetProperty("CellIndex")!.GetValue(target));
+    }
+
+    [Fact]
     public void VolunteerCanReachAnotherBurningCellWithoutExtendingCoverage()
     {
         var fixture = new Fixture(2);
