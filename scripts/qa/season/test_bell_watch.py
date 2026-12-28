@@ -101,6 +101,16 @@ class BellWatchTests(unittest.TestCase):
         self.assertTrue(in_reach((2.25, 12.5, 5), cell))
         self.assertFalse(in_reach((2.25, 12.0, 5), cell))
         self.assertFalse(in_reach((4.5, 12.5, 4), cell))
+        self.assertTrue(in_reach((4.5, 12.5, 4.75), cell))
+        self.assertFalse(in_reach((4.5, 12.5, 4.74), cell))
+        self.assertFalse(in_reach((float("nan"), 12.5, 8), cell))
+
+    def test_a_volunteer_can_pour_over_an_edge_but_not_through_their_own_floor(self):
+        cell = 4 + 50 * 12 + 2500 * 7
+        self.assertTrue(in_reach((4.5, 12.5, 7.25), cell))
+        self.assertFalse(in_reach((4.01, 12.99, 7.26), cell))
+        self.assertTrue(in_reach((3.99, 12.99, 8), cell))
+        self.assertTrue(in_reach((4.5, 13.5, 31), cell))
         self.assertFalse(in_reach((4.5, 12.5, 8), cell))
 
     def test_only_accept_an_unbroken_normal_speed_opening(self):

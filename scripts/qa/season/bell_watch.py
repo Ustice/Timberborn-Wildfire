@@ -1,4 +1,5 @@
 """Check the selected bell and the normal-speed response window on a district replay."""
+import math
 import re
 from collections import Counter
 
@@ -72,10 +73,13 @@ def in_reach(position, index):
     # WardenTargetSelector.InReach in save axes. A nearby cell is only
     # a geometric possibility, not proof of a valid approach or a safe pour.
     x, y, z = position
-    dx = index % 50 + .5 - x
-    dy = index // 50 % 50 + .5 - y
+    tx, ty = index % 50, index // 50 % 50
+    dx, dy = tx + .5 - x, ty + .5 - y
     dz = index // 2500 - z
-    return -.25 <= dz <= 2.25 and dx*dx + dy*dy <= 2.25**2
+    if not all(map(math.isfinite, position)) or dz > 2.25 or dx*dx + dy*dy > 2.25**2:
+        return False
+    # Downward throws have no height limit beside the worker's floor.
+    return dz >= -.25 or tx != int(x) or ty != int(y)
 
 
 def check_paths(folder, log, entities):
