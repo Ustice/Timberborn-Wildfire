@@ -210,9 +210,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         }
         if (batch is null)
         {
-            var eligible = observation.Current.CaptureFreshEligibleOwners();
-            if (previous.FreshHarvests.Count != 0)
-                eligible = eligible.Union(previous.FreshHarvests).ToArray();
+            var eligible = TimberbornOwnedRemnantValidation.IncludeHarvests(
+                observation.Current.CaptureFreshEligibleOwners(), previous.FreshHarvests);
             batch = _materials.PlanCaptured(registry,
                 history.Retention, Simulator, simulation, eligible, previous.DetachedHarvests);
         }

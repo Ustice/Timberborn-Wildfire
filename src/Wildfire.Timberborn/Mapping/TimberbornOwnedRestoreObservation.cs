@@ -345,7 +345,7 @@ internal sealed class TimberbornOwnedRestoreObservation
                 $"without supported retained material evidence (tree={state.SupportsRetainedTreeMaterial}).");
     }
 
-    internal IReadOnlyCollection<Guid> CaptureFreshEligibleOwners(IReadOnlyList<Guid> requiredIds)
+    internal IReadOnlyList<Guid> CaptureFreshEligibleOwners(IReadOnlyList<Guid> requiredIds)
     {
         RequireRetainedIds(requiredIds);
         return CaptureFreshEligibleOwners();

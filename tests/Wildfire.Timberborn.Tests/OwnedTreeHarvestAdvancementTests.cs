@@ -339,17 +339,50 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
-    public void NewlyObservedHarvestStockGetsOnlyStockMaterialAndZeroTreeCapacity()
+    public void HarvestsAlreadyAdmittedReuseTheOrderedPermissions()
+    {
+        Guid[] eligible = [A, B, C];
+        Assert.Same(eligible, TimberbornOwnedRemnantValidation.IncludeHarvests(eligible, [C, A, B]));
+        Assert.Equal([A, C, B], TimberbornOwnedRemnantValidation.IncludeHarvests([A, C], [C, B]));
+    }
+
+    [Fact]
+    public void RetainedTreeCanProveHarvestFromItsObservedStockAlone()
+    {
+        using var f = new Fixture([HarvestTree(false, 0)]);
+        var source = HarvestTree(true, 4);
+        var retained = new TimberbornInitialMaterialBody(A, source.SpecId, source.Shape,
+            source.Footprint, source.Yields, source.Inventories, null);
+        var current = ObserveBodies([retained]);
+        f.Current = new(current.CurrentWorld, [retained], HarvestObservation(4).States);
+        f.Native.InventoryAvailable.Add(A);
+        f.Native.Amounts[A] = 4;
+        Assert.Empty(f.Current.CaptureFreshEligibleOwners());
+        Assert.NotNull(f.LifecycleStep());
+        Assert.Equal(2, PackedCell.Fuel(f.Session.Simulator.CaptureSnapshot().Cells[3]));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NewlyObservedHarvestStockRequiresExplicitHarvestEvidence(bool harvested)
     {
         using var f = new Fixture([Tree(A, 3)]);
         var source = HarvestTree(true, 4);
         var harvest = new TimberbornInitialMaterialBody(C, source.SpecId, source.Shape,
             [new(new(0, 0, 0), 5), new(new(0, 0, 1), 1), new(new(0, 0, 2), 2)],
-            source.Yields, source.Inventories, null, isHarvestedTree: true);
+            source.Yields, source.Inventories, null, isHarvestedTree: harvested);
         var current = ObserveBodies([Tree(A, 3), harvest]);
         f.Current = new(current.CurrentWorld, current.RetainedBodies, current.States.Select(state => state.EntityId == C ?
             new(C, TimberbornInitialCaptureExclusion.TreeLeftover, true, true, [HarvestInventory], supportsHarvestedTreeStock: true) : state));
-        f.Native.Live.Add(C); Assert.NotNull(f.LifecycleStep());
+        f.Native.Live.Add(C);
+        if (!harvested)
+        {
+            var error = Assert.Throws<NotSupportedException>(() => f.LifecycleStep());
+            Assert.Contains("first-activation", error.Message);
+            return;
+        }
+        Assert.NotNull(f.LifecycleStep());
         var saved = f.SaveCurrent(); var owned = saved.OwnedMaterial!;
         Assert.Equal(0, owned.History!.Owners.Single(owner => owner.EntityId == C).Profile!.Capacity);
         Assert.Equal(2, PackedCell.Fuel(owned.CaptureSimulation().Cells[5]));

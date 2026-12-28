@@ -16,7 +16,7 @@ internal static class NativeFieldOrder
         return index >= 0 ? rows[index] : null;
     }
 
-    internal static int IndexOf<T>(IReadOnlyList<T> rows, Guid id, Func<T, Guid> key) where T : class
+    internal static int IndexOf<T>(IReadOnlyList<T> rows, Guid id, Func<T, Guid> key)
     {
         int low = 0, high = rows.Count - 1;
         while (low <= high)

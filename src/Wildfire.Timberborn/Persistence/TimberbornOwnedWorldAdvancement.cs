@@ -68,7 +68,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     }
 
     private PreparedWorld StageCurrentWorld(OwnedWorldCheckpoint checkpoint,
-        TimberbornOwnedRestoreObservation current, IReadOnlyCollection<Guid> eligible,
+        TimberbornOwnedRestoreObservation current, IReadOnlyList<Guid> eligible,
         bool requireExistingBindings, bool checkStagedHistory = false)
     {
         var history = checkpoint.History;
@@ -110,7 +110,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         OwnedHistoryAssociation Association, FireSimMaterialHandoffBatch? Batch);
 
     private StagedMaterial StageMaterial(OwnedWorldCheckpoint checkpoint, TimberbornOwnedRestoreObservation current,
-        IReadOnlyCollection<Guid> eligible, bool requireExistingBindings, bool checkStagedHistory, bool parallelIndex)
+        IReadOnlyList<Guid> eligible, bool requireExistingBindings, bool checkStagedHistory, bool parallelIndex)
     {
         var history = checkpoint.History;
         // Membership can change the staged history. The incoming bindings
@@ -130,8 +130,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         if (!eligible.SequenceEqual(current.CaptureFreshEligibleOwners()))
             throw new InvalidOperationException("Membership changed first-activation permissions.");
 #endif
-        if (projection.FreshHarvests.Count != 0)
-            eligible = eligible.Union(projection.FreshHarvests).ToArray();
+        var permissions = TimberbornOwnedRemnantValidation.IncludeHarvests(eligible, projection.FreshHarvests);
 
         // Reuse only the exact history and registry pair. While rebuilding a
         // dense index, handoff planning can read the same immutable owner rows.
@@ -172,7 +171,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         return new(registry, projection, nextBindings, association, batch);
 
         FireSimMaterialHandoffBatch? PlanHandoff() => _materials.PlanCaptured(registry,
-            history.Retention, Simulator, checkpoint.Simulation, eligible, projection.DetachedHarvests);
+            history.Retention, Simulator, checkpoint.Simulation, permissions, projection.DetachedHarvests);
     }
 
     private TimberbornNativeMaterialRegistry StageRegistry(TimberbornInitialEnvironmentCapture environment,
