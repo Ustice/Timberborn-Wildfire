@@ -186,6 +186,10 @@ def compare_local(control, wildfire):
     phases = (control / "tick-phases").exists()
     require(phases == (wildfire / "tick-phases").exists() == (control / "phases.tsv").exists()
             == (wildfire / "phases.tsv").exists() and (sweep or not phases), "Mixed or incomplete phase recordings")
+    presentation = (control / "presentation").exists()
+    require(presentation == (wildfire / "presentation").exists() == (control / "presentation.tsv").exists()
+            == (wildfire / "presentation.tsv").exists() and (phases or not presentation),
+            "Mixed or incomplete presentation recordings")
     end = 288 if sweep else 240
     reference = audit_trial(control, "control", end, local_source=seal, sweep=sweep)
     trial = audit_trial(wildfire, "wildfire", end, local_source=seal, sweep=sweep)

@@ -36,6 +36,8 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
     // Update callbacks can move within a frame. Unity supplies the duration
     // since the previous frame started, independent of callback order.
     private readonly (int TickFrame, int DeltaUs)[] _unity = new (int, int)[Capacity];
+    private readonly FramePresentation _presentation = File.Exists(Path.Combine(GroveDrill.Directory, "presentation"))
+        ? new FramePresentation(Capacity) : null;
     private int _lastTickFrame;
     private const int Segment = 96;
     private readonly bool _sweep = File.Exists(Path.Combine(GroveDrill.Directory, "speed-sweep"));
@@ -72,7 +74,9 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
         try
         {
             if (_frames == 0) Phases?.Begin();
-            if (++_frames < 90) { speed.ChangeSpeed(0); return; }
+            bool measuring = ++_frames >= 90;
+            _presentation?.Sample(measuring);
+            if (!measuring) { speed.ChangeSpeed(0); return; }
             _budget?.Continue();
             var now = Stopwatch.GetTimestamp();
             Phases?.FinishFrame();
@@ -111,6 +115,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
             if (_sweep) WritePopulation();
             _budget?.Write();
             Phases?.Write(_ticks);
+            _presentation?.Write();
             Debug.Log($"BASELINE complete ticks={_ticks} frames={_count}");
         }
         catch (Exception e)

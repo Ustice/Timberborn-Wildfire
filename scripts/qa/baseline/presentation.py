@@ -1,0 +1,94 @@
+"""Match delayed Unity timing samples to the native tick and the first Present call after rendering."""
+from bisect import bisect_right
+from dataclasses import dataclass
+from itertools import pairwise
+from math import isfinite
+from statistics import median
+
+from recording import require
+
+
+@dataclass(frozen=True)
+class Timing:
+    retrieved: int
+    start: int
+    present: int
+    frame_ms: float
+    wait_ms: float
+    render_ms: float
+    gpu_ms: float
+
+
+def align(native, timings):
+    header, *samples = native.splitlines()
+    clock = int(header.split()[1])
+    label, *rows = timings.splitlines()
+    hz = int(label.split()[1])
+    require(clock > 0 and hz > 0 and len(rows) == len(samples) > 1, "Missing frame timings or invalid clock")
+    data = []
+    updates = []
+    for sample, row in zip(samples, rows):
+        frame, update = map(int, sample.split()[:2])
+        number, start, present, *costs = row.split()
+        require(len(costs) == 4, "Incomplete frame timing")
+        point = Timing(int(number), int(start), int(present), *map(float, costs))
+        require(point.retrieved == frame and (not data or frame == data[-1].retrieved + 1),
+                "Missing or mismatched retrieval frame")
+        require(0 < point.start <= point.present and isfinite(point.frame_ms) and point.frame_ms > 0 and
+                0 <= point.wait_ms <= point.frame_ms and isfinite(point.render_ms) and point.render_ms >= 0 and
+                isfinite(point.gpu_ms) and point.gpu_ms > 0, "Invalid Unity frame timing")
+        data.append(point)
+        updates.append(update * hz / clock)
+
+    for a, b in pairwise(data):
+        require(a.start < b.start and a.present < b.present and
+                abs((b.start - a.start) * 1000 / hz - a.frame_ms) < 0.001, "Discontinuous Unity timings")
+
+    # The two CPU clocks must agree throughout the sweep. Measured callbacks
+    # must land inside consecutive intervals, including those without ticks.
+    first = bisect_right([r.start for r in data], updates[0]) - 1
+    require(0 <= first < len(data) - 1, "Unaligned CPU clocks")
+    for update, a, b in zip(updates, data[first:], data[first + 1:]):
+        require(a.start <= update < b.start, "Recorder update outside aligned frame")
+    return data, first, hz, clock
+
+
+def measurements(native, timings, phases):
+    data, delay, hz, clock = align(native, timings)
+    calls = [r.present for r in data]
+    for sample in phases.splitlines():
+        fields = list(map(int, sample.split()))
+        require(len(fields) == 8, "Presentation requires frame tail stamps")
+        tick, _, _, _, _, frame, _, end = fields
+        if tick <= 2 or tick % 96 == 0:
+            continue  # Startup, speed changes and the incomplete final tick.
+        index = frame - data[0].retrieved + delay
+        require(0 <= index < len(data) - 1, "Missing delayed tick timing")
+        timing = data[index]
+        end_stamp = end * hz / clock
+        require(timing.start <= end_stamp < data[index + 1].start, "Frame end outside aligned frame")
+        # Present can belong to an earlier frame. Associate the gap by
+        # timestamp, without assuming how deeply rendering was queued.
+        after = bisect_right(calls, end_stamp)
+        require(0 < after < len(calls), "No Present calls bracketing frame end")
+        yield tick, timing, (calls[after] - calls[after - 1]) * 1000 / hz, after - index
+
+
+def summarize(folder, phases):
+    require((folder / "presentation").read_text() == "1", "Unknown presentation protocol")
+    rows = list(measurements((folder / "native.tsv").read_text(), (folder / "presentation.tsv").read_text(),
+                             (folder / "phases.tsv").read_text()))
+    groups = []
+    for speed in (1, 2, 3):
+        for due in (False, True):
+            group = [(timing, gap, offset) for tick, timing, gap, offset in rows
+                     if phases[tick - 1]["speed"] == speed and phases[tick - 1]["due"] == due]
+            frames, gaps, offsets = zip(*group)
+            groups.append(dict(speed=speed, due=due, count=len(group),
+                               presentGapOver25=sum(gap >= 25 for gap in gaps),
+                               earlierFramePresent=sum(offset < 0 for offset in offsets),
+                               medianPresentGapMs=round(median(gaps), 3),
+                               medianWaitMs=round(median(f.wait_ms for f in frames), 3),
+                               medianRenderMs=round(median(f.render_ms for f in frames), 3),
+                               medianGpuMs=round(median(f.gpu_ms for f in frames), 3)))
+    return groups

@@ -12,14 +12,15 @@ const verify = mode === "wildfire" && trial === "local-verify";
 const trace = mode === "wildfire" && (trial === "local-trace" || verify);
 const auditFields = trial === "local-trace" && Bun.env.WildfireAuditFieldDeltas?.toLowerCase() === "true";
 const budget = mode === "control" && (trial === "budget" || trial === "spread");
-const sweep = trial === "speeds" || trial === "phases" || budget;
+const phases = trial === "phases" || trial === "presentation";
+const sweep = trial === "speeds" || phases || budget;
 const local = trial === "local" || trace || sweep;
 const slices = trial === "slices" || trial === "paired";
 const watch = trial === "watch";
 const startup = local || slices || watch ? undefined : trial;
 if ((mode !== "control" && mode !== "wildfire") || extra.length ||
     (trial !== undefined && !local && (mode !== "wildfire" || !["cold", "prime", "slices", "paired", "watch"].includes(trial))))
-  throw new Error("Expected control spread, control budget, control speeds, wildfire speeds, control phases, wildfire phases, control, control local, wildfire local, wildfire local-trace, wildfire local-verify, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
+  throw new Error("Expected control spread, control budget, control speeds, wildfire speeds, control phases, wildfire phases, control presentation, wildfire presentation, control, control local, wildfire local, wildfire local-trace, wildfire local-verify, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
 const name = newTrial();
 const path = join(layout.runs, name);
 const source = local ? Bun.env.WILDFIRE_BASELINE_SOURCE : join(layout.saves, "Wildfire testing", "2026-05-03 09h47m, Day 23-18.autosave.timber");
@@ -38,7 +39,8 @@ writeFileSync(join(path, "season"), "454");
 writeFileSync(join(path, "baseline"), mode);
 if (budget) writeFileSync(join(path, "tick-budget"), trial === "spread" ? "spread" : "1");
 if (sweep) writeFileSync(join(path, "speed-sweep"), "96");
-if (trial === "phases") writeFileSync(join(path, "tick-phases"), "1");
+if (trial === "presentation") writeFileSync(join(path, "presentation"), "1");
+if (phases) writeFileSync(join(path, "tick-phases"), "1");
 if (local) writeFileSync(join(path, "local-source"), seal);
 if (trial === "paired") writeFileSync(join(path, "paired-ticks"), "1200");
 if (verify) writeFileSync(join(path, "local-verify"), "trial");
@@ -94,7 +96,9 @@ if (!log.includes("BASELINE complete") || /BASELINE failed|Exception:|^wildfire_
   throw new Error("Recorder did not finish cleanly");
 if (sweep && !existsSync(join(path, "population.tsv")))
   throw new Error("Native population recording is missing");
-if (trial === "phases" && !existsSync(join(path, "phases.tsv")))
+if (trial === "presentation" && !existsSync(join(path, "presentation.tsv")))
+  throw new Error("Unity frame timing recording is missing");
+if (phases && !existsSync(join(path, "phases.tsv")))
   throw new Error("Native tick phase recording is missing");
 if (auditFields) console.log("Verified field publications and local material plans", verifyFieldAudit(log));
 console.log(log.match(/^BASELINE complete.*$/m)?.[0]);

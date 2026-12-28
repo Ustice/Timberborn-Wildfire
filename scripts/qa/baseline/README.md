@@ -117,6 +117,9 @@ bun scripts/qa/baseline/play.ts wildfire phases
 python3 -B scripts/qa/baseline/phases.py CONTROL_TRIAL WILDFIRE_TRIAL
 ```
 
+For a separate comparison with Unity render and GPU timing, use
+[the presentation sweep](frame-windows.md#unity-present-calls) on both arms.
+
 Both arms sample the regular singleton
 pass, the recorder's late tick and the callback that would schedule parallel
 work. The recorder launches no jobs. The next update reads Timberborn's

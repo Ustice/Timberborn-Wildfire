@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from statistics import median
 
+import presentation
 from compare import compare_local, intervals, require
 from frame_windows import build_comparison, paired_sweep, read as read_windows
 
@@ -115,10 +116,16 @@ if __name__ == "__main__":
     windows = paired_sweep(args.control, args.wildfire, deltas)
     if windows is not None:
         summary["frameWindows"] = windows
+    if (args.control / "presentation").exists():
+        summary["presentation"] = dict(control=presentation.summarize(args.control, a),
+                                       wildfire=presentation.summarize(args.wildfire, b))
     if args.previous is not None:
         compare_local(args.control, args.previous)
+        previous = read(args.previous)
+        if "presentation" in summary:
+            summary["presentation"]["previous"] = presentation.summarize(args.previous, previous)
         require(windows is not None and (args.previous / "unity.tsv").is_file(),
                 "Build comparison requires Unity frame recordings")
         summary["changeFromPrevious"] = build_comparison(
-            read_windows(args.previous, 288), read_windows(args.wildfire, 288), differences(read(args.previous), b))
+            read_windows(args.previous, 288), read_windows(args.wildfire, 288), differences(previous, b))
     print(json.dumps(summary, indent=2))

@@ -1,0 +1,71 @@
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from compare import compare_local
+from presentation import align, measurements
+
+
+class PresentationTests(unittest.TestCase):
+    # Frame 103 is the sampled tick. Its end falls between Present calls
+    # for 101 and 102. Timings reach the recorder two frames late.
+    def setUp(self):
+        self.trace = "frequency 1000000\n" + "\n".join(
+            f"{frame} {frame * 16000 + 500} 0 0 1 0" for frame in range(100, 109))
+        self.rows = ["frequency 1000"]
+        for frame in range(98, 107):
+            present = frame * 16 + (30 if frame == 102 else 20)
+            self.rows.append(f"{frame + 2} {frame * 16} {present} 16 3 2 11")
+        self.tick = "4 1649000 1650000 1651000 2000 103 1653000 1658000"
+
+    def measure(self):
+        return list(measurements(self.trace, "\n".join(self.rows), self.tick))
+
+    def test_present_gap_uses_call_timestamps_while_wait_and_gpu_use_tick_frame(self):
+        self.rows[6] = self.rows[6].replace("16 3 2 11", "16 5 4 17")
+        (tick, sample, gap, offset), = self.measure()
+        self.assertEqual((tick, sample.retrieved, sample.wait_ms, sample.gpu_ms), (4, 105, 5, 17))
+        self.assertEqual((gap, offset), (26, -1))
+
+    def test_excludes_opening_and_speed_changes_including_last_partial_window(self):
+        self.tick = "\n".join(str(i) + self.tick[1:] for i in (1, 2, 4, 96, 192, 288))
+        self.assertEqual([row[0] for row in self.measure()], [4])
+
+    def test_missing_delayed_frame_or_incompatible_clock_fails(self):
+        for frame in (107, 120):
+            with self.subTest(frame=frame), self.assertRaisesRegex(ValueError, "Missing delayed"):
+                self.tick = f"4 0 0 0 1 {frame} 0 0"
+                self.measure()
+        with self.assertRaisesRegex(ValueError, "CPU clocks"):
+            align(self.trace.replace("1000000", "1000"), "\n".join(self.rows))
+
+    def test_rejects_wrong_frame_attribution(self):
+        self.tick = self.tick.replace("1658000", "1664000")
+        with self.assertRaisesRegex(ValueError, "end outside"):
+            self.measure()
+        self.trace = self.trace.replace("1648500", "1664000")
+        with self.assertRaisesRegex(ValueError, "update outside"):
+            self.measure()
+
+    def test_incomplete_repeated_and_invalid_timings_are_rejected(self):
+        data = "\n".join(self.rows)
+        for broken in (data.rsplit("\n", 1)[0], data.replace(self.rows[4], self.rows[3]),
+                       data.replace("104 1632", "104 1631"), data.replace("1662", "1630"),
+                       data.replace(" 16 3", " 16 nan"), data.replace(" 2 11", " 2 0")):
+            with self.subTest(data=broken), self.assertRaises(ValueError):
+                align(self.trace, broken)
+
+    def test_cannot_mix_presentation_with_ordinary_phase_sweeps(self):
+        with TemporaryDirectory() as root:
+            control, player = Path(root) / "control", Path(root) / "player"
+            for d in (control, player):
+                d.mkdir()
+                (d / "local-source").write_text("a" * 64)
+                for filename in ("speed-sweep", "tick-phases", "phases.tsv"):
+                    (d / filename).touch()
+            (player / "presentation").touch()
+            for marker in (False, True):
+                if marker:
+                    (player / "presentation.tsv").touch()
+                with self.assertRaisesRegex(ValueError, "incomplete presentation"):
+                    compare_local(control, player)

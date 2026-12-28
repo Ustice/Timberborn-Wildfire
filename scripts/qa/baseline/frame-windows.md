@@ -169,3 +169,32 @@ If comparing two readers of the same data, alternate which goes first.
 A second pass can benefit from work in the first even when its code would
 be slower on its own. Keep projection verification and additional logging
 in a separate trial.
+
+## Unity Present calls
+
+Use the same private save and settings as the three-speed phase test.
+Run this separately because collecting engine timings can affect the result.
+
+```sh
+bun scripts/qa/baseline/play.ts control presentation
+bun scripts/qa/baseline/play.ts wildfire presentation
+python3 -B scripts/qa/baseline/phases.py CONTROL_TRIAL WILDFIRE_TRIAL
+```
+
+On Mac the recorder can read Unity’s [frame timing manager](https://docs.unity3d.com/6000.0/Documentation/Manual/frame-timing-manager.html).
+The readings arrive several frames late. The report checks consecutive
+CPU frame timestamps against recorded durations, then verifies that each
+recorder update falls inside the corresponding frame. An unavailable GPU
+duration, missing reading or incompatible clock makes this comparison invalid.
+
+In `presentation`, group native ticks by speed and whether a fire step was
+due. Omit the first two startup ticks, speed changes and incomplete final tick.
+Wait, render thread and GPU medians describe the **tick frame**. These
+measurements overlap. Adding them would double count time.
+
+`medianPresentGapMs` and `presentGapOver25` use the interval between the
+Present calls bracketing the end-of-frame callback. `earlierFramePresent`
+counts how often the first call after that callback belongs to an earlier
+frame. Rendering may still be processing queued work. A long interval
+can include work from several frames. It cannot establish when pixels
+appeared on screen or which operation caused a pause.
