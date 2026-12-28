@@ -8,6 +8,7 @@ internal sealed class DesiredMaterialAuthorityProbe(RetiredDetachmentSimulatorFi
 {
     internal int Captures;
     internal Action? ReadWidth;
+    internal Action? ReadArchive;
     internal bool HideArchives, DenyKnown;
     internal FireSimMaterialArchive? SubstituteArchive;
     internal Func<FireSimSnapshot, FireSimSnapshot>? TransformSnapshot;
@@ -19,6 +20,7 @@ internal sealed class DesiredMaterialAuthorityProbe(RetiredDetachmentSimulatorFi
     public bool IsSlotKnown(FireSimMaterialIdentity identity) => !DenyKnown && inner.IsSlotKnown(identity);
     public bool TryGetMaterialArchive(FireSimMaterialIdentity identity, out FireSimMaterialArchive archive)
     {
+        ReadArchive?.Invoke();
         bool available = inner.TryGetMaterialArchive(identity, out archive!);
         if (available && SubstituteArchive is not null) archive = SubstituteArchive;
         return !HideArchives && available;

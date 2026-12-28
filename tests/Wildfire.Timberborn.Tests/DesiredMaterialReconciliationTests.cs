@@ -30,23 +30,41 @@ public sealed class DesiredMaterialReconciliationTests
         Assert.True(table.CanActivate(registry.TargetIdFor(B)));
     }
 
-    [Fact]
-    public void FailedFieldComparisonWaitsForTheOwnerCheckAndPreservesBothFailures()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EvenAnUnchangedFieldRejectsAnUnboundHistoricalSlot(bool parallel)
+    {
+        var registry = Registry(1);
+        registry.Reconcile([Projection(A, 0)], []);
+        var table = new MaterialPlanOwners();
+        using var field = Sim(1, [5], [Tree], [1], [1], [new(1, 1), new(1, 2)],
+            [new(new(1, 2), 1, 0, 5, Tree)]);
+        table.Prepare(registry, registry.CaptureBindings().Entities, Owners(A), [], []);
+        Assert.Throws<ArgumentException>(() => Planner.CheckedChanges(table, field.CaptureSnapshot(), registry, null, parallel));
+        if (parallel) Assert.True(table.Complete);
+    }
+
+    [Theory]
+    [InlineData(false, typeof(IndexOutOfRangeException))]
+    [InlineData(true, typeof(ArgumentException))]
+    public void FailedFieldComparisonWaitsForTheOwnerCheckAndPreservesBothFailures(bool unboundSlot, Type failure)
     {
         var registry = Registry(2);
         registry.Reconcile([Projection(A, 1)], []);
         var table = new MaterialPlanOwners();
-        var tooSmall = Sim(1, [0], [0], [0], [0], []).CaptureSnapshot();
+        var invalid = unboundSlot
+            ? Sim(2, [5, 0], [Tree, 0], [2, 0], [1, 0], [new(2, 1)]).CaptureSnapshot()
+            : Sim(1, [0], [0], [0], [0], []).CaptureSnapshot();
         var entities = registry.CaptureBindings().Entities;
         table.Prepare(registry, entities, Owners(A), [], [A]);
         var failures = Assert.Throws<AggregateException>(() =>
-            Planner.CheckedChanges(table, tooSmall, registry, null, parallel: true));
-        Assert.Collection(failures.InnerExceptions, error => Assert.IsType<IndexOutOfRangeException>(error),
+            Planner.CheckedChanges(table, invalid, registry, null, parallel: true));
+        Assert.Collection(failures.InnerExceptions, error => Assert.IsType(failure, error),
             error => Assert.IsType<InvalidOperationException>(error));
         table.Clear();
         table.Prepare(registry, entities, Owners(A), [A], []);
-        Assert.Throws<IndexOutOfRangeException>(() =>
-            Planner.CheckedChanges(table, tooSmall, registry, null, parallel: true));
+        Assert.Throws(failure, () => Planner.CheckedChanges(table, invalid, registry, null, parallel: true));
         Assert.True(table.Complete);
     }
 
@@ -387,6 +405,17 @@ public sealed class DesiredMaterialReconciliationTests
         Assert.Equal(FireSimMaterialHandoffMode.Baseline, request.Mode);
         Assert.Equal(FireSimBaselineDefinition.OpenSoil.CompanionMaterial, request.CompanionMaterial);
         Assert.Equal(0u, simulator.CaptureSnapshot().CompanionFields[0]);
+        Assert.Equal(0, simulator.Uploads);
+    }
+
+    [Fact]
+    public void AnArchiveReadCannotChangeTheRegistryEvenWhenNoTransferWasNeeded()
+    {
+        var registry = Registry(1);
+        registry.Reconcile([Projection(A, 0)], []);
+        using var simulator = Sim(1, [5], [Tree], [1], [1], [new(1, 1)]);
+        var probe = new DesiredMaterialAuthorityProbe(simulator) { ReadArchive = () => registry.Reconcile([], [A]) };
+        Assert.Throws<InvalidOperationException>(() => Planner.Plan(registry, Owners(A), probe, []));
         Assert.Equal(0, simulator.Uploads);
     }
 

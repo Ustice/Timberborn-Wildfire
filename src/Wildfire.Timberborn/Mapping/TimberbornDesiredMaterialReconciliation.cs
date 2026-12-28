@@ -69,16 +69,17 @@ internal sealed class TimberbornDesiredMaterialReconciliation
             throw new ArgumentException("Desired native and actual simulator grids must have identical dimensions.");
         if (!ReferenceEquals(bindings, registry.CaptureBindings()))
             throw new InvalidOperationException("Material bindings changed during capture.");
-        // Registry already validated its immutable published bindings. Check the association without
-        // constructing another registry and cloning/revalidating every cell a third time.
-        foreach (var identity in snapshot.MaterialAuthority.KnownSlots)
-            if (!registry.IsSlotBound(identity.TargetId, identity.SlotId))
-                throw new ArgumentException("Every simulator material identity requires an exact retained native Guid/local-slot binding.");
 
-        // This exact snapshot came from the coordinator that excludes writes
-        // throughout this call. Query it directly for the few changing slots.
-        // Independent snapshots still need to agree on every bound identity.
+        // Only a borrowed field is locked against writes throughout this call.
+        // The worker sees the published registry, never the simulator.
         bool borrowed = simulator is TimberbornComputeFireSimulator compute && compute.IsPlanningSnapshot(snapshot);
+        var desired = registry.DesiredCells;
+        var scan = (simulator as TimberbornComputeFireSimulator)?.BaselineScan;
+        var changes = CheckedChanges(_owners, snapshot, registry, scan,
+            borrowed && desired.Count >= 4096 && Environment.ProcessorCount > 3);
+
+        // Independent snapshots must agree with the backend on every identity
+        // before even an empty change list can be accepted.
         Dictionary<FireSimMaterialIdentity, FireSimMaterialArchive>? archives = null;
         if (!borrowed)
             archives = CheckAuthority();
@@ -90,17 +91,16 @@ internal sealed class TimberbornDesiredMaterialReconciliation
         {
             _known.EnsureCapacity(snapshot.MaterialAuthority.KnownSlots.Length);
             foreach (var slot in snapshot.MaterialAuthority.KnownSlots) _known.Add(slot);
-            return ReadAgreedArchives(bindings, snapshot, handoff, _known);
+            var result = ReadAgreedArchives(bindings, snapshot, handoff, _known);
+            if (!ReferenceEquals(bindings, registry.CaptureBindings()))
+                throw new InvalidOperationException("Material bindings changed during archive validation.");
+            return result;
         }
         bool IsKnown(FireSimMaterialIdentity slot) =>
             borrowed ? handoff.IsSlotKnown(slot) : _known.Contains(slot);
         bool TryArchive(FireSimMaterialIdentity slot, out FireSimMaterialArchive value) =>
             archives is null ? handoff.TryGetMaterialArchive(slot, out value) : archives.TryGetValue(slot, out value!);
 
-        var desired = registry.DesiredCells;
-        var scan = (simulator as TimberbornComputeFireSimulator)?.BaselineScan;
-        var changes = CheckedChanges(_owners, snapshot, registry, scan,
-            borrowed && desired.Count >= 4096 && Environment.ProcessorCount > 3);
 #if WILDFIRE_VERIFY_PROJECTION || WILDFIRE_AUDIT_FIELD_DELTAS
         if (scan is not null && !changes.SequenceEqual(ChangedCells(snapshot, registry, null)))
             throw new InvalidOperationException("Prepared baseline differs from the complete material scan.");
@@ -158,13 +158,18 @@ internal sealed class TimberbornDesiredMaterialReconciliation
     {
         if (!parallel)
         {
+            ValidateKnownSlots(snapshot, registry);
             owners.ValidateDesired(registry);
             return ChangedCells(snapshot, registry, scan);
         }
 
         var validation = Task.Run(() => owners.ValidateDesired(registry));
         List<int> changes;
-        try { changes = ChangedCells(snapshot, registry, scan); }
+        try
+        {
+            ValidateKnownSlots(snapshot, registry);
+            changes = ChangedCells(snapshot, registry, scan);
+        }
         catch (Exception comparisonFailure)
         {
             PlanningWorker.DrainOnFailure(validation, comparisonFailure);
@@ -172,6 +177,15 @@ internal sealed class TimberbornDesiredMaterialReconciliation
         }
         validation.GetAwaiter().GetResult();
         return changes;
+    }
+
+    // Include archived slots. Even a plan with no changes must reject an
+    // identity missing from the native registry.
+    private static void ValidateKnownSlots(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry)
+    {
+        foreach (var identity in snapshot.MaterialAuthority.KnownSlots)
+            if (!registry.IsSlotBound(identity.TargetId, identity.SlotId))
+                throw new ArgumentException("Every simulator material identity requires an exact retained native Guid/local-slot binding.");
     }
 
     internal static List<int> ChangedCells(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry,
