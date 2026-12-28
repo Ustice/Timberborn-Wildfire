@@ -364,8 +364,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         if (prefix is null ? MatchesBody(check.Entity, check.Block, check.Facts, specId)
             : MatchesRetainedBody(check, slot, specId, rechecking: false)) return check;
 
-        // An unowned remnant needs the stock admission test again. For an
-        // owned one RefreshBodies distinguishes partial and final pickups.
+        // A changed unowned remnant must repeat stock admission. Its last
+        // pickup can remove the body from the admitted set.
         var block = check.Block;
         if (check.UnownedRemnant || !check.Facts.Geometry.Matches(block.Blocks, block.Placement, grid)) return null;
         var facts = CaptureBodyFacts(check.Entity, block, grid, out _, specId);

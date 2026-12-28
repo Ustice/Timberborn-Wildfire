@@ -67,7 +67,7 @@ internal sealed class CapturedBodyRows : IReadOnlyList<Body>
             if (i <= previous || i >= Count) return null;
             var roles = inventories.Bodies[i];
             if (roles.EntityId != change.Roles.EntityId || !roles.Declarations.SequenceEqual(change.Roles.Declarations) ||
-                this[i].CompareLayout(change.Body, exactStock: false) is not (MaterialLayoutChange.None or MaterialLayoutChange.MaterialContents))
+                !this[i].CanRefreshRow(change.Body))
                 return null;
             int page = i / PageSize;
             if (ReferenceEquals(pages[page], _pages[page])) pages[page] = (Body[])_pages[page].Clone();

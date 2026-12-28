@@ -223,6 +223,18 @@ public sealed class TimberbornInitialMaterialBody
     internal bool SameReadings(TimberbornInitialMaterialBody other) =>
         CompareLayout(other, exactStock: true) == MaterialLayoutChange.None;
 
+    // The native reader sends changed unowned remnants back through admission.
+    // An owned stump keeps its place when its last physical stack disappears.
+    // Planning still sees an inventory change and checks whether to detach the wood.
+    internal bool CanRefreshRow(TimberbornInitialMaterialBody next) => CompareLayout(next, exactStock: false) switch
+    {
+        MaterialLayoutChange.None or MaterialLayoutChange.MaterialContents => true,
+        MaterialLayoutChange.Inventory => IsHarvestedTree && next.Inventories.Count == 0 &&
+            Inventories.Count == 1 && Inventories[0] is
+                { Declaration.Role: TimberbornNativeInventoryRole.GoodStack, Enabled: true, Stock.Count: > 0 },
+        _ => false
+    };
+
     internal MaterialLayoutChange CompareLayout(TimberbornInitialMaterialBody other, bool exactStock)
     {
         if (ReferenceEquals(this, other)) return MaterialLayoutChange.None;
@@ -410,8 +422,8 @@ public sealed class TimberbornInitialWorldCapture
 
     internal readonly record struct BodyRefresh(int Index, TimberbornInitialMaterialBody Body, TimberbornBodyInventoryDeclarations Roles);
 
-    // Bodies and role evidence share canonical owner order. Reuse only when all
-    // admission and layout facts still hold. Never edit a published prior reading.
+    // Bodies and role evidence share canonical owner order. Keeping that order
+    // does not authorize reuse of the previous material layout.
     internal TimberbornInitialWorldCapture? RefreshBodies(IReadOnlyList<BodyRefresh> changes)
     {
         if (InventoryDeclarations is null) return null;

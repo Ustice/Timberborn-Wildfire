@@ -246,7 +246,7 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
-    public void PartialLogPickupRefreshesTheReadButTheFinalPickupRequiresNewAdmission()
+    public void PartialLogPickupRefreshesTheReadButAnEmptyPhysicalStackRequiresNewAdmission()
     {
         var original = HarvestObservation(4).CurrentWorld;
         var partial = HarvestObservation(2).CurrentWorld;
@@ -260,6 +260,56 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Null(refreshed.RefreshBodies([new(0, HarvestTree(false, 2), roles)]));
         var standing = ObserveBodies([HarvestTree(false, 2)]).CurrentWorld;
         Assert.Null(standing.RefreshBodies([new(0, partial.Bodies[0], roles)]));
+    }
+
+    [Fact]
+    public void ACollectedLogStackKeepsTheCapturedOrderButStillDetachesAndArchivesItsFuel()
+    {
+        var previous = HarvestObservation(2).CurrentWorld;
+        var stocked = previous.Bodies[0];
+        var roles = previous.InventoryDeclarations!.Bodies[0];
+        var stump = new TimberbornInitialMaterialBody(A, stocked.SpecId, stocked.Shape,
+            stocked.Footprint, stocked.Yields, [], null, isHarvestedTree: true);
+        Assert.Null(previous.RefreshBodies([new(0, stump, new(A, []))]));
+        var refreshed = previous.RefreshBodies([new(0, stump, roles)]);
+        Assert.NotNull(refreshed);
+        Assert.Same(previous.InventoryDeclarations, refreshed.InventoryDeclarations);
+        Assert.Single(previous.Bodies[0].Inventories);
+        Assert.Empty(refreshed.Bodies[0].Inventories);
+        Assert.Equal(MaterialLayoutChange.Inventory, previous.CompareLayout(refreshed));
+        Assert.Null(refreshed.RefreshBodies([new(0, stocked, roles)]));
+
+        using var f = new Fixture(Observe(previous));
+        f.Native.InventoryAvailable.Add(A);
+        f.Native.Amounts[A] = 2;
+        f.LifecycleStep();
+        var before = f.Save();
+        var registry = f.Session.Registry;
+        f.Native.Amounts[A] = 0;
+        f.Current = new(refreshed, (_, declarations) => new(declarations, TimberbornInitialCaptureExclusion.TreeLeftover,
+            true, true, null, false, supportsEmptyTreeRemnant: false, supportsHarvestedTreeStock: true));
+        Assert.Throws<NotSupportedException>(() => f.LifecycleStep());
+        Assert.Same(registry, f.Session.Registry);
+
+        f.Current = Observe(refreshed);
+        f.AfterCapture = () => f.Current = Observe(previous);
+        Assert.Throws<ArgumentException>(() => f.LifecycleStep());
+        Assert.Same(registry, f.Session.Registry);
+        Assert.Equal(TimberbornWildfirePersistenceCodec.Encode(before), TimberbornWildfirePersistenceCodec.Encode(f.Save()));
+
+        f.AfterCapture = null;
+        f.Current = Observe(refreshed);
+        f.LifecycleStep();
+        Assert.NotSame(registry, f.Session.Registry);
+        var saved = f.Save();
+        var field = saved.OwnedMaterial!.CaptureSimulation();
+        Assert.Equal(0u, field.TargetIds[3]);
+        Assert.Single(field.MaterialAuthority.Archives);
+        f.AssertCompleteRestore(saved);
+
+        static TimberbornOwnedRestoreObservation Observe(TimberbornInitialWorldCapture world) =>
+            new(world, (body, declarations) => new(declarations, TimberbornInitialCaptureExclusion.TreeLeftover,
+                true, true, null, false, supportsEmptyTreeRemnant: !body.HasCapturedStock(), supportsHarvestedTreeStock: true));
     }
 
     [Fact]
