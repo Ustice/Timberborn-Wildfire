@@ -165,13 +165,36 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 #endif
             association.Validate(checkpoint.Simulation, checkpoint.Consequences);
             MarkStage("index_check");
-            batch = PlanHandoff();
+            batch = checkStagedHistory ? PlanPickup(checkpoint, association, registry, projection.DetachedHarvests) : null;
+            if (batch is null) batch = PlanHandoff();
+#if WILDFIRE_VERIFY_PROJECTION || WILDFIRE_AUDIT_FIELD_DELTAS
+            else
+            {
+                var full = PlanHandoff();
+                if (full is null || full.Token != batch.Token || full.Requests.Count != 1 ||
+                    !SameRequest(full.Requests[0], batch.Requests[0]))
+                    throw new InvalidOperationException("Final pickup changed the material handoff.");
+            }
+#endif
             MarkStage("reconcile");
         }
         return new(registry, projection, nextBindings, association, batch);
 
         FireSimMaterialHandoffBatch? PlanHandoff() => _materials.PlanCaptured(registry,
             history.Retention, Simulator, checkpoint.Simulation, permissions, projection.DetachedHarvests);
+    }
+
+    private FireSimMaterialHandoffBatch? PlanPickup(OwnedWorldCheckpoint checkpoint, OwnedHistoryAssociation association,
+        TimberbornNativeMaterialRegistry next, IReadOnlyCollection<Guid> detached)
+    {
+        if (_nativeLayout is not { } prior || detached.Count != prior.World.DetachedHarvests.Count + 1 ||
+            !ReferenceEquals(prior.World.Registry, Registry) || !ReferenceEquals(prior.World.Consumer, Consumer) ||
+            !ReferenceEquals(prior.World.Damage, Damage) || !ReferenceEquals(association, checkpoint.PriorAssociation) ||
+            checkpoint.History.Owners.Count != checkpoint.Bindings.Entities.Count ||
+            Simulator is not TimberbornComputeFireSimulator compute || !compute.IsPlanningSnapshot(checkpoint.Simulation) ||
+            prior.MatchField(association, checkpoint.Simulation, compute.PlanningSequence, compute.BaselineScan) == FieldMatch.None)
+            return null;
+        return TimberbornHarvestedTreeMaterial.PlanPickup(Registry, next, checkpoint.Simulation, detached);
     }
 
     private TimberbornNativeMaterialRegistry StageRegistry(TimberbornInitialEnvironmentCapture environment,

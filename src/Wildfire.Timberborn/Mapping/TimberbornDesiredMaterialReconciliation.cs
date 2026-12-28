@@ -181,7 +181,7 @@ internal sealed class TimberbornDesiredMaterialReconciliation
 
     // Include archived slots. Even a plan with no changes must reject an
     // identity missing from the native registry.
-    private static void ValidateKnownSlots(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry)
+    internal static void ValidateKnownSlots(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry)
     {
         foreach (var identity in snapshot.MaterialAuthority.KnownSlots)
             if (!registry.IsSlotBound(identity.TargetId, identity.SlotId))
