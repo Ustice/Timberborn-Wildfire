@@ -210,6 +210,43 @@ public sealed class PlannedBurnTests
     }
 
     [Fact]
+    public void APlantCanBeDownwindOfTheSecondSourceEvenOnAnotherLevel()
+    {
+        var grid = new FireGrid(37, 24, 3);
+        var field = new ushort[grid.CellCount];
+        int west = grid.ToIndex(2, 3, 0);
+        int east = grid.ToIndex(18, 15, 0);
+        field[west] = field[east] = Dry;
+        IgnitionFootprint[] sites = [new(Pine, 0, [west]), new(Guid.NewGuid(), 0, [east])];
+        // Both sources are exactly ten tiles away. With wind from the east
+        // the first source is downwind of the crop, the second upwind.
+        int root = grid.ToIndex(10, 9, 0);
+        BurnPlant[] plants = [Crop(root), Crop(root), Crop(grid.ToIndex(10, 9, 2)),
+            new(grid.ToIndex(26, 21, 1), BurnPlantKind.Tree), Crop(grid.ToIndex(26, 22, 0))];
+        var plan = PlannedBurn.Inspect(grid, field, new(-1, 0, 1), sites, _ => new(0, false, true), plants);
+        Assert.Equal(new BurnExposure(2, 2), plan.Plants.Crops);
+        Assert.Equal(new BurnExposure(1, 0), plan.Plants.Trees);
+    }
+
+    [Fact]
+    public void ALocalPollutionWarningDoesNotStoreEveryDistantPlant()
+    {
+        var grid = new FireGrid(128, 128, 1);
+        var field = new ushort[grid.CellCount];
+        field[0] = Dry;
+        BurnPlant[] plants = Enumerable.Range(64 * grid.Width, 8192).Select(Crop).ToArray();
+        PlannedBurn Review() => PlannedBurn.Inspect(grid, field, default,
+            [new(Pine, 0, [0])], _ => new(0, false, true), plants);
+
+        Assert.True(Review().TaintedFuel);
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        var plan = Review();
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.Equal(default, plan.Plants);
+        Assert.True(bytes < plants.Length * sizeof(int), $"Allocated {bytes} bytes");
+    }
+
+    [Fact]
     public void ContaminatedStockCanPolluteACleanSiteAndInvalidateAnEarlierReview()
     {
         PlannedBurn Inspect(bool stocked) => PlannedBurn.Inspect(new(3, 1, 1), [Dry, Dry, 0], new(1, 0, 1),

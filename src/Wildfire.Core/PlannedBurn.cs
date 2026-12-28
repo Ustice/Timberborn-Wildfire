@@ -51,7 +51,7 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
         var downwind = new HashSet<int>();
         var above = new HashSet<int>();
         bool explosiveStock = false, oilTank = false;
-        var sources = new HashSet<(int X, int Y)>();
+        BurnPlantSurvey? survey = null;
         foreach (int i in footprint)
         {
             CheckSource(i);
@@ -68,14 +68,14 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
             }
         }
         var exposure = new BurnPreviewTracer().Review(grid, cells, footprint);
-        return new(sites, wet, hot, empty, border.Count, downwind.Count, above.Count, wind, sources.Count != 0)
+        return new(sites, wet, hot, empty, border.Count, downwind.Count, above.Count, wind, survey is not null)
         {
             ExplosiveStock = explosiveStock,
             OilTank = oilTank,
             ConnectedTiles = exposure.Connected,
             AcrossGapTiles = exposure.AcrossGap,
-            Plants = sources.Count > 0 && livePlants != null
-                ? BurnPlantExposure.Measure(grid, wind, sources, livePlants)
+            Plants = survey is not null && livePlants is not null
+                ? survey.Measure(wind, livePlants)
                 : default
         };
 
@@ -93,8 +93,7 @@ public sealed record PlannedBurn(BurnSite[] Sites, int Wet, int Hot, int Empty, 
             explosiveStock |= material.ExplosiveStock;
             oilTank |= material.OilTank;
             if (!material.ContaminatedStock && !WildfireMaterialFieldState.Unpack(material.PackedState).EmitsTaintedSmoke) return;
-            var (x, y, _) = grid.FromIndex(i);
-            sources.Add((x, y));
+            (survey ??= new(grid)).AddSource(i);
         }
     }
 }
