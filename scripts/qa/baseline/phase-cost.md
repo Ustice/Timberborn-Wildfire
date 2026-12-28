@@ -22,8 +22,15 @@ only with Wildfire, in both runs or in neither.
 For each speed, `phases.peakTicks` selects each run's longest callback
 interval containing a tick, breaking ties at the first occurrence. It
 shows both runs at the selected tick, once if they coincide. The
-collection count covers that interval. Use the overall peak and Unity
-windows as well, since long frames can fall between ticks.
+collection count covers that interval. A long frame can also fall between ticks.
+
+To locate that frame, check `frameWindows.peakWindows`. At each speed it
+selects each run’s longest Unity frame across the 95 complete windows
+and shows both runs at the same native tick. Ties go to the first
+occurrence. `frameOffset` counts frames from the tick frame (zero) to
+the peak. Compare `peakMs` with the tick frame duration (`tickFrameMs`)
+and the callback interval enclosing the tick (`tickGapMs`). A delayed
+peak alone cannot tell you when the work started.
 
 Compare [complete fire periods](frame-windows.md#did-a-skip-move-to-the-next-native-tick)
 to catch stalls that move between scheduled ticks. For a single diagnostic

@@ -233,6 +233,25 @@ def build_comparison(previous, current, deltas):
                 firePeriods=fire_periods(pairs))
 
 
+def peak_windows(pairs):
+    """Keep both runs at each speed's worst Unity frame, even between ticks."""
+    def reading(window):
+        peak = window.peak
+        return dict(peakMs=peak, frameOffset=window.frames.index(peak),
+                    tickFrameMs=window.frames[0], tickGapMs=round(window.callbacks[0], 3))
+
+    peaks = []
+    for speed in (1, 2, 3):
+        rows = [p for p in pairs if p.speed == speed]
+        control = max(rows, key=lambda p: p.previous.peak)
+        wildfire = max(rows, key=lambda p: p.current.peak)
+        for pair in rows:
+            if pair is control or pair is wildfire:
+                peaks.append(dict(speed=speed, tick=pair.current.tick, due=pair.due,
+                                  control=reading(pair.previous), wildfire=reading(pair.current)))
+    return peaks
+
+
 def stalls_by_cost(pairs):
     bands = defaultdict(list)
     for pair in pairs:
@@ -254,7 +273,7 @@ def paired_sweep(control, wildfire, deltas):
         return None  # Earlier recorders only measured callback intervals.
     a, b = read(control, 288), read(wildfire, 288)
     pairs = list(complete_pairs(a, b, deltas))
-    return dict(control=by_speed(a), wildfire=by_speed(b),
+    return dict(control=by_speed(a), wildfire=by_speed(b), peakWindows=peak_windows(pairs),
                 scheduledByAddedMs=stalls_by_cost(pairs), firePeriods=fire_periods(pairs))
 
 

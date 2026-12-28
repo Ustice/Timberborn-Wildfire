@@ -222,15 +222,19 @@ class FrameWindowsTests(unittest.TestCase):
         self.assertGreater(report["scheduled"]["all"]["currentOver25"], 0)
 
     def test_control_and_player_match_the_same_period_despite_different_frame_counts(self):
-        def record(root, name, frames, slow_tick):
+        def record(root, name, frames, slow_tick, offset=0):
             folder = root / name
             folder.mkdir()
             trace, unity = ["frequency\t1000"], []
             for i in range(288 * frames + 1):
                 tick = i // frames
                 trace.append(f"{i}\t{i * 16}\t{tick}\t{tick}\t1\t0")
-                # The next frame reports the duration of the tick frame.
-                duration = 25000 if i == frames * slow_tick + 1 else 16000
+                # Unity reports the previous frame. Speed transitions must never win.
+                duration = 16000
+                if i == frames * slow_tick + offset + 1:
+                    duration = 25000
+                if i == frames * 96 + 1:
+                    duration = 90000
                 unity.append(f"{i} {tick * frames} {duration}")
             (folder / "native.tsv").write_text("\n".join(trace))
             (folder / "unity.tsv").write_text("\n".join(unity))
@@ -238,9 +242,15 @@ class FrameWindowsTests(unittest.TestCase):
 
         with TemporaryDirectory() as root:
             control = record(Path(root), "control", 3, 2)
-            player = record(Path(root), "player", 2, 3)
+            player = record(Path(root), "player", 2, 3, offset=1)
             report = paired_sweep(control, player, no_phase_change())
             self.assertEqual(report["scheduledByAddedMs"][0]["controlOnly"], 1)
+            peaks = report["peakWindows"]
+            self.assertEqual([(p["speed"], p["tick"]) for p in peaks], [(1, 2), (1, 3), (2, 97), (3, 193)])
+            self.assertEqual(peaks[0]["control"]["frameOffset"], 0)
+            self.assertFalse(peaks[1]["due"])
+            self.assertEqual(peaks[1]["control"]["peakMs"], 16)
+            self.assertEqual(peaks[1]["wildfire"], dict(peakMs=25, frameOffset=1, tickFrameMs=16, tickGapMs=16))
             periods = report["firePeriods"]["all"]
             self.assertEqual(periods["scheduledToBetweenOver25"], 1)
             self.assertEqual(periods["previousOnlyOver25"] + periods["currentOnlyOver25"], 0)
