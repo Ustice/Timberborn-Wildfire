@@ -22,11 +22,11 @@ public sealed class ConstructionFireSafety : ILoadableSingleton, IUpdatableSingl
     public void Unload() { _runtime.CompletedFireTick -= Complete; _sites.Clear(); }
     internal void Add(FireConstructionSite site, BlockObject block)
     {
-        _sites.Add(site);
+        if (!_sites.Add(site)) return;
         _dirty = true;
         _runtime.CheckSiteForAsh(block);
     }
-    internal void Remove(FireConstructionSite site) { _sites.Remove(site); _dirty = true; }
+    internal void Remove(FireConstructionSite site) => _sites.Remove(site);
     internal void Dirty() => _dirty = true;
     private void Complete(GpuFireStepResult _) { _dirty = true; UpdateSingleton(); }
 
@@ -38,7 +38,7 @@ public sealed class ConstructionFireSafety : ILoadableSingleton, IUpdatableSingl
 
     public void UpdateSingleton()
     {
-        if (_resources.IsIndeterminate) return;
+        if (_sites.Count == 0 || _resources.IsIndeterminate) return;
         bool enabled = RequiresFireSafety;
         bool observed = _runtime.TryObserveFireField(out var field);
         long revision = _runtime.FireObservationRevision;

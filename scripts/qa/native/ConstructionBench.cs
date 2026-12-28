@@ -17,6 +17,7 @@ internal static class ConstructionBench
 {
     internal static void Run()
     {
+        ConstructionSafetyBench.Run();
         CheckSharedLiveness();
         CheckWorkingStock();
         var host = new GameObject("Platform");

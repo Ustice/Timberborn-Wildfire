@@ -11,7 +11,7 @@ namespace Wildfire.Timberborn.FireSafety;
 
 // No saved closure flag: derive danger from restored fire fields and retain native pause independently.
 public sealed class FireConstructionSite : BaseComponent, IAwakableComponent, IPostInitializableEntity,
-    IDeletableEntity, IFinishedStateListener, IConstructionSiteValidator
+    IDeletableEntity, IUnfinishedStateListener, IConstructionSiteValidator
 {
     private readonly ConstructionFireSafety _safety;
     private BlockObject _block = null!;
@@ -35,7 +35,6 @@ public sealed class FireConstructionSite : BaseComponent, IAwakableComponent, IP
             "Construction waiting for Wildfire. Check Heat view for details.");
         GetComponent<StatusSubject>().RegisterStatus(_status);
         GetComponent<StatusSubject>().RegisterStatus(_offline);
-        _safety.Add(this, _block);
     }
 
     internal bool NeedsBlock(bool enabled, FireFieldObservation? field)
@@ -50,6 +49,9 @@ public sealed class FireConstructionSite : BaseComponent, IAwakableComponent, IP
 
     internal void Apply(bool blocked, bool observed)
     {
+        // Native exit runs before the state changes. Retire on the next guarded
+        // review so we release our token and statuses even if the site was hot.
+        if (!_block || !_block.IsUnfinished) _safety.Remove(this);
         _offline.Toggle(blocked && !observed);
         _status.Toggle(blocked && observed);
         if (_closure.Blocked == blocked) return;
@@ -57,7 +59,7 @@ public sealed class FireConstructionSite : BaseComponent, IAwakableComponent, IP
         ValidationStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    public void OnEnterFinishedState() => _safety.Dirty();
-    public void OnExitFinishedState() => _safety.Dirty();
+    public void OnEnterUnfinishedState() => _safety.Add(this, _block);
+    public void OnExitUnfinishedState() => _safety.Dirty();
     public void DeleteEntity() => _safety.Remove(this);
 }
