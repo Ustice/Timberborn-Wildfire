@@ -20,22 +20,35 @@ def binding_range(span, total):
 
 
 def live_overlap(ranges, start, end):
-    """Clip each managed read to the live window before combining the spans."""
-    workers = [(max(start, begin), min(end, finish))
-               for begin, finish, role in ranges if role == "worker"]
-    both = 0
-    if len(workers) == 2:
-        starts, ends = zip(*workers)
-        both = max(0, min(ends) - max(starts))
-    either = sum(max(0, finish - begin) for begin, finish in workers) - both
-    return dict(bindingLiveOverlap=either, bindingLiveBoth=both)
+    """Measure time with at least one or at least two workers, counting each interval once."""
+    events = []
+    for begin, finish, role in ranges:
+        if role == "worker" and begin < end and finish > start:
+            events.append((max(begin, start), 1))
+            events.append((min(finish, end), -1))
+
+    previous = start
+    active = overlap = shared = 0
+    for time, change in sorted(events):
+        if active >= 1:
+            overlap += time - previous
+        if active >= 2:
+            shared += time - previous
+        active += change
+        previous = time
+    return dict(bindingLiveOverlap=overlap, bindingLiveBoth=shared)
+
+
+RANGE_KEYS = ("native_left", "native_middle", "native_right")
 
 
 def binding_ranges(plan, total, live, tail, worker):
     """Separate work overlapping live checks from work during the join."""
-    if "native_left" not in plan and "native_right" not in plan:
+    if not any(key in plan for key in RANGE_KEYS):
         return {}
     spans = (plan.get("native_left"), plan.get("native_right"))
+    if "native_middle" in plan:
+        spans += (plan["native_middle"],)
     if spans == ("-", "-"):
         require(total == 0 and int(plan.get("plant_parallel", 0)) == 0, "Missing ranges during binding checks")
         return dict(bindingLiveOverlap=0, bindingLiveBoth=0, bindingTailRead=0,
@@ -48,8 +61,8 @@ def binding_ranges(plan, total, live, tail, worker):
     live_end = total - tail
     inline = [(begin, end) for begin, end, role in ranges if role == "caller"]
     require(all(begin + .002 >= live_end for begin, _ in inline), "Caller range overlaps live checks")
-    if len(inline) == 2:
-        require(inline[0][1] <= inline[1][0], "Overlapping caller ranges")
+    for first, second in zip(inline, inline[1:]):
+        require(first[1] <= second[0], "Overlapping caller ranges")
 
     return {**live_overlap(ranges, max(0, live_end - live), live_end), **join_tail(ranges, live_end, total)}
 
@@ -68,9 +81,9 @@ def join_tail(ranges, start, total):
 
 
 def binding_costs(plan):
-    """The longer managed range can overlap live checks. Count each wall-clock span once."""
+    """The longest managed range can overlap live checks. Count each wall-clock span once."""
     split = ("native_bindings_ms", "native_live_ms", "native_join_tail_ms")
-    if not any(key in plan for key in (*split, "native_left", "native_right")):
+    if not any(key in plan for key in (*split, *RANGE_KEYS)):
         if "plant_worker_ms" not in plan:
             return {}
         # Older traces may lack the walk or both inner capture clocks.

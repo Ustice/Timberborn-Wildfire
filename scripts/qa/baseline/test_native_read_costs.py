@@ -142,3 +142,21 @@ class NativeReadCostTests(unittest.TestCase):
         self.assertEqual(overlap(2, "4,6,worker", "0,2,worker"), (2, 0))
         self.assertEqual(overlap(4, "2,3,worker", "1,5,worker"), (4, 1))
         self.assertEqual(overlap(3, "8,11,caller", "5,8,caller"), (0, 0))
+
+    def test_third_range_tracks_overlap_and_tail_without_double_counting(self):
+        row = Interval(40, 0, 2, 0)
+        plan = dict(layout_reused="True", capture_ms=20, reread_ms=5, plan_ms=1, membership_ms=0,
+                    native_environment_ms=2, native_bodies_ms=15, native_body_walk_ms=12,
+                    native_environment_verify_ms=.5, native_bodies_verify_ms=3,
+                    native_bindings_ms=11, native_live_ms=6, native_join_tail_ms=4,
+                    plant_worker_ms=6, native_left="1,4,worker", native_middle="2,8,worker",
+                    native_right="3,9,worker")
+        result = report([(row, plan)])["reuse"]["medianMs"]
+        self.assertEqual(result["bindingLiveOverlap"], 6)
+        self.assertEqual(result["bindingLiveBoth"], 5)
+        self.assertEqual(result["bindingTailRead"], 2)
+        for invalid in (dict(native_middle="-"), dict(native_middle="0,8,worker"),
+                        dict(native_left="7,8,caller", native_middle="8,10,caller", native_right="9,10,caller",
+                             plant_worker_ms=2)):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                report([(row, dict(plan, **invalid))])

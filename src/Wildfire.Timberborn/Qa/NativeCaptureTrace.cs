@@ -24,9 +24,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 #if WILDFIRE_STEP_MESSAGES
         // Discarding an invalid match must not discard the cost of checking it.
         internal BindingReadTrace Bindings;
-        partial void BeginBindingRead() => Bindings.Begin();
-        partial void BeginRange(int start) => Bindings.BeginRange(start);
-        partial void EndRange(int start) => Bindings.EndRange(start);
+        partial void BeginBindingRead(int count) => Bindings.Begin(count);
+        partial void BeginRange(int start, int end) => Bindings.BeginRange(start, end);
+        partial void EndRange(int start, int end) => Bindings.EndRange(start, end);
         partial void BeginLiveChecks() => Bindings.BeginLive();
         partial void EndLiveChecks() => Bindings.EndLive();
         partial void EndBindingRead(int inspected) => Bindings.End(inspected);

@@ -238,23 +238,26 @@ The report subtracts the walk from the body time on each step before taking
 medians. `bodyVerify` and `environmentVerify` measure the final checks inside
 the reread. All four times come from the existing capture clocks.
 
-Within `bodyWalk`, `bindings` spans launch through both joins.
+Within `bodyWalk`, `bindings` spans launch through the last join.
 `bindingLive` covers game thread checks, including Unity object validity
 and tree growth. `walkOutsideBindings` covers the rest of the walk,
 including fallback checks. Serial steps have zero binding times.
 Discarded results still count as work in new recordings.
 
-`bindingTail` starts when live checks finish and ends when both tasks
+`bindingTail` starts when live checks finish and ends when all tasks
 have returned. Detailed logs give the start and end of each managed read
 in milliseconds from launch, followed by `worker` or `caller`. For example,
-`native_left=0.210,3.501,worker` describes the first half of the list.
-Both ranges are `-` on a serial step. The [native timing reader](native_read_costs.py)
+`native_left=0.210,3.501,worker` describes the first range of the list.
+On hosts with at least eight logical processors, reads of 4,096 or more slots
+split into thirds. These include `native_middle` alongside `native_left`
+and `native_right`. Serial steps report `-` for left and right.
+The [native timing reader](native_read_costs.py)
 checks all dispatches, including those that share a frame. Only intervals
 with a single dispatch contribute to the layout medians.
 
 Within `bindingLive`, `bindingLiveOverlap` counts time when at least one
 worker was in a managed read. Of that time, `bindingLiveBoth` counts time
-when both were in a read. For example, during live checks from 1 to 5 ms,
+when at least two were in a read. For example, during live checks from 1 to 5 ms,
 reads from 0 to 4 and 3 to 7 overlap 4 ms of live checks and share 1 ms.
 The reader clips the ranges and splits each tail before computing medians.
 

@@ -5,7 +5,7 @@ using static Wildfire.Timberborn.Compatibility.NativeAssemblyProfile;
 
 namespace Wildfire.Timberborn.Runtime;
 
-// Both readers borrow the same settled tick. No task may escape the
+// Workers borrow the same settled tick. No task may escape the
 // caller's guard, including when validation on the main thread fails.
 internal static class SettledFieldWorker
 {
@@ -55,16 +55,22 @@ internal static class SettledFieldWorker
         }
     }
 
-    // Both workers launch from the caller. Nest the joins so a failure
-    // starting, running or joining the second half still drains the first.
-    internal static int ReadHalves(int count, Func<int, int, int> read, Action checkLive)
+    // Reserve the third reader for large captures with headroom for
+    // rendering, environment reads and the game thread.
+    // Launch from the caller and unwind in reverse order on every failure.
+    internal static int ReadBindings(int count, int processors, Func<int, int, int> read, Action checkLive)
     {
-        int split = count / 2;
-        int right = 0;
-        void ReadRight() => right = ReadAlongside(() => read(split, count), checkLive);
+        int readers = count >= 4096 && processors >= 8 ? 3 : 2;
+        return ReadFrom(0, readers);
 
-        int left = ReadAlongside(() => read(0, split), ReadRight);
-        return left + right;
+        int ReadFrom(int start, int remaining)
+        {
+            if (remaining == 1) return ReadAlongside(() => read(start, count), checkLive);
+            int end = start + (count - start) / remaining;
+            int rest = 0;
+            int first = ReadAlongside(() => read(start, end), () => rest = ReadFrom(end, remaining - 1));
+            return first + rest;
+        }
     }
 
     internal static T ReadAlongside<T>(Func<T> readFields, Action checkBodies)

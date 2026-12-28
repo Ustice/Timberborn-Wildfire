@@ -67,11 +67,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private sealed partial class CheckedBodies
     {
-        partial void BeginBindingRead();
+        partial void BeginBindingRead(int count);
         partial void BeginLiveChecks();
         partial void EndLiveChecks();
-        partial void BeginRange(int start);
-        partial void EndRange(int start);
+        partial void BeginRange(int start, int end);
+        partial void EndRange(int start, int end);
         partial void EndBindingRead(int inspected);
 
         private BindingChecks? CheckBindings(ReadOnlyMemory<int> slots,
@@ -83,22 +83,22 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             int size = _previous.Bodies.Length;
             if (slots.Length < size / 2 || !SettledFieldWorker.CanReadEntities(size)) return null;
 
-            // Both readers visit exactly the same owners. Their results
+            // Managed and live checks visit the same owners. Their results
             // stay indexed by the original Guid slots, including holes.
             var registry = NativeRegistryRevision.Capture(_provider._entities);
             bool registered = registry.Matches(_previous.CheckedRegistry);
             var result = _previous.BeginBindings(registry, retainedDeclarations);
             int Read(int start, int end)
             {
-                BeginRange(start);
+                BeginRange(start, end);
                 int plants = _provider.ReadManagedBindings(_previous, result.Managed, registered,
                     slots.Span[start..end]);
-                EndRange(start);
+                EndRange(start, end);
                 return plants;
             }
 
-            BeginBindingRead();
-            int inspected = SettledFieldWorker.ReadHalves(slots.Length, Read,
+            BeginBindingRead(slots.Length);
+            int inspected = SettledFieldWorker.ReadBindings(slots.Length, Environment.ProcessorCount, Read,
                 () => ReadLiveBindings(result, slots.Span));
             EndBindingRead(inspected);
             return result;

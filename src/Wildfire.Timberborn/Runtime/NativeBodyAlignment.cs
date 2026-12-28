@@ -16,7 +16,7 @@ internal sealed class NativeBodyAlignment
 
     // Select old slots in strictly increasing native order. A departure
     // can leave a hole, but a replacement never inherits its binding.
-    // Do not use Find's positional fallback here. Both workers need a
+    // Do not use Find's positional fallback here. Workers need a
     // disjoint set and the current list includes non-material entities.
     internal static ReadOnlyMemory<int> SharedSlots<TEntity, TBody>(ReadOnlyList<TEntity> current,
         int[] readOrder, TBody[] previous, Func<TBody, object> owner) where TEntity : class
