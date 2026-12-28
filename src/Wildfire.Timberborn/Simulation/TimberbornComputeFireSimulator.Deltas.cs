@@ -26,7 +26,7 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimFieldDeltaB
     {
         _logSink.StepInfo($"wildfire_timberborn_gpu_readback_started tick={tick}");
         long started = StepClock.Now;
-        var raw = ReadDeltaWords();
+        var raw = _handoffRead?.Value.Deltas ?? ReadDeltaWords();
         int count = 0;
         foreach (var delta in raw)
         {
@@ -58,6 +58,22 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimFieldDeltaB
         return result;
     }
 
+    private static bool CanBatchReadbacks =>
+        Application.platform == RuntimePlatform.OSXPlayer && SystemInfo.supportsAsyncGPUReadback;
+
+    private (GpuCellDelta[] Deltas, uint[] Materials) ReadHandoff(int count)
+    {
+        // Include the header row. The host request bounds the read, even
+        // when the receipt itself is malformed or the shader rejects it.
+        int bytes = checked((count + 1) * FireSimMaterialHandoffProtocol.ReceiptStrideBytes);
+        var request = AsyncGPUReadback.Request(_materialHandoff!.Receipts, bytes, 0);
+        GpuCellDelta[] deltas;
+        try { deltas = ReadDeltaWords(); }
+        finally { request.WaitForCompletion(); }
+        var materials = request.hasError ? _materialHandoff.ReadRows(count) : request.GetData<uint>().ToArray();
+        return (deltas, materials);
+    }
+
     private GpuCellDelta[] ReadDeltaWords()
     {
         ComputeBuffer.CopyCount(_deltas, _deltaCounter, 0);
@@ -76,7 +92,7 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimFieldDeltaB
     // or allowing a swap, even when the second request fails.
     private (uint Count, NativeArray<GpuCellDelta> Prefix) ReadDeltaBatch(int capacity)
     {
-        if (Application.platform == RuntimePlatform.OSXPlayer && SystemInfo.supportsAsyncGPUReadback)
+        if (CanBatchReadbacks)
         {
             int bytes = Math.Min(16, capacity) * DeltaStrideBytes;
             var counter = AsyncGPUReadback.Request(_deltaCounter);
