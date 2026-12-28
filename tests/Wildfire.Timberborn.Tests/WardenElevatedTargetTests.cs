@@ -89,7 +89,25 @@ public sealed partial class WardenElevatedTargetTests
     {
         var f = new Fixture(1);
         Assert.Null(f.VolunteerApproach(2, .25f));
+        Assert.Equal(0, f.MeshQueries);
         Assert.Equal(0, f.PathQueries);
+    }
+
+    [Theory]
+    [InlineData(2.5f)]
+    [InlineData(2.25f)]
+    public void VolunteerRedirectSkipsFloorChecksThatCannotBeatTheBestRoute(float shoreZ)
+    {
+        var f = new Fixture(1);
+        Assert.True(f.Redirect(out var target, shoreZ));
+        Assert.Equal(f.FireIndex, target!.GetType().GetProperty("CellIndex")!.GetValue(target));
+        var stop = target.GetType().GetProperty("Approach")!.GetValue(target)!;
+        Assert.Equal(4.5f, f.Coordinate(stop, "x"));
+        Assert.Equal(2.5f, f.Coordinate(stop, "z"));
+        Assert.Equal(1f, f.Coordinate(stop, "y"));
+        // The fourth outer stop is at most a quarter tile from the bank.
+        // Every other ring and every higher deck is farther away.
+        Assert.InRange(f.MeshQueries, 1, 4);
     }
 
     [Theory]

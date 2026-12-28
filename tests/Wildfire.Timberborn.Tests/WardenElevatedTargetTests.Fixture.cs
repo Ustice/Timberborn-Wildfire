@@ -14,6 +14,7 @@ public sealed partial class WardenElevatedTargetTests
         private readonly object _selector;
         private readonly object _safety;
         internal readonly int FireIndex;
+        internal int MeshQueries;
         internal int PathQueries;
         private readonly FireGrid _grid;
         private readonly ushort[] _cells;
@@ -40,7 +41,11 @@ public sealed partial class WardenElevatedTargetTests
                 Coordinate(p, "x") == stop.X + .5f && Coordinate(p, "z") == stop.Z + .5f);
             var navigation = NativePersistenceProxy.Create(T("Timberborn.Navigation", "INavigationService"), (method, args) =>
             {
-                if (method.Name == "IsOnNavMesh") return OnMesh(args[0]!);
+                if (method.Name == "IsOnNavMesh")
+                {
+                    MeshQueries++;
+                    return OnMesh(args[0]!);
+                }
                 if (method.Name == "InStoppingProximity")
                     return new[] { "x", "y", "z" }.All(axis => Math.Abs(Coordinate(args[0]!, axis) - Coordinate(args[1]!, axis)) < .25f);
                 if (method.Name != "FindPath") throw new NotSupportedException(method.Name);

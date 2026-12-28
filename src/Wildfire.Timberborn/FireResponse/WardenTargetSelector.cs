@@ -54,9 +54,8 @@ public sealed class WardenTargetSelector
         _approachDistances.Clear();
         VolunteerAim? fallback = null;
         foreach (var fire in Nearby(start, bell, range, search))
-        foreach (var stop in WorkingPositions(_field, fire.Position))
+        foreach (var stop in VolunteerStops(_field, fire.Position, start, range))
         {
-            if (!InRange(stop, start, range)) continue;
             if (ApproachDistance(start, stop, out var blocked).HasValue)
                 return new(fire.Index, fire.Position, stop);
             if (blocked is { } hit)
@@ -151,7 +150,11 @@ public sealed class WardenTargetSelector
         var start = FireSafetyField.Point(from);
         _stops.Clear();
         foreach (var stop in RingStops(_field, fire, ring))
+        {
+            // Keep unsupported upper floors out of the Warden's distance sort.
+            if (stop.y > fire.y && !_field.OnMesh(stop)) continue;
             _stops.Add((stop, start.DistanceTo(FireSafetyField.Point(stop)), _stops.Count));
+        }
         _stops.Sort(static (a, b) =>
         {
             int byDistance = a.LowerBound.CompareTo(b.LowerBound);
@@ -170,13 +173,13 @@ public sealed class WardenTargetSelector
         double shortest = double.PositiveInfinity;
         var redirect = new FireTargetSearch { HorizontalLimit = (origin, range + ThrowRadius) };
         foreach (var fire in Nearby(from, station, range, redirect))
-        foreach (var approach in WorkingPositions(_field, fire.Position))
+        foreach (var approach in VolunteerStops(_field, fire.Position, origin, range))
         {
-            if ((approach - origin).sqrMagnitude > range * range ||
-                (approach - from).sqrMagnitude >= shortest * shortest) continue;
+            if ((approach - from).sqrMagnitude >= shortest * shortest) continue;
             if (ApproachDistance(from, approach, out _) is not double distance || distance >= shortest) continue;
             shortest = distance;
             target = new WardenTarget(fire.Index, approach);
+            if (shortest == 0) return true;
         }
         return double.IsFinite(shortest);
     }
@@ -286,13 +289,13 @@ public sealed class WardenTargetSelector
             difference.x * difference.x + difference.z * difference.z <= (ThrowRadius + StoppingTolerance) * (ThrowRadius + StoppingTolerance);
     }
 
-    internal static IEnumerable<Vector3> WorkingPositions(FireSafetyField field, Vector3 fire)
+    // Volunteers take the outer ring first at every height. Defer the native
+    // floor check to ThrowingDistance so we can reject distant stops first.
+    internal static IEnumerable<Vector3> VolunteerStops(FireSafetyField field, Vector3 fire, Vector3 origin, int range)
     {
-        // Prefer the outer edge at every height before closing the gap.
-        // Never stand under the fire or plan with the arrival tolerance.
         foreach (var ring in ApproachRings)
         foreach (var stop in RingStops(field, fire, ring))
-            yield return stop;
+            if (InRange(stop, origin, range)) yield return stop;
     }
 
     private static IEnumerable<Vector3> RingStops(FireSafetyField field, Vector3 fire, Vector3[] ring)
@@ -301,8 +304,7 @@ public sealed class WardenTargetSelector
         foreach (var offset in ring)
             yield return fire + offset - new Vector3(0, below, 0);
 
-        // Only submit real elevated floors to the pathfinder. A roof above
-        // the flame rules out that level and everything higher.
+        // A roof above the flame rules out that level and everything higher.
         if (!field.TryObserve(out var observation)) yield break;
         for (int z = (int)fire.y + 1; z < observation.Depth; z++)
         {
@@ -311,8 +313,8 @@ public sealed class WardenTargetSelector
             foreach (var offset in ring)
             {
                 var stop = level + offset;
-                if (stop.x >= 0 && stop.x < observation.Width && stop.z >= 0 && stop.z < observation.Height &&
-                    field.OnMesh(stop)) yield return stop;
+                if (stop.x >= 0 && stop.x < observation.Width && stop.z >= 0 && stop.z < observation.Height)
+                    yield return stop;
             }
         }
     }
