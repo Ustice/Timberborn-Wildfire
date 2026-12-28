@@ -47,12 +47,9 @@ internal readonly ref struct SettledResidentField
 
     internal bool Available => !_cells.IsEmpty;
 
-    internal VisualFieldReading Read(int index)
-    {
-        ushort cell = _cells[index];
-        uint transport = _transport[index];
-        if (transport == 0 && PackedCell.BurningLevel(cell) == 0 && PackedCell.Heat(cell) == 0)
-            return default;
-        return TimberbornComputeFireSimulator.ProjectReading(cell, transport, _parameters);
-    }
+    internal bool IsClear(int index) => _transport[index] == 0 &&
+        PackedCell.BurningLevel(_cells[index]) == 0 && PackedCell.Heat(_cells[index]) == 0;
+
+    internal VisualFieldReading Project(int index) =>
+        TimberbornComputeFireSimulator.ProjectReading(_cells[index], _transport[index], _parameters);
 }

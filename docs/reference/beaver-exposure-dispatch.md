@@ -2,7 +2,7 @@
 
 Each fire step samples the neighborhood around each resident. The [sampler](../../src/Wildfire.Timberborn/Beavers/TimberbornBeaverFieldExposureTelemetry.cs) sums the observations once and gives the snapshot its fresh array. The public factory copies caller-owned lists so later edits cannot change a published report.
 
-The [workspace](../../src/Wildfire.Timberborn/Beavers/ResidentSamples.cs) keeps a reusable list of neighborhoods. It reads the committed step directly, counting a shared tile for each resident. Only GPU inspection and verification need distinct cell indices and a lookup table. A nested read gets its own workspace. Each classification keeps the original cell indices for its resident, even after the resident moves. The [sampling tests](../../tests/Wildfire.Timberborn.Tests/TimberbornBeaverFieldExposureTelemetryTests.cs) cover overlapping neighborhoods, movement during a read and reuse on the next step.
+The [workspace](../../src/Wildfire.Timberborn/Beavers/ResidentSamples.cs) keeps a reusable list of neighborhoods. It reads the committed step directly, counting a shared tile for each resident. Cold, flame-free tiles with empty transport contribute a clear reading immediately. The sampler reuses other readings across overlapping neighborhoods until that survey ends. GPU inspection and verification collect the full set of distinct indices. A nested read gets its own workspace. Each classification keeps the original cell indices for its resident, even after the resident moves. The [sampling tests](../../tests/Wildfire.Timberborn.Tests/TimberbornBeaverFieldExposureTelemetryTests.cs) cover overlapping neighborhoods, movement during a read and reuse on the next step.
 
 ## Recovery comes first
 

@@ -37,8 +37,11 @@ internal sealed class ResidentSamples
             var cells = resident.CellIndices;
             var exposure = new NeighborhoodExposure();
             for (int j = 0; j < cells.Count; j++)
-                if (TryRead(field, cells[j], out var sample))
-                    exposure.Include(sample);
+            {
+                int index = cells[j];
+                if (field.Available) exposure.Include(ReadSettled(field, index));
+                else if (Samples.TryGetValue(index, out var sample)) exposure.Include(sample);
+            }
             classifications[i] = exposure.Classify(resident.Beaver, cells);
         }
         return TimberbornBeaverFieldExposureSnapshot.FromOwnedClassifications(
@@ -48,14 +51,21 @@ internal sealed class ResidentSamples
             classifications);
     }
 
-    private bool TryRead(in SettledResidentField field, int index, out VisualFieldReading sample)
+    // Neighbors often share a plume. Project each active cell only once.
+    // Clear cells still count, but need no lookup in a player build.
+    internal VisualFieldReading ReadSettled(in SettledResidentField field, int index)
     {
-        if (!field.Available) return Samples.TryGetValue(index, out sample);
-        sample = field.Read(index);
+        if (field.IsClear(index))
+        {
 #if WILDFIRE_VERIFY_PROJECTION
-        Samples.TryAdd(index, sample);
+            Samples.TryAdd(index, default);
 #endif
-        return true;
+            return default;
+        }
+        if (Samples.TryGetValue(index, out var sample)) return sample;
+        sample = field.Project(index);
+        Samples.Add(index, sample);
+        return sample;
     }
 
     internal void Clear()

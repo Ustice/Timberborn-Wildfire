@@ -13,14 +13,17 @@ public sealed class SettledResidentSampleTests
         var transport = new uint[cells.Length];
         for (int i = 0; i < cells.Length; i++) cells[i] = (ushort)i;
         var field = new SettledResidentField(cells, transport, parameters);
+        var clear = new ResidentSamples();
+        var filled = new ResidentSamples();
         Assert.True(field.Available);
         Assert.False(default(SettledResidentField).Available);
         for (int i = 0; i < cells.Length; i++)
-        {
-            Assert.Equal(TimberbornComputeFireSimulator.ProjectReading(cells[i], 0, parameters), field.Read(i));
-            transport[i] = (uint)i;
-            Assert.Equal(TimberbornComputeFireSimulator.ProjectReading(cells[i], transport[i], parameters), field.Read(i));
-        }
+            Assert.Equal(TimberbornComputeFireSimulator.ProjectReading(cells[i], 0, parameters), clear.ReadSettled(field, i));
+
+        for (int i = 0; i < cells.Length; i++) transport[i] = (uint)i;
+        var next = new SettledResidentField(cells, transport, parameters);
+        for (int i = 0; i < cells.Length; i++)
+            Assert.Equal(TimberbornComputeFireSimulator.ProjectReading(cells[i], transport[i], parameters), filled.ReadSettled(next, i));
     }
 
     [Fact]
@@ -38,6 +41,10 @@ public sealed class SettledResidentSampleTests
         samples.Collect(grid, TimberbornBeaverPositionSnapshot.Available(positions));
         var field = new SettledResidentField(cells, transport, parameters);
         var direct = samples.Snapshot(field);
+        // The two active cells are shared across hundreds of footprints.
+        Assert.Equal(field.Project(0), samples.Samples[0]);
+        Assert.Equal(field.Project(1), samples.Samples[1]);
+        samples.Samples.Clear();
         foreach (int i in samples.DistinctCells())
             samples.Samples[i] = TimberbornComputeFireSimulator.ProjectReading(cells[i], transport[i], parameters);
         var surface = samples.Snapshot();
@@ -52,16 +59,41 @@ public sealed class SettledResidentSampleTests
     }
 
     [Fact]
+    public void NextSurveyReadsTheNewPlumeWithoutChangingThePublishedDose()
+    {
+        var samples = new ResidentSamples();
+        var grid = new FireGrid(1, 1, 1);
+        var positions = TimberbornBeaverPositionSnapshot.Available([new("b", 0, 0, 0)]);
+        ushort[] cells = [0];
+        uint[] transport = [new WildfireTransportFieldState(0, 7, 4, 0, 0, false).Pack()];
+        samples.Collect(grid, positions);
+        var first = samples.Snapshot(new SettledResidentField(cells, transport, FireSimParameters.Default));
+        samples.Clear();
+        transport[0] = new WildfireTransportFieldState(6, 0, 0, 0, 0, false).Pack();
+        samples.Collect(grid, positions);
+        var next = samples.Snapshot(new SettledResidentField(cells, transport, FireSimParameters.Default));
+        Assert.Equal(1, first.ContaminatedSmokeCells);
+        Assert.Equal(0, first.SteamCells);
+        Assert.Equal(0, next.ContaminatedSmokeCells);
+        Assert.Equal(1, next.SteamCells);
+    }
+
+    [Fact]
     public void DirectProjectionDoesNotAllocatePerInspectedCell()
     {
         var cells = new ushort[900];
         var transport = new uint[cells.Length];
         for (int i = 0; i < cells.Length; i++) transport[i] = (uint)i;
         var field = new SettledResidentField(cells, transport, FireSimParameters.Default);
-        float observed = field.Read(1).Smoke;
+        var samples = new ResidentSamples();
+        for (int i = 0; i < cells.Length; i++) samples.ReadSettled(field, i);
+        float observed = 0;
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 8; i++)
-            for (int j = 0; j < cells.Length; j++) observed += field.Read(j).Smoke;
+        {
+            samples.Clear();
+            for (int j = 0; j < cells.Length; j++) observed += samples.ReadSettled(field, j).Smoke;
+        }
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.True(observed > 0);
         Assert.True(allocated < cells.Length, $"Allocated {allocated} bytes projecting {cells.Length * 8} settled cells.");
