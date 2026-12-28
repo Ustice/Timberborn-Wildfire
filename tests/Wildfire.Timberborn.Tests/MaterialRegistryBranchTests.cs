@@ -37,6 +37,10 @@ public sealed class MaterialRegistryBranchTests
         Assert.False(second.HasEntityBinding(moved[190].EntityId));
         Assert.Equal(511, first.DesiredCells.Count);
         Assert.Equal(512, before.Count);
+        // The handoff checks walk values, while the field scan walks pairs.
+        // Both must see the same cells in each published view.
+        foreach (var view in new[] { source.DesiredCells, before, first.DesiredCells, second.DesiredCells })
+            Assert.Equal(view.Select(pair => pair.Value), view.Values);
         Assert.False(first.DesiredCells.ContainsKey(701));
         Assert.Equal(moved[126].EntityId, before[701].Owner!.Value.EntityId);
         Assert.Equal(moved[62].EntityId, first.DesiredCells[703].Owner!.Value.EntityId);

@@ -49,7 +49,18 @@ public sealed partial class TimberbornNativeMaterialRegistry
 
         public int Count { get; private set; }
         public IEnumerable<TKey> Keys => this.Select(pair => pair.Key);
-        public IEnumerable<TValue> Values => this.Select(pair => pair.Value);
+
+        // Reconciliation visits every occupied cell. Yield directly from
+        // the pages so Mono needs only one iterator for the full walk.
+        public IEnumerable<TValue> Values
+        {
+            get
+            {
+                foreach (var page in _pages)
+                    foreach (var pair in page) yield return pair.Value;
+            }
+        }
+
         public bool ContainsKey(TKey key) => _pages[Page(key)].ContainsKey(key);
         public bool TryGetValue(TKey key, out TValue value) => _pages[Page(key)].TryGetValue(key, out value);
         public TValue this[TKey key]
