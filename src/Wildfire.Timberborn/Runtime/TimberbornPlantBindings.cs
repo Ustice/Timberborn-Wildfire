@@ -60,10 +60,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 : Links.Supports(owner));
             var tree = default(TimberbornPlantEvidence.TreeEvidence);
             if (supported && body.Shape == TimberbornInitialBodyShape.Tree)
-            {
-                var harvest = TimberbornPlantEvidence.HasRemovedWood(Links.Cut) ? Stack : null;
-                tree = TimberbornPlantEvidence.TreeEvidence.FromSupported(body, harvest);
-            }
+                tree = TimberbornPlantEvidence.TreeEvidence.FromSupported(body, HarvestStack);
             var state = new NativePlantState(exclusion, CurrentDeath(owner, body.Shape, Life), tree.Supported,
                 CurrentGrowth(owner, Growth), supported && !tree.Supported, tree.Empty, tree.Harvested);
             var observation = _observations.Observe(state, declarations);
@@ -119,16 +116,20 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             MatchesStackOwner(owner, captured) &&
             SameInventoryMaterialReadings(captured.Body.Inventories, captured.Inventories);
 
-        internal bool Matches(EntityComponent entity, CapturedNativeBody captured,
-            TimberbornInitialWorldProjectionProvider provider)
+        // Only after the full component list, yield roles and owned inventory match.
+        // The cut, decorator links and lifecycle can still change in place.
+        private GoodStack? HarvestStack => TimberbornPlantEvidence.HasRemovedWood(Links.Cut) ? Stack : null;
+
+        private bool IsHarvestedTree(NativeComponentOwner owner, TimberbornInitialMaterialBody body) =>
+            body.Shape == TimberbornInitialBodyShape.Tree && HarvestStack is not null &&
+            !HasDeathRemoval && Links.Supports(owner) && CurrentDeath(owner, body.Shape, Life) == true;
+
+        internal bool Matches(EntityComponent entity, CapturedNativeBody captured)
         {
             if (!Components.Matches(entity.AllComponents)) return false;
             var owner = NativeComponentOwner.Group(entity);
-            if (!HasLiveStack(captured) || !MatchesMaterials(owner, captured)) return false;
-            var body = captured.Body;
-            bool harvested = body.Shape == TimberbornInitialBodyShape.Tree && TimberbornPlantEvidence.HasRemovedWood(Links.Cut) &&
-                provider._plants.ObserveHarvest(entity, body) && ReadDeathState(entity, body.Shape) == true;
-            return body.IsHarvestedTree == harvested;
+            return HasLiveStack(captured) && MatchesMaterials(owner, captured) &&
+                captured.Body.IsHarvestedTree == IsHarvestedTree(owner, captured.Body);
         }
     }
 }

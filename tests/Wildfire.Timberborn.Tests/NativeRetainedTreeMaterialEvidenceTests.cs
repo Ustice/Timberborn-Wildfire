@@ -105,6 +105,40 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
         Assert.False(matches());
     }
 
+    [Theory]
+    [InlineData("life")]
+    [InlineData("cut")]
+    [InlineData("decorator")]
+    [InlineData("owner")]
+    public void HarvestProofRechecksMutableTreeStateAfterMaterialsMatch(string change)
+    {
+        using var f = new Fixture(harvested: true);
+        var (_, inventory) = f.AttachStack();
+        var harvested = f.CaptureHarvestCheck(inventory);
+        Assert.True(harvested());
+        switch (change)
+        {
+            case "life": NativePartialYieldFixture.Set(f.Life, "<IsDead>k__BackingField", false); break;
+            case "cut": f.Cuttable.GetType().GetMethod("BlockLeftoverModel")!.Invoke(f.Cuttable, null); break;
+            case "decorator": f.CuttableSpec.GetType().GetProperty("Yielder")!.SetValue(f.CuttableSpec, null); break;
+            case "owner": f.GiveForeignOwner(f.Tree); break;
+        }
+        Assert.False(harvested());
+        // The independent native read establishes removal. Death is a separate condition.
+        Assert.Equal(f.ObserveHarvest() && f.IsDead, harvested());
+    }
+
+    [Fact]
+    public void DeathRemoverPreventsReusingTheRemovedWoodAsAHarvest()
+    {
+        using var f = new Fixture(harvested: true);
+        var (_, inventory) = f.AttachStack();
+        f.Components.Add(Activator.CreateInstance(f.Native.Type("Timberborn.Cutting",
+            "Timberborn.Cutting.DeadCuttableYieldRemoverSpec"))!);
+        Assert.False(f.CaptureHarvestCheck(inventory)());
+        Assert.False(f.ObserveHarvest());
+    }
+
     [Fact]
     public void MatchingTheYieldDoesNotAuthorizeAChangedDecoratorBinding()
     {
@@ -181,7 +215,7 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
     private sealed class Fixture : IDisposable
     {
         internal readonly NativePartialYieldFixture Native = new();
-        internal readonly object Entity, Tree, Cuttable, CuttableSpec, Yielder;
+        internal readonly object Entity, Tree, Cuttable, CuttableSpec, Yielder, Life;
         internal readonly List<object> Components;
         internal readonly IDictionary Indices;
         private readonly object _body;
@@ -214,10 +248,10 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
             CuttableSpec.GetType().GetProperty("Yielder")!.SetValue(CuttableSpec, spec);
             NativePartialYieldFixture.Set(Cuttable, "_cuttableSpec", CuttableSpec);
             NativePartialYieldFixture.Set(Cuttable, "<Yielder>k__BackingField", Yielder);
-            var life = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.NaturalResourcesLifecycle",
+            Life = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.NaturalResourcesLifecycle",
                 "Timberborn.NaturalResourcesLifecycle.LivingNaturalResource"));
-            NativePartialYieldFixture.Set(life, "<IsDead>k__BackingField", true);
-            Components = [Entity, Tree, Cuttable, Yielder, CuttableSpec, life];
+            NativePartialYieldFixture.Set(Life, "<IsDead>k__BackingField", true);
+            Components = [Entity, Tree, Cuttable, Yielder, CuttableSpec, Life];
             var cache = RuntimeHelpers.GetUninitializedObject(Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.ComponentCache"));
             var map = Activator.CreateInstance(Native.Type("Timberborn.BaseComponentSystem", "Timberborn.BaseComponentSystem.TypeIndexMap"))!;
             Indices = (IDictionary)NativePartialYieldFixture.Get(map, "_typeIndex");
@@ -280,6 +314,7 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
         internal bool MatchedEmpty() => (bool)_evidence.GetType().GetMethod("HasEmptyHarvestStack",
             BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [Entity, _body])!;
 
+        internal bool IsDead => (bool)Life.GetType().GetProperty("IsDead")!.GetValue(Life)!;
         internal bool Observe() => Lifecycle().Supported;
         internal bool ObserveHarvest() => (bool)_evidence.GetType().GetMethod("ObserveHarvest",
             BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(_evidence, [Entity, _body])!;
@@ -297,7 +332,7 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
             }
             return (stack, inventory);
         }
-        internal Func<bool> CaptureStackCheck(object inventory)
+        private (object Bindings, object Facts) CapturePlant(object inventory)
         {
             Indices.Add(Native.Type("Timberborn.Gathering", "Timberborn.Gathering.Gatherable"), null);
             Indices.Add(Native.Type("Timberborn.TemplateSystem", "Timberborn.TemplateSystem.TemplateSpec"), null);
@@ -309,7 +344,20 @@ public sealed class NativeRetainedTreeMaterialEvidenceTests
                 .Invoke(null, [Entity, _body, inventories])!;
             var capture = provider.GetNestedType("CapturedNativeBody", BindingFlags.NonPublic)!;
             var facts = Activator.CreateInstance(capture, null, _body, null, inventories, _declarations, bindings, null)!;
-            var compare = plant.GetMethod("MatchesStackOwner", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            return (bindings, facts);
+        }
+
+        internal Func<bool> CaptureHarvestCheck(object inventory)
+        {
+            var (bindings, _) = CapturePlant(inventory);
+            var compare = bindings.GetType().GetMethod("IsHarvestedTree", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            return () => (bool)compare.Invoke(bindings, [Native.GroupOwner(Entity), _body])!;
+        }
+
+        internal Func<bool> CaptureStackCheck(object inventory)
+        {
+            var (bindings, facts) = CapturePlant(inventory);
+            var compare = bindings.GetType().GetMethod("MatchesStackOwner", BindingFlags.Instance | BindingFlags.NonPublic)!;
             return () => (bool)compare.Invoke(bindings, [Native.GroupOwner(Entity), facts])!;
         }
 

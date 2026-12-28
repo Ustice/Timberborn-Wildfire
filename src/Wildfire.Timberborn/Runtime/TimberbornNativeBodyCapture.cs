@@ -57,7 +57,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             throw new InvalidOperationException("Retained footprint differs from the current block projection.");
 #endif
         bool matches;
-        if (captured.Plant is { } plant) matches = plant.Matches(entity, captured, this);
+        if (captured.Plant is { } plant) matches = plant.Matches(entity, captured);
         // A missed two-inventory check needs full serial role discovery.
         else if (captured.Simple is { Store: null } simple) matches = simple.Matches(entity, captured);
         else return SameBodyInventoryReadings(entity, captured) && MatchesTreeHeight(entity, captured);
