@@ -59,7 +59,7 @@ public sealed class FieldColumns
         void Check(int index, ushort word)
         {
             int heat = PackedCell.Heat(word);
-            if (heat > 0) Record(index, heat, default, buried);
+            if (heat > 0) Record(index, heat, buried);
         }
     }
 
@@ -72,7 +72,7 @@ public sealed class FieldColumns
         {
             if (i < end)
             {
-                Record(i, PackedCell.BurningLevel(cells[i]), default, buried);
+                Record(i, PackedCell.BurningLevel(cells[i]), buried);
                 continue;
             }
             if (Peak > 0) break;
@@ -126,12 +126,9 @@ public sealed class FieldColumns
 
         void Check(int index, uint word)
         {
-            var air = WildfireTransportFieldState.Unpack(word);
-            if (air.Smoke == 0) return;
-            if (air.SmokeContamination != 0)
-                contamination?.Record(index, air.SmokeContamination, air, buried);
-            int value = layer == FieldLayer.Smoke ? air.Smoke : air.SmokeContamination;
-            if (value > 0) Record(index, value, air, buried);
+            WildfireTransportFieldState.ReadSmoke(word, out byte density, out byte grade);
+            int value = layer == FieldLayer.Smoke ? density : grade;
+            if (value > 0) Record(index, value, buried, (density, grade), contamination);
         }
     }
 
@@ -162,24 +159,41 @@ public sealed class FieldColumns
         return (Math.Min(top, grid.Depth - 1) + 1) * area;
     }
 
-    // Storage order makes the last equal peak the highest exposed one.
-    private void Record(int index, int value, WildfireTransportFieldState air, Func<int, int, int, bool> buried)
+    private void Record(int index, int value, Func<int, int, int, bool> buried,
+        (byte Smoke, byte Contamination) air = default, FieldColumns? markers = null)
     {
         int area = _grid.Width * _grid.Height;
         int column = index % area;
-        int slot = _slots[column] - 1;
-        if (slot >= 0 && _readings[slot].Value > value) return;
+        // Check both column peaks before asking the host about this cell.
+        bool updateColumn = CanReplace(column, value);
+        bool updateMarker = markers != null && air.Contamination > 0 && markers.CanReplace(column, air.Contamination);
+        if (!updateColumn && !updateMarker) return;
+
         var reading = new Reading(column % _grid.Width, column / _grid.Width, index / area,
-            value, air.Smoke, air.SmokeContamination);
+            value, air.Smoke, air.Contamination);
         if (buried(reading.X, reading.Y, reading.Z)) return;
+        if (updateColumn) Store(index, column, reading);
+        if (updateMarker) markers!.Store(index, column, reading with { Value = air.Contamination });
+    }
+
+    // Storage order makes the last equal peak the highest exposed one.
+    private bool CanReplace(int column, int value)
+    {
+        int slot = _slots[column] - 1;
+        return slot < 0 || _readings[slot].Value <= value;
+    }
+
+    private void Store(int index, int column, Reading reading)
+    {
+        int slot = _slots[column] - 1;
         if (slot < 0)
         {
             _readings.Add(reading);
             _slots[column] = _readings.Count;
         }
         else _readings[slot] = reading;
-        if (value < Peak) return;
-        Peak = value;
+        if (reading.Value < Peak) return;
+        Peak = reading.Value;
         PeakCellIndex = index;
     }
 }

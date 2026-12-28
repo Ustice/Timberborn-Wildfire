@@ -51,9 +51,10 @@ public static class LocalReadings
         for (int j = box.LowY; j <= box.HighY; j++)
         for (int i = box.LowX; i <= box.HighX; i++)
         {
-            var air = WildfireTransportFieldState.Unpack(transport[grid.ToIndex(i, j, k)]);
-            smoke = Math.Max(smoke, air.Smoke);
-            contamination = Math.Max(contamination, air.SmokeContamination);
+            WildfireTransportFieldState.ReadSmoke(transport[grid.ToIndex(i, j, k)], out byte density, out byte grade);
+            smoke = Math.Max(smoke, density);
+            contamination = Math.Max(contamination, grade);
+            if (smoke == MaximumSmoke && contamination == MaximumSmoke) return (smoke, contamination);
         }
         return (smoke, contamination);
     }

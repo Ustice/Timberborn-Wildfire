@@ -49,6 +49,26 @@ public sealed class AirColumnsTests
     }
 
     [Fact]
+    public void PairedMapsCheckTerrainOnceWhenEitherPeakCanChange()
+    {
+        var smoke = new FieldColumns();
+        var taint = new FieldColumns();
+        uint[] field = [Smoke(6, 2), Smoke(2, 6), Smoke(5, 3), Smoke(7, 7), Smoke(6, 0), Smoke(1, 6)];
+        List<int> visits = [];
+        smoke.SampleAir(new(1, 1, 6), field, 5, (_, _, z) =>
+        {
+            visits.Add(z);
+            return z == 3;
+        }, taint);
+
+        Assert.Equal(new[] { 0, 1, 3, 4, 5 }, visits);
+        Assert.Equal(new FieldColumns.Reading(0, 0, 4, 6, 6, 0), Assert.Single(smoke.Readings));
+        Assert.Equal(new FieldColumns.Reading(0, 0, 5, 6, 1, 6), Assert.Single(taint.Readings));
+        Assert.Equal(4, smoke.PeakCellIndex);
+        Assert.Equal(5, taint.PeakCellIndex);
+    }
+
+    [Fact]
     public void SteamAshAndStaleTracerBitsNeverRegisterAsSmoke()
     {
         var view = new FieldColumns();

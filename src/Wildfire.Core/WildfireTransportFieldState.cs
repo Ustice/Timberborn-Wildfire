@@ -36,7 +36,7 @@ public readonly record struct WildfireTransportFieldState(
         return (packed & AshMask) != 0 && (packed & contaminationAndSource) == 0;
     }
 
-    // Path checks sample two cells per interval and only need the plume.
+    // A tracer without smoke never contributes to an air reading.
     internal static void ReadSmoke(uint packed, out byte density, out byte contamination)
     {
         density = (byte)((packed & SmokeMask) >> 3);

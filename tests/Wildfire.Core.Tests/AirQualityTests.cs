@@ -10,6 +10,16 @@ public sealed class AirQualityTests
     }
 
     [Fact]
+    public void SaturatingOneChannelStillLeavesTheOtherToMeasure()
+    {
+        uint dense = new WildfireTransportFieldState(0, 7, 0, 0, 0, false).Pack();
+        uint toxic = new WildfireTransportFieldState(0, 1, 7, 0, 0, false).Pack();
+        var grid = new FireGrid(2, 1, 1);
+        Assert.Equal((7, 7), LocalReadings.AirQuality(grid, [dense, toxic], 0, 0, 0));
+        Assert.Equal((7, 7), LocalReadings.AirQuality(grid, [toxic, dense], 0, 0, 0));
+    }
+
+    [Fact]
     public void CleanSmokeAndTaintedSmokeCanTripIndependentCircuits()
     {
         FireGrid grid = new(5, 5, 5);
