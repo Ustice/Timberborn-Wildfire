@@ -124,9 +124,10 @@ public sealed class WardenTargetSelector
     {
         // Keep the extra distance from flames even if a closer stop would
         // save a few steps. Only compare routes within one ring at a time.
+        var column = new ThrowingColumn(_field, fire.Position);
         foreach (var ring in ApproachRings)
         {
-            SortStops(from, fire.Position, ring);
+            SortStops(from, column, ring);
             Vector3? best = null;
             double shortest = double.PositiveInfinity;
             foreach (var candidate in _stops)
@@ -145,14 +146,14 @@ public sealed class WardenTargetSelector
         return null;
     }
 
-    private void SortStops(Vector3 from, Vector3 fire, Vector3[] ring)
+    private void SortStops(Vector3 from, ThrowingColumn column, Vector3[] ring)
     {
         var start = FireSafetyField.Point(from);
         _stops.Clear();
-        foreach (var stop in RingStops(_field, fire, ring))
+        foreach (var stop in column.Stops(ring))
         {
             // Keep unsupported upper floors out of the Warden's distance sort.
-            if (stop.y > fire.y && !_field.OnMesh(stop)) continue;
+            if (stop.y > column.FireHeight && !_field.OnMesh(stop)) continue;
             _stops.Add((stop, start.DistanceTo(FireSafetyField.Point(stop)), _stops.Count));
         }
         _stops.Sort(static (a, b) =>
@@ -306,28 +307,60 @@ public sealed class WardenTargetSelector
     // floor check to ThrowingDistance so we can reject distant stops first.
     internal static IEnumerable<Vector3> VolunteerStops(FireSafetyField field, Vector3 fire, Vector3 origin, int range)
     {
+        var column = new ThrowingColumn(field, fire, origin.y + range);
         foreach (var ring in ApproachRings)
-        foreach (var stop in RingStops(field, fire, ring))
+        foreach (var stop in column.Stops(ring))
             if (InRange(stop, origin, range)) yield return stop;
     }
 
-    private static IEnumerable<Vector3> RingStops(FireSafetyField field, Vector3 fire, Vector3[] ring)
+    // All three rings drop water through the same column. Share clearance
+    // only within this search. The actual throw still checks the live roof.
+    private sealed class ThrowingColumn
     {
-        for (int below = 0; below <= VerticalReach && below <= fire.y; below++)
-        foreach (var offset in ring)
-            yield return fire + offset - new Vector3(0, below, 0);
+        private readonly FireSafetyField _field;
+        private readonly Vector3 _fire;
+        private int _clearThrough;
+        private float _highest;
 
-        // A roof above the flame rules out that level and everything higher.
-        if (!field.TryObserve(out var observation)) yield break;
-        for (int z = (int)fire.y + 1; z < observation.Depth; z++)
+        public ThrowingColumn(FireSafetyField field, Vector3 fire, float highest = float.PositiveInfinity)
         {
-            if (!field.OpenAbove(fire, z)) yield break;
-            var level = new Vector3(fire.x, z, fire.z);
-            foreach (var offset in ring)
+            _field = field;
+            _fire = fire;
+            _clearThrough = (int)fire.y;
+            _highest = highest;
+        }
+
+        public float FireHeight => _fire.y;
+
+        private bool OpenAbove(int level)
+        {
+            if (level > _highest) return false;
+            if (level <= _clearThrough) return true;
+            if (!_field.OpenAbove(_fire, level))
             {
-                var stop = level + offset;
-                if (stop.x >= 0 && stop.x < observation.Width && stop.z >= 0 && stop.z < observation.Height)
-                    yield return stop;
+                _highest = level - 1;
+                return false;
+            }
+            _clearThrough = level;
+            return true;
+        }
+
+        public IEnumerable<Vector3> Stops(Vector3[] ring)
+        {
+            for (int below = 0; below <= VerticalReach && below <= _fire.y; below++)
+            foreach (var offset in ring)
+                yield return _fire + offset - new Vector3(0, below, 0);
+
+            if (!_field.TryObserve(out var observation)) yield break;
+            for (int z = (int)_fire.y + 1; z < observation.Depth && OpenAbove(z); z++)
+            {
+                var level = new Vector3(_fire.x, z, _fire.z);
+                foreach (var offset in ring)
+                {
+                    var stop = level + offset;
+                    if (stop.x >= 0 && stop.x < observation.Width && stop.z >= 0 && stop.z < observation.Height)
+                        yield return stop;
+                }
             }
         }
     }

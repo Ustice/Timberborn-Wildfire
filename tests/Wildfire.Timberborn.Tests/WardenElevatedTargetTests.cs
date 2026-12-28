@@ -5,6 +5,33 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed partial class WardenElevatedTargetTests
 {
+    [Theory]
+    [InlineData(null, 30, 16)]
+    [InlineData(9, 8, 8)]
+    public void CheckEachLevelAboveAFlameOncePerSearch(int? roof, int wardenLevels, int volunteerLevels)
+    {
+        // No usable floor. All three rings are exhausted, but the column is shared.
+        var f = new Fixture(1, deck: 32, depth: 32, roof: roof);
+        Assert.False(f.Find(out _));
+        Assert.Equal(wardenLevels, f.TerrainQueries);
+
+        f.TerrainQueries = 0;
+        Assert.Null(f.VolunteerApproach(16));
+        Assert.Equal(volunteerLevels, f.TerrainQueries);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(17)]
+    public void VolunteerStopsCheckingHeightAtTheFirstUsableDeck(int deck)
+    {
+        // At level 17 the only stop in range is exactly above the worker.
+        var f = new Fixture(1, onlyStop: (4, 2), deck: deck, depth: 32);
+        Assert.NotNull(f.VolunteerApproach(16, 2.5f));
+        Assert.Equal(deck - 1, f.TerrainQueries);
+    }
+
     [Fact]
     public void AnInterruptedApproachDoesNotExcludeTheFireOrOtherWorkers()
     {

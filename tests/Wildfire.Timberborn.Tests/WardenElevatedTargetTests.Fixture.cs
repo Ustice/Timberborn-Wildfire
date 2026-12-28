@@ -15,6 +15,7 @@ public sealed partial class WardenElevatedTargetTests
         private readonly object _safety;
         internal readonly int FireIndex;
         internal int MeshQueries;
+        internal int TerrainQueries;
         internal int PathQueries;
         private readonly FireGrid _grid;
         private readonly ushort[] _cells;
@@ -74,7 +75,11 @@ public sealed partial class WardenElevatedTargetTests
             Set(runtime, "_observedCellsReader", NativePersistenceProxy.Create(Mod("Simulation.ITimberbornCellFieldReader"), (_, _) => _cells));
             Set(runtime, "_observedTransportReader", NativePersistenceProxy.Create(Mod("Simulation.ITimberbornTransportFieldReader"), (_, _) => _air));
             var terrain = NativePersistenceProxy.Create(T("Timberborn.TerrainSystem", "ITerrainService"),
-                (method, _) => method.Name == "Contains");
+                (method, _) =>
+                {
+                    if (method.Name == "Underground") TerrainQueries++;
+                    return method.Name == "Contains";
+                });
             var blocks = NativePersistenceProxy.Create(T("Timberborn.BlockSystem", "IBlockService"),
                 (method, args) => method.Name == "AnyObjectAt" && roof.HasValue &&
                     (int)args[0]!.GetType().GetProperty("z")!.GetValue(args[0])! == roof);
