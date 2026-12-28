@@ -158,6 +158,12 @@ internal sealed class TimberbornBaselineScan
     internal bool FullyMatched(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry) =>
         _ownersMatch && CheckedPrefix(snapshot, registry) == snapshot.Cells.Length;
 
+    // Only a complete baseline and owner match rules out a stale or missing
+    // slot outside the footprints touched by the next native observation.
+    internal IReadOnlyCollection<int>? ChangedFootprints(FireSimSnapshot snapshot,
+        TimberbornNativeMaterialRegistry current) =>
+        _registry is { } prior && FullyMatched(snapshot, prior) ? current.ChangedFootprintsFrom(prior) : null;
+
     private bool SameLayout(TimberbornNativeMaterialRegistry registry) =>
         ReferenceEquals(registry, _registry) && ReferenceEquals(registry.DesiredCells, _desired);
 

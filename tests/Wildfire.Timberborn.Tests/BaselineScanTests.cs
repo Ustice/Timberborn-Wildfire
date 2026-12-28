@@ -120,6 +120,9 @@ public sealed class BaselineScanTests
             coordinator.PlanSettledField(backend, snapshot =>
             {
                 Assert.Equal(expected, scan.FullyMatched(snapshot, registry));
+                Assert.Equal(expected, scan.ChangedFootprints(snapshot, registry) is not null);
+                Assert.Equal(TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, registry, null),
+                    TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, registry, scan));
                 Assert.False(scan.FullyMatched(snapshot with { }, registry));
                 if (slices > 1)
                     Assert.Equal(expected, TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, registry, null).Count == 0);
@@ -280,6 +283,61 @@ public sealed class BaselineScanTests
             var full = TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, registry, null);
             Assert.Equal(full, TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, registry, scan));
             Assert.Equal(scenario is "wrong-material" or "rejected", full.Contains(last));
+            return true;
+        });
+    }
+
+    [Theory]
+    [InlineData("direct", true)]
+    [InlineData("incomplete", false)]
+    [InlineData("same-slot", true)]
+    [InlineData("new-generation", true)]
+    [InlineData("changed-read", false)]
+    [InlineData("changed-baseline", false)]
+    [InlineData("changed-source", false)]
+    [InlineData("changed-destination", false)]
+    [InlineData("two-edits", false)]
+    public void ACompleteMatchCanLimitOneRebuildToItsOldAndNewFootprints(string scenario, bool limited)
+    {
+        var grid = new FireGrid(65537, 1, 1);
+        var prior = new TimberbornNativeMaterialRegistry(grid, []);
+        var id = Guid.NewGuid();
+        TimberbornMaterialProjection Tree(int a, int b, uint generation = 0) =>
+            new(id, [new(new(0, 0, 0), a), new(new(1, 0, 0), b)], [TimberbornMaterialPart.Tree("Pine")], generation);
+        prior.Reconcile([Tree(8, 2)], []);
+        var owners = new FireSimMaterialIdentity[grid.CellCount];
+        owners[8] = new(1, 1);
+        owners[2] = new(1, 2);
+        var backend = new Backend(grid, owners);
+        var coordinator = new FireSimStepCoordinator(grid.CellCount, 1, owners);
+        var scan = new TimberbornBaselineScan();
+        coordinator.StageSettledField(backend, 5);
+        var read = coordinator.PeekSettledMaterial(backend, out var cells, out var companion, out var targets, out var slots);
+        scan.Advance(read!, prior, cells, companion, targets, slots);
+        if (scenario != "incomplete") scan.Advance(read!, prior, cells, companion, targets, slots);
+
+        var baseline = scenario == "changed-baseline"
+            ? new TimberbornMaterialBaseline(grid, [new(15, FireSimBaselineDefinition.Water)]) : prior.Baseline;
+        var replacement = scenario switch
+        {
+            "same-slot" => Tree(8, 2),
+            "new-generation" => Tree(8, 2, 1),
+            _ => Tree(2, 65536)
+        };
+        var next = prior.Rebuild(baseline, [replacement]);
+        if (scenario == "changed-source") prior.Reconcile([], [id]);
+        if (scenario == "changed-destination") next.Reconcile([Tree(4, 5)], []);
+        if (scenario == "two-edits") next = next.Rebuild(baseline, [Tree(4, 5)]);
+
+        coordinator.PlanSettledField(backend, settled =>
+        {
+            var snapshot = scenario == "changed-read" ? settled with { } : settled;
+            var full = TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, next, null);
+            if (scenario == "direct") Assert.Equal(new[] { 2, 8, 65536 }, full);
+            if (scenario == "same-slot") Assert.Empty(full);
+            if (scenario == "new-generation") Assert.Equal(new[] { 2, 8 }, full);
+            Assert.Equal(limited, scan.ChangedFootprints(snapshot, next) is not null);
+            Assert.Equal(full, TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, next, scan));
             return true;
         });
     }

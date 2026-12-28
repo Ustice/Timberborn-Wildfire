@@ -19,6 +19,21 @@ public sealed partial class TimberbornNativeMaterialRegistry
     private Dictionary<Guid, Entry> _entries = new();
     private TargetIndex _targets = TargetIndex.Empty;
     private Dictionary<int, TimberbornResolvedMaterialCell> _cells = new();
+
+    // Keep the resolver's footprint union for one transition. A scan holds
+    // its source dictionary alive. The next registry need not retain it.
+    private sealed record FootprintChange(WeakReference<Dictionary<int, TimberbornResolvedMaterialCell>> Source,
+        HashSet<int> Cells);
+    private FootprintChange? _change;
+
+    internal IReadOnlyCollection<int>? ChangedFootprintsFrom(TimberbornNativeMaterialRegistry prior)
+    {
+        if (!ReferenceEquals(_baseline, prior._baseline)) return null;
+        if (ReferenceEquals(_cells, prior._cells)) return Array.Empty<int>();
+        return _change is { } change && change.Source.TryGetTarget(out var source) &&
+            ReferenceEquals(source, prior._cells) ? change.Cells : null;
+    }
+
     // Only cells with contributors but no selected owner expose their
     // baseline. Keep this count paired with the same published dictionary.
     private int _exposedCellCount;
@@ -290,6 +305,8 @@ public sealed partial class TimberbornNativeMaterialRegistry
         _active = null;
         _entries = staged;
         _targets = targets;
+        _change = previous is not null && affected is not null
+            ? new(new(previous._cells), affected) : null;
         (_cells, _exposedCellCount) = cells;
         _nextTargetId = nextTarget;
         _capturedBindings = snapshot;
