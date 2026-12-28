@@ -35,7 +35,7 @@ internal sealed class FanOffers
         // such step for the group, including motors on different shafts.
         int divisor = FanDraft.FullPower;
         foreach (var fan in group)
-            divisor = Gcd(divisor, FanDraft.Work(fan.Power));
+            divisor = CycleMath.Gcd(divisor, FanDraft.Work(fan.Power));
         int period = FanDraft.FullPower / divisor;
         if (period == 1) return tick; // No fractional work can be delayed.
 
@@ -45,7 +45,7 @@ internal sealed class FanOffers
         uint block = 1;
         int remaining = period;
         int common;
-        while ((common = Gcd(remaining, group.Count)) > 1)
+        while ((common = CycleMath.Gcd(remaining, group.Count)) > 1)
         {
             block *= (uint)common;
             remaining /= common;
@@ -61,12 +61,6 @@ internal sealed class FanOffers
         for (uint rotation = tick / (uint)period / count; rotation > 0; rotation /= count)
             turn += rotation % count;
         return turn;
-
-        static int Gcd(int a, int b)
-        {
-            while (b != 0) (a, b) = (b, a % b);
-            return a;
-        }
     }
 
     internal void Stage(AirStep step, AirReceipts receipts, uint tick)

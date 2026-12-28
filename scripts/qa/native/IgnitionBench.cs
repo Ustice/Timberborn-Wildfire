@@ -68,6 +68,11 @@ internal static class IgnitionBench
         }
         Require(seen.Count == 2019, "Starved vegetation");
 
+        var expansion = Enumerable.Range(2020, 8).Reverse()
+            .Select(i => Register(i, NaturalIgnitionKind.FireUsingBuilding)).ToArray();
+        ShortShift(registry);
+        foreach (var shop in expansion) shop.DeleteEntity();
+
         var extra = Register(2020, NaturalIgnitionKind.FireUsingBuilding);
         Guid[] Workshops() => registry.Observe(uint.MaxValue).Where(s => s.Kind == NaturalIgnitionKind.FireUsingBuilding)
             .Select(s => s.Id).ToArray();
@@ -89,6 +94,28 @@ internal static class IgnitionBench
         registry.Unload();
         Require(registry.Count == 0 && !registry.Observe(1).Any(), "Stale settlement after unload");
         Debug.Log("BENCH ignition 8 workshops and 2011 plants covered in 36 checks");
+    }
+
+    private static void ShortShift(NaturalIgnitionRegistry registry)
+    {
+        // Adopt the settlement two hours before work. The next two on-duty
+        // opportunities used to visit the same eight workshops indefinitely.
+        var clock = BucketWalkBench.Clock();
+        var hours = new WorkingHoursManager(null, clock, null);
+        Set(hours, "_startHours", 2f);
+        Set(hours, "_workedPartOfDay", 2f / 24);
+        Set(hours, "<EndHours>k__BackingField", 4f);
+        uint interval = NaturalIgnitionParameters.Default.IntervalTicks * 5 / 3;
+        var seen = new HashSet<Guid>();
+        for (uint turn = 1; turn <= 24; turn++)
+        {
+            Set(clock, "_ticksPassedToday", (int)(turn * interval % 768));
+            if (!hours.AreWorkingHours) continue;
+            foreach (var source in registry.Observe(turn))
+                if (source.Kind == NaturalIgnitionKind.FireUsingBuilding) seen.Add(source.Id);
+        }
+        Require(seen.Count == 16, "Workshop rotation missed a two-hour shift");
+        Debug.Log("BENCH ignition 16 workshops inspected during short shifts");
     }
 
     private static void WorkshopActivity()

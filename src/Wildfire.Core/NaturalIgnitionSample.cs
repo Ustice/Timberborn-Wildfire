@@ -14,12 +14,28 @@ public readonly record struct NaturalIgnitionSample(IgnitionWindow Workshops, Ig
         int plants = Math.Min(vegetation, Limit - Math.Min(WorkshopReserve, workshops));
         int buildings = Math.Min(workshops, Limit - plants);
 
-        // With exact batches a workshop could be inspected at the same hour forever.
-        // Start each complete sweep one batch further around the ring.
+        return new(WorkshopWindow(opportunity, buildings, workshops),
+            Window(opportunity, plants, vegetation));
+    }
+
+    private static IgnitionWindow WorkshopWindow(uint opportunity, int count, int total)
+    {
+        if (opportunity == 0 || count == total) return new(0, count);
+
+        // The default interval is one day plus one hour. At a given hour
+        // we advance 24 batches each visit, so the possible starts are
+        // spaced gcd(total, 24 * count) owners apart around the ring.
+        const int hours = 24;
+        int spacing = CycleMath.Gcd(total, hours * count);
         ulong batch = opportunity;
-        if (buildings > 0 && workshops > buildings && workshops % buildings == 0 && opportunity > 0)
-            batch += (opportunity - 1) / (uint)(workshops / buildings);
-        return new(Window(batch, buildings, workshops), Window(opportunity, plants, vegetation));
+        if (count % spacing != 0)
+        {
+            // Uneven coverage. Each time the hour and start would repeat,
+            // back up one batch to reach other owners without skipping a group.
+            ulong cycle = (ulong)hours * (uint)(total / spacing);
+            batch -= (opportunity - 1) / cycle;
+        }
+        return Window(batch, count, total);
     }
 
     private static IgnitionWindow Window(ulong batch, int count, int total) =>

@@ -26,6 +26,33 @@ public sealed class NaturalIgnitionSampleTests
         Assert.Equal(new IgnitionWindow(578, 64), sample.Vegetation);
     }
 
+    [Theory]
+    [InlineData(16, 2000, 8)]  // two full batches
+    [InlineData(12, 2000, 8)]  // last four share a window with the first four
+    [InlineData(48, 54, 10)]   // unused vegetation places change the stride
+    [InlineData(64, 2000, 8)]
+    [InlineData(17, 2000, 8)]
+    public void WorkshopsCoverEveryHourEvenlyWithoutSkippingASweep(int shops, int plants, int batch)
+    {
+        // Count inspections before any activity, moisture or chance checks.
+        var visits = new int[shops, 24];
+        var last = new int[shops];
+        int sweep = (shops + batch - 1) / batch;
+        for (int check = 1; check <= 24 * shops; check++)
+        {
+            var window = NaturalIgnitionSample.At((uint)check, shops, plants).Workshops;
+            Assert.Equal(batch, window.Count);
+            for (int i = 0; i < batch; i++)
+            {
+                int owner = (window.Start + i) % shops;
+                Assert.InRange(check - last[owner], 1, sweep + 1);
+                last[owner] = check;
+                visits[owner, check % 24]++;
+            }
+        }
+        foreach (int count in visits) Assert.Equal(batch, count);
+    }
+
     [Fact]
     public void FullWorkshopSweepsDoNotLockSomeOwnersToNightShifts()
     {
