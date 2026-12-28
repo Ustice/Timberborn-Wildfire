@@ -5,6 +5,7 @@ using Timberborn.EntitySystem;
 using Timberborn.Goods;
 using Timberborn.GoodStackSystem;
 using Timberborn.InventorySystem;
+using Timberborn.Stockpiles;
 using UnityEngine;
 using Wildfire.Timberborn.Mapping;
 using Wildfire.Timberborn.Runtime;
@@ -17,6 +18,7 @@ internal static class ConstructionBench
     internal static void Run()
     {
         CheckSharedLiveness();
+        CheckWorkingStock();
         var host = new GameObject("Platform");
         try
         {
@@ -37,11 +39,12 @@ internal static class ConstructionBench
                 TimberbornInitialBodyShape.Infrastructure, [new(default, 0)], [], [new(declaration, true, [])], [new("Log", 2)]);
             var binding = new TimberbornDeclaredInventory(declaration, inventory);
             var owner = NativeComponentOwner.SharedCacheOnly(entity);
-            bool Matches() => TimberbornInitialWorldProjectionProvider.MatchesSite(owner, building, site, body, [binding]);
+            var stock = new TimberbornInitialWorldProjectionProvider.SiteStock(building, site, null);
+            bool Matches() => stock.Matches(owner, body, [binding]);
             Require(Matches(), "Simple construction stock could not be verified");
-            Require(!TimberbornInitialWorldProjectionProvider.MatchesSite(default, building, site, body, [binding]),
+            Require(!stock.Matches(default, body, [binding]),
                 "A missing component cache cannot establish ownership");
-            Require(!TimberbornInitialWorldProjectionProvider.MatchesSite(owner, building, site, body, [binding, binding]),
+            Require(!stock.Matches(owner, body, [binding, binding]),
                 "A second inventory cannot use the site reader");
             var log = new GoodAmount("Log", 1);
             inventory.GiveExisting(log);
@@ -61,6 +64,52 @@ internal static class ConstructionBench
             Set(building, "<Spec>k__BackingField", new BuildingSpec { BuildingCost = ImmutableArray<GoodAmountSpec>.Empty });
             Require(!Matches(), "Changed construction cost was accepted");
             Debug.Log("BENCH construction delivery, disabled stock, rebinding and changed costs");
+        }
+        finally { UnityEngine.Object.DestroyImmediate(host); }
+    }
+
+    private static void CheckWorkingStock()
+    {
+        var host = new GameObject("Working stock");
+        try
+        {
+            var entity = Empty<EntityComponent>();
+            var building = Empty<Building>();
+            var site = Empty<ConstructionSite>();
+            var store = Empty<Stockpile>();
+            var materials = Empty<Inventory>();
+            var output = Empty<Inventory>();
+            Bind(host, entity, building, site, store, materials, output, new Inventories());
+            ConfigureStorage(materials, Goods("Log"), "Log", "Materials", 4);
+            ConfigureStorage(output, Goods("Log"), "Log", "Stockpile", 4);
+            Set(site, "<Inventory>k__BackingField", materials);
+            Set(store, "<Inventory>k__BackingField", output);
+            Set(building, "<Spec>k__BackingField", new BuildingSpec
+            {
+                BuildingCost = ImmutableArray.Create(new GoodAmountSpec { Id = "Log", Amount = 2 })
+            });
+            var paid = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.ConstructionSite, "Materials");
+            var working = new TimberbornInventoryDeclaration(TimberbornNativeInventoryRole.Stockpile, "Stockpile");
+            var body = new TimberbornInitialMaterialBody(Guid.NewGuid(), "SmallWarehouse.Folktails",
+                TimberbornInitialBodyShape.Stockpile, [new(default, 0)], [],
+                [new(working, true, []), new(paid, true, [])], [new("Log", 2)]);
+            var owner = NativeComponentOwner.SharedCacheOnly(entity);
+            var stock = new TimberbornInitialWorldProjectionProvider.SiteStock(building, site, store);
+            TimberbornDeclaredInventory[] bindings = [new(working, output), new(paid, materials)];
+            bool Matches() => stock.Matches(owner, body, bindings);
+            Require(Matches(), "Two-inventory building did not match its capture");
+            Require(!stock.Matches(owner, body, [bindings[1]]), "Working inventory was omitted");
+            var log = new GoodAmount("Log", 1);
+            foreach (var inventory in new[] { output, materials })
+            {
+                inventory.GiveExisting(log);
+                Require(!Matches(), "Changed stock was missed in " + inventory.ComponentName);
+                inventory.TakeExisting(log);
+                Require(Matches(), "Removing the delivery did not restore the captured stock");
+            }
+            Set(store, "<Inventory>k__BackingField", materials);
+            Require(!Matches(), "Working stock rebound to the construction inventory");
+            Debug.Log("BENCH independent working and construction stock, missing role and rebound inventory");
         }
         finally { UnityEngine.Object.DestroyImmediate(host); }
     }

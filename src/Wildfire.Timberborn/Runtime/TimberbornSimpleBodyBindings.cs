@@ -61,20 +61,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var owner = check.OwnerCache;
             if (!MatchYielders(owner, facts.Body.Yields, Yielders, null, null)) return false;
             if (Site is null) return true;
-            if (Building is null || !owner.Owns(Building) || facts.Body.ConstructionResources is not { } costs ||
-                !TimberbornConstructionMaterials.Matches(Building.Spec, costs)) return false;
-
-            // Preserve both role checks around the stock read for working buildings.
-            var inventories = facts.Inventories;
-            return Bound(owner, Site, inventories) && SameInventoryMaterialReadings(facts.Body.Inventories, inventories) &&
-                (Store is null || Bound(owner, Site, inventories));
-        }
-
-        private bool Bound(NativeComponentOwner owner, ConstructionSite site, IReadOnlyList<TimberbornDeclaredInventory> inventories)
-        {
-            var paid = inventories[^1];
-            if (!owner.Owns(site) || !owner.Owns(paid.Inventory) || !paid.Matches(site.Inventory)) return false;
-            return Store is null || owner.Owns(Store) && owner.Owns(inventories[0].Inventory) && MatchesStore(Store, inventories[0]);
+            return Building is not null && new SiteStock(Building, Site, Store)
+                .Matches(owner, facts.Body, facts.Inventories);
         }
 
         private static BaseComponent? FindStore(NativeListSnapshot<object> components, TimberbornDeclaredInventory binding)
@@ -110,6 +98,29 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 ReferenceEquals(inventory.GetComponent<EntityComponent>(), entity) &&
                 binding.Declaration.ComponentName == inventory.ComponentName &&
                 SameInventoryMaterialReadings(body.Inventories, captured.Inventories);
+        }
+    }
+
+    // A building has one construction inventory and may also have working stock.
+    // Validate both links around the stock read when the inventories share an owner.
+    internal readonly record struct SiteStock(Building Building, ConstructionSite Site, BaseComponent? Store)
+    {
+        internal bool Matches(NativeComponentOwner owner, TimberbornInitialMaterialBody body,
+            IReadOnlyList<TimberbornDeclaredInventory> inventories)
+        {
+            if (inventories.Count != (Store is null ? 1 : 2) || !inventories[^1].Declaration.IsConstructionStock ||
+                !owner.Owns(Building) || body.ConstructionResources is not { } costs ||
+                !TimberbornConstructionMaterials.Matches(Building.Spec, costs)) return false;
+
+            return Bound(owner, inventories) && SameInventoryMaterialReadings(body.Inventories, inventories) &&
+                (Store is null || Bound(owner, inventories));
+        }
+
+        private bool Bound(NativeComponentOwner owner, IReadOnlyList<TimberbornDeclaredInventory> inventories)
+        {
+            var paid = inventories[^1];
+            if (!owner.Owns(Site) || !owner.Owns(paid.Inventory) || !paid.Matches(Site.Inventory)) return false;
+            return Store is null || owner.Owns(Store) && owner.Owns(inventories[0].Inventory) && MatchesStore(Store, inventories[0]);
         }
     }
 
