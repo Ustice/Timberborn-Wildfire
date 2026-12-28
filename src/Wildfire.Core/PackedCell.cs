@@ -9,6 +9,8 @@ public static class PackedCell
     private const ushort TerrainMask = 0b0001_0000_0000_0000;
     private const ushort BurningLevelMask = 0b1110_0000_0000_0000;
 
+    internal const ushort ThermalMask = HeatMask | BurningLevelMask;
+
     public static ushort Pack(int fuel, int heat, int flammability, int water, int terrain, int burningLevel)
     {
         return (ushort)(
@@ -37,11 +39,10 @@ public static class PackedCell
     // Even a spent flame with no remaining fuel requires a simulation step.
     internal static bool HasHeatOrFlame(ReadOnlySpan<ushort> cells)
     {
-        const ushort active = HeatMask | BurningLevelMask;
         var words = System.Runtime.InteropServices.MemoryMarshal.Cast<ushort, ulong>(cells);
-        if (PackedFieldScan.Find(words, 0, active * PackedFieldScan.FourCells) < words.Length) return true;
+        if (PackedFieldScan.Find(words, 0, ThermalMask * PackedFieldScan.FourCells) < words.Length) return true;
         for (int i = words.Length * 4; i < cells.Length; i++)
-            if ((cells[i] & active) != 0) return true;
+            if ((cells[i] & ThermalMask) != 0) return true;
         return false;
     }
 

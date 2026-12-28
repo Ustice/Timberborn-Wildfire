@@ -29,9 +29,13 @@ public sealed class FieldColumns
         return slot == 0 ? null : _readings[slot - 1];
     }
 
-    public void SampleHeat(FireGrid grid, IReadOnlyList<ushort> cells, int top, Func<int, int, int, bool> buried)
+    public void SampleHeat(FireGrid grid, IReadOnlyList<ushort> cells, int top, Func<int, int, int, bool> buried) =>
+        SampleHeat(grid, cells, top, buried, null);
+
+    public void SampleHeat(FireGrid grid, IReadOnlyList<ushort> cells, int top,
+        Func<int, int, int, bool> buried, FieldColumns? fire)
     {
-        int end = Begin(grid, cells.Count, top);
+        int end = Begin(grid, cells.Count, top, fire);
         if (cells is PublishedPages<ushort> { FromStationarySnapshot: true } or
             PublishedPlane<ushort> { FromStationarySnapshot: true }) return;
         int start = 0;
@@ -42,13 +46,15 @@ public sealed class FieldColumns
         }
         for (; start < end; start++) Check(start, cells[start]);
 
+        if (fire is { Peak: 0 } && end < cells.Count)
+            fire.FindFireAboveCutaway(cells, PackedCell.FindBurningFuel(cells, end), buried);
+
         void Scan(ReadOnlySpan<ushort> plane, int offset)
         {
-            // Resolve coordinates and ask about terrain only for hot cells.
-            const ulong heat = PackedCell.HeatMask * PackedFieldScan.FourCells;
+            ulong mask = (fire == null ? PackedCell.HeatMask : PackedCell.ThermalMask) * PackedFieldScan.FourCells;
             var groups = MemoryMarshal.Cast<ushort, ulong>(plane);
-            for (int group = PackedFieldScan.Find(groups, 0, heat); group < groups.Length;
-                 group = PackedFieldScan.Find(groups, group + 1, heat))
+            for (int group = PackedFieldScan.Find(groups, 0, mask); group < groups.Length;
+                 group = PackedFieldScan.Find(groups, group + 1, mask))
             {
                 int first = 4 * group;
                 for (int j = first; j < first + 4; j++) Check(offset + j, plane[j]);
@@ -59,24 +65,29 @@ public sealed class FieldColumns
         void Check(int index, ushort word)
         {
             int heat = PackedCell.Heat(word);
-            if (heat > 0) Record(index, heat, buried);
+            int flame = fire != null && PackedCell.HasBurningFuel(word) ? PackedCell.BurningLevel(word) : 0;
+            if (heat > 0 || flame > 0) Record(index, heat, buried, (fire, flame));
         }
     }
 
     public void SampleFire(FireGrid grid, IReadOnlyList<ushort> cells, int top, Func<int, int, int, bool> buried)
     {
         int end = Begin(grid, cells.Count, top);
-        // Continue the same scan past an empty cutaway. Hidden flames never
-        // become camera targets or contribute to the visible peak.
-        for (int i = PackedCell.FindBurningFuel(cells); i >= 0; i = PackedCell.FindBurningFuel(cells, i + 1))
+        int flame = PackedCell.FindBurningFuel(cells);
+        while (flame >= 0 && flame < end)
         {
-            if (i < end)
-            {
-                Record(i, PackedCell.BurningLevel(cells[i]), buried);
-                continue;
-            }
-            if (Peak > 0) break;
-            var (x, y, z) = grid.FromIndex(i);
+            Record(flame, PackedCell.BurningLevel(cells[flame]), buried);
+            flame = PackedCell.FindBurningFuel(cells, flame + 1);
+        }
+        if (Peak == 0) FindFireAboveCutaway(cells, flame, buried);
+    }
+
+    // Hidden flames can suggest a cutaway level, but never become camera targets.
+    private void FindFireAboveCutaway(IReadOnlyList<ushort> cells, int firstFlame, Func<int, int, int, bool> buried)
+    {
+        for (int i = firstFlame; i >= 0; i = PackedCell.FindBurningFuel(cells, i + 1))
+        {
+            var (x, y, z) = _grid.FromIndex(i);
             if (buried(x, y, z)) continue;
             FireAboveCutaway = z;
             break;
@@ -90,18 +101,14 @@ public sealed class FieldColumns
     // Keep two real observations in one pass. The densest smoke can be clean
     // even when the route directly below it is blocked by a thin toxic plume.
     public void SampleAir(FireGrid grid, IReadOnlyList<uint> transport, int top,
-        Func<int, int, int, bool> buried, FieldColumns contamination)
-    {
-        if (ReferenceEquals(this, contamination)) throw new ArgumentException("Distinct maps required.");
-        contamination.Begin(grid, transport.Count, top);
+        Func<int, int, int, bool> buried, FieldColumns contamination) =>
         ScanAir(grid, transport, top, buried, FieldLayer.Smoke, contamination);
-    }
 
     private void ScanAir(FireGrid grid, IReadOnlyList<uint> transport, int top,
         Func<int, int, int, bool> buried, FieldLayer layer, FieldColumns? contamination)
     {
         if (layer is not (FieldLayer.Smoke or FieldLayer.Contamination)) throw new ArgumentOutOfRangeException(nameof(layer));
-        int end = Begin(grid, transport.Count, top);
+        int end = Begin(grid, transport.Count, top, contamination);
         int start = 0;
         while (start < end && Chunk(transport, start, end) is { IsEmpty: false } chunk)
         {
@@ -128,7 +135,7 @@ public sealed class FieldColumns
         {
             WildfireTransportFieldState.ReadSmoke(word, out byte density, out byte grade);
             int value = layer == FieldLayer.Smoke ? density : grade;
-            if (value > 0) Record(index, value, buried, (density, grade), contamination);
+            if (value > 0) Record(index, value, buried, (contamination, grade), (density, grade));
         }
     }
 
@@ -144,36 +151,43 @@ public sealed class FieldColumns
         return default;
     }
 
-    private int Begin(FireGrid grid, int length, int top)
+    private int Begin(FireGrid grid, int length, int top, FieldColumns? markers = null)
     {
+        if (ReferenceEquals(this, markers)) throw new ArgumentException("Distinct maps required.");
         if (length != grid.CellCount) throw new ArgumentException("Incomplete field.", nameof(length));
+        int area = top < 0 ? 0 : grid.Width * grid.Height;
+        markers?.Reset(grid, area);
+        Reset(grid, area);
+        return (Math.Min(top, grid.Depth - 1) + 1) * area;
+    }
+
+    private void Reset(FireGrid grid, int area)
+    {
         _grid = grid;
         _readings.Clear();
         Peak = 0;
         PeakCellIndex = null;
         FireAboveCutaway = null;
-        if (top < 0) return 0;
-        int area = grid.Width * grid.Height;
+        if (area == 0) return;
         if (_slots.Length < area) _slots = new int[area];
         else Array.Clear(_slots, 0, area);
-        return (Math.Min(top, grid.Depth - 1) + 1) * area;
     }
 
     private void Record(int index, int value, Func<int, int, int, bool> buried,
-        (byte Smoke, byte Contamination) air = default, FieldColumns? markers = null)
+        (FieldColumns? Map, int Value) marker = default, (byte Smoke, byte Contamination) air = default)
     {
         int area = _grid.Width * _grid.Height;
         int column = index % area;
         // Check both column peaks before asking the host about this cell.
-        bool updateColumn = CanReplace(column, value);
-        bool updateMarker = markers != null && air.Contamination > 0 && markers.CanReplace(column, air.Contamination);
+        bool updateColumn = value > 0 && CanReplace(column, value);
+        bool updateMarker = marker.Value > 0 && marker.Map != null && marker.Map.CanReplace(column, marker.Value);
         if (!updateColumn && !updateMarker) return;
 
         var reading = new Reading(column % _grid.Width, column / _grid.Width, index / area,
             value, air.Smoke, air.Contamination);
         if (buried(reading.X, reading.Y, reading.Z)) return;
         if (updateColumn) Store(index, column, reading);
-        if (updateMarker) markers!.Store(index, column, reading with { Value = air.Contamination });
+        if (updateMarker) marker.Map!.Store(index, column, reading with { Value = marker.Value });
     }
 
     // Storage order makes the last equal peak the highest exposed one.

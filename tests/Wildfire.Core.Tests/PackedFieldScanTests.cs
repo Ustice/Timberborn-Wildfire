@@ -53,32 +53,40 @@ public sealed class PackedFieldScanTests
             cells[i] = PackedCell.Pack(5, i % 15 + 1, 0, 0, 0, 1);
             air[i] = new WildfireTransportFieldState(0, 4, (byte)(i % 8), 0, 0, false).Pack();
         }
+        cells[35] = PackedCell.SetHeat(cells[35], 0);
         static bool Buried(int x, int y, int z) => (x + y + z) % 5 == 0;
         var fast = new FieldColumns();
         var reference = new FieldColumns();
+        var background = new FieldColumns();
+        var markers = new FieldColumns();
         var slowCells = Array.AsReadOnly(cells);
         var slowAir = Array.AsReadOnly(air);
         for (int top = -1; top <= grid.Depth; top++)
         {
+            background.SampleHeat(grid, cells, top, Buried, markers);
             fast.SampleHeat(grid, cells, top, Buried);
             reference.SampleHeat(grid, slowCells, top, Buried);
-            Compare();
+            Compare(background);
             fast.SampleFire(grid, cells, top, Buried);
             reference.SampleFire(grid, slowCells, top, Buried);
-            Compare();
+            Compare(markers);
+            background.SampleAir(grid, air, top, Buried, markers);
             foreach (var layer in new[] { FieldLayer.Smoke, FieldLayer.Contamination })
             {
                 fast.SampleAir(grid, air, top, Buried, layer);
                 reference.SampleAir(grid, slowAir, top, Buried, layer);
-                Compare();
+                Compare(layer == FieldLayer.Smoke ? background : markers);
             }
         }
 
-        void Compare()
+        void Compare(FieldColumns paired)
         {
-            Assert.Equal(reference.Readings, fast.Readings);
-            Assert.Equal(reference.PeakCellIndex, fast.PeakCellIndex);
-            Assert.Equal(reference.FireAboveCutaway, fast.FireAboveCutaway);
+            foreach (var map in new[] { fast, paired })
+            {
+                Assert.Equal(reference.Readings, map.Readings);
+                Assert.Equal(reference.PeakCellIndex, map.PeakCellIndex);
+                Assert.Equal(reference.FireAboveCutaway, map.FireAboveCutaway);
+            }
         }
     }
 }

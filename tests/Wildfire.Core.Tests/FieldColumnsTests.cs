@@ -48,6 +48,33 @@ public sealed class FieldColumnsTests
     }
 
     [Fact]
+    public void SharedScanChecksEachCandidateOnceAndKeepsFlamesWithoutHeat()
+    {
+        var heat = new FieldColumns();
+        var fire = new FieldColumns();
+        var grid = new FireGrid(1, 1, 5);
+        ushort[] cells = [
+            PackedCell.Pack(2, 8, 0, 0, 0, 2),
+            PackedCell.Pack(0, 9, 0, 0, 0, 7),
+            PackedCell.Pack(2, 5, 0, 0, 0, 1),
+            PackedCell.Pack(2, 15, 0, 0, 0, 7),
+            PackedCell.Pack(2, 0, 0, 0, 0, 6)
+        ];
+        List<int> visits = [];
+        heat.SampleHeat(grid, cells, 4, (_, _, z) =>
+        {
+            visits.Add(z);
+            return z == 3;
+        }, fire);
+
+        Assert.Equal(new[] { 0, 1, 3, 4 }, visits);
+        Assert.Equal(new FieldColumns.Reading(0, 0, 1, 9), Assert.Single(heat.Readings));
+        Assert.Equal(new FieldColumns.Reading(0, 0, 4, 6), Assert.Single(fire.Readings));
+        Assert.Null(fire.FireAboveCutaway);
+        Assert.Throws<ArgumentException>(() => heat.SampleHeat(grid, cells, 0, Open, heat));
+    }
+
+    [Fact]
     public void FireIgnoresSpentFlashesAndShowsTheStrongestExposedFueledFlame()
     {
         FireGrid grid = new(1, 1, 5);

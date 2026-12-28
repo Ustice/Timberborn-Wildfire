@@ -79,10 +79,7 @@ internal sealed class FieldTiles : VisualElement
         var grid = new FireGrid(field.Width, field.Height, field.Depth);
         _layer = layer;
         if (layer == FieldMap.Heat)
-        {
-            _columns.SampleHeat(grid, field.Cells, top, _buried);
-            _markers.SampleFire(grid, field.Cells, top, _buried);
-        }
+            _columns.SampleHeat(grid, field.Cells, top, _buried, _markers);
         else _columns.SampleAir(grid, field.TransportFields, top, _buried, _markers);
 
         _visible.Clear();

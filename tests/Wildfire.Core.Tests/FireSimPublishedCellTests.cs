@@ -85,10 +85,15 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.Equal(last, PackedCell.FindBurningFuel(burning, 4097));
         Assert.Equal(-1, PackedCell.FindBurningFuel(burning, last + 1));
         var columns = new FieldColumns();
-        columns.SampleHeat(source.Grid, burning, 0, (_, _, _) => false);
+        var markers = new FieldColumns();
+        columns.SampleHeat(source.Grid, burning, 0, (_, _, _) => false, markers);
+        Assert.Equal(4096, markers.PeakCellIndex);
         Assert.Equal(hidden - 1, columns.PeakCellIndex);
-        columns.SampleHeat(source.Grid, burning, 1, (_, _, _) => false);
+        columns.SampleHeat(source.Grid, burning, 1, (_, _, _) => false, markers);
+        Assert.Equal(4096, markers.PeakCellIndex);
         Assert.Equal(hidden, columns.PeakCellIndex);
+        columns.SampleHeat(source.Grid, burning, int.MaxValue, (_, _, _) => false, markers);
+        Assert.Equal(last, markers.PeakCellIndex);
 
         Advance(new CellDelta(4096, flame, 0));
         Advance(new CellDelta(last, flame, 0));
