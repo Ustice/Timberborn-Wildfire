@@ -37,18 +37,30 @@ internal sealed class FanOffers
         foreach (var fan in group)
             divisor = Gcd(divisor, FanDraft.Work(fan.Power));
         int period = FanDraft.FullPower / divisor;
+        if (period == 1) return tick; // No fractional work can be delayed.
 
         // Retain only the factors shared with the turn order. At 25% and
-        // 12.5%, both fans can push on every fourth step. Switch which
-        // one gets first choice at the start of each four-step block.
+        // 12.5%, both fans can push on every fourth step. Give each
+        // first choice once per pair of four-step blocks.
         uint block = 1;
+        int remaining = period;
         int common;
-        while ((common = Gcd(period, group.Count)) > 1)
+        while ((common = Gcd(remaining, group.Count)) > 1)
         {
             block *= (uint)common;
-            period /= common;
+            remaining /= common;
         }
-        return tick % block + tick / block;
+
+        // Losing the only plume holds the motor fraction. At 25% and 15%
+        // this can bring both shafts back to the same winner indefinitely.
+        // Keep each full rotation intact, but vary its starting fan using
+        // the sum of the rotation's digits in base count. For two fans
+        // the offsets start 0, 1, 1, 0, 1, 0, 0, 1. No extra saved state.
+        uint count = (uint)group.Count;
+        uint turn = (tick % block + tick / block) % count;
+        for (uint rotation = tick / (uint)period / count; rotation > 0; rotation /= count)
+            turn += rotation % count;
+        return turn;
 
         static int Gcd(int a, int b)
         {

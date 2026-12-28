@@ -153,6 +153,58 @@ public sealed partial class FireSimStepCoordinatorTests
         Assert.Equal((expectedAlong, expectedAcross), (left, right));
     }
 
+    [Theory]
+    [InlineData(250, 150)]
+    [InlineData(150, 250)]
+    [InlineData(100, 125)]
+    [InlineData(125, 100)]
+    public void SinglePlumeDoesNotGiveEveryContestedStrokeToOneStreet(int alongPower, int acrossPower)
+    {
+        // No other smoke to move. A motor that loses the crossing keeps
+        // its fraction, shifting its next stroke relative to the other shaft.
+        var step = new FireSimStepCoordinator(12, 4);
+        FanDraft along = default, across = default;
+        int left = 0, right = 0;
+        for (int i = 0; i < 400; ++i)
+        {
+            if (i > 0 && i % 11 == 0)
+            {
+                step = new FireSimStepCoordinator(12, 4);
+                step.RestoreTick((uint)i);
+                along = new(along.Remainder);
+                across = new(across.Remainder);
+            }
+            int alongBefore = along.Remainder;
+            int acrossBefore = across.Remainder;
+            int a = alongBefore + 2 * alongPower;
+            int b = acrossBefore + 2 * acrossPower;
+            step.OfferFan(along, alongPower, [Gas(1, 3), Gas(2)], n => along = n);
+            step.OfferFan(across, acrossPower, [Gas(1, 3), Gas(3)], n => across = n);
+            var backend = new RecordingBackend();
+            step.Tick(backend);
+            if (Math.Max(a, b) < FanDraft.FullPower)
+            {
+                Assert.Empty(backend.AppliedChanges);
+                continue;
+            }
+
+            var winner = Assert.Single(backend.AppliedChanges, change => change.CellIndex != 1);
+            Assert.InRange(winner.CellIndex, 2, 3);
+            Assert.Equal([Puff(1, 2), Puff(winner.CellIndex, 1)], backend.AppliedChanges);
+            bool alongWon = winner.CellIndex == 2;
+            Assert.True((alongWon ? a : b) >= FanDraft.FullPower);
+            if (Math.Min(a, b) < FanDraft.FullPower) continue;
+            Assert.Equal(alongWon ? a - FanDraft.FullPower : alongBefore, along.Remainder);
+            Assert.Equal(alongWon ? acrossBefore : b - FanDraft.FullPower, across.Remainder);
+
+            // A single win on startup can hide a permanent bias later.
+            if (i < 200) continue;
+            if (alongWon) left++;
+            else right++;
+        }
+        Assert.True(left > 0 && right > 0, $"Shared strokes won by each street were {left} and {right}.");
+    }
+
     [Fact]
     public void SlowMotorCanChargeWhileAFasterFanMovesSmoke()
     {
