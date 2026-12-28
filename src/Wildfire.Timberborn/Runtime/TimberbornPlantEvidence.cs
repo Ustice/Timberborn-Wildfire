@@ -35,6 +35,11 @@ internal sealed class TimberbornPlantEvidence
         entity.TryGetComponent<Cuttable>(out var cut) && HasRemovedWood(cut) &&
         SupportsTree(entity, body, cut) && OwnedStack(entity) is not null;
 
+    // The current body read already established removal, yield ownership and
+    // death. Its material count alone cannot prove the live stack is empty.
+    internal static bool HasEmptyHarvestStack(EntityComponent entity, TimberbornInitialMaterialBody matched) =>
+        matched.IsHarvestedTree && TreeEvidence.FromSupported(matched, OwnedStack(entity)).Empty;
+
     internal static bool HasRemovedWood(Cuttable? cut) =>
         cut is not null && cut.CanShowLeftoverModel && cut.Yielder is { IsYieldRemoved: true };
 

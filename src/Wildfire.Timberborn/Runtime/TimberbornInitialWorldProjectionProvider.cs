@@ -108,12 +108,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return new(body.EntityId, body.SpecId, body.Shape, body.Footprint, body.Yields, body.Inventories, body.ConstructionResources, isHarvestedTree: true);
     }
 
-    private bool HasUnownedHarvestStock(EntityComponent entity, BlockObject block, FireGrid grid)
-    {
-        var body = CaptureBodyFacts(entity, block, grid).Body;
-        return body.IsHarvestedTree && body.HasCapturedStock();
-    }
-
     private static IReadOnlyList<TimberbornBurnDamageResourceStack>? CaptureConstruction(EntityComponent entity)
     {
         if (!entity.TryGetComponent<Building>(out var building)) return null;

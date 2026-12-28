@@ -103,28 +103,27 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     water.Block.Placement.Equals(waterPlacement) && ReferenceEquals(water.Block.Blocks, waterBlocks));
                 continue;
             }
-            bool unownedRemnant = reason == TimberbornInitialCaptureExclusion.TreeLeftover && !history.WasOwned(id);
+            // Retain the reading used to decide admission. An unowned stump
+            // with stock still needs an independent check before becoming fuel.
+            var unowned = reason == TimberbornInitialCaptureExclusion.TreeLeftover && !history.WasOwned(id)
+                ? CaptureBodyFacts(entity, block, grid) : null;
             if (reason is { } omission && (omission != TimberbornInitialCaptureExclusion.TreeLeftover ||
-                unownedRemnant && !HasUnownedHarvestStock(entity, block, grid)))
+                unowned is not null && !HasHarvestStock(unowned.Body)))
             {
                 var excludedName = specId ?? block.Name;
-                var classified = omission;
                 var omitted = identity;
-                validate.RequireBlock(() => omitted.Matches(_entities) && omitted.Block.Name == excludedName);
-                if (unownedRemnant)
-                {
-                    if (CaptureEmptyRemnant(entity, block, grid, validate))
-                        classified = TimberbornInitialCaptureExclusion.EmptyTreeRemnant;
-                    else reusable = false; // Must repeat the full stock admission check next time.
-                }
+                var empty = unowned is not null && TimberbornPlantEvidence.HasEmptyHarvestStack(entity, unowned.Body)
+                    ? unowned : null;
+                if (unowned is not null && empty is null) reusable = false;
+                validate.RequireBlock(() => MatchesExclusion(omitted, excludedName, empty));
+                var classified = empty is null ? omission : TimberbornInitialCaptureExclusion.EmptyTreeRemnant;
                 excluded.Add(new(id, excludedName, classified));
                 continue;
             }
             var captured = CaptureBodyFacts(entity, block, grid, out bool matched, specId);
-            var body = captured.Body;
-            if (unownedRemnant && (!body.IsHarvestedTree || !body.HasCapturedStock()))
+            if (unowned is not null && !HasHarvestStock(captured.Body))
                 throw new InvalidOperationException("Unowned harvested stock changed during native admission.");
-            checks.Add(new(identity, captured, unownedRemnant, matched));
+            checks.Add(new(identity, captured, unowned is not null, matched));
         }
         var (ordered, order) = prefix is null
             ? NativeBodyOrder.Sort(checks, BodyCheck.CompareId)
@@ -135,14 +134,16 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return new(membership, history, excluded, waterSources, validate, ordered, order, matchedCount, reusable);
     }
 
-    private bool CaptureEmptyRemnant(EntityComponent entity, BlockObject block, FireGrid grid, OtherEntityChecks validate)
+    private static bool HasHarvestStock(TimberbornInitialMaterialBody body) =>
+        body.IsHarvestedTree && body.HasCapturedStock();
+
+    private bool MatchesExclusion(BlockIdentity identity, string name, CapturedNativeBody? remnant)
     {
-        var captured = CaptureBodyFacts(entity, block, grid);
-        var body = captured.Body;
-        if (ReadDeathState(entity, body.Shape) != true || !_plants.ObserveTree(entity, body).Empty)
-            return false;
-        validate.RequireBlock(() => MatchesBody(entity, block, captured) &&
-            ReadDeathState(entity, body.Shape) == true && _plants.ObserveTree(entity, body).Empty);
-        return true;
+        if (!identity.Matches(_entities, out var current) || (current ?? identity.Block.Name) != name) return false;
+        if (remnant is null) return true;
+        // MatchesBody checks this walk's harvested status as well as placement
+        // and materials. Only the native empty-stack check remains.
+        return MatchesBody(identity.Entity, identity.Block, remnant, name) &&
+            TimberbornPlantEvidence.HasEmptyHarvestStack(identity.Entity, remnant.Body);
     }
 }
