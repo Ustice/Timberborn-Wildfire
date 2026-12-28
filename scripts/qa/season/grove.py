@@ -9,7 +9,8 @@ from pathlib import Path
 from check import Reading, check_archive, digest, require
 from district import world
 from incident import advance_tick, verify_advanced, wind, write_advanced
-from ironfire import applied_ticks, LATE, SEED, audit_day
+from ironfire import LATE, SEED, audit_day
+from warden_sprays import check_panel_count, trip_ticks, water_targets
 
 
 # Two independently verified day 216 starts. The latter imports the flags'
@@ -127,22 +128,26 @@ def audit_burns(folder, source, orders):
     require(tuple(i for i, cell in enumerate(opening.cells) if cell >> 13) == orders[0][1], "Unexpected first flames")
     if (folder / "tainted-oaks").exists():
         check_tainted_smoke(opening.air, log, (folder / "review-grove").exists())
-    sprays = [t - hit for t in applied_ticks(log)]
-    receipts = re.findall(r'^wildfire_warden beaver=\S+ phase=Returning cell=(\d+) status="Water applied"$', log, re.M)
+    plan = spray_plan(folder, log, hit)
+    print("Plans", plans, "sprays (age, cell)", plan)
+    return log, frames, plan
+
+
+def spray_plan(folder, log, hit):
     if (folder / "foam-batch").exists():
-        from foam import audit_batch, committed_ticks
-        receipts = audit_batch(folder, log, hit)
-        sprays = [t - hit for t in committed_ticks(log)]
+        from foam import audit_batch
+        ticks, sites = audit_batch(folder, log, hit)
     elif (folder / "warden-pair").exists():
         from primer import matched_plan
-        plan = matched_plan(folder, log)
-        sprays, receipts = zip(*plan)
+        return matched_plan(folder, log)
     elif (folder / "warden-foam").exists():
         from foam import audit_fresh
-        receipts = audit_fresh(folder, log)
-    require(len(sprays) == len(receipts), "Missed a spray")
-    print("Plans", plans, "sprays (age, cell)", list(zip(sprays, receipts)))
-    return log, frames, list(zip(sprays, map(int, receipts)))
+        ticks, sites = audit_fresh(folder, log)
+        check_panel_count(log, len(ticks))
+    else:
+        ticks = trip_ticks(folder, log)
+        sites = water_targets(log, ticks)
+    return [(tick - hit, cell) for tick, cell in zip(ticks, sites)]
 
 
 def audit(folder, source):

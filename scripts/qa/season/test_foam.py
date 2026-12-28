@@ -3,7 +3,8 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from foam import committed_ticks, loaded_warden, receipts, verify_impacts, verify_tanks
+from foam import loaded_warden, verify_tanks
+from warden_sprays import committed_ticks, receipts, verify_impacts
 
 
 def trial(cancel=False):

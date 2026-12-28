@@ -8,9 +8,10 @@ from check import Reading, check_archive, check_player, require
 from containment import hot, hot_frames, prepare, run, same_build, summarize
 from delivery import apply_frame
 from district import world
-from foam import charges, check_trip, checkpoint, complete, trip_ticks, verify_impacts
+from foam import charges, check_trip, checkpoint, complete
 from grove import SITES, reserve
 from incident import wind
+from warden_sprays import trip_ticks, verify_impacts
 
 START = 597
 HORIZON = 100

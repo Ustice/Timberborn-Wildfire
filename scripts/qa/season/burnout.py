@@ -5,12 +5,12 @@ from pathlib import Path
 
 from check import Reading, check_archive, digest, require
 from deck import world
-from foam import receipts
 from grove import SITES, cargo, reserve, timing
 from incident import totals
 from ironfire import audit_day
 from repeat import BUNDLE, trial_copy
 from timber import timber_snapshot
+from warden_sprays import receipts
 
 DAWN = 982
 

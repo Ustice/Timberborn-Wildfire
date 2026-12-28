@@ -13,8 +13,8 @@ from statistics import median
 from check import Reading, check_archive, digest, require
 from delivery import apply_frame
 from district import district, world
-from foam import committed_ticks, receipts
 from incident import wind
+from warden_sprays import committed_ticks, receipts
 
 ROOT = Path(__file__).resolve().parents[3]
 PINE = 11184

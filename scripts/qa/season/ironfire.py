@@ -15,15 +15,6 @@ OAK = 48 + 128 * 58 + 128 * 128 * 16
 PINE = 48 + 128 * 50 + 128 * 128 * 16
 
 
-def applied_ticks(log):
-    # A different panel label on the same walk home is not another water receipt.
-    applied = False
-    for tick, reason in re.findall(r"^WARDEN tick=(\d+) .*? reason=(\S+) ", log, re.M):
-        if reason == "Applied" and not applied:
-            yield int(tick)
-        applied = reason == "Applied"
-
-
 def clock(source, folder):
     seal = digest(source)
     require(seal in (DAWN, LATE), "Expected pinned Iron Teeth dawn")

@@ -4,12 +4,12 @@ import sys
 from pathlib import Path
 
 from check import Reading, check_archive, digest, require
-from foam import committed_ticks, receipts
 from grove import SITES, cargo, reserve, timing
 from ironfire import audit_day
 from plume import contaminated, dead
 from repeat import BUNDLE, trial_copy
 from windshift import check_preview, world
+from warden_sprays import committed_ticks, receipts
 
 START = 637
 
