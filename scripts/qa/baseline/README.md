@@ -117,9 +117,9 @@ bun scripts/qa/baseline/play.ts wildfire phases
 python3 -B scripts/qa/baseline/phases.py CONTROL_TRIAL WILDFIRE_TRIAL
 ```
 
-These runs add one observer to both arms. It samples the regular singleton
+Both arms sample the regular singleton
 pass, the recorder's late tick and the callback that would schedule parallel
-work. It launches no jobs. The next update reads Timberborn's
+work. The recorder launches no jobs. The next update reads Timberborn's
 `Ticker.LengthOfLastTickInSeconds` for the enclosing bucket pass. Each
 of the 288 native ticks must fall in a separate update interval with
 ordered timestamps. The bucket duration must fit inside that interval
@@ -131,6 +131,14 @@ native ticks, grouped by speed and whether a fire step was due. Compare
 `regularToScheduling` (the span between observer callbacks). These times
 overlap. The observer does not time Wildfire exclusively. Its position
 relative to other late singletons can vary with registration order.
+
+Current recordings split `after` at the recorder’s Unity `LateUpdate` and
+`WaitForEndOfFrame` callbacks on the tick frame. `schedulingToLateUpdate`,
+`lateUpdateToEndOfFrame` and `endOfFrameToUpdate` add up to `after` on each
+tick. The last span runs until the next recorder update and includes any
+waiting between frames. These are elapsed times. They cannot distinguish
+CPU work, GPU waits or display presentation. Compare older five-column
+`phases.tsv` recordings with each other.
 
 For Unity recordings, compare [whole fire periods](frame-windows.md#did-a-skip-move-to-the-next-native-tick)
 before crediting a drop in slow scheduled windows. A skip can move into

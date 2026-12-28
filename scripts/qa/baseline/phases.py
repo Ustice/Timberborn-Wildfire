@@ -8,13 +8,18 @@ from compare import compare_local, intervals, require
 from frame_windows import build_comparison, paired_sweep, read as read_windows
 
 TIMINGS = ("total", "before", "regularToLate", "lateToScheduling", "after", "regularToScheduling", "buckets")
+TAIL_TIMINGS = ("schedulingToLateUpdate", "lateUpdateToEndOfFrame", "endOfFrameToUpdate")
+
+
+def timings(rows):
+    return TIMINGS + TAIL_TIMINGS if TAIL_TIMINGS[0] in rows[0] else TIMINGS
 
 
 def measure(trace, stamps):
     header, *rows = trace.splitlines()
     frames = intervals(trace, end=288, local=True)
     frequency = int(header.split()[1])
-    times = [int(row.split()[1]) for row in rows]
+    updates = [tuple(map(int, row.split()[:2])) for row in rows]
     # The native timer rounds through TimeSpan (100 ns).
     tolerance = max(1, (frequency + 9_999_999) // 10_000_000)
 
@@ -23,13 +28,13 @@ def measure(trace, stamps):
 
     samples = iter(stamps.splitlines())
     result = []
-    for frame, start, end in zip(frames, times, times[1:]):
+    for frame, (number, start), (_, end) in zip(frames, updates, updates[1:]):
         if not frame.ticks:
             continue
         require(frame.ticks == 1, "Multiple native ticks in one update")
         sample = next(samples, None)
         require(sample, "Missing singleton stamps")
-        tick, regular, late, schedule, native = map(int, sample.split())
+        tick, regular, late, schedule, native, *tail = map(int, sample.split())
         require(tick == frame.last, "Mismatched singleton tick")
         require(start <= regular <= late <= schedule <= end, "Stamps outside native tick or out of order")
 
@@ -41,7 +46,16 @@ def measure(trace, stamps):
                            before=ms(regular - start), regularToLate=ms(late - regular),
                            lateToScheduling=ms(schedule - late), after=ms(end - schedule),
                            regularToScheduling=ms(schedule - regular), buckets=ms(native)))
+        # Earlier pairs only recorded the singleton pass and bucket timer.
+        if tail:
+            require(len(tail) == 3 and tail[0] == number, "Mismatched frame tail")
+            _, late_update, rendered = tail
+            require(schedule <= late_update <= rendered <= end, "Unordered frame tail")
+            result[-1].update(schedulingToLateUpdate=ms(late_update - schedule),
+                              lateUpdateToEndOfFrame=ms(rendered - late_update),
+                              endOfFrameToUpdate=ms(end - rendered))
     require(next(samples, None) is None, "Extra singleton stamps")
+    require(all(row.keys() == result[0].keys() for row in result), "Mixed frame tail recordings")
     return result
 
 
@@ -53,8 +67,10 @@ def read(folder):
 def differences(control, wildfire):
     # Both traces must have exactly one sample per native tick, in order.
     require(len(control) == len(wildfire) == 288, "Expected complete speed sweeps")
+    keys = timings(control)
+    require(keys == timings(wildfire), "Mixed frame tail recordings")
     return [dict(speed=a["speed"], due=a["due"], **{
-        key: b[key] - a[key] for key in TIMINGS
+        key: b[key] - a[key] for key in keys
     }) for a, b in zip(control, wildfire)]
 
 
@@ -80,7 +96,7 @@ def summarize(rows):
     for speed in (1, 2, 3):
         for due in (False, True):
             group = [r for r in rows if r["speed"] == speed and r["due"] == due]
-            medians = {key: round(median(r[key] for r in group), 3) for key in TIMINGS}
+            medians = {key: round(median(r[key] for r in group), 3) for key in timings(rows)}
             result.append(dict(speed=speed, due=due, count=len(group), mediansMs=medians))
     return result
 

@@ -24,6 +24,26 @@ class PhaseTests(unittest.TestCase):
         self.assertEqual([sum(x["due"] for x in rows if x["speed"] == speed) for speed in range(1, 4)],
                          [57, 58, 57])
 
+    def test_frame_tail_splits_time_after_scheduling_on_the_same_tick(self):
+        samples = [f"{sample} {i*2+1} {i*40+29} {i*40+34}" for i, sample in enumerate(self.samples)]
+        rows = measure(self.trace, "\n".join(samples))
+        for row in rows:
+            parts = [row[key] for key in ("schedulingToLateUpdate", "lateUpdateToEndOfFrame", "endOfFrameToUpdate")]
+            self.assertEqual(parts, [2, 5, 6])
+            self.assertEqual(sum(parts), row["after"])
+        self.assertEqual(summarize(differences(rows, rows))[0]["mediansMs"]["endOfFrameToUpdate"], 0)
+        with self.assertRaisesRegex(ValueError, "Mixed"):
+            differences(rows, measure(self.trace, "\n".join(self.samples)))
+
+    def test_rejects_misaligned_frame_tail(self):
+        for marker in ("2 29 34", "1 26 34", "1 35 34", "1 29 41", "1 29", "1 29 34 35"):
+            with self.subTest(marker=marker), self.assertRaisesRegex(ValueError, "frame tail"):
+                measure(self.trace, "\n".join([self.samples[0] + " " + marker, *self.samples[1:]]))
+
+    def test_rejects_partial_frame_tail_coverage(self):
+        with self.assertRaisesRegex(ValueError, "Mixed frame tail"):
+            measure(self.trace, "\n".join([self.samples[0] + " 1 29 34", *self.samples[1:]]))
+
     def test_each_peak_keeps_both_readings_at_the_same_tick(self):
         control = measure(self.trace, "\n".join(self.samples))
         mod = [row.copy() for row in control]

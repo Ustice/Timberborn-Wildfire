@@ -71,6 +71,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
         if (_done || loader.LoadedSave?.SaveName != GroveDrill.Name) return;
         try
         {
+            if (_frames == 0) Phases?.Begin();
             if (++_frames < 90) { speed.ChangeSpeed(0); return; }
             _budget?.Continue();
             var now = Stopwatch.GetTimestamp();
