@@ -5,7 +5,7 @@ import re
 import sys
 
 from bell_crew import check_reloaded_crew
-from check import CELLS, Reading, check_archive, digest, observed_steps, require
+from check import CELLS, Reading, burning_fuel, check_archive, digest, observed_steps, require
 from delivery import apply_frame, coordinates
 from district import duties, saved_duty, water_trips, workplaces, world
 from incident import PINE, wind
@@ -89,7 +89,7 @@ def check_trace(folder, first, end, pours, contained, *, checkpoints=()):
     with (folder/"fire-cells.bin").open("rb") as stream:
         for tick in range(first.tick, end.tick + 1):
             for cell in targets.get(tick, ()):
-                require(cells[cell] >> 13, "Throw at cold target")
+                require(burning_fuel(cells[cell]), f"No burning fuel at cell {cell} before throw at tick {tick}")
             apply_frame(stream, cells, tick)
             if tick in saves:
                 require(tuple(cells) == saves.pop(tick), "Observed field differs from intermediate save")

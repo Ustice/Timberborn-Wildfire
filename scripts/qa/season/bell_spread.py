@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 from bell_resume import check_trace, crew
-from check import Reading, check_player, digest, require
+from check import Reading, burning_fuel, check_player, digest, require
 from delivery import coordinates
 from district import duties, water_trips, workplaces, world
 from incident import PINE, SEED, audit, rewrite_header, verify_advanced, wind, write_advanced
@@ -68,7 +68,7 @@ def verify(folder, source):
     require(pine == PINE.cell and other != pine and before.tick < hit == handoff.tick < follow,
             "Missing handoff between two targets")
     require(handoff.seed == SPREAD_SEED and (handoff.cells[pine] >> 10 & 3) and not handoff.cells[pine] >> 13
-            and handoff.cells[other] >> 13 and handoff.cells[other] & 15, "No second fire at handoff")
+            and burning_fuel(handoff.cells[other]), "No second fire at handoff")
     check_trace(folder, opening, end, receipts, False, checkpoints=(before, handoff))
     components, = [e["Components"] for e in world(handoff.path)["Entities"] if e["Id"].replace("-", "") == actor]
     check_bucket(components, roster[actor], other)

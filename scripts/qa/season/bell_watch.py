@@ -4,7 +4,7 @@ import re
 from collections import Counter
 
 from delivery import apply_frame
-from check import CELLS
+from check import CELLS, burning_fuel
 from incident import PINE, require
 
 
@@ -115,6 +115,6 @@ def check_returns(folder, log, rows):
                 previous += 1
                 apply_frame(stream, cells, previous)
             position = tuple(map(float, point.split(",")))
-            count = sum(1 for index, word in enumerate(cells) if word >> 13 and in_reach(position, index))
+            count = sum(1 for index, word in enumerate(cells) if burning_fuel(word) and in_reach(position, index))
             nearby.append((int(tick) - PINE.hit, safe == "True", count))
-    print("loaded returns (step, safe position, flames within reach)", nearby)
+    print("loaded returns (step, safe position, burning fuel within reach)", nearby)

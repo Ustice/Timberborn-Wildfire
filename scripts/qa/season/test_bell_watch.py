@@ -89,8 +89,11 @@ class BellWatchTests(unittest.TestCase):
         log = "".join(f"TURN_BACK tick={tick} actor={actor} safe=True at=0.5,0.5,0\n" for actor in members)
         with TemporaryDirectory() as directory, redirect_stdout(StringIO()) as report:
             folder = Path(directory)
+            # Both workers are near two flames. Only one still has fuel.
+            flash = 1 << 13
             (folder/"fire-cells.bin").write_bytes(
-                TICK.pack(PINE.hit) + INDEX.pack(0) + CELL.pack(8192) + INDEX.pack(-1))
+                TICK.pack(PINE.hit) + INDEX.pack(0) + CELL.pack(flash | 1) +
+                INDEX.pack(1) + CELL.pack(flash) + INDEX.pack(-1))
             check_returns(folder, log, rows)
             self.assertEqual(report.getvalue().count("(0, True, 1)"), 2)
             with self.assertRaises(ValueError):

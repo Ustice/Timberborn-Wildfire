@@ -4,7 +4,7 @@ import json
 import re
 import zipfile
 
-from check import Reading, digest, read_wind, require
+from check import Reading, burning_fuel, digest, read_wind, require
 
 
 TILES = 128 * 128
@@ -67,31 +67,27 @@ def receipts(log, steps):
     return shots
 
 
-def burning(cell):
-    return bool(cell >> 13 and cell & 15)
-
-
 def first_new_tile(opening, steps, observed):
-    initial = {i % TILES for i, cell in enumerate(opening) if burning(cell)}
+    initial = {i % TILES for i, cell in enumerate(opening) if burning_fuel(cell)}
     for update, tick in observed:
-        if any(burning(cell) and i % TILES not in initial for i, (cell, _) in steps[tick].items()):
+        if any(burning_fuel(cell) and i % TILES not in initial for i, (cell, _) in steps[tick].items()):
             return update
     return None
 
 
 def spray_aftermath(steps, tick, target):
     # A higher or lower layer can keep burning after the target goes out.
-    other_layer = any(i != target and i % TILES == target % TILES and burning(cell)
+    other_layer = any(i != target and i % TILES == target % TILES and burning_fuel(cell)
                       for i, (cell, _) in steps[tick].items())
     relit = next((t - tick for t, rows in steps.items()
-                  if t > tick and target in rows and burning(rows[target][0])), None)
+                  if t > tick and target in rows and burning_fuel(rows[target][0])), None)
     return other_layer, relit
 
 
 def burning_tiles(cells):
     # World coordinates at the station door are (69.5, 5, 77.5).
     return len({i % TILES for i, cell in cells
-                if burning(cell) and
+                if burning_fuel(cell) and
                 (i % 128 - 69)**2 + (i // 128 % 128 - 77)**2 + (i // TILES - 5)**2 <= 20**2})
 
 
@@ -142,7 +138,7 @@ def check_alarm(opened, alarm, steps, shots):
     require(all(not any(cell >> 13 for cell, _ in steps[t].values()) for t in range(opened.tick + 1, 41))
             and not any(cell & 0xe0f0 or air & 0x38 for cell, air in steps[40].values()),
             "Fire or smoke carried over into the watch")
-    require([i for i, (cell, _) in steps[41].items() if burning(cell)] == [root],
+    require([i for i, (cell, _) in steps[41].items() if burning_fuel(cell)] == [root],
             "Expected a single new ignition on the original pine")
     require(not shots or min(shots) > 41, "Water applied before the watch fire")
 
@@ -189,7 +185,7 @@ def audit_post(folder, log, opened, end, steps, observed, alarm):
     for tick, (_, cell) in shots.items():
         before = steps[tick-1].get(cell, (0, 0))[0] if tick-1 in steps else opened.cells[cell]
         after = steps[tick].get(cell, (0, 0))[0]
-        require(burning(before) and not after >> 13, "Spray did not extinguish burning fuel")
+        require(burning_fuel(before) and not after >> 13, "Spray did not extinguish burning fuel")
         other_layer, relit = spray_aftermath(steps, tick, cell)
         print("Water", tick, cell, "flame", before >> 13, "to", after >> 13,
               "another layer burning", other_layer, "fire steps until target relights", relit)

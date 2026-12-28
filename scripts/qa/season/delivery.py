@@ -1,7 +1,7 @@
 """Follow the exact targets of a district's pours in both private copies."""
 from struct import Struct
 
-from check import CELLS, Reading, require
+from check import CELLS, Reading, burning_fuel, require
 from incident import PINE, checkpoints, trip_timing
 
 TICK, INDEX, CELL = Struct("<q"), Struct("<i"), Struct("<H")
@@ -83,7 +83,7 @@ def compare_deliveries(control, prepared, spread_a, spread_b, pours):
     after = trace(prepared, spread_b, points)
     for step, point in pours:
         a, b = before[point], after[point]
-        require(step > 0 and b[step-1] >> 13, "No flame on target before pour")
+        require(step > 0 and burning_fuel(b[step-1]), f"No burning fuel at {point} before pour at step {step}")
         # Report both pathways. Later suppression can include more pours on this cell.
         print("pour", step, point, "fuel/heat/water/flame before", bands(b[step-1]),
               "on delivery", bands(b[step]), "control", bands(a[step]),

@@ -23,6 +23,16 @@ def follow(*events, allow=True, end=15):
 
 
 class BellWaterTests(unittest.TestCase):
+    def test_saved_bucket_at_the_throwing_stop_does_not_need_a_second_fill(self):
+        opening = f"bucket {WORKER} Open 1 1 -"
+        flow = audit_water([opening, THROW], {}, {}, allow_tank=False, loaded_workers={WORKER})
+        waiting = (1, WORKER, "AwaitingApplication", "True", "True", "True", "-", "-", "Inactive")
+        applied = (2, WORKER, "Returning", "False", "True", "False", "34,23,4", "-", "Inactive")
+        self.assertEqual(water_trips([waiting, applied], [], ignition=0, flow=flow), [(2, "34,23,4")])
+        self.assertFalse(flow.pickups)
+        with self.assertRaisesRegex(ValueError, "Unobserved pickup"):
+            water_trips([waiting, applied], [], ignition=0)
+
     def test_recall_tracks_the_actual_store_even_if_another_tank_refills(self):
         bell = "3" * 32
         rows = [START, f"tank {bell} Open 0 0 -", f"bucket {WORKER} Open 1 1 -",

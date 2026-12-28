@@ -114,11 +114,10 @@ def water_trips(rows, entities, *, ignition=PINE.hit, handoffs=(), opening=(), f
     for tick, actor, phase, loaded, owned, bound, point, abort, _ in rows:
         step = int(tick) - ignition
         event = int(tick), actor
-        # A saved bucket may already be going back to storage. Its opening
-        # stock must agree with the first duty observation, not a new fill.
+        # A saved bucket can be on the way, at the throwing stop or returning to storage.
         if actor in carried and actor not in previous:
-            require(phase in ("ApproachingFire", "Returning") and loaded == owned == bound == "True" and
-                    point == "-", "Missing saved shore bucket")
+            require(phase in ("ApproachingFire", "AwaitingApplication", "Returning") and
+                    loaded == owned == bound == "True" and point == "-", "Missing saved shore bucket")
         # A recalled volunteer may never fill a bucket. Its return binding
         # must still lapse before it becomes eligible for another assignment.
         if phase == "Idle" and loaded == "False":

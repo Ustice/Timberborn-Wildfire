@@ -25,6 +25,11 @@ def require(ok, why):
         raise ValueError(why)
 
 
+def burning_fuel(cell):
+    # A last flash on spent fuel still counts as a flame, but cannot receive water.
+    return bool(cell >> 13 and cell & 15)
+
+
 def owned_field(lines, size):
     require(lines[0] == "WF\t2" and lines[1].startswith("OWNED\t"), "Expected owned material")
     raw = base64.b64decode(lines[1].split("\t")[1], validate=True)
