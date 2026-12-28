@@ -68,8 +68,11 @@ public sealed partial class TimberbornBurnDamageService
         var restored = new TimberbornBurnDamageService(new TimberbornBurnDamageDescriptorCatalog(Array.Empty<TimberbornBurnDamageDescriptor>()));
         // A harvest can change fuel generations without moving a damage target.
         // Delay rebuilding the static maps until the first changed registration.
+        var registrations = previous?._grid == grid ? previous._registrations : null;
         Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget>? targets =
-            previous?._grid == grid && previous._registrations.Count == facts.Count ? null : new(facts.Count);
+            registrations?.Count == facts.Count ? null : new(facts.Count);
+        var cursor = registrations?.GetEnumerator() ?? default;
+        bool inOrder = true;
         var states = new Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>(facts.Count);
         var templates = new Dictionary<string, OwnedDamageTemplate>(StringComparer.Ordinal);
         bool exactProfiles = true;
@@ -77,22 +80,14 @@ public sealed partial class TimberbornBurnDamageService
         {
             var owner = history.Owners[ownerIndex];
             if (owner.Retention != OwnedBodyRetention.RetainedBody) continue;
-            if (index == facts.Count) throw MissingFact();
-            var body = facts[index];
-            if (body.EntityId != owner.EntityId)
-            {
-                // Independent restores may supply unordered evidence.
-                byId ??= facts.ToDictionary(f => f.EntityId);
-                if (!byId.TryGetValue(owner.EntityId, out body)) throw MissingFact();
-            }
+            var body = FindBody(owner.EntityId, index);
             var declarations = aligned ? inventories!.Bodies[index].Declarations : inventories?.Get(body.EntityId);
             // The immutable snapshot checked both sequences at construction.
             // Legacy witnesses omit retired owners, just like the live facts.
             var witness = definitions.Definitions[definitions.HasInventoryDeclarations ? ownerIndex : index];
             var profile = owner.Profile!;
             var key = owner.TargetKey;
-            RegisteredTarget? prior = null;
-            if (previous?._grid == grid) previous._registrations.TryGetValue(key, out prior);
+            var prior = FindRegistration(key);
             bool matched = prior?.Verified?.Matches(body, witness, declarations) == true;
             if (body.SpecId != profile.SpecId || body.Family != owner.Family ||
                 body.PhysicalBodyKind != profile.TargetKind || !matched && !witness.MatchesBody(body, declarations))
@@ -131,16 +126,7 @@ public sealed partial class TimberbornBurnDamageService
             restored.VerifyOwnedDamage(grid, body, owner, pristine, (targets ?? previous!._registrations)[key]);
 #endif
             exactProfiles &= MatchesVerifiedState(profile, pristine);
-            // Live ledgers follow retained owner order. After the first mismatch
-            // look up the remaining rows by key, including any sparse save data.
-            var state = pristine;
-            if (index < orderedCount)
-            {
-                var row = rows[index];
-                if (row.TargetKey == key.StableId) state = WithDamage(pristine, row);
-                else orderedCount = index;
-            }
-            states.Add(key, state);
+            states.Add(key, ApplyLedgerRow(pristine, index));
             index++;
         }
         if (index != facts.Count) throw MissingFact();
@@ -151,6 +137,37 @@ public sealed partial class TimberbornBurnDamageService
         restored.RestoreRemainingDamage(rows, orderedCount);
         if (exactProfiles) restored._restoredOwners = history.Owners;
         return restored;
+
+        TimberbornInitialMaterialBody FindBody(Guid id, int position)
+        {
+            if (position == facts.Count) throw MissingFact();
+            var body = facts[position];
+            if (body.EntityId == id) return body;
+            // Independent restores can supply unordered facts.
+            byId ??= facts.ToDictionary(f => f.EntityId);
+            return byId.TryGetValue(id, out body) ? body : throw MissingFact();
+        }
+
+        RegisteredTarget? FindRegistration(TimberbornBurnDamageTargetKey key)
+        {
+            if (registrations is null) return null;
+            // The live maps usually follow retained owner order. Verify each
+            // key and switch to lookups if membership or iteration order shifts.
+            if (inOrder && cursor.MoveNext() && cursor.Current.Key == key)
+                return cursor.Current.Value;
+            inOrder = false;
+            return registrations.TryGetValue(key, out var found) ? found : null;
+        }
+
+        TimberbornBurnDamageTargetState ApplyLedgerRow(TimberbornBurnDamageTargetState pristine, int position)
+        {
+            if (position >= orderedCount) return pristine;
+            var row = rows[position];
+            if (row.TargetKey == pristine.TargetKey.StableId) return WithDamage(pristine, row);
+            // Apply this row and the rest by key after registration.
+            orderedCount = position;
+            return pristine;
+        }
 
         static ArgumentException MissingFact() => new("Restore requires exactly one current fact record for each retained native owner.");
     }

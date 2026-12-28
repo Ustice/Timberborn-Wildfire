@@ -135,31 +135,51 @@ public sealed class OwnedAccountingCaptureTests
     [Fact]
     public void ChangingOnlyTheLastTargetRetainsThePrefixAndRecomputesOverlaps()
     {
-        var profile = new OwnedNativeRestoreFixture(5).Consumer.CaptureHistory().Owners.Single().Profile;
-        var owners = Enumerable.Range(1, 2).Select(i => new OwnedConsequenceOwner(
-            new Guid(i, 0, 0, new byte[8]), NativeBurnTargetFamily.Crop,
-            OwnedBodyRetention.RetainedBody, profile)).ToArray();
-        var fact = OwnedNativeRestoreFixture.Facts(5);
-        TimberbornInitialMaterialBody Body(int i, int cell) => new(owners[i].EntityId, fact.SpecId, fact.Shape,
-            [new(new(0, 0, 0), cell)], fact.Yields, fact.Inventories, null);
-        var first = Body(0, 0);
-        var second = Body(1, 1);
-        var declarations = new TimberbornInventoryDeclarationCapture(owners.Select(o =>
-            new TimberbornBodyInventoryDeclarations(o.EntityId, [])));
-        var history = new TimberbornOwnedConsequenceSnapshot(owners, owners.Select(o =>
-            new OwnedNaturalProgress(o.EntityId, 0, false, false, false, OwnedCharredPresentation.None)), [],
-            OwnedNativeDefinitionSet.WithInventoryDeclarations(
-                [OwnedNativeDefinitionWitness.Capture(first, []), OwnedNativeDefinitionWitness.Capture(second, [])]));
-        TimberbornBurnDamageService Stage(TimberbornInitialMaterialBody last, TimberbornBurnDamageService? prior) =>
-            TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(new(2, 1, 1), history,
-                new([]), [first, last], declarations, prior);
-        var separate = Stage(second, null);
-        var overlap = Stage(Body(1, 0), separate);
+        var crops = Crops(2);
+        var separate = StageCrops(crops, [0, 1], null);
+        var overlap = StageCrops(crops, [0, 0], separate);
         Assert.Equal(2, separate.TargetKeyByCellIndex.Count);
         Assert.Equal(1, overlap.LastRegistrationSummary.OverlappingCellCount);
         Assert.Equal(2, overlap.LastRegistrationSummary.TargetCount);
-        Assert.Equal(owners[0].TargetKey, Assert.Single(overlap.TargetKeyByCellIndex).Value);
-        Assert.Same(separate.States[owners[0].TargetKey], overlap.States[owners[0].TargetKey]);
+        Assert.Equal(crops[0].TargetKey, Assert.Single(overlap.TargetKeyByCellIndex).Value);
+        Assert.Same(separate.States[crops[0].TargetKey], overlap.States[crops[0].TargetKey]);
+    }
+
+    [Fact]
+    public void ReplantingTheSameCropInTheSameCellReplacesOnlyItsRegistration()
+    {
+        var crops = Crops(4);
+        var previous = StageCrops([crops[0], crops[1], crops[3]], [0, 1, 2], null);
+        var current = StageCrops([crops[0], crops[2], crops[3]], [0, 1, 2], previous);
+        Assert.Equal(crops[1].TargetKey, previous.TargetKeyByCellIndex[1]);
+        Assert.Equal(crops[2].TargetKey, current.TargetKeyByCellIndex[1]);
+        Assert.Equal(crops[2].TargetKey, current.States[crops[2].TargetKey].TargetKey);
+        Assert.DoesNotContain(crops[1].TargetKey, current.States.Keys);
+        foreach (var crop in new[] { crops[0], crops[3] })
+            Assert.Same(previous.States[crop.TargetKey], current.States[crop.TargetKey]);
+    }
+
+    private static OwnedConsequenceOwner[] Crops(int count)
+    {
+        var profile = new OwnedNativeRestoreFixture(5).Consumer.CaptureHistory().Owners.Single().Profile;
+        return Enumerable.Range(1, count).Select(i => new OwnedConsequenceOwner(
+            new Guid(i, 0, 0, new byte[8]), NativeBurnTargetFamily.Crop,
+            OwnedBodyRetention.RetainedBody, profile)).ToArray();
+    }
+
+    private static TimberbornBurnDamageService StageCrops(OwnedConsequenceOwner[] owners, int[] cells,
+        TimberbornBurnDamageService? prior)
+    {
+        var fact = OwnedNativeRestoreFixture.Facts(5);
+        var bodies = owners.Select((o, i) => new TimberbornInitialMaterialBody(o.EntityId, fact.SpecId,
+            fact.Shape, [new(new(0, 0, 0), cells[i])], fact.Yields, fact.Inventories, null)).ToArray();
+        var history = new TimberbornOwnedConsequenceSnapshot(owners, owners.Select(o =>
+            new OwnedNaturalProgress(o.EntityId, 0, false, false, false, OwnedCharredPresentation.None)), [],
+            OwnedNativeDefinitionSet.WithInventoryDeclarations(bodies.Select(b => OwnedNativeDefinitionWitness.Capture(b, []))));
+        var declarations = new TimberbornInventoryDeclarationCapture(owners.Select(o =>
+            new TimberbornBodyInventoryDeclarations(o.EntityId, [])));
+        return TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(new(cells.Length, 1, 1),
+            history, new([]), bodies, declarations, prior);
     }
 
     [Fact]
