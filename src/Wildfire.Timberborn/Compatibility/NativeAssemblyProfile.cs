@@ -114,6 +114,9 @@ internal static class NativeAssemblyProfile
         "49d6a259ba27c0c3008d783f5b608b13082a0e1cf61b495c11a7534ab7ee9a8c",
         "6357c8f940bcc593bf2b03a20a3255d4a640687c826ec4cbc7059a3288a5aeab");
 
+    internal static readonly Library SimpleOutputBuildings = new("SimpleOutputBuildings", null,
+        "05970578434eecd4237c87ab1df203901339686750057cce25034d01e9338c12");
+
     internal static readonly Library SingletonSystem = new("SingletonSystem",
         "231e0464941fc95f44809302c4f4b2e87b61904e1bb16ff937684011582b8aab",
         "a6512988d0fde4041ec8499876b7c8713d2442fc643cd6e9ab7e3950d48e8c7e");
@@ -125,6 +128,9 @@ internal static class NativeAssemblyProfile
     // Only the Steam 1.1.2.9 indexed moisture getter has been reviewed.
     internal static readonly Library SoilMoistureSystem = new("SoilMoistureSystem", string.Empty,
         "91bf035450b70c4a6ce76739018ef759832dc683e77a73d2c0af95eafd6036a3");
+
+    internal static readonly Library Stockpiles = new("Stockpiles", null,
+        "6cdb6aae637431745d2e2c5f1beec2dca265904e9d7486fb0b07daddaf09ebb3");
 
     internal static readonly Library TemplateInstantiation = new("TemplateInstantiation",
         "259c6e6e6337675c45e480e33eaf8f08e687c70f2d43d0d3af68ee43dfaf4336",
@@ -161,6 +167,9 @@ internal static class NativeAssemblyProfile
     internal static readonly Library WorkSystem = new("WorkSystem",
         "e1b32c9b6c2c97223c9e3ca1d95c60e72f2afe7aa276175f5819b810fc69ca7e",
         "c7c33deac1992d52b63caca3ae957ef35c9ad3029046bbef3f26cf1691c2fd02");
+
+    internal static readonly Library Workshops = new("Workshops", null,
+        "603fbc75f597283b5a2a0d31ce663f5a1ddf6bebbf300c5ead85fd91dd3a8f51");
 
     internal static readonly Library WorldPersistence = new("WorldPersistence",
         "831546b1f90af169d6d85076ca26bd885574daf56e0ad27f3b90bc5b1fdb8bb0",

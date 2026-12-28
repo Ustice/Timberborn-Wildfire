@@ -199,6 +199,36 @@ public sealed class NativeInventoryDiscoveryTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new TimberbornInventoryDeclaration((TimberbornNativeInventoryRole)999, "good"));
     }
 
+    [Theory]
+    [InlineData("Stockpiles", "Stockpile", "Stockpile")]
+    [InlineData("Workshops", "Manufactory", "Manufactory")]
+    [InlineData("SimpleOutputBuildings", "SimpleOutputInventory", "SimpleOutput")]
+    public void WorkingStockMustKeepItsRoleNameAndReferenceSeparateFromTheSite(string assembly, string type, string role)
+    {
+        using var f = new Fixture();
+        var site = f.InventoryNamed("site");
+        object First(string claim) => ((IEnumerable)f.Validate([site, f.Inventory],
+            [("ConstructionSite", site), (claim, f.Inventory)])).Cast<object>().First();
+        var store = First(role);
+        var component = RuntimeHelpers.GetUninitializedObject(f.Native.T("Timberborn." + assembly, type));
+        var provider = store.GetType().Assembly.GetType("Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider")!;
+        var compare = provider.GetMethod("MatchesStore", BindingFlags.NonPublic | BindingFlags.Static)!;
+        bool Matches(object binding) => (bool)compare.Invoke(null, [component, binding])!;
+        void Bind(object inventory) => NativeInventoryRoleFixture.Set(component, "<Inventory>k__BackingField", inventory);
+
+        Bind(f.Inventory);
+        Assert.True(Matches(store));
+        Assert.False(Matches(First(role == "Stockpile" ? "Manufactory" : "Stockpile")));
+        Assert.False(Matches(First("GoodStack")));
+        Bind(site);
+        Assert.False(Matches(store));
+        Bind(f.InventoryNamed("first"));
+        Assert.False(Matches(store));
+        Bind(f.Inventory);
+        NativeInventoryRoleFixture.Set(f.Inventory, "<ComponentName>k__BackingField", "renamed");
+        Assert.False(Matches(store));
+    }
+
     [Fact]
     public void UnchangedComponentsCannotHideAReboundOrRenamedInventory()
     {

@@ -58,7 +58,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 #endif
         bool matches;
         if (captured.Plant is { } plant) matches = plant.Matches(entity, captured, this);
-        else if (captured.Simple is { } simple) matches = simple.Matches(entity, captured);
+        // A missed two-inventory check needs full serial role discovery.
+        else if (captured.Simple is { Store: null } simple) matches = simple.Matches(entity, captured);
         else return SameBodyInventoryReadings(entity, captured) && MatchesTreeHeight(entity, captured);
 #if WILDFIRE_VERIFY_PROJECTION
         if (matches && !SameBodyInventoryReadings(entity, captured))

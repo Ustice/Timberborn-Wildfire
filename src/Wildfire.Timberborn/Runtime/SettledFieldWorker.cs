@@ -30,6 +30,12 @@ internal static class SettledFieldWorker
         Reviewed(typeof(EntityRegistry), Buildings, ConstructionSites));
     internal static bool SupportsConstruction => ReviewedConstruction.Value;
 
+    // The three store roles expose Inventory through backing fields. Other
+    // versions and other roles keep their inventory lookup on the game thread.
+    private static readonly Lazy<bool> ReviewedStores = new(() =>
+        Reviewed(typeof(EntityRegistry), SimpleOutputBuildings, Stockpiles, Workshops));
+    internal static bool SupportsStores => ReviewedStores.Value;
+
     // The soil interfaces do not promise concurrent reads. Only the reviewed
     // services' indexed array getters qualify. Unrecognized builds stay serial.
     internal static bool SupportsInstalledBuild() => Reviewed(typeof(ISoilMoistureService),
