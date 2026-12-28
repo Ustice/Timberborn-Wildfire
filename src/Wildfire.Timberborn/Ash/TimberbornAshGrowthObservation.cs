@@ -24,9 +24,9 @@ internal sealed class TimberbornAshGrowthObservation
         // transport plane directly. A restored index can describe older soil.
         if (field.TransportFields is PublishedPages<uint> pages)
         {
-            for (int offset = 0; offset < count;)
+            int offset = 0;
+            while (WildfireTransportFieldState.NextAshPage(pages, ref offset) is { IsEmpty: false } page)
             {
-                var page = pages.ReadPage(offset);
                 Scan(page, offset);
                 offset += page.Length;
             }

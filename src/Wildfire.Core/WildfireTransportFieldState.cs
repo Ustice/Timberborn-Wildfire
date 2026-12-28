@@ -43,6 +43,14 @@ public readonly record struct WildfireTransportFieldState(
         contamination = density == 0 ? (byte)0 : (byte)((packed >> 6) & 0x7u);
     }
 
+    /// <summary>Skip ash-free pages, advancing start to the returned span or the end.
+    /// Use FindAsh within the span to locate individual deposits.</summary>
+    public static ReadOnlySpan<uint> NextAshPage(PublishedPages<uint> transport, ref int start)
+    {
+        if ((uint)start > (uint)transport.Count) throw new ArgumentOutOfRangeException(nameof(start));
+        return transport.NextPage(ref start, transport.Count, AshMask * PackedFieldScan.TwoTransportCells);
+    }
+
     /// <summary>First cell with deposited ash in storage order, or -1.</summary>
     public static int FindAsh(ReadOnlySpan<uint> transport, int start = 0)
     {

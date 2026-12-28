@@ -70,6 +70,61 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         Assert.Equal(3, toxic.Readings.Single().Smoke);
     }
 
+    [Fact]
+    public void SmokeAndAshCanMoveBetweenDifferentPagesAtTheSameTick()
+    {
+        var source = LargeQuietField();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new Backend(source);
+        PublishedPages<uint> Read()
+        {
+            step.StageSettledField(backend, 5);
+            Assert.True(step.TryObserveSettledField(backend, out _, out var air));
+            return Assert.IsType<PublishedPages<uint>>(air);
+        }
+
+        var plume = (WildfireTransportFieldState.Empty with { Smoke = 4, SmokeContamination = 3 }).Pack();
+        var ash = (WildfireTransportFieldState.Empty with { Ash = 2 }).Pack();
+        var words = source.TransportFields;
+        int last = words.Length - 1;
+        words[8191] = words[8192] = words[last] = ash;
+        words[40961] = plume;
+        var before = Read();
+
+        words[8191] = words[8192] = 0;
+        words[40961] = ash;
+        words[last] = plume;
+        var after = Read();
+
+        var smoke = new FieldColumns();
+        var toxic = new FieldColumns();
+        smoke.SampleAir(source.Grid, before, 0, (_, _, _) => false, toxic);
+        Assert.Equal(40961, toxic.PeakCellIndex);
+        Assert.Equal([8191, 8192, last], Deposits(before, firstPage: 4096));
+
+        smoke.SampleAir(source.Grid, after, 0, (_, _, _) => false, toxic);
+        Assert.Equal(last, smoke.PeakCellIndex);
+        Assert.Equal([40961], Deposits(after, firstPage: 40960));
+
+        static List<int> Deposits(PublishedPages<uint> pages, int firstPage)
+        {
+            var indices = new List<int>();
+            int offset = 0;
+            var page = WildfireTransportFieldState.NextAshPage(pages, ref offset);
+            Assert.Equal(firstPage, offset);
+            while (!page.IsEmpty)
+            {
+                for (int i = WildfireTransportFieldState.FindAsh(page); i >= 0;
+                     i = WildfireTransportFieldState.FindAsh(page, i + 1))
+                    indices.Add(offset + i);
+                offset += page.Length;
+                page = WildfireTransportFieldState.NextAshPage(pages, ref offset);
+            }
+            Assert.Equal(pages.Count, offset);
+            return indices;
+        }
+    }
+
     private sealed class MovingSmoke(FireSimSnapshot source) : Backend(source), IFireSimFieldDeltaBackend
     {
         private readonly uint[] _air = source.TransportFields;

@@ -17,6 +17,17 @@ internal static class PackedFieldScan
         internal ulong Bits => _a | _b | _c | _d | _e | _f | _g | _h;
     }
 
+    // OR the packed words once when an immutable page is copied. A
+    // repeated mask can then rule out the whole page on later queries.
+    internal static ulong Summarize(ReadOnlySpan<byte> bytes)
+    {
+        // Always scan a short last page if the cast would truncate it.
+        if (bytes.Length % 64 != 0) return ulong.MaxValue;
+        ulong bits = 0;
+        foreach (ref readonly var block in MemoryMarshal.Cast<byte, Block>(bytes)) bits |= block.Bits;
+        return bits;
+    }
+
     // Return the matching word index, or words.Length when none remain.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static int Find(ReadOnlySpan<ulong> words, int start, ulong mask)

@@ -38,8 +38,9 @@ public sealed class FieldColumns
         int end = Begin(grid, cells.Count, top, fire);
         if (cells is PublishedPages<ushort> { FromStationarySnapshot: true } or
             PublishedPlane<ushort> { FromStationarySnapshot: true }) return;
+        ulong mask = (fire == null ? PackedCell.HeatMask : PackedCell.ThermalMask) * PackedFieldScan.FourCells;
         int start = 0;
-        while (start < end && Chunk(cells, start, end) is { IsEmpty: false } chunk)
+        while (start < end && Chunk(cells, ref start, end, mask) is { IsEmpty: false } chunk)
         {
             Scan(chunk, start);
             start += chunk.Length;
@@ -51,7 +52,6 @@ public sealed class FieldColumns
 
         void Scan(ReadOnlySpan<ushort> plane, int offset)
         {
-            ulong mask = (fire == null ? PackedCell.HeatMask : PackedCell.ThermalMask) * PackedFieldScan.FourCells;
             var groups = MemoryMarshal.Cast<ushort, ulong>(plane);
             for (int group = PackedFieldScan.Find(groups, 0, mask); group < groups.Length;
                  group = PackedFieldScan.Find(groups, group + 1, mask))
@@ -109,8 +109,9 @@ public sealed class FieldColumns
     {
         if (layer is not (FieldLayer.Smoke or FieldLayer.Contamination)) throw new ArgumentOutOfRangeException(nameof(layer));
         int end = Begin(grid, transport.Count, top, contamination);
+        const ulong smoke = WildfireTransportFieldState.SmokeMask * PackedFieldScan.TwoTransportCells;
         int start = 0;
-        while (start < end && Chunk(transport, start, end) is { IsEmpty: false } chunk)
+        while (start < end && Chunk(transport, ref start, end, smoke) is { IsEmpty: false } chunk)
         {
             Scan(chunk, start);
             start += chunk.Length;
@@ -119,7 +120,6 @@ public sealed class FieldColumns
 
         void Scan(ReadOnlySpan<uint> words, int offset)
         {
-            const ulong smoke = WildfireTransportFieldState.SmokeMask * PackedFieldScan.TwoTransportCells;
             var groups = MemoryMarshal.Cast<uint, ulong>(words);
             for (int group = PackedFieldScan.Find(groups, 0, smoke); group < groups.Length;
                  group = PackedFieldScan.Find(groups, group + 1, smoke))
@@ -139,13 +139,9 @@ public sealed class FieldColumns
         }
     }
 
-    private static ReadOnlySpan<T> Chunk<T>(IReadOnlyList<T> values, int offset, int end) where T : unmanaged
+    private static ReadOnlySpan<T> Chunk<T>(IReadOnlyList<T> values, ref int offset, int end, ulong mask) where T : unmanaged
     {
-        if (values is PublishedPages<T> pages)
-        {
-            var page = pages.ReadPage(offset);
-            return page[..Math.Min(page.Length, end - offset)];
-        }
+        if (values is PublishedPages<T> pages) return pages.NextPage(ref offset, end, mask);
         if (values is PublishedPlane<T> view) return view.Span[offset..end];
         if (values is T[] array) return array.AsSpan(offset, end - offset);
         return default;

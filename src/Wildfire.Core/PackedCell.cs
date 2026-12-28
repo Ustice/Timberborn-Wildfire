@@ -55,7 +55,7 @@ public static class PackedCell
             if (pages.FromStationarySnapshot) return -1;
             while (start < pages.Count)
             {
-                var page = pages.ReadPage(start);
+                var page = pages.NextPage(ref start, pages.Count, BurningLevelMask * PackedFieldScan.FourCells);
                 int match = FindInPlane(page, 0);
                 if (match >= 0) return start + match;
                 start += page.Length;
