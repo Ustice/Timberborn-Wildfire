@@ -15,6 +15,8 @@ In the Mac playtest, **Folktails benefit from a short trip to the bank. Iron Tee
 
 Both crews can throw water up to two levels above the path. During a large fire they check up to 32 burning cells at a time. If the nearest flames are too high, give the crew time to find a lower part of the fire. A path up the hillside can put more of the fire within reach.
 
+**Can a beaver still enter a closed building?** Yes. A fire closure stops work, but a hungry beaver can still walk into a hot farmhouse to eat. Keep food near a safe route and check the building itself for heat. A clear entrance doesn’t mean the room is safe.
+
 ## Keeping a street clear
 
 As Folktails, open **Water → Misting Tower**. Rotate the tower so its outline crosses a busy path. Smoke can settle on the six marked tiles, so keep the strip away from crops if the smoke might be contaminated.
