@@ -369,13 +369,37 @@ public sealed partial class WardenElevatedTargetTests
     }
 
     [Fact]
+    public void RedirectAllowsAThrowFromTheDutyBoundaryToAnElevatedFlame()
+    {
+        var fixture = new Fixture(3, rows: 23);
+        Assert.True(fixture.Redirect(out var target, shoreZ: 8.5f, bellZ: 12.5f, workplaceZ: 22.5f));
+        Assert.Equal(fixture.FireIndex, target!.GetType().GetProperty("CellIndex")!.GetValue(target));
+        Assert.False(fixture.Redirect(out _, shoreZ: 8.5f, bellZ: 12.5f, workplaceZ: 22.6f));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(32)]
+    public void RedirectKeepsTheReachableEdgeWhenNearerFlamesAreBeyondTheVolunteersDuty(int nearer)
+    {
+        // The bank is 16 tiles from work. The bell covers the whole fire,
+        // but none of the first four rows has a throwing stop inside duty.
+        var fixture = new Fixture(null, rows: 23);
+        for (int i = 0; i < nearer; i++) fixture.Ignite(i % 8, i / 8, 1);
+        int edge = fixture.Ignite(4, 14, 1);
+
+        Assert.True(fixture.Redirect(out var target, shoreZ: 6.5f, bellZ: 12.5f, workplaceZ: 22.5f));
+        Assert.Equal(edge, target!.GetType().GetProperty("CellIndex")!.GetValue(target));
+    }
+
+    [Fact]
     public void VolunteerCanReachAnotherBurningCellWithoutExtendingCoverage()
     {
         var fixture = new Fixture(2);
         Assert.True(fixture.Redirect(out var target));
         Assert.Equal(fixture.FireIndex, target!.GetType().GetProperty("CellIndex")!.GetValue(target));
-        Assert.False(fixture.Redirect(out _, distantBell: true));
-        Assert.False(fixture.Redirect(out _, distantWorkplace: true));
+        Assert.False(fixture.Redirect(out _, bellZ: 30));
+        Assert.False(fixture.Redirect(out _, workplaceZ: 30));
         Assert.False(new Fixture(1, unsafeGround: true).Redirect(out _));
         Assert.False(new Fixture(1, partialPath: true).Redirect(out _));
         Assert.False(new Fixture(1, blockPaths: true).Redirect(out _));

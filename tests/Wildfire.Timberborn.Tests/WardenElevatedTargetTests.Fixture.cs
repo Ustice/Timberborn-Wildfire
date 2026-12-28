@@ -15,24 +15,27 @@ public sealed partial class WardenElevatedTargetTests
         private readonly object _safety;
         internal readonly int FireIndex;
         internal int PathQueries;
-        private readonly uint[] _air = new uint[9 * 9 * 5];
+        private readonly FireGrid _grid;
+        private readonly ushort[] _cells;
+        private readonly uint[] _air;
         internal Fixture(int? height, bool blockPaths = false, bool unsafeGround = false, bool partialPath = false,
             bool cornerFire = false, ushort? fireCell = null, (int X, int Y, int Z)? secondFire = null, bool spentFirst = false,
-            (int X, int Z)? onlyStop = null, int deck = 1, int? roof = null)
+            (int X, int Z)? onlyStop = null, int deck = 1, int? roof = null, int rows = 9)
         {
             _mod = _native.LoadMod();
-            var grid = new FireGrid(9, 9, 5);
-            var cells = new ushort[grid.CellCount];
-            FireIndex = grid.ToIndex(4, 4, height ?? 1);
-            if (height.HasValue) cells[FireIndex] = fireCell ?? PackedCell.Pack(8, 10, 3, 0, 1, 4);
-            if (cornerFire) cells[grid.ToIndex(2, 1, 1)] = cells[FireIndex];
-            if (secondFire is { } other) cells[grid.ToIndex(other.X, other.Y, other.Z)] = cells[FireIndex];
-            if (spentFirst) cells[FireIndex] = PackedCell.Pack(0, 10, 3, 0, 1, 3);
+            _grid = new FireGrid(9, rows, 5);
+            _cells = new ushort[_grid.CellCount];
+            _air = new uint[_grid.CellCount];
+            FireIndex = _grid.ToIndex(4, 4, height ?? 1);
+            if (height.HasValue) _cells[FireIndex] = fireCell ?? PackedCell.Pack(8, 10, 3, 0, 1, 4);
+            if (cornerFire) _cells[_grid.ToIndex(2, 1, 1)] = _cells[FireIndex];
+            if (secondFire is { } other) _cells[_grid.ToIndex(other.X, other.Y, other.Z)] = _cells[FireIndex];
+            if (spentFirst) _cells[FireIndex] = PackedCell.Pack(0, 10, 3, 0, 1, 3);
             if (unsafeGround)
                 for (int y = 2; y <= 6; y++)
                 for (int x = 2; x <= 6; x++)
                     if (Math.Abs(x - 4) + Math.Abs(y - 4) is 1 or 2)
-                        cells[grid.ToIndex(x, y, 1)] = PackedCell.Pack(1, 3, 0, 0, 1, 0);
+                        _cells[_grid.ToIndex(x, y, 1)] = PackedCell.Pack(1, 3, 0, 0, 1, 0);
             bool OnMesh(object p) => Coordinate(p, "y") == deck && (onlyStop is not { } stop ||
                 Coordinate(p, "x") == stop.X + .5f && Coordinate(p, "z") == stop.Z + .5f);
             var navigation = NativePersistenceProxy.Create(T("Timberborn.Navigation", "INavigationService"), (method, args) =>
@@ -56,14 +59,14 @@ public sealed partial class WardenElevatedTargetTests
             Set(runtime, "<Initialization>k__BackingField", initialization);
             initialization.GetType().GetMethod("Load")!.Invoke(initialization, null);
             initialization.GetType().GetMethod("Update")!.Invoke(initialization,
-                [(Func<FireGrid>)(() => grid), (Func<bool>)(() => true), (Action<FireGrid>)(_ => { })]);
+                [(Func<FireGrid>)(() => _grid), (Func<bool>)(() => true), (Action<FireGrid>)(_ => { })]);
             var simulator = NativePersistenceProxy.Create(typeof(IGpuFireSimulator), (method, _) => method.Name switch
             {
-                "get_Width" => grid.Width, "get_Height" => grid.Height, "get_Depth" => grid.Depth,
+                "get_Width" => _grid.Width, "get_Height" => _grid.Height, "get_Depth" => _grid.Depth,
                 _ => throw new NotSupportedException(method.Name)
             });
             Set(runtime, "_fireSystem", New("Runtime.TimberbornFireSystem", simulator));
-            Set(runtime, "_observedCellsReader", NativePersistenceProxy.Create(Mod("Simulation.ITimberbornCellFieldReader"), (_, _) => cells));
+            Set(runtime, "_observedCellsReader", NativePersistenceProxy.Create(Mod("Simulation.ITimberbornCellFieldReader"), (_, _) => _cells));
             Set(runtime, "_observedTransportReader", NativePersistenceProxy.Create(Mod("Simulation.ITimberbornTransportFieldReader"), (_, _) => _air));
             var terrain = NativePersistenceProxy.Create(T("Timberborn.TerrainSystem", "ITerrainService"),
                 (method, _) => method.Name == "Contains");
@@ -84,13 +87,19 @@ public sealed partial class WardenElevatedTargetTests
             return aim.GetType().GetProperty("Approach")!.GetValue(aim);
         }
 
-        internal bool Redirect(out object? target, bool distantBell = false, bool distantWorkplace = false)
+        internal int Ignite(int x, int y, int z)
         {
-            var shore = Vector(4.5f, 1, .5f);
-            var far = Vector(30, 1, 1);
+            int index = _grid.ToIndex(x, y, z);
+            _cells[index] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+            return index;
+        }
+
+        internal bool Redirect(out object? target, float shoreZ = .5f, float bellZ = .5f, float workplaceZ = .5f)
+        {
+            object Point(float z) => Vector(4.5f, 1, z);
             var method = _selector.GetType().GetMethod("TryRedirect", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.NotNull(method);
-            object?[] args = [shore, distantBell ? far : shore, distantWorkplace ? far : shore, 16, null];
+            object?[] args = [Point(shoreZ), Point(bellZ), Point(workplaceZ), 16, null];
             bool found = (bool)method.Invoke(_selector, args)!;
             target = args[4];
             return found;
@@ -153,9 +162,8 @@ public sealed partial class WardenElevatedTargetTests
         internal void CoverRoad(int radius)
         {
             Array.Clear(_air);
-            var grid = new FireGrid(9, 9, 5);
             for (int x = 4 - radius; x <= 4 + radius; x++)
-                _air[grid.ToIndex(x, 2, 2)] = new WildfireTransportFieldState(0, 3, 0, 0, 0, false).Pack();
+                _air[_grid.ToIndex(x, 2, 2)] = new WildfireTransportFieldState(0, 3, 0, 0, 0, false).Pack();
         }
 
         internal bool DispatchAcrossRoad(out object? bend)

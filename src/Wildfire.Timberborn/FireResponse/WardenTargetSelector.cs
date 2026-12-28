@@ -168,7 +168,8 @@ public sealed class WardenTargetSelector
         RefreshFireTargets(field);
         _approachDistances.Clear();
         double shortest = double.PositiveInfinity;
-        foreach (var fire in Nearby(from, station, range))
+        var redirect = new FireTargetSearch { HorizontalLimit = (origin, range + ThrowRadius) };
+        foreach (var fire in Nearby(from, station, range, redirect))
         foreach (var approach in WorkingPositions(_field, fire.Position))
         {
             if ((approach - origin).sqrMagnitude > range * range ||
@@ -228,7 +229,7 @@ public sealed class WardenTargetSelector
         (point - origin).sqrMagnitude <= range * range;
 
     private IEnumerable<(int Index, Vector3 Position)> Nearby(Vector3 start, Vector3 station, int range,
-        FireTargetSearch? search = null) =>
+        FireTargetSearch? search) =>
         (search ?? new FireTargetSearch()).Survey(_burning, start, station, _field.Revision, range);
 
     internal bool TryCenter(int cellIndex, out Vector3 center)
