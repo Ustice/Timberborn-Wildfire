@@ -2,7 +2,7 @@ namespace Wildfire.Timberborn.Mapping;
 
 public sealed partial class TimberbornNativeMaterialRegistry
 {
-    // Only private dictionaries with immutable, previously published values.
+    // Only private maps with immutable, previously published values.
     // Never sample live entities or guess which changes the next tick will see.
     private RegistryCopy? _copy;
     internal int PreparedRows => _copy?.Count ?? 0;
@@ -19,19 +19,19 @@ public sealed partial class TimberbornNativeMaterialRegistry
     private RegistryCopy? TakeCopy()
     {
         var copy = _copy;
-        _copy = null; // No second plan can mutate these dictionaries, even on failure.
+        _copy = null; // No second plan can mutate these maps, even on failure.
         copy?.Advance(int.MaxValue);
         return copy;
     }
 
     private sealed class RegistryCopy
     {
-        private Dictionary<Guid, Entry>.Enumerator _entries;
-        private Dictionary<int, TimberbornResolvedMaterialCell>.Enumerator _cells;
+        private readonly IEnumerator<KeyValuePair<Guid, Entry>> _entries;
+        private readonly IEnumerator<KeyValuePair<int, TimberbornResolvedMaterialCell>> _cells;
         private readonly int _entryCount;
         private readonly int _cellCount;
-        internal Dictionary<Guid, Entry> Entries { get; }
-        internal Dictionary<int, TimberbornResolvedMaterialCell> Cells { get; }
+        internal RegistryMap<Guid, Entry> Entries { get; }
+        internal RegistryMap<int, TimberbornResolvedMaterialCell> Cells { get; }
         internal int Count => Entries.Count + Cells.Count;
 
         internal RegistryCopy(TimberbornNativeMaterialRegistry source)
@@ -40,9 +40,9 @@ public sealed partial class TimberbornNativeMaterialRegistry
             _cells = source._cells.GetEnumerator();
             _entryCount = source._entries.Count;
             _cellCount = source._cells.Count;
-            // Leave room for a few arrivals without resizing at the boundary.
-            Entries = new(_entryCount + 8);
-            Cells = new(_cellCount + 8);
+            // This QA mode deliberately copies every row before staging.
+            Entries = new(_entryCount);
+            Cells = new(_cellCount);
         }
 
         internal int Advance(int budget)

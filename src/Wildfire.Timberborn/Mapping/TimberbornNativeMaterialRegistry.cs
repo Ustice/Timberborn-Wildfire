@@ -16,13 +16,13 @@ public sealed partial class TimberbornNativeMaterialRegistry
 {
     private readonly FireGrid _grid;
     private readonly TimberbornMaterialBaseline _baseline;
-    private Dictionary<Guid, Entry> _entries = new();
+    private RegistryMap<Guid, Entry> _entries;
     private TargetIndex _targets = TargetIndex.Empty;
-    private Dictionary<int, TimberbornResolvedMaterialCell> _cells = new();
+    private RegistryMap<int, TimberbornResolvedMaterialCell> _cells;
 
     // Keep the resolver's footprint union for one transition. A scan holds
-    // its source dictionary alive. The next registry need not retain it.
-    private sealed record FootprintChange(WeakReference<Dictionary<int, TimberbornResolvedMaterialCell>> Source,
+    // its source map alive. The next registry need not retain it.
+    private sealed record FootprintChange(WeakReference<RegistryMap<int, TimberbornResolvedMaterialCell>> Source,
         HashSet<int> Cells);
     private FootprintChange? _change;
 
@@ -35,7 +35,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
     }
 
     // Only cells with contributors but no selected owner expose their
-    // baseline. Keep this count paired with the same published dictionary.
+    // baseline. Keep this count paired with the same published map.
     private int _exposedCellCount;
     // Active projections include hidden contributors. Retired owners remain
     // in the durable bindings, but need no work during the next comparison.
@@ -49,7 +49,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
     internal uint TargetIdFor(Guid id) => _entries.TryGetValue(id, out var entry) ? entry.TargetId :
         throw new ArgumentException("Expected a bound native owner.", nameof(id));
     internal bool HasEntityBinding(Guid id) => _entries.ContainsKey(id);
-    // Reconcile publishes a new dictionary; the returned read view remains stable for a guarded plan.
+    // Reconcile publishes a new map; the returned read view remains stable for a guarded plan.
     internal IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> DesiredCells => _cells;
     internal FireSimBaselineDefinition GetBaselineDefinition(int cellIndex) => _baseline.GetCell(cellIndex);
 
@@ -63,9 +63,23 @@ public sealed partial class TimberbornNativeMaterialRegistry
     {
         _baseline = baseline ?? throw new ArgumentNullException(nameof(baseline));
         _grid = baseline.Grid;
+        _entries = new();
+        _cells = new();
     }
 
-    // Stage without publishing. Reconcile replaces all dictionaries and clones entries
+    private TimberbornNativeMaterialRegistry(TimberbornNativeMaterialRegistry source, TimberbornMaterialBaseline baseline)
+    {
+        _baseline = baseline;
+        _grid = baseline.Grid;
+        _entries = source._entries;
+        _cells = source._cells;
+        _exposedCellCount = source._exposedCellCount;
+        _targets = source._targets;
+        _nextTargetId = source._nextTargetId;
+        _capturedBindings = source.CaptureBindings();
+    }
+
+    // Stage without publishing. Reconcile replaces both maps and clones entries
     // before mutation, so an unchanged binding or projection may be shared safely.
     internal TimberbornNativeMaterialRegistry WithUpdates(MaterialLayoutUpdates updates,
         TimberbornInitialEnvironmentCapture environment)
@@ -99,11 +113,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
     private TimberbornNativeMaterialRegistry Stage(TimberbornMaterialBaseline baseline,
         IReadOnlyList<TimberbornMaterialProjection> changed, IReadOnlyCollection<Guid> removed)
     {
-        var next = new TimberbornNativeMaterialRegistry(baseline)
-        {
-            _entries = _entries, _cells = _cells, _exposedCellCount = _exposedCellCount, _targets = _targets,
-            _nextTargetId = _nextTargetId, _capturedBindings = CaptureBindings()
-        };
+        var next = new TimberbornNativeMaterialRegistry(this, baseline);
         if (changed.Count != 0 || removed.Count != 0)
         {
             next.ApplyChanges(changed, removed, this);
@@ -247,7 +257,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
         // An entry is immutable after publication. Clone before changing a
         // projection or allocating slots, even if the old owner is disappearing.
         var copy = previous?.TakeCopy();
-        var staged = copy?.Entries ?? new Dictionary<Guid, Entry>(_entries);
+        var staged = copy?.Entries ?? new RegistryMap<Guid, Entry>(_entries);
         uint nextTarget = _nextTargetId;
         List<Guid>? extended = null;
         foreach (Guid id in removed)
@@ -331,7 +341,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
     // Both inputs are unique and sorted by Guid. New targets always have at least
     // one slot. Hidden targets keep their durable bindings even after retirement.
     private static TimberbornMaterialBindingSnapshot MergeBindings(TimberbornMaterialBindingSnapshot previous,
-        Dictionary<Guid, Entry> staged, List<Guid> extended, uint nextTarget)
+        RegistryMap<Guid, Entry> staged, List<Guid> extended, uint nextTarget)
     {
         var prior = previous.Entities;
         var merged = new TimberbornMaterialEntityBinding[staged.Count];
@@ -357,7 +367,7 @@ public sealed partial class TimberbornNativeMaterialRegistry
         if (snapshot.Version is not (1 or 2) || snapshot.NextTargetId == 0) throw new ArgumentException("Unsupported material binding snapshot.");
         if (snapshot.Version == 2 && !snapshot.Entities.SelectMany(entity => entity.Slots).Any(slot => slot.MaterialGeneration != 0))
             throw new ArgumentException("Extended material bindings require a noninitial generation.");
-        var staged = new Dictionary<Guid, Entry>();
+        var staged = new RegistryMap<Guid, Entry>(snapshot.Entities.Count);
         var targetIds = new HashSet<uint>();
         foreach (var binding in snapshot.Entities)
         {
@@ -385,13 +395,13 @@ public sealed partial class TimberbornNativeMaterialRegistry
         _capturedBindings = null;
     }
 
-    private (Dictionary<int, TimberbornResolvedMaterialCell> Cells, int Exposed) ResolveCells(
-        Dictionary<Guid, Entry> entries,
+    private (RegistryMap<int, TimberbornResolvedMaterialCell> Cells, int Exposed) ResolveCells(
+        RegistryMap<Guid, Entry> entries,
         TimberbornNativeMaterialRegistry? previous, HashSet<int>? affected,
         IReadOnlyList<TimberbornMaterialProjection> incoming, RegistryCopy? copy)
     {
         var groups = new Dictionary<int, List<TimberbornMaterialContributor>>(affected?.Count ?? entries.Count);
-        Dictionary<int, TimberbornResolvedMaterialCell> cells;
+        RegistryMap<int, TimberbornResolvedMaterialCell> cells;
         int exposed = 0;
         if (previous is null || affected is null)
         {

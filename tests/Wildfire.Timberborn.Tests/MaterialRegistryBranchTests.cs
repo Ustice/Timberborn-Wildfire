@@ -1,0 +1,79 @@
+using Wildfire.Core;
+using Wildfire.Timberborn.Mapping;
+
+namespace Wildfire.Timberborn.Tests;
+
+public sealed class MaterialRegistryBranchTests
+{
+    private static readonly FireGrid Grid = new(32, 32, 2);
+    private static readonly TimberbornMaterialPart Pine = TimberbornMaterialPart.Tree("Pine");
+
+    private static TimberbornMaterialProjection Plant(int id, int cell) =>
+        new(new Guid(id, 0, 0, new byte[8]), [new(new(0, 0, 0), cell)], [Pine]);
+
+    [Fact]
+    public void SiblingPlansAndLaterReconciliationKeepIndependentCellsAndBindings()
+    {
+        var trees = Enumerable.Range(1, 512).Select(i => Plant(i, i)).ToArray();
+        var source = new TimberbornNativeMaterialRegistry(Grid, []);
+        source.Reconcile(trees, []);
+        using var reading = source.DesiredCells.GetEnumerator();
+        Assert.True(reading.MoveNext());
+
+        // Change several owners sharing the same page, including the high bit.
+        var moved = trees.ToArray();
+        moved[62] = Plant(63, 700);
+        moved[126] = Plant(127, 701);
+        moved[190] = Plant(900, 702);
+        var first = source.Rebuild(source.Baseline, moved);
+        var second = source.Rebuild(source.Baseline, trees.Skip(1).ToArray());
+        var restored = first.Rebuild(first.Baseline, trees);
+        var before = first.DesiredCells;
+        first.Reconcile([Plant(63, 703)], [moved[126].EntityId]);
+
+        Assert.True(first.HasEntityBinding(moved[190].EntityId));
+        Assert.True(restored.HasEntityBinding(moved[190].EntityId));
+        Assert.False(source.HasEntityBinding(moved[190].EntityId));
+        Assert.False(second.HasEntityBinding(moved[190].EntityId));
+        Assert.Equal(511, first.DesiredCells.Count);
+        Assert.Equal(512, before.Count);
+        Assert.False(first.DesiredCells.ContainsKey(701));
+        Assert.Equal(moved[126].EntityId, before[701].Owner!.Value.EntityId);
+        Assert.Equal(moved[62].EntityId, first.DesiredCells[703].Owner!.Value.EntityId);
+        Assert.False(second.DesiredCells.ContainsKey(1));
+        Assert.Equal(source.DesiredCells.Keys.Order(), restored.DesiredCells.Keys.Order());
+
+        int inspected = 0;
+        do
+        {
+            var (cell, material) = reading.Current;
+            Assert.Equal(trees[cell - 1].EntityId, material.Owner!.Value.EntityId);
+            Assert.Equal(material.Owner, restored.ResolveCell(cell).Owner);
+            if (cell != 1) Assert.Equal(material.Owner, second.ResolveCell(cell).Owner);
+            inspected++;
+        } while (reading.MoveNext());
+        Assert.Equal(trees.Length, inspected);
+    }
+
+    [Fact]
+    public void FailureWhileResolvingNewCellsLeavesTheOriginalAvailableForAnotherPlan()
+    {
+        var source = new TimberbornNativeMaterialRegistry(Grid, []);
+        var tree = Plant(1, 63);
+        source.Reconcile([tree], []);
+        var saved = source.CaptureBindings();
+        var building = new TimberbornMaterialProjection(Guid.NewGuid(), [new(new(0, 0, 0), 127)],
+            [TimberbornMaterialPart.Building("LumberMill.Folktails")]);
+        var cargo = new TimberbornMaterialProjection(Guid.NewGuid(), building.Footprint,
+            [TimberbornMaterialPart.StoredGood("Log")]);
+
+        Assert.Throws<InvalidOperationException>(() => source.Rebuild(source.Baseline, [building, cargo]));
+        Assert.False(source.HasEntityBinding(cargo.EntityId));
+        Assert.False(source.HasEntityBinding(building.EntityId));
+        Assert.Same(saved, source.CaptureBindings());
+        Assert.Equal(tree.EntityId, source.ResolveCell(63).Owner!.Value.EntityId);
+        var retry = source.Rebuild(source.Baseline, [building]);
+        Assert.Equal(saved.NextTargetId, retry.TargetIdFor(building.EntityId));
+        Assert.Null(retry.ResolveCell(63).Owner);
+    }
+}
