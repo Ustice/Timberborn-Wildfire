@@ -14,7 +14,7 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
     private readonly ITimberbornGpuVisualFieldSurface _visualFieldSurface;
     private readonly ITimberbornFireLogSink _logSink;
     private readonly bool _logPerBeaverSamples;
-    private SampleWorkspace? _spare;
+    private ResidentSamples? _spare;
 
     private TimberbornBeaverFieldExposureSnapshot _lastSnapshot =
         TimberbornBeaverFieldExposureSnapshot.Unavailable("not_sampled");
@@ -57,14 +57,13 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
 
         // No scratch storage escapes in a snapshot. A surface callback can
         // reenter sampling, so take this workspace out of circulation first.
-        var scratch = _spare ?? new SampleWorkspace();
+        var scratch = _spare ?? new ResidentSamples();
         _spare = null;
         bool settled;
         try
         {
             scratch.Collect(grid, positions);
-            settled = InspectNeighborhoods(grid, tick, simulator, scratch);
-            _lastSnapshot = scratch.Snapshot(positions.SkippedNoPositionApiCount);
+            _lastSnapshot = InspectNeighborhoods(grid, tick, simulator, scratch, out settled);
         }
         finally
         {
@@ -88,22 +87,36 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
         return exposure.Classify(beaver, cells);
     }
 
-    // Both paths fill the same workspace. Only a matching settled tick can
-    // supply the readings without a surface inspection.
-    private bool InspectNeighborhoods(FireGrid grid, uint? tick,
-        TimberbornComputeFireSimulator? simulator, SampleWorkspace scratch)
+    private TimberbornBeaverFieldExposureSnapshot InspectNeighborhoods(FireGrid grid, uint? tick,
+        TimberbornComputeFireSimulator? simulator, ResidentSamples scratch, out bool settled)
     {
-        var distinct = scratch.Indices;
-        var samples = scratch.Samples;
-        samples.EnsureCapacity(distinct.Count);
-        if (tick is not uint current || simulator is null ||
-            !simulator.TrySampleSettledCells(grid, current, distinct, samples))
+        if (tick is uint current && simulator is not null &&
+            simulator.ResidentField(grid, current) is { Available: true } field)
         {
-            foreach (var sample in InspectSurface(distinct))
-                samples.TryAdd(sample.CellIndex, VisualFieldReading.From(sample));
-            return false;
-        }
+            var snapshot = scratch.Snapshot(field);
+            settled = true;
 #if WILDFIRE_VERIFY_PROJECTION
+            if (!VerifyProjection(current, scratch))
+            {
+                settled = false;
+                return scratch.Snapshot();
+            }
+#endif
+            return snapshot;
+        }
+
+        settled = false;
+        foreach (var sample in InspectSurface(scratch.DistinctCells()))
+            scratch.Samples.TryAdd(sample.CellIndex, VisualFieldReading.From(sample));
+        return scratch.Snapshot();
+    }
+
+#if WILDFIRE_VERIFY_PROJECTION
+    private bool VerifyProjection(uint current, ResidentSamples scratch)
+    {
+        var distinct = scratch.DistinctCells();
+        var samples = scratch.Samples;
+        if (samples.Count != distinct.Count) throw new InvalidOperationException("Incomplete resident projection.");
         var observed = new Dictionary<int, TimberbornGpuVisualFieldSample>(distinct.Count);
         foreach (var sample in InspectSurface(distinct))
             observed.TryAdd(sample.CellIndex, sample);
@@ -125,9 +138,9 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
         }
         Debug.Log($"wildfire_resident_projection tick={current} checked={samples.Count}");
         static bool Close(float a, float b) => Math.Abs(a - b) <= 1e-5f;
-#endif
         return true;
     }
+#endif
 
     private IEnumerable<TimberbornGpuVisualFieldSample> InspectSurface(HashSet<int> distinct)
     {
@@ -142,52 +155,6 @@ public sealed class TimberbornBeaverFieldExposureTelemetry
             var batch = new ArraySegment<int>(cells, start, count);
             foreach (var sample in _visualFieldSurface.InspectCells(batch))
                 yield return sample;
-        }
-    }
-
-    // The list can be reused. Each resident's cell indices belong to the
-    // published classification and must stay valid after this workspace clears.
-    private sealed class SampleWorkspace
-    {
-        private readonly List<BeaverNeighborhood> _residents = new();
-        internal readonly HashSet<int> Indices = new();
-        internal readonly Dictionary<int, VisualFieldReading> Samples = new();
-
-        internal void Collect(FireGrid grid, TimberbornBeaverPositionSnapshot positions)
-        {
-            BeaverNeighborhood.Collect(grid, positions, _residents);
-            foreach (var resident in _residents)
-            {
-                var cells = resident.CellIndices;
-                for (int i = 0; i < cells.Count; i++) Indices.Add(cells[i]);
-            }
-        }
-
-        internal TimberbornBeaverFieldExposureSnapshot Snapshot(int skipped)
-        {
-            var classifications = new TimberbornBeaverFieldExposureClassification[_residents.Count];
-            for (int i = 0; i < classifications.Length; i++)
-            {
-                var resident = _residents[i];
-                var cells = resident.CellIndices;
-                var exposure = new NeighborhoodExposure();
-                for (int j = 0; j < cells.Count; j++)
-                    if (Samples.TryGetValue(cells[j], out var sample))
-                        exposure.Include(sample);
-                classifications[i] = exposure.Classify(resident.Beaver, cells);
-            }
-            return TimberbornBeaverFieldExposureSnapshot.FromOwnedClassifications(
-                sampledBeavers: classifications.Length,
-                skippedNoPositionApi: skipped,
-                skippedBoundedSampling: 0,
-                classifications);
-        }
-
-        internal void Clear()
-        {
-            _residents.Clear();
-            Indices.Clear();
-            Samples.Clear();
         }
     }
 

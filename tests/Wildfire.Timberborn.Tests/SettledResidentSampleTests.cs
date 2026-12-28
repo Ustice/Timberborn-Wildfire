@@ -6,27 +6,65 @@ namespace Wildfire.Core.Tests;
 public sealed class SettledResidentSampleTests
 {
     [Fact]
-    public void ReusingTheSettledLookupDoesNotAllocatePerInspectedCell()
+    public void DirectReadMatchesProjectionAcrossEveryPackedCellAndTransportBand()
     {
-        // Measure only projection and lookup storage. Published classifications
-        // and public inspection samples still belong to their callers.
-        const int count = 900;
-        var readings = new Dictionary<int, VisualFieldReading>(count);
-        var parameters = FireSimParameters.Default;
-        void Project()
+        var parameters = FireSimParameters.Default with { VisualFireHeatWeight = .27f };
+        var cells = new ushort[ushort.MaxValue + 1];
+        var transport = new uint[cells.Length];
+        for (int i = 0; i < cells.Length; i++) cells[i] = (ushort)i;
+        var field = new SettledResidentField(cells, transport, parameters);
+        Assert.True(field.Available);
+        Assert.False(default(SettledResidentField).Available);
+        for (int i = 0; i < cells.Length; i++)
         {
-            readings.Clear();
-            for (int i = 0; i < count; i++)
-                readings.Add(i, TimberbornComputeFireSimulator.ProjectReading((ushort)i, (uint)i, parameters));
+            Assert.Equal(TimberbornComputeFireSimulator.ProjectReading(cells[i], 0, parameters), field.Read(i));
+            transport[i] = (uint)i;
+            Assert.Equal(TimberbornComputeFireSimulator.ProjectReading(cells[i], transport[i], parameters), field.Read(i));
         }
+    }
 
-        Project();
+    [Fact]
+    public void OverlappingNeighborhoodsMatchSurfaceInspectionWithoutLosingQuietCells()
+    {
+        var grid = new FireGrid(6, 4, 2);
+        var cells = new ushort[grid.CellCount];
+        var transport = new uint[grid.CellCount];
+        cells[0] = PackedCell.SetBurningLevel(0, 1);
+        transport[1] = new WildfireTransportFieldState(1, 5, 4, 3, 5, true).Pack();
+        var parameters = FireSimParameters.Default;
+        var samples = new ResidentSamples();
+        var positions = Enumerable.Range(0, 512)
+            .Select(i => new TimberbornBeaverPositionSample($"b{i}", i % 3, 0, i % 2)).ToArray();
+        samples.Collect(grid, TimberbornBeaverPositionSnapshot.Available(positions));
+        var field = new SettledResidentField(cells, transport, parameters);
+        var direct = samples.Snapshot(field);
+        foreach (int i in samples.DistinctCells())
+            samples.Samples[i] = TimberbornComputeFireSimulator.ProjectReading(cells[i], transport[i], parameters);
+        var surface = samples.Snapshot();
+        samples.Clear();
+
+        Assert.Equal(512, direct.SampledBeavers);
+        Assert.Equal(0, direct.SkippedBoundedSampling);
+        Assert.Equal(surface.Classifications, direct.Classifications);
+        Assert.All(direct.Classifications, row => Assert.Equal(row.CandidateCellCount, row.SampledCellCount));
+        Assert.True(direct.Classifications[0].HasExposure);
+        Assert.False(direct.Classifications[1].HasExposure);
+    }
+
+    [Fact]
+    public void DirectProjectionDoesNotAllocatePerInspectedCell()
+    {
+        var cells = new ushort[900];
+        var transport = new uint[cells.Length];
+        for (int i = 0; i < cells.Length; i++) transport[i] = (uint)i;
+        var field = new SettledResidentField(cells, transport, FireSimParameters.Default);
+        float observed = field.Read(1).Smoke;
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 8; i++) Project();
+        for (int i = 0; i < 8; i++)
+            for (int j = 0; j < cells.Length; j++) observed += field.Read(j).Smoke;
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-
-        Assert.Equal(count, readings.Count);
-        Assert.True(allocated < count, $"Allocated {allocated} bytes projecting {count * 8} settled cells.");
+        Assert.True(observed > 0);
+        Assert.True(allocated < cells.Length, $"Allocated {allocated} bytes projecting {cells.Length * 8} settled cells.");
     }
 
     [Fact]

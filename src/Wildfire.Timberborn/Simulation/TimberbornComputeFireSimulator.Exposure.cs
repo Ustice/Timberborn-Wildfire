@@ -16,23 +16,43 @@ public sealed partial class TimberbornComputeFireSimulator
         }
     }
 
-    // Reuse the save restoration projection for just the occupied neighborhoods.
-    // No simulator calls or observer callbacks while borrowing these planes.
-    internal bool TrySampleSettledCells(FireGrid grid, uint tick, HashSet<int> indices,
-        Dictionary<int, VisualFieldReading> samples)
-    {
-        if (grid != Grid || !_step.TryBorrowSettledField(this, tick, out var cells, out var transport))
-            return false;
+    // Read only during the current sample. Do not call back into the host
+    // or the simulator while borrowing the committed planes.
+    internal SettledResidentField ResidentField(FireGrid grid, uint tick) =>
+        grid == Grid && _step.TryBorrowSettledField(this, tick, out var cells, out var transport)
+            ? new(cells, transport, _parameters)
+            : default;
 
-        foreach (int index in indices)
-            samples.Add(index, ProjectReading(cells[index], transport[index], _parameters));
-        return true;
-    }
-
-    internal static VisualFieldReading ProjectReading(ushort cell, uint transport, FireSimParameters parameters)
+    internal static VisualFieldReading ProjectReading(ushort cell, uint transport, in FireSimParameters parameters)
     {
         var air = WildfireTransportFieldState.Unpack(transport);
         var v = TimberbornVisualFieldProjection.Project(cell, air, parameters);
         return new TimberbornVisualFieldValues(v.x, v.y, v.z, v.w).Read(air);
+    }
+}
+
+internal readonly ref struct SettledResidentField
+{
+    private readonly ReadOnlySpan<ushort> _cells;
+    private readonly ReadOnlySpan<uint> _transport;
+    private readonly FireSimParameters _parameters;
+
+    internal SettledResidentField(ReadOnlySpan<ushort> cells, ReadOnlySpan<uint> transport,
+        in FireSimParameters parameters)
+    {
+        _cells = cells;
+        _transport = transport;
+        _parameters = parameters;
+    }
+
+    internal bool Available => !_cells.IsEmpty;
+
+    internal VisualFieldReading Read(int index)
+    {
+        ushort cell = _cells[index];
+        uint transport = _transport[index];
+        if (transport == 0 && PackedCell.BurningLevel(cell) == 0 && PackedCell.Heat(cell) == 0)
+            return default;
+        return TimberbornComputeFireSimulator.ProjectReading(cell, transport, _parameters);
     }
 }
