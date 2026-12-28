@@ -78,6 +78,50 @@ public sealed class OwnedAccountingCaptureTests
     }
 
     [Fact]
+    public void ARefreshedLedgerKeepsHitsWithoutSharingLaterDamageOrRegistrations()
+    {
+        var fixture = new OwnedNativeRestoreFixture();
+        var saved = fixture.Consumer.CaptureHistory();
+        var id = OwnedNativeRestoreFixture.Id;
+        var key = OwnedNativeRestoreFixture.Key;
+        var body = OwnedNativeRestoreFixture.Facts(5);
+        var role = new TimberbornBodyInventoryDeclarations(id, []);
+        var history = new TimberbornOwnedConsequenceSnapshot(saved.Owners, saved.Natural, [],
+            OwnedNativeDefinitionSet.WithInventoryDeclarations([OwnedNativeDefinitionWitness.Capture(body, [])]));
+        var world = TimberbornInitialWorldCapture.FromOrdered(new[] { body }, b => b, _ => role,
+            [], [], new(fixture.Grid, [], [], []));
+        var first = TimberbornBurnDamageService.CreateFromCompleteSavedOwnedDefinitions(fixture.Grid, history,
+            new([]), world.Bodies, world.InventoryDeclarations!);
+        first.ApplyDamage(9, [TimberbornFireCellDeltaDecision.FromDelta(fixture.Delta(4))]);
+        Assert.Single(first.LastAppliedEventsByTargetKey);
+        var prior = Observe(world);
+        var updated = Observe(world.RefreshBodies([new(0, OwnedNativeRestoreFixture.Facts(2), role)])!);
+        var second = first.CopyForRefresh(history, prior, updated);
+        Assert.NotNull(second);
+        Assert.Same(first.TargetKeyByCellIndex, second.TargetKeyByCellIndex);
+        Assert.NotSame(first.States, second.States);
+        Assert.Empty(second.LastAppliedEventsByTargetKey);
+        Assert.Equal(4, second.States[key].DamageTaken);
+        Assert.Equal(9u, second.States[key].LastDamagedTick);
+        second.RestoreState([second.States[key].ToSnapshot() with { DamageTaken = 1 }]);
+        Assert.Equal(1, second.States[key].DamageTaken);
+        Assert.Equal(4, first.States[key].DamageTaken);
+        Assert.True(second.SuspendTarget(key));
+        Assert.Empty(second.TargetKeyByCellIndex);
+        Assert.Equal(key, first.TargetKeyByCellIndex[0]);
+
+        var sibling = Observe(world.RefreshBodies([new(0, OwnedNativeRestoreFixture.Facts(1), role)])!);
+        Assert.Null(first.CopyForRefresh(history, updated, sibling));
+        var independent = new TimberbornOwnedRestoreObservation(updated.CurrentWorld, updated.RetainedBodies, updated.States);
+        Assert.Null(first.CopyForRefresh(history, prior, independent));
+        Assert.True(first.SuspendTarget(key));
+        Assert.Null(first.CopyForRefresh(history, prior, updated));
+
+        static TimberbornOwnedRestoreObservation Observe(TimberbornInitialWorldCapture capture) =>
+            new(capture, (_, declaration) => new(declaration, null, false, false, null, true, false, false));
+    }
+
+    [Fact]
     public void StagedRebuildSharesOnlyPristineVerifiedStatesAndAppliesTheCurrentLedger()
     {
         var f = new OwnedNativeRestoreFixture(5);

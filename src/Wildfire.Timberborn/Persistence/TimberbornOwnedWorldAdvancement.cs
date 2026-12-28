@@ -67,6 +67,29 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         return prepared;
     }
 
+    // Only the guarded native plan can pair a direct refresh with the
+    // exact published service, owner history, bindings and damage readings.
+    private TimberbornBurnDamageService? CopyCurrentDamage(OwnedWorldCheckpoint checkpoint,
+        TimberbornOwnedRestoreObservation current, DamageWork work)
+    {
+        if (_nativeLayout is not { Observation: { } prior } layout ||
+            !ReferenceEquals(layout.World.Damage, work.Previous) ||
+            !ReferenceEquals(layout.World.Association, checkpoint.PriorAssociation) ||
+            !layout.World.Association.Matches(checkpoint.History, checkpoint.Bindings) ||
+            !ReferenceEquals(checkpoint.Consequences, _damageReadings.Capture(Damage))) return null;
+        var copy = Damage.CopyForRefresh(checkpoint.History, prior, current);
+#if WILDFIRE_VERIFY_PROJECTION || WILDFIRE_AUDIT_FIELD_DELTAS
+        if (copy is not null)
+        {
+            var expected = work.Build();
+            if (!ReferenceEquals(expected.TargetKeyByCellIndex, copy.TargetKeyByCellIndex) ||
+                expected.States.Count != copy.States.Count || expected.States.Any(p => copy.States[p.Key] != p.Value))
+                throw new InvalidOperationException("Refreshed damage differs from a full rebuild.");
+        }
+#endif
+        return copy;
+    }
+
     private PreparedWorld StageCurrentWorld(OwnedWorldCheckpoint checkpoint,
         TimberbornOwnedRestoreObservation current, IReadOnlyList<Guid> eligible,
         bool requireExistingBindings, bool checkStagedHistory = false)
@@ -74,9 +97,10 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var history = checkpoint.History;
         var work = new DamageWork(checkpoint.Simulation.Grid, history, checkpoint.Consequences,
             current.RetainedBodies, current.InventoryDeclarations, checkStagedHistory ? Damage : null);
-        // The worker has no access to the registry, simulator, captured native
-        // handles or planning callback. Both results remain private until joined.
-        var worker = work.Start();
+        var damage = checkStagedHistory ? CopyCurrentDamage(checkpoint, current, work) : null;
+        // Only a rebuild can run on a worker. It has no access to the registry,
+        // simulator, native handles or planning callback.
+        var worker = damage is null ? work.Start() : null;
         StagedMaterial material;
         try
         {
@@ -88,7 +112,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             PlanningWorker.DrainOnFailure(worker, planningFailure);
             throw;
         }
-        var damage = FinishDamage(worker, work);
+        damage ??= FinishDamage(worker, work);
         MarkStage("damage");
         var (registry, projection, nextBindings, association, batch) = material;
         var consumer = TimberbornOwnedDeltaConsumer.CreateFromHistory(registry, damage, _effects, _guard, history);

@@ -172,6 +172,32 @@ public sealed partial class TimberbornBurnDamageService
         static ArgumentException MissingFact() => new("Restore requires exactly one current fact record for each retained native owner.");
     }
 
+    // A direct refresh keeps the same owners, placements and role declarations.
+    // Check the changed rows against their original witnesses before borrowing
+    // registrations. Each new consumer gets a private ledger and no hit events.
+    internal TimberbornBurnDamageService? CopyForRefresh(TimberbornOwnedConsequenceSnapshot history,
+        TimberbornOwnedRestoreObservation previous, TimberbornOwnedRestoreObservation current)
+    {
+        var next = current.CurrentWorld;
+        if (!HasRestoredAccounting(history.Owners) || _grid != next.Grid ||
+            history.NativeDefinitions is not { HasInventoryDeclarations: true } definitions ||
+            !ReferenceEquals(previous.RetainedBodies, previous.CurrentWorld.Bodies) ||
+            !ReferenceEquals(current.RetainedBodies, next.Bodies) ||
+            !next.TryGetRefresh(previous.CurrentWorld, out var slots)) return null;
+
+        foreach (int index in slots)
+        {
+            var body = next.BodyRows[index];
+            if (!definitions.Get(body.EntityId).MatchesBody(body, current.InventoryDeclarations.Rows[index].Declarations))
+                return null;
+        }
+
+        var copy = new TimberbornBurnDamageService(new TimberbornBurnDamageDescriptorCatalog(Array.Empty<TimberbornBurnDamageDescriptor>()));
+        copy.UseUnchangedRegistration(this, new(_states));
+        copy._restoredOwners = history.Owners;
+        return copy;
+    }
+
     // These inputs are immutable copies, never live entities. A changed
     // declaration, including absent versus explicitly empty, needs a full check.
     private sealed record VerifiedDamageBody(OwnedBodyAccountingProfile Profile,
