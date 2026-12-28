@@ -44,20 +44,25 @@ within a window. `excess25Ms` sums the time above 25 ms across those
 frames. It measures severity at that threshold. A long frame later in
 the window can have other causes.
 
-## Where the callback landed before the tick
+## Comparing the clocks before a tick
 
-In the paired report, `scheduledByPriorShift` compares consecutive
-scheduled ticks at the same speed. Subtract elapsed Unity frame time
-from elapsed stopwatch time to track how the recorder callback moves
-within the frame. The starting offset is arbitrary. For each tick,
-take the median offset of the four frames immediately before it.
-Skip the comparison if either sample would include a native tick.
-This keeps the current tick’s own duration out of the grouping.
+At each callback, subtract accumulated Unity delta time from elapsed
+stopwatch time. The starting offset is arbitrary. For each tick take
+the median difference over the four preceding frames. Skip samples
+that would include another tick.
 
-Each speed has at most 56 comparisons. Group shifts larger than 5 ms
-in either direction separately from smaller changes. Each group includes
-the same Unity measurements as a complete speed segment. Check `over25`
-before interpreting a low `tickFrameOver25` count.
+`scheduledByPriorShift` compares consecutive scheduled ticks at one
+speed. A change above 5 ms is labeled `later`, below −5 ms `earlier`.
+Those labels describe the difference between clocks. Unity delta time
+can diverge from CPU frame duration even when Update stays in place.
+
+A presentation sweep also measures Update directly from each aligned
+CPU frame start. In each group, `medianUpdateShiftMs` reports how far
+that offset moved over the same pairs. `updatePairs` counts pairs with
+four complete CPU readings on both sides. In a Mac replay, the `later`
+group at 1× showed a +6.315 ms median clock shift while the measured
+Update shift was −0.027 ms. Check both before attributing a hitch to
+callback timing.
 
 In one Mac .270 replay at 3×, all 56 comparisons stayed within 5 ms.
 Only five tick frames ran long. In the other 51 windows the next frame

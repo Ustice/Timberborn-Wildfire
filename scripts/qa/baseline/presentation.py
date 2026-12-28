@@ -53,6 +53,14 @@ def align(native, timings):
     return data, first, hz, clock
 
 
+def update_offsets(native, timings):
+    """Milliseconds from CPU frame start to Update, excluding the unobserved tail."""
+    data, delay, hz, clock = align(native, timings)
+    updates = (int(row.split()[1]) for row in native.splitlines()[1:])
+    return [(stamp * hz - frame.start * clock) * 1000 / (hz * clock)
+            for stamp, frame in zip(updates, data[delay:])]
+
+
 def measurements(native, timings, phases):
     data, delay, hz, clock = align(native, timings)
     calls = [r.present for r in data]

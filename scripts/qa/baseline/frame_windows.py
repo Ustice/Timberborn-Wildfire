@@ -9,6 +9,7 @@ from pathlib import Path
 from statistics import median
 
 from frame_clock import FireClock, intervals
+from presentation import update_offsets
 from recording import require
 
 
@@ -19,6 +20,7 @@ class Window:
     callbacks: tuple[float, ...]
     frames: tuple[float, ...]
     prior_phase: float | None = None
+    prior_update_ms: float | None = None
 
     @property
     def peak(self):
@@ -37,14 +39,14 @@ class Window:
         return not self.tick_slow and self.peak >= 25
 
 
-def measure(trace, unity, end, fire=FireClock()):
+def measure(trace, unity, end, fire=FireClock(), *, offsets=()):
     gaps = intervals(trace, end=end, local=True, fire=fire)
     samples = [tuple(map(int, row.split())) for row in unity.splitlines()]
     require(len(samples) == len(gaps) + 1, "Missing or extra Unity frames")
     native = trace.splitlines()[1:]
     starts = []
-    # Relative callback position within its frame. The first callback
-    # supplies an arbitrary zero, so only compare nearby differences.
+    # The clocks can diverge even with a steady CPU frame duration.
+    # Only aligned frame starts establish the callback position.
     phase = [0.0]
     last = 0
     for index, (frame, tick_frame, delta) in enumerate(samples):
@@ -66,15 +68,22 @@ def measure(trace, unity, end, fire=FireClock()):
     for (i, first, gap), (j, stop, _) in zip(starts, starts[1:]):
         callbacks = tuple(row.ms for row in gaps[i:j])
         frames = tuple(samples[k + 1][2] / 1000 for k in range(first, stop))
-        # Exclude both tick frames. The update can precede or follow the tick.
-        prior = median(phase[first - 4:first]) if first - previous_tick_frame > 4 else None
+        # Exclude both tick frames and any incomplete delayed timings.
+        before = slice(first - 4, first)
+        clear = first - previous_tick_frame > 4
+        prior = median(phase[before]) if clear else None
+        update = median(offsets[before]) if clear and first <= len(offsets) else None
+        result.append(Window(gap.last, bool(gap.opportunities), callbacks, frames, prior, update))
         previous_tick_frame = first
-        result.append(Window(gap.last, bool(gap.opportunities), callbacks, frames, prior))
     return result
 
 
 def read(folder, end, fire=FireClock()):
-    return measure((folder / "native.tsv").read_text(), (folder / "unity.tsv").read_text(), end, fire)
+    trace = (folder / "native.tsv").read_text()
+    offsets = ()
+    if (folder / "presentation").exists():
+        offsets = update_offsets(trace, (folder / "presentation.tsv").read_text())
+    return measure(trace, (folder / "unity.tsv").read_text(), end, fire, offsets=offsets)
 
 
 def peak_stats(peaks):
@@ -125,7 +134,7 @@ def pacing(windows):
 
 
 def scheduled_shifts(windows):
-    """Group complete windows by callback movement already visible before the tick."""
+    """Group windows by the difference between the clocks before the tick."""
     scheduled = [w for w in windows if w.due]
     groups = {"earlier": [], "within5ms": [], "later": []}
     for previous, current in zip(scheduled, scheduled[1:]):
@@ -133,10 +142,20 @@ def scheduled_shifts(windows):
             continue
         shift = round(current.prior_phase - previous.prior_phase, 3)
         band = "earlier" if shift < -5 else "later" if shift > 5 else "within5ms"
-        groups[band].append((shift, current))
-    return [dict(shift=band, count=len(rows), medianChangeMs=round(median(s for s, _ in rows), 3),
-                 **unity_stats([w for _, w in rows]))
-            for band, rows in groups.items() if rows]
+        groups[band].append((shift, previous, current))
+
+    result = []
+    for band, rows in groups.items():
+        if not rows:
+            continue
+        changes = [b.prior_update_ms - a.prior_update_ms for _, a, b in rows
+                   if a.prior_update_ms is not None and b.prior_update_ms is not None]
+        stats = dict(shift=band, count=len(rows), medianChangeMs=round(median(s for s, _, _ in rows), 3),
+                     **unity_stats([w for _, _, w in rows]))
+        if changes:
+            stats.update(updatePairs=len(changes), medianUpdateShiftMs=round(median(changes), 3))
+        result.append(stats)
+    return result
 
 
 def by_speed(windows):

@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from frame_windows import (Window, build_comparison, by_speed, complete_pairs, measure, pacing,
-                           paired_sweep, scheduled_shifts, stalls_by_cost, summary)
+                           paired_sweep, read, scheduled_shifts, stalls_by_cost, summary)
 
 
 def sweep(durations):
@@ -91,6 +91,41 @@ class FrameWindowsTests(unittest.TestCase):
             rows = measure("\n".join(callbacks), "\n".join(frames), 3)
             self.assertEqual([w.prior_phase for w in rows], [0, 9])
         self.assertIsNone(measure(self.trace, self.frames, 3)[1].prior_phase)
+
+    def test_elapsed_clock_shift_does_not_imply_later_update_inside_cpu_frame(self):
+        # Timings reach us two frames late. The game clock drops 8 ms on
+        # frame 12. CPU frames stay steady and Update moves only 0.25 ms.
+        with TemporaryDirectory() as root:
+            folder = Path(root)
+            callbacks, frames, timings = ["frequency\t1000000"], [], ["frequency 1000"]
+            for i in range(31):
+                frame = 100 + i
+                tick = i // 6
+                offset = 500 if i < 13 else 750
+                callbacks.append(f"{frame}\t{frame * 16000 + offset}\t{tick}\t{tick}\t1\t0")
+                frames.append(f"{frame} {99 + 6 * tick if tick else 0} {8000 if i == 13 else 16000}")
+                start = (frame - 2) * 16
+                timings.append(f"{frame} {start} {start + 20} 16 3 2 11")
+            for name, lines in [("native", callbacks), ("unity", frames), ("presentation", timings)]:
+                (folder / f"{name}.tsv").write_text("\n".join(lines))
+            (folder / "presentation").write_text("1")
+            windows = read(folder, 5)
+        later, = [g for g in scheduled_shifts(windows) if g["shift"] == "later"]
+        self.assertEqual(later["medianChangeMs"], 8.25)
+        self.assertEqual(later["medianUpdateShiftMs"], 0.25)
+        self.assertEqual(later["updatePairs"], 1)
+        self.assertEqual(later["count"], 1)
+
+    def test_incomplete_cpu_timing_tail_cannot_supply_a_partial_prior_median(self):
+        callbacks, frames = ["frequency\t1000"], []
+        for i in range(19):
+            tick = i // 6
+            callbacks.append(f"{i}\t{i * 16}\t{tick}\t{tick}\t1\t0")
+            frames.append(f"{i} {tick * 6 - 1 if tick else 0} 16000")
+        windows = measure("\n".join(callbacks), "\n".join(frames), 3, offsets=[0.5] * 10)
+        self.assertEqual(windows[0].prior_update_ms, 0.5)
+        self.assertIsNone(windows[1].prior_update_ms)
+        self.assertEqual(windows[1].prior_phase, 0)
 
     def test_shift_uses_previous_scheduled_tick_and_never_bridges_a_missing_phase(self):
         def row(tick, phase, ms, due=True):
