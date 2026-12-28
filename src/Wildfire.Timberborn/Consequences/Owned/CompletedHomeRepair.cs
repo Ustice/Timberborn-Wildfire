@@ -51,7 +51,7 @@ internal sealed class CompletedHomeRepair
             var cell = registry.ResolveCell(i);
             if (cell.Owner is not { } owner || owner.EntityId != _home || cell.HasSameEntityStorageComposite ||
                 cell.Profile.MaterialClass != WildfireMaterialClass.Building ||
-                field.TargetIds[i] != owner.TargetId || field.SlotIds[i] != owner.SlotId ||
+                !owner.MatchesSlot(field, i) ||
                 PackedCell.BurningLevel(field.Cells[i]) != 0 || PackedCell.Heat(field.Cells[i]) >= 5) return null;
             requests.Add(FireSimMaterialHandoffRequest.Rebuild(i, new(owner.TargetId, owner.SlotId), cell.Definition()));
         }

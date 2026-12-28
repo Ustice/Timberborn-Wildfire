@@ -60,7 +60,7 @@ internal sealed class MaterialLayoutUpdates
                     before.Contributors.Count != 1 || after.Contributors.Count != 1 ||
                     after.Owner is not { } owner || owner.EntityId != body.EntityId ||
                     before.Owner != owner || !next.IsBound(owner) ||
-                    field.TargetIds[cell] != owner.TargetId || field.SlotIds[cell] != owner.SlotId)
+                    !owner.MatchesSlot(field, cell))
                     return false;
             }
         }

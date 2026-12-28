@@ -34,7 +34,7 @@ internal static class TimberbornTreeGrowth
             if (before is not null)
             {
                 if (before.Contributors.Count != 1 || before.Owner != owner ||
-                    field.TargetIds[cell] != owner.TargetId || field.SlotIds[cell] != owner.SlotId) return null;
+                    !owner.MatchesSlot(field, cell)) return null;
                 retained = true;
                 continue;
             }

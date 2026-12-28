@@ -183,11 +183,11 @@ internal sealed class TimberbornDesiredMaterialReconciliation
             // Every other cell still has its matched owner or static baseline.
             foreach (int i in affected)
             {
-                if (registry.DesiredCells.TryGetValue(i, out var cell) && cell.Owner is { } owner)
-                    CheckOwner(i, owner);
-                else if (TimberbornBaselineScan.RequiresBaselineChange(registry, snapshot.Cells,
-                    snapshot.CompanionFields, snapshot.TargetIds, i))
-                    changes.Add(i);
+                bool changed = registry.DesiredCells.TryGetValue(i, out var cell) && cell.Owner is { } owner
+                    ? !owner.MatchesSlot(snapshot, i)
+                    : TimberbornBaselineScan.RequiresBaselineChange(registry, snapshot.Cells,
+                        snapshot.CompanionFields, snapshot.TargetIds, i);
+                if (changed) changes.Add(i);
             }
         }
         else
@@ -195,17 +195,12 @@ internal sealed class TimberbornDesiredMaterialReconciliation
             // Without a complete match, check every desired slot for births and
             // moves. The baseline pass catches departures and terrain changes.
             foreach (var pair in registry.DesiredCells)
-                if (pair.Value.Owner is { } owner) CheckOwner(pair.Key, owner);
+                if (pair.Value.Owner is { } owner && !owner.MatchesSlot(snapshot, pair.Key))
+                    changes.Add(pair.Key);
             AppendBaselineChanges(snapshot, registry, scan, changes);
         }
         changes.Sort();
         return changes;
-
-        void CheckOwner(int i, TimberbornMaterialOwner owner)
-        {
-            if (snapshot.TargetIds[i] != owner.TargetId || snapshot.SlotIds[i] != owner.SlotId)
-                changes.Add(i);
-        }
     }
 
     private static void AppendBaselineChanges(FireSimSnapshot snapshot, TimberbornNativeMaterialRegistry registry,

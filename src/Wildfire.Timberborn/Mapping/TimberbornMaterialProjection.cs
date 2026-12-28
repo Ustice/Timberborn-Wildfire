@@ -104,7 +104,12 @@ public sealed class TimberbornMaterialProjection
     public IReadOnlyList<TimberbornMaterialPart> Parts { get; }
 }
 
-public readonly record struct TimberbornMaterialOwner(Guid EntityId, uint TargetId, uint SlotId);
+public readonly record struct TimberbornMaterialOwner(Guid EntityId, uint TargetId, uint SlotId)
+{
+    internal bool MatchesSlot(FireSimSnapshot field, int cell) =>
+        field.TargetIds[cell] == TargetId && field.SlotIds[cell] == SlotId;
+}
+
 public sealed record TimberbornMaterialContributor(TimberbornMaterialOwner Owner, IReadOnlyList<TimberbornMaterialPart> Parts);
 
 /// <summary>One coherent desired material, plus every hidden contributor. Not a GPU receipt or current fuel state.</summary>
