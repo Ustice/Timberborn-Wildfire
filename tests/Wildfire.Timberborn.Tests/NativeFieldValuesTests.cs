@@ -113,6 +113,26 @@ public sealed class NativeFieldValuesTests
     }
 
     [Fact]
+    public void AShortRiseAtTheBankDoesNotGrowThreeChannelsToMapSize()
+    {
+        const int count = 256 * 256;
+        var bank = new NativeFieldValues(new NativeFieldValues(count));
+        for (int i = 0; i < 16; i++) bank.Record(i * 256, 1, .25f, .5f);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var rising = new NativeFieldValues(bank);
+        for (int i = 0; i < 20; i++) rising.Record(i * 256, 2, .5f, .25f);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        // Include all three block directories and spare space for growth.
+        Assert.True(bytes < count * sizeof(float), $"Allocated {bytes} bytes for 20 wet columns");
+
+        Assert.Equal(0, bank.Level(19 * 256));
+        Assert.Equal(2, rising.Level(19 * 256));
+        Assert.Equal(.5f, rising.Contamination(19 * 256));
+        Assert.Equal(.25f, rising.Overflow(19 * 256));
+    }
+
+    [Fact]
     public void DelayedContaminationAllocationSurvivesParentAndSiblingExpansion()
     {
         var source = new NativeFieldValues(1024);
@@ -139,9 +159,13 @@ public sealed class NativeFieldValuesTests
         const int count = 65537;
         var original = new NativeFieldValues(count);
         var dry = new NativeFieldValues(new NativeFieldValues(original));
-        var flood = new NativeFieldValues(dry);
         var spring = new NativeFieldValues(dry);
-        for (int i = count - 1; i >= 0; i--) flood.Record(i, i + 1, -0f);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var flood = new NativeFieldValues(dry);
+        for (int i = count - 1; i >= 0; i--) flood.Record(i, i + 1, -0f, float.Epsilon);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        // Three full maps, with less than one extra map for directories and growth.
+        Assert.True(bytes < 4 * count * sizeof(float), $"Allocated {bytes} bytes for a complete flood");
         spring.Record(0, 1, .5f);
         dry.Record(count - 1, .25f, 0);
         Assert.Equal(count - 1, dry.NextWet(0));
@@ -152,6 +176,7 @@ public sealed class NativeFieldValuesTests
         for (int i = 0; i < count; i++)
         {
             Assert.Equal(i + 1, flood.Level(i));
+            Assert.Equal(float.Epsilon, flood.Overflow(i));
             Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(flood.Contamination(i)));
         }
     }

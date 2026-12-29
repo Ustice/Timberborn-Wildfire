@@ -71,7 +71,7 @@ internal sealed class FieldReadings
         }
 
         // On the first trace of contamination or overflow leave room for
-        // 512 nearby samples. A flood can grow to full size in one resize.
+        // 512 nearby samples.
         internal Layout(int length) : this()
         {
             _length = length;
@@ -111,7 +111,7 @@ internal sealed class FieldReadings
             int start = _offsets[block];
             if (start == 0)
             {
-                if (_used == _values.Length) Array.Resize(ref _values, (_offsets.Length + 1) * Width);
+                if (_used == _values.Length) Grow(_offsets.Length);
                 if (_shared)
                 {
                     _offsets = (int[])_offsets.Clone();
@@ -122,6 +122,15 @@ internal sealed class FieldReadings
             }
             _values[start + (index & Mask)] = value;
         }
+    }
+
+    private void Grow(int blocks)
+    {
+        // A few newly wet columns can exhaust the last capture's estimate.
+        // Allow one intermediate buffer, at most 1/16 of a map plus the
+        // zero block. Even a sudden full flood needs at most two resizes.
+        int smallCapacity = (1 + blocks / 16) * Width;
+        Array.Resize(ref _values, _used < smallCapacity ? smallCapacity : (blocks + 1) * Width);
     }
 
     // Look up each sparse block once per search, even along a mostly dry
