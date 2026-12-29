@@ -288,6 +288,7 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
 #endif
         T Run(FireSimSnapshot snapshot)
         {
+            ExhaustOutlets.Offer(_step, snapshot);
             _planningSnapshot = snapshot;
             try { return plan(snapshot); }
             finally { _planningSnapshot = null; }

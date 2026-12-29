@@ -70,7 +70,7 @@ public sealed partial class TimberbornFireRuntime
                 }
                 _fertilizerCleanup.Prepare(preparedSystem, _ashFieldService);
                 ClearSiteAsh(dependencies.Water);
-                PrepareAir();
+                SmokeControls.Prepare(session.Simulator, FireResponseEnabled);
                 PreparingFireTick?.Invoke(preparedSystem);
             };
             if (saved is not null)
@@ -133,28 +133,6 @@ public sealed partial class TimberbornFireRuntime
         var grid = session.Simulator.Grid;
         if (TimberbornEntityComponentCells.IsInsideGrid(p, grid))
             _gpuFieldRenderer.Scorch.SetPath(grid.ToIndex(p.x, p.y, p.z), id, present);
-    }
-
-    private void PrepareAir()
-    {
-        if (_ownedSession is not { } session) return;
-        var simulator = session.Simulator;
-        var steps = simulator.AirSteps;
-        steps.ClearAirOffers();
-        if (!FireResponseEnabled) return;
-        if (SmokeControls.Chimneys.Count > 0 && CurrentGrid() is { } area)
-            SmokeControls.PrepareExhaust(simulator, area);
-        if (!SmokeControls.HasDevices) return;
-
-        // A stationary publication proves both zero heat and zero smoke.
-        // Skip the district stock survey and all range queries, but let
-        // previously paid droplets age on the same successful step as usual.
-        if (simulator.HasStationaryField())
-        {
-            SmokeControls.AgeMist(steps);
-            return;
-        }
-        if (CurrentGrid() is { } grid) SmokeControls.Prepare(steps, grid);
     }
 
     private TimberbornOwnedStepDelivery? AdvanceOwnedRuntime(TimberbornOwnedWorldSession<TimberbornComputeFireSimulator> session,

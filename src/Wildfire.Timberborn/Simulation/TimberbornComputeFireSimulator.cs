@@ -37,6 +37,7 @@ public sealed partial class TimberbornComputeFireSimulator :
     private ITimberbornGpuVisualFieldSurface _visualFieldSurface;
     private readonly FireSimStepCoordinator _step;
     internal FireSimStepCoordinator AirSteps => _step;
+    internal ExhaustOutlets ExhaustOutlets { get; } = new();
     private readonly uint _seed;
     private readonly ComputeBuffer _currentCells;
     private readonly ComputeBuffer _nextCells;

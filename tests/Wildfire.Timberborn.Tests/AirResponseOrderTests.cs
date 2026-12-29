@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Wildfire.Core;
 using Wildfire.Timberborn.Runtime;
+using Wildfire.Timberborn.Simulation;
 using static Wildfire.Timberborn.Tests.NativeSoilFixture;
 
 namespace Wildfire.Timberborn.Tests;
@@ -107,6 +108,73 @@ public sealed class AirResponseOrderTests
         CheckOffers(order, 3, East.Outlet);
     }
 
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 3)]
+    public void ChimneysUseThePlanEvenWhenSavingInvalidatedThePreviousRead(bool save, int reads)
+    {
+        var step = new FireSimStepCoordinator(12, 6);
+        var backend = new Field();
+        step.StageSettledField(backend, 5);
+        if (save) step.CaptureSnapshot(backend);
+        Assert.Equal(!save, step.TryBorrowSettledField(backend, step.CurrentTick, out _, out _));
+
+        var outlets = new ExhaustOutlets();
+        outlets.Add(1);
+        outlets.Add(3);
+        step.PlanSettledField(backend, field =>
+        {
+            outlets.Offer(step, field);
+            return field.Tick;
+        });
+        var flood = new FireSimChange(3, SetWater: 2);
+        step.RegisterChange(flood);
+        step.Tick(backend);
+        Assert.Equal([new(1, SetHeat: 4, SetSmoke: 4), flood], backend.Changes);
+        Assert.Equal(reads, backend.Reads);
+    }
+
+    [Fact]
+    public void OutletRespectsNewObstructionsAndDoesNotReplayOnTheNextPlan()
+    {
+        var step = new FireSimStepCoordinator(12, 6);
+        var backend = new Field();
+        var outlets = new ExhaustOutlets();
+        outlets.Add(1);
+        backend.Buffers.Cells[1] = PackedCell.SetWater(0, 1);
+        void Plan() => step.PlanSettledField(backend, field =>
+        {
+            outlets.Offer(step, field);
+            return field.Tick;
+        });
+
+        Plan();
+        Assert.False(step.HasExhaust);
+        backend.Buffers.Cells[1] = 0;
+        Plan();
+        Assert.False(step.HasExhaust);
+        outlets.Add(1);
+        outlets.Clear();
+        Plan();
+        Assert.False(step.HasExhaust);
+    }
+
+    private sealed class Field : Capture, IFireSimRestBackend
+    {
+        internal int Reads { get; private set; }
+        internal FireSimSnapshotBuffers Buffers { get; } = FireSimSnapshotBuffers.Allocate(12);
+        public FireGrid SnapshotGrid => new(12, 1, 1);
+        public FireSimParameters SnapshotParameters => FireSimParameters.Default;
+        public uint SnapshotSeed => 17;
+        public void CompleteRest(uint tick) => throw new InvalidOperationException("Exhaust must wake the field.");
+
+        public FireSimSnapshotBuffers ReadSnapshotBuffers()
+        {
+            Reads++;
+            return Buffers;
+        }
+    }
+
     private static void CheckOffers(AirResponseOrder<Device> order, uint tick, int outlet)
     {
         var step = new FireSimStepCoordinator(12, 6);
@@ -130,7 +198,7 @@ public sealed class AirResponseOrderTests
         Assert.Equal(4, backend.Changes.Length);
     }
 
-    private sealed class Capture : IFireSimStepBackend
+    private class Capture : IFireSimStepBackend
     {
         public FireSimChange[] Changes { get; private set; } = [];
         public void ResetDeltaCounter(uint tick) { }

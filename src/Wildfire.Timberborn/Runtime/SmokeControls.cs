@@ -31,17 +31,38 @@ internal sealed class SmokeControls
 
     private readonly List<WorkshopExhaust> _venting = new();
 
-    internal void PrepareExhaust(TimberbornComputeFireSimulator simulator, FireGrid grid)
+    internal void Prepare(TimberbornComputeFireSimulator simulator, bool enabled)
     {
+        // Discard any offers left by an interrupted preparation, even if
+        // the player disabled response before the next dispatch.
         var steps = simulator.AirSteps;
+        steps.ClearAirOffers();
+        simulator.ExhaustOutlets.Clear();
+        _venting.Clear();
+        if (!enabled) return;
+
+        var grid = simulator.Grid;
+        PrepareExhaust(simulator.ExhaustOutlets, grid);
+        if (!HasDevices) return;
+
+        // A quiet field needs no new spray or draft. Paid droplets still
+        // age and a chimney can wake the field during planning.
+        if (simulator.HasStationaryField()) AgeMist(steps);
+        else
+        {
+            if (Towers.Count > 0) PrepareMist(steps, grid);
+            if (Fans.Count > 0) PrepareFans(steps, grid);
+        }
+    }
+
+    private void PrepareExhaust(ExhaustOutlets outlets, FireGrid grid)
+    {
         for (int i = 0; i < Chimneys.Count; i++)
         {
             var chimney = Chimneys.At(i);
             if (!chimney.Ready) continue;
             _venting.Add(chimney);
-            if (chimney.Outlet(grid) is not int index) continue;
-            if (steps.TryBorrowSettledField(simulator, steps.CurrentTick, out var cells, out var transport))
-                steps.OfferExhaust(index, cells[index], WildfireTransportFieldState.Unpack(transport[index]));
+            if (chimney.Outlet(grid) is int index) outlets.Add(index);
         }
     }
 
@@ -50,12 +71,6 @@ internal sealed class SmokeControls
         if (advanced)
             foreach (var chimney in _venting) chimney.Complete();
         _venting.Clear();
-    }
-
-    internal void Prepare(FireSimStepCoordinator steps, FireGrid grid)
-    {
-        if (Towers.Count > 0) PrepareMist(steps, grid);
-        if (Fans.Count > 0) PrepareFans(steps, grid);
     }
 
     internal void AgeMist(FireSimStepCoordinator steps)
