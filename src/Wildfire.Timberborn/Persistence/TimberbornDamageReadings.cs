@@ -1,5 +1,3 @@
-using System.Collections.ObjectModel;
-
 namespace Wildfire.Timberborn.Persistence;
 
 /// <summary>Immutable damage rows for one observed revision. A new revision
@@ -8,7 +6,7 @@ internal sealed class TimberbornDamageReadings
 {
     // Independent snapshots may wrap a mutable array. Only this reader owns
     // the backing array and copies it before changing even a single row.
-    private sealed class CapturedRows : ReadOnlyCollection<TimberbornBurnDamagePersistenceEntry>
+    private sealed class CapturedRows : PublishedRows<TimberbornBurnDamagePersistenceEntry>
     {
         internal CapturedRows(TimberbornBurnDamagePersistenceEntry[] rows) : base(rows) { }
     }

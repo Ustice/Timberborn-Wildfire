@@ -7,6 +7,45 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Fact]
+    public void CapturedDamageAndHistoryKeepTheirBackingArraysPrivateAcrossMembershipChanges()
+    {
+        using var f = new Fixture();
+        var reader = new TimberbornDamageReadings();
+        CheckPublication();
+        f.Native.Live.Add(C);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4), Building(C, 5)]);
+        f.LifecycleStep();
+        CheckPublication();
+
+        void CheckPublication()
+        {
+            var history = f.Save().OwnedMaterial!.History!;
+            CheckRows(reader.Capture(f.Session.Damage).BurnDamageStates);
+            CheckRows(history.Owners);
+            CheckRows(history.Natural);
+            CheckRows(history.StorageCredits);
+            foreach (var witness in history.NativeDefinitions!.Definitions)
+            {
+                CheckRows(witness.Yields);
+                CheckRows(witness.InventoryDeclarations!);
+                if (witness.BuildingCost is { } cost) CheckRows(cost);
+            }
+            var profile = history.Owners[0].Profile!;
+            CheckRows(profile.MissingResources);
+            CheckRows(profile.AccountedResources);
+            CheckRows(profile.ResourceYields);
+            CheckRows(profile.ConstructionResources);
+        }
+
+        // ReadOnlyCollection can expose an array through its synchronization root.
+        static void CheckRows<T>(IReadOnlyList<T> rows)
+        {
+            if (rows is System.Collections.ICollection collection)
+                Assert.Same(rows, collection.SyncRoot);
+        }
+    }
+
+    [Fact]
     public void AssociationPublishesImmutableOwnerOrderWithoutCopyingEveryGuid()
     {
         const int count = 4096;
@@ -166,8 +205,18 @@ public sealed partial class OwnedWorldAdvancementTests
         var rows = history.Owners.Select(o => saved.Consequences.BurnDamageStates
             .Single(row => row.TargetKey == o.TargetKey.StableId)).ToArray();
 
-        // The last row first forces the other two through the skipped-key lookup.
-        Assert.Throws<ArgumentException>(() => index.Validate(simulation, new([rows[2], rows[0], rows[0]])));
+        // Reject repeats both on the forward walk and after a skipped owner
+        // has been consumed. The same index must recover after each failure.
+        foreach (var first in rows)
+        foreach (var second in rows)
+        foreach (var third in rows)
+        {
+            TimberbornConsequencePersistenceSnapshot ledger = new([first, second, third]);
+            if (first == second || first == third || second == third)
+                Assert.Throws<ArgumentException>(() => index.Validate(simulation, ledger));
+            else
+                index.Validate(simulation, ledger);
+        }
         Assert.Throws<ArgumentException>(() => index.Validate(simulation, new([rows[2], rows[1]])));
         Assert.Throws<ArgumentException>(() => index.Validate(simulation,
             new([rows[2], rows[1], rows[0] with { LastDamagedTick = simulation.Tick + 1 }])));

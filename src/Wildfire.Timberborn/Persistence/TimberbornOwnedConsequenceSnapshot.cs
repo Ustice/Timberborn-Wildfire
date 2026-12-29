@@ -38,13 +38,13 @@ public sealed class OwnedBodyAccountingProfile
         var items = values.OrderBy(value => value, StringComparer.Ordinal).ToArray();
         if (items.Any(string.IsNullOrWhiteSpace) || items.Distinct(StringComparer.Ordinal).Count() != items.Length)
             throw new ArgumentException("Invalid accounting resource ids.");
-        return Array.AsReadOnly(items);
+        return new PublishedRows<string>(items);
     }
     private static IReadOnlyList<TimberbornBurnDamageResourceStack> Stacks(IEnumerable<TimberbornBurnDamageResourceStack> values)
     {
         var items = values.OrderBy(value => value.ResourceId, StringComparer.Ordinal).ThenBy(value => value.Amount).ToArray();
         if (items.Any(value => string.IsNullOrWhiteSpace(value.ResourceId) || value.Amount < 0)) throw new ArgumentException("Invalid accounting stack.");
-        return Array.AsReadOnly(items);
+        return new PublishedRows<TimberbornBurnDamageResourceStack>(items);
     }
     internal bool Matches(OwnedBodyAccountingProfile other) => SpecId == other.SpecId && TargetKind == other.TargetKind &&
         MaterialKind == other.MaterialKind && Capacity == other.Capacity && FuelValue == other.FuelValue && Flammability == other.Flammability &&
@@ -143,9 +143,9 @@ public sealed class TimberbornOwnedConsequenceSnapshot
         RequireCredits(all, fractions, nativeDefinitions);
         _owners = all;
         _natural = progress;
-        Owners = Array.AsReadOnly(all);
-        Natural = Array.AsReadOnly(progress);
-        StorageCredits = Array.AsReadOnly(fractions);
+        Owners = new PublishedRows<OwnedConsequenceOwner>(all);
+        Natural = new PublishedRows<OwnedNaturalProgress>(progress);
+        StorageCredits = new PublishedRows<OwnedStorageCredit>(fractions);
         nativeDefinitions?.ValidateOrdered(Owners);
         NativeDefinitions = nativeDefinitions;
     }
@@ -184,11 +184,11 @@ public sealed class TimberbornOwnedConsequenceSnapshot
             _owners[index + inserted] = new(owner.EntityId, owner.Family, OwnedBodyRetention.RetiredNativeOwner, null);
             last = index;
         }
-        Owners = Array.AsReadOnly(_owners);
+        Owners = new PublishedRows<OwnedConsequenceOwner>(_owners);
         NativeDefinitions = arrivals.Count == 0 ? previous.NativeDefinitions : new(previous.NativeDefinitions, witnesses);
         _natural = progress.Count == 0 ? previous._natural :
             NativeFieldOrder.InsertUnique(previous._natural, progress, static p => p.EntityId);
-        Natural = progress.Count == 0 ? previous.Natural : Array.AsReadOnly(_natural);
+        Natural = progress.Count == 0 ? previous.Natural : new PublishedRows<OwnedNaturalProgress>(_natural);
         StorageCredits = previous.StorageCredits;
     }
 

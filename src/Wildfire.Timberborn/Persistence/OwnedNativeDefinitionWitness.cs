@@ -74,14 +74,14 @@ public sealed class OwnedNativeDefinitionWitness
             inventory.Select(d => d.Role).Distinct().Count() != inventory.Length ||
             inventory.Select(d => d.ComponentName).Distinct(StringComparer.Ordinal).Count() != inventory.Length))
             throw new ArgumentException("Static inventory declarations require unique native roles and names.");
-        InventoryDeclarations = inventoryEvidence ? Array.AsReadOnly(inventory!.OrderBy(d => d.Role).ToArray()) : null;
+        InventoryDeclarations = inventoryEvidence ? new PublishedRows<TimberbornInventoryDeclaration>(inventory!.OrderBy(d => d.Role).ToArray()) : null;
         EntityId = entityId;
         SpecId = specId;
         Shape = shape;
         BodyProfile = bodyProfile;
         LocalFootprint = new PublishedRows<TimberbornCellCoordinates>(cells);
-        Yields = Array.AsReadOnly(named);
-        BuildingCost = cost is null ? null : Array.AsReadOnly(cost);
+        Yields = new PublishedRows<OwnedNamedYieldDefinition>(named);
+        BuildingCost = cost is null ? null : new PublishedRows<TimberbornBurnDamageResourceStack>(cost);
     }
     /// <summary>Null is unknown legacy evidence; an explicit empty list proves no declared inventories.</summary>
     public IReadOnlyList<TimberbornInventoryDeclaration>? InventoryDeclarations { get; }

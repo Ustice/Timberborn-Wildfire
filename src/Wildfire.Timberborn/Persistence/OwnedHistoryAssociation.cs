@@ -182,33 +182,32 @@ internal sealed class OwnedHistoryAssociation
 
     private void IndexDamage(uint tick, IReadOnlyList<TimberbornBurnDamagePersistenceEntry> rows)
     {
-        // Every valid damage amount is nonnegative. A second occurrence
-        // cannot replace the first and a failed validation can be retried.
-        Array.Fill(_damage, -1);
         if (rows.Count != _retainedCount)
             throw new ArgumentException("Complete body history requires exactly one damage record per retained owner.");
+        // An exact count and one use per key overwrite every retained amount,
+        // even when retrying after a partially invalid ledger.
+        var owners = _history.OwnerRows;
         int next = 0;
         Dictionary<string, int>? skipped = null;
-        for (int row = 0; row < rows.Count; row++)
+        for (int row = 0; row < _retainedCount; row++)
         {
             var entry = rows[row];
-            int i = FindOwner(entry.TargetKey);
-            if (i < 0 || _damage[i] >= 0 || entry.DamageTaken < 0 ||
-                entry.DamageTaken > _history.Owners[i].Profile!.Capacity || entry.LastDamagedTick > tick)
+            int i = TakeOwner(owners, entry.TargetKey);
+            if (i < 0 || entry.DamageTaken < 0 ||
+                entry.DamageTaken > owners[i].Profile!.Capacity || entry.LastDamagedTick > tick)
                 throw new ArgumentException("Complete body history has duplicate, extra, out-of-range, or future damage.");
             _damage[i] = entry.DamageTaken;
         }
 
-        // Native registrations follow owner order. A membership change appends
-        // new damage records at the end. Index only the owners skipped on the
-        // way to a match. Independent saves can still arrive in any order.
-        int FindOwner(string key)
+        // Each retained owner is consumed once, either in native order or
+        // from the skipped set when an independent ledger arrives out of order.
+        int TakeOwner(ReadOnlySpan<OwnedConsequenceOwner> history, string key)
         {
-            if (skipped is not null && skipped.TryGetValue(key, out int earlier)) return earlier;
-            while (next < _history.Owners.Count)
+            if (skipped is { Count: > 0 } && skipped.Remove(key, out int earlier)) return earlier;
+            while (next < history.Length)
             {
                 int index = next++;
-                var owner = _history.Owners[index];
+                var owner = history[index];
                 if (owner.Retention != OwnedBodyRetention.RetainedBody) continue;
                 if (owner.TargetKey.StableId == key) return index;
                 (skipped ??= new(StringComparer.Ordinal)).Add(owner.TargetKey.StableId, index);
