@@ -1,5 +1,6 @@
 """Match delayed Unity timing samples to the native tick and the first Present call after rendering."""
 from bisect import bisect_right
+from collections import defaultdict
 from dataclasses import dataclass
 from itertools import pairwise
 from math import isfinite
@@ -78,6 +79,9 @@ class Bracket:
     gap: float
     offset: int
     following: float | None
+    prior_wait_ms: float
+    to_end_ms: float
+    after_end_ms: float
 
 
 def brackets(native, timings, phases):
@@ -89,7 +93,7 @@ def brackets(native, timings, phases):
         if tick <= 2 or tick % 96 == 0:
             continue  # Startup, speed changes and the incomplete final tick.
         index = frame - data[0].retrieved + delay
-        require(0 <= index < len(data) - 1, "Missing delayed tick timing")
+        require(0 < index < len(data) - 1, "Missing delayed tick timing")
         timing = data[index]
         end_stamp = end * hz // clock
         require(timing.start <= end_stamp < data[index + 1].start, "Frame end outside aligned frame")
@@ -104,7 +108,12 @@ def brackets(native, timings, phases):
                 and samples[i + 1][0] == tick + 1
                 and calls[after + 1] * clock < samples[i + 1][1] * hz):
             following = (calls[after + 1] - calls[after]) * 1000 / hz
-        yield Bracket(tick, timing, (calls[after] - calls[after - 1]) * 1000 / hz, after - index, following)
+        # Preserve sub-tick precision when splitting the CPU interval. The
+        # Present calls above need not belong to this CPU frame.
+        to_end = (end * hz - timing.start * clock) * 1000 / (hz * clock)
+        after_end = (data[index + 1].start * clock - end * hz) * 1000 / (hz * clock)
+        yield Bracket(tick, timing, (calls[after] - calls[after - 1]) * 1000 / hz, after - index,
+                      following, data[index - 1].wait_ms, to_end, after_end)
 
 
 def measurements(native, timings, phases):
@@ -125,10 +134,13 @@ def present_pairs(group):
                 medianPairStartingLongMs=duration(slow))
 
 
-def summarize(folder, phases):
+def read(folder):
     require((folder / "presentation").read_text() == "1", "Unknown presentation protocol")
-    rows = list(brackets((folder / "native.tsv").read_text(), (folder / "presentation.tsv").read_text(),
+    return list(brackets((folder / "native.tsv").read_text(), (folder / "presentation.tsv").read_text(),
                          (folder / "phases.tsv").read_text()))
+
+
+def summarize(rows, phases):
     groups = []
     for speed in (1, 2, 3):
         for due in (False, True):
@@ -149,3 +161,24 @@ def summarize_group(group):
                 medianRenderMs=round(median(f.render_ms for f in frames), 3),
                 medianGpuMs=round(median(f.gpu_ms for f in frames), 3),
                 presentPairs=present_pairs(group))
+
+
+def crossings(previous, current, deltas):
+    """Locate CPU frame changes at the same tick on two aligned sweeps."""
+    groups = defaultdict(list)
+    for a, b in zip(previous, current, strict=True):
+        require(a.tick == b.tick, "Different presentation ticks")
+        if (a.timing.frame_ms >= 25) == (b.timing.frame_ms >= 25):
+            continue
+        phase = deltas[a.tick - 1]
+        slow = "current" if b.timing.frame_ms >= 25 else "previous"
+        groups[phase["speed"], phase["due"], slow].append(dict(
+            priorFrameWait=b.prior_wait_ms - a.prior_wait_ms,
+            regularToScheduling=phase["regularToScheduling"],
+            startToEndCallback=b.to_end_ms - a.to_end_ms,
+            endCallbackToNextFrame=b.after_end_ms - a.after_end_ms,
+            cpuFrame=b.timing.frame_ms - a.timing.frame_ms))
+
+    return [dict(speed=speed, due=due, slowIn=slow, count=len(rows),
+                 medianChangeMs={k: round(median(row[k] for row in rows), 3) for k in rows[0]})
+            for (speed, due, slow), rows in sorted(groups.items())]

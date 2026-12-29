@@ -119,16 +119,23 @@ if __name__ == "__main__":
     windows = paired_sweep(args.control, args.wildfire, deltas)
     if windows is not None:
         summary["frameWindows"] = windows
-    if (args.control / "presentation").exists():
-        summary["presentation"] = dict(control=presentation.summarize(args.control, a),
-                                       wildfire=presentation.summarize(args.wildfire, b))
+    current_frames = presentation.read(args.wildfire) if (args.wildfire / "presentation").exists() else None
+    if current_frames is not None:
+        control_frames = presentation.read(args.control)
+        summary["presentation"] = dict(control=presentation.summarize(control_frames, a),
+                                       wildfire=presentation.summarize(current_frames, b))
+        if windows is not None:
+            windows["cpuFrameCrossings"] = presentation.crossings(control_frames, current_frames, deltas)
     if args.previous is not None:
         compare_local(args.control, args.previous)
         previous = read(args.previous)
-        if "presentation" in summary:
-            summary["presentation"]["previous"] = presentation.summarize(args.previous, previous)
         require(windows is not None and (args.previous / "unity.tsv").is_file(),
                 "Build comparison requires Unity frame recordings")
-        summary["changeFromPrevious"] = build_comparison(
-            read_windows(args.previous, 288), read_windows(args.wildfire, 288), differences(previous, b))
+        changes = differences(previous, b)
+        comparison = build_comparison(read_windows(args.previous, 288), read_windows(args.wildfire, 288), changes)
+        if current_frames is not None:
+            prior_frames = presentation.read(args.previous)
+            summary["presentation"]["previous"] = presentation.summarize(prior_frames, previous)
+            comparison["cpuFrameCrossings"] = presentation.crossings(prior_frames, current_frames, changes)
+        summary["changeFromPrevious"] = comparison
     print(json.dumps(summary, indent=2))

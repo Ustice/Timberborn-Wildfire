@@ -214,10 +214,24 @@ appeared on screen or which operation caused a pause.
 
 Compare `cpuFrameOver25` (the tick’s CPU frame) with `presentGapOver25`.
 Both count intervals of at least 25 ms. Only `bothOver25` counts ticks
-where the two coincide. For example, in a Mac sweep with 170 scheduled
-ticks, 125 CPU frames and 108 Present gaps reached 25 ms. Only 85 ticks
-met both thresholds. Inspect the following Present call when the first
-one still belongs to an earlier frame.
+where the two coincide.
+
+### Where did the extra time go?
+
+In presentation sweeps, `frameWindows.cpuFrameCrossings` compares the
+recorder with Wildfire. With `--previous`, look under `changeFromPrevious`
+for the same comparison between builds, including on resumed saves.
+Each group contains ticks where only the run named by `slowIn` reached
+25 ms on the CPU frame. An empty list means no crossings. Both runs
+can still be slow.
+
+Read `medianChangeMs` as current minus previous at matching ticks.
+`startToEndCallback` and `endCallbackToNextFrame` split the CPU frame
+at the recorder’s end-of-frame callback. `regularToScheduling` falls
+within the first part. `priorFrameWait` is Unity’s reported main-thread
+Present wait one frame **before** the tick. Check whether pacing was
+already different then. A change after the callback alone cannot tell
+you what blocked the frame. Each median is independent.
 
 ### Does the next Present call make up the delay?
 

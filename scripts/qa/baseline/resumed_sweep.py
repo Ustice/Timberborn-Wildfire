@@ -33,8 +33,9 @@ def report(folder, previous=None):
                   finalStep=fire.saved_step + trial.rows[-1].step,
                   speeds=speed_groups(trial.rows), phases=phases.summarize(costs),
                   frameWindows=frame_windows.by_speed(windows))
-    if (folder / "presentation").exists():
-        result["presentation"] = presentation.summarize(folder, costs)
+    current_frames = presentation.read(folder) if (folder / "presentation").exists() else None
+    if current_frames is not None:
+        result["presentation"] = presentation.summarize(current_frames, costs)
     if previous is None:
         residents = read_population(folder)
         require(residents, "Missing population recording")
@@ -48,11 +49,14 @@ def report(folder, previous=None):
     require(local_schedule(previous) == (origin, work), "Different local clock or work schedule")
     result["population"] = paired_population(previous, folder)
     require(result["population"], "Missing population recording")
-    require((previous / "presentation").exists() == ("presentation" in result), "Mixed presentation recordings")
-    if "presentation" in result:
-        result["previousPresentation"] = presentation.summarize(previous, prior_costs)
+    require((previous / "presentation").exists() == (current_frames is not None), "Mixed presentation recordings")
     deltas = phases.differences(prior_costs, costs)
-    result["changeFromPrevious"] = frame_windows.build_comparison(prior_windows, windows, deltas, fire)
+    comparison = frame_windows.build_comparison(prior_windows, windows, deltas, fire)
+    if current_frames is not None:
+        prior_frames = presentation.read(previous)
+        result["previousPresentation"] = presentation.summarize(prior_frames, prior_costs)
+        comparison["cpuFrameCrossings"] = presentation.crossings(prior_frames, current_frames, deltas)
+    result["changeFromPrevious"] = comparison
     return result
 
 

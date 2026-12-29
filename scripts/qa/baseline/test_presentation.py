@@ -1,9 +1,10 @@
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from compare import compare_local
-from presentation import Bracket, Timing, align, brackets, measurements, present_pairs, summarize_group, update_offsets
+from presentation import align, brackets, crossings, measurements, present_pairs, summarize_group, update_offsets
 
 
 class PresentationTests(unittest.TestCase):
@@ -21,11 +22,52 @@ class PresentationTests(unittest.TestCase):
     def measure(self):
         return list(measurements(self.trace, "\n".join(self.rows), self.tick))
 
+    def sample(self):
+        row, = brackets(self.trace, "\n".join(self.rows), self.tick)
+        return row
+
     def test_present_gap_uses_call_timestamps_while_wait_and_gpu_use_tick_frame(self):
         self.rows[6] = self.rows[6].replace("16 3 2 11", "16 5 4 17")
         (tick, sample, gap, offset), = self.measure()
         self.assertEqual((tick, sample.retrieved, sample.wait_ms, sample.gpu_ms), (4, 105, 5, 17))
         self.assertEqual((gap, offset), (26, -1))
+
+    def test_cpu_split_uses_the_precise_end_callback_and_preceding_cpu_frame_wait(self):
+        # Retrieval is delayed. The previous CPU frame reports a distinct wait.
+        self.rows[5] = self.rows[5].replace("16 3", "16 7")
+        self.tick = self.tick.replace("1658000", "1658250")
+        row = self.sample()
+        self.assertEqual((row.prior_wait_ms, row.to_end_ms, row.after_end_ms), (7, 10.25, 5.75))
+
+    def test_crossings_pair_before_taking_medians_and_separate_both_directions(self):
+        base = self.sample()
+
+        def sample(tick, cpu, tail):
+            return replace(base, tick=tick, timing=replace(base.timing, frame_ms=cpu),
+                           to_end_ms=tail, after_end_ms=cpu - tail)
+
+        previous = [sample(i, cpu, tail) for i, (cpu, tail) in enumerate(
+            [(24.9999, 12), (16, 8), (16, 13), (27, 12), (25, 15), (16, 12)], 3)]
+        current = [sample(i, cpu, tail) for i, (cpu, tail) in enumerate(
+            [(25, 10), (27, 9), (28, 13), (16, 8), (26, 18), (16, 13)], 3)]
+        changes = [dict(speed=1, due=i != 6, regularToScheduling=i) for i in range(1, 9)]
+        self.assertEqual(crossings(previous, previous, changes), [])
+        groups = crossings(previous, current, changes)
+        self.assertEqual(len(groups), 2)
+        slow = next(g for g in groups if g["due"])
+        self.assertEqual(slow, dict(speed=1, due=True, slowIn="current", count=3,
+                                    medianChangeMs=dict(priorFrameWait=0, regularToScheduling=4,
+                                                        startToEndCallback=0, endCallbackToNextFrame=10,
+                                                        cpuFrame=11)))
+        faster = next(g for g in groups if not g["due"])
+        self.assertEqual((faster["slowIn"], faster["medianChangeMs"]["cpuFrame"]), ("previous", -11))
+
+    def test_crossings_reject_different_ticks_or_unpaired_samples(self):
+        frame = self.sample()
+        with self.assertRaisesRegex(ValueError, "tick"):
+            crossings([frame], [replace(frame, tick=5)], [])
+        with self.assertRaises(ValueError):
+            crossings([frame], [], [])
 
     def pairs(self):
         return present_pairs(list(brackets(self.trace, "\n".join(self.rows), self.tick)))
@@ -56,8 +98,10 @@ class PresentationTests(unittest.TestCase):
         self.assertEqual(len(self.measure()), 1)
 
     def test_pair_median_uses_per_tick_sums_and_unrounded_cutoff(self):
+        base = self.sample()
+
         def sample(first, second):
-            return Bracket(4, Timing(105, 1648, 1668, 16, 3, 2, 11), first, -1, second)
+            return replace(base, gap=first, following=second)
 
         pairs = present_pairs([sample(25, 18), sample(29, 19), sample(40, 2),
                                sample(24.9999, 1), sample(38, None)])
@@ -65,8 +109,10 @@ class PresentationTests(unittest.TestCase):
                                      medianGapAfterLongMs=18, medianPairStartingLongMs=43))
 
     def test_identical_slow_counts_can_cover_different_ticks(self):
+        base = self.sample()
+
         def sample(cpu, gap):
-            return Bracket(4, Timing(105, 1648, 1668, cpu, 3, 2, 11), gap, -1, None)
+            return replace(base, timing=replace(base.timing, frame_ms=cpu), gap=gap)
 
         group = summarize_group([sample(25, 20), sample(16, 25), sample(30, 26), sample(16, 16)])
         self.assertEqual(group["cpuFrameOver25"], 2)
