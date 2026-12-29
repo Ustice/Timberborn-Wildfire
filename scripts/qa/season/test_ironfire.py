@@ -1,4 +1,4 @@
-"""At dawn the last dispatch can occur after ordinary incident sampling."""
+"""Iron Teeth reload clocks and final incident sampling at dawn."""
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -6,6 +6,22 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import ironfire
+
+
+class RestartTest(unittest.TestCase):
+    def test_only_native_progress_can_reopen_one_update_early(self):
+        prior = SimpleNamespace(day=216, date=(11, 20), drought=True, time=216 * 768 + 145,
+                                tick=609, phase=0, seed=ironfire.SEED, cells=(2, 1), air=(1, 0),
+                                water=14, stock=(4, 2), beavers=(20, 0))
+        opening = vars(prior) | {"time": prior.time - 1}
+        ironfire.check_restart(prior, SimpleNamespace(**opening))
+        ironfire.check_restart(prior, prior)
+        for change in (dict(time=prior.time - 2), dict(time=prior.time + 1), dict(date=(11, 19)),
+                       dict(drought=False), dict(seed=1), dict(tick=608), dict(phase=2_000_000),
+                       dict(cells=(1, 2)), dict(air=(0, 1)), dict(water=13), dict(stock=(3, 3)),
+                       dict(beavers=(19, 1))):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                ironfire.check_restart(prior, SimpleNamespace(**(opening | change)))
 
 
 class DawnTraceTest(unittest.TestCase):

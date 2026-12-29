@@ -7,7 +7,7 @@ from breathing import check_worker
 from smoke_dose import audit_doses, checkpoint
 from check import Reading, check_archive, digest, require
 from grove import SITES, cargo, reserve, timing
-from ironfire import audit_day
+from ironfire import audit_day, read_restart
 from settled import audit as audit_plan, audit_residents
 
 
@@ -30,13 +30,9 @@ def prepare(folder, previous):
 def audit(folder, previous):
     check_archive(folder)
     source, actor, prior = parent(previous)
-    require(digest(source) == digest(folder / "copy" / (folder.name + ".timber")), "Changed copy")
-    opening = folder / "opening.timber"
-    before, after = Reading(source, 128), Reading(opening, 128)
-    require(before.time - after.time in (0, 1), "Native day fraction changed unexpectedly")
+    before, after = read_restart(folder, source)
     print("Day updates before and after reload", before.time % 768, after.time % 768)
-    require((before.tick, before.phase, before.cells, before.air, before.water, before.beavers) ==
-            (after.tick, after.phase, after.cells, after.air, after.water, after.beavers), "Changed state on load")
+    opening = after.path
     require(cargo(source) == cargo(opening), "Cargo changed on reload")
     log, frames = audit_day(folder, opening, 216, timing(folder), 607, 607)
     require("GROVE tick=" not in log and "wildfire_natural_ignition_result" not in log, "Repeated ignition")

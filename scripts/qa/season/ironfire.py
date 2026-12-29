@@ -64,6 +64,26 @@ def audit(folder, source):
     return frames
 
 
+def read_restart(folder, source):
+    require(digest(source) == digest(folder / "copy" / (folder.name + ".timber")), "Different restart input")
+    before, after = Reading(source, 128), Reading(folder / "opening.timber", 128)
+    check_restart(before, after)
+    return before, after
+
+
+def check_restart(before, after):
+    # DayNightCycle restores fractional progress as an integer update. Only
+    # the native clock can reopen one update early. Fire keeps its own phase.
+    require((before.day, before.date, before.drought) == (after.day, after.date, after.drought),
+            "Calendar or drought changed on reload")
+    require(before.time - after.time in (0, 1), "Unexpected native day fraction")
+    require((before.tick, before.phase, before.seed) == (after.tick, after.phase, after.seed),
+            "Fire clock or seed changed on reload")
+    require(before.cells == after.cells and before.air == after.air, "Fire field changed on reload")
+    require((before.water, before.stock, before.beavers) == (after.water, after.stock, after.beavers),
+            "Water or population changed on reload")
+
+
 def audit_day(folder, source, day, rate, start, hit):
     log = (folder / "game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_(?!warden_approach_failed cell=)\w+_failed ", log, re.M), "Native failure")

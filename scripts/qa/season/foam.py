@@ -4,9 +4,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from check import Reading, check_archive, digest, require
+from check import Reading, check_archive, require
 from district import world
-from ironfire import audit_day
+from ironfire import audit_day, read_restart
 from warden_sprays import committed_ticks, receipts, trip_ticks, verify_impacts
 
 
@@ -232,12 +232,8 @@ def reload(folder, previous):
     stage = (folder / "foam-reload").read_text()
     require(stage in ("primed", "second"), "Wrong checkpoint")
     source = previous / (stage + ".timber")
-    require(digest(source) == digest(folder / "copy" / (folder.name + ".timber")), "Input changed")
-    opening = folder / "opening.timber"
-    before, after = Reading(source, 128), Reading(opening, 128)
-    require(before.time - after.time in (0, 1) and (before.tick, before.phase, before.cells, before.air,
-            before.water, before.beavers) == (after.tick, after.phase, after.cells, after.air,
-            after.water, after.beavers), "State changed on reload")
+    before, after = read_restart(folder, source)
+    opening = after.path
     primed = stage == "primed"
     saved = checkpoint(source, primed)
     require(saved == checkpoint(opening, primed), "Load changed Warden job, movement or stock")

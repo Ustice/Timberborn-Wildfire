@@ -9,7 +9,7 @@ from pathlib import Path
 from check import Reading, check_archive, digest, require
 from district import world
 from incident import advance_tick, verify_advanced, wind, write_advanced
-from ironfire import LATE, SEED, audit_day
+from ironfire import LATE, SEED, audit_day, read_restart
 from warden_sprays import check_panel_count, trip_ticks, water_targets
 
 
@@ -239,16 +239,12 @@ def parent(previous):
 def reload_trial(folder, previous):
     check_archive(folder)
     source = parent(previous)
-    require(digest(source) == digest(folder / "copy" / (folder.name + ".timber")), "Different input")
     require(timing(folder) == 1 and (folder / "district").read_text() == "return", "Wrong clock or station")
-    opening = folder / "opening.timber"
-    before, after = Reading(source, 128), Reading(opening, 128)
-    # Native DayNightCycle.Load reconstructs an integer from fractional progress.
+    before, after = read_restart(folder, source)
     # This specific mid-day copy reopens at 174/768. Keep that discrepancy visible.
     require(before.time == 216 * 768 + 175 and after.time == 216 * 768 + 174, "Unexpected native day fraction")
     print("Native day update at save / reload", before.time % 768, after.time % 768)
-    require((before.tick, before.phase, before.cells, before.air, before.water, before.beavers) ==
-            (after.tick, after.phase, after.cells, after.air, after.water, after.beavers), "Changed state at reload")
+    opening = after.path
     require(cargo(source) == cargo(opening), "Changed equipment, target, route or reserve")
     log, frames = audit_day(folder, opening, 216, 1, 209, 209)
     require("GROVE tick=" not in log and "wildfire_natural_ignition_result" not in log, "Repeated ignition")
