@@ -30,6 +30,30 @@ public sealed class GrowingTreeFuelTests
     }
 
     [Fact]
+    public void StagingRejectsSameIdReplacementsAndCannotCarryAReadingIntoAnotherWalk()
+    {
+        var tree = Pine(.1f);
+        var replacement = Pine(.2f);
+        var original = Observe(tree, .1f).States[0];
+        var current = Observe(replacement, .2f).States[0];
+        var readings = new Wildfire.Timberborn.Runtime.PlantReadings(3);
+        readings.Set(2, tree, original);
+        Assert.Same(original, readings.Find(2, tree));
+        Assert.Throws<InvalidOperationException>(() => readings.Find(2, replacement));
+
+        readings.Set(2, replacement, current);
+        Assert.Same(current, readings.Find(2, replacement));
+        readings.Set(2, replacement, null);
+        Assert.Null(readings.Find(2, replacement));
+
+        readings.Set(0, tree, original);
+        readings.Set(2, replacement, current);
+        readings.Clear();
+        Assert.Null(readings.Find(0, tree));
+        Assert.Null(readings.Find(2, replacement));
+    }
+
+    [Fact]
     public void ExactGrowthAndDeathCanRepeatOnlyForTheSameStandingTreeAndRoles()
     {
         var readings = new PlantObservationCache();

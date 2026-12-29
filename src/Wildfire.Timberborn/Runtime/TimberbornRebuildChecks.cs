@@ -73,14 +73,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         // A shifted owner can still be registered even when we need a new
         // plant reading. Resolve the old slot once for both decisions.
-        internal bool TryResolveLifecycle(NativeProjection current, int index, out PlantReadToken? pairing)
+        internal bool TryResolveLifecycle(NativeProjection current, int index, out TimberbornRetainedBodyObservation? staged)
         {
-            pairing = null;
+            staged = null;
             if (ResolvedSlot(current, index) is not int slot) return false;
             var match = _rebuildBindings?.RebuiltLifecycle(slot, current.Bodies[index].Facts.Declarations) ?? BindingMatch.None;
             if (match != BindingMatch.None)
             {
-                pairing = Pairing;
+                staged = Plants.Find(slot, current.Bodies[index].Facts.Body)
+                    ?? throw new InvalidOperationException("Missing verified plant reading during rebuild.");
                 CountRebuildPair(match);
             }
             return true;

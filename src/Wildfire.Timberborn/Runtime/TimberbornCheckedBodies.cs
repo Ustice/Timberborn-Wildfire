@@ -12,12 +12,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private readonly TimberbornInitialWorldProjectionProvider _provider;
         private readonly NativeProjection _previous;
         private BodyCheck[] _bodies;
+        internal PlantReadings Plants { get; }
 
         internal CheckedBodies(TimberbornInitialWorldProjectionProvider provider, NativeProjection previous)
         {
             _provider = provider;
             _previous = previous;
             _bodies = previous.Bodies;
+            Plants = previous.BeginPlantRead();
         }
 
         // Even refreshed bodies use the original world's checked declarations.
@@ -77,15 +79,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return true;
         }
 
-        // A rebuild may keep an individual pairing after confirming its
-        // owner, facts and declaration. The token never leaves this walk.
-        internal PlantReadToken Pairing { get; } = new();
-
         internal void ReadPlant(int index, BodyCheck check, BindingMatch match)
         {
-            if (check.Facts.Plant is not { } plant) return;
-            plant.ReadState(check, Declarations.Rows[index], match, Pairing);
-            CountPlantPair();
+            // A serial replacement wins even when it is no longer a plant.
+            var plant = check.Facts.Plant;
+            var state = plant?.ReadState(check, Declarations.Rows[index], match);
+            Plants.Set(index, check.Facts.Body, state);
+            if (state is not null) CountPlantPair();
         }
     }
 }

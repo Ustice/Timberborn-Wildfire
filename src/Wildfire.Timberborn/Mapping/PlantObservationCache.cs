@@ -2,7 +2,7 @@ namespace Wildfire.Timberborn.Mapping;
 
 // One per native plant binding. Only the settled game thread can stage a
 // reading. The caller still needs a successful check of all the other plant
-// facts and a token from the current walk before publishing this observation.
+// facts and a matching reading from this walk before publishing this observation.
 internal struct PlantObservationCache
 {
     private TimberbornInitialMaterialBody? _standingTree;

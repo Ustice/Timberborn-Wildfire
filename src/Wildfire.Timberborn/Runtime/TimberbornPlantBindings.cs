@@ -9,10 +9,6 @@ namespace Wildfire.Timberborn.Runtime;
 
 public sealed partial class TimberbornInitialWorldProjectionProvider
 {
-    // An empty token proves that a plant was read in this walk. It cannot
-    // retain the projection, native objects or other plants after the walk.
-    private sealed class PlantReadToken { }
-
     // A tree, crop or bush with only a harvest stack cannot acquire another component
     // type while every reference in the original component list is unchanged.
     // Keep mutable stock, role bindings, harvest status and yields live.
@@ -42,16 +38,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
 
         private PlantObservationCache _observations;
-        private PlantReadToken? _paired;
-
-        internal TimberbornRetainedBodyObservation PairedState(PlantReadToken token) =>
-            ReferenceEquals(_paired, token) && _observations.Current is { } current ? current :
-                throw new InvalidOperationException("Plant reading is not from the current native walk.");
 
         // A joined plant has already matched its lifecycle owners and yield
         // role. Growth, death and stack emptiness are always live game reads.
         internal TimberbornRetainedBodyObservation ReadState(BodyCheck check,
-            TimberbornBodyInventoryDeclarations declarations, BindingMatch match, PlantReadToken? token = null)
+            TimberbornBodyInventoryDeclarations declarations, BindingMatch match)
         {
             var state = match switch
             {
@@ -60,9 +51,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     State(check, !HasDeathRemoval, Life!.IsDead, Growth?.GrowthProgress),
                 _ => throw new InvalidOperationException("Unexpected plant binding for a lifecycle read.")
             };
-            var observation = _observations.Observe(state, declarations);
-            _paired = token;
-            return observation;
+            return _observations.Observe(state, declarations);
         }
 
         private NativePlantState ReadSerialState(BodyCheck check)
@@ -88,21 +77,15 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         // One clock reading governs both the fuel height and exact lifecycle
         // progress. Only the game thread touches the clock or observation cache.
-        // The token cannot escape until every managed check has joined. On a
-        // miss Record replaces this candidate or the walk loses its token.
-        internal bool TryStageStandingTree(TimberbornInitialMaterialBody body,
-            TimberbornBodyInventoryDeclarations declarations, PlantReadToken token)
+        internal TimberbornRetainedBodyObservation? ReadStandingPlant(TimberbornInitialMaterialBody body,
+            TimberbornBodyInventoryDeclarations declarations)
         {
-            if (!_observations.TryObserveStandingTree(body, declarations, Growth?.GrowthProgress, Life!.IsDead))
-                return false;
-            _paired = token;
-            return true;
-        }
-
-        internal void StageCrop(TimberbornBodyInventoryDeclarations declarations, PlantReadToken token)
-        {
-            _observations.ObserveStandingCrop(declarations, Growth?.GrowthProgress, Life!.IsDead);
-            _paired = token;
+            float? growth = Growth?.GrowthProgress;
+            bool dead = Life!.IsDead;
+            if (body.Shape == TimberbornInitialBodyShape.Crop)
+                _observations.ObserveStandingCrop(declarations, growth, dead);
+            else if (!_observations.TryObserveStandingTree(body, declarations, growth, dead)) return null;
+            return _observations.Current;
         }
 
         // Only for an already admitted harvested tree. The game thread checks

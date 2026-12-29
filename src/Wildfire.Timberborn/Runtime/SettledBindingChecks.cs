@@ -148,8 +148,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 if (HasStagedLifecycle(match))
                 {
                     var declarations = checks.DeclarationsAt(index, check.Facts.Declarations);
-                    if (match == BindingMatch.StandingCrop) plant.StageCrop(declarations, Pairing);
-                    else if (!plant.TryStageStandingTree(check.Facts.Body, declarations, Pairing)) continue;
+                    var state = plant.ReadStandingPlant(check.Facts.Body, declarations);
+                    if (state is null) continue;
+                    Plants.Set(index, check.Facts.Body, state);
                 }
                 else if (!MatchesTreeHeight(check.Entity, check.Facts)) continue;
                 live[index] = match;

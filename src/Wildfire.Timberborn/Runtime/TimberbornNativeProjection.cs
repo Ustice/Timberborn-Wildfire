@@ -98,7 +98,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal TimberbornInitialWorldCapture World => Projection.World;
         internal bool CanFinishPurePlan => Scope is not null && Match != ProjectionMatch.None;
         internal bool Mixed => Match == ProjectionMatch.Mixed;
-        internal PlantReadToken? Pairing => Match == ProjectionMatch.Reused ? Walk?.Pairing : null;
     }
 
     // A read is reusable only after every check succeeds. Historical owners
@@ -176,6 +175,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal NativeCheckBuffer<BodyCheck> CheckBuffer { get; } = new();
         internal NativeRegistryRevision CheckedRegistry { get; set; }
         private (bool[] Managed, BindingMatch[] Live)? _bindingRows;
+        private PlantReadings? _plants;
+
+        internal PlantReadings BeginPlantRead()
+        {
+            if (_plants is null) return _plants = new(Bodies.Length);
+            _plants.Clear();
+            return _plants;
+        }
 
         // The guarded capture takes this projection out of circulation until
         // both readers have joined and the plan is validated. A facts-only

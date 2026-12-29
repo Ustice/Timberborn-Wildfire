@@ -49,6 +49,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return TimberbornOwnedLifecycleObservation.Capture(observed, historicalIds, liveness.ObservePresence);
         }
 
+        var walk = read.Walk ?? throw new InvalidOperationException("Missing guarded native walk.");
         int index = 0;
         var current = new TimberbornOwnedRestoreObservation(read.World, ReadValidated);
         return _livePresence.Capture(current, historicalIds, liveness.ObservePresence);
@@ -58,24 +59,25 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             // Both sets are sorted by the native identity. A changed member
             // list can still contain plants verified against all prior facts.
             int slot = index++;
+            if (!read.Mixed && walk.Plants.Find(slot, body) is { } currentPlant) return currentPlant;
             var check = read.Projection.Bodies[slot];
             if (!ReferenceEquals(check.Facts.Body, body))
                 throw new InvalidOperationException("Native body checks are out of order.");
 
-            var pairing = read.Pairing;
             if (read.Mixed)
             {
                 // A shifted or newly admitted body can match cached facts without
                 // a registry lookup. Resolve it before recording live presence.
-                if (read.Walk?.TryResolveLifecycle(read.Projection, slot, out pairing) != true &&
+                if (!walk.TryResolveLifecycle(read.Projection, slot, out var staged) &&
                     !ReferenceEquals(RequireRetainedEntity(body.EntityId), check.Entity))
                     throw new InvalidOperationException("Body identity differs from the native registry.");
                 if (!check.MatchedAtCapture) return ReadState(check.Entity, body, declarations, check.Reason);
+                if (staged is not null) return staged;
+                if (check.Facts.Plant is { } plant) return plant.ReadState(check, declarations, BindingMatch.None);
             }
+            else if (check.Facts.Plant is not null)
+                throw new InvalidOperationException("Missing plant reading from the current native walk.");
 
-            if (check.Facts.Plant is { } plant)
-                return pairing is not null ? plant.PairedState(pairing)
-                    : plant.ReadState(check, declarations, BindingMatch.None);
             if (check.Facts.Simple is { } simple) return simple.ReadState(check, declarations);
             return ReadState(check.Entity, body, declarations, check.Reason);
         }
