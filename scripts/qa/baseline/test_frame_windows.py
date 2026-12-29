@@ -2,6 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from presentation import CpuFrame
 from frame_windows import (Window, build_comparison, by_speed, complete_pairs, measure, pacing,
                            paired_sweep, read, scheduled_shifts, stalls_by_cost, summary)
 
@@ -71,6 +72,44 @@ class FrameWindowsTests(unittest.TestCase):
         self.assertEqual(stats["nextFrameFirstOver25"], 2)
         self.assertEqual(stats["nextFrameFirstWithSlowTickGap"], 1)
 
+    def test_first_long_frame_by_clock_uses_the_same_complete_window(self):
+        def sample(unity, cpu):
+            return Window(1, True, (33,), unity, cpu_frames=cpu)
+
+        rows = [sample((16, 16, 16, 25), (25, 26, 16, 16)),
+                sample((16, 25), (25, 16)),
+                sample((25, 26), (24.9999, 25)),
+                sample((16, 25), (16, 25)),
+                sample((16,), (25,)), sample((25,), (16,)),
+                sample((16,), (16,)), sample((25, 16), (25,))]
+        self.assertEqual(summary(rows)["firstOver25"],
+                         dict(count=7, neither=1, cpuOnly=1, unityOnly=1, sameFrame=1,
+                              cpuFirst=2, unityFirst=1, medianFramesAfterCpu=2))
+        self.assertNotIn("firstOver25", summary([rows[-1]]))
+
+    def test_delayed_cpu_timings_follow_tick_frame_even_when_tick_follows_update(self):
+        # CPU frame 20 takes 25 ms. Its timing arrives on frame 22.
+        # Unity first reports a long delta for frame 21, on frame 22.
+        with TemporaryDirectory() as root:
+            folder = Path(root)
+            timing = ["frequency 1000"]
+            starts = [68, 84, 100, 125, 141, 157]
+            for i, start in enumerate(starts):
+                timing.append(f"{20+i} {start} {start+5} {25 if start == 100 else 16} 1 2 3")
+            (folder / "presentation").write_text("1")
+            (folder / "presentation.tsv").write_text("\n".join(timing))
+            native = ["frequency\t1000"]
+            for i, stamp in enumerate((100, 125, 141, 157, 173, 189)):
+                tick = (i + 1) // 2
+                native.append(f"{i+20}\t{stamp}\t{tick}\t{tick}\t1\t0")
+            (folder / "native.tsv").write_text("\n".join(native))
+            (folder / "unity.tsv").write_text(self.frames.replace("22 20 16000", "22 20 25000"))
+            windows = read(folder, 3)
+        self.assertEqual(windows[0].cpu_frames, (25, 16))
+        self.assertEqual(windows[0].frames, (16, 25))
+        self.assertEqual(summary(windows)["firstOver25"]["cpuFirst"], 1)
+        self.assertNotIn("firstOver25", summary(measure(self.trace, self.frames, 3)))
+
     def test_rejects_shifted_ticks_invalid_deltas_and_incomplete_recordings(self):
         for bad in ("19 20 16000", "21 22 16000", "21 20 0", "21 18 16000", ""):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
@@ -122,7 +161,7 @@ class FrameWindowsTests(unittest.TestCase):
             tick = i // 6
             callbacks.append(f"{i}\t{i * 16}\t{tick}\t{tick}\t1\t0")
             frames.append(f"{i} {tick * 6 - 1 if tick else 0} 16000")
-        windows = measure("\n".join(callbacks), "\n".join(frames), 3, offsets=[0.5] * 10)
+        windows = measure("\n".join(callbacks), "\n".join(frames), 3, cpu=[CpuFrame(16, 0.5)] * 10)
         self.assertEqual(windows[0].prior_update_ms, 0.5)
         self.assertIsNone(windows[1].prior_update_ms)
         self.assertEqual(windows[1].prior_phase, 0)

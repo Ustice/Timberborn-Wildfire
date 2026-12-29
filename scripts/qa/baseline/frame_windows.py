@@ -9,7 +9,7 @@ from pathlib import Path
 from statistics import median
 
 from frame_clock import FireClock, intervals
-from presentation import update_offsets
+from presentation import aligned_cpu_frames
 from recording import require
 
 
@@ -21,6 +21,7 @@ class Window:
     frames: tuple[float, ...]
     prior_phase: float | None = None
     prior_update_ms: float | None = None
+    cpu_frames: tuple[float, ...] = ()
 
     @property
     def peak(self):
@@ -39,7 +40,7 @@ class Window:
         return not self.tick_slow and self.peak >= 25
 
 
-def measure(trace, unity, end, fire=FireClock(), *, offsets=()):
+def measure(trace, unity, end, fire=FireClock(), *, cpu=()):
     gaps = intervals(trace, end=end, local=True, fire=fire)
     samples = [tuple(map(int, row.split())) for row in unity.splitlines()]
     require(len(samples) == len(gaps) + 1, "Missing or extra Unity frames")
@@ -72,18 +73,19 @@ def measure(trace, unity, end, fire=FireClock(), *, offsets=()):
         before = slice(first - 4, first)
         clear = first - previous_tick_frame > 4
         prior = median(phase[before]) if clear else None
-        update = median(offsets[before]) if clear and first <= len(offsets) else None
-        result.append(Window(gap.last, bool(gap.opportunities), callbacks, frames, prior, update))
+        update = median(f.update_ms for f in cpu[before]) if clear and first <= len(cpu) else None
+        durations = tuple(f.duration_ms for f in cpu[first:stop])
+        result.append(Window(gap.last, bool(gap.opportunities), callbacks, frames, prior, update, durations))
         previous_tick_frame = first
     return result
 
 
 def read(folder, end, fire=FireClock()):
     trace = (folder / "native.tsv").read_text()
-    offsets = ()
+    cpu = ()
     if (folder / "presentation").exists():
-        offsets = update_offsets(trace, (folder / "presentation.tsv").read_text())
-    return measure(trace, (folder / "unity.tsv").read_text(), end, fire, offsets=offsets)
+        cpu = aligned_cpu_frames(trace, (folder / "presentation.tsv").read_text())
+    return measure(trace, (folder / "unity.tsv").read_text(), end, fire, cpu=cpu)
 
 
 def peak_stats(peaks):
@@ -105,10 +107,33 @@ def unity_stats(windows):
                 intervalsOver25=len(slow), excess25Ms=round(sum(ms - 25 for ms in slow), 3))
 
 
+def first_over_25(windows):
+    """Compare the first long interval on each clock within the same native tick."""
+    def first(durations):
+        return next((i for i, ms in enumerate(durations) if ms >= 25), None)
+
+    # A delayed sample may be missing at the end. A partial CPU window
+    # cannot tell us whether only Unity recorded a long interval.
+    pairs = [(first(w.cpu_frames), first(w.frames)) for w in windows if len(w.cpu_frames) == len(w.frames)]
+    if not pairs:
+        return None
+    differences = [unity - cpu for cpu, unity in pairs if cpu is not None and unity is not None]
+    delays = [gap for gap in differences if gap > 0]
+    return dict(count=len(pairs), neither=pairs.count((None, None)),
+                cpuOnly=sum(cpu is not None and unity is None for cpu, unity in pairs),
+                unityOnly=sum(cpu is None and unity is not None for cpu, unity in pairs),
+                sameFrame=differences.count(0), cpuFirst=len(delays),
+                unityFirst=sum(gap < 0 for gap in differences),
+                medianFramesAfterCpu=median(delays) if delays else None)
+
+
 def summary(windows):
     require(windows, "No complete windows")
     callbacks = peak_stats([max(w.callbacks) for w in windows])
-    return dict(count=len(windows), callbacks=callbacks, unity=unity_stats(windows))
+    result = dict(count=len(windows), callbacks=callbacks, unity=unity_stats(windows))
+    if clocks := first_over_25(windows):
+        result["firstOver25"] = clocks
+    return result
 
 
 def pacing(windows):

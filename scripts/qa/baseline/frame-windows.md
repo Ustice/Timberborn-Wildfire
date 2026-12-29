@@ -10,8 +10,8 @@ The recorder writes two files after sampling. The stopwatch in
 `native.tsv` measures time between callbacks. A callback can move later
 in one frame and earlier in the next. In `unity.tsv` each row holds the
 Unity frame number, the frame of the last native tick and
-`Time.unscaledDeltaTime` in microseconds. Frame F+1 reports the time
-since frame F started. Neither clock measures monitor presentation.
+`Time.unscaledDeltaTime` in microseconds. Frame F+1 reports Unity’s
+delta for frame F. Neither clock measures monitor presentation.
 
 For each native tick, take the longest interval from its frame up to
 the start of the next tick's frame. This catches work moved to a later
@@ -99,30 +99,25 @@ improvement. Compare repeats and reverse the order of the runs.
 
 ## When a slow frame follows a tick
 
-The day 452 replay on 0.1.0.261 matched all 289 population readings
-(92 adults and eight children), the native clock and the recorder code
-against recorder-only Timberborn. Both runs used Mac Experimental
-1.1.2.9 at 1920×1080 with VSync. The table groups each speed’s 57
-scheduled windows by the first Unity interval to reach 25 ms.
+In presentation sweeps, each `scheduled` and `between` summary includes
+`firstOver25` when both clocks cover at least one complete window. The CPU
+clock measures consecutive frame starts. The Unity clock uses the game's
+unscaled delta. Both use the frame containing the native tick as frame zero.
+Delayed CPU readings can leave a partial final window. Exclude that window
+from this comparison only.
 
-| Speed | Tick frame | Next frame | Later | None | Control with any slow frame |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 1× | 15 | 12 | 0 | 30 | 0 |
-| 2× | 14 | 35 | 0 | 8 | 0 |
-| 3× | 0 | 48 | 0 | 9 | 0 |
+For each of the `count` complete windows, find the first interval of at least
+25 ms on each clock. The six counts are mutually exclusive.
 
-In all 35 next-frame cases at 2× the callback gap enclosing the tick
-already exceeded 25 ms. The median callback gaps were 30.97 and
-19.35 ms. The median Unity intervals were 16.68 and 33.32 ms.
-The clocks put the long interval on different sides of the same
-boundary. A late Unity interval alone cannot identify which frame
-started the expensive work.
+- `neither`, `cpuOnly` and `unityOnly` cover windows where at most one clock reached 25 ms.
+- `sameFrame`, `cpuFirst` and `unityFirst` compare the frame numbers when both did.
+- `medianFramesAfterCpu` measures the separation in frames for `cpuFirst` alone.
 
-A separate replay with stage timings reused the native layout on
-those same 35 ticks. On 34 of them the long interval now appeared
-on the tick frame. Use the player package for frame pacing and a
-separate diagnostic run to locate costs. The extra instrumentation
-can affect the timing under investigation.
+A long Unity interval can occur many frames after the first long CPU frame.
+The comparison establishes order within a tick window. It cannot tie both
+intervals to one cause or establish display timing. Use the player package
+for pacing and a separate diagnostic run to locate costs. Instrumentation
+can change when a skip appears.
 
 In a separate scheduling experiment, delaying dispatch by two Unity
 frames moved the longest interval by two frames in 58 of 71 slow windows.

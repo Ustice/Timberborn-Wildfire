@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from compare import compare_local
-from presentation import align, brackets, crossings, measurements, present_pairs, summarize_group, update_offsets
+from presentation import align, aligned_cpu_frames, brackets, crossings, measurements, present_pairs, summarize_group
 
 
 class PresentationTests(unittest.TestCase):
@@ -151,7 +151,7 @@ class PresentationTests(unittest.TestCase):
         trace = "\n".join(native)
         timing = "\n".join(rows)
         self.assertEqual(align(trace, timing)[2], 1_000_000_000)
-        self.assertEqual(update_offsets(trace, timing), [0.1] * 5)
+        self.assertEqual([f.update_ms for f in aligned_cpu_frames(trace, timing)], [0.1] * 5)
         self.assertEqual(align(trace, timing.replace("999999999", "1000000000"))[2], 1_000_000_000)
 
         end = start // 100 + 2 * 160_000 + 1200
