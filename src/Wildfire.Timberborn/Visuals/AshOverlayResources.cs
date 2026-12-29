@@ -132,6 +132,7 @@ internal sealed class AshOverlayResources : IDisposable
     {
         var mesh = _mesh;
         mesh.Clear();
+        if (geometry.Vertices.Length == 0) return;
         mesh.indexFormat = geometry.Vertices.Length > ushort.MaxValue
             ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
         mesh.vertices = geometry.Vertices;

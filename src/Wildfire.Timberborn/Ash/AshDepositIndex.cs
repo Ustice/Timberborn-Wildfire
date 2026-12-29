@@ -2,6 +2,9 @@ using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Ash;
 
+// A contiguous envelope in grid layers. Gaps are sampled normally.
+internal readonly record struct AshLayers(int First, int Count);
+
 // All views describe the same committed deposits. A stationary step can reuse
 // them even though each entry's observation tick advances.
 internal sealed class AshDepositIndex
@@ -25,6 +28,15 @@ internal sealed class AshDepositIndex
     internal IReadOnlyList<FireSimAshWashoutInput> WashoutCandidates { get; }
     internal IReadOnlyList<TimberbornTaintedAshSoilPoisoningCandidate> SoilCandidates { get; }
     internal int[] WorkedSoil { get; private set; } = Array.Empty<int>();
+    // ReadDeposits visits increasing cell indices. The two ends therefore
+    // bound every deposit, including contaminated and actively burning ones.
+    internal AshLayers Layers(int area)
+    {
+        if (_ordered.Count == 0) return default;
+        int first = _ordered[0].CellIndex / area;
+        return new(first, _ordered[^1].CellIndex / area - first + 1);
+    }
+
     internal long EarliestDecayDay { get; private set; } = long.MaxValue;
 
     internal TimberbornAshFieldSummary Counts { get; private set; }

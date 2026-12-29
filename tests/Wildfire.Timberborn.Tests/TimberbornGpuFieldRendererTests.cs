@@ -99,6 +99,31 @@ public sealed class TimberbornGpuFieldRendererTests
     }
 
     [Fact]
+    public void TrimmingFalloutPreservesScorchWorkedSoilAndWorldCoordinates()
+    {
+        var all = new TimberbornGpuFieldRendererPresentation(new object(), new object(), 4, 3, 5)
+        {
+            ScorchedSoil = [new(0, 2)],
+            WorkedSoil = [59]
+        };
+        var middle = all with { FalloutLayers = new AshLayers(1, 2) };
+        var empty = all with { FalloutLayers = new AshLayers(0, 0) };
+        Assert.NotEqual(all.Layout, middle.Layout);
+        Assert.NotEqual(middle.Layout, empty.Layout);
+
+        var mesh = AshOverlayGeometry.Build(middle, .125f, false);
+        Assert.Equal([0f, 1f, 2f, 4f], mesh.Layers.Chunk(4).Select(q => q[0].y));
+        Assert.Equal([2f, 0f, 0f, 1f], mesh.Layers.Chunk(4).Select(q => q[0].x));
+        Assert.Equal(1.125f, mesh.Vertices[4].y);
+        Assert.Equal(2.125f, mesh.Vertices[8].y);
+        Assert.Equal(8, AshOverlayGeometry.Build(empty, .125f, false).Vertices.Length);
+        Assert.Equal(28, AshOverlayGeometry.Build(empty, .125f, true).Vertices.Length);
+        Assert.Equal(28, AshOverlayGeometry.Build(all, .125f, false).Vertices.Length);
+        var bare = empty with { ScorchedSoil = [], WorkedSoil = [] };
+        Assert.Empty(AshOverlayGeometry.Build(bare, .125f, false).Triangles);
+    }
+
+    [Fact]
     public void UnityAshOverlayMeshUsesTopFacingTriangleWinding()
     {
         var field = new TimberbornGpuFieldRendererPresentation(new object(), new object(), 32, 12, 3);
@@ -237,6 +262,28 @@ public sealed class TimberbornGpuFieldRendererTests
         Assert.Equal(4, presenter.LastPresentation.GridWidth);
         Assert.Equal(3, presenter.LastPresentation.GridHeight);
         Assert.Equal(2, presenter.LastPresentation.GridDepth);
+    }
+
+    [Fact]
+    public void FalloutRefreshNoticesTheLastDepositEvenWithNoChangeToFarmPlots()
+    {
+        var log = new RecordingFireLogSink();
+        var surface = new TimberbornGpuVisualFieldSurface(log);
+        surface.Bind(new TimberbornGpuVisualFieldSurfaceBinding(
+            new object(), new object(), new object(), 4, 3, 2, 24, 16, TimberbornGpuVisualFieldChannels.All));
+        var presenter = new RecordingGpuFieldRendererPresenter();
+        var renderer = new TimberbornGpuFieldRendererSink(surface, log, TimberbornGpuFieldRendererOptions.Default, presenter);
+        var soil = Array.Empty<int>();
+        renderer.RefreshSoil(0, soil, initial: true);
+        Assert.Null(presenter.LastPresentation.FalloutLayers);
+        renderer.RefreshSoil(1, soil, new AshLayers(1, 1));
+        renderer.RefreshSoil(2, soil, new AshLayers(1, 1));
+        Assert.Equal(2, presenter.RenderPresentationCallCount);
+        renderer.RefreshSoil(3, soil, new AshLayers(0, 0));
+        Assert.Equal(3, presenter.RenderPresentationCallCount);
+        Assert.Empty(AshOverlayGeometry.Build(presenter.LastPresentation, 0, false).Vertices);
+        renderer.RefreshSoil(4, soil, new AshLayers(0, 1));
+        Assert.Equal(4, AshOverlayGeometry.Build(presenter.LastPresentation, 0, false).Vertices.Length);
     }
 
     [Fact]

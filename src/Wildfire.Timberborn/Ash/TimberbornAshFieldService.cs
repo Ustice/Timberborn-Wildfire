@@ -12,6 +12,7 @@ public sealed class TimberbornAshFieldService
     public const string FertileAshGoodId = "FertileAsh";
 
     private readonly AshDepositIndex _deposits = new();
+    internal AshLayers DepositLayers(int area) => _deposits.Layers(area);
     internal int[] WorkedSoil => _deposits.WorkedSoil;
 
     private readonly Dictionary<int, int> _pendingDecayDays = new();

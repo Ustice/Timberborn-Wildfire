@@ -131,9 +131,10 @@ public readonly record struct TimberbornGpuFieldRendererPresentation(
     // Buffer identities rotate every step. Only changes to the grid or the
     // immutable ground snapshots require new vertices and path triangles.
     internal AshOverlayLayout Layout => HasFields
-        ? new(GridWidth, GridHeight, GridDepth, WorkedSoil, ScorchedSoil, PathPatches)
+        ? new(GridWidth, GridHeight, GridDepth, WorkedSoil, ScorchedSoil, PathPatches, FalloutLayers)
         : default;
 
+    internal AshLayers? FalloutLayers { get; init; } = null;
     internal ScorchMark[] ScorchedSoil { get; init; } = Array.Empty<ScorchMark>();
     internal PathPatch[] PathPatches { get; init; } = Array.Empty<PathPatch>();
     internal int[] WorkedSoil { get; init; } = Array.Empty<int>();
@@ -266,10 +267,12 @@ public sealed class TimberbornGpuFieldRendererSink :
 
     internal GroundScorch Scorch { get; } = new();
     private int[] _workedSoil = Array.Empty<int>();
+    private AshLayers? _falloutLayers;
 
-    internal void RefreshSoil(uint tick, int[] cells, bool initial = false)
+    internal void RefreshSoil(uint tick, int[] cells, AshLayers? falloutLayers = null, bool initial = false)
     {
-        if (!initial && !Scorch.Dirty && ReferenceEquals(_workedSoil, cells)) return;
+        if (!initial && !Scorch.Dirty && _falloutLayers == falloutLayers && ReferenceEquals(_workedSoil, cells)) return;
+        _falloutLayers = falloutLayers;
         _workedSoil = cells;
         CompleteVisualEffectDispatch(tick);
     }
@@ -285,6 +288,7 @@ public sealed class TimberbornGpuFieldRendererSink :
             GridDepth: hasRenderBinding ? renderBinding.Depth : 0)
         {
             WorkedSoil = _workedSoil,
+            FalloutLayers = _falloutLayers,
             ScorchedSoil = Scorch.Cells,
             PathPatches = Scorch.PathPatches,
         };
@@ -310,6 +314,7 @@ public sealed class TimberbornGpuFieldRendererSink :
     {
         Scorch.Clear();
         _workedSoil = Array.Empty<int>();
+        _falloutLayers = null;
         _materialFailuresThisDispatch = 0;
         try
         {

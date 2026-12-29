@@ -198,7 +198,7 @@ public sealed partial class TimberbornFireRuntime :
         _gpuIndirectRenderer?.SetVisualIntensityScale(visualIntensity, FadeFireEffects);
         _gpuFieldRenderer.SetView(visualIntensity, _levels.MaxVisibleLevel);
         if (_ownedSession is not null && _gpuFieldRenderer.Scorch.Dirty)
-            _gpuFieldRenderer.RefreshSoil(_fireSystem?.LastTick ?? 0, _ashFieldService.WorkedSoil);
+            RefreshGround(_fireSystem?.LastTick ?? 0);
 
         if (_dispatcher is null || _ownedSession is not null)
         {
@@ -252,8 +252,11 @@ public sealed partial class TimberbornFireRuntime :
     private void SyncAshReadModelFromSimulator(uint tick)
     {
         _ashFieldSynchronizer.Sync(_fireSystem, tick, CurrentDayNumber());
-        _gpuFieldRenderer.RefreshSoil(tick, _ashFieldService.WorkedSoil);
+        RefreshGround(tick);
     }
+
+    private void RefreshGround(uint tick) =>
+        _gpuFieldRenderer.RefreshSoil(tick, _ashFieldService.WorkedSoil, _ashFieldSynchronizer.FalloutLayers);
 
     // Owned and legacy worlds publish through the same gate. All restore work,
     // presentation and callbacks must finish before the coordinator can tick.

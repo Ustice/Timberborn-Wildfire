@@ -8,6 +8,9 @@ public sealed class TimberbornAshFieldSynchronizer
     private readonly ITimberbornFireLogSink _logSink;
     private uint? _lastSyncTick;
 
+    // A restored ledger alone cannot rule out ash elsewhere in the GPU field.
+    internal AshLayers? FalloutLayers { get; private set; }
+
     public TimberbornAshFieldSynchronizer(TimberbornAshFieldService ashFieldService)
         : this(ashFieldService, NullTimberbornFireLogSink.Instance) { }
 
@@ -25,6 +28,7 @@ public sealed class TimberbornAshFieldSynchronizer
             return;
         }
 
+        FalloutLayers = null;
         long started = StepClock.Now;
         FireSimStepCoordinator.StationarySequence? sequence = null;
         var settled = fireSystem?.Simulator is TimberbornComputeFireSimulator compute
@@ -39,6 +43,11 @@ public sealed class TimberbornAshFieldSynchronizer
         long readAt = StepClock.Now;
         if (settled.IsEmpty) _ashFieldService.SyncFromTransportFields(tick, fallback!, dayNumber);
         else _ashFieldService.SyncSettledTransport(tick, settled, dayNumber, sequence);
+        int length = settled.IsEmpty ? fallback!.Count : settled.Length;
+        if (fireSystem?.Simulator is { Width: > 0, Height: > 0, Depth: > 0 } grid &&
+            (long)grid.Width * grid.Height * grid.Depth == length)
+            FalloutLayers = _ashFieldService.DepositLayers(grid.Width * grid.Height);
+
         _lastSyncTick = tick;
         long completed = StepClock.Now;
         _logSink.StepInfo(
@@ -59,5 +68,6 @@ public sealed class TimberbornAshFieldSynchronizer
     public void Clear()
     {
         _lastSyncTick = null;
+        FalloutLayers = null;
     }
 }

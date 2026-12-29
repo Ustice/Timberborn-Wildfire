@@ -5,6 +5,40 @@ namespace Wildfire.Core.Tests;
 public sealed class TimberbornAshFieldSynchronizerTests
 {
     [Fact]
+    public void OnlyCompleteTransportReadingsCanNarrowTheFalloutLayers()
+    {
+        RecordingTransportSimulator simulator = new() { Width = 2, Height = 3, Depth = 5 };
+        TimberbornFireSystem system = new(simulator);
+        TimberbornAshFieldSynchronizer sync = new(new TimberbornAshFieldService());
+        Assert.Null(sync.FalloutLayers);
+
+        uint[] field = new uint[30];
+        field[11] = Ash(1);
+        field[18] = Ash(2, contamination: 6);
+        simulator.TransportFields = field;
+        sync.Sync(system, 1, 1);
+        Assert.Equal(new AshLayers(1, 3), sync.FalloutLayers);
+
+        field[11] = 0;
+        sync.Sync(system, 2, 1);
+        Assert.Equal(new AshLayers(3, 1), sync.FalloutLayers);
+        field[18] = 0;
+        sync.Sync(system, 3, 1);
+        Assert.Equal(new AshLayers(0, 0), sync.FalloutLayers);
+
+        simulator.TransportFields = [];
+        sync.Sync(system, 4, 1);
+        Assert.Null(sync.FalloutLayers);
+        simulator.TransportFields = [Ash(2)];
+        sync.Sync(system, 4, 1);
+        Assert.Null(sync.FalloutLayers);
+        simulator.TransportFields = field;
+        sync.Sync(system, 5, 1);
+        sync.Clear();
+        Assert.Null(sync.FalloutLayers);
+    }
+
+    [Fact]
     public void NewFertilePilesCanAgeBeforeOlderTaintedAshAndLogOncePerBatch()
     {
         TimberbornAshFieldService ash = new();
@@ -201,9 +235,9 @@ public sealed class TimberbornAshFieldSynchronizerTests
 
     private class SimulatorWithoutObservations : IGpuFireSimulator
     {
-        public int Width => 1;
-        public int Height => 1;
-        public int Depth => 1;
+        public int Width { get; init; } = 1;
+        public int Height { get; init; } = 1;
+        public int Depth { get; init; } = 1;
         public void RegisterChange(FireSimChange change) => throw new NotSupportedException();
         public GpuFireStepResult Tick() => throw new NotSupportedException();
         public IDisposable Subscribe(IFireSimListener listener) => throw new NotSupportedException();

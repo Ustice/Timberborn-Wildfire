@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Wildfire.Timberborn.Visuals;
 
 internal readonly record struct AshOverlayLayout(
-    int Width, int Height, int Depth, int[] WorkedSoil, ScorchMark[] Scorch, PathPatch[] Paths);
+    int Width, int Height, int Depth, int[] WorkedSoil, ScorchMark[] Scorch, PathPatch[] Paths, AshLayers? FalloutLayers);
 
 // Draw ground damage, loose ash and worked soil before native dirt paths.
 // One optional submesh draws only the parts charred over existing paths.
@@ -24,7 +24,8 @@ internal readonly record struct AshOverlayGeometry(
         var roots = field.ScorchedSoil;
         var soil = field.WorkedSoil;
         int area = checked(field.GridWidth * field.GridHeight);
-        int quads = checked(roots.Length + field.GridDepth + soil.Length + field.PathPatches.Length);
+        var fallout = !debug && field.FalloutLayers is { } observed ? observed : new AshLayers(0, field.GridDepth);
+        int quads = checked(roots.Length + fallout.Count + soil.Length + field.PathPatches.Length);
         int count = checked(quads * 4);
         var result = new AshOverlayGeometry(new Vector3[count], new Color[count], new Vector2[count],
             new Vector2[count], new int[checked(quads * 6)]);
@@ -33,7 +34,7 @@ internal readonly record struct AshOverlayGeometry(
         foreach (var mark in roots) Tile(mark.Index, Layer.Scorch, mark.Level);
         foreach (var patch in field.PathPatches)
             if (!patch.AbovePath) Patch(patch);
-        for (int layer = 0; layer < field.GridDepth; layer++)
+        for (int layer = fallout.First; layer < fallout.First + fallout.Count; layer++)
             Add(0, 0, layer, Layer.Fallout);
         foreach (int cell in soil) Tile(cell, Layer.Fertilizer);
         int split = next * 6;
