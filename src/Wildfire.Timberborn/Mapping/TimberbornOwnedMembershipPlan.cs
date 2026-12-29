@@ -34,7 +34,7 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
         var (owners, witnesses, newDamage) = CompileArrivals(world, added, roles);
         var history = new TimberbornOwnedConsequenceSnapshot(previous, owners, witnesses,
             changes.Retirements.Select(r => r.OwnerIndex).ToArray());
-        var damage = UpdateDamage(previousDamage, newDamage, changes);
+        var damage = TimberbornDamageReadings.ApplyMembership(previousDamage, newDamage, changes);
         return new(history, damage, eligible);
     }
 
@@ -60,53 +60,5 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
 
         OwnedNativeDefinitionWitness Witness(TimberbornInitialMaterialBody body) =>
             OwnedNativeDefinitionWitness.Capture(body, inventories.Get(body.EntityId));
-    }
-
-    private static TimberbornConsequencePersistenceSnapshot UpdateDamage(
-        TimberbornConsequencePersistenceSnapshot previousDamage, TimberbornBurnDamageService newDamage,
-        TimberbornOwnedLifecycleObservation.MembershipChanges changes)
-    {
-        var prior = previousDamage.BurnDamageStates;
-        var fresh = TimberbornWildfirePersistenceCodec.CaptureConsequences(newDamage).BurnDamageStates;
-        if (fresh.Count != changes.Arrivals.Count)
-            throw new ArgumentException("Each new native owner requires a damage record.");
-        var rows = new List<TimberbornBurnDamagePersistenceEntry>(prior.Count + fresh.Count);
-        // Native registrations normally follow owner order. Check every row
-        // being removed before using its position. All others keep their keys.
-        var removed = changes.Retirements;
-        if (removed.All(r => r.DamageIndex < prior.Count && prior[r.DamageIndex].TargetKey == r.TargetKey))
-        {
-            int old = 0, added = 0;
-            foreach (var retirement in removed)
-            {
-                CopyUntil(retirement.DamageIndex);
-                old++;
-            }
-            CopyUntil(prior.Count);
-            while (added < fresh.Count) rows.Add(fresh[added++]);
-
-            // Arrival positions belong to the current observation, after
-            // retirements. Interleave new records at their final positions.
-            void CopyUntil(int end)
-            {
-                while (old < end)
-                {
-                    if (added < fresh.Count && rows.Count == changes.Arrivals[added])
-                        rows.Add(fresh[added++]);
-                    else rows.Add(prior[old++]);
-                }
-            }
-        }
-        else
-        {
-            // Independent snapshots can supply damage in any order.
-            var retired = new HashSet<string>(removed.Select(r => r.TargetKey), StringComparer.Ordinal);
-            foreach (var entry in prior)
-                if (!retired.Contains(entry.TargetKey)) rows.Add(entry);
-            if (rows.Count != prior.Count - retired.Count)
-                throw new ArgumentException("Each retiring native owner requires its damage record.");
-            rows.AddRange(fresh);
-        }
-        return new(rows.AsReadOnly());
     }
 }

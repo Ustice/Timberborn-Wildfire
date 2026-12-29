@@ -41,13 +41,13 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var previous = Consumer.CopyHistoryForLifecycleDuringCapture();
         MarkStage("history");
         trace?.EndHistory();
-        var previousDamage = _damageReadings.Capture(Damage);
+        var association = _nativeLayout?.World.Association;
+        var previousDamage = _damageReadings.Capture(Damage, association?.IndexedDamage);
         var bindings = Registry.CaptureBindings();
         MarkStage("bindings");
         trace?.EndBindings();
         // Borrow only the static index validated for this exact history and registry.
         // Damage, known slots and native presence must still agree on every step.
-        var association = _nativeLayout?.World.Association;
         bool reusedHistory = association is not null && association.Matches(previous, bindings);
         if (association is null || !reusedHistory) association = new(previous, bindings);
         association.Validate(simulation, previousDamage);

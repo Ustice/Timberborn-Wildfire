@@ -14,39 +14,98 @@ internal sealed class TimberbornDamageReadings
     internal static bool IsCaptured(TimberbornConsequencePersistenceSnapshot snapshot) =>
         snapshot.BurnDamageStates is CapturedRows;
 
-    private TimberbornBurnDamagePersistenceEntry[] _rows = Array.Empty<TimberbornBurnDamagePersistenceEntry>();
     private TimberbornConsequencePersistenceSnapshot? _snapshot;
     private TimberbornBurnDamageService.DamageRevision? _revision;
 
-    internal TimberbornConsequencePersistenceSnapshot Capture(TimberbornBurnDamageService damage)
+    internal TimberbornConsequencePersistenceSnapshot Capture(TimberbornBurnDamageService damage,
+        TimberbornConsequencePersistenceSnapshot? staged = null)
     {
         var revision = damage.CurrentDamageRevision;
         if (_snapshot is not null && ReferenceEquals(_revision, revision)) return _snapshot;
 
+        // Membership has already shifted surviving owners into their new positions.
+        // A hit can follow staging in the very same step. Check every value before
+        // reusing the snapshot or any row in it.
+        var candidate = staged is not null && IsCaptured(staged) ? staged : _snapshot;
+        var rows = candidate?.BurnDamageStates is CapturedRows published ? published.Rows : default;
         var states = damage.States;
-        var next = _rows.Length == states.Count ? _rows : new TimberbornBurnDamagePersistenceEntry[states.Count];
+        var next = candidate is null || rows.Length != states.Count
+            ? new TimberbornBurnDamagePersistenceEntry[states.Count] : null;
         int index = 0;
         foreach (var state in states.Values)
         {
-            var old = index < _rows.Length ? _rows[index] : null;
+            var old = index < rows.Length ? rows[index] : null;
             if (old is not null && old.TargetKey == state.TargetKey.StableId &&
                 old.DamageTaken == state.DamageTaken && old.LastDamagedTick == state.LastDamagedTick)
             {
-                if (!ReferenceEquals(next, _rows)) next[index] = old;
+                if (next is not null) next[index] = old;
             }
             else
             {
-                if (ReferenceEquals(next, _rows)) next = (TimberbornBurnDamagePersistenceEntry[])_rows.Clone();
+                next ??= rows.ToArray();
                 next[index] = new(state.TargetKey.StableId, state.DamageTaken, state.LastDamagedTick);
             }
             index++;
         }
-        if (_snapshot is null || !ReferenceEquals(next, _rows))
-        {
-            _snapshot = new(new CapturedRows(next));
-            _rows = next;
-        }
+        _snapshot = next is null ? candidate! : new(new CapturedRows(next));
         _revision = revision;
         return _snapshot;
+    }
+
+    internal static TimberbornConsequencePersistenceSnapshot ApplyMembership(
+        TimberbornConsequencePersistenceSnapshot previousDamage, TimberbornBurnDamageService newDamage,
+        TimberbornOwnedLifecycleObservation.MembershipChanges changes)
+    {
+        var prior = previousDamage.BurnDamageStates;
+        var fresh = TimberbornWildfirePersistenceCodec.CaptureConsequences(newDamage).BurnDamageStates;
+        if (fresh.Count != changes.Arrivals.Count)
+            throw new ArgumentException("Each new native owner requires a damage record.");
+
+        // Retirements name prior positions. Independent saves can supply a
+        // different order, so require an exact key at every position we skip.
+        var removed = changes.Retirements;
+        if (removed.Any(r => r.DamageIndex >= prior.Count || prior[r.DamageIndex].TargetKey != r.TargetKey))
+        {
+            var retired = new HashSet<string>(removed.Select(r => r.TargetKey), StringComparer.Ordinal);
+            var kept = prior.Where(entry => !retired.Contains(entry.TargetKey)).ToList();
+            if (kept.Count != prior.Count - retired.Count)
+                throw new ArgumentException("Each retiring native owner requires its damage record.");
+            kept.AddRange(fresh);
+            return new(kept.AsReadOnly());
+        }
+
+        var arrivals = changes.Arrivals;
+        var rows = new TimberbornBurnDamagePersistenceEntry[prior.Count - removed.Count + fresh.Count];
+        int old = 0, written = 0, added = 0;
+        foreach (var retirement in removed)
+        {
+            CopyUntil(retirement.DamageIndex);
+            old++;
+        }
+        CopyUntil(prior.Count);
+        if (added != fresh.Count) throw new ArgumentException("Missing damage rows before a new native owner.");
+        return new(new CapturedRows(rows));
+
+        // Arrival positions refer to the finished table. Copy each unchanged
+        // run once, stopping at either the next arrival or the next retirement.
+        void CopyUntil(int end)
+        {
+            while (added < fresh.Count && arrivals[added] - written <= end - old)
+            {
+                Copy(arrivals[added] - written);
+                rows[written++] = fresh[added++];
+            }
+            Copy(end - old);
+        }
+
+        void Copy(int count)
+        {
+            if (prior is CapturedRows captured)
+                captured.Rows.Slice(old, count).CopyTo(rows.AsSpan(written));
+            else
+                for (int i = 0; i < count; i++) rows[written + i] = prior[old + i];
+            old += count;
+            written += count;
+        }
     }
 }

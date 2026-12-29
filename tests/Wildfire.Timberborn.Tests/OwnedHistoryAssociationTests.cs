@@ -7,6 +7,78 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Fact]
+    public void DamageRunsMatchFreshRegistrationsAcrossAdjacentArrivalsAndRetirements()
+    {
+        // The three positions can each stay empty, arrive, retire or survive.
+        TimberbornInitialMaterialBody[] trees = [Tree(A, 3), Tree(B, 4), Tree(C, 5)];
+        TimberbornInitialMaterialBody[] Select(int mask) =>
+            trees.Where((_, i) => (mask & (1 << i)) != 0).ToArray();
+
+        for (int prior = 0; prior < 8; prior++)
+        {
+            using var f = new Fixture(Select(prior));
+            var history = f.Save().OwnedMaterial!.History!;
+            var before = new TimberbornDamageReadings().Capture(f.Session.Damage);
+            var ids = history.Owners.Select(owner => owner.EntityId).ToArray();
+            for (int next = 0; next < 8; next++)
+            {
+                var current = Select(next);
+                f.Native.Live.Clear();
+                f.Native.Live.UnionWith(current.Select(body => body.EntityId));
+                f.Current = ObserveBodies(current);
+                var plan = TimberbornOwnedMembershipPlan.Build(history, before, f.CaptureLifecycle(Grid, ids));
+                using var expected = new Fixture(current);
+                Assert.Equal(expected.Save().Consequences.BurnDamageStates, plan.Consequences.BurnDamageStates);
+                var survivors = before.BurnDamageStates.Intersect(plan.Consequences.BurnDamageStates);
+                foreach (var row in survivors)
+                    Assert.Same(row, plan.Consequences.BurnDamageStates.Single(entry => entry.TargetKey == row.TargetKey));
+            }
+        }
+    }
+
+    [Fact]
+    public void ShiftedOwnersShareOnlyTheRowsThatStillMatchAfterTheStep()
+    {
+        using var f = new Fixture([Tree(B, 4)]);
+        var reader = new TimberbornDamageReadings();
+        var before = reader.Capture(f.Session.Damage);
+        var history = f.Save().OwnedMaterial!.History!;
+        f.Native.Live.Add(A);
+        f.Current = ObserveBodies([Tree(A, 3), Tree(B, 4)]);
+        var plan = TimberbornOwnedMembershipPlan.Build(history, before, f.CaptureLifecycle(Grid, [B]));
+        var staged = plan.Consequences;
+        Assert.Same(Assert.Single(before.BurnDamageStates), staged.BurnDamageStates[1]);
+        Assert.Same(staged.BurnDamageStates, ((System.Collections.ICollection)staged.BurnDamageStates).SyncRoot);
+
+        f.LifecycleStep();
+        var service = f.Session.Damage;
+        Assert.Same(staged, reader.Capture(service, staged));
+        var states = service.CaptureState().ToArray();
+        states[1] = states[1] with { DamageTaken = 1, LastDamagedTick = 1 };
+        service.RestoreState(states);
+        var hit = reader.Capture(service, staged);
+        Assert.Equal(TimberbornWildfirePersistenceCodec.CaptureConsequences(service).BurnDamageStates, hit.BurnDamageStates);
+        Assert.Same(staged.BurnDamageStates[0], hit.BurnDamageStates[0]);
+        Assert.Equal(0, staged.BurnDamageStates[1].DamageTaken);
+        Assert.Equal(1, hit.BurnDamageStates[1].DamageTaken);
+        Assert.Same(hit, reader.Capture(service, staged));
+
+        f.AssertCompleteRestore(f.Save());
+    }
+
+    [Fact]
+    public void FirstReadOwnsItsRowsEvenWhenAnIndependentLedgerMatches()
+    {
+        using var f = new Fixture();
+        var service = f.Session.Damage;
+        var expected = TimberbornWildfirePersistenceCodec.CaptureConsequences(service);
+        var independent = expected.BurnDamageStates.ToArray();
+        var captured = new TimberbornDamageReadings().Capture(service, new(independent));
+        independent[1] = independent[0];
+        Assert.Equal(expected.BurnDamageStates, captured.BurnDamageStates);
+    }
+
+    [Fact]
     public void CapturedDamageAndHistoryKeepTheirBackingArraysPrivateAcrossMembershipChanges()
     {
         using var f = new Fixture();

@@ -17,9 +17,9 @@ internal sealed class OwnedHistoryAssociation
     private readonly List<Guid>? _harvestedTrees;
     private readonly int _retainedCount;
     private readonly int[] _damage;
-    private TimberbornConsequencePersistenceSnapshot? _indexedDamage;
     private uint _validatedTick;
     internal IReadOnlyList<Guid> Ids { get; }
+    internal TimberbornConsequencePersistenceSnapshot? IndexedDamage { get; private set; }
 
     internal static bool IsPublishedOrder(IReadOnlyList<Guid> ids) => ids is OrderedIds;
 
@@ -170,12 +170,12 @@ internal sealed class OwnedHistoryAssociation
         // The live reader checks every value, including last-hit ticks. An
         // unchanged table stays valid as time advances. Independent inputs
         // can change in place and a failed rebuild may overwrite part of it.
-        if (_indexedDamage is not null && ReferenceEquals(damage, _indexedDamage) && simulation.Tick >= _validatedTick) return;
-        _indexedDamage = null;
+        if (IndexedDamage is not null && ReferenceEquals(damage, IndexedDamage) && simulation.Tick >= _validatedTick) return;
+        IndexedDamage = null;
         IndexDamage(simulation.Tick, damage.BurnDamageStates);
         if (TimberbornDamageReadings.IsCaptured(damage))
         {
-            _indexedDamage = damage;
+            IndexedDamage = damage;
             _validatedTick = simulation.Tick;
         }
     }
