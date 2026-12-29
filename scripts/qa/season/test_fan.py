@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from zipfile import ZipFile
 
-from fan import compare, compare_direction, passages, plume, warehouse_fire, records, score, windows
+from fan import compare, compare_direction, compare_warehouse, passages, plume, warehouse_fire, records, score, windows
 from fan_circuit import check_strokes, check_wire, circuit
 
 
@@ -42,6 +42,19 @@ class FanTest(TestCase):
 
     def samples(self, power=1000):
         return list(records(self.log(power)))
+
+    def test_warehouse_requires_smoke_reduction_only_at_the_original_full_power_crossing(self):
+        burn = [dict(burning=3, fuel=2, water=0, heat=15, gas=5)]
+        pair = {"run-fire": dict(near=25), "stop-fire": dict(near=30)}
+        compare_warehouse(pair, burn, burn)
+        with self.assertRaisesRegex(ValueError, "burn histories"):
+            compare_warehouse(pair, burn, [dict(burn[0], gas=4)])
+        for near in (30, 31):
+            pair["run-fire"]["near"] = near
+            with self.assertRaisesRegex(ValueError, "inlet smoke"):
+                compare_warehouse(pair, burn, burn)
+        compare_warehouse({"run-near": dict(near=28), "stop-near": dict(near=28)}, burn, burn)
+        compare_warehouse({"auto-fire": dict(near=46), "fixed-fire": dict(near=46)}, burn, burn)
 
     def test_fire_needs_actual_burning_fuel_and_no_injected_smoke(self):
         fire = [dict(fire=i, fuel=4, burning=0, hot=0, smoky=0, gas=0, heat=0, water=3) for i in range(31)]

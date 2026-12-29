@@ -57,7 +57,7 @@ def shared_drive(entities, *, paused=False):
     return Drive(fan_credit(fan, False), frozenset(assigned), wheel, fan["Id"], machine["Id"])
 
 
-def street_drive(entities, *, stopped=False, near=False, wired=False):
+def street_drive(entities, *, stopped=False, parked_credit=None, wired=False):
     require_paths(entities.values(), [(69, 58, 16), (70, 58, 16), (71, 58, 16), (72, 58, 16),
                                       (70, 59, 16), (70, 60, 16)])
     if wired:
@@ -69,12 +69,12 @@ def street_drive(entities, *, stopped=False, near=False, wired=False):
                      if e["Components"].get("Worker", {}).get("Workplace") == wheel)
     require(crew, "Wheel is unstaffed")
     fans = [e for e in entities.values() if e["Template"] == "Wildfire.SmokeFan.IronTeeth"]
-    if near:
+    if parked_credit is not None:
         # The near treatment adds a fan. Track the parked original across the fork.
         fan, original = sorted(fans, key=lambda f: f["Components"]["BlockObject"]["Coordinates"]["X"])
         for unit, x in [(fan, 69), (original, 70)]:
             require(unit["Components"]["BlockObject"]["Coordinates"] == dict(X=x, Y=56, Z=16), "Fan moved")
-        require(original["Components"].get("PausableBuilding", {}).get("Paused") is True, "Original fan should be paused")
+        require(fan_credit(original, stopped=True) == parked_credit, "Parked fan changed credit")
     else:
         fan, = fans
         original = fan

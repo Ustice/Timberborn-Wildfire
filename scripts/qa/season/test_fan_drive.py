@@ -5,7 +5,7 @@ from unittest import TestCase
 from zipfile import ZipFile
 
 from fan import audit
-from fan_drive import shared_drive
+from fan_drive import shared_drive, street_drive
 from rebuild import world
 
 
@@ -47,6 +47,23 @@ class FanDriveTest(TestCase):
         self.shared = "FAN shared supply=300 demand=550 fan=50 load=500 power=545"
         self.resumed = f"FAN start credit=90 rotor=(0,0,0)\n{self.held}\n{self.shared} before=90 after=180\n"
         self.log.write_text(self.resumed)
+
+    def test_adjacent_fan_has_its_own_credit_even_when_original_holds_a_partial_stroke(self):
+        save(self.after, 125, False)
+        _, entities = world(self.after)
+        for x, y in [(69, 58), (70, 58), (71, 58), (72, 58), (70, 59), (70, 60)]:
+            block = dict(Coordinates=dict(X=x, Y=y, Z=16))
+            entities[x, y] = dict(Template="Path", Components=dict(BlockObject=block))
+        start = street_drive(entities)
+        parked = entities[start.original_fan]["Components"]
+        parked["PausableBuilding"] = dict(Paused=True)
+        parked["BlockObject"] = dict(Coordinates=dict(X=70, Y=56, Z=16))
+        fresh = {"Wildfire.SmokeFan": dict(Fraction=0), "BlockObject": dict(Coordinates=dict(X=69, Y=56, Z=16))}
+        entities["new"] = dict(Id="new", Template="Wildfire.SmokeFan.IronTeeth", Components=fresh)
+        self.assertEqual(street_drive(entities, parked_credit=start.credit).credit, 0)
+        parked["Wildfire.SmokeFan"]["Fraction"] = 0
+        with self.assertRaisesRegex(ValueError, "Parked fan"):
+            street_drive(entities, parked_credit=start.credit)
 
     def test_pause_and_resume_keep_the_fraction_even_when_supply_changes(self):
         self.mode.write_text("share")

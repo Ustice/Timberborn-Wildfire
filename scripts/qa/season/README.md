@@ -2321,13 +2321,17 @@ replace the kohlrabi at (68,58,16) with an empty Small Warehouse. Start
 one dry fire at maximum heat and flame, leaving the building's fuel and
 flammability intact. Compare with the same command below. Check the
 source's fuel, flame and emitted smoke history, alongside heat and smoke
-on the route.
+on the route. At this day 216 crossing the powered fan must reduce total
+head-height smoke in the first two cells of its stream across 31 readings.
+That reduction alone says nothing about how many builders breathe smoke.
 
 Use `run-near` and `stop-near` on that same builders checkpoint to test
 one tile closer to the warehouse. Both trials pause the original fan
 and add another beside it on the same shaft. The new fan blows across
 the street to the discharge, where the tank cuts its reach to three
-tiles. Compare this pair separately. The bend readings still measure
+tiles. The parked fan keeps its partial stroke and the new fan starts at
+zero. Compare this pair separately. The shorter stream can miss the plume.
+The bend readings still measure
 the builders’ route, even though the outlet has moved one tile west.
 
 Inspect `wheel.png` for the selected fan's flow arrow at the end of the
@@ -2338,7 +2342,8 @@ can establish visibility and direction.
 
 Use `python3 -B scripts/qa/season/fan.py compare <run-dir> <stop-dir>` for
 each pair. The audit checks the same starting save, packaged files, outlet
-length at each step and six equal doses of five smoke bands at (68,58,17).
+length at each step and wind. For the narrow injected plume it also checks
+six equal doses of five smoke bands at (68,58,17).
 This source is two tiles west of the crossing. The day 216 gust moves smoke
 east before the fan can sample it. Both runs must record smoke in the
 first two cells of the air stream after transport. The stopped

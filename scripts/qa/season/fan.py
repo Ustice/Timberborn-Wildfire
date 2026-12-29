@@ -147,12 +147,13 @@ def audit_street(trial, source, mode, log):
     require(wired or fire or mode in ("run", "stop", "run-clean", "stop-clean", "run-wide", "stop-wide"), "Unknown fan treatment")
     _, opening = world(source)
     start = street_drive(opening, wired=wired)
-    initial = start.credit
+    parked_credit = start.credit if fire_lane == 69 else None
+    initial = 0 if parked_credit is not None else start.credit
     require(f"FAN start credit={initial} " in log, "Fraction not restored")
     powered = wired or mode.startswith("run")
     singletons, end = read_save(trial / "after.timber")
     require("WildfireRuntime" in singletons, "Missing Wildfire runtime after the crossing")
-    finish = street_drive(end, stopped=not powered, near=fire_lane == 69, wired=wired)
+    finish = street_drive(end, stopped=not powered, parked_credit=parked_credit, wired=wired)
     require(start.crew == finish.crew, "Wheel crew changed")
     require(start.equipment == finish.equipment, "Street equipment changed")
     final = finish.credit
@@ -206,6 +207,16 @@ def passages(lines, ticks):
     return street_passages(lines, ticks, FAN_ROAD, FAN_OUTLET)
 
 
+def compare_warehouse(results, first, second):
+    fields = ("burning", "fuel", "water", "heat", "gas")
+    require(all(a[key] == b[key] for a, b in zip(first, second, strict=True) for key in fields),
+            "Different source burn histories")
+    # Only the original full-power lane reliably intercepts this day 216 plume.
+    if "run-fire" in results:
+        require(results["run-fire"]["near"] < results["stop-fire"]["near"],
+                "Powered fan did not reduce inlet smoke at the warehouse crossing")
+
+
 def compare(first, second):
     package = json.loads((first / "player-package.json").read_text())
     require(package and package == json.loads((second / "player-package.json").read_text()),
@@ -240,9 +251,7 @@ def compare(first, second):
     if {"stop-fire", "stop-near", "auto-fire"} & results.keys():
         require(control["blocked"] + control["outlet"] > 0, "No hazard on either branch")
         histories = [list(records((p/"game.log").read_text(), "fire")) for p in (first, second)]
-        fields = ("burning", "fuel", "water", "heat", "gas")
-        require(all(a[key] == b[key] for a, b in zip(*histories) for key in fields),
-                "Different source burn histories")
+        compare_warehouse(results, *histories)
     else:
         require(control["blocked"] > 0, "No baseline crossing hazard")
     for trial in (first, second):
