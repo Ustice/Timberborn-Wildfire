@@ -8,34 +8,34 @@ Wildfire (macOS Experimental)
 
 ## Short description
 
-A pine catches fire above your lumber district. Can a bucket brigade get there in time? Or did you already wire a floodgate to open at the first flame?
+Fire is spreading toward a warehouse full of paper. Can your beavers beat the flames, or did you wire the floodgate to open for them?
 
 ## Workshop description
 
 ```text
-A pine catches fire above your lumber district. The river is full. The bridge is downwind. Can the bucket brigade get across before the smoke does?
+A spark lands in a warehouse full of paper. Across the road, a Heat Sensor lights up. The floodgate drops. Did you give the water a clear path to the fire?
 
 [b]macOS • Timberborn 1.1.2.9 • Experimental Mode only[/b]
 Check the branch in Steam before subscribing. The stable branch can crash on startup even if its version number matches. This item contains the Mac build. Windows testing is separate.
 
-[b]Before the first spark[/b]
-Press H and open Fire risk. Look for dry, dead plants and busy Grills, Bakeries or Smelters. Check which posts are on watch and where volunteers can fill a bucket. A short path to clean water can buy you a second trip.
+[b]Read the wind[/b]
+Press H to open Heat, Smoke and Fire risk. Find dry plants and workshops that can throw sparks. A working Smelter can fill an elevated walkway with smoke even on a day without a fire. Check the route home before sending help.
 
 [b]Two ways to fight a fire[/b]
 [list]
-[*][b]Folktails[/b] — Staff a Fire Bell and choose which workplaces can spare volunteers. Aim a Misting Tower across a busy path to cool it and settle smoke as ash. Set a reserve to protect your drinking water.
-[*][b]Iron Teeth[/b] — Stock a Warden Station with water. Pack foam to spray it first and save the water for a second shot. Power a Smoke Fan to clear the road. Check the outlet so you don’t blow smoke across the way home.
+[*][b]Folktails[/b] — Staff a Fire Bell and choose which workplaces can spare volunteers. Aim a Misting Tower across a busy street to cool it and settle smoke as ash.
+[*][b]Iron Teeth[/b] — Supply a Warden Station with water and foam for two shots per trip. Power a Smoke Fan to push smoke along a street or lift it through an opening above.
 [/list]
 
-[b]Would you open the floodgate?[/b]
-Connect a Heat Sensor to a floodgate above the grove. Choose Exposed heat for an early warning, or set Flame intensity to ≥ 1 to release water when something is actually burning. An Air Quality Sensor can switch on a fan when it detects smoke or airborne contamination.
+[b]Build your own defenses[/b]
+Wire a Heat Sensor to a floodgate. Choose Exposed heat for an early warning or Flame intensity to wait for fire. Link an Air Quality Sensor to a fan and decide whether smoke density or contamination should switch it on.
 
 [b]After the fire[/b]
-Salvage wood, recover surviving goods and check what it will cost to rebuild. Send a Gatherer Flag crew after the pale ash. Mark a field or grove with Fertilize with ash and your farmers and foresters will tend it between harvests.
+Salvage wood and set surviving goods aside while you rebuild. Send gatherers after pale ash. Mark a field or grove with Fertilize with ash and farmers and foresters will tend it between harvests.
 
-Violet ash can pollute soil and water. Collect it before the next flood. Iron Teeth can turn it into foam at the Grease Factory. Folktails can combine it with sunflower oil at the Herbalist to make soap for the Shower.
+Violet ash can pollute soil and water. Collect it before a flood. Iron Teeth can make firefighting foam at the Grease Factory. Folktails can use sunflower oil and contaminated ash to make soap at the Herbalist. Both recipes leave badwater to deal with.
 
-Want to clear dead trees on your own terms? Choose Plan a burn. Check the wind, leave a gap and get your crew ready. The fire can escape.
+Want to clear a patch of thorns? Choose Plan a burn. Check the wind, leave a gap and get your crew ready. A controlled burn can escape.
 
 [b]Playing the test build[/b]
 Move any manual copy of Wildfire out of Mods before enabling the Workshop copy. Start a new settlement or play on a copy of an Experimental save. Keep the original. Fires can destroy buildings and goods, and saves may need the same Wildfire build to reopen.
@@ -43,18 +43,18 @@ Move any manual copy of Wildfire out of Mods before enabling the Workshop copy. 
 Both factions have been played on macOS. English text. No other mods required. Large settlements can hitch. If something goes wrong, tell me your faction, game and mod versions, and what happened just before it. Keep saves and logs out of public comments.
 
 [b]How I made Wildfire[/b]
-I developed Wildfire with OpenAI’s Codex. We worked together on the design, and Codex wrote code, ran tests, tracked down bugs and helped write this page. The cover is an AI-generated illustration. The gallery shows actual gameplay in staged settlements.
+I developed Wildfire with OpenAI’s Codex. We worked together on the design, and Codex wrote code, ran tests, tracked down bugs and helped write this page. Codex also helped make the animated trailer. The cover is an AI-generated illustration. The gallery and gameplay clips show staged settlements in Timberborn.
 ```
 
 ## Change note
 
-Mac playtest 0.1.0.283 adds Flame intensity to the Heat Sensor. Switch between heat and flames without losing either threshold. A stocked Misting Tower now tells you when it is waiting for its operator. Tapper’s Shacks leave new ash pickups to Gatherer Flags and keep any ash already in storage.
+Mac Experimental playtest 0.1.0.313. Working chimneys can send smoke over nearby paths. Smoke Fans can blow upward. Fire Bells show tank pickups, and the burn review checks whether a crew can reach the water. We’re still investigating periodic stutter.
 
 ## Listing notes
 
 - The [Timberborn Workshop](https://steamcommunity.com/workshop/browse/?appid=1062090) offers **Mod**, **New content**, **Buildings** and **Goods**. Use those four tags. Check the intended game branch before adding a compatibility tag. Keep this item separate from the contest entry.
 - Use the [approved cover](../../release/workshop/wildfire-workshop-thumbnail.jpg) and [gallery order](asset-sources.md#workshop-gallery). Recheck the smoke and ash shots against the candidate build. The current selections show earlier stages of development.
-- The 44-second *New Leaves* review cut combines Blender animation and staged gameplay. Confirm the demo instruments can be used publicly or replace them. Recheck the video credit and description against the final edit. Steam accepts a [YouTube preview ID](https://partner.steamgames.com/doc/api/ISteamUGC#AddItemPreviewVideo) separately from the cover. No video has been uploaded.
+- The current silent trailer draft combines original Blender animation and staged gameplay. Reserve the “Available now” ending for when this version is available to subscribers. Use the neutral ending for recruitment. Steam accepts a [YouTube preview ID](https://partner.steamgames.com/doc/api/ISteamUGC#AddItemPreviewVideo) separately from the cover. No video has been uploaded.
 - Confirm [artwork attribution](asset-sources.md#sprite-sources), repeat the [housing check](../qa/owned-paid-rebuild.md#december-20--rehousing-a-family-after-a-grove-fire) on the candidate and follow the [Workshop release steps](workshop.md#review-and-publication). Refresh platform, build and change notes whenever the package changes.
 
 ## Gallery order and captions
