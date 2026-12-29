@@ -19,6 +19,15 @@ public interface IFireSimColdEditBackend : IFireSimRestBackend
     void CompleteColdEdit(uint tick, int count, int materials);
 }
 
+/// <summary>Overwrite only the current packed cells with the supplied new words,
+/// in order, or throw. The coordinator proves the old words and ownership on
+/// a stationary field before submitting a standalone batch.</summary>
+public interface IFireSimWetnessWriter : IFireSimColdEditBackend
+{
+    int WetnessUploadLimit { get; }
+    void UploadWetness(ReadOnlySpan<CellDelta> edits);
+}
+
 /// <summary>Optional direct initialization of previously unowned cells.
 /// Upload each applied cell, companion, target and slot word to the
 /// current planes in order, or throw. No simulation, deltas or swap. The

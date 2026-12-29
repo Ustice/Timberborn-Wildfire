@@ -3,10 +3,12 @@ namespace Wildfire.Core.Tests;
 public sealed partial class FireSimSnapshotCoordinatorTests
 {
     private sealed class MaterialBackend(FireSimSnapshot source) : Backend(source),
-        IFireSimColdEditBackend, IFireSimMaterialHandoffBackend
+        IFireSimWetnessWriter, IFireSimMaterialHandoffBackend
     {
         public List<(uint Tick, int Water, int Materials)> Edits { get; } = [];
         public uint[] Receipts = [];
+        public int WetnessUploadLimit { get; init; }
+        public void UploadWetness(ReadOnlySpan<CellDelta> edits) => Assert.Fail("Cannot split a transfer.");
         public void CompleteColdEdit(uint tick, int count, int materials) => Edits.Add((tick, count, materials));
         void IFireSimMaterialHandoffBackend.PrepareMaterialHandoff(FireSimMaterialHandoffBatch batch, int count) { }
         uint[] IFireSimMaterialHandoffBackend.ReadMaterialHandoffHeader() => [2, 1, 1, uint.MaxValue];
@@ -54,6 +56,7 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         var backend = new MaterialBackend(source)
         {
             FailingStage = "simulate",
+            WetnessUploadLimit = 2,
             Deltas = [new(0, source.Cells[0], soaked, 2, 21)],
             Receipts = [0, 2, 21, soaked, 0, 0, 0, exposed, water.CompanionMaterial, 1]
         };

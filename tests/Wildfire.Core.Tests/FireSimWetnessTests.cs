@@ -2,16 +2,107 @@ namespace Wildfire.Core.Tests;
 
 public sealed partial class FireSimSnapshotCoordinatorTests
 {
-    private sealed class WetnessBackend(FireSimSnapshot source) : Backend(source), IFireSimColdEditBackend
+    private class WetnessBackend(FireSimSnapshot source) : Backend(source), IFireSimColdEditBackend
     {
         public List<(uint Tick, int Count)> Updates { get; } = [];
         public void CompleteColdEdit(uint tick, int count, int materials) => Updates.Add((tick, count));
+    }
+
+    private sealed class DirectWetnessBackend(FireSimSnapshot field) : WetnessBackend(field), IFireSimWetnessWriter
+    {
+        private readonly ushort[] _cells = field.Cells;
+        public int WetnessUploadLimit { get; init; } = 2;
+        public List<CellDelta> Writes { get; } = [];
+
+        public void UploadWetness(ReadOnlySpan<CellDelta> edits)
+        {
+            foreach (var edit in edits)
+            {
+                Assert.Equal(_cells[edit.CellIndex], edit.OldCell);
+                _cells[edit.CellIndex] = edit.NewCell;
+                Writes.Add(edit);
+                if (FailingStage == "upload") throw new InvalidOperationException("upload");
+            }
+        }
     }
 
     private sealed class WetnessListener : IFireSimListener
     {
         public List<CellDelta> Received { get; } = [];
         public void OnFireSimDeltas(ReadOnlySpan<CellDelta> deltas) => Received.AddRange(deltas.ToArray());
+    }
+
+    [Fact]
+    public void StandaloneWaterUploadsPreserveOrderOwnersAndTheSavedField()
+    {
+        var source = Quiet();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new DirectWetnessBackend(Quiet()) { FailingStage = "reset" };
+        var listener = new WetnessListener();
+        using var subscription = step.Subscribe(listener);
+        step.StageSettledField(backend, 1);
+        Assert.True(step.TryObserveSettledField(backend, out var before, out var air));
+        step.PlanSettledField(backend, s => s.Tick);
+        step.RegisterChange(new(1, SetWater: 1));
+        step.RegisterChange(new(0, SetWater: 3));
+        ushort wet = PackedCell.SetWater(source.Cells[0], 3);
+        ushort dry = PackedCell.SetWater(source.Cells[1], 1);
+        CellDelta[] expected = [new(1, source.Cells[1], dry), new(0, source.Cells[0], wet, 2, 21)];
+        Assert.Equal(expected, step.Tick(backend).Deltas);
+        Assert.Equal(expected, backend.Writes);
+        Assert.Equal(expected, listener.Received);
+        Assert.Empty(backend.Applied);
+        Assert.Equal((5u, 2), Assert.Single(backend.Updates));
+        Assert.Equal(0, step.PendingChangeCount);
+        step.StageSettledField(backend, 1);
+        Assert.True(step.TryObserveSettledField(backend, out var after, out var sameAir));
+        Assert.Equal(source.Cells, before);
+        Assert.Equal([wet, dry], after);
+        Assert.Same(air, sameAir);
+        Assert.Equal(1, backend.Captures);
+        FireSimSnapshotInspection.RequireUnchanged(source with { Tick = 5, Cells = [wet, dry] },
+            step.CaptureSnapshot(backend));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void AboveUploadLimitTheEntireBatchStillRequiresShaderReceipts(int limit)
+    {
+        var source = Quiet();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new DirectWetnessBackend(source) { WetnessUploadLimit = limit };
+        step.StageSettledField(backend, 1);
+        step.PlanSettledField(backend, s => s.Tick);
+        step.RegisterChange(new(1, SetWater: 1));
+        step.RegisterChange(new(0, SetWater: 3));
+        // Empty shader receipts cannot acknowledge the batch.
+        Assert.Throws<FireSimStepInputException>(() => step.Tick(backend));
+        Assert.Empty(backend.Writes);
+        Assert.Equal(2, backend.Applied.Length);
+        Assert.Empty(backend.Updates);
+    }
+
+    [Fact]
+    public void PartialWetnessUploadBlocksPublicationReplayAndSaves()
+    {
+        var source = Quiet();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new DirectWetnessBackend(source) { FailingStage = "upload" };
+        var listener = new WetnessListener();
+        using var subscription = step.Subscribe(listener);
+        step.StageSettledField(backend, 1);
+        step.PlanSettledField(backend, s => s.Tick);
+        step.RegisterChange(new(1, SetWater: 1));
+        step.RegisterChange(new(0, SetWater: 3));
+        var failure = Assert.Throws<FireSimStepInputException>(() => step.Tick(backend));
+        Assert.Equal(FireSimStepInputOutcome.Indeterminate, failure.Outcome);
+        Assert.Single(backend.Writes);
+        Assert.Empty(backend.Updates);
+        Assert.Empty(listener.Received);
+        Assert.False(step.TryObserveSettledField(backend, out _, out _));
+        Assert.Throws<InvalidOperationException>(() => step.Tick(backend));
+        Assert.Throws<InvalidOperationException>(() => step.CaptureSnapshot(backend));
     }
 
     [Fact]
@@ -120,7 +211,7 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         if (mode == "heat") source.Cells[0] = PackedCell.SetHeat(source.Cells[0], 1);
         if (mode == "smoke") source.TransportFields[1] = 1u << 3;
         var step = new FireSimStepCoordinator(source, mode == "partial" ? 1 : 2);
-        Backend backend = mode == "legacy" ? new Backend(source) : new WetnessBackend(source);
+        Backend backend = mode == "legacy" ? new Backend(source) : new DirectWetnessBackend(source);
         backend.FailingStage = "simulate";
         step.StageSettledField(backend, 1);
         step.PlanSettledField(backend, state => state.Tick);

@@ -9,7 +9,8 @@ internal interface IPlanningSnapshotSource
 }
 
 public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSnapshotSimulator,
-    IFireSimSoilWriter, IFireSimInitialMaterialWriter, IFireSimSnapshotInspector, IFireSimSnapshotWriter, IPlanningSnapshotSource
+    IFireSimSoilWriter, IFireSimInitialMaterialWriter, IFireSimWetnessWriter,
+    IFireSimSnapshotInspector, IFireSimSnapshotWriter, IPlanningSnapshotSource
 {
     internal void RefreshSoil(IReadOnlyList<FireSimSoilChange> edits)
     {
@@ -94,6 +95,23 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
         _visualFieldBindingLifecycle?.MarkUpdated(tick);
 #if WILDFIRE_STAGE_TRACE
         _logSink.Info($"wildfire_field_rest tick={tick}");
+#endif
+    }
+
+    // One word per cell, bounded to the small batches exercised in settlement replays.
+    int IFireSimWetnessWriter.WetnessUploadLimit => Application.platform == RuntimePlatform.OSXPlayer ? 6 : 0;
+
+    void IFireSimWetnessWriter.UploadWetness(ReadOnlySpan<CellDelta> edits)
+    {
+        _step.InvalidateSettledField();
+        var word = new uint[1];
+        foreach (var edit in edits)
+        {
+            word[0] = edit.NewCell;
+            _readCells.SetData(word, 0, edit.CellIndex, 1);
+        }
+#if WILDFIRE_STAGE_TRACE
+        _logSink.Info($"wildfire_wetness_upload tick={_step.CurrentTick + 1} count={edits.Length}");
 #endif
     }
 

@@ -18,6 +18,13 @@ public sealed partial class FireSimStepCoordinator
     private sealed record ColdEdit(IFireSimColdEditBackend Backend, FireSimSnapshot Field, CellDelta[] Expected,
         StationarySequence Previous)
     {
+        // Called only for an ordinary tick. A handoff must see the wetness
+        // commands in the same shader dispatch as the ownership transfer.
+        internal Action? PrepareWetnessUpload() =>
+            Backend is IFireSimWetnessWriter writer && Expected.Length <= writer.WetnessUploadLimit
+                ? () => writer.UploadWetness(Expected)
+                : null;
+
         internal void AcceptWetness(CellDelta[] actual)
         {
             if (!actual.AsSpan().SequenceEqual(Expected))
