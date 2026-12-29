@@ -79,7 +79,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
             if (!measuring) { speed.ChangeSpeed(0); return; }
             _budget?.Continue();
             var now = Stopwatch.GetTimestamp();
-            Phases?.FinishFrame();
+            if (Phases?.TryFinishFrame() == false) throw MultipleTicks(now);
             int absolute = checked(clock.DayNumber * 768 + (int)Math.Round(clock.DayProgress * 768));
             if (_local && _count == 0) _origin = absolute;
             int time = absolute - _origin;
@@ -124,6 +124,24 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
             Debug.LogError("BASELINE failed " + e);
         }
         if (_done) Application.Quit();
+    }
+
+    // A stall can precede the update that catches up. Preserve both gaps
+    // on rejection without adding any measurements to a valid recording.
+    private InvalidDataException MultipleTicks(long now)
+    {
+        const string message = "Multiple native ticks in one update";
+        if (_count == 0) return new(message);
+        int collections = GC.CollectionCount(GC.MaxGeneration);
+        var last = _samples[_count - 1];
+        double gap = (now - last.Time) * 1000d / Stopwatch.Frequency;
+        string detail = FormattableString.Invariant(
+            $"ticks={last.Ticks + 1}..{_ticks} gap_ms={gap:F3} collections={collections - last.Gc}");
+        if (_count < 2) return new($"{message} {detail}");
+        var prior = _samples[_count - 2];
+        double previous = (last.Time - prior.Time) * 1000d / Stopwatch.Frequency;
+        return new(FormattableString.Invariant(
+            $"{message} {detail} previous_ms={previous:F3} previous_collections={last.Gc - prior.Gc}"));
     }
 
     private void WritePopulation()

@@ -147,7 +147,11 @@ work. The recorder launches no jobs. The next update reads Timberborn's
 `Ticker.LengthOfLastTickInSeconds` for the enclosing bucket pass. Each
 of the 288 native ticks must fall in a separate update interval with
 ordered timestamps. The bucket duration must fit inside that interval
-and be long enough to contain all three callbacks.
+and be long enough to contain all three callbacks. If several ticks land in
+one update, only the last bucket duration is available. The recorder rejects
+the run and logs the tick range, callback gap in milliseconds and collection
+count for that interval and, when available, the preceding one. A collection
+in either interval does not establish the cause of a stall.
 
 `phases.paired` reports the median of Wildfire minus control at matching
 native ticks, grouped by speed and whether a fire step was due. Compare

@@ -42,11 +42,14 @@ public sealed class TickPhases : ITickableSingleton, IParallelTickableSingleton
         if (_count > 0) _samples[_count - 1].Scheduling = Stopwatch.GetTimestamp();
     }
 
-    internal void FinishFrame()
+    // The game exposes only the most recent bucket timer. Never
+    // attribute it to an earlier tick when the game catches up.
+    internal bool TryFinishFrame()
     {
-        if (_finished == _count) return;
-        if (_count != _finished + 1) throw new InvalidDataException("Multiple native ticks in one update");
+        if (_finished == _count) return true;
+        if (_count != _finished + 1) return false;
         _samples[_finished++].Native = (long)System.Math.Round(_ticker.LengthOfLastTickInSeconds * Stopwatch.Frequency);
+        return true;
     }
 
     internal void Write(int ticks)
