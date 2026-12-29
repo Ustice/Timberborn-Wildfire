@@ -62,6 +62,7 @@ public sealed class ShowerTrial(EntityRegistry entities, CameraService camera, R
         if (setup) district.AddHerbalist();
         dish = entities.Entities.Select(e => e.GetComponent<SoapDish>()).Single(d => d);
         visit = dish.GetComponent<ShowerVisit>();
+        if (!film && mode is "paid" or "resume") ShowerSequence.CheckRestored(visit, paid);
         int expected = mode switch { "resume" => 1, "paid" => 3, _ => 0 };
         if (!dish.Inventory.Enabled || dish.Inventory.AmountInStock(SoapDish.Id) != expected)
             throw new InvalidDataException("Unexpected dish state");

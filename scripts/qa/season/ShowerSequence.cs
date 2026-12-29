@@ -17,6 +17,22 @@ internal sealed class ShowerSequence(CameraService camera)
     private int visit, samples, bursts;
     private float entered, next;
 
+    // The colony is still paused. A late delivery must not turn a plain
+    // wash into a soapy one, even for a single frame before the first tick.
+    internal static void CheckRestored(ShowerVisit shower, bool paid)
+    {
+        if (!shower.GetComponent<Enterable>().EnterersInside.Any() ||
+            shower.Soapy != paid || (Bubbles().Length > 0) != paid)
+            throw new InvalidDataException($"Restored Shower presentation disagrees with payment (paid={paid})");
+    }
+
+    private static SpriteRenderer[] Bubbles()
+    {
+        var root = GameObject.Find("Wildfire soap bubbles");
+        return root ? root.GetComponentsInChildren<SpriteRenderer>().Where(r => r.enabled).ToArray()
+            : Array.Empty<SpriteRenderer>();
+    }
+
     public bool Observe(ShowerVisit shower, Action<string> checkpoint, SpeedManager speed, Action quit)
     {
         if (!shower.GetComponent<Enterable>().EnterersInside.Any())
@@ -55,9 +71,7 @@ internal sealed class ShowerSequence(CameraService camera)
         float now = Time.unscaledTime;
         if (now < next) return false;
         next = now + .095f;
-        var root = GameObject.Find("Wildfire soap bubbles");
-        var bubbles = root ? root.GetComponentsInChildren<SpriteRenderer>().Where(r => r.enabled).ToArray()
-            : Array.Empty<SpriteRenderer>();
+        var bubbles = Bubbles();
         bool soapy = bubbles.Length > 0;
         if (soapy != (visit == 1)) throw new InvalidDataException($"Unexpected bubbles visit={visit} t={now-entered} count={bubbles.Length}");
         if (bubbles.Select(r => r.sprite).Distinct().Count() > 1) bursts++;

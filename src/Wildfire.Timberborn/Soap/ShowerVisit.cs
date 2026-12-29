@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Timberborn.BaseComponentSystem;
 using Timberborn.Effects;
 using Timberborn.EnterableSystem;
@@ -64,6 +63,7 @@ public sealed class ShowerVisit : BaseComponent, IAwakableComponent, IPersistent
             _showers.Track(this);
             wet = visitor.GetNeedPoints(Wet);
             observed = Soapy = false;
+            Resume(visitor);
 #if WILDFIRE_SOAP_TRACE
             Debug.Log($"SHOWER enter wet={wet:R}");
 #endif
@@ -97,17 +97,17 @@ public sealed class ShowerVisit : BaseComponent, IAwakableComponent, IPersistent
         if (!loader.TryGetComponent(Key, out var state)) return;
         _showers.Track(this);
         pending = new Visit(Guid.Parse(state.Get(Resident)), state.Get(InitialWet), state.Get(Decided), state.Get(Paid));
+        Resume(visitor);
     }
 
-    // Wait for Timberborn to restore occupancy, regardless of entity load order.
-    private void Resume()
+    // Occupancy and visit data can load in either order. Join them as soon
+    // as both arrive so a paused Shower shows the saved wash before any tick.
+    private void Resume(NeedManager? resident)
     {
-        var saved = pending!;
+        if (pending is not { } saved || !resident ||
+            resident!.GetComponent<EntityComponent>().EntityId != saved.Resident) return;
         pending = null;
-        var occupant = GetComponent<Enterable>().EnterersInside
-            .SingleOrDefault(e => e.GetComponent<EntityComponent>().EntityId == saved.Resident);
-        if (!occupant) return;
-        visitor = occupant.GetComponent<NeedManager>();
+        visitor = resident;
         wet = saved.Wet;
         observed = saved.Decided;
         Soapy = saved.Paid;
@@ -123,7 +123,14 @@ public sealed class ShowerVisit : BaseComponent, IAwakableComponent, IPersistent
 
     internal void Check()
     {
-        if (pending != null) Resume();
+        if (pending != null)
+        {
+            // An occupant already inside at Awake can miss the entry event.
+            // A later visit must never inherit an unmatched payment.
+            foreach (var occupant in GetComponent<Enterable>().EnterersInside)
+                Resume(occupant.GetComponent<NeedManager>());
+            pending = null;
+        }
         if (visitor is null || !visitor || observed || Progress <= 0) return;
         observed = true;
 #if WILDFIRE_SOAP_TRACE
