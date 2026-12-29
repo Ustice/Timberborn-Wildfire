@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Reduced the time Wildfire spends checking what can burn when plants are added or harvested in large settlements. It also checks existing stumps alongside standing trees on Mac Experimental. The periodic stutter is still under investigation.
+
 - When two Wardens aim at the same flame and one puts it out, the other can move to a new spraying spot without returning for water.
 
 - Fixed a pattern that let one Smoke Fan win every contest for a single plume when two fans ran at 25% and 15% power.
