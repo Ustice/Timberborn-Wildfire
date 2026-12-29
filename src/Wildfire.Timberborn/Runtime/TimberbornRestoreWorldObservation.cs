@@ -75,7 +75,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
             if (check.Facts.Plant is { } plant)
                 return pairing is not null ? plant.PairedState(pairing)
-                    : plant.ReadState(NativeComponentOwner.Group(check.Entity), body, declarations, check.Reason);
+                    : plant.ReadState(check, declarations, BindingMatch.None);
             if (check.Facts.Simple is { } simple) return simple.ReadState(check, declarations);
             return ReadState(check.Entity, body, declarations, check.Reason);
         }

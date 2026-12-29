@@ -25,6 +25,79 @@ public sealed class NativeYieldCaptureTests
     }
 
     [Fact]
+    public void ManagedBushRequiresTheCurrentGatherableSpecAndLifecycleOwner()
+    {
+        using var native = new NativePartialYieldFixture();
+        const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+        Type Game(string family, string type) => native.Type($"Timberborn.{family}", $"Timberborn.{family}.{type}");
+        var entity = RuntimeHelpers.GetUninitializedObject(Game("EntitySystem", "EntityComponent"));
+        var block = RuntimeHelpers.GetUninitializedObject(Game("BlockSystem", "BlockObject"));
+        var life = RuntimeHelpers.GetUninitializedObject(Game("NaturalResourcesLifecycle", "LivingNaturalResource"));
+        var growth = RuntimeHelpers.GetUninitializedObject(Game("Growing", "Growable"));
+        var gather = NativePartialYieldFixture.Get(native.Correction(native.Yielder), "_gatherable");
+        var template = Activator.CreateInstance(Game("TemplateSystem", "TemplateSpec"))!;
+        template.GetType().GetProperty("TemplateName")!.SetValue(template, "BlueberryBush");
+        var (cache, components) = Cache(native, entity);
+        components.AddRange([block, gather, template, life, growth]);
+        var map = NativePartialYieldFixture.Get(cache, "_typeIndexMap");
+        var indices = (System.Collections.IDictionary)NativePartialYieldFixture.Get(map, "_typeIndex");
+        foreach (var type in new[] { Game("GoodStackSystem", "GoodStack"), Game("Cutting", "Cuttable"),
+            native.ModType("Wildfire.Timberborn.FireBell.NaturalWaterIntakeSpec") }) indices[type] = null;
+        for (int i = 0; i < components.Count; i++)
+        {
+            var component = components[i];
+            indices[component.GetType()] = i;
+            if (component != template) Bind(native, component, cache);
+        }
+
+        var (plant, check, supported) = CaptureBush(native, entity, block);
+
+        // No native lookup is permitted on the worker. Replacing a decorator
+        // or rebinding a component must still invalidate a matched quantity.
+        NativePartialYieldFixture.Set(cache, "_typeIndexMap", null!);
+        bool Matches() => (bool)plant.GetType().GetMethod("MatchesManaged", instance)!.Invoke(plant, [check])!;
+        Assert.Equal(supported, Matches());
+        var decorator = NativePartialYieldFixture.Get(gather, "_gatherableSpec");
+        var declared = decorator.GetType().GetProperty("Yielder")!;
+        var original = declared.GetValue(decorator);
+        declared.SetValue(decorator, null);
+        Assert.False(Matches());
+        declared.SetValue(decorator, original);
+        foreach (var component in new[] { gather, growth, life })
+        {
+            Bind(native, component, Cache(native, entity).Cache);
+            Assert.False(Matches());
+            Bind(native, component, cache);
+            Assert.Equal(supported, Matches());
+        }
+    }
+
+    private static (object Plant, object Check, bool Supported) CaptureBush(
+        NativePartialYieldFixture native, object entity, object block)
+    {
+        const BindingFlags instance = BindingFlags.Instance | BindingFlags.NonPublic;
+        Type Mapping(string type) => native.ModType($"Wildfire.Timberborn.Mapping.{type}");
+        var (compare, saved, _) = CaptureYielders(native, (native.Yielder, "Gatherable"));
+        var provider = compare.DeclaringType!;
+        var id = Guid.NewGuid();
+        var shape = Enum.Parse(Mapping("TimberbornInitialBodyShape"), "Vegetation");
+        var slot = Mapping("TimberbornMaterialFootprintSlot");
+        var cell = Activator.CreateInstance(Mapping("TimberbornCellCoordinates"), 0, 0, 0);
+        var footprint = Array.CreateInstance(slot, 1);
+        footprint.SetValue(Activator.CreateInstance(slot, cell, 1), 0);
+        var body = Activator.CreateInstance(Mapping("TimberbornInitialMaterialBody"), id, "BlueberryBush", shape,
+            footprint, saved, Array.CreateInstance(Mapping("TimberbornInventoryMaterial"), 0), null);
+        var empty = Array.CreateInstance(native.ModType("Wildfire.Timberborn.Runtime.TimberbornDeclaredInventory"), 0);
+        Type Nested(string name) => provider.GetNestedType(name, BindingFlags.NonPublic)!;
+        var plant = Nested("PlantBindings").GetMethod("Observe", Methods)!.Invoke(null, [entity, body, empty])!;
+        var facts = Activator.CreateInstance(Nested("CapturedNativeBody"), null, body, null, empty, null, plant, null)!;
+        var identity = Activator.CreateInstance(Nested("BlockIdentity"), entity, block, id, null, null);
+        var check = Activator.CreateInstance(Nested("BodyCheck"), identity, facts, false, true)!;
+        Assert.Equal("Plant", check.GetType().GetProperty("Candidate", instance)!.GetValue(check)!.ToString());
+        return (plant, check, compare.GetParameters()[0].ParameterType.GetField("Cache", Methods)!.GetValue(null) is not null);
+    }
+
+    [Fact]
     public void ScavengingAndRebindingInvalidateTheRetainedRuinYield()
     {
         using var native = new NativePartialYieldFixture("Ruin");
@@ -170,41 +243,9 @@ public sealed class NativeYieldCaptureTests
         Bind(native, native.Yielder, cache);
         components[0] = other;
         Assert.False(Matches(native.GroupOwner(entity)));
-    }
-
-    [Fact]
-    public void JoinedPlantReadsKeepSerialOwnershipChecksForOtherCaches()
-    {
-        using var native = new NativePartialYieldFixture("Gatherable");
-        var entityType = native.Type("Timberborn.EntitySystem", "Timberborn.EntitySystem.EntityComponent");
-        var entity = RuntimeHelpers.GetUninitializedObject(entityType);
-        var other = RuntimeHelpers.GetUninitializedObject(entityType);
-        var (cache, components) = Cache(native, entity);
-        Bind(native, entity, cache);
-        Bind(native, native.Yielder, cache);
-
-        var type = native.ModType("Wildfire.Timberborn.Runtime.NativeComponentOwner");
-        var worker = type.GetMethod("SharedCacheOnly", Methods)!.Invoke(null, [entity])!;
-        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        object Joined(object owner) => type.GetMethod("AfterJoin", flags)!.Invoke(owner, [entity])!;
-        bool Owns(object owner) => (bool)type.GetMethod("Owns", flags)!.Invoke(owner, [native.Yielder])!;
-
-        var joined = Joined(worker);
-        Assert.True(Owns(joined));
-        Bind(native, native.Yielder, Cache(native, other).Cache);
-        Assert.False(Owns(joined));
-        Bind(native, native.Yielder, Cache(native, entity).Cache);
-        Assert.False(Owns(worker));
-        Assert.True(Owns(joined));
-        var noCache = Activator.CreateInstance(type)!;
-        Assert.True(Owns(Joined(noCache)));
-
-        // The entity acquired a fresh cache before the next admission.
+        // Rebinding the entity cannot restore the yielder's discarded proof.
         Bind(native, entity, Cache(native, entity).Cache);
-        Bind(native, native.Yielder, cache);
-        components[0] = other;
-        Assert.False(Owns(Joined(worker)));
-        Assert.False(Owns(Joined(joined)));
+        Assert.False(Matches(native.GroupOwner(entity)));
     }
 
     [Fact]

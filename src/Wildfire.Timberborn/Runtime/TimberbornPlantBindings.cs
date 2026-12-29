@@ -48,24 +48,43 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             ReferenceEquals(_paired, token) && _observations.Current is { } current ? current :
                 throw new InvalidOperationException("Plant reading is not from the current native walk.");
 
-        // Called only after Matches succeeds in this synchronous dispatch.
-        // The entire component list, including death-removal specs, matched.
-        internal TimberbornRetainedBodyObservation ReadState(NativeComponentOwner owner, TimberbornInitialMaterialBody body,
-            TimberbornBodyInventoryDeclarations declarations, TimberbornInitialCaptureExclusion? exclusion,
-            PlantReadToken? token = null)
+        // A joined plant has already matched its lifecycle owners and yield
+        // role. Growth, death and stack emptiness are always live game reads.
+        internal TimberbornRetainedBodyObservation ReadState(BodyCheck check,
+            TimberbornBodyInventoryDeclarations declarations, BindingMatch match, PlantReadToken? token = null)
         {
-            bool supported = !HasDeathRemoval && (body.Shape == TimberbornInitialBodyShape.Vegetation
-                ? TimberbornPlantEvidence.HasBushYield(owner, body, Gather)
-                : Links.Supports(owner));
-            var tree = default(TimberbornPlantEvidence.TreeEvidence);
-            if (supported && body.Shape == TimberbornInitialBodyShape.Tree)
-                tree = TimberbornPlantEvidence.TreeEvidence.FromSupported(body, HarvestStack);
-            var state = new NativePlantState(exclusion, CurrentDeath(owner, body.Shape, Life), tree.Supported,
-                CurrentGrowth(owner, Growth), supported && !tree.Supported, tree.Empty, tree.Harvested);
+            var state = match switch
+            {
+                BindingMatch.None => ReadSerialState(check),
+                BindingMatch.Plant or BindingMatch.HarvestedTree =>
+                    State(check, !HasDeathRemoval, Life!.IsDead, Growth?.GrowthProgress),
+                _ => throw new InvalidOperationException("Unexpected plant binding for a lifecycle read.")
+            };
             var observation = _observations.Observe(state, declarations);
             _paired = token;
             return observation;
         }
+
+        private NativePlantState ReadSerialState(BodyCheck check)
+        {
+            var owner = NativeComponentOwner.Group(check.Entity);
+            var body = check.Facts.Body;
+            return State(check, !HasDeathRemoval && MatchesYieldRole(owner, body),
+                CurrentDeath(owner, body.Shape, Life), CurrentGrowth(owner, Growth));
+        }
+
+        private NativePlantState State(BodyCheck check, bool supported, bool? dead, float? growth)
+        {
+            var body = check.Facts.Body;
+            var tree = supported && body.Shape == TimberbornInitialBodyShape.Tree
+                ? TimberbornPlantEvidence.TreeEvidence.FromSupported(body, HarvestStack) : default;
+            return new(check.Reason, dead, tree.Supported, growth, supported && !tree.Supported, tree.Empty, tree.Harvested);
+        }
+
+        private bool MatchesYieldRole(NativeComponentOwner owner, TimberbornInitialMaterialBody body) =>
+            body.Shape == TimberbornInitialBodyShape.Vegetation
+                ? TimberbornPlantEvidence.HasBushYield(owner, body, Gather)
+                : Links.Supports(owner);
 
         // One clock reading governs both the fuel height and exact lifecycle
         // progress. Only the game thread touches the clock or observation cache.
@@ -99,12 +118,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             var facts = check.Facts;
             var owner = check.OwnerCache;
-            if (!MatchesMaterials(owner, facts)) return false;
-            if (facts.Candidate == BindingMatch.HarvestedTree)
-                return owner.Owns(Life!) && Links.Supports(owner);
-            if (Links.Cut?.CanShowLeftoverModel == true) return false;
-            if (!HasStagedLifecycle(facts.Candidate)) return true;
-            return owner.Owns(Life!) && (Growth is null || owner.Owns(Growth)) && Links.Supports(owner);
+            if (!MatchesMaterials(owner, facts) || Life is null || !owner.Owns(Life) ||
+                Growth is not null && !owner.Owns(Growth)) return false;
+            if (facts.Candidate != BindingMatch.HarvestedTree && Links.Cut?.CanShowLeftoverModel == true)
+                return false;
+            // Death removal rules out retention without a role lookup. Every
+            // other miss needs serial resolution, including split caches.
+            return HasDeathRemoval || MatchesYieldRole(owner, facts.Body);
         }
 
         // Serial reads can resolve the owner through a different cache.

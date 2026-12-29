@@ -83,12 +83,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         internal void ReadPlant(int index, BodyCheck check, BindingMatch match)
         {
-            var facts = check.Facts;
-            if (facts.Plant is not { } plant) return;
-            var owner = match == BindingMatch.None
-                ? NativeComponentOwner.Group(check.Entity)
-                : check.OwnerCache.AfterJoin(check.Entity);
-            plant.ReadState(owner, facts.Body, Declarations.Rows[index], check.Reason, Pairing);
+            if (check.Facts.Plant is not { } plant) return;
+            plant.ReadState(check, Declarations.Rows[index], match, Pairing);
             CountPlantPair();
         }
     }
