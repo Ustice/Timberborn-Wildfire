@@ -2291,6 +2291,15 @@ trial ID as the parent for `run` and `stop` (contaminated smoke), then
 Pausing the wheel can send its workers onto the road under test. Both runs
 must keep the same crew assigned to the wheel. Their movements may differ.
 
+For vertical airflow, run `fan.ts <wheel-trial> updraft` to select **Blow
+smoke upward** and save while paused. Run `reload-updraft` and `reload-level`
+from that same updraft trial. Only the level control switches back. Compare
+the two trial directories with `python3 -B fan.py compare <up> <level>`.
+The observer checks the selected outlet, motor and saved setting. Four
+identical pulses must produce less smoke at inlet height and more above
+it across 32 matching fire ticks, including drift up to four tiles away.
+These sums describe local smoke readings over time, not individual exposure.
+
 For a working route, run `fan.ts <wheel-trial> builders` before the
 comparison. A high priority dam beside the crossing draws builders from
 the north. The observer waits for logs bound for that site and saves

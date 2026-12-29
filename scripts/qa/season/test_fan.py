@@ -4,8 +4,32 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from zipfile import ZipFile
 
-from fan import compare, passages, warehouse_fire, records, score, windows
+from fan import compare, compare_direction, passages, plume, warehouse_fire, records, score, windows
 from fan_circuit import check_strokes, check_wire, circuit
+
+
+class DirectionTest(TestCase):
+    def rows(self, high):
+        return [dict(plume=i, tick=100+i, emitted=7 if i % 8 == 2 else 0,
+                     street=6-high if i % 8 == 3 else 0, above=high if i % 8 == 3 else 0)
+                for i in range(32)]
+
+    def test_measure_rise_relative_to_natural_lift_on_the_same_ticks(self):
+        results = {"reload-level": plume(self.rows(2)), "reload-updraft": plume(self.rows(4))}
+        ticks = list(range(100, 132))
+        compare_direction(results, ticks)
+        with self.assertRaisesRegex(ValueError, "windows"):
+            compare_direction(results, list(range(101, 133)))
+        results["reload-updraft"] = plume(self.rows(2))
+        with self.assertRaisesRegex(ValueError, "shift smoke"):
+            compare_direction(results, ticks)
+
+    def test_no_lost_ticks_changed_dose_or_residual_plume(self):
+        for i, field in [(18, "tick"), (10, "emitted"), (2, "above")]:
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                rows = self.rows(2)
+                rows[i][field] += 1
+                plume(rows)
 
 
 class FanTest(TestCase):

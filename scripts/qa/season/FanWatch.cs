@@ -30,7 +30,8 @@ namespace Wildfire.Research;
 
 public sealed partial class FanWatch(DistrictWatch district, EntityRegistry entities, FireSafetyField field,
     TimberbornFireRuntime runtime, SpeedManager speed, EntitySelectionService selection, CameraService camera,
-    PlayerClock clock, PreviewFactory previews, ToolButtonService buttons, WardenRouteWatch route, UIVisibilityManager ui)
+    PlayerClock clock, PreviewFactory previews, ToolButtonService buttons, WardenRouteWatch route, UIVisibilityManager ui,
+    FanFragment panel)
 {
     private static string FileAt(string name) => Path.Combine(GroveDrill.Directory, name);
     public bool Active { get; } = File.Exists(FileAt("fan"));
@@ -73,6 +74,7 @@ public sealed partial class FanWatch(DistrictWatch district, EntityRegistry enti
     public void Observe(Action<string> checkpoint, Action quit)
     {
         mode ??= File.ReadAllText(FileAt("fan"));
+        if (mode is "updraft" or "reload-updraft" or "reload-level") { ObserveDirection(checkpoint, quit); return; }
         if (mode.StartsWith("vent-", StringComparison.Ordinal)) { ObserveVent(checkpoint, quit); return; }
         if (++frame == 1)
         {

@@ -72,10 +72,44 @@ def records(log, first="sample"):
 FIRE_CIRCUITS = {"auto-fire", "high-fire", "fixed-fire", "pulse-fire"}
 
 
+def direction_drive(save, upward):
+    _, entities = world(save)
+    drive = street_drive(entities)
+    fan = entities[drive.original_fan]["Components"]["Wildfire.SmokeFan"]
+    require(fan["Updraft"] is upward, "Wrong saved fan direction")
+    return drive
+
+
+def plume(rows):
+    require([row["plume"] for row in rows] == list(range(32)), "Incomplete plume")
+    ticks = [row["tick"] for row in rows]
+    require(ticks == list(range(ticks[0], ticks[0] + 32)), "Skipped plume tick")
+    for i, row in enumerate(rows):
+        require(row["emitted"] == (7 if i % 8 == 2 else 0), "Wrong inlet pulse")
+        if i <= 2:
+            require(row["street"] == row["above"] == 0, "Smoke before injection")
+    return dict(ticks=ticks, street=sum(r["street"] for r in rows), above=sum(r["above"] for r in rows))
+
+
+def compare_direction(results, ticks):
+    level, upward = results["reload-level"], results["reload-updraft"]
+    require(level["ticks"] == upward["ticks"] == ticks, "Different plume windows")
+    require(upward["above"] > level["above"] and upward["street"] < level["street"],
+            "Updraft did not shift smoke above the street")
+    return results
+
+
 def audit(trial, source):
     mode = (trial / "fan").read_text()
     log = (trial / "game.log").read_text()
     require("SEASON failed" not in log and "Exception:" not in log, "Native failure")
+    if mode in ("updraft", "reload-level", "reload-updraft"):
+        setup = mode == "updraft"
+        opening = direction_drive(source, not setup)
+        saved = trial / ("vertical.timber" if setup else "after.timber")
+        require(direction_drive(saved, mode != "reload-level") == opening, "Changed wheel crew, drive or credit")
+        require((trial / "direction.png").is_file(), "Missing fan direction view")
+        return dict(fraction=opening.credit) if setup else plume(list(records(log, "plume")))
     if mode == "blocked":
         require("FAN blocked power=1000 warning=True" in log.splitlines(), "No warning under load")
     if mode in ("wheel", "blocked"):
@@ -187,6 +221,8 @@ def compare(first, second):
         mode = (trial / "fan").read_text()
         results[mode] = audit(trial, source)
     require(len(sources) == 1, "Different starting settlements")
+    if set(results) == {"reload-updraft", "reload-level"}:
+        return compare_direction(results, match_plume_wind(first, second, minimum_ticks=32)[-32:])
     require(set(results) in ({"run", "stop"}, {"run-clean", "stop-clean"}, {"run-wide", "stop-wide"}, {"run-fire", "stop-fire"}, {"run-near", "stop-near"},
                              {"auto-wide", "fixed-wide"}, {"taint-wide", "fixed-wide"},
                              {"auto-fire", "fixed-fire"}, {"auto-fire", "high-fire"}),
