@@ -9,6 +9,21 @@ public sealed class TimberbornBurnDamageRegistrationTests
     private static readonly TimberbornBurnDamageTargetKey Second = new("structure:22222222-2222-2222-2222-222222222222");
     private static readonly TimberbornBurnDamageTargetKey Replacement = new("structure:33333333-3333-3333-3333-333333333333");
 
+    [Fact]
+    public void RestoredKeysFindTheSameRegistrationByTrimmedOrdinalId()
+    {
+        var service = CreateService();
+        service.RegisterTargets(Grid, [Target(First, [0])]);
+        var restored = new TimberbornBurnDamageTargetKey($"  {First.StableId} ");
+        Assert.Equal(First, restored);
+        Assert.Equal(First.GetHashCode(), restored.GetHashCode());
+        Assert.Same(service.States[First], service.States[restored]);
+        Assert.False(service.States.ContainsKey(new(First.StableId.ToUpperInvariant())));
+        Assert.False(service.States.ContainsKey(default));
+        Assert.True(service.RemoveTarget(restored));
+        Assert.Empty(service.States);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

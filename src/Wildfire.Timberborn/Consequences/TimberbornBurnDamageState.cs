@@ -33,10 +33,27 @@ public readonly record struct TimberbornBurnDamageTargetKey
             throw new ArgumentException("Burn damage target identity must be stable and non-empty.", nameof(stableId));
         }
 
-        StableId = stableId.Trim();
+        _identity = new(stableId.Trim());
     }
 
-    public string StableId { get; }
+    // Owners keep their key across rebuilds. Share the string hash with
+    // each ledger and cell entry without widening the key in those maps.
+    private sealed class Identity
+    {
+        internal readonly string Id;
+        internal readonly int Hash;
+
+        internal Identity(string id)
+        {
+            Id = id;
+            Hash = id.GetHashCode();
+        }
+    }
+
+    private readonly Identity? _identity;
+    public string StableId => _identity?.Id!;
+    public bool Equals(TimberbornBurnDamageTargetKey other) => StableId == other.StableId;
+    public override int GetHashCode() => _identity?.Hash ?? 0;
 
     public override string ToString()
     {

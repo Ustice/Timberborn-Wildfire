@@ -71,8 +71,6 @@ public sealed partial class TimberbornBurnDamageService
         var registrations = previous?._grid == grid ? previous._registrations : null;
         Dictionary<TimberbornBurnDamageTargetKey, RegisteredTarget>? targets =
             registrations?.Count == facts.Count ? null : new(facts.Count);
-        var cursor = registrations?.GetEnumerator() ?? default;
-        bool inOrder = true;
         var states = new Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState>(facts.Count);
         var templates = new Dictionary<string, OwnedDamageTemplate>(StringComparer.Ordinal);
         bool exactProfiles = true;
@@ -87,7 +85,7 @@ public sealed partial class TimberbornBurnDamageService
             var witness = definitions.Definitions[definitions.HasInventoryDeclarations ? ownerIndex : index];
             var profile = owner.Profile!;
             var key = owner.TargetKey;
-            var prior = FindRegistration(key);
+            var prior = registrations is not null && registrations.TryGetValue(key, out var found) ? found : null;
             bool matched = prior?.Verified?.Matches(body, witness, declarations) == true;
             if (body.SpecId != profile.SpecId || body.Family != owner.Family ||
                 body.PhysicalBodyKind != profile.TargetKind || !matched && !witness.MatchesBody(body, declarations))
@@ -146,17 +144,6 @@ public sealed partial class TimberbornBurnDamageService
             // Independent restores can supply unordered facts.
             byId ??= facts.ToDictionary(f => f.EntityId);
             return byId.TryGetValue(id, out body) ? body : throw MissingFact();
-        }
-
-        RegisteredTarget? FindRegistration(TimberbornBurnDamageTargetKey key)
-        {
-            if (registrations is null) return null;
-            // The live maps usually follow retained owner order. Verify each
-            // key and switch to lookups if membership or iteration order shifts.
-            if (inOrder && cursor.MoveNext() && cursor.Current.Key == key)
-                return cursor.Current.Value;
-            inOrder = false;
-            return registrations.TryGetValue(key, out var found) ? found : null;
         }
 
         TimberbornBurnDamageTargetState ApplyLedgerRow(TimberbornBurnDamageTargetState pristine, int position)
