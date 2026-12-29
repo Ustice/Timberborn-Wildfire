@@ -80,10 +80,13 @@ public sealed class TimberbornInventoryMaterial
         if (values.Any(good => string.IsNullOrWhiteSpace(good.ResourceId) || good.Amount < 0))
             throw new ArgumentException("Native inventory capture contains malformed stock.", nameof(stock));
         Enabled = enabled;
-        Stock = Array.AsReadOnly(values.Where(good => good.Amount > 0).OrderBy(good => good.ResourceId, StringComparer.Ordinal).ToArray());
+        var stocked = values.Where(good => good.Amount > 0)
+            .OrderBy(good => good.ResourceId, StringComparer.Ordinal).ToArray();
+        Stock = new PublishedRows<TimberbornStoredGoodStack>(stocked);
         if (Stock.Select(good => good.ResourceId).Distinct(StringComparer.Ordinal).Count() != Stock.Count)
             throw new ArgumentException("Native inventory contains duplicate resource entries.", nameof(stock));
-        Goods = Array.AsReadOnly(Stock.Select(good => TimberbornResourceFuelCatalog.Default.Lookup(good.ResourceId)).ToArray());
+        Goods = new PublishedRows<TimberbornResourceFuelProfile>(
+            Array.ConvertAll(stocked, static good => TimberbornResourceFuelCatalog.Default.Lookup(good.ResourceId)));
     }
     public TimberbornInventoryDeclaration Declaration { get; }
     public bool Enabled { get; }
@@ -136,7 +139,8 @@ public sealed class TimberbornInitialMaterialBody
             yieldParts.Any(yield => yield.Role == TimberbornCapturedYieldRole.Cuttable && (yield.ActualAmount != 0 || yield.RemoveOnCut))))
             throw new ArgumentException("Harvested-tree evidence requires its exact removed native wood yield.");
         IsHarvestedTree = isHarvestedTree;
-        Yields = Array.AsReadOnly(yieldParts); Inventories = Array.AsReadOnly(inventoryParts);
+        Yields = new PublishedRows<TimberbornNamedYieldMaterial>(yieldParts);
+        Inventories = new PublishedRows<TimberbornInventoryMaterial>(inventoryParts);
         YieldFacts = CapturedYieldFacts.Read(yieldParts, shape);
         BodyProfile = shape == TimberbornInitialBodyShape.Brush
             ? TimberbornBrush.ReadProfile(this) : TimberbornBurnableCatalog.Default.Lookup(specId);
@@ -147,7 +151,7 @@ public sealed class TimberbornInitialMaterialBody
             TimberbornInitialBodyShape.Tree => TimberbornBurnDamageTargetKind.Tree, TimberbornInitialBodyShape.Crop => TimberbornBurnDamageTargetKind.Crop,
             TimberbornInitialBodyShape.Vegetation => TimberbornBurnDamageTargetKind.Resource, TimberbornInitialBodyShape.Infrastructure => TimberbornBurnDamageTargetKind.Infrastructure,
             TimberbornInitialBodyShape.GoodStack or TimberbornInitialBodyShape.RecoveredGoodStack => TimberbornBurnDamageTargetKind.Storage, _ => TimberbornBurnDamageTargetKind.Unknown };
-        CompositionGaps = Array.AsReadOnly(FindGaps().Distinct().ToArray());
+        CompositionGaps = new PublishedRows<TimberbornInitialCompositionGap>(FindGaps().Distinct().ToArray());
     }
     public Guid EntityId { get; }
     public string SpecId { get; }
@@ -329,7 +333,7 @@ public sealed class TimberbornInitialMaterialBody
         if (costs.Any(value => string.IsNullOrWhiteSpace(value.ResourceId) || value.Amount < 0) ||
             costs.Select(value => value.ResourceId).Distinct(StringComparer.Ordinal).Count() != costs.Length)
             throw new ArgumentException("Native building costs require unique valid goods.");
-        return Array.AsReadOnly(costs);
+        return new PublishedRows<TimberbornBurnDamageResourceStack>(costs);
     }
 
     private IEnumerable<TimberbornInitialCompositionGap> FindGaps()
@@ -404,10 +408,11 @@ public sealed class TimberbornInitialWorldCapture
             if (!reserved.Add(source.EntityId)) throw Duplicate();
             foreach (var slot in source.Footprint) CheckCell(slot.CellIndex);
         }
+        var roles = declarations is null ? default : declarations.Rows;
         for (int i = 0; i < bodies.Count; i++)
         {
             var body = bodies[i];
-            if (declarations is not null && declarations.Bodies[i].EntityId != body.EntityId)
+            if (declarations is not null && roles[i].EntityId != body.EntityId)
                 throw new ArgumentException("Native declarations and bodies must have the same owners in the same order.");
             if ((i > 0 && bodies[i - 1].EntityId == body.EntityId) || reserved.Contains(body.EntityId))
                 throw Duplicate();
@@ -420,7 +425,9 @@ public sealed class TimberbornInitialWorldCapture
                 throw new ArgumentOutOfRangeException(nameof(bodies), "A native footprint is outside the complete grid.");
         }
         BodyRows = bodies;
-        Grid = grid; Excluded = Array.AsReadOnly(omitted); WaterSources = Array.AsReadOnly(water);
+        Grid = grid;
+        Excluded = new PublishedRows<TimberbornInitialExcludedEntity>(omitted);
+        WaterSources = new PublishedRows<TimberbornInitialWaterSource>(water);
     }
     public TimberbornInitialWorldCapture(FireGrid grid, IEnumerable<TimberbornInitialMaterialBody> bodies,
         IEnumerable<TimberbornInitialExcludedEntity> excluded, IEnumerable<TimberbornInitialWaterSource> waterSources,

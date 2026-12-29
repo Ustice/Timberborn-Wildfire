@@ -1,12 +1,10 @@
-using System.Collections;
-using System.Collections.ObjectModel;
 using Slot = Wildfire.Timberborn.Mapping.TimberbornMaterialFootprintSlot;
 
 namespace Wildfire.Timberborn.Mapping;
 
 // Only this sealed copy proves both a complete local-to-world mapping and
 // the Z, Y, X order used for fuel height and stable material slot assignment.
-internal sealed class CapturedFootprint : ReadOnlyCollection<Slot>, ICollection
+internal sealed class CapturedFootprint : PublishedRows<Slot>
 {
     private CapturedFootprint(Slot[] slots) : base(slots)
     {
@@ -14,8 +12,6 @@ internal sealed class CapturedFootprint : ReadOnlyCollection<Slot>, ICollection
         foreach (var slot in slots) HighestCellIndex = Math.Max(HighestCellIndex, slot.CellIndex);
     }
 
-    // ReadOnlyCollection otherwise exposes the underlying array through SyncRoot.
-    object ICollection.SyncRoot => this;
     internal int HighestCellIndex { get; }
 
     internal static CapturedFootprint ForBody(IEnumerable<Slot> footprint)
@@ -30,7 +26,7 @@ internal sealed class CapturedFootprint : ReadOnlyCollection<Slot>, ICollection
     {
         var slots = footprint.ToArray();
         // A placement constraint can occupy space without contributing material.
-        if (slots.Length == 0) return Array.AsReadOnly(slots);
+        if (slots.Length == 0) return new PublishedRows<Slot>(slots);
         if (!Valid(slots)) throw new InvalidOperationException("Native footprint did not transform bijectively.");
         return new CapturedFootprint(slots);
     }
@@ -40,7 +36,7 @@ internal sealed class CapturedFootprint : ReadOnlyCollection<Slot>, ICollection
         if (footprint is CapturedFootprint captured) return captured;
         var slots = footprint.ToArray();
         if (!Valid(slots)) throw new ArgumentException("Water source requires a complete native footprint and identity.");
-        return Array.AsReadOnly(slots);
+        return new PublishedRows<Slot>(slots);
     }
 
     private static bool Valid(Slot[] slots) =>
@@ -55,7 +51,7 @@ internal sealed class CapturedFootprint : ReadOnlyCollection<Slot>, ICollection
         var slots = footprint.ToArray();
         if (slots.Length == 0 || !Unique(slots))
             throw new ArgumentException("Projection requires a nonempty bijective footprint.", nameof(footprint));
-        return Array.AsReadOnly(slots);
+        return new PublishedRows<Slot>(slots);
     }
 
     private static bool Unique(Slot[] slots)

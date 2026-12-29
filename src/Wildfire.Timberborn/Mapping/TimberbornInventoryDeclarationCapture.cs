@@ -7,11 +7,18 @@ public sealed class TimberbornBodyInventoryDeclarations
     {
         if (entityId == Guid.Empty) throw new ArgumentException("Native declaration evidence requires an owner.", nameof(entityId));
         var copied = declarations?.ToArray() ?? throw new ArgumentNullException(nameof(declarations));
-        if (copied.Any(value => value is null) || copied.Select(value => value.Role).Distinct().Count() != copied.Length ||
-            copied.Select(value => value.ComponentName).Distinct(StringComparer.Ordinal).Count() != copied.Length)
-            throw new ArgumentException("Native declaration roles and component names must be unique.");
+        // There is at most one declaration per native role. Check the small
+        // set on its private copy before publishing it in canonical order.
+        for (int i = 0; i < copied.Length; i++)
+        {
+            var item = copied[i] ?? throw new ArgumentException("Native inventory declaration is missing.");
+            for (int j = 0; j < i; j++)
+                if (item.Role == copied[j].Role || item.ComponentName == copied[j].ComponentName)
+                    throw new ArgumentException("Native declaration roles and component names must be unique.");
+        }
+        if (copied.Length > 1) Array.Sort(copied, static (a, b) => ((int)a.Role).CompareTo((int)b.Role));
         EntityId = entityId;
-        Declarations = Array.AsReadOnly(copied.OrderBy(value => value.Role).ToArray());
+        Declarations = new PublishedRows<TimberbornInventoryDeclaration>(copied);
     }
     public Guid EntityId { get; }
     public IReadOnlyList<TimberbornInventoryDeclaration> Declarations { get; }
@@ -31,12 +38,11 @@ public sealed class TimberbornInventoryDeclarationCapture
         for (int i = 1; i < copied.Length; i++)
             if (copied[i - 1].EntityId.CompareTo(copied[i].EntityId) >= 0)
                 throw new ArgumentException("Expected unique inventory declaration owners in Guid order.");
-        _rows = copied;
-        Bodies = Array.AsReadOnly(copied);
+        _bodies = new(copied);
     }
-    private readonly TimberbornBodyInventoryDeclarations[] _rows;
-    internal ReadOnlySpan<TimberbornBodyInventoryDeclarations> Rows => _rows;
-    public IReadOnlyList<TimberbornBodyInventoryDeclarations> Bodies { get; }
+    private readonly PublishedRows<TimberbornBodyInventoryDeclarations> _bodies;
+    internal ReadOnlySpan<TimberbornBodyInventoryDeclarations> Rows => _bodies.Rows;
+    public IReadOnlyList<TimberbornBodyInventoryDeclarations> Bodies => _bodies;
     internal IReadOnlyList<TimberbornInventoryDeclaration> Get(Guid id) =>
         NativeFieldOrder.Find(Bodies, id, static body => body.EntityId)?.Declarations ??
         throw new ArgumentException("Captured body has no native declaration evidence.");
@@ -44,11 +50,12 @@ public sealed class TimberbornInventoryDeclarationCapture
     // Independent captures can still supply their own ordering.
     internal bool RequireOwners(IReadOnlyList<TimberbornInitialMaterialBody> bodies)
     {
-        if (bodies.Count != Bodies.Count)
+        var rows = Rows;
+        if (bodies.Count != rows.Length)
             throw new ArgumentException("Declaration evidence must cover every captured owner exactly once.");
         for (int i = 0; i < bodies.Count; i++)
         {
-            if (bodies[i].EntityId == Bodies[i].EntityId) continue;
+            if (bodies[i].EntityId == rows[i].EntityId) continue;
             if (!bodies.Select(body => body.EntityId).OrderBy(id => id).SequenceEqual(Bodies.Select(body => body.EntityId)))
                 throw new ArgumentException("Declaration evidence must cover every captured owner exactly once.");
             return false;
@@ -59,10 +66,11 @@ public sealed class TimberbornInventoryDeclarationCapture
     internal void RequireSupportedMaterialBodies(IReadOnlyList<TimberbornInitialMaterialBody> bodies)
     {
         bool aligned = RequireOwners(bodies);
+        var rows = Rows;
         for (int i = 0; i < bodies.Count; i++)
         {
             var body = bodies[i];
-            var declarations = aligned ? Bodies[i].Declarations : Get(body.EntityId);
+            var declarations = aligned ? rows[i].Declarations : Get(body.EntityId);
             RequireSupportedMaterialBody(body, declarations);
         }
     }

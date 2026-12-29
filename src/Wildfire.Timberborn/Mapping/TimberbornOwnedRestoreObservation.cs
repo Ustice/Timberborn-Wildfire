@@ -89,10 +89,10 @@ internal sealed class TimberbornOwnedRestoreObservation
         if (bodies.Select(body => body.EntityId).Distinct().Count() != bodies.Length ||
             !bodies.Select(body => body.EntityId).SequenceEqual(readings.Select(state => state.EntityId)))
             throw new ArgumentException("Every retained body requires exactly one state observation.");
-        RetainedBodies = Array.AsReadOnly(bodies);
+        RetainedBodies = new PublishedRows<TimberbornInitialMaterialBody>(bodies);
         _states = readings;
         _remnantSlots = Enumerable.Range(0, readings.Length).Where(i => readings[i].IsTreeRemnant).ToArray();
-        States = Array.AsReadOnly(_states);
+        States = new PublishedRows<TimberbornRetainedBodyObservation>(_states);
         InventoryDeclarations = new(readings.Select(state => new TimberbornBodyInventoryDeclarations(state.EntityId, state.Inventories)));
     }
     // The current-world capture has already sorted and validated the complete body
@@ -122,7 +122,7 @@ internal sealed class TimberbornOwnedRestoreObservation
         }
         _states = states;
         _remnantSlots = remnants?.ToArray() ?? Array.Empty<int>();
-        States = Array.AsReadOnly(_states);
+        States = new PublishedRows<TimberbornRetainedBodyObservation>(_states);
     }
 
     internal TimberbornInventoryDeclarationCapture InventoryDeclarations { get; }
@@ -265,7 +265,7 @@ internal sealed class TimberbornOwnedRestoreObservation
     {
         InventoryDeclarations.RequireSupportedMaterialBodies(RetainedBodies);
         for (int i = 0; i < RetainedBodies.Count; i++)
-            ValidateBody(RetainedBodies[i], States[i]);
+            ValidateBody(RetainedBodies[i], _states[i]);
     }
 
     private void ValidateChangedBodies(TimberbornOwnedRestoreObservation previous)
@@ -281,16 +281,17 @@ internal sealed class TimberbornOwnedRestoreObservation
         // Both sets are sorted by identity. Advance past retired bodies,
         // leaving the prior cursor in place for a new arrival.
         var old = previous.RetainedBodies;
+        var bodies = CurrentWorld.BodyRows;
         int prior = 0;
-        for (int i = 0; i < RetainedBodies.Count; i++)
+        for (int i = 0; i < bodies.Count; i++)
         {
-            var body = RetainedBodies[i];
-            var state = States[i];
+            var body = bodies[i];
+            var state = _states[i];
             while (prior < old.Count && !ReferenceEquals(body, old[prior]) &&
                 old[prior].EntityId.CompareTo(body.EntityId) < 0) prior++;
             if (prior < old.Count && ReferenceEquals(body, old[prior]))
             {
-                var verified = previous.States[prior++];
+                var verified = previous._states[prior++];
                 if (ReferenceEquals(state, verified) || state.SameMaterialReadings(verified)) continue;
             }
             TimberbornInventoryDeclarationCapture.RequireSupportedMaterialBody(body, state.Inventories);
