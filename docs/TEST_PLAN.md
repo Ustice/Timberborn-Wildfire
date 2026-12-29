@@ -318,6 +318,12 @@ assignment and one bucket of water for each active water recovery. An assigned
 worker may still be on the way to the source, and a return destination may
 disappear before the next tick.
 
+Include two Wardens heading for the same fire. Each must carry a unit of
+water after filling up. A Warden fetching water must have an empty tank.
+Retargeting after a foam shot requires the water and a spent nozzle.
+A returning Warden can have an empty tank after spraying or a full tank
+if the other Warden put out the fire first.
+
 For stock checks, include a full Gatherer Flag with both grades of ash,
 a Misting Tower, a fertilizer satchel, a Fire Bell with returned water
 and a Warden Station with foam. Both ash grades share one limit. The

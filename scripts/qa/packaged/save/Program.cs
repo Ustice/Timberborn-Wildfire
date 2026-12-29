@@ -89,7 +89,7 @@ for (int i = 0; i < args.Length; i++)
             stage = "check ash cargo";
             components.ReadHarvest(state);
             stage = "restore Warden progress";
-            components.ReadWarden(state);
+            components.ReadWarden(state, bucket);
             stage = "check borrowed duty and returns";
             components.ReadDuty(state, bucket);
         }

@@ -50,10 +50,24 @@ internal sealed class SavedComponents
         return water;
     }
 
-    public void ReadWarden(JsonElement state)
+    public void ReadWarden(JsonElement state, int water)
     {
         if (!state.TryGetProperty("Wildfire.WardenExecutor", out var job)) return;
-        new WardenSortie().Restore(job.GetProperty("Phase").GetInt32(), job.GetProperty("Hours").GetSingle());
+        var sortie = new WardenSortie();
+        sortie.Restore(job.GetProperty("Phase").GetInt32(), job.GetProperty("Hours").GetSingle());
+
+        // A return can follow a paid spray or a withdrawal with a full tank.
+        // After a foam shot the worker still owns the water, but the nozzle is spent.
+        bool primed = state.TryGetProperty("Wildfire.WardenSprayer", out var nozzle) &&
+            nozzle.GetProperty("Primed").GetBoolean();
+        bool valid = sortie.Phase switch
+        {
+            WardenPhase.Fetching => water == 0,
+            WardenPhase.Approaching or WardenPhase.Applying or WardenPhase.AwaitingApplication => water == 1,
+            WardenPhase.Retargeting => water == 1 && !primed,
+            _ => true
+        };
+        if (!valid) throw new InvalidDataException();
         Wardens++;
     }
 

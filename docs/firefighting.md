@@ -160,7 +160,7 @@ The Warden and haulers sent by the station check both legs of a water or foam tr
 
 **Keep the entrance clear.** If heavy smoke reaches the door just as a Warden arrives, the Warden looks for a safe way out. Water waiting for pickup stays at the station. A Warden bringing water back keeps it in the pack.
 
-**Where did the unused water go?** If a Warden gets back to a full station, the water stays in the pack for the next alarm. If you pause the station and the Warden loses the job, the former Warden looks for district storage. Keep a tank with room for water on a safe route.
+**Where did the unused water go?** Two Wardens can head for the same flame. If one puts it out, the other can bring the water back to their own station. If the station is full, the water stays in the pack for the next alarm. If you pause the station and the Warden loses the job, the former Warden looks for district storage. Keep a tank with room for water on a safe route.
 
 Warden gear buys one extra fire step before a burn injury, the same protection Wet Fur gives a volunteer. The two benefits do not stack. A Warden still needs a safe route through the smoke.
 
