@@ -18,11 +18,12 @@ export function checkPackageSession(log: string, artifact: Pick<ArtifactSummary,
   if (!/^wildfire_tool_buttons_installed\b/m.test(session)) throw new Error("Missing Wildfire tools");
 
   const saves = session.slice(ready.index).split(/^Saving game to /m).slice(1);
+  const titles = saves.map(save => save.split(" at ", 1)[0]);
   const name = basename(target, ".timber");
   const completed = /^wildfire_timberborn_persistence_saved initialization_state=Ready preserved_original=false\b[\s\S]*^Saved game in /m;
   let previous = -1;
   for (const label of continued ? ["package", "later"] : ["package"]) {
-    const index = saves.findIndex(s => s.startsWith(name + " - " + label + " at "));
+    const index = titles.lastIndexOf(name + " - " + label);
     if (index <= previous || !completed.test(saves[index]))
       throw new Error("Expected a completed manual save named " + label);
     previous = index;

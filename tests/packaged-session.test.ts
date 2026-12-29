@@ -61,3 +61,14 @@ test("continuation requires a second completed manual save after the paused save
   expect(() => verify(success + later.replace("Saved game in ", "Interrupted "))).toThrow("later");
   expect(() => verify(success.replace("Saving game to ", later + "Saving game to "))).toThrow("later");
 });
+
+test("overwrites must leave completed package and later saves in order", () => {
+  const paused = success.slice(success.indexOf("Saving game to "));
+  const later = paused.replace(" - package at ", " - later at ");
+  const incomplete = later.replace("Saved game in ", "Interrupted ");
+  const verify = (log: string) => checkPackageSession(log, artifact, copy, true);
+  expect(verify(success + later + later)).toBe(ready);
+  expect(() => verify(success + later + incomplete)).toThrow("later");
+  expect(() => verify(success + later + paused)).toThrow("later");
+  expect(() => check(success + paused.replace("original=false", "original=true"))).toThrow("package");
+});

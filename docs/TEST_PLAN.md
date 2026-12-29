@@ -408,7 +408,8 @@ other faction and on the other Steam branch.
 For a continuation check on Normal, let the fire spread for several more
 steps after saving **package** in the reload session. While it still burns,
 save as **later** and quit. Add `--continued` to the comparison command.
-It checks the two manual saves in order. At least one initially burning cell
+If you overwrite either save, the final write of **package** must complete
+before the final write of **later**. At least one initially burning cell
 must lose fuel while retaining the same material target and slot. Removing
 a tree or replacing it with a sapling cannot prove that it burned.
 The check also requires a drop in total fuel, smoke, a continuing flame
