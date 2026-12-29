@@ -74,7 +74,7 @@ Use `WildfireAuditFieldDeltas=true bun scripts/qa/baseline/play.ts wildfire loca
 
 For both local plans the runtime checks bindings, fuel, contributors and handoff requests against a full rebuild. A simultaneous stock and plant change needs full planning and earns neither count. Zero means the run did not cover that path. The extra GPU reads affect every step, even when all three counts are zero. The frame comparison rejects these recordings, including older trials identified by their verification messages.
 
-To audit the same settlement against fresh projections, run `bun scripts/qa/baseline/play.ts wildfire local-verify`. This checks 30 native ticks at speed 1 and requires independently verified layout reuse. It includes extra native reads and GPU synchronization. Never use its frames for a performance comparison.
+To audit the same settlement against fresh projections, run `bun scripts/qa/baseline/play.ts wildfire local-verify`. This checks 30 native ticks at speed 1 and requires independently verified layout reuse. Append a tick count to stop at a specific point in the local trace (1–240). For example, use `wildfire local-verify 240` to audit the whole trace through later harvests. It includes extra native reads and GPU synchronization. Never use its frames for a performance comparison.
 
 ## All three speeds with a released Mac build
 

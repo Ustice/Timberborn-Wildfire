@@ -46,15 +46,23 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
     internal TickPhases Phases { private get; set; }
     private int _requested;
     private readonly bool _local = File.Exists(Path.Combine(GroveDrill.Directory, "local-source"));
-    private readonly int _end = File.Exists(Path.Combine(GroveDrill.Directory, "startup")) ||
-        File.Exists(Path.Combine(GroveDrill.Directory, "local-verify")) ? 30 :
-        File.Exists(Path.Combine(GroveDrill.Directory, "local-source")) ? 240 : 1185;
+    private readonly int _end = TrialLength();
     private int _origin = 452 * 768 + 351;
     private int _frames, _count, _ticks;
     private bool _done;
 
     private readonly TickBudget _budget = File.Exists(Path.Combine(GroveDrill.Directory, "tick-budget"))
         ? new TickBudget() : null;
+
+    private static int TrialLength()
+    {
+        var directory = GroveDrill.Directory;
+        if (File.Exists(Path.Combine(directory, "startup"))) return 30;
+        string audit = Path.Combine(directory, "local-verify");
+        if (!File.Exists(audit)) return File.Exists(Path.Combine(directory, "local-source")) ? 240 : 1185;
+        string ticks = File.ReadAllText(audit);
+        return ticks == "trial" ? 30 : int.Parse(ticks, System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     private void CountResidents() =>
         _population[_ticks] = (beavers.NumberOfAdults, beavers.NumberOfChildren, bots.NumberOfBots);

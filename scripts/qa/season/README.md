@@ -490,7 +490,8 @@ This isolates native deletion. It does not ignite the obstacles.
 ### Check new trees and bushes in a farm replay
 
 For the private 256×256 farm at fire step 44068, use two completed 64-tick
-`local-verify` recordings with identical opening saves. Run the ordinary
+recordings with identical opening saves. For each copy run
+`bun scripts/qa/baseline/play.ts wildfire local-verify 64`. Run the ordinary
 projection and session checks first. Choose a reference run with no new trees or bushes.
 
 ```sh

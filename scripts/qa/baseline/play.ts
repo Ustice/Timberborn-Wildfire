@@ -9,6 +9,9 @@ import { checksum, requireArchivedProbe } from "../forest/session";
 
 const [mode, trial, ...extra] = Bun.argv.slice(2);
 const verify = mode === "wildfire" && trial === "local-verify";
+const auditTicks = verify ? extra.shift() ?? "30" : undefined;
+if (auditTicks !== undefined && (!/^[1-9]\d*$/.test(auditTicks) || Number(auditTicks) > 240))
+  throw new Error("Expected 1 to 240 native ticks for local-verify");
 const trace = mode === "wildfire" && (trial === "local-trace" || verify);
 const auditFields = trial === "local-trace" && Bun.env.WildfireAuditFieldDeltas?.toLowerCase() === "true";
 const budget = mode === "control" && (trial === "budget" || trial === "spread");
@@ -20,7 +23,7 @@ const watch = trial === "watch";
 const startup = local || slices || watch ? undefined : trial;
 if ((mode !== "control" && mode !== "wildfire") || extra.length ||
     (trial !== undefined && !local && (mode !== "wildfire" || !["cold", "prime", "slices", "paired", "watch"].includes(trial))))
-  throw new Error("Expected control spread, control budget, control speeds, wildfire speeds, control phases, wildfire phases, control presentation, wildfire presentation, control, control local, wildfire local, wildfire local-trace, wildfire local-verify, wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
+  throw new Error("Expected control spread, control budget, control speeds, wildfire speeds, control phases, wildfire phases, control presentation, wildfire presentation, control, control local, wildfire local, wildfire local-trace, wildfire local-verify [ticks], wildfire, wildfire cold, wildfire prime, wildfire slices, wildfire paired or wildfire watch");
 const name = newTrial();
 const path = join(layout.runs, name);
 const source = local ? Bun.env.WILDFIRE_BASELINE_SOURCE : join(layout.saves, "Wildfire testing", "2026-05-03 09h47m, Day 23-18.autosave.timber");
@@ -43,7 +46,7 @@ if (trial === "presentation") writeFileSync(join(path, "presentation"), "1");
 if (phases) writeFileSync(join(path, "tick-phases"), "1");
 if (local) writeFileSync(join(path, "local-source"), seal);
 if (trial === "paired") writeFileSync(join(path, "paired-ticks"), "1200");
-if (verify) writeFileSync(join(path, "local-verify"), "trial");
+if (auditTicks) writeFileSync(join(path, "local-verify"), auditTicks);
 if (auditFields) writeFileSync(join(path, "audit-fields"), "1");
 if (trace) writeFileSync(join(path, "local-trace"), "trial");
 if (watch) writeFileSync(join(path, "watch-members"), "trial");
@@ -94,6 +97,8 @@ if (!existsSync(copy) || checksum(copy) !== seal || checksum(source) !== seal) t
 const log = readFileSync(join(path, "game.log"), "utf8");
 if (!log.includes("BASELINE complete") || /BASELINE failed|Exception:|^wildfire_\w+_failed /m.test(log))
   throw new Error("Recorder did not finish cleanly");
+if (auditTicks && !log.includes(`BASELINE complete ticks=${auditTicks} `))
+  throw new Error(`Projection audit did not end at native tick ${auditTicks}`);
 if (sweep && !existsSync(join(path, "population.tsv")))
   throw new Error("Native population recording is missing");
 if (trial === "presentation" && !existsSync(join(path, "presentation.tsv")))
