@@ -21,7 +21,7 @@ internal static class TimberbornInitialBodyCompiler
             var choice = byId[body.EntityId];
             // The next membership change compares immutable projection identities.
             // Keep this exact projection on the captured body from the outset.
-            var projection = body.IsHarvestedTree ? TimberbornHarvestedTreeMaterial.Compile(body) : body.Material;
+            var projection = body.MaterialFor(body.IsHarvestedTree);
             if (body.IsHarvestedTree && (choice.Accounting != TimberbornInitialAccountingBasis.NativeResourceAmounts ||
                 choice.Yields.Any(yield => yield.Use != TimberbornInitialYieldUse.Excluded) ||
                 choice.Inventories.Any(inventory => inventory.Accounting != TimberbornInitialInventoryUse.Excluded)))

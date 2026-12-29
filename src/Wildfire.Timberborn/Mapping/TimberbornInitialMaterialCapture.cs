@@ -194,22 +194,29 @@ public sealed class TimberbornInitialMaterialBody
     public IReadOnlyList<TimberbornInitialCompositionGap> CompositionGaps { get; }
     public IReadOnlyList<TimberbornBurnDamageResourceStack>? ConstructionResources { get; }
 
-    // The body owns immutable, copied inputs. Only its compiled declaration may
-    // be shared across rebuilds. A changed reading creates a different body.
+    // Only the definition belongs to this immutable reading. The caller still
+    // decides whether the current lifecycle permits ground stock. Never use
+    // the tree's original footprint for that separate material generation.
     private TimberbornMaterialProjection? _material;
-    internal TimberbornMaterialProjection Material
+    internal TimberbornMaterialProjection Material => MaterialFor(harvestedStock: false);
+
+    internal TimberbornMaterialProjection MaterialFor(bool harvestedStock)
     {
-        get
-        {
-            if (_material is null) return _material = TimberbornMaterialProjectionCompiler.Compile(this);
+        var cached = _material;
+        if (cached is null || cached.IsHarvestedStock != harvestedStock)
+            return _material = Compile();
 #if WILDFIRE_VERIFY_PROJECTION
-            var fresh = TimberbornMaterialProjectionCompiler.Compile(this);
-            if (fresh.EntityId != _material.EntityId || fresh.MaterialGeneration != _material.MaterialGeneration ||
-                !fresh.Footprint.SequenceEqual(_material.Footprint) || !fresh.ExposedFootprint.SequenceEqual(_material.ExposedFootprint) || !fresh.Parts.SequenceEqual(_material.Parts))
-                throw new InvalidOperationException("Retained material differs from a fresh projection.");
+        var fresh = Compile();
+        if (fresh.EntityId != cached.EntityId || fresh.MaterialGeneration != cached.MaterialGeneration ||
+            !fresh.Footprint.SequenceEqual(cached.Footprint) || !fresh.ExposedFootprint.SequenceEqual(cached.ExposedFootprint) ||
+            !fresh.Parts.SequenceEqual(cached.Parts))
+            throw new InvalidOperationException("Retained material differs from a fresh projection.");
 #endif
-            return _material;
-        }
+        return cached;
+
+        TimberbornMaterialProjection Compile() => harvestedStock
+            ? TimberbornHarvestedTreeMaterial.Compile(this)
+            : TimberbornMaterialProjectionCompiler.Compile(this);
     }
 
     // A delivery changes the exact accounting row, but material compilation

@@ -6,6 +6,58 @@ namespace Wildfire.Timberborn.Tests;
 public sealed partial class OwnedWorldAdvancementTests
 {
     [Fact]
+    public void ReplanningUnchangedHarvestStockKeepsTheInitialGroundCell()
+    {
+        var observation = HarvestObservation(4);
+        var body = Assert.Single(observation.RetainedBodies);
+        var initial = TimberbornInitialBodyCompiler.Compile(observation.CurrentWorld,
+            [TimberbornNativeInitialAccounting.Select(body)]);
+        var registry = new TimberbornNativeMaterialRegistry(Grid, []);
+        TimberbornHarvestedTreeMaterial.BindInitialFootprints(registry, observation.RetainedBodies);
+        registry.Reconcile(initial.Projections, []);
+        var ground = registry.ResolveCell(3);
+
+        var projections = CapturedProjections.Compile(observation, [], out var harvested);
+        var next = registry.Rebuild(registry.Baseline, projections);
+
+        Assert.Equal(A, Assert.Single(harvested));
+        Assert.Same(Assert.Single(initial.Projections), Assert.Single(projections));
+        Assert.Same(ground, next.ResolveCell(3));
+        Assert.Empty(next.ChangedFootprintsFrom(registry)!);
+        Assert.Null(next.ResolveCell(4).Owner);
+    }
+
+    [Fact]
+    public void AStockProjectionCannotStandInForTheTreeOrItsReplacement()
+    {
+        var observation = HarvestObservation(4);
+        var body = Assert.Single(observation.RetainedBodies);
+        var tree = body.Material;
+        var pile = Assert.Single(CapturedProjections.Compile(observation, [], out _));
+        var changed = Assert.Single(CapturedProjections.Compile(HarvestObservation(2), [], out _));
+
+        Assert.Equal(0u, tree.MaterialGeneration);
+        Assert.Equal(TimberbornOwnedRemnantValidation.HarvestedStockGeneration, pile.MaterialGeneration);
+        Assert.Single(pile.Footprint);
+        Assert.Equal(TimberbornMaterialPart.StoredGood("Log"), Assert.Single(pile.Parts));
+        Assert.NotSame(pile, changed);
+        Assert.Equal(0u, body.Material.MaterialGeneration);
+        Assert.Equal(tree.Footprint, body.Material.Footprint);
+    }
+
+    [Fact]
+    public void PublishedProjectionsProtectPartsAndGrowthLimitedCells()
+    {
+        var growing = new TimberbornInitialMaterialBody(A, "Pine", TimberbornInitialBodyShape.Tree,
+            ThreeCellTree().Footprint, [], [], null, isHarvestedTree: false, treeGrowth: .1f);
+        var tree = growing.Material;
+        Assert.True(tree.ExposedFootprint.Count < tree.Footprint.Count);
+        AssertProtected(tree.ExposedFootprint);
+        var pile = Assert.Single(CapturedProjections.Compile(HarvestObservation(4), [], out _));
+        AssertProtected(pile.Parts);
+    }
+
+    [Fact]
     public void PublishedYieldAndStockCannotDivergeFromTheirCapturedFuelFacts()
     {
         var tree = Tree(A, 3);

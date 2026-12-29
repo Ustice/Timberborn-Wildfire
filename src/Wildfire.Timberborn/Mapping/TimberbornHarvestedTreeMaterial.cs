@@ -11,11 +11,12 @@ internal static class TimberbornHarvestedTreeMaterial
         if (body.Shape != TimberbornInitialBodyShape.Tree || ground.Length != 1 || body.Inventories.Count != 1 ||
             body.Inventories[0].Declaration.Role != TimberbornNativeInventoryRole.GoodStack)
             throw new NotSupportedException("Harvested tree stock requires one native ground cell and its exact ground inventory.");
-        var parts = body.Inventories[0].Stock.Select(good => good.ResourceId).Distinct(StringComparer.Ordinal).Select(good =>
+        // A single captured inventory already has unique, ordered goods.
+        var parts = body.Inventories[0].Stock.Select(static good =>
         {
-            TimberbornMaterialProjectionCompiler.RequireGood(good);
-            return TimberbornMaterialPart.StoredGood(good);
-        }).ToArray();
+            TimberbornMaterialProjectionCompiler.RequireGood(good.ResourceId);
+            return TimberbornMaterialPart.StoredGood(good.ResourceId);
+        });
         return new(body.EntityId, ground, parts, TimberbornOwnedRemnantValidation.HarvestedStockGeneration);
     }
 

@@ -93,12 +93,13 @@ public sealed class TimberbornMaterialProjection
         if (definitions.Count(part => !part.IsStorage) > 1)
             throw new ArgumentException("Multiple non-storage definitions for one native entity are unsupported.", nameof(parts));
         ExposedFootprint = fuelHeight is null ? Footprint :
-            Array.AsReadOnly(Footprint.Where(slot => slot.LocalCoordinates.Z < fuelHeight.Value).ToArray());
+            new PublishedRows<TimberbornMaterialFootprintSlot>(Footprint.Where(slot => slot.LocalCoordinates.Z < fuelHeight.Value).ToArray());
         if (ExposedFootprint.Count == 0) throw new ArgumentException("A growing tree requires a base.");
-        Parts = Array.AsReadOnly(definitions);
+        Parts = new PublishedRows<TimberbornMaterialPart>(definitions);
     }
     public Guid EntityId { get; }
     public uint MaterialGeneration { get; }
+    internal bool IsHarvestedStock => MaterialGeneration == TimberbornOwnedRemnantValidation.HarvestedStockGeneration;
     public IReadOnlyList<TimberbornMaterialFootprintSlot> Footprint { get; }
     internal IReadOnlyList<TimberbornMaterialFootprintSlot> ExposedFootprint { get; }
     public IReadOnlyList<TimberbornMaterialPart> Parts { get; }

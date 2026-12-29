@@ -32,14 +32,17 @@ internal sealed class CapturedProjections : IReadOnlyList<Projection>
             bool remnant = state.IsTreeRemnant;
             if (remnant && detached.Contains(state.EntityId)) continue;
             var body = observation.RetainedBodies[i];
-            if (remnant && state.SupportsHarvestedTreeStock && body.HasCapturedStock())
-            {
-                harvested.Add(state.EntityId);
-                projections[next++] = TimberbornHarvestedTreeMaterial.Compile(body);
-            }
-            else projections[next++] = body.Material;
+            bool stock = remnant && state.SupportsHarvestedTreeStock && body.HasCapturedStock();
+            if (stock) harvested.Add(state.EntityId);
+            projections[next++] = body.MaterialFor(stock);
         }
+        // Omitting detached trees preserves the verified body order. Both
+        // compilers keep the body's ID, including for harvested stock.
+#if WILDFIRE_VERIFY_PROJECTION
         return InOwnerOrder(projections);
+#else
+        return new(projections);
+#endif
     }
 
     internal static CapturedProjections Capture(IReadOnlyList<Projection> projections) =>
