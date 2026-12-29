@@ -2227,8 +2227,15 @@ For a separate supply interruption, run `bun scripts/qa/season/hill.ts SETUP_ID 
 It starts from a private copy of that same alarm and sets contamination
 to 0.2 in clean, wet columns. It preserves depths, stock and pending trips.
 The volunteers must use tank backup. The audit checks the unreserved half
-of each tank immediately after each bucket pickup. This isolates the loss
-of clean banks. A natural badtide would spread over time.
+of each tank immediately after each bucket pickup. A natural badtide would
+spread over time.
+
+The hillside audit counts runners after each fire step. With every clean
+bank closed, only one volunteer can fetch emergency water at a time. The
+clean control allows three runners. An empty walk home still takes a place.
+A separate trip to deposit unused water frees it. These runs can finish
+mid-trip, so the last observed jobs must match the workers, phases and
+bucket assignments in the save.
 
 To follow the tower operator through the first refill on .149 or later,
 use the same setup with either open or contaminated banks.

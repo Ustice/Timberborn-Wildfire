@@ -3,7 +3,7 @@ import re
 import sys
 from pathlib import Path
 
-from bell_crew import duty_steps
+from bell_crew import active_duties, duty_steps, saved_roles
 from bell_stores import audit_stores, return_stores, store_limits
 from bell_water import audit_water, check_buckets
 from check import Reading, check_archive, check_package, digest, player_steps, require
@@ -32,6 +32,24 @@ def pollute(data):
     return data.replace(columns, updated)
 
 
+def check_hill_crew(rows, after, tanks_only):
+    # Unlike the dawn replays, the hillside alarm can end mid-trip.
+    active = active_duties(rows, tanks_only=tanks_only)
+    assignments = {}
+    for entity in after:
+        trip = saved_duty(entity)
+        if not trip:
+            continue
+        require(trip["WaterSortie"] != trip["ReturnOnly"] and (not trip["ReturnOnly"] or trip["Phase"] == 3),
+                "Invalid hillside brigade role")
+        if trip["Phase"] in (4, 5):
+            source = "BackupTank" if tanks_only else "Intake"
+            require(trip.keys() & {"BackupTank", "Intake"} == {source}, "Unexpected saved pickup source")
+        binding = entity["Components"].get("Wildfire.BorrowedReturn", {"Assigned": False})
+        assignments[entity["Id"].replace("-", "")] = trip, binding
+    require(active == saved_roles(assignments), "Final hillside duties differ from the saved crew")
+
+
 def check_bell(trial, source, end, log, tanks_only):
     before, after = (world(save)["Entities"] for save in (source, end))
     for entities in (before, after):
@@ -41,8 +59,10 @@ def check_bell(trial, source, end, log, tanks_only):
     flow = brigade_water(lines, before, after, (trial / "bell-backup").read_text())
     rows = duties(log)
     pours = water_trips(rows, after, flow=flow)
+    check_hill_crew(rows, after, tanks_only)
     shore = sum(origin == "-" for _, origin in flow.pickups)
     if tanks_only:
+        require(not re.search(r"^INTAKE ", log, re.M), "Volunteer still targeting a contaminated bank")
         require(shore == 0 and flow.tank_throws, "Expected only emergency tank water after the banks closed")
     else:
         require(pours and flow.deposits and shore == len(flow.pickups), "Expected shore suppression and returns")

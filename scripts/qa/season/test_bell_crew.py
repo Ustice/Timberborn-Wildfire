@@ -1,7 +1,8 @@
 import unittest
 
 from bell_cost import DutyCost, duty_cost
-from bell_crew import check_reloaded_crew, check_runner_limit
+from bell_crew import active_duties, check_reloaded_crew, check_runner_limit
+from hill import check_hill_crew
 from incident import PINE
 from recall import history
 
@@ -35,6 +36,43 @@ class BellCrewTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_reloaded_crew([event(0, "c", "Returning", full=True), event(0, "b", "Returning"),
                                  fetch, *end], PINE.hit, saved)
+
+    def test_tank_backup_waits_for_empty_walks_but_not_independent_deposits(self):
+        start = event(1, "a", "ApproachingFire", full=True)
+        deposit = event(2, "a", "Returning", full=True)
+        replacement = event(2, "b", "FetchingWater")
+        for change in ([replacement, deposit], [deposit, replacement]):
+            active = active_duties([start, *change], tanks_only=True)
+            self.assertEqual(set(active), {"a" * 32, "b" * 32})
+        for busy in (event(1, "a", "FetchingWater"), event(1, "a", "Returning")):
+            rows = [busy, replacement, event(3, "a", "Idle")]
+            with self.assertRaisesRegex(ValueError, "one emergency tank runner at step 2"):
+                active_duties(rows, tanks_only=True)
+            active_duties(rows)
+            with self.assertRaisesRegex(ValueError, "at dawn"):
+                check_runner_limit(rows)
+
+    def test_hillside_checkpoint_preserves_the_worker_and_pending_pickup(self):
+        actor = "a" * 32
+        manager = {"RunningExecutorId": "BorrowedDutyExecutor", "RunningBehavior": actor + ":BorrowedDutyBehavior",
+                   "ReturnToBehavior": False}
+        job = {"Phase": 4, "ReturnOnly": False, "WaterSortie": True, "BackupTank": "tank"}
+        components = {"BehaviorManager": manager, "Wildfire.BorrowedDutyExecutor": job,
+                      "Wildfire.BorrowedReturn": {"Assigned": True}}
+        after = [{"Id": actor, "Components": components}]
+        fetch = event(1, "a", "FetchingWater")
+        check_hill_crew([fetch], after, tanks_only=True)
+        for row in (event(1, "b", "FetchingWater"), event(1, "a", "AwaitingCredit"),
+                    event(1, "a", "FetchingWater", owned=False), (*fetch[:5], "False", *fetch[6:])):
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                check_hill_crew([row], after, tanks_only=True)
+        job["Intake"] = "bank"
+        with self.assertRaisesRegex(ValueError, "pickup source"):
+            check_hill_crew([fetch], after, tanks_only=True)
+        del job["BackupTank"]
+        check_hill_crew([fetch], after, tanks_only=False)
+        with self.assertRaisesRegex(ValueError, "pickup source"):
+            check_hill_crew([fetch], after, tanks_only=True)
 
     def test_later_transitions_keep_the_expected_cargo_and_return_assignment(self):
         fetch = event(0, "a", "FetchingWater")
