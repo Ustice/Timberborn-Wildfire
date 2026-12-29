@@ -228,33 +228,27 @@ internal sealed class TimberbornOwnedLifecycleObservation
     // Both lists are unique and sorted. Only a membership rebuild may admit or retire bodies.
     internal void RequireSameMembership(TimberbornOwnedConsequenceSnapshot history)
     {
-#if !WILDFIRE_VERIFY_PROJECTION
-        if (_plan is not null && ReferenceEquals(_plan.VerifiedHistory, history)) return;
-#endif
-        ValidateMembership(history, null);
-        if (_plan is not null) _plan.VerifiedHistory = history;
+        if (FindMembershipChanges(history).Changed)
+            throw new NotSupportedException("Reusing a material layout requires unchanged native membership.");
     }
 
     internal readonly record struct Retirement(int OwnerIndex, int DamageIndex, string TargetKey);
 
-    internal sealed class MembershipChanges
+    internal sealed record MembershipChanges(IReadOnlyList<int> Arrivals, IReadOnlyList<Retirement> Retirements)
     {
-        internal List<int> Arrivals { get; } = new();
-        internal List<Retirement> Retirements { get; } = new();
+        internal static readonly MembershipChanges None = new(Array.Empty<int>(), Array.Empty<Retirement>());
         internal bool Changed => Arrivals.Count != 0 || Retirements.Count != 0;
     }
 
+    // Stock and harvest can force a new material plan with the same owners.
+    // Reuse only a confirmed absence of changes. Eligibility is always live.
     internal MembershipChanges FindMembershipChanges(TimberbornOwnedConsequenceSnapshot history)
     {
-        var changes = new MembershipChanges();
-        ValidateMembership(history, changes);
-        return changes;
-    }
-
-    // A missing destination forbids changes. Record arrivals by current index
-    // and retirements by prior index while both sequences are in Guid order.
-    private void ValidateMembership(TimberbornOwnedConsequenceSnapshot history, MembershipChanges? changes)
-    {
+#if !WILDFIRE_VERIFY_PROJECTION
+        if (_plan is not null && ReferenceEquals(_plan.VerifiedHistory, history)) return MembershipChanges.None;
+#endif
+        List<int>? arrivals = null;
+        List<Retirement>? retirements = null;
         var owners = history.OwnerRows;
         if (_presence.Length != owners.Length)
             throw new ArgumentException("Every historical owner requires current native presence evidence.");
@@ -265,29 +259,27 @@ internal sealed class TimberbornOwnedLifecycleObservation
         {
             var owner = owners[i];
             var presence = PresenceAt(i, owner.EntityId);
-            while (changes is not null && index < bodies.Length && bodies[index].EntityId.CompareTo(owner.EntityId) < 0)
-                changes.Arrivals.Add(index++);
+            // Arrivals use current positions. Retirements use the old owner and damage positions.
+            while (index < bodies.Length && bodies[index].EntityId.CompareTo(owner.EntityId) < 0)
+                (arrivals ??= new()).Add(index++);
             bool observed = index < bodies.Length && bodies[index].EntityId == owner.EntityId;
             bool retained = owner.Retention == OwnedBodyRetention.RetainedBody;
             if (!retained && presence != TimberbornOwnedBodyPresence.Absent)
                 throw new NotSupportedException("A retired native identity cannot reappear.");
             if (presence != (observed ? TimberbornOwnedBodyPresence.Live : TimberbornOwnedBodyPresence.Absent))
                 throw new NotSupportedException("Native owner is neither completely observed nor confirmed absent; lifecycle admission is incomplete.");
-            if (changes is null && retained != observed)
-                throw new NotSupportedException("Reusing a material layout requires unchanged native membership.");
             if (observed) index++;
-            else if (retained) changes!.Retirements.Add(new(i, damageIndex, owner.TargetKey.StableId));
+            else if (retained) (retirements ??= new()).Add(new(i, damageIndex, owner.TargetKey.StableId));
             // A historical owner keeps its identity after removal, but only
             // owners live at the previous step have a damage record.
             if (retained) damageIndex++;
         }
-        if (changes is null)
-        {
-            if (index != bodies.Length)
-                throw new NotSupportedException("Reusing a material layout cannot admit new bodies.");
-            return;
-        }
-        while (index < bodies.Length) changes.Arrivals.Add(index++);
+        while (index < bodies.Length) (arrivals ??= new()).Add(index++);
+        if (arrivals is not null || retirements is not null)
+            return new(arrivals ?? MembershipChanges.None.Arrivals, retirements ?? MembershipChanges.None.Retirements);
+
+        if (_plan is not null) _plan.VerifiedHistory = history;
+        return MembershipChanges.None;
     }
 
     internal bool SameReadings(TimberbornOwnedLifecycleObservation other) => Current.SameReadings(other.Current) && SamePresence(other);
