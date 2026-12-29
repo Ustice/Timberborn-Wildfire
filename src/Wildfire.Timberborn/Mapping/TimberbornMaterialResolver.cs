@@ -1,9 +1,19 @@
+using System.Collections;
+using System.Collections.ObjectModel;
 using Wildfire.Core;
 
 namespace Wildfire.Timberborn.Mapping;
 
 internal static class TimberbornMaterialResolver
 {
+    // Owner indexes depend on a published page staying immutable.
+    // ReadOnlyCollection normally exposes its backing array via SyncRoot.
+    private sealed class Contributors : ReadOnlyCollection<TimberbornMaterialContributor>, ICollection
+    {
+        internal Contributors(TimberbornMaterialContributor[] rows) : base(rows) { }
+        object ICollection.SyncRoot => this;
+    }
+
     internal static TimberbornResolvedMaterialCell Resolve(int cellIndex, FireSimBaselineDefinition baseline,
         IEnumerable<TimberbornMaterialContributor> contributors)
     {
@@ -15,7 +25,7 @@ internal static class TimberbornMaterialResolver
         {
             var result = new TimberbornResolvedMaterialCell(cellIndex, retained[0].Owner,
                 PackedCell.Pack(part.InitialFuel, 0, part.Flammability, 0, 1, 0),
-                WildfireMaterialFieldSchema.Default.Lookup(part.MaterialClass), false, Array.AsReadOnly(retained));
+                WildfireMaterialFieldSchema.Default.Lookup(part.MaterialClass), false, new Contributors(retained));
 #if WILDFIRE_VERIFY_PROJECTION
             var full = ResolveCombined(cellIndex, baseline, retained);
             if (result.Owner != full.Owner || result.PackedDefinition != full.PackedDefinition ||
@@ -41,7 +51,7 @@ internal static class TimberbornMaterialResolver
             .ThenBy(candidate => candidate.Owner.EntityId).ToArray();
         if (candidates.Length == 0)
             return new TimberbornResolvedMaterialCell(cellIndex, null, checked((ushort)baseline.PackedMaterial),
-                WildfireMaterialFieldSchema.Default.Lookup(baseline.MaterialClass), false, Array.AsReadOnly(retained));
+                WildfireMaterialFieldSchema.Default.Lookup(baseline.MaterialClass), false, new Contributors(retained));
         // Timberborn can drop demolition goods onto an existing path.
         var selected = candidates.Length == 2 && candidates[0].InertPath &&
             candidates[1].Stock == StockKind.Recovered
@@ -58,7 +68,7 @@ internal static class TimberbornMaterialResolver
         }
         return new TimberbornResolvedMaterialCell(cellIndex, selected.Owner,
             PackedCell.Pack(selected.Fuel, 0, selected.Flammability, 0, 1, 0),
-            WildfireMaterialFieldSchema.Default.Lookup(selected.MaterialClass), selected.Stock == StockKind.Building, Array.AsReadOnly(retained));
+            WildfireMaterialFieldSchema.Default.Lookup(selected.MaterialClass), selected.Stock == StockKind.Building, new Contributors(retained));
     }
 
     private static Candidate Compose(TimberbornMaterialContributor contributor)

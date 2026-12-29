@@ -1,3 +1,4 @@
+using System.Collections;
 using Wildfire.Core;
 using Wildfire.Timberborn.Mapping;
 
@@ -10,6 +11,23 @@ public sealed class MaterialRegistryBranchTests
 
     private static TimberbornMaterialProjection Plant(int id, int cell) =>
         new(new Guid(id, 0, 0, new byte[8]), [new(new(0, 0, 0), cell)], [Pine]);
+
+    [Fact]
+    public void PublishedCellsKeepVisibleHiddenAndUnselectedContributorsReadOnly()
+    {
+        var registry = new TimberbornNativeMaterialRegistry(Grid, []);
+        var pile = new TimberbornMaterialProjection(Guid.NewGuid(), [new(new(0, 0, 0), 2)],
+            [TimberbornMaterialPart.RecoveredStock()]);
+        registry.Reconcile([Plant(1, 0), Plant(2, 1), Plant(3, 1), pile], []);
+
+        for (int cell = 0; cell < 3; cell++)
+        {
+            var contributors = registry.ResolveCell(cell).Contributors;
+            Assert.Same(contributors, ((ICollection)contributors).SyncRoot);
+            var list = (IList<TimberbornMaterialContributor>)contributors;
+            Assert.Throws<NotSupportedException>(() => list[0] = contributors[0]);
+        }
+    }
 
     [Fact]
     public void SiblingPlansAndLaterReconciliationKeepIndependentCellsAndBindings()
