@@ -21,12 +21,18 @@ public sealed class SettledBindingTests
     [Fact]
     public void ACheckedStumpStillNeedsCurrentLifecycleAndStackReadings()
     {
+        var roles = new TimberbornBodyInventoryDeclarations(Guid.NewGuid(), []);
         var checks = new BindingChecks([true, false, true],
-            [BindingMatch.HarvestedTree, BindingMatch.HarvestedTree, BindingMatch.None], default, null);
+            [BindingMatch.HarvestedTree, BindingMatch.HarvestedTree, BindingMatch.None], default, new([roles]));
+        Assert.Equal(BindingMatch.HarvestedTree, checks.ForRead(BindingMatch.HarvestedTree));
         Assert.Equal(BindingMatch.HarvestedTree, checks.Accepted(0));
         Assert.Equal(BindingMatch.None, checks.Accepted(1));
         Assert.Equal(BindingMatch.None, checks.Accepted(2));
-        Assert.Equal(BindingMatch.None, checks.RebuiltLifecycle(0, new(Guid.NewGuid(), [])));
+        Assert.Equal(BindingMatch.None, checks.RebuiltLifecycle(0, roles));
+
+        var rebuild = checks with { RetainedDeclarations = null };
+        Assert.Equal(BindingMatch.None, rebuild.ForRead(BindingMatch.HarvestedTree));
+        Assert.Equal(BindingMatch.StandingTree, rebuild.ForRead(BindingMatch.StandingTree));
     }
 
     [Fact]

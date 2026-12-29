@@ -44,6 +44,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     internal sealed record BindingChecks(bool[] Managed, BindingMatch[] Live, NativeRegistryRevision Registry,
         TimberbornInventoryDeclarationCapture? RetainedDeclarations)
     {
+        // Only a refresh has retained declarations. Membership rebuilds must
+        // admit stumps again, so neither reader needs to inspect them here.
+        internal BindingMatch ForRead(BindingMatch candidate) =>
+            candidate == BindingMatch.HarvestedTree && RetainedDeclarations is null ? BindingMatch.None : candidate;
+
         internal BindingMatch Accepted(int index) => Managed[index] ? Live[index] : BindingMatch.None;
 
         // A facts-only refresh can keep the old world's equal declarations.
@@ -66,12 +71,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     {
         if (simple?.Template is not null) return BindingMatch.Simple;
         if (plant?.Template is null) return BindingMatch.None;
-        if (body.IsHarvestedTree)
-            return plant.Template.Tree && plant.Stack is not null && !plant.HasDeathRemoval &&
-                plant.Life is not null && plant.Links is { Tree: not null, Cut: not null, ExpectedName: not null }
-                ? BindingMatch.HarvestedTree : BindingMatch.None;
         if (plant.HasDeathRemoval || plant.Life is null || plant.Links.Cut is null || plant.Links.ExpectedName is null)
-            return BindingMatch.Plant;
+            return body.IsHarvestedTree ? BindingMatch.None : BindingMatch.Plant;
+        if (body.IsHarvestedTree)
+            return plant.Template.Tree && plant.Stack is not null && plant.Links.Tree is not null
+                ? BindingMatch.HarvestedTree : BindingMatch.None;
         return body.Shape switch
         {
             TimberbornInitialBodyShape.Tree when plant.Links.Tree is not null => BindingMatch.StandingTree,
@@ -106,7 +110,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             int Read(int start, int end)
             {
                 BeginRange(start, end);
-                int plants = _provider.ReadManagedBindings(_previous, result.Managed, registered,
+                int plants = _provider.ReadManagedBindings(_previous, result, registered,
                     slots.Span[start..end]);
                 EndRange(start, end);
                 return plants;
@@ -127,7 +131,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             foreach (int index in slots)
             {
                 var check = _previous.Bodies[index];
-                var match = check.Candidate;
+                var match = checks.ForRead(check.Candidate);
                 if (match == BindingMatch.None || !LiveBlockMatches(check)) continue;
                 if (check.Facts.Simple is { Template: { } template })
                 {
@@ -154,13 +158,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
     }
 
-    private int ReadManagedBindings(NativeProjection projection, bool[] managed, bool registered, ReadOnlySpan<int> slots)
+    private int ReadManagedBindings(NativeProjection projection, BindingChecks checks, bool registered, ReadOnlySpan<int> slots)
     {
+        var managed = checks.Managed;
         int inspected = 0;
         foreach (int index in slots)
         {
             var check = projection.Bodies[index];
-            if (check.Candidate == BindingMatch.None) continue;
+            if (checks.ForRead(check.Candidate) == BindingMatch.None) continue;
             if (check.Facts.Simple is { Template: not null } simple)
             {
                 managed[index] = ManagedBindingMatches(check, simple.Components, registered) &&
