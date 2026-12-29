@@ -1,5 +1,4 @@
 """Compare a staffed Fire Bell with and without workplace participation."""
-import base64
 import json
 import re
 import sys
@@ -9,6 +8,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 from bell_water import check_buckets
+from damage import tree_damage
 from delivery import compare_deliveries
 from pond import check_intake_cells, excavation, intake_trips, trial_site
 from timber import compare_timber
@@ -182,15 +182,8 @@ def tree_outcomes(folder, start, end, log, start_tick):
         return tree["Components"].get("LivingNaturalResource", {}).get("IsDead", False)
 
     before, after = trees(start), trees(end["Entities"])
-    damage = set()
-    snapshot = end["Singletons"]["WildfireRuntime"]["Snapshot"]
-    for line in snapshot.splitlines():
-        if not line.startswith("BURN\t"):
-            continue
-        _, key, amount, tick = line.split("\t")
-        target = base64.b64decode(key, validate=True).decode()
-        if target.startswith("tree_cuttable:entity:") and int(tick) > start_tick and int(amount) > 0:
-            damage.add(target.split(":")[-1])
+    hits = tree_damage(end["Singletons"]["WildfireRuntime"])
+    damage = {key for key, hit in hits.items() if hit.points and hit.last_damaged_tick > start_tick}
     require(damage <= before.keys(), "Unexpected tree outside starting cohort")
     deaths = re.findall(r"^wildfire_timberborn_tree_killed_by_fire stable_id=tree_cuttable:entity:([a-f0-9-]+) ", log, re.M)
     require(len(deaths) == len(set(deaths)) == log.count("wildfire_timberborn_tree_killed_by_fire "),

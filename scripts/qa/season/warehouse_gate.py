@@ -4,7 +4,7 @@ import re
 from check import Reading, require
 from cooling import projection
 from factory import read_world
-from warehouse_bell import building_damage
+from damage import building_damage
 
 MANUAL = {f"paper-open-{step}": step for step in (9, 12, 15)}
 GATE_MODES = ("paper-closed", "paper-gate", "paper-sill", "paper-flow", "paper-trickle", "paper-unit", "paper-double", *MANUAL)

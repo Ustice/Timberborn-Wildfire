@@ -1,5 +1,4 @@
 """Compare native cutting yield on the same trees before and after an incident."""
-import base64
 import csv
 import re
 import sys
@@ -8,6 +7,7 @@ from collections import Counter
 from dataclasses import dataclass
 
 from check import Reading, check_archive, digest, require
+from damage import tree_damage
 from deck import world
 
 
@@ -85,14 +85,7 @@ def timber_snapshot(file):
             partial[key] = item.logs
         elif item.enabled:
             require(saved is None, "Unexpected supplement on full or cut tree")
-    damage = {}
-    for line in runtime["Snapshot"].splitlines():
-        if line.startswith("BURN\t"):
-            _, name, amount, tick = line.split("\t")
-            owner = base64.b64decode(name, validate=True).decode()
-            if owner.startswith("tree_cuttable:entity:"):
-                damage[owner.split(":")[-1]] = (int(amount), int(tick))
-    return runtime, timber, partial, damage
+    return runtime, timber, partial, tree_damage(runtime)
 
 
 def audit_timber(folder, source):
@@ -119,7 +112,7 @@ def audit_timber(folder, source):
         for when, key, amount in receipts:
             if last < when <= tick:
                 require(amount > 0 and key in trees and key in damaged and
-                        damaged[key][0] > damage[key][0] and damaged[key][1] >= when, "Loss without new damage")
+                        damaged[key].points > damage[key].points and damaged[key].last_damaged_tick >= when, "Loss without new damage")
                 losses[key] += amount
         for key in now:
             require(key in trees and trees[key].logs - losses[key] == now[key], "Standing wood balance changed")

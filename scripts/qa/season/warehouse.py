@@ -7,7 +7,7 @@ from check import Reading, check_archive, digest, observed_steps, require
 from cooling import check_elapsed, decode, projection, summarize
 from district_weather import read_wind
 from factory import read_world
-from warehouse_bell import building_damage
+from damage import building_damage
 
 
 def persistent_components(world):
@@ -75,7 +75,7 @@ def audit(folder, source):
     require(len(states) > 60 and all(not any(s[key] for key in ("fire", "flash", "smoke", "heat"))
                                      for s in states[-60:]), "Did not stay cold through dawn")
     damage = building_damage(read_world(opened.path))
-    print("Damaged structures and stockpiles", len(damage), "damage units", sum(damage.values()))
+    print("Damaged structures and stockpiles", len(damage), "damage units", sum(hit.points for hit in damage.values()))
     markers = re.findall(r"^DISTRICT markers tick=(\d+) hot=(\d+) icons=\d+ repair=(\d+) icons=\d+ paths=(\d+)$",
                          log, re.M)
     require(markers and markers[0][0] == "0" and markers[-1] == ("450", "0", str(len(damage)), "0"),

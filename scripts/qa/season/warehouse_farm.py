@@ -12,7 +12,7 @@ from deck import at
 from factory import read_world
 from shaft import audit as audit_shaft, reopen
 from warehouse import audit as audit_cooling, check_restart
-from warehouse_bell import building_damage
+from damage import building_damage
 
 
 SITE = 81, 52, 5

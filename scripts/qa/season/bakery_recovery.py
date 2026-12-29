@@ -10,7 +10,7 @@ from deck import at
 from factory import read_world
 from rebuild import audit as check_order, world
 from warehouse import check_restart
-from warehouse_bell import building_damage
+from damage import building_damage
 
 
 def production(folder, source, log):
@@ -49,7 +49,7 @@ def audit(folder, source):
     original = stock(rows, owner)
     require(set(original) == {"Bread", "WheatFlour"} and min(original.values()) > 0, "Expected surviving goods")
     damage = building_damage(read_world(source))
-    require(damage.get("structure:entity:" + owner, 0) > 0, "No Bakery damage")
+    require("structure:entity:" + owner in damage, "No Bakery damage")
     opening, stocked, ordered = [folder/f"{name}.timber" for name in ("opening", "stocked", "ordered")]
     for save in (opening, stocked):
         require(building_damage(read_world(save)) == damage, "Damage changed before replacement")

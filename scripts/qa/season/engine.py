@@ -11,7 +11,7 @@ from mill import check_payment, settings
 from rebuild import check_order, check_paused, world
 from saved_stock import stock
 from warehouse import check_restart
-from warehouse_bell import building_damage
+from damage import building_damage
 
 
 def engine(entities):

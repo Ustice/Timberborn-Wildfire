@@ -1,5 +1,4 @@
 """Follow a paid response in the working warehouse district, including ordinary tank traffic."""
-import base64
 from collections import Counter
 import re
 from math import hypot
@@ -8,6 +7,7 @@ from bell_cost import duty_cost
 from bell_water import audit_water
 from check import Reading, require
 from cooling import projection
+from damage import building_damage
 from district import duties, water_trips
 from factory import read_world
 from warehouse_panel import availability, check_panel, check_reserve, check_survey
@@ -120,19 +120,6 @@ def check_shore(log, pickups, mode):
     print("Shore pickups", sum(produced.values()), "visit steps", [int(tick) for tick, _, _ in visits])
 
 
-def building_damage(world):
-    """Count saved damage separately from the number of tiles ever burning."""
-    damage = {}
-    for line in world["Singletons"]["WildfireRuntime"]["Snapshot"].splitlines():
-        if not line.startswith("BURN\t"):
-            continue
-        _, encoded, amount, _ = line.split("\t")
-        key = base64.b64decode(encoded, validate=True).decode()
-        if key.startswith(("structure:entity:", "stockpile:entity:")) and int(amount) > 0:
-            damage[key] = int(amount)
-    return damage
-
-
 def audit_bell(folder, log, mode, start, end, final):
     setup = Reading(folder / "equipped.timber", 128)
     require((setup.time, setup.tick, setup.phase, setup.seed) == (start.time, start.tick, start.phase, start.seed)
@@ -147,7 +134,7 @@ def audit_bell(folder, log, mode, start, end, final):
     before, capacities = water_stock(entities)
     closing = final["Entities"]
     damage = building_damage(final)
-    print("Dawn building and stockpile damage records", len(damage), "points", sum(damage.values()))
+    print("Dawn building and stockpile damage records", len(damage), "points", sum(hit.points for hit in damage.values()))
     after, final_sizes = water_stock(closing)
     stock = {"paper-ready": 1195, "paper-room": 1159, "paper-dry": 1159}.get(mode, 1199)
     require(capacities == final_sizes and sum(before.values()) == stock, "Changed tank or opening supply")

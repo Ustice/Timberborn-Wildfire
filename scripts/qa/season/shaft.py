@@ -7,7 +7,7 @@ from deck import at
 from factory import read_world
 from rebuild import check_order, check_paused, world
 from warehouse import check_day, check_restart
-from warehouse_bell import building_damage
+from damage import building_damage
 
 
 def gears(entities):
