@@ -31,7 +31,7 @@ public sealed partial class BorrowedDutyExecutor : BaseComponent, IExecutor, IAw
     private enum WaterDuty { None, Brigade, Recovery }
     private WaterDuty _waterDuty;
     internal bool OnWaterTrip => _waterDuty == WaterDuty.Brigade;
-    private bool RecoveringWater => _waterDuty == WaterDuty.Recovery;
+    internal bool RecoveringWater => _waterDuty == WaterDuty.Recovery;
 
     private readonly BorrowedDutyProgress _progress = new();
     private Worker _worker = null!;

@@ -21,8 +21,11 @@ internal sealed class BrigadeAssignments
     internal int CountAt(FireBellStation bell)
     {
         int count = 0;
-        foreach (var assigned in _bells.Values)
-            if (ReferenceEquals(assigned, bell)) count++;
+        // Native arbitration can start a deposit without an idle frame.
+        // Keep the turnback visible, but release the place just as on load.
+        // A launch still counts before its executor starts.
+        foreach (var (actor, assigned) in _bells)
+            if (ReferenceEquals(assigned, bell) && !actor.RecoveringWater) count++;
         return count;
     }
 
@@ -64,6 +67,7 @@ internal sealed class BrigadeAssignments
         foreach (var (actor, bell) in _bells)
         {
             if (!actor || actor.Phase == BorrowedDutyPhase.Idle) _departed.Add(actor);
+            else if (actor.RecoveringWater) continue;
             else if (actor.Rejoining)
             {
                 if (!actor.NativeExecutionOwned) _departed.Add(actor);

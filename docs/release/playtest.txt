@@ -137,7 +137,8 @@ check Heat view.
 
 Save just after a volunteer throws water. Reload and select the bell.
 The volunteer walking home empty should still count toward the crew
-until the walk ends. Older saves lack the link to the bell for this trip.
+until the walk ends. If another volunteer takes unused water back to
+storage, the keeper can call a replacement during that trip.
 
 Try a path on platforms three levels above a pond. Leave clean water
 open on one side and a tree on the other. Keep the bell and workplaces

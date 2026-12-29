@@ -127,6 +127,8 @@ public sealed class BrigadeActivityTests
         Assert.Equal("Wildfire.FireBell.ReturningWithWater", single.Message(BellStandby.Watching, 0, false));
         var full = single.Include(BorrowedDutyPhase.Returning).Include(BorrowedDutyPhase.Returning);
         Assert.Equal("Wildfire.FireBell.AllReturningWithWater", full.Message(BellStandby.NoVolunteer, 0, true));
+        var replaced = full.Include(BorrowedDutyPhase.FetchingWater);
+        Assert.Equal("Wildfire.FireBell.CrewWithWater", replaced.Message(BellStandby.NoVolunteer, 0, true));
         Assert.Equal("Wildfire.FireBell.CrewWithWater", full.Message(BellStandby.NoVolunteer, 0, false));
     }
 

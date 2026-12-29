@@ -43,6 +43,21 @@ class DryReloadTests(unittest.TestCase):
             with self.subTest(messages=messages), self.assertRaises(ValueError):
                 check_panel("\n".join(messages))
 
+    def test_replacement_can_fetch_before_the_last_smoky_bucket_returns(self):
+        smoke = " / Smoke blocked a throwing spot."
+
+        def panel(*lines):
+            check_panel("\n".join(f"BELL_PANEL age={i} update={i} text={line}" for i, line in enumerate(lines)))
+
+        retreat = ["1 fetching · 2 delivering", "All 3 volunteers are returning with water." + smoke,
+                   "1 fetching · 3 returning with water" + smoke]
+        for crew in ("2 fetching", "3 fetching"):
+            panel(*retreat, crew + " / Staffed workplaces 9/13 · Water at bell 0/3")
+            with self.assertRaisesRegex(ValueError, "stale smoke"):
+                panel(*retreat, crew + smoke, "Collecting water at the shore.")
+        for missing in ("4 fetching", "1 fetching · 2 returning with water", "3 delivering"):
+            with self.assertRaises(ValueError):
+                panel(*retreat, missing)
 
     def test_no_new_water_on_reload(self):
         flow = audit_water([OPEN, EMPTY], {}, {}, allow_tank=False, loaded_workers={ACTOR})

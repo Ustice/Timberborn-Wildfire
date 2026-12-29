@@ -305,12 +305,14 @@ whether the red warning was visible over the settlement.
 ### Reload just after the first throw
 
 Run `bun scripts/qa/season/bell-backup.ts dry off QA-Wildfire-… after-throw`
-on the same uninterrupted dry crossing. Use a fresh parent from the
-same package. Saves before 0.1.0.94 lack the bell reference for an empty
-walk home. The [step 40 check](bell_after_throw.py) expects one volunteer
-walking home empty, one delivering and one independently depositing a
-spare bucket. The bell should show one delivery and one return, leaving
-room for one new runner. The deposit costs labor but takes no crew slot.
+on a dry crossing from the same package. Check the parent first.
+The [step 40 check](bell_after_throw.py) needs one volunteer who just threw
+water and is walking home empty, one delivering and one independently
+depositing a spare bucket. Mac Experimental .310 produced this combination.
+An earlier replacement can change the first throw and leave three workers
+fetching at step 40 instead. Use the step 10 test above for that run.
+The bell should show one delivery and one return on the step 40 reload,
+leaving room for one new runner. The deposit costs labor but takes no crew slot.
 
 Check that the empty walker finishes the return and either volunteers
 again or resumes production at the original workplace. In the latter case

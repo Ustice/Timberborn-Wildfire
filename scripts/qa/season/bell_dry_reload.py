@@ -51,7 +51,13 @@ def check_panel(log):
     retreat = next((i for i, text in enumerate(panels)
                     if any(label in text for label in recall) and smoke in text), None)
     require(retreat is not None, "The bell did not explain the smoke retreat")
-    fresh = next((text for text in panels[retreat + 1:] if "collecting water at the shore" in text.lower()), None)
+    # A replacement can set out before the last unused bucket reaches storage.
+    # Check the first fetching-only crew, when no return can explain the smoke.
+    def fetching_only(text):
+        status = text.split(" / ", 1)[0]
+        return status in ("2 fetching", "3 fetching") or "collecting water at the shore" in status.lower()
+
+    fresh = next((text for text in panels[retreat + 1:] if fetching_only(text)), None)
     require(fresh and smoke not in fresh, "Missing new pickup or stale smoke warning")
 
 

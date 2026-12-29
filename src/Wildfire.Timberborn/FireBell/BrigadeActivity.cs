@@ -68,7 +68,7 @@ internal readonly record struct BrigadeActivity(int Fetching, int Delivering, in
         if (total == 0)
             return pending > 0 && BellAlarm.Calling(standby)
                 ? "Wildfire.FireBell.Calling" : "Wildfire.FireBell." + standby;
-        if (burning && standby == BellStandby.NoVolunteer && Returning == FireBellStation.BrigadeLimit)
+        if (burning && standby == BellStandby.NoVolunteer && total == Returning && Returning == FireBellStation.BrigadeLimit)
             return WithWater > 0 ? "Wildfire.FireBell.AllReturningWithWater" : "Wildfire.FireBell.AllReturning";
         if (total > 1) return WithWater > 0 ? "Wildfire.FireBell.CrewWithWater" : "Wildfire.FireBell.Crew";
         if (Returning > 0) return WithWater > 0 ? "Wildfire.FireBell.ReturningWithWater" : "Wildfire.FireBell.Returning";
