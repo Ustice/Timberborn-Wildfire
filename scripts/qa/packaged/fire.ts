@@ -59,24 +59,45 @@ function fireState(world: ReturnType<typeof readWorld>) {
       typeof phase !== "number" || !Number.isInteger(phase) || phase < 0 || phase >= fireStepDuration)
     throw new Error("Missing owned field or fire phase");
   const bytes = Buffer.from(Snapshot.split("\n", 2)[1].slice(6), "base64");
-  const count = bytes.readUInt32LE(100);
-  if (bytes.readUInt32LE(0) !== 4 || bytes.readUInt32LE(4) !== 1 ||
-      bytes.readUInt32LE(8) * bytes.readUInt32LE(12) * bytes.readUInt32LE(16) !== count ||
-      bytes.length < 108 + 6 * count || bytes.readUInt32LE(104 + 2 * count) !== count)
-    throw new Error("Unexpected field dimensions or format");
-  const burning = new Map<number, number>();
+  const { count, cells, transport, targets, slots } = fieldPlanes(bytes);
+  const burning: number[] = [];
   let fuel = 0, smoke = 0;
   for (let i = 0; i < count; i++) {
-    const cell = bytes.readUInt16LE(104 + 2 * i);
+    const cell = cells.readUInt16LE(2 * i);
     fuel += cell & 15;
     // As in FlameExposure, the final flash on exhausted fuel is not a sustained fire.
-    if ((cell >>> 13) && (cell & 15)) burning.set(i, cell & 15);
-    if (bytes[108 + 2 * count + 4 * i] & 0x38) smoke++;
+    if ((cell >>> 13) && (cell & 15)) burning.push(i);
+    if (transport[4 * i] & 0x38) smoke++;
   }
-  if (!burning.size) throw new Error("The checkpoint has no active fire");
-  return { tick: bytes.readUInt32LE(20), phase, flames: burning.size, fuel, smoke, burning,
-    fuelAt: (index: number) => bytes.readUInt16LE(104 + 2 * index) & 15,
+  if (!burning.length) throw new Error("The checkpoint has no active fire");
+  return { tick: bytes.readUInt32LE(20), phase, flames: burning.length, fuel, smoke, burning,
+    fuelAt: (i: number) => cells.readUInt16LE(2 * i) & 15,
+    targetAt: (i: number) => targets.readUInt32LE(4 * i),
+    slotAt: (i: number) => slots.readUInt32LE(4 * i),
     grid: bytes.subarray(8, 20), seed: bytes.readUInt32LE(24) };
+}
+
+// Read only the field prefix of TimberbornOwnedMaterialCodec. Bit 8 adds
+// ignition flags to later commands, without changing the material planes.
+function fieldPlanes(bytes: Buffer) {
+  if (bytes.length < 100 || ![4, 4 | 256].includes(bytes.readUInt32LE(0)) || bytes.readUInt32LE(4) !== 1)
+    throw new Error("Unexpected field format");
+  const count = bytes.readUInt32LE(8) * bytes.readUInt32LE(12) * bytes.readUInt32LE(16);
+  let offset = 100;
+  function plane(width: number) {
+    const start = offset + 4;
+    const end = start + count * width;
+    if (!count || end > bytes.length || bytes.readUInt32LE(offset) !== count)
+      throw new Error("Unexpected field dimensions or truncated plane");
+    offset = end;
+    return bytes.subarray(start, end);
+  }
+  const cells = plane(2);
+  const transport = plane(4);
+  plane(4); // Companion material.
+  const targets = plane(4);
+  const slots = plane(4);
+  return { count, cells, transport, targets, slots };
 }
 
 function nativeTick(world: unknown) {
@@ -98,11 +119,15 @@ export function checkContinuedFire(paused: unknown, later: unknown) {
   const steps = end.tick - start.tick;
   if (steps <= 0 || steps * fireStepDuration + end.phase - start.phase !== elapsed * gameTickDuration)
     throw new Error("Fire did not advance with the native clock");
-  // A delivery, a harvest or a new sapling can move the settlement total
-  // independently of the incident. Require loss at a burning cell too.
-  const spent = [...start.burning].some(([index, fuel]) => end.fuelAt(index) < fuel);
-  if (!spent || end.fuel >= start.fuel || !end.smoke)
-    throw new Error("Expected local and total fuel loss and smoke");
+  // A cleared tree or a different footprint slot can leave less fuel
+  // at the same coordinates without the fire consuming the original fuel.
+  const spent = start.burning.some(i =>
+    start.targetAt(i) !== 0 && start.targetAt(i) === end.targetAt(i) &&
+    start.slotAt(i) !== 0 && start.slotAt(i) === end.slotAt(i) &&
+    end.fuelAt(i) < start.fuelAt(i));
+  if (!spent) throw new Error("Expected local fuel loss on the original burning material");
+  if (end.fuel >= start.fuel) throw new Error("Local loss confirmed, but total fuel did not fall");
+  if (!end.smoke) throw new Error("Expected smoke after resuming");
   return { nativeTicks: elapsed, steps, fuelDecrease: start.fuel - end.fuel, smokeCells: end.smoke };
 }
 

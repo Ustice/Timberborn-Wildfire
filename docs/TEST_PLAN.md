@@ -408,11 +408,13 @@ other faction and on the other Steam branch.
 For a continuation check on Normal, let the fire spread for several more
 steps after saving **package** in the reload session. While it still burns,
 save as **later** and quit. Add `--continued` to the comparison command.
-It checks the two manual saves in order. It requires burning fuel, a drop
-in both total fuel and fuel in at least one initially burning cell, smoke
-and the correct fire clock advance for the elapsed game ticks.
-A harvest elsewhere cannot satisfy the local check. New plant growth can
-offset losses, so repeat with a longer burn if the total has not fallen. A final flash in a cell with no fuel cannot pass this check.
+It checks the two manual saves in order. At least one initially burning cell
+must lose fuel while retaining the same material target and slot. Removing
+a tree or replacing it with a sapling cannot prove that it burned.
+The check also requires a drop in total fuel, smoke, a continuing flame
+with fuel and the correct fire clock advance for the elapsed game ticks.
+New growth can offset local losses, so repeat with a longer burn if the
+total has not fallen. A queued ignition can coexist with an active fire.
 
 For migration coverage, use the Iron Teeth `it-spread` checkpoint from
 [the cooling fixtures](../scripts/qa/season/cooling-inputs.json). Mac .292
