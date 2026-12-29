@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- When two Wardens aim at the same flame and one puts it out, the other can move to a new spraying spot without returning for water.
+
 - Fixed a pattern that let one Smoke Fan win every contest for a single plume when two fans ran at 25% and 15% power.
 
 - Fire Bell volunteers now finish walking home after a reload if their workplace recalls them or they can’t collect water. A volunteer who already filled a bucket can still fight the fire if the return tank is demolished.
