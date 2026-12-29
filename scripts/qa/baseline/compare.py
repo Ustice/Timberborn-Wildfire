@@ -72,10 +72,13 @@ def audit(folder, mode, end=END, period=5, **options):
     return trial.settings, trial.rows
 
 
-def audit_trial(folder, mode, end=END, period=5, *, local_source=None, sweep=False, budget=False, fire=FireClock()):
-    if fire != FireClock():
-        require(mode == "wildfire" and local_source and not sweep and not budget and period == 5 and
-                (folder / "local-trace").exists(), "Saved clocks require an individual diagnostic replay")
+def audit_trial(folder, mode, end=END, period=5, *, local_source=None, sweep=False, budget=False, fire=None):
+    restored = fire is not None
+    if restored:
+        require(mode == "wildfire" and local_source and not budget and period == 5 and
+                (sweep or (folder / "local-trace").exists()), "Saved clocks require an individual Wildfire replay")
+    else:
+        fire = FireClock()
     log = recording_log(folder, mode, local_source, sweep=sweep, budget=budget)
     rows = intervals((folder / "native.tsv").read_text(), end, period, local=local_source is not None, fire=fire)
     settings, before = recording_settings(log, rows[-1].last, len(rows) + 1)
@@ -83,7 +86,9 @@ def audit_trial(folder, mode, end=END, period=5, *, local_source=None, sweep=Fal
     if mode == "control":
         require(not re.search("^wildfire_", log, re.M), "Wildfire ran during control")
     elif sweep:
-        verify_player_run(before, log, rows[-1].step)
+        seeded = re.findall(r"^wildfire_timberborn_gpu_indirect_renderer_seeded tick=(\d+) ", before, re.M)
+        require(seeded == ([str(fire.saved_step)] if restored else []), "Unexpected restored GPU tick")
+        verify_player_run(before, log, fire.saved_step + rows[-1].step)
     else:
         steps = [(int(a), int(b)) for a, b in re.findall(
             r"^wildfire_timberborn_runtime_dispatched game_update_id=(\d+) tick=(\d+) ", before, re.M)]

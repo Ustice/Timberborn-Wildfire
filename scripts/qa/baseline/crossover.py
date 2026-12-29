@@ -1,33 +1,15 @@
 """Compare alternating four-step trials, including retries and frames between fire steps."""
 import argparse
-import base64
 import json
 import re
-import struct
-import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from statistics import median
 
 from compare import audit_trial
-from frame_clock import FireClock
+from frame_clock import FireClock, saved_clock
 from recording import require
 from frame_windows import read
-
-
-def saved_clock(path):
-    """Read the owned snapshot header only. The archive audit still pins the complete file."""
-    with zipfile.ZipFile(path) as archive:
-        runtime = json.loads(archive.read("world.json"))["Singletons"]["WildfireRuntime"]
-    phase = runtime["FirePhaseTicks"]
-    require(type(phase) is int and 0 <= phase < 10_000_000, "Invalid saved phase")
-    header = re.match(r"WF\t2\r?\nOWNED\t([a-zA-Z0-9/+]{32})", runtime["Snapshot"])
-    require(header, "Expected a saved owned simulation")
-    envelope, version, _, _, _, step = struct.unpack("<6I", base64.b64decode(header[1], validate=True))
-    require((envelope, version) == (4, 1), "Unknown saved clock format")
-    # Native ticks add three whole units. A sub-unit remainder can never
-    # move a dispatch across a tick boundary at the standard cadence.
-    return FireClock(step, phase // 2_000_000)
 
 
 @dataclass(frozen=True)

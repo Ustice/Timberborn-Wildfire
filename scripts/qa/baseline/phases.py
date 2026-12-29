@@ -5,7 +5,8 @@ from pathlib import Path
 from statistics import median
 
 import presentation
-from compare import compare_local, intervals, require
+from compare import compare_local, require
+from frame_clock import FireClock, intervals
 from frame_windows import build_comparison, paired_sweep, read as read_windows
 
 TIMINGS = ("total", "before", "regularToLate", "lateToScheduling", "after", "regularToScheduling", "buckets")
@@ -16,9 +17,9 @@ def timings(rows):
     return TIMINGS + TAIL_TIMINGS if TAIL_TIMINGS[0] in rows[0] else TIMINGS
 
 
-def measure(trace, stamps):
+def measure(trace, stamps, fire=FireClock()):
     header, *rows = trace.splitlines()
-    frames = intervals(trace, end=288, local=True)
+    frames = intervals(trace, end=288, local=True, fire=fire)
     frequency = int(header.split()[1])
     updates = [tuple(map(int, row.split()[:2])) for row in rows]
     # The native timer rounds through TimeSpan (100 ns).
@@ -60,14 +61,16 @@ def measure(trace, stamps):
     return result
 
 
-def read(folder):
+def read(folder, fire=FireClock()):
     require((folder / "tick-phases").read_text() == "1", "Expected tick phase recording")
-    return measure((folder / "native.tsv").read_text(), (folder / "phases.tsv").read_text())
+    return measure((folder / "native.tsv").read_text(), (folder / "phases.tsv").read_text(), fire)
 
 
 def differences(control, wildfire):
     # Both traces must have exactly one sample per native tick, in order.
     require(len(control) == len(wildfire) == 288, "Expected complete speed sweeps")
+    require(all(a["due"] == b["due"] and a["speed"] == b["speed"] for a, b in zip(control, wildfire)),
+            "Different phase schedules")
     keys = timings(control)
     require(keys == timings(wildfire), "Mixed frame tail recordings")
     return [dict(speed=a["speed"], due=a["due"], **{

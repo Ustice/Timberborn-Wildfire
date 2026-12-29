@@ -1,6 +1,11 @@
 """Translate native ticks to fire steps and summarize the recorded frame intervals."""
+import base64
+import json
 import math
+import re
 import statistics
+import struct
+import zipfile
 from dataclasses import dataclass
 
 from recording import require
@@ -20,6 +25,22 @@ class FireClock:
 
     def due_tick(self, step, period=5):
         return (step * period - self.phase + 2) // 3
+
+
+def saved_clock(path):
+    """Read the owned snapshot header only. The archive audit still pins the complete file."""
+    with zipfile.ZipFile(path) as archive:
+        runtime = json.loads(archive.read("world.json"))["Singletons"].get("WildfireRuntime")
+    require(runtime and "Snapshot" in runtime, "Expected a saved owned simulation")
+    phase = runtime.get("FirePhaseTicks")
+    require(type(phase) is int and 0 <= phase < 10_000_000, "Invalid saved phase")
+    header = re.match(r"WF\t2\r?\nOWNED\t([a-zA-Z0-9/+]{32})", runtime["Snapshot"])
+    require(header, "Expected a saved owned simulation")
+    envelope, version, _, _, _, step = struct.unpack("<6I", base64.b64decode(header[1], validate=True))
+    require((envelope, version) == (4, 1), "Unknown saved clock format")
+    # Native ticks add three whole units. A sub-unit remainder can never
+    # move a dispatch across a tick boundary at the standard cadence.
+    return FireClock(step, phase // 2_000_000)
 
 
 @dataclass(frozen=True)

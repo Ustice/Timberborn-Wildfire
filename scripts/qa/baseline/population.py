@@ -29,11 +29,13 @@ def paired_population(control, wildfire):
         return None
     if a is None or b is None:
         raise ValueError("Mixed population recording protocols")
-    changes = []
     for tick, (left, right) in enumerate(zip(a, b, strict=True)):
         if left != right:
             raise ValueError(f"Different population at tick {tick} (adults, children, bots): {left} vs {right}")
-        if tick == 0 or left != a[tick - 1] or tick == len(a) - 1:
-            adults, children, bots = left
-            changes.append(dict(tick=tick, adults=adults, children=children, bots=bots))
-    return changes
+    return history(a)
+
+
+def history(rows):
+    return [dict(tick=tick, adults=adults, children=children, bots=bots)
+            for tick, (adults, children, bots) in enumerate(rows)
+            if tick == 0 or tick == len(rows) - 1 or rows[tick] != rows[tick - 1]]

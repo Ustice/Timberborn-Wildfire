@@ -3,6 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from compare import compare_local
+from frame_clock import FireClock
 from phases import differences, measure, peak_ticks, summarize
 
 
@@ -23,6 +24,16 @@ class PhaseTests(unittest.TestCase):
                                        lateToScheduling=10, after=13, regularToScheduling=13, total=30, buckets=15))
         self.assertEqual([sum(x["due"] for x in rows if x["speed"] == speed) for speed in range(1, 4)],
                          [57, 58, 57])
+
+    def test_all_saved_phases_classify_ticks_across_speed_changes(self):
+        original = measure(self.trace, "\n".join(self.samples))
+        for phase in range(1, 5):
+            clock = FireClock(91, phase)
+            rows = measure(self.trace, "\n".join(self.samples), clock)
+            due = [i for i, row in enumerate(rows, 1) if row["due"]]
+            self.assertEqual(due, [clock.due_tick(i) for i in range(1, 174)])
+            with self.assertRaisesRegex(ValueError, "Different phase schedules"):
+                differences(original, rows)
 
     def test_frame_tail_splits_time_after_scheduling_on_the_same_tick(self):
         samples = [f"{sample} {i*2+1} {i*40+29} {i*40+34}" for i, sample in enumerate(self.samples)]

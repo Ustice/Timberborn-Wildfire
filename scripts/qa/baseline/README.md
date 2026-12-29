@@ -106,6 +106,23 @@ Use this alongside the 50 ms counts to catch repeated skips around 33 ms.
 These are intervals between updates. They include display pacing and
 cannot identify which part of the dispatch consumed the frame budget.
 
+### Resume a colony with Wildfire data
+
+For a quiet save that already has a Wildfire snapshot, pin the same source,
+checksum and extracted package as above. Record the Wildfire side only.
+Loading without the mod could remove buildings, goods or jobs from the comparison.
+
+```sh
+bun scripts/qa/baseline/play.ts wildfire phases
+python3 -B scripts/qa/baseline/resumed_sweep.py WILDFIRE_TRIAL
+```
+
+The report reads the saved step and partial second from the copy, checks
+the opening and closing GPU ticks and uses that clock for both callback
+and Unity frame groups. It also accepts a `presentation` recording.
+This measures when the colony skips frames. To estimate Wildfire’s share
+of the cost, use the paired test on a save both configurations can load intact.
+
 ### Where does the extra time fall in the native tick?
 
 Use the same save, package and settings as the three-speed comparison.
