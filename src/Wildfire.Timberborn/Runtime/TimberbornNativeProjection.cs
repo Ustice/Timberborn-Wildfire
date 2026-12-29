@@ -235,9 +235,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal BodyCheck WithVerifiedFacts(CapturedNativeBody facts) =>
             new(Identity, facts, UnownedRemnant, MatchedAtCapture);
 
-        internal NativeComponentOwner OwnerCache { get; } = Identity.Ordinary && Facts.Candidate != BindingMatch.None
+        internal NativeComponentOwner OwnerCache { get; } = Identity.Intake is null && Facts.Candidate != BindingMatch.None
             ? NativeComponentOwner.AtAdmission(Identity.Entity, Identity.Block) : default;
-        internal BindingMatch Candidate => Identity.Ordinary ? Facts.Candidate : BindingMatch.None;
+        internal BindingMatch Candidate { get; } = Identity.Intake is null
+            ? AdmittedBinding(Facts.Candidate, Identity.Reason, UnownedRemnant) : BindingMatch.None;
         internal EntityComponent Entity => Identity.Entity;
         internal BlockObject Block => Identity.Block;
         internal TimberbornInitialCaptureExclusion? Reason => Identity.Reason;

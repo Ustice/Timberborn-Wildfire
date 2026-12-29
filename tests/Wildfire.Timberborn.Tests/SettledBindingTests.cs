@@ -6,6 +6,30 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class SettledBindingTests
 {
     [Fact]
+    public void OnlyPreviouslyOwnedLeftoversCanUseTheHarvestedTreeCheck()
+    {
+        const BindingMatch stump = BindingMatch.HarvestedTree;
+        const TimberbornInitialCaptureExclusion leftover = TimberbornInitialCaptureExclusion.TreeLeftover;
+        Assert.Equal(stump, AdmittedBinding(stump, leftover, false));
+        Assert.Equal(BindingMatch.None, AdmittedBinding(stump, leftover, true));
+        Assert.Equal(BindingMatch.None, AdmittedBinding(stump, null, false));
+        Assert.Equal(BindingMatch.None, AdmittedBinding(stump, TimberbornInitialCaptureExclusion.EmptyTreeRemnant, false));
+        Assert.Equal(BindingMatch.None, AdmittedBinding(BindingMatch.StandingTree, leftover, false));
+        Assert.Equal(BindingMatch.StandingTree, AdmittedBinding(BindingMatch.StandingTree, null, false));
+    }
+
+    [Fact]
+    public void ACheckedStumpStillNeedsCurrentLifecycleAndStackReadings()
+    {
+        var checks = new BindingChecks([true, false, true],
+            [BindingMatch.HarvestedTree, BindingMatch.HarvestedTree, BindingMatch.None], default, null);
+        Assert.Equal(BindingMatch.HarvestedTree, checks.Accepted(0));
+        Assert.Equal(BindingMatch.None, checks.Accepted(1));
+        Assert.Equal(BindingMatch.None, checks.Accepted(2));
+        Assert.Equal(BindingMatch.None, checks.RebuiltLifecycle(0, new(Guid.NewGuid(), [])));
+    }
+
+    [Fact]
     public void LateRebuildKeepsTheOwnerCheckButRereadsGrowthForReplacedDeclarations()
     {
         var original = new TimberbornBodyInventoryDeclarations(Guid.NewGuid(), []);

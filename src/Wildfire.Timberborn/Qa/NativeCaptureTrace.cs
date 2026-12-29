@@ -38,6 +38,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal int RebuildCropPairs { get; private set; }
         internal int CheckedCrops { get; private set; }
         internal int CheckedTrees { get; private set; }
+        internal int CheckedStumps { get; private set; }
         internal int ConfirmedNames { get; private set; }
 #if WILDFIRE_VERIFY_PROJECTION
         internal int CheckedSimple { get; private set; }
@@ -48,10 +49,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         partial void VerifyParallelBinding(BodyCheck check, BindingMatch match)
         {
             if (match == BindingMatch.None) return;
-            if (match == BindingMatch.Simple)
+            if (match is BindingMatch.Simple or BindingMatch.HarvestedTree)
             {
                 if (!_provider.MatchesLiveBody(check))
-                    throw new InvalidOperationException("Parallel simple body differs from the complete native reading.");
+                    throw new InvalidOperationException("Parallel body differs from the complete native reading.");
                 return;
             }
             if (!MatchesSerially(check))
@@ -77,6 +78,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             ConfirmedNames++;
             if (match == BindingMatch.StandingTree) CheckedTrees++;
+            if (match == BindingMatch.HarvestedTree) CheckedStumps++;
             if (match == BindingMatch.StandingCrop) CheckedCrops++;
 #if WILDFIRE_VERIFY_PROJECTION
             if (match == BindingMatch.Simple) CheckedSimple++;
@@ -166,7 +168,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 $"native_checked_prefix={prefix?.Retained ?? 0} native_rechecked_bodies={prefix?.Rechecked ?? 0} native_confirmed_names={prefix?.ConfirmedNames ?? 0} native_confirmed_bodies={confirmed} " +
                 (prefix?.Bindings ?? default).Describe(ms) +
                 $"checked_crops={prefix?.CheckedCrops ?? 0} native_rebuild_crop_pairs={prefix?.RebuildCropPairs ?? 0} " +
-                $"checked_trees={prefix?.CheckedTrees ?? 0} native_rebuild_tree_pairs={prefix?.RebuildTreePairs ?? 0} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} " +
+                $"checked_stumps={prefix?.CheckedStumps ?? 0} checked_trees={prefix?.CheckedTrees ?? 0} native_rebuild_tree_pairs={prefix?.RebuildTreePairs ?? 0} native_paired_plants={(reused ? prefix?.PairedPlants ?? 0 : 0)} " +
                 FormattableString.Invariant($"native_environment_verify_ms={(_terrainVerified - _verificationStarted) * ms:F3} native_bodies_verify_ms={(finished - _terrainVerified) * ms:F3}");
 #if WILDFIRE_VERIFY_PROJECTION
             message += $" checked_simple={prefix?.CheckedSimple ?? 0} checked_fallbacks={prefix?.VerifiedFallbacks ?? 0} checked_component_lists={NativeListSnapshot<object>.VerifiedHits - _componentChecks} checked_entity_lists={NativeListSnapshot<EntityComponent>.VerifiedHits - _memberChecks}";

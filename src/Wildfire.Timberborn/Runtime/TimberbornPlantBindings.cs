@@ -87,13 +87,23 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             _paired = token;
         }
 
+        // Only for an already admitted harvested tree. The game thread checks
+        // its model and lifecycle again, even if the stored logs have not moved.
+        internal bool MatchesLiveRemnant(CapturedNativeBody facts) =>
+            Template is { MatchesName: true } && Life is { IsDead: true } && HasLiveStack(facts) &&
+            Links.Cut is { } cut && TimberbornPlantEvidence.HasRemovedWood(cut) &&
+            TimberbornEntityComponentCells.HasActiveCuttableLeftover(cut);
+
         // The worker can compare existing cache references. It cannot resolve
         // components, test Unity liveness or read the growth clock.
         internal bool MatchesManaged(BodyCheck check)
         {
             var facts = check.Facts;
             var owner = check.OwnerCache;
-            if (!MatchesMaterials(owner, facts) || Links.Cut?.CanShowLeftoverModel == true) return false;
+            if (!MatchesMaterials(owner, facts)) return false;
+            if (facts.Candidate == BindingMatch.HarvestedTree)
+                return owner.Owns(Life!) && Links.Supports(owner);
+            if (Links.Cut?.CanShowLeftoverModel == true) return false;
             if (!HasStagedLifecycle(facts.Candidate)) return true;
             return owner.Owns(Life!) && (Growth is null || owner.Owns(Growth)) && Links.Supports(owner);
         }

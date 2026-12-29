@@ -25,7 +25,18 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         }
     }
 
-    internal enum BindingMatch : byte { None, Plant, StandingTree, Simple, StandingCrop }
+    internal enum BindingMatch : byte { None, Plant, StandingTree, Simple, StandingCrop, HarvestedTree }
+
+    // Capture history admitted this stump. A new or unowned remnant still
+    // needs the stock and ownership decision in CaptureBodies.
+    internal static BindingMatch AdmittedBinding(BindingMatch candidate, TimberbornInitialCaptureExclusion? reason,
+        bool unownedRemnant)
+    {
+        if (unownedRemnant) return BindingMatch.None;
+        if (candidate == BindingMatch.HarvestedTree)
+            return reason == TimberbornInitialCaptureExclusion.TreeLeftover ? candidate : BindingMatch.None;
+        return reason is null ? candidate : BindingMatch.None;
+    }
 
     private static bool HasStagedLifecycle(BindingMatch match) =>
         match is BindingMatch.StandingTree or BindingMatch.StandingCrop;
@@ -54,7 +65,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         PlantBindings? plant, SimpleBodyBindings? simple)
     {
         if (simple?.Template is not null) return BindingMatch.Simple;
-        if (body.IsHarvestedTree || plant?.Template is null) return BindingMatch.None;
+        if (plant?.Template is null) return BindingMatch.None;
+        if (body.IsHarvestedTree)
+            return plant.Template.Tree && plant.Stack is not null && !plant.HasDeathRemoval &&
+                plant.Life is not null && plant.Links is { Tree: not null, Cut: not null, ExpectedName: not null }
+                ? BindingMatch.HarvestedTree : BindingMatch.None;
         if (plant.HasDeathRemoval || plant.Life is null || plant.Links.Cut is null || plant.Links.ExpectedName is null)
             return BindingMatch.Plant;
         return body.Shape switch
@@ -119,7 +134,13 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                     if (template.MatchesName) live[index] = match;
                     continue;
                 }
-                if (check.Facts.Plant is not { } plant || !plant.Template!.Matches(plant)) continue;
+                if (check.Facts.Plant is not { } plant) continue;
+                if (match == BindingMatch.HarvestedTree)
+                {
+                    if (plant.MatchesLiveRemnant(check.Facts)) live[index] = match;
+                    continue;
+                }
+                if (!plant.Template!.Matches(plant)) continue;
                 if (HasStagedLifecycle(match))
                 {
                     var declarations = checks.DeclarationsAt(index, check.Facts.Declarations);
