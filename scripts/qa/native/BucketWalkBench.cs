@@ -402,6 +402,8 @@ internal sealed partial class BucketWalkBench : IDisposable
             ["Wildfire.FireBell.Detour"] = "Bypassing",
             ["Wildfire.FireBell.Crew"] = "{0} / {1}",
             ["Wildfire.FireBell.CrewFetching"] = "Fetch {0}",
+            ["Wildfire.FireBell.CrewFetchingTank"] = "Tank {0}",
+            ["Wildfire.FireBell.CrewFetchingShore"] = "Shore {0}",
             ["Wildfire.FireBell.CrewDelivering"] = "Deliver {0}",
             ["Wildfire.FireBell.CrewReturning"] = "Return {0}",
             ["Wildfire.FireBell.CrewCarrying"] = "Full {0}",
@@ -421,6 +423,11 @@ internal sealed partial class BucketWalkBench : IDisposable
         Require(Panel(new(1, 1, 1)) == "Fetch 1 / Deliver 1 / Return 1", "Missing active phase");
         Require(Panel(new(0, 1, 2, 1)) == "Deliver 1 / Return 2 (1 full)", "Lost a partial water count");
         Require(Panel(new(0, 0, 3, 3)) == "All 3 full", "Repeated the full crew count");
+        var backup = new BrigadeActivity().Include(BorrowedDutyPhase.FetchingWater, fromTank: true)
+            .Include(BorrowedDutyPhase.Returning, hasWater: true);
+        Require(Panel(backup) == "Tank 1 / Full 1", "Tank pickup hidden during a deposit");
+        Require(Panel(backup.Include(BorrowedDutyPhase.FetchingWater)) == "Tank 1 / Shore 1 / Full 1",
+            "Shore pickup hidden or tank runner counted twice");
     }
 
     private void Save(string path)

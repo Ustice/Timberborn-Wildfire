@@ -74,7 +74,6 @@ internal sealed class BrigadeReader
     private BrigadeReport Read(FireBellStation bell, List<(BorrowedDutyExecutor Actor, BucketDuty Duty)>? pins)
     {
         var activity = new BrigadeActivity();
-        bool fetchingTank = false;
         BlockedThrow? turnback = null;
         foreach (var (actor, station) in _active)
         {
@@ -84,10 +83,10 @@ internal sealed class BrigadeReader
                 var duty = actor.CurrentBucketDuty;
                 if (duty != BucketDuty.None) pins.Add((actor, duty));
             }
-            fetchingTank |= actor.PendingTank is not null;
             bool returningWater = actor.Phase == BorrowedDutyPhase.Returning && actor.RetainedWater;
             if (returningWater) turnback ??= actor.Turnback;
-            activity = activity.Include(actor.Phase, returningWater, actor.TakingBypass);
+            activity = activity.Include(actor.Phase, hasWater: returningWater, detouring: actor.TakingBypass,
+                fromTank: actor.PendingTank is not null);
         }
         // A pour can put out the last flame before the next search for volunteers.
         bool burning = activity.Returning == FireBellStation.BrigadeLimit &&
@@ -96,7 +95,6 @@ internal sealed class BrigadeReader
         return new(activity, standby, _pending.CountAt(bell), burning)
         {
             KeeperObstruction = standby == BellStandby.AwaitingKeeper ? bell.GetComponent<KeeperEntry>().Obstruction : null,
-            FetchingTank = fetchingTank,
             Turnback = turnback
         };
     }

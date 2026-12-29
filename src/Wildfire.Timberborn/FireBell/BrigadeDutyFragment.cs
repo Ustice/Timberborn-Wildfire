@@ -141,7 +141,7 @@ public sealed class BrigadeDutyFragment : IEntityPanelFragment, ILateUpdatableSi
             var bucket = duty.SelectedBucketDuty;
             _markers.Track(duty, bucket);
             if (bucket is BucketDuty.ReturnWater or BucketDuty.Holding) turnback = duty.Turnback;
-            if (bucket.Message() is { } message) return message;
+            if (bucket.Message(fromTank: duty.PendingTank is not null) is { } message) return message;
         }
         else _markers.Clear();
         if (_warden is { } warden && warden)

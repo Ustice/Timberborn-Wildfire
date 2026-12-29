@@ -74,6 +74,21 @@ public sealed class BrigadePanelTests
     }
 
     [Fact]
+    public void OnlyPendingTankPickupsCountTowardTheTankLabel()
+    {
+        var tank = new BrigadeActivity().Include(BorrowedDutyPhase.FetchingWater, fromTank: true);
+        Assert.Equal("Wildfire.FireBell.FetchingTank", tank.Message(BellStandby.NoVolunteer, 0, true));
+        var mixed = tank.Include(BorrowedDutyPhase.AwaitingCredit)
+            .Include(BorrowedDutyPhase.Returning, hasWater: true);
+        Assert.Equal(2, mixed.Fetching);
+        Assert.Equal(1, mixed.FromTanks);
+        Assert.Equal("Wildfire.FireBell.CrewWithWater", mixed.Message(BellStandby.NoVolunteer, 0, true));
+        Assert.Equal(0, new BrigadeActivity().Include(BorrowedDutyPhase.ApproachingFire, fromTank: true).FromTanks);
+        Assert.Equal("Wildfire.Brigade.FetchTank", BucketDuty.Fetch.Message(fromTank: true));
+        Assert.Equal("Wildfire.Brigade.Deliver", BucketDuty.Deliver.Message(fromTank: true));
+    }
+
+    [Fact]
     public void AWaitingBucketStaysBlueWithoutAnActiveTrip()
     {
         Assert.Equal("Wildfire.Brigade.Holding", BucketDuty.Holding.Message());

@@ -201,7 +201,7 @@ internal sealed partial class BucketWalkBench
         Require(!live.IsArmedAt(workplace) && exercise.IsArmedAt(workplace), "Wrong offer consumed");
         trial.Disarm();
         Require(!exercise.IsArmedAt(workplace), "Disarmed trial still has priority");
-        Require(crews.Observe(bell).FetchingTank, "Panel missed tank pickup");
+        Require(crews.Observe(bell).Crew.FromTanks == 1, "Panel missed tank pickup");
         Require(actor.PendingTank == tank && actor.PendingIntake == null && !actor.HasReservations &&
             tank.UnreservedAmountInStock("Water") == 30, "Claimed water before arrival");
     }
@@ -432,11 +432,13 @@ internal sealed partial class BucketWalkBench
             }
             using var worker = new BucketWalkBench(ReadWorld(outbound), backup: true);
             worker.CheckAssignment(BucketDuty.Fetch);
+            Require(worker.actor.SelectedBucketDuty.Message(worker.actor.PendingTank != null) == "Wildfire.Brigade.FetchTank" &&
+                worker.bell.Mobilization.Observe(worker.bell).Crew.FromTanks == 1, "Tank pickup missing after reload");
             Require(worker.bell.AllowTankWater && worker.actor.PendingTank == worker.tank, "Lost permission or tank");
             worker.CheckTankQueue(pending: true);
             worker.ReachSupply();
             Require(worker.actor.Phase == BorrowedDutyPhase.ApproachingFire && worker.bucket.AmountInStock("Water") == 1 &&
-                worker.tank.AmountInStock("Water") == 29 && worker.actor.PendingTank == null && !worker.bell.Mobilization.Observe(worker.bell).FetchingTank,
+                worker.tank.AmountInStock("Water") == 29 && worker.actor.PendingTank == null && worker.bell.Mobilization.Observe(worker.bell).Crew.FromTanks == 0,
                 $"Failed to collect, {worker.actor.Phase} {worker.actor.WaterAbortReason}");
             worker.CheckAssignment(BucketDuty.Deliver);
             worker.CheckTankQueue(pending: false);

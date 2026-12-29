@@ -22,7 +22,6 @@ internal enum BellStandby { NoKeeper, Disconnected, OffDuty, AwaitingKeeper, NoE
 // can end before a volunteer has finished walking back to work.
 internal readonly record struct BrigadeReport(BrigadeActivity Crew, BellStandby Standby, int Pending, bool Burning)
 {
-    internal bool FetchingTank { get; init; } = false;
     // Independent water returns use storage space, never a brigade slot.
     internal int Incoming { get; init; } = 0;
     internal BlockedThrow? Turnback { get; init; } = null;
@@ -48,9 +47,16 @@ internal readonly record struct BrigadeReport(BrigadeActivity Crew, BellStandby 
 
 internal readonly record struct BrigadeActivity(int Fetching, int Delivering, int Returning, int WithWater = 0, int Detouring = 0)
 {
-    internal BrigadeActivity Include(BorrowedDutyPhase phase, bool hasWater = false, bool detouring = false) => phase switch
+    internal int FromTanks { get; private init; } = 0;
+
+    internal BrigadeActivity Include(BorrowedDutyPhase phase, bool hasWater = false, bool detouring = false,
+        bool fromTank = false) => phase switch
     {
-        BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit => this with { Fetching = Fetching + 1 },
+        BorrowedDutyPhase.FetchingWater or BorrowedDutyPhase.AwaitingCredit => this with
+        {
+            Fetching = Fetching + 1,
+            FromTanks = FromTanks + (fromTank ? 1 : 0)
+        },
         BorrowedDutyPhase.ApproachingFire => this with
         {
             Delivering = Delivering + 1,
@@ -73,6 +79,7 @@ internal readonly record struct BrigadeActivity(int Fetching, int Delivering, in
         if (total > 1) return WithWater > 0 ? "Wildfire.FireBell.CrewWithWater" : "Wildfire.FireBell.Crew";
         if (Returning > 0) return WithWater > 0 ? "Wildfire.FireBell.ReturningWithWater" : "Wildfire.FireBell.Returning";
         if (Detouring > 0) return "Wildfire.FireBell.Detour";
+        if (FromTanks > 0) return "Wildfire.FireBell.FetchingTank";
         return Fetching > 0 ? "Wildfire.FireBell.Fetching" : "Wildfire.FireBell.Delivering";
     }
 }

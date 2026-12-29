@@ -17,7 +17,6 @@ internal static class BrigadePanel
     {
         var activity = report.Crew;
         var key = activity.Message(report.Standby, report.Pending, report.Burning);
-        if (report.FetchingTank && key == "Wildfire.FireBell.Fetching") return loc.T("Wildfire.FireBell.FetchingTank");
         return key switch
         {
             "Wildfire.FireBell.Crew" or "Wildfire.FireBell.CrewWithWater" => DescribeCrew(activity, loc),
@@ -32,13 +31,16 @@ internal static class BrigadePanel
 
     // Format only occupied phases. A detour is still a delivery, and
     // unused water belongs to the runners on their way back.
-    internal static string DescribeCrew(BrigadeActivity crew, ILoc loc)
+    private static string DescribeCrew(BrigadeActivity crew, ILoc loc)
     {
         string line = string.Empty;
         void Add(string text) => line = line.Length == 0 ? text : loc.T("Wildfire.FireBell.Crew", line, text);
 
-        if (crew.Fetching > 0)
-            Add(loc.T("Wildfire.FireBell.CrewFetching", crew.Fetching));
+        if (crew.FromTanks > 0)
+            Add(loc.T("Wildfire.FireBell.CrewFetchingTank", crew.FromTanks));
+        if (crew.Fetching > crew.FromTanks)
+            Add(loc.T(crew.FromTanks == 0 ? "Wildfire.FireBell.CrewFetching" : "Wildfire.FireBell.CrewFetchingShore",
+                crew.Fetching - crew.FromTanks));
         if (crew.Delivering > 0)
             Add(crew.Detouring > 0
                 ? loc.T("Wildfire.FireBell.CrewDetour", crew.Delivering, crew.Detouring)
@@ -76,9 +78,10 @@ internal static class BrigadePanel
     internal static bool Full(this BucketDuty duty) =>
         duty is BucketDuty.Deliver or BucketDuty.ReturnWater or BucketDuty.Holding;
 
-    internal static string? Message(this BucketDuty duty) => duty switch
+    internal static string? Message(this BucketDuty duty, bool fromTank = false) => duty switch
     {
         BucketDuty.Holding => "Wildfire.Brigade.Holding",
+        BucketDuty.Fetch when fromTank => "Wildfire.Brigade.FetchTank",
         BucketDuty.Fetch => "Wildfire.Brigade.Fetch",
         BucketDuty.Deliver => "Wildfire.Brigade.Deliver",
         BucketDuty.ReturnWater => "Wildfire.Brigade.ReturnWater",
