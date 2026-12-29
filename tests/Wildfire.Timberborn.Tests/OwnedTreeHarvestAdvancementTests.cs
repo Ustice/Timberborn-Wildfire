@@ -246,6 +246,54 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void NewlyCutTreeKeepsItsRowButStillRequiresAMaterialHandoff()
+    {
+        var standing = ObserveBodies([HarvestTree(false, 0)]).CurrentWorld;
+        var harvested = HarvestObservation(4).CurrentWorld;
+        var stump = harvested.Bodies[0];
+        var roles = harvested.InventoryDeclarations!.Bodies[0];
+        var next = standing.RefreshBodies([new(0, stump, roles)]);
+        Assert.NotNull(next);
+        Assert.True(next.SameReadings(harvested));
+        Assert.Equal(MaterialLayoutChange.Harvest, standing.CompareLayout(next));
+        Assert.False(standing.Bodies[0].IsHarvestedTree);
+        Assert.Null(standing.RefreshBodies([new(0, stump, new(A, []))]));
+        Assert.Null(standing.RefreshBodies([new(0, HarvestTree(true, 0), roles)]));
+
+        var shorter = new TimberbornInitialMaterialBody(A, "Pine", TimberbornInitialBodyShape.Tree,
+            stump.Footprint.Take(1), stump.Yields, stump.Inventories, null, isHarvestedTree: true);
+        var changedYield = new TimberbornInitialMaterialBody(A, "Pine", TimberbornInitialBodyShape.Tree,
+            stump.Footprint, [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", "Log", 0, "Log", 7, false, false)],
+            stump.Inventories, null, isHarvestedTree: true);
+        Assert.Null(standing.RefreshBodies([new(0, shorter, roles)]));
+        Assert.Null(standing.RefreshBodies([new(0, changedYield, roles)]));
+    }
+
+    [Fact]
+    public void HarvestRefreshArchivesTheStandingTreeAndChecksTheNewStack()
+    {
+        var tree = HarvestTree(false, 0);
+        var standing = ObserveBodies([tree]);
+        var cut = HarvestObservation(4).CurrentWorld;
+        var next = standing.CurrentWorld.RefreshBodies([new(0, cut.Bodies[0], cut.InventoryDeclarations!.Bodies[0])])!;
+        using var f = new Fixture(standing);
+        f.Native.InventoryAvailable.Add(A);
+        f.Native.Amounts[A] = 4;
+        f.LifecycleStep();
+        f.Current = new(next, (_, roles) => new(roles, TimberbornInitialCaptureExclusion.TreeLeftover,
+            true, true, null, false, supportsEmptyTreeRemnant: false, supportsHarvestedTreeStock: true));
+        f.LifecycleStep();
+        var saved = f.Save();
+        var field = saved.OwnedMaterial!.CaptureSimulation();
+        Assert.Equal(3, field.MaterialAuthority.Archives.Length);
+        Assert.Equal(2, PackedCell.Fuel(field.Cells[3]));
+        Assert.Equal(0u, field.TargetIds[4]);
+        Assert.Equal(0u, field.TargetIds[5]);
+        Assert.Empty(f.Native.InventoryCalls);
+        f.AssertCompleteRestore(saved);
+    }
+
+    [Fact]
     public void PartialLogPickupRefreshesTheReadButAnEmptyPhysicalStackRequiresNewAdmission()
     {
         var original = HarvestObservation(4).CurrentWorld;

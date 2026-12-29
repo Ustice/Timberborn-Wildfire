@@ -26,17 +26,14 @@ internal sealed class NativeAdmissionHistory
 
     internal bool Matches(IReadOnlyList<Guid> ids)
     {
-        if (_checks.Count == 0 || ReferenceEquals(_published, ids)) return true;
+        if (ReferenceEquals(_published, ids)) return true;
         var lookup = OwnedHistoryAssociation.OwnerLookup(ids);
         foreach (var check in _checks)
             if (lookup(check.Id) != check.Owned) return false;
-        // A restore starts with independent IDs. Once all answers agree,
-        // follow the published order and release the temporary lookup.
-        if (OwnedHistoryAssociation.IsPublishedOrder(ids))
-        {
-            _published = ids;
-            _lookup = lookup;
-        }
+        // A standing tree can consult its ownership for the first time on
+        // this walk, even if no earlier admission needed a history check.
+        _published = OwnedHistoryAssociation.IsPublishedOrder(ids) ? ids : null;
+        _lookup = lookup;
         return true;
     }
 }

@@ -17,14 +17,14 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
 
         // Small colonies and unguarded reads stay serial. The previous
         // registrations are stable only under the native planning guard.
+        internal bool CanParallelize => Previous is not null && Bodies.Count >= 4096;
+
         internal Task<TimberbornBurnDamageService>? Start()
         {
-            if (Previous is null) return null;
 #if WILDFIRE_DAMAGE_WORKER
-            return Task.Run(Measure);
+            return Previous is null ? null : Task.Run(Measure);
 #else
-            const int denseSettlement = 4096;
-            return Bodies.Count >= denseSettlement && Environment.ProcessorCount > 1 ? Task.Run(Build) : null;
+            return CanParallelize && Environment.ProcessorCount > 1 ? Task.Run(Build) : null;
 #endif
         }
 

@@ -229,11 +229,25 @@ public sealed class TimberbornInitialMaterialBody
     internal bool CanRefreshRow(TimberbornInitialMaterialBody next) => CompareLayout(next, exactStock: false) switch
     {
         MaterialLayoutChange.None or MaterialLayoutChange.MaterialContents => true,
+        MaterialLayoutChange.Harvest => CanRefreshHarvest(next),
         MaterialLayoutChange.Inventory => IsHarvestedTree && next.Inventories.Count == 0 &&
             Inventories.Count == 1 && Inventories[0] is
                 { Declaration.Role: TimberbornNativeInventoryRole.GoodStack, Enabled: true, Stock.Count: > 0 },
         _ => false
     };
+
+    // The change still reports Harvest to material planning. Only the
+    // native row can stay in place while the ground stock replaces the tree.
+    private bool CanRefreshHarvest(TimberbornInitialMaterialBody next)
+    {
+        if (IsHarvestedTree || !next.IsHarvestedTree || HasCapturedStock() || !next.HasCapturedStock() ||
+            !HasOnlyHarvestStack() || !next.HasOnlyHarvestStack() || ConstructionResources is not null ||
+            next.ConstructionResources is not null || !Footprint.SequenceEqual(next.Footprint) ||
+            Yields.Count != next.Yields.Count) return false;
+        for (int i = 0; i < Yields.Count; i++)
+            if (!Yields[i].SameDeclaration(next.Yields[i])) return false;
+        return true;
+    }
 
     internal MaterialLayoutChange CompareLayout(TimberbornInitialMaterialBody other, bool exactStock)
     {

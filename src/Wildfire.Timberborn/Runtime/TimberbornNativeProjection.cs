@@ -146,7 +146,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         int confirmed = 0;
         bool unchanged = read.Match switch
         {
-            ProjectionMatch.Reused => SameMembers(read.Projection),
+            ProjectionMatch.Reused => read.Walk?.HarvestsUnchanged() == true && SameMembers(read.Projection),
             ProjectionMatch.Mixed => VerifyMixedCapture(read.Projection, read.Walk, out confirmed),
             _ => false
         };
@@ -363,7 +363,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private BodyCheck? ReadCurrentBody(BodyCheck check, int slot, FireGrid grid, CheckedBodies? prefix)
     {
-        if (!check.Identity.Matches(_entities, out var specId, prefix, check.Facts.Body.SpecId)) return null;
+        if (!check.Identity.Matches(_entities, out var specId, prefix, check.Facts.Body.SpecId))
+            return prefix?.ReadHarvest(check);
         if (prefix is null ? MatchesBody(check.Entity, check.Block, check.Facts, specId)
             : MatchesRetainedBody(check, slot, specId, rechecking: false)) return check;
 

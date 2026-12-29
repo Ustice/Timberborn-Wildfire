@@ -12,6 +12,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private readonly TimberbornInitialWorldProjectionProvider _provider;
         private readonly NativeProjection _previous;
         private BodyCheck[] _bodies;
+        private List<BodyCheck>? _harvests;
         internal PlantReadings Plants { get; }
 
         internal CheckedBodies(TimberbornInitialWorldProjectionProvider provider, NativeProjection previous, PlantReadings plants)
@@ -24,6 +25,26 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         // Even refreshed bodies use the original world's checked declarations.
         private TimberbornInventoryDeclarationCapture Declarations => _previous.World.InventoryDeclarations!;
+
+        // A known tree can become a stump in the same native slot. Repeat
+        // admission for this owner. The world still checks the replacement
+        // against its footprint, yield declarations and inventory roles.
+        internal BodyCheck? ReadHarvest(BodyCheck prior)
+        {
+            if (!prior.Identity.Ordinary || prior.Facts.Body.Shape != TimberbornInitialBodyShape.Tree) return null;
+            var stump = prior.Identity with { Reason = TimberbornInitialCaptureExclusion.TreeLeftover };
+            if (!stump.Matches(_provider._entities, out var name) ||
+                !prior.Facts.Geometry.MatchesPlacement(stump.Block.Blocks, stump.Block.Placement) ||
+                !_previous.History.WasOwned(stump.Id)) return null;
+            var facts = _provider.CaptureBodyFacts(stump.Entity, stump.Block, _previous.World.Grid, out _, name);
+            var check = new BodyCheck(stump, facts, UnownedRemnant: false, MatchedAtCapture: false);
+            if (!HasHarvestStock(facts.Body) || !_provider.MatchesLiveBody(check)) return null;
+            (_harvests ??= new()).Add(check);
+            return check;
+        }
+
+        // Keep the final live check a newly admitted tree gets on a rebuild.
+        internal bool HarvestsUnchanged() => _harvests is null || _harvests.TrueForAll(_provider.MatchesLiveBody);
 
         internal BindingChecks? CheckCurrent() => CheckBindings(_previous.ReadOrder, Declarations);
 

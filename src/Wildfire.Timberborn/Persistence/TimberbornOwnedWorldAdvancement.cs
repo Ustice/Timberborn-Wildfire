@@ -104,8 +104,9 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         StagedMaterial material;
         try
         {
+            // A refreshed registration can still need a new material index.
             material = StageMaterial(checkpoint, current, eligible, requireExistingBindings, checkStagedHistory,
-                parallelIndex: worker is not null && Environment.ProcessorCount > 2);
+                parallelIndex: work.CanParallelize && Environment.ProcessorCount > 2);
         }
         catch (Exception planningFailure)
         {

@@ -5,6 +5,19 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeAdmissionHistoryTests
 {
     [Fact]
+    public void FirstStumpUsesTheOwnersFromThisWalkEvenWhenEarlierWalksHadNoStumps()
+    {
+        var tree = Guid.NewGuid();
+        var owners = new List<Guid>();
+        var history = new NativeAdmissionHistory(owners);
+        owners.Add(tree);
+        Assert.True(history.Matches(owners));
+        Assert.True(history.WasOwned(tree));
+        owners.Clear();
+        Assert.False(history.Matches(owners));
+    }
+
+    [Fact]
     public void UnrelatedOwnersCanChangeButBothAdmissionDecisionsMustStillMatch()
     {
         var intake = Guid.NewGuid();
