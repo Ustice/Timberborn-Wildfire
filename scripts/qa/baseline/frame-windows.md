@@ -218,3 +218,21 @@ where the two coincide. For example, in a Mac sweep with 170 scheduled
 ticks, 125 CPU frames and 108 Present gaps reached 25 ms. Only 85 ticks
 met both thresholds. Inspect the following Present call when the first
 one still belongs to an earlier frame.
+
+### Does the next Present call make up the delay?
+
+Read `presentPairs` alongside the single-gap counts. For each tick, add
+the gap around the end callback and the very next gap in call order.
+Both gaps must finish before the next regular singleton, even at a speed
+change. A missing call or boundary excludes the pair only. Compare
+`count` with the full group size before interpreting `medianMs`.
+
+`firstOver25` counts complete pairs whose first gap reached 25 ms.
+For those pairs, `medianGapAfterLongMs` describes the second gap and
+`medianPairStartingLongMs` describes the total. The report takes the
+median after adding each pair. Empty groups have null medians.
+
+For example, a 27 ms gap followed by 7 ms takes roughly as long as two
+evenly spaced calls at 60 Hz. A 27 ms gap followed by 17 ms leaves the
+calls about 11 ms behind that pace. Check the matching recorder-only
+run for the usual spacing. Neither pattern establishes display timing.

@@ -71,13 +71,21 @@ def update_offsets(native, timings):
             for stamp, frame in zip(updates, data[delay:])]
 
 
-def measurements(native, timings, phases):
+@dataclass(frozen=True)
+class Bracket:
+    tick: int
+    timing: Timing
+    gap: float
+    offset: int
+    following: float | None
+
+
+def brackets(native, timings, phases):
     data, delay, hz, clock = align(native, timings)
     calls = [r.present for r in data]
-    for sample in phases.splitlines():
-        fields = list(map(int, sample.split()))
-        require(len(fields) == 8, "Presentation requires frame tail stamps")
-        tick, _, _, _, _, frame, _, end = fields
+    samples = [tuple(map(int, line.split())) for line in phases.splitlines()]
+    require(all(len(row) == 8 for row in samples), "Presentation requires frame tail stamps")
+    for i, (tick, _, _, _, _, frame, _, end) in enumerate(samples):
         if tick <= 2 or tick % 96 == 0:
             continue  # Startup, speed changes and the incomplete final tick.
         index = frame - data[0].retrieved + delay
@@ -89,30 +97,55 @@ def measurements(native, timings, phases):
         # timestamp, without assuming how deeply rendering was queued.
         after = bisect_right(calls, end_stamp)
         require(0 < after < len(calls), "No Present calls bracketing frame end")
-        yield tick, timing, (calls[after] - calls[after - 1]) * 1000 / hz, after - index
+        # Both calls must precede the next singleton, even if that tick
+        # is omitted from the report. Compare clocks without rounding.
+        following = None
+        if (after + 1 < len(calls) and i + 1 < len(samples)
+                and samples[i + 1][0] == tick + 1
+                and calls[after + 1] * clock < samples[i + 1][1] * hz):
+            following = (calls[after + 1] - calls[after]) * 1000 / hz
+        yield Bracket(tick, timing, (calls[after] - calls[after - 1]) * 1000 / hz, after - index, following)
+
+
+def measurements(native, timings, phases):
+    """Single-gap readings for per-tick comparisons with prior replays."""
+    for row in brackets(native, timings, phases):
+        yield row.tick, row.timing, row.gap, row.offset
+
+
+def present_pairs(group):
+    pairs = [r for r in group if r.following is not None]
+    slow = [r for r in pairs if r.gap >= 25]
+
+    def duration(rows):
+        return round(median(r.gap + r.following for r in rows), 3) if rows else None
+
+    return dict(count=len(pairs), medianMs=duration(pairs), firstOver25=len(slow),
+                medianGapAfterLongMs=round(median(r.following for r in slow), 3) if slow else None,
+                medianPairStartingLongMs=duration(slow))
 
 
 def summarize(folder, phases):
     require((folder / "presentation").read_text() == "1", "Unknown presentation protocol")
-    rows = list(measurements((folder / "native.tsv").read_text(), (folder / "presentation.tsv").read_text(),
-                             (folder / "phases.tsv").read_text()))
+    rows = list(brackets((folder / "native.tsv").read_text(), (folder / "presentation.tsv").read_text(),
+                         (folder / "phases.tsv").read_text()))
     groups = []
     for speed in (1, 2, 3):
         for due in (False, True):
-            group = [(timing, gap, offset) for tick, timing, gap, offset in rows
-                     if phases[tick - 1]["speed"] == speed and phases[tick - 1]["due"] == due]
+            group = [r for r in rows if phases[r.tick - 1]["speed"] == speed and phases[r.tick - 1]["due"] == due]
             groups.append(dict(speed=speed, due=due, **summarize_group(group)))
     return groups
 
 
 def summarize_group(group):
-    frames, gaps, offsets = zip(*group)
+    frames = [r.timing for r in group]
     return dict(count=len(group),
                 cpuFrameOver25=sum(f.frame_ms >= 25 for f in frames),
-                presentGapOver25=sum(gap >= 25 for gap in gaps),
-                bothOver25=sum(f.frame_ms >= 25 and gap >= 25 for f, gap, _ in group),
-                earlierFramePresent=sum(offset < 0 for offset in offsets),
-                medianPresentGapMs=round(median(gaps), 3),
+                presentGapOver25=sum(r.gap >= 25 for r in group),
+                bothOver25=sum(r.timing.frame_ms >= 25 and r.gap >= 25 for r in group),
+                earlierFramePresent=sum(r.offset < 0 for r in group),
+                medianPresentGapMs=round(median(r.gap for r in group), 3),
                 medianWaitMs=round(median(f.wait_ms for f in frames), 3),
                 medianRenderMs=round(median(f.render_ms for f in frames), 3),
-                medianGpuMs=round(median(f.gpu_ms for f in frames), 3))
+                medianGpuMs=round(median(f.gpu_ms for f in frames), 3),
+                presentPairs=present_pairs(group))

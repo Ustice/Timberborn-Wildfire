@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from compare import compare_local
-from presentation import align, measurements, summarize_group, Timing, update_offsets
+from presentation import Bracket, Timing, align, brackets, measurements, present_pairs, summarize_group, update_offsets
 
 
 class PresentationTests(unittest.TestCase):
@@ -27,9 +27,46 @@ class PresentationTests(unittest.TestCase):
         self.assertEqual((tick, sample.retrieved, sample.wait_ms, sample.gpu_ms), (4, 105, 5, 17))
         self.assertEqual((gap, offset), (26, -1))
 
+    def pairs(self):
+        return present_pairs(list(brackets(self.trace, "\n".join(self.rows), self.tick)))
+
+    def test_following_gap_starts_at_the_actual_next_call_even_when_rendering_lags(self):
+        # Calls at 1636, 1662, 1668. The delayed gap is followed by a short one.
+        self.tick += "\n5 1681000 1682000 1683000 2000 105 1684000 1685000"
+        self.assertEqual(self.pairs(), dict(count=1, medianMs=32, firstOver25=1,
+                                           medianGapAfterLongMs=6, medianPairStartingLongMs=32))
+
+    def test_pairs_stop_before_the_next_singleton_even_when_it_changes_speed(self):
+        # Equal timestamps count as overlap, one microsecond later does not.
+        self.tick = self.tick.replace("4 ", "95 ", 1) + "\n96 1668000 1669000 1670000 2000 104 1671000 1672000"
+        self.assertEqual(self.pairs()["count"], 0)
+        self.assertEqual(len(self.measure()), 1)
+        self.tick = self.tick.replace("1668000", "1668001")
+        self.assertEqual(self.pairs()["count"], 1)
+
+    def test_unobserved_next_call_or_missing_next_tick_leaves_only_single_gap_metrics(self):
+        self.assertIsNone(self.pairs()["medianMs"])
+        # Shorten the trace so the call after the callback is the last one.
+        self.rows = self.rows[:8]
+        self.trace = "\n".join(self.trace.splitlines()[:8])
+        self.rows[-3] = self.rows[-3].replace("1662", "1657")
+        self.rows[-2] = self.rows[-2].replace("1668", "1658")
+        self.tick = self.tick.replace("4 ", "95 ", 1) + "\n96 1681000 1682000 1683000 2000 105 1684000 1685000"
+        self.assertIsNone(self.pairs()["medianMs"])
+        self.assertEqual(len(self.measure()), 1)
+
+    def test_pair_median_uses_per_tick_sums_and_unrounded_cutoff(self):
+        def sample(first, second):
+            return Bracket(4, Timing(105, 1648, 1668, 16, 3, 2, 11), first, -1, second)
+
+        pairs = present_pairs([sample(25, 18), sample(29, 19), sample(40, 2),
+                               sample(24.9999, 1), sample(38, None)])
+        self.assertEqual(pairs, dict(count=4, medianMs=42.5, firstOver25=3,
+                                     medianGapAfterLongMs=18, medianPairStartingLongMs=43))
+
     def test_identical_slow_counts_can_cover_different_ticks(self):
         def sample(cpu, gap):
-            return Timing(105, 1648, 1668, cpu, 3, 2, 11), gap, -1
+            return Bracket(4, Timing(105, 1648, 1668, cpu, 3, 2, 11), gap, -1, None)
 
         group = summarize_group([sample(25, 20), sample(16, 25), sample(30, 26), sample(16, 16)])
         self.assertEqual(group["cpuFrameOver25"], 2)
