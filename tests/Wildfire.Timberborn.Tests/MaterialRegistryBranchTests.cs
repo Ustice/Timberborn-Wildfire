@@ -30,6 +30,28 @@ public sealed class MaterialRegistryBranchTests
     }
 
     [Fact]
+    public void HarvestPublishesANewGenerationWithoutChangingEarlierSlots()
+    {
+        var registry = new TimberbornNativeMaterialRegistry(Grid, []);
+        var tree = Plant(1, 1);
+        registry.Reconcile([tree], []);
+        var opening = registry.CaptureBindings();
+        var original = Assert.IsType<PublishedSlots>(Assert.Single(opening.Entities).Slots);
+        Assert.Same(opening.Entities, ((ICollection)opening.Entities).SyncRoot);
+        Assert.Same(original, ((ICollection)original).SyncRoot);
+        Assert.False(PublishedSlots.HasNewGeneration(original));
+
+        var stock = new TimberbornMaterialProjection(tree.EntityId, tree.Footprint, [Pine], 1);
+        var changed = registry.Rebuild(registry.Baseline, [stock]).CaptureBindings();
+        var harvested = Assert.IsType<PublishedSlots>(Assert.Single(changed.Entities).Slots);
+        Assert.Same(changed.Entities, ((ICollection)changed.Entities).SyncRoot);
+        Assert.True(PublishedSlots.HasNewGeneration(harvested));
+        Assert.False(PublishedSlots.HasNewGeneration(original));
+        Assert.Single(original);
+        Assert.Equal([0u, 1u], harvested.Select(slot => slot.MaterialGeneration));
+    }
+
+    [Fact]
     public void SiblingPlansAndLaterReconciliationKeepIndependentCellsAndBindings()
     {
         var trees = Enumerable.Range(1, 512).Select(i => Plant(i, i)).ToArray();

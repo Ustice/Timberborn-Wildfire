@@ -79,7 +79,7 @@ public sealed class OwnedNativeDefinitionWitness
         SpecId = specId;
         Shape = shape;
         BodyProfile = bodyProfile;
-        LocalFootprint = Array.AsReadOnly(cells);
+        LocalFootprint = new PublishedRows<TimberbornCellCoordinates>(cells);
         Yields = Array.AsReadOnly(named);
         BuildingCost = cost is null ? null : Array.AsReadOnly(cost);
     }
@@ -153,7 +153,7 @@ public sealed class OwnedNativeDefinitionSet
                 throw new ArgumentException("Native witness set cannot mix or discard inventory declaration evidence.");
         }
         _definitions = values;
-        Definitions = Array.AsReadOnly(values);
+        Definitions = new PublishedRows<OwnedNativeDefinitionWitness>(values);
         HasInventoryDeclarations = hasInventoryDeclarations;
     }
     internal OwnedNativeDefinitionSet(OwnedNativeDefinitionSet previous, IReadOnlyList<OwnedNativeDefinitionWitness> arrivals)
@@ -161,11 +161,12 @@ public sealed class OwnedNativeDefinitionSet
         if (!previous.HasInventoryDeclarations || arrivals.Any(a => a.InventoryDeclarations is null))
             throw new ArgumentException("Adding an owner requires complete inventory evidence.");
         _definitions = NativeFieldOrder.InsertUnique(previous._definitions, arrivals, static d => d.EntityId);
-        Definitions = Array.AsReadOnly(_definitions);
+        Definitions = new PublishedRows<OwnedNativeDefinitionWitness>(_definitions);
         HasInventoryDeclarations = true;
     }
 
     public bool HasInventoryDeclarations { get; }
+    internal ReadOnlySpan<OwnedNativeDefinitionWitness> Rows => _definitions;
     public IReadOnlyList<OwnedNativeDefinitionWitness> Definitions { get; }
     internal OwnedNativeDefinitionWitness Get(Guid id) =>
         NativeFieldOrder.Find(Definitions, id, static d => d.EntityId) ??

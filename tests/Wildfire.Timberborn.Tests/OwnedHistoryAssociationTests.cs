@@ -37,19 +37,37 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.False(has(new Guid(count + 1, 0, 0, new byte[8])));
     }
 
-    [Fact]
-    public void StockSharingTheBaseCannotHideAMissingOrExtraTreeCoordinate()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StockSharingTheBaseCannotHideAMissingOrExtraTreeCoordinate(bool published)
     {
+        bool Matches(TimberbornMaterialSlotBinding[] slots, TimberbornCellCoordinates[] cells) =>
+            published
+                ? OwnedHistoryAssociation.SameFootprint(new PublishedSlots(slots), new PublishedRows<TimberbornCellCoordinates>(cells))
+                : OwnedHistoryAssociation.SameFootprint(slots, cells);
+
         TimberbornMaterialSlotBinding ground = new(new(0, 0, 0), 1);
         TimberbornMaterialSlotBinding top = new(new(0, 0, 1), 2);
         var stock = ground with { SlotId = 3, MaterialGeneration = 1 };
         TimberbornCellCoordinates[] tree = [ground.LocalCoordinates, top.LocalCoordinates];
-        Assert.True(OwnedHistoryAssociation.SameFootprint([ground, top, stock], tree));
-        Assert.True(OwnedHistoryAssociation.SameFootprint([top, ground, stock], tree));
-        Assert.False(OwnedHistoryAssociation.SameFootprint([ground, stock], tree));
-        Assert.False(OwnedHistoryAssociation.SameFootprint([ground, top, stock], [ground.LocalCoordinates]));
-        Assert.False(OwnedHistoryAssociation.SameFootprint(
+        Assert.True(Matches([ground, top, stock], tree));
+        Assert.True(Matches([top, ground, stock], tree));
+        Assert.False(Matches([ground, stock], tree));
+        Assert.False(Matches([ground, top, stock], [ground.LocalCoordinates]));
+        Assert.False(Matches(
             [ground, top, stock with { LocalCoordinates = new(0, 1, 0) }], tree));
+    }
+
+    [Fact]
+    public void IndependentBindingsMustReadTheCurrentGenerationEvenAfterAnEarlierMatch()
+    {
+        var history = new TimberbornOwnedConsequenceSnapshot([], [], []);
+        TimberbornMaterialSlotBinding[] slots = [new(new(0, 0, 0), 1)];
+        var input = new TimberbornMaterialBindingSnapshot(1, 2, [new(A, 1, 2, slots)]);
+        _ = new OwnedHistoryAssociation(history, input);
+        slots[0] = slots[0] with { MaterialGeneration = 1 };
+        Assert.Throws<ArgumentException>(() => new OwnedHistoryAssociation(history, input));
     }
 
     [Fact]

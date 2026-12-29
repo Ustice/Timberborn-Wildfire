@@ -39,6 +39,7 @@ internal sealed class OwnedHistoryAssociation
         _history = history;
         _bindings = bindings;
         var definitions = history.NativeDefinitions;
+        var witnesses = definitions is null ? default : definitions.Rows;
         var entities = OrderedBindings(bindings.Entities);
         var owners = history.OwnerRows;
         _damage = new int[owners.Length];
@@ -52,7 +53,7 @@ internal sealed class OwnedHistoryAssociation
             var owner = index < owners.Length ? owners[index] : null;
             if (owner is null || binding.EntityId != owner.EntityId)
             {
-                if (HasNewGeneration(binding.Slots))
+                if (PublishedSlots.HasNewGeneration(binding.Slots))
                     throw new ArgumentException("An unowned binding cannot contain harvested stock.");
                 _unownedTargets.Add(binding.TargetId);
                 continue;
@@ -62,10 +63,9 @@ internal sealed class OwnedHistoryAssociation
             index++;
 
             OwnedNativeDefinitionWitness? witness = null;
-            if (definitions is not null && witnessIndex < definitions.Definitions.Count &&
-                definitions.Definitions[witnessIndex].EntityId == binding.EntityId)
+            if (witnessIndex < witnesses.Length && witnesses[witnessIndex].EntityId == binding.EntityId)
             {
-                witness = definitions.Definitions[witnessIndex++];
+                witness = witnesses[witnessIndex++];
                 if (!SameFootprint(binding.Slots, witness.LocalFootprint))
                     throw new ArgumentException("Native definition footprint differs from its durable local slot bindings.");
             }
@@ -74,7 +74,7 @@ internal sealed class OwnedHistoryAssociation
                 TimberbornBrush.RequireBinding(witness, binding.Slots);
                 continue;
             }
-            if (!HasNewGeneration(binding.Slots)) continue;
+            if (!PublishedSlots.HasNewGeneration(binding.Slots)) continue;
             if (owner.Family != NativeBurnTargetFamily.Tree ||
                 definitions?.HasInventoryDeclarations != true ||
                 witness?.InventoryDeclarations is not { Count: 1 } declarations ||
@@ -85,7 +85,7 @@ internal sealed class OwnedHistoryAssociation
                 throw new ArgumentException("Noninitial material generation requires exact harvested-tree ground-stock history.");
             (_harvestedTrees ??= new()).Add(binding.EntityId);
         }
-        if (index != owners.Length || witnessIndex != (definitions?.Definitions.Count ?? 0))
+        if (index != owners.Length || witnessIndex != witnesses.Length)
             throw new ArgumentException("History has no retained native binding.");
         Ids = new OrderedIds(history);
         foreach (var credit in history.StorageCredits)
@@ -127,13 +127,6 @@ internal sealed class OwnedHistoryAssociation
 #endif
     }
 
-    private static bool HasNewGeneration(IReadOnlyList<TimberbornMaterialSlotBinding> slots)
-    {
-        for (int i = 0; i < slots.Count; i++)
-            if (slots[i].MaterialGeneration != 0) return true;
-        return false;
-    }
-
     internal static bool SameFootprint(IReadOnlyList<TimberbornMaterialSlotBinding> slots,
         IReadOnlyList<TimberbornCellCoordinates> footprint)
     {
@@ -145,7 +138,16 @@ internal sealed class OwnedHistoryAssociation
         if (count == footprint.Count)
         {
             int i = 0;
-            while (i < count && slots[i].LocalCoordinates == footprint[i]) i++;
+            if (slots is PublishedSlots published && footprint is PublishedRows<TimberbornCellCoordinates> shape)
+            {
+                var rows = published.Rows;
+                var cells = shape.Rows;
+                while (i < count && rows[i].LocalCoordinates == cells[i]) i++;
+            }
+            else
+            {
+                while (i < count && slots[i].LocalCoordinates == footprint[i]) i++;
+            }
             if (i == count) return true;
         }
         // Restored slots can have another order.

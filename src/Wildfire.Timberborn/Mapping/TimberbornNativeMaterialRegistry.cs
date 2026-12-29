@@ -332,10 +332,11 @@ public sealed partial class TimberbornNativeMaterialRegistry
     // successful reconciliation or restore changes durable binding authority.
     public TimberbornMaterialBindingSnapshot CaptureBindings() => _capturedBindings ??= new(
         _targets.HasGenerations ? 2 : 1, _nextTargetId,
-        Array.AsReadOnly(_entries.OrderBy(pair => pair.Key).Select(pair => CaptureBinding(pair.Key, pair.Value)).ToArray()));
+        new PublishedRows<TimberbornMaterialEntityBinding>(_entries.OrderBy(pair => pair.Key)
+            .Select(pair => CaptureBinding(pair.Key, pair.Value)).ToArray()));
 
     private static TimberbornMaterialEntityBinding CaptureBinding(Guid id, Entry entry) =>
-        new(id, entry.TargetId, entry.NextSlotId, Array.AsReadOnly(entry.Slots.OrderBy(slot => slot.Value)
+        new(id, entry.TargetId, entry.NextSlotId, new PublishedSlots(entry.Slots.OrderBy(slot => slot.Value)
             .Select(slot => new TimberbornMaterialSlotBinding(slot.Key.Coordinates, slot.Value, slot.Key.Generation)).ToArray()));
 
     // Both inputs are unique and sorted by Guid. New targets always have at least
@@ -352,12 +353,12 @@ public sealed partial class TimberbornNativeMaterialRegistry
                 merged[write++] = prior[read++];
             if (read < prior.Count && prior[read].EntityId == id) read++;
             var binding = CaptureBinding(id, staged[id]);
-            if (binding.Slots.Any(slot => slot.MaterialGeneration != 0)) version = 2;
+            if (PublishedSlots.HasNewGeneration(binding.Slots)) version = 2;
             merged[write++] = binding;
         }
         while (read < prior.Count) merged[write++] = prior[read++];
         if (write != merged.Length) throw new InvalidOperationException("Incomplete material binding merge.");
-        return new(version, nextTarget, Array.AsReadOnly(merged));
+        return new(version, nextTarget, new PublishedRows<TimberbornMaterialEntityBinding>(merged));
     }
 
     /// <summary>Restore before world projection. This is not permission to synthesize GPU archives or fresh fuel.</summary>
