@@ -8,6 +8,7 @@ public sealed partial class FertilizerExecutor
 {
     private static readonly ComponentKey Key = new("Wildfire.FertilizerJob");
     private static readonly PropertyKey<int> PhaseKey = new("Phase");
+    private static readonly PropertyKey<float> HoursKey = new("Hours");
     private static readonly PropertyKey<int> OrderCellKey = new("OrderCell");
     private static readonly PropertyKey<Inventory> SourceKey = new("Source");
 
@@ -21,7 +22,11 @@ public sealed partial class FertilizerExecutor
         _resources.ThrowIfSaveUnsafe();
         var state = saver.GetComponent(Key);
         state.Set(PhaseKey, (int)Phase);
-        if (DeliveringDose && DestinationToSave() is int cell) state.Set(OrderCellKey, cell);
+        if (DeliveringDose)
+        {
+            if (DestinationToSave() is int cell) state.Set(OrderCellKey, cell);
+            if (_elapsedHours > 0) state.Set(HoursKey, _elapsedHours);
+        }
         if (_source is not null && _source) state.Set(SourceKey, _source, _references.Of<Inventory>());
     }
 
@@ -38,7 +43,11 @@ public sealed partial class FertilizerExecutor
         var state = loader.GetComponent(Key);
         int phase = state.Get(PhaseKey);
         if (phase is < 0 or > (int)FertilizerJobPhase.Ending) throw new InvalidOperationException("Invalid fertilizer job phase.");
+        float hours = state.Has(HoursKey) ? state.Get(HoursKey) : 0f;
+        if (!float.IsFinite(hours) || hours < 0 || hours > JobHours)
+            throw new InvalidOperationException("Invalid fertilizer job duration.");
         Phase = (FertilizerJobPhase)phase;
+        _elapsedHours = hours;
         _source = null;
         if (state.Has(SourceKey)) state.GetObsoletable(SourceKey, _references.Of<Inventory>(), out _source);
         _target = null;

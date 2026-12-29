@@ -58,6 +58,7 @@ public sealed partial class FertilizerExecutor : BaseComponent, IExecutor, IAwak
     // and order are rechecked and the new trip sees the current smoke field.
     private DeliveryRoute _route;
     private bool _launchApproach, _exited, _disposed;
+    private const float JobHours = 4f;
     private float _elapsedHours;
     internal FertilizerJobPhase Phase { get; private set; }
     public FireSimAshApplicationOutcome? LastOutcome { get; private set; }
@@ -148,7 +149,9 @@ public sealed partial class FertilizerExecutor : BaseComponent, IExecutor, IAwak
         if (!CurrentJob || !NoReservations || !_satchel.AvailableForOrder) return AbandonOffer();
         target.Sowing?.Reserve();
         _source = null;
-        _elapsedHours = 0;
+        // A spare dose starts a new job. A loaded save resumes the old one,
+        // including time already spent fetching the dose.
+        if (_pendingRestore is null) _elapsedHours = 0;
         LastOutcome = null;
         ScheduleApproach();
         return true;
@@ -284,7 +287,7 @@ public sealed partial class FertilizerExecutor : BaseComponent, IExecutor, IAwak
 
         if (!float.IsFinite(hours) || hours < 0) throw new ArgumentOutOfRangeException(nameof(hours));
         _elapsedHours += hours;
-        if (_elapsedHours > 4 || !CurrentJob || !_field.Ready) return Finish();
+        if (_elapsedHours > JobHours || !CurrentJob || !_field.Ready) return Finish();
         if (Phase == FertilizerJobPhase.Ready)
             return AtTarget(_target!) && _target!.Sowing is not { CanPlant: false } ? ExecutorStatus.Running : Finish();
         return AdvanceWalk(hours);

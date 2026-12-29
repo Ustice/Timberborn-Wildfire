@@ -58,6 +58,37 @@ public sealed class FertilizerJobNativeTests
     }
 
     [Theory]
+    [InlineData(2, 3.875f)]
+    [InlineData(3, 4f)]
+    public void LoadedDeliveryKeepsTimeSpentFetchingAndWalkingAcrossPausedSaves(int phase, float hours)
+    {
+        using var f = new Fixture();
+        f.AssignPlot();
+        f.Phase(phase);
+        f.Set(f.Executor, "_elapsedHours", hours);
+        var job = f.SavedJob();
+        Assert.Equal(hours, job["Hours"]?.GetValue<float>());
+
+        using var restored = new Fixture();
+        restored.Load(phase, Fixture.Cell, hours);
+        Assert.True(JsonNode.DeepEquals(job, restored.SavedJob()));
+        Assert.Empty(restored.Walk.Trace);
+        Assert.Equal(0, restored.Stock.Consumption);
+    }
+
+    [Theory]
+    [InlineData(-.01f)]
+    [InlineData(4.01f)]
+    public void InvalidDeliveryTimeCannotExtendOrReviveAJob(float hours)
+    {
+        using var f = new Fixture();
+        var error = Assert.Throws<TargetInvocationException>(() => f.Load(2, Fixture.Cell, hours));
+        Assert.IsType<InvalidOperationException>(error.InnerException);
+        Assert.Empty(f.Walk.Trace);
+        Assert.Equal(0, f.Stock.Consumption);
+    }
+
+    [Theory]
     [InlineData(2, null, null)] // Legacy delivery
     [InlineData(3, null, null)]
     [InlineData(2, 0, 0)]
@@ -343,10 +374,11 @@ public sealed class FertilizerJobNativeTests
 
         private const string Component = "Wildfire.FertilizerJob";
 
-        internal void Load(int phase, int? cell = null)
+        internal void Load(int phase, int? cell = null, float? hours = null)
         {
             var job = new JsonObject { ["Phase"] = phase };
             if (cell.HasValue) job["OrderCell"] = cell.Value;
+            if (hours.HasValue) job["Hours"] = hours.Value;
             var state = NativeEntityWorld.AdultComponents();
             state[Component] = job;
             Stock.Call(Executor, "Load", new NativeEntityWorld(Native).Loader(state.Root.ToJsonString()));
