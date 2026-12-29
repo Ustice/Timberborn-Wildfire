@@ -45,12 +45,18 @@ internal sealed class TimberbornBaselineScan
     {
         var handoff = _pending;
         _pending = null;
-        if (!read.SharesPlanesWith(_read) || !SameLayout(registry))
+        // Both the dense comparison and the owner walk ignore dynamic fields.
+        // Keep their progress only while every input they inspect still matches.
+        if (!read.SharesBaselineWith(_read) || !SameLayout(registry))
         {
             bool matched = handoff is not null && handoff.Matches(read, registry) &&
                 RequestsMatch(handoff.Batch, registry, cells, companion, targets, slots);
 #if WILDFIRE_AUDIT_FIELD_DELTAS
-            if (matched) AuditHandoff(registry, cells, companion, targets, slots);
+            if (matched)
+            {
+                AuditBaseline(registry, cells, companion, targets, slots);
+                AuditedHandoffs++;
+            }
 #endif
             _registry = registry;
             _desired = registry.DesiredCells;
@@ -59,7 +65,14 @@ internal sealed class TimberbornBaselineScan
             _ownersMatch = _stopped = matched;
             _through = matched ? cells.Length : 0;
         }
-        // Progress belongs to the planes and registry. Permission to use it
+#if WILDFIRE_AUDIT_FIELD_DELTAS
+        else if (!read.SharesPlanesWith(_read) && _ownersMatch && _through == cells.Length)
+        {
+            AuditBaseline(registry, cells, companion, targets, slots);
+            AuditedBaselines++;
+        }
+#endif
+        // Progress belongs to the baseline and registry. Permission to use it
         // belongs only to the exact snapshot observed on this update.
         _read = read;
         if (_owners is { } pending)
@@ -91,19 +104,19 @@ internal sealed class TimberbornBaselineScan
     }
 
 #if WILDFIRE_AUDIT_FIELD_DELTAS
-    private void AuditHandoff(TimberbornNativeMaterialRegistry registry, ReadOnlySpan<ushort> cells,
+    private static void AuditBaseline(TimberbornNativeMaterialRegistry registry, ReadOnlySpan<ushort> cells,
         ReadOnlySpan<uint> companion, ReadOnlySpan<uint> targets, ReadOnlySpan<uint> slots)
     {
         for (int i = 0; i < cells.Length; i++)
             if (RequiresBaselineChange(registry, cells, companion, targets, i))
-                throw new InvalidOperationException("Cold material baseline differs from full scan.");
+                throw new InvalidOperationException("Material baseline differs from full scan.");
         using var owners = registry.DesiredCells.GetEnumerator();
         bool? match;
         do { match = CheckOwners(owners, targets, slots); } while (match is null);
-        if (!match.Value) throw new InvalidOperationException("Cold material owner differs from full scan.");
-        AuditedHandoffs++;
+        if (!match.Value) throw new InvalidOperationException("Material owner differs from full scan.");
     }
 
+    internal int AuditedBaselines { get; private set; }
     internal int AuditedHandoffs { get; private set; }
 #endif
 

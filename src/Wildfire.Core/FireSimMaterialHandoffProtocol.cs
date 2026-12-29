@@ -12,6 +12,9 @@ public static class FireSimMaterialHandoffProtocol
     public const uint UnusedSource = uint.MaxValue;
     public const uint PackedMaterialMask = 0x130fu;
     public const uint CompanionMaterialMask = 0x01f0ffffu;
+    // The static baseline excludes remaining fuel and burn history.
+    public const uint StaticCellMask = PackedMaterialMask & ~15u;
+    public const uint StaticCompanionMask = CompanionMaterialMask & ~0xf000u;
     public const uint Accepted = 1;
     public const uint Rejected = 2;
 
@@ -115,8 +118,8 @@ public static class FireSimMaterialHandoffProtocol
             throw InvalidReceipt();
         if (request.Mode is FireSimMaterialHandoffMode.Refresh or FireSimMaterialHandoffMode.Rebuild)
         {
-            if (((receipt.PriorCell ^ request.PackedMaterial) & (PackedMaterialMask & ~15u)) != 0 ||
-                (receipt.PriorCompanion & (CompanionMaterialMask & ~0xf000u)) != request.CompanionMaterial)
+            if (((receipt.PriorCell ^ request.PackedMaterial) & StaticCellMask) != 0 ||
+                (receipt.PriorCompanion & StaticCompanionMask) != request.CompanionMaterial)
                 throw InvalidReceipt();
             if (request.Mode == FireSimMaterialHandoffMode.Refresh)
             {

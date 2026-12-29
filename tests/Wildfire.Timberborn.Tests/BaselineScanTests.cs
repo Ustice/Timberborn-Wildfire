@@ -88,9 +88,10 @@ public sealed class BaselineScanTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void OwnerSlicesRequireEverySlotOfTheSamePlanesAndLayout(bool restBetweenSlices)
+    [InlineData("same")]
+    [InlineData("rest")]
+    [InlineData("soil")]
+    public void OwnerSlicesRequireEverySlotOfTheSameBaselineAndLayout(string betweenSlices)
     {
         const int count = 1025;
         var grid = new FireGrid(count, 1, 1);
@@ -103,14 +104,15 @@ public sealed class BaselineScanTests
         var scan = new TimberbornBaselineScan();
         void Check(int slices, bool expected)
         {
-            var backend = new Backend(grid, initial);
+            var backend = new SoilBackend(grid, initial);
             var coordinator = new FireSimStepCoordinator(count, 1, initial);
             coordinator.StageSettledField(backend, 5);
             for (int i = 0; i < slices; i++)
             {
-                if (restBetweenSlices && i > 0)
+                if (betweenSlices != "same" && i > 0)
                 {
                     coordinator.PlanSettledField(backend, snapshot => snapshot.Tick);
+                    if (betweenSlices == "soil") coordinator.RefreshSoil(backend, [new(0, (byte)i)]);
                     coordinator.Tick(backend);
                     coordinator.StageSettledField(backend, 5);
                 }
@@ -144,7 +146,7 @@ public sealed class BaselineScanTests
     [InlineData("new-capture", 65536)]
     [InlineData("new-registry", 65536)]
     [InlineData("new-desired", 65536)]
-    public void OnlyUnchangedPlanesAndLayoutCanFinishThePreviousSlice(string change, int expected)
+    public void OnlyUnchangedBaselineAndLayoutCanFinishThePreviousSlice(string change, int expected)
     {
         var grid = new FireGrid(65537, 1, 1);
         var registry = new TimberbornNativeMaterialRegistry(grid, []);
@@ -340,6 +342,87 @@ public sealed class BaselineScanTests
             Assert.Equal(full, TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, next, scan));
             return true;
         });
+    }
+
+    [Theory]
+    [InlineData("wet", true)]
+    [InlineData("heat", true)]
+    [InlineData("air", true)]
+    [InlineData("fuel", true)]
+    [InlineData("soil", true)]
+    [InlineData("terrain", false)]
+    [InlineData("flammability", false)]
+    [InlineData("recapture", false)]
+    [InlineData("new-desired", false)]
+    public void OnlyAnUnchangedStaticBaselineCarriesTheCheckedPrefix(string edit, bool carries)
+    {
+        var grid = new FireGrid(65537, 1, 1);
+        var registry = new TimberbornNativeMaterialRegistry(grid, []);
+        var backend = new EditedField(grid);
+        var coordinator = new FireSimStepCoordinator(grid.CellCount, 1);
+        var scan = new TimberbornBaselineScan();
+        void Slice()
+        {
+            var read = coordinator.PeekSettledMaterial(backend, out var cells, out var companion, out var targets, out var slots);
+            scan.Advance(read!, registry, cells, companion, targets, slots);
+        }
+
+        coordinator.StageSettledField(backend, 5);
+        Slice();
+        Assert.Equal(65536, coordinator.PlanSettledField(backend, snapshot => scan.CheckedPrefix(snapshot, registry)));
+        if (edit == "soil") coordinator.RefreshSoil(backend, [new(0, 3)]);
+        else if (edit == "wet") coordinator.RegisterChange(new(0, SetWater: 1));
+        else
+        {
+            coordinator.RegisterChange(new(0, AddHeat: 1));
+            backend.Word = edit switch
+            {
+                "terrain" => PackedCell.SetTerrain(0, 1),
+                "flammability" => PackedCell.SetFlammability(0, 1),
+                "air" => 1u << 16,
+                "fuel" => 1,
+                _ => PackedCell.SetHeat(0, 1)
+            };
+        }
+        coordinator.Tick(backend);
+        coordinator.StageSettledField(backend, 5);
+        if (edit == "recapture") coordinator.StageSettledField(backend, 5);
+        if (edit == "new-desired") registry.Reconcile([], []);
+        Slice();
+        coordinator.PlanSettledField(backend, snapshot =>
+        {
+            Assert.Equal(carries, scan.FullyMatched(snapshot, registry));
+            Assert.Equal(0, scan.CheckedPrefix(snapshot with { }, registry));
+            var full = TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, registry, null);
+            Assert.Equal(full, TimberbornDesiredMaterialReconciliation.ChangedCells(snapshot, registry, scan));
+            return true;
+        });
+    }
+
+    private sealed class EditedField(FireGrid grid) : Backend(grid), IFireSimFieldDeltaBackend,
+        IFireSimColdEditBackend, IFireSimSoilWriter
+    {
+        public bool ReportsTransport => true;
+        public bool ReportsInputs => true;
+        public uint Word;
+        public void CompleteColdEdit(uint tick, int count, int materials) { }
+        public void UploadSoil(uint[] companions, int start, int count) { }
+        void IFireSimStepBackend.ResetDeltaCounter(uint tick) { }
+        void IFireSimStepBackend.ApplyExternalChanges(uint tick, FireSimChange[] changes) { }
+        void IFireSimStepBackend.Simulate(uint tick) { }
+        void IFireSimStepBackend.SwapBuffers(uint tick) { }
+        CellDelta[] IFireSimStepBackend.ReadDeltas(uint tick) => [new(0, 0, PackedCell.SetWater(0, 1))];
+        public CellDelta[] ReadDeltas(uint tick, ref FireSimFieldPatch patch)
+        {
+            patch.Apply(0, 0, Word, 0, 0);
+            return (ushort)Word == 0 ? [] : [new(0, 0, (ushort)Word)];
+        }
+    }
+
+    private sealed class SoilBackend(FireGrid grid, FireSimMaterialIdentity[] owners)
+        : Backend(grid, owners), IFireSimSoilWriter
+    {
+        public void UploadSoil(uint[] companions, int start, int count) { }
     }
 
     private sealed class WaterBackend(FireGrid grid, bool rejected) : Backend(grid),

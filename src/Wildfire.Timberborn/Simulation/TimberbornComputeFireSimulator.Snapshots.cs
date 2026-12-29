@@ -327,7 +327,7 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimValidatedSn
         for (int i = 0; i < observed.Count; i++)
             if (observed[i] != gpu.Cells[i] || air[i] != gpu.TransportFields[i])
                 throw new InvalidOperationException($"Published field differs from GPU cell {i}.");
-        _logSink.Info($"wildfire_field_updates_verified tick={_step.CurrentTick} audited_handoffs={BaselineScan.AuditedHandoffs}");
+        _logSink.Info($"wildfire_field_updates_verified tick={_step.CurrentTick} audited_handoffs={BaselineScan.AuditedHandoffs} audited_baselines={BaselineScan.AuditedBaselines}");
 #endif
         return hot;
     }

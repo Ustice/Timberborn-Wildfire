@@ -32,11 +32,15 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         var backend = new ActiveTransfer(source) { TransferOnly = true };
         step.StageSettledField(backend, 1);
         Assert.True(step.TryObserveSettledField(backend, out var before, out var air));
+        var prior = step.PeekSettledMaterial(backend, out _, out _, out _);
 
         step.PlanSettledField(backend, s => s.Tick);
         step.TryHandoffMaterial(backend, RemoveWetTree(), receipt => Assert.True(receipt.Accepted));
         step.StageSettledField(backend, 1);
         Assert.True(step.TryObserveSettledField(backend, out var after, out var sameAir));
+        var changed = step.PeekSettledMaterial(backend, out _, out _, out _);
+        Assert.NotNull(prior);
+        Assert.False(changed!.SharesBaselineWith(prior));
         Assert.Equal(1, backend.Captures);
         Assert.Same(air, sameAir);
         Assert.Equal(tree.Cells[0], before[0]);

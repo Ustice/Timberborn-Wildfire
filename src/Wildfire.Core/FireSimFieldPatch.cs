@@ -25,6 +25,7 @@ public ref struct FireSimFieldPatch
         _before = before;
         _editedPages = editedPages;
         _pending = pending;
+        StaticMaterialChanged = pending is not null;
     }
 
     public void Transfer(uint token)
@@ -44,6 +45,7 @@ public ref struct FireSimFieldPatch
             throw new InvalidOperationException("Missing material transfer in changed fields.");
     }
 
+    internal bool StaticMaterialChanged { get; private set; }
     public bool Enabled => _before is not null;
 
     public void Apply(int index, uint oldWord, uint newWord, uint target, uint slot)
@@ -53,6 +55,7 @@ public ref struct FireSimFieldPatch
             field.TargetIds[index] != target || field.SlotIds[index] != slot ||
             (field.Cells[index] | (field.TransportFields[index] << 16)) != oldWord)
             throw new InvalidOperationException("Changed field does not match the previous simulation step.");
+        StaticMaterialChanged |= ((oldWord ^ newWord) & FireSimMaterialHandoffProtocol.StaticCellMask) != 0;
         field.Cells[index] = (ushort)(newWord & 0xffffu);
         _editedPages?.Add(PublishedPages<ushort>.PageIndex(index));
         if ((oldWord >> 16) != (newWord >> 16)) field.TransportFields[index] = newWord >> 16;

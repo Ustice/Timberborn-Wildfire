@@ -77,11 +77,9 @@ public sealed class TimberbornMaterialBaseline
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool MatchesStaticMaterial(int cellIndex, ushort cell, uint companion)
     {
-        const uint staticCell = 0x1300u;
-        const uint staticCompanion = FireSimMaterialHandoffProtocol.CompanionMaterialMask & ~0xf000u;
         ref readonly var baseline = ref Definitions[_cells[cellIndex]];
-        return ((cell ^ baseline.PackedMaterial) & staticCell) == 0 &&
-            ((companion ^ baseline.CompanionMaterial) & staticCompanion) == 0;
+        return ((cell ^ baseline.PackedMaterial) & FireSimMaterialHandoffProtocol.StaticCellMask) == 0 &&
+            ((companion ^ baseline.CompanionMaterial) & FireSimMaterialHandoffProtocol.StaticCompanionMask) == 0;
     }
 
     public FireSimBaselineDefinition GetCell(int cellIndex)

@@ -41,19 +41,24 @@ public sealed partial class FireSimStepCoordinator
 
     public StationarySequence? PlanningSequence { get; private set; }
 
-    private sealed record RestingField(IFireSimRestBackend Backend, FireSimSnapshot Snapshot, StationarySequence Sequence);
+    private sealed record RestingField(IFireSimRestBackend Backend, FireSimSnapshot Snapshot,
+        StationarySequence Sequence, object? BaselineIdentity);
     private sealed record ActiveField(IFireSimFieldDeltaBackend Backend, FireSimSnapshot Snapshot,
-        HashSet<int>? Pages)
+        HashSet<int>? Pages, object? BaselineIdentity)
     {
-        internal CellDelta[] ReadChanges(uint tick, FireSimMaterialHandoffReceipt? receipt)
+        internal ActiveField ReadChanges(uint tick, FireSimMaterialHandoffReceipt? receipt, out CellDelta[] deltas)
         {
             var patch = new FireSimFieldPatch(Snapshot, receipt, Pages);
             // The previous shader only supports isolated transfers. They
             // always precede its first simulation record.
             if (!Backend.ReportsInputs && receipt is not null) patch.Transfer(receipt.Token);
-            var deltas = Backend.ReadDeltas(tick, ref patch);
+            deltas = Backend.ReadDeltas(tick, ref patch);
             patch.RequireComplete();
-            return deltas;
+            return this with
+            {
+                Snapshot = Snapshot with { Tick = tick },
+                BaselineIdentity = patch.StaticMaterialChanged ? null : BaselineIdentity
+            };
         }
     }
 
@@ -91,11 +96,13 @@ public sealed partial class FireSimStepCoordinator
         var carried = _restResult;
         var updated = _activeResult;
         InvalidateSettledField();
+        object? baseline = null;
         FireSimSnapshot snapshot;
         if (carried is not null && ReferenceEquals(backend, carried.Backend) && carried.Snapshot.Tick == CurrentTick)
         {
             snapshot = carried.Snapshot;
             _stationary = carried.Sequence;
+            baseline = carried.BaselineIdentity;
         }
         else
         {
@@ -103,6 +110,7 @@ public sealed partial class FireSimStepCoordinator
             {
                 snapshot = CompleteReplay(updated.Snapshot);
                 _settledPages = updated.Pages;
+                baseline = updated.BaselineIdentity;
             }
             else snapshot = CaptureForPlanning(backend, _settledWorkspace);
             if (backend is IFireSimRestBackend && FireSimRest.IsStationary(snapshot))
@@ -112,6 +120,7 @@ public sealed partial class FireSimStepCoordinator
             _material.HotTargets(snapshot.Cells, minimumHeat);
         _settledBackend = backend;
         _settled = snapshot;
+        _materialRead = new(snapshot, _stationary, baseline);
         return hot;
     }
 
@@ -165,7 +174,7 @@ public sealed partial class FireSimStepCoordinator
         companion = current?.CompanionFields;
         targets = current?.TargetIds;
         slots = current?.SlotIds;
-        return current is null ? null : _materialRead ??= new(current, _stationary);
+        return current is null ? null : _materialRead;
     }
 
     public sealed class SettledMaterialRead
@@ -173,10 +182,13 @@ public sealed partial class FireSimStepCoordinator
         private readonly WeakReference<FireSimSnapshot> _source;
         private readonly StationarySequence? _sequence;
 
-        internal SettledMaterialRead(FireSimSnapshot source, StationarySequence? sequence)
+        internal object BaselineIdentity { get; }
+
+        internal SettledMaterialRead(FireSimSnapshot source, StationarySequence? sequence, object? baseline)
         {
             _source = new(source);
             _sequence = sequence;
+            BaselineIdentity = baseline ?? new object();
         }
 
         /// <summary>The exact batch was accepted against this prior stationary field.
@@ -189,6 +201,11 @@ public sealed partial class FireSimStepCoordinator
         public bool SharesPlanesWith(SettledMaterialRead? previous) =>
             ReferenceEquals(this, previous) ||
             _sequence is not null && ReferenceEquals(_sequence, previous?._sequence);
+
+        /// <summary>Only the static material bits and target/slot identities match.
+        /// Heat, fuel, wetness, soil and transport can change between these reads.</summary>
+        public bool SharesBaselineWith(SettledMaterialRead? previous) =>
+            ReferenceEquals(BaselineIdentity, previous?.BaselineIdentity);
 
         public bool Matches(FireSimSnapshot snapshot) =>
             _source.TryGetTarget(out var previous) && ReferenceEquals(previous, snapshot);
@@ -255,6 +272,7 @@ public sealed partial class FireSimStepCoordinator
         ValidateBackend(backend);
         var snapshot = Ready(backend) ? _settled : null;
         var stationary = snapshot is null ? null : _stationary;
+        var baseline = snapshot is null ? null : _materialRead?.BaselineIdentity;
         // A patch covers exactly one step. After a skipped observation or a
         // fresh capture we must compare against the entire previous view.
         var pages = snapshot is not null && _observationCurrent && _cellCount >= PageThreshold
@@ -267,10 +285,10 @@ public sealed partial class FireSimStepCoordinator
             PlanningSequence = stationary;
             var result = plan(snapshot);
             if (stationary is not null && backend is IFireSimRestBackend resting)
-                _restPlan = new(resting, snapshot, stationary);
+                _restPlan = new(resting, snapshot, stationary, baseline);
             if (backend is IFireSimFieldDeltaBackend { ReportsTransport: true } active &&
                 (active.ReportsInputs || stationary is null && snapshot.PendingChanges.Length == 0))
-                _activePlan = new(active, snapshot, pages);
+                _activePlan = new(active, snapshot, pages, baseline);
             return result;
         }
         finally

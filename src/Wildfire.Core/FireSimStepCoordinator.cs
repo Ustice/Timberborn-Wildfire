@@ -247,11 +247,10 @@ public sealed partial class FireSimStepCoordinator
             else if (rest is null)
             {
                 backend.Simulate(dispatchTick);
-                deltas = active is null ? backend.ReadDeltas(dispatchTick) :
-                    active.ReadChanges(dispatchTick, transfer?.Receipt);
+                if (active is null) deltas = backend.ReadDeltas(dispatchTick);
+                else active = active.ReadChanges(dispatchTick, transfer?.Receipt, out deltas);
                 backend.SwapBuffers(dispatchTick);
-                if (active is not null && _changes.Count == 0)
-                    _activeResult = active with { Snapshot = active.Snapshot with { Tick = dispatchTick } };
+                if (_changes.Count == 0) _activeResult = active;
             }
             else
             {
