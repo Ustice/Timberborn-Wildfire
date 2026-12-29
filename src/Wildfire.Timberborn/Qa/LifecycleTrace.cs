@@ -82,7 +82,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
                 FormattableString.Invariant($"bindings_ms={(_bindings - _history) * ms:F3} association_ms={(_association - _bindings) * ms:F3} capture_ms={(_capture - _association) * ms:F3} ") +
                 FormattableString.Invariant($"membership_ms={(_membership - _capture) * ms:F3} plan_ms={(_plan - _membership) * ms:F3} reread_ms={(_reread - _plan) * ms:F3} verify_ms={(end - _reread) * ms:F3} ") +
                 $"baseline_reused={ReferenceEquals(_session.Registry.Baseline, prepared.Registry.Baseline)} " +
-                $"damage_map_reused={ReferenceEquals(_session.Damage.TargetKeyByCellIndex, prepared.Damage.TargetKeyByCellIndex)}";
+                $"damage_map_reused={_session.Damage.SharesCellCoverageWith(prepared.Damage)}";
 #if WILDFIRE_STAGE_TRACE || WILDFIRE_VERIFY_PROJECTION
             profile += _session.MaterialProfile(simulation, prepared.Handoff, stationary);
 #endif

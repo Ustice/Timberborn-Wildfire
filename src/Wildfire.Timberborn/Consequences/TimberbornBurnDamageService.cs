@@ -16,8 +16,7 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
     private FireGrid? _grid;
     private IReadOnlyDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageAppliedEvent> _lastAppliedEventsByTargetKey =
         new Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageAppliedEvent>();
-    private IReadOnlyDictionary<int, TimberbornBurnDamageTargetKey> _targetKeyByCellIndex =
-        new Dictionary<int, TimberbornBurnDamageTargetKey>();
+    private Lazy<CellCoverage> _coverage = CellCoverage.Empty;
 
     public TimberbornBurnDamageService(
         TimberbornBurnDamageDescriptorCatalog descriptorCatalog,
@@ -27,11 +26,10 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         _descriptorCatalog = descriptorCatalog ?? throw new ArgumentNullException(nameof(descriptorCatalog));
         _capacityCalculator = capacityCalculator ?? new TimberbornBurnDamageCapacityCalculator();
         _logSink = logSink ?? NullTimberbornFireLogSink.Instance;
-        LastRegistrationSummary = TimberbornBurnDamageRegistrationSummary.Empty;
         LastApplySummary = TimberbornBurnDamageApplySummary.Empty;
     }
 
-    public TimberbornBurnDamageRegistrationSummary LastRegistrationSummary { get; private set; }
+    public TimberbornBurnDamageRegistrationSummary LastRegistrationSummary => _coverage.Value.Summary;
 
     public TimberbornBurnDamageApplySummary LastApplySummary { get; private set; }
 
@@ -61,11 +59,11 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
     public IReadOnlyDictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageAppliedEvent> LastAppliedEventsByTargetKey =>
         _lastAppliedEventsByTargetKey;
 
-    public IReadOnlyDictionary<int, TimberbornBurnDamageTargetKey> TargetKeyByCellIndex => _targetKeyByCellIndex;
+    public IReadOnlyDictionary<int, TimberbornBurnDamageTargetKey> TargetKeyByCellIndex => _coverage.Value.Owners;
 
     public bool TryGetStateForCell(int cellIndex, out TimberbornBurnDamageTargetState state)
     {
-        if (_targetKeyByCellIndex.TryGetValue(cellIndex, out TimberbornBurnDamageTargetKey targetKey) &&
+        if (TargetKeyByCellIndex.TryGetValue(cellIndex, out TimberbornBurnDamageTargetKey targetKey) &&
             _states.TryGetValue(targetKey, out state!))
         {
             return true;
@@ -221,50 +219,9 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         IReadOnlyCollection<TimberbornBurnDamageTargetKey> invalidatedEventKeys,
         bool reset = false)
     {
-        // Project all derived state before publication. Retaining every contributor makes removal
-        // and suspension reveal the same deterministic owner as initial registration.
-        var missing = new HashSet<string>(StringComparer.Ordinal);
-        int capacity = 0, maximum = 0, zero = 0, slots = 0;
-        foreach (var state in states.Values)
-        {
-            capacity = checked(capacity + state.DamageCapacity);
-            maximum = Math.Max(maximum, state.DamageCapacity);
-            if (state.DamageCapacity == 0) zero++;
-            for (int i = 0; i < state.MissingResourceIds.Count; i++) missing.Add(state.MissingResourceIds[i]);
-            slots = checked(slots + state.OwnedCellIndices.Count);
-        }
-        // Trees and tall buildings contribute several cells. Size by footprint
-        // before filling the map to avoid resizing it during every rebuild.
-        var owners = new Dictionary<int, TimberbornBurnDamageTargetKey>(Math.Min(grid.CellCount, slots));
-        var overlaps = new HashSet<int>();
-        int duplicates = 0, unknown = 0;
-        foreach (var pair in targets)
-        {
-            duplicates = checked(duplicates + pair.Value.DuplicateCellCount);
-            if (pair.Value.IsUnknownSpec) unknown++;
-            if (!pair.Value.IsActive) continue;
-            var cells = states[pair.Key].OwnedCellIndices;
-            for (int i = 0; i < cells.Count; i++)
-            {
-                int cell = cells[i];
-                if (owners.TryAdd(cell, pair.Key)) continue;
-                overlaps.Add(cell);
-                var incumbent = owners[cell];
-                int priority = pair.Value.OwnershipPriority.CompareTo(targets[incumbent].OwnershipPriority);
-                if (priority > 0 || priority == 0 && string.CompareOrdinal(pair.Key.StableId, incumbent.StableId) < 0)
-                    owners[cell] = pair.Key;
-            }
-        }
-        TimberbornBurnDamageRegistrationSummary summary = new(
-            TargetCount: targets.Count,
-            OwnedCellCount: owners.Count,
-            DuplicateOwnedCellCount: duplicates,
-            OverlappingCellCount: overlaps.Count,
-            UnknownSpecCount: unknown,
-            MissingResourceCount: missing.Count,
-            TotalDamageCapacity: capacity,
-            MaxDamageCapacity: maximum,
-            ZeroCapacityTargetCount: zero);
+        // General registrations can move, suspend or remove individual cells.
+        // Resolve the complete index against this ledger before publication.
+        var coverage = Summarize(grid, states).Index(targets, (key, _) => states[key].OwnedCellIndices);
         Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageAppliedEvent> events = reset
             ? new()
             : _lastAppliedEventsByTargetKey.Where(pair => !invalidatedEventKeys.Contains(pair.Key))
@@ -273,16 +230,15 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
         _grid = grid;
         _registrations = targets;
         ReplaceStates(states);
-        _targetKeyByCellIndex = new System.Collections.ObjectModel.ReadOnlyDictionary<int, TimberbornBurnDamageTargetKey>(owners);
+        _coverage = new(coverage);
         _lastAppliedEventsByTargetKey = events;
-        LastRegistrationSummary = summary;
         // LastApplySummary remains historical telemetry for the last ApplyDamage call. It is not
         // recomputed from the event cache, whose stale target entries are invalidated above.
         if (reset)
         {
             LastApplySummary = TimberbornBurnDamageApplySummary.Empty;
         }
-        _logSink.Info(summary.ToLogToken());
+        _logSink.Info(coverage.Summary.ToLogToken());
     }
 
     private static void RequireUnchangedProfile(
@@ -325,8 +281,8 @@ public sealed partial class TimberbornBurnDamageService : ITimberbornBurnDamageS
             .Where(static hit => hit.DamageUnits > 0)
             .ToArray();
         TimberbornBurnDamageCellHit[] resolvedHits = candidateHits
-            .Where(hit => _targetKeyByCellIndex.ContainsKey(hit.CellIndex))
-            .Select(hit => hit with { TargetKey = _targetKeyByCellIndex[hit.CellIndex] })
+            .Where(hit => TargetKeyByCellIndex.ContainsKey(hit.CellIndex))
+            .Select(hit => hit with { TargetKey = TargetKeyByCellIndex[hit.CellIndex] })
             .ToArray();
         // Legacy cell-routed reports lack durable slot provenance. Retain their historical per-cell
         // maximum policy explicitly; complete owned batches use ordered transition normalization.

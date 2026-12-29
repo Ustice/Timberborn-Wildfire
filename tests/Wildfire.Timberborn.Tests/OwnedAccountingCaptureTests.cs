@@ -177,6 +177,27 @@ public sealed class OwnedAccountingCaptureTests
     }
 
     [Fact]
+    public void FirstCellQueryUsesTheOriginalRegistrationEvenAfterASiblingChanges()
+    {
+        var crops = Crops(3);
+        var first = StageCrops(crops, [0, 0, 1], null);
+        var sibling = StageCrops(crops, [0, 0, 1], first);
+        Assert.True(first.SharesCellCoverageWith(sibling));
+        var winner = crops[0].TargetKey;
+        Assert.True(first.SuspendTarget(winner));
+        Assert.True(first.RemoveTarget(crops[2].TargetKey));
+        Assert.False(first.SharesCellCoverageWith(sibling));
+
+        Assert.True(sibling.TryGetStateForCell(0, out var retained));
+        Assert.Equal(winner, retained.TargetKey);
+        Assert.Equal(1, sibling.LastRegistrationSummary.OverlappingCellCount);
+        Assert.Equal(crops[2].TargetKey, sibling.TargetKeyByCellIndex[1]);
+        Assert.Equal(crops[1].TargetKey, first.TargetKeyByCellIndex[0]);
+        Assert.False(first.TryGetStateForCell(1, out _));
+        Assert.Equal(0, first.LastRegistrationSummary.OverlappingCellCount);
+    }
+
+    [Fact]
     public void ChangingOnlyTheLastTargetRetainsThePrefixAndRecomputesOverlaps()
     {
         var crops = Crops(2);
@@ -261,6 +282,7 @@ public sealed class OwnedAccountingCaptureTests
         var restored = Restore(history);
         var state = restored.States[owner.TargetKey];
         Assert.Same(profile, restored.CaptureOwnedProfile(owner.TargetKey));
+        Assert.Same(state.OwnedCellIndices, ((System.Collections.ICollection)state.OwnedCellIndices).SyncRoot);
         Assert.Throws<NotSupportedException>(() => ((IList<int>)state.OwnedCellIndices)[0] = 2);
         Assert.Throws<NotSupportedException>(() => ((IList<string>)state.AccountedResourceIds)[0] = "Log");
 

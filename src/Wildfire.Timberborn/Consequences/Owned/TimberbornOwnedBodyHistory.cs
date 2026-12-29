@@ -133,7 +133,7 @@ public sealed partial class TimberbornBurnDamageService
         if (targets is null)
             restored.UseUnchangedRegistration(previous!, states);
         else
-            restored.PublishRegistration(grid, targets, states, Array.Empty<TimberbornBurnDamageTargetKey>(), reset: true);
+            restored.UseVerifiedRegistration(grid, targets, states);
         restored.RestoreRemainingDamage(rows, orderedCount);
         if (exactProfiles) restored._restoredOwners = history.Owners;
         return restored;
@@ -217,17 +217,13 @@ public sealed partial class TimberbornBurnDamageService
         Dictionary<TimberbornBurnDamageTargetKey, TimberbornBurnDamageTargetState> states)
     {
 #if WILDFIRE_VERIFY_PROJECTION
-        PublishRegistration(previous._grid!.Value, previous._registrations, states,
-            Array.Empty<TimberbornBurnDamageTargetKey>(), reset: true);
-        if (LastRegistrationSummary != previous.LastRegistrationSummary ||
-            _targetKeyByCellIndex.Count != previous._targetKeyByCellIndex.Count ||
-            _targetKeyByCellIndex.Any(p => !previous._targetKeyByCellIndex.TryGetValue(p.Key, out var key) || key != p.Value))
-            throw new InvalidOperationException("Damage ownership differs from a full registration.");
+        var expected = Summarize(previous._grid!.Value, states)
+            .Index(previous._registrations, (key, _) => states[key].OwnedCellIndices);
+        RequireSameCoverage(expected, previous._coverage.Value);
 #endif
         _grid = previous._grid;
         _registrations = previous._registrations;
-        _targetKeyByCellIndex = previous._targetKeyByCellIndex;
-        LastRegistrationSummary = previous.LastRegistrationSummary;
+        _coverage = previous._coverage;
         ReplaceStates(states);
     }
 

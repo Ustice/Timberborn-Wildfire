@@ -41,7 +41,7 @@ public sealed partial class TimberbornBurnDamageService
             if (cells.Length > 1) Array.Sort(cells);
             var profile = owner.Profile!;
             return new(owner.TargetKey, Descriptor.SpecId, Descriptor.TargetKind, Descriptor.MaterialKind,
-                Capacity.Capacity, Capacity.FuelValue, Capacity.Flammability, 0, 0, Array.AsReadOnly(cells),
+                Capacity.Capacity, Capacity.FuelValue, Capacity.Flammability, 0, 0, new PublishedRows<int>(cells),
                 SameOrder ? profile.MissingResources : Array.AsReadOnly(Capacity.MissingResourceIds.ToArray()),
                 SameOrder ? profile.AccountedResources : Array.AsReadOnly(Capacity.AccountedResourceIds.ToArray()));
         }
