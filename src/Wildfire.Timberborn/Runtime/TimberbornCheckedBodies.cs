@@ -40,16 +40,26 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             return name;
         }
 
+        // Both binding readers have finished. Standing plants already have
+        // a reading for this walk. Simple bodies have no plant state to pair.
+        internal bool TryRetain(int slot, BindingMatch match)
+        {
+            if (!MatchesBinding(slot, match)) return false;
+            if (HasStagedLifecycle(match)) CountPlantPair();
+            else if (match != BindingMatch.Simple) ReadPlant(slot, _bodies[slot]);
+            return true;
+        }
+
         // A missed simple binding must go through ordinary admission. Serial
         // plant checks can still use the standing plant's saved template.
-        internal bool MatchesBinding(BodyCheck check, BindingMatch match)
+        private bool MatchesBinding(int slot, BindingMatch match)
         {
 #if WILDFIRE_STREAM_PLANTS
             // Both refresh and rebuild must visit every subscription in this trial.
             return false;
 #else
-            VerifyParallelBinding(check, match);
-            if (match == BindingMatch.None && !MatchesSerially(check)) return false;
+            VerifyParallelBinding(_bodies[slot], match);
+            if (match == BindingMatch.None && !MatchesSerially(_bodies[slot])) return false;
             CountConfirmedName(match);
             return true;
 #endif
@@ -71,15 +81,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // owner, facts and declaration. The token never leaves this walk.
         internal PlantReadToken Pairing { get; } = new();
 
-        internal void PairPlant(int index, BodyCheck check, BindingMatch match)
+        internal void ReadPlant(int index, BodyCheck check)
         {
-            // Only a joined lifecycle reading can skip the serial plant check.
-            if (!HasStagedLifecycle(match))
-            {
-                var facts = check.Facts;
-                if (facts.Plant is not { } plant) return;
-                plant.ReadState(check.Entity, facts.Body, Declarations.Rows[index], check.Reason, Pairing);
-            }
+            var facts = check.Facts;
+            if (facts.Plant is not { } plant) return;
+            plant.ReadState(check.Entity, facts.Body, Declarations.Rows[index], check.Reason, Pairing);
             CountPlantPair();
         }
     }

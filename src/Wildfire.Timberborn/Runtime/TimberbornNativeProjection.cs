@@ -317,10 +317,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         for (; position < projection.ReadOrder.Length; position++)
         {
             int slot = projection.ReadOrder[position];
-            var prior = bodies[slot];
             var match = bindings?.Accepted(slot) ?? BindingMatch.None;
-            var current = prefix?.MatchesBinding(prior, match) == true
-                ? prior : ReadCurrentBody(prior, slot, projection.World.Grid, prefix);
+            if (prefix?.TryRetain(slot, match) == true) continue;
+
+            var prior = bodies[slot];
+            var current = ReadCurrentBody(prior, slot, projection.World.Grid, prefix);
             if (current is null) break;
             if (!ReferenceEquals(current, prior))
             {
@@ -332,7 +333,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 bodies[slot] = current;
                 changes.Add(new(slot, current.Facts.Body, current.Facts.Declarations));
             }
-            prefix?.PairPlant(slot, current, match);
+            prefix?.ReadPlant(slot, current);
         }
         if (!SameMembers(projection))
         {

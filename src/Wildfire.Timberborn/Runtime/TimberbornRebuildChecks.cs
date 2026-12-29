@@ -58,7 +58,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private bool Recheck(BodyCheck prior, int index)
         {
             var match = _rebuildBindings?.Accepted(index) ?? BindingMatch.None;
-            if (MatchesBinding(prior, match)) return true;
+            if (MatchesBinding(index, match)) return true;
             return prior.Identity.Matches(_provider._entities, out var specId, this, prior.Facts.Body.SpecId) &&
                 _provider.MatchesRetainedBody(prior, index, specId, rechecking: true);
         }

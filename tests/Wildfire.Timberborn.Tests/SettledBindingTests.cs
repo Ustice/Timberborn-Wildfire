@@ -23,14 +23,21 @@ public sealed class SettledBindingTests
     public void RebuildingMembershipUsesTheBodyDeclarationsAndRequiresBothReaders()
     {
         var current = new TimberbornBodyInventoryDeclarations(Guid.NewGuid(), []);
-        var checks = new BindingChecks([true, false, true, true],
-            [BindingMatch.StandingCrop, BindingMatch.StandingTree, BindingMatch.None, BindingMatch.Plant],
+        var checks = new BindingChecks([true, false, true, true, true],
+            [BindingMatch.StandingCrop, BindingMatch.StandingTree, BindingMatch.None, BindingMatch.Plant, BindingMatch.Simple],
             default, null);
+
+        Assert.Equal(BindingMatch.StandingCrop, checks.Accepted(0));
+        Assert.Equal(BindingMatch.None, checks.Accepted(1));
+        Assert.Equal(BindingMatch.None, checks.Accepted(2));
+        Assert.Equal(BindingMatch.Plant, checks.Accepted(3));
+        Assert.Equal(BindingMatch.Simple, checks.Accepted(4));
 
         Assert.Same(current, checks.DeclarationsAt(0, current));
         Assert.Equal(BindingMatch.StandingCrop, checks.RebuiltLifecycle(0, current));
         Assert.Equal(BindingMatch.None, checks.RebuiltLifecycle(1, current));
         Assert.Equal(BindingMatch.None, checks.RebuiltLifecycle(2, current));
         Assert.Equal(BindingMatch.None, checks.RebuiltLifecycle(3, current));
+        Assert.Equal(BindingMatch.None, checks.RebuiltLifecycle(4, current));
     }
 }
