@@ -48,7 +48,7 @@ internal sealed class OwnedHistoryAssociation
         // Published bindings, history and witnesses have the same Guid order.
         // Legacy saves may also have unowned bindings or only retained witnesses.
         int index = 0, witnessIndex = 0;
-        foreach (var binding in entities)
+        foreach (var binding in ReadRows(entities))
         {
             var owner = index < owners.Length ? owners[index] : null;
             if (owner is null || binding.EntityId != owner.EntityId)
@@ -99,18 +99,32 @@ internal sealed class OwnedHistoryAssociation
         }
     }
 
+    // Use the backing arrays only during the current check. Independently
+    // supplied arrays can change between calls, even on the same snapshot.
+    private static ReadOnlySpan<T> ReadRows<T>(IReadOnlyList<T> rows) => rows switch
+    {
+        PublishedRows<T> published => published.Rows,
+        T[] array => array,
+        _ => rows.ToArray()
+    };
+
+    // The registry publishes its private array in owner order, including
+    // after restore. Check that order before joining the three histories.
     private static IReadOnlyList<TimberbornMaterialEntityBinding> OrderedBindings(IReadOnlyList<TimberbornMaterialEntityBinding> rows)
     {
-        for (int i = 1; i < rows.Count; i++)
+        if (rows is PublishedRows<TimberbornMaterialEntityBinding> published && InOrder(published.Rows)) return rows;
+        if (rows is TimberbornMaterialEntityBinding[] array && InOrder(array)) return rows;
+
+        var ordered = NativeFieldOrder.ByIdentity(rows, static b => b.EntityId);
+        if (!InOrder(ordered)) throw new ArgumentException("Duplicate material binding identity.");
+        return ordered;
+
+        static bool InOrder(ReadOnlySpan<TimberbornMaterialEntityBinding> bindings)
         {
-            if (rows[i - 1].EntityId.CompareTo(rows[i].EntityId) < 0) continue;
-            var ordered = NativeFieldOrder.ByIdentity(rows, static b => b.EntityId);
-            for (int j = 1; j < ordered.Length; j++)
-                if (ordered[j - 1].EntityId == ordered[j].EntityId)
-                    throw new ArgumentException("Duplicate material binding identity.");
-            return ordered;
+            for (int i = 1; i < bindings.Length; i++)
+                if (bindings[i - 1].EntityId.CompareTo(bindings[i].EntityId) >= 0) return false;
+            return true;
         }
-        return rows;
     }
 
     // Include retired identities. If one reappears, its ground stock still
@@ -130,28 +144,23 @@ internal sealed class OwnedHistoryAssociation
     internal static bool SameFootprint(IReadOnlyList<TimberbornMaterialSlotBinding> slots,
         IReadOnlyList<TimberbornCellCoordinates> footprint)
     {
-        // Harvest can append the stock at the original tree base. It
-        // contributes no new coordinate. Generations are checked separately.
-        int count = slots.Count;
-        if (count > 1 && count == footprint.Count + 1 && slots[0].LocalCoordinates == slots[count - 1].LocalCoordinates)
-            count--;
-        if (count == footprint.Count)
-        {
-            int i = 0;
-            if (slots is PublishedSlots published && footprint is PublishedRows<TimberbornCellCoordinates> shape)
-            {
-                var rows = published.Rows;
-                var cells = shape.Rows;
-                while (i < count && rows[i].LocalCoordinates == cells[i]) i++;
-            }
-            else
-            {
-                while (i < count && slots[i].LocalCoordinates == footprint[i]) i++;
-            }
-            if (i == count) return true;
-        }
+        if (MatchesInOrder(ReadRows(slots), ReadRows(footprint))) return true;
+
         // Restored slots can have another order.
         return slots.Select(slot => slot.LocalCoordinates).ToHashSet().SetEquals(footprint);
+    }
+
+    private static bool MatchesInOrder(ReadOnlySpan<TimberbornMaterialSlotBinding> slots,
+        ReadOnlySpan<TimberbornCellCoordinates> footprint)
+    {
+        // Harvest can append the stock at the original tree base. It
+        // contributes no new coordinate. Generations are checked separately.
+        if (slots.Length > 1 && slots.Length == footprint.Length + 1 && slots[0].LocalCoordinates == slots[^1].LocalCoordinates)
+            slots = slots[..^1];
+        if (slots.Length != footprint.Length) return false;
+        for (int i = 0; i < slots.Length; i++)
+            if (slots[i].LocalCoordinates != footprint[i]) return false;
+        return true;
     }
 
     // The caller consumes this index synchronously, before the next validation.

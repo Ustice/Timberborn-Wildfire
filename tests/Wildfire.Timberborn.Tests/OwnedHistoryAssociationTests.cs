@@ -171,6 +171,30 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void RecheckingAnIndependentListSeesReorderedReplacedAndDuplicateBindings()
+    {
+        using var f = new Fixture();
+        var material = f.Save().OwnedMaterial!;
+        var entries = material.Bindings.Entities.ToList();
+        var bindings = material.Bindings with { Entities = entries.AsReadOnly() };
+        OwnedHistoryAssociation Read() => new(material.History!, bindings);
+
+        Assert.Equal([A, B], Read().Ids);
+        entries.Reverse();
+        Assert.Equal([A, B], Read().Ids);
+        Assert.Equal([B, A], entries.Select(entry => entry.EntityId));
+
+        var first = entries[0];
+        entries[0] = first with { Slots = first.Slots.Skip(1).ToList() };
+        Assert.Throws<ArgumentException>(() => Read());
+        entries[0] = first;
+        entries.Add(first);
+        Assert.Throws<ArgumentException>(() => Read());
+        entries.RemoveAt(2);
+        Assert.Equal([A, B], Read().Ids);
+    }
+
+    [Fact]
     public void IndependentBindingsMustReadTheCurrentGenerationEvenAfterAnEarlierMatch()
     {
         var history = new TimberbornOwnedConsequenceSnapshot([], [], []);
