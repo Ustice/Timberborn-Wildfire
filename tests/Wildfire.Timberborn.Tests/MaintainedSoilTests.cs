@@ -82,6 +82,38 @@ public sealed class MaintainedSoilTests
         Assert.Equal(1, field.Entries[0].LooseStrength);
     }
 
+    [Theory]
+    [InlineData(1, "Wildfire.Ash.LastDecay")]
+    [InlineData(2, "Wildfire.Ash.NextDecay")]
+    public void FirstDecayAfterFalloutConsumesFertilizerAndLeavesTheLooseCountIntact(byte loose, string pileDecay)
+    {
+        var field = new TimberbornAshFieldService();
+        field.RecordApplication(0);
+        field.SyncFromTransportFields(1, [Soil(1)], 8);
+        uint mixed = Soil((byte)(loose + 1));
+        field.SyncFromTransportFields(2, [mixed], 9);
+        var restored = new TimberbornAshFieldService();
+        restored.RestoreSnapshot(2, field.SaveSnapshot(), 9);
+
+        AshDepositReading Inspect(uint packed)
+        {
+            var area = new AshGatheringArea(new FireGrid(1, 1, 1), 0, 0, 0, [packed]);
+            var entry = restored.Entries[0];
+            return new(area.AtCenter(entry)!.Value, entry);
+        }
+
+        var before = Inspect(mixed);
+        Assert.Equal(loose, before.Units);
+        Assert.Equal(8, before.TenthsRemaining(22, .25f));
+        Assert.Equal("Wildfire.Ash.FertilizerDecay", before.DecayKey);
+        Assert.Equal(1, restored.ApplyDayDecay(3, 23).DecayedAshCellCount);
+        restored.SyncFromTransportFields(4, [Soil(loose)], 23);
+        var after = Inspect(Soil(loose));
+        Assert.Equal(loose, after.Units);
+        Assert.Equal(150, after.TenthsRemaining(23, 0));
+        Assert.Equal(pileDecay, after.DecayKey);
+    }
+
     [Fact]
     public void TaintedAshIsRemovableAndDoesNotRequestCleanAshUntilCleared()
     {

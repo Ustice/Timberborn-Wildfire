@@ -68,7 +68,7 @@ public sealed class GroundScorchTests
     [InlineData(30, 25, .5f, 145)]
     public void DepositShowsTimeUntilNextUnitIsLost(int interval, int day, float progress, int left)
     {
-        var ash = new AshDepositReading(3, interval == 30, 10, interval);
+        var ash = new AshDepositReading(3, interval == 30, 10, interval, Fertilized: false);
         Assert.Equal(left, ash.TenthsRemaining(day, progress));
     }
 }

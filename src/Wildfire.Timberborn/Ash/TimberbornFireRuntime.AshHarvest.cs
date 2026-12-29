@@ -26,7 +26,7 @@ public sealed partial class TimberbornFireRuntime
             AshGatheringArea.IndexOf(area.Grid, tile) is not { } index) return null;
         if (!_ashFieldService.TryGetEntry(index, out var entry) || area.AtCenter(entry) is not { } loose)
             return null;
-        return new(loose.Strength, loose.Contamination > 0, entry.UpdatedDayNumber, entry.DecayInterval);
+        return new(loose, entry);
     }
 
     internal AshSurvey? SurveyAsh(Vector3Int center, ReadOnlyHashSet<Vector3Int> tiles,

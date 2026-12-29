@@ -116,6 +116,7 @@ Wildfire.Ash.FertileDescription,Speeds plant growth while it covers the roots. G
 Wildfire.Ash.FertileOrigin,Contaminated soil can spoil this ash. Floods can wash it away.,
 Wildfire.Ash.TaintedOrigin,"Ash can pick up contamination from soil, fuel or toxic smoke.",
 Wildfire.Ash.TaintedDescription,Can pollute soil and water while it lies here. Gatherers can remove it.,
+Wildfire.Ash.FertilizerDecay,Fertilizer decays in {0} days,
 Wildfire.Ash.NextDecay,Next unit decays in {0} days,
 Wildfire.Ash.LastDecay,Disintegrates in {0} days,
 Wildfire.Ash.Due,Decaying,

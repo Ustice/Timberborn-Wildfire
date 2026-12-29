@@ -10,15 +10,22 @@ using Bar = Timberborn.CoreUI.ProgressBar;
 
 namespace Wildfire.Timberborn.Ash;
 
-internal readonly record struct AshDepositReading(int Units, bool Tainted, int UpdatedDay, int Interval)
+internal readonly record struct AshDepositReading(int Units, bool Tainted, int UpdatedDay, int Interval, bool Fertilized)
 {
     internal string GoodId => Tainted ? AshHarvestGoods.Contaminated : TimberbornAshFieldService.FertileAshGoodId;
     internal string IconPath => $"Sprites/Goods/{GoodId}Icon";
     internal string DescriptionKey => Tainted ? "Wildfire.Ash.TaintedDescription" : "Wildfire.Ash.FertileDescription";
     internal string GradeHintKey => Tainted ? "Wildfire.Ash.TaintedOrigin" : "Wildfire.Ash.FertileOrigin";
 
+    internal AshDepositReading(NearbyAsh loose, TimberbornAshFieldEntry entry)
+        : this(loose.Strength, loose.Contamination > 0, entry.UpdatedDayNumber, entry.DecayInterval, entry.BoundStrength > 0) { }
+
+    // A bound dose expires first, even though only loose units appear in the goods row.
+    internal string DecayKey => Fertilized ? "Wildfire.Ash.FertilizerDecay" :
+        Units == 1 ? "Wildfire.Ash.LastDecay" : "Wildfire.Ash.NextDecay";
+
     internal string DecayText(ILoc loc, int left) => left == 0 ? loc.T("Wildfire.Ash.Due") :
-        loc.T(Units == 1 ? "Wildfire.Ash.LastDecay" : "Wildfire.Ash.NextDecay", (left / 10f).ToString("F1"));
+        loc.T(DecayKey, (left / 10f).ToString("F1"));
 
     internal int TenthsRemaining(int day, float progress) =>
         Math.Clamp((int)Math.Ceiling((Interval - (day - UpdatedDay) - (double)progress) * 10), 0, Interval * 10);
