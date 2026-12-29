@@ -358,6 +358,22 @@ public sealed partial class WardenElevatedTargetTests
     }
 
     [Fact]
+    public void AnArrivedWardenCanMoveToTheOtherFarmhouseAfterTheFirstGoesOut()
+    {
+        // Two tiles between the fires, two tiles back from the first flame.
+        // The second farmhouse is beyond throwing range from this stop.
+        var fixture = new Fixture(1, secondFire: (2, 4, 1), spentFirst: true);
+        Assert.Equal(-1, fixture.WardenReplacement(4, 2, actualX: 4.5f));
+        Assert.Equal(new FireGrid(9, 9, 5).ToIndex(2, 4, 1), fixture.RedirectFromStop());
+        Assert.True(fixture.PathQueries > 0);
+        Assert.Equal(-1, fixture.RedirectFromStop(displaced: true));
+        Assert.Equal(-1, fixture.RedirectFromStop(distantStation: true));
+        Assert.Equal(-1, new Fixture(1, spentFirst: true).RedirectFromStop());
+        Assert.Equal(-1, new Fixture(1, secondFire: (2, 4, 1), spentFirst: true, blockPaths: true).RedirectFromStop());
+        Assert.Equal(-1, new Fixture(1, secondFire: (2, 4, 1), spentFirst: true, unsafeGround: true).RedirectFromStop());
+    }
+
+    [Fact]
     public void AnArrivedWardenMustBeAbleToAimFromTheActualStoppingPoint()
     {
         var fixture = new Fixture(1, blockPaths: true, secondFire: (4, 3, 1), spentFirst: true);

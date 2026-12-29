@@ -107,6 +107,25 @@ public sealed class WardenSortieTests
         Assert.Throws<InvalidOperationException>(() => restored.Applied());
     }
 
+    [Theory]
+    [InlineData(WardenPhase.Applying)]
+    [InlineData(WardenPhase.AwaitingApplication)]
+    public void WalkingToAnotherFireInvalidatesTheOldAim(WardenPhase phase)
+    {
+        var sortie = new WardenSortie();
+        sortie.Restore((int)phase, .04f);
+        sortie.Begin(alreadyLoaded: true);
+        Assert.Equal(WardenWalk.None, sortie.TakePendingWalk());
+        Assert.Equal(FireWalkMode.Outbound, sortie.WalkMode());
+        sortie.Advance(.1f);
+        Assert.Throws<InvalidOperationException>(() => sortie.Applied());
+        sortie.Arrived(true);
+        sortie.Advance(.04f);
+        Assert.False(sortie.AwaitingApplication);
+        sortie.Advance(.02f);
+        Assert.True(sortie.AwaitingApplication);
+    }
+
     [Fact]
     public void FoamNeedsAnotherSafeArrivalAndCommitToSpendTheTank()
     {

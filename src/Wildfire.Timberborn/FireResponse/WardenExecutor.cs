@@ -215,11 +215,10 @@ public sealed partial class WardenExecutor : BaseComponent, IExecutor, IAwakable
         if (!IsAssignedToActiveStation || _needs.AnyNeedIsInCriticalState())
             return Retreat(WardenResponseReason.Interrupted, "Response interrupted");
 
-        // A teammate can put out the target during the wind-up or while this
-        // worker is waiting for the next simulation step. Adjust aim only on
-        // an owned actor tick, without starting a new walk or resetting time.
+        // Prefer a new aim from the same stop. Only an arrived Warden can
+        // interrupt a spray to start a fresh approach with the same load.
         if (_sortie.NeedsFireTarget && !_field.CanSuppress(_target.CellIndex) && !KeepLoadedApproach())
-            return Retreat(WardenResponseReason.TargetGone, "Fire no longer burning");
+            return LostTarget();
 
         return AdvanceTrip(deltaTimeInHours);
     }

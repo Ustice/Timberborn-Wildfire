@@ -151,6 +151,21 @@ public sealed partial class WardenElevatedTargetTests
                 .Invoke(_selector, [station, previous, actualX.HasValue ? Vector(actualX.Value, 1, y + .5f) : null])!;
         }
 
+        internal int RedirectFromStop(bool displaced = false, bool distantStation = false)
+        {
+            var stop = Vector(4.5f, 1, 2.5f);
+            var standing = displaced ? Vector(4.5f, 1, 1.5f) : stop;
+            var previous = New("FireResponse.WardenTarget", FireIndex, stop);
+            var station = distantStation ? Vector(30, 1, 1) : Vector(6.5f, 1, 1.5f);
+            var dispatch = _selector.GetType().GetMethod("RedirectFromStop", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(_selector, [standing, previous, station, null])!;
+            if (Part(dispatch, "Reason").ToString() != "None") return -1;
+            var target = Part(dispatch, "Target");
+            Assert.NotEqual(stop, Part(target, "Approach"));
+            Assert.Equal(Part(target, "Approach"), Part(Part(dispatch, "Route"), "End"));
+            return (int)Part(target, "CellIndex");
+        }
+
         internal bool KeepApproach(bool authorized = true, bool alreadyRerouted = false,
             bool distantBell = false, bool distantOrigin = false)
         {

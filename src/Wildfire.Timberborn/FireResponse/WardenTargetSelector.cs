@@ -245,6 +245,14 @@ public sealed class WardenTargetSelector
         return true;
     }
 
+    // Losing the original flame does not authorize a new route from a
+    // displaced or unsafe stop. A replacement still needs a full path check.
+    internal WardenDispatch RedirectFromStop(Vector3 position, WardenTarget previous,
+        Vector3 station, WardenApproaches? history) =>
+        _field.AtSafeEndpoint(position, previous.Approach)
+            ? FindTarget(position, station, history)
+            : new(WardenResponseReason.UnsafeRoute);
+
     // While travelling, plan from the destination. After arrival require
     // actual footing and reach as well, just as for a volunteer's throw.
     internal int ReplacementAtApproach(Vector3 station, WardenTarget previous, Vector3? standing)

@@ -34,6 +34,21 @@ public sealed partial class WardenExecutor
         return true;
     }
 
+    private ExecutorStatus LostTarget()
+    {
+        if (_sortie.IsAiming && _equipment.Loaded && _station is not null && _station.Access.Accesses.Count > 0)
+        {
+            var next = _targets.RedirectFromStop(Transform.position, _target, _station.Access.Accesses[0], _approaches);
+            if (next.Reason == WardenResponseReason.None)
+            {
+                // A restored aim can still own a paused native walk.
+                _movement.Stop();
+                return StartFollowUp(next);
+            }
+        }
+        return Retreat(WardenResponseReason.TargetGone, "Fire no longer burning");
+    }
+
     // Only search after the new field is available, never inside the
     // resource commit. The next approach has the same checks as a fresh trip.
     private ExecutorStatus ContinueAfterFoam()
@@ -53,6 +68,11 @@ public sealed partial class WardenExecutor
         var dispatch = _targets.FindTarget(_navigator.CurrentAccessOrPosition(), _station.Access.Accesses[0], _approaches);
         if (dispatch.Reason != WardenResponseReason.None)
             return Retreat(dispatch.Reason, "No eligible follow-up target");
+        return StartFollowUp(dispatch);
+    }
+
+    private ExecutorStatus StartFollowUp(WardenDispatch dispatch)
+    {
         _target = dispatch.Target;
         _sortie.Begin(alreadyLoaded: true);
         if (!BeginApproach(dispatch.Route))
