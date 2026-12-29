@@ -76,7 +76,13 @@ public sealed partial class TimberbornFireRuntime
             _gpuFieldRenderer.Scorch.Advance(step.ReadDeltas(), cells, CurrentDayNumber(), _onGround);
         SyncAshReadModelFromSimulator(step.Tick);
         long ash = StepClock.Now;
-        TryApplyAshWorldEffects(step.Tick);
+        TryApplyTaintedAsh(step.Tick);
+        long survey = StepClock.Now;
+#if WILDFIRE_STEP_MESSAGES
+        TracingAsh?.Invoke(step.Tick);
+#endif
+        long surveyed = StepClock.Now;
+        TryQueueAshDecay(step.Tick);
         long effects = StepClock.Now;
         if (_fireSystem is { IsInitialized: true } fire)
             _residents.Observe(fire, step.Tick, _playerFireAlerts);
@@ -85,7 +91,8 @@ public sealed partial class TimberbornFireRuntime
         long completed = StepClock.Now;
         _logSink.StepInfo(
             $"wildfire_timberborn_followup_profile tick={step.Tick} ash_sync_ms={StepClock.FormatMs(start, ash)} " +
-            $"ash_effects_ms={StepClock.FormatMs(ash, effects)} beavers_ms={StepClock.FormatMs(effects, beavers)} " +
+            $"ash_effects_ms={StepClock.FormatMs(ash, effects)} qa_gatherer_ms={StepClock.FormatMs(survey, surveyed)} " +
+            $"beavers_ms={StepClock.FormatMs(effects, beavers)} " +
             $"completed_events_ms={StepClock.FormatMs(beavers, completed)}");
     }
 }

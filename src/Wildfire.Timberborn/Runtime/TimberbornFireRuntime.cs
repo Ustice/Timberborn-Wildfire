@@ -222,7 +222,7 @@ public sealed partial class TimberbornFireRuntime :
 
     internal TimberbornComputeFireSimulator? AudioField => _ownedSession?.Simulator;
 
-    private void TryApplyAshWorldEffects(uint tick)
+    private void TryApplyTaintedAsh(uint tick)
     {
         try
         {
@@ -234,11 +234,10 @@ public sealed partial class TimberbornFireRuntime :
             _logSink.Warning(
                 $"wildfire_timberborn_tainted_ash_apply_failed tick={tick} message={TimberbornLog.FormatToken(exception.Message)}");
         }
+    }
 
-#if WILDFIRE_STEP_MESSAGES
-        TracingAsh?.Invoke(tick);
-#endif
-
+    private void TryQueueAshDecay(uint tick)
+    {
         try
         {
             if (_fireSystem is { } fire) _ashFieldSynchronizer.QueueDayDecay(fire, tick, CurrentDayNumber());

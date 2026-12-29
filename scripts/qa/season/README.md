@@ -556,6 +556,12 @@ the ordinary plan. Keep these figures separate from player frame times.
 
 ### Isolate the cost of measurement
 
+The Gatherer Flag range survey runs only in diagnostic builds. Its time
+(`qa_gatherer_ms`) falls inside `ash_effects_ms`. For single steps, `frames.py`
+reports the survey separately and subtracts it once from measured fire time.
+It leaves the full frame and unprofiled remainder intact. Older traces lack
+the separate timer and retain their original totals.
+
 Start from the ordinary midgame replay and set `WildfireFrameTrace=true` in every case.
 Keep optional simulation flags and the compute and effects bundles identical. For a fully
 instrumented control add `WildfireStageTrace=true`. Remove that flag for the second run,

@@ -73,6 +73,7 @@ class StepTime(NamedTuple):
     other_fire_ms: float
     remainder_ms: float
     collected: bool
+    survey_ms: Optional[float]
 
 
 def step_times(rows, steps, followups):
@@ -82,6 +83,8 @@ def step_times(rows, steps, followups):
     single step. The remainder includes host work, waits and unprofiled mod work.
     """
     require(sum(r.steps for r in rows) == len(steps) == len(followups), "Incomplete step profiles")
+    surveys = sum("qa_gatherer_ms" in post for post in followups)
+    require(surveys in (0, len(followups)), "Partial Gatherer Flag survey timings")
     index = 0
     groups = defaultdict(list)
     for row in rows:
@@ -93,19 +96,27 @@ def step_times(rows, steps, followups):
         phases = [float(step[k]) for k in ("prepare_ms", "delivery_ms")]
         phases.extend(float(post[k]) for k in ("ash_sync_ms", "ash_effects_ms", "beavers_ms", "completed_events_ms"))
         require(all(math.isfinite(ms) and ms >= 0 for ms in phases), "Invalid step timing")
+        # ash_effects_ms encloses the QA range survey. Older recordings
+        # measure only their sum, so never assume the survey took no time.
+        survey = None
+        if surveys:
+            survey = float(post["qa_gatherer_ms"])
+            require(0 <= survey <= float(post["ash_effects_ms"]), "Invalid Gatherer Flag survey timing")
         other = math.fsum(phases)
         remaining = row.ms - row.dispatch_ms - other
         # Seven independent durations rounded to the nearest microsecond.
         require(remaining >= -.0035, "Profiled phases exceed update")
         groups["opening" if index == 1 else "later"].append(
-            StepTime(row.ms, row.dispatch_ms, other, max(0, remaining), bool(row.collections)))
+            StepTime(row.ms, row.dispatch_ms, other - (survey or 0), max(0, remaining), bool(row.collections), survey))
     return groups
 
 
 def report_steps(groups):
     for phase, samples in groups.items():
         maximum = max(samples, key=lambda s: s.update_ms)
-        print(f"Single step {phase}  n={len(samples)}  median measured fire ms="
+        surveys = [s.survey_ms for s in samples if s.survey_ms is not None]
+        detail = f"median QA survey ms={statistics.median(surveys):.2f}" if surveys else "QA survey not separated"
+        print(f"Single step {phase}  n={len(samples)}  {detail}  median measured fire ms="
               f"{statistics.median(s.dispatch_ms + s.other_fire_ms for s in samples):.2f}  "
               f"median remaining ms={statistics.median(s.remainder_ms for s in samples):.2f}  "
               f">=200ms={sum(s.update_ms >= 200 for s in samples)}  "

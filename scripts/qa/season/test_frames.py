@@ -35,8 +35,17 @@ class IntervalTests(unittest.TestCase):
         rows = [row, row._replace(steps=2), row._replace(capture=2), row._replace(collections=1)]
         steps, followups = [step, {}, {}, {}, step], [post, {}, {}, {}, post]
         groups = step_times(rows, steps, followups)
-        self.assertEqual(groups["opening"], [(100, 70, 14, 16, False)])
-        self.assertEqual(groups["later"], [(100, 70, 14, 16, True)])
+        self.assertEqual(groups["opening"], [(100, 70, 14, 16, False, None)])
+        self.assertEqual(groups["later"], [(100, 70, 14, 16, True, None)])
+        # The range probe is part of ash effects. Removing its contribution
+        # must leave the unprofiled remainder unchanged.
+        measured = step_times([row], [step], [dict(post, qa_gatherer_ms="2")])
+        self.assertEqual(measured["opening"], [(100, 70, 12, 16, False, 2)])
+        with self.assertRaisesRegex(ValueError, "Partial Gatherer Flag"):
+            step_times([row, row], [step, step], [post, dict(post, qa_gatherer_ms="0")])
+        for bad in ("nan", "-1", "3.001"):
+            with self.assertRaises(ValueError):
+                step_times([row], [step], [dict(post, qa_gatherer_ms=bad)])
         rows[0] = row._replace(capture=1)
         self.assertNotIn("opening", step_times(rows, steps, followups))
         with self.assertRaises(ValueError):

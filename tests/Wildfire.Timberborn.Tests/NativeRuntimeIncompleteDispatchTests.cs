@@ -29,6 +29,7 @@ public sealed partial class NativeRuntimeIncompleteDispatchTests
             return;
         }
         Assert.Matches(@" elapsed_ms=[0-9]+\.[0-9]{3}$", Assert.Single(reports));
+        Assert.Matches(@" qa_gatherer_ms=[0-9]+\.[0-9]{3} ", Assert.Single(followups));
         Assert.Matches(@" completed_events_ms=[0-9]+\.[0-9]{3}$", Assert.Single(followups));
     }
 
