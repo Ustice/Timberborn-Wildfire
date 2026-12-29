@@ -91,12 +91,18 @@ def summarize(folder, phases):
         for due in (False, True):
             group = [(timing, gap, offset) for tick, timing, gap, offset in rows
                      if phases[tick - 1]["speed"] == speed and phases[tick - 1]["due"] == due]
-            frames, gaps, offsets = zip(*group)
-            groups.append(dict(speed=speed, due=due, count=len(group),
-                               presentGapOver25=sum(gap >= 25 for gap in gaps),
-                               earlierFramePresent=sum(offset < 0 for offset in offsets),
-                               medianPresentGapMs=round(median(gaps), 3),
-                               medianWaitMs=round(median(f.wait_ms for f in frames), 3),
-                               medianRenderMs=round(median(f.render_ms for f in frames), 3),
-                               medianGpuMs=round(median(f.gpu_ms for f in frames), 3)))
+            groups.append(dict(speed=speed, due=due, **summarize_group(group)))
     return groups
+
+
+def summarize_group(group):
+    frames, gaps, offsets = zip(*group)
+    return dict(count=len(group),
+                cpuFrameOver25=sum(f.frame_ms >= 25 for f in frames),
+                presentGapOver25=sum(gap >= 25 for gap in gaps),
+                bothOver25=sum(f.frame_ms >= 25 and gap >= 25 for f, gap, _ in group),
+                earlierFramePresent=sum(offset < 0 for offset in offsets),
+                medianPresentGapMs=round(median(gaps), 3),
+                medianWaitMs=round(median(f.wait_ms for f in frames), 3),
+                medianRenderMs=round(median(f.render_ms for f in frames), 3),
+                medianGpuMs=round(median(f.gpu_ms for f in frames), 3))

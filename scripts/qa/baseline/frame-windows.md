@@ -203,3 +203,10 @@ counts how often the first call after that callback belongs to an earlier
 frame. Rendering may still be processing queued work. A long interval
 can include work from several frames. It cannot establish when pixels
 appeared on screen or which operation caused a pause.
+
+Compare `cpuFrameOver25` (the tick’s CPU frame) with `presentGapOver25`.
+Both count intervals of at least 25 ms. Only `bothOver25` counts ticks
+where the two coincide. For example, in a Mac sweep with 170 scheduled
+ticks, 125 CPU frames and 108 Present gaps reached 25 ms. Only 85 ticks
+met both thresholds. Inspect the following Present call when the first
+one still belongs to an earlier frame.

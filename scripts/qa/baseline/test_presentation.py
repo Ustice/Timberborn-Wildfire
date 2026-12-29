@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from compare import compare_local
-from presentation import align, measurements
+from presentation import align, measurements, summarize_group, Timing
 
 
 class PresentationTests(unittest.TestCase):
@@ -26,6 +26,15 @@ class PresentationTests(unittest.TestCase):
         (tick, sample, gap, offset), = self.measure()
         self.assertEqual((tick, sample.retrieved, sample.wait_ms, sample.gpu_ms), (4, 105, 5, 17))
         self.assertEqual((gap, offset), (26, -1))
+
+    def test_identical_slow_counts_can_cover_different_ticks(self):
+        def sample(cpu, gap):
+            return Timing(105, 1648, 1668, cpu, 3, 2, 11), gap, -1
+
+        group = summarize_group([sample(25, 20), sample(16, 25), sample(30, 26), sample(16, 16)])
+        self.assertEqual(group["cpuFrameOver25"], 2)
+        self.assertEqual(group["presentGapOver25"], 2)
+        self.assertEqual(group["bothOver25"], 1)
 
     def test_excludes_opening_and_speed_changes_including_last_partial_window(self):
         self.tick = "\n".join(str(i) + self.tick[1:] for i in (1, 2, 4, 96, 192, 288))
