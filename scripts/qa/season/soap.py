@@ -5,6 +5,7 @@ import argparse
 import json
 import re
 
+from ash_trip import check_carry_walk, flag_trip, worker_progress
 from check import Reading, check_archive, check_player, digest, require
 from deck import at, world
 
@@ -246,20 +247,26 @@ def active_supply(file, herbalist):
     flag = at(rows, "GathererFlag.Folktails", 29, 32, 3)["Id"]
     worker, = [key for key, e in rows.items() if "Wildfire.AshHarvestExecutor" in e["Components"]]
     work = rows[worker]["Components"]
-    job = work["Wildfire.AshHarvestExecutor"]
-    require(work["BehaviorManager"]["RunningExecutorId"] == "AshHarvestExecutor" and
-            job["Phase"] == 2 and job["Hours"] > 0 and job["Workplace"] == flag and
+    job = flag_trip(worker, work, "ContaminatedAsh")
+    require(job["Phase"] == 2 and job["Hours"] > 0 and job["Workplace"] == flag and
             job["AshContamination"] == 5 and deposits.get(job["Cell"], 0) > 0,
             "Expected a partly harvested contaminated deposit")
-    carrier, = [key for key, kind, good, _ in stock if kind == "GoodCarrier" and good == "ContaminatedAsh"]
+    (carrier, amount), = [(key, n) for key, kind, good, n in stock
+                          if kind == "GoodCarrier" and good == "ContaminatedAsh"]
     courier = rows[carrier]["Components"]
-    reservation = courier["GoodReserver"]["CapacityReservation"]
-    cargo = courier["GoodCarrier"]["CarriedGood"]
-    require(carrier != worker and reservation["Inventory"] == herbalist + ":Manufactory" and
-            reservation["GoodAmount"] == cargo["GoodAmount"], "Missing ash delivery reservation")
+    check_supply_walk(carrier, courier, herbalist, amount)
     mill, = [key for key, e in rows.items() if e["Template"] == "Gristmill.Folktails"]
     require((mill, "Inventory:Manufactory", "WildfireSunflowerOil", 1) in stock, "Oil not ready")
-    return worker, job, carrier, cargo, reservation, stock, deposits
+    return worker, job, worker_progress(work), carrier, worker_progress(courier), stock, deposits
+
+
+def check_supply_walk(carrier, courier, herbalist, amount):
+    check_carry_walk(carrier, courier)
+    goods = {"Good": "ContaminatedAsh", "Amount": amount}
+    require(amount > 0 and courier["GoodCarrier"]["CarriedGood"] == {"GoodAmount": goods, "Type": "Unavailable"},
+            "Wrong workshop cargo")
+    slot = {"Inventory": herbalist + ":Manufactory", "GoodAmount": goods, "FixedAmount": True, "ConsumeGood": False}
+    require(courier.get("GoodReserver") == {"CapacityReservation": slot}, "Missing ash delivery reservation")
 
 
 def soap_workshop(entity):

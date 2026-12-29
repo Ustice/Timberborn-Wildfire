@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 from uuid import UUID
 
+from ash_trip import after_deposit, flag_trip, worker_progress
 from check import Reading, check_archive, observed_steps, require
 from district import world
 from owned_grid import read_grid
@@ -94,16 +95,13 @@ def ash_in_transit(path):
     stock = soap_stock(entities)
     carrier, = [key for key, store, good, n in stock
                 if store == "GoodCarrier" and good == "ContaminatedAsh" and n == 1]
-    reservation = entities[carrier]["Components"]["GoodReserver"]["CapacityReservation"]
-    flag, store = reservation["Inventory"].split(":")
-    require(store == "Wildfire.FertileAshOutput" and
-            reservation["GoodAmount"] == {"Good": "ContaminatedAsh", "Amount": 1},
-            "Missing place for incoming ash")
+    worker = entities[carrier]["Components"]
+    job = flag_trip(carrier, worker, "ContaminatedAsh")
+    require(job and job["Phase"] == 4, "Expected a returning ash gatherer")
+    flag = job["Workplace"]
     require(entities[flag]["Components"]["GatherablePrioritizer"]["PrioritizedGatherable"]
             == "ContaminatedAshField", "Lost gathering priority")
-    job = entities[carrier]["Components"]["Wildfire.AshHarvestExecutor"]
-    require(job["Workplace"] == flag and job["AshContamination"] > 0, "Unexpected gathering job")
-    return stock, carrier, flag, job, reservation
+    return stock, carrier, flag, job, worker_progress(worker)
 
 
 def check_delivery_reload(folder):
@@ -117,7 +115,7 @@ def check_delivery_reload(folder):
     stock, carrier, flag, _, _ = expected
     stock.remove((carrier, "GoodCarrier", "ContaminatedAsh", 1))
     stock.append((flag, "Inventory:Wildfire.FertileAshOutput", "ContaminatedAsh", 1))
-    return sorted(stock)
+    return carrier, flag, sorted(stock)
 
 
 def soap_batch(folder):
@@ -129,7 +127,7 @@ def soap_batch(folder):
     steps = observed_steps(folder, log)
     targets = {91297, 91298}  # (33, 73, 5) and (34, 73, 5)
     if resume:
-        delivered = check_delivery_reload(folder)
+        carrier, flag, delivered = check_delivery_reload(folder)
         names = ("opening", "flag", "end")
     else:
         require("GROVE tick=" in log, "No controlled burn")
@@ -160,6 +158,7 @@ def soap_batch(folder):
             require(settled and goods["GathererFlag.Folktails", "ContaminatedAsh"] > 0,
                     "Expected contaminated ash both on the ground and in the flag")
             if resume:
+                after_deposit(carrier, entities[carrier]["Components"], flag, "ContaminatedAsh")
                 require(entries == delivered, "The carried unit did not transfer exactly once to the reserved flag")
         if name in ("delivery", "end"):
             shop, = (e for e in entities.values() if e["Template"] == "Herbalist.Folktails")

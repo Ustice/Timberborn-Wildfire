@@ -6,7 +6,7 @@ import sys
 
 from ash import check_settling, field
 from ash_balance import ash_goods
-from ash_trip import clean_trip
+from ash_trip import flag_trip
 from check import Reading, check_archive, check_package, digest, player_steps, require
 from deck import at, world
 
@@ -24,7 +24,7 @@ def gatherer_balance(entities):
         c = entity["Components"]
         for _, grade, amount in ash_goods(c):
             totals[grade] += amount
-        job = clean_trip(key, c)
+        job = flag_trip(key, c, "FertileAsh")
         if job is not None:
             trips[key] = job
     return totals, trips

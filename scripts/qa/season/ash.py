@@ -2,8 +2,8 @@
 import re
 from pathlib import Path
 
-from ash_balance import ash_goods, field, has_ash_claim
-from ash_trip import clean_trip
+from ash_balance import field
+from ash_trip import after_deposit, flag_trip
 from check import Reading, check_archive, check_package, digest, observed_steps, require
 from deck import at, world
 
@@ -34,20 +34,15 @@ def clean_losses(before, after):
 
 
 def check_deposit(worker, released, flag):
-    require(not any(ash_goods(released)), "Unreleased cargo")
-    next_job = clean_trip(worker, released)
+    next_job = after_deposit(worker, released, flag, "FertileAsh")
     if next_job is not None:
-        # The workplace may assign the newly exposed crop tile on the deposit tick.
-        require(next_job["Phase"] == 1 and next_job["Cell"] in (67 + 128*(52 + 128*16), 70 + 128*(53 + 128*16)) and
-                next_job["Workplace"] == flag,
+        require(next_job["Cell"] in (67 + 128*(52 + 128*16), 70 + 128*(53 + 128*16)),
                 "Unexpected second job or reservation")
-    else:
-        require(not has_ash_claim(released), "Unreleased reservation")
 
 
 def clean_carrier(entities, flag):
     active = [(key, job) for key, e in entities.items()
-              if (job := clean_trip(key, e["Components"])) is not None]
+              if (job := flag_trip(key, e["Components"], "FertileAsh")) is not None]
     require(len(active) == 1, "Expected one returning ash gatherer")
     worker, job = active[0]
     require(job["Phase"] == 4 and job["Workplace"] == flag, "Wrong harvest destination")

@@ -1,5 +1,6 @@
 """Prove the native district job takes over the unit left by an injured gatherer."""
 from ash_balance import has_ash_claim, stock
+from ash_trip import check_carry_walk, worker_progress
 from check import require
 
 
@@ -19,9 +20,7 @@ def check_hauler(rows, pile=None, *, off_duty=False):
     expected = None if off_duty else district
     require(person.get("Worker", {}).get("Workplace") == expected, "Unexpected employment during delivery")
     require(rows[district]["Template"] == "DistrictCenter.IronTeeth", "Expected the district worker")
-    manager = person["BehaviorManager"]
-    require(manager.get("ReturnToBehavior") is True and manager["RunningBehavior"] == worker + ":CarryRootBehavior" and
-            manager["RunningExecutorId"] == "WalkToAccessibleExecutor", "Expected a native carry walk")
+    check_carry_walk(worker, person)
     claims = {"CapacityReservation": booking(district + ":SimpleOutputInventory", True)}
     if pile is not None:
         claims["StockReservation"] = booking(pile + ":GoodStack", False)
@@ -51,8 +50,7 @@ def check_return(before, opening, final, *, off_duty=False):
     require(check_hauler(opening, off_duty=off_duty) == (worker, district), "Lost the district job on reload")
     saved = before[worker]["Components"]
     restored = opening[worker]["Components"]
-    require(saved["Character"]["Position"] == restored["Character"]["Position"] and
-            elapsed(saved) == elapsed(restored), "Hauler moved or restarted the walk during reload")
+    require(worker_progress(saved) == worker_progress(restored), "Hauler moved or restarted the walk during reload")
     require(stock(final) == [(district, "DistrictCenter.IronTeeth", "Inventory:SimpleOutputInventory", GOOD, 1)],
             "Expected one unit at the booked district output")
     require(not has_ash_claim(final[worker]["Components"]), "Hauler retained an ash claim")
