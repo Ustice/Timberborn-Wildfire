@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Wildfire.Core;
 using Wildfire.Timberborn.Persistence;
 
@@ -10,6 +11,8 @@ internal sealed class MaterialPlanOwners
     [Flags]
     private enum State : byte { None = 0, Retired = 1, Retained = 2, Fresh = 4, Detached = 8, Seen = 16 }
 
+    // A weak key lets a discarded registry page and its index expire together.
+    private readonly ConditionalWeakTable<IReadOnlyDictionary<int, TimberbornResolvedMaterialCell>, OwnerPage> _pages = new();
     private State[] _rows = Array.Empty<State>();
     private Dictionary<uint, State>? _overflow;
     private uint[] _selectedSlots = Array.Empty<uint>();
@@ -100,20 +103,25 @@ internal sealed class MaterialPlanOwners
     }
 
     internal bool Complete => _missing == 0;
+
     internal void ValidateDesired(TimberbornNativeMaterialRegistry registry)
     {
-        foreach (var cell in registry.DesiredCells.Values)
+        foreach (var cells in registry.DesiredPages)
         {
-            // Avoid boxing a collection enumerator for every occupied cell.
-            var contributors = cell.Contributors;
-            for (int i = 0; i < contributors.Count; i++)
-            {
-                var owner = contributors[i].Owner;
+            var page = _pages.GetValue(cells, static key => new OwnerPage(key));
+#if WILDFIRE_VERIFY_PROJECTION
+            var contributors = cells.Values.SelectMany(cell => cell.Contributors).Select(source => source.Owner);
+            var selected = cells.Values.Select(cell => cell.Owner).OfType<TimberbornMaterialOwner>()
+                .Select(owner => new FireSimMaterialIdentity(owner.TargetId, owner.SlotId));
+            if (!page.Contributors.SequenceEqual(contributors) || !page.Selected.SequenceEqual(selected))
+                throw new InvalidOperationException("Indexed material owners differ from the published cells.");
+#endif
+            foreach (var owner in page.Contributors)
                 if (!Contribute(owner.TargetId) || !registry.IsBound(owner))
                     throw new InvalidOperationException("Every desired contributor requires its exact retained canonical native binding.");
-            }
-            if (cell.Owner is { } selected && !SelectOnce(new(selected.TargetId, selected.SlotId)))
-                throw new InvalidOperationException("A desired material slot cannot occupy two cells.");
+            foreach (var slot in page.Selected)
+                if (!SelectOnce(slot))
+                    throw new InvalidOperationException("A desired material slot cannot occupy two cells.");
         }
         if (!Complete)
             throw new InvalidOperationException("Every retained native owner requires a desired projection, including wholly hidden owners; absence cannot imply suspension.");
@@ -137,5 +145,35 @@ internal sealed class MaterialPlanOwners
         Array.Clear(_selectedSlots, 0, _selectedSlots.Length);
         _otherSlots?.Clear();
         _missing = 0;
+    }
+
+    // Only the inputs are stable. Each plan checks current permissions,
+    // target bindings and slot uniqueness again, even on unchanged pages.
+    private sealed class OwnerPage
+    {
+        internal readonly TimberbornMaterialOwner[] Contributors;
+        internal readonly FireSimMaterialIdentity[] Selected;
+
+        internal OwnerPage(IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> cells)
+        {
+            int contributors = 0, selected = 0;
+            foreach (var cell in cells.Values)
+            {
+                contributors += cell.Contributors.Count;
+                if (cell.Owner.HasValue) selected++;
+            }
+            Contributors = new TimberbornMaterialOwner[contributors];
+            Selected = new FireSimMaterialIdentity[selected];
+
+            int nextOwner = 0, nextSlot = 0;
+            foreach (var cell in cells.Values)
+            {
+                var sources = cell.Contributors;
+                for (int i = 0; i < sources.Count; i++)
+                    Contributors[nextOwner++] = sources[i].Owner;
+                if (cell.Owner is { } owner)
+                    Selected[nextSlot++] = new(owner.TargetId, owner.SlotId);
+            }
+        }
     }
 }

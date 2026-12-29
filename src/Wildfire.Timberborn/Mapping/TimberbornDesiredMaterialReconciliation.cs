@@ -10,8 +10,8 @@ namespace Wildfire.Timberborn.Mapping;
 /// </summary>
 internal sealed class TimberbornDesiredMaterialReconciliation
 {
-    // One planner per guarded owned session. Only value-type index storage
-    // survives a call. No archive, snapshot, live object or permission does.
+    // One planner per guarded session. Scratch storage and indexes of
+    // immutable cells survive a call. Permissions and snapshots expire.
     private readonly MaterialPlanOwners _owners = new();
     private readonly HashSet<FireSimMaterialIdentity> _known = new();
     private bool _planning;

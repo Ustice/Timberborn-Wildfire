@@ -51,6 +51,50 @@ public sealed class MaterialPlanOwnersTests
         Assert.True(_plan.Complete);
     }
 
+    private static TimberbornMaterialProjection Pine(Guid entity, int cell) =>
+        new(entity, [new(new(0, 0, 0), cell)], [TimberbornMaterialPart.Tree("Pine")]);
+
+    [Fact]
+    public void SelectionFollowsEachBranchEvenWhenTheSameOwnersStayBound()
+    {
+        var tree = Pine(A, 0);
+        _registry.Reconcile([tree, Pine(C, 0)], []);
+        var beside = _registry.Rebuild(_registry.Baseline, [tree, Pine(C, 1)]);
+        var scrap = new TimberbornMaterialProjection(C, [new(new(0, 0, 0), 1)],
+            [TimberbornMaterialPart.RecoveredStock()]);
+        var exposed = _registry.Rebuild(_registry.Baseline, [tree, scrap]);
+
+        foreach (var branch in new[] { _registry, beside, exposed, beside, _registry })
+        {
+            Prepare([], []);
+            _plan.ValidateDesired(branch);
+            Assert.True(_plan.Complete);
+            Assert.False(_plan.SelectOnce(new(9, 1)));
+            // Only the second tree standing alone should already own its slot.
+            Assert.Equal(branch != beside, _plan.SelectOnce(new(2, 1)));
+            _plan.Clear();
+        }
+    }
+
+    [Fact]
+    public void ReusedCellsStillRequirePermissionForHiddenContributors()
+    {
+        _registry.Reconcile([Pine(A, 0), Pine(C, 0)], []);
+        Prepare([A, C], []);
+        _plan.ValidateDesired(_registry);
+        _plan.Clear();
+
+        Prepare([], [C]);
+        Assert.Throws<InvalidOperationException>(() => _plan.ValidateDesired(_registry));
+        _plan.Clear();
+
+        Prepare([A], []);
+        _plan.ValidateDesired(_registry);
+        Assert.True(_plan.Complete);
+        Assert.True(_plan.CanActivate(9));
+        Assert.False(_plan.CanActivate(2));
+    }
+
     [Fact]
     public void UnorderedRemainderCannotGrantDuplicateRetiredOrDetachedOwnersPermission()
     {

@@ -4,6 +4,10 @@ namespace Wildfire.Timberborn.Mapping;
 
 public sealed partial class TimberbornNativeMaterialRegistry
 {
+    // Each published page is immutable. Its identity covers both visible
+    // slots and hidden contributors, even across sibling plans.
+    internal IEnumerable<IReadOnlyDictionary<int, TimberbornResolvedMaterialCell>> DesiredPages => _cells.Pages;
+
     // Stage writes only to a new map. Published maps never change, so a
     // single delivery can share untouched pages without retaining old maps.
     private sealed class RegistryMap<TKey, TValue> : IReadOnlyDictionary<TKey, TValue> where TKey : struct
@@ -47,11 +51,11 @@ public sealed partial class TimberbornNativeMaterialRegistry
             return _pages[i];
         }
 
+        internal IEnumerable<IReadOnlyDictionary<TKey, TValue>> Pages => _pages;
         public int Count { get; private set; }
         public IEnumerable<TKey> Keys => this.Select(pair => pair.Key);
 
-        // Reconciliation visits every occupied cell. Yield directly from
-        // the pages so Mono needs only one iterator for the full walk.
+        // Yield from the pages so Mono needs only one iterator for a full walk.
         public IEnumerable<TValue> Values
         {
             get
