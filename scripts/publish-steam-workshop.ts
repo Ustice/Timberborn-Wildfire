@@ -1,12 +1,9 @@
-import { workshopDraft } from "./workshop-draft";
+import { workshopDraft, workshopField } from "./workshop-draft";
 import { existsSync, statSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import {
-  validateTimberbornModArtifact,
-  workshopVersionFolderName,
-} from "./release-package-validation.ts";
+import { validateWorkshopContent } from "./workshop-content";
 
 type Options = {
   dryRun: boolean;
@@ -109,12 +106,6 @@ function requireFile(path: string, label: string): void {
   }
 }
 
-function requireDirectory(path: string, label: string): void {
-  if (!existsSync(path) || !statSync(path).isDirectory()) {
-    throw new Error(`${label} does not exist or is not a directory: ${path}`);
-  }
-}
-
 function runCommand(command: string, args: string[]): void {
   const result = spawnSync(command, args, {
     cwd: root,
@@ -183,23 +174,26 @@ async function main(): Promise<void> {
     ? await readFile(vdfPath, "utf8")
     : workshopDraft(await readFile(resolve(root, "docs/release/workshop-listing.md"), "utf8"),
       options.publishedFileId ?? "0", contentFolderPath, previewImagePath);
-  const contentFolder = parseVdfValue(vdf, "contentfolder");
+  const reviewedFolder = parseVdfValue(vdf, "contentfolder");
   const publishedFileId = parseVdfValue(vdf, "publishedfileid");
 
   if (!/^[0-3]$/.test(parseVdfValue(vdf, "visibility") ?? "")) throw new Error("Missing or invalid Workshop visibility.");
   if (parseVdfValue(vdf, "appid") !== "1062090") throw new Error("Expected a Timberborn Workshop VDF.");
   if (options.publishedFileId && options.publishedFileId !== publishedFileId)
     throw new Error("Workshop item id conflicts with the reviewed VDF.");
-  if (!contentFolder || !publishedFileId || !/^\d+$/.test(publishedFileId) || !parseVdfValue(vdf, "previewfile")) {
+  if (!reviewedFolder || !publishedFileId || !/^\d+$/.test(publishedFileId) || !parseVdfValue(vdf, "previewfile")) {
     throw new Error("Workshop VDF must include contentfolder, previewfile, and publishedfileid.");
   }
 
-  requireDirectory(contentFolder, "VDF contentfolder");
-  validateTimberbornModArtifact(resolve(contentFolder, workshopVersionFolderName), workshopVersionFolderName);
+  // Resolve once so preflight and SteamCMD use the same directory from any working directory.
+  const contentFolder = absolutePath(reviewedFolder);
+  validateWorkshopContent(contentFolder);
 
   const generatedVdfPath = resolve(root, "release/workshop/wildfire-workshop-item.generated.vdf");
   if (generatedVdfPath === vdfPath) throw new Error("Keep the reviewed VDF separate from generated output.");
-  const generatedVdf = vdf.replace(/"previewfile"\s+"[^"]*"/i, () => `"previewfile"\t\t"${previewImagePath}"`);
+  const generatedVdf = vdf
+    .replace(/"contentfolder"\s+"[^"]*"/i, () => workshopField("contentfolder", contentFolder))
+    .replace(/"previewfile"\s+"[^"]*"/i, () => workshopField("previewfile", previewImagePath));
   await writeFile(generatedVdfPath, generatedVdf);
 
   // Never echo login arguments, including on a dry run.

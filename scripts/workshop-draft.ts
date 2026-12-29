@@ -20,9 +20,11 @@ export function workshopDraft(markdown: string, item: string, folder: string, pr
     description,
     changenote: section("Change note"),
   };
-  const lines = Object.entries(fields).map(([key, value]) => {
-    if (/["\\\0]/.test(value)) throw new Error("Unsupported VDF character in " + key);
-    return `\t"${key}"\t\t"${value}"`;
-  });
+  const lines = Object.entries(fields).map(([key, value]) => `\t${workshopField(key, value)}`);
   return ['"workshopitem"', "{", ...lines, "}", ""].join("\n");
+}
+
+export function workshopField(key: string, value: string) {
+  if (/["\\\0]/.test(value)) throw new Error("Unsupported VDF character in " + key);
+  return `"${key}"\t\t"${value}"`;
 }

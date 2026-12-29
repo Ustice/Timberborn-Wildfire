@@ -1,14 +1,10 @@
-import { cpSync, mkdirSync, readdirSync } from "node:fs";
+import { cpSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { modFolderName, validateTimberbornModArtifact, workshopVersionFolderName } from "../../release-package-validation";
+import { validateWorkshopContent } from "../../workshop-content";
 
-// For a single-version playtest. Steam distributes the entire content folder.
-// The ZIP keeps its Wildfire/ prefix even though Steam uses version-1.0/.
 export function checkWorkshop(root: string, zip: string) {
-  const entries = readdirSync(root, { withFileTypes: true });
-  if (entries.length !== 1 || !entries[0].isDirectory() || entries[0].name !== workshopVersionFolderName)
-    throw new Error("Expected only the Workshop version folder in this playtest");
-  return validateTimberbornModArtifact(join(root, workshopVersionFolderName), modFolderName, zip);
+  return validateWorkshopContent(root, zip);
 }
 
 export function stageWorkshop(root: string, zip: string, extracted: string) {

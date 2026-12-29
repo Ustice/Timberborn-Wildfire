@@ -77,7 +77,13 @@ After building the Workshop payload, run the preflight.
 bun run workshop:publish -- --dry-run --skip-preview
 ```
 
-This reads the existing preview and validates the staged mod. It writes
+This reads the existing preview and checks the whole folder Steam would receive.
+For the Mac playtest, put only the `version-1.0` directory in `content/`.
+Keep logs, saves and gallery files outside `content/`. The helper checks
+single-version items only. Relative content paths in a reviewed VDF resolve from
+the project root. The helper writes the absolute path into the generated copy.
+
+The dry run writes
 `release/workshop/wildfire-workshop-item.generated.vdf` and a command with
 the login details omitted in `release/workshop/last-publish-command.txt`.
 It does not call SteamCMD. Keep both files local since they contain absolute paths.

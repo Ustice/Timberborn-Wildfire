@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { checkWorkshop, stageWorkshop } from "../scripts/qa/packaged/workshop";
@@ -373,15 +373,16 @@ test("packaging ignores QA markers and switches inherited from a playtest shell"
   expect(evaluate(true)).toEqual({ flags: [], probe: false });
 }, 60_000);
 
-// Four isolated Bun processes run against copies of the full data directory.
-test("Workshop preflight uses private draft copy and keeps login details out of output", () => {
-  const { root, artifact } = stagePackage();
+// Run the actual preflight in an isolated checkout with no Steam commands on PATH.
+function workshopPreflight() {
+  const { root: temporary, artifact } = stagePackage();
+  const root = realpathSync(temporary);
   const workshop = join(root, "release/workshop");
   const script = join(root, "scripts/publish-steam-workshop.ts");
   mkdirSync(join(workshop, "content"), { recursive: true });
   renameSync(artifact, join(workshop, "content/version-1.0"));
   const repo = resolve(import.meta.dir, "..");
-  for (const path of ["scripts/publish-steam-workshop.ts", "scripts/workshop-draft.ts",
+  for (const path of ["scripts/publish-steam-workshop.ts", "scripts/workshop-draft.ts", "scripts/workshop-content.ts",
     "scripts/release-package-validation.ts", "scripts/release-manifest.ts",
     "LICENSE", "NOTICE.md", "docs/release/workshop-listing.md", "src/Wildfire.Timberborn/Data"]) {
     cpSync(join(repo, path), join(root, path), { recursive: true });
@@ -391,7 +392,7 @@ test("Workshop preflight uses private draft copy and keeps login details out of 
   // Only our temporary checkout is visible to the command lookup.
   function run(...args: string[]) {
     const result = Bun.spawnSync([process.execPath, script, "--skip-preview", ...args], {
-      cwd: root,
+      cwd: workshop,
       env: {
         PATH: root, HOME: root, TMPDIR: root, STEAM_USER: "fixture-user", STEAM_PASSWORD: "fixture-secret",
         // The isolated validator must expect the same manifest as stagePackage().
@@ -402,16 +403,54 @@ test("Workshop preflight uses private draft copy and keeps login details out of 
     expect(result.stdout.toString() + result.stderr.toString()).not.toMatch(/fixture-(user|secret)/);
     return result.exitCode;
   }
+  const generated = join(workshop, "wildfire-workshop-item.generated.vdf");
+  const vdf = join(workshop, "wildfire-workshop-item.vdf");
+  return { root, workshop, run, vdf, generated };
+}
+
+test("Workshop preflight uses private draft copy and keeps login details out of output", () => {
+  const { workshop, run, vdf, generated } = workshopPreflight();
   expect(run()).toBe(1);
   expect(run("--dry-run")).toBe(0);
-  const draft = readFileSync(join(workshop, "wildfire-workshop-item.generated.vdf"), "utf8");
+  const draft = readFileSync(generated, "utf8");
   expect(draft).toMatch(/"visibility"\s+"2"/);
   expect(draft).toMatch(/"publishedfileid"\s+"0"/);
   expect(draft).toContain("Experimental Mode");
   expect(draft).not.toContain("Listing notes");
   expect(draft).not.toContain("ModContest");
   expect(readFileSync(join(workshop, "last-publish-command.txt"), "utf8")).not.toContain("fixture-");
-  writeFileSync(join(workshop, "wildfire-workshop-item.vdf"), draft);
+  writeFileSync(vdf, draft);
   expect(run("--dry-run", "--published-file-id", "12")).toBe(1);
   expect(run("--dry-run")).toBe(0);
+}, 15000);
+
+test("Workshop preflight checks the entire reviewed folder and preserves stray files", () => {
+  const { root, workshop, run, vdf, generated } = workshopPreflight();
+  expect(run("--dry-run")).toBe(0);
+  const draft = readFileSync(generated, "utf8");
+  // Steam receives the entire reviewed contentfolder, even if the default staging area is clean.
+  const reviewed = join(root, "reviewed content");
+  cpSync(join(workshop, "content"), reviewed, { recursive: true });
+  writeFileSync(vdf, draft.replace(join(workshop, "content"), () => reviewed));
+  expect(run("--dry-run")).toBe(0);
+  const stray = join(reviewed, "player.log");
+  writeFileSync(stray, "private fixture");
+  expect(run("--dry-run")).toBe(1);
+  expect(readFileSync(stray, "utf8")).toBe("private fixture");
+  rmSync(stray);
+  renameSync(join(reviewed, "version-1.0"), join(root, "payload"));
+  symlinkSync(join(root, "payload"), join(reviewed, "version-1.0"), "dir");
+  expect(run("--dry-run")).toBe(1);
+}, 15000);
+
+test("Workshop preflight uses the same absolute path from a different working directory", () => {
+  const { workshop, run, vdf, generated } = workshopPreflight();
+  expect(run("--dry-run")).toBe(0);
+  const draft = readFileSync(generated, "utf8");
+  const relative = draft.replace(join(workshop, "content"), "release/workshop/content");
+  expect(relative).not.toBe(draft);
+  writeFileSync(vdf, relative);
+  expect(run("--dry-run")).toBe(0);
+  expect(readFileSync(generated, "utf8")).toBe(draft);
+  expect(readFileSync(vdf, "utf8")).toBe(relative);
 }, 15000);
