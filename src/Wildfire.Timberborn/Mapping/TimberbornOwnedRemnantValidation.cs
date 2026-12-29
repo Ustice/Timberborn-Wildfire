@@ -51,8 +51,8 @@ internal static class TimberbornOwnedRemnantValidation
 
         int? DamageAt(int ownerIndex, int bodyIndex)
         {
-            var key = history.Owners[ownerIndex].TargetKey.StableId;
-            ordered ??= InRetainedOrder(history.Owners, rows);
+            var key = history.OwnerRows[ownerIndex].TargetKey.StableId;
+            ordered ??= InRetainedOrder(history.OwnerRows, rows);
             if (ordered.Value && bodyIndex < rows.Count && rows[bodyIndex].TargetKey == key)
             {
 #if WILDFIRE_VERIFY_PROJECTION
@@ -74,17 +74,20 @@ internal static class TimberbornOwnedRemnantValidation
 
     // Check every key before using positions. A duplicate anywhere, even
     // after the last remnant, must still fail in the dictionary lookup.
-    private static bool InRetainedOrder(IReadOnlyList<OwnedConsequenceOwner> owners,
+    private static bool InRetainedOrder(ReadOnlySpan<OwnedConsequenceOwner> owners,
         IReadOnlyList<TimberbornBurnDamagePersistenceEntry> rows)
     {
-        int next = 0;
-        for (int i = 0; i < owners.Count; i++)
+        bool contiguous = PublishedRows<TimberbornBurnDamagePersistenceEntry>.TryRead(rows, out var direct);
+        int count = rows.Count, next = 0;
+        foreach (var owner in owners)
         {
-            var owner = owners[i];
             if (owner.Retention != OwnedBodyRetention.RetainedBody) continue;
-            if (next == rows.Count || rows[next++].TargetKey != owner.TargetKey.StableId) return false;
+            if (next == count) return false;
+            var row = contiguous ? direct[next] : rows[next];
+            if (row.TargetKey != owner.TargetKey.StableId) return false;
+            next++;
         }
-        return next == rows.Count;
+        return next == count;
     }
 
     internal static HashSet<Guid> CaptureDetachedHarvests(TimberbornOwnedRestoreObservation observation,

@@ -286,8 +286,10 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Equal([A, B], association.Ids);
     }
 
-    [Fact]
-    public void OutOfOrderDamageStillRequiresEveryOwnerExactlyOnceAfterARetry()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OutOfOrderDamageStillRequiresEveryOwnerExactlyOnceAfterARetry(bool published)
     {
         using var f = new Fixture();
         f.Native.Live.Add(C);
@@ -307,7 +309,9 @@ public sealed partial class OwnedWorldAdvancementTests
         foreach (var second in rows)
         foreach (var third in rows)
         {
-            TimberbornConsequencePersistenceSnapshot ledger = new([first, second, third]);
+            var entries = new[] { first, second, third };
+            TimberbornConsequencePersistenceSnapshot ledger = new(published
+                ? new PublishedRows<TimberbornBurnDamagePersistenceEntry>(entries) : entries.ToList());
             if (first == second || first == third || second == third)
                 Assert.Throws<ArgumentException>(() => index.Validate(simulation, ledger));
             else

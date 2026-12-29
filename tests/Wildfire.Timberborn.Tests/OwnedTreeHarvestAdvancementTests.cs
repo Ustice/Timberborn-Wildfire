@@ -149,9 +149,11 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void RemnantDamageFollowsTheExactTreeAcrossRetirementAndUnorderedSaves(bool partial)
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void RemnantDamageFollowsTheExactTreeAcrossRetirementAndUnorderedSaves(bool partial, bool published)
     {
         using var f = new Fixture([Tree(A, 3)]);
         var profile = Assert.Single(f.Save().OwnedMaterial!.History!.Owners).Profile!;
@@ -169,7 +171,8 @@ public sealed partial class OwnedWorldAdvancementTests
         var other = new TimberbornBurnDamagePersistenceEntry(standing.TargetKey.StableId, 0, 0);
         var complete = new TimberbornBurnDamagePersistenceEntry(burned.TargetKey.StableId, profile.Capacity, 1);
         void Check(params TimberbornBurnDamagePersistenceEntry[] rows) =>
-            TimberbornOwnedRemnantValidation.RequireSupported(current, history, new(rows));
+            TimberbornOwnedRemnantValidation.RequireSupported(current, history,
+                new(published ? new PublishedRows<TimberbornBurnDamagePersistenceEntry>(rows) : rows.ToList()));
 
         Check(other, complete);
         Check(complete, other);

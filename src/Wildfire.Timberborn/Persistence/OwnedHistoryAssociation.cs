@@ -99,14 +99,8 @@ internal sealed class OwnedHistoryAssociation
         }
     }
 
-    // Use the backing arrays only during the current check. Independently
-    // supplied arrays can change between calls, even on the same snapshot.
-    private static ReadOnlySpan<T> ReadRows<T>(IReadOnlyList<T> rows) => rows switch
-    {
-        PublishedRows<T> published => published.Rows,
-        T[] array => array,
-        _ => rows.ToArray()
-    };
+    private static ReadOnlySpan<T> ReadRows<T>(IReadOnlyList<T> rows) =>
+        PublishedRows<T>.TryRead(rows, out var direct) ? direct : rows.ToArray();
 
     // The registry publishes its private array in owner order, including
     // after restore. Check that order before joining the three histories.
@@ -196,11 +190,12 @@ internal sealed class OwnedHistoryAssociation
         // An exact count and one use per key overwrite every retained amount,
         // even when retrying after a partially invalid ledger.
         var owners = _history.OwnerRows;
+        bool contiguous = PublishedRows<TimberbornBurnDamagePersistenceEntry>.TryRead(rows, out var direct);
         int next = 0;
         Dictionary<string, int>? skipped = null;
         for (int row = 0; row < _retainedCount; row++)
         {
-            var entry = rows[row];
+            var entry = contiguous ? direct[row] : rows[row];
             int i = TakeOwner(owners, entry.TargetKey);
             if (i < 0 || entry.DamageTaken < 0 ||
                 entry.DamageTaken > owners[i].Profile!.Capacity || entry.LastDamagedTick > tick)

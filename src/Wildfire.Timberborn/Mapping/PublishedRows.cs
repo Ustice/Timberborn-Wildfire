@@ -11,6 +11,18 @@ internal class PublishedRows<T> : ReadOnlyCollection<T>, ICollection
     object ICollection.SyncRoot => this;
 
     internal ReadOnlySpan<T> Rows => (T[])Items;
+
+    // Borrow for one pass. An independent array may change even if the
+    // caller supplies the same snapshot again.
+    internal static bool TryRead(IReadOnlyList<T> source, out ReadOnlySpan<T> rows)
+    {
+        switch (source)
+        {
+            case PublishedRows<T> published: rows = published.Rows; return true;
+            case T[] array: rows = array; return true;
+            default: rows = default; return false;
+        }
+    }
 }
 
 // The registry publishes a new list whenever it assigns another slot.
