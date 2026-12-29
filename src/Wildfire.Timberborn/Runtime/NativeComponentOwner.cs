@@ -36,6 +36,11 @@ internal readonly struct NativeComponentOwner
         Cache?.Invoke(entity) is { } cache && ReferenceEquals(entity.GetComponent<EntityComponent>(), entity)
             ? new(entity, cache) : new(entity);
 
+    // Both readers have verified this entity, its block and the complete
+    // component list. Keep serial resolution for any different cache.
+    internal NativeComponentOwner AfterJoin(EntityComponent entity) =>
+        _cache is not null && Owns(entity) ? new(entity, _cache) : Group(entity);
+
     internal bool Owns(BaseComponent component)
     {
         bool shared = _cache is not null && ReferenceEquals(Cache!(component), _cache);

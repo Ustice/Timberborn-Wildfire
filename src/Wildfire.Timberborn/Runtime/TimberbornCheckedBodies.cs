@@ -46,7 +46,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         {
             if (!MatchesBinding(slot, match)) return false;
             if (HasStagedLifecycle(match)) CountPlantPair();
-            else if (match != BindingMatch.Simple) ReadPlant(slot, _bodies[slot]);
+            else if (match != BindingMatch.Simple) ReadPlant(slot, _bodies[slot], match);
             return true;
         }
 
@@ -81,11 +81,14 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // owner, facts and declaration. The token never leaves this walk.
         internal PlantReadToken Pairing { get; } = new();
 
-        internal void ReadPlant(int index, BodyCheck check)
+        internal void ReadPlant(int index, BodyCheck check, BindingMatch match)
         {
             var facts = check.Facts;
             if (facts.Plant is not { } plant) return;
-            plant.ReadState(check.Entity, facts.Body, Declarations.Rows[index], check.Reason, Pairing);
+            var owner = match == BindingMatch.None
+                ? NativeComponentOwner.Group(check.Entity)
+                : check.OwnerCache.AfterJoin(check.Entity);
+            plant.ReadState(owner, facts.Body, Declarations.Rows[index], check.Reason, Pairing);
             CountPlantPair();
         }
     }

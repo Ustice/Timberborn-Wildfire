@@ -71,14 +71,14 @@ internal sealed class TimberbornPlantEvidence
     // A standing bush can die with berries still enabled, unlike a cuttable crop.
     internal static bool SupportsBush(EntityComponent entity, TimberbornInitialMaterialBody body) =>
         body.Shape == TimberbornInitialBodyShape.Vegetation &&
-        entity.TryGetComponent<Gatherable>(out var gather) && HasBushYield(entity, body, gather) &&
+        entity.TryGetComponent<Gatherable>(out var gather) && HasBushYield(new(entity), body, gather) &&
         !TimberbornNativeYieldRemovalPolicy.HasDeathRemoval(entity);
 
     // Components can retain their identities while the live yield link changes.
-    internal static bool HasBushYield(EntityComponent entity, TimberbornInitialMaterialBody body, Gatherable? gather) =>
+    internal static bool HasBushYield(NativeComponentOwner owner, TimberbornInitialMaterialBody body, Gatherable? gather) =>
         body.BodyProfile is { Known: true, Type: "bush" } && gather is not null &&
         body.Yields.Count == 1 && body.Yields[0] is { Role: TimberbornCapturedYieldRole.Gatherable, RemoveOnCut: false } &&
-        ReferenceEquals(gather.GetComponent<EntityComponent>(), entity) &&
+        owner.Owns(gather) &&
         ReferenceEquals(gather.YielderSpec, gather.Yielder.YielderSpec);
 
     internal bool SupportsCrop(EntityComponent entity, TimberbornInitialMaterialBody body) =>

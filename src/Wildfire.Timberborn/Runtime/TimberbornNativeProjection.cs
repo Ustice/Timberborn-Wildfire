@@ -334,7 +334,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
                 bodies[slot] = current;
                 changes.Add(new(slot, current.Facts.Body, current.Facts.Declarations));
             }
-            prefix?.ReadPlant(slot, current);
+            prefix?.ReadPlant(slot, current, BindingMatch.None);
         }
         if (!SameMembers(projection))
         {

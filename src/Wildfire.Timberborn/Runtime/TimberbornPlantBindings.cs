@@ -50,13 +50,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         // Called only after Matches succeeds in this synchronous dispatch.
         // The entire component list, including death-removal specs, matched.
-        internal TimberbornRetainedBodyObservation ReadState(EntityComponent entity, TimberbornInitialMaterialBody body,
+        internal TimberbornRetainedBodyObservation ReadState(NativeComponentOwner owner, TimberbornInitialMaterialBody body,
             TimberbornBodyInventoryDeclarations declarations, TimberbornInitialCaptureExclusion? exclusion,
             PlantReadToken? token = null)
         {
-            var owner = NativeComponentOwner.Group(entity);
             bool supported = !HasDeathRemoval && (body.Shape == TimberbornInitialBodyShape.Vegetation
-                ? TimberbornPlantEvidence.HasBushYield(entity, body, Gather)
+                ? TimberbornPlantEvidence.HasBushYield(owner, body, Gather)
                 : Links.Supports(owner));
             var tree = default(TimberbornPlantEvidence.TreeEvidence);
             if (supported && body.Shape == TimberbornInitialBodyShape.Tree)

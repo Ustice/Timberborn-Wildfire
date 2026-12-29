@@ -173,6 +173,38 @@ public sealed class NativeYieldCaptureTests
     }
 
     [Fact]
+    public void JoinedPlantReadsKeepSerialOwnershipChecksForOtherCaches()
+    {
+        using var native = new NativePartialYieldFixture("Gatherable");
+        var entityType = native.Type("Timberborn.EntitySystem", "Timberborn.EntitySystem.EntityComponent");
+        var entity = RuntimeHelpers.GetUninitializedObject(entityType);
+        var other = RuntimeHelpers.GetUninitializedObject(entityType);
+        var (cache, components) = Cache(native, entity);
+        Bind(native, entity, cache);
+        Bind(native, native.Yielder, cache);
+
+        var type = native.ModType("Wildfire.Timberborn.Runtime.NativeComponentOwner");
+        var worker = type.GetMethod("SharedCacheOnly", Methods)!.Invoke(null, [entity])!;
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        object Joined() => type.GetMethod("AfterJoin", flags)!.Invoke(worker, [entity])!;
+        bool Owns(object owner) => (bool)type.GetMethod("Owns", flags)!.Invoke(owner, [native.Yielder])!;
+
+        var joined = Joined();
+        Assert.True(Owns(joined));
+        Bind(native, native.Yielder, Cache(native, other).Cache);
+        Assert.False(Owns(joined));
+        Bind(native, native.Yielder, Cache(native, entity).Cache);
+        Assert.False(Owns(worker));
+        Assert.True(Owns(joined));
+
+        // The entity acquired a fresh cache before the next admission.
+        Bind(native, entity, Cache(native, entity).Cache);
+        Bind(native, native.Yielder, cache);
+        components[0] = other;
+        Assert.False(Owns(Joined()));
+    }
+
+    [Fact]
     public void PlantAdmissionRequiresTheOriginalCacheOnBothComponents()
     {
         using var native = new NativePartialYieldFixture("Cuttable");
