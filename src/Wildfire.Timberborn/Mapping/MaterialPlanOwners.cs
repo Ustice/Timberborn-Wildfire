@@ -30,10 +30,6 @@ internal sealed class MaterialPlanOwners
             _rows = new State[Math.Max(count + 1, 2 * _rows.Length)];
             _selectedSlots = new uint[_rows.Length];
         }
-        // Native activation permissions normally follow owner order.
-        // Match by identity here and resolve any unordered remainder below.
-        using var fresh = eligible.GetEnumerator();
-        bool pending = fresh.MoveNext();
         int bound = 0;
         foreach (var (id, retention) in owners)
         {
@@ -46,20 +42,13 @@ internal sealed class MaterialPlanOwners
             bool retained = retention == OwnedBodyRetention.RetainedBody;
             Set(target, retained ? State.Retained : State.Retired);
             if (retained) _missing++;
-            if (pending && fresh.Current == id)
-            {
-                Mark(target, State.Fresh);
-                pending = fresh.MoveNext();
-            }
             bound++;
         }
         if (bound != count) throw new ArgumentException("A native binding is missing canonical owner retention.");
 
-        while (pending)
-        {
-            Mark(registry.TargetIdFor(fresh.Current), State.Fresh);
-            pending = fresh.MoveNext();
-        }
+        // Native plans only supply the harvest grants established by remnant
+        // validation. Ordinary first activations use the current observation.
+        foreach (var id in eligible) Mark(registry.TargetIdFor(id), State.Fresh);
         foreach (var id in detached)
         {
             Mark(registry.TargetIdFor(id), State.Detached);

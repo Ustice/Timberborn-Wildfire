@@ -2,7 +2,7 @@ namespace Wildfire.Timberborn.Mapping;
 
 /// <summary>One explicit native membership update; retained accounting and all historical witnesses stay authoritative.</summary>
 internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceSnapshot History,
-    TimberbornConsequencePersistenceSnapshot Consequences, IReadOnlyList<Guid> FreshEligibleOwners)
+    TimberbornConsequencePersistenceSnapshot Consequences)
 {
     internal static TimberbornOwnedMembershipPlan Build(TimberbornOwnedConsequenceSnapshot previous,
         TimberbornConsequencePersistenceSnapshot previousDamage, TimberbornOwnedLifecycleObservation observation)
@@ -13,20 +13,17 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
             throw new NotSupportedException("Native membership updates require complete original definition evidence.");
         // Harvest, placement or stock changes can need a new registry without
         // changing membership. Staging still checks every definition and slot.
-        var eligible = observation.Current.CaptureFreshEligibleOwners();
-        if (!changes.Changed) return new(previous, previousDamage, eligible);
+        observation.Current.RequireSupportedCurrentWorld();
+        if (!changes.Changed) return new(previous, previousDamage);
 
         var world = observation.Current.CurrentWorld;
         var added = new TimberbornInitialMaterialBody[arrivals.Count];
         var roles = new TimberbornBodyInventoryDeclarations[arrivals.Count];
-        // The supported world and its eligibility subset share Guid order.
-        int permission = 0;
         for (int i = 0; i < arrivals.Count; i++)
         {
             int index = arrivals[i];
             var body = world.Bodies[index];
-            while (permission < eligible.Count && eligible[permission].CompareTo(body.EntityId) < 0) permission++;
-            if (permission == eligible.Count || eligible[permission] != body.EntityId)
+            if (!observation.Current.CanActivate(body.EntityId))
                 throw new NotSupportedException("New native material lacks current first-activation evidence.");
             added[i] = body;
             roles[i] = world.InventoryDeclarations!.Bodies[index];
@@ -35,7 +32,7 @@ internal sealed record TimberbornOwnedMembershipPlan(TimberbornOwnedConsequenceS
         var history = new TimberbornOwnedConsequenceSnapshot(previous, owners, witnesses,
             changes.Retirements.Select(r => r.OwnerIndex).ToArray());
         var damage = TimberbornDamageReadings.ApplyMembership(previousDamage, newDamage, changes);
-        return new(history, damage, eligible);
+        return new(history, damage);
     }
 
     internal static (OwnedConsequenceOwner[] Owners, OwnedNativeDefinitionWitness[] Witnesses, TimberbornBurnDamageService Damage)

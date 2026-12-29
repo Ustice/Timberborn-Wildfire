@@ -14,6 +14,34 @@ public sealed class LivingTreeFreshEligibilityTests
     private static readonly FireGrid Grid = new(2, 1, 2);
 
     [Fact]
+    public void LiveActivationCannotAlsoDetachTheSameOwner()
+    {
+        var eligible = Observe(Yields(true, 2, true, 1));
+        var (registry, simulator) = UnknownSlot(eligible);
+        var planner = new TimberbornDesiredMaterialReconciliation();
+        Assert.Throws<ArgumentException>(() =>
+            planner.PlanCaptured(registry, Owners(), simulator, simulator.CaptureSnapshot(), [], [Id], eligible));
+        Assert.Equal(0, simulator.Uploads);
+    }
+
+    [Fact]
+    public void AReusedPlannerChecksEachUnknownSlotAgainstThisObservation()
+    {
+        var eligible = Observe(Yields(true, 2, true, 1));
+        var exhausted = Observe(Yields(true, 0, true, 1));
+        var (registry, simulator) = UnknownSlot(eligible);
+        var planner = new TimberbornDesiredMaterialReconciliation();
+        FireSimMaterialHandoffBatch? Read(TimberbornOwnedRestoreObservation current) =>
+            planner.PlanCaptured(registry, Owners(), simulator, simulator.CaptureSnapshot(), [], [], current);
+
+        Assert.Equal(FireSimMaterialHandoffMode.Fresh, Assert.Single(Read(eligible)!.Requests).Mode);
+        Assert.Throws<NotSupportedException>(() => Read(exhausted));
+        Assert.Equal(FireSimMaterialHandoffMode.Fresh, Assert.Single(Read(eligible)!.Requests).Mode);
+        Assert.False(simulator.IsSlotKnown(new(1, 2)));
+        Assert.Equal(0, simulator.Uploads);
+    }
+
+    [Fact]
     public void ActualNativeFirstFruitAndLaterRegrowthHaveTheSameWoodEligibility()
     {
         using var native = new NativeWoodAndResin();

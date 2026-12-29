@@ -150,7 +150,9 @@ public sealed partial class OwnedWorldAdvancementTests
         Assert.Throws<NotSupportedException>(() => current.RequireSameMembership(history));
         Assert.Equal([0, 2], current.FindMembershipChanges(history).Arrivals);
         var plan = TimberbornOwnedMembershipPlan.Build(history, saved.Consequences, current);
-        Assert.Equal([A, C], plan.FreshEligibleOwners);
+        Assert.True(current.Current.CanActivate(A));
+        Assert.False(current.Current.CanActivate(B));
+        Assert.True(current.Current.CanActivate(C));
         Assert.Equal([A, B, C], plan.History.Owners.Select(owner => owner.EntityId));
     }
 
@@ -194,6 +196,7 @@ public sealed partial class OwnedWorldAdvancementTests
         TimberbornOwnedMembershipPlan Plan() => TimberbornOwnedMembershipPlan.Build(history, saved.Consequences,
             f.CaptureLifecycle(Grid, [A, B]));
         f.Current = ObserveBodies([Tree(A, 3, enabled: false), Tree(B, 4)]);
+        var original = f.Current;
         var unchanged = Plan();
         Assert.Same(history, unchanged.History);
         Assert.Same(saved.Consequences, unchanged.Consequences);
@@ -204,8 +207,8 @@ public sealed partial class OwnedWorldAdvancementTests
         f.Native.Live.Add(C);
         var replaced = Plan();
         Assert.NotSame(history, replaced.History);
-        Assert.Equal([B], unchanged.FreshEligibleOwners);
-        Assert.Equal([A, C], replaced.FreshEligibleOwners);
+        Assert.Equal([B], new[] { A, B, C }.Where(original.CanActivate));
+        Assert.Equal([A, C], new[] { A, B, C }.Where(f.Current.CanActivate));
         Assert.Equal(OwnedBodyRetention.RetiredNativeOwner, replaced.History.Owners.Single(o => o.EntityId == B).Retention);
         Assert.Equal(OwnedBodyRetention.RetainedBody, replaced.History.Owners.Single(o => o.EntityId == C).Retention);
     }

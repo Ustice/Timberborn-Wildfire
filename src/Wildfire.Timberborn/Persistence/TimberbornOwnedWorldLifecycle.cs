@@ -92,7 +92,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var prepared = reuse ? ReuseNativeLayout(previous, observation, simulation, updates, association,
             field != FieldMatch.None, out local) :
             StageCurrentWorld(new(simulation, bindings, membership!.History, membership.Consequences, association),
-                observation.Current, membership.FreshEligibleOwners, requireExistingBindings: false, checkStagedHistory: finishMatched is not null);
+                observation.Current, requireExistingBindings: false, checkStagedHistory: finishMatched is not null);
         bool compared = false;
 #if WILDFIRE_VERIFY_PROJECTION
         compared = reuse;
@@ -208,13 +208,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
             batch = TimberbornTreeGrowth.Plan(Registry, registry, updates, observation.Current, simulation, compute);
             if (batch is not null) local = LocalMaterialPlan.Growth;
         }
-        if (batch is null)
-        {
-            var eligible = TimberbornOwnedRemnantValidation.IncludeHarvests(
-                observation.Current.CaptureFreshEligibleOwners(), previous.FreshHarvests);
-            batch = _materials.PlanCaptured(registry,
-                history.Retention, Simulator, simulation, eligible, previous.DetachedHarvests);
-        }
+        batch ??= _materials.PlanCaptured(registry, history.Retention, Simulator, simulation,
+            previous.FreshHarvests, previous.DetachedHarvests, observation.Current);
         return previous with { Registry = registry, Handoff = batch, Association = association };
     }
 

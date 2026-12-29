@@ -57,8 +57,8 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         var ids = Array.AsReadOnly(history.Owners.Where(owner => owner.Retention == OwnedBodyRetention.RetainedBody)
             .Select(owner => owner.EntityId).OrderBy(id => id).ToArray());
         var observation = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No settled native world observation returned.");
-        var eligible = observation.CaptureFreshEligibleOwners(ids);
-        var prepared = StageCurrentWorld(new(simulation, bindings, history, consequences), observation, eligible,
+        observation.RequireSupported(ids);
+        var prepared = StageCurrentWorld(new(simulation, bindings, history, consequences), observation,
             requireExistingBindings: true);
         var final = capture(simulation.Grid, ids) ?? throw new InvalidOperationException("No final native world observation returned.");
         if (!observation.SameReadings(final)) throw new ArgumentException("Native world changed during retained material planning.");
@@ -91,7 +91,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
     }
 
     private PreparedWorld StageCurrentWorld(OwnedWorldCheckpoint checkpoint,
-        TimberbornOwnedRestoreObservation current, IReadOnlyList<Guid> eligible,
+        TimberbornOwnedRestoreObservation current,
         bool requireExistingBindings, bool checkStagedHistory = false)
     {
         var history = checkpoint.History;
@@ -105,7 +105,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         try
         {
             // A refreshed registration can still need a new material index.
-            material = StageMaterial(checkpoint, current, eligible, requireExistingBindings, checkStagedHistory,
+            material = StageMaterial(checkpoint, current, requireExistingBindings, checkStagedHistory,
                 parallelIndex: work.CanParallelize && Environment.ProcessorCount > 2);
         }
         catch (Exception planningFailure)
@@ -135,7 +135,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         OwnedHistoryAssociation Association, FireSimMaterialHandoffBatch? Batch);
 
     private StagedMaterial StageMaterial(OwnedWorldCheckpoint checkpoint, TimberbornOwnedRestoreObservation current,
-        IReadOnlyList<Guid> eligible, bool requireExistingBindings, bool checkStagedHistory, bool parallelIndex)
+        bool requireExistingBindings, bool checkStagedHistory, bool parallelIndex)
     {
         var history = checkpoint.History;
         // Membership can change the staged history. The incoming bindings
@@ -151,11 +151,6 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         MarkStage("registry");
         var nextBindings = registry.CaptureBindings();
         if (requireExistingBindings) RequireUnchangedBindings(checkpoint.Bindings, nextBindings);
-#if WILDFIRE_VERIFY_PROJECTION
-        if (!eligible.SequenceEqual(current.CaptureFreshEligibleOwners()))
-            throw new InvalidOperationException("Membership changed first-activation permissions.");
-#endif
-        var permissions = TimberbornOwnedRemnantValidation.IncludeHarvests(eligible, projection.FreshHarvests);
 
         // Reuse only the exact history and registry pair. While rebuilding a
         // dense index, handoff planning can read the same immutable owner rows.
@@ -206,7 +201,7 @@ public sealed partial class TimberbornOwnedWorldSession<TSimulator>
         return new(registry, projection, nextBindings, association, batch);
 
         FireSimMaterialHandoffBatch? PlanHandoff() => _materials.PlanCaptured(registry,
-            history.Retention, Simulator, checkpoint.Simulation, permissions, projection.DetachedHarvests);
+            history.Retention, Simulator, checkpoint.Simulation, projection.FreshHarvests, projection.DetachedHarvests, current);
     }
 
     private FireSimMaterialHandoffBatch? PlanPickup(OwnedWorldCheckpoint checkpoint, OwnedHistoryAssociation association,

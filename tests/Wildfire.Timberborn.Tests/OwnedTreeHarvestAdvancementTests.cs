@@ -387,14 +387,6 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
-    public void HarvestsAlreadyAdmittedReuseTheOrderedPermissions()
-    {
-        Guid[] eligible = [A, B, C];
-        Assert.Same(eligible, TimberbornOwnedRemnantValidation.IncludeHarvests(eligible, [C, A, B]));
-        Assert.Equal([A, C, B], TimberbornOwnedRemnantValidation.IncludeHarvests([A, C], [C, B]));
-    }
-
-    [Fact]
     public void RetainedTreeCanProveHarvestFromItsObservedStockAlone()
     {
         using var f = new Fixture([HarvestTree(false, 0)]);

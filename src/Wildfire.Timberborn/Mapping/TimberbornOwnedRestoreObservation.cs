@@ -362,11 +362,22 @@ internal sealed class TimberbornOwnedRestoreObservation
         return eligible.AsReadOnly();
     }
 
+    internal bool CanActivate(Guid id)
+    {
+        int index = FindBody(id);
+        return index >= 0 && IsFreshEligible(RetainedBodies[index], _states[index]);
+    }
+
     internal bool CanActivate(TimberbornInitialMaterialBody body)
     {
+        int index = FindBody(body.EntityId);
+        return index >= 0 && ReferenceEquals(body, RetainedBodies[index]) && IsFreshEligible(body, _states[index]);
+    }
+
+    private int FindBody(Guid id)
+    {
         RequireSupportedCurrentWorld();
-        int index = NativeFieldOrder.IndexOf(RetainedBodies, body.EntityId, static b => b.EntityId);
-        return index >= 0 && ReferenceEquals(body, RetainedBodies[index]) && IsFreshEligible(body, States[index]);
+        return NativeFieldOrder.IndexOf(_states, id, static state => state.EntityId);
     }
 
     private static bool HasInitialGrowthEvidence(TimberbornInitialMaterialBody body, TimberbornRetainedBodyObservation state)

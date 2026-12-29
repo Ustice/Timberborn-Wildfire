@@ -26,11 +26,13 @@ public sealed partial class OwnedWorldAdvancementTests
         growing.RequireSameMembership(history);
         var unchanged = growing.FindMembershipChanges(history);
         Assert.False(unchanged.Changed);
-        Assert.Equal([A, B], TimberbornOwnedMembershipPlan.Build(history, saved.Consequences, growing).FreshEligibleOwners);
+        Assert.Same(history, TimberbornOwnedMembershipPlan.Build(history, saved.Consequences, growing).History);
+        Assert.Equal([A, B], new[] { A, B }.Where(growing.Current.CanActivate));
 
         var mature = Read(1f);
         Assert.Same(unchanged, mature.FindMembershipChanges(history));
-        Assert.Equal([B], TimberbornOwnedMembershipPlan.Build(history, saved.Consequences, mature).FreshEligibleOwners);
+        Assert.Same(history, TimberbornOwnedMembershipPlan.Build(history, saved.Consequences, mature).History);
+        Assert.Equal([B], new[] { A, B }.Where(mature.Current.CanActivate));
         mature.RequireSameMembership(history);
     }
 

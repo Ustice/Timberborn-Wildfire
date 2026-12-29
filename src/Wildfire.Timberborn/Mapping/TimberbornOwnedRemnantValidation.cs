@@ -31,17 +31,6 @@ internal static class TimberbornOwnedRemnantValidation
     internal sealed record Plan(IReadOnlyList<TimberbornMaterialProjection> Projections, IReadOnlyCollection<Guid> DetachedHarvests,
         IReadOnlyCollection<Guid> FreshHarvests);
 
-    internal static IReadOnlyCollection<Guid> IncludeHarvests(IReadOnlyList<Guid> eligible, IReadOnlyCollection<Guid> harvests)
-    {
-        // Native harvests normally have permission already. A retained tree
-        // can also prove its stock through remnant validation after admission.
-        if (harvests.Count == 0) return eligible;
-        foreach (var id in harvests)
-            if (NativeFieldOrder.IndexOf(eligible, id, static value => value) < 0)
-                return eligible.Union(harvests).ToArray();
-        return eligible;
-    }
-
     internal static Plan CreatePlan(TimberbornOwnedRestoreObservation observation,
         TimberbornOwnedConsequenceSnapshot history, TimberbornConsequencePersistenceSnapshot consequences)
     {

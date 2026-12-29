@@ -26,20 +26,22 @@ internal sealed class TimberbornDesiredMaterialReconciliation
         IReadOnlyDictionary<Guid, OwnedBodyRetention> canonicalOwners, IFireSimSnapshotSimulator simulator,
         IReadOnlyCollection<Guid> freshEligibleOwners, IReadOnlyCollection<Guid> detachedHarvestOwners) =>
         new TimberbornDesiredMaterialReconciliation().PlanCore(registry, canonicalOwners,
-            simulator, freshEligibleOwners, detachedHarvestOwners,
+            simulator, freshEligibleOwners, detachedHarvestOwners, null,
             () => FireSimSnapshotValidation.CaptureIndependent(simulator));
 
-    // Caller owns the guarded operation and has already copied/validated this complete
-    // checkpoint and owner map. Final simulator revalidation remains mandatory before publication.
+    // Independent callers supply every permission. The native session supplies
+    // just the verified harvests and the observation behind this registry.
+    // Both paths require a final simulator recheck before publication.
     internal FireSimMaterialHandoffBatch? PlanCaptured(TimberbornNativeMaterialRegistry registry,
         IEnumerable<KeyValuePair<Guid, OwnedBodyRetention>> canonicalOwners, IFireSimSnapshotSimulator simulator,
-        FireSimSnapshot snapshot, IReadOnlyCollection<Guid> freshEligibleOwners, IReadOnlyCollection<Guid> detachedHarvestOwners)
+        FireSimSnapshot snapshot, IReadOnlyCollection<Guid> freshEligibleOwners, IReadOnlyCollection<Guid> detachedHarvestOwners,
+        TimberbornOwnedRestoreObservation? current = null)
     {
         if (_planning) throw new InvalidOperationException("Material planning cannot reenter the same session.");
         _planning = true;
         try
         {
-            return PlanCore(registry, canonicalOwners, simulator, freshEligibleOwners, detachedHarvestOwners, () => snapshot);
+            return PlanCore(registry, canonicalOwners, simulator, freshEligibleOwners, detachedHarvestOwners, current, () => snapshot);
         }
         finally
         {
@@ -49,9 +51,28 @@ internal sealed class TimberbornDesiredMaterialReconciliation
         }
     }
 
+    // Check growth and yield only for a never-activated slot. Harvested
+    // stock can also have independent evidence from remnant validation.
+    private bool CanActivate(Guid id, uint target, TimberbornOwnedRestoreObservation? current) =>
+        _owners.CanActivate(target) || current?.CanActivate(id) == true;
+
+#if WILDFIRE_VERIFY_PROJECTION
+    private void VerifyActivation(TimberbornOwnedRestoreObservation current, TimberbornMaterialBindingSnapshot bindings,
+        IReadOnlyCollection<Guid> harvests)
+    {
+        var eligible = current.CaptureFreshEligibleOwners().ToHashSet();
+        eligible.UnionWith(harvests);
+        foreach (var binding in bindings.Entities)
+            if (CanActivate(binding.EntityId, binding.TargetId, current) != eligible.Remove(binding.EntityId))
+                throw new InvalidOperationException("First activation differs from the full observation.");
+        if (eligible.Count != 0) throw new InvalidOperationException("An eligible owner has no binding.");
+    }
+#endif
+
     private FireSimMaterialHandoffBatch? PlanCore(TimberbornNativeMaterialRegistry registry,
         IEnumerable<KeyValuePair<Guid, OwnedBodyRetention>> canonicalOwners, IFireSimSnapshotSimulator simulator,
-        IReadOnlyCollection<Guid> freshEligibleOwners, IReadOnlyCollection<Guid> detachedHarvestOwners, Func<FireSimSnapshot> capture)
+        IReadOnlyCollection<Guid> freshEligibleOwners, IReadOnlyCollection<Guid> detachedHarvestOwners,
+        TimberbornOwnedRestoreObservation? current, Func<FireSimSnapshot> capture)
     {
         if (registry is null) throw new ArgumentNullException(nameof(registry));
         if (canonicalOwners is null) throw new ArgumentNullException(nameof(canonicalOwners));
@@ -60,8 +81,18 @@ internal sealed class TimberbornDesiredMaterialReconciliation
             throw new NotSupportedException("Desired material planning requires handoff capability on the same snapshot simulator.");
         if (freshEligibleOwners is null) throw new ArgumentNullException(nameof(freshEligibleOwners));
         if (detachedHarvestOwners is null) throw new ArgumentNullException(nameof(detachedHarvestOwners));
+        if (current is not null)
+        {
+            current.RequireSupportedCurrentWorld();
+            foreach (var id in detachedHarvestOwners)
+                if (current.CanActivate(id))
+                    throw new ArgumentException("Detached owners cannot activate fresh material.");
+        }
         var bindings = registry.CaptureBindings();
         _owners.Prepare(registry, bindings.Entities, canonicalOwners, freshEligibleOwners, detachedHarvestOwners);
+#if WILDFIRE_VERIFY_PROJECTION
+        if (current is not null) VerifyActivation(current, bindings, freshEligibleOwners);
+#endif
         if (simulator.SnapshotCapability != FireSimSnapshotCapability.CompleteMaterialHistory)
             throw new NotSupportedException("Desired material planning requires complete GPU history.");
         var snapshot = capture();
@@ -125,7 +156,7 @@ internal sealed class TimberbornDesiredMaterialReconciliation
                 throw new InvalidOperationException("A captured source cannot remain active at its previous cell.");
             if (!IsKnown(incoming))
             {
-                if (!_owners.CanActivate(owner.TargetId))
+                if (!CanActivate(owner.EntityId, owner.TargetId, current))
                     throw new NotSupportedException("Never-activated native material lacks current first-activation evidence.");
                 requests.Add(cell, registry.CreateFirstActivationRequest(cell, expected, handoff));
             }
