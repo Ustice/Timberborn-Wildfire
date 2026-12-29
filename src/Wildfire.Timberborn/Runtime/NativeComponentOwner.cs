@@ -32,14 +32,19 @@ internal readonly struct NativeComponentOwner
         return cache.Owns(block) ? cache : default;
     }
 
-    internal static NativeComponentOwner Group(EntityComponent entity) =>
-        Cache?.Invoke(entity) is { } cache && ReferenceEquals(entity.GetComponent<EntityComponent>(), entity)
-            ? new(entity, cache) : new(entity);
+    internal static NativeComponentOwner Group(EntityComponent entity) => ResolveGroup(entity, null);
 
     // Both readers have verified this entity, its block and the complete
     // component list. Keep serial resolution for any different cache.
-    internal NativeComponentOwner AfterJoin(EntityComponent entity) =>
-        _cache is not null && Owns(entity) ? new(entity, _cache) : Group(entity);
+    internal NativeComponentOwner AfterJoin(EntityComponent entity) => ResolveGroup(entity, _cache);
+
+    private static NativeComponentOwner ResolveGroup(EntityComponent entity, object? verifiedCache)
+    {
+        if (Cache?.Invoke(entity) is not { } cache) return new(entity);
+        if (ReferenceEquals(cache, verifiedCache) || ReferenceEquals(entity.GetComponent<EntityComponent>(), entity))
+            return new(entity, cache);
+        return new(entity);
+    }
 
     internal bool Owns(BaseComponent component)
     {

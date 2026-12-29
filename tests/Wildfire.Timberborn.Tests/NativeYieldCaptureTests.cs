@@ -186,22 +186,25 @@ public sealed class NativeYieldCaptureTests
         var type = native.ModType("Wildfire.Timberborn.Runtime.NativeComponentOwner");
         var worker = type.GetMethod("SharedCacheOnly", Methods)!.Invoke(null, [entity])!;
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
-        object Joined() => type.GetMethod("AfterJoin", flags)!.Invoke(worker, [entity])!;
+        object Joined(object owner) => type.GetMethod("AfterJoin", flags)!.Invoke(owner, [entity])!;
         bool Owns(object owner) => (bool)type.GetMethod("Owns", flags)!.Invoke(owner, [native.Yielder])!;
 
-        var joined = Joined();
+        var joined = Joined(worker);
         Assert.True(Owns(joined));
         Bind(native, native.Yielder, Cache(native, other).Cache);
         Assert.False(Owns(joined));
         Bind(native, native.Yielder, Cache(native, entity).Cache);
         Assert.False(Owns(worker));
         Assert.True(Owns(joined));
+        var noCache = Activator.CreateInstance(type)!;
+        Assert.True(Owns(Joined(noCache)));
 
         // The entity acquired a fresh cache before the next admission.
         Bind(native, entity, Cache(native, entity).Cache);
         Bind(native, native.Yielder, cache);
         components[0] = other;
-        Assert.False(Owns(Joined()));
+        Assert.False(Owns(Joined(worker)));
+        Assert.False(Owns(Joined(joined)));
     }
 
     [Fact]
