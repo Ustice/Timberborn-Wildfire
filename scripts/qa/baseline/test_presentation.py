@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from compare import compare_local
-from presentation import align, measurements, summarize_group, Timing
+from presentation import align, measurements, summarize_group, Timing, update_offsets
 
 
 class PresentationTests(unittest.TestCase):
@@ -55,6 +55,49 @@ class PresentationTests(unittest.TestCase):
         self.trace = self.trace.replace("1648500", "1664000")
         with self.assertRaisesRegex(ValueError, "update outside"):
             self.measure()
+
+    def test_nanosecond_intervals_correct_a_truncated_frequency_before_alignment(self):
+        # At this uptime a one Hz error shifts every Update by 210 microseconds.
+        start = 210_000_000_000_000
+        native = ["frequency 10000000"]
+        rows = ["frequency 999999999"]
+        for i in range(5):
+            stamp = start + i * 16_000_000
+            native.append(f"{100 + i} {stamp // 100 + 1000}")
+            rows.append(f"{100 + i} {stamp} {stamp + 8000000} 16 3 2 11")
+        trace = "\n".join(native)
+        timing = "\n".join(rows)
+        self.assertEqual(align(trace, timing)[2], 1_000_000_000)
+        self.assertEqual(update_offsets(trace, timing), [0.1] * 5)
+        self.assertEqual(align(trace, timing.replace("999999999", "1000000000"))[2], 1_000_000_000)
+
+        end = start // 100 + 2 * 160_000 + 1200
+        (tick,) = measurements(trace, timing, f"3 0 0 0 0 102 0 {end}")
+        self.assertEqual(tick[1].retrieved, 102)
+        with self.assertRaisesRegex(ValueError, "end outside aligned frame"):
+            list(measurements(trace, timing, f"3 0 0 0 0 102 0 {end - 1201}"))
+
+        # A single differing duration prevents the correction. Never select
+        # the rate just because it puts Update inside the expected frame.
+        with self.assertRaisesRegex(ValueError, "CPU clocks"):
+            align(trace, timing.replace(" 16 3", " 16.000000016 3", 1))
+        with self.assertRaisesRegex(ValueError, "CPU clocks"):
+            align(trace, timing.replace("999999999", "999999998"))
+
+    def test_converted_update_cannot_round_up_into_the_next_frame(self):
+        # Timestamps from independent clocks. The second update lands
+        # fractionally before the second CPU frame despite float rounding.
+        hz = 99_999_999
+        stamp = 2_100_000_010_000
+        boundary = stamp * hz // 10_000_000 + 1
+        native = f"frequency 10000000\n100 {stamp - 150000}\n101 {stamp}\n102 {stamp + 170000}"
+        frames = [f"frequency {hz}"]
+        for i in range(3):
+            start = boundary + (i - 1) * 1_600_000
+            frames.append(f"{100 + i} {start} {start + 100000} 16 3 2 11")
+        with self.assertRaisesRegex(ValueError, "update outside aligned frame 101"):
+            align(native, "\n".join(frames))
+        align(native.replace(str(stamp), str(stamp + 1)), "\n".join(frames))
 
     def test_incomplete_repeated_and_invalid_timings_are_rejected(self):
         data = "\n".join(self.rows)

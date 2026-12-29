@@ -38,7 +38,13 @@ def align(native, timings):
                 0 <= point.wait_ms <= point.frame_ms and isfinite(point.render_ms) and point.render_ms >= 0 and
                 isfinite(point.gpu_ms) and point.gpu_ms > 0, "Invalid Unity frame timing")
         data.append(point)
-        updates.append(update * hz / clock)
+        updates.append(update)
+
+    # The Mac player can report one Hz below a nanosecond clock. Even
+    # that error accumulates over the entire uptime. Require exact proof
+    # from every frame duration, independently of the Update timestamps.
+    if hz == 999_999_999 and all(a.frame_ms == (b.start - a.start) / 1_000_000 for a, b in pairwise(data)):
+        hz = 1_000_000_000
 
     for a, b in pairwise(data):
         require(a.start < b.start and a.present < b.present and
@@ -46,10 +52,14 @@ def align(native, timings):
 
     # The two CPU clocks must agree throughout the sweep. Measured callbacks
     # must land inside consecutive intervals, including those without ticks.
+    # The boundaries are integers. Do not round up into the next frame.
+    updates = [stamp * hz // clock for stamp in updates]
     first = bisect_right([r.start for r in data], updates[0]) - 1
     require(0 <= first < len(data) - 1, "Unaligned CPU clocks")
     for update, a, b in zip(updates, data[first:], data[first + 1:]):
-        require(a.start <= update < b.start, "Recorder update outside aligned frame")
+        if not a.start <= update < b.start:
+            raise ValueError(f"Recorder update outside aligned frame {a.retrieved - first} "
+                             f"(offset {update - a.start}, duration {b.start - a.start} at {hz} Hz)")
     return data, first, hz, clock
 
 
@@ -73,7 +83,7 @@ def measurements(native, timings, phases):
         index = frame - data[0].retrieved + delay
         require(0 <= index < len(data) - 1, "Missing delayed tick timing")
         timing = data[index]
-        end_stamp = end * hz / clock
+        end_stamp = end * hz // clock
         require(timing.start <= end_stamp < data[index + 1].start, "Frame end outside aligned frame")
         # Present can belong to an earlier frame. Associate the gap by
         # timestamp, without assuming how deeply rendering was queued.

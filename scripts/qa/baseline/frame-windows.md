@@ -192,6 +192,14 @@ CPU frame timestamps against recorded durations, then verifies that each
 recorder update falls inside the corresponding frame. An unavailable GPU
 duration, missing reading or incompatible clock makes this comparison invalid.
 
+The Mac player sometimes reports 999,999,999 Hz for timestamps in
+nanoseconds. A one Hz error moves an Update by 0.21 ms after 210,000
+seconds of uptime. The analysis uses 1 GHz for this reading only when
+**every** consecutive frame start difference in nanoseconds agrees
+exactly with the corresponding CPU duration. This check uses no recorder
+timestamps. The same rate then applies to Update and end-of-frame
+callbacks, which must still fall inside their recorded CPU frames.
+
 In `presentation`, group native ticks by speed and whether a fire step was
 due. Omit the first two startup ticks, speed changes and incomplete final tick.
 Wait, render thread and GPU medians describe the **tick frame**. These
