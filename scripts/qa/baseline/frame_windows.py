@@ -180,11 +180,11 @@ class WindowPair:
     current: Window
 
 
-def complete_pairs(previous, current, deltas):
+def complete_pairs(previous, current, deltas, fire=FireClock()):
     """Join the extra callback time to complete frame windows at the same tick."""
     require(len(previous) == len(current) == 287 and len(deltas) == 288, "Incomplete speed sweep")
     for tick, (a, b, change) in enumerate(zip(previous, current, deltas), 1):
-        due = tick * 3 // 5 != (tick - 1) * 3 // 5
+        due = fire.steps(tick) != fire.steps(tick - 1)
         require(a.tick == b.tick == tick and a.due == b.due == change["due"] == due, "Misaligned phase and frame ticks")
         if tick % 96 == 0:
             continue
@@ -232,8 +232,8 @@ def fire_periods(pairs):
     return speed_report(pairs, stats)
 
 
-def build_comparison(previous, current, deltas):
-    pairs = list(complete_pairs(previous, current, deltas))
+def build_comparison(previous, current, deltas, fire=FireClock()):
+    pairs = list(complete_pairs(previous, current, deltas, fire))
 
     def stats(rows):
         return dict(count=len(rows),

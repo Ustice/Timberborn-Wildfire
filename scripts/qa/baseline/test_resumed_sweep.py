@@ -2,6 +2,7 @@ import base64
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import struct
 from tempfile import TemporaryDirectory
 import unittest
@@ -66,6 +67,46 @@ class ResumedSweepTests(unittest.TestCase):
             self.assertEqual(group["mediansMs"]["regularToScheduling"], 19 if group["due"] else 1)
         with self.assertRaisesRegex(ValueError, "restored GPU tick"):
             audit_trial(self.folder, "wildfire", 288, local_source=self.seal, sweep=True)
+
+    def previous(self):
+        return shutil.copytree(self.folder, self.folder.parent / "previous" / self.folder.name)
+
+    def test_build_comparison_uses_saved_phase_and_complete_same_speed_periods(self):
+        previous = self.previous()
+        # Only tick 1 is slower in the previous run. This is a scheduled
+        # tick on this save and a between-step tick on a new map.
+        stamps = previous / "phases.tsv"
+        stamps.write_text(stamps.read_text().replace("1 0 1 19 25", "1 0 1 24 25"))
+        frames = self.folder / "unity.tsv"
+        frames.write_text(frames.read_text().replace("40000", "16000"))
+        delta = report(self.folder, previous)["changeFromPrevious"]
+        self.assertEqual(delta["scheduled"]["all"]["faster"], 1)
+        self.assertEqual(delta["between"]["all"]["faster"], 0)
+        self.assertEqual(delta["firePeriods"]["all"]["previousOnlyOver25"], 168)
+        self.assertEqual([r["count"] for r in delta["firePeriods"]["bySpeed"]], [56, 56, 56])
+
+    def test_previous_copy_must_match_the_shared_source_even_if_its_label_matches(self):
+        previous = self.previous()
+        save = previous / "copy" / "trial.timber"
+        save.write_bytes(save.read_bytes() + b"extra")
+        with self.assertRaisesRegex(ValueError, "Input changed"):
+            report(self.folder, previous)
+
+    def test_build_comparison_rejects_unmatched_conditions(self):
+        previous = self.previous()
+        for name, old, new, error in [
+                ("local-source", self.seal, "b" * 64, "Different local sources"),
+                ("population.tsv", "145\t10", "145\t11", "population at tick 145"),
+                ("game.log", "origin=300", "origin=301", "work schedule"),
+                ("game.log", "start screen", "start other", "build or display"),
+                ("native.tsv", "4\t160\t4\t4\t1", "4\t160\t4\t4\t0", "work schedule")]:
+            path = previous / name
+            original = path.read_text()
+            with self.subTest(name=name, change=new):
+                path.write_text(original.replace(old, new))
+                with self.assertRaisesRegex(ValueError, error):
+                    report(self.folder, previous)
+            path.write_text(original)
 
     def test_changed_source_and_incomplete_observations_fail(self):
         for filename, error in (("local-source", "Input changed"), ("population.tsv", "Incomplete population"),

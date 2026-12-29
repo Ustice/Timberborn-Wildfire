@@ -120,7 +120,11 @@ python3 -B scripts/qa/baseline/resumed_sweep.py WILDFIRE_TRIAL
 The report reads the saved step and partial second from the copy, checks
 the opening and closing GPU ticks and uses that clock for both callback
 and Unity frame groups. It also accepts a `presentation` recording.
-This measures when the colony skips frames. To estimate Wildfire’s share
+Add `--previous EARLIER_WILDFIRE_TRIAL` to compare two builds.
+Both runs must match on the save, game, display,
+work schedule and population. `changeFromPrevious` pairs the same ticks
+and counts complete fire periods at each speed. Negative timing changes
+mean the later build took less time. To estimate Wildfire’s share
 of the cost, use the paired test on a save both configurations can load intact.
 
 ### Where does the extra time fall in the native tick?
