@@ -41,7 +41,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
     private NativeWorldRead ReadIndependentWorld(FireGrid grid, IReadOnlyList<Guid> historicalIds)
     {
-        var read = ReadWorldDuringScope(grid, historicalIds, liveStep: false);
+        var read = ReadWorldDuringScope(grid, historicalIds);
         FinishRead(read, lifecycle: null, pure: false);
         return read;
     }

@@ -14,12 +14,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         private BodyCheck[] _bodies;
         internal PlantReadings Plants { get; }
 
-        internal CheckedBodies(TimberbornInitialWorldProjectionProvider provider, NativeProjection previous)
+        internal CheckedBodies(TimberbornInitialWorldProjectionProvider provider, NativeProjection previous, PlantReadings plants)
         {
             _provider = provider;
             _previous = previous;
             _bodies = previous.Bodies;
-            Plants = previous.BeginPlantRead();
+            Plants = plants;
         }
 
         // Even refreshed bodies use the original world's checked declarations.

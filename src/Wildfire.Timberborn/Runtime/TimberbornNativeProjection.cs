@@ -34,9 +34,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         return previous?.World.Grid == grid ? previous : null;
     }
 
-    private NativeWorldRead ReadWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds, bool liveStep,
-        TimberbornFloodContact? preview = null)
+    private NativeWorldRead ReadWorldDuringScope(FireGrid grid, IReadOnlyList<Guid> historicalIds,
+        PlantReadings? livePlants = null, TimberbornFloodContact? preview = null)
     {
+        bool liveStep = livePlants is not null;
 #if WILDFIRE_STEP_MESSAGES
         var trace = new NativeCaptureTrace(this, liveStep);
 #else
@@ -44,7 +45,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 #endif
         var previous = TakeProjection(grid);
         var scope = liveStep ? DispatchCapture : null;
-        var prefix = scope is not null && previous is not null ? new CheckedBodies(this, previous) : null;
+        var prefix = scope is not null && previous is not null && livePlants is not null
+            ? new CheckedBodies(this, previous, livePlants) : null;
 #if WILDFIRE_STREAM_PLANTS
         _stream.Begin();
 #endif
@@ -175,14 +177,6 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal NativeCheckBuffer<BodyCheck> CheckBuffer { get; } = new();
         internal NativeRegistryRevision CheckedRegistry { get; set; }
         private (bool[] Managed, BindingMatch[] Live)? _bindingRows;
-        private PlantReadings? _plants;
-
-        internal PlantReadings BeginPlantRead()
-        {
-            if (_plants is null) return _plants = new(Bodies.Length);
-            _plants.Clear();
-            return _plants;
-        }
 
         // The guarded capture takes this projection out of circulation until
         // both readers have joined and the plan is validated. A facts-only

@@ -36,7 +36,7 @@ public sealed class GrowingTreeFuelTests
         var replacement = Pine(.2f);
         var original = Observe(tree, .1f).States[0];
         var current = Observe(replacement, .2f).States[0];
-        var readings = new Wildfire.Timberborn.Runtime.PlantReadings(3);
+        using var readings = new Wildfire.Timberborn.Runtime.PlantReadings(3);
         readings.Set(2, tree, original);
         Assert.Same(original, readings.Find(2, tree));
         Assert.Throws<InvalidOperationException>(() => readings.Find(2, replacement));
@@ -48,9 +48,13 @@ public sealed class GrowingTreeFuelTests
 
         readings.Set(0, tree, original);
         readings.Set(2, replacement, current);
-        readings.Clear();
-        Assert.Null(readings.Find(0, tree));
-        Assert.Null(readings.Find(2, replacement));
+        using var concurrent = new Wildfire.Timberborn.Runtime.PlantReadings(3);
+        Assert.Null(concurrent.Find(2, replacement));
+        Assert.Same(current, readings.Find(2, replacement));
+        readings.Dispose();
+        using var next = new Wildfire.Timberborn.Runtime.PlantReadings(3);
+        Assert.Null(next.Find(0, tree));
+        Assert.Null(next.Find(2, replacement));
     }
 
     [Fact]

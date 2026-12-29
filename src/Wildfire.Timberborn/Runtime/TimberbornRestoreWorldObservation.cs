@@ -28,7 +28,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 #if WILDFIRE_OBSERVE_CHANGES
         _changes.Sample(_entities);
 #endif
-        var read = ReadWorldDuringScope(grid, historicalIds, liveStep: true, preview);
+        // The observation owns its completed rows. Neither final validator
+        // needs the scratch slots, even when a rebuild changed membership.
+        using var plants = new PlantReadings(_lastProjection?.Bodies.Length ?? 0);
+        var read = ReadWorldDuringScope(grid, historicalIds, plants, preview);
         var observation = ObserveLifecycle(read, historicalIds);
 #if WILDFIRE_OBSERVE_CHANGES
         _changes.Compare(read.Projection.Bodies, observation.Current.States);
