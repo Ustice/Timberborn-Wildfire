@@ -136,6 +136,18 @@ public sealed class TimberbornGpuFieldRendererTests
     }
 
     [Fact]
+    public void AshOverlayRequiresOnlyTheTwoBoundFieldBuffers()
+    {
+        // Metal validates every declared input even when no vertex selects its branch.
+        var buffers = ReadUnitySource("AshOverlay.shader").Split('\n')
+            .Select(line => line.Trim())
+            .Where(line => line.StartsWith("StructuredBuffer<", StringComparison.Ordinal))
+            .OrderBy(line => line, StringComparer.Ordinal);
+
+        Assert.Equal(new[] { "StructuredBuffer<uint> _AtmosphericFields;", "StructuredBuffer<uint> _CompanionFields;" }, buffers);
+    }
+
+    [Fact]
     public void AshOverlayPresentationBindsAtmosphericAshWithoutProjection()
     {
         string rendererSource = ReadTimberbornGpuFieldRendererSource();

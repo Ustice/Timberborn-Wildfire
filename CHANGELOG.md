@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Fixed a Mac rendering issue that could make Metal skip drawing ash, scorch marks and fertilized soil.
+
 - Reduced the time Wildfire spends checking what can burn when plants are added or harvested in large settlements. It also checks existing stumps alongside standing trees on Mac Experimental. The periodic stutter is still under investigation.
 
 - When two Wardens aim at the same flame and one puts it out, the other can move to a new spraying spot without returning for water.
