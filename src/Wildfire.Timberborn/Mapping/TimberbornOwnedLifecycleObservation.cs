@@ -49,20 +49,25 @@ internal sealed class MaterialLayoutUpdates
             !ReferenceEquals(prior.Baseline, next.Baseline) ||
             !ReferenceEquals(prior.CaptureBindings(), next.CaptureBindings())) return false;
         foreach (var body in MaterialChanges)
+            if (!KeepsBuildingOwner(body, prior, next, field)) return false;
+        return true;
+    }
+
+    internal static bool KeepsBuildingOwner(TimberbornInitialMaterialBody body,
+        TimberbornNativeMaterialRegistry prior, TimberbornNativeMaterialRegistry next, FireSimSnapshot field)
+    {
+        if (body.Shape is not (TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile))
+            return false;
+        foreach (var slot in body.Footprint)
         {
-            if (body.Shape is not (TimberbornInitialBodyShape.Structure or TimberbornInitialBodyShape.Stockpile))
+            int cell = slot.CellIndex;
+            if (!prior.DesiredCells.TryGetValue(cell, out var before) ||
+                !next.DesiredCells.TryGetValue(cell, out var after) ||
+                before.Contributors.Count != 1 || after.Contributors.Count != 1 ||
+                after.Owner is not { } owner || owner.EntityId != body.EntityId ||
+                before.Owner != owner || !next.IsBound(owner) ||
+                !owner.MatchesSlot(field, cell))
                 return false;
-            foreach (var slot in body.Footprint)
-            {
-                int cell = slot.CellIndex;
-                if (!prior.DesiredCells.TryGetValue(cell, out var before) ||
-                    !next.DesiredCells.TryGetValue(cell, out var after) ||
-                    before.Contributors.Count != 1 || after.Contributors.Count != 1 ||
-                    after.Owner is not { } owner || owner.EntityId != body.EntityId ||
-                    before.Owner != owner || !next.IsBound(owner) ||
-                    !owner.MatchesSlot(field, cell))
-                    return false;
-            }
         }
         return true;
     }

@@ -155,7 +155,13 @@ public sealed partial class OwnedWorldAdvancementTests
         // compute shortcuts explicitly against the same pair of observations.
         var staged = prior.WithUpdates(changes, f.Current.CurrentWorld.Environment);
         Assert.False(changes.KeepsBuildingSlots(prior, staged, before));
-        Assert.Null(TimberbornTreeGrowth.Plan(prior, staged, changes, f.Current, before, f.Session.Simulator));
+        var growth = TimberbornTreeGrowth.Plan(prior, staged, changes, f.Current, before, f.Session.Simulator);
+        Assert.NotNull(growth);
+        Assert.Equal(6, Assert.Single(growth.Requests).CellIndex);
+        var wrongStock = before.TargetIds.ToArray();
+        wrongStock[5] = before.TargetIds[3];
+        Assert.Null(TimberbornTreeGrowth.Plan(prior, staged, changes, f.Current,
+            before with { TargetIds = wrongStock }, f.Session.Simulator));
 
         var waiting = saveBeforeStep ? f.SaveNative() : null;
         f.LifecycleStep();

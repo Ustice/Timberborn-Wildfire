@@ -72,9 +72,9 @@ Use `WildfireAuditFieldDeltas=true bun scripts/qa/baseline/play.ts wildfire loca
 
 - `handoffs` counts cold transfers checked against a complete scan.
 - `stock` counts building updates that kept their occupied slots without requesting transfers.
-- `growth` counts single tree updates that requested new slots.
+- `growth` counts steps where one or more trees each requested at least one new slot.
 
-For both local plans the runtime checks bindings, fuel, contributors and handoff requests against a full rebuild. A simultaneous stock and plant change needs full planning and earns neither count. Zero means the run did not cover that path. The extra GPU reads affect every step, even when all three counts are zero. The frame comparison rejects these recordings, including older trials identified by their verification messages.
+For both local plans the runtime checks bindings, fuel, contributors and handoff requests against a full rebuild. Growth alongside restocking counts once under `growth` when every building keeps its slots. A fallback to full planning earns neither count. Zero means the run did not cover that path. The extra GPU reads affect every step, even when all three counts are zero. The frame comparison rejects these recordings, including older trials identified by their verification messages.
 
 To audit the same settlement against fresh projections, run `bun scripts/qa/baseline/play.ts wildfire local-verify`. This checks 30 native ticks at speed 1 and requires independently verified layout reuse. Append a tick count to stop at a specific point in the local trace (1–240). For example, use `wildfire local-verify 240` to audit the whole trace through later harvests. It includes extra native reads and GPU synchronization. Never use its frames for a performance comparison.
 

@@ -18,7 +18,7 @@ function localPlan({ tick, count, flag }: ReturnType<typeof diagnosticFields>) {
   const plants = count("refreshed_plants");
   const requests = count("owner_requests");
   if (stock && buildings > 0 && !plants && !requests) return "stock";
-  if (growth && !buildings && plants === 1 && requests > 0) return "growth";
+  if (growth && plants > 0 && requests >= plants) return "growth";
   throw new Error("Local plan conflicts with material changes at " + tick);
 }
 

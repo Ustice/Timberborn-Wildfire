@@ -13,7 +13,7 @@ function trace(opening = 0) {
     }
     const stock = i === 1;
     const growth = i === 2;
-    // Step 3 needs full reconciliation even though both changes qualify individually.
+    // Step 3 shows a mixed change that fell back to full reconciliation.
     log.push(`wildfire_owned_runtime_profile tick=${tick} layout_reused=True refreshed_baseline=False` +
       ` refreshed_buildings=${Number(stock || i === 3)} refreshed_plants=${Number(growth || i === 3)} refreshed_piles=0` +
       ` stationary_reconciled=False scanned_reconciled=False owner_requests=${Number(growth || i === 3)}` +
@@ -27,6 +27,14 @@ function trace(opening = 0) {
 test("the opening field and both local plans are counted separately after a reload", () => {
   expect(verifyFieldAudit(trace(900))).toEqual({ fields: 145, handoffs: 1, stock: 1, growth: 1 });
   expect(verifyFieldAudit(trace().replaceAll("audited_handoffs=1", "audited_handoffs=0")).handoffs).toBe(0);
+});
+
+test("each growing tree requests at least one layer even alongside a restock", () => {
+  const mixed = trace().replace("refreshed_buildings=0", "refreshed_buildings=1");
+  expect(verifyFieldAudit(mixed).growth).toBe(1);
+  const forest = mixed.replace("refreshed_plants=1", "refreshed_plants=2");
+  expect(() => verifyFieldAudit(forest)).toThrow();
+  expect(verifyFieldAudit(forest.replace("owner_requests=1", "owner_requests=3")).growth).toBe(1);
 });
 
 test("matching publications and GPU checks can both miss the same step", () => {
@@ -49,7 +57,8 @@ test("a local plan must match both the observed changes and an independent rebui
     log.replace("building_slots_kept=True", "building_slots_kept=True building_slots_kept=False"),
     log.replace("tree_growth_planned=False", "tree_growth_planned=True"),
     log.replace("refreshed_plants=0", "refreshed_plants=1"),
-    log.replace("refreshed_buildings=0", "refreshed_buildings=1"),
+    log.replace("refreshed_plants=1", "refreshed_plants=0"),
+    log.replace("refreshed_plants=1", "refreshed_plants=2"),
     log.replace("refreshed_baseline=False", "refreshed_baseline=True"),
     log.replace("refreshed_piles=0", "refreshed_piles=1"),
     log.replace("owner_requests=1", "owner_requests=0"),

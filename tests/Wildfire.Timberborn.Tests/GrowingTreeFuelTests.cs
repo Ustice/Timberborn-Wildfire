@@ -172,16 +172,73 @@ public sealed class GrowingTreeFuelTests
         Assert.Null(TimberbornTreeGrowth.Plan(prior, next, updates, Observe(Pine(.1f), .1f), field, simulator));
         var local = TimberbornTreeGrowth.Plan(prior, next, updates, Observe(tree, growth), field, simulator)!;
         var complete = Planner.Plan(next, Owners, simulator, [Tree])!;
-        static object Describe(FireSimMaterialHandoffRequest request) => new
-        {
-            request.CellIndex, request.Mode, request.Expected, request.Incoming,
-            request.PackedMaterial, request.CompanionMaterial
-        };
         Assert.Equal(complete.Token, local.Token);
         Assert.Equal(complete.Requests.Select(Describe), local.Requests.Select(Describe));
         simulator.TryHandoffMaterial(local, receipt => Assert.True(receipt.Accepted));
         Assert.Equal(2, PackedCell.Fuel(simulator.CaptureSnapshot().Cells[0]));
         Assert.Null(Planner.Plan(next, Owners, simulator, [Tree]));
+    }
+
+    private static object Describe(FireSimMaterialHandoffRequest request) => new
+    {
+        request.CellIndex, request.Mode, request.Expected, request.Incoming,
+        request.PackedMaterial, request.CompanionMaterial
+    };
+
+    [Fact]
+    public void ConcurrentGrowthKeepsSpentTrunksAndRequiresEveryTreeToQualify()
+    {
+        var grid = new FireGrid(2, 1, 3);
+        var west = new Guid("00000000-0000-0000-0000-000000000012");
+        var owners = new Dictionary<Guid, OwnedBodyRetention>(Owners) { [west] = OwnedBodyRetention.RetainedBody };
+        var environment = TimberbornInitialEnvironmentCapture.ForOwnedDomain(new(grid, new(2, 1, 1)), [], [], []);
+        TimberbornInitialMaterialBody TreeAt(int x, float growth) =>
+            new(x == 0 ? west : Tree, "Pine", TimberbornInitialBodyShape.Tree,
+                [new(new(0, 0, 0), x), new(new(0, 0, 1), x + 2), new(new(0, 0, 2), x + 4)],
+                Pine(growth).Yields, [], null, isHarvestedTree: false, treeGrowth: growth);
+        TimberbornOwnedRestoreObservation Pair(float growth, bool dead = false)
+        {
+            var world = new TimberbornInitialWorldCapture(grid, [TreeAt(0, growth), TreeAt(1, growth)],
+                [], [], environment, new([new(Tree, []), new(west, [])]));
+            return new(world, (body, roles) => new(roles, null, dead && body.EntityId == west,
+                true, growth, false, false, false));
+        }
+
+        var start = Pair(.1f);
+        var prior = new TimberbornNativeMaterialRegistry(grid, []);
+        prior.Reconcile(start.RetainedBodies.Select(body => body.Material), []);
+        using var simulator = new RetiredDetachmentSimulatorFixture(new(1, grid, 0, FireSimParameters.Default,
+            17, new ushort[6], new uint[6], new uint[6], new uint[6], new uint[6], new(0, [], []), []));
+        var first = Planner.Plan(prior, owners, simulator, [Tree, west])!;
+        simulator.TryHandoffMaterial(first, receipt => Assert.True(receipt.Accepted));
+        simulator.RegisterChange(new(0, SetFuel: 1));
+        simulator.RegisterChange(new(1, SetFuel: 3));
+        simulator.Tick();
+        var field = simulator.CaptureSnapshot();
+
+        FireSimMaterialHandoffBatch? Plan(TimberbornOwnedRestoreObservation current)
+        {
+            var updates = new MaterialLayoutUpdates();
+            Assert.Equal(MaterialLayoutChange.None, start.CompareLayout(current, updates));
+            Assert.Equal(2, updates.Plants);
+            var next = prior.WithUpdates(updates, environment);
+            return TimberbornTreeGrowth.Plan(prior, next, updates, current, field, simulator);
+        }
+
+        // The eastern tree comes first in owner order. A dead western tree
+        // invalidates the entire batch, including those earlier additions.
+        Assert.Null(Plan(Pair(.9f, dead: true)));
+        var grown = Pair(.9f);
+        var local = Plan(grown);
+        Assert.NotNull(local);
+        var rebuilt = prior.Rebuild(prior.Baseline, grown.RetainedBodies.Select(body => body.Material).ToArray());
+        var complete = Planner.Plan(rebuilt, owners, simulator, [Tree, west])!;
+        Assert.Equal(complete.Token, local.Token);
+        Assert.Equal([2, 3, 4, 5], local.Requests.Select(r => r.CellIndex));
+        Assert.Equal(complete.Requests.Select(Describe), local.Requests.Select(Describe));
+        simulator.TryHandoffMaterial(local, receipt => Assert.True(receipt.Accepted));
+        Assert.Equal([1, 3, 8, 8, 8, 8], simulator.CaptureSnapshot().Cells.Select(cell => (int)PackedCell.Fuel(cell)));
+        Assert.Null(Planner.Plan(rebuilt, owners, simulator, [Tree, west]));
     }
 
     [Fact]
