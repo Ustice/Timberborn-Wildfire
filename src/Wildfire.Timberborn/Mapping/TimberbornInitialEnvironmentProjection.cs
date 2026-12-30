@@ -14,6 +14,7 @@ public sealed class TimberbornInitialEnvironmentProjection
 {
     private const uint SoilMask = 7u << 25;
 
+    private readonly PublishedRows<TimberbornInitialEnvironmentFields> _fields;
     private readonly Lazy<IReadOnlyList<TimberbornInitialLiquidContact>> _contacts;
 
     private TimberbornInitialEnvironmentProjection(TimberbornInitialEnvironmentCapture capture,
@@ -21,7 +22,7 @@ public sealed class TimberbornInitialEnvironmentProjection
     {
         SourceCapture = capture;
         MaterialBaseline = baseline;
-        InitialFields = new PublishedRows<TimberbornInitialEnvironmentFields>(fields);
+        _fields = new(fields);
         // Formation consumes wetness in column order. Only callers asking for
         // individual contacts need a second view in grid order.
         _contacts = new(() => new PublishedRows<TimberbornInitialLiquidContact>(
@@ -30,7 +31,7 @@ public sealed class TimberbornInitialEnvironmentProjection
 
     public TimberbornInitialEnvironmentCapture SourceCapture { get; }
     public TimberbornMaterialBaseline MaterialBaseline { get; }
-    public IReadOnlyList<TimberbornInitialEnvironmentFields> InitialFields { get; }
+    public IReadOnlyList<TimberbornInitialEnvironmentFields> InitialFields => _fields;
     public IReadOnlyList<TimberbornInitialLiquidContact> LiquidContacts => _contacts.Value;
 
     public static TimberbornInitialEnvironmentProjection Project(TimberbornInitialEnvironmentCapture capture)
@@ -64,11 +65,19 @@ public sealed class TimberbornInitialEnvironmentProjection
             throw new ArgumentException("Initial environment and both material arrays must describe the exact same grid.");
         var cells = materialCells.ToArray();
         var companions = companionFields.ToArray();
-        for (int cell = 0; cell < cells.Length; cell++)
-        {
-            cells[cell] = PackedCell.SetWater(cells[cell], InitialFields[cell].Wetness);
-            companions[cell] = (companions[cell] & ~SoilMask) | ((uint)InitialFields[cell].SoilContamination << 25);
-        }
+        ApplyInitialFields(cells, companions);
         return (cells, companions);
+    }
+
+    // Only newly allocated planes belong to formation. The public overlay
+    // above keeps the caller's buffers independent.
+    internal void ApplyInitialFields(Span<ushort> cells, Span<uint> companions)
+    {
+        var fields = _fields.Rows;
+        for (int cell = 0; cell < fields.Length; cell++)
+        {
+            cells[cell] = PackedCell.SetWater(cells[cell], fields[cell].Wetness);
+            companions[cell] = (companions[cell] & ~SoilMask) | ((uint)fields[cell].SoilContamination << 25);
+        }
     }
 }
