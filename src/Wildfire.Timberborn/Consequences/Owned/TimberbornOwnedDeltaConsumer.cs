@@ -79,18 +79,41 @@ public sealed partial class TimberbornOwnedDeltaConsumer
         // Native presence and inventory callbacks can replace a registration
         // even when its key survives. No damage may use a mixed ledger.
         var revision = _damage.CurrentDamageRevision;
-        var bodyLive = batch.Decisions.Select(item => item.EntityId).Distinct().ToDictionary(id => id, _bodies.IsLive);
-        var live = batch.Decisions.Where(item => bodyLive[item.EntityId]).ToArray();
-        // Revalidate every required state before ANY body mutation, including zero-damage rows.
-        if (live.Any(item => _origins.IsRetired(item.EntityId) || !_damage.TryGetState(item.TargetKey, out var state) || !MatchesFamily(item.Family, state)))
-            throw new InvalidOperationException("A live owned body lost its supported canonical registration after preflight.");
-        if (live.Any(item => item.Family == NativeBurnTargetFamily.Passive &&
+        var live = SelectLiveOwners(batch.Decisions, out int missing, out int structures);
+        // Passive restrictions apply to each transition, including later slots of a checked owner.
+        if (Array.Exists(live, static item => item.Family == NativeBurnTargetFamily.Passive &&
             (item.Decision.OldFuel != 0 || item.Decision.NewFuel != 0 || item.Decision.WasBurning || item.Decision.IsBurning)))
             throw new InvalidOperationException("Passive native material cannot deliver combustion or fuel transitions.");
-        _storage.Preflight(live.Where(HasInventoryEffects));
+        var inventory = live.Where(HasInventoryEffects).ToArray();
+        _storage.Preflight(inventory);
         if (!ReferenceEquals(revision, _damage.CurrentDamageRevision))
             throw new InvalidOperationException("Damage changed during owned consequence preflight.");
-        return new(batch.UnownedCount, batch.ReplaySuppressedCount, bodyLive.Count(pair => !pair.Value), live);
+        return new(batch.UnownedCount, batch.ReplaySuppressedCount, missing, structures, live, inventory);
+    }
+
+    // Origin resolution gives every slot of one entity the same family and key.
+    // Validate that owner once, even for zero loss. Most batches keep their array.
+    private TimberbornOwnedBurnDecision[] SelectLiveOwners(TimberbornOwnedBurnDecision[] decisions,
+        out int missing, out int structures)
+    {
+        var seen = new HashSet<Guid>();
+        HashSet<Guid>? absent = null;
+        structures = 0;
+        foreach (ref readonly var item in decisions.AsSpan())
+        {
+            if (!seen.Add(item.EntityId)) continue;
+            if (!_bodies.IsLive(item.EntityId))
+            {
+                (absent ??= new()).Add(item.EntityId);
+                continue;
+            }
+            if (_origins.IsRetired(item.EntityId) || !_damage.TryGetState(item.TargetKey, out var state) ||
+                !MatchesFamily(item.Family, state))
+                throw new InvalidOperationException("A live owned body lost its supported canonical registration after preflight.");
+            if (item.Family is NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Stockpile) structures++;
+        }
+        missing = absent?.Count ?? 0;
+        return absent is null ? decisions : decisions.Where(item => !absent.Contains(item.EntityId)).ToArray();
     }
 
     private TimberbornOwnedConsequenceBatchResult ApplyDelivery(uint tick, PreparedDelivery batch)
@@ -109,15 +132,14 @@ public sealed partial class TimberbornOwnedDeltaConsumer
             ? Array.FindAll(live, static item => !item.IsHarvestedStock)
             : live;
         var damage = _damage.ApplyOwnedDamage(tick, bodies, batch.ReplaySuppressedCount);
-        var trees = _trees.ApplyOwnedConsequences(tick, bodies.Where(item => item.Family == NativeBurnTargetFamily.Tree).ToArray());
-        var crops = _crops.ApplyOwnedConsequences(tick, live.Where(item => item.Family == NativeBurnTargetFamily.Crop).ToArray());
-        var storage = _storage.ApplyOwnedConsequences(tick, live.Where(HasInventoryEffects).ToArray());
+        var trees = _trees.ApplyOwnedConsequences(tick, bodies.Where(item => item.Family == NativeBurnTargetFamily.Tree));
+        var crops = _crops.ApplyOwnedConsequences(tick, bodies.Where(item => item.Family == NativeBurnTargetFamily.Crop));
+        var storage = _storage.ApplyOwnedConsequences(tick, batch.Inventory);
         if (trees.YieldLost == 0 && crops.YieldLost == 0 &&
             treeReceipts == _trees.PresentationReceipts && cropReceipts == _crops.PresentationReceipts)
             _planningHistory = previous;
         return new(batch.UnownedCount, batch.NotLiveOwners, damage, trees, crops, storage,
-            live.Where(item => item.Family is NativeBurnTargetFamily.Structure or NativeBurnTargetFamily.Stockpile).Select(item => item.EntityId).Distinct().Count(),
-            Capabilities) { BuildingIgnitions = BuildingIgnitions(live) };
+            batch.Structures, Capabilities) { BuildingIgnitions = BuildingIgnitions(live) };
     }
 
     // Use the exact, preflighted owner of the transition. A fire may have
@@ -148,7 +170,7 @@ public sealed partial class TimberbornOwnedDeltaConsumer
     }
 
     private sealed record PreparedDelivery(int UnownedCount, int ReplaySuppressedCount, int NotLiveOwners,
-        TimberbornOwnedBurnDecision[] Live);
+        int Structures, TimberbornOwnedBurnDecision[] Live, TimberbornOwnedBurnDecision[] Inventory);
 
     private static bool MatchesFamily(NativeBurnTargetFamily family, TimberbornBurnDamageTargetState state) => family switch
     {

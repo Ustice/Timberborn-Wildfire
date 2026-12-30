@@ -36,21 +36,26 @@ public sealed partial class TimberbornCropBurnConsequenceSink : ITimberbornCropB
             .Where(static hit => hit.HasValue)
             .Select(static hit => hit!.Value)
             .ToArray();
-        return ApplyCropHits(tick, cropHits, cropHits.Length - cropHits.Select(hit => hit.State.TargetKey).Distinct().Count(),
-            _burnDamageService.LastApplySummary.UnresolvedCellCount);
+        return ApplyCropHits(tick, cropHits, _burnDamageService.LastApplySummary.UnresolvedCellCount);
     }
 
-    internal TimberbornCropBurnConsequenceSummary ApplyOwnedConsequences(uint tick, IReadOnlyList<TimberbornOwnedBurnDecision> decisions)
+    internal TimberbornCropBurnConsequenceSummary ApplyOwnedConsequences(
+        uint tick, IEnumerable<TimberbornOwnedBurnDecision> decisions)
     {
-        if (decisions.Any(item => item.Family != NativeBurnTargetFamily.Crop))
-            throw new ArgumentException("Owned crop sink accepts only canonical crop origins.");
-        var hits = decisions.Select(item => CreateCropCandidateHit(item.Decision, item.TargetKey))
-            .Where(item => item.HasValue).Select(item => item!.Value).ToArray();
-        return ApplyCropHits(tick, hits, hits.Length - hits.Select(hit => hit.State.TargetKey).Distinct().Count(), 0);
+        List<CropCandidateHit>? hits = null;
+        foreach (var item in decisions)
+        {
+            if (item.Family != NativeBurnTargetFamily.Crop)
+                throw new ArgumentException("Owned crop sink accepts only canonical crop origins.");
+            if (CreateCropCandidateHit(item.Decision, item.TargetKey) is { } hit)
+                (hits ??= new()).Add(hit);
+        }
+        return hits is null ? TimberbornCropBurnConsequenceSummary.Empty with { Tick = tick }
+            : ApplyCropHits(tick, hits, 0);
     }
 
-    private TimberbornCropBurnConsequenceSummary ApplyCropHits(uint tick, CropCandidateHit[] cropHits,
-        int coalescedCells, int unmappedTargets)
+    private TimberbornCropBurnConsequenceSummary ApplyCropHits(uint tick, IReadOnlyList<CropCandidateHit> cropHits,
+        int unmappedTargets)
     {
         TimberbornBurnDamageTargetState[] consideredCropTargets = cropHits
             .Select(static hit => hit.State)
@@ -71,7 +76,7 @@ public sealed partial class TimberbornCropBurnConsequenceSink : ITimberbornCropB
             YieldLost: outcomes.Sum(static outcome => outcome.YieldLost),
             KilledCropCount: outcomes.Count(static outcome => outcome.Killed),
             VisualStateUpdateCount: outcomes.Count(static outcome => outcome.VisualUpdated),
-            CoalescedCellCount: coalescedCells,
+            CoalescedCellCount: cropHits.Count - consideredCropTargets.Length,
             UnmappedTargetCount: unmappedTargets,
             UnknownHarvestResourceCount: consideredCropTargets.Count(static state => state.MissingResourceIds.Count > 0),
             NonBurnableCropTargetCount: consideredCropTargets.Count(static state =>
@@ -82,14 +87,8 @@ public sealed partial class TimberbornCropBurnConsequenceSink : ITimberbornCropB
             DeletedCropCount: outcomes.Count(outcome => outcome.Deleted),
             DestroyedGoodCount: outcomes.Sum(outcome => outcome.DestroyedGoodCount));
 
-        if (summary.ConsideredCropTargetCount > 0 ||
-            summary.YieldLost > 0 ||
-            summary.KilledCropCount > 0 ||
-            summary.VisualStateUpdateCount > 0 ||
-            summary.FailedConsequenceCount > 0)
-        {
+        if (summary.ConsideredCropTargetCount > 0 && _logSink is not NullTimberbornFireLogSink)
             _logSink.Info(summary.ToLogToken());
-        }
 
         return summary;
     }

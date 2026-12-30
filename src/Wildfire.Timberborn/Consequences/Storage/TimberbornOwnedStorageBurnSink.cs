@@ -21,14 +21,17 @@ internal sealed class TimberbornOwnedStorageBurnSink
     internal bool HasTransientFuelCredit => _credit.HasCredit;
     internal bool IsLive(TimberbornOwnedBurnDecision item) =>
         _owner(item) is not { } owner || ReadOwner(owner).Status != TimberbornOwnedInventoryStatus.NotLive;
-    internal void Preflight(IEnumerable<TimberbornOwnedBurnDecision> decisions)
+    internal void Preflight(ReadOnlySpan<TimberbornOwnedBurnDecision> decisions)
     {
-        foreach (var item in decisions.GroupBy(item => item.EntityId).Select(group => group.First()))
-            if (_owner(item) is { } owner) _ = ReadOwner(owner);
+        if (decisions.IsEmpty) return;
+        var seen = new HashSet<Guid>();
+        foreach (ref readonly var item in decisions)
+            if (seen.Add(item.EntityId) && _owner(item) is { } owner) _ = ReadOwner(owner);
     }
 
     internal TimberbornOwnedStorageEffectSummary ApplyOwnedConsequences(uint tick, IReadOnlyList<TimberbornOwnedBurnDecision> decisions)
     {
+        if (decisions.Count == 0) return default;
         // Stable spatial order, retaining emission order within a cell. Each completion spends
         // actual current stock and attributes its hazards to this contribution's originating cell.
         TimberbornOwnedStorageEffectSummary total = default;

@@ -222,6 +222,9 @@ public sealed class OwnedInitialSessionTests
         CellDelta Delta(int cell, int oldFuel, int newFuel) => new(cell, PackedCell.Pack(oldFuel, 7, 1, 0, 1, 0),
             PackedCell.Pack(newFuel, 7, 1, 0, 1, 0), snapshot.TargetIds[cell], snapshot.SlotIds[cell]);
         Assert.Throws<InvalidOperationException>(() => session.Consumer.Consume(1, [Delta(3, 2, 0), Delta(2, 1, 0)]));
+        // A legal first transition must not mask a later gain for that same passive owner.
+        Assert.Throws<InvalidOperationException>(() => session.Consumer.Consume(1,
+            [Delta(2, 0, 0), Delta(3, 2, 0), Delta(2, 0, 1)]));
         Assert.All(session.Damage.States.Values, state => Assert.Equal(0, state.DamageTaken));
         Assert.Empty(f.Native.TreeCalls); Assert.Empty(f.Native.CropCalls); Assert.Empty(f.Native.InventoryCalls);
         Assert.False(f.Guard.IsIndeterminate);

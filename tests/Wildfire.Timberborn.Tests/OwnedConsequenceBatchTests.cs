@@ -29,6 +29,38 @@ public sealed class OwnedConsequenceBatchTests
     }
 
     [Fact]
+    public void RepeatedSlotsShareAnOwnerCheckButKeepEveryLiveContribution()
+    {
+        var f = new Fixture();
+        f.Native.Live.Remove(Structure);
+        int reads = 0;
+        f.Native.DuringInventoryRead = () => reads++;
+        var batch = f.Consumer.Consume(17, [
+            f.Delta(Structure, 2), f.Delta(Tree, 1), f.Delta(Crop, 1), f.Delta(Stock, 0),
+            f.Delta(Structure, 3, 7), f.Delta(Crop, 2, 5), f.Delta(Tree, 1, 4), f.Delta(Stock, 0, 6)]);
+        Assert.Equal(1, batch.NotLiveOwners);
+        Assert.Equal(1, batch.StructureRollbackUnavailableOwners);
+        Assert.Equal(1, reads);
+        Assert.Equal(1, batch.Trees.CoalescedCellCount);
+        Assert.Equal(1, batch.Crops.CoalescedCellCount);
+        Assert.Equal(5, batch.Damage.TotalDamageApplied);
+        Assert.Equal(0, f.Damage.States[Key(Structure)].DamageTaken);
+    }
+
+    [Fact]
+    public void AQuietDeliveryStillReportsItsOwnTickAndClearsThePreviousHits()
+    {
+        var f = new Fixture();
+        f.Consumer.Consume(10, [f.Delta(Tree, 2), f.Delta(Crop, 1)]);
+        Assert.NotEmpty(f.Damage.LastAppliedEventsByTargetKey);
+        var batch = f.Consumer.Consume(11, []);
+        Assert.Equal(TimberbornTreeBurnConsequenceSummary.Empty with { Tick = 11 }, batch.Trees);
+        Assert.Equal(TimberbornCropBurnConsequenceSummary.Empty with { Tick = 11 }, batch.Crops);
+        Assert.Empty(f.Damage.LastAppliedEventsByTargetKey);
+        Assert.Equal(2, f.Native.DamagePasses);
+    }
+
+    [Fact]
     public void MixedFamiliesShareOneBodyPassAndKeepSubsetTelemetry()
     {
         var f = new Fixture();

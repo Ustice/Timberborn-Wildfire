@@ -42,20 +42,24 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
             .Where(static hit => hit.HasValue)
             .Select(static hit => hit!.Value)
             .ToArray();
-        return ApplyTreeHits(tick, treeHits, treeHits.Length - treeHits.Select(hit => hit.State.TargetKey).Distinct().Count(),
-            _burnDamageService.LastApplySummary.UnresolvedCellCount, ownedBodyAccounting: false);
+        return ApplyTreeHits(tick, treeHits, _burnDamageService.LastApplySummary.UnresolvedCellCount, ownedBodyAccounting: false);
     }
 
     internal TimberbornTreeBurnConsequenceSummary ApplyOwnedConsequences(
-        uint tick, IReadOnlyList<TimberbornOwnedBurnDecision> decisions)
+        uint tick, IEnumerable<TimberbornOwnedBurnDecision> decisions)
     {
-        var hits = decisions.Select(item => CreateTreeCandidateHit(item.Decision, item.TargetKey))
-            .Where(hit => hit.HasValue).Select(hit => hit!.Value).ToArray();
-        return ApplyTreeHits(tick, hits, hits.Length - hits.Select(hit => hit.State.TargetKey).Distinct().Count(), 0, ownedBodyAccounting: true);
+        List<TreeCandidateHit>? hits = null;
+        foreach (var item in decisions)
+        {
+            if (CreateTreeCandidateHit(item.Decision, item.TargetKey) is { } hit)
+                (hits ??= new()).Add(hit);
+        }
+        return hits is null ? TimberbornTreeBurnConsequenceSummary.Empty with { Tick = tick }
+            : ApplyTreeHits(tick, hits, 0, ownedBodyAccounting: true);
     }
 
-    private TimberbornTreeBurnConsequenceSummary ApplyTreeHits(uint tick, TreeCandidateHit[] treeHits,
-        int coalescedCells, int unmappedTargets, bool ownedBodyAccounting)
+    private TimberbornTreeBurnConsequenceSummary ApplyTreeHits(uint tick, IReadOnlyList<TreeCandidateHit> treeHits,
+        int unmappedTargets, bool ownedBodyAccounting)
     {
         TreeCandidateTarget[] consideredTreeTargets = treeHits
             .GroupBy(static hit => hit.State.TargetKey)
@@ -83,7 +87,7 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
             YieldLost: outcomes.Sum(static outcome => outcome.YieldLost),
             KilledTreeCount: outcomes.Count(static outcome => outcome.Killed),
             VisualStateUpdateCount: outcomes.Count(static outcome => outcome.VisualUpdated),
-            CoalescedCellCount: coalescedCells,
+            CoalescedCellCount: treeHits.Count - consideredTreeTargets.Length,
             UnmappedTargetCount: unmappedTargets,
             UnknownCuttableResourceCount: consideredTreeTargetStates.Count(static state => state.MissingResourceIds.Count > 0),
             NonBurnableTreeTargetCount: consideredTreeTargetStates.Count(static state =>
@@ -92,14 +96,8 @@ public sealed partial class TimberbornTreeBurnConsequenceSink : ITimberbornTreeB
             FailedConsequenceCount: outcomes.Sum(static outcome => outcome.FailedConsequenceCount),
             UnavailableConsequenceCount: outcomes.Sum(static outcome => outcome.UnavailableConsequenceCount));
 
-        if (summary.ConsideredTreeTargetCount > 0 ||
-            summary.YieldLost > 0 ||
-            summary.KilledTreeCount > 0 ||
-            summary.VisualStateUpdateCount > 0 ||
-            summary.FailedConsequenceCount > 0)
-        {
+        if (summary.ConsideredTreeTargetCount > 0 && _logSink is not NullTimberbornFireLogSink)
             _logSink.Info(summary.ToLogToken());
-        }
 
         return summary;
     }
