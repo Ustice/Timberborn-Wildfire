@@ -10,6 +10,20 @@ blender --background --factory-startup --python-exit-code 1 --python scripts/art
 
 This reads the individual GLBs and writes `game-mod/`: eight native Timbermeshes, placeable blueprint definitions, two native comparison references, localization and a standalone mod manifest. `integration.json` records exported triangle counts, materials and footprint dimensions. The exporter merges static parts into one node per asset while retaining material submeshes.
 
+## Playable building coordinates
+
+Timberborn measures from the corner of a building’s footprint. The tower,
+fan housing and both sensor exporters use the blueprint dimensions to
+translate their centered designs before export. They check the feet on the
+resulting mesh. The separate rotor stays centered on its own pivot. Its
+blueprint places the axle half a tile in from each edge.
+
+Regenerate both factions’ instruments together.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python scripts/art/export_sensors.py
+```
+
 ## Playable Misting Tower
 
 The Folktails tower is generated directly into the mod data directory,
@@ -19,9 +33,10 @@ independently of the preview pack. Use the same Timbermesh checkout.
 blender --background --factory-startup --python-exit-code 1 --python scripts/art/export_mist_tower.py
 ```
 
-Verify the nozzles face the entrance in the game. The six streams of
-water start across the pipe, then fan out along the highlighted row.
-The export converts positive Blender Y to negative Unity Z.
+The exporter checks each nozzle opening and rim on the exported mesh.
+It turns the tower through 180° before the axis conversion so the spray
+bar faces the entrance at positive Unity Z. Verify the six streams start
+at the openings and fan out along the highlighted row in the game.
 
 ## Playable Smoke Fan
 

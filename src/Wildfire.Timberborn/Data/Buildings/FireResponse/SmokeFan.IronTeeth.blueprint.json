@@ -102,9 +102,9 @@
           },
           "TransformSpec": {
             "Position": {
-              "X": 0,
+              "X": 0.5,
               "Y": 1.42,
-              "Z": 0
+              "Z": 0.5
             },
             "Rotation": {
               "X": 0,

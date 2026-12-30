@@ -56,10 +56,12 @@ See [the style study](STYLE.md) for inspected references, faction differences, a
 ## Playable buildings
 
 The gameplay exporter starts with the original GLBs. It adds suspension,
-a striker head and a pivoted pull to the Fire Bell, and a sliding gauge
-to the Warden station. Each building uses the existing placement footprint
-and collider. Rerun the exporter with the same official Timbermesh plugin
-as the preview. Keep the static preview mod separate.
+a striker head and a pivoted pull to the Fire Bell. The Warden Station
+gets its roof fittings, hose reel, workbench and sliding reservoir gauge
+from [warden_station.py](../../scripts/art/warden_station.py). Each
+building uses the existing placement footprint and collider. Use the
+same official Timbermesh plugin as the preview. Keep the static preview
+mod separate.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-exit-code 1 --python scripts/art/export_response_buildings.py

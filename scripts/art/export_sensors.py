@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path.home() / 'repos/timbermesh/src/timbermesh_blender_plugin'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from timbermesh_exporter import Exporter, ExportSettings
+from building_footprint import check_footing, place_building, positions
 from native_materials import assign_native_materials
 import model_pb2
 
@@ -133,10 +134,14 @@ def build(faction, name, instrument):
                     v = mesh.vertices[mesh.loops[index].vertex_index].co
                     mesh.uv_layers.active.data[index].uv = (.375 + .008 * math.atan2(v.y, v.x), .875 + .1 * v.z)
     target = ROOT / 'src/Wildfire.Timberborn/Data/Buildings/FireResponse' / f'{name}.{faction}.timbermesh'
+    place_building(objects, target)
+    bpy.context.view_layer.update()
     Exporter.export_collection(scene.collection, str(target), ExportSettings(bpy.context, True, False, False))
     model = model_pb2.Model()
     model.ParseFromString(zlib.decompress(target.read_bytes()))
-    meshes = [mesh for node in model.nodes for mesh in node.meshes]
+    node, = model.nodes
+    check_footing(positions(node), 1)
+    meshes = node.meshes
     assert {mesh.material for mesh in meshes} == set(palette.values())
     assert sum(len(mesh.indices)//3 for mesh in meshes) == sum(len(o.data.loop_triangles) for o in objects)
 

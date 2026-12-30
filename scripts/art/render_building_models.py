@@ -8,6 +8,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bell_mechanism
 import station_gauge
+import warden_station
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / 'docs/research/grove'
@@ -28,7 +29,7 @@ def render(name, source, view, file):
     if name == 'FireBell':
         bell_mechanism.add_mechanism()
     else:
-        station_gauge.add_gauge()
+        warden_station.fit_station()
         bpy.context.scene.objects['Float tab'].location.z += station_gauge.TRAVEL
     # Lift small-screen contrast and reflect the native metal and green roof.
     paints = {'brass': (.39, .36, .29), 'ochre': (.96, .44, .04)} if name == 'FireBell' else {

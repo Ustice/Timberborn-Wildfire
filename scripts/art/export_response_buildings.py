@@ -14,6 +14,7 @@ from native_materials import FOLK, IRON, assign_native_materials
 import model_pb2
 import bell_mechanism as bell
 import station_gauge as gauge
+import warden_station
 
 ART = ROOT / 'art/fire-response'
 OUTPUT = ROOT / 'src/Wildfire.Timberborn/Data/Buildings/FireResponse'
@@ -71,4 +72,4 @@ export('FireBell_Folktails.glb', 'FireBell.Folktails', 2, dict(FOLK, ochre='Base
            ('#AlarmPull', bell.PULL, bell.ROPE_PARTS, '#AlarmYoke'),
        ])
 export('WardenStation_Ironteeth.glb', 'WardenStation.IronTeeth', 3, IRON,
-       gauge.add_gauge, [('#WaterLevel', gauge.FOOT, ['Float tab'], None)])
+       warden_station.fit_station, [('#WaterLevel', gauge.FOOT, ['Float tab'], None)])

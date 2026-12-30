@@ -2,7 +2,6 @@
 import json
 from math import cos, pi, radians, sin
 from pathlib import Path
-import struct
 import sys
 import zlib
 
@@ -14,6 +13,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path.home() / 'repos/timbermesh/src/timbermesh_blender_plugin'))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from timbermesh_exporter import Exporter, ExportSettings
+from building_footprint import check_footing, place_building, positions
 from native_materials import IRON, assign_native_materials
 from fire_woodwork import beam, pipe, plank
 import model_pb2
@@ -129,8 +129,10 @@ def export(name, build):
         obj.location.y *= -1
         obj.rotation_euler.z += pi
         assign_native_materials(obj, IRON)
-    bpy.context.view_layer.update()
     output = OUT / (name + '.IronTeeth.timbermesh')
+    if name == 'SmokeFan':
+        place_building(scene.objects, output)
+    bpy.context.view_layer.update()
     Exporter.export_collection(scene.collection, str(output), ExportSettings(bpy.context, True, False, False))
     model = model_pb2.Model()
     model.ParseFromString(zlib.decompress(output.read_bytes()))
@@ -139,8 +141,7 @@ def export(name, build):
     assert sum(len(mesh.indices)//3 for mesh in meshes) == sum(len(o.data.loop_triangles) for o in scene.objects)
 
     node, = model.nodes
-    positions, = (p.data for p in node.vertexProperties if p.name == 'position')
-    vertices = [Vector(v) for v in struct.iter_unpack('<fff', positions)]
+    vertices = [Vector(v) for v in positions(node)]
     faces = [mesh.indices[i:i+3] for mesh in meshes for i in range(0, len(mesh.indices), 3)]
     return vertices, faces
 
@@ -150,7 +151,8 @@ def verify_rotation(body, blades):
     blueprint = json.loads((OUT / 'SmokeFan.IronTeeth.blueprint.json').read_text())
     rotor = blueprint['Children']['#Finished']['Children']['Rotor']['TransformSpec']
     pivot = Vector(tuple(rotor['Position'][axis] for axis in 'XYZ'))
-    assert pivot == Vector((0, AXLE, 0))
+    check_footing(body[0], 1)
+    assert pivot == Vector((.5, AXLE, .5))
     fixed = BVHTree.FromPolygons(*body, all_triangles=True)
     vertices, faces = blades
     for angle in range(360):
