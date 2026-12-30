@@ -78,15 +78,8 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         // One clock reading governs both the fuel height and exact lifecycle
         // progress. Only the game thread touches the clock or observation cache.
         internal TimberbornRetainedBodyObservation? ReadStandingPlant(TimberbornInitialMaterialBody body,
-            TimberbornBodyInventoryDeclarations declarations)
-        {
-            float? growth = Growth?.GrowthProgress;
-            bool dead = Life!.IsDead;
-            if (body.Shape == TimberbornInitialBodyShape.Crop)
-                _observations.ObserveStandingCrop(declarations, growth, dead);
-            else if (!_observations.TryObserveStandingTree(body, declarations, growth, dead)) return null;
-            return _observations.Current;
-        }
+            TimberbornBodyInventoryDeclarations declarations) =>
+            _observations.ObserveStanding(body, declarations, Growth?.GrowthProgress, Life!.IsDead);
 
         // Only for an already admitted harvested tree. The game thread checks
         // its model and lifecycle again, even if the stored logs have not moved.

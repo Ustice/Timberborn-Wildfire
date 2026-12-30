@@ -9,27 +9,35 @@ public sealed class NativePlantStateTests
     {
         var cache = new PlantObservationCache();
         var roles = new TimberbornBodyInventoryDeclarations(Guid.NewGuid(), []);
-        cache.ObserveStandingCrop(roles, null, false);
-        var first = cache.Current!;
+        var crop = new TimberbornInitialMaterialBody(roles.EntityId, "Carrot", TimberbornInitialBodyShape.Crop,
+            [new(new(0, 0, 0), 0)],
+            [new(TimberbornCapturedYieldRole.Cuttable, "Cuttable", "Carrot", 2, "Carrot", 2, false, true)], [], null);
+        var first = cache.ObserveStanding(crop, roles, null, false);
+        Assert.NotNull(first);
         Assert.True(first.SupportsRetainedFieldPlantMaterial);
         Assert.False(first.SupportsRetainedTreeMaterial);
         Assert.Null(first.InitialGrowthProgress);
         Assert.False(first.IsDead);
+        Assert.Same(first, cache.ObserveStanding(crop, roles, null, false));
 
-        cache.ObserveStandingCrop(roles, .25f, false);
-        var growing = cache.Current!;
+        var growing = cache.ObserveStanding(crop, roles, .25f, false);
+        Assert.NotNull(growing);
         Assert.Equal(.25f, growing.InitialGrowthProgress);
-        cache.ObserveStandingCrop(roles, .25f, true);
-        var dead = cache.Current!;
+        var dead = cache.ObserveStanding(crop, roles, .25f, true);
+        Assert.NotNull(dead);
         Assert.True(dead.IsDead);
         Assert.False(growing.IsDead);
         Assert.False(dead.SupportsHarvestedTreeStock);
         Assert.False(dead.SupportsEmptyTreeRemnant);
 
         var rebuilt = new TimberbornBodyInventoryDeclarations(roles.EntityId, []);
-        cache.ObserveStandingCrop(rebuilt, .25f, true);
-        Assert.Same(rebuilt.Declarations, cache.Current!.Inventories);
-        Assert.True(dead.SameReadings(cache.Current));
+        var next = cache.ObserveStanding(crop, rebuilt, .25f, true);
+        Assert.NotNull(next);
+        Assert.Same(rebuilt.Declarations, next.Inventories);
+        Assert.True(dead.SameReadings(next));
+
+        cache.Observe(new(null, true, false, .25f, false, false, false), rebuilt);
+        Assert.True(cache.ObserveStanding(crop, rebuilt, .25f, true)!.SupportsRetainedFieldPlantMaterial);
     }
 
     [Fact]
