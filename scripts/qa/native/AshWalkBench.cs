@@ -4,6 +4,7 @@ using Timberborn.Carrying;
 using Timberborn.Characters;
 using Timberborn.CharacterNavigation;
 using Timberborn.EntitySystem;
+using Timberborn.Goods;
 using Timberborn.InventorySystem;
 using Timberborn.MortalSystem;
 using Timberborn.Navigation;
@@ -33,6 +34,7 @@ internal sealed class AshWalkBench : IDisposable
     private readonly GoodCarrier hands = Empty<GoodCarrier>();
     private readonly GoodReserver reserver = Empty<GoodReserver>();
     private readonly ResponseBoard board = new();
+    private readonly NativeResourceCoordinator resources = new();
     private readonly AshHarvestExecutor actor;
     private readonly WalkRig rig;
     private readonly WalkerSpeedManager speed;
@@ -57,7 +59,6 @@ internal sealed class AshWalkBench : IDisposable
         ConfigureStorage(store, Goods(Good), Good, "Flag");
         registry.AddEntity(site);
 
-        var resources = new NativeResourceCoordinator();
         actor = new AshHarvestExecutor(board.Runtime(resources), board.Field(resources, navigation),
             resources, new ReferenceSerializer(registry), navigation, new AshHarvestRecovery(null, WalkRig.EmptyBlocks()));
         var body = Empty<Character>();
@@ -92,6 +93,11 @@ internal sealed class AshWalkBench : IDisposable
         missed.EmptyReceipt();
         using var interrupted = new AshWalkBench();
         interrupted.Interrupt();
+        using var pickup = new AshWalkBench();
+        pickup.ReplacedLoad(restoring: false);
+        using var recovery = new AshWalkBench();
+        recovery.ReplacedLoad(restoring: true);
+        Debug.Log("BENCH ash rejected a replacement load during pickup and post-load recovery");
         Debug.Log("BENCH ash reload, washout and empty receipt each finished with one walk per leg and one deposit");
         Debug.Log("BENCH ash critical need cancelled before receipt, delivered after losing employment");
     }
@@ -152,6 +158,45 @@ internal sealed class AshWalkBench : IDisposable
         board.Air[Deposit.CellIndex] = 0;
         Require(actor.Tick(.01f) == ExecutorStatus.Failure, "Kept washed-out ash job");
         Retry();
+    }
+
+    private void ReplacedLoad(bool restoring)
+    {
+        Launch(Deposit);
+        ReachAsh();
+        if (restoring)
+        {
+            Collect(Deposit, 1);
+            Reload();
+            reserver.UnreserveCapacity();
+            hands.EmptyHands();
+        }
+
+        void Replace(object sender, CarriedGoodsChangedEventArgs change)
+        {
+            hands.CarriedGoodsChanged -= Replace;
+            hands.EmptyHands();
+            hands.PutGoodsInHands(new CarriedGood(new GoodAmount("FertileAsh", 1), CarriedGoodType.Uncountable));
+        }
+        hands.CarriedGoodsChanged += Replace;
+        bool rejected = false;
+        try
+        {
+            if (restoring) actor.CompleteCargoLoad();
+            else Collect(Deposit, 1);
+        }
+        catch (InvalidOperationException) { rejected = true; }
+        Require(rejected && store.IsEmpty && hands.CarriedGood.GoodAmount.GoodId == "FertileAsh",
+            "Accepted contaminated ash after a listener replaced the load");
+        if (!restoring)
+        {
+            Require(actor.Phase == AshHarvestPhase.ReadyToCollect, "Started a return with another load");
+            return;
+        }
+        Require(resources.IsIndeterminate, "A changed recovery remained saveable");
+        hands.EmptyHands();
+        actor.CompleteCargoLoad();
+        Require(!hands.IsCarrying, "Replayed recovery after a changed load");
     }
 
     private void EmptyReceipt()

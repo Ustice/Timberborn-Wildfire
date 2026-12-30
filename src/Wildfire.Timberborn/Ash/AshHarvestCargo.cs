@@ -43,31 +43,36 @@ internal sealed class AshHarvestCargo
         return inventory.LimitedAmount(id) > inventory.AmountInStock(id);
     }
 
-    internal bool IsOwnedUnit => _carrier.IsCarrying && _carrier.CarriedGood.Type == CarriedGoodType.Uncountable && IsUnit(_carrier.CarriedGood.GoodAmount);
-    // Observe an actual native load, never reconstruct goods from phase.
-    // A carrier with no surviving destination is normally emptied by
-    // GoodCarrierCapacityReserver.PostLoadEntity, even on a paused load.
-    private bool _loadedUnit;
-    private bool _observing;
+    internal bool IsOwnedUnit => _carrier.IsCarrying && MatchesUnit(_carrier.CarriedGood);
+
+    private bool MatchesUnit(CarriedGood load) => load.Type == CarriedGoodType.Uncountable &&
+        load.GoodAmount.GoodId == Unit.GoodId && load.GoodAmount.Amount == 1;
+
+    private CargoLoadObservation? _loading;
+
     internal void BeginLoad()
     {
-        _observing = true;
-        _loadedUnit = IsOwnedUnit;
-        _carrier.CarriedGoodsChanged += Observe;
-    }
-    private void Observe(object sender, CarriedGoodsChangedEventArgs args)
-    {
-        if (!args.CarriedGood.IsEmpty) _loadedUnit = IsOwnedUnit;
+        _loading?.Dispose();
+        _loading = new CargoLoadObservation(_carrier);
     }
 
     internal void CompleteLoad(bool alive)
     {
-        if (!_observing) return;
-        _observing = false;
-        _carrier.CarriedGoodsChanged -= Observe;
-        bool restore = alive && _loadedUnit && _cycle.HasCargo && Empty && !HasAnyReservation;
-        _loadedUnit = false;
-        if (restore) _resources.TransferInventory(() => TimberbornInventoryMutations.CarryHarvest(_carrier, Unit));
+        if (_loading is not { } load) return;
+        _loading = null;
+        load.Dispose();
+        if (alive && _cycle.HasCargo && Empty && !HasAnyReservation &&
+            load.Removed is { } removed && MatchesUnit(removed))
+            _resources.TransferInventory(CarryUnit);
+    }
+
+    // Native listeners run synchronously. A replacement must never become
+    // our pickup or authorize another attempt to restore the original load.
+    private void CarryUnit()
+    {
+        TimberbornInventoryMutations.CarryHarvest(_carrier, Unit);
+        if (!IsOwnedUnit)
+            throw new InvalidOperationException("Ash changed hands during native pickup.");
     }
 
     internal void SetDown(Action<GoodAmount> place)
@@ -113,7 +118,7 @@ internal sealed class AshHarvestCargo
     {
         if (!Empty || ReservedDestination is null)
             throw new InvalidOperationException("Ash receipt lost its empty hands or exact capacity reservation.");
-        if (collected == 1) TimberbornInventoryMutations.CarryHarvest(_carrier, Unit);
+        if (collected == 1) CarryUnit();
         else if (collected == 0) ReleaseReservation();
         _cycle.Received(collected);
     }
@@ -151,6 +156,4 @@ internal sealed class AshHarvestCargo
         if (!_cycle.HasCargo || !IsOwnedUnit || HasAnyReservation)
             throw new InvalidOperationException("Ash delivery requires one unreserved unit in native hands.");
     }
-
-    private bool IsUnit(GoodAmount amount) => amount.GoodId == Unit.GoodId && amount.Amount == 1;
 }

@@ -103,7 +103,7 @@ In the replay the native loader booked the nearer tank and the worker
 delivered once at step 21.
 
 Repeat with all tanks full. Timberborn's `GoodCarrierCapacityReserver`
-empties hands on load if no store can take the goods. The [load observer](../../src/Wildfire.Timberborn/Beavers/Emergency/CarryEmergencyLoad.cs)
+empties hands on load if no store can take the goods. The [load observer](../../src/Wildfire.Timberborn/Resources/CargoLoadObservation.cs)
 can restore a single observed delivery to the same living owner before
 play resumes. An emergency phase alone cannot supply cargo. Check the
 paused save for the original four water of type `Unavailable` and no

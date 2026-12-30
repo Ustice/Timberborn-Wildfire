@@ -135,6 +135,7 @@ public sealed partial class AshHarvestExecutor : BaseComponent, IExecutor, IAwak
             throw new InvalidOperationException("Ash movement requires native executor ownership.");
         if (_mortal.Dead || _mortal.ShouldDie)
         {
+            _cargo.CompleteLoad(false);
             SetPicking(false);
             _ownedWalk.Stop();
             if (!_resources.IsIndeterminate)

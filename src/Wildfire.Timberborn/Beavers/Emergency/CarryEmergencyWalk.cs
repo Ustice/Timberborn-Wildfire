@@ -46,7 +46,7 @@ internal sealed class CarryEmergencyWalk : IDisposable
     private float _retryCapacityAt;
     private long _lastAirSearch = long.MinValue;
     private Vector3 _refuge;
-    private CarryEmergencyLoad? _loading;
+    private CargoLoadObservation? _loading;
     private bool _restore;
     private bool _routeRejected;
     private bool _launchingDelivery;
@@ -84,7 +84,7 @@ internal sealed class CarryEmergencyWalk : IDisposable
     {
         _restore = true;
         _loading?.Dispose();
-        _loading = new CarryEmergencyLoad(_carrier);
+        _loading = new CargoLoadObservation(_carrier);
         _session.ObserveLoad(this);
     }
 

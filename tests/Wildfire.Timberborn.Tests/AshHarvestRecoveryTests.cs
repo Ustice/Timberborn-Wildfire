@@ -77,6 +77,29 @@ public sealed class AshHarvestRecoveryTests
     }
 
     [Theory]
+    [InlineData("FertileAsh", true)]
+    [InlineData("FertileAsh", false)]
+    [InlineData("ContaminatedAsh", true)]
+    [InlineData("ContaminatedAsh", false)]
+    public void ASecondLoadCannotBeClaimedAsTheSavedHarvest(string firstGood, bool carrierFirst)
+    {
+        using var first = new NativeReservationFixture(firstGood, Native);
+        using var f = new NativeReservationFixture("FertileAsh", Native);
+        var cargo = f.CreateAshCargo(out var carrier, out var cycle, 0);
+        f.Call(cycle, "Restore", (int)AshHarvestPhase.Returning, 0f);
+        if (carrierFirst) Load(first, carrier);
+        f.Call(cargo, "BeginLoad");
+        if (!carrierFirst) Load(first, carrier);
+        f.Call(carrier, "EmptyHands");
+
+        // Another transfer used the empty hands before post-load finished.
+        Load(f, carrier);
+        f.Call(carrier, "EmptyHands");
+        f.Call(cargo, "CompleteLoad", true);
+        Assert.Equal(true, f.Get(cargo, "Empty"));
+    }
+
+    [Theory]
     [InlineData(false, true, "FertileAsh")]
     [InlineData(true, false, "FertileAsh")]
     [InlineData(true, true, "ContaminatedAsh")]
