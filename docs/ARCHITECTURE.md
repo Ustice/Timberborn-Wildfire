@@ -59,7 +59,7 @@ Host inputs -> shared queued-change batch
   -> notify listeners
 ```
 
-The [coordinator](../src/Wildfire.Core/FireSimStepCoordinator.cs) owns this order and exposes `IFireSimStepBackend`. The [queue](../src/Wildfire.Core/FireSimChangeQueue.cs) preserves commands beyond the upload capacity, removes invalid indices when the batch is consumed, and rejects stale or foreign batches. Once external changes have been applied, later-stage failure does not replay those inputs. That policy does not make a GPU tick transactional or guarantee safe retry after every failure.
+The [coordinator](../src/Wildfire.Core/FireSimStepCoordinator.cs) owns this order and exposes `IFireSimStepBackend`. The [queue](../src/Wildfire.Core/FireSimChangeQueue.cs) copies valid commands into one upload array and records how much of the queue it examined. Commit removes those commands and any invalid indices in that range. Overflow stays ahead of commands added during upload. Stale or foreign batches are rejected. Once external changes have been applied, later-stage failure does not replay those inputs. That policy does not make a GPU tick transactional or guarantee safe retry after every failure.
 
 `IFireSimStepInputSimulator.TryTickWithInput` admits one extra input only when the actual next batch has space. Rejection returns null without ticking; the caller can run the ordinary tick. An admitted input is appended after queued commands but never stored in their queue. Its host commit callback runs after readback and buffer swap, before listeners, even when the input causes no delta. Reentrant ticks are rejected; callbacks may queue inputs for a later tick.
 

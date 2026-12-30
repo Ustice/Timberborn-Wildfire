@@ -28,25 +28,31 @@ public sealed class FireSimChangeQueue
             throw new ArgumentOutOfRangeException(nameof(uploadCapacity), "Grid and upload capacities must be positive.");
         }
 
-        List<FireSimChange> validChanges = new();
-        List<int> consumedIndices = new();
-        int ignoredCount = 0;
-        for (int index = 0; index < _changes.Count; index++)
+        // Even invalid commands beyond the upload limit belong to this batch.
+        int ignored = 0;
+        for (int i = 0; i < _changes.Count; i++)
+            if ((uint)_changes[i].CellIndex >= (uint)cellCount) ignored++;
+
+        int count = Math.Min(_changes.Count - ignored, uploadCapacity);
+        var upload = count == 0 ? Array.Empty<FireSimChange>() : CopyUpload(count, cellCount, ignored);
+        return new Batch(this, upload, cellCount, ignored);
+    }
+
+    private FireSimChange[] CopyUpload(int count, int cellCount, int ignored)
+    {
+        var upload = new FireSimChange[count];
+        if (ignored == 0)
         {
-            FireSimChange change = _changes[index];
-            if (change.CellIndex < 0 || change.CellIndex >= cellCount)
-            {
-                ignoredCount++;
-                consumedIndices.Add(index);
-            }
-            else if (validChanges.Count < uploadCapacity)
-            {
-                validChanges.Add(change);
-                consumedIndices.Add(index);
-            }
+            _changes.CopyTo(0, upload, 0, count);
+            return upload;
         }
 
-        return new Batch(this, _generation, validChanges.ToArray(), consumedIndices.ToArray(), ignoredCount);
+        for (int i = 0, next = 0; next < count; i++)
+        {
+            var change = _changes[i];
+            if ((uint)change.CellIndex < (uint)cellCount) upload[next++] = change;
+        }
+        return upload;
     }
 
     // A failed upload/dispatch leaves the batch queued; commit only after external changes were applied.
@@ -57,28 +63,44 @@ public sealed class FireSimChangeQueue
             throw new InvalidOperationException("The change batch is stale or belongs to another queue.");
         }
 
-        for (int index = batch.ConsumedIndices.Length - 1; index >= 0; index--)
-        {
-            _changes.RemoveAt(batch.ConsumedIndices[index]);
-        }
-
+        // Usually one prefix was uploaded. Only a mixture of invalid commands
+        // and valid overflow needs compaction. Never inspect later additions.
+        int consumed = batch.Changes.Length + batch.IgnoredCount;
+        int kept = batch.IgnoredCount != 0 && consumed < batch.QueuedCount ? KeepOverflow(batch) : 0;
+        _changes.RemoveRange(kept, consumed);
         _generation++;
+    }
+
+    private int KeepOverflow(Batch batch)
+    {
+        int skip = batch.Changes.Length;
+        int kept = 0;
+        for (int i = 0; i < batch.QueuedCount; i++)
+        {
+            var change = _changes[i];
+            if ((uint)change.CellIndex >= (uint)batch.CellCount) continue;
+            if (skip > 0) skip--;
+            else _changes[kept++] = change;
+        }
+        return kept;
     }
 
     public sealed class Batch
     {
-        internal Batch(FireSimChangeQueue owner, int generation, FireSimChange[] changes, int[] consumedIndices, int ignoredCount)
+        internal Batch(FireSimChangeQueue owner, FireSimChange[] changes, int cellCount, int ignoredCount)
         {
             Owner = owner;
-            Generation = generation;
+            Generation = owner._generation;
             Changes = changes;
-            ConsumedIndices = consumedIndices;
+            QueuedCount = owner.Count;
+            CellCount = cellCount;
             IgnoredCount = ignoredCount;
         }
 
         internal FireSimChangeQueue Owner { get; }
         internal int Generation { get; }
-        internal int[] ConsumedIndices { get; }
+        internal int QueuedCount { get; }
+        internal int CellCount { get; }
         public FireSimChange[] Changes { get; }
         public int IgnoredCount { get; }
     }
