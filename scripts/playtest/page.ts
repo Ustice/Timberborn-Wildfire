@@ -1,12 +1,15 @@
 import { github, playerZip, type Release } from "./channel";
 
-// The publisher only creates the next draft. Older notes stay with their
-// releases and tags. Match the build so a later kit cannot repeat this fix.
+// Keep the test on the matching download and release. Older tags retain
+// their own notes, and the next build can ship without a new prompt.
+export const playtestFocus = {
+  version: "0.1.0.318",
+  text: "Wildfire can now read more changes from the GPU in one go as a fire spreads. " +
+    "If heat closes a workplace, save a copy and reload. As the building cools, check whether the warning clears or changes to “Closed: fire damage”.",
+} as const;
+
 function highlight(version: string) {
-  if (version !== "0.1.0.317") return;
-  return "Fixed a bug that could make a working chimney skip a puff of heat and smoke during a save. " +
-    "Press H, choose Smoke and watch the blue tiles downwind of a Smelter while you save. " +
-    "If walking animations skip at normal speed, please include your VSync setting and frame rate limit in the report.";
+  if (version === playtestFocus.version) return playtestFocus.text;
 }
 
 function saveWarning(version: string) {
@@ -34,6 +37,7 @@ export function notes(version: string, previous: string) {
 export function page(release: Release) {
   const { name, hash } = playerZip(release);
   const version = release.tag_name;
+  const focus = highlight(version);
   const download = github + "/releases/download/" + version;
   const docs = github + "/blob/" + version + "/docs";
   return `<!doctype html>
@@ -62,6 +66,7 @@ footer{margin-top:24px;border-top:1px solid #435655;padding-top:16px;font-size:1
 <p>Use <strong>Timberborn Experimental 1.1.2.9</strong> on macOS. Check Game Versions &amp; Betas in Steam. Both branches can show the same version. Stable compatibility is unverified. <a href="${docs}/release/support.md#when-the-game-closes-before-the-menu">Trouble starting?</a></p>
 <a class="download" href="${download}/${name}">Download for Mac ↓</a>
 <small>${name} · <a href="${download}/SHA256.txt">SHA-256</a></small>
+${focus ? `<h2>What to try</h2><p>${Bun.escapeHTML(focus)}</p>` : ""}
 <h2>Install or update</h2>
 <p><a href="${github}/blob/${version}/README.md#mac-playtest">Copy the Terminal command</a> to install the latest playtest and start Timberborn through Steam. For a manual install, follow the steps below.</p>
 <ol>

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { hash, kitFiles, root } from "../scripts/playtest/build";
 import { branch, channel, missingAssets, owner, playerZip, requireGreen, zipName } from "../scripts/playtest/channel";
-import { notes, page } from "../scripts/playtest/page";
+import { notes, page, playtestFocus } from "../scripts/playtest/page";
 import { playtestVersion } from "../scripts/release-manifest";
 
 const head = "a".repeat(40);
@@ -58,6 +58,18 @@ test("a published link uses the exact immutable ZIP, matching guide and checksum
   expect(() => page({...release, assets: assets.slice(0,2)})).toThrow();
   expect(() => page({...release, tag_name: 'x" onclick="alert(1)'})).toThrow();
   expect(() => playerZip({...release, assets: assets.map(asset => ({...asset,digest:"sha256:"+"a".repeat(64)}))})).toThrow();
+});
+
+test("only the matching download and release notes show the current playtest prompt", () => {
+  const current = Number(playtestFocus.version.split(".").at(-1));
+  for (const build of [current - 1, current, current + 1]) {
+    const tag = playtestVersion(String(build));
+    const zip = { ...assets[0], name: zipName(tag, digest) };
+    const html = page({ ...release, tag_name: tag, assets: [zip, ...assets.slice(1)] });
+    expect(html.includes("<h2>What to try</h2>")).toBe(build === current);
+    expect(html.includes(Bun.escapeHTML(playtestFocus.text))).toBe(build === current);
+    expect(notes(tag, playtestVersion(String(build - 1))).includes(playtestFocus.text)).toBe(build === current);
+  }
 });
 
 test("the download page and release notes warn about saves from the first Fire Bell inventory build onward", () => {

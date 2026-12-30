@@ -57,11 +57,9 @@ At normal speed, hold the camera still over a busy path for a minute.
 Do walkers skip a step at regular intervals? Check again at high speed.
 Tell us roughly how often it happens and whether a fire is active.
 
-If you see a regular skip, an optional comparison helps. Note your
-VSync and frame rate limit settings under Screen. If VSync is on,
-try turning it off and setting the limit to 60 FPS. Repeat the minute
-at normal speed with the same view. Restore your settings afterward.
-Report both sets of results, your resolution and resolution scale.
+Keep the same screen settings. Compare walking before a fire, while
+it spreads and after the smoke clears. If you see a regular skip,
+include your resolution, resolution scale, VSync and frame rate limit.
 
 Pause and press H to open Heat view. Press H again to close it.
 To change the shortcut, find “Toggle heat view” under Key bindings
@@ -205,6 +203,12 @@ Switch to Smoke and hover over a path. Purple outlines mark tainted
 smoke. “Find smoke” and “Find taint” can lead to different places.
 If the hover shows two heights, lower the visible level to check
 what reaches the road.
+
+If a workplace shows “Closed: unsafe fire heat”, save a copy while
+it’s hot and reload. Select it again and watch Heat view as it cools.
+An undamaged workplace should lose the warning. A damaged one should
+switch to “Closed: fire damage”. If you paused the workplace yourself,
+it should stay paused. Report any change to that setting.
 
 Watch where responders go, how much water they use and what survives.
 If a response stalls, select the bell or station. Can you tell why?
