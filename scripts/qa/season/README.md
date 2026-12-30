@@ -1811,6 +1811,11 @@ the unit before attempting a paused save. Use the successful recovery
 or removal trial for `pile`. Confirm the pile identity, grade and count
 survive and all field ash remains unchanged. Keep every archive private.
 
+On reload, require the same fire tick, phase, seed, cells and air. The
+native day clock can round down by one update except in injury replays,
+which require an exact match. Measure paused demolition against the
+reopened clock.
+
 At each carrying checkpoint, verify the same gatherer is running the
 return job with the original cell, target and contamination value. The
 unit must be uncountable. A booked destination needs exactly one fixed,

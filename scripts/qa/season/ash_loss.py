@@ -8,8 +8,9 @@ import ash_injury
 from ash import same_ash
 from ash_balance import has_ash_claim, stock
 from ash_trip import check_load, check_owner
-from check import Reading, check_archive, check_player, digest, require
+from check import Reading, check_archive, check_player, require
 from deck import at, world
+from ironfire import read_restart
 
 
 @dataclass(frozen=True)
@@ -81,16 +82,13 @@ def audit(folder, source):
     check_player(folder)
     log = (folder/"game.log").read_text()
     require(not re.search(r"SEASON failed|Exception:|Shader error|^wildfire_\w+_failed ", log, re.M), "Native error")
-    require(digest(source) == digest(folder/"copy"/(folder.name+".timber")), "Source changed")
+    start, loaded = read_restart(folder, source)
     mode = (folder/"ash-loss").read_text()
     before = world(source)[1]
-    opening = folder/"opening.timber"
-    restored = world(opening)[1]
-    start = Reading(source, 128)
-    loaded = Reading(opening, 128)
-    require(same_ash(start, loaded) and stock(before) == stock(restored), "Reload changed ash")
+    restored = world(folder/"opening.timber")[1]
+    require(stock(before) == stock(restored), "Reload changed ash stock")
     if mode.startswith("injury"):
-        require((loaded.tick, loaded.time) == (start.tick, start.time), "Injury replay advanced on load")
+        require(loaded.time == start.time, "Injury replay advanced on load")
     if mode in ("injury-delivery", "injury-hauler", "injury-hauler-reload"):
         ash_injury.check_delivery(folder, before, restored, start, mode)
         print("Injured gatherer in treatment, one ContaminatedAsh delivered by the district worker")
@@ -119,8 +117,8 @@ def audit(folder, source):
         trip.check(rows, None)
         snap = Reading(deleted, 128)
         require(flag["Id"] not in rows and flag["Id"] not in final, "Flag still present")
-        require((snap.tick, snap.time) == (start.tick, start.time) and same_ash(start, snap) and
-                stock(rows) == stock(before), "Destruction changed time or ash")
+        require((snap.tick, snap.phase, snap.time) == (loaded.tick, loaded.phase, loaded.time) and
+                same_ash(loaded, snap) and stock(rows) == stock(restored), "Destruction changed time or ash")
         if mode == "injury-remove":
             patient = ash_injury.check_before_demolition(folder, trip, restored, start)
             ash_injury.check_stranded(patient, rows[worker]["Components"])
