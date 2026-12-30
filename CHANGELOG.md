@@ -6,7 +6,11 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
-- Fixed a gap in route checks that let beavers cut diagonally past fire or smoke when a waypoint landed exactly on a tile corner.
+- Gatherers now check that they still carry the original ash after pickup or reload. This guards against a second load or a change of ash grade.
+
+- Fixed gaps in route checks at tile corners, including diagonal climbs. Beavers now check both sides for fire and smoke.
+
+- Reduced repeated checks when trees grow together or workers plant and harvest crops in large settlements.
 
 - Reduced GPU work as smoke drifts and ash settles. Fire spread, smoke and ash follow the same rules.
 
