@@ -14,10 +14,11 @@ namespace Wildfire.Research;
 
 internal static class ClosureBench
 {
-    private static OwnedStructureFireStatus NewStatus()
+    private static OwnedStructureFireStatus NewStatus(out StatusToggle danger)
     {
         var status = Empty<OwnedStructureFireStatus>();
-        Set(status, "_danger", StatusToggle.CreatePriorityStatus("Hot", "Hot"));
+        danger = StatusToggle.CreatePriorityStatus("Hot", "Hot");
+        Set(status, "_danger", danger);
         Set(status, "_damage", StatusToggle.CreatePriorityStatus("Damage", "Damage"));
         return status;
     }
@@ -32,7 +33,7 @@ internal static class ClosureBench
             SetState(entity, "_entityState", "Initialized");
             var building = Empty<Building>();
             var first = new BlockableObject();
-            var status = NewStatus();
+            var status = NewStatus(out var warning);
             BindWithLookups(host, new[] { typeof(global::Timberborn.BlockSystem.BlockObject) },
                 entity, building, first, status, new TemplateSpec { TemplateName = "Closure" });
 
@@ -71,7 +72,7 @@ internal static class ClosureBench
 
             // A status replaced in its original slot still shares the same
             // native cache. The previous status must never receive this warning.
-            var replacement = NewStatus();
+            var replacement = NewStatus(out _);
             Set(replacement, "_componentCache", cache);
             components[components.IndexOf(status)] = replacement;
             Require(Apply(true).Closed == 1 && replacement.Dangerous && !status.Dangerous,
@@ -82,22 +83,52 @@ internal static class ClosureBench
             // Native blocking can synchronously replace the status between
             // preflight and publication. Never send a warning to either body.
             int slot = components.IndexOf(replacement);
-            next.ObjectBlocked += (_, _) => components[slot] = status;
-            bool rejected = false;
-            try { Apply(true); }
-            catch (InvalidOperationException error) when (error.Message == "Native structure changed during closure delivery.")
-            { rejected = true; }
-            Require(rejected && !replacement.Dangerous && !status.Dangerous, "Accepted a change during a block callback");
+            void ReplaceOnBlock(object sender, EventArgs args) => components[slot] = status;
+            next.ObjectBlocked += ReplaceOnBlock;
+            RequireRejected(() => Apply(true), "block");
+            next.ObjectBlocked -= ReplaceOnBlock;
+            Require(!replacement.Dangerous && !status.Dangerous, "Warned a replaced building");
             api.Release();
             Require(Apply(false).Open == 1 && next.IsUnblocked, "Discard retained a fire token");
 
-            var current = status.ClosureComponents;
+            // StatusToggle invokes listeners after mutation. Even the last
+            // building in the batch needs a fresh check before reporting success.
+            void ReplaceOnWarning(object sender, EventArgs args) => components[slot] = replacement;
+            warning.StatusToggled += ReplaceOnWarning;
+            RequireRejected(() => Apply(true), "warning");
+            warning.StatusToggled -= ReplaceOnWarning;
+            Require(status.Dangerous && !replacement.Dangerous && !next.IsUnblocked,
+                "A warning callback transferred heat or released the block");
+            api.Release();
+            Require(Apply(false).Open == 1 && next.IsUnblocked, "Discard kept the replaced status blocked");
+
+            // The displaced status still has its own warning. Reattach it
+            // during reset to detect a release writing to the wrong owner.
+            Require(Apply(true).Closed == 1 && replacement.Dangerous, "Reset fixture did not close");
+            void ReplaceOnRelease(object sender, EventArgs args) => components[slot] = status;
+            next.ObjectUnblocked += ReplaceOnRelease;
+            RequireRejected(api.Release, "release");
+            next.ObjectUnblocked -= ReplaceOnRelease;
+            Require(next.IsUnblocked && status.Dangerous, "Reset erased a different warning");
+            components[slot] = replacement;
+            api.Release();
+            Require(!replacement.Dangerous && status.Dangerous, "Reset did not clear the original warning");
+
+            var current = replacement.ClosureComponents;
             Bind(host, building);
-            Require(!current.Matches(entity, status), "Accepted a building linked to another cache");
+            Require(!current.Matches(entity, replacement), "Accepted a building linked to another cache");
             registry.RemoveEntity(entity);
             Require(Apply(true).Unavailable == 1 && next.IsUnblocked, "Closed a deleted entity");
-            Debug.Log("BENCH closure preflight, shifted owner, replaced blocker and status, reopening, callback, changed cache and removal");
+            Debug.Log("BENCH closure preflight, shifted owner, replaced blocker and status, reopening, block, warning and release callbacks, changed cache and removal");
         }
         finally { UnityEngine.Object.DestroyImmediate(host); }
+    }
+
+    private static void RequireRejected(Action apply, string callback)
+    {
+        try { apply(); }
+        catch (InvalidOperationException error) when (error.Message == "Native structure changed during closure delivery.")
+        { return; }
+        throw new InvalidOperationException($"Accepted a change during a {callback} callback");
     }
 }

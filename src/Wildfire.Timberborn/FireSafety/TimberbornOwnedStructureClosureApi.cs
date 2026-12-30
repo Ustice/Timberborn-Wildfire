@@ -130,6 +130,8 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
             {
                 callbacksPossible = true;
                 current.Status.Apply(request.Damaged, request.Dangerous, grouped);
+                // Status listeners can replace this target even on the last request.
+                RequireSameTarget(request.EntityId, current);
             }
             if (damageChanged)
             {
@@ -149,17 +151,20 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
         return new(closed, open, unavailable);
     }
 
-    /// <summary>Explicit development-session discard only, under the shared mutation guard.</summary>
+    // Live reset and development-session discard run under the shared
+    // mutation guard. An unblock callback must not redirect the status clear.
     public void Release()
     {
         _statuses = Array.Empty<OwnedStructureFireStatus?>();
-        foreach (var pair in _bindings)
-            if (ReferenceEquals(Resolve(pair.Key), pair.Value.Entity))
-            {
-                Scorch?.Clear(pair.Key);
-                pair.Value.Token.SetBlocked(false);
-                pair.Value.Entity.GetComponent<OwnedStructureFireStatus>().Apply(false, false);
-            }
+        foreach (var (id, binding) in _bindings)
+        {
+            if (ResolveTarget(id) is not { } current || !ReferenceEquals(current.Entity, binding.Entity)) continue;
+            Scorch?.Clear(id);
+            binding.Token.SetBlocked(false);
+            RequireSameTarget(id, current);
+            current.Status.Apply(false, false);
+            RequireSameTarget(id, current);
+        }
         _bindings.Clear();
     }
 
