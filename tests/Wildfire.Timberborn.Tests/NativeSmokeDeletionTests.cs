@@ -60,8 +60,11 @@ public sealed class NativeSmokeDeletionTests
         Call(residents, "Unload");
     }
 
-    [Fact]
-    public void DeletionWhileClearingACoughCannotStartChokingOnTheDeletedActor()
+    [Theory]
+    [InlineData("delete")]
+    [InlineData("die")]
+    [InlineData("unregister")]
+    public void LosingTheResidentWhileClearingACoughCannotStartChoking(string change)
     {
         var f = new NativeSmokeDeliveryFixture();
         f.Add(A, worker: true);
@@ -69,13 +72,19 @@ public sealed class NativeSmokeDeletionTests
         for (uint tick = 3; tick <= 21; tick += 3) f.Dispatch(tick, true, A);
         var saved = f.History();
         var statuses = (IDictionary)GetField(f.Adapter, "_statusTogglesByBeaverId")!;
-        var choking = GetField(statuses[A]!, "_chokingStatus")!;
-        f.OnToggle(A, () => Delete(f, A));
+        var choking = Get(statuses[A]!, "Choking")!;
+        f.OnToggle(A, () =>
+        {
+            if (change == "delete") Delete(f, A);
+            else if (change == "die") Set(f.Characters[A], "<Alive>k__BackingField", false);
+            else Call(f.Registry, "RemoveEntity", Call(f.Registry, "GetEntity", Guid.Parse(A)));
+        });
 
         var error = Assert.Throws<TargetInvocationException>(() => f.Dispatch(24, true, A));
 
         Assert.Equal(M("Beavers.TimberbornBeaverFieldDeliveryException"), error.InnerException!.GetType());
         Assert.False((bool)Get(choking, "IsActive")!);
+        Assert.Equal(.5f, f.Speed(A));
         Assert.Equal(saved, f.History());
         Call(residents, "Unload");
     }

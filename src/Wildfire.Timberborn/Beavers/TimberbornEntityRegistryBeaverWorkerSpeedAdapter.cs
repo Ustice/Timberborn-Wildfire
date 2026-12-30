@@ -22,7 +22,7 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
     private readonly ITimberbornFireLogSink _log;
 #endif
     private readonly Dictionary<string, SmokePenalty> _penalties = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, TimberbornBeaverSmokeStatusToggles> _statusTogglesByBeaverId =
+    private readonly Dictionary<string, SmokeStatuses> _statusTogglesByBeaverId =
         new(StringComparer.Ordinal);
 
     public TimberbornEntityRegistryBeaverWorkerSpeedAdapter(EntityRegistry entityRegistry, ILoc loc)
@@ -66,18 +66,33 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
         var speed = ReadSpeed(entity, beaverId);
         entity.TryGetComponent(out StatusSubject status);
         bool register = !_statusTogglesByBeaverId.TryGetValue(beaverId, out var toggles);
-        if (status is not null && register) toggles = TimberbornBeaverSmokeStatusToggles.Create(_loc);
+        if (status is not null && register) toggles = SmokeStatuses.Create(_loc);
         try
         {
-            if (status is not null)
+            if (status is not null && toggles is not null)
             {
+                // Timberborn also notifies listeners when registering an
+                // inactive status. Check the actor before each further write.
                 if (register)
                 {
-                    _statusTogglesByBeaverId.Add(beaverId, toggles!);
-                    toggles!.Register(status);
+                    _statusTogglesByBeaverId.Add(beaverId, toggles);
+                    status.RegisterStatus(toggles.Coughing);
+                    AfterStatus(entity, beaverId);
+                    status.RegisterStatus(toggles.Choking);
+                    speed = AfterStatus(entity, beaverId);
                 }
-                toggles!.Apply(entity, action);
-                speed = AfterStatus(entity, beaverId);
+
+                var (previous, next) = toggles.Transition(action);
+                if (previous.IsActive)
+                {
+                    previous.Deactivate();
+                    speed = AfterStatus(entity, beaverId);
+                }
+                if (!next.IsActive)
+                {
+                    next.Activate();
+                    speed = AfterStatus(entity, beaverId);
+                }
             }
             if (speed is { } worker)
                 ApplyPenalty(beaverId, worker, multiplier, action, restoredBaseline);
@@ -203,59 +218,29 @@ public sealed class TimberbornEntityRegistryBeaverWorkerSpeedAdapter : ITimberbo
             entity.TryGetComponent(out Character character) && character.Alive ? entity : null;
     }
 
-    private sealed class TimberbornBeaverSmokeStatusToggles
+    private sealed record SmokeStatuses(StatusToggle Coughing, StatusToggle Choking)
     {
-        private const string CoughingStatusIcon = "WildfireCoughingStatus";
-        private const string ChokingStatusIcon = "WildfireChokingStatus";
+        public static SmokeStatuses Create(ILoc loc) => new(
+            StatusToggle.CreateNormalStatusWithFloatingIcon(
+                "WildfireCoughingStatus", loc.T("Wildfire.Status.Coughing"), delayInHours: 0f),
+            StatusToggle.CreatePriorityStatusWithFloatingIcon(
+                "WildfireChokingStatus", loc.T("Wildfire.Status.Choking"), delayInHours: 0f));
 
-        private readonly StatusToggle _coughingStatus;
-        private readonly StatusToggle _chokingStatus;
-
-        private TimberbornBeaverSmokeStatusToggles(StatusToggle coughingStatus, StatusToggle chokingStatus)
-        {
-            _coughingStatus = coughingStatus;
-            _chokingStatus = chokingStatus;
-        }
-
-        public static TimberbornBeaverSmokeStatusToggles Create(ILoc loc)
-        {
-            StatusToggle coughingStatus = StatusToggle.CreateNormalStatusWithFloatingIcon(
-                CoughingStatusIcon,
-                loc.T("Wildfire.Status.Coughing"),
-                delayInHours: 0f);
-            StatusToggle chokingStatus = StatusToggle.CreatePriorityStatusWithFloatingIcon(
-                ChokingStatusIcon,
-                loc.T("Wildfire.Status.Choking"),
-                delayInHours: 0f);
-            return new TimberbornBeaverSmokeStatusToggles(coughingStatus, chokingStatus);
-        }
-
-        public void Register(StatusSubject statusSubject)
-        {
-            statusSubject.RegisterStatus(_coughingStatus);
-            statusSubject.RegisterStatus(_chokingStatus);
-        }
-
-        public void Apply(EntityComponent entity, TimberbornBeaverFieldBehaviorAction action)
-        {
-            var (previous, next) = action == TimberbornBeaverFieldBehaviorAction.ChokingWorkSlowdown
-                ? (_coughingStatus, _chokingStatus)
-                : (_chokingStatus, _coughingStatus);
-            previous.Deactivate();
-            // Deactivation can delete the actor. AfterStatus will reject delivery.
-            if (!entity.Deleted) next.Activate();
-        }
+        public (StatusToggle Previous, StatusToggle Next) Transition(TimberbornBeaverFieldBehaviorAction action) =>
+            action == TimberbornBeaverFieldBehaviorAction.ChokingWorkSlowdown
+                ? (Coughing, Choking)
+                : (Choking, Coughing);
 
         public void DeactivateAll()
         {
-            _coughingStatus.Deactivate();
-            _chokingStatus.Deactivate();
+            Coughing.Deactivate();
+            Choking.Deactivate();
         }
 
         public void DeactivateForTeardown()
         {
-            TryDeactivate(_coughingStatus);
-            TryDeactivate(_chokingStatus);
+            TryDeactivate(Coughing);
+            TryDeactivate(Choking);
         }
 
         private static void TryDeactivate(StatusToggle statusToggle)

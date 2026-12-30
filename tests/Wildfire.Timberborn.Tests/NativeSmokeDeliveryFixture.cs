@@ -47,7 +47,8 @@ internal sealed class NativeSmokeDeliveryFixture
         return residents;
     }
 
-    internal void Add(string id, bool status = true, bool worker = false, object? needs = null)
+    internal void Add(string id, bool status = true, bool worker = false, object? needs = null,
+        object? statusSubject = null)
     {
         var entity = Blank(T("Timberborn.EntitySystem", "EntityComponent"));
         Set(entity, "<EntityId>k__BackingField", Guid.Parse(id));
@@ -68,13 +69,14 @@ internal sealed class NativeSmokeDeliveryFixture
             components.Add(manager);
             components.Add(nativeWorker); Workers.Add(id, nativeWorker);
         }
-        if (status)
+        if (statusSubject is not null) components.Add(statusSubject);
+        else if (status)
         {
             components.Add(Blank(T("Timberborn.StatusSystem", "StatusSubject")));
             var cough = Blank(T("Timberborn.StatusSystem", "StatusToggle"));
             var choke = Blank(T("Timberborn.StatusSystem", "StatusToggle"));
             Coughs.Add(id, cough);
-            Type toggles = Adapter.GetType().GetNestedType("TimberbornBeaverSmokeStatusToggles", BindingFlags.NonPublic)!;
+            Type toggles = Adapter.GetType().GetNestedType("SmokeStatuses", BindingFlags.NonPublic)!;
             var pair = Activator.CreateInstance(toggles, Flags, null, [cough, choke], null)!;
             ((IDictionary)GetField(Adapter, "_statusTogglesByBeaverId")!).Add(id, pair);
         }
@@ -95,10 +97,11 @@ internal sealed class NativeSmokeDeliveryFixture
     internal object Bonuses(string id) => GetField(Workers[id], "_bonusManager")!;
     internal void AddSpeed(string id, float delta) => Call(Bonuses(id), "AddBonus", "WorkingSpeed", delta);
     internal float Speed(string id) => (float)Call(Bonuses(id), "Multiplier", "WorkingSpeed")!;
-    internal void OnBonus(string id, Action action)
+    internal void OnBonus(string id, Action action) => Subscribe(Bonuses(id), "BonusValueChanged", action);
+
+    internal static void Subscribe(object owner, string name, Action action)
     {
-        var owner = Bonuses(id);
-        var changed = owner.GetType().GetEvent("BonusValueChanged")!;
+        var changed = owner.GetType().GetEvent(name)!;
         var type = changed.EventHandlerType!;
         var arguments = type.GetMethod("Invoke")!.GetParameters().Select(p =>
             System.Linq.Expressions.Expression.Parameter(p.ParameterType)).ToArray();

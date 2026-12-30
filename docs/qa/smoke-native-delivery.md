@@ -38,7 +38,7 @@ Check both sides of the first native write. A status callback on one worker can 
 
 These replays use a one-sample cough threshold and inject removal. They do not establish the frequency of a death during another worker’s callback in a settlement. A broken bonus lookup on a living worker remains an error. Losing the actor during its own status change still blocks saving and further delivery.
 
-A cough subscriber can delete its worker before choking starts. Clearing one bonus can also delete another worker during teardown. Both cases failed with an initial implementation that removed cached references only. The final tests check for deletion between status writes and before releasing each remaining bonus.
+Timberborn [notifies listeners](../../tests/Wildfire.Timberborn.Tests/NativeSmokeRegistrationTests.cs) when registering each inactive status, before activating the first warning. A listener can also kill, unregister or delete a worker while clearing a cough. The [transition tests](../../tests/Wildfire.Timberborn.Tests/NativeSmokeDeletionTests.cs) require the same living resident before activating choking. The teardown tests also cover one bonus release deleting another worker.
 
 The Iron Teeth restart below also ran with the revised adapter and the same .241 resources. The source checkpoint matched byte for byte. All 30 Warden readings matched the earlier .241 control. Across eight saves the fire and airborne fields, smoke histories, water totals, population counts and Warden cargo matched. The bonus followed the same 95 slowed and 97 recovered readings. This exercises the native service wiring and recovery. The deletion cases use the managed fixtures above.
 
