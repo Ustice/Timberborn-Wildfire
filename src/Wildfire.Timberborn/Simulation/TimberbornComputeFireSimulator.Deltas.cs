@@ -87,14 +87,17 @@ public sealed partial class TimberbornComputeFireSimulator : IFireSimFieldDeltaB
         return words;
     }
 
-    // Most settlement steps emit just a few records. Queue those alongside
-    // the count so both reads share one wait. Finish before decoding anything
-    // or allowing a swap, even when the second request fails.
+    // A spreading fire can change over a thousand cells per step. Prefetch up
+    // to 40 KiB alongside the count to avoid a second wait on those steps.
+    // The counter still decides how many records to copy, including overflow.
+    internal static int DeltaPrefixBytes(int capacity) => Math.Min(2048, capacity) * DeltaStrideBytes;
+
+    // Finish both requests before decoding or swapping, even if the second fails.
     private (uint Count, NativeArray<GpuCellDelta> Prefix) ReadDeltaBatch(int capacity)
     {
         if (CanBatchReadbacks)
         {
-            int bytes = Math.Min(16, capacity) * DeltaStrideBytes;
+            int bytes = DeltaPrefixBytes(capacity);
             var counter = AsyncGPUReadback.Request(_deltaCounter);
             AsyncGPUReadbackRequest rows;
             try

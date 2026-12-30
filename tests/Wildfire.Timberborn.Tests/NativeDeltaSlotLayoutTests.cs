@@ -8,6 +8,16 @@ namespace Wildfire.Timberborn.Tests;
 public sealed class NativeDeltaSlotLayoutTests
 {
     [Fact]
+    public void PrefetchFitsSmallBuffersAndLeavesLargerBatchesReadable()
+    {
+        const int stride = FireSimGpuProtocol.DeltaStrideBytes;
+        Assert.Equal(17 * stride, TimberbornComputeFireSimulator.DeltaPrefixBytes(17));
+        Assert.Equal(2048 * stride, TimberbornComputeFireSimulator.DeltaPrefixBytes(2048));
+        Assert.Equal(2048 * stride, TimberbornComputeFireSimulator.DeltaPrefixBytes(4096));
+        Assert.Equal(2049, TimberbornComputeFireSimulator.CheckedDeltaCount(2049, 4096));
+    }
+
+    [Fact]
     public void CountIsBoundedByTheAppendBufferEvenWhenOnlyTheFirstRowsWereRequested()
     {
         const int capacity = 1024;
