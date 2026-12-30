@@ -70,12 +70,17 @@ public sealed class NativeStructureClosureTests
         Set(status, "_damage", damage);
         Set(status, "_localDanger", RuntimeHelpers.GetUninitializedObject(toggle));
         Set(status, "_localDamage", RuntimeHelpers.GetUninitializedObject(toggle));
+        int writes = 0;
+        Action verify = () => writes++;
         void Apply(bool damaged, bool hot, bool grouped = false) =>
-            type.GetMethod("Apply", flags)!.Invoke(status, [damaged, hot, grouped]);
+            type.GetMethod("Apply", flags)!.Invoke(status, [damaged, hot, grouped, verify]);
         Apply(false, true);
+        Apply(false, true);
+        Assert.Equal(1, writes);
         Assert.True(Matches(false, true));
         Assert.False(Matches(true, true));
         Apply(true, true, true);
+        Assert.Equal(3, writes);
         Assert.True(Matches(true, true, true));
         Assert.False(Matches(true, true));
         Apply(true, true);

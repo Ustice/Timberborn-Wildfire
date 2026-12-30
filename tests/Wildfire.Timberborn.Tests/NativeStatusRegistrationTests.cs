@@ -4,7 +4,7 @@ using static Wildfire.Timberborn.Tests.NativeSmokeDeliveryFixture;
 
 namespace Wildfire.Timberborn.Tests;
 
-public sealed class NativeSmokeRegistrationTests
+public sealed class NativeStatusRegistrationTests
 {
     [Fact]
     public void FirstCoughRegistersOnceAndReadsSpeedAfterTheLastListener()
@@ -50,6 +50,31 @@ public sealed class NativeSmokeRegistrationTests
         Assert.Equal(lostAt, notifications);
         Assert.Equal(1f, f.Speed(A));
         Assert.Empty(f.History());
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void GroupedBuildingWarningStopsAtEachRegistrationAndActivation(int lostAt)
+    {
+        var subject = Subject();
+        var loc = NativePersistenceProxy.Create(T("Timberborn.Localization", "ILoc"), (_, args) => args[0]);
+        var building = New("FireSafety.OwnedStructureFireStatus", loc);
+        var template = Activator.CreateInstance(T("Timberborn.TemplateSystem", "TemplateSpec"))!;
+        template.GetType().GetProperty("TemplateName")!.SetValue(template, "FarmHouse.Folktails");
+        NativeManagedTestContext.ProxyContracts.AttachComponents([building, template, subject],
+            T("Timberborn.WaterBuildings", "Floodgate"), M("Automation.FieldSensor"));
+        int notifications = 0;
+        Subscribe(subject, "StatusToggled", () => notifications++);
+        var lost = new InvalidOperationException("Building replaced");
+        Action verify = () => { if (notifications >= lostAt) throw lost; };
+
+        var error = Assert.Throws<TargetInvocationException>(() => Call(building, "Apply", false, true, true, verify));
+        Assert.Same(lost, error.InnerException);
+        Assert.Equal(lostAt, notifications);
     }
 
     // Use the installed StatusSubject and its real registration events. A

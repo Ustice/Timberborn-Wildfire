@@ -35,8 +35,10 @@ internal sealed class NativeManagedTestContext : AssemblyLoadContext, IDisposabl
         var cache = RuntimeHelpers.GetUninitializedObject(cacheType);
         cacheType.GetField("_components", flags)!.SetValue(cache, components);
         cacheType.GetField("_typeIndexMap", flags)!.SetValue(cache, index);
-        var field = system.GetType("Timberborn.BaseComponentSystem.BaseComponent", true)!.GetField("_componentCache", flags)!;
-        foreach (var component in components) field.SetValue(component, cache);
+        // Template specs participate in lookup but have no component cache of their own.
+        var baseComponent = system.GetType("Timberborn.BaseComponentSystem.BaseComponent", true)!;
+        var field = baseComponent.GetField("_componentCache", flags)!;
+        foreach (var component in components.Where(baseComponent.IsInstanceOfType)) field.SetValue(component, cache);
     }
 
     protected override Assembly? Load(AssemblyName name)

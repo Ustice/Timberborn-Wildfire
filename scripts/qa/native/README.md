@@ -14,6 +14,8 @@ With a Mac package, the first editor process uses Metal. It imports the packaged
 
 Compare the `before`, `damaged` and `restored` PNGs in the bench directory. The camera, lighting and model stay fixed. Wood should darken while the bell, tank, metal trim and level gauge keep their original finishes. The check also covers an inactive cutaway copy, an unfinished copy, a hot undamaged building, a cancelled request, removal and interference from other property blocks. It cannot establish a native building’s appearance at night or how its own shader handles per-slot overrides.
 
+[ClosureBench](ClosureBench.cs) replaces a building’s warning component while Timberborn clears its heat alert. The existing fire block must stay in place and neither component should receive a repair warning. The [registration checks](../../../tests/Wildfire.Timberborn.Tests/NativeStatusRegistrationTests.cs) exercise the native notifications that occur even before the first icon appears.
+
 ## Selected stock
 
 [ConstructionBench](ConstructionBench.cs) checks that the entity, harvest stack, construction site and inventory share the host’s Unity lifetime. An inventory on the same GameObject with a different component cache must fail the worker ownership check.

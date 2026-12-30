@@ -35,7 +35,7 @@ public sealed class OwnedStructureFireStatus : BaseComponent
         Damaged == damaged && Dangerous == dangerous && ShowingDamage == (damaged && !dangerous) &&
         (!dangerous && !damaged || HasMarker(dangerous) != grouped);
 
-    internal void Apply(bool damaged, bool dangerous, bool grouped = false)
+    internal void Apply(bool damaged, bool dangerous, bool grouped, Action verifyOwner)
     {
         Damaged = damaged;
         if (_danger is null)
@@ -52,25 +52,42 @@ public sealed class OwnedStructureFireStatus : BaseComponent
             _danger = HeatWarning(template, _loc.T(warning));
             _damage = StatusToggle.CreatePriorityStatusWithFloatingIcon("WildfireStructureDamageStatus",
                 _loc.T(passive ? "Wildfire.Status.GateDamage" : "Wildfire.Status.Damage"), delayInHours: 0f);
-            var subject = GetComponent<StatusSubject>();
-            subject.RegisterStatus(_danger);
-            subject.RegisterStatus(_damage);
+            Register(_danger, _damage);
         }
         // Floating visibility is immutable on a native status. Only register
         // selection-only alternatives for a building that actually needs one.
         if (grouped && _localDanger is null)
         {
-            var subject = GetComponent<StatusSubject>();
             _localDanger = Local(_danger);
             _localDamage = Local(_damage!);
-            subject.RegisterStatus(_localDanger);
-            subject.RegisterStatus(_localDamage);
+            Register(_localDanger, _localDamage);
         }
         bool repair = damaged && !dangerous;
-        _danger.Toggle(dangerous && !grouped);
-        _damage!.Toggle(repair && !grouped);
-        _localDanger?.Toggle(dangerous && grouped);
-        _localDamage?.Toggle(repair && grouped);
+        Set(_danger, dangerous && !grouped);
+        Set(_damage!, repair && !grouped);
+        if (_localDanger is not null)
+        {
+            Set(_localDanger, dangerous && grouped);
+            Set(_localDamage!, repair && grouped);
+        }
+
+        // Registration also notifies listeners, even for an inactive icon.
+        // A callback can replace this component between two native writes.
+        void Register(StatusToggle heat, StatusToggle damage)
+        {
+            var subject = GetComponent<StatusSubject>();
+            subject.RegisterStatus(heat);
+            verifyOwner();
+            subject.RegisterStatus(damage);
+            verifyOwner();
+        }
+
+        void Set(StatusToggle toggle, bool active)
+        {
+            if (toggle.IsActive == active) return;
+            toggle.Toggle(active);
+            verifyOwner();
+        }
     }
 
     // A hot stretch of dirt path can close without burning. Keep its status

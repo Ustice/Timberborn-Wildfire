@@ -14,6 +14,13 @@ namespace Wildfire.Research;
 
 internal static class ClosureBench
 {
+    // UI fixtures have no registered owner or native listeners.
+    internal static void SetWarning(OwnedStructureFireStatus status, bool damaged, bool hot)
+    {
+        status.Apply(damaged, hot, false, static () => { });
+        Require(status.Matches(damaged, hot), "Fixture warning did not change");
+    }
+
     private static OwnedStructureFireStatus NewStatus(out StatusToggle danger)
     {
         var status = Empty<OwnedStructureFireStatus>();
@@ -102,6 +109,20 @@ internal static class ClosureBench
             api.Release();
             Require(Apply(false).Open == 1 && next.IsUnblocked, "Discard kept the replaced status blocked");
 
+            // A cooling building switches from heat to damage. If clearing
+            // heat displaces the status, neither component may get a new icon.
+            var cooled = NewStatus(out var heat);
+            Set(cooled, "_componentCache", cache);
+            components[slot] = cooled;
+            Require(Apply(true).Closed == 1 && heat.IsActive, "Cooling fixture did not close");
+            heat.StatusToggled += ReplaceOnWarning;
+            var repair = new TimberbornOwnedStructureClosure(entity.EntityId, true, false);
+            RequireRejected(() => api.Synchronize(new[] { repair }), "cooling");
+            heat.StatusToggled -= ReplaceOnWarning;
+            Require(!next.IsUnblocked && !heat.IsActive && !cooled.HasMarker(false) && replacement.Matches(false, false),
+                "Published a repair warning after the heat listener replaced its owner");
+            api.Release();
+
             // The displaced status still has its own warning. Reattach it
             // during reset to detect a release writing to the wrong owner.
             Require(Apply(true).Closed == 1 && replacement.Dangerous, "Reset fixture did not close");
@@ -119,7 +140,7 @@ internal static class ClosureBench
             Require(!current.Matches(entity, replacement), "Accepted a building linked to another cache");
             registry.RemoveEntity(entity);
             Require(Apply(true).Unavailable == 1 && next.IsUnblocked, "Closed a deleted entity");
-            Debug.Log("BENCH closure preflight, shifted owner, replaced blocker and status, reopening, block, warning and release callbacks, changed cache and removal");
+            Debug.Log("BENCH closure preflight, shifted owner, replaced blocker and status, reopening, block, warning, cooling and release callbacks, changed cache and removal");
         }
         finally { UnityEngine.Object.DestroyImmediate(host); }
     }

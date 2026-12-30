@@ -129,9 +129,7 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
             if (!current.Status.Matches(request.Damaged, request.Dangerous, grouped))
             {
                 callbacksPossible = true;
-                current.Status.Apply(request.Damaged, request.Dangerous, grouped);
-                // Status listeners can replace this target even on the last request.
-                RequireSameTarget(request.EntityId, current);
+                ApplyStatus(request, current, grouped);
             }
             if (damageChanged)
             {
@@ -162,11 +160,15 @@ public sealed class TimberbornOwnedStructureClosureApi : ITimberbornOwnedStructu
             Scorch?.Clear(id);
             binding.Token.SetBlocked(false);
             RequireSameTarget(id, current);
-            current.Status.Apply(false, false);
-            RequireSameTarget(id, current);
+            ApplyStatus(new(id, false, false), current, grouped: false);
         }
         _bindings.Clear();
     }
+
+    // Allocate the callback only for a status change, outside the quiet scan.
+    private void ApplyStatus(TimberbornOwnedStructureClosure request, Target target, bool grouped) =>
+        target.Status.Apply(request.Damaged, request.Dangerous, grouped,
+            () => RequireSameTarget(request.EntityId, target));
 
     private readonly record struct Target(EntityComponent Entity, BlockableObject Blockable, OwnedStructureFireStatus Status,
         bool? Grouped = null);

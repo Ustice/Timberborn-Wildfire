@@ -335,14 +335,14 @@ internal static class ApproachLocatorBench
                 BucketWalkBench.EndKeeperShift(shift);
                 Expect("Shift ended\nHeading back");
                 Set(shift, "_ignoreWorkingHours", true);
-                status.Apply(false, true);
+                ClosureBench.SetWarning(status, false, true);
                 Expect("Unsafe heat\nHeading back");
-                status.Apply(true, false);
+                ClosureBench.SetWarning(status, true, false);
                 Expect("Fire damage\nHeading back");
                 Require(panel.Q<Button>("WildfireShowVolunteer").style.display == DisplayStyle.Flex,
                     "Closing the bell lost the returning volunteer");
                 staff.Clear();
-                status.Apply(false, false);
+                ClosureBench.SetWarning(status, false, false);
             });
             Expect("Vacant\nWorkplaces");
             VolunteerBench.DuringReturn(station, center, () =>
@@ -351,10 +351,10 @@ internal static class ApproachLocatorBench
                 var hazard = panel.Q<Button>("WildfireBlockedApproach");
                 Require(hazard.style.display == DisplayStyle.Flex && hazard.text == "Tainted 2",
                     "Lost the obstruction during a loaded return");
-                status.Apply(false, true);
+                ClosureBench.SetWarning(status, false, true);
                 Expect("Unsafe heat\nReturning with water");
                 Require(hazard.style.display == DisplayStyle.None, "Closed bell still offered a route");
-                status.Apply(false, false);
+                ClosureBench.SetWarning(status, false, false);
             }, new BlockedThrow(report, RouteHazard.TaintedSmoke));
             Expect("Vacant\nWorkplaces");
             Require(panel.Q<Button>("WildfireShowVolunteer").style.display == DisplayStyle.None,
@@ -381,14 +381,14 @@ internal static class ApproachLocatorBench
             workplace.DisableComponent();
             ExpectKeeper("Keeper paused");
             workplace.EnableComponent();
-            status.Apply(true, true);
+            ClosureBench.SetWarning(status, true, true);
             Expect("Unsafe heat");
             ExpectKeeper("Keeper heat");
-            status.Apply(true, false);
+            ClosureBench.SetWarning(status, true, false);
             Expect("Fire damage");
             ExpectKeeper("Keeper damage");
             staff.Clear();
-            status.Apply(false, false);
+            ClosureBench.SetWarning(status, false, false);
             Expect("Vacant");
             staff.Add(worker);
             Set(entry, "<CurrentBuilding>k__BackingField", gate);
@@ -424,10 +424,10 @@ internal static class ApproachLocatorBench
             Require(help.style.display == DisplayStyle.None, "Disabled backup showed a report");
             tank.value = true;
             Require(station.AllowTankWater && help.text == "No spare water", "Empty district did not explain the reserve");
-            status.Apply(false, true);
+            ClosureBench.SetWarning(status, false, true);
             fragment.UpdateFragment();
             Require(help.style.display == DisplayStyle.None, "Closed bell kept an active backup report");
-            status.Apply(false, false);
+            ClosureBench.SetWarning(status, false, false);
             fragment.ClearFragment();
             Require(fire.style.display == DisplayStyle.None, "Held a stale fire on deselection");
             fragment.ShowFragment(station);
@@ -488,19 +488,19 @@ internal static class ApproachLocatorBench
         try
         {
             block.SetBlocked(true);
-            status.Apply(true, true);
+            ClosureBench.SetWarning(status, true, true);
             fragment.ShowFragment(station);
             Require(button != null && button.style.display == DisplayStyle.Flex && button.text == "Closed 26/30" && help.text == "Hot tank",
                 $"Heat-closed 26/30 tank not explained. Supply text {help.text}");
             Click();
             Require(camera.Target == target, "Missed closed tank");
             var bell = station.GetComponent<OwnedStructureFireStatus>();
-            bell.Apply(false, true);
+            ClosureBench.SetWarning(bell, false, true);
             fragment.ShowFragment(station);
             Require(button.style.display == DisplayStyle.Flex && panel.Query<Label>().ToList().Any(l => l.text.Contains("Unsafe heat")),
                 "Closing both buildings hid the tank or bell warning");
-            bell.Apply(false, false);
-            status.Apply(true, false);
+            ClosureBench.SetWarning(bell, false, false);
+            ClosureBench.SetWarning(status, true, false);
             fragment.ShowFragment(station);
             Require(help.text == "Damaged tank" && button.text == "Closed 26/30", "Tank still blamed heat after cooling");
             tank.ReserveStock(new global::Timberborn.Goods.GoodAmount("Water", 11));
@@ -522,7 +522,7 @@ internal static class ApproachLocatorBench
             reserve.ReserveStock(WardenEquipment.Bucket);
             fragment.ShowFragment(station);
             Require(button.style.display == DisplayStyle.Flex, "Reserved water hid the closure");
-            status.Apply(false, false);
+            ClosureBench.SetWarning(status, false, false);
             fragment.ShowFragment(station);
             Require(button.style.display == DisplayStyle.None, "Blamed fire for an unrelated block");
             block.SetBlocked(false);

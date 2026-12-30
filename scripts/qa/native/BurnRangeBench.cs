@@ -262,15 +262,15 @@ internal static class BurnRangeBench
             Set(stationPause, "<Paused>k__BackingField", false);
             var closure = new ConstructionFireBlock(stationBlock);
             closure.SetBlocked(true);
-            stationFire.Apply(false, true);
+            ClosureBench.SetWarning(stationFire, false, true);
             Require(jobs.Enabled && !station.Operational && Outside() == 2 &&
                 Alert(3) == "Wildfire.FireAlert.StationHot" && Alert(1) == "Wildfire.FireAlert.Keeper" &&
                 coverage.AlertKey(grid, sites[3].Cell, true) == "Wildfire.BuildingFire.StationHot",
                 "A blocked station with an enabled workplace offered protection or hid the keeper");
-            stationFire.Apply(true, false);
+            ClosureBench.SetWarning(stationFire, true, false);
             Require(Alert(3) == "Wildfire.FireAlert.StationDamaged", "Station damage mistaken for a staffing issue");
             closure.SetBlocked(false);
-            stationFire.Apply(false, false);
+            ClosureBench.SetWarning(stationFire, false, false);
             Require(station.Operational && Review() == covered, "Reopened station lost coverage");
             keepers.Clear();
             Set(bellPause, "<Paused>k__BackingField", true);
@@ -278,13 +278,13 @@ internal static class BurnRangeBench
             Set(bellPause, "<Paused>k__BackingField", false);
             var bellClosure = new ConstructionFireBlock(bell.GetComponent<BlockableObject>());
             bellClosure.SetBlocked(true);
-            status.Apply(true, true);
+            ClosureBench.SetWarning(status, true, true);
             Require(Outside() == 2 && Alert(0) == "Wildfire.FireAlert.BellHot" &&
                 coverage.AlertKey(grid, sites[0].Cell, true) == "Wildfire.BuildingFire.BellHot" &&
                 Alert(1) != "Wildfire.FireAlert.BellHot", "A hot bell missed its closure or hid an open Warden");
-            status.Apply(true, false);
+            ClosureBench.SetWarning(status, true, false);
             Require(Alert(0) == "Wildfire.FireAlert.BellDamaged", "A cooled bell missed its repair");
-            status.Apply(false, false);
+            ClosureBench.SetWarning(status, false, false);
             bellClosure.SetBlocked(false);
             Set(bellPause, "<Paused>k__BackingField", true);
             accesses.Clear();
