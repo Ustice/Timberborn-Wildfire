@@ -60,12 +60,40 @@ def sampler(folk):
             ('Duct', 'metal', .105, .258, .068, .068),
             ('Horn', 'paint', .257, .389, .068, .164),
             ('Lip', 'metal', .389, .423, .177, .177),
-            ('Mesh', 'frame', .423, .428, .136, .136),
+            ('Intake', 'frame', .423, .428, .136, .136),
         ]:
             obj = lathe(label, material, start, end, inner, outer)
             obj.rotation_euler.y = side * math.pi / 2
             obj.location = (side * (start+end)/2, 0, .82)
+        for height, width in [(-.058, .248), (0, .279), (.058, .248)]:
+            board('Slat', 'metal', (side*.435, 0, .82+height), (.018, width, .021))
     lathe('Hood', 'metal', .875, .963, .278, .174)
+
+
+def lamp(folk, air):
+    # Keep the native signal lens unobstructed from the front and back.
+    # A vented rain hood and a tapered heat shield read differently from above.
+    sides = 12 if folk else 8
+    top = 1.433 if air else 1.447
+    lathe('Seat', 'frame', 1.02, 1.075, .239)
+    lathe('Lantern', 'lens', 1.074, top, .229, .229, 16)
+    for x in (-1, 1):
+        for y in (-1, 1):
+            post = board('Lamp rib', 'frame' if folk else 'metal', (.162*x, .162*y, (1.07+top)/2),
+                         (.036, .036, top-1.06))
+            post.rotation_euler.z = math.pi/4
+    if air:
+        lathe('Hood lip', 'paint', top-.003, 1.473, .267, .235, sides)
+        board('Collector', 'frame', (0, 0, 1.504), (.456, .354, .077))
+        for x in (-.227, .227):
+            board('Grille rail', 'paint', (x, 0, 1.546), (.054, .414, .137))
+        for y in (-.16, -.053, .053, .16):
+            vane = board('Rain vane', 'metal', (0, y, 1.573), (.414, .105, .036))
+            vane.rotation_euler.x = .54
+    else:
+        lathe('Rim', 'metal', top-.003, 1.489, .245, .239, sides)
+        lathe('Conical shield', 'paint', 1.487, 1.59, .238, .091, sides)
+        lathe('Finial', 'metal', 1.587, 1.629, .092, .082, sides)
 
 
 def build(faction, name, instrument):
@@ -87,10 +115,7 @@ def build(faction, name, instrument):
             leg.rotation_euler = (.22*y, -.22*x, 0)
     instrument(folk)
     lathe('Neck', 'metal', .924, 1.02, .138, .222)
-    lathe('Seat', 'frame', 1.02, 1.075, .239)
-    lathe('Lantern', 'lens', 1.074, 1.537, .229, .229, 16)
-    lathe('Rim', 'metal', 1.535, 1.59, .245, .222)
-    lathe('Cap', 'metal', 1.59, 1.629, .222, .142)
+    lamp(folk, instrument is sampler)
 
     scene = bpy.context.scene
     bpy.context.view_layer.update()

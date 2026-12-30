@@ -86,6 +86,11 @@ public sealed class SensorObserver(GameLoader loader, SpeedManager speed, FireSa
                 else first.Configure(NumericComparisonMode.Equal, 0);
                 second.DuplicateFrom(first);
                 Expect(second, true);
+                // Show an active and an inactive lamp of each kind in the same view.
+                smoke.Configure(NumericComparisonMode.Equal, 0);
+                if (smoke.GetComponent<Automator>().State != AutomatorState.On ||
+                    air.GetComponent<Automator>().State != AutomatorState.Off)
+                    throw new InvalidDataException("Expected one air sensor to signal clean air");
                 first.Configure(NumericComparisonMode.Greater, 4);
                 Expect(first, false);
                 Expect(second, true);
