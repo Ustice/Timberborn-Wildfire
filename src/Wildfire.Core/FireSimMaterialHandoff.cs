@@ -170,20 +170,23 @@ internal sealed class HandoffRows<T> : ReadOnlyCollection<T>, ICollection
 /// </summary>
 public sealed class FireSimMaterialHandoffBatch
 {
+    private readonly Dictionary<int, int>? _rowByCell;
+
     public FireSimMaterialHandoffBatch(uint token, IEnumerable<FireSimMaterialHandoffRequest> requests)
     {
         if (token == 0) throw new ArgumentOutOfRangeException(nameof(token));
         if (requests is null) throw new ArgumentNullException(nameof(requests));
         FireSimMaterialHandoffRequest[] sorted = requests.OrderBy(static request => request.CellIndex).ToArray();
         if (sorted.Length == 0) throw new ArgumentException("Material handoff cannot be empty.", nameof(requests));
-        Dictionary<int, FireSimMaterialHandoffRequest> byCell = sorted.ToDictionary(static request => request.CellIndex);
-        HashSet<int> consumedSources = new();
         HashSet<FireSimMaterialIdentity> outgoingSlots = new();
         HashSet<FireSimMaterialIdentity> incomingSlots = new();
         HashSet<(uint Token, int Cell)> consumedArchives = new();
         bool rebuild = sorted[0].Mode == FireSimMaterialHandoffMode.Rebuild;
-        foreach (FireSimMaterialHandoffRequest request in sorted)
+        for (int index = 0; index < sorted.Length; index++)
         {
+            var request = sorted[index];
+            if (index > 0 && request.CellIndex == sorted[index - 1].CellIndex)
+                throw new ArgumentException("A material cell cannot have two requests.", nameof(requests));
             if ((request.Mode == FireSimMaterialHandoffMode.Rebuild) != rebuild ||
                 (rebuild && request.Expected.TargetId != sorted[0].Expected.TargetId))
                 throw new ArgumentException("Rebuild exactly one building per batch.");
@@ -192,11 +195,15 @@ public sealed class FireSimMaterialHandoffBatch
                 throw new ArgumentException("An active material slot cannot occupy two source cells.");
             if (request.Incoming.IsOwned && !incomingSlots.Add(request.Incoming))
                 throw new ArgumentException("A material slot cannot activate two destination cells.");
-            if (request.Mode == FireSimMaterialHandoffMode.CapturedSource &&
-                (!byCell.TryGetValue(request.SourceCellIndex, out FireSimMaterialHandoffRequest source) ||
-                 source.Expected != request.Incoming || source.Mode == FireSimMaterialHandoffMode.Refresh ||
-                 !consumedSources.Add(request.SourceCellIndex)))
-                throw new ArgumentException("Captured source must be present, relinquished, match its owner and be consumed once.");
+            if (request.Mode == FireSimMaterialHandoffMode.CapturedSource)
+            {
+                // A source can only supply its own identity. The unique incoming
+                // slot check above therefore also rules out consuming it twice.
+                _rowByCell ??= IndexRows(sorted);
+                if (!_rowByCell.TryGetValue(request.SourceCellIndex, out int source) ||
+                    sorted[source].Expected != request.Incoming || sorted[source].Mode == FireSimMaterialHandoffMode.Refresh)
+                    throw new ArgumentException("Captured source must be present, relinquished and match its owner.");
+            }
             if (request.Archive is { } archive && !consumedArchives.Add((archive.CaptureToken, archive.SourceCellIndex)))
                 throw new ArgumentException("An archived material state cannot activate two destination cells.");
         }
@@ -207,6 +214,17 @@ public sealed class FireSimMaterialHandoffBatch
     public uint Token { get; }
     public IReadOnlyList<FireSimMaterialHandoffRequest> Requests { get; }
     internal bool ChangesOwnership { get; }
+
+    // Only a move refers to a second row. The upload and receipt use the
+    // same sorted row numbers that were checked when admitting the batch.
+    internal int SourceRow(FireSimMaterialHandoffRequest move) => _rowByCell![move.SourceCellIndex];
+
+    private static Dictionary<int, int> IndexRows(FireSimMaterialHandoffRequest[] sorted)
+    {
+        var rows = new Dictionary<int, int>(sorted.Length);
+        for (int i = 0; i < sorted.Length; i++) rows.Add(sorted[i].CellIndex, i);
+        return rows;
+    }
 
     /// <returns>False only when the complete transition does not fit; nothing may be partially admitted.</returns>
     public bool ValidateAdmission(int cellCount, int capacity, IReadOnlyCollection<FireSimMaterialIdentity> knownSlots,

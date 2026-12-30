@@ -24,8 +24,6 @@ public static class FireSimMaterialHandoffProtocol
     public static uint[] EncodeRequests(FireSimMaterialHandoffBatch batch)
     {
         if (batch is null) throw new ArgumentNullException(nameof(batch));
-        Dictionary<int, int> indices = batch.Requests.Select((request, index) => (request.CellIndex, index))
-            .ToDictionary(static pair => pair.CellIndex, static pair => pair.index);
         uint[] words = new uint[checked(batch.Requests.Count * RequestWords)];
         for (int index = 0; index < batch.Requests.Count; index++)
         {
@@ -40,7 +38,7 @@ public static class FireSimMaterialHandoffProtocol
             words[offset + 6] = request.PackedMaterial;
             words[offset + 7] = request.CompanionMaterial;
             words[offset + 8] = request.Mode == FireSimMaterialHandoffMode.CapturedSource
-                ? checked((uint)indices[request.SourceCellIndex]) : UnusedSource;
+                ? checked((uint)batch.SourceRow(request)) : UnusedSource;
             // Word9 is reserved zero; target and stable local-slot identities are explicit.
         }
         return words;
@@ -135,9 +133,7 @@ public static class FireSimMaterialHandoffProtocol
         uint companion = request.CompanionMaterial;
         if (request.Mode == FireSimMaterialHandoffMode.CapturedSource)
         {
-            int sourceIndex = batch.Requests.Select((value, index) => (value.CellIndex, index))
-                .First(pair => pair.CellIndex == request.SourceCellIndex).index;
-            FireSimMaterialCellReceipt source = receipts[sourceIndex];
+            FireSimMaterialCellReceipt source = receipts[batch.SourceRow(request)];
             if (source.Prior != request.Incoming) throw InvalidReceipt();
             material = source.PriorCell & PackedMaterialMask;
             companion = source.PriorCompanion & CompanionMaterialMask;

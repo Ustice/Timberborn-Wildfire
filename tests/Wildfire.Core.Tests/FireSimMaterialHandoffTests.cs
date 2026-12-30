@@ -185,8 +185,63 @@ public sealed class FireSimMaterialHandoffTests
     }
 
     [Fact]
+    public void AChainTransfersFuelAndHistoryFromTheCorrectRowsInSortedCellOrder()
+    {
+        // Arrival order differs from the wire order. Both a forward and
+        // a backward reference occur, and only the last displaced slot leaves.
+        var batch = new FireSimMaterialHandoffBatch(12, [
+            FireSimMaterialHandoffRequest.RestoreCaptured(50, B0, A0, 7),
+            FireSimMaterialHandoffRequest.Remove(23, A1, false),
+            FireSimMaterialHandoffRequest.RestoreCaptured(7, A0, A1, 23)
+        ]);
+        var wire = FireSimMaterialHandoffProtocol.EncodeRequests(batch);
+        Assert.Equal([1u, uint.MaxValue, 0u], new[] { wire[8], wire[18], wire[28] });
+
+        uint[] rows = [
+            .. Row(7, A0, 3, 0x4000, A1, 2, 0x5000),
+            .. Row(23, A1, 2, 0x5000, default, 0, 0),
+            .. Row(50, B0, 4, 0x6000, A0, 3, 0x4000)
+        ];
+        var accepted = Decode(batch, rows);
+        Assert.Equal(B0, accepted.ArchiveOutgoing(2).Identity);
+        Assert.Throws<InvalidOperationException>(() => accepted.ArchiveOutgoing(0));
+        Assert.Throws<InvalidOperationException>(() => accepted.ArchiveOutgoing(1));
+        rows[28] = rows[8];
+        Assert.Throws<InvalidOperationException>(() => Decode(batch, rows));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EncodingNeedsOnlyTheWireBufferEvenForManyMoves(bool rotate)
+    {
+        const int count = 512;
+        var batch = new FireSimMaterialHandoffBatch(18, Enumerable.Range(0, count).Select(i =>
+        {
+            var slot = new FireSimMaterialIdentity(1, (uint)i + 1);
+            int source = (i + 1) % count;
+            return rotate
+                ? FireSimMaterialHandoffRequest.RestoreCaptured(2 * i, slot, new(1, (uint)source + 1), 2 * source)
+                : FireSimMaterialHandoffRequest.Remove(2 * i, slot, false);
+        }));
+        FireSimMaterialHandoffProtocol.EncodeRequests(batch);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var words = FireSimMaterialHandoffProtocol.EncodeRequests(batch);
+        long overhead = GC.GetAllocatedBytesForCurrentThread() - before - words.Length * sizeof(uint);
+        Assert.True(overhead < 512, $"Allocated {overhead} bytes beyond the upload.");
+        for (int i = 0; i < count; i++)
+            Assert.Equal(rotate ? (uint)((i + 1) % count) : uint.MaxValue, words[i * FireSimMaterialHandoffProtocol.RequestWords + 8]);
+    }
+
+    [Fact]
     public void CapturedSourceRequiresExactSlotAndRelinquishment()
     {
+        Assert.Throws<ArgumentException>(() => new FireSimMaterialHandoffBatch(1,
+            [FireSimMaterialHandoffRequest.RestoreCaptured(1, B1, A0, 0)]));
+        Assert.Throws<ArgumentException>(() => new FireSimMaterialHandoffBatch(1,
+            [FireSimMaterialHandoffRequest.Remove(0, A0, true),
+             FireSimMaterialHandoffRequest.RestoreCaptured(1, B1, A0, 0),
+             FireSimMaterialHandoffRequest.RestoreCaptured(2, B0, A0, 0)]));
         Assert.Throws<ArgumentException>(() => new FireSimMaterialHandoffBatch(1,
             [FireSimMaterialHandoffRequest.Remove(0, A0, true), FireSimMaterialHandoffRequest.RestoreCaptured(1, B1, A1, 0)]));
         Assert.Throws<ArgumentException>(() => new FireSimMaterialHandoffBatch(1,

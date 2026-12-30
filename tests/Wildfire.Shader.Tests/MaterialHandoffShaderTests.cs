@@ -210,6 +210,33 @@ public sealed class MaterialHandoffShaderTests
     }
 
     [UnityShaderFact]
+    public void SparseChainMovesDepletedFuelAcrossOwnersAndKeepsLocalWetness()
+    {
+        var batch = new FireSimMaterialHandoffBatch(1, [
+            FireSimMaterialHandoffRequest.RestoreCaptured(4, B0, A0, 1),
+            FireSimMaterialHandoffRequest.Remove(3, A1, false),
+            FireSimMaterialHandoffRequest.RestoreCaptured(1, A0, A1, 3)
+        ]);
+        var fixture = Fixture("sparse-material-chain", batch) with
+        {
+            Grid = new(5, 1, 1), SelectedLayer = new(0, 0, 5),
+            InitialCells = [0, Cell(3, water: 1), 0, Cell(0, water: 2), Cell(6, water: 3)],
+            CompanionFields = [0, Companion(5), 0, Companion(9), Companion(1)],
+            InitialTargetIds = [0, 1, 0, 1, 2],
+            InitialSlotIds = [0, 11, 0, 12, 21]
+        };
+        var capture = Capture(fixture);
+        var receipt = Receipt(capture, batch);
+        Assert.True(receipt.Accepted);
+        Assert.Equal(new uint[] { 0, 12, 0, 0, 11 }, capture.FinalSlotIds);
+        Assert.Equal(new uint[] { 0, 1, 0, 0, 1 }, capture.FinalTargetIds);
+        Assert.Equal([0u, 0u, 3u], receipt.Cells.Select(cell => cell.AppliedCell & 15u));
+        Assert.Equal([1u, 2u, 3u], receipt.Cells.Select(cell => (cell.AppliedCell >> 10) & 3u));
+        Assert.Equal([9u, 0u, 5u], receipt.Cells.Select(cell => (cell.AppliedCompanion >> 12) & 15u));
+        Assert.Equal(B0, receipt.ArchiveOutgoing(2).Identity);
+    }
+
+    [UnityShaderFact]
     public void OneStaleSlotRejectsEveryMaterialWriteButEarlierWaterInputCommits()
     {
         var batch = Replace();
