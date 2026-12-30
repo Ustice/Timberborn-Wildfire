@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Reduced GPU work as smoke drifts and ash settles. Fire spread, smoke and ash follow the same rules.
+
 - Fixed a missed pulse of heat and smoke when the game saved just as a workshop was ready to vent.
 
 - Farmers and foresters now keep the time already spent delivering ash when you reload a save.
