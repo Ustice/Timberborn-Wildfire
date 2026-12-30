@@ -16,6 +16,7 @@ public static class WardenAttachmentProbe
     static GameObject[] old;
     static GameObject replacement;
     static int updates;
+    static int importedTriangles;
     static readonly List<GameObject> imports = new List<GameObject>();
     static readonly Materials materials = new Materials();
     static WardenAttachmentProbe() { EditorApplication.playModeStateChanged += Changed; }
@@ -33,7 +34,8 @@ public static class WardenAttachmentProbe
             var loader = new AssetLoader(new IAssetProvider[] { provider });
             var names = new[] { "WardenHelmet.IronTeeth", "WardenTank.IronTeeth", "WardenWand.IronTeeth", "WardenHose.IronTeeth",
                 "BrigadeBucket.Folktails", "BrigadeWater.Folktails" };
-            var triangles = new[] { 1812, 3652, 460, 268, 3220, 92 };
+            var triangles = new[] { 942, 3652, 460, 268, 3220, 92 };
+            importedTriangles = 0;
             old = new GameObject[names.Length];
             for (var i = 0; i < names.Length; i++)
             {
@@ -54,7 +56,9 @@ public static class WardenAttachmentProbe
                 var modelPath = Path.Combine(Environment.GetEnvironmentVariable("WILDFIRE_GEAR_SOURCE_ROOT"), "src/Wildfire.Timberborn/Data", description.ModelName + ".timbermesh");
                 using (var stream = File.OpenRead(modelPath))
                     new TimbermeshImporter(new StaticMeshBuilder(materials), Array.Empty<IModelPostprocessor>()).Import(stream, target.transform);
-                Require(target.GetComponentsInChildren<MeshFilter>(true).Sum(f => f.sharedMesh.triangles.Length / 3) == triangles[i], "native import triangle mismatch: " + names[i]);
+                var count = target.GetComponentsInChildren<MeshFilter>(true).Sum(f => f.sharedMesh.triangles.Length / 3);
+                Require(count == triangles[i], "native import triangle mismatch: " + names[i]);
+                importedTriangles += count;
             }
             foreach (var path in new[] { "Characters/Attachments/Backpack", "Wildfire/Characters/Attachments/WardenCoat.IronTeeth", "Wildfire/Characters/Attachments/WardenHelmet.IronTeeth/extra" })
                 Require(loader.LoadSafe<GameObject>(path) == null, "unrelated asset shadowed: " + path);
@@ -81,7 +85,7 @@ public static class WardenAttachmentProbe
             foreach (var go in imports) UnityEngine.Object.Destroy(go);
             materials.Dispose();
             SessionState.SetBool(Pending, false);
-            Debug.Log("WILDFIRE_WARDEN_ATTACHMENT_PROBE_PASS wrappers=6 native_import_triangles=9332 reset_destroyed=6 unrelated_shadowed=0 native_atlas_tested=false character_fit_tested=false");
+            Debug.Log($"WILDFIRE_WARDEN_ATTACHMENT_PROBE_PASS wrappers={imports.Count} native_import_triangles={importedTriangles} reset_destroyed={old.Length} unrelated_shadowed=0 native_atlas_tested=false character_fit_tested=false");
             EditorApplication.Exit(0);
         }
         catch (Exception e) { Fail(e); }
