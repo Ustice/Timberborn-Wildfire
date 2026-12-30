@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Reduced the work needed to add Wildfire to a settlement for the first time. Full terrain and water checks also use less temporary memory.
+
 - Gatherers now check that they still carry the original ash after pickup or reload. This guards against a second load or a change of ash grade.
 
 - Fixed gaps in route checks at tile corners, including diagonal climbs. Beavers now check both sides for fire and smoke.

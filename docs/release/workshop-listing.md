@@ -48,7 +48,7 @@ I developed Wildfire with OpenAI’s Codex. We worked together on the design, an
 
 ## Change note
 
-Mac Experimental playtest 0.1.0.322. Gatherers check their original ash load again after pickup and reload. Beavers check both sides of a diagonal climb for fire and smoke. Wildfire also does less work when several trees grow at once. We’re still investigating periodic stutter.
+Mac Experimental playtest 0.1.0.323. Wildfire now does less work when you first add it to a settlement. It also uses less temporary memory when reading terrain and water. We’re still investigating periodic stutter.
 
 ## Listing notes
 

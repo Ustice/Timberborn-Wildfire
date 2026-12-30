@@ -3,10 +3,10 @@ import { github, playerZip, type Release } from "./channel";
 // Keep the test on the matching download and release. Older tags retain
 // their own notes, and the next build can ship without a new prompt.
 export const playtestFocus = {
-  version: "0.1.0.322",
-  text: "Save while a gatherer is carrying ash back to a flag. " +
-    "Reload and follow the same beaver. Check that the ash reaches the flag once and keeps its original grade. " +
-    "If the flag fills up, tell us where the load ends up.",
+  version: "0.1.0.323",
+  text: "Try Wildfire on a copy of a settlement that has never used it. " +
+    "Pause, open “Plan a burn” and note which trees near a river are orange. " +
+    "Save and reload the copy. Check the same trees before unpausing and tell us if any targets changed.",
 } as const;
 
 function highlight(version: string) {
