@@ -46,7 +46,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
             if (top != 0)
                 for (int i = _perColumn - 1; i < _words.Length; i += _perColumn)
                     if ((_words[i] >> top) != 0) throw new ArgumentException("Solid exceeds native terrain depth.");
-            _indices = new(() => Array.AsReadOnly(TerrainColumnBits.Expand(terrain, _words).ToArray()));
+            _indices = new(() => new PublishedRows<int>(TerrainColumnBits.Expand(terrain, _words).ToArray()));
         }
 
         internal override IReadOnlyList<int> Indices => _indices.Value;
@@ -105,7 +105,7 @@ public sealed partial class TimberbornInitialEnvironmentCapture
                     throw new ArgumentException("Native solid geometry exceeds its captured terrain domain.");
                 _occupied?.Set(cell, true);
             }
-            Indices = Array.AsReadOnly(solid);
+            Indices = new PublishedRows<int>(solid);
             _solid = solid;
         }
         internal override IReadOnlyList<int> Indices { get; }

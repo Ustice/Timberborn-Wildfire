@@ -5,6 +5,44 @@ namespace Wildfire.Timberborn.Tests;
 
 public sealed class InitialEnvironmentProjectionTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TerrainAndInitialFieldsKeepTheirPrivateArrays(bool fromColumns)
+    {
+        var domain = new TimberbornWorldDomain(new(2, 1, 4), new(2, 1, 3));
+        List<TimberbornWaterColumnSample> water = [new(0, 0, 1, 4, 2, .1f, 0), new(1, 0, 1, 4, 1, 0, 0)];
+        var capture = fromColumns
+            ? TimberbornInitialEnvironmentCapture.FromColumns(domain, [1, 1], [], water)
+            : TimberbornInitialEnvironmentCapture.ForOwnedDomain(domain, [0, 1], [], water);
+        var projection = TimberbornInitialEnvironmentProjection.Project(capture);
+        water.Clear();
+
+        AssertPrivate(capture.SolidVoxelIndices);
+        AssertPrivate(projection.InitialFields);
+        AssertPrivate(projection.LiquidContacts);
+        Assert.Equal([2, 3, 4], projection.LiquidContacts.Select(c => c.CellIndex));
+        Assert.Same(projection.LiquidContacts, projection.LiquidContacts);
+
+        static void AssertPrivate<T>(IReadOnlyList<T> view) =>
+            Assert.Same(view, ((System.Collections.ICollection)view).SyncRoot);
+    }
+
+    [Fact]
+    public void InitialWetnessDoesNotRequireASortedCopyOfEveryLiquidContact()
+    {
+        var grid = new FireGrid(128, 1, 128);
+        var capture = new TimberbornInitialEnvironmentCapture(grid, [], [],
+            Enumerable.Range(0, grid.Width).Select(x => new TimberbornWaterColumnSample(x, 0, 0, 128, 128, 0, 0)));
+        TimberbornInitialEnvironmentProjection.Project(capture);
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        var projection = TimberbornInitialEnvironmentProjection.Project(capture);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+        Assert.True(bytes < grid.CellCount * 8L, $"Projection allocated {bytes} bytes");
+        Assert.Equal(3, projection.InitialFields[^1].Wetness);
+        Assert.Equal(grid.CellCount, projection.LiquidContacts.Count);
+    }
+
     [Fact]
     public void AcceptedHugeFiniteMoistureSaturatesInitialWetness()
     {

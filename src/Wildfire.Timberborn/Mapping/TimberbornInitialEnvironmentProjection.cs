@@ -14,20 +14,24 @@ public sealed class TimberbornInitialEnvironmentProjection
 {
     private const uint SoilMask = 7u << 25;
 
+    private readonly Lazy<IReadOnlyList<TimberbornInitialLiquidContact>> _contacts;
+
     private TimberbornInitialEnvironmentProjection(TimberbornInitialEnvironmentCapture capture,
-        TimberbornMaterialBaseline baseline, TimberbornInitialEnvironmentFields[] fields,
-        TimberbornInitialLiquidContact[] contacts)
+        TimberbornMaterialBaseline baseline, TimberbornInitialEnvironmentFields[] fields)
     {
         SourceCapture = capture;
         MaterialBaseline = baseline;
-        InitialFields = Array.AsReadOnly(fields);
-        LiquidContacts = Array.AsReadOnly(contacts);
+        InitialFields = new PublishedRows<TimberbornInitialEnvironmentFields>(fields);
+        // Formation consumes wetness in column order. Only callers asking for
+        // individual contacts need a second view in grid order.
+        _contacts = new(() => new PublishedRows<TimberbornInitialLiquidContact>(
+            capture.ReadContacts().OrderBy(contact => contact.CellIndex).ToArray()));
     }
 
     public TimberbornInitialEnvironmentCapture SourceCapture { get; }
     public TimberbornMaterialBaseline MaterialBaseline { get; }
     public IReadOnlyList<TimberbornInitialEnvironmentFields> InitialFields { get; }
-    public IReadOnlyList<TimberbornInitialLiquidContact> LiquidContacts { get; }
+    public IReadOnlyList<TimberbornInitialLiquidContact> LiquidContacts => _contacts.Value;
 
     public static TimberbornInitialEnvironmentProjection Project(TimberbornInitialEnvironmentCapture capture)
     {
@@ -35,7 +39,6 @@ public sealed class TimberbornInitialEnvironmentProjection
         var grid = capture.Grid;
         var baseline = TimberbornMaterialBaseline.FromEnvironment(capture);
         var fields = new TimberbornInitialEnvironmentFields[grid.CellCount];
-        var contacts = new List<TimberbornInitialLiquidContact>();
 
         foreach (var sample in capture.SoilSurfaces)
         {
@@ -46,13 +49,11 @@ public sealed class TimberbornInitialEnvironmentProjection
         foreach (var contact in capture.ReadContacts())
         {
             int cell = contact.CellIndex;
-            contacts.Add(contact);
             byte uptake = FloodContact.Uptake(contact.OverlapDepth);
             if (uptake > fields[cell].Wetness) fields[cell] = fields[cell] with { Wetness = uptake };
         }
 
-        return new(capture, baseline, fields,
-            contacts.OrderBy(contact => contact.CellIndex).ToArray());
+        return new(capture, baseline, fields);
     }
 
     /// <summary>Copy initial ambient fields onto resolved material without changing material or ownership.</summary>
