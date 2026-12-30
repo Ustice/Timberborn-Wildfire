@@ -48,7 +48,7 @@ I developed Wildfire with OpenAI’s Codex. We worked together on the design, an
 
 ## Change note
 
-Mac Experimental playtest 0.1.0.313. Working chimneys can send smoke over nearby paths. Smoke Fans can blow upward. Fire Bells show tank pickups, and the burn review checks whether a crew can reach the water. We’re still investigating periodic stutter.
+Mac Experimental playtest 0.1.0.317. Fixed a missed puff of heat and smoke when saving during production. Try watching a working Smelter in Smoke view. We’re still investigating periodic stutter.
 
 ## Listing notes
 

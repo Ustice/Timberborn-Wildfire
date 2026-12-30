@@ -6,6 +6,10 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Fixed a missed pulse of heat and smoke when the game saved just as a workshop was ready to vent.
+
+- Farmers and foresters now keep the time already spent delivering ash when you reload a save.
+
 - Fixed a Mac rendering issue that could make Metal skip drawing ash, scorch marks and fertilized soil.
 
 - Reduced the time Wildfire spends checking what can burn when plants are added or harvested in large settlements. It also checks existing stumps alongside standing trees on Mac Experimental. The periodic stutter is still under investigation.

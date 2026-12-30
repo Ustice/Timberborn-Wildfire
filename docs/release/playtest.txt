@@ -53,10 +53,15 @@ and NOTICE.md for credits and artwork sources.
 
 Before a fire starts
 
-On a fresh Folktails settlement on Plains, try Easy difficulty at
-each speed before lighting anything. Watch a walking beaver. If the
-movement skips, does it happen regularly, only at shift changes or
-when a plant appears? Include the speed in your report.
+At normal speed, hold the camera still over a busy path for a minute.
+Do walkers skip a step at regular intervals? Check again at high speed.
+Tell us roughly how often it happens and whether a fire is active.
+
+If you see a regular skip, an optional comparison helps. Note your
+VSync and frame rate limit settings under Screen. If VSync is on,
+try turning it off and setting the limit to 60 FPS. Repeat the minute
+at normal speed with the same view. Restore your settings afterward.
+Report both sets of results, your resolution and resolution scale.
 
 Pause and press H to open Heat view. Press H again to close it.
 To change the shortcut, find “Toggle heat view” under Key bindings
@@ -81,10 +86,11 @@ Gatherer Flag. Look for “Tended” under Fire fuel. After one working
 hour it should say “Managed”. Hover over the line for details.
 Pause one of two overlapping crews. Does the plant stay managed?
 
-Watch a working Smelter in Smoke view. Check above the chimney and
-downwind at the height of any raised paths. Pause production and
-watch the smoke clear. Does movement stutter while the Smelter works,
-after the air clears or both?
+Watch a working Smelter in Smoke view. Follow the blue tiles above
+the chimney and downwind at the height of any raised paths. Save under
+a new name during production. Do fresh patches keep appearing? Pause
+production and watch the smoke clear. Does movement stutter while the
+Smelter works, after the air clears or both?
 
 Try a small fire
 
