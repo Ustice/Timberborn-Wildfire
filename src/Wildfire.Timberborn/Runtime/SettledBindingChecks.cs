@@ -44,12 +44,12 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
     internal sealed record BindingChecks(bool[] Managed, BindingMatch[] Live, NativeRegistryRevision Registry,
         TimberbornInventoryDeclarationCapture? RetainedDeclarations)
     {
-        // Only a refresh has retained declarations. Membership rebuilds must
-        // admit stumps again, so neither reader needs to inspect them here.
-        internal BindingMatch ForRead(BindingMatch candidate) =>
-            candidate == BindingMatch.HarvestedTree && RetainedDeclarations is null ? BindingMatch.None : candidate;
-
         internal BindingMatch Accepted(int index) => Managed[index] ? Live[index] : BindingMatch.None;
+
+        // Rebuilding starts a new admission history. Record this dependency
+        // again even when both readers confirmed the old stump and its stock.
+        internal bool CanReadmitStump(int slot, Guid id, NativeAdmissionHistory history) =>
+            Accepted(slot) == BindingMatch.HarvestedTree && history.WasOwned(id);
 
         // A facts-only refresh can keep the old world's equal declarations.
         // A membership rebuild always publishes the body's own instance.
@@ -131,7 +131,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             foreach (int index in slots)
             {
                 var check = _previous.Bodies[index];
-                var match = checks.ForRead(check.Candidate);
+                var match = check.Candidate;
                 if (match == BindingMatch.None || !LiveBlockMatches(check)) continue;
                 if (check.Facts.Simple is { Template: { } template })
                 {
@@ -166,7 +166,7 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         foreach (int index in slots)
         {
             var check = projection.Bodies[index];
-            if (checks.ForRead(check.Candidate) == BindingMatch.None) continue;
+            if (check.Candidate == BindingMatch.None) continue;
             if (check.Facts.Simple is { Template: not null } simple)
             {
                 managed[index] = ManagedBindingMatches(check, simple.Components, registered) &&

@@ -1,4 +1,5 @@
 using Wildfire.Timberborn.Mapping;
+using Wildfire.Timberborn.Runtime;
 using static Wildfire.Timberborn.Runtime.TimberbornInitialWorldProjectionProvider;
 
 namespace Wildfire.Timberborn.Tests;
@@ -24,15 +25,31 @@ public sealed class SettledBindingTests
         var roles = new TimberbornBodyInventoryDeclarations(Guid.NewGuid(), []);
         var checks = new BindingChecks([true, false, true],
             [BindingMatch.HarvestedTree, BindingMatch.HarvestedTree, BindingMatch.None], default, new([roles]));
-        Assert.Equal(BindingMatch.HarvestedTree, checks.ForRead(BindingMatch.HarvestedTree));
         Assert.Equal(BindingMatch.HarvestedTree, checks.Accepted(0));
         Assert.Equal(BindingMatch.None, checks.Accepted(1));
         Assert.Equal(BindingMatch.None, checks.Accepted(2));
         Assert.Equal(BindingMatch.None, checks.RebuiltLifecycle(0, roles));
 
         var rebuild = checks with { RetainedDeclarations = null };
-        Assert.Equal(BindingMatch.None, rebuild.ForRead(BindingMatch.HarvestedTree));
-        Assert.Equal(BindingMatch.StandingTree, rebuild.ForRead(BindingMatch.StandingTree));
+        Assert.Equal(BindingMatch.None, rebuild.RebuiltLifecycle(0, roles));
+    }
+
+    [Fact]
+    public void RebuildingRequiresBothStumpChecksAndRecordsOwnershipForTheNextWalk()
+    {
+        var tree = Guid.NewGuid();
+        var history = new NativeAdmissionHistory([tree]);
+        var checks = new BindingChecks([true, false, true, true],
+            [BindingMatch.HarvestedTree, BindingMatch.HarvestedTree, BindingMatch.None, BindingMatch.StandingTree],
+            default, null);
+
+        Assert.False(checks.CanReadmitStump(1, tree, history));
+        Assert.False(checks.CanReadmitStump(2, tree, history));
+        Assert.False(checks.CanReadmitStump(3, tree, history));
+        Assert.False(checks.CanReadmitStump(0, tree, new NativeAdmissionHistory([])));
+        Assert.True(checks.CanReadmitStump(0, tree, history));
+        Assert.True(history.Matches([tree, Guid.NewGuid()]));
+        Assert.False(history.Matches([]));
     }
 
     [Fact]
