@@ -28,10 +28,13 @@ public sealed class SettledBindingTests
         Assert.Equal(BindingMatch.HarvestedTree, checks.Accepted(0));
         Assert.Equal(BindingMatch.None, checks.Accepted(1));
         Assert.Equal(BindingMatch.None, checks.Accepted(2));
-        Assert.Equal(BindingMatch.None, checks.RebuiltLifecycle(0, roles));
+        Assert.Equal(BindingMatch.HarvestedTree, checks.RebuiltLifecycle(0, roles));
+        Assert.Equal(BindingMatch.None, checks.RebuiltLifecycle(1, roles));
+        Assert.Equal(BindingMatch.None, checks.RebuiltLifecycle(2, roles));
 
         var rebuild = checks with { RetainedDeclarations = null };
-        Assert.Equal(BindingMatch.None, rebuild.RebuiltLifecycle(0, roles));
+        Assert.Equal(BindingMatch.HarvestedTree, rebuild.RebuiltLifecycle(0, roles));
+        Assert.Equal(BindingMatch.HarvestedTree, checks.RebuiltLifecycle(0, new(roles.EntityId, [])));
     }
 
     [Fact]
@@ -84,7 +87,7 @@ public sealed class SettledBindingTests
         Assert.Equal(BindingMatch.StandingCrop, checks.RebuiltLifecycle(0, current));
         Assert.Equal(BindingMatch.None, checks.RebuiltLifecycle(1, current));
         Assert.Equal(BindingMatch.None, checks.RebuiltLifecycle(2, current));
-        Assert.Equal(BindingMatch.None, checks.RebuiltLifecycle(3, current));
+        Assert.Equal(BindingMatch.Plant, checks.RebuiltLifecycle(3, current));
         Assert.Equal(BindingMatch.None, checks.RebuiltLifecycle(4, current));
     }
 }

@@ -71,11 +71,11 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             {
                 // A shifted or newly admitted body can match cached facts without
                 // a registry lookup. Resolve it before recording live presence.
-                if (!walk.TryResolveLifecycle(read.Projection, slot, out var staged) &&
+                if (!walk.TryResolveLifecycle(read.Projection, slot, out var reading) &&
                     !ReferenceEquals(RequireRetainedEntity(body.EntityId), check.Entity))
                     throw new InvalidOperationException("Body identity differs from the native registry.");
                 if (!check.MatchedAtCapture) return ReadState(check.Entity, body, declarations, check.Reason);
-                if (staged is not null) return staged;
+                if (reading is not null) return reading;
                 if (check.Facts.Plant is { } plant) return plant.ReadState(check, declarations, BindingMatch.None);
             }
             else if (check.Facts.Plant is not null)

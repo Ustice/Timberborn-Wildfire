@@ -59,6 +59,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
         internal BindingMatch RebuiltLifecycle(int index, TimberbornBodyInventoryDeclarations body)
         {
             var match = Accepted(index);
+            // Only standing plants have a staged observation tied to the old
+            // declarations. For the others we reuse the links and read now.
+            if (match is BindingMatch.Plant or BindingMatch.HarvestedTree) return match;
             return HasStagedLifecycle(match) && ReferenceEquals(DeclarationsAt(index, body), body)
                 ? match : BindingMatch.None;
         }
