@@ -23,6 +23,17 @@ Verify the nozzles face the entrance in the game. The six streams of
 water start across the pipe, then fan out along the highlighted row.
 The export converts positive Blender Y to negative Unity Z.
 
+## Playable Smoke Fan
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python scripts/art/export_smoke_fan.py
+```
+
+This writes the Iron Teeth housing and rotor directly into the mod. The
+exporter checks the moving mesh against the housing at one-degree intervals
+around the blueprint pivot. In a powered settlement, check that the chevrons
+point along the highlighted outlet row and the vanes turn inside the rim.
+
 ## Material and coordinate boundary
 
 The game exports intentionally use native material names verified in the installed 1.1 material inventory and faction material-collection blueprints. The preview appends the opposite faction's atlas material collection so both factions can render in one save. The original GLBs retain the authored colors and textures. `scripts/art/native_materials.py` assigns explicit atlas regions per component. Timber follows each component's long axis; metal excludes embossed atlas motifs; roof panels and battens use separate regions; navy cloth and canvas use clean Details regions; orange equipment uses a fine Plaster_Orange region; stone uses Plaster_White; earth uses opaque DirtCommon. Every exported UV is checked to remain within 0–1, because out-of-range coordinates can sample neighboring textures in the game's combined atlas. The original GLBs are not rewritten by this pass.
