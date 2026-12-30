@@ -8,6 +8,25 @@ public sealed class FireSimMaterialHandoffTests
     private static readonly FireSimMaterialIdentity B1 = new(2, 22);
 
     [Fact]
+    public void AValidatedBatchCannotExposeItsRequestArrayThroughTheCollectionLock()
+    {
+        var batch = Replacement();
+        var expected = FireSimMaterialHandoffProtocol.EncodeRequests(batch);
+        if (batch.Requests is System.Collections.ICollection { SyncRoot: FireSimMaterialHandoffRequest[] rows })
+            rows[0] = rows[1];
+        Assert.Equal(expected, FireSimMaterialHandoffProtocol.EncodeRequests(batch));
+    }
+
+    [Fact]
+    public void ReceiptAndArchiveCannotDisagreeAfterPublication()
+    {
+        var receipt = CaptureReplacement();
+        if (receipt.Cells is System.Collections.ICollection { SyncRoot: FireSimMaterialCellReceipt[] rows })
+            rows[0] = rows[1];
+        Assert.Equal(receipt.ArchiveOutgoing(0).Identity, receipt.Cells[0].Prior);
+    }
+
+    [Fact]
     public void RebuildRequiresOneWholeExposedBuildingAndNoOtherKindOfTransfer()
     {
         var building = new FireSimMaterialDefinition(WildfireMaterialClass.Building, 15,

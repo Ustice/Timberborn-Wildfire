@@ -10,6 +10,7 @@ public sealed partial class FireSimSnapshotCoordinatorTests
         public int Uploaded { get; private set; }
         public int Completed { get; private set; }
         public bool FailAfterFirstCell { get; init; }
+        public bool TryReplacingReceipt { get; init; }
 
         public void UploadInitialMaterial(IReadOnlyList<FireSimMaterialCellReceipt> cells)
         {
@@ -23,6 +24,8 @@ public sealed partial class FireSimSnapshotCoordinatorTests
                 Uploaded++;
                 if (FailAfterFirstCell) throw new InvalidOperationException("Interrupted upload");
             }
+            if (TryReplacingReceipt && cells is System.Collections.ICollection { SyncRoot: FireSimMaterialCellReceipt[] rows })
+                rows[0] = rows[0] with { AppliedCell = rows[0].AppliedCell ^ 1u };
         }
 
         public void CompleteColdEdit(uint tick, int count, int materials)
@@ -38,6 +41,21 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     private static FireSimMaterialHandoffRequest NewTree(int index, uint slot = 1) =>
         FireSimMaterialHandoffRequest.Fresh(index, default, new(7, slot),
             new(WildfireMaterialClass.Tree, 7, WildfireAshQuality.Fertile, WildfireContaminationBehavior.None, 6, 2, 1));
+
+    [Fact]
+    public void TheUploadViewCannotChangeTheFuelAcknowledgedByTheCoordinator()
+    {
+        var source = LargeQuietField();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new UploadBackend(source) { TryReplacingReceipt = true };
+        step.StageSettledField(backend, 1);
+        step.PlanSettledField(backend, s => s.Tick);
+        step.TryHandoffMaterial(backend, new(1, [NewTree(0)]), _ => { });
+        Assert.Equal(1, backend.Uploaded);
+        step.StageSettledField(backend, 1);
+        var committed = step.PlanSettledField(backend, FireSimSnapshotValidation.ValidateAndClone);
+        FireSimSnapshotInspection.RequireUnchanged(committed, step.CaptureSnapshot(backend));
+    }
 
     [Theory]
     [InlineData(0, 0)]

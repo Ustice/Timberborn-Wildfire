@@ -1,3 +1,6 @@
+using System.Collections;
+using System.Collections.ObjectModel;
+
 namespace Wildfire.Core;
 
 public readonly record struct FireSimMaterialDefinition
@@ -153,6 +156,14 @@ public sealed class FireSimMaterialHandoffRequest
     }
 }
 
+// The batch and receipt each transfer a private array. Keep the writable
+// storage out of ICollection.SyncRoot, including during a direct upload.
+internal sealed class HandoffRows<T> : ReadOnlyCollection<T>, ICollection
+{
+    internal HandoffRows(T[] rows) : base(rows) { }
+    object ICollection.SyncRoot => this;
+}
+
 /// <summary>
 /// Whole transition, sorted by destination cell. Previously activated target/slot pairs require retained
 /// state; a never-activated local slot may initialize from its current host-validated definition.
@@ -190,7 +201,7 @@ public sealed class FireSimMaterialHandoffBatch
                 throw new ArgumentException("An archived material state cannot activate two destination cells.");
         }
         Token = token;
-        Requests = Array.AsReadOnly(sorted);
+        Requests = new HandoffRows<FireSimMaterialHandoffRequest>(sorted);
     }
 
     public uint Token { get; }

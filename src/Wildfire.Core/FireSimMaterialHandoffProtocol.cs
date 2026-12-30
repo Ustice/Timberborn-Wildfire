@@ -89,7 +89,7 @@ public static class FireSimMaterialHandoffProtocol
             }
             ValidateAccepted(batch, request, receipt, receipts);
         }
-        return new(batch.Token, header[1] == Accepted, Array.AsReadOnly(receipts));
+        return new(batch.Token, header[1] == Accepted, receipts);
     }
 
     // No outgoing material to capture. Carry the wetness of each bare cell,
@@ -108,7 +108,7 @@ public static class FireSimMaterialHandoffProtocol
                 request.Incoming, applied, request.CompanionMaterial, Accepted);
             ValidateAccepted(batch, request, rows[i], rows);
         }
-        return new(batch.Token, true, Array.AsReadOnly(rows));
+        return new(batch.Token, true, rows);
     }
 
     private static void ValidateAccepted(FireSimMaterialHandoffBatch batch, FireSimMaterialHandoffRequest request,
@@ -164,15 +164,15 @@ public readonly record struct FireSimMaterialCellReceipt(int CellIndex, FireSimM
 public sealed class FireSimMaterialHandoffReceipt
 {
     private readonly Dictionary<int, FireSimMaterialArchive> _outgoingArchives = new();
-    internal FireSimMaterialHandoffReceipt(uint token, bool accepted, IReadOnlyList<FireSimMaterialCellReceipt> cells)
+    internal FireSimMaterialHandoffReceipt(uint token, bool accepted, FireSimMaterialCellReceipt[] cells)
     {
         Token = token;
         Accepted = accepted;
-        Cells = cells;
+        Cells = new HandoffRows<FireSimMaterialCellReceipt>(cells);
         if (accepted)
         {
             HashSet<FireSimMaterialIdentity> activeIncoming = new(cells.Select(static cell => cell.Applied));
-            for (int index = 0; index < cells.Count; index++)
+            for (int index = 0; index < cells.Length; index++)
             {
                 FireSimMaterialCellReceipt cell = cells[index];
                 if (cell.Prior.IsOwned && !activeIncoming.Contains(cell.Prior))

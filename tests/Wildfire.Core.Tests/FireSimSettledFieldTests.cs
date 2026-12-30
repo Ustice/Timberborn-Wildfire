@@ -21,6 +21,20 @@ public sealed partial class FireSimSnapshotCoordinatorTests
     }
 
     [Fact]
+    public void SettledCellsAndAirStayUnchangedAcrossReaders()
+    {
+        var source = FireSimSnapshotValidationTests.Valid();
+        var step = new FireSimStepCoordinator(source, 2);
+        var backend = new DirectBackend(source);
+        step.StageSettledField(backend, 5);
+        Assert.True(step.TryObserveSettledField(backend, out var cells, out var air));
+        if (cells is System.Collections.ICollection { SyncRoot: ushort[] heat }) heat[0] ^= 1;
+        if (air is System.Collections.ICollection { SyncRoot: uint[] smoke }) smoke[0] ^= 1;
+        Assert.True(step.TryObserveSettledField(backend, out var again, out var transport));
+        Assert.Equal((source.Cells[0], source.TransportFields[0]), (again[0], transport[0]));
+    }
+
+    [Fact]
     public void TransportInspectionReadsFreshIntoScratchAndKeepsTheSaveIndependent()
     {
         var source = FireSimSnapshotValidationTests.Valid();
