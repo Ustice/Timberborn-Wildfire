@@ -48,7 +48,7 @@ I developed Wildfire with OpenAI’s Codex. We worked together on the design, an
 
 ## Change note
 
-Mac Experimental playtest 0.1.0.320. Wildfire now skips heat calculations in cold smoke and avoids recalculating the fire above each patch of falling ash. Fire spread and fallout should look the same. We’re still investigating periodic stutter.
+Mac Experimental playtest 0.1.0.321. A diagonal route could miss fire or smoke when a waypoint landed exactly on a tile corner. Wildfire now checks both sides of that corner. We also reduced the work needed to check plants and stumps during planting and harvest. We’re still investigating periodic stutter.
 
 ## Listing notes
 

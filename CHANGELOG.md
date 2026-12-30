@@ -6,6 +6,8 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Fixed a gap in route checks that let beavers cut diagonally past fire or smoke when a waypoint landed exactly on a tile corner.
+
 - Reduced GPU work as smoke drifts and ash settles. Fire spread, smoke and ash follow the same rules.
 
 - Fixed a missed pulse of heat and smoke when the game saved just as a workshop was ready to vent.
@@ -14,7 +16,7 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 - Fixed a Mac rendering issue that could make Metal skip drawing ash, scorch marks and fertilized soil.
 
-- Reduced the time Wildfire spends checking what can burn when plants are added or harvested in large settlements. It also checks existing stumps alongside standing trees on Mac Experimental. The periodic stutter is still under investigation.
+- Reduced the time Wildfire spends checking what can burn when plants are added or harvested in large settlements. On Mac Experimental, a change to one crop no longer forces Wildfire to check every previously verified stump from scratch. The periodic stutter is still under investigation.
 
 - When two Wardens aim at the same flame and one puts it out, the other can move to a new spraying spot without returning for water.
 

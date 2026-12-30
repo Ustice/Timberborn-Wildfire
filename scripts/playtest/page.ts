@@ -3,10 +3,10 @@ import { github, playerZip, type Release } from "./channel";
 // Keep the test on the matching download and release. Older tags retain
 // their own notes, and the next build can ship without a new prompt.
 export const playtestFocus = {
-  version: "0.1.0.320",
-  text: "Watch a working chimney at normal speed, then follow the smoke as it drifts away. " +
-    "If movement stutters, tell us whether it happens as smoke appears, as it clears, " +
-    "or even when the air is clear.",
+  version: "0.1.0.321",
+  text: "Follow a Fire Bell volunteer or Warden past a corner beside a fire. " +
+    "Watch for a detour or a safe stop. If the worker cuts through flames or gets stuck, " +
+    "tell us where the worker was headed and whether the route cleared after the fire went out.",
 } as const;
 
 function highlight(version: string) {
