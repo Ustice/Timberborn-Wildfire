@@ -46,10 +46,9 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
             var prior = _bodies[slot];
             // A checked prefix alone cannot admit a remnant. A missing
             // binding or changed ownership goes through full admission.
-            bool ordinary = prior.Identity.Ordinary;
-            if (!ordinary && _rebuildBindings?.CanReadmitStump(slot, prior.Identity.Id, history) != true)
+            if (!prior.Identity.Ordinary && _rebuildBindings?.CanReadmitStump(slot, prior.Identity.Id, history) != true)
                 return null;
-            bool retained = ordinary && _previous.Order.NativePositions[slot] < _checkedCount;
+            bool retained = _previous.Order.NativePositions[slot] < _checkedCount;
             // Outside the prefix already read in this dispatch, position
             // is only a hint. Even a watched plant must still match.
             bool matched = retained ? StillBound(prior, slot, entity) : Recheck(prior, slot);

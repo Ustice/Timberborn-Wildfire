@@ -67,8 +67,10 @@ public sealed partial class TimberbornInitialWorldProjectionProvider
 
         partial void VerifyFallbackOwner(BodyCheck prior, EntityComponent entity)
         {
-            if (!prior.Identity.StillBound(entity) ||
-                !ReferenceEquals(_provider._entities.GetEntity(prior.Identity.Id), entity))
+            bool matched = prior.Identity.Ordinary
+                ? prior.Identity.StillBound(entity)
+                : prior.Candidate == BindingMatch.HarvestedTree && _provider.MatchesLiveBody(prior);
+            if (!matched || !ReferenceEquals(_provider._entities.GetEntity(prior.Identity.Id), entity))
                 throw new InvalidOperationException("Checked owner changed before native fallback.");
             VerifiedFallbacks++;
         }
