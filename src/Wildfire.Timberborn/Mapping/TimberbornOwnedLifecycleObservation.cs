@@ -133,34 +133,42 @@ internal sealed class TimberbornOwnedLifecycleObservation
         _presence = plan.Values;
     }
 
-    // Published history owns the immutable sorted keys. Admission already
-    // verified the live bodies, including owners without any inventories.
+    // Both orders are unique and sorted by identity. Missing positions index
+    // the history and still need native evidence. Arrivals index current bodies.
+    private readonly record struct BodyPositions(int[] Missing, IReadOnlyList<int> Arrivals)
+    {
+        internal static BodyPositions Compare(IReadOnlyList<Guid> ids, TimberbornInventoryDeclarationCapture order)
+        {
+            var bodies = order.Rows;
+            List<int>? missing = null, arrivals = null;
+            int prior = 0, current = 0, count = ids.Count;
+            while (prior < count && current < bodies.Length)
+            {
+                int comparison = ids[prior].CompareTo(bodies[current].EntityId);
+                if (comparison < 0) (missing ??= new()).Add(prior++);
+                else if (comparison > 0) (arrivals ??= new()).Add(current++);
+                else { prior++; current++; }
+            }
+            while (prior < count) (missing ??= new()).Add(prior++);
+            while (current < bodies.Length) (arrivals ??= new()).Add(current++);
+            return new(missing?.ToArray() ?? Array.Empty<int>(),
+                arrivals is null ? Array.Empty<int>() : new PublishedRows<int>(arrivals.ToArray()));
+        }
+    }
+
     private sealed record PresencePlan(IReadOnlyList<Guid> Ids, TimberbornInventoryDeclarationCapture Order,
-        TimberbornOwnedBodyPresence[] Values, int[] MissingIndices)
+        TimberbornOwnedBodyPresence[] Values, BodyPositions Positions)
     {
         internal TimberbornOwnedConsequenceSnapshot? VerifiedHistory { get; set; }
 
-        internal static PresencePlan Merge(IReadOnlyList<Guid> ids, TimberbornInventoryDeclarationCapture order,
+        internal static PresencePlan Capture(IReadOnlyList<Guid> ids, TimberbornInventoryDeclarationCapture order,
             Func<Guid, TimberbornOwnedBodyPresence> observeOther)
         {
-            var bodies = order.Rows;
+            var positions = BodyPositions.Compare(ids, order);
             var values = new TimberbornOwnedBodyPresence[ids.Count];
-            List<int>? missing = null;
-            int next = 0;
-            for (int i = 0; i < values.Length; i++)
-            {
-                var id = ids[i];
-                while (next < bodies.Length && bodies[next].EntityId.CompareTo(id) < 0) next++;
-                if (next < bodies.Length && bodies[next].EntityId == id)
-                {
-                    values[i] = TimberbornOwnedBodyPresence.Live;
-                    next++;
-                    continue;
-                }
-                (missing ??= new()).Add(i);
-                values[i] = RequireValid(observeOther(id));
-            }
-            return new(ids, order, values, missing?.ToArray() ?? Array.Empty<int>());
+            Array.Fill(values, TimberbornOwnedBodyPresence.Live);
+            foreach (int i in positions.Missing) values[i] = RequireValid(observeOther(ids[i]));
+            return new(ids, order, values, positions);
         }
 
         // Read every missing ID on every dispatch. A changed answer owns a
@@ -168,14 +176,14 @@ internal sealed class TimberbornOwnedLifecycleObservation
         internal PresencePlan Refresh(Func<Guid, TimberbornOwnedBodyPresence> observeOther)
         {
             TimberbornOwnedBodyPresence[]? changed = null;
-            foreach (int i in MissingIndices)
+            foreach (int i in Positions.Missing)
             {
                 var value = RequireValid(observeOther(Ids[i]));
                 if (value == Values[i]) continue;
                 changed ??= (TimberbornOwnedBodyPresence[])Values.Clone();
                 changed[i] = value;
             }
-            return changed is null ? this : new(Ids, Order, changed, MissingIndices);
+            return changed is null ? this : new(Ids, Order, changed, Positions);
         }
     }
 
@@ -194,7 +202,7 @@ internal sealed class TimberbornOwnedLifecycleObservation
             var order = current.InventoryDeclarations;
             _last = prior is not null && ReferenceEquals(prior.Ids, ids) && ReferenceEquals(prior.Order, order)
                 ? prior.Refresh(observeOther)
-                : PresencePlan.Merge(ids, order, observeOther);
+                : PresencePlan.Capture(ids, order, observeOther);
             return new(current, _last);
         }
 
@@ -247,36 +255,32 @@ internal sealed class TimberbornOwnedLifecycleObservation
 #if !WILDFIRE_VERIFY_PROJECTION
         if (_plan is not null && ReferenceEquals(_plan.VerifiedHistory, history)) return MembershipChanges.None;
 #endif
-        List<int>? arrivals = null;
         List<Retirement>? retirements = null;
         var owners = history.OwnerRows;
         if (_presence.Length != owners.Length)
             throw new ArgumentException("Every historical owner requires current native presence evidence.");
-        // Both capture paths verify a declaration row for each retained body.
-        var bodies = Current.InventoryDeclarations.Rows;
-        int index = 0, damageIndex = 0;
+        // A verified read already aligned these declarations. Independent
+        // readers supply their own presence evidence and need a fresh merge.
+        var positions = _plan?.Positions ?? BodyPositions.Compare(_ids, Current.InventoryDeclarations);
+        int nextMissing = 0, damageIndex = 0;
         for (int i = 0; i < owners.Length; i++)
         {
             var owner = owners[i];
             var presence = PresenceAt(i, owner.EntityId);
-            // Arrivals use current positions. Retirements use the old owner and damage positions.
-            while (index < bodies.Length && bodies[index].EntityId.CompareTo(owner.EntityId) < 0)
-                (arrivals ??= new()).Add(index++);
-            bool observed = index < bodies.Length && bodies[index].EntityId == owner.EntityId;
+            bool missing = nextMissing < positions.Missing.Length && positions.Missing[nextMissing] == i;
+            if (missing) nextMissing++;
             bool retained = owner.Retention == OwnedBodyRetention.RetainedBody;
             if (!retained && presence != TimberbornOwnedBodyPresence.Absent)
                 throw new NotSupportedException("A retired native identity cannot reappear.");
-            if (presence != (observed ? TimberbornOwnedBodyPresence.Live : TimberbornOwnedBodyPresence.Absent))
+            if (presence != (missing ? TimberbornOwnedBodyPresence.Absent : TimberbornOwnedBodyPresence.Live))
                 throw new NotSupportedException("Native owner is neither completely observed nor confirmed absent; lifecycle admission is incomplete.");
-            if (observed) index++;
-            else if (retained) (retirements ??= new()).Add(new(i, damageIndex, owner.TargetKey.StableId));
+            if (missing && retained) (retirements ??= new()).Add(new(i, damageIndex, owner.TargetKey.StableId));
             // A historical owner keeps its identity after removal, but only
             // owners live at the previous step have a damage record.
             if (retained) damageIndex++;
         }
-        while (index < bodies.Length) (arrivals ??= new()).Add(index++);
-        if (arrivals is not null || retirements is not null)
-            return new(arrivals ?? MembershipChanges.None.Arrivals, retirements ?? MembershipChanges.None.Retirements);
+        if (positions.Arrivals.Count != 0 || retirements is not null)
+            return new(positions.Arrivals, retirements ?? MembershipChanges.None.Retirements);
 
         if (_plan is not null) _plan.VerifiedHistory = history;
         return MembershipChanges.None;

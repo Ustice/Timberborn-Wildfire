@@ -37,6 +37,52 @@ public sealed partial class OwnedWorldAdvancementTests
     }
 
     [Fact]
+    public void ArrivalsShareOnlyProtectedPositionsAndMissingBodiesStillNeedEvidence()
+    {
+        using var f = new Fixture([Carrot(B, 4)]);
+        var saved = f.Save().OwnedMaterial!;
+        var history = saved.History!;
+        var ids = new OwnedHistoryAssociation(history, saved.Bindings).Ids;
+        var reader = new TimberbornOwnedLifecycleObservation.VerifiedPresence();
+        var world = ObserveBodies([Carrot(C, 5), Carrot(A, 3)]).CurrentWorld;
+        TimberbornOwnedLifecycleObservation Read(TimberbornOwnedBodyPresence missing) =>
+            reader.Capture(LiveReading(world), ids, id => { Assert.Equal(B, id); return missing; });
+
+        var first = Read(TimberbornOwnedBodyPresence.Absent);
+        var changes = first.FindMembershipChanges(history);
+        Assert.Equal([0, 1], changes.Arrivals);
+        AssertProtected(changes.Arrivals);
+        Assert.Equal(B, ids[Assert.Single(changes.Retirements).OwnerIndex]);
+        var incomplete = Read(TimberbornOwnedBodyPresence.Live);
+        Assert.Throws<NotSupportedException>(() => incomplete.FindMembershipChanges(history));
+        var again = Read(TimberbornOwnedBodyPresence.Absent).FindMembershipChanges(history);
+        Assert.Same(changes.Arrivals, again.Arrivals);
+        Assert.Equal(changes.Retirements, again.Retirements);
+    }
+
+    [Fact]
+    public void ReplantingUsesCurrentArrivalPositionsAndPriorLiveDamagePositions()
+    {
+        using var f = new Fixture([Carrot(A, 3), Carrot(C, 5)]);
+        f.Native.Live.Remove(A);
+        f.Current = ObserveBodies([Carrot(C, 5)]);
+        Assert.NotNull(f.LifecycleStep());
+        var saved = f.Save().OwnedMaterial!;
+        var history = saved.History!;
+        var ids = new OwnedHistoryAssociation(history, saved.Bindings).Ids;
+        var reader = new TimberbornOwnedLifecycleObservation.VerifiedPresence();
+        var current = LiveReading(ObserveBodies([Carrot(B, 4)]).CurrentWorld);
+        var read = reader.Capture(current, ids, _ => TimberbornOwnedBodyPresence.Absent);
+        var changes = read.FindMembershipChanges(history);
+        Assert.Equal([0], changes.Arrivals);
+        var retired = Assert.Single(changes.Retirements);
+        Assert.Equal(1, retired.OwnerIndex);
+        Assert.Equal(0, retired.DamageIndex);
+        Assert.Equal(history.Owners[1].TargetKey.StableId, retired.TargetKey);
+        Assert.Throws<NotSupportedException>(() => read.RequireSameMembership(history));
+    }
+
+    [Fact]
     public void PresenceTracksTheExactBodyListAndPublishedHistory()
     {
         using var f = new Fixture();
