@@ -276,10 +276,17 @@ public sealed partial class BellObserver(GameLoader loader, SpeedManager speed, 
             throw new InvalidDataException($"Bucket visibility disagrees with duty or inventory during {actor.Phase}");
         if (active)
         {
-            var center = model.InverseTransformPoint(bucket.bounds.center);
-            if (center.z < .14f || center.y < .12f || center.y > .43f || Mathf.Abs(center.x) > .11f ||
-                (loaded && Vector3.Distance(water.bounds.center, bucket.bounds.center) > .05f))
+            // The bail changes the renderer bounds. Track the vessel and the
+            // removable water surface in the pail's own coordinate system.
+            var center = model.InverseTransformPoint(bucket.transform.TransformPoint(.5f, .164f, .5f));
+            if (center.z < .14f || center.y < .12f || center.y > .43f || Mathf.Abs(center.x) > .11f)
                 throw new InvalidDataException($"Pail outside its clearance bounds at {center}");
+            if (loaded)
+            {
+                var level = bucket.transform.InverseTransformPoint(water.bounds.center);
+                if (Vector3.Distance(level, new Vector3(.5f, .285f, .5f)) > .01f)
+                    throw new InvalidDataException($"Water outside the pail at {level}");
+            }
         }
         Debug.Log($"GEAR {actor.Phase} bucket={Visible(bucket)} water={Visible(water)}");
     }
