@@ -97,17 +97,15 @@ internal sealed class MaterialPlanOwners
     {
         foreach (var cells in registry.DesiredPages)
         {
-            var page = _pages.GetValue(cells, static key => new OwnerPage(key));
-#if WILDFIRE_VERIFY_PROJECTION
-            var contributors = cells.Values.SelectMany(cell => cell.Contributors).Select(source => source.Owner);
-            var selected = cells.Values.Select(cell => cell.Owner).OfType<TimberbornMaterialOwner>()
-                .Select(owner => new FireSimMaterialIdentity(owner.TargetId, owner.SlotId));
-            if (!page.Contributors.SequenceEqual(contributors) || !page.Selected.SequenceEqual(selected))
-                throw new InvalidOperationException("Indexed material owners differ from the published cells.");
-#endif
-            foreach (var owner in page.Contributors)
-                if (!Contribute(owner.TargetId) || !registry.IsBound(owner))
-                    throw new InvalidOperationException("Every desired contributor requires its exact retained canonical native binding.");
+            if (!_pages.TryGetValue(cells, out var page))
+            {
+                page = new OwnerPage(cells, registry);
+                _pages.Add(cells, page);
+            }
+            page.Verify(cells, registry);
+            foreach (uint target in page.Targets)
+                if (!Contribute(target))
+                    throw new InvalidOperationException("Every desired contributor requires a retained canonical owner.");
             foreach (var slot in page.Selected)
                 if (!SelectOnce(slot))
                     throw new InvalidOperationException("A desired material slot cannot occupy two cells.");
@@ -136,14 +134,16 @@ internal sealed class MaterialPlanOwners
         _missing = 0;
     }
 
-    // Only the inputs are stable. Each plan checks current permissions,
-    // target bindings and slot uniqueness again, even on unchanged pages.
+    // A nonempty page can only be shared through the registry's copy-on-write
+    // path. Bindings are append-only there. Check each Guid and slot when
+    // indexing the page, but never cache permission or cross-page uniqueness.
     private sealed class OwnerPage
     {
-        internal readonly TimberbornMaterialOwner[] Contributors;
+        internal readonly uint[] Targets;
         internal readonly FireSimMaterialIdentity[] Selected;
 
-        internal OwnerPage(IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> cells)
+        internal OwnerPage(IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> cells,
+            TimberbornNativeMaterialRegistry registry)
         {
             int contributors = 0, selected = 0;
             foreach (var cell in cells.Values)
@@ -151,7 +151,7 @@ internal sealed class MaterialPlanOwners
                 contributors += cell.Contributors.Count;
                 if (cell.Owner.HasValue) selected++;
             }
-            Contributors = new TimberbornMaterialOwner[contributors];
+            Targets = new uint[contributors];
             Selected = new FireSimMaterialIdentity[selected];
 
             int nextOwner = 0, nextSlot = 0;
@@ -159,10 +159,28 @@ internal sealed class MaterialPlanOwners
             {
                 var sources = cell.Contributors;
                 for (int i = 0; i < sources.Count; i++)
-                    Contributors[nextOwner++] = sources[i].Owner;
-                if (cell.Owner is { } owner)
-                    Selected[nextSlot++] = new(owner.TargetId, owner.SlotId);
+                {
+                    var owner = sources[i].Owner;
+                    if (!registry.IsBound(owner))
+                        throw new InvalidOperationException("Every desired contributor requires its exact native binding.");
+                    Targets[nextOwner++] = owner.TargetId;
+                }
+                if (cell.Owner is { } chosen)
+                    Selected[nextSlot++] = new(chosen.TargetId, chosen.SlotId);
             }
+        }
+
+        [System.Diagnostics.Conditional("WILDFIRE_VERIFY_PROJECTION")]
+        [System.Diagnostics.Conditional("WILDFIRE_AUDIT_FIELD_DELTAS")]
+        internal void Verify(IReadOnlyDictionary<int, TimberbornResolvedMaterialCell> cells,
+            TimberbornNativeMaterialRegistry registry)
+        {
+            var contributors = cells.Values.SelectMany(cell => cell.Contributors).Select(source => source.Owner);
+            var selected = cells.Values.Select(cell => cell.Owner).OfType<TimberbornMaterialOwner>()
+                .Select(owner => new FireSimMaterialIdentity(owner.TargetId, owner.SlotId));
+            if (!Targets.SequenceEqual(contributors.Select(owner => owner.TargetId)) ||
+                !contributors.All(registry.IsBound) || !Selected.SequenceEqual(selected))
+                throw new InvalidOperationException("Indexed material owners differ from the published cells.");
         }
     }
 }

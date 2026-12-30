@@ -77,6 +77,37 @@ public sealed class MaterialPlanOwnersTests
     }
 
     [Fact]
+    public void SharedTreeKeepsItsBindingWhenSiblingPlansAssignTheSameTargetToDifferentArrivals()
+    {
+        var tree = Pine(A, 0);
+        var parent = new TimberbornNativeMaterialRegistry(new(3, 1, 1), []);
+        parent.Reconcile([tree], []);
+        var left = parent.Rebuild(parent.Baseline, [tree, Pine(B, 1)]);
+        var right = parent.Rebuild(parent.Baseline, [tree, Pine(C, 2)]);
+        Assert.Equal(left.TargetIdFor(B), right.TargetIdFor(C));
+        var trunk = parent.DesiredPages.Single(page => page.ContainsKey(0));
+
+        foreach (var (registry, arrival) in new[] { (left, B), (right, C), (left, B) })
+        {
+            Assert.Same(trunk, registry.DesiredPages.Single(page => page.ContainsKey(0)));
+            var owners = new Dictionary<Guid, OwnedBodyRetention>
+            {
+                [A] = OwnedBodyRetention.RetainedBody, [arrival] = OwnedBodyRetention.RetainedBody
+            };
+            var bindings = registry.CaptureBindings().Entities;
+            _plan.Prepare(registry, bindings, owners, [arrival], []);
+            _plan.ValidateDesired(registry);
+            Assert.False(_plan.SelectOnce(new(parent.TargetIdFor(A), 1)));
+            Assert.False(_plan.SelectOnce(new(registry.TargetIdFor(arrival), 1)));
+            _plan.Clear();
+
+            _plan.Prepare(registry, bindings, owners, [], [A]);
+            Assert.Throws<InvalidOperationException>(() => _plan.ValidateDesired(registry));
+            _plan.Clear();
+        }
+    }
+
+    [Fact]
     public void ReusedCellsStillRequirePermissionForHiddenContributors()
     {
         _registry.Reconcile([Pine(A, 0), Pine(C, 0)], []);
