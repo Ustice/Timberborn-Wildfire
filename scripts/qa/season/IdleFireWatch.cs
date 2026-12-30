@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Timberborn.Beavers;
 using Timberborn.BehaviorSystem;
 using Timberborn.Characters;
@@ -20,7 +21,9 @@ public sealed class IdleFireWatch(EntityRegistry entities, FireSafetyField field
 {
     internal bool Active { get; } = File.Exists(Path.Combine(GroveDrill.Directory, "idle-fire"));
     private BehaviorManager[] residents;
-    private readonly List<(uint Tick, int Index, string Site, string Behavior, string Action)> rows = new();
+    private delegate bool AirCheck(FireFieldObservation field, Vector3 position);
+    private AirCheck clearAir;
+    private readonly List<(uint Tick, int Index, string Site, string Behavior, string Action, string Air)> rows = new();
     private int steps;
     private float deadline;
 
@@ -32,9 +35,14 @@ public sealed class IdleFireWatch(EntityRegistry entities, FireSafetyField field
             save("opening");
             residents = entities.Entities.Where(e => e.GetComponent<Beaver>() && e.GetComponent<Character>().Alive)
                 .OrderBy(e => e.EntityId).Select(e => e.GetComponent<BehaviorManager>()).ToArray();
+            // Use the player's waiting check on the same field and position as
+            // the route check, including the opening before the first dispatch.
+            var read = typeof(FireSafetyField).GetMethod("ClearAir", BindingFlags.Static | BindingFlags.NonPublic)
+                ?? throw new MissingMethodException(nameof(FireSafetyField), "ClearAir");
+            clearAir = (AirCheck)read.CreateDelegate(typeof(AirCheck));
             Sample(0);
             if (!rows.Any(r => r.Behavior == "WanderRootBehavior" &&
-                r.Site is "Flames" or "Heat" or "Smoke" or "TaintedSmoke"))
+                (r.Air == "Exposed" || r.Site is "Flames" or "Heat" or "Smoke" or "TaintedSmoke")))
                 throw new InvalidDataException("No exposed wanderers on load");
             speed.ChangeSpeed(3);
         }
@@ -43,7 +51,7 @@ public sealed class IdleFireWatch(EntityRegistry entities, FireSafetyField field
         save("end");
         using (var file = new StreamWriter(Path.Combine(GroveDrill.Directory, "residents.tsv")))
             foreach (var row in rows)
-                file.WriteLine($"{row.Tick}\t{row.Index}\t{row.Site}\t{row.Behavior}\t{row.Action}");
+                file.WriteLine($"{row.Tick}\t{row.Index}\t{row.Site}\t{row.Behavior}\t{row.Action}\t{row.Air}");
         quit();
     }
 
@@ -63,17 +71,19 @@ public sealed class IdleFireWatch(EntityRegistry entities, FireSafetyField field
             var b = residents[i];
             if (!b || !b.GetComponent<Character>().Alive)
             {
-                rows.Add((tick, i, "Gone", "-", "-"));
+                rows.Add((tick, i, "Gone", "-", "-", "-"));
                 continue;
             }
-            string site = "Inside";
+            string site = "Inside", air = "-";
             if (!b.GetComponent<Enterer>().IsInside)
             {
                 var p = b.Transform.position;
                 var foot = new WalkPoint(p.x, p.z, p.y);
-                site = hazards.Risk(foot) < 0 ? "OutsideGrid" : hazards.Inspect(foot)?.Hazard.ToString() ?? "Clear";
+                if (hazards.Risk(foot) < 0) throw new InvalidDataException("Missing outdoor field");
+                site = hazards.Inspect(foot)?.Hazard.ToString() ?? "Clear";
+                air = clearAir(data, p) ? "Clear" : "Exposed";
             }
-            rows.Add((tick, i, site, b.RunningBehavior.Name ?? "-", b.RunningExecutor.Name ?? "-"));
+            rows.Add((tick, i, site, b.RunningBehavior.Name ?? "-", b.RunningExecutor.Name ?? "-", air));
         }
     }
 }

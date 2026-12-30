@@ -3,6 +3,7 @@ import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+from typing import NamedTuple
 
 from check import check_archive, observed_steps, require
 from district import world
@@ -31,38 +32,72 @@ def audit(folder):
         first = next((age for age, safe, *_ in rows if safe), None)
         returns = [age for age, safe, *_ in rows if not safe and first is not None and age > first]
         waits = [age for age, safe, _, act in rows if age and not safe and act == "WaitExecutor"]
-        print(index, "samples", len(rows), "first safe", first, "unsafe after exit", returns,
+        print(index, "samples", len(rows), "first route clear", first, "unsafe after exit", returns,
               "unsafe waits after load", waits, "final activity", rows[-1][2])
 
 
 DANGER = {"Heat", "Smoke", "TaintedSmoke", "Flames"}
 
 
+class Reading(NamedTuple):
+    site: str
+    behavior: str
+    action: str
+    air: str | None = None  # Older traces recorded only walking hazards.
+
+    @property
+    def exposed(self):
+        return self.site in DANGER or self.air == "Exposed"
+
+    @property
+    def exposed_wanderer(self):
+        return self.behavior == "WanderRootBehavior" and self.exposed
+
+
 def report(lines, ticks):
     require(len(ticks) >= 270, "Short settlement watch")
     cohort = defaultdict(list)
     expected = [0, *ticks]
+    columns = None
     for line in lines:
-        tick, index, site, behavior, action = line.split("\t")
+        fields = line.split("\t")
+        columns = columns or len(fields)
+        require(len(fields) == columns and columns in (5, 6), "Inconsistent resident columns")
+        tick, index, *state = fields
+        row = Reading(*state)
         rows = cohort[int(index)]
         require(len(rows) < len(expected) and int(tick) == expected[len(rows)], "Unexpected resident clock")
-        require(site in DANGER | {"Clear", "Inside", "Gone"} and behavior and action, "Invalid resident state")
-        rows.append((site, behavior, action))
+        require(row.site in DANGER | {"Clear", "Inside", "Gone"} and row.behavior and row.action,
+                "Invalid resident state")
+        if row.air is not None:
+            allowed = {"-"} if row.site in {"Inside", "Gone"} else {"Clear", "Exposed"}
+            require(row.air in allowed, "Invalid air reading")
+        rows.append(row)
     require(cohort and sorted(cohort) == list(range(len(cohort))) and
             all(len(rows) == len(expected) for rows in cohort.values()), "Incomplete settlement trace")
-    exposed = {i for i, rows in cohort.items() if rows[0][0] in DANGER and rows[0][1] == "WanderRootBehavior"}
-    require(exposed, "Missing exposed wanderers")
-    print("residents", len(cohort), "steps", len(ticks), "final activities", Counter(r[-1][1] for r in cohort.values()))
+    require(any(rows[0].exposed_wanderer for rows in cohort.values()), "Missing exposed wanderers")
+    print("residents", len(cohort), "steps", len(ticks),
+          "final activities", Counter(rows[-1].behavior for rows in cohort.values()))
     for i, rows in cohort.items():
-        danger = [(age, site, behavior, action) for age, (site, behavior, action) in enumerate(rows)
-                  if age and site in DANGER]
-        if i not in exposed and not danger and rows[-1][0] != "Gone":
-            continue
-        clear = next((n for n, row in enumerate(rows) if row[0] in {"Clear", "Inside"}), None)
-        later = [age for age, *_ in danger if clear is not None and age > clear]
-        print(i, "first safe", clear, "later exposures", len(later), "final", rows[-1],
-              "exposure after load", Counter(row[1:] for row in danger))
+        summarize(i, rows)
     return cohort
+
+
+def summarize(i, rows):
+    danger = [age for age, row in enumerate(rows) if age and row.site in DANGER]
+    exposed = [row for row in rows[1:] if row.air == "Exposed"]
+    if not (rows[0].exposed or danger or exposed or rows[-1].site == "Gone"):
+        return
+    clear = next((n for n, row in enumerate(rows) if row.site in {"Clear", "Inside"}), None)
+    later = sum(age > clear for age in danger) if clear is not None else 0
+    print(i, "first route clear or inside", clear, "later route hazards", later, "final", rows[-1],
+          "route hazards after load", Counter(rows[age][:3] for age in danger))
+    if rows[0].air is not None:
+        safe = next((n for n, row in enumerate(rows) if row.site == row.air == "Clear"), None)
+        waits = sum(row.site == "Clear" and row.behavior == "WanderRootBehavior" and row.action == "WaitExecutor"
+                    for row in exposed)
+        print(i, "first outdoor safe wait position", safe, "after load air exposure samples", len(exposed),
+              "walkable exposed idle wait samples", waits)
 
 
 def residents_at(path):
@@ -84,11 +119,11 @@ def recovery(cohort, opening, end):
         outcomes["survived"] += 1
         if injury(after) < injury(before):
             outcomes["worse injury"] += 1
-        if cohort[i][0][0] in DANGER and cohort[i][0][1] == "WanderRootBehavior":
+        if cohort[i][0].exposed_wanderer:
             job = before.get("Worker", {}).get("Workplace")
             if job and job == after.get("Worker", {}).get("Workplace"):
                 outcomes["exposed wanderers retaining jobs"] += 1
-            print(i, "activities after load", sorted({row[1] for row in cohort[i][1:]}))
+            print(i, "activities after load", sorted({row.behavior for row in cohort[i][1:]}))
     print("opening roster at last checkpoint", outcomes)
     return outcomes
 

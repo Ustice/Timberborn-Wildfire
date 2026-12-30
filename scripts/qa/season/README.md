@@ -1930,8 +1930,12 @@ Compare first clear positions, later exposure and unsafe waits on the same
 input across builds. Each resident gets a row at load and after every
 committed fire step, including steps in the same frame. The audit checks the
 rows against the player clock. It distinguishes building entry and missing
-residents from outdoor hazards. A hazard is the strongest route warning at
-foot or head height. Exposure alone does not imply injury or a bad decision.
+residents from outdoor hazards. Route warnings check feet and head. The air
+check uses the player build's same-floor neighborhood, including smoke next
+door and steam. A safe outdoor waiting position needs both checks to pass.
+The counts after load are samples, so one native wait can contribute several.
+They describe conditions at the beaver, not accumulated dose or injury.
+Older five-column traces report route hazards only.
 The two checkpoints also report survival, worsening native Injury and
 whether the originally exposed wanderers kept their workplaces. Compare by
 opening identity so births cannot hide losses. Older replays retain their
