@@ -17,7 +17,7 @@ public sealed partial class FireSafetyField
         return walk.CanStop;
     }
 
-    // Only search for an exposed wanderer whose native route is unsafe.
+    // Called only when the native wandering route is unsafe.
     // Limit path queries even if the fire extends over an entire hillside.
     internal bool TryFindRefuge(Vector3 start, out Vector3 first, out Vector3? onward)
     {
@@ -25,6 +25,18 @@ public sealed partial class FireSafetyField
         onward = null;
         if (!TryObserve(out var field)) return false;
         var hazards = Hazards(field);
+        // A rejected stroll can strand a beaver beside the plume. On
+        // walkable ground only take a short step to breathable air.
+        int risk = hazards.Risk(Point(start));
+        if (risk < 0) return false;
+        if (risk < 2)
+        {
+            if (WaitingSpot(field, start, exit: null) is not { } spot) return false;
+            first = spot;
+            return true;
+        }
+
+        // Get out of immediate danger even when the whole area is smoky.
         var center = CellCenter(start);
         center.y = Mathf.Floor(start.y);
         var origin = FireWalk.ForIdleRetreat(hazards, Point(start));

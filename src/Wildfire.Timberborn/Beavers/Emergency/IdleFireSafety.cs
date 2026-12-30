@@ -141,9 +141,8 @@ public sealed class IdleFireSafety : TickableComponent, IAwakableComponent
     {
         var here = Transform.position;
         // Keep the original executor and its normal arrival/wait sequence.
-        // An unsafe destination from safe ground needs no new path search.
         _onward = null;
-        if (!_field.SafePosition(here) && _field.TryFindRefuge(here, out var first, out var onward))
+        if (_field.TryFindRefuge(here, out var first, out var onward))
             Launch(first, onward);
         else Stop();
     }

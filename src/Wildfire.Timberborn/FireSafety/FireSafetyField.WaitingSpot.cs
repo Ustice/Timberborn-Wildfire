@@ -17,9 +17,11 @@ public sealed partial class FireSafetyField
             field.TransportFields, (int)position.x, (int)position.z, (int)position.y);
 
     // When work is blocked, look for a short move on this side of the hazard.
-    internal Vector3? WaitingSpot(Vector3 position, Vector3? exit)
+    internal Vector3? WaitingSpot(Vector3 position, Vector3? exit) =>
+        TryObserve(out var field) ? WaitingSpot(field, position, exit) : null;
+
+    private Vector3? WaitingSpot(FireFieldObservation field, Vector3 position, Vector3? exit)
     {
-        if (!TryObserve(out var field)) return null;
         bool Reachable(Vector3 to) => OnMesh(to) &&
             Distance(Hazards(field), position, to, escaping: true, out _) is <= 2.5;
         return FindWaitingSpot(field, position, exit, Reachable);

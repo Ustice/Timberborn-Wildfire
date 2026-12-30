@@ -18,6 +18,7 @@ internal static class WalkBench
     {
         CheckShoreRoutes();
         CheckSupplyTrip();
+        CheckIdleRefuge();
         VolunteerRouteBench.Run();
         ShoreInputBench.Run();
         TankPickupBench.Run();
@@ -67,6 +68,28 @@ internal static class WalkBench
             Debug.Log("BENCH route rejected during callback, walker and animation stopped, external pause preserved");
         }
         finally { UnityEngine.Object.DestroyImmediate(host); }
+    }
+
+    private static void CheckIdleRefuge()
+    {
+        var board = new ResponseBoard();
+        var field = board.Field(new Wildfire.Timberborn.Resources.NativeResourceCoordinator(), new FlatNavigation());
+        var start = new Vector3(4.5f, 1, 4.6f);
+        int plume = ResponseBoard.Grid.ToIndex(3, 5, 1);
+        board.Air[plume] = new WildfireTransportFieldState(0, 7, 0, 0, 0, false).Pack();
+        Require(field.SafePosition(start) && !field.CanWait(start), "Expected walkable smoke exposure");
+        Require(field.TryFindRefuge(start, out var next, out var bend) && bend == null &&
+            field.CanWait(next) && field.SafeRoute(start, next) && Vector3.Distance(start, next) <= 2.5f,
+            "Rejected wander left the beaver breathing smoke despite a nearby clear stop");
+        Require(!field.TryFindRefuge(next, out _, out _), "A sheltered wanderer kept retreating");
+
+        // Even when every tile is walkable, a blanket of steam offers no relief.
+        Array.Fill(board.Air, new WildfireTransportFieldState(7, 0, 0, 0, 0, false).Pack());
+        Require(!field.TryFindRefuge(start, out _, out _), "A wanderer moved between equally exposed spots");
+        board.Cells[ResponseBoard.Grid.ToIndex(4, 4, 1)] = PackedCell.Pack(8, 10, 3, 0, 1, 4);
+        Require(field.TryFindRefuge(start, out next, out _) && field.SafePosition(next),
+            "Steam prevented escape from immediate fire");
+        Debug.Log("BENCH idle retreat prioritizes fire and finds breathable stops after a rejected walk");
     }
 
     private static void CheckSupplyTrip()
