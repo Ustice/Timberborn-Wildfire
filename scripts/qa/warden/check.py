@@ -155,6 +155,14 @@ def fitting_run(folder, worn):
     log = (folder / "game.log").read_text()
     hits = re.findall(r"^WARDEN step=(\d+) .* Water applied$", log, re.M)
     require(len(hits) == 2 and hits[0] == "1", "Expected two recorded applications")
+    if worn:
+        floor = re.findall(r"^SKIRT floorY=(-?\d+\.\d+) sample=(\d+)/(\d+)$", log, re.M)
+        require(len(floor) == 1, "Expected the lowest visible hem sample")
+        y, sample, total = floor[0]
+        require(0 < int(sample) <= int(total), "Invalid hem sample index")
+        require(float(y) >= 0,
+                f"Hem below character ground at visible update {sample}/{total}, Y={y}")
+        print(f"Minimum hem Y={y} at visible update {sample}/{total}")
     return files, hits
 
 

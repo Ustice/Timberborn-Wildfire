@@ -59,6 +59,14 @@ internal sealed class SkirtBench : IMaterialRepository
                 var skin = actor.GetComponentsInChildren<SkinnedMeshRenderer>().Single();
                 var top = .12f + skin.sharedMesh.vertices.Max(v => v.y) * .48f;
                 Require(Math.Abs(rest.max.y - top) < .0001f, "Fitting report applied the pack scale twice");
+                // Dip between two inspections. A camera-only measurement misses this.
+                var origin = pack.localPosition;
+                pack.localPosition = origin + Vector3.down * .25f;
+                fitting.Advance(0);
+                pack.localPosition = origin;
+                fitting.Advance(0);
+                Require(Math.Abs(fitting.LowestY - (rest.min.y - .25f)) < .0001f,
+                    "Lost the brief hem dip between camera poses");
                 var local = pack.InverseTransformPoint(skin.transform.position);
                 pack.localRotation *= Quaternion.Euler(0, 0, 4);
                 fitting.Advance(1f / 60);

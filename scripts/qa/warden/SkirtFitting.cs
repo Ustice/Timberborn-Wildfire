@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Timberborn.Timbermesh;
@@ -17,6 +18,11 @@ internal sealed class SkirtFitting : IDisposable
     private readonly SkirtRig rig;
     private readonly Mesh imported;
     private readonly Mesh baked;
+    private readonly List<Vector3> vertices = new();
+    private Bounds bounds;
+    private int samples;
+    private int lowestSample;
+    internal float LowestY { get; private set; } = float.PositiveInfinity;
 
     internal SkirtFitting(TimbermeshImporter importer, Transform model, string sample)
     {
@@ -49,7 +55,16 @@ internal sealed class SkirtFitting : IDisposable
     internal void Advance(float seconds)
     {
         if (garment.activeSelf != tank.enabled) garment.SetActive(tank.enabled);
-        if (garment.activeInHierarchy) rig.Advance(seconds);
+        if (!garment.activeInHierarchy) return;
+        rig.Advance(seconds);
+
+        // The deepest dip on all fours can fall between the camera checkpoints.
+        // Sample the actual fitted mesh on every visible update, even when paused.
+        bounds = Measure();
+        samples++;
+        if (bounds.min.y >= LowestY) return;
+        LowestY = bounds.min.y;
+        lowestSample = samples;
     }
 
     internal Bounds Inspect(string phase, bool worn)
@@ -62,14 +77,20 @@ internal sealed class SkirtFitting : IDisposable
             Debug.Log($"SKIRT {phase} hidden");
             return default;
         }
+        Debug.Log($"SKIRT {phase} min={bounds.min:F4} max={bounds.max:F4} tank={model.InverseTransformPoint(tank.bounds.center):F4}");
+        return bounds;
+    }
+
+    private Bounds Measure()
+    {
+        var skin = rig.Skin;
         // Account for the pack scale once. On the supported Unity build the
         // default bake has already scaled positions before our world transform.
         skin.BakeMesh(baked, true);
-        var vertices = baked.vertices;
+        baked.GetVertices(vertices);
         var toModel = model.worldToLocalMatrix * skin.transform.localToWorldMatrix;
         var bounds = new Bounds(toModel.MultiplyPoint3x4(vertices[0]), Vector3.zero);
         foreach (var point in vertices) bounds.Encapsulate(toModel.MultiplyPoint3x4(point));
-        Debug.Log($"SKIRT {phase} min={bounds.min:F4} max={bounds.max:F4} tank={model.InverseTransformPoint(tank.bounds.center):F4}");
         return bounds;
     }
 
@@ -77,6 +98,7 @@ internal sealed class SkirtFitting : IDisposable
     {
         if (rig?.Skin)
         {
+            Debug.Log(FormattableString.Invariant($"SKIRT floorY={LowestY:F6} sample={lowestSample}/{samples}"));
             Debug.Log($"SKIRT peakDegrees={rig.PeakAngle:F3}");
             Release(rig.Skin.sharedMesh);
         }
