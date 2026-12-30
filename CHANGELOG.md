@@ -6,6 +6,9 @@ Wildfire uses Timberborn-style four-part versions in `manifest.json`. Manual pla
 
 ## [Unreleased]
 
+- Wildfire now does less work to keep track of fire damage when beavers harvest crops or fell trees. We’re still investigating periodic stutter.
+- Fixed a possible error when a plant disappears during a check for natural fires. A newly planted crop or tree can no longer take the missing plant’s place in that check.
+
 - Reduced the work needed to add Wildfire to a settlement for the first time. Full terrain and water checks also use less temporary memory.
 
 - Gatherers now check that they still carry the original ash after pickup or reload. This guards against a second load or a change of ash grade.

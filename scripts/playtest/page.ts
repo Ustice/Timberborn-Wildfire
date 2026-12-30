@@ -3,10 +3,10 @@ import { github, playerZip, type Release } from "./channel";
 // Keep the test on the matching download and release. Older tags retain
 // their own notes, and the next build can ship without a new prompt.
 export const playtestFocus = {
-  version: "0.1.0.323",
-  text: "Try Wildfire on a copy of a settlement that has never used it. " +
-    "Pause, open “Plan a burn” and note which trees near a river are orange. " +
-    "Save and reload the copy. Check the same trees before unpausing and tell us if any targets changed.",
+  version: "0.1.0.324",
+  text: "Watch a busy farm or logging area at normal speed with the camera still. " +
+    "Do walking beavers move smoothly through a harvest? If you see a hitch, tell us what happened nearby " +
+    "and whether it repeats. Include your Mac model, screen resolution and colony population.",
 } as const;
 
 function highlight(version: string) {

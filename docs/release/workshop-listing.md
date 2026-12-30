@@ -48,7 +48,7 @@ I developed Wildfire with OpenAI’s Codex. We worked together on the design, an
 
 ## Change note
 
-Mac Experimental playtest 0.1.0.323. Wildfire now does less work when you first add it to a settlement. It also uses less temporary memory when reading terrain and water. We’re still investigating periodic stutter.
+Mac Experimental playtest 0.1.0.324. Wildfire now spends less time updating fire damage records during harvests. We also fixed a possible error when a plant disappears during a check for natural fires. We’re still investigating periodic stutter.
 
 ## Listing notes
 
