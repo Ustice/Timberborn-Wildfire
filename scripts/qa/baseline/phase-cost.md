@@ -110,3 +110,16 @@ the start and end of each speed. Changing speeds starts a new sample.
 Equal simulation throughput can hide visible skips. Compare the control
 and Wildfire at the same speed and inspect how often the longest interval
 falls in the frame after the tick. Spacing alone cannot locate the cause.
+
+At high frame rates a recurring skip can stay below 25 ms. Check
+`steadyPacing` on both runs. It omits the first two ticks after startup
+and each speed change, leaving windows 3–95 at each speed. It reports
+`intervalsOver25` on that same sample for comparison.
+
+`betweenMedianMs` is the median Unity frame interval across all frames
+in windows without a scheduled fire step. Each interval at least 1.5 times
+that median counts toward `spikes`. The subset in scheduled windows is
+`scheduledSpikes`, including frames after the tick. `medianSpikeGapMs`
+measures time between spike starts. Each run sets its own reference,
+so check the absolute times too. A consistently slower run can have
+fewer spikes.

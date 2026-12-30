@@ -158,6 +158,25 @@ def pacing(windows):
                 longestUnder25Ms=round(max(longest, elapsed - end_of_slow), 3))
 
 
+def steady_pacing(windows):
+    """Compare Unity intervals with the local pace between scheduled steps."""
+    # Use the recorded microseconds so an exact 1.5× interval counts even
+    # when the median falls halfway between two integer samples.
+    frames = [(round(ms * 1000), w.due) for w in windows for ms in w.frames]
+    baseline = median(us for us, due in frames if not due)
+    elapsed = scheduled = 0
+    starts = []
+    for us, due in frames:
+        if us >= 1.5 * baseline:
+            starts.append(elapsed)
+            scheduled += due
+        elapsed += us
+    gaps = [b - a for a, b in pairwise(starts)]
+    return dict(betweenMedianMs=baseline / 1000, intervalsOver25=sum(us >= 25000 for us, _ in frames),
+                spikes=len(starts), scheduledSpikes=scheduled,
+                medianSpikeGapMs=round(median(gaps) / 1000, 3) if gaps else None)
+
+
 def scheduled_shifts(windows):
     """Group windows by the difference between the clocks before the tick."""
     scheduled = [w for w in windows if w.due]
@@ -190,7 +209,9 @@ def by_speed(windows):
     result = []
     for speed in (1, 2, 3):
         rows = [w for w in windows if (speed - 1) * 96 < w.tick < speed * 96]
-        result.append(dict(speed=speed, pacing=pacing(rows), scheduledByPriorShift=scheduled_shifts(rows),
+        # Keep the full sample and also isolate ticks 3–95 after each speed starts.
+        result.append(dict(speed=speed, pacing=pacing(rows), steadyPacing=steady_pacing(rows[2:]),
+                           scheduledByPriorShift=scheduled_shifts(rows),
                            scheduled=summary([w for w in rows if w.due]),
                            between=summary([w for w in rows if not w.due])))
     return result

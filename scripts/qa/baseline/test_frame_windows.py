@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 
 from presentation import CpuFrame
 from frame_windows import (Window, build_comparison, by_speed, complete_pairs, measure, pacing,
-                           paired_sweep, read, scheduled_shifts, stalls_by_cost, summary)
+                           paired_sweep, read, scheduled_shifts, stalls_by_cost, steady_pacing, summary)
 
 
 def sweep(durations):
@@ -224,6 +224,31 @@ class FrameWindowsTests(unittest.TestCase):
             self.assertEqual(row["scheduled"]["unity"]["over25"] + row["between"]["unity"]["over25"], 0)
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             by_speed(rows[:-1])
+
+    def test_steady_pacing_counts_relative_spikes_at_each_speed_after_startup(self):
+        # Scheduled frames outnumber the others. Only the between-step frames
+        # set the reference. Exclude startup and both sides of speed changes.
+        durations = {t: (10,) if t % 5 in (0, 2, 4) else (8,) for t in range(1, 96)}
+        durations.update({t: (60,) for t in (1, 2, 96, 97, 98, 192, 193, 194)})
+        durations.update({3: (12,), 4: (11.998, 12, 26), 99: (20,)})
+        first, second, third = by_speed(sweep(durations))
+        # Spike starts at 0, 23.998 and 35.998 ms, including two within tick 4.
+        self.assertEqual(first["steadyPacing"], dict(betweenMedianMs=8, intervalsOver25=1, spikes=3,
+                                                      scheduledSpikes=2, medianSpikeGapMs=17.999))
+        self.assertEqual(first["pacing"]["intervalsOver25"], 3)
+        for row in (second, third):
+            self.assertEqual(row["steadyPacing"], dict(betweenMedianMs=16, intervalsOver25=0, spikes=0,
+                                                        scheduledSpikes=0, medianSpikeGapMs=None))
+
+    def test_spike_threshold_weights_frames_and_retains_half_microsecond_median(self):
+        # Only 12.001 clears 1.5 × 8.0005. Taking the median of each
+        # window first would overweight the single 10 ms frame.
+        stats = steady_pacing([Window(1, False, (8,), (8, 8, 8.001)),
+                               Window(2, True, (12,), (12, 12.001)),
+                               Window(3, False, (10,), (10,))])
+        self.assertEqual(stats["betweenMedianMs"], 8.0005)
+        self.assertEqual(stats["spikes"], 1)
+        self.assertIsNone(stats["medianSpikeGapMs"])
 
     def test_phase_cost_uses_whole_window_and_excludes_speed_changes(self):
         def active(t):
