@@ -76,6 +76,9 @@ public sealed partial class TimberbornOwnedDeltaConsumer
 
     private PreparedDelivery PrepareDelivery(TimberbornOwnedBurnBatch batch)
     {
+        // Native presence and inventory callbacks can replace a registration
+        // even when its key survives. No damage may use a mixed ledger.
+        var revision = _damage.CurrentDamageRevision;
         var bodyLive = batch.Decisions.Select(item => item.EntityId).Distinct().ToDictionary(id => id, _bodies.IsLive);
         var live = batch.Decisions.Where(item => bodyLive[item.EntityId]).ToArray();
         // Revalidate every required state before ANY body mutation, including zero-damage rows.
@@ -85,6 +88,8 @@ public sealed partial class TimberbornOwnedDeltaConsumer
             (item.Decision.OldFuel != 0 || item.Decision.NewFuel != 0 || item.Decision.WasBurning || item.Decision.IsBurning)))
             throw new InvalidOperationException("Passive native material cannot deliver combustion or fuel transitions.");
         _storage.Preflight(live.Where(HasInventoryEffects));
+        if (!ReferenceEquals(revision, _damage.CurrentDamageRevision))
+            throw new InvalidOperationException("Damage changed during owned consequence preflight.");
         return new(batch.UnownedCount, batch.ReplaySuppressedCount, bodyLive.Count(pair => !pair.Value), live);
     }
 

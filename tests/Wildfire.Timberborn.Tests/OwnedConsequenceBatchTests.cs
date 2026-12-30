@@ -176,6 +176,39 @@ public sealed class OwnedConsequenceBatchTests
         Assert.Equal(0, f.Native.DamagePasses);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InventoryReadCannotWithdrawAZeroLossOwnerBeforeAnotherBodyTakesDamage(bool committed)
+    {
+        var f = new Fixture();
+        f.Native.DuringInventoryRead = () => Assert.True(f.Damage.RemoveTarget(Key(Crop)));
+        CellDelta[] deltas = [f.Delta(Tree, 2), f.Delta(Stock, 0), f.Delta(Crop, 0)];
+        if (committed)
+            Assert.Throws<InvalidOperationException>(() => f.Consumer.ConsumeStep(() => new(deltas, 1)));
+        else
+            Assert.Throws<InvalidOperationException>(() => f.Consumer.Consume(1, deltas));
+        Assert.False(f.Damage.States.ContainsKey(Key(Crop)));
+        Assert.Equal(0, f.Native.DamagePasses);
+        Assert.Equal(0, f.Damage.States[Key(Tree)].DamageTaken);
+        Assert.Equal(committed, f.Guard.IsIndeterminate);
+    }
+
+    [Fact]
+    public void PresenceCallbackCannotSubstituteAnotherRegistrationWithTheSameKey()
+    {
+        var f = new Fixture();
+        f.Native.DuringIsLive = () =>
+        {
+            f.Native.DuringIsLive = null;
+            f.Damage.UpsertTarget(Grid, new(Key(Tree), "Pine", [new(3, 0, 0)], 10));
+        };
+        Assert.Throws<InvalidOperationException>(() => f.Consumer.Consume(1, [f.Delta(Tree, 2)]));
+        Assert.Equal(0, f.Native.DamagePasses);
+        Assert.Equal(0, f.Damage.States[Key(Tree)].DamageTaken);
+        Assert.False(f.Guard.IsIndeterminate);
+    }
+
     [Fact]
     public void InventoryPreflightCannotSaveOrMutateAndReadFailureLeavesWorldSafe()
     {
