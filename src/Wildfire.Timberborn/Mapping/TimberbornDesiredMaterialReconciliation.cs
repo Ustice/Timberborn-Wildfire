@@ -138,19 +138,17 @@ internal sealed class TimberbornDesiredMaterialReconciliation
 #endif
         if (changes.Count == 0) return null;
 
-        // Only a moved, previously active slot needs the inverse cell map.
-        Dictionary<FireSimMaterialIdentity, int>? active = null;
-        var pending = new Queue<int>(changes);
-        var requests = new Dictionary<int, FireSimMaterialHandoffRequest>();
-        while (pending.TryDequeue(out int cell))
+        Dictionary<FireSimMaterialIdentity, int>? sources = null;
+        var requests = new FireSimMaterialHandoffRequest[changes.Count];
+        for (int i = 0; i < changes.Count; i++) requests[i] = RequestAt(changes[i]);
+        return new(checked(snapshot.MaterialAuthority.LastAttemptToken + 1), requests);
+
+        FireSimMaterialHandoffRequest RequestAt(int cell)
         {
-            if (requests.ContainsKey(cell)) continue;
             var expected = new FireSimMaterialIdentity(snapshot.TargetIds[cell], snapshot.SlotIds[cell]);
             if (!desired.TryGetValue(cell, out var resolved) || resolved.Owner is not { } owner)
-            {
-                requests.Add(cell, registry.CreateBaselineRequest(cell, expected));
-                continue;
-            }
+                return registry.CreateBaselineRequest(cell, expected);
+
             var incoming = new FireSimMaterialIdentity(owner.TargetId, owner.SlotId);
             if (incoming == expected)
                 throw new InvalidOperationException("A captured source cannot remain active at its previous cell.");
@@ -158,26 +156,26 @@ internal sealed class TimberbornDesiredMaterialReconciliation
             {
                 if (!CanActivate(owner.EntityId, owner.TargetId, current))
                     throw new NotSupportedException("Never-activated native material lacks current first-activation evidence.");
-                requests.Add(cell, registry.CreateFirstActivationRequest(cell, expected, handoff));
+                return registry.CreateFirstActivationRequest(cell, expected, handoff);
             }
-            else if (TryArchive(incoming, out var archive))
-                requests.Add(cell, FireSimMaterialHandoffRequest.RestoreArchived(cell, expected, archive));
-            else if ((active ??= IndexActive(snapshot)).TryGetValue(incoming, out int source))
-            {
-                requests.Add(cell, FireSimMaterialHandoffRequest.RestoreCaptured(cell, expected, incoming, source));
-                pending.Enqueue(source); // Include source replacement in the same admission, including swaps.
-            }
-            else throw new InvalidOperationException("Known incoming material has no authoritative source or archive.");
+            if (TryArchive(incoming, out var archive))
+                return FireSimMaterialHandoffRequest.RestoreArchived(cell, expected, archive);
+            sources ??= IndexOutgoing(snapshot, changes);
+            if (!sources.TryGetValue(incoming, out int source))
+                throw new InvalidOperationException("Known incoming material has no authoritative source or archive.");
+            return FireSimMaterialHandoffRequest.RestoreCaptured(cell, expected, incoming, source);
         }
-        return new(checked(snapshot.MaterialAuthority.LastAttemptToken + 1), requests.Values);
     }
 
-    private static Dictionary<FireSimMaterialIdentity, int> IndexActive(FireSimSnapshot snapshot)
+    // Each slot can be selected at only one destination. A moved slot's old
+    // cell must therefore change owner or return to baseline. Both are already
+    // in the complete change list, including every leg of a swap or chain.
+    private static Dictionary<FireSimMaterialIdentity, int> IndexOutgoing(FireSimSnapshot snapshot, List<int> changes)
     {
-        var active = new Dictionary<FireSimMaterialIdentity, int>();
-        for (int i = 0; i < snapshot.TargetIds.Length; i++)
-            if (snapshot.TargetIds[i] != 0) active.Add(new(snapshot.TargetIds[i], snapshot.SlotIds[i]), i);
-        return active;
+        var sources = new Dictionary<FireSimMaterialIdentity, int>();
+        foreach (int i in changes)
+            if (snapshot.TargetIds[i] != 0) sources.Add(new(snapshot.TargetIds[i], snapshot.SlotIds[i]), i);
+        return sources;
     }
 
     // A borrowed field is locked through the end of planning. The worker owns
