@@ -91,6 +91,15 @@ internal static class IgnitionBench
         foreach (var tree in trees.Skip(500)) tree.DeleteEntity();
         extra.DeleteEntity();
         Require(registry.Observe(1).Select(s => s.Id).SequenceEqual(shops.Select(s => s.Id)), "Stale owner after deletion");
+        // Sample the workshops before the final tree disappears. Its empty
+        // registry must never be indexed with the preceding window size.
+        var last = Register(1, NaturalIgnitionKind.DeadVegetation);
+        using var opportunity = registry.Observe(1).GetEnumerator();
+        foreach (var shop in shops)
+            Require(opportunity.MoveNext() && opportunity.Current == shop, "Workshop order changed");
+        last.DeleteEntity();
+        Require(!opportunity.MoveNext(), "Harvested plant survived the ignition survey");
+
         registry.Unload();
         Require(registry.Count == 0 && !registry.Observe(1).Any(), "Stale settlement after unload");
         Debug.Log("BENCH ignition 8 workshops and 2011 plants covered in 36 checks");
