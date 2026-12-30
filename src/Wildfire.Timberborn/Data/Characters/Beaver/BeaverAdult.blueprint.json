@@ -33,27 +33,27 @@
         "AttachmentId": "Wildfire.WardenTank.IronTeeth",
         "Prefab": "Wildfire/Characters/Attachments/WardenTank.IronTeeth",
         "Parent": "#Backpack",
-        "Position": { "X": 0.032, "Y": 0.031, "Z": 0.228 },
-        "Rotation": { "X": 55.0, "Y": 180.0, "Z": 0.0 },
-        "Scale": { "X": 0.40, "Y": 0.40, "Z": 0.40 },
+        "Position": { "X": -0.01, "Y": 0.045, "Z": 0.159 },
+        "Rotation": { "X": 67.0, "Y": 180.0, "Z": 0.0 },
+        "Scale": { "X": 0.35, "Y": 0.35, "Z": 0.35 },
         "CreateInstantly": false
       },
       {
         "AttachmentId": "Wildfire.WardenHose.IronTeeth",
         "Prefab": "Wildfire/Characters/Attachments/WardenHose.IronTeeth",
         "Parent": "#Backpack",
-        "Position": { "X": 0.032, "Y": 0.031, "Z": 0.228 },
-        "Rotation": { "X": 55.0, "Y": 180.0, "Z": 0.0 },
-        "Scale": { "X": 0.315, "Y": 0.40, "Z": 0.17 },
+        "Position": { "X": -0.01, "Y": 0.045, "Z": 0.159 },
+        "Rotation": { "X": 67.0, "Y": 180.0, "Z": 0.0 },
+        "Scale": { "X": 0.35, "Y": 0.35, "Z": 0.35 },
         "CreateInstantly": false
       },
       {
         "AttachmentId": "Wildfire.WardenWand.IronTeeth",
         "Prefab": "Wildfire/Characters/Attachments/WardenWand.IronTeeth",
         "Parent": "#Backpack",
-        "Position": { "X": 0.032, "Y": 0.031, "Z": 0.228 },
-        "Rotation": { "X": 55.0, "Y": 180.0, "Z": 0.0 },
-        "Scale": { "X": 0.315, "Y": 0.40, "Z": 0.17 },
+        "Position": { "X": -0.01, "Y": 0.045, "Z": 0.159 },
+        "Rotation": { "X": 67.0, "Y": 180.0, "Z": 0.0 },
+        "Scale": { "X": 0.35, "Y": 0.35, "Z": 0.35 },
         "CreateInstantly": false
       },
       {

@@ -8,7 +8,7 @@ namespace Wildfire.Timberborn.FireResponse.Presentation;
 internal sealed class FlexibleHose : IDisposable
 {
     private static readonly Vector3 Start = new(-.2f, .22f, 0);
-    private static readonly Vector3 End = new(-.48f, .52f, .42f);
+    private static readonly Vector3 End = WardenSprayer.Inlet;
     private readonly MeshFilter _filter;
     private readonly Mesh _original, _mesh;
     private readonly Vector3[] _rest, _vertices;

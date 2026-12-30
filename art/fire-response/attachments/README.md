@@ -27,63 +27,17 @@ The preview was rendered from the GLB geometry with flat material colors; panels
 are independently scaled. It verifies the split visually, not character fit,
 native materials, wearability or animation.
 
-## Attachment and fitting recipe
+## Playable equipment
 
-| Part | Native anchor | Fit and visibility work |
-|---|---|---|
-| Existing WardenHelmet | `#Head` | Create a head-local wrapper pivot, preserve mesh origin inside it, then fit ears/eyes/crown on an adult Ironteeth model. See the [native fit measurements](../../../docs/qa/warden-helmet-native-fit.md). |
-| WardenTank | `#Backpack` | Fit backplate against the back and straps around shoulders; check tank/tail clearance. Keep tank through an empty return journey rather than equating its visibility with water stock. |
-| WardenWand | `#CarriedInHands` | Put a wrapper pivot at the grip, define a nozzle transform at the wand tip, and fit against the native hand pose. Stow/hide during ordinary hauling; show only in response phases that own the hands. |
-| WardenHose | Endpoint references | Preserve this original hose as source and a static comparison. It cannot follow both hand and backpack as a rigid child. Use tank outlet and wand inlet transforms for a small procedural tube, or separately author a stowed transit pose. |
+Run `blender -b --factory-startup --python-exit-code 1 -P scripts/art/export_warden_attachments.py` from the repository root with the local Timbermesh exporter installed. [The fitting code](../../../scripts/art/warden_gear.py) shortens the review cylinder for the running pose, replaces the straps, and builds the wand and hose. It leaves the review GLBs intact.
 
-Do not bake guessed character offsets into these source files. Wrappers should
-hold fitting corrections, so source geometry remains comparable and reversible.
-Native model hooks are verified; numeric fit, handedness, spray direction and
-movement clearance require an actual adult character preview. The current
-sprayer is approximately 0.82 units high in the native preview; dimensions alone
-do not prove it fits a beaver. No wearable colliders are needed for rendering.
+The helmet follows `#Head`. The other three attachments share a single transform under `#Backpack`. Changing only the tank leaves the hose and stowed wand behind. The native carry pose holds the paws side by side. The brace runs from the forward barrel back to the second paw. [WardenSprayer](../../../src/Wildfire.Timberborn/FireResponse/Presentation/WardenSprayer.cs) aims the local Y axis, places the rear grip and supplies the inlet used by FlexibleHose. The hose bends on a private mesh until the wand is stowed.
 
-## Prefab provisioning: native optimizer prototype
+Run `bun test ./tests/warden-sprayer.test.ts ./tests/warden-helmet-origin.test.ts` for geometry checks. In the [native trial](../../../scripts/qa/warden/README.md), inspect both paw contacts and the gap above the tail during discharge. Check the cap against the helmet again during the four-footed return. The tank stays visible until duty ends, including empty returns.
 
-Installed 1.1.2.4 IL provides a smaller possible route than an extra mesh bundle:
+## Native attachment loading
 
-1. `TemplateAttachments.GetOrCreateAttachment` obtains an `AssetRef<GameObject>`
-   prefab and invokes `OptimizedPrefabInstantiator.Instantiate`.
-2. That method calls `IPrefabOptimizationChain.Process(GameObject)` first.
-3. `TimbermeshPrefabOptimizer` finds `TimbermeshDescription` components, loads
-   their named models as `BinaryData`, and passes them to `TimbermeshImporter`.
-4. `TimbermeshSpecConverter` itself creates this same description component and
-   calls `SetModelName`.
-
-The staged Warden-only `IAssetProvider` supplies cached
-GameObjects containing `TimbermeshDescription` for explicit attachment prefab
-IDs; the native optimizer can load our shipped model and native materials.
-It returns false for unrecognized paths/types, keeps model data in the existing
-file provider, and destroys only its own description objects on Reset. A separate
-Bootstrapper configurator matches the native asset-loader lifetime; the Game
-configurator is too late. The isolated licensed Unity probe validates wrapper
-construction, normalized lookup, cache/reset and native geometry import; the
-full game optimizer, materials and attachment fit remain unverified. See
-[the probe instructions](../../../scripts/qa/warden-attachments/README.md) for the reproducible probe.
-
-Fallback: a small platform prefab bundle built with the existing
-`src/Wildfire.Unity/UnityBatchmodeProject/Assets/Editor` pipeline can contain native
-`TimbermeshDescription` wrappers. Resolve installed game assemblies at build time;
-do not package them, native character assets, or reference textures. A wrapper
-must remain attached to the actual native assembly/component identity in the
-player. Unity can prove bundle structure, but only the game proves its import
-and entity material/highlight behavior. Avoid substituting fake native component
-stubs just to make an editor build pass.
-
-The three split source parts now have native timbermesh exports under
-`src/Wildfire.Timberborn/Data/Equipment/FireResponse`, generated with
-`scripts/art/export_warden_attachments.py` and the existing native-material
-mapping. The export retains source origins and creates no new atlas. A split-source
-GLB is not a GameObject prefab and is not directly usable
-as `AttachmentDefinition.Prefab`.
-
-The [native Warden trial](../../../scripts/qa/warden/README.md) now checks all
-four attachments during discharge and return. The coat remains a fitting sample.
+The [provider](../../../src/Wildfire.Timberborn/FireResponse/Presentation/WardenAttachmentAssetProvider.cs) supplies cached prefab descriptions for explicit attachment IDs. Timberborn's prefab optimizer loads the Timbermesh data and native materials. The provider runs in the bootstrapper so the descriptions exist before the game requests them. The [isolated probe](../../../scripts/qa/warden-attachments/README.md) checks wrappers and import. Inspect fit and material appearance in Timberborn.
 
 ## Warden skirt study
 

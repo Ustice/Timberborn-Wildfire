@@ -33,7 +33,7 @@ public static class WardenAttachmentProbe
             var loader = new AssetLoader(new IAssetProvider[] { provider });
             var names = new[] { "WardenHelmet.IronTeeth", "WardenTank.IronTeeth", "WardenWand.IronTeeth", "WardenHose.IronTeeth",
                 "BrigadeBucket.Folktails", "BrigadeWater.Folktails" };
-            var triangles = new[] { 1812, 3868, 88, 252, 3220, 92 };
+            var triangles = new[] { 1812, 3652, 460, 268, 3220, 92 };
             old = new GameObject[names.Length];
             for (var i = 0; i < names.Length; i++)
             {

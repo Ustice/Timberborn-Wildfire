@@ -8,11 +8,10 @@ namespace Wildfire.Timberborn.FireResponse.Presentation;
 // the route, spend water or let rendering authorize an application.
 internal sealed class WardenSprayer
 {
-    // Exported wand vertices are in the original pack's coordinate system.
-    private static readonly Vector3 Grip = new(-.48f, .42f, .465f);
-    private static readonly Vector3 Tip = new(-.48f, .64f, .80f);
-    private static readonly Vector3 Inlet = new(-.48f, .45f, .42f);
-    private static readonly Vector3 Barrel = new(0, .19f, .38f);
+    // Exported wand vertices are in the wearable pack's coordinate system.
+    private static readonly Vector3 Grip = new(-.318f, .33f, -.276f);
+    private static readonly Vector3 Tip = new(-.318f, .775f, -.356f);
+    internal static readonly Vector3 Inlet = new(-.318f, .31f, -.224f);
     private readonly CharacterModel _model;
     private readonly CharacterAnimator _animator;
     private readonly GoodCarrier _carrier;
@@ -53,7 +52,7 @@ internal sealed class WardenSprayer
                 Aim(target);
                 _position = _model.Position;
                 _elapsed = 0;
-                var origin = _wand.TransformPoint(Tip - Barrel.normalized * .022f);
+                var origin = _wand.TransformPoint(Tip - Vector3.up * .022f);
                 _foaming = owner.AppliedFoam;
                 _spray = new WardenSpray(_model.Model, _wand.gameObject.layer, origin, target, _foaming);
                 audio.Spray(origin);
@@ -92,7 +91,7 @@ internal sealed class WardenSprayer
         _model.LookToward(target);
         var grip = _model.Model.TransformPoint(new Vector3(-.119f, .278f, .169f));
         var direction = target + Vector3.up * .08f - grip;
-        var rotation = Quaternion.LookRotation(direction) * Quaternion.FromToRotation(Barrel, Vector3.forward);
+        var rotation = Quaternion.LookRotation(direction) * Quaternion.FromToRotation(Vector3.up, Vector3.forward);
         _wand.localScale = Vector3.one * .64f;
         _wand.SetPositionAndRotation(grip - rotation * (.64f * Grip), rotation);
         _line!.Connect(_wand.TransformPoint(Inlet));
