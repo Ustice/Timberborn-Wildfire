@@ -30,10 +30,49 @@ public sealed class ColdGroupShaderTests
             ]);
 
         const int steps = 6;
-        var reference = FullGrid(fixture, steps);
         var actual = Capture(fixture, steps);
         Assert.Equal(2, PackedCell.Water(actual.FinalPackedCells[wet]));
         Assert.Contains(actual.Ticks[2].Deltas, d => d.CellIndex == spark && PackedCell.BurningLevel(d.NewCell) > 0);
+        AssertMatchesFullGrid(fixture, actual);
+    }
+
+    [UnityShaderFact]
+    public void GroupsWithSeparateSourcesMatchFullSolverOnFirstStep()
+    {
+        // Separate the groups so one kind of activity cannot wake another.
+        var grid = new FireGrid(49, 1, 6);
+        var cells = new ushort[grid.CellCount];
+        var air = new uint[cells.Length];
+        int hot = grid.ToIndex(0, 0, 3);
+        int steam = grid.ToIndex(16, 0, 3);
+        int ash = grid.ToIndex(32, 0, 3);
+        int smoke = grid.ToIndex(48, 0, 3);
+        cells[hot] = PackedCell.Pack(15, 15, 3, 3, 1, 7);
+        air[steam] = new WildfireTransportFieldState(7, 0, 0, 0, 0, false).Pack();
+        cells[ash] = PackedCell.Pack(0, 0, 0, 0, 1, 0);
+        air[ash] = new WildfireTransportFieldState(0, 0, 0, 1, 0, false).Pack();
+        air[grid.ToIndex(32, 0, 4)] = new WildfireTransportFieldState(0, 0, 0, 1, 5, false).Pack();
+        air[grid.ToIndex(48, 0, 4)] = new WildfireTransportFieldState(0, 4, 3, 0, 0, false).Pack();
+        var fixture = new ShaderSnapshotFixture(1, "independent-activity", 23,
+            new ComputeGridDimensions(grid.Width, grid.Height, grid.Depth),
+            new ShaderSnapshotLayer(3, hot, grid.Width), cells, air);
+
+        var actual = Capture(fixture);
+        Assert.NotNull(actual.FinalAtmosphericFields);
+        WildfireTransportFieldState At(int i) => WildfireTransportFieldState.Unpack(actual.FinalAtmosphericFields[i]);
+        Assert.True(At(hot).Smoke > 0 && At(hot).Steam > 0);
+        Assert.True(At(grid.ToIndex(16, 0, 4)).Steam > 0);
+        Assert.Equal(2, At(ash).Ash);
+        Assert.Equal(5, At(ash).AshContamination);
+        Assert.False(At(ash).Source);
+        Assert.Equal(1, At(smoke).Ash);
+        Assert.True(At(smoke).Source);
+        AssertMatchesFullGrid(fixture, actual);
+    }
+
+    private static void AssertMatchesFullGrid(ShaderSnapshotFixture fixture, ShaderSnapshotCapture actual)
+    {
+        var reference = FullGrid(fixture, actual.TickCount);
         Assert.Equal(reference.FinalPackedCells, actual.FinalPackedCells);
         Assert.NotNull(actual.FinalAtmosphericFields);
         Assert.Equal(reference.FinalAtmosphericFields, actual.FinalAtmosphericFields);
@@ -42,7 +81,7 @@ public sealed class ColdGroupShaderTests
         // Parallel append order is unspecified.
         static IEnumerable<ShaderSnapshotDelta> Ordered(ShaderSnapshotTick tick) =>
             tick.Deltas.OrderBy(d => (d.CellIndex, d.OldCell, d.NewCell));
-        for (int i = 0; i < steps; i++)
+        for (int i = 0; i < actual.TickCount; i++)
             Assert.Equal(Ordered(reference.Ticks[i]), Ordered(actual.Ticks[i]));
     }
 

@@ -75,7 +75,9 @@ The [native factory](../src/Wildfire.Timberborn/Simulation/TimberbornComputeFire
 
 ### Filtering simulation results
 
-The compute shader checks each 8×8×4 group together with the cells that can affect it. Heat reaches two tiles. Ash can fall from the cell above after that cell exchanges heat, extending the upper boundary to three. All lanes participate before partial edge groups discard out-of-bounds threads. If the region has no heat, fire, spark, steam, smoke or ash and the thresholds are safe, the shader copies the cold cells and clears the outgoing air and visual planes. It still propagates local edits through both buffers.
+Each 8×8×4 compute group scans two extra tiles in every direction, enough to cover heat exchange and wind transport. Every lane participates, including those outside a partial edge group. A shared word records which fields are active. Heat, flame or a spark requires a combustion step. Existing steam and smoke each enable their own transport. Local emissions still enter the air on the first hot step. Unusual wind or ignition settings fall back to the full solver.
+
+Falling ash reads the previous state one tile above. Only cells with the terrain bit set can consume fuel, and they retain their own ash. Open air can drop existing ash or produce new ash from dense smoke. A group with only ash still processes fallout and writes visual fields. An empty, cold group copies the cells and clears the outgoing air so local edits survive the buffer swap.
 
 On bundles with `SimulateChangedFields`, the simulation packs old and new atmosphere into the upper halves of the two cell words. Each cell emits at most one simulation record even when both planes change. The [native reader](../src/Wildfire.Timberborn/Simulation/TimberbornComputeFireSimulator.Deltas.cs) strips atmospheric bits and filters air-only records before delivering fire deltas. The original kernel remains available for older bundles and portable fixtures.
 

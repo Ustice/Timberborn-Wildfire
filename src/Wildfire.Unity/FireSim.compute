@@ -394,53 +394,28 @@ uint NeighborAtmospheric(uint3 coordinate)
 uint SourceContamination(uint companion)
 {
     uint contaminationBehavior = CompanionContaminationBehavior(companion);
-    uint ashQuality = CompanionAshQuality(companion);
-    return (contaminationBehavior == 2u || contaminationBehavior == 4u || ashQuality == 3u) ? 7u : 0u;
+    if (contaminationBehavior == 2u || contaminationBehavior == 4u || CompanionAshQuality(companion) == 3u)
+        return 7u;
+    return contaminationBehavior == 1u ? CompanionSoilContamination(companion) : 0u;
+}
+
+uint SmokeAshSource(uint atmospheric)
+{
+    return AtmosphericSmoke(atmospheric) >= 4u ? 1u : 0u;
 }
 
 uint AshSourceAmount(uint oldCell, uint newCell, uint oldAtmospheric)
 {
     uint fuelDrop = Fuel(oldCell) > Fuel(newCell) ? Fuel(oldCell) - Fuel(newCell) : 0u;
-    return min(3u, fuelDrop + (AtmosphericSmoke(oldAtmospheric) >= 4u ? 1u : 0u));
+    return min(3u, fuelDrop + SmokeAshSource(oldAtmospheric));
 }
 
-uint AshSourceContamination(uint companion, uint oldAtmospheric)
+uint AshSourceContamination(uint materialContamination, uint oldAtmospheric)
 {
-    uint contaminationBehavior = CompanionContaminationBehavior(companion);
-    uint sourceContamination = SourceContamination(companion);
-    if (sourceContamination == 0u && contaminationBehavior == 1u)
-    {
-        sourceContamination = CompanionSoilContamination(companion);
-    }
-
-    uint materialContamination = CompanionAshQuality(companion) == 3u ? 7u : sourceContamination;
-    // Smoke contributes ash at the same threshold as AshSourceAmount. Preserve
-    // its contamination through deposition, including the falling-source path.
-    uint smokeContamination = AtmosphericSmoke(oldAtmospheric) >= 4u
+    uint smokeContamination = SmokeAshSource(oldAtmospheric) > 0u
         ? AtmosphericSmokeContamination(oldAtmospheric)
         : 0u;
     return max(materialContamination, smokeContamination);
-}
-
-uint FalloutAshLevel(uint atmospheric)
-{
-    return min(3u, AtmosphericAsh(atmospheric));
-}
-
-uint FalloutAshContaminationLevel(uint atmospheric)
-{
-    uint contamination = AtmosphericAshContamination(atmospheric);
-    if (contamination == 0u)
-    {
-        return 0u;
-    }
-
-    return min(3u, max(1u, (contamination + 1u) / 2u));
-}
-
-uint UpdateCompanionAsh(uint companion, uint3 coordinate, uint oldCell, uint newCell, uint atmospheric)
-{
-    return companion;
 }
 
 float EffectiveWindStrength()
@@ -918,8 +893,6 @@ uint DilutedSmokeContamination(uint smokeTotal, uint contaminationWeightedTotal)
     return min(7u, (contaminationWeightedTotal + (smokeTotal / 2u)) / smokeTotal);
 }
 
-uint StepCell(uint index, uint3 coordinate, uint cell, uint oldAtmospheric);
-
 uint WindWeightedNeighborHeat(uint neighborHeat, float directionX, float directionY)
 {
     float strength = EffectiveWindStrength();
@@ -945,61 +918,11 @@ uint WindWeightedNeighborHeat(uint neighborHeat, float directionX, float directi
     return neighborHeat;
 }
 
-uint BuildAtmosphericField(uint index, uint3 coordinate, uint oldCell, uint newCell)
+uint TransportSteam(uint3 coordinate, uint oldAtmospheric)
 {
-    uint oldAtmospheric = CurrentAtmosphericFields[index] & 0xFFFFu;
-    uint companion = CompanionFields[index];
-    bool hotFuel = Terrain(newCell) == 1u && Fuel(newCell) > 0u && Heat(newCell) > 0u;
-    uint contaminationBehavior = CompanionContaminationBehavior(companion);
-    uint sourceContamination = SourceContamination(companion);
-    if (sourceContamination == 0u && contaminationBehavior == 1u)
-    {
-        sourceContamination = CompanionSoilContamination(companion);
-    }
-
-    uint localAshSource = AshSourceAmount(oldCell, newCell, oldAtmospheric);
-    uint ashContaminationSource = AshSourceContamination(companion, oldAtmospheric);
-
     uint steam = DecayBy(AtmosphericSteam(oldAtmospheric), 2u);
     uint movedOutSteam = SteamMovedOutAmount(coordinate);
     steam = steam > movedOutSteam ? steam - movedOutSteam : 0u;
-    uint smokeTotal = 0u;
-    uint smokeContaminationWeightedTotal = 0u;
-    uint smokeSource = hotFuel ? min(5u, 1u + (Heat(newCell) / 3u)) : 0u;
-    TransportSmoke(smokeTotal, smokeContaminationWeightedTotal, coordinate, oldAtmospheric);
-    bool isAshLandingSurface = IsAshLandingSurfaceForCell(newCell, companion, coordinate);
-    uint ash = isAshLandingSurface ? AtmosphericAsh(oldAtmospheric) : 0u;
-    uint ashContamination = ash == 0u ? 0u : AtmosphericAshContamination(oldAtmospheric);
-    uint fallingAshSource = 0u;
-
-    if (coordinate.z + 1u < Depth)
-    {
-        uint3 aboveCoordinate = uint3(coordinate.x, coordinate.y, coordinate.z + 1u);
-        uint aboveIndex = ToIndex(aboveCoordinate);
-        uint aboveCompanion = CompanionFields[aboveIndex];
-        uint aboveOldCell = CurrentCells[aboveIndex] & 0xFFFFu;
-        uint aboveAtmospheric = CurrentAtmosphericFields[aboveIndex] & 0xFFFFu;
-        uint aboveNewCell = StepCell(aboveIndex, aboveCoordinate, aboveOldCell, aboveAtmospheric);
-        if (!IsAshLandingSurfaceForCell(aboveNewCell, aboveCompanion, aboveCoordinate))
-        {
-            uint aboveAshSource = AshSourceAmount(aboveOldCell, aboveNewCell, aboveAtmospheric);
-            uint fallingAsh = max(AtmosphericAsh(aboveAtmospheric), aboveAshSource);
-            uint fallingAshContamination = max(
-                AtmosphericAsh(aboveAtmospheric) == 0u ? 0u : AtmosphericAshContamination(aboveAtmospheric),
-                aboveAshSource == 0u ? 0u : AshSourceContamination(aboveCompanion, aboveAtmospheric));
-            // A displaced deposit is existing stock. If support changed (e.g. a
-            // canopy on load), add it once to the soil below. Active fallout is
-            // a strength reading, so repeated smoke still only raises the peak.
-            bool displaced = isAshLandingSurface && aboveAshSource == 0u &&
-                (aboveAtmospheric & 0x8000u) == 0u;
-            uint combined = displaced ? min(3u, ash + fallingAsh) : fallingAsh;
-            ash = max(ash, combined);
-            ashContamination = max(ashContamination, fallingAsh == 0u ? 0u : fallingAshContamination);
-            fallingAshSource = max(fallingAshSource, aboveAshSource);
-        }
-
-    }
-
     if (coordinate.z > 0u)
     {
         uint below = NeighborAtmospheric(uint3(coordinate.x, coordinate.y, coordinate.z - 1u));
@@ -1016,18 +939,71 @@ uint BuildAtmosphericField(uint index, uint3 coordinate, uint oldCell, uint newC
             AddMovedSteamContribution(steam, sourceCoordinate, coordinate);
     }
     AddWindAdvectedSteamContributions(steam, coordinate);
+    return steam;
+}
 
+// Return true only for newly generated fallout. An existing deposit can
+// change support and fall without becoming a new source.
+bool GatherFallingAsh(uint3 coordinate, bool landing, inout uint ash, inout uint contamination)
+{
+    if (coordinate.z + 1u >= Depth) return false;
+    uint3 above = coordinate + uint3(0, 0, 1);
+    uint index = ToIndex(above);
+    uint companion = CompanionFields[index];
+    // StepCell preserves terrain. Only terrain cells can spend fuel, and
+    // they retain their ash. In open air only smoke can create new fallout.
+    if (IsAshLandingSurfaceForCell(CurrentCells[index], companion, above)) return false;
+
+    uint air = NeighborAtmospheric(above);
+    uint deposit = AtmosphericAsh(air);
+    uint source = SmokeAshSource(air);
+    uint falling = max(deposit, source);
+    if (falling == 0u) return false;
+
+    // Displaced stock adds once to the soil below. Active fallout is a
+    // strength reading, so repeated smoke still only raises the peak.
+    bool displaced = landing && source == 0u && (air & 0x8000u) == 0u;
+    ash = displaced ? min(3u, ash + falling) : max(ash, falling);
+    if (deposit > 0u)
+        contamination = max(contamination, AtmosphericAshContamination(air));
+    if (source > 0u)
+        contamination = max(contamination, AshSourceContamination(SourceContamination(companion), air));
+    return source > 0u;
+}
+
+uint BuildAtmosphericField(uint index, uint3 coordinate, uint oldCell, uint newCell, uint oldAtmospheric, uint activity)
+{
+    // Transport reads the previous field. Local sources still contribute on
+    // the first hot step, before the group has any smoke or steam to move.
     uint steamSource = SteamSourceFromMoistureAndHeat(newCell);
+    uint steam = steamSource;
+    [branch] if (AtmosphericSteam(activity) != 0u)
+        steam = max(steam, TransportSteam(coordinate, oldAtmospheric));
 
-    steam = max(steam, steamSource);
+    uint companion = CompanionFields[index];
+    uint sourceContamination = SourceContamination(companion);
+    bool hotFuel = Terrain(newCell) == 1u && Fuel(newCell) > 0u && Heat(newCell) > 0u;
+    uint smokeSource = hotFuel ? min(5u, 1u + (Heat(newCell) / 3u)) : 0u;
+    uint smokeTotal = 0u;
+    uint smokeContaminationWeightedTotal = 0u;
+    [branch] if (AtmosphericSmoke(activity) != 0u)
+        TransportSmoke(smokeTotal, smokeContaminationWeightedTotal, coordinate, oldAtmospheric);
     AddSmokeContribution(smokeTotal, smokeContaminationWeightedTotal, smokeSource, sourceContamination);
-    uint smoke = min(7u, smokeTotal);
     uint smokeContamination = DilutedSmokeContamination(smokeTotal, smokeContaminationWeightedTotal);
-    ash = max(ash, isAshLandingSurface ? localAshSource : 0u);
-    ashContamination = max(ashContamination, !isAshLandingSurface || localAshSource == 0u ? 0u : ashContaminationSource);
 
-    bool source = steamSource > 0u || smokeSource > 0u || (isAshLandingSurface && localAshSource > 0u) || fallingAshSource > 0u;
-    return PackAtmospheric(min(7u, steam), min(7u, smoke), min(7u, smokeContamination), min(7u, ash), min(7u, ashContamination), source);
+    bool landing = IsAshLandingSurfaceForCell(newCell, companion, coordinate);
+    uint ash = landing ? AtmosphericAsh(oldAtmospheric) : 0u;
+    uint ashContamination = ash == 0u ? 0u : AtmosphericAshContamination(oldAtmospheric);
+    bool newFallout = GatherFallingAsh(coordinate, landing, ash, ashContamination);
+    uint localAsh = landing ? AshSourceAmount(oldCell, newCell, oldAtmospheric) : 0u;
+    if (localAsh > 0u)
+    {
+        ash = max(ash, localAsh);
+        ashContamination = max(ashContamination, AshSourceContamination(sourceContamination, oldAtmospheric));
+    }
+
+    bool source = steamSource > 0u || smokeSource > 0u || localAsh > 0u || newFallout;
+    return PackAtmospheric(min(7u, steam), min(7u, smokeTotal), smokeContamination, ash, ashContamination, source);
 }
 
 uint ApplyAshChange(uint atmospheric, FireSimChangeGpu change)
@@ -1121,7 +1097,7 @@ void AddNeighbor(
     neighborWeightSum += weight;
 }
 
-uint StepCell(uint index, uint3 coordinate, uint cell, uint oldAtmospheric)
+uint StepCell(uint index, uint3 coordinate, uint cell)
 {
     uint fuel = Fuel(cell);
     uint heat = Heat(cell);
@@ -1620,18 +1596,21 @@ void INPUT_KERNEL(uint3 id : SV_DispatchThreadID)
 
 #endif
 
-// Heat reaches two cells. The falling ash calculation also steps the cell
-// above us, extending the upper halo to three. Steam and smoke travel at
-// most two horizontally and one vertically with normalized wind.
-// All lanes participate, including those beyond a partial edge of the grid.
-groupshared uint GroupActive;
+// Keep transport bits in their normal positions. Heat, flame and sparks
+// share one flag above the packed atmospheric word.
+static const uint GROUP_HEAT = 1u << 16;
+static const uint ALL_ACTIVITY = 0xffffffffu;
+groupshared uint GroupActivity;
 
-bool NeedsSimulation(uint3 group, uint lane)
+// Heat reaches two cells. Falling ash reads one cell above. Steam and
+// smoke travel at most two horizontally and one vertically with normalized wind.
+// All lanes participate, including those beyond a partial edge of the grid.
+uint ReadGroupActivity(uint3 group, uint lane)
 {
     const uint3 size = uint3(THREAD_GROUP_SIZE_X, THREAD_GROUP_SIZE_Y, THREAD_GROUP_SIZE_Z);
-    const uint3 extent = size + uint3(4, 4, 5);
+    const uint3 extent = size + uint3(4, 4, 4);
     int3 origin = int3(group * size) - 2;
-    if (lane == 0u) GroupActive = 0u;
+    if (lane == 0u) GroupActivity = 0u;
     GroupMemoryBarrierWithGroupSync();
 
     uint activity = 0u;
@@ -1642,16 +1621,18 @@ bool NeedsSimulation(uint3 group, uint lane)
         uint index = ToIndex(uint3(p));
         if (index >= CellCount) continue;
         uint cell = CurrentCells[index];
-        activity |= HeatAndFlame(cell) | (cell & IGNITION_REQUEST) | CurrentAtmosphericFields[index];
+        if ((HeatAndFlame(cell) | (cell & IGNITION_REQUEST)) != 0u) activity |= GROUP_HEAT;
+        activity |= CurrentAtmosphericFields[index];
     }
-    if (activity != 0u) InterlockedOr(GroupActive, 1u);
+    if (activity != 0u) InterlockedOr(GroupActivity, activity);
     GroupMemoryBarrierWithGroupSync();
 
     // Unusual presets can ignite or evaporate at zero heat. Use the full
     // solver if the wet threshold could wrap or drift could cross the halo.
-    return GroupActive != 0u || FireIgnitionBaseHeat <= 3u || FireWaterEvaporationHeat == 0u ||
+    if (FireIgnitionBaseHeat <= 3u || FireWaterEvaporationHeat == 0u ||
         FireWaterIgnitionPenalty > (0xffffffffu - FireIgnitionBaseHeat) / 3u ||
-        abs(WindDirectionX) > 1.0f || abs(WindDirectionY) > 1.0f;
+        abs(WindDirectionX) > 1.0f || abs(WindDirectionY) > 1.0f) return ALL_ACTIVITY;
+    return GroupActivity;
 }
 
 #ifdef REPORT_TRANSPORT
@@ -1668,8 +1649,10 @@ void GRID_KERNEL(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint 
     // pipeline without sampling a cell or touching either output buffer.
     if (CellCount == 0u) return;
 #endif
-#ifndef WILDFIRE_REFERENCE_GRID
-    bool activeGroup = NeedsSimulation(group, lane);
+#ifdef WILDFIRE_REFERENCE_GRID
+    const uint activity = ALL_ACTIVITY;
+#else
+    uint activity = ReadGroupActivity(group, lane);
 #endif
     if (id.x >= Width || id.y >= Height || id.z >= Depth)
     {
@@ -1684,20 +1667,21 @@ void GRID_KERNEL(uint3 id : SV_DispatchThreadID, uint3 group : SV_GroupID, uint 
     }
 
     uint oldCell = CurrentCells[index] & 0xFFFFu;
-#ifndef WILDFIRE_REFERENCE_GRID
     // Even a cold group must carry external edits through the buffer swap
     // and erase stale smoke and visuals from the last active step.
-    [branch] if (!activeGroup)
+    [branch] if (activity == 0u)
     {
         NextCells[index] = oldCell;
         NextAtmosphericFields[index] = 0u;
         WriteVisualField(index, oldCell, 0u);
         return;
     }
-#endif
-    uint oldAtmospheric = CurrentAtmosphericFields[index];
-    uint newCell = StepCell(index, id, oldCell, oldAtmospheric);
-    uint atmospheric = BuildAtmosphericField(index, id, oldCell, newCell);
+    uint newCell = oldCell;
+    [branch] if ((activity & GROUP_HEAT) != 0u)
+        newCell = StepCell(index, id, oldCell);
+
+    uint oldAtmospheric = CurrentAtmosphericFields[index] & 0xFFFFu;
+    uint atmospheric = BuildAtmosphericField(index, id, oldCell, newCell, oldAtmospheric, activity);
     NextCells[index] = newCell;
     NextAtmosphericFields[index] = atmospheric;
     WriteVisualField(index, newCell, atmospheric);
