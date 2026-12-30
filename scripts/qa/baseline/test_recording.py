@@ -55,6 +55,17 @@ class RecordingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Different graphics"):
             paired_conditions(control, self.trial(), 1)
 
+    def test_runtime_render_scale_can_differ_despite_identical_launch_settings(self):
+        def recorded(scale):
+            return self.trial(self.graphics + self.log.replace("vsync=1", f"vsync=1 renderScale={scale}"))
+
+        half = recorded("0.5")
+        matched = paired_conditions(half, recorded("0.5"), 1)
+        self.assertEqual(matched["display"], "1920x1080 vsync=1 renderScale=0.5")
+        for other in (recorded("1"), self.trial(self.graphics + self.log)):
+            with self.assertRaisesRegex(ValueError, "Unmatched game build or display"):
+                paired_conditions(half, other, 1)
+
     def test_runtime_cap_distinguishes_identical_launch_settings_with_vsync_off(self):
         # The game logged its launch settings before the recorder warmed up.
         log = self.log.replace("vsync=1", "vsync=0")

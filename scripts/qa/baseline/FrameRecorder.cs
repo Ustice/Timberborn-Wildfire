@@ -10,6 +10,8 @@ using Timberborn.TickSystem;
 using Timberborn.TimeSystem;
 using Timberborn.WorkSystem;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using Debug = UnityEngine.Debug;
 
 namespace Wildfire.Research;
@@ -46,6 +48,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
     internal TickPhases Phases { private get; set; }
     private int _requested;
     private (int Sync, int Target) _pacing;
+    private (int Width, int Height, float Scale) _display;
     private readonly bool _local = File.Exists(Path.Combine(GroveDrill.Directory, "local-source"));
     private readonly int _end = TrialLength();
     private int _origin = 452 * 768 + 351;
@@ -92,14 +95,18 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
             int absolute = checked(clock.DayNumber * 768 + (int)Math.Round(clock.DayProgress * 768));
             if (_local && _count == 0) _origin = absolute;
             int time = absolute - _origin;
-            // Unity's target can differ from the frame limit logged at launch.
+            // The live render scale and frame cap can differ from the launch settings.
             var pacing = (QualitySettings.vSyncCount, Application.targetFrameRate);
+            var pipeline = (UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline;
+            var display = (Screen.width, Screen.height, pipeline.renderScale);
             if (_count == 0)
             {
                 if (time != 0 || _ticks != 0) throw new InvalidDataException("Unexpected opening tick");
                 _pacing = pacing;
                 if (_pacing.Sync == 0 || _pacing.Target != -1) Debug.Log($"CAP target={_pacing.Target}");
-                Debug.Log($"BASELINE start {Screen.width}x{Screen.height} vsync={_pacing.Sync}");
+                _display = display;
+                Debug.Log(FormattableString.Invariant(
+                    $"BASELINE start {_display.Width}x{_display.Height} vsync={_pacing.Sync} renderScale={_display.Scale:R}"));
                 if (_local) Debug.Log($"BASELINE local origin={_origin} speed=1");
                 if (_sweep) CountResidents();
                 _requested = _local ? 1 : 3;
@@ -107,6 +114,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
                 now = Stopwatch.GetTimestamp();
             }
             else if (_pacing != pacing) throw new InvalidDataException("VSync or frame target changed during recording");
+            else if (_display != display) throw new InvalidDataException("Render scale or display changed during recording");
             if (_count == _samples.Length || now - _samples[0].Time > 720L * Stopwatch.Frequency && _count > 0)
                 throw new TimeoutException("Frame trial stalled");
             _unity[_count] = (_lastTickFrame, (int)Math.Round(Time.unscaledDeltaTime * 1_000_000d));

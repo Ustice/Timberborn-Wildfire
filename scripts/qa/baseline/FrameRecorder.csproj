@@ -8,6 +8,9 @@
   <ItemGroup>
     <AssemblyMetadata Include="ForestDrill" Value="$(ForestDrill)" />
     <Compile Include="../field/GroveDrill.cs" />
+    <Reference Include="$(TimberbornManagedPath)/Unity.RenderPipelines.Universal.Runtime.dll;$(TimberbornManagedPath)/Unity.RenderPipelines.Core.Runtime.dll">
+      <Private>false</Private>
+    </Reference>
     <Reference Include="$(TimberbornManagedPath)/Timberborn.*.dll;$(TimberbornManagedPath)/UnityEngine.*.dll;$(TimberbornManagedPath)/Bindito.Core.dll;$(TimberbornManagedPath)/System.Collections.Immutable.dll">
       <Private>false</Private>
     </Reference>
