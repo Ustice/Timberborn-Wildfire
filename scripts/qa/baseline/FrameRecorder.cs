@@ -45,6 +45,7 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
     private readonly (int Adults, int Children, int Bots)[] _population = new (int, int, int)[3 * Segment + 1];
     internal TickPhases Phases { private get; set; }
     private int _requested;
+    private (int Sync, int Target) _pacing;
     private readonly bool _local = File.Exists(Path.Combine(GroveDrill.Directory, "local-source"));
     private readonly int _end = TrialLength();
     private int _origin = 452 * 768 + 351;
@@ -91,16 +92,21 @@ public sealed class FrameRecorder(GameLoader loader, SpeedManager speed, IDayNig
             int absolute = checked(clock.DayNumber * 768 + (int)Math.Round(clock.DayProgress * 768));
             if (_local && _count == 0) _origin = absolute;
             int time = absolute - _origin;
+            // Unity's target can differ from the frame limit logged at launch.
+            var pacing = (QualitySettings.vSyncCount, Application.targetFrameRate);
             if (_count == 0)
             {
                 if (time != 0 || _ticks != 0) throw new InvalidDataException("Unexpected opening tick");
-                Debug.Log($"BASELINE start {Screen.width}x{Screen.height} vsync={QualitySettings.vSyncCount}");
+                _pacing = pacing;
+                if (_pacing.Sync == 0 || _pacing.Target != -1) Debug.Log($"CAP target={_pacing.Target}");
+                Debug.Log($"BASELINE start {Screen.width}x{Screen.height} vsync={_pacing.Sync}");
                 if (_local) Debug.Log($"BASELINE local origin={_origin} speed=1");
                 if (_sweep) CountResidents();
                 _requested = _local ? 1 : 3;
                 speed.ChangeSpeed(_requested);
                 now = Stopwatch.GetTimestamp();
             }
+            else if (_pacing != pacing) throw new InvalidDataException("VSync or frame target changed during recording");
             if (_count == _samples.Length || now - _samples[0].Time > 720L * Stopwatch.Frequency && _count > 0)
                 throw new TimeoutException("Frame trial stalled");
             _unity[_count] = (_lastTickFrame, (int)Math.Round(Time.unscaledDeltaTime * 1_000_000d));

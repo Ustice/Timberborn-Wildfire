@@ -102,10 +102,16 @@ GRAPHICS = {
 
 def graphics_settings(before):
     settings = {}
+    target = None
     started = False
     for line in before.splitlines():
         if line.startswith("BASELINE start "):
             started = True
+            continue
+        if line.startswith("CAP target="):
+            cap = re.fullmatch(r"CAP target=(-?\d+)", line)
+            require(cap and not started and target is None, "Invalid or repeated runtime frame target")
+            target = cap[1]
             continue
         label, separator, value = line.partition(":")
         if not separator or label not in GRAPHICS:
@@ -116,11 +122,12 @@ def graphics_settings(before):
         if started:
             require(settings.get(key) == value, f"{label} changed during recording")
         settings[key] = value
-    if not settings:
-        return None  # A log with only the recorder header cannot match one with native settings.
-    missing = set(GRAPHICS.values()) - settings.keys()
-    require(not missing, f"Incomplete graphics settings, missing {sorted(missing)}")
-    return settings
+    if settings:
+        missing = set(GRAPHICS.values()) - settings.keys()
+        require(not missing, f"Incomplete graphics settings, missing {sorted(missing)}")
+    if target is not None:
+        settings["targetFrameRate"] = target
+    return settings or None
 
 
 def recording_settings(log, ticks, frames):

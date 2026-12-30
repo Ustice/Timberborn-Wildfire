@@ -55,6 +55,27 @@ class RecordingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Different graphics"):
             paired_conditions(control, self.trial(), 1)
 
+    def test_runtime_cap_distinguishes_identical_launch_settings_with_vsync_off(self):
+        # The game logged its launch settings before the recorder warmed up.
+        log = self.log.replace("vsync=1", "vsync=0")
+        for launch in (self.graphics, ""):
+            recording = launch + "CAP target=60\n" + log
+            capped = self.trial(recording)
+            same = paired_conditions(capped, self.trial(recording), 1)
+            self.assertEqual(same["graphics"]["targetFrameRate"], "60")
+            for marker in ("CAP target=-1\n", "CAP target=30\n", ""):
+                with self.subTest(marker=marker), self.assertRaisesRegex(ValueError, "Different graphics"):
+                    paired_conditions(capped, self.trial(launch + marker + log), 1)
+
+    def test_runtime_cap_requires_one_reading_before_sampling(self):
+        with self.assertRaisesRegex(ValueError, "Incomplete graphics"):
+            self.trial("Resolution scale: 1\nCAP target=60\n" + self.log)
+        for marker in ("CAP target=60\nCAP target=30\n", "CAP target=fast\n"):
+            with self.assertRaisesRegex(ValueError, "frame target"):
+                self.trial(self.graphics + marker + self.log)
+        with self.assertRaisesRegex(ValueError, "frame target"):
+            self.trial(self.log.replace("BASELINE complete", "CAP target=60\nBASELINE complete"))
+
     def test_native_settings_must_be_complete_and_stable_during_capture(self):
         with self.assertRaisesRegex(ValueError, "Incomplete graphics"):
             self.trial(self.graphics.replace("Resolution scale: 1\n", "") + self.log)
