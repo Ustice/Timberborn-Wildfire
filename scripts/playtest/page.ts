@@ -3,9 +3,10 @@ import { github, playerZip, type Release } from "./channel";
 // Keep the test on the matching download and release. Older tags retain
 // their own notes, and the next build can ship without a new prompt.
 export const playtestFocus = {
-  version: "0.1.0.318",
-  text: "Wildfire can now read more changes from the GPU in one go as a fire spreads. " +
-    "If heat closes a workplace, save a copy and reload. As the building cools, check whether the warning clears or changes to “Closed: fire damage”.",
+  version: "0.1.0.319",
+  text: "Watch an off-duty beaver near the edge of a smoke plume. If a stroll is blocked, " +
+    "the beaver can now take a short step toward clean air. If one keeps stopping in smoke, " +
+    "tell us what’s nearby and whether there’s a clear way out.",
 } as const;
 
 function highlight(version: string) {

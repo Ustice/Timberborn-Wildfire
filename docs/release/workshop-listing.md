@@ -48,7 +48,7 @@ I developed Wildfire with OpenAI’s Codex. We worked together on the design, an
 
 ## Change note
 
-Mac Experimental playtest 0.1.0.318. Reduced GPU waits during spreading fires. Wildfire now checks that each warning still belongs to the same building after other mods react. Try reloading while heat has closed a workplace. Watch what happens to the warning as the building cools. We’re still investigating periodic stutter.
+Mac Experimental playtest 0.1.0.319. Off-duty beavers could keep stopping beside a smoke plume even with clean air a step away. When a stroll is blocked, they now look for a short, safe route out of the smoke. They still leave immediate fire danger first. We’re still investigating periodic stutter.
 
 ## Listing notes
 

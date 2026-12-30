@@ -204,6 +204,12 @@ smoke. “Find smoke” and “Find taint” can lead to different places.
 If the hover shows two heights, lower the visible level to check
 what reaches the road.
 
+Watch an off-duty beaver beside a smoke plume. Smoke or steam next
+to a path can reach the beaver even when the path is clear. If a
+stroll is blocked, look for a short move into clean air. If the
+beaver keeps stopping, check for an open route nearby and tell us
+whether the beaver is idle, working or carrying something.
+
 If a workplace shows “Closed: unsafe fire heat”, save a copy while
 it’s hot and reload. Select it again and watch Heat view as it cools.
 An undamaged workplace should lose the warning. A damaged one should
