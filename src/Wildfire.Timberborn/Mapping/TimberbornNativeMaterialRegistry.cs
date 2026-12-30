@@ -208,8 +208,14 @@ public sealed partial class TimberbornNativeMaterialRegistry
         var changed = new List<TimberbornMaterialProjection>();
         var removed = new List<Guid>();
         int cursor = 0;
-        foreach (var prior in _active ?? BoundProjections())
+        // Restore and public reconciliation leave no complete observation.
+        // In that case walk the durable bindings and skip inactive owners.
+        var bindings = CaptureBindings().Entities;
+        int count = _active?.Count ?? bindings.Count;
+        for (int i = 0; i < count; i++)
         {
+            var prior = _active is null ? _entries[bindings[i].EntityId].Projection : _active[i];
+            if (prior is null) continue;
             if (cursor < ordered.Length && ReferenceEquals(prior, ordered[cursor]))
             {
                 cursor++;
@@ -230,14 +236,6 @@ public sealed partial class TimberbornNativeMaterialRegistry
         var next = Stage(baseline, changed, removed);
         next._active = current;
         return next;
-    }
-
-    // Before the first complete observation, or after public reconciliation,
-    // recover active owners from the durable bindings in the same order.
-    private IEnumerable<TimberbornMaterialProjection> BoundProjections()
-    {
-        foreach (var binding in CaptureBindings().Entities)
-            if (_entries[binding.EntityId].Projection is { } projection) yield return projection;
     }
 
     public void Reconcile(IEnumerable<TimberbornMaterialProjection> projections, IEnumerable<Guid> removals)
@@ -344,20 +342,23 @@ public sealed partial class TimberbornNativeMaterialRegistry
     private static TimberbornMaterialBindingSnapshot MergeBindings(TimberbornMaterialBindingSnapshot previous,
         RegistryMap<Guid, Entry> staged, List<Guid> extended, uint nextTarget)
     {
-        var prior = previous.Entities;
+        if (previous.Entities is not PublishedRows<TimberbornMaterialEntityBinding> published)
+            throw new InvalidOperationException("Expected the registry's own binding snapshot.");
+        var prior = published.Rows;
         var merged = new TimberbornMaterialEntityBinding[staged.Count];
         int read = 0, write = 0, version = previous.Version;
         foreach (var id in extended)
         {
-            while (read < prior.Count && prior[read].EntityId.CompareTo(id) < 0)
+            while (read < prior.Length && prior[read].EntityId.CompareTo(id) < 0)
                 merged[write++] = prior[read++];
-            if (read < prior.Count && prior[read].EntityId == id) read++;
+            if (read < prior.Length && prior[read].EntityId == id) read++;
             var binding = CaptureBinding(id, staged[id]);
             if (PublishedSlots.HasNewGeneration(binding.Slots)) version = 2;
             merged[write++] = binding;
         }
-        while (read < prior.Count) merged[write++] = prior[read++];
-        if (write != merged.Length) throw new InvalidOperationException("Incomplete material binding merge.");
+        var tail = prior[read..];
+        if (tail.Length != merged.Length - write) throw new InvalidOperationException("Incomplete material binding merge.");
+        tail.CopyTo(merged.AsSpan(write));
         return new(version, nextTarget, new PublishedRows<TimberbornMaterialEntityBinding>(merged));
     }
 

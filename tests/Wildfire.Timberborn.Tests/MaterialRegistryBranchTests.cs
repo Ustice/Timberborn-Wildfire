@@ -52,6 +52,33 @@ public sealed class MaterialRegistryBranchTests
     }
 
     [Fact]
+    public void RebuildingAfterPublicChangesKeepsInactiveBindingsInTheUnchangedTail()
+    {
+        var source = new TimberbornNativeMaterialRegistry(Grid, []);
+        var trees = Enumerable.Range(1, 256).Select(i => Plant(i * 2, i)).ToArray();
+        var prior = source.Rebuild(source.Baseline, trees);
+        var moved = Plant(4, 500);
+        prior.Reconcile([moved], [trees[0].EntityId, trees[^1].EntityId]);
+        var saved = prior.CaptureBindings();
+
+        var added = Plant(1, 501);
+        var stock = new TimberbornMaterialProjection(moved.EntityId, moved.Footprint, [Pine], 1);
+        var next = prior.Rebuild(prior.Baseline, [added, stock, .. trees[2..^1]]);
+        var result = next.CaptureBindings();
+
+        Assert.Equal(added.EntityId, result.Entities[0].EntityId);
+        Assert.Same(saved.Entities[0], result.Entities[1]);
+        Assert.Equal([0u, 1u], result.Entities[2].Slots.Select(slot => slot.MaterialGeneration));
+        for (int i = 2; i < saved.Entities.Count; i++)
+            Assert.Same(saved.Entities[i], result.Entities[i + 1]);
+        Assert.False(next.DesiredCells.ContainsKey(1));
+        Assert.False(next.DesiredCells.ContainsKey(2));
+        Assert.False(next.DesiredCells.ContainsKey(256));
+        Assert.Single(saved.Entities[1].Slots);
+        Assert.Equal(moved.EntityId, next.ResolveCell(500).Owner!.Value.EntityId);
+    }
+
+    [Fact]
     public void SiblingPlansAndLaterReconciliationKeepIndependentCellsAndBindings()
     {
         var trees = Enumerable.Range(1, 512).Select(i => Plant(i, i)).ToArray();
